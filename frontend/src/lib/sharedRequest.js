@@ -1,6 +1,8 @@
-// One request for the callers that open together on the same route (a page and the shell around it,
-// two sections opened at once). Only a caller passing `reuseMs` joins one in flight or one that ended
-// less than `reuseMs` ago; any other caller and any data change start a fresh read.
+// The tab's reads, in two parts that are forgotten together:
+// - one request for the callers that open together on the same route (`sharedRequest`): only a caller
+//   passing `reuseMs` joins one in flight or one that ended less than `reuseMs` ago;
+// - the last answer of the routes listed below (`peekRead`), shown while the page asks again. It never
+//   replaces the request: apiClient.get stores what the server answered and drops it on any refusal.
 const entries = new Map()
 
 // Each joiner gets its own copy: one caller sorting or editing its rows leaves the others' alone
@@ -28,8 +30,147 @@ export function dropSharedRequests() {
   entries.clear()
 }
 
+// ---------------------------------------------------------------------------------------------------
+// Last answers. Memory of this tab only; keyed by account and full URL (filters, page, sort).
+
+// Older than this, an answer is not shown at all
+export const READ_MAX_AGE_MS = 5 * 60 * 1000
+// The dashboard (about 12 routes), the reference data (6) and the first page of four lists under a few
+// filters fit; a list page is 80 KB at most (100 certificates), so the cache stays under 4 MB
+export const READ_MAX_ENTRIES = 50
+
+// Any event of the bus outdates them
+const ANY = '*'
+
+// The routes whose answer is kept, by path without query, with the `ucm:data-changed` resources they
+// show. Lists and reference data only: no secret, token, export or download is ever on this list.
+const READ_ROUTES = {
+  '/dashboard/stats': [ANY],
+  '/dashboard/queue': [ANY],
+  '/dashboard/health': [ANY],
+  '/dashboard/compliance': [ANY],
+  '/dashboard/issuance': [ANY],
+  '/dashboard/expirations': [ANY],
+  '/dashboard/revocation': [ANY],
+  '/dashboard/activity': [ANY],
+  '/cas': ['ca', 'certificate', 'crl'],
+  '/crl': ['ca', 'crl'],
+  '/hsm/providers': ['hsm'],
+  '/templates': ['template'],
+  '/system/compliance-profiles': ['compliance'],
+  '/certificates/stats': ['certificate', 'ca'],
+  '/acme/stats': ['acme', 'certificate'],
+  '/certificates': ['certificate', 'ca'],
+  '/csrs': ['csr', 'certificate'],
+  '/csrs/history': ['csr', 'certificate'],
+  '/acme/accounts': ['acme'],
+  '/acme/orders': ['acme'],
+  '/acme/history': ['acme', 'certificate'],
+}
+const KNOWN_RESOURCES = new Set(Object.values(READ_ROUTES).flat().filter((r) => r !== ANY))
+
+const reads = new Map()
+// Bumped by every forgetting: an answer to a request sent before it is never stored after it
+let generation = 0
+let account = null
+// Events reach this tab only while its socket is up: without it, nothing is shown from memory
+let live = false
+
+/** The route's resources when its answer may be kept: listed path, first page, JSON body. */
+export function readRoute(endpoint, options = {}) {
+  if (options.responseType) return null
+  const [path, query = ''] = String(endpoint).split('?')
+  const resources = Object.prototype.hasOwnProperty.call(READ_ROUTES, path) ? READ_ROUTES[path] : null
+  if (!resources) return null
+  const params = new URLSearchParams(query)
+  if ((params.get('page') ?? '1') !== '1' || Number(params.get('offset') || 0) !== 0) return null
+  return resources
+}
+
+const keyOf = (endpoint) => `${account.key}\u0001${endpoint}`
+
+/** Forgets every kept answer and every shared request, and outdates the reads in flight. */
+export function forgetReads() {
+  generation += 1
+  reads.clear()
+  entries.clear()
+}
+
+/** The account the tab reads as (null when none): another one, or other rights, forget everything. */
+export function setReadAccount(next) {
+  const normalized = next?.key ? { key: String(next.key), grant: String(next.grant ?? '') } : null
+  if (normalized?.key !== account?.key || normalized?.grant !== account?.grant) forgetReads()
+  account = normalized
+}
+
+/** The socket's state: an answer is shown only while it is up; coming back up forgets everything. */
+export function setLiveEvents(up, { reconnected = false } = {}) {
+  if (up && reconnected) forgetReads()
+  live = Boolean(up)
+}
+
+/** What apiClient.get needs to keep the answer of this read, or null when it is not kept. */
+export function beginRead(endpoint, options) {
+  const resources = readRoute(endpoint, options)
+  if (!resources || !account) return null
+  return { key: keyOf(endpoint), account: account.key, generation, resources }
+}
+
+export function keepRead(token, value) {
+  if (!token || token.generation !== generation || token.account !== account?.key) return
+  reads.delete(token.key)
+  reads.set(token.key, { value: copy(value), at: Date.now(), resources: token.resources })
+  while (reads.size > READ_MAX_ENTRIES) reads.delete(reads.keys().next().value)
+}
+
+export function dropRead(token) {
+  if (token) reads.delete(token.key)
+}
+
+/** A copy of the last answer of `endpoint` for this account, or undefined. */
+export function peekRead(endpoint) {
+  if (!live || !account) return undefined
+  const key = keyOf(endpoint)
+  const hit = reads.get(key)
+  if (!hit) return undefined
+  if (Date.now() - hit.at > READ_MAX_AGE_MS) {
+    reads.delete(key)
+    return undefined
+  }
+  return copy(hit.value)
+}
+
+/** What `peek` returns, undefined when it has nothing or fails: memory only ever adds a first display. */
+export function remembered(peek) {
+  try {
+    return peek?.() ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Forgets the answers showing `resource`; an unnamed or unknown resource forgets them all. */
+export function invalidateReads(resource) {
+  if (!resource || !KNOWN_RESOURCES.has(resource)) {
+    forgetReads()
+    return
+  }
+  generation += 1
+  entries.clear()
+  for (const [key, hit] of reads) {
+    if (hit.resources.includes(ANY) || hit.resources.includes(resource)) reads.delete(key)
+  }
+}
+
+/** Back to the state of a new tab (tests). */
+export function resetReads() {
+  forgetReads()
+  account = null
+  live = false
+}
+
 if (typeof window !== 'undefined') {
-  window.addEventListener('ucm:data-changed', () => {
-    entries.clear()
+  window.addEventListener('ucm:data-changed', (event) => {
+    invalidateReads(event?.detail?.type)
   })
 }

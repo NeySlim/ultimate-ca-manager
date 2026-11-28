@@ -15,10 +15,18 @@ import { setDateFormat, setShowTime } from '../stores/dateFormatStore'
 import { applyServerPreferences, getPreferences, setAuthenticated as setPrefsAuthenticated } from '../stores/userPreferencesStore'
 import i18n from '../i18n'
 import { setDraftOwner, signOutDrafts } from '../lib/draftMemory'
+import { setReadAccount } from '../lib/sharedRequest'
 
 const AuthContext = createContext()
 
 const debug = import.meta.env.DEV ? console.log : () => {}
+
+// The reads the tab keeps belong to one account and its rights: set before any page of it renders
+function readsFor(who, permissions, role) {
+  if (!who?.username) return setReadAccount(null)
+  const grant = JSON.stringify([role ?? null, who.role ?? null, who.custom_role_name ?? null, [...(permissions || [])].sort()])
+  return setReadAccount({ key: JSON.stringify([who.id ?? null, String(who.username)]), grant })
+}
 
 // The language to show is the merged one: a choice made while loading wins.
 function applyPreferences(prefs) {
@@ -60,6 +68,7 @@ export function AuthProvider({ children }) {
     saveLock(account)
     markJustLocked()
     current.current = { user: null, authMethod: null }
+    readsFor(null)
     setUser(null)
     setIsAuthenticated(false)
     setPermissions([])
@@ -99,6 +108,7 @@ export function AuthProvider({ children }) {
 
       if (!userData.authenticated) {
         debug('ℹ️ Not authenticated')
+        readsFor(null)
         // The server holds the session locked: the lock screen of the account it names
         const held = userData.locked
         if (held?.username) {
@@ -143,6 +153,7 @@ export function AuthProvider({ children }) {
         lockNow(marked.reason)
         return false
       }
+      readsFor(who, userData.permissions, userData.role)
       setUser(who)
       setIsAuthenticated(true)
       setPermissions(userData.permissions || [])
@@ -167,6 +178,7 @@ export function AuthProvider({ children }) {
       // An unreachable server (network down, restart) says nothing about the
       // session: keep the current state and answer null, "unknown"
       if (error?.status !== 401 && error?.status !== 403) return null
+      readsFor(null)
       const shared = lockedElsewhere()
       if (shared) {
         lockHere(shared.reason)
@@ -221,6 +233,7 @@ export function AuthProvider({ children }) {
       clearSharedLock()
       clearUnconfirmedLock()
       current.current = { user: userData, authMethod: response.data?.auth_method || response.auth_method || null }
+      readsFor(userData, response.data?.permissions || response.permissions, response.data?.role || response.role)
       setUser(userData)
       setIsAuthenticated(true)
       setPermissions(response.data?.permissions || response.permissions || [])
@@ -251,6 +264,7 @@ export function AuthProvider({ children }) {
       return response
     } catch (error) {
       debug('❌ Login failed:', error.message)
+      readsFor(null)
       setUser(null)
       setIsAuthenticated(false)
       setPermissions([])
@@ -266,6 +280,7 @@ export function AuthProvider({ children }) {
     // Unsaved drafts of the pages never outlive the session
     signOutDrafts()
     clearSharedLock()
+    readsFor(null)
     try {
       debug('🔓 Logging out...')
       await authService.logout()
@@ -274,6 +289,7 @@ export function AuthProvider({ children }) {
       debug('❌ Logout error:', error)
     } finally {
       // Always clear local state regardless of API success
+      readsFor(null)
       setUser(null)
       setIsAuthenticated(false)
       setPermissions([])

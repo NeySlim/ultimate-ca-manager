@@ -9,6 +9,7 @@ import { io } from 'socket.io-client';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { API_ANSWERED_EVENT } from '../services/apiClient';
+import { setLiveEvents } from '../lib/sharedRequest';
 
 // Event type constants (matches backend EventType enum)
 export const EventType = {
@@ -294,12 +295,15 @@ export function WebSocketProvider({ children }) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
       retryStepRef.current = 0;
+      // The answers the tab kept are shown again only from here; a reconnection forgets them first
+      setLiveEvents(true, { reconnected: hasConnectedRef.current });
       if (hasConnectedRef.current) announceEverythingChanged();
       hasConnectedRef.current = true;
     });
     
     socket.on('disconnect', (reason) => {
       if (import.meta.env.DEV) console.log('[WebSocket] Disconnected:', reason);
+      setLiveEvents(false);
       setConnectionState(ConnectionState.DISCONNECTED);
       if (reason !== 'io server disconnect') return;
       retryStepRef.current = 0;
@@ -308,6 +312,7 @@ export function WebSocketProvider({ children }) {
     
     socket.on('connect_error', (error) => {
       if (import.meta.env.DEV) console.error('[WebSocket] Connection error:', error);
+      setLiveEvents(false);
       stopWatchdog();
       setConnectionState(ConnectionState.ERROR);
       // Still active: a transport failure the library retries itself; else the server refused
@@ -350,6 +355,7 @@ export function WebSocketProvider({ children }) {
     clearTimeout(handshakeTimerRef.current);
     handshakeTimerRef.current = null;
     retryStepRef.current = 0;
+    setLiveEvents(false);
     if (socketRef.current) {
       socketRef.current.disconnect();
       socketRef.current = null;

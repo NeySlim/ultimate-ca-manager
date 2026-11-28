@@ -17,6 +17,7 @@
 import i18next from 'i18next'
 import { loginUrl } from '../navigation/safeNext'
 import { adoptSharedLock, adoptServerLock, SESSION_LOCKED_PROBLEM } from '../lib/sessionLock'
+import { beginRead, dropRead, forgetReads, keepRead } from '../lib/sharedRequest'
 
 const API_BASE_URL = '/api/v2'
 
@@ -100,6 +101,8 @@ let loginRedirectPending = false
 let signOutHeld = false
 
 export function holdSignOut(held = true) {
+  // A restore replaces every row: what the tab read before it is gone too
+  forgetReads()
   signOutHeld = held
 }
 
@@ -147,7 +150,10 @@ function sessionStillOpen(client) {
 // A page restored from the back-forward cache keeps its module state: it sends again
 if (typeof window !== 'undefined') {
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) resetLoginRedirect()
+    if (event.persisted) {
+      forgetReads()
+      resetLoginRedirect()
+    }
   })
 }
 
@@ -170,6 +176,8 @@ function xhrUpload(url, config, onProgress) {
     xhr.send(config.body)
   })
 }
+
+const isWrite = (method) => !['GET', 'HEAD'].includes(String(method || 'GET').toUpperCase())
 
 class APIClient {
   constructor() {
@@ -199,13 +207,25 @@ class APIClient {
     sessionStorage.removeItem(CSRF_TOKEN_KEY)
   }
 
+  // A write, answered, refused or lost on the way, forgets the tab's reads before its caller goes on
+  async request(endpoint, options = {}, replayed = false, renewed = false) {
+    const writes = isWrite(options.method)
+    if (writes) forgetReads()
+    try {
+      return await this.send(endpoint, options, replayed, renewed)
+    } finally {
+      if (writes) forgetReads()
+    }
+  }
+
   // `replayed`: this call already follows a 401 and a session check, its own 401 signs out.
   // `renewed`: it already follows a CSRF refusal and a new token, its own refusal is final.
-  async request(endpoint, options = {}, replayed = false, renewed = false) {
+  async send(endpoint, options, replayed, renewed) {
     if (import.meta.env.DEV && options.params) {
       console.warn(`⚠️ apiClient does not support 'params'. Use buildQueryString() to append query params to the URL. Called on: ${endpoint}`)
     }
     if (loginRedirectPending) {
+      forgetReads()
       const error = new Error(httpMessage(401))
       error.status = 401
       throw error
@@ -262,6 +282,7 @@ class APIClient {
       }
 
       if (!response.ok) {
+        if (response.status === 401) forgetReads()
         // A refused CSRF token: a new one from the session check, then the write once more
         if (isCsrfRefusal(response.status, data)) {
           if (!renewed && await sessionStillOpen(this)) return this.request(endpoint, options, replayed, true)
@@ -333,8 +354,17 @@ class APIClient {
     }
   }
 
-  get(endpoint, options = {}) {
-    return this.request(endpoint, { ...options, method: 'GET' })
+  // A listed route's answer is kept for the next opening; any refusal drops the one kept
+  async get(endpoint, options = {}) {
+    const token = beginRead(endpoint, options)
+    try {
+      const data = await this.request(endpoint, { ...options, method: 'GET' })
+      keepRead(token, data)
+      return data
+    } catch (error) {
+      dropRead(token)
+      throw error
+    }
   }
 
   post(endpoint, body, options = {}) {
@@ -363,6 +393,15 @@ class APIClient {
    * @param {object} options - Additional options
    */
   async upload(endpoint, formData, options = {}, renewed = false) {
+    forgetReads()
+    try {
+      return await this.sendFile(endpoint, formData, options, renewed)
+    } finally {
+      forgetReads()
+    }
+  }
+
+  async sendFile(endpoint, formData, options, renewed) {
     const url = `${this.baseURL}${endpoint}`
     
     // Build headers with CSRF token
@@ -398,6 +437,7 @@ class APIClient {
       }
 
       if (!response.ok) {
+        if (response.status === 401) forgetReads()
         if (isCsrfRefusal(response.status, data)) {
           if (!renewed && await sessionStillOpen(this)) return this.upload(endpoint, formData, options, true)
           throw staleError(response.status, data)
@@ -437,6 +477,7 @@ class APIClient {
     const response = await fetch(url, config)
     
     if (!response.ok) {
+      if (response.status === 401) forgetReads()
       const msg = httpMessage(response.status) || localText('messages.errors.downloadFailed.generic', 'Download failed')
       throw new Error(msg)
     }
