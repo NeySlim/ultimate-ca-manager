@@ -328,6 +328,36 @@ def test_an_authenticated_request_loads_no_sso_identity(app, make_user):
     assert spy.on('user_sso_identities') == []
 
 
+def test_writing_an_account_loads_no_sso_identity(app, make_user):
+    """A login's write of last_login: the flush leaves an unloaded collection unloaded."""
+    from utils.datetime_utils import utc_now
+    uid, _username, _ = make_user()
+    with app.app_context():
+        user = db.session.get(User, uid)
+        with _Statements(app) as spy:
+            user.last_login = utc_now()
+            db.session.commit()
+    assert any(s.lstrip().startswith('UPDATE users') for s, _p in spy.seen), spy.seen
+    assert spy.on('user_sso_identities') == []
+
+
+def test_a_change_of_identities_through_the_account_sets_its_flag(app, make_user):
+    from models import UserSSOIdentity
+    uid, _username, _ = make_user()
+    with app.app_context():
+        user = db.session.get(User, uid)
+        user.sso_identities.append(
+            UserSSOIdentity(orphan_of='oauth2:https://idp.flag.example', external_id=f'sub-{uid}'))
+        db.session.commit()
+        db.session.expire_all()
+        user = db.session.get(User, uid)
+        assert user.has_sso_identity is True
+        user.sso_identities.clear()
+        db.session.commit()
+        db.session.expire_all()
+        assert db.session.get(User, uid).has_sso_identity is False
+
+
 def test_the_account_list_loads_identities_in_one_query(app, auth_client, make_user):
     for _ in range(3):
         make_user()
