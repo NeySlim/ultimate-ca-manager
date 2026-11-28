@@ -37,7 +37,9 @@ def locks_this_request() -> bool:
 
 
 def lock_session(reason):
+    from auth.unified import forget_identity
     from utils.datetime_utils import utc_now
+    forget_identity()
     session.pop(UNLOCK_2FA_KEY, None)
     session[LOCK_KEY] = {'at': utc_now().isoformat(), 'reason': reason}
 

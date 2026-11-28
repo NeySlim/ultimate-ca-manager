@@ -44,7 +44,13 @@ def test_an_hsts_read_that_meets_a_lock_keeps_the_500(busy_app, monkeypatch):
                     content_type='application/json')
     assert r.status_code == 200, r.data
     holder = sqlite3.connect(path, timeout=0, isolation_level=None)
-    _broken(monkeypatch, before=lambda: holder.execute('BEGIN EXCLUSIVE'))
+
+    def lock_after_a_fresh_start():
+        # The settings this request read are dropped, so the HSTS read after the route meets the lock
+        from utils import request_settings
+        request_settings.forget()
+        holder.execute('BEGIN EXCLUSIVE')
+    _broken(monkeypatch, before=lock_after_a_fresh_start)
     try:
         failed = client.get(URL)
     finally:

@@ -1175,6 +1175,11 @@ def create_app(config_name=None):
         # context (test harness, scripts) would otherwise reuse them
         from models.ca import clear_request_caches
         clear_request_caches()
+        # Likewise the settings and the identity this request read: the next one reads them again
+        from utils import request_settings
+        from auth.unified import forget_identity
+        request_settings.forget()
+        forget_identity()
 
     @app.after_request
     def _audit_approval_cancellations(response):

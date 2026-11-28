@@ -108,11 +108,14 @@ def lock_user(user_id):
     lock on PostgreSQL and the database write lock on SQLite until commit, so changes
     to one account's second factors run one at a time."""
     from sqlalchemy import update
+    from sqlalchemy.orm import selectinload
     from models import User, db
     db.session.execute(update(User).where(User.id == user_id)
                        .values(webauthn_2fa=User.webauthn_2fa)
                        .execution_options(synchronize_session=False))
-    return db.session.query(User).filter_by(id=user_id).populate_existing().one_or_none()
+    # Its SSO identities read under the lock as well
+    return (db.session.query(User).filter_by(id=user_id)
+            .options(selectinload(User.sso_identities)).populate_existing().one_or_none())
 
 
 def lock_for_factor_change(user_id, *, dropping_totp=False, dropping_key=None,

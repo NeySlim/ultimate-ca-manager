@@ -113,7 +113,7 @@ def recheck():
     from auth.unified import AuthManager
     from models import db
     try:
-        result = AuthManager().authenticate_request(request)
+        result = AuthManager().authenticate_request(request, fresh=True)
     except Exception as e:  # noqa: BLE001 - a lock: tried again at the next slice
         if not is_locked(e):
             raise

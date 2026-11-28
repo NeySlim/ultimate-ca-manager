@@ -11,7 +11,7 @@ import secrets
 import json
 from datetime import datetime, timedelta
 from functools import wraps
-from flask import request, jsonify, g, session, current_app
+from flask import request, jsonify, g, session, current_app, has_request_context
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.db_transaction import commit_or_rollback
 
@@ -46,6 +46,28 @@ def presented_api_key(request_obj):
     return None
 
 
+# The identity this request already proved against the database (I6): one check per credential
+_IDENTITY = '_ucm_identity'
+# What a session.clear() or a lock changes in the session; a memo taken before it never matches
+_SESSION_MARKS = ('session_version', 'restore_epoch', 'account_created', 'login_time',
+                  'auth_method', 'cert_id', 'locked')
+
+
+def _identity_key(request_obj):
+    """(presented API key's digest, session id, user_id, the session's marks)."""
+    key = presented_api_key(request_obj)
+    if key:
+        return hashlib.sha256(key.encode()).hexdigest(), None, None, None
+    return (None, getattr(session, 'sid', None), session.get('user_id'),
+            tuple(repr(session.get(name)) for name in _SESSION_MARKS))
+
+
+def forget_identity():
+    """The next identity check of this request goes to the database again."""
+    if has_request_context():
+        g.pop(_IDENTITY, None)
+
+
 class AuthManager:
     """
     Unified Authentication Manager
@@ -56,14 +78,32 @@ class AuthManager:
         """Initialize auth manager"""
         pass
     
-    def authenticate_request(self, request_obj):
+    def authenticate_request(self, request_obj, fresh=False):
         """
         Auto-detect and authenticate request
         Priority: API Key (X-API-Key or Bearer) → Session Cookie
-        
+
+        A success is kept for the rest of the request under its credential; ``fresh`` checks
+        against the database whatever was kept (a restore's gate, auth/restore_hold.py).
+
         Returns:
             dict: User info with permissions, or None if not authenticated
         """
+        memo = has_request_context()
+        key = _identity_key(request_obj) if memo else None
+        held = g.get(_IDENTITY) if memo and not fresh else None
+        if held is not None and held[0] == key:
+            return dict(held[1], permissions=list(held[1]['permissions'] or []))
+        result = self._authenticate(request_obj)
+        if memo:
+            # Only a success is kept: a failure takes the full path again (session cleared, certificate)
+            if result:
+                setattr(g, _IDENTITY, (_identity_key(request_obj), dict(result)))
+            else:
+                forget_identity()
+        return result
+
+    def _authenticate(self, request_obj):
         # 1. API key (highest priority). A key that fails is refused outright:
         # its header skipped CSRF, so it must not fall back to the session.
         api_key = presented_api_key(request_obj)
@@ -258,10 +298,10 @@ class AuthManager:
     def _get_session_timeout():
         """Get inactivity timeout in seconds from DB config (default 8h = 28800s)"""
         try:
-            from models import SystemConfig
-            config = SystemConfig.query.filter_by(key='session_timeout').first()
-            if config and config.value:
-                return int(config.value)
+            from utils.request_settings import setting_value
+            value = setting_value('session_timeout')
+            if value:
+                return int(value)
         except Exception as e:
             logger.warning(f"Failed to read session_timeout from SystemConfig, using 8h default: {e}")
         return 28800  # 8 hours default
@@ -270,10 +310,10 @@ class AuthManager:
     def _get_session_max_lifetime():
         """Get absolute max session lifetime in seconds from DB config (default 24h = 86400s)"""
         try:
-            from models import SystemConfig
-            config = SystemConfig.query.filter_by(key='session_max_lifetime').first()
-            if config and config.value:
-                return int(config.value)
+            from utils.request_settings import setting_value
+            value = setting_value('session_max_lifetime')
+            if value:
+                return int(value)
         except Exception as e:
             logger.warning(f"Failed to read session_max_lifetime from SystemConfig, using 24h default: {e}")
         return 86400  # 24 hours default

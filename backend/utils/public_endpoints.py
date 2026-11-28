@@ -104,10 +104,11 @@ class ParsedPublicUrl:
 
 def _config_value(key: str, default: str = '') -> str:
     try:
-        row = SystemConfig.query.filter_by(key=key).first()
-        return (row.value or '').strip() if row else default
+        from utils.request_settings import setting_value
+        value = setting_value(key)
     except Exception:
         return default
+    return default if value is None else value.strip()
 
 
 def _https_port() -> int:

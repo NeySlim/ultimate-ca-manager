@@ -16,9 +16,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - The first Reports schedule or PDF templates request after a restart no longer waits for the PDF library to load (about 750 ms on a Raspberry Pi); it loads when a PDF is first rendered.
 - A native installation without a Base URL, `FQDN` or `UCM_FQDN` ran `hostname -f` three times per API request (60 to 75 ms per request on a Raspberry Pi); the name is now read once at startup, so a host name change takes effect after a service restart.
 - The interface's static files (build assets, favicon, fonts), which any cache may keep, no longer carry the session cookie nor `Vary: Cookie`, and serving them no longer reads or writes the session store; index.html, the guide and the API refresh the session as before.
+- An API key sent with a session cookie was checked twice per request and its last use written twice; it is now checked and recorded once.
 
 ### Changed
 
+- Each request reads the settings every request needs (HSTS, session limits, public host names) in one query, checks its session or API key once and no longer loads the account's SSO identities: the fixed cost of an authenticated API call falls from 15 queries to 3, the epoch a restore advances still read at every request.
 - The general settings and the report schedules are read with one query instead of one per setting (41 and 12 queries before, 2 and 1 now), and the encryption status counts its values in three queries instead of one per row.
 - The update check serves the last answer from GitHub up to 6 hours old, with its age (`checked_at`, shown as "Last checked"), and remembers a failed check for 15 minutes, so opening Settings no longer waits for GitHub; "Check now" (`force=true`) always asks it. Install takes the version the operator confirmed and answers 409 when GitHub now gives another one.
 

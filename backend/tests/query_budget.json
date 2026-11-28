@@ -3,85 +3,85 @@
   "admin": {
    "/api/v2/health": [
     0,
-    3
+    1
    ],
    "/api/v2/auth/verify": [
     0,
-    17
+    7
    ],
    "/api/v2/webhooks": [
     0,
-    16
+    4
    ],
    "/api/v2/dashboard/stats": [
     0,
-    27
+    15
    ],
    "/api/v2/dashboard/queue?limit=100": [
     0,
-    20
+    8
    ],
    "/api/v2/cas": [
     0,
-    21
+    9
    ],
    "/api/v2/certificates/stats": [
     0,
-    22
+    10
    ],
    "/api/v2/settings/general": [
     0,
-    16
+    4
    ],
    "/api/v2/reports/schedule": [
     0,
-    16
+    4
    ],
    "/assets/vendor-AbC123.js": [
     0,
-    3
+    1
    ]
   },
   "viewer": {
    "/api/v2/health": [
     0,
-    3
+    1
    ],
    "/api/v2/auth/verify": [
     0,
-    19
+    8
    ],
    "/api/v2/webhooks": [
     0,
-    17
+    4
    ],
    "/api/v2/dashboard/stats": [
     0,
-    29
+    16
    ],
    "/api/v2/dashboard/queue?limit=100": [
     0,
-    22
+    9
    ],
    "/api/v2/cas": [
     0,
-    23
+    10
    ],
    "/api/v2/certificates/stats": [
     0,
-    24
+    11
    ],
    "/api/v2/settings/general": [
     0,
-    17
+    4
    ],
    "/api/v2/reports/schedule": [
     0,
-    17
+    4
    ],
    "/assets/vendor-AbC123.js": [
     0,
-    3
+    1
    ]
   }
  },
@@ -89,85 +89,85 @@
   "admin": {
    "/api/v2/health": [
     0,
-    3
+    1
    ],
    "/api/v2/auth/verify": [
     0,
-    17
+    7
    ],
    "/api/v2/webhooks": [
     0,
-    16
+    4
    ],
    "/api/v2/dashboard/stats": [
     0,
-    27
+    15
    ],
    "/api/v2/dashboard/queue?limit=100": [
     0,
-    20
+    8
    ],
    "/api/v2/cas": [
     0,
-    21
+    9
    ],
    "/api/v2/certificates/stats": [
     0,
-    22
+    10
    ],
    "/api/v2/settings/general": [
     0,
-    16
+    4
    ],
    "/api/v2/reports/schedule": [
     0,
-    16
+    4
    ],
    "/assets/vendor-AbC123.js": [
     0,
-    3
+    1
    ]
   },
   "viewer": {
    "/api/v2/health": [
     0,
-    3
+    1
    ],
    "/api/v2/auth/verify": [
     0,
-    19
+    8
    ],
    "/api/v2/webhooks": [
     0,
-    17
+    4
    ],
    "/api/v2/dashboard/stats": [
     0,
-    29
+    16
    ],
    "/api/v2/dashboard/queue?limit=100": [
     0,
-    22
+    9
    ],
    "/api/v2/cas": [
     0,
-    23
+    10
    ],
    "/api/v2/certificates/stats": [
     0,
-    24
+    11
    ],
    "/api/v2/settings/general": [
     0,
-    17
+    4
    ],
    "/api/v2/reports/schedule": [
     0,
-    17
+    4
    ],
    "/assets/vendor-AbC123.js": [
     0,
-    3
+    1
    ]
   }
  },
@@ -175,43 +175,43 @@
   "admin": {
    "/api/v2/health": [
     3,
-    3
+    1
    ],
    "/api/v2/auth/verify": [
     3,
-    17
+    7
    ],
    "/api/v2/webhooks": [
     3,
-    16
+    4
    ],
    "/api/v2/dashboard/stats": [
     3,
-    27
+    15
    ],
    "/api/v2/dashboard/queue?limit=100": [
     3,
-    20
+    8
    ],
    "/api/v2/cas": [
     3,
-    21
+    9
    ],
    "/api/v2/certificates/stats": [
     3,
-    22
+    10
    ],
    "/api/v2/settings/general": [
     3,
-    16
+    4
    ],
    "/api/v2/reports/schedule": [
     3,
-    16
+    4
    ],
    "/assets/vendor-AbC123.js": [
     0,
-    3
+    1
    ]
   }
  }

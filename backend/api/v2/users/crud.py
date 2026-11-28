@@ -251,7 +251,8 @@ def list_users():
     active_str = request.args.get('active')
     search = request.args.get('search', '').strip()
 
-    query = User.query
+    from sqlalchemy.orm import selectinload
+    query = User.query.options(selectinload(User.sso_identities))
 
     if role_list:
         query = query.filter(User.role.in_(role_list))
