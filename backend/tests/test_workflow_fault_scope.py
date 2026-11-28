@@ -1,6 +1,6 @@
 """The fault scenarios run on a push of dev only when a path they test changed (impact.sh against the
-commit before the push), and always elsewhere: fault-scenario-paths.txt must name everything they
-import and every repository file their harness reads."""
+commit before the push), and always elsewhere: fault-scenario-paths.txt must name everything they and
+the conftest import and every repository file their harness reads."""
 import ast
 import os
 import pathlib
@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from tests.path_lists import closure, conftest_imports, covered, globs, module_file, rules
 from tests.workflow_support import evaluate, github_context, load, render
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -25,49 +26,13 @@ def _patterns(path=PATHS):
     return [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')]
 
 
-def _covered(relative, patterns=None):
-    return any(pathlib.PurePosixPath(relative).full_match(p) for p in (patterns or _patterns()))
+def _covered(relative):
+    return covered(relative, rules(PATHS))
 
 
 def _fault_files():
     globs = _patterns(CI / 'fault-scenario-tests.txt')
     return sorted({f for g in globs for f in BACKEND.glob(g)})
-
-
-def _module_file(name):
-    base = BACKEND.joinpath(*name.split('.'))
-    for candidate in (base.with_suffix('.py'), base / '__init__.py'):
-        if candidate.is_file():
-            return candidate
-    return None
-
-
-def _imports(tree):
-    """Every repository module an import anywhere in `tree` names, function bodies included."""
-    out = set()
-    for node in ast.walk(tree):
-        names = []
-        if isinstance(node, ast.Import):
-            names = [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names = [node.module] + [f'{node.module}.{a.name}' for a in node.names]
-        for name in names:
-            parts = name.split('.')
-            for i in range(1, len(parts) + 1):
-                found = _module_file('.'.join(parts[:i]))
-                if found:
-                    out.add(found)
-    return out
-
-
-def _closure(start):
-    seen, todo = set(), list(start)
-    while todo:
-        f = todo.pop()
-        if f not in seen:
-            seen.add(f)
-            todo += _imports(ast.parse(f.read_text()))
-    return seen
 
 
 def _root_path(node):
@@ -85,7 +50,7 @@ def _root_path(node):
 
 def _harness_reads():
     """The ROOT paths of the harness definitions the scenarios reach, from what they import of it."""
-    harness = _module_file(HARNESS)
+    harness = module_file(HARNESS)
     tree = ast.parse(harness.read_text())
     defs = {}
     for node in tree.body:
@@ -94,7 +59,7 @@ def _harness_reads():
         for name in targets:
             defs[name] = node
     wanted = set()
-    for f in _closure(_fault_files()) - {harness}:
+    for f in closure(_fault_files()) - {harness}:
         for node in ast.walk(ast.parse(f.read_text())):
             if isinstance(node, ast.ImportFrom) and node.module == HARNESS:
                 wanted |= {a.name for a in node.names}
@@ -115,8 +80,11 @@ def _harness_reads():
 
 
 def test_the_list_names_every_module_the_scenarios_import():
-    files = _closure(_fault_files())
+    # What the conftest imports at its module level and in its autouse fixtures runs for every scenario
+    files = closure(set(_fault_files()) | conftest_imports())
     assert len(files) > len(_fault_files())
+    assert {BACKEND / 'tests' / 'pg_app_harness.py', BACKEND / 'security' / 'encryption.py',
+            BACKEND / 'websocket' / 'events.py', BACKEND / 'services' / 'scep' / 'intune_client.py'} <= files
     missing = [str(f.relative_to(ROOT)) for f in sorted(files) if not _covered(str(f.relative_to(ROOT)))]
     assert missing == []
 
@@ -141,7 +109,7 @@ def test_every_pattern_matches_a_file():
     for top, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in ('.git', 'node_modules', '__pycache__')]
         tracked += [os.path.relpath(os.path.join(top, f), ROOT) for f in files]
-    assert [p for p in _patterns() if not any(pathlib.PurePosixPath(t).full_match(p) for t in tracked)] == []
+    assert [p for p in globs(PATHS) if not any(pathlib.PurePosixPath(t).full_match(p) for t in tracked)] == []
 
 
 # --- impact.sh, in a repository of its own
@@ -284,7 +252,7 @@ def pushed(tmp_path):
     for rel in ('scripts/ci/impact.sh', 'scripts/ci/nightly-scheduled.sh', 'scripts/ci/fault-scenario-paths.txt'):
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, src / rel)
-    for rel in _patterns():
+    for rel in globs(PATHS):
         if '*' not in rel and not (src / rel).exists():
             (src / rel).parent.mkdir(parents=True, exist_ok=True)
             (src / rel).write_text('x\n')

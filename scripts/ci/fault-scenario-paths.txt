@@ -1,14 +1,20 @@
 # What the fault scenarios (fault-scenario-tests.txt) test, import or read: a push of dev that changes
 # none of these skips their jobs (impact.sh); the nightly run, a manual run and other events always run them.
-# backend/tests/test_workflow_fault_scope.py checks this list against what the scenarios import and read.
+# The conftest runs for every scenario and imports the application, so the whole backend but its tests is named.
+# backend/tests/test_workflow_fault_scope.py checks this list against what the scenarios and the conftest import and read.
 packaging/scripts/archive-leftovers.sh
+backend/** !backend/tests/**
 backend/tests/test_package_leftover_*.py
 backend/tests/package_leftover_chaos.py
 backend/tests/__init__.py
 backend/tests/conftest.py
-backend/migrations/_from_2_254/__init__.py
-backend/pyproject.toml
-backend/requirements*.txt
+backend/tests/acme_accounts_support.py
+backend/tests/header_guard.py
+backend/tests/optional_backends.py
+backend/tests/pg_app_harness.py
+backend/tests/pqc_fixtures.py
+backend/tests/redis_support.py
+backend/tests/seeded_rows.py
 scripts/ci/fault-scenario-tests.txt
 scripts/ci/fault-scenario-paths.txt
 scripts/ci/impact.sh
