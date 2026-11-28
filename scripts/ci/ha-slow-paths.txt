@@ -15,3 +15,4 @@ backend/tests/seeded_rows.py
 scripts/ci/ha-slow-tests.txt
 scripts/ci/ha-slow-paths.txt
 scripts/ci/impact.sh
+scripts/ci/nightly-scheduled.sh

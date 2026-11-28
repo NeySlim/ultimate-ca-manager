@@ -12,5 +12,6 @@ backend/requirements*.txt
 scripts/ci/fault-scenario-tests.txt
 scripts/ci/fault-scenario-paths.txt
 scripts/ci/impact.sh
+scripts/ci/nightly-scheduled.sh
 scripts/ci/shard-tests.sh
 .github/workflows/tests.yml

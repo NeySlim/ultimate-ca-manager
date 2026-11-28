@@ -281,7 +281,7 @@ def _scope(tmp_path, event, ref, before, sha):
 def pushed(tmp_path):
     """A repository with this tree's list and script, and a clone of its tip as checkout leaves it."""
     src = tmp_path / 'src'
-    for rel in ('scripts/ci/impact.sh', 'scripts/ci/fault-scenario-paths.txt'):
+    for rel in ('scripts/ci/impact.sh', 'scripts/ci/nightly-scheduled.sh', 'scripts/ci/fault-scenario-paths.txt'):
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, src / rel)
     for rel in _patterns():
@@ -294,7 +294,35 @@ def pushed(tmp_path):
     _git(src, 'init', '-q', '-b', 'dev')
     _git(src, 'add', '-A')
     _git(src, 'commit', '-q', '-m', 'base')
+    _main(src)
     return src
+
+
+# The two jobs' `if:` as main carried them before the nightly run played them
+UNSCHEDULED = {'test-ha-bench': "github.event_name == 'workflow_dispatch' && inputs.ha",
+               'test-backend-faults': "github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)"}
+
+
+def _workflow(unscheduled=()):
+    """This tree's tests.yml, the jobs named in `unscheduled` given back main's former `if:`."""
+    lines, job = (ROOT / '.github' / 'workflows' / 'tests.yml').read_text().splitlines(), None
+    for i, line in enumerate(lines):
+        if line.startswith('  ') and not line.startswith('   ') and line.rstrip().endswith(':'):
+            job = line.strip()[:-1]
+        elif job in unscheduled and line.startswith('    if:'):
+            lines[i], job = f'    if: {UNSCHEDULED[job]}', None
+    return '\n'.join(lines) + '\n'
+
+
+def _main(src, unscheduled=()):
+    """Points main of `src` at a commit whose tests.yml schedules every job but `unscheduled`."""
+    _git(src, 'checkout', '-q', '-B', 'main')
+    (src / '.github' / 'workflows').mkdir(parents=True, exist_ok=True)
+    (src / '.github' / 'workflows' / 'tests.yml').write_text(_workflow(unscheduled))
+    _git(src, 'add', '-A')
+    _git(src, 'commit', '-q', '-m', 'main')
+    _git(src, 'checkout', '-q', 'dev')
+    return _git(src, 'rev-parse', 'main')
 
 
 def _push(tmp_path, src, path):
@@ -314,6 +342,34 @@ def test_a_push_of_dev_that_changes_nothing_they_test_skips_them(tmp_path, pushe
 def test_a_push_of_dev_that_changes_what_they_test_runs_them(tmp_path, pushed, path):
     before, sha = _push(tmp_path, pushed, path)
     assert _scope(tmp_path, 'push', 'refs/heads/dev', before, sha) == 'true'
+
+
+@pytest.mark.parametrize('unscheduled', [('test-ha-bench',), ('test-backend-faults',), tuple(UNSCHEDULED)])
+def test_a_push_of_dev_plays_them_while_main_does_not_schedule_them(tmp_path, pushed, unscheduled):
+    _main(pushed, unscheduled)
+    before, sha = _push(tmp_path, pushed, 'README.md')
+    assert _scope(tmp_path, 'push', 'refs/heads/dev', before, sha) == 'true'
+
+
+def test_a_push_of_dev_plays_them_when_main_cannot_be_read(tmp_path, pushed):
+    _git(pushed, 'branch', '-q', '-D', 'main')
+    before, sha = _push(tmp_path, pushed, 'README.md')
+    assert _scope(tmp_path, 'push', 'refs/heads/dev', before, sha) == 'true'
+
+
+def _nightly(repo, rev):
+    return subprocess.run(['sh', str(CI / 'nightly-scheduled.sh'), rev], cwd=repo, env=_git_env(),
+                          capture_output=True, text=True)
+
+
+def test_nightly_scheduled_says_so_only_when_main_schedules_both_jobs(pushed):
+    assert _nightly(pushed, 'main').returncode == 0
+    for unscheduled in [('test-ha-bench',), ('test-backend-faults',), tuple(UNSCHEDULED)]:
+        sha = _main(pushed, unscheduled)
+        out = _nightly(pushed, sha)
+        assert out.returncode == 1 and unscheduled[0] in out.stdout, out.stdout + out.stderr
+    assert _nightly(pushed, 'dev').returncode == 1, 'a tests.yml without the jobs'
+    assert _nightly(pushed, 'f' * 40).returncode == 1
 
 
 @pytest.mark.parametrize('event, ref', [
