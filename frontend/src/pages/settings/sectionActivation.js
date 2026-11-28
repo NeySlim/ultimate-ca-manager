@@ -1,12 +1,14 @@
 /**
  * Sections of the stacked settings page, loaded when shown: the section the address names
- * first, then the frames in view, then at idle the neighbours of each shown section once it is
+ * first, then the frames in view (at the latest after GATE_FALLBACK_MS), then at idle the neighbours of each shown section once it is
  * complete. A section never shown and next to none shown asks nothing.
  */
 import { useEffect, useRef, useState } from 'react'
 
 // Moving on the page loads the frames in view even while the named section still waits
 const GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+// And so does this delay: a named section that never answers holds the frames in view no longer
+export const GATE_FALLBACK_MS = 1500
 
 export function whenIdle(run) {
   if (typeof window.requestIdleCallback === 'function') {
@@ -151,7 +153,11 @@ export function useSectionActivation({ ids, target, open, also = [], frameId }) 
   useEffect(() => {
     const go = () => c.openGate()
     GESTURES.forEach((e) => window.addEventListener(e, go, { once: true, passive: true }))
-    return () => GESTURES.forEach((e) => window.removeEventListener(e, go))
+    const fallback = setTimeout(go, GATE_FALLBACK_MS)
+    return () => {
+      clearTimeout(fallback)
+      GESTURES.forEach((e) => window.removeEventListener(e, go))
+    }
   }, [c])
 
   return { active, isActive: (id) => c.st.active.has(id), trackerFor: c.trackerFor, settle: c.settle }
