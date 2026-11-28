@@ -7,6 +7,7 @@ signed before still verifies, except a certificate whose AKI names the old seria
 import base64
 import hashlib
 import logging
+import math
 import warnings
 from datetime import timedelta
 from typing import Optional
@@ -88,17 +89,26 @@ def aki_serial_bound(ca: CA, serial: int) -> int:
     return count
 
 
-def _signing_hash(ca: CA, old: x509.Certificate, key, *, notify=True):
+def _signing_hash(ca: CA, old: x509.Certificate, key, *, days=None, not_after=None, notify=True):
     """The hash the other signing paths take for this CA and key (policies, compliance profile):
     the old one while it is a SHA-2 they allow, never below the key's own; a SHA-1 or MD5
-    is never kept. ReissueRefused (400) when the policies refuse the signature."""
+    is never kept. ReissueRefused (400) when the policies refuse the signature, or a validity of
+    *days* ending at *not_after* (their cap, the key type horizons); a cap is never applied silently."""
     from services.policy_service import PolicyEvaluationService, key_label_for_public_key, normalize_digest
     from utils.issuance_defaults import digest_for_key, stronger_digest
     policies = PolicyEvaluationService.applicable_policies(ca.id, None, ca.common_name)
+    label = key_label_for_public_key(old.public_key())
+    context = {'operation': 'ca_serial_reissue', 'subject': ca.common_name}
+    if days is not None:
+        _, granted, capped_by = PolicyEvaluationService.enforce_rules(
+            policies, key_type=label, validity_days=days, context=context, notify=False)
+        if capped_by and granted < days:
+            raise ReissueRefused(f'Policy "{capped_by}" allows at most {granted} days: '
+                                 'choose a shorter validity for the new certificate', status=400)
     preferred = stronger_digest(normalize_digest(old.signature_hash_algorithm), digest_for_key(key))
     sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
-        policies, key, preferred, explicit=False, key_type=key_label_for_public_key(old.public_key()),
-        context={'operation': 'ca_serial_reissue', 'subject': ca.common_name}, notify=notify)
+        policies, key, preferred, explicit=False, key_type=label, context=context, validity_days=days,
+        not_after=not_after.date() if not_after is not None else None, notify=notify)
     if violations:
         raise ReissueRefused('Policy violation: ' + '; '.join(violations), status=400)
     return sign_hash
@@ -183,7 +193,8 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
     for value, critical in _rebuilt_extensions(old, new_serial):
         builder = builder.add_extension(value, critical=critical)
     key = _signing_key(ca, old)
-    digest = _signing_hash(ca, old, key)
+    days = validity_days or math.ceil((not_after - now).total_seconds() / 86400)
+    digest = _signing_hash(ca, old, key, days=days, not_after=not_after)
     new = builder.sign(private_key=key, algorithm=digest, rsa_padding=rsa_padding_for(key, digest))
 
     old_der = old.public_bytes(serialization.Encoding.DER)

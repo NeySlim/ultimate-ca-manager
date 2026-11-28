@@ -943,7 +943,8 @@ optional; without `validity_days` the new certificate ends when the old one does
 subject, key, SKI and extensions under a positive random serial, keeps the old one (listed in the CA detail as
 `previous_certificates`) and audits `ca_reissued_same_key`. Everything the key signed before still verifies. It answers
 `409` for a CA with a positive serial, an intermediate (its parent CA reissues it), a CA without its key or whose
-stored key is not the certificate's, an offline or revoked CA, and when `aki_serial_bound` is not zero without `acknowledge_aki`; `400` for an unusable `validity_days`.
+stored key is not the certificate's, an offline or revoked CA, and when `aki_serial_bound` is not zero without `acknowledge_aki`; `400` for an unusable `validity_days`, and when the CA's policies or compliance profile refuse the signature or
+the validity (a `max_validity_days` cap is refused, not applied, and so is an end past a key type horizon).
 
 ### CAs Awaiting an External Certificate
 A CA created from an external CSR holds no certificate until one is installed. Unknown CAs answer `404`.

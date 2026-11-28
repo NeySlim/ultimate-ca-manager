@@ -461,3 +461,33 @@ def test_an_already_recorded_certificate_answers_409(app, auth_client):
         assert db.session.get(CA, ca_id).crt == before
         assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 1
         assert not AuditLog.query.filter_by(action='ca_reissued_same_key', resource_id=str(ca_id)).all()
+
+
+def test_a_validity_beyond_the_policy_cap_is_refused(app, auth_client):
+    cn, key, der = _root('cap', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    pid = _policy(app, ca_id, {'max_validity_days': 100})
+    try:
+        r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
+        assert r.status_code == 400, r.get_json()
+        assert '100' in r.get_json()['message']
+        with app.app_context():
+            assert db.session.get(CA, ca_id).serial_number == '0'
+        assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key',
+                                json={'validity_days': 90}).status_code == 200
+    finally:
+        _drop_policy(app, pid)
+
+
+def test_a_validity_beyond_the_profile_horizon_is_refused(app, auth_client):
+    cn, key, der = _root('horizon', 'zero', key=new_key('rsa'))
+    ca_id, _ = _store(app, cn, der, key)
+    with app.app_context():
+        db.session.get(CA, ca_id).compliance_profile = 'anssi'
+        db.session.commit()
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
+    assert r.status_code == 400, r.get_json()
+    assert '2030-12-31' in r.get_json()['message']
+    with app.app_context():
+        assert db.session.get(CA, ca_id).serial_number == '0'
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 200
