@@ -1,5 +1,6 @@
 """What each run of tests.yml plays: one full run per commit (the push), a manual run adds only
-the one-process suite and the HA bench unless `full` is ticked, and the PostgreSQL job in two parts."""
+the one-process suite and the HA bench unless `full` is ticked, and the PostgreSQL job in two parts.
+The fault scenarios start on every run (a push of dev may skip their steps, see test_workflow_fault_scope)."""
 import shlex
 
 import pytest
@@ -8,6 +9,7 @@ from tests.workflow_support import evaluate, github_context, load, render, trigg
 
 DISPATCH_ONLY = {'test-backend-sequential', 'test-ha-bench'}
 PUSH_ONLY = {'build-test-fips'}
+EVERY_RUN = {'test-backend-faults'}
 
 
 def _jobs():
@@ -35,8 +37,8 @@ def test_every_job_says_when_it_runs():
 
 @pytest.mark.parametrize('ref', ['refs/heads/dev', 'refs/heads/main', 'refs/heads/feature/x'])
 def test_a_manual_run_without_full_plays_only_what_it_adds(ref):
-    assert _running('workflow_dispatch', ref, ha=True, full=False) == DISPATCH_ONLY
-    assert _running('workflow_dispatch', ref, ha=False, full=False) == {'test-backend-sequential'}
+    assert _running('workflow_dispatch', ref, ha=True, full=False) == DISPATCH_ONLY | EVERY_RUN
+    assert _running('workflow_dispatch', ref, ha=False, full=False) == {'test-backend-sequential'} | EVERY_RUN
 
 
 @pytest.mark.parametrize('ref', ['refs/heads/dev', 'refs/heads/feature/x'])
@@ -48,7 +50,7 @@ def test_a_manual_run_with_full_plays_what_a_push_plays_but_the_fips_build(ref):
 
 def test_pull_requests_and_the_nightly_run_keep_their_jobs():
     assert _running('pull_request', 'refs/pull/1/merge') == set(_jobs()) - DISPATCH_ONLY - PUSH_ONLY
-    assert _running('schedule', 'refs/heads/main') == {'test-backend-sequential'}
+    assert _running('schedule', 'refs/heads/main') == {'test-backend-sequential'} | EVERY_RUN
 
 
 # The two pytest commands of the single PostgreSQL job before it was split

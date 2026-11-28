@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from tests.workflow_support import load
+from tests.workflow_support import evaluate, github_context, load
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = ROOT / 'scripts' / 'ci' / 'pg-app-tests.txt'
@@ -137,9 +137,13 @@ def test_the_fault_scenarios_are_their_own_jobs_and_nothing_else():
     assert sorted(faults + backend) == _every_test_file()
 
 
-def test_the_fault_jobs_run_when_the_backend_shards_run():
+@pytest.mark.parametrize('event, ref, full', [
+    ('push', 'refs/heads/dev', False), ('push', 'refs/heads/feature/x', False), ('pull_request', 'refs/pull/1/merge', False),
+    ('workflow_dispatch', 'refs/heads/dev', True), ('workflow_dispatch', 'refs/heads/dev', False), ('schedule', 'refs/heads/main', False)])
+def test_the_fault_jobs_run_when_the_backend_shards_run(event, ref, full):
     jobs = load('tests.yml')['jobs']
-    assert jobs[FAULTS]['if'] == jobs['test-backend']['if']
+    ctx = {'github': github_context(event, ref), 'inputs': {'ha': False, 'full': full}}
+    assert evaluate(jobs['test-backend']['if'], ctx) <= evaluate(jobs[FAULTS]['if'], ctx)
     assert jobs[FAULTS]['strategy'].get('fail-fast') is False
 
 
