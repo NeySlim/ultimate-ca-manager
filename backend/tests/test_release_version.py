@@ -395,6 +395,38 @@ def test_the_text_is_not_required_before_3_2_nor_for_a_rc_or_the_2x(tmp_path, v)
     assert "What's Changed" in notes.read_text() and 'Marker.' in notes.read_text()
 
 
+@pytest.mark.parametrize('v,needed', [('3.2', True), ('3.10', True), ('4.0', True), ('3.2.1', True),
+                                       ('3.2-rc1', False), ('3.1', False), ('3.1.1', False), ('3.0.2', False),
+                                       ('2.254.3', False)])
+def test_the_tag_is_refused_before_any_build_without_its_text(tmp_path, v, needed):
+    step = _step('build-release.yml', 'validate-tag', 'Check the written release text')
+    bare = _run_step(step, tmp_path, env={'GITHUB_REF': f'refs/tags/v{v}'})
+    assert (bare.returncode != 0) == needed, bare.stdout + bare.stderr
+    if needed:
+        assert f'docs/releases/{v}.md is missing' in bare.stdout
+        (tmp_path / 'docs' / 'releases').mkdir(parents=True)
+        (tmp_path / 'docs' / 'releases' / f'{v}.md').write_text('Summary.\n')
+        assert _run_step(step, tmp_path, env={'GITHUB_REF': f'refs/tags/v{v}'}).returncode == 0
+
+
+def test_the_text_check_runs_before_the_images_on_a_tag_only():
+    jobs = _workflow('build-release.yml')['jobs']
+    step = _step('build-release.yml', 'validate-tag', 'Check the written release text')
+    assert step['if'] == "startsWith(github.ref, 'refs/tags/') && inputs.dry_run != true"
+    for job in ('docker-manifest', 'docker-fips-manifest', 'release'):
+        needs = jobs[job].get('needs', [])
+        assert 'validate-tag' in (needs if isinstance(needs, list) else [needs]) or _depends_on(jobs, job, 'validate-tag'), job
+
+
+def _depends_on(jobs, job, target, seen=None):
+    seen = seen or set()
+    needs = jobs[job].get('needs', [])
+    for n in (needs if isinstance(needs, list) else [needs]):
+        if n == target or (n not in seen and not seen.add(n) and _depends_on(jobs, n, target, seen)):
+            return True
+    return False
+
+
 def test_the_notes_step_reads_the_rehearsal_flag_from_the_dispatch():
     step = _step('build-release.yml', 'release', 'Generate release notes')
     assert step['env']['REHEARSAL'] == '${{ inputs.dry_run }}'
@@ -920,6 +952,15 @@ def test_release_publish_refuses_a_missing_section(tmp_path):
     result, notes = _publish(tmp_path, '3.2', PUBLISH_CHANGELOG)
     assert result.returncode != 0 and notes is None
     assert "'## [3.2]'" in result.stderr and 'Unreleased' not in result.stderr.replace('[3.2]', '')
+
+
+def test_release_publish_takes_the_text_of_the_version_for_a_rc(tmp_path):
+    work = tmp_path / 'work'
+    (work / 'docs' / 'releases').mkdir(parents=True)
+    (work / 'docs' / 'releases' / '3.1.md').write_text('Summary for users.\n')
+    result, notes = _publish(tmp_path, '3.1-rc1', PUBLISH_CHANGELOG)
+    assert result.returncode == 0, result.stderr
+    assert notes.startswith('Summary for users.\n') and 'Coming next.' not in notes
 
 
 def test_release_publish_names_both_sections_for_a_rc_without_notes(tmp_path):

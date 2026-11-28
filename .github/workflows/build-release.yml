@@ -65,6 +65,18 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: python3 scripts/ci/release_version.py validate "${GITHUB_REF#refs/tags/v}"
 
+      # From 3.2 a stable has a written release text: refused here, before any image is built or published
+      - name: Check the written release text
+        if: startsWith(github.ref, 'refs/tags/') && inputs.dry_run != true
+        run: |
+          V="${GITHUB_REF#refs/tags/v}"
+          case "$V" in
+            *-rc*|2.*|3.0|3.0.*|3.1|3.1.*) ;;
+            *) if [ ! -s "docs/releases/$V.md" ]; then
+                 echo "::error::docs/releases/$V.md is missing: a stable from 3.2 has a written release text"; exit 1
+               fi ;;
+          esac
+
       # A tag run builds the tag's version: the tagged commit must say the same in VERSION.
       # A rehearsal builds its input version whatever VERSION says, so it is exempt.
       - name: Check VERSION matches the tag
@@ -1224,11 +1236,11 @@ jobs:
           sed -i "s|VERSION|$VERSION|g" "$INSTALL_FILE"
           
           # Build release notes
-          # A written text, docs/releases/<X.Y>.md, replaces the list; its RCs show it too.
-          # From 3.2 a stable needs one (a rehearsal only warns: it runs before the text is final).
+          # A written text, docs/releases/<version without -rcN>.md, replaces the list; its RCs show it
+          # too. From 3.2 a stable needs one (validate-tag refuses it first; a rehearsal only warns).
           WRITTEN="docs/releases/${VERSION%%-rc*}.md"
           case "$VERSION" in
-            *-rc*|2.*|3.0|3.1) ;;
+            *-rc*|2.*|3.0|3.0.*|3.1|3.1.*) ;;
             *) if [ ! -s "$WRITTEN" ]; then
                  if [ "$REHEARSAL" = true ]; then echo "::warning::$WRITTEN is missing: the stable will refuse to publish"
                  else echo "::error::$WRITTEN is missing: a stable from 3.2 has a written release text"; exit 1; fi
