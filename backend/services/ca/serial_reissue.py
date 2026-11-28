@@ -192,18 +192,20 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
         fingerprint_sha256=hashlib.sha256(old_der).hexdigest(), serial_number=str(serial),
         valid_from=to_naive_utc(old.not_valid_before_utc), valid_to=to_naive_utc(old.not_valid_after_utc),
         reason='serial_reissue', replaced_at=now, replaced_by=username)
-    db.session.add(previous)
-    # Compare and swap: a second reissue racing this one finds the certificate changed
-    changed = CA.query.filter(CA.id == ca.id, CA.crt == ca.crt).update({
-        CA.crt: base64.b64encode(new.public_bytes(serialization.Encoding.PEM)).decode(),
-        CA.serial_number: str(new_serial),
-        CA.valid_from: to_naive_utc(new.not_valid_before_utc),
-        CA.valid_to: to_naive_utc(new.not_valid_after_utc),
-    }, synchronize_session=False)
-    if changed != 1:
-        db.session.rollback()
-        raise ReissueRefused('The CA certificate changed meanwhile; reload the CA and try again')
+    # The unique fingerprint fires at this flush (a racing reissue, a row already kept), not at the commit
     try:
+        db.session.add(previous)
+        db.session.flush()
+        # Compare and swap: a second reissue racing this one finds the certificate changed
+        changed = CA.query.filter(CA.id == ca.id, CA.crt == ca.crt).update({
+            CA.crt: base64.b64encode(new.public_bytes(serialization.Encoding.PEM)).decode(),
+            CA.serial_number: str(new_serial),
+            CA.valid_from: to_naive_utc(new.not_valid_before_utc),
+            CA.valid_to: to_naive_utc(new.not_valid_after_utc),
+        }, synchronize_session=False)
+        if changed != 1:
+            db.session.rollback()
+            raise ReissueRefused('The CA certificate changed meanwhile; reload the CA and try again')
         db.session.commit()
     except IntegrityError:
         db.session.rollback()

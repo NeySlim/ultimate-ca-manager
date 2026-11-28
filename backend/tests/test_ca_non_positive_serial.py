@@ -442,3 +442,22 @@ def test_reissue_refuses_a_key_that_is_not_the_certificate_s(app, auth_client):
     with app.app_context():
         assert db.session.get(CA, ca_id).crt == before
         assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 0
+
+
+def test_an_already_recorded_certificate_answers_409(app, auth_client):
+    """The unique fingerprint fires at the flush of the swap, which must still answer 409."""
+    import hashlib
+    from models.ca_previous_certificate import CAPreviousCertificate
+    cn, key, der = _root('recorded', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    with app.app_context():
+        before = db.session.get(CA, ca_id).crt
+        db.session.add(CAPreviousCertificate(ca_id=ca_id, crt=before, serial_number='0',
+                                             fingerprint_sha256=hashlib.sha256(der).hexdigest()))
+        db.session.commit()
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert r.status_code == 409, r.get_json()
+    with app.app_context():
+        assert db.session.get(CA, ca_id).crt == before
+        assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 1
+        assert not AuditLog.query.filter_by(action='ca_reissued_same_key', resource_id=str(ca_id)).all()
