@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 
-// A language file that never answers (dropped connection): the import promise stays pending
+// Language files that never answer (dropped connection): the import promises stay pending. One
+// language per test, so a file of the first test arriving late cannot reach the second one.
 vi.mock('../locales/ja.json', () => new Promise(() => {}))
+vi.mock('../locales/uk.json', () => new Promise(() => {}))
 
 import i18n, { loadLanguage, LANGUAGE_LOAD_TIMEOUT_MS } from '../index'
 
@@ -27,15 +29,15 @@ describe('a language file that never answers', () => {
 
   it('keeps the chosen language and retries at the next switch', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const first = loadLanguage('ja')
+    const first = loadLanguage('uk')
     await vi.advanceTimersByTimeAsync(LANGUAGE_LOAD_TIMEOUT_MS + 1)
     expect(await first).toBe(false)
-    expect(i18n.hasResourceBundle('ja', 'translation')).toBe(false)
-    const pending = i18n.changeLanguage('ja')
+    expect(i18n.hasResourceBundle('uk', 'translation')).toBe(false)
+    const pending = i18n.changeLanguage('uk')
     await vi.advanceTimersByTimeAsync(LANGUAGE_LOAD_TIMEOUT_MS + 1)
     await pending
-    expect(i18n.language).toBe('ja')
+    expect(i18n.language).toBe('uk')
     // not loaded, so the next switch tries again instead of trusting a cached failure
-    expect(i18n.hasResourceBundle('ja', 'translation')).toBe(false)
+    expect(i18n.hasResourceBundle('uk', 'translation')).toBe(false)
   })
 })
