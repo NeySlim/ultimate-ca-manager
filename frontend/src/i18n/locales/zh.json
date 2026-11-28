@@ -1631,6 +1631,7 @@
       "dialogTitle": "使用同一密钥重新签发根证书",
       "dialogIntro": "将以相同的主体、密钥和扩展、随机正数序列号签发新证书，CA 随即切换到该证书。旧证书会保留并可下载；该 CA 之前签发的内容仍然有效。",
       "issuedCount": "此 CA 已签发的证书：{{count}}",
+      "signatureHash": "Signature hash of the new certificate: {{hash}}",
       "validity": "有效期",
       "keepValidity": "保留剩余有效期（至 {{date}}）",
       "chooseDays": "选择新的有效期",

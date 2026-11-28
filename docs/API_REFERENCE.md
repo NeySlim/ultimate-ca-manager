@@ -934,7 +934,9 @@ POST /api/v2/cas/{ca_id}/reissue-same-key                       # write:cas
 GET  /api/v2/cas/{ca_id}/previous-certificates/{row_id}         # read:cas, PEM
 ```
 
-The `GET` answers `eligible`, `reason` (why not), `old_serial`, `valid_to`, `issued_certificates` and `aki_serial_bound`,
+The `GET` answers `eligible`, `reason` (why not), `old_serial`, `valid_to`, `issued_certificates`, `signature_hash`
+(the hash the new certificate is signed with: the old one while it is a SHA-2 the CA's policies and compliance profile
+allow, else the one they take for this key, so a SHA-1 root comes back in SHA-256) and `aki_serial_bound`,
 the number of certificates and CAs under it whose authority key identifier names it by issuer and old serial:
 those keep chaining to the old certificate only. The `POST` (`{"validity_days": 3650, "acknowledge_aki": true}`, both
 optional; without `validity_days` the new certificate ends when the old one does) signs a new certificate with the same

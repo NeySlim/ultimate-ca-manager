@@ -1631,6 +1631,7 @@
       "dialogTitle": "同じ鍵でルートを再発行",
       "dialogIntro": "同じ件名、鍵、拡張で、正のランダムなシリアル番号の新しい証明書に署名し、認証局をそれに切り替えます。古い証明書は保持され、ダウンロードできます。これまでにこの認証局が署名したものは引き続き有効です。",
       "issuedCount": "この認証局が発行した証明書: {{count}}",
+      "signatureHash": "Signature hash of the new certificate: {{hash}}",
       "validity": "有効期間",
       "keepValidity": "残りの有効期間を維持 ({{date}} まで)",
       "chooseDays": "新しい有効期間を選択",

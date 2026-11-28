@@ -1504,6 +1504,7 @@
       "dialogTitle": "Réémettre la racine avec la même clé",
       "dialogIntro": "Un nouveau certificat est signé avec le même sujet, la même clé et les mêmes extensions sous un numéro de série positif aléatoire, et l'AC passe sur lui. L'ancien certificat est conservé et reste téléchargeable ; ce que l'AC a signé avant reste valide.",
       "issuedCount": "Certificats émis par cette AC : {{count}}",
+      "signatureHash": "Condensé de signature du nouveau certificat : {{hash}}",
       "validity": "Validité",
       "keepValidity": "Garder la validité restante (jusqu'au {{date}})",
       "chooseDays": "Choisir une nouvelle validité",

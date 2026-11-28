@@ -118,6 +118,11 @@ function ReissueDialog({ ca, onClose, onChanged }) {
         {preview?.eligible && (
           <div className="form-fields">
             <p className="muted">{t('cas.serial.issuedCount', { count: preview.issued_certificates ?? 0 })}</p>
+            {preview.signature_hash && (
+              <p className="muted" data-testid="serial-signature-hash">
+                {t('cas.serial.signatureHash', { hash: preview.signature_hash.toUpperCase().replace(/^SHA/, 'SHA-') })}
+              </p>
+            )}
             <fieldset className="field full">
               <legend>{t('cas.serial.validity')}</legend>
               <div className="choice-grid">

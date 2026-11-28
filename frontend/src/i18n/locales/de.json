@@ -1631,6 +1631,7 @@
       "dialogTitle": "Root mit demselben Schlüssel neu ausstellen",
       "dialogIntro": "Ein neues Zertifikat wird mit demselben Subject, demselben Schlüssel und denselben Erweiterungen unter einer positiven zufälligen Seriennummer signiert, und die CA wechselt darauf. Das alte Zertifikat bleibt erhalten und kann heruntergeladen werden; was die CA zuvor signiert hat, bleibt gültig.",
       "issuedCount": "Von dieser CA ausgestellte Zertifikate: {{count}}",
+      "signatureHash": "Signature hash of the new certificate: {{hash}}",
       "validity": "Gültigkeit",
       "keepValidity": "Restgültigkeit beibehalten (bis {{date}})",
       "chooseDays": "Neue Gültigkeit wählen",

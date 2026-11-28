@@ -1631,6 +1631,7 @@
       "dialogTitle": "Riemetti la radice con la stessa chiave",
       "dialogIntro": "Viene firmato un nuovo certificato con lo stesso soggetto, la stessa chiave e le stesse estensioni, con un numero di serie casuale positivo, e la CA passa a questo certificato. Il vecchio certificato viene conservato e può essere scaricato; ciò che la CA ha firmato in precedenza resta valido.",
       "issuedCount": "Certificati emessi da questa CA: {{count}}",
+      "signatureHash": "Signature hash of the new certificate: {{hash}}",
       "validity": "Validità",
       "keepValidity": "Mantieni la validità residua (fino al {{date}})",
       "chooseDays": "Scegli una nuova validità",

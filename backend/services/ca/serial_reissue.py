@@ -88,14 +88,39 @@ def aki_serial_bound(ca: CA, serial: int) -> int:
     return count
 
 
+def _signing_hash(ca: CA, old: x509.Certificate, key, *, notify=True):
+    """The hash the other signing paths take for this CA and key (policies, compliance profile):
+    the old one while it is a SHA-2 they allow, never below the key's own; a SHA-1 or MD5
+    is never kept. ReissueRefused (400) when the policies refuse the signature."""
+    from services.policy_service import PolicyEvaluationService, key_label_for_public_key, normalize_digest
+    from utils.issuance_defaults import digest_for_key, stronger_digest
+    policies = PolicyEvaluationService.applicable_policies(ca.id, None, ca.common_name)
+    preferred = stronger_digest(normalize_digest(old.signature_hash_algorithm), digest_for_key(key))
+    sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
+        policies, key, preferred, explicit=False, key_type=key_label_for_public_key(old.public_key()),
+        context={'operation': 'ca_serial_reissue', 'subject': ca.common_name}, notify=notify)
+    if violations:
+        raise ReissueRefused('Policy violation: ' + '; '.join(violations), status=400)
+    return sign_hash
+
+
 def preview(ca: CA) -> dict:
-    """What the reissue would do, read only: refusal, or the old serial and what still names it."""
+    """What the reissue would do, read only: refusal, or the old serial, the signature hash and
+    what still names the old serial."""
+    from services.hsm.ca_key_loader import get_ca_signing_key
     try:
         cert, serial = _current(ca)
+        try:
+            key = get_ca_signing_key(ca)
+        except Exception as e:
+            logger.warning("Key of CA %s (#%s) not loaded for the reissue preview: %s", ca.descr, ca.id, e)
+            raise ReissueRefused('UCM cannot load the key of this CA')
+        sign_hash = _signing_hash(ca, cert, key, notify=False)
     except ReissueRefused as e:
         return {'eligible': False, 'reason': e.message, 'old_serial': None, 'aki_serial_bound': 0}
     return {
         'eligible': True, 'reason': None, 'old_serial': str(serial),
+        'signature_hash': sign_hash.name if sign_hash is not None else None,
         'valid_to': cert.not_valid_after_utc.isoformat(),
         'issued_certificates': Certificate.query.filter_by(caref=ca.refid).count(),
         'aki_serial_bound': aki_serial_bound(ca, serial),
@@ -124,7 +149,7 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
             acknowledge_aki: bool = False) -> CAPreviousCertificate:
     """Sign the replacement, keep the old certificate and switch the CA over; commits."""
     from services.hsm.ca_key_loader import get_ca_signing_key
-    from utils.signing_hash import rsa_padding_for, signing_hash_for
+    from utils.signing_hash import rsa_padding_for
 
     old, serial = _current(ca)
     bound = aki_serial_bound(ca, serial)
@@ -147,7 +172,7 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
     for value, critical in _rebuilt_extensions(old, new_serial):
         builder = builder.add_extension(value, critical=critical)
     key = get_ca_signing_key(ca)
-    digest = signing_hash_for(key, old.signature_hash_algorithm)
+    digest = _signing_hash(ca, old, key)
     new = builder.sign(private_key=key, algorithm=digest, rsa_padding=rsa_padding_for(key, digest))
 
     old_der = old.public_bytes(serialization.Encoding.DER)

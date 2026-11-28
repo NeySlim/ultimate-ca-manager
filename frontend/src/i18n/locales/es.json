@@ -1631,6 +1631,7 @@
       "dialogTitle": "Reemitir la raíz con la misma clave",
       "dialogIntro": "Se firma un certificado nuevo con el mismo sujeto, clave y extensiones bajo un número de serie positivo aleatorio, y la CA pasa a usarlo. El certificado anterior se conserva y puede descargarse; lo que la CA firmó antes sigue siendo válido.",
       "issuedCount": "Certificados emitidos por esta CA: {{count}}",
+      "signatureHash": "Signature hash of the new certificate: {{hash}}",
       "validity": "Validez",
       "keepValidity": "Conservar la validez restante (hasta el {{date}})",
       "chooseDays": "Elegir una nueva validez",

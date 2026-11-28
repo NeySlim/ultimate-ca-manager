@@ -47,6 +47,13 @@ describe('SerialConformitySection', () => {
     expect(mocks.showSuccess).toHaveBeenCalledWith('cas.serial.done')
   })
 
+  it('names the signature hash the reissue takes', async () => {
+    mocks.previewReissue.mockResolvedValue({ data: { ...PREVIEW.data, signature_hash: 'sha384' } })
+    render(<SerialConformitySection ca={ROOT} canWrite onChanged={vi.fn()} />)
+    fireEvent.click(screen.getByText('cas.serial.reissue'))
+    expect((await screen.findByTestId('serial-signature-hash')).textContent).toContain('cas.serial.signatureHash')
+  })
+
   it('sends a chosen validity in days', async () => {
     mocks.previewReissue.mockResolvedValue(PREVIEW)
     mocks.reissueSameKey.mockResolvedValue({ data: { id: 7 } })
