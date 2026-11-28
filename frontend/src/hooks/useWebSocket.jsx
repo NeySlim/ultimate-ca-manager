@@ -9,7 +9,7 @@ import { io } from 'socket.io-client';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { API_ANSWERED_EVENT } from '../services/apiClient';
-import { setLiveEvents } from '../lib/sharedRequest';
+import { invalidateReads, setLiveEvents } from '../lib/sharedRequest';
 
 // Event type constants (matches backend EventType enum)
 export const EventType = {
@@ -132,9 +132,13 @@ function queueDataChange(resource) {
   pendingTimer = setTimeout(flushDataChanges, ANNOUNCE_DELAY_MS);
 }
 
-function announceDataChange(eventType) {
+// The tab's kept answers of the resource are forgotten at once, muted or not; only the pages'
+// reload waits for the burst to end, and a muted tab (the author) reloads on its own
+function announceDataChange(eventType, { muted = false } = {}) {
   const resource = DATA_CHANGED_TYPE[String(eventType)];
-  if (resource) queueDataChange(resource);
+  if (!resource) return;
+  invalidateReads(resource);
+  if (!muted) queueDataChange(resource);
 }
 
 // Events that arrived while the socket was down are gone. After a reconnect
@@ -334,9 +338,10 @@ export function WebSocketProvider({ children }) {
       }
       
       // The tab that acted reloads on its own, and `muteUntilRef` is exactly
-      // the window where it knows already.
-      if (Date.now() < muteUntilRef.current) return;
-      announceDataChange(payload.type);
+      // the window where it knows already: no reload nor toast then, but its memory is still forgotten.
+      const muted = Date.now() < muteUntilRef.current;
+      announceDataChange(payload.type, { muted });
+      if (muted) return;
 
       const notif = getEventNotification(payload, tRef.current);
       if (notif) {
