@@ -491,3 +491,24 @@ def test_a_validity_beyond_the_profile_horizon_is_refused(app, auth_client):
     with app.app_context():
         assert db.session.get(CA, ca_id).serial_number == '0'
     assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 200
+
+
+def test_cross_certificates_citing_the_old_serial_are_counted(app, auth_client):
+    from models.ca_cross_certificate import CACrossCertificate
+    cn, key, der = _root('aki cross', 'zero')
+    ca_id, refid = _store(app, cn, der, key)
+    other_key = new_key()
+    other_cn = f'Serial cross subject {uuid.uuid4().hex[:6]}'
+    other_id, _ = _store(app, other_cn, make_cert(other_cn, other_key).public_bytes(serialization.Encoding.DER),
+                         other_key)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
+        cross = _leaf_citing_serial(cn, key, _quiet_load(der))
+    with app.app_context():
+        db.session.add(CACrossCertificate(ca_id=other_id, issuer_caref=refid,
+                                          crt=base64.b64encode(pem(cross).encode()).decode(),
+                                          fingerprint_sha256=cross.fingerprint(hashes.SHA256()).hex()))
+        db.session.commit()
+    data = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+    assert data['aki_serial_bound'] == 1
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 409

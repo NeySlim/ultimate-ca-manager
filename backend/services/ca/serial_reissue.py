@@ -76,15 +76,19 @@ def _cites_serial(crt, serial: int) -> bool:
 
 
 def aki_serial_bound(ca: CA, serial: int) -> int:
-    """Certificates and CAs under *ca* whose AKI names it by issuer and the old serial (RFC 5280 §4.2.1.1).
-
-    A relying party that matches authorityCertSerialNumber chains them to the old certificate only."""
+    """Certificates, CAs and cross-certificates *ca* signed whose AKI names it by issuer and the old
+    serial (RFC 5280 §4.2.1.1). A relying party that matches authorityCertSerialNumber chains them
+    to the old certificate only."""
+    from models.ca_cross_certificate import CACrossCertificate
     count = 0
     rows = (Certificate.query.with_entities(Certificate.crt)
             .filter(Certificate.caref == ca.refid, Certificate.crt.isnot(None)).yield_per(500))
     for (crt,) in rows:
         count += _cites_serial(crt, serial)
     for (crt,) in CA.query.with_entities(CA.crt).filter(CA.caref == ca.refid, CA.id != ca.id).all():
+        count += _cites_serial(crt, serial)
+    for (crt,) in CACrossCertificate.query.with_entities(CACrossCertificate.crt).filter(
+            CACrossCertificate.issuer_caref == ca.refid).all():
         count += _cites_serial(crt, serial)
     return count
 
