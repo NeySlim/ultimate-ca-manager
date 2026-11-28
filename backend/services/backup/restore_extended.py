@@ -615,13 +615,23 @@ class RestoreExtendedMixin:
         plan = plan if plan is not None else RestorePlan.build(backup_data)
         reindex_reference_targets('approval_requests', plan)
 
+        def identity_of(position, ar_data):
+            where = f"approval request {position}"
+            return (_timestamp(where, 'created_at', ar_data.get('created_at'), required=True),
+                    _reference(where, 'approval_requests', ar_data, 'certificate_id', plan, optional=True))
+
+        # A row another archived row is by its identity is never a fallback's, whichever comes first
         taken = []
         for position, ar_data in enumerate(rows):
+            created_at, certificate_id = identity_of(position, ar_data)
+            if certificate_id is not None:
+                row = _existing_row('approval_requests', {'certificate_id': certificate_id,
+                                                          'created_at': created_at}, plan, ar_data)
+                if row is not None:
+                    taken.append(row)
+        for position, ar_data in enumerate(rows):
             where = f"approval request {position}"
-            created_at = _timestamp(where, 'created_at', ar_data.get('created_at'),
-                                    required=True)
-            certificate_id = _reference(where, 'approval_requests', ar_data,
-                                        'certificate_id', plan, optional=True)
+            created_at, certificate_id = identity_of(position, ar_data)
             # None when the archive names none (a request the renewal scheduler
             # queued) or one gone before the export; one this installation lacks stops it
             requester_id = _reference(where, 'approval_requests', ar_data,
