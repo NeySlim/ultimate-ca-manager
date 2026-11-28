@@ -230,10 +230,11 @@ test.describe('preferences', () => {
     expect((await own.get('/auth/verify')).preferences.language).toBe('fr')
   })
 
-  test('French file failing to load leaves the page in English and keeps the choice', async ({ api, signIn }) => {
+  test('French file that never answers leaves the page in English and keeps the choice', async ({ api, signIn }) => {
     const user = await createUser(api, 'viewer')
     const { page, api: own } = await signIn(user.username, user.password)
-    await page.route(/\/assets\/fr-[^/]*\.js/, route => route.fulfill({ status: 500, body: '' }))
+    // Never fulfilled: only the bounded wait of the loader lets the console render
+    await page.route(/\/assets\/fr-[^/]*\.js/, () => {})
     await page.goto('/')
     await page.getByRole('button', { name: new RegExp(`^Account: ${user.username}, `) }).click()
     await page.getByRole('button', { name: 'My Account' }).click()
@@ -241,8 +242,28 @@ test.describe('preferences', () => {
     await page.getByRole('combobox', { name: 'Language' }).selectOption('fr')
     expect((await stored).status()).toBe(200)
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible({ timeout: 30_000 })
     expect((await own.get('/auth/verify')).preferences.language).toBe('fr')
+  })
+
+  test('French file that failed to load is fetched again when French is chosen again', async ({ api, signIn }) => {
+    const user = await createUser(api, 'viewer')
+    const { page } = await signIn(user.username, user.password)
+    const french = /\/assets\/fr-[^/]*\.js/
+    await page.route(french, route => route.fulfill({ status: 500, body: '' }))
+    await page.goto('/')
+    await page.getByRole('button', { name: new RegExp(`^Account: ${user.username}, `) }).click()
+    await page.getByRole('button', { name: 'My Account' }).click()
+    const language = page.getByRole('combobox', { name: /language|langue/i })
+    const failed = page.waitForResponse(r => french.test(r.url()))
+    await language.selectOption('fr')
+    expect((await failed).status()).toBe(500)
+    await expect(page.getByRole('combobox', { name: 'Language' })).toBeVisible()
+    // The file answers again: the same page, without a reload, shows French at the next choice of it
+    await page.unroute(french)
+    await language.selectOption('en')
+    await language.selectOption('fr')
+    await expect(page.getByRole('combobox', { name: 'Langue' })).toBeVisible()
   })
 
   test('an account set to a retired theme opens in Atelier, its mode kept and its preference untouched', async ({ api, signIn }) => {
