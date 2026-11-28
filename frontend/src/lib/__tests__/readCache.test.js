@@ -102,16 +102,17 @@ describe('read memory', () => {
     keep('/cas', { data: [1] })
     setLiveEvents(false)
     expect(peekRead('/cas')).toBeUndefined()
-    setLiveEvents(true, { reconnected: true })
+    setLiveEvents(true)
     expect(peekRead('/cas')).toBeUndefined()
   })
 
-  it('shows what was read before the first connection once the socket is up', () => {
-    setLiveEvents(false)
+  it('never shows what was read before the first connection: its events were not heard', () => {
+    resetReads()
+    setReadAccount(ALICE)
     keep('/cas', { data: [1] })
     expect(peekRead('/cas')).toBeUndefined()
-    setLiveEvents(true, { reconnected: false })
-    expect(peekRead('/cas')).toEqual({ data: [1] })
+    setLiveEvents(true)
+    expect(peekRead('/cas')).toBeUndefined()
   })
 
   // I20: age and size

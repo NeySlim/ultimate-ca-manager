@@ -105,9 +105,10 @@ export function setReadAccount(next) {
   account = normalized
 }
 
-/** The socket's state: an answer is shown only while it is up; coming back up forgets everything. */
-export function setLiveEvents(up, { reconnected = false } = {}) {
-  if (up && reconnected) forgetReads()
+/** The socket's state: an answer is shown only while it is up; any connection, the first one too,
+ * forgets everything read while no event could be heard. */
+export function setLiveEvents(up) {
+  if (up) forgetReads()
   live = Boolean(up)
 }
 

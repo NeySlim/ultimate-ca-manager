@@ -295,8 +295,8 @@ export function WebSocketProvider({ children }) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
       retryStepRef.current = 0;
-      // The answers the tab kept are shown again only from here; a reconnection forgets them first
-      setLiveEvents(true, { reconnected: hasConnectedRef.current });
+      // Kept answers are shown only from here on, and what was read before it is forgotten first
+      setLiveEvents(true);
       if (hasConnectedRef.current) announceEverythingChanged();
       hasConnectedRef.current = true;
     });

@@ -39,11 +39,11 @@ describe('the socket and the read memory', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('shows nothing before the first connection, then what was read', () => {
+  it('never shows what was read before the first connection', () => {
     remember()
     expect(peekRead('/cas')).toBeUndefined()
     act(() => { socketHandlers.get('connect')() })
-    expect(peekRead('/cas')).toEqual({ data: [1] })
+    expect(peekRead('/cas')).toBeUndefined()
   })
 
   it('shows nothing while the socket is down, and forgets everything at the reconnection', () => {
