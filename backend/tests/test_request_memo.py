@@ -198,6 +198,28 @@ def test_a_memo_taken_in_a_gate_is_not_served_after_it(app, make_user, monkeypat
         assert require_auth()(lambda: 'served')() != 'served'
 
 
+def test_a_kept_identity_is_not_served_through_a_cluster_maintenance(app, make_user, monkeypatch):
+    from sqlalchemy import text
+    from auth import restore_hold
+    from auth.unified import require_auth
+    from services import cluster_maintenance
+
+    class Draining:
+        row = {'reason': 'restore', 'phase': 'draining', 'token': 't'}
+
+        def active(self):
+            return True
+    uid, client = _signed_in(app, make_user)
+    monkeypatch.setattr(restore_hold, 'remember', lambda result: None)
+    with _session_request(app, client):
+        assert AuthManager().authenticate_request(request) is not None
+        db.session.execute(text('UPDATE users SET active = :off WHERE id = :uid'),
+                           {'uid': uid, 'off': False})
+        db.session.commit()
+        monkeypatch.setattr(cluster_maintenance, 'current', lambda refresh=True: Draining())
+        assert require_auth()(lambda: 'served')() != 'served'
+
+
 # I5: a grouped read that fails falls back key by key, as each reader did
 def test_an_unreadable_grouped_read_falls_back_per_key(app, monkeypatch):
     class Broken:

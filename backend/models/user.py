@@ -97,7 +97,7 @@ class User(db.Model):
     # Relationships
     custom_role = db.relationship('CustomRole', foreign_keys=[custom_role_id], lazy='select')
     # The providers that open this account, one row each (UserSSOIdentity): loaded where read,
-    # never by an authentication nor by a flush that leaves them untouched (a login's); a listing
+    # never by a request's identity check nor by a flush that leaves them untouched (a login's); a listing
     # loads them with selectinload. Loaded on delete: SQLite runs without foreign keys (no CASCADE)
     sso_identities = db.relationship('UserSSOIdentity', back_populates='user', lazy='select',
                                      cascade='all, delete-orphan',
