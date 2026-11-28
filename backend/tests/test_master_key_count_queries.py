@@ -60,3 +60,18 @@ def test_count_takes_few_queries(app, seeded):
         finally:
             event.remove(engine, 'before_cursor_execute', spy)
     assert len(statements) <= 4, statements
+
+
+# Base64 of ENC8, ENC9 and ENC; also starts RU5DO: only ENC: itself is a marked value
+LOOK_ALIKES = [base64.b64encode(raw).decode() for raw in (
+    b'ENC8' + b'x' * 20, b'ENC9' + b'y' * 21, b'ENC;' + b'z' * 22, b'ENC8', b'ENC9', b'ENC;')]
+MARKED = [base64.b64encode(enc.ENCRYPTED_MARKER + tail).decode()
+          for tail in (b'', b'a', b'ab', b'abc', b'\xff' * 7, b'\x00' * 8)]
+
+
+@pytest.mark.parametrize('value', LOOK_ALIKES + MARKED + ['RU5DO', 'RU5DOg==', 'plain'])
+def test_the_sql_prefix_test_agrees_with_decoding(app, value):
+    from sqlalchemy import literal, select
+    with app.app_context():
+        in_sql = bool(db.session.execute(select(enc._marked_in_sql(literal(value)))).scalar())
+    assert in_sql == enc.key_encryption.is_encrypted(value), value

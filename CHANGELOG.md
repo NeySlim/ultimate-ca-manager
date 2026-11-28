@@ -18,6 +18,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - The interface's static files (build assets, favicon, fonts), which any cache may keep, no longer carry the session cookie nor `Vary: Cookie`, and serving them no longer reads or writes the session store; index.html, the guide and the API refresh the session as before.
 - Swagger UI's files (`/flasgger_static/`) no longer carry the session cookie nor `Vary: Cookie` either; the API documentation page keeps its session.
 - An API key sent with a session cookie was checked twice per request and its last use written twice; it is now checked and recorded once.
+- The encryption status counted a value whose base64 starts like that of `ENC:` (`ENC8`, `ENC9`, `ENC;`) as encrypted; only values marked `ENC:` count now.
 
 ### Changed
 

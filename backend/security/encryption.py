@@ -673,6 +673,31 @@ def decrypt_master_key_value(value: str, fmt: str) -> str:
         raise ValueError("Failed to decrypt - wrong encryption key")
 
 
+_B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+
+
+def _marker_prefix():
+    """(the base64 characters every encoding of ENC:... starts with, the characters allowed
+    next): ENC: is 32 bits, five characters and the top two bits of the sixth."""
+    bits = len(ENCRYPTED_MARKER) * 8
+    whole, rest = divmod(bits, 6)
+    prefix = base64.b64encode(ENCRYPTED_MARKER).decode()[:whole]
+    tail = int.from_bytes(ENCRYPTED_MARKER, 'big') & ((1 << rest) - 1)
+    following = [c for i, c in enumerate(_B64_ALPHABET) if i >> (6 - rest) == tail] if rest else []
+    return prefix, following
+
+
+def _marked_in_sql(column):
+    """``column`` starts with the base64 of ENC: exactly (RU5DO alone also starts ENC8, ENC9 and
+    ENC;). substr, not LIKE: SQLite's LIKE ignores case."""
+    from models import db
+    prefix, following = _marker_prefix()
+    marked = db.func.substr(column, 1, len(prefix)) == prefix
+    if following:
+        marked = db.and_(marked, db.func.substr(column, len(prefix) + 1, 1).in_(following))
+    return marked
+
+
 def count_master_key_values() -> Tuple[int, int]:
     """Return (encrypted, unencrypted) counts of the values under the master key.
 
@@ -684,15 +709,13 @@ def count_master_key_values() -> Tuple[int, int]:
     from sqlalchemy.orm.attributes import InstrumentedAttribute
     from models import db, SystemConfig
 
-    prefix = base64.b64encode(ENCRYPTED_MARKER).decode()[:5]
     encrypted = unencrypted = 0
     counts = []
     for module, name, attribute, _ in MASTER_KEY_COLUMNS:
         model = getattr(importlib.import_module(module), name)
         column = getattr(model, attribute)
         if isinstance(column, InstrumentedAttribute):
-            # substr, not LIKE: SQLite's LIKE ignores case
-            marked = db.func.substr(column, 1, len(prefix)) == prefix
+            marked = _marked_in_sql(column)
             counts.append(select(
                 db.func.coalesce(db.func.sum(case((marked, 1), else_=0)), 0),
                 db.func.coalesce(db.func.sum(case((marked, 0), else_=1)), 0),
@@ -728,7 +751,6 @@ def has_unencrypted_master_key_values() -> bool:
     from sqlalchemy.orm.attributes import InstrumentedAttribute
     from models import db, SystemConfig
 
-    prefix = base64.b64encode(ENCRYPTED_MARKER).decode()[:5]
     for module, name, attribute, _ in MASTER_KEY_COLUMNS:
         model = getattr(importlib.import_module(module), name)
         column = getattr(model, attribute)
@@ -738,9 +760,8 @@ def has_unencrypted_master_key_values() -> bool:
             if any(v and not key_encryption.is_encrypted(v) for v in values):
                 return True
             continue
-        # substr, not LIKE: SQLite's LIKE ignores case
         if model.query.filter(column.isnot(None), column != '',
-                              db.func.substr(column, 1, len(prefix)) != prefix).first():
+                              db.not_(_marked_in_sql(column))).first():
             return True
     return any(not key_encryption.is_encrypted(row.value)
                for row in SystemConfig.query.filter(SystemConfig.key.like('acme.%')).all()
