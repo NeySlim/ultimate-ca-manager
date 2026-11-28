@@ -39,4 +39,14 @@ describe('languages load on demand', () => {
     await expect(i18n.changeLanguage('fr')).resolves.toBeTypeOf('function')
     expect(i18n.t(KEY)).not.toBe(KEY)
   })
+
+  it('two switches in a row end on the last one asked, whichever loads first', async () => {
+    await loadLanguage('de')
+    i18n.removeResourceBundle('fr', 'translation')
+    // French still to fetch, German already there: the German answer comes first
+    const first = i18n.changeLanguage('fr')
+    const second = i18n.changeLanguage('de')
+    await Promise.all([first, second])
+    expect(i18n.language).toBe('de')
+  })
 })
