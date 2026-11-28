@@ -1,0 +1,11 @@
+# The HA bench tests of more than two and a half minutes (--durations=0 of the validations, 28/11/2026):
+# outside a release candidate, a validation runs them only when a path ha-slow-paths.txt lists changed.
+# The CI runs the whole bench every night on dev. One pytest node id per line, from backend/.
+tests/ha/test_crash_crl.py::test_the_leader_killed_during_a_scheduled_crl
+tests/ha/test_clean_stop.py::test_a_node_stopped_twenty_times_releases_its_row_each_time
+tests/ha/test_jobs.py::test_a_restore_whose_node_dies_after_its_commit_is_finished_once
+tests/ha/test_jobs.py::test_a_restore_whose_receiver_dies_before_the_commit_fails_and_lifts_the_maintenance
+tests/ha/test_jobs.py::test_a_restore_whose_receiver_dies_before_the_take_is_never_taken
+tests/ha/test_registry_replacement.py::test_replaced_nodes_leave_the_count_and_a_gone_row_leaves_the_registry
+tests/ha/test_jobs.py::test_a_backup_whose_node_dies_ends_executor_lost_and_frees_its_slot
+tests/ha/test_jobs.py::test_a_job_whose_node_loses_the_lead_ends_on_that_node
