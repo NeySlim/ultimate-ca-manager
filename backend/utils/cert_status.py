@@ -18,7 +18,7 @@ against the pending figure shown next to it.
 """
 from datetime import timedelta
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, case, func, or_, select
 
 from models import Certificate
 from utils.datetime_utils import utc_now
@@ -142,6 +142,15 @@ def issued_certificates(query=None, include_archived: bool = True):
     if not include_archived:
         query = query.filter(Certificate.archived == False)  # noqa: E712
     return query
+
+
+def count_rows(conditions, model=Certificate):
+    """``{name: rows of *model* matching its condition}`` in one statement: each figure is the
+    ``count()`` of a filter on that condition, a NULL test counting nothing as there."""
+    from models import db
+    sums = [func.coalesce(func.sum(case((cond, 1), else_=0)), 0) for cond in conditions.values()]
+    row = db.session.execute(select(*sums).select_from(model)).one()
+    return dict(zip(conditions, (int(n) for n in row), strict=True))
 
 
 def revoked_condition():

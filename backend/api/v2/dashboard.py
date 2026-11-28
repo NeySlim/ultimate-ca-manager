@@ -19,11 +19,11 @@ from utils.pagination import parse_request_limit
 DASHBOARD_MAX_ROWS = 100
 from models import db, CA, Certificate, SystemConfig
 from utils.cert_status import (
-    expired_condition, expiring_condition, issued_certificates,
-    pending_requests, revoked_condition, valid_condition,
+    awaits_certificate, count_rows, expired_condition, expiring_condition, holds_certificate,
+    holds_request, issued_certificates, revoked_condition, valid_condition,
 )
 from models.ssh import SSHCertificateAuthority, SSHCertificate
-from sqlalchemy import text
+from sqlalchemy import and_, text, true
 from utils.datetime_utils import utc_now, utc_isoformat, to_naive_utc
 from utils.days_remaining import days_remaining
 
@@ -171,32 +171,25 @@ def get_public_stats():
 def get_dashboard_stats():
     """Get dashboard statistics"""
     
-    # Count CAs
     total_cas = CA.query.count()
-    
-    # Rows holding a certificate. A row holding only a signing request is a
-    # pending request, reported on its own below; counting it here made the
-    # dashboard show it twice, once as a certificate and once as pending.
-    now = utc_now()
-    certs = issued_certificates()
 
-    expired = certs.filter(expired_condition(now)).count()
-    # One slice of the partition next to valid, expired and revoked: the four
-    # add up to the total, valid excluding the expiring ones (see
-    # utils/cert_status; the Prometheus metrics answer the other way round)
-    expiring_soon = certs.filter(expiring_condition(now)).count()
-    revoked = certs.filter(revoked_condition()).count()
-    total_certs = certs.count()
-    
-    # Requests still waiting for their certificate, read through the same
-    # definition as the list that shows them (utils/cert_status): a hand
-    # written copy of the rule drifted from it
-    pending_csrs = 0
-    try:
-        pending_csrs = pending_requests().count()
-    except Exception:
-        logger.debug("Pending CSRs query failed")
-    
+    # Rows holding a certificate. A row holding only a signing request is a
+    # pending request, read through the same definition as the list that
+    # shows it (utils/cert_status). The certificate figures are a partition,
+    # like the certificates page: valid excludes the expiring ones, so the
+    # status pie slices add up to the total (the Prometheus metrics answer
+    # the other way round). One statement for all of them.
+    now = utc_now()
+    cert = holds_certificate()
+    counts = count_rows({
+        'total': cert,
+        'expired': and_(cert, expired_condition(now)),
+        'expiring': and_(cert, expiring_condition(now)),
+        'revoked': and_(cert, revoked_condition()),
+        'valid': and_(cert, valid_condition(now)),
+        'pending': and_(holds_request(), awaits_certificate()),
+    })
+
     # Count ACME renewals (last 30 days)
     acme_renewals = 0
     try:
@@ -206,41 +199,31 @@ def get_dashboard_stats():
             {'date': thirty_days_ago}
         ).scalar() or 0
     except Exception:
-        logger.debug("Pending CSRs query failed")
-    
-    # A partition, like the certificates page: this figure feeds the status
-    # pie chart next to expiring, expired and revoked, and each slice links
-    # to the matching filter, so the four have to add up to the total and
-    # never overlap. The Prometheus metrics answer the other way round, see
-    # utils/cert_status.
-    valid = certs.filter(valid_condition(now)).count()
+        logger.debug("ACME renewals query failed")
 
     # SSH statistics
     ssh_cas = 0
-    ssh_certs = 0
-    ssh_user_certs = 0
-    ssh_host_certs = 0
+    ssh = {'certs': 0, 'user': 0, 'host': 0}
     try:
         ssh_cas = SSHCertificateAuthority.query.count()
-        ssh_certs = SSHCertificate.query.count()
-        ssh_user_certs = SSHCertificate.query.filter_by(cert_type='user').count()
-        ssh_host_certs = SSHCertificate.query.filter_by(cert_type='host').count()
+        ssh = count_rows({'certs': true(), 'user': SSHCertificate.cert_type == 'user',
+                          'host': SSHCertificate.cert_type == 'host'}, SSHCertificate)
     except Exception:
         logger.debug("SSH stats query failed - tables may not exist")
 
     return success_response(data={
         'total_cas': total_cas,
-        'total_certificates': total_certs,
-        'valid': valid,
-        'expiring_soon': expiring_soon,
-        'expired': expired,
-        'revoked': revoked,
-        'pending_csrs': pending_csrs,
+        'total_certificates': counts['total'],
+        'valid': counts['valid'],
+        'expiring_soon': counts['expiring'],
+        'expired': counts['expired'],
+        'revoked': counts['revoked'],
+        'pending_csrs': counts['pending'],
         'acme_renewals': acme_renewals,
         'ssh_cas': ssh_cas,
-        'ssh_certificates': ssh_certs,
-        'ssh_user_certs': ssh_user_certs,
-        'ssh_host_certs': ssh_host_certs
+        'ssh_certificates': ssh['certs'],
+        'ssh_user_certs': ssh['user'],
+        'ssh_host_certs': ssh['host'],
     })
 
 

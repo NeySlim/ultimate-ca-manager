@@ -865,24 +865,45 @@ def _compliance_rules(dialect):
             'incomplete_chain': orphan_condition(), 'no_private_key': no_key_condition()}
 
 
-def _scored(session, now):
-    """One row over the live certificates: count, score sum, per-grade counts, rule counters, compliant."""
+def score_groups(session, now, *where):
+    """The live certificates grouped by every attribute their score and rule counters depend on
+    (key, signature hash, and the validity, SAN, lifetime and rule outcomes at *now*), each group
+    scored once: ``[(score, count, {rule: 0 or 1})]``. The score is not stored, it moves with now."""
     from services import compliance_sql
     dialect = session.get_bind().dialect.name
     rules = _compliance_rules(dialect)
     flag = lambda cond: case((cond, 1), else_=0)  # noqa: E731
-    per_row = select(compliance_sql.score_expression(dialect, now).label('score'),
-                     *[flag(c).label(name) for name, c in rules.items()],
-                     # A rule whose test is NULL is no deviation, as its counter does not count it
-                     case((or_(*rules.values()), 0), else_=1).label('compliant')
-                     ).select_from(Certificate).where(*live_conditions(now)).subquery()
-    total = lambda col: func.coalesce(func.sum(col), 0)  # noqa: E731
-    grades, grade_sums = compliance_sql.grade_counts(per_row.c.score)
-    row = session.execute(select(func.count(), total(per_row.c.score), total(per_row.c.compliant),
-                                 *[total(per_row.c[name]) for name in rules], *grade_sums)).one()
-    count, score_sum, compliant = int(row[0]), int(row[1]), int(row[2])
-    counters = dict(zip(rules, (int(n) for n in row[3:3 + len(rules)]), strict=True))
-    distribution = dict(zip(grades, (int(n) for n in row[3 + len(rules):]), strict=True))
+    per_row = select(Certificate.key_algo.label('key_algo'), Certificate.key_bits.label('key_bits'),
+                     Certificate.sig_hash.label('sig_hash'),
+                     compliance_sql.validity_points(now).label('validity'),
+                     compliance_sql.san_points().label('san'),
+                     compliance_sql.lifetime_points(dialect).label('lifetime'),
+                     *[flag(c).label(name) for name, c in rules.items()]
+                     ).select_from(Certificate).where(*live_conditions(now), *where).subquery()
+    keys = list(per_row.c)
+    grouped = select(*keys, func.count().label('n')).group_by(*keys).subquery()
+    g = grouped.c
+    score = (compliance_sql.key_points(g.key_algo, g.key_bits) + compliance_sql.signature_points(g.sig_hash)
+             + g.validity + g.san + g.lifetime)
+    rows = session.execute(select(score, g.n, *[g[name] for name in rules])).all()
+    return [(int(r[0]), int(r[1]), dict(zip(rules, (int(v) for v in r[2:]), strict=True))) for r in rows]
+
+
+def _scored(session, now):
+    """Over the live certificates: count, average score, per-grade counts, rule counters, compliant."""
+    from services.compliance_sql import GRADE_THRESHOLDS, grade_of
+    count = score_sum = compliant = 0
+    counters = dict.fromkeys(_compliance_rules(session.get_bind().dialect.name), 0)
+    distribution = dict.fromkeys((grade for _, grade in GRADE_THRESHOLDS), 0)
+    for score, n, flags in score_groups(session, now):
+        count += n
+        score_sum += score * n
+        distribution[grade_of(score)] += n
+        for name, hit in flags.items():
+            counters[name] += hit * n
+        # A rule whose test is NULL is no deviation, as its counter does not count it
+        if not any(flags.values()):
+            compliant += n
     # Python's round, as the score was averaged before it moved to SQL
     average = round(score_sum / count) if count else 0
     return count, average, distribution, counters, compliant

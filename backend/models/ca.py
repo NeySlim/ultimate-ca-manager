@@ -39,6 +39,26 @@ def clear_request_caches():
         pass
 
 
+class _DatabaseCALookup:
+    """Where _issuing_ca_uncached finds its candidates: the database, one query per question."""
+
+    def by_refid(self, refid):
+        return CA.query.filter_by(refid=refid).first()
+
+    def by_ski(self, ski):
+        from utils.cert_issuer import cas_by_ski
+        return cas_by_ski(ski)
+
+    def by_subject(self, subject):
+        from utils.cert_issuer import self_signed_first
+        return self_signed_first(CA.query.filter(CA.subject == subject).order_by(CA.id).all())
+
+
+def _revocation_by_query(caref, serial):
+    from models.revoked_serial import RevokedSerial
+    return RevokedSerial.query.filter(RevokedSerial.caref == caref, RevokedSerial.serial_number == serial).first()
+
+
 class CA(db.Model):
     """Certificate Authority model"""
     __tablename__ = "certificate_authorities"
@@ -252,7 +272,7 @@ class CA(db.Model):
             cache[key] = value
         return value
 
-    def _issuing_ca_uncached(self):
+    def _issuing_ca_uncached(self, lookup=None):
         """The CA held in UCM whose key signed this certificate, or None.
 
         Candidates come from caref, then from the AKI (a CA whose SKI
@@ -268,8 +288,7 @@ class CA(db.Model):
         import base64
         from cryptography import x509
         from utils.cert_issuer import (
-            UNVERIFIABLE, VERIFIED, authority_key_identifier_hex, cas_by_ski, is_self_signed,
-            self_signed_first, signature_verdict,
+            UNVERIFIABLE, VERIFIED, authority_key_identifier_hex, is_self_signed, signature_verdict,
         )
         try:
             cert = x509.load_pem_x509_certificate(base64.b64decode(self.crt))
@@ -278,6 +297,7 @@ class CA(db.Model):
         if is_self_signed(cert):
             return None
 
+        lookup = lookup or _DatabaseCALookup()
         candidates, seen = [], set()
 
         def _add(rows):
@@ -287,13 +307,13 @@ class CA(db.Model):
                     candidates.append(row)
 
         if self.caref:
-            _add([CA.query.filter_by(refid=self.caref).first()])
+            _add([lookup.by_refid(self.caref)])
         aki = authority_key_identifier_hex(cert)
         if aki:
-            _add(cas_by_ski(aki))
+            _add(lookup.by_ski(aki))
         if self.issuer:
             # The root before a cross or link certificate of its key, on any engine
-            _add(self_signed_first(CA.query.filter(CA.subject == self.issuer).order_by(CA.id).all()))
+            _add(lookup.by_subject(self.issuer))
 
         for candidate in candidates:
             try:
@@ -345,10 +365,13 @@ class CA(db.Model):
         responder trust."""
         if not self.crt:
             return None
-        parent = self.issuing_ca()
-        if parent is None:
+        key = self.revocation_key(self.issuing_ca())
+        return None if key is None else _revocation_by_query(*key)
+
+    def revocation_key(self, parent):
+        """``(parent refid, canonical serial)`` the parent's revocation record is filed under, or None."""
+        if not self.crt or parent is None:
             return None
-        from models.revoked_serial import RevokedSerial
         from utils.serial_format import canonical_serial, serial_to_int
         serial = serial_to_int(self.serial_number) if self.serial_number else None
         if serial is None:
@@ -358,10 +381,7 @@ class CA(db.Model):
                 serial = x509.load_pem_x509_certificate(base64.b64decode(self.crt)).serial_number
             except Exception:
                 return None
-        return RevokedSerial.query.filter(
-            RevokedSerial.caref == parent.refid,
-            RevokedSerial.serial_number == canonical_serial(serial),
-        ).first()
+        return parent.refid, canonical_serial(serial)
 
     @property
     def is_revoked(self) -> bool:

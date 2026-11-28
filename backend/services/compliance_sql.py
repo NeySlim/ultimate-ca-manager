@@ -28,20 +28,20 @@ def _ca_type():
     return func.lower(func.coalesce(Certificate.cert_type, '')).in_(CA_CERT_TYPES)
 
 
-def key_points():
-    """0-30: RSA by its modulus, a registered key by its spelling, another EC curve 15, the rest 10."""
-    bits = func.coalesce(Certificate.key_bits, 0)
+def key_points(key_algo=Certificate.key_algo, key_bits=Certificate.key_bits):
+    """0-30: RSA by its modulus, a registered key by its spelling, another EC curve 15, the rest 10.
+    The columns may be a grouped subquery's, so each distinct key is scored once."""
+    bits = func.coalesce(key_bits, 0)
     rsa = case((bits >= 4096, 30), (bits >= 3072, 25), (bits >= 2048, 20), (bits >= 1024, 5), else_=0)
-    named = [(Certificate.key_algo.ilike(spelling), points) for spelling, points in key_algo_sort_points()
+    named = [(key_algo.ilike(spelling), points) for spelling, points in key_algo_sort_points()
              if not spelling.upper().startswith('RSA')]
-    return case((Certificate.key_algo.ilike('RSA%'), rsa), *named,
-                (Certificate.key_algo.ilike('EC %'), 15), else_=10)
+    return case((key_algo.ilike('RSA%'), rsa), *named, (key_algo.ilike('EC %'), 15), else_=10)
 
 
-def signature_points():
+def signature_points(sig_hash=Certificate.sig_hash):
     """0-25 from the signature hash; no hash is EdDSA or a post-quantum scheme, which choose their own."""
-    digest = func.lower(Certificate.sig_hash)
-    return case((Certificate.sig_hash.is_(None), 25), (digest.like('sha512%'), 25), (digest == 'sha384', 25),
+    digest = func.lower(sig_hash)
+    return case((sig_hash.is_(None), 25), (digest.like('sha512%'), 25), (digest == 'sha384', 25),
                 (digest == 'sha256', 22), (digest.in_(('sha1', 'md5')), 0), else_=10)
 
 
@@ -81,13 +81,3 @@ def grade_of(score):
             return grade
     return GRADE_THRESHOLDS[-1][1]
 
-
-def grade_counts(score_column):
-    """One SUM per grade, best first, over a column holding the score."""
-    bounds = [threshold for threshold, _ in GRADE_THRESHOLDS]
-    sums = []
-    for i, low in enumerate(bounds):
-        high = bounds[i - 1] if i else None
-        cond = score_column >= low if high is None else and_(score_column >= low, score_column < high)
-        sums.append(func.coalesce(func.sum(case((cond, 1), else_=0)), 0))
-    return [grade for _, grade in GRADE_THRESHOLDS], sums
