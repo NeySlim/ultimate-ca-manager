@@ -31,9 +31,11 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 }
 
-// Mock IntersectionObserver
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}))
+// IntersectionObserver: every element observed is in view, as on a window tall enough for the
+// whole page (the Settings sections load when shown); a test narrows the view with its own
+global.IntersectionObserver = class IntersectionObserver {
+  constructor(callback) { this.callback = callback }
+  observe(target) { this.callback([{ target, isIntersecting: true, intersectionRatio: 1 }], this) }
+  unobserve() {}
+  disconnect() {}
+}

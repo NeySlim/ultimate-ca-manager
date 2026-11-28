@@ -6,6 +6,7 @@ import { casService } from '../../services'
 import WindowsSettingsPanel from './WindowsSettingsPanel'
 import WindowsProfileList from './WindowsProfileList'
 import WindowsProfileEditor from './WindowsProfileEditor'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 /** Windows autoenrollment: the shared switches, then the enrollment profiles, one per realm. */
 export default function XcepWstepSection({ hasPermission }) {
@@ -14,13 +15,14 @@ export default function XcepWstepSection({ hasPermission }) {
   const [editing, setEditing] = useState(null) // a profile row, or {} for a new one
   const [reloadKey, setReloadKey] = useState(0)
 
+  const track = useSectionLoad()
   useEffect(() => {
     let cancelled = false
-    casService.getAll({ reuse: true })
+    track(casService.getAll({ reuse: true })
       .then(response => { if (!cancelled) setCas(response.data || []) })
-      .catch(() => {})
+      .catch(() => {}))
     return () => { cancelled = true }
-  }, [])
+  }, [track])
 
   const canWrite = hasPermission('write:xcep')
   const canUploadKeytab = canWrite && hasPermission('write:kerberos')

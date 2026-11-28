@@ -69,3 +69,14 @@ export async function open(page: Page, path: string) {
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
+
+/** Settings: each section loads when it comes into view; scrolls the page through until all of them have. */
+export async function showEverySection(page: Page) {
+  const view = page.locator('#view-scroll')
+  await expect.poll(() => view.evaluate((el) => {
+    const end = el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+    el.scrollTop = end ? 0 : el.scrollTop + el.clientHeight
+    return el.querySelectorAll('.settings-section > .settings-body > .sk-panel').length
+  }), { timeout: 30_000, intervals: [150] }).toBe(0)
+  await view.evaluate((el) => { el.scrollTop = 0 })
+}

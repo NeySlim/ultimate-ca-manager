@@ -10,6 +10,7 @@ import { useNotification } from '../../contexts'
 import { useServiceReconnect } from '../../hooks'
 import { usePermission } from '../../hooks'
 import { fact } from '../../components/atelier/facts'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 export default function ServiceStatusWidget() {
   const { t, i18n } = useTranslation()
@@ -31,11 +32,12 @@ export default function ServiceStatusWidget() {
     }
   }
 
+  const track = useSectionLoad()
   useEffect(() => {
-    fetchStatus(true)
+    track(fetchStatus(true))
     const interval = setInterval(() => fetchStatus(), 30000)
     return () => clearInterval(interval)
-  }, [])
+  }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleRestart = async () => {
     const confirmed = await showConfirm(t('settings.restartConfirmMessage'), {

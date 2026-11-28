@@ -8,6 +8,7 @@ import { useNotification } from '../../contexts'
 import { groupEntriesByRealm } from '../../lib/windowsProfile'
 import CopyableUrl from './CopyableUrl'
 import { useSavePart, keptPartDraft } from '../../hooks/useSaveParts'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 function KeytabStatus({ settings, t }) {
   if (!settings.keytab_set) return null
@@ -49,7 +50,8 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded }) {
     }
   }, [onLoaded, showError, t])
 
-  useEffect(() => { load() }, [load])
+  const track = useSectionLoad()
+  useEffect(() => { track(load()) }, [track, load])
 
   const hasWstep = Boolean(settings && 'wstep_enabled' in settings)
   const hasKerberos = Boolean(settings && 'kerberos_enabled' in settings)

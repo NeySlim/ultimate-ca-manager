@@ -9,6 +9,7 @@ import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { apiClient } from '../../services'
 import { useNotification } from '../../contexts'
 import { useSavePart, keptPartDraft } from '../../hooks/useSaveParts'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
   value: h,
@@ -28,9 +29,10 @@ export default function AutoUpdateSettings() {
   // Values as loaded or last stored: the page's save bar counts the changes against them
   const [saved, setSaved] = useState(null)
 
+  const track = useSectionLoad()
   useEffect(() => {
     let cancelled = false
-    apiClient.get('/system/updates/settings')
+    track(apiClient.get('/system/updates/settings')
       .then((response) => {
         if (cancelled) return
         const data = response?.data || response || {}
@@ -48,9 +50,9 @@ export default function AutoUpdateSettings() {
         setSaved(loaded)
       })
       .catch(() => {})
-      .finally(() => !cancelled && setLoading(false))
+      .finally(() => !cancelled && setLoading(false)))
     return () => { cancelled = true }
-  }, [])
+  }, [track])
 
   // Stored by the page's save bar, through the same route as before
   const handleSave = async ({ quiet = false } = {}) => {

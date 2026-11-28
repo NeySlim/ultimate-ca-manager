@@ -4,7 +4,7 @@
  * Parts kept inside a section (its own state) register through the context.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { keepDraft, readDraft } from '../lib/draftMemory'
+import { keepDraft, readDraft, draftKeys } from '../lib/draftMemory'
 
 export const SavePartsContext = createContext(null)
 
@@ -38,11 +38,17 @@ export function useSavePart(key, part) {
   useEffect(() => () => api?.remove(key), [api, key])
 }
 
-const partDraftKey = (key) => `part:${key}`
+const PART_DRAFT = 'part:'
+const partDraftKey = (key) => `${PART_DRAFT}${key}`
 
 /** The draft a section part left pending, read once when the section loads. */
 export function keptPartDraft(key) {
   return readDraft(partDraftKey(key))
+}
+
+/** The sections whose parts left a draft pending: a part's key starts with its section (`updates:auto`). */
+export function keptPartSections() {
+  return draftKeys(PART_DRAFT).map((key) => key.slice(PART_DRAFT.length).split(':')[0])
 }
 
 /** Count of the changes in a draft against what was loaded, key by key. */

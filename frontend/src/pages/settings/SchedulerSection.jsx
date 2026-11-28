@@ -9,6 +9,7 @@ import { systemService } from '../../services'
 import { useRefocusAfter } from '../../hooks/useRefocus'
 import { compactRun } from '../../lib/relativeTime'
 import { formatDate } from '../../lib/utils'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const POLL_MS = 15000
 // The tasks by name, the sort kept in the address under this list's own scope (the settings stack their sections)
@@ -105,11 +106,12 @@ export default function SchedulerSection({ hasPermission }) {
     }
   }, [showError, t])
 
+  const track = useSectionLoad()
   useEffect(() => {
-    load()
+    track(load())
     pollRef.current = setInterval(() => load(true), POLL_MS)
     return () => clearInterval(pollRef.current)
-  }, [load])
+  }, [track, load])
 
   const handleRun = async (name, label) => {
     setRunning((r) => ({ ...r, [name]: true }))

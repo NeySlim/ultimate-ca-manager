@@ -13,6 +13,7 @@ import { apiClient } from '../services'
 import { useNotification } from '../contexts'
 import { useServiceReconnect, UPDATE_MAX_WAIT_MS } from '../hooks'
 import { UpdateCampaignStatus } from './UpdateCampaignStatus'
+import { useSectionLoad } from '../hooks/useSectionLoad'
 
 // A rolling update moves one node every minute at most: the screen follows it at this pace
 const CAMPAIGN_POLL_MS = 10000
@@ -157,10 +158,11 @@ export function UpdateChecker() {
   }, [campaignRunning])
 
   const firstRender = React.useRef(true)
+  const track = useSectionLoad()
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
-      checkForUpdates()
+      track(checkForUpdates())
     } else {
       setUpdateInfo(null)
       checkForUpdates(false, true)

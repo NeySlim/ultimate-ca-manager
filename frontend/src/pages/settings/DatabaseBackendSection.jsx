@@ -12,6 +12,7 @@ import { formatBytes } from '../../lib/fileSize'
 import { databaseService } from '../../services'
 import { useNotification } from '../../contexts'
 import { fact } from '../../components/atelier/facts'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 export default function DatabaseBackendSection() {
   const { t, i18n } = useTranslation()
@@ -41,7 +42,8 @@ export default function DatabaseBackendSection() {
     }
   }
 
-  useEffect(() => { loadStatus() }, [])
+  const track = useSectionLoad()
+  useEffect(() => { track(loadStatus()) }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleTest = async () => {
     if (!targetUrl.trim()) {

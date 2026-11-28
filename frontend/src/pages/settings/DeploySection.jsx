@@ -14,6 +14,7 @@ import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks/useClipboard'
 import { extractData, formatDate } from '../../lib/utils'
 import { useFipsMode } from '../../lib/policyAlgorithms'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const EMPTY_FORM = {
   kind: 'ssh', name: '', host: '', port: 22, username: '', private_key: '', enabled: true,
@@ -73,7 +74,8 @@ export default function DeploySection() {
       setLoading(false)
     }
   }
-  useEffect(() => { load() }, [])
+  const track = useSectionLoad()
+  useEffect(() => { track(load()) }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openCreate = () => {
     setEditing(null)

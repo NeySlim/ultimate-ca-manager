@@ -9,6 +9,7 @@ import { downloadBlob } from '../../lib/utils'
 import FipsPreflightPanel from './FipsPreflightPanel'
 import CompliancePreflightPanel from './CompliancePreflightPanel'
 import { KOFI_URL } from '../../lib/support'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const REPO = 'https://github.com/NeySlim/ultimate-ca-manager'
 
@@ -33,6 +34,7 @@ export default function AboutSection() {
     }
   }
 
+  const track = useSectionLoad()
   useEffect(() => {
     const fetchInfo = async () => {
       try {
@@ -42,8 +44,8 @@ export default function AboutSection() {
         setInfo(null)
       }
     }
-    fetchInfo()
-  }, [])
+    track(fetchInfo())
+  }, [track])
 
   const links = [
     { href: REPO, title: 'GitHub', meta: t('settings.about.sourceCode') },

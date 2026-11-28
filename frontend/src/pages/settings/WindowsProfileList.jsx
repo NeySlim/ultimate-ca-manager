@@ -4,6 +4,7 @@ import { Btn, ListView, Toolbar, SearchField, FilterSelect, EmptyBlock, NoMatch,
 import { windowsProfilesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { PROFILE_STATES } from '../../lib/windowsProfile'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const DEBOUNCE_MS = 300
 const STATE_TONE = { complete: 'good', keytab_missing: 'warn', connector_failing: 'bad', disabled: 'muted' }
@@ -42,6 +43,7 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
     timer.current = setTimeout(() => { setQuery(value.trim()); setPage(1) }, DEBOUNCE_MS)
   }
   useEffect(() => () => clearTimeout(timer.current), [])
+  const track = useSectionLoad()
 
   useEffect(() => {
     let cancelled = false
@@ -50,16 +52,16 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
     if (ca) params.ca = ca
     if (state) params.state = state
     setLoading(true)
-    windowsProfilesService.list(params)
+    track(windowsProfilesService.list(params)
       .then((response) => {
         if (cancelled) return
         setRows(response.data || [])
         setTotal(response.meta?.total ?? (response.data || []).length)
       })
       .catch((error) => { if (!cancelled) showError(error.message || t('messages.errors.loadFailed.generic')) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .finally(() => { if (!cancelled) setLoading(false) }))
     return () => { cancelled = true }
-  }, [page, perPage, query, ca, state, version, reloadKey, showError, t, sort])
+  }, [track, page, perPage, query, ca, state, version, reloadKey, showError, t, sort])
 
   const reload = () => setVersion(v => v + 1)
 

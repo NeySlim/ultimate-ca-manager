@@ -1,4 +1,4 @@
-import { test, expect, open, createCA, issueCert } from './support/fixtures'
+import { test, expect, open, showEverySection, createCA, issueCert } from './support/fixtures'
 
 // The measures of the page: past a 1920 px window the page and the bars' contents hold
 // 1852 px, centred, the bars' grounds edge to edge; the form cards and their texts have their own (below).
@@ -231,6 +231,7 @@ for (const width of [1280, 1440, 1551, 1552, 1553, 1600, 1920, 2560, 3440]) {
   test(`at ${width}px the settings' cards hold 960 px or, from 1280 px of column, the column with two groups abreast`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 1000 })
     await open(page, '/settings')
+    await showEverySection(page)
     const { toc, cards, wide, col } = await expectCards(page, width, '/settings')
     expect(cards.length).toBeGreaterThan(10)
     // the limits themselves are on the page: a notice and a help long enough to be cut, a long field at its cap
@@ -292,6 +293,7 @@ for (const width of [820, 1024]) {
   test(`at ${width}px the settings keep one group per line in cards of 960 px at most`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 1000 })
     await open(page, '/settings')
+    await showEverySection(page)
     const m = width <= 1000 ? 18 : 24
     await expect(page.locator('#set-sec-general')).toBeVisible()
     const cards = await cardsOf(page)
