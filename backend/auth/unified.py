@@ -62,6 +62,18 @@ def _identity_key(request_obj):
             tuple(repr(session.get(name)) for name in _SESSION_MARKS))
 
 
+def _open_window():
+    """The restore window or maintenance this request sees now (no query), else None."""
+    from services import cluster_maintenance
+    from utils.sqlite_wait import window
+    view = cluster_maintenance.current(refresh=False)
+    row = (view.row or {}) if view is not None and view.active() else {}
+    state = window()
+    if state is None and not row:
+        return None
+    return state, row.get('token'), row.get('phase')
+
+
 def forget_identity():
     """The next identity check of this request goes to the database again."""
     if has_request_context():
@@ -92,13 +104,16 @@ class AuthManager:
         memo = has_request_context()
         key = _identity_key(request_obj) if memo else None
         held = g.get(_IDENTITY) if memo and not fresh else None
-        if held is not None and held[0] == key:
+        opened = _open_window() if memo else None
+        # A memo may predate the maintenance gate (mTLS middleware): served only when no
+        # window is open now and none was open when it was taken (I4)
+        if held is not None and held[0] == key and opened is None and held[2] is None:
             return dict(held[1], permissions=list(held[1]['permissions'] or []))
         result = self._authenticate(request_obj)
         if memo:
             # Only a success is kept: a failure takes the full path again (session cleared, certificate)
             if result:
-                setattr(g, _IDENTITY, (_identity_key(request_obj), dict(result)))
+                setattr(g, _IDENTITY, (_identity_key(request_obj), dict(result), opened))
             else:
                 forget_identity()
         return result
