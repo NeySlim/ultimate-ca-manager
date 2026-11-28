@@ -1,12 +1,13 @@
 """The compliance score in SQL equals calculate_compliance_score row by row, and the two
 compliance routes report the same population (the active certificates) with the same counts."""
 import uuid
+from collections import Counter
 from datetime import timedelta
 
 import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
-from sqlalchemy import select
+from sqlalchemy import case, insert, select
 
 from models import Certificate, db
 from services import compliance_sql
@@ -94,7 +95,64 @@ def test_the_sql_score_is_the_python_score(app, pems, rows):
         assert _sql_scores(list(expected)) == expected
         # every grade is reached, so a wrong threshold or part shows
         assert {compliance_sql.grade_of(s) for s in expected.values()} == set(GRADES)
+        # Grouped then scored, the live ones keep their Python scores
+        now = utc_now()
+        live = [r.id for r in made if not r.revoked and (r.valid_to is None or r.valid_to > now)]
+        assert _grouped(now, live) == Counter(expected[i] for i in live)
         db.session.rollback()
+
+
+def _grouped(now, ids, with_flags=False):
+    """The scores (and rule outcomes) score_groups gives the rows *ids*, one entry per certificate."""
+    from services.dashboard_aggregates import score_groups
+    out = Counter()
+    for score, n, flags in score_groups(db.session, now, Certificate.id.in_(ids)):
+        out[(score, tuple(sorted(flags.items()))) if with_flags else score] += n
+    return out
+
+
+def test_groups_split_on_every_attribute_of_the_score(app):
+    """Pairs differing in one grouped attribute only: a group that merged them would give
+    both one score or one rule outcome. Scored row by row, the same rows are the reference."""
+    from services.dashboard_aggregates import _compliance_rules
+    now = utc_now()
+    base = {'descr': 'compliance-groups-test', 'crt': 'not parsed', 'key_algo': 'RSA', 'key_bits': 4096,
+            'sig_hash': 'sha256', 'cert_type': 'usr_cert', 'prv': 'key', 'san_dns': None, 'caref': None,
+            'revoked': False, 'archived': False,
+            'valid_from': now - timedelta(days=10), 'valid_to': now + timedelta(days=80)}
+    variants = [
+        {},
+        {'key_algo': 'EC P-256'},                                 # key_algo alone (bits kept)
+        {'key_bits': 3072},                                       # key_bits alone, still not weak RSA
+        {'sig_hash': 'sha384'},                                   # signature hash alone
+        {'valid_from': now - timedelta(days=70), 'valid_to': now + timedelta(days=20)},  # validity
+        {'san_dns': '["a.example"]'},                             # SAN
+        {'valid_from': now - timedelta(days=420)},                # lifetime, not a server
+        {'cert_type': 'server_cert', 'valid_from': now - timedelta(days=420)},  # long server rule
+        {'caref': 'no-such-ca'},                                  # incomplete chain rule
+        {'prv': None},                                            # no private key rule
+    ]
+    with app.app_context():
+        if db.session.get_bind().dialect.name == 'postgresql':
+            # A dangling caref is refused by certificates_caref_fkey on PostgreSQL
+            variants = [v for v in variants if 'caref' not in v]
+        rows = [{**base, **v, 'refid': str(uuid.uuid4())} for v in variants]
+        db.session.execute(insert(Certificate.__table__), rows)
+        ids = [i for (i,) in db.session.execute(
+            select(Certificate.id).where(Certificate.descr == base['descr'])).all()]
+        try:
+            dialect = db.session.get_bind().dialect.name
+            rules = _compliance_rules(dialect)
+            flag = lambda c: case((c, 1), else_=0)  # noqa: E731
+            reference = Counter()
+            for r in db.session.execute(select(compliance_sql.score_expression(dialect, now),
+                                               *[flag(c) for c in rules.values()])
+                                        .where(Certificate.id.in_(ids))).all():
+                reference[(int(r[0]), tuple(sorted(zip(rules, (int(v) for v in r[1:])))))] += 1
+            assert len(reference) == len(variants)
+            assert _grouped(now, ids, with_flags=True) == reference
+        finally:
+            db.session.rollback()
 
 
 def _get(client, url):
