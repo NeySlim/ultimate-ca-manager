@@ -111,14 +111,7 @@ export function AuthoritiesCard() {
       issuance: () => shared('issuance', () => overviewService.getIssuance(ISSUANCE_DAYS)),
     }, (g) => Boolean(g.cas) || g.providers?.data?.length > 0)
     return { data: { cas: got.cas?.data, crls: got.crls?.data, providers: got.providers?.data, issuance: got.issuance?.data, missing } }
-  }, ['ca', 'certificate'], null, () => {
-    const cas = casService.peekAll()
-    const crls = crlService.peekAll()
-    const providers = hasPermission('read:hsm') ? hsmService.peekProviders() : { data: [] }
-    const issuance = overviewService.peekIssuance(ISSUANCE_DAYS)
-    if (!cas || !crls || !providers || !issuance) return undefined
-    return { data: { cas: cas.data, crls: crls.data, providers: providers.data, issuance: issuance.data, missing: [] } }
-  })
+  }, ['ca', 'certificate'])
   const [busy, setBusy] = useState(null)
   const data = state.data || {}
   const { tiles, authorities, modules } = chooseTiles(data)

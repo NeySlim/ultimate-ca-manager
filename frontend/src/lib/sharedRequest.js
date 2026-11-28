@@ -35,7 +35,7 @@ export function dropSharedRequests() {
 
 // Older than this, an answer is not shown at all
 export const READ_MAX_AGE_MS = 5 * 60 * 1000
-// The dashboard (about 12 routes), the reference data (6) and the first page of four lists under a few
+// The dashboard (about 12 routes), the reference data and the first page of two lists under a few
 // filters fit; a list page is 80 KB at most (100 certificates), so the cache stays under 4 MB
 export const READ_MAX_ENTRIES = 50
 
@@ -43,7 +43,8 @@ export const READ_MAX_ENTRIES = 50
 const ANY = '*'
 
 // The routes whose answer is kept, by path without query, with the `ucm:data-changed` resources they
-// show. Lists and reference data only: no secret, token, export or download is ever on this list.
+// show. Lists and reference data only: no secret, token, export or download is ever on this list, and
+// no route whose changes by another author no socket event announces (CSR, ACME, templates, HSM).
 const READ_ROUTES = {
   '/dashboard/stats': [ANY],
   '/dashboard/queue': [ANY],
@@ -55,17 +56,9 @@ const READ_ROUTES = {
   '/dashboard/activity': [ANY],
   '/cas': ['ca', 'certificate', 'crl'],
   '/crl': ['ca', 'crl'],
-  '/hsm/providers': ['hsm'],
-  '/templates': ['template'],
-  '/system/compliance-profiles': ['compliance'],
   '/certificates/stats': ['certificate', 'ca'],
   '/acme/stats': ['acme', 'certificate'],
   '/certificates': ['certificate', 'ca'],
-  '/csrs': ['csr', 'certificate'],
-  '/csrs/history': ['csr', 'certificate'],
-  '/acme/accounts': ['acme'],
-  '/acme/orders': ['acme'],
-  '/acme/history': ['acme', 'certificate'],
 }
 const KNOWN_RESOURCES = new Set(Object.values(READ_ROUTES).flat().filter((r) => r !== ANY))
 

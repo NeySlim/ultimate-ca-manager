@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNotification } from '../contexts'
-import { remembered } from '../lib/sharedRequest'
 
 /**
  * useCRUDPage - shared state and handlers for CRUD management pages.
@@ -10,8 +9,7 @@ import { remembered } from '../lib/sharedRequest'
  * @param {string}   [options.loadErrorMsg] - fallback i18n message key or string shown on load failure
  * @returns {Object} CRUD state + handlers
  */
-// `peekFn`: the rows the tab last read, shown while `loadFn` reads them again
-export function useCRUDPage({ loadFn, peekFn = null, loadErrorMsg = 'Failed to load data' }) {
+export function useCRUDPage({ loadFn, loadErrorMsg = 'Failed to load data' }) {
   const { showError } = useNotification()
 
   const [items, setItems] = useState([])
@@ -23,20 +21,16 @@ export function useCRUDPage({ loadFn, peekFn = null, loadErrorMsg = 'Failed to l
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const loadData = useCallback(async () => {
-    const memory = remembered(peekFn)
-    const kept = Array.isArray(memory)
     try {
-      if (kept) { setItems(memory); setLoading(false) } else setLoading(true)
+      setLoading(true)
       const result = await loadFn()
       setItems(Array.isArray(result) ? result : [])
     } catch (err) {
-      // Rows shown from memory are not the server's: they go with the failed read
-      if (kept) setItems([])
       showError(err.message || loadErrorMsg)
     } finally {
       setLoading(false)
     }
-  }, [loadFn, peekFn, showError, loadErrorMsg])
+  }, [loadFn, showError, loadErrorMsg])
 
   useEffect(() => { loadData() }, [loadData])
 
