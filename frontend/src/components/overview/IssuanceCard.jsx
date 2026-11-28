@@ -55,7 +55,7 @@ export function IssuanceCard() {
   // The strip and the hierarchy read the same 30 days: one request for the three
   const fetcher = () => (days === ISSUANCE_DAYS && page?.share
     ? page.share('issuance', () => overviewService.getIssuance(ISSUANCE_DAYS)) : overviewService.getIssuance(days))
-  const state = useCardData(fetcher, ['certificate', 'ca'])
+  const state = useCardData(fetcher, ['certificate', 'ca'], null, () => overviewService.peekIssuance(days))
   const first = useRef(true)
   const { refresh } = state
   // The figures stay on screen while the other period loads

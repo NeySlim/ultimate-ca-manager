@@ -34,7 +34,7 @@ export function ComplianceCard() {
   const { t } = useTranslation()
   const lang = useLang()
   const tip = useChartTip()
-  const state = useCardData(() => overviewService.getCompliance(), ['certificate', 'ca'])
+  const state = useCardData(() => overviewService.getCompliance(), ['certificate', 'ca'], null, () => overviewService.peekCompliance())
   const summary = state.data || {}
   const counters = summary.counters || {}
   const total = populationOf(summary)

@@ -8,6 +8,7 @@ import { Bar, Card, Icon, LoadCause, LoadError, skWidth } from '../atelier'
 import { ConnectionState, useWebSocket } from '../../hooks/useWebSocket'
 import { usePermission } from '../../hooks/usePermission'
 import { REFRESH_EVENT } from '../../lib/overviewRefresh'
+import { remembered } from '../../lib/sharedRequest'
 import { ChartTable, EmptyLine } from './viz'
 
 /**
@@ -34,9 +35,13 @@ const OFFLINE_POLL_MS = 60000
  * {status: 'loading'|'ready'|'error'|'forbidden', data, error, reload}. After the first load the
  * card reloads in the background (the figures stay on screen) when one of `watch` (resources of
  * the `ucm:data-changed` bus) changes, when the live link comes back, and when the tab returns.
+ * `peek` gives what the tab last read for the card, shown at once while the opening read still runs.
  */
-export function useCardData(fetcher, watch = [], shareKey = null) {
-  const [state, setState] = useState({ status: 'loading', data: null })
+export function useCardData(fetcher, watch = [], shareKey = null, peek = null) {
+  const [state, setState] = useState(() => {
+    const hit = remembered(peek)
+    return hit ? { status: 'ready', data: hit.data ?? null, meta: hit.meta ?? null, cached: true } : { status: 'loading', data: null }
+  })
   const seq = useRef(0)
   const page = useContext(OverviewContext)
   // The latest render's fetcher and page: a card whose request depends on its state reloads with it
@@ -48,16 +53,18 @@ export function useCardData(fetcher, watch = [], shareKey = null) {
     const mount = !mounted.current
     mounted.current = true
     const mine = ++seq.current
-    if (!quiet) setState((s) => ({ status: 'loading', data: s.data }))
+    // Figures shown from memory stay while they are read again
+    if (!quiet) setState((s) => (s.cached ? s : { status: 'loading', data: s.data }))
     try {
       const run = () => latest.current.fetcher({ mount })
       const res = await (latest.current.share ? latest.current.share(run) : run())
       if (mine === seq.current) setState({ status: 'ready', data: res?.data ?? null, meta: res?.meta ?? null })
     } catch (error) {
-      // A background reload that fails leaves the figures shown; with none yet, the card says the error
+      // A background reload that fails leaves the figures shown; with none yet, or only remembered
+      // ones, the card says the error
       if (mine !== seq.current) return
       const failed = { status: error?.status === 403 ? 'forbidden' : 'error', data: null, error }
-      setState((s) => (quiet && s.status === 'ready' ? s : failed))
+      setState((s) => (quiet && s.status === 'ready' && !s.cached ? s : failed))
     }
   }, [])
   useEffect(() => { load(); return () => { seq.current += 1 } }, [load])

@@ -122,7 +122,8 @@ export function HealthCard() {
   const page = useContext(OverviewContext)
   const { isAdmin, hasPermission } = usePermission()
   const can = { isAdmin, hasPermission }
-  const state = useCardData(() => overviewService.getHealth(HEALTH_DAYS), ['certificate'], 'health')
+  const state = useCardData(() => overviewService.getHealth(HEALTH_DAYS), ['certificate'], 'health',
+    () => overviewService.peekHealth(HEALTH_DAYS))
   const protocols = state.data?.protocols || {}
   const series = SERIES.filter((p) => protocols[p])
   const services = SERVICES.filter((p) => protocols[p])

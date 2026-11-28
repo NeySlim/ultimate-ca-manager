@@ -16,6 +16,7 @@ import { useNotification } from '../contexts'
 import { usePermission, useRecentHistory, useWebSocket } from '../hooks'
 import { useMobile } from '../contexts/MobileContext'
 import { downloadExport } from '../lib/exportDownload'
+import { remembered } from '../lib/sharedRequest'
 import { HierarchyTree } from './cas/HierarchyTree'
 import { CAList } from './cas/CAList'
 import { CASide } from './cas/CASide'
@@ -100,12 +101,19 @@ export default function CAsPage() {
   // canWrite() is a fresh function each render: depend on the boolean it computes
   const canWriteCAs = canWrite('cas')
   const loadCAs = useCallback(async () => {
-    setLoading(true)
+    // What the tab last read, shown while the list is read again
+    const memory = remembered(() => casService.peekAll())
+    if (memory) {
+      setCAs(memory.data || [])
+      setLoadError(null)
+      setLoaded(true)
+    } else setLoading(true)
     try {
       const casData = await casService.getAll()
       setCAs(casData.data || [])
       setLoadError(null)
     } catch (error) {
+      if (memory) setCAs([])
       setLoadError({ status: error?.status, request: REQUEST, message: error?.message })
     } finally {
       setLoading(false)

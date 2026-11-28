@@ -3,14 +3,23 @@
  */
 import { apiClient, buildQueryString } from './apiClient'
 import { runInBatches } from '../lib/bulkChunks'
+import { peekRead } from '../lib/sharedRequest'
 
 export const certificatesService = {
   async getAll(filters = {}) {
     return apiClient.get(`/certificates${buildQueryString(filters)}`)
   },
 
+  peekAll(filters = {}) {
+    return peekRead(`/certificates${buildQueryString(filters)}`)
+  },
+
   async getStats() {
     return apiClient.get('/certificates/stats')
+  },
+
+  peekStats() {
+    return peekRead('/certificates/stats')
   },
 
   async getById(id) {

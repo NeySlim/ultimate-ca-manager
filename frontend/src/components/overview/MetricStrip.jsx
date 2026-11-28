@@ -67,11 +67,15 @@ export function MetricStrip({ showQueue }) {
   const { t } = useTranslation()
   const lang = useLang()
   const tip = useChartTip()
-  const statsState = useCardData(() => dashboardService.getStats(), ['certificate', 'ca'], 'stats')
-  const queueState = useCardData((o) => overviewService.getQueue(100, { reuse: o?.mount }), ['certificate', 'ca', 'truststore'], 'queue')
-  const healthState = useCardData(() => overviewService.getHealth(HEALTH_DAYS), ['certificate'], 'health')
-  const issuanceState = useCardData(() => overviewService.getIssuance(ISSUANCE_DAYS), ['certificate', 'ca'], 'issuance')
-  const expiryState = useCardData(() => overviewService.getExpirations(EXPIRY_DAYS), ['certificate', 'ca'], 'expirations-30')
+  const statsState = useCardData(() => dashboardService.getStats(), ['certificate', 'ca'], 'stats', () => dashboardService.peekStats())
+  const queueState = useCardData((o) => overviewService.getQueue(100, { reuse: o?.mount }), ['certificate', 'ca', 'truststore'], 'queue',
+    () => overviewService.peekQueue(100))
+  const healthState = useCardData(() => overviewService.getHealth(HEALTH_DAYS), ['certificate'], 'health',
+    () => overviewService.peekHealth(HEALTH_DAYS))
+  const issuanceState = useCardData(() => overviewService.getIssuance(ISSUANCE_DAYS), ['certificate', 'ca'], 'issuance',
+    () => overviewService.peekIssuance(ISSUANCE_DAYS))
+  const expiryState = useCardData(() => overviewService.getExpirations(EXPIRY_DAYS), ['certificate', 'ca'], 'expirations-30',
+    () => overviewService.peekExpirations(EXPIRY_DAYS))
   const stats = statsState.data || {}
   const first = (s) => s.status === 'loading' && !s.data
 

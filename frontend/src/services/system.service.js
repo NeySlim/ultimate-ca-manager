@@ -2,7 +2,7 @@
  * System Service
  */
 import { apiClient, buildQueryString } from './apiClient'
-import { OPENING_REUSE_MS, sharedRequest } from '../lib/sharedRequest'
+import { OPENING_REUSE_MS, peekRead, sharedRequest } from '../lib/sharedRequest'
 
 export const systemService = {
   // Version/Updates
@@ -114,6 +114,10 @@ export const systemService = {
 
   async getComplianceProfiles() {
     return apiClient.get('/system/compliance-profiles')
+  },
+
+  peekComplianceProfiles() {
+    return peekRead('/system/compliance-profiles')
   },
 
   async getCompliancePreflight(profile, caId) {

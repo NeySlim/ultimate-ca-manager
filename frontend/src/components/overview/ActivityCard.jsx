@@ -44,7 +44,8 @@ export function ActivityCard() {
   const lang = useLang()
   const navigate = useNavigate()
   const { hasPermission } = usePermission()
-  const state = useCardData(() => dashboardService.getActivityLog(ACTIVITY_READ), ['certificate', 'ca', 'user', 'group'])
+  const state = useCardData(() => dashboardService.getActivityLog(ACTIVITY_READ), ['certificate', 'ca', 'user', 'group'], null,
+    () => dashboardService.peekActivityLog(ACTIVITY_READ))
   const rows = Array.isArray(state.data?.activity) ? state.data.activity : []
   const audit = hasPermission('read:audit')
   const [filter, setFilter] = useState('all')
