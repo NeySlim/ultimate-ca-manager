@@ -296,9 +296,19 @@ def test_a_locked_session_opens_nothing_even_after_a_check(app, make_user):
 
 
 # I9: what require_auth checks after the identity still runs on a kept one
-def test_permissions_are_checked_on_a_kept_identity(app, make_user):
+def test_permissions_are_checked_on_a_kept_identity(app, make_user, monkeypatch):
     _uid, client = _signed_in(app, make_user, role='viewer')
+    calls = []
+    real = AuthManager.verify_session
+
+    def counted(self):
+        result = real(self)
+        calls.append(result['permissions'] if result else None)
+        return result
+    monkeypatch.setattr(AuthManager, 'verify_session', counted)
     assert client.get('/api/v2/webhooks').status_code == 403
+    # One database check (the middleware's); require_auth judged the identity it kept
+    assert len(calls) == 1 and 'read:settings' not in calls[0], calls
 
 
 # I10: a refused key never falls back on the session
