@@ -104,18 +104,30 @@ def _signing_hash(ca: CA, old: x509.Certificate, key, *, notify=True):
     return sign_hash
 
 
+def _signing_key(ca: CA, old: x509.Certificate):
+    """The CA's key, refused unless it is the certificate's: a foreign key would sign a root
+    that does not verify under its own public key."""
+    from fips_mode import FipsRestricted
+    from services.hsm.ca_key_loader import get_ca_signing_key
+    from utils.key_match import certificate_matches_private_key
+    try:
+        key = get_ca_signing_key(ca)
+    except FipsRestricted as e:
+        raise ReissueRefused(str(e))
+    except Exception as e:
+        logger.warning("Key of CA %s (#%s) not loaded for the same-key reissue: %s", ca.descr, ca.id, e)
+        raise ReissueRefused('UCM cannot load the key of this CA')
+    if not certificate_matches_private_key(old, key):
+        raise ReissueRefused("The key UCM holds for this CA is not the certificate's key: nothing was reissued")
+    return key
+
+
 def preview(ca: CA) -> dict:
     """What the reissue would do, read only: refusal, or the old serial, the signature hash and
     what still names the old serial."""
-    from services.hsm.ca_key_loader import get_ca_signing_key
     try:
         cert, serial = _current(ca)
-        try:
-            key = get_ca_signing_key(ca)
-        except Exception as e:
-            logger.warning("Key of CA %s (#%s) not loaded for the reissue preview: %s", ca.descr, ca.id, e)
-            raise ReissueRefused('UCM cannot load the key of this CA')
-        sign_hash = _signing_hash(ca, cert, key, notify=False)
+        sign_hash = _signing_hash(ca, cert, _signing_key(ca, cert), notify=False)
     except ReissueRefused as e:
         return {'eligible': False, 'reason': e.message, 'old_serial': None, 'aki_serial_bound': 0}
     return {
@@ -148,7 +160,6 @@ def _rebuilt_extensions(old: x509.Certificate, new_serial: int):
 def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = None,
             acknowledge_aki: bool = False) -> CAPreviousCertificate:
     """Sign the replacement, keep the old certificate and switch the CA over; commits."""
-    from services.hsm.ca_key_loader import get_ca_signing_key
     from utils.signing_hash import rsa_padding_for
 
     old, serial = _current(ca)
@@ -171,7 +182,7 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
                .serial_number(new_serial).not_valid_before(cert_not_before()).not_valid_after(not_after))
     for value, critical in _rebuilt_extensions(old, new_serial):
         builder = builder.add_extension(value, critical=critical)
-    key = get_ca_signing_key(ca)
+    key = _signing_key(ca, old)
     digest = _signing_hash(ca, old, key)
     new = builder.sign(private_key=key, algorithm=digest, rsa_padding=rsa_padding_for(key, digest))
 

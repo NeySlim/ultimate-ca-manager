@@ -427,3 +427,18 @@ def test_a_policy_digest_is_taken_by_the_reissue(app, auth_client):
     finally:
         _drop_policy(app, pid)
     assert _reissued(app, ca_id).signature_hash_algorithm.name == 'sha384'
+
+
+def test_reissue_refuses_a_key_that_is_not_the_certificate_s(app, auth_client):
+    from models.ca_previous_certificate import CAPreviousCertificate
+    cn, _key, der = _root('mismatch', 'zero')
+    ca_id, _ = _store(app, cn, der, new_key())
+    with app.app_context():
+        before = db.session.get(CA, ca_id).crt
+    preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+    assert preview['eligible'] is False and 'key' in preview['reason']
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert r.status_code == 409, r.get_json()
+    with app.app_context():
+        assert db.session.get(CA, ca_id).crt == before
+        assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 0
