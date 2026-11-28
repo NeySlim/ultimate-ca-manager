@@ -20,7 +20,7 @@ class CAPreviousCertificate(db.Model):
     valid_from = db.Column(db.DateTime)
     valid_to = db.Column(db.DateTime)
     # Why it was replaced: 'serial_reissue' (a serial that was not positive)
-    reason = db.Column(db.String(32), nullable=False, default='serial_reissue')
+    reason = db.Column(db.String(32), nullable=False, default='serial_reissue', server_default='serial_reissue')
     replaced_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     replaced_by = db.Column(db.String(80))
 

@@ -351,3 +351,14 @@ def test_preview_of_a_clean_root(app, auth_client):
     data = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
     assert data['eligible'] is True and data['aki_serial_bound'] == 0
     assert data['old_serial'] == '0'
+
+
+def test_deleting_a_reissued_ca_drops_its_previous_certificates(app, auth_client):
+    from models.ca_previous_certificate import CAPreviousCertificate
+    cn, key, der = _root('deleted', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 200
+    r = auth_client.delete(f'/api/v2/cas/{ca_id}')
+    assert r.status_code in (200, 204), r.get_json()
+    with app.app_context():
+        assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 0
