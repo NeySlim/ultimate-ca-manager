@@ -1224,8 +1224,16 @@ jobs:
           sed -i "s|VERSION|$VERSION|g" "$INSTALL_FILE"
           
           # Build release notes
-          # A major release may carry a written text, docs/releases/<VERSION>.md, in place of the list
-          WRITTEN="docs/releases/${VERSION}.md"
+          # A written text, docs/releases/<X.Y>.md, replaces the list; its RCs show it too.
+          # From 3.2 a stable needs one (a rehearsal only warns: it runs before the text is final).
+          WRITTEN="docs/releases/${VERSION%%-rc*}.md"
+          case "$VERSION" in
+            *-rc*|2.*|3.0|3.1) ;;
+            *) if [ ! -s "$WRITTEN" ]; then
+                 if [ "$REHEARSAL" = true ]; then echo "::warning::$WRITTEN is missing: the stable will refuse to publish"
+                 else echo "::error::$WRITTEN is missing: a stable from 3.2 has a written release text"; exit 1; fi
+               fi ;;
+          esac
           {
             if [ -s "$WRITTEN" ]; then
               cat "$WRITTEN"

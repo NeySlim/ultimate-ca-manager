@@ -357,6 +357,44 @@ def test_a_written_text_does_not_lift_the_changelog_section_check(tmp_path):
     assert result.returncode != 0
 
 
+def _text_for(tmp_path, v, name, changelog, env=None):
+    work = tmp_path / 'w'
+    (work / 'docs' / 'releases').mkdir(parents=True)
+    if name:
+        (work / 'docs' / 'releases' / name).write_text('Summary for users.\n')
+    return _notes_step(tmp_path, v, changelog, env=env)
+
+
+def test_a_release_candidate_shows_the_text_of_its_version(tmp_path):
+    result, notes = _text_for(tmp_path, '3.2-rc1', '3.2.md', '## [Unreleased]\n- Marker.\n')
+    assert result.returncode == 0, result.stderr
+    assert notes.read_text().startswith('Summary for users.\n') and 'Marker.' not in notes.read_text()
+
+
+def test_a_stable_from_3_2_refuses_to_publish_without_its_text(tmp_path):
+    result, _ = _text_for(tmp_path, '3.2', None, '## [3.2] - 2026-12-01\n- Marker.\n')
+    assert result.returncode != 0
+    assert 'docs/releases/3.2.md is missing' in result.stdout + result.stderr
+    ok, notes = _text_for(tmp_path / 'with', '3.2', '3.2.md', '## [3.2] - 2026-12-01\n- Marker.\n')
+    assert ok.returncode == 0, ok.stderr
+    assert notes.read_text().startswith('Summary for users.\n')
+
+
+def test_a_rehearsed_stable_without_its_text_only_warns(tmp_path):
+    result, notes = _text_for(tmp_path, '3.2', None, '## [Unreleased]\n- Marker.\n', env={'REHEARSAL': 'true'})
+    assert result.returncode == 0, result.stderr
+    assert '::warning::docs/releases/3.2.md is missing' in result.stdout + result.stderr
+    assert 'Marker.' in notes.read_text()
+
+
+@pytest.mark.parametrize('v', ['3.1', '2.254.3', '3.2-rc1'])
+def test_the_text_is_not_required_before_3_2_nor_for_a_rc_or_the_2x(tmp_path, v):
+    changelog = '## [Unreleased]\n- Marker.\n' if '-rc' in v else f'## [{v}] - 2026-12-01\n- Marker.\n'
+    result, notes = _text_for(tmp_path, v, None, changelog)
+    assert result.returncode == 0, result.stderr
+    assert "What's Changed" in notes.read_text() and 'Marker.' in notes.read_text()
+
+
 def test_the_notes_step_reads_the_rehearsal_flag_from_the_dispatch():
     step = _step('build-release.yml', 'release', 'Generate release notes')
     assert step['env']['REHEARSAL'] == '${{ inputs.dry_run }}'

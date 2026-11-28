@@ -2,7 +2,7 @@
 #
 # UCM release publisher — generic wrapper around `gh release`.
 #
-# Reads VERSION from the repo, takes docs/releases/<VERSION>.md when it exists
+# Reads VERSION from the repo, takes docs/releases/<X.Y>.md when it exists (a RC reads its version's)
 # (a major release's written text), else the matching CHANGELOG section, and
 # edits the notes of the existing GitHub release. A release is only created by
 # the Build & Release workflow, which attaches every deliverable with its SBOM.
@@ -73,10 +73,11 @@ NOTES="$(python3 scripts/ci/release_version.py notes "$VERSION" CHANGELOG.md --c
 
 NOTES_FILE="$(mktemp -t ucm-relnotes.XXXXXX.md)"
 trap 'rm -f "$NOTES_FILE"' EXIT
-if [[ -s "docs/releases/${VERSION}.md" ]]; then
-    # A written text replaces the CHANGELOG list, as in the workflow.
+WRITTEN="docs/releases/${VERSION%%-rc*}.md"
+if [[ -s "$WRITTEN" ]]; then
+    # A written text replaces the CHANGELOG list, as in the workflow (a RC shows its version's text).
     {
-        cat "docs/releases/${VERSION}.md"
+        cat "$WRITTEN"
         echo
         echo "**Full list of changes:** [CHANGELOG.md](${CHANGELOG_URL})"
         echo
