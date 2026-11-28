@@ -899,6 +899,27 @@ def test_a_purge_that_keeps_data_keeps_its_master_key_root_only(tmp_path, data_f
     assert 'master.key' in out.stdout
 
 
+@pytest.mark.parametrize('name', ['ucm.env', 'master.key'])
+def test_a_kept_file_that_is_a_second_name_of_another_file_leaves_that_file_alone(tmp_path, name):
+    """/etc/ucm is the account's: a name it made a hard link to another file is archived as a copy
+    of its own, so the root-only modes the archive takes never reach that other file."""
+    victim = tmp_path / 'victim'
+    victim.write_text('UCM_FQDN=x\n')
+    victim.chmod(0o644)
+
+    def lay(home, config):
+        _lay_key('ucm.db')(home, config)
+        (config / name).unlink()
+        os.link(victim, config / name)
+    out, _log, home, _config = _postrm_with(tmp_path, 'purge', lay, real=(*KEY_TOOLS, 'chmod'))
+    kept = next((home.parent / 'ucm-archive').glob('*-purge'))
+    assert oct(victim.stat().st_mode & 0o777) == '0o644' and victim.stat().st_nlink == 1
+    assert victim.read_text() == 'UCM_FQDN=x\n'
+    assert (kept / name).read_text() == 'UCM_FQDN=x\n' and (kept / name).stat().st_nlink == 1
+    assert oct((kept / name).stat().st_mode & 0o077) == '0o0'
+    assert sorted(p.name for p in kept.iterdir()) == ['audit-chain.keys', 'master.key', 'ucm.env']
+
+
 def test_a_purge_names_only_the_files_it_kept(tmp_path):
     """No audit-chain.keys in the configuration: the output never says it was kept."""
     def lay(home, config):

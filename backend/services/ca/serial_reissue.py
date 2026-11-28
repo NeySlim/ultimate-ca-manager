@@ -7,13 +7,12 @@ signed before still verifies, except a certificate whose AKI names the old seria
 import base64
 import hashlib
 import logging
-import warnings
-from datetime import timedelta
+import math
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
-from cryptography.utils import CryptographyDeprecationWarning
 from sqlalchemy.exc import IntegrityError
 
 from models import CA, Certificate, db
@@ -32,9 +31,8 @@ class ReissueRefused(Exception):
 
 
 def _load(der: bytes) -> x509.Certificate:
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
-        return x509.load_der_x509_certificate(der)
+    # The process-wide filter of utils.ca_serial already quiets these serials
+    return x509.load_der_x509_certificate(der)
 
 
 def _current(ca: CA):
@@ -75,9 +73,10 @@ def _cites_serial(crt, serial: int) -> bool:
 
 
 def aki_serial_bound(ca: CA, serial: int) -> int:
-    """Certificates and CAs under *ca* whose AKI names it by issuer and the old serial (RFC 5280 §4.2.1.1).
-
-    A relying party that matches authorityCertSerialNumber chains them to the old certificate only."""
+    """Certificates, CAs and cross-certificates *ca* signed whose AKI names it by issuer and the old
+    serial (RFC 5280 §4.2.1.1). A relying party that matches authorityCertSerialNumber chains them
+    to the old certificate only."""
+    from models.ca_cross_certificate import CACrossCertificate
     count = 0
     rows = (Certificate.query.with_entities(Certificate.crt)
             .filter(Certificate.caref == ca.refid, Certificate.crt.isnot(None)).yield_per(500))
@@ -85,17 +84,83 @@ def aki_serial_bound(ca: CA, serial: int) -> int:
         count += _cites_serial(crt, serial)
     for (crt,) in CA.query.with_entities(CA.crt).filter(CA.caref == ca.refid, CA.id != ca.id).all():
         count += _cites_serial(crt, serial)
+    for (crt,) in CACrossCertificate.query.with_entities(CACrossCertificate.crt).filter(
+            CACrossCertificate.issuer_caref == ca.refid).all():
+        count += _cites_serial(crt, serial)
     return count
 
 
+def _signing_hash(ca: CA, old: x509.Certificate, key, *, days=None, not_after=None, notify=True):
+    """The hash the other signing paths take for this CA and key (policies, compliance profile):
+    the old one while it is a SHA-2 they allow, never below the key's own; a SHA-1 or MD5
+    is never kept. ReissueRefused (400) when the policies refuse the signature, or a validity of
+    *days* ending at *not_after* (their cap, the key type horizons); a cap is never applied silently."""
+    from services.policy_service import PolicyEvaluationService, key_label_for_public_key, normalize_digest
+    from utils.issuance_defaults import digest_for_key, stronger_digest
+    # Read as for a root creation: unscoped policies and the CA's own profile; the policies
+    # scoped to this root bind the certificates it signs, not its own certificate
+    import compliance_profiles
+    policies = PolicyEvaluationService.applicable_policies(None, None, ca.common_name)
+    own_profile = compliance_profiles.profile_of_ca(ca.id)
+    if own_profile:
+        own = compliance_profiles.profile_policy(own_profile)
+        if own is not None and not any(getattr(p, 'name', None) == own.name for p in policies):
+            policies = policies + [own]
+    label = key_label_for_public_key(old.public_key())
+    context = {'operation': 'ca_serial_reissue', 'subject': ca.common_name}
+    if days is not None:
+        _, granted, capped_by = PolicyEvaluationService.enforce_rules(
+            policies, key_type=label, validity_days=days, context=context, notify=False)
+        if capped_by and granted < days:
+            raise ReissueRefused(f'Policy "{capped_by}" allows at most {granted} days: '
+                                 'choose a shorter validity for the new certificate', status=400)
+    preferred = stronger_digest(normalize_digest(old.signature_hash_algorithm), digest_for_key(key))
+    sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
+        policies, key, preferred, explicit=False, key_type=label, context=context, validity_days=days,
+        not_after=not_after.date() if not_after is not None else None, notify=notify)
+    if violations:
+        raise ReissueRefused('Policy violation: ' + '; '.join(violations), status=400)
+    return sign_hash
+
+
+def _signing_key(ca: CA, old: x509.Certificate):
+    """The CA's key, refused unless it is the certificate's: a foreign key would sign a root
+    that does not verify under its own public key."""
+    from fips_mode import FipsRestricted
+    from services.hsm.ca_key_loader import get_ca_signing_key
+    from utils.key_match import certificate_matches_private_key
+    try:
+        key = get_ca_signing_key(ca)
+    except FipsRestricted as e:
+        raise ReissueRefused(str(e))
+    except Exception as e:
+        logger.warning("Key of CA %s (#%s) not loaded for the same-key reissue: %s", ca.descr, ca.id, e)
+        raise ReissueRefused('UCM cannot load the key of this CA')
+    if not certificate_matches_private_key(old, key):
+        raise ReissueRefused("The key UCM holds for this CA is not the certificate's key: nothing was reissued")
+    return key
+
+
 def preview(ca: CA) -> dict:
-    """What the reissue would do, read only: refusal, or the old serial and what still names it."""
+    """What the reissue would do, read only: refusal, or the old serial, the signature hash and
+    what still names the old serial."""
     try:
         cert, serial = _current(ca)
+        sign_hash = _signing_hash(ca, cert, _signing_key(ca, cert), notify=False)
     except ReissueRefused as e:
         return {'eligible': False, 'reason': e.message, 'old_serial': None, 'aki_serial_bound': 0}
+    # The default keeps the remaining validity: say beforehand when the policies refuse it
+    end = cert.not_valid_after_utc
+    remaining = max(1, (end - datetime.now(timezone.utc)).days)
+    try:
+        _signing_hash(ca, cert, _signing_key(ca, cert), days=remaining, not_after=end, notify=False)
+        keep_refused = None
+    except ReissueRefused as e:
+        keep_refused = e.message
     return {
         'eligible': True, 'reason': None, 'old_serial': str(serial),
+        'remaining_validity_refused': keep_refused,
+        'signature_hash': sign_hash.name if sign_hash is not None else None,
         'valid_to': cert.not_valid_after_utc.isoformat(),
         'issued_certificates': Certificate.query.filter_by(caref=ca.refid).count(),
         'aki_serial_bound': aki_serial_bound(ca, serial),
@@ -123,8 +188,7 @@ def _rebuilt_extensions(old: x509.Certificate, new_serial: int):
 def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = None,
             acknowledge_aki: bool = False) -> CAPreviousCertificate:
     """Sign the replacement, keep the old certificate and switch the CA over; commits."""
-    from services.hsm.ca_key_loader import get_ca_signing_key
-    from utils.signing_hash import rsa_padding_for, signing_hash_for
+    from utils.signing_hash import rsa_padding_for
 
     old, serial = _current(ca)
     bound = aki_serial_bound(ca, serial)
@@ -146,8 +210,9 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
                .serial_number(new_serial).not_valid_before(cert_not_before()).not_valid_after(not_after))
     for value, critical in _rebuilt_extensions(old, new_serial):
         builder = builder.add_extension(value, critical=critical)
-    key = get_ca_signing_key(ca)
-    digest = signing_hash_for(key, old.signature_hash_algorithm)
+    key = _signing_key(ca, old)
+    days = validity_days or math.ceil((not_after - now).total_seconds() / 86400)
+    digest = _signing_hash(ca, old, key, days=days, not_after=not_after)
     new = builder.sign(private_key=key, algorithm=digest, rsa_padding=rsa_padding_for(key, digest))
 
     old_der = old.public_bytes(serialization.Encoding.DER)
@@ -156,18 +221,20 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
         fingerprint_sha256=hashlib.sha256(old_der).hexdigest(), serial_number=str(serial),
         valid_from=to_naive_utc(old.not_valid_before_utc), valid_to=to_naive_utc(old.not_valid_after_utc),
         reason='serial_reissue', replaced_at=now, replaced_by=username)
-    db.session.add(previous)
-    # Compare and swap: a second reissue racing this one finds the certificate changed
-    changed = CA.query.filter(CA.id == ca.id, CA.crt == ca.crt).update({
-        CA.crt: base64.b64encode(new.public_bytes(serialization.Encoding.PEM)).decode(),
-        CA.serial_number: str(new_serial),
-        CA.valid_from: to_naive_utc(new.not_valid_before_utc),
-        CA.valid_to: to_naive_utc(new.not_valid_after_utc),
-    }, synchronize_session=False)
-    if changed != 1:
-        db.session.rollback()
-        raise ReissueRefused('The CA certificate changed meanwhile; reload the CA and try again')
+    # The unique fingerprint fires at this flush (a racing reissue, a row already kept), not at the commit
     try:
+        db.session.add(previous)
+        db.session.flush()
+        # Compare and swap: a second reissue racing this one finds the certificate changed
+        changed = CA.query.filter(CA.id == ca.id, CA.crt == ca.crt).update({
+            CA.crt: base64.b64encode(new.public_bytes(serialization.Encoding.PEM)).decode(),
+            CA.serial_number: str(new_serial),
+            CA.valid_from: to_naive_utc(new.not_valid_before_utc),
+            CA.valid_to: to_naive_utc(new.not_valid_after_utc),
+        }, synchronize_session=False)
+        if changed != 1:
+            db.session.rollback()
+            raise ReissueRefused('The CA certificate changed meanwhile; reload the CA and try again')
         db.session.commit()
     except IntegrityError:
         db.session.rollback()

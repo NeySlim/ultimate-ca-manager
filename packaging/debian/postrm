@@ -122,6 +122,12 @@ keep_key_with_data() {
         [ -e "$UCM_CONFIG/$f" ] || continue
         (umask 077 && mkdir -p "$kept")
         mv -- "$UCM_CONFIG/$f" "$kept/$f"
+        # Out of the account's reach now; a second name of another file (a hard link it laid)
+        # becomes a copy of its own, so the modes below never reach that other file
+        if [ -n "$(find "$kept/$f" -maxdepth 0 -type f -links +1)" ]; then
+            (umask 077 && cat -- "$kept/$f" > "$kept/.$f.copy")
+            mv -f -- "$kept/.$f.copy" "$kept/$f"
+        fi
         moved="${moved:+$moved, }$f"
         [ "$f" = ucm.env ] || keys="${keys:+$keys and }$f"
     done

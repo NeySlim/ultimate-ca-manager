@@ -257,7 +257,7 @@ export const helpContent = {
       {
         title: "Serial numbers that are not positive",
         icon: ShieldWarning,
-        content: "RFC 5280 §4.1.2.2 requires a positive serial number. A CA whose certificate has a zero or negative serial keeps working: its detail, the CA list and the compliance check flag it, and the journal names it once per start.",
+        content: "RFC 5280 §4.1.2.2 requires a positive serial number. A CA whose certificate has a zero or negative serial keeps working: its detail, the CA list and the compliance check flag it, and the journal names it at most once per CA and per process, when the CA is read.",
         items: [
           { label: "Notice", text: "The CA detail reads Serial number not positive (RFC 5280 §4.1.2.2) with the action that fits; the list marks it Non-conforming certificate" },
           { label: "Root", text: "Reissue the root with the same key signs a new certificate with the same subject, key, SKI and extensions under a positive random serial, ending when the old one did or after the days chosen. Needs write:cas and is audited" },

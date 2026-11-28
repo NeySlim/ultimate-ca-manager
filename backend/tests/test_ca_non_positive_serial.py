@@ -14,7 +14,7 @@ from unittest import mock
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.utils import CryptographyDeprecationWarning
 from cryptography.x509.oid import NameOID
 
@@ -66,15 +66,29 @@ def _children(der):
     return out
 
 
-def with_serial(cert, key, serial_bytes):
-    """*cert* with its serial INTEGER replaced by *serial_bytes* (two's complement) and signed again."""
+# AlgorithmIdentifier DER of the legacy signatures cryptography no longer produces
+SHA1_ALGORITHMS = {
+    'ec': bytes.fromhex('300906072a8648ce3d0401'),  # ecdsa-with-SHA1
+    'rsa': bytes.fromhex('300d06092a864886f70d0101050500'),  # sha1WithRSAEncryption
+}
+
+
+def with_serial(cert, key, serial_bytes, *, sha1=False):
+    """*cert* with its serial INTEGER replaced by *serial_bytes* (two's complement) and signed
+    again, with SHA-256 or, when *sha1*, with SHA-1 under the matching AlgorithmIdentifier."""
     der = cert.public_bytes(serialization.Encoding.DER)
     (_, tbs), (_, sig_alg), _sig = _children(der)
     parts = _children(tbs)
     at = 1 if parts[0][0] == 0xA0 else 0
     parts[at] = (0x02, _tlv(0x02, serial_bytes))
+    kind = 'rsa' if isinstance(key, rsa.RSAPrivateKey) else 'ec'
+    if sha1:
+        sig_alg = SHA1_ALGORITHMS[kind]
+        parts[at + 1] = (0x30, sig_alg)
     new_tbs = _tlv(0x30, b''.join(p for _, p in parts))
-    signature = key.sign(new_tbs, ec.ECDSA(hashes.SHA256()))
+    digest = hashes.SHA1() if sha1 else hashes.SHA256()
+    signature = (key.sign(new_tbs, padding.PKCS1v15(), digest) if kind == 'rsa'
+                 else key.sign(new_tbs, ec.ECDSA(digest)))
     return _tlv(0x30, new_tbs + sig_alg + _tlv(0x03, b'\x00' + signature))
 
 
@@ -87,10 +101,10 @@ def _quiet_load(der):
         return x509.load_der_x509_certificate(der)
 
 
-def _root(tag, serial='zero', *, key=None, with_key=True, days=365):
+def _root(tag, serial='zero', *, key=None, with_key=True, days=365, sha1=False):
     key = key or new_key()
     cn = f'Serial {tag} {uuid.uuid4().hex[:6]}'
-    der = with_serial(make_cert(cn, key, days=days), key, SERIALS[serial])
+    der = with_serial(make_cert(cn, key, days=days), key, SERIALS[serial], sha1=sha1)
     return cn, key, der
 
 
@@ -222,6 +236,9 @@ def test_a_future_refusal_keeps_the_ca_listed_and_marked(app, auth_client):
     detail = r.get_json()['data']
     assert detail['certificate_readable'] is False
     assert {i['code'] for i in detail['conformity_issues']} == {'serial_non_positive', 'certificate_unreadable'}
+    # UCM cannot sign what it cannot read: no same-key reissue offered
+    assert all(i['action'] is None for i in detail['conformity_issues'])
+    assert all(i['action'] is None for i in listed['conformity_issues'])
     assert preflight.status_code == 200
     assert reissue.status_code == 409, reissue.get_json()
 
@@ -362,3 +379,156 @@ def test_deleting_a_reissued_ca_drops_its_previous_certificates(app, auth_client
     assert r.status_code in (200, 204), r.get_json()
     with app.app_context():
         assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 0
+
+
+def _reissued(app, ca_id):
+    with app.app_context():
+        return x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca_id).crt))
+
+
+@pytest.mark.parametrize('kind', ['ec', 'rsa'])
+def test_a_sha1_root_is_reissued_under_sha256(app, auth_client, kind):
+    cn, key, der = _root(f'sha1 {kind}', 'zero', key=new_key(kind), sha1=True)
+    assert _quiet_load(der).signature_hash_algorithm.name == 'sha1'
+    ca_id, _ = _store(app, cn, der, key)
+    preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+    assert preview['eligible'] is True and preview['signature_hash'] == 'sha256'
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert r.status_code == 200, r.get_json()
+    new = _reissued(app, ca_id)
+    assert new.signature_hash_algorithm.name == 'sha256'
+    new.verify_directly_issued_by(new)
+
+
+def _policy(app, ca_id, rules):
+    from models import CertificatePolicy
+    with app.app_context():
+        pol = CertificatePolicy(name=f'serial-{uuid.uuid4().hex[:8]}', policy_type='issuance', ca_id=ca_id,
+                                requires_approval=False, min_approvers=1, is_active=True, priority=100)
+        pol.set_rules(rules)
+        db.session.add(pol)
+        db.session.commit()
+        return pol.id
+
+
+def _drop_policy(app, pid):
+    from models import CertificatePolicy
+    with app.app_context():
+        CertificatePolicy.query.filter_by(id=pid).delete()
+        db.session.commit()
+
+
+def test_a_policy_digest_is_taken_by_the_reissue(app, auth_client):
+    cn, key, der = _root('sha384', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    pid = _policy(app, None, {'allowed_digests': ['sha384']})
+    try:
+        preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+        assert preview['signature_hash'] == 'sha384'
+        r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+        assert r.status_code == 200, r.get_json()
+    finally:
+        _drop_policy(app, pid)
+    assert _reissued(app, ca_id).signature_hash_algorithm.name == 'sha384'
+
+
+def test_reissue_refuses_a_key_that_is_not_the_certificate_s(app, auth_client):
+    from models.ca_previous_certificate import CAPreviousCertificate
+    cn, _key, der = _root('mismatch', 'zero')
+    ca_id, _ = _store(app, cn, der, new_key())
+    with app.app_context():
+        before = db.session.get(CA, ca_id).crt
+    preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+    assert preview['eligible'] is False and 'key' in preview['reason']
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert r.status_code == 409, r.get_json()
+    with app.app_context():
+        assert db.session.get(CA, ca_id).crt == before
+        assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 0
+
+
+def test_an_already_recorded_certificate_answers_409(app, auth_client):
+    """The unique fingerprint fires at the flush of the swap, which must still answer 409."""
+    import hashlib
+    from models.ca_previous_certificate import CAPreviousCertificate
+    cn, key, der = _root('recorded', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    with app.app_context():
+        before = db.session.get(CA, ca_id).crt
+        db.session.add(CAPreviousCertificate(ca_id=ca_id, crt=before, serial_number='0',
+                                             fingerprint_sha256=hashlib.sha256(der).hexdigest()))
+        db.session.commit()
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert r.status_code == 409, r.get_json()
+    with app.app_context():
+        assert db.session.get(CA, ca_id).crt == before
+        assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 1
+        assert not AuditLog.query.filter_by(action='ca_reissued_same_key', resource_id=str(ca_id)).all()
+
+
+def test_a_policy_scoped_to_the_root_binds_its_leaves_not_its_reissue(app, auth_client):
+    """As at a root creation: a policy scoped to this CA governs what it signs."""
+    cn, key, der = _root('scoped', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    pid = _policy(app, ca_id, {'max_validity_days': 100, 'allowed_digests': ['sha512']})
+    try:
+        preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+        assert preview['eligible'] and preview['remaining_validity_refused'] is None
+        assert preview['signature_hash'] != 'sha512'
+        r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
+        assert r.status_code == 200, r.get_json()
+    finally:
+        _drop_policy(app, pid)
+
+
+def test_a_validity_beyond_the_policy_cap_is_refused(app, auth_client):
+    cn, key, der = _root('cap', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    pid = _policy(app, None, {'max_validity_days': 100})
+    try:
+        preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+        assert preview['eligible'] and '100' in (preview['remaining_validity_refused'] or '')
+        r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
+        assert r.status_code == 400, r.get_json()
+        assert '100' in r.get_json()['message']
+        with app.app_context():
+            assert db.session.get(CA, ca_id).serial_number == '0'
+        assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key',
+                                json={'validity_days': 90}).status_code == 200
+    finally:
+        _drop_policy(app, pid)
+
+
+def test_a_validity_beyond_the_profile_horizon_is_refused(app, auth_client):
+    cn, key, der = _root('horizon', 'zero', key=new_key('rsa'))
+    ca_id, _ = _store(app, cn, der, key)
+    with app.app_context():
+        db.session.get(CA, ca_id).compliance_profile = 'anssi'
+        db.session.commit()
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
+    assert r.status_code == 400, r.get_json()
+    assert '2030-12-31' in r.get_json()['message']
+    with app.app_context():
+        assert db.session.get(CA, ca_id).serial_number == '0'
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 200
+
+
+def test_cross_certificates_citing_the_old_serial_are_counted(app, auth_client):
+    from models.ca_cross_certificate import CACrossCertificate
+    cn, key, der = _root('aki cross', 'zero')
+    ca_id, refid = _store(app, cn, der, key)
+    other_key = new_key()
+    other_cn = f'Serial cross subject {uuid.uuid4().hex[:6]}'
+    other_id, _ = _store(app, other_cn, make_cert(other_cn, other_key).public_bytes(serialization.Encoding.DER),
+                         other_key)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
+        cross = _leaf_citing_serial(cn, key, _quiet_load(der))
+    with app.app_context():
+        db.session.add(CACrossCertificate(ca_id=other_id, issuer_caref=refid,
+                                          crt=base64.b64encode(pem(cross).encode()).decode(),
+                                          fingerprint_sha256=cross.fingerprint(hashes.SHA256()).hex()))
+        db.session.commit()
+    data = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+    assert data['aki_serial_bound'] == 1
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 409

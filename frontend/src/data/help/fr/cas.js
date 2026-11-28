@@ -91,7 +91,7 @@ export default {
       },
       {
         title: "Numéros de série non positifs",
-        content: "La RFC 5280 §4.1.2.2 exige un numéro de série positif. Une AC dont le certificat porte un numéro nul ou négatif continue de fonctionner : son détail, la liste des AC et la vérification de conformité le signalent, et le journal la nomme une fois par démarrage.",
+        content: "La RFC 5280 §4.1.2.2 exige un numéro de série positif. Une AC dont le certificat porte un numéro nul ou négatif continue de fonctionner : son détail, la liste des AC et la vérification de conformité le signalent, et le journal la nomme au plus une fois par AC et par processus, quand l'AC est lue.",
         items: [
           { label: "Avertissement", text: "Le détail de l'AC affiche Numéro de série non positif (RFC 5280 §4.1.2.2) avec l'action adaptée ; la liste la marque Certificat non conforme" },
           { label: "Racine", text: "Réémettre la racine avec la même clé signe un nouveau certificat avec le même sujet, la même clé, le même SKI et les mêmes extensions sous un numéro de série positif aléatoire, jusqu'à la fin de l'ancien ou pour la durée choisie. Exige write:cas et est audité" },

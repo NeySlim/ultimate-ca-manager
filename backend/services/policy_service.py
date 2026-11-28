@@ -487,7 +487,7 @@ class PolicyEvaluationService:
     @staticmethod
     def checked_signing_hash(policies: list, ca_key, digest=None, *, explicit=True,
                              key_type=None, context=None, validity_days=None, not_after=None,
-                             tsa_signer=False, notices=None, ca_id=None, pq_hybrid=False):
+                             tsa_signer=False, notices=None, ca_id=None, pq_hybrid=False, notify=True):
         """``(hash for builder.sign(), violations)``. Without *digest*, the one
         matching the CA key; an implicit *digest* is a preference kept while the
         policies allow it, else the CA key's yields to them. The hash the key really
@@ -515,7 +515,7 @@ class PolicyEvaluationService:
             policies, key_type=key_type,
             digest=sign_hash.name if sign_hash is not None else None, context=context,
             signer=ca_key, validity_days=validity_days, not_after=not_after,
-            tsa_signer=tsa_signer, notices=notices, ca_id=ca_id, pq_hybrid=pq_hybrid)
+            tsa_signer=tsa_signer, notices=notices, ca_id=ca_id, pq_hybrid=pq_hybrid, notify=notify)
         return sign_hash, violations
 
     @staticmethod

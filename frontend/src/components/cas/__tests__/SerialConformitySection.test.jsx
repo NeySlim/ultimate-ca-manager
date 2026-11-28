@@ -47,6 +47,13 @@ describe('SerialConformitySection', () => {
     expect(mocks.showSuccess).toHaveBeenCalledWith('cas.serial.done')
   })
 
+  it('names the signature hash the reissue takes', async () => {
+    mocks.previewReissue.mockResolvedValue({ data: { ...PREVIEW.data, signature_hash: 'sha384' } })
+    render(<SerialConformitySection ca={ROOT} canWrite onChanged={vi.fn()} />)
+    fireEvent.click(screen.getByText('cas.serial.reissue'))
+    expect((await screen.findByTestId('serial-signature-hash')).textContent).toContain('cas.serial.signatureHash')
+  })
+
   it('sends a chosen validity in days', async () => {
     mocks.previewReissue.mockResolvedValue(PREVIEW)
     mocks.reissueSameKey.mockResolvedValue({ data: { id: 7 } })
@@ -86,6 +93,14 @@ describe('SerialConformitySection', () => {
     render(<SerialConformitySection ca={{ ...ROOT, has_private_key: false }} canWrite />)
     expect(screen.queryByText('cas.serial.reissue')).toBeNull()
     expect(screen.getByTestId('serial-conformity').textContent).toContain('cas.serial.noticeNoKey')
+  })
+
+  it('offers no reissue for a certificate the library refuses', () => {
+    const ca = { id: 9, has_private_key: true, conformity_issues: [{ ...ISSUE, action: null }, { code: 'certificate_unreadable', action: null }] }
+    render(<SerialConformitySection ca={ca} canWrite />)
+    expect(screen.getByTestId('certificate-unreadable')).toBeInTheDocument()
+    expect(screen.queryByText('cas.serial.reissue')).toBeNull()
+    expect(screen.getByTestId('serial-conformity').textContent).not.toContain('cas.serial.noticeRoot')
   })
 
   it('says when the certificate cannot be read', () => {
