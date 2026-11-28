@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import i18n, { loadLanguage, i18nReady } from '../index'
 import fr from '../locales/fr.json'
+import en from '../locales/en.json'
 
 const KEY = 'common.save'
 
@@ -38,6 +39,18 @@ describe('languages load on demand', () => {
     expect(await loadLanguage('fr')).toBe(false)
     await expect(i18n.changeLanguage('fr')).resolves.toBeTypeOf('function')
     expect(i18n.t(KEY)).not.toBe(KEY)
+  })
+
+  it('keeps the chosen language after a failed load and loads it at the next switch', async () => {
+    i18n.removeResourceBundle('fr', 'translation')
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const add = vi.spyOn(i18n, 'addResourceBundle').mockImplementationOnce(() => { throw new Error('boom') })
+    await i18n.changeLanguage('fr')
+    expect(i18n.language).toBe('fr')
+    expect(i18n.t(KEY)).toBe(en.common.save)
+    add.mockRestore()
+    await i18n.changeLanguage('fr')
+    expect(i18n.t(KEY)).toBe(fr.common.save)
   })
 
   it('two switches in a row end on the last one asked, whichever loads first', async () => {

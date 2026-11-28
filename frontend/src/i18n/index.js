@@ -37,17 +37,28 @@ const loaders = {
   ja: () => import('./locales/ja.json'),
 }
 
+export const LANGUAGE_LOAD_TIMEOUT_MS = 5000
+
 /** Loads a language's strings (no-op if known, bundled or unsupported); false when the fetch failed. */
 export async function loadLanguage(code) {
   const base = String(code || '').split('-')[0]
   if (!loaders[base] || i18n.hasResourceBundle(base, 'translation')) return true
+  let timer
   try {
-    const mod = await loaders[base]()
+    // A file that never answers must not hold the first render: give up and show English
+    const mod = await Promise.race([
+      loaders[base](),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), LANGUAGE_LOAD_TIMEOUT_MS)
+      }),
+    ])
     i18n.addResourceBundle(base, 'translation', mod.default || mod, true, true)
     return true
   } catch (err) {
     console.warn(`i18n: could not load language "${base}", showing English`, err)
     return false
+  } finally {
+    clearTimeout(timer)
   }
 }
 

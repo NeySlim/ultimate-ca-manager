@@ -11,6 +11,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- The built-in help for the session key now says the rotation is refused in Docker (409) and where the key comes from, in the five help languages.
+- A language file that fails to load or never answers no longer holds the first render: after five seconds at most the interface shows English, keeps the chosen language and tries again at the next switch.
 - Duplicate requests when a screen opens: the ACME history, the work queue (shell and Overview cards), the service status, the CA list and the general settings are each asked once instead of two or three times.
 - Settings no longer loads up to 500 certificates when it opens: the ACME public TLS certificate selector fetches its list the first time it is used, and the saved choice is named by a single certificate read.
 - The first Reports schedule or PDF templates request after a restart no longer waits for the PDF library to load (about 750 ms on a Raspberry Pi); it loads when a PDF is first rendered.
