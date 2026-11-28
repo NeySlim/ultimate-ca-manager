@@ -54,6 +54,15 @@ describe('SerialConformitySection', () => {
     expect((await screen.findByTestId('serial-signature-hash')).textContent).toContain('cas.serial.signatureHash')
   })
 
+  it('says before the reissue when keeping the remaining validity is refused', async () => {
+    mocks.previewReissue.mockResolvedValue({ data: { ...PREVIEW.data, remaining_validity_refused: 'Policy "cap" allows at most 100 days' } })
+    render(<SerialConformitySection ca={ROOT} canWrite onChanged={vi.fn()} />)
+    fireEvent.click(screen.getByText('cas.serial.reissue'))
+    expect((await screen.findByTestId('serial-keep-refused')).textContent).toContain('at most 100 days')
+    fireEvent.click(screen.getByTestId('serial-validity-days'))
+    expect(screen.queryByTestId('serial-keep-refused')).toBeNull()
+  })
+
   it('sends a chosen validity in days', async () => {
     mocks.previewReissue.mockResolvedValue(PREVIEW)
     mocks.reissueSameKey.mockResolvedValue({ data: { id: 7 } })

@@ -8,7 +8,7 @@ import base64
 import hashlib
 import logging
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Optional
 
 from cryptography import x509
@@ -141,22 +141,31 @@ def _signing_key(ca: CA, old: x509.Certificate):
     return key
 
 
+def remaining_days(not_after, now) -> int:
+    """Whole days a validity ending at *not_after* still spans, rounded up (as the POST counts)."""
+    return math.ceil((not_after - now).total_seconds() / 86400)
+
+
 def preview(ca: CA) -> dict:
     """What the reissue would do, read only: refusal, or the old serial, the signature hash and
     what still names the old serial."""
     try:
         cert, serial = _current(ca)
-        sign_hash = _signing_hash(ca, cert, _signing_key(ca, cert), notify=False)
+        key = _signing_key(ca, cert)
+        sign_hash = _signing_hash(ca, cert, key, notify=False)
     except ReissueRefused as e:
         return {'eligible': False, 'reason': e.message, 'old_serial': None, 'aki_serial_bound': 0}
-    # The default keeps the remaining validity: say beforehand when the policies refuse it
-    end = cert.not_valid_after_utc
-    remaining = max(1, (end - datetime.now(timezone.utc)).days)
-    try:
-        _signing_hash(ca, cert, _signing_key(ca, cert), days=remaining, not_after=end, notify=False)
-        keep_refused = None
-    except ReissueRefused as e:
-        keep_refused = e.message
+    # The default keeps the remaining validity: say beforehand what the POST would refuse
+    now = utc_now()
+    end = to_naive_utc(cert.not_valid_after_utc)
+    if end <= now:
+        keep_refused = 'The CA certificate has expired: choose a validity for the new certificate'
+    else:
+        try:
+            _signing_hash(ca, cert, key, days=remaining_days(end, now), not_after=end, notify=False)
+            keep_refused = None
+        except ReissueRefused as e:
+            keep_refused = e.message
     return {
         'eligible': True, 'reason': None, 'old_serial': str(serial),
         'remaining_validity_refused': keep_refused,
@@ -211,7 +220,7 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
     for value, critical in _rebuilt_extensions(old, new_serial):
         builder = builder.add_extension(value, critical=critical)
     key = _signing_key(ca, old)
-    days = validity_days or math.ceil((not_after - now).total_seconds() / 86400)
+    days = validity_days or remaining_days(not_after, now)
     digest = _signing_hash(ca, old, key, days=days, not_after=not_after)
     new = builder.sign(private_key=key, algorithm=digest, rsa_padding=rsa_padding_for(key, digest))
 

@@ -466,6 +466,29 @@ def test_an_already_recorded_certificate_answers_409(app, auth_client):
         assert not AuditLog.query.filter_by(action='ca_reissued_same_key', resource_id=str(ca_id)).all()
 
 
+def test_the_preview_counts_the_remaining_days_as_the_reissue_does(app, auth_client):
+    """101 days minus a few seconds: the POST rounds up to 101, so the preview must refuse too."""
+    cn, key, der = _root('edge', 'zero', days=101)
+    ca_id, _ = _store(app, cn, der, key)
+    pid = _policy(app, None, {'max_validity_days': 100})
+    try:
+        preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+        refused = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 400
+        assert (preview['remaining_validity_refused'] is not None) == refused
+        assert refused
+    finally:
+        _drop_policy(app, pid)
+
+
+def test_the_preview_of_an_expired_root_asks_for_a_validity(app, auth_client):
+    cn, key, der = _root('expired', 'zero', days=-1)
+    ca_id, _ = _store(app, cn, der, key)
+    preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+    assert preview['eligible']
+    assert 'expired' in (preview['remaining_validity_refused'] or '')
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 409
+
+
 def test_a_policy_scoped_to_the_root_binds_its_leaves_not_its_reissue(app, auth_client):
     """As at a root creation: a policy scoped to this CA governs what it signs."""
     cn, key, der = _root('scoped', 'zero')

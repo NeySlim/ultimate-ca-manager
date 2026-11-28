@@ -11,7 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
-- A root CA whose certificate serial is zero or negative (RFC 5280 §4.1.2.2) can be reissued with the same key from its detail: same subject, key and extensions under a positive serial, signed with the hash the CA's policies take (a SHA-1 root comes back in SHA-256), the old certificate kept beside it.
+- A root CA whose certificate serial is zero or negative (RFC 5280 §4.1.2.2) can be reissued with the same key from its detail: same subject, key and extensions under a positive serial, signed with the hash its policies and compliance profile take, read as for a root creation (a SHA-1 root comes back in SHA-256), the old certificate kept beside it.
 
 ### Fixed
 
