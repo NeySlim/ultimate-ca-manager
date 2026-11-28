@@ -2,9 +2,10 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Icon } from '../atelier/Icon'
+import { prefetchModule } from '../../navigation/prefetch'
 import { familyOf, glyphOf, moduleById, menuLabelKey } from '../../navigation/registry'
 
-export function PinnedModules({ pins, activeId }) {
+export function PinnedModules({ pins, activeId, can }) {
   const { t } = useTranslation()
   return pins.map(id => {
     const mod = moduleById(id)
@@ -19,6 +20,8 @@ export function PinnedModules({ pins, activeId }) {
         className={`pinned-link${active ? ' active' : ''}`}
         aria-current={active ? 'page' : undefined}
         title={label}
+        onMouseEnter={() => prefetchModule(id, can)}
+        onFocus={() => prefetchModule(id, can)}
       >
         <Icon name={glyphOf(mod)} /><span className="pin-label">{label}</span>
       </Link>

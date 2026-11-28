@@ -19,6 +19,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
+- The code of the pages in the menu is fetched ahead, at idle once the current page is shown and when a menu entry is hovered or focused (only pages the account can see, nothing on a data-saving connection, no API call), so opening a page no longer waits for its download.
 - The general settings and the report schedules are read with one query instead of one per setting (41 and 12 queries before, 2 and 1 now), and the encryption status counts its values in three queries instead of one per row.
 - The update check serves the last answer from GitHub up to 6 hours old, with its age (`checked_at`, shown as "Last checked"), and remembers a failed check for 15 minutes, so opening Settings no longer waits for GitHub; "Check now" (`force=true`) always asks it. Install takes the version the operator confirmed and answers 409 when GitHub now gives another one.
 

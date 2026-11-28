@@ -3,7 +3,7 @@
  * the stage (the page and its banners; a zone draws its own dock), the status bar. The shell's own parts are
  * drawn under .atl (atl-island: no box of its own); the page slot is not, a page brings its own.
  */
-import { Suspense, useState, useEffect, useCallback } from 'react'
+import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router-dom'
 import { LoadingSpinner } from './LoadingSpinner'
@@ -14,6 +14,7 @@ import { NodesDialog } from './shell/NodesDialog'
 import { haState, useHealth, useWriteGuard } from './shell/health'
 import { useCentralWriteGuard } from './shell/writeGuard'
 import { moduleById } from '../navigation/registry'
+import { prefetchMenuAtIdle } from '../navigation/prefetch'
 import { usePins } from './shell/pins'
 import { resolveActivePageId } from './shell/activePage'
 import { CommandPalette, useKeyboardShortcuts } from './CommandPalette'
@@ -31,12 +32,25 @@ import { DetachedProvider } from './detached/DetachedContext'
 import { DetachedLayer } from './detached/DetachedLayer'
 import { usePanel, openedPanel } from './shell/openPanel'
 
+// Mounts only once the page in the Suspense boundary has been drawn: the signal to prefetch the menu
+function PageReady({ onReady }) {
+  useEffect(() => onReady(), [onReady])
+  return null
+}
+
 export function AppShell() {
   const { t } = useTranslation()
   const location = useLocation()
   const { isAdmin, hasPermission } = usePermission()
   const can = { isAdmin, hasPermission }
   const { pins, toggle: togglePin } = usePins(can)
+  // Stable, reading the latest rights: a render must not restart the idle prefetch
+  const canRef = useRef(can)
+  canRef.current = can
+  const prefetchMenu = useCallback(() => prefetchMenuAtIdle({
+    isAdmin: () => canRef.current.isAdmin(),
+    hasPermission: (p) => canRef.current.hasPermission(p),
+  }), [])
   // The shell's own messages (refused pin, network back), in the app's message area
   const messages = useNotification()
   const notice = (text) => messages?.showInfo?.(text)
@@ -169,6 +183,7 @@ export function AppShell() {
                 a navigation (a transition) then shows the wait and the link asked for at once */}
             <Suspense key={activePage} fallback={<div className="shell-page-wait" role="status" aria-label={t('common.loading')}><LoadingSpinner size="lg" /></div>}>
               <Outlet />
+              <PageReady onReady={prefetchMenu} />
             </Suspense>
           </div>
         </div>

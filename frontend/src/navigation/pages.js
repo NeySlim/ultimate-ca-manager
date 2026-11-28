@@ -22,6 +22,8 @@ export function lazyWithRetry(importFn) {
   // A thenable that answers at once: React.lazy resolves it in the same render
   const Page = lazy(() => (module ? { then: (resolve) => resolve(module) } : load()))
   Page.preload = load
+  // Ahead of a click: a failure is silent, never the reload of load()
+  Page.prefetch = () => importFn().then((m) => { module = m }, () => {})
   return Page
 }
 
