@@ -140,10 +140,24 @@ def static_file(path):
     return found if found and os.path.isfile(found) else None
 
 
+def blueprint_static_file(path):
+    """The file a blueprint's static route sends for /<path> (Swagger UI under
+    /flasgger_static/), else None; the documentation pages themselves are no file."""
+    for blueprint in current_app.blueprints.values():
+        prefix = ((blueprint.url_prefix or '') + (blueprint.static_url_path or '')).strip('/')
+        if not blueprint.has_static_folder or not prefix or not path.startswith(prefix + '/'):
+            continue
+        found = safe_join(blueprint.static_folder, path[len(prefix) + 1:])
+        if found and os.path.isfile(found):
+            return found
+    return None
+
+
 def is_static_file_request(req):
     """A GET or HEAD the interface answers with a file: it needs no session (I12)."""
-    return req.method in ('GET', 'HEAD') and req.path.startswith('/') and \
-        static_file(req.path[1:]) is not None
+    if req.method not in ('GET', 'HEAD') or not req.path.startswith('/'):
+        return False
+    return static_file(req.path[1:]) is not None or blueprint_static_file(req.path[1:]) is not None
 
 
 def _serve_asset(path):
