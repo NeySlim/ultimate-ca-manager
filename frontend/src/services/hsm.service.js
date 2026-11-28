@@ -2,10 +2,15 @@
  * HSM Service
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { peekRead } from '../lib/sharedRequest'
 
 export const hsmService = {
   async getProviders() {
     return apiClient.get('/hsm/providers')
+  },
+
+  peekProviders() {
+    return peekRead('/hsm/providers')
   },
 
   async getProvider(id) {

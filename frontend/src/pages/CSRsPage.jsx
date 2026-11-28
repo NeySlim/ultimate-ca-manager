@@ -20,6 +20,7 @@ import { csrsService, casService, mscaService, ekuService, certificatesService }
 import { useNotification } from '../contexts'
 import { usePermission, useModals } from '../hooks'
 import { extractData, downloadBlob } from '../lib/utils'
+import { remembered } from '../lib/sharedRequest'
 import { getSanValidationError, sanRowsToPayload } from '../lib/sanValidate'
 import { VALIDITY } from '../constants/config'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../lib/caSelection'
@@ -216,25 +217,16 @@ export default function CSRsPage() {
   tRef.current = t
   const loadLists = useCallback(async () => {
     const seq = ++listSeq.current
-    const fetchPending = (params) => csrsService.getAll(params)
-    const fetchHistory = (params) => csrsService.getHistory(params)
     const isPending = activeTab === 'pending'
-    const fetchActive = isPending ? fetchPending : fetchHistory
-    const fetchOther = isPending ? fetchHistory : fetchPending
+    const reads = (pending, history) => (isPending ? [pending, history] : [history, pending])
+    const [fetchActive, fetchOther] = reads((params) => csrsService.getAll(params), (params) => csrsService.getHistory(params))
+    const [peekActive, peekOther] = reads((params) => csrsService.peekAll(params), (params) => csrsService.peekHistory(params))
     const params = { page, per_page: perPage }
     if (searchValue) params.search = searchValue
     params.sort_by = sort.key
     params.sort_order = sort.asc ? 'asc' : 'desc'
     const totalOf = (res) => res?.meta?.total ?? (res?.data || []).length
-    try {
-      setLoading(true)
-      const [activeRes, otherRes, activeAllRes] = await Promise.all([
-        fetchActive(params),
-        fetchOther({ page: 1, per_page: 1 }),
-        // While searching, the active page's total is the filtered one
-        searchValue ? fetchActive({ page: 1, per_page: 1 }) : null,
-      ])
-      if (seq !== listSeq.current) return
+    const show = ([activeRes, otherRes, activeAllRes]) => {
       setLoadError(null)
       const filteredTotal = totalOf(activeRes)
       const activeAll = activeAllRes ? totalOf(activeAllRes) : filteredTotal
@@ -246,8 +238,26 @@ export default function CSRsPage() {
       // The last row of the last page went away: stay on a page that exists
       const lastPage = Math.max(1, Math.ceil(filteredTotal / perPage))
       if (page > lastPage) setPage(lastPage)
+    }
+    // What the tab last read for this query, shown while it is read again
+    const memory = remembered(() => {
+      const parts = [peekActive(params), peekOther({ page: 1, per_page: 1 }), searchValue ? peekActive({ page: 1, per_page: 1 }) : null]
+      return parts[0] && parts[1] && (!searchValue || parts[2]) ? parts : undefined
+    })
+    try {
+      if (memory) { show(memory); setLoading(false) } else setLoading(true)
+      const answers = await Promise.all([
+        fetchActive(params),
+        fetchOther({ page: 1, per_page: 1 }),
+        // While searching, the active page's total is the filtered one
+        searchValue ? fetchActive({ page: 1, per_page: 1 }) : null,
+      ])
+      if (seq !== listSeq.current) return
+      show(answers)
     } catch (error) {
       if (seq !== listSeq.current) return
+      // Rows shown from memory are not the server's: they go with the failed read
+      if (memory) setRows([])
       setLoadError(error)
       showErrorRef.current(error.message || tRef.current('messages.errors.loadFailed.csrs'))
     } finally {

@@ -88,7 +88,11 @@ export function HierarchyCard() {
       { cas: () => (page?.share ? page.share('cas', () => casService.getAll()) : casService.getAll()), issuance },
       (g) => Boolean(g.cas) || g.issuance?.data?.by_ca?.length > 0)
     return { data: { cas: got.cas?.data, issuance: got.issuance?.data, missing }, meta: got.cas?.meta }
-  }, ['ca', 'certificate'])
+  }, ['ca', 'certificate'], null, () => {
+    const cas = casService.peekAll()
+    const issued = overviewService.peekIssuance(ISSUANCE_DAYS)
+    return cas && issued ? { data: { cas: cas.data, issuance: issued.data, missing: [] }, meta: cas.meta } : undefined
+  })
   const casLoaded = Array.isArray(state.data?.cas)
   const cas = casLoaded ? state.data.cas : []
   const byCa = state.data?.issuance?.by_ca

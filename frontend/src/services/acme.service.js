@@ -2,6 +2,7 @@
  * ACME Service
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { peekRead } from '../lib/sharedRequest'
 
 export const acmeService = {
   // Settings (ACME Server)
@@ -21,6 +22,10 @@ export const acmeService = {
   // A page of the accounts (page, per_page, sort_by, sort_order); meta.total says how many exist
   async getAccounts(params = {}) {
     return apiClient.get(`/acme/accounts${buildQueryString(params)}`)
+  },
+
+  peekAccounts(params = {}) {
+    return peekRead(`/acme/accounts${buildQueryString(params)}`)
   },
 
   async getAccountById(id) {
@@ -60,6 +65,10 @@ export const acmeService = {
   // History
   async getHistory(params = {}) {
     return apiClient.get(`/acme/history${buildQueryString(params)}`)
+  },
+
+  peekHistory(params = {}) {
+    return peekRead(`/acme/history${buildQueryString(params)}`)
   },
 
   // =========================================================================

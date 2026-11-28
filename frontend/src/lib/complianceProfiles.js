@@ -6,21 +6,29 @@
 import { useEffect, useState } from 'react'
 import { settingsService, systemService } from '../services'
 import { extractData } from './utils'
+import { remembered } from './sharedRequest'
+
+const byName = (res) => {
+  const list = extractData(res)
+  return Array.isArray(list) ? Object.fromEntries(list.map((p) => [p.name, p])) : {}
+}
 
 export const COMPLIANCE_PROFILE_NAMES = ['anssi', 'bsi', 'eu-acm']
 
 /** `{ name: { title, reference, allowed_key_types, ... } }` once loaded, {} before or on failure. */
 export function useComplianceProfiles({ enabled = true } = {}) {
-  const [profiles, setProfiles] = useState({})
+  // What the tab last read, while the profiles are read again
+  const [profiles, setProfiles] = useState(() => {
+    const kept = enabled ? remembered(() => systemService.peekComplianceProfiles()) : undefined
+    return kept ? byName(kept) : {}
+  })
   useEffect(() => {
     if (!enabled) return undefined
     let cancelled = false
     Promise.resolve()
       .then(() => systemService.getComplianceProfiles())
       .then((res) => {
-        if (cancelled) return
-        const list = extractData(res)
-        setProfiles(Array.isArray(list) ? Object.fromEntries(list.map((p) => [p.name, p])) : {})
+        if (!cancelled) setProfiles(byName(res))
       })
       .catch(() => { if (!cancelled) setProfiles({}) })
     return () => { cancelled = true }

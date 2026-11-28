@@ -18,6 +18,7 @@ import { usePermission, useRecentHistory, useWebSocket, usePersistedState } from
 import { extractCN, certificateNames, downloadBlob, warnSkippedExport, exportToCSV, exportToJSON } from '../lib/utils'
 import { CERT_STATUSES, INTERVALS, OVERVIEW_FILTER_KEYS, intervalDays, parseOverviewFilters, toListParams, toSearch, withoutFilter } from '../lib/overviewFilters'
 import { fetchPages } from '../lib/fetchAllPages'
+import { remembered } from '../lib/sharedRequest'
 import { useSetup, setupPending, openSetupAction } from '../components/shell/useSetup'
 import { SetupWizardView } from '../components/overview/SetupWizard'
 import { canExportPrivateKey } from '../lib/exportPermissions'
@@ -189,20 +190,15 @@ export default function CertificatesPage() {
   const loadData = useCallback(async () => {
     // A read started earlier must not overwrite a later one
     const seq = ++requestSeq.current
-    try {
-      setLoading(true)
-      const params = { page, per_page: perPage, sort_by: SORT_FIELDS[sort.key] || 'valid_to', sort_order: sort.asc ? 'asc' : 'desc' }
-      if (savedStatus.length > 0) params.status = savedStatus
-      if (savedCA.length > 0) params.ca_id = savedCA
-      if (savedSource.length > 0) params.source = savedSource
-      if (savedTemplate.includes('modified')) params.template_modified = 'true'
-      if (searchValue) params.search = searchValue
-      Object.assign(params, toListParams(urlFilters))
-      listParams.current = Object.fromEntries(Object.entries(params).filter(([k]) => k !== 'page' && k !== 'per_page'))
-      const [certsRes, casRes, statsRes] = await Promise.all([
-        certificatesService.getAll(params), casService.getAll(), certificatesService.getStats(),
-      ])
-      if (seq !== requestSeq.current) return
+    const params = { page, per_page: perPage, sort_by: SORT_FIELDS[sort.key] || 'valid_to', sort_order: sort.asc ? 'asc' : 'desc' }
+    if (savedStatus.length > 0) params.status = savedStatus
+    if (savedCA.length > 0) params.ca_id = savedCA
+    if (savedSource.length > 0) params.source = savedSource
+    if (savedTemplate.includes('modified')) params.template_modified = 'true'
+    if (searchValue) params.search = searchValue
+    Object.assign(params, toListParams(urlFilters))
+    listParams.current = Object.fromEntries(Object.entries(params).filter(([k]) => k !== 'page' && k !== 'per_page'))
+    const show = ([certsRes, casRes, statsRes]) => {
       const certs = certsRes.data || []
       setLoadError(null)
       setCertificates(certs)
@@ -218,8 +214,23 @@ export default function CertificatesPage() {
       setCas(casRes.data || [])
       setCertStats(statsRes.data || { valid: 0, expiring: 0, expired: 0, revoked: 0, orphan: 0, total: 0 })
       setCounted(true)
+    }
+    // What the tab last read for this query, shown while it is read again
+    const memory = remembered(() => {
+      const parts = [certificatesService.peekAll(params), casService.peekAll(), certificatesService.peekStats()]
+      return parts.every(Boolean) ? parts : undefined
+    })
+    try {
+      if (memory) { show(memory); setLoading(false) } else setLoading(true)
+      const answers = await Promise.all([
+        certificatesService.getAll(params), casService.getAll(), certificatesService.getStats(),
+      ])
+      if (seq !== requestSeq.current) return
+      show(answers)
     } catch (error) {
       if (seq !== requestSeq.current) return
+      // Rows shown from memory are not the server's: they go with the failed read
+      if (memory) { setCertificates([]); setTotal(0); setCounted(false) }
       const next = { status: error?.status, request: error?.request, message: error?.message || t('messages.errors.loadFailed.certificates') }
       setLoadError((prev) => (prev && prev.status === next.status && prev.request === next.request && prev.message === next.message ? prev : next))
       showError(error.message || t('messages.errors.loadFailed.certificates'))

@@ -3,6 +3,7 @@
  */
 import { apiClient, buildQueryString } from './apiClient'
 import { runInBatches } from '../lib/bulkChunks'
+import { peekRead } from '../lib/sharedRequest'
 
 export const csrsService = {
   async getAll(filters = {}) {
@@ -11,6 +12,14 @@ export const csrsService = {
 
   async getHistory(filters = {}) {
     return apiClient.get(`/csrs/history${buildQueryString(filters)}`)
+  },
+
+  peekAll(filters = {}) {
+    return peekRead(`/csrs${buildQueryString(filters)}`)
+  },
+
+  peekHistory(filters = {}) {
+    return peekRead(`/csrs/history${buildQueryString(filters)}`)
   },
 
   async getById(id) {

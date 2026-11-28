@@ -93,7 +93,8 @@ export function HorizonCard() {
   const tip = useChartTip()
   const [choice, setChoice] = useState(1)
   const weeksAsked = HORIZONS[choice].weeks
-  const state = useCardData(() => overviewService.getExpirations(horizonDays(weeksAsked, utcToday())), ['certificate', 'ca'])
+  const state = useCardData(() => overviewService.getExpirations(horizonDays(weeksAsked, utcToday())), ['certificate', 'ca'], null,
+    () => overviewService.peekExpirations(horizonDays(weeksAsked, utcToday())))
   const first = useRef(true)
   const { refresh } = state
   // The figures stay on screen while the other horizon loads

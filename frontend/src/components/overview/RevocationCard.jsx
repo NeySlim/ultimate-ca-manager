@@ -22,7 +22,7 @@ export function RevocationCard() {
   const page = useContext(OverviewContext)
   const { hasPermission } = usePermission()
   const tip = useChartTip()
-  const state = useCardData(() => overviewService.getRevocation(LIST), ['ca'])
+  const state = useCardData(() => overviewService.getRevocation(LIST), ['ca'], null, () => overviewService.peekRevocation(LIST))
   const [busy, setBusy] = useState(null)
   const data = state.data || {}
   const total = n(data.total)

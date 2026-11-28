@@ -2,10 +2,15 @@
  * Dashboard Service
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { peekRead } from '../lib/sharedRequest'
 
 export const dashboardService = {
   async getStats() {
     return apiClient.get('/dashboard/stats')
+  },
+
+  peekStats() {
+    return peekRead('/dashboard/stats')
   },
 
   async getRecentCAs(limit = 5) {
@@ -24,6 +29,10 @@ export const dashboardService = {
 
   async getActivityLog(limit = 20, offset = 0) {
     return apiClient.get(`/dashboard/activity${buildQueryString({ limit, offset })}`)
+  },
+
+  peekActivityLog(limit = 20, offset = 0) {
+    return peekRead(`/dashboard/activity${buildQueryString({ limit, offset })}`)
   },
 
   async getCertificateTrend(days = 7) {
