@@ -157,14 +157,67 @@ def test_a_stale_session_then_a_valid_certificate_signs_in_by_certificate(app, m
     assert _sid(client) != before
 
 
-# I4: the epoch is read at the check, by every request that presents a session
-def test_a_restore_ends_the_session_at_the_next_request(app, make_user):
-    from auth.session_epoch import advance_epoch
-    _uid, client = _signed_in(app, make_user)
-    assert client.get('/api/v2/account/profile').status_code == 200
-    with app.app_context():
-        advance_epoch()
-    assert client.get('/api/v2/account/profile').status_code == 401
+# I4: a memo taken before the maintenance gate (mTLS middleware) is never served once a
+# restore or maintenance window is open: require_auth checks against the database again
+@pytest.mark.parametrize('change', [
+    'UPDATE users SET active = :off WHERE id = :uid',
+    'UPDATE users SET session_version = session_version + 1 WHERE id = :uid',
+], ids=['deactivated', 'session_version'])
+def test_a_kept_identity_is_not_served_through_a_gate(app, make_user, monkeypatch, change):
+    import utils.sqlite_wait as sqlite_wait
+    from sqlalchemy import text
+    from auth import restore_hold
+    from auth.unified import require_auth
+    uid, client = _signed_in(app, make_user)
+    remembered = []
+    monkeypatch.setattr(restore_hold, 'remember', lambda result: remembered.append(result))
+    with _session_request(app, client):
+        assert AuthManager().authenticate_request(request) is not None
+        db.session.execute(text(change), {'uid': uid, 'off': False})
+        db.session.commit()
+        monkeypatch.setattr(sqlite_wait, 'window', lambda: 'gate')
+        answer = require_auth()(lambda: 'served')()
+    assert answer != 'served'
+    assert remembered == []
+
+
+def test_a_memo_taken_in_a_gate_is_not_served_after_it(app, make_user, monkeypatch):
+    import utils.sqlite_wait as sqlite_wait
+    from sqlalchemy import text
+    from auth import restore_hold
+    from auth.unified import require_auth
+    uid, client = _signed_in(app, make_user)
+    monkeypatch.setattr(restore_hold, 'remember', lambda result: None)
+    with _session_request(app, client):
+        monkeypatch.setattr(sqlite_wait, 'window', lambda: 'gate')
+        assert AuthManager().authenticate_request(request) is not None
+        db.session.execute(text('UPDATE users SET active = :off WHERE id = :uid'),
+                           {'uid': uid, 'off': False})
+        db.session.commit()
+        monkeypatch.setattr(sqlite_wait, 'window', lambda: None)
+        assert require_auth()(lambda: 'served')() != 'served'
+
+
+def test_a_kept_identity_is_not_served_through_a_cluster_maintenance(app, make_user, monkeypatch):
+    from sqlalchemy import text
+    from auth import restore_hold
+    from auth.unified import require_auth
+    from services import cluster_maintenance
+
+    class Draining:
+        row = {'reason': 'restore', 'phase': 'draining', 'token': 't'}
+
+        def active(self):
+            return True
+    uid, client = _signed_in(app, make_user)
+    monkeypatch.setattr(restore_hold, 'remember', lambda result: None)
+    with _session_request(app, client):
+        assert AuthManager().authenticate_request(request) is not None
+        db.session.execute(text('UPDATE users SET active = :off WHERE id = :uid'),
+                           {'uid': uid, 'off': False})
+        db.session.commit()
+        monkeypatch.setattr(cluster_maintenance, 'current', lambda refresh=True: Draining())
+        assert require_auth()(lambda: 'served')() != 'served'
 
 
 # I5: a grouped read that fails falls back key by key, as each reader did
@@ -265,9 +318,19 @@ def test_a_locked_session_opens_nothing_even_after_a_check(app, make_user):
 
 
 # I9: what require_auth checks after the identity still runs on a kept one
-def test_permissions_are_checked_on_a_kept_identity(app, make_user):
+def test_permissions_are_checked_on_a_kept_identity(app, make_user, monkeypatch):
     _uid, client = _signed_in(app, make_user, role='viewer')
+    calls = []
+    real = AuthManager.verify_session
+
+    def counted(self):
+        result = real(self)
+        calls.append(result['permissions'] if result else None)
+        return result
+    monkeypatch.setattr(AuthManager, 'verify_session', counted)
     assert client.get('/api/v2/webhooks').status_code == 403
+    # One database check (the middleware's); require_auth judged the identity it kept
+    assert len(calls) == 1 and 'read:settings' not in calls[0], calls
 
 
 # I10: a refused key never falls back on the session
@@ -285,6 +348,36 @@ def test_an_authenticated_request_loads_no_sso_identity(app, make_user):
     with _Statements(app) as spy:
         assert client.get('/api/v2/certificates/stats').status_code == 200
     assert spy.on('user_sso_identities') == []
+
+
+def test_writing_an_account_loads_no_sso_identity(app, make_user):
+    """A login's write of last_login: the flush leaves an unloaded collection unloaded."""
+    from utils.datetime_utils import utc_now
+    uid, _username, _ = make_user()
+    with app.app_context():
+        user = db.session.get(User, uid)
+        with _Statements(app) as spy:
+            user.last_login = utc_now()
+            db.session.commit()
+    assert any(s.lstrip().startswith('UPDATE users') for s, _p in spy.seen), spy.seen
+    assert spy.on('user_sso_identities') == []
+
+
+def test_a_change_of_identities_through_the_account_sets_its_flag(app, make_user):
+    from models import UserSSOIdentity
+    uid, _username, _ = make_user()
+    with app.app_context():
+        user = db.session.get(User, uid)
+        user.sso_identities.append(
+            UserSSOIdentity(orphan_of='oauth2:https://idp.flag.example', external_id=f'sub-{uid}'))
+        db.session.commit()
+        db.session.expire_all()
+        user = db.session.get(User, uid)
+        assert user.has_sso_identity is True
+        user.sso_identities.clear()
+        db.session.commit()
+        db.session.expire_all()
+        assert db.session.get(User, uid).has_sso_identity is False
 
 
 def test_the_account_list_loads_identities_in_one_query(app, auth_client, make_user):

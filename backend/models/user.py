@@ -97,8 +97,8 @@ class User(db.Model):
     # Relationships
     custom_role = db.relationship('CustomRole', foreign_keys=[custom_role_id], lazy='select')
     # The providers that open this account, one row each (UserSSOIdentity): loaded where read,
-    # never by an authentication; a listing loads them with selectinload. Loaded on delete too:
-    # SQLite runs without foreign keys, so no ON DELETE CASCADE removes them
+    # never by a request's identity check nor by a flush that leaves them untouched (a login's); a listing
+    # loads them with selectinload. Loaded on delete: SQLite runs without foreign keys (no CASCADE)
     sso_identities = db.relationship('UserSSOIdentity', back_populates='user', lazy='select',
                                      cascade='all, delete-orphan',
                                      order_by='UserSSOIdentity.id')
@@ -331,7 +331,7 @@ _TOUCHED = '_sso_flag_accounts'
 def _accounts_touched(session, _context, _instances):
     """Before a flush: the accounts whose identity rows it changes. One gaining a row is flagged
     in its own row, so its INSERT or UPDATE never meets the local e-mail index."""
-    from sqlalchemy.orm.attributes import get_history
+    from sqlalchemy.orm.attributes import PASSIVE_NO_INITIALIZE, get_history
     touched = []
     with session.no_autoflush:
         for obj in list(session.new) + list(session.dirty) + list(session.deleted):
@@ -341,7 +341,8 @@ def _accounts_touched(session, _context, _instances):
                 if obj not in session.deleted and obj.user is not None:
                     obj.user.has_sso_identity = True
             elif isinstance(obj, User) and obj not in session.deleted:
-                if get_history(obj, 'sso_identities').has_changes():
+                # An unloaded collection has no changes: reading it would load it at every login
+                if get_history(obj, 'sso_identities', passive=PASSIVE_NO_INITIALIZE).has_changes():
                     touched.append(obj)
     session.info[_TOUCHED] = touched
 
