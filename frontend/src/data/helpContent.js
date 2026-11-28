@@ -255,6 +255,19 @@ export const helpContent = {
         ]
       },
       {
+        title: "Serial numbers that are not positive",
+        icon: ShieldWarning,
+        content: "RFC 5280 §4.1.2.2 requires a positive serial number. A CA whose certificate has a zero or negative serial keeps working: its detail, the CA list and the compliance check flag it, and the journal names it once per start.",
+        items: [
+          { label: "Notice", text: "The CA detail reads Serial number not positive (RFC 5280 §4.1.2.2) with the action that fits; the list marks it Non-conforming certificate" },
+          { label: "Root", text: "Reissue the root with the same key signs a new certificate with the same subject, key, SKI and extensions under a positive random serial, ending when the old one did or after the days chosen. Needs write:cas and is audited" },
+          { label: "Old certificate", text: "Kept beside the new one and downloadable from the CA detail; what the CA signed before still verifies against either" },
+          { label: "Issuer and serial", text: "A certificate whose authority key identifier names the CA by its old serial keeps chaining to the old certificate only: UCM counts them and asks for a confirmation first" },
+          { label: "Intermediate", text: "No reissue here: its parent CA must reissue it" },
+          { label: "Unreadable", text: "If the cryptography library refuses the certificate, the CA stays listed from its stored subject and dates, marked as unreadable, and cannot sign" },
+        ]
+      },
+      {
         title: 'External CRLs for key-less CAs (v2.215)',
         icon: ListChecks,
         content: 'A CA whose key UCM cannot use (offline CA, certificate-only import) cannot sign its own CRL, upload one generated next to the offline key instead.',
