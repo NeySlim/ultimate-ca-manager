@@ -25,7 +25,7 @@ function applyPreferences(prefs) {
   applyServerPreferences(prefs)
   const language = getPreferences().language
   if (language && language !== i18n.language) {
-    try { i18n.changeLanguage(language) } catch { /* noop */ }
+    try { Promise.resolve(i18n.changeLanguage(language)).catch(() => {}) } catch { /* noop */ }
   }
 }
 

@@ -3,15 +3,6 @@ import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 
 import en from './locales/en.json'
-import fr from './locales/fr.json'
-import de from './locales/de.json'
-import es from './locales/es.json'
-import it from './locales/it.json'
-import pt from './locales/pt.json'
-import uk from './locales/uk.json'
-import ru from './locales/ru.json'
-import zh from './locales/zh.json'
-import ja from './locales/ja.json'
 
 export const languages = [
   { code: 'en', name: 'English', flag: '🇬🇧' },
@@ -33,22 +24,38 @@ i18n.on('languageChanged', (lng) => {
   if (typeof document !== 'undefined' && shown) document.documentElement.lang = shown
 })
 
+// English is the bundled fallback; every other language is fetched when first asked for
+const loaders = {
+  fr: () => import('./locales/fr.json'),
+  de: () => import('./locales/de.json'),
+  es: () => import('./locales/es.json'),
+  it: () => import('./locales/it.json'),
+  pt: () => import('./locales/pt.json'),
+  uk: () => import('./locales/uk.json'),
+  ru: () => import('./locales/ru.json'),
+  zh: () => import('./locales/zh.json'),
+  ja: () => import('./locales/ja.json'),
+}
+
+/** Loads a language's strings (no-op if known, bundled or unsupported); false when the fetch failed. */
+export async function loadLanguage(code) {
+  const base = String(code || '').split('-')[0]
+  if (!loaders[base] || i18n.hasResourceBundle(base, 'translation')) return true
+  try {
+    const mod = await loaders[base]()
+    i18n.addResourceBundle(base, 'translation', mod.default || mod, true, true)
+    return true
+  } catch (err) {
+    console.warn(`i18n: could not load language "${base}", showing English`, err)
+    return false
+  }
+}
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: {
-      en: { translation: en },
-      fr: { translation: fr },
-      de: { translation: de },
-      es: { translation: es },
-      it: { translation: it },
-      pt: { translation: pt },
-      uk: { translation: uk },
-      ru: { translation: ru },
-      zh: { translation: zh },
-      ja: { translation: ja },
-    },
+    resources: { en: { translation: en } },
     fallbackLng: 'en',
     interpolation: {
       escapeValue: false,
@@ -58,5 +65,15 @@ i18n
       caches: ['localStorage'],
     },
   })
+
+// A switch waits for the strings, so no raw key shows; a failed load leaves the English fallback
+const switchLanguage = i18n.changeLanguage.bind(i18n)
+i18n.changeLanguage = async (lng, callback) => {
+  await loadLanguage(lng)
+  return switchLanguage(lng, callback)
+}
+
+/** Resolves once the detected (stored) language is loaded and applied: await before the first render. */
+export const i18nReady = loadLanguage(i18n.language).then(() => switchLanguage(i18n.language)).catch(() => {})
 
 export default i18n
