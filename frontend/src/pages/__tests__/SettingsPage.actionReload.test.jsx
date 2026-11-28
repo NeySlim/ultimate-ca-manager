@@ -43,6 +43,7 @@ import { dropAllDrafts } from '../../lib/draftMemory'
 beforeEach(() => {
   settingsService.getAll = vi.fn().mockResolvedValue({ data: { system_name: 'PKI', audit_retention_days: 90, backup_password_set: true } })
   settingsService.getEmailSettings = vi.fn().mockResolvedValue({ data: { smtp_host: 'smtp.example.com', smtp_port: 587 } })
+  settingsService.getSyslogConfig = vi.fn().mockResolvedValue({ data: {} })
   settingsService.updateBulk = vi.fn().mockResolvedValue({ data: {} })
   settingsService.updateEmailSettings = vi.fn().mockResolvedValue({ data: {} })
   settingsService.revokeSmtpOAuth = vi.fn().mockResolvedValue({ data: {} })
@@ -59,9 +60,16 @@ function postFrom(source, data, origin = window.location.origin) {
   window.dispatchEvent(event)
 }
 
-async function withPendingDrafts() {
+// Each section is drawn once its own reads have answered: wait for every one the tests use
+async function renderSettings() {
   render(<MemoryRouter><SettingsPage /></MemoryRouter>)
-  await waitFor(() => expect(screen.getByLabelText('system-name')).toHaveValue('PKI'))
+  await waitFor(() => expect(screen.getByLabelText('system-name')).toHaveValue('PKI'), { timeout: 5000 })
+  await screen.findByText('authorize', {}, { timeout: 5000 })
+  await screen.findByLabelText('retention', {}, { timeout: 5000 })
+}
+
+async function withPendingDrafts() {
+  await renderSettings()
   fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
   fireEvent.change(screen.getByLabelText('retention'), { target: { value: '777' } })
 }
@@ -122,8 +130,7 @@ describe('SettingsPage: the SMTP OAuth result comes from its own popup only', { 
     const popup = { closed: false }
     const open = vi.spyOn(window, 'open').mockReturnValue(popup)
     try {
-      render(<MemoryRouter><SettingsPage /></MemoryRouter>)
-      await waitFor(() => expect(screen.getByLabelText('system-name')).toHaveValue('PKI'))
+      await renderSettings()
       await act(async () => { fireEvent.click(screen.getByText('authorize')) })
       const [source, origin] = from(popup)
       await act(async () => { postFrom(source, { type: 'smtp-oauth', ok: true }, origin) })
