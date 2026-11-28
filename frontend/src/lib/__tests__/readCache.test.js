@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
-  beginRead, keepRead, peekRead, readRoute, setReadAccount, setLiveEvents, resetReads,
+  beginRead, keepRead, peekRead, readRoute, setReadAccount, setLiveEvents, resetReads, duringWrite,
   READ_MAX_AGE_MS, READ_MAX_ENTRIES,
 } from '../sharedRequest'
 
@@ -29,6 +29,22 @@ describe('read memory', () => {
     expect(peekRead('/certificates?page=1&status=revoked&sort_by=cn')).toBeUndefined()
     expect(peekRead('/certificates?page=1&status=valid&sort_by=valid_to')).toBeUndefined()
     expect(peekRead('/certificates')).toBeUndefined()
+  })
+
+  it('a write that ends after a reset still holds the memory back during the next write', async () => {
+    let endFirst
+    const first = duringWrite(() => new Promise((resolve) => { endFirst = resolve }))
+    resetReads()
+    setReadAccount(ALICE)
+    setLiveEvents(true)
+    endFirst()
+    await first
+    let endSecond
+    const second = duringWrite(() => new Promise((resolve) => { endSecond = resolve }))
+    keep('/cas', { data: [1] })
+    expect(peekRead('/cas')).toBeUndefined()
+    endSecond()
+    await second
   })
 
   it('gives each reader its own copy', () => {
@@ -58,6 +74,7 @@ describe('read memory', () => {
     ['/templates'],
     ['/hsm/providers'],
     ['/system/compliance-profiles'],
+    ['/acme/stats'],
   ])('never keeps %s', (endpoint) => {
     expect(readRoute(endpoint)).toBeNull()
     keep(endpoint, { data: 'x' })

@@ -21,7 +21,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Changed
 
 - The code of the pages in the menu is fetched ahead, at idle once the current page is shown and when a menu entry is hovered or focused (only pages the account can see, nothing on a data-saving connection, no API call), so opening a page no longer waits for its download.
-- The dashboard cards and the first page of the certificate and CA lists open at once on what the tab last showed, then update from the server, which is always asked again; nothing is shown from memory after a change made in the tab, a sign-out or a lock, while the live connection is down, or once 5 minutes old.
+- Most dashboard cards and the first page of the certificate and CA lists open at once on what the tab last showed, then update from the server, which is always asked again; nothing is shown from memory after a change made in the tab, a sign-out or a lock, while the live connection is down, or once 5 minutes old.
 - Swagger UI's files (`/flasgger_static/`) no longer carry the session cookie nor `Vary: Cookie` either; the API documentation page keeps its session.
 - An API key sent with a session cookie was checked twice per request and its last use written twice; it is now checked and recorded once.
 - The encryption status counted a value whose base64 starts like that of `ENC:` (`ENC8`, `ENC9`, `ENC;`) as encrypted; only values marked `ENC:` count now.

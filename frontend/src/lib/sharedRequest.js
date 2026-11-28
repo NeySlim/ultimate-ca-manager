@@ -44,7 +44,8 @@ const ANY = '*'
 
 // The routes whose answer is kept, by path without query, with the `ucm:data-changed` resources they
 // show. Lists and reference data only: no secret, token, export or download is ever on this list, and
-// no route whose changes by another author no socket event announces (CSR, ACME, templates, HSM).
+// no route whose changes by another author no socket event announces (CSR, ACME, templates, HSM). The
+// dashboard routes also show approvals and pending requests, which have no event: revalidation covers them.
 const READ_ROUTES = {
   '/dashboard/stats': [ANY],
   '/dashboard/queue': [ANY],
@@ -57,7 +58,6 @@ const READ_ROUTES = {
   '/cas': ['ca', 'certificate', 'crl'],
   '/crl': ['ca', 'crl'],
   '/certificates/stats': ['certificate', 'ca'],
-  '/acme/stats': ['acme', 'certificate'],
   '/certificates': ['certificate', 'ca'],
 }
 const KNOWN_RESOURCES = new Set(Object.values(READ_ROUTES).flat().filter((r) => r !== ANY))
@@ -119,7 +119,7 @@ export async function duringWrite(run) {
   try {
     return await run()
   } finally {
-    writesInFlight -= 1
+    writesInFlight = Math.max(0, writesInFlight - 1)
     forgetReads()
   }
 }
