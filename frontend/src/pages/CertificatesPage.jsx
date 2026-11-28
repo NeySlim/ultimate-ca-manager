@@ -74,6 +74,9 @@ const DEFAULT_SORT = { key: 'days', asc: true }
 const COMPARE_MAX = 4
 const SORT_KEYS = Object.keys(SORT_FIELDS)
 
+// The counters before any read, and after a failed one
+const NO_STATS = { valid: 0, expiring: 0, expired: 0, revoked: 0, orphan: 0, total: 0 }
+
 export default function CertificatesPage() {
   const { t, i18n } = useTranslation()
   const { id: urlCertId } = useParams()
@@ -99,7 +102,7 @@ export default function CertificatesPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [counted, setCounted] = useState(false)
-  const [certStats, setCertStats] = useState({ valid: 0, expiring: 0, expired: 0, revoked: 0, orphan: 0, total: 0 })
+  const [certStats, setCertStats] = useState(NO_STATS)
 
   const [dialog, setDialog] = useState(null)
   const [issueInitialData, setIssueInitialData] = useState(null)
@@ -212,7 +215,7 @@ export default function CertificatesPage() {
       const lastPage = Math.max(1, Math.ceil(totalCount / perPage))
       if (page > lastPage) setPage(lastPage)
       setCas(casRes.data || [])
-      setCertStats(statsRes.data || { valid: 0, expiring: 0, expired: 0, revoked: 0, orphan: 0, total: 0 })
+      setCertStats(statsRes.data || NO_STATS)
       setCounted(true)
     }
     // What the tab last read for this query, shown while it is read again
@@ -230,7 +233,7 @@ export default function CertificatesPage() {
     } catch (error) {
       if (seq !== requestSeq.current) return
       // Rows shown from memory are not the server's: they go with the failed read
-      if (memory) { setCertificates([]); setTotal(0); setCounted(false) }
+      if (memory) { setCertificates([]); setTotal(0); setCounted(false); setCas([]); setCertStats(NO_STATS) }
       const next = { status: error?.status, request: error?.request, message: error?.message || t('messages.errors.loadFailed.certificates') }
       setLoadError((prev) => (prev && prev.status === next.status && prev.request === next.request && prev.message === next.message ? prev : next))
       showError(error.message || t('messages.errors.loadFailed.certificates'))
