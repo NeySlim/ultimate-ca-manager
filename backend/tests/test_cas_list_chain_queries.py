@@ -61,10 +61,37 @@ def test_the_listing_answers_as_the_per_ca_walk(app, auth_client, chains, monkey
 
 def test_chain_walks_add_no_statement_per_ca(app, auth_client, chains):
     create_ca, r1, i1 = chains
-    small, _ = _listing(app, auth_client)
+    small, before = _listing(app, auth_client)
     for n in range(3):
         create_ca(cn=f'Chain More {n}', type='intermediate', parentCAId=(r1 if n % 2 else i1)['id'])
     big, data = _listing(app, auth_client)
-    assert len(data) == 8
+    assert len(data) == len(before) + 3
     assert len(big) == len(small), (len(small), len(big))
     assert sum('revoked_serials' in s for s in big) == 1
+
+
+@pytest.fixture(scope='module')
+def unlinked(app, create_ca):
+    """An intermediate and its sub-intermediate without caref: the intermediate's parent is
+    found by its AKI only (no issuer DN), the sub's by its issuer DN only (its parent has no
+    SKI). The root holds the intermediate's revocation record."""
+    root = create_ca(cn='Unlinked Root')
+    inter = create_ca(cn='Unlinked Inter', type='intermediate', parentCAId=root['id'])
+    sub = create_ca(cn='Unlinked Sub', type='intermediate', parentCAId=inter['id'])
+    with app.app_context():
+        r, i, s = (db.session.get(CA, x['id']) for x in (root, inter, sub))
+        i.caref, i.issuer, i.ski, s.caref = None, None, None, None
+        serial = x509.load_pem_x509_certificate(base64.b64decode(i.crt)).serial_number
+        db.session.add(RevokedSerial(caref=r.refid, serial_number=format(serial, 'x'), revoked_at=utc_now(),
+                                     revoke_reason='keyCompromise', valid_to=i.valid_to))
+        db.session.commit()
+
+
+def test_parents_found_by_aki_and_subject_answer_as_the_walk(app, auth_client, unlinked, monkeypatch):
+    _, primed = _listing(app, auth_client)
+    monkeypatch.setattr(list_prefetch, 'prime_chains', lambda page, every: None)
+    _, walked = _listing(app, auth_client)
+    assert primed == walked
+    by_name = {d['descr']: d for d in primed}
+    assert by_name['Unlinked Inter']['revoked'] is True
+    assert by_name['Unlinked Sub']['revoked_in_chain'] is True
