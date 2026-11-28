@@ -41,4 +41,14 @@ describe('section activation', () => {
     await act(async () => { await activation.settle('named') })
     expect(activation.active.has('below')).toBe(true)
   })
+
+  it('a section is opened once the reads its opening started have answered', async () => {
+    let answer
+    const read = new Promise((resolve) => { answer = resolve })
+    render(<Probe open={(id) => (id === 'named' ? [read] : [])} />)
+    expect(activation.active.has('named')).toBe(true)
+    expect(activation.opened.has('named')).toBe(false)
+    await act(async () => { answer() })
+    expect(activation.opened.has('named')).toBe(true)
+  })
 })

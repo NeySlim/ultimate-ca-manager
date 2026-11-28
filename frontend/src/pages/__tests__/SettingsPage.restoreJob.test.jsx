@@ -64,7 +64,9 @@ function renderPage() {
 
 async function startRestore() {
   renderPage()
-  await act(async () => { (await screen.findByText('pick-archive')).click() })
+  // Found outside act: the section is drawn once its own reads have answered
+  const target = await screen.findByText('pick-archive')
+  await act(async () => { target.click() })
   fireEvent.change(screen.getByPlaceholderText('settings.enterBackupPassword'),
     { target: { value: 'a-long-enough-password' } })
   await act(async () => { screen.getByText('settings.restoreBackup').click() })
@@ -237,7 +239,9 @@ describe('SettingsPage: restore as a job', () => {
     jobsApi.get.mockResolvedValue({ data: running })
     jobsApi.cancel.mockResolvedValue({ data: { ...running, cancel_requested: true } })
     await startRestore()
-    await act(async () => { (await screen.findByTestId('restore-job-cancel')).click() })
+    // Found outside act: the section is drawn once its own reads have answered
+    const target = await screen.findByTestId('restore-job-cancel')
+    await act(async () => { target.click() })
     expect(jobsApi.cancel).toHaveBeenCalledWith('job-1')
   })
 })
