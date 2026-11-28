@@ -95,6 +95,14 @@ describe('SerialConformitySection', () => {
     expect(screen.getByTestId('serial-conformity').textContent).toContain('cas.serial.noticeNoKey')
   })
 
+  it('offers no reissue for a certificate the library refuses', () => {
+    const ca = { id: 9, has_private_key: true, conformity_issues: [{ ...ISSUE, action: null }, { code: 'certificate_unreadable', action: null }] }
+    render(<SerialConformitySection ca={ca} canWrite />)
+    expect(screen.getByTestId('certificate-unreadable')).toBeInTheDocument()
+    expect(screen.queryByText('cas.serial.reissue')).toBeNull()
+    expect(screen.getByTestId('serial-conformity').textContent).not.toContain('cas.serial.noticeRoot')
+  })
+
   it('says when the certificate cannot be read', () => {
     render(<SerialConformitySection ca={{ id: 9, conformity_issues: [{ code: 'certificate_unreadable' }] }} />)
     expect(screen.getByTestId('certificate-unreadable')).toBeInTheDocument()

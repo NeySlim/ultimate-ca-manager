@@ -471,15 +471,15 @@ class CA(db.Model):
         """What the certificate breaks, each with the action UCM offers (RFC 5280 §4.1.2.2)."""
         from utils.ca_serial import RFC_REFERENCE, note_ca
         issues = []
+        readable = self.certificate_readable if readable is None else readable
         serial = self.certificate_serial
         if serial is not None and serial <= 0:
             note_ca(self, serial)
-            issues.append({
-                'code': 'serial_non_positive', 'reference': RFC_REFERENCE, 'serial': str(serial),
-                # Only a root signs its own replacement; an intermediate goes back to its parent
-                'action': 'reissue_same_key' if self.is_root else 'reissue_by_parent',
-            })
-        if not (self.certificate_readable if readable is None else readable):
+            # Only a root signs its own replacement, and only from a certificate UCM can read
+            action = 'reissue_by_parent' if not self.is_root else 'reissue_same_key' if readable else None
+            issues.append({'code': 'serial_non_positive', 'reference': RFC_REFERENCE,
+                           'serial': str(serial), 'action': action})
+        if not readable:
             issues.append({'code': 'certificate_unreadable', 'reference': None, 'action': None})
         return issues
 

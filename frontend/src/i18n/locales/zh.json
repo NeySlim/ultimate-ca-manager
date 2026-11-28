@@ -1626,7 +1626,7 @@
       "noticeRoot": "使用同一密钥重新签发根证书：以正数序列号签发新证书，主体和密钥不变。",
       "noticeByParent": "此中间 CA 必须由其上级 CA 重新签发。",
       "noticeNoKey": "UCM 未持有此 CA 的密钥：请在保管其密钥的位置重新签发。",
-      "unreadable": "cryptography 库拒绝此证书：CA 按已存储的主体和日期显示，重新签发之前无法签名。",
+      "unreadable": "The cryptography library refuses this certificate: the CA is shown from its stored subject and dates and can no longer sign. UCM cannot reissue it: reissue it outside UCM with its key, or have its parent CA reissue it.",
       "reissue": "使用同一密钥重新签发根证书",
       "dialogTitle": "使用同一密钥重新签发根证书",
       "dialogIntro": "将以相同的主体、密钥和扩展、随机正数序列号签发新证书，CA 随即切换到该证书。旧证书会保留并可下载；该 CA 之前签发的内容仍然有效。",

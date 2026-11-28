@@ -1626,7 +1626,7 @@
       "noticeRoot": "Stellen Sie die Root mit demselben Schlüssel neu aus: ein neues Zertifikat mit positiver Seriennummer, gleichem Subject und gleichem Schlüssel.",
       "noticeByParent": "Diese Zwischen-CA muss von ihrer übergeordneten CA neu ausgestellt werden.",
       "noticeNoKey": "UCM besitzt den Schlüssel dieser CA nicht: Stellen Sie sie dort neu aus, wo ihr Schlüssel aufbewahrt wird.",
-      "unreadable": "Die Kryptografie-Bibliothek lehnt dieses Zertifikat ab: Die CA wird mit ihrem gespeicherten Subject und ihren Daten angezeigt und kann erst nach einer Neuausstellung signieren.",
+      "unreadable": "The cryptography library refuses this certificate: the CA is shown from its stored subject and dates and can no longer sign. UCM cannot reissue it: reissue it outside UCM with its key, or have its parent CA reissue it.",
       "reissue": "Root mit demselben Schlüssel neu ausstellen",
       "dialogTitle": "Root mit demselben Schlüssel neu ausstellen",
       "dialogIntro": "Ein neues Zertifikat wird mit demselben Subject, demselben Schlüssel und denselben Erweiterungen unter einer positiven zufälligen Seriennummer signiert, und die CA wechselt darauf. Das alte Zertifikat bleibt erhalten und kann heruntergeladen werden; was die CA zuvor signiert hat, bleibt gültig.",

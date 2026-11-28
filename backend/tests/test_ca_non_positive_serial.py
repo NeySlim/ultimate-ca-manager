@@ -236,6 +236,9 @@ def test_a_future_refusal_keeps_the_ca_listed_and_marked(app, auth_client):
     detail = r.get_json()['data']
     assert detail['certificate_readable'] is False
     assert {i['code'] for i in detail['conformity_issues']} == {'serial_non_positive', 'certificate_unreadable'}
+    # UCM cannot sign what it cannot read: no same-key reissue offered
+    assert all(i['action'] is None for i in detail['conformity_issues'])
+    assert all(i['action'] is None for i in listed['conformity_issues'])
     assert preflight.status_code == 200
     assert reissue.status_code == 409, reissue.get_json()
 

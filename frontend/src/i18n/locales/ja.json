@@ -1626,7 +1626,7 @@
       "noticeRoot": "同じ鍵でルートを再発行してください。件名と鍵は同じまま、正のシリアル番号の新しい証明書が作成されます。",
       "noticeByParent": "この中間認証局は、上位の認証局から再発行する必要があります。",
       "noticeNoKey": "UCMはこの認証局の秘密鍵を保持していません。鍵が保管されている場所で再発行してください。",
-      "unreadable": "暗号ライブラリがこの証明書を拒否しています。認証局は保存済みの件名と日付から表示されており、再発行するまで署名できません。",
+      "unreadable": "The cryptography library refuses this certificate: the CA is shown from its stored subject and dates and can no longer sign. UCM cannot reissue it: reissue it outside UCM with its key, or have its parent CA reissue it.",
       "reissue": "同じ鍵でルートを再発行",
       "dialogTitle": "同じ鍵でルートを再発行",
       "dialogIntro": "同じ件名、鍵、拡張で、正のランダムなシリアル番号の新しい証明書に署名し、認証局をそれに切り替えます。古い証明書は保持され、ダウンロードできます。これまでにこの認証局が署名したものは引き続き有効です。",

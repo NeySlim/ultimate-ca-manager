@@ -23,8 +23,11 @@ export function SerialConformitySection({ ca, canWrite = false, onChanged }) {
   if (!serial && !unreadable && !previous.length) return null
 
   const byParent = serial?.action === 'reissue_by_parent'
-  const noKey = serial && !byParent && !ca.has_private_key
-  const canReissue = serial && !byParent && !noKey && canWrite
+  // A root the library refuses carries no action: UCM cannot sign from what it cannot read
+  const sameKey = serial?.action === 'reissue_same_key'
+  const noKey = sameKey && !ca.has_private_key
+  const canReissue = sameKey && !noKey && canWrite
+  const advice = byParent ? 'cas.serial.noticeByParent' : noKey ? 'cas.serial.noticeNoKey' : sameKey ? 'cas.serial.noticeRoot' : null
 
   const download = async (row) => {
     try {
@@ -42,7 +45,7 @@ export function SerialConformitySection({ ca, canWrite = false, onChanged }) {
           <Icon name="warning" />
           <span>
             {t('cas.serial.notice', { serial: serial.serial, reference: serial.reference })}
-            {' '}{t(byParent ? 'cas.serial.noticeByParent' : noKey ? 'cas.serial.noticeNoKey' : 'cas.serial.noticeRoot')}
+            {advice && <>{' '}{t(advice)}</>}
             {canReissue && <SideAction onClick={() => setOpen(true)} data-action="ca-reissue-same-key">{t('cas.serial.reissue')}</SideAction>}
           </span>
         </p>

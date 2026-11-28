@@ -1626,7 +1626,7 @@
       "noticeRoot": "Reemita a raiz com a mesma chave: um novo certificado com número de série positivo, mesmo sujeito e mesma chave.",
       "noticeByParent": "Esta CA intermediária deve ser reemitida pela CA superior.",
       "noticeNoKey": "O UCM não possui a chave desta CA: reemita-a onde a chave está guardada.",
-      "unreadable": "A biblioteca de criptografia recusa este certificado: a CA é exibida a partir do sujeito e das datas armazenados e não pode assinar até ser reemitida.",
+      "unreadable": "The cryptography library refuses this certificate: the CA is shown from its stored subject and dates and can no longer sign. UCM cannot reissue it: reissue it outside UCM with its key, or have its parent CA reissue it.",
       "reissue": "Reemitir a raiz com a mesma chave",
       "dialogTitle": "Reemitir a raiz com a mesma chave",
       "dialogIntro": "Um novo certificado é assinado com o mesmo sujeito, a mesma chave e as mesmas extensões, sob um número de série aleatório positivo, e a CA passa a usá-lo. O certificado antigo é mantido e pode ser baixado; o que a CA assinou antes continua válido.",
