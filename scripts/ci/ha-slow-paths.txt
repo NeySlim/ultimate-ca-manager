@@ -1,82 +1,18 @@
-# The HA code the slow bench tests (ha-slow-tests.txt) exercise: the bench and its nodes' entry points, the
-# elected scheduler, leases and locks in the database, the node registry and its commands, maintenance,
-# background jobs, backups and restores, sessions, and every module that imports one of these.
-# backend/tests/test_workflow_ha_slow_scope.py checks this list against the imports of the backend.
+# What the slow HA bench tests (ha-slow-tests.txt) run: their nodes start wsgi:app, so the whole backend but
+# its tests; of the tests, the bench and the helpers the slow tests and the conftest files import.
+# backend/tests/test_workflow_ha_slow_scope.py checks this list against their import closure.
+backend/** !backend/tests/**
 backend/tests/ha/**
+backend/tests/__init__.py
 backend/tests/conftest.py
-backend/pyproject.toml
-backend/requirements*.txt
-backend/wsgi.py
-backend/app.py
-backend/gunicorn_config.py
-backend/scheduler_main.py
-backend/migration_runner.py
-backend/migration_marks.py
-backend/startup_refusal.py
-backend/migrations/**
-backend/config/**
-backend/models/__init__.py
-backend/models/cluster.py
-backend/models/email_notification.py
-backend/auth/api_key_networks.py
-backend/auth/initial_admin.py
-backend/auth/restore_hold.py
-backend/auth/unified.py
-backend/security/dek_rotation.py
-backend/security/master_key_bootstrap.py
-backend/security/session_key.py
-backend/api/cdp_routes.py
-backend/api/health_routes.py
-backend/api/v2/audit.py
-backend/api/v2/auth.py
-backend/api/v2/database.py
-backend/api/v2/hsm.py
-backend/api/v2/mtls.py
-backend/api/v2/windows_profiles.py
-backend/api/v2/cas/crud.py
-backend/api/v2/ssh/crud.py
-backend/api/v2/sso/login_routes.py
-backend/api/v2/settings/backup.py
-backend/api/v2/settings/general.py
-backend/api/v2/system/**
-backend/services/cluster_*.py
-backend/services/scheduler_*.py
-backend/services/*_scheduler_task.py
-backend/services/session_cleanup_task.py
-backend/services/jobs/**
-backend/services/backup/**
-backend/services/backup_service.py
-backend/services/acme/acme_proxy_service.py
-backend/services/acme/dns_txt_lock.py
-backend/services/acme/order_housekeeping.py
-backend/services/acme/order_lease.py
-backend/services/database_admin/lock.py
-backend/services/dashboard_aggregates.py
-backend/services/deploy/service.py
-backend/services/discovery/scanner.py
-backend/services/hsm/hsm_service.py
-backend/services/hsm/key_binding.py
-backend/services/kerberos/negotiate_auth.py
-backend/services/notification/**
-backend/services/file_regen_service.py
-backend/services/https_binding.py
-backend/services/instance_state.py
-backend/services/metrics_service.py
-backend/services/ocsp_service.py
-backend/services/policy_notifications.py
-backend/services/shared_files.py
-backend/services/update_campaign.py
-backend/services/updates.py
-backend/services/webhook_service.py
-backend/services/ws_relay.py
-backend/utils/ha.py
-backend/utils/process_lock.py
-backend/utils/session_store*.py
-backend/utils/session_census.py
-backend/utils/db*.py
-backend/utils/config_cas.py
-backend/utils/listener_tls.py
-backend/utils/sqlite_wait.py
+backend/tests/acme_accounts_support.py
+backend/tests/header_guard.py
+backend/tests/optional_backends.py
+backend/tests/pg_app_harness.py
+backend/tests/pqc_fixtures.py
+backend/tests/redis_support.py
+backend/tests/seeded_rows.py
 scripts/ci/ha-slow-tests.txt
 scripts/ci/ha-slow-paths.txt
 scripts/ci/impact.sh
+scripts/ci/nightly-scheduled.sh

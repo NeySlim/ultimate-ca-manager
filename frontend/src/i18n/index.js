@@ -44,17 +44,21 @@ export async function loadLanguage(code) {
   const base = String(code || '').split('-')[0]
   if (!loaders[base] || i18n.hasResourceBundle(base, 'translation')) return true
   let timer
+  let late = false
+  const loading = loaders[base]()
   try {
     // A file that never answers must not hold the first render: give up and show English
     const mod = await Promise.race([
-      loaders[base](),
+      loading,
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('timeout')), LANGUAGE_LOAD_TIMEOUT_MS)
+        timer = setTimeout(() => { late = true; reject(new Error('timeout')) }, LANGUAGE_LOAD_TIMEOUT_MS)
       }),
     ])
     i18n.addResourceBundle(base, 'translation', mod.default || mod, true, true)
     return true
   } catch (err) {
+    // A file that arrives after the wait is applied if its language is still the one chosen
+    if (late) loading.then((mod) => applyLate(base, mod)).catch(() => {})
     console.warn(`i18n: could not load language "${base}", showing English`, err)
     return false
   } finally {
@@ -81,8 +85,18 @@ i18n
 // Only the latest request is applied: one whose strings arrive after a later one's is dropped.
 const switchLanguage = i18n.changeLanguage.bind(i18n)
 let latestRequest = 0
+let latestLanguage = null
+const baseOf = (lng) => String(lng || '').split('-')[0]
+
+function applyLate(base, mod) {
+  if (!i18n.hasResourceBundle(base, 'translation')) i18n.addResourceBundle(base, 'translation', mod.default || mod, true, true)
+  // languageChanged re-renders the interface in the strings that just arrived
+  if (baseOf(latestLanguage) === base && baseOf(i18n.language) === base) switchLanguage(i18n.language)
+}
+
 i18n.changeLanguage = async (lng, callback) => {
   const request = ++latestRequest
+  latestLanguage = lng
   await loadLanguage(lng)
   if (request !== latestRequest) {
     const t = (...args) => i18n.t(...args)

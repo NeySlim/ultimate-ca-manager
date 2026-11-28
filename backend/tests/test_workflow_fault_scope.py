@@ -1,6 +1,6 @@
 """The fault scenarios run on a push of dev only when a path they test changed (impact.sh against the
-commit before the push), and always elsewhere: fault-scenario-paths.txt must name everything they
-import and every repository file their harness reads."""
+commit before the push), and always elsewhere: fault-scenario-paths.txt must name everything they and
+the conftest import and every repository file their harness reads."""
 import ast
 import os
 import pathlib
@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from tests.path_lists import closure, conftest_imports, covered, globs, module_file, rules
 from tests.workflow_support import evaluate, github_context, load, render
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -25,49 +26,13 @@ def _patterns(path=PATHS):
     return [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')]
 
 
-def _covered(relative, patterns=None):
-    return any(pathlib.PurePosixPath(relative).full_match(p) for p in (patterns or _patterns()))
+def _covered(relative):
+    return covered(relative, rules(PATHS))
 
 
 def _fault_files():
     globs = _patterns(CI / 'fault-scenario-tests.txt')
     return sorted({f for g in globs for f in BACKEND.glob(g)})
-
-
-def _module_file(name):
-    base = BACKEND.joinpath(*name.split('.'))
-    for candidate in (base.with_suffix('.py'), base / '__init__.py'):
-        if candidate.is_file():
-            return candidate
-    return None
-
-
-def _imports(tree):
-    """Every repository module an import anywhere in `tree` names, function bodies included."""
-    out = set()
-    for node in ast.walk(tree):
-        names = []
-        if isinstance(node, ast.Import):
-            names = [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names = [node.module] + [f'{node.module}.{a.name}' for a in node.names]
-        for name in names:
-            parts = name.split('.')
-            for i in range(1, len(parts) + 1):
-                found = _module_file('.'.join(parts[:i]))
-                if found:
-                    out.add(found)
-    return out
-
-
-def _closure(start):
-    seen, todo = set(), list(start)
-    while todo:
-        f = todo.pop()
-        if f not in seen:
-            seen.add(f)
-            todo += _imports(ast.parse(f.read_text()))
-    return seen
 
 
 def _root_path(node):
@@ -85,7 +50,7 @@ def _root_path(node):
 
 def _harness_reads():
     """The ROOT paths of the harness definitions the scenarios reach, from what they import of it."""
-    harness = _module_file(HARNESS)
+    harness = module_file(HARNESS)
     tree = ast.parse(harness.read_text())
     defs = {}
     for node in tree.body:
@@ -94,7 +59,7 @@ def _harness_reads():
         for name in targets:
             defs[name] = node
     wanted = set()
-    for f in _closure(_fault_files()) - {harness}:
+    for f in closure(_fault_files()) - {harness}:
         for node in ast.walk(ast.parse(f.read_text())):
             if isinstance(node, ast.ImportFrom) and node.module == HARNESS:
                 wanted |= {a.name for a in node.names}
@@ -115,8 +80,11 @@ def _harness_reads():
 
 
 def test_the_list_names_every_module_the_scenarios_import():
-    files = _closure(_fault_files())
+    # What the conftest imports at its module level and in its autouse fixtures runs for every scenario
+    files = closure(set(_fault_files()) | conftest_imports())
     assert len(files) > len(_fault_files())
+    assert {BACKEND / 'tests' / 'pg_app_harness.py', BACKEND / 'security' / 'encryption.py',
+            BACKEND / 'websocket' / 'events.py', BACKEND / 'services' / 'scep' / 'intune_client.py'} <= files
     missing = [str(f.relative_to(ROOT)) for f in sorted(files) if not _covered(str(f.relative_to(ROOT)))]
     assert missing == []
 
@@ -141,7 +109,7 @@ def test_every_pattern_matches_a_file():
     for top, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in ('.git', 'node_modules', '__pycache__')]
         tracked += [os.path.relpath(os.path.join(top, f), ROOT) for f in files]
-    assert [p for p in _patterns() if not any(pathlib.PurePosixPath(t).full_match(p) for t in tracked)] == []
+    assert [p for p in globs(PATHS) if not any(pathlib.PurePosixPath(t).full_match(p) for t in tracked)] == []
 
 
 # --- impact.sh, in a repository of its own
@@ -225,6 +193,33 @@ def test_an_empty_list_or_a_pattern_without_a_file_is_refused(repo, content):
     assert _impact(repo, 'HEAD', 'HEAD', list_='bad.txt').returncode == 2
 
 
+# A line's `!glob` words exclude paths from that line's glob only
+EXCLUDING = 'watched/** !watched/skip/**\nwatched/skip/kept/**\n'
+
+
+@pytest.mark.parametrize('path, runs', [('watched/a.sh', True), ('watched/x.txt', True), ('watched/skip/b.sh', False),
+                                        ('watched/skip/kept/c.sh', True), ('unrelated.txt', False)])
+def test_an_exclude_leaves_out_its_paths_from_its_own_line_only(repo, path, runs):
+    (repo / 'watched' / 'skip' / 'kept').mkdir(parents=True)
+    for rel in ('watched/skip/b.sh', 'watched/skip/kept/c.sh'):
+        (repo / rel).write_text('x\n')
+    (repo / 'excl.txt').write_text(EXCLUDING)
+    _git(repo, 'add', '-A')
+    _git(repo, 'commit', '-q', '-m', 'excl')
+    base = _git(repo, 'rev-parse', 'HEAD')
+    head = _commit(repo, path, 'changed\n')
+    out = _impact(repo, base, head, list_='excl.txt')
+    assert out.returncode == (0 if runs else 1), out.stdout + out.stderr
+    (repo / path).write_text('again\n')
+    assert _impact(repo, head, list_='excl.txt').returncode == (0 if runs else 1)
+
+
+@pytest.mark.parametrize('content', ['!watched/**\n', 'watched/** !gone/**\n'])
+def test_a_line_that_starts_with_an_exclude_or_excludes_nothing_is_refused(repo, content):
+    (repo / 'bad.txt').write_text(content)
+    assert _impact(repo, 'HEAD', 'HEAD', list_='bad.txt').returncode == 2
+
+
 # --- the jobs
 
 def _job():
@@ -254,10 +249,10 @@ def _scope(tmp_path, event, ref, before, sha):
 def pushed(tmp_path):
     """A repository with this tree's list and script, and a clone of its tip as checkout leaves it."""
     src = tmp_path / 'src'
-    for rel in ('scripts/ci/impact.sh', 'scripts/ci/fault-scenario-paths.txt'):
+    for rel in ('scripts/ci/impact.sh', 'scripts/ci/nightly-scheduled.sh', 'scripts/ci/fault-scenario-paths.txt'):
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, src / rel)
-    for rel in _patterns():
+    for rel in globs(PATHS):
         if '*' not in rel and not (src / rel).exists():
             (src / rel).parent.mkdir(parents=True, exist_ok=True)
             (src / rel).write_text('x\n')
@@ -267,7 +262,35 @@ def pushed(tmp_path):
     _git(src, 'init', '-q', '-b', 'dev')
     _git(src, 'add', '-A')
     _git(src, 'commit', '-q', '-m', 'base')
+    _main(src)
     return src
+
+
+# The two jobs' `if:` as main carried them before the nightly run played them
+UNSCHEDULED = {'test-ha-bench': "github.event_name == 'workflow_dispatch' && inputs.ha",
+               'test-backend-faults': "github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)"}
+
+
+def _workflow(unscheduled=()):
+    """This tree's tests.yml, the jobs named in `unscheduled` given back main's former `if:`."""
+    lines, job = (ROOT / '.github' / 'workflows' / 'tests.yml').read_text().splitlines(), None
+    for i, line in enumerate(lines):
+        if line.startswith('  ') and not line.startswith('   ') and line.rstrip().endswith(':'):
+            job = line.strip()[:-1]
+        elif job in unscheduled and line.startswith('    if:'):
+            lines[i], job = f'    if: {UNSCHEDULED[job]}', None
+    return '\n'.join(lines) + '\n'
+
+
+def _main(src, unscheduled=()):
+    """Points main of `src` at a commit whose tests.yml schedules every job but `unscheduled`."""
+    _git(src, 'checkout', '-q', '-B', 'main')
+    (src / '.github' / 'workflows').mkdir(parents=True, exist_ok=True)
+    (src / '.github' / 'workflows' / 'tests.yml').write_text(_workflow(unscheduled))
+    _git(src, 'add', '-A')
+    _git(src, 'commit', '-q', '-m', 'main')
+    _git(src, 'checkout', '-q', 'dev')
+    return _git(src, 'rev-parse', 'main')
 
 
 def _push(tmp_path, src, path):
@@ -287,6 +310,34 @@ def test_a_push_of_dev_that_changes_nothing_they_test_skips_them(tmp_path, pushe
 def test_a_push_of_dev_that_changes_what_they_test_runs_them(tmp_path, pushed, path):
     before, sha = _push(tmp_path, pushed, path)
     assert _scope(tmp_path, 'push', 'refs/heads/dev', before, sha) == 'true'
+
+
+@pytest.mark.parametrize('unscheduled', [('test-ha-bench',), ('test-backend-faults',), tuple(UNSCHEDULED)])
+def test_a_push_of_dev_plays_them_while_main_does_not_schedule_them(tmp_path, pushed, unscheduled):
+    _main(pushed, unscheduled)
+    before, sha = _push(tmp_path, pushed, 'README.md')
+    assert _scope(tmp_path, 'push', 'refs/heads/dev', before, sha) == 'true'
+
+
+def test_a_push_of_dev_plays_them_when_main_cannot_be_read(tmp_path, pushed):
+    _git(pushed, 'branch', '-q', '-D', 'main')
+    before, sha = _push(tmp_path, pushed, 'README.md')
+    assert _scope(tmp_path, 'push', 'refs/heads/dev', before, sha) == 'true'
+
+
+def _nightly(repo, rev):
+    return subprocess.run(['sh', str(CI / 'nightly-scheduled.sh'), rev], cwd=repo, env=_git_env(),
+                          capture_output=True, text=True)
+
+
+def test_nightly_scheduled_says_so_only_when_main_schedules_both_jobs(pushed):
+    assert _nightly(pushed, 'main').returncode == 0
+    for unscheduled in [('test-ha-bench',), ('test-backend-faults',), tuple(UNSCHEDULED)]:
+        sha = _main(pushed, unscheduled)
+        out = _nightly(pushed, sha)
+        assert out.returncode == 1 and unscheduled[0] in out.stdout, out.stdout + out.stderr
+    assert _nightly(pushed, 'dev').returncode == 1, 'a tests.yml without the jobs'
+    assert _nightly(pushed, 'f' * 40).returncode == 1
 
 
 @pytest.mark.parametrize('event, ref', [
