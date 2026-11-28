@@ -15,6 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- DEB: `apt purge ucm` moved a kept `ucm.env`, `master.key` or `audit-chain.keys` that the service account had made a hard link to another file, then made it root only, which changed that other file too; such a file is now archived as a copy of its own.
 - The built-in help for the session key now says the rotation is refused in Docker (409) and where the key comes from, in the five help languages.
 - A language file that fails to load or never answers no longer holds the first render: after five seconds at most the interface shows English, keeps the chosen language and tries again at the next switch.
 - A CA certificate with a serial that is not positive no longer floods the journal with a cryptography warning on every read (at most one line per CA and process, when the CA is read); its detail, the CA list and the compliance check flag it, and a certificate the library refuses leaves the CA listed instead of failing.
