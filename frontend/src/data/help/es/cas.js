@@ -91,7 +91,7 @@ export default {
       },
       {
         title: "Números de serie no positivos",
-        content: "El RFC 5280 §4.1.2.2 exige un número de serie positivo. Una CA cuyo certificado tiene un número cero o negativo sigue funcionando: su detalle, la lista de CA y la comprobación de conformidad lo señalan, y el registro la nombra una vez por arranque.",
+        content: "El RFC 5280 §4.1.2.2 exige un número de serie positivo. Una CA cuyo certificado tiene un número cero o negativo sigue funcionando: su detalle, la lista de CA y la comprobación de conformidad lo señalan, y el registro la nombra como máximo una vez por CA y por proceso, cuando se lee la CA.",
         items: [
           { label: "Aviso", text: "El detalle de la CA muestra Número de serie no positivo (RFC 5280 §4.1.2.2) con la acción adecuada; la lista la marca como Certificado no conforme" },
           { label: "Raíz", text: "Reemitir la raíz con la misma clave firma un certificado nuevo con el mismo sujeto, clave, SKI y extensiones bajo un número de serie positivo aleatorio, hasta el fin del anterior o durante los días elegidos. Requiere write:cas y queda auditado" },

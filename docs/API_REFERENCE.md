@@ -926,7 +926,7 @@ RFC 5280 §4.1.2.2 requires a positive serial. A CA whose certificate has a zero
 cryptography library refuses the certificate: the CA is then listed from its stored subject and dates) and
 `conformity_issues`, a list of `{code, reference, action}` with `code` `serial_non_positive` (action
 `reissue_same_key` for a root, `reissue_by_parent` for an intermediate) or `certificate_unreadable`. The compliance
-preflight reports them as `ca.serial_positive`, whatever the profile. The journal names each CA once per start.
+preflight reports them as `ca.serial_positive`, whatever the profile. The journal names each CA at most once per process, when the CA is read; cryptography's own warning on such serials is silenced for every certificate the process loads.
 
 ```http
 GET  /api/v2/cas/{ca_id}/reissue-same-key                       # write:cas, reads only

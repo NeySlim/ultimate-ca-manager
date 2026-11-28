@@ -21,7 +21,9 @@ _noted_lock = threading.Lock()
 
 
 def quiet_serial_warnings():
-    """Silence cryptography's per-load warning on these serials; UCM logs one line per CA instead."""
+    """Silence cryptography's warning on these serials for the whole process, whatever the certificate
+    (catch_warnings is not thread-safe, so it cannot be scoped to the CA readers); note_ca logs
+    at most one line per CA and process, when the CA is read."""
     try:
         from cryptography.utils import CryptographyDeprecationWarning
     except ImportError:  # pragma: no cover - cryptography is a hard dependency
