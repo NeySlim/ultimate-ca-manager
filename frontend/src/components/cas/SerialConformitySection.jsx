@@ -139,6 +139,9 @@ function ReissueDialog({ ca, onClose, onChanged }) {
                 </label>
               </div>
             </fieldset>
+            {mode === 'keep' && preview.remaining_validity_refused && (
+              <p className="notice warn" data-testid="serial-keep-refused"><Icon name="warning" /><span>{preview.remaining_validity_refused}</span></p>
+            )}
             {mode === 'days' && (
               <div className="field">
                 <label htmlFor="serial-reissue-days">{t('cas.serial.days')}</label>

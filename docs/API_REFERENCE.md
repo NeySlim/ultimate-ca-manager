@@ -925,7 +925,7 @@ RFC 5280 §4.1.2.2 requires a positive serial. A CA whose certificate has a zero
 `GET /api/v2/cas` and `GET /api/v2/cas/{ca_id}` carry `serial_non_positive`, `certificate_readable` (false when the
 cryptography library refuses the certificate: the CA is then listed from its stored subject and dates) and
 `conformity_issues`, a list of `{code, reference, action}` with `code` `serial_non_positive` (action
-`reissue_same_key` for a root, `reissue_by_parent` for an intermediate) or `certificate_unreadable`. The compliance
+`reissue_same_key` for a root, `reissue_by_parent` for an intermediate, null for a root whose certificate the library refuses) or `certificate_unreadable`. The compliance
 preflight reports them as `ca.serial_positive`, whatever the profile. The journal names each CA at most once per process, when the CA is read; cryptography's own warning on such serials is silenced for every certificate the process loads.
 
 ```http
@@ -936,7 +936,9 @@ GET  /api/v2/cas/{ca_id}/previous-certificates/{row_id}         # read:cas, PEM
 
 The `GET` answers `eligible`, `reason` (why not), `old_serial`, `valid_to`, `issued_certificates`, `signature_hash`
 (the hash the new certificate is signed with: the old one while it is a SHA-2 the CA's policies and compliance profile
-allow, else the one they take for this key, so a SHA-1 root comes back in SHA-256) and `aki_serial_bound`,
+allow, else the one they take for this key, so a SHA-1 root comes back in SHA-256; the policies are read as for a root
+creation, unscoped ones and the CA's profile, not those scoped to this CA, which bind what it signs),
+`remaining_validity_refused` (why the policies refuse to keep the remaining validity, else null) and `aki_serial_bound`,
 the number of certificates, CAs and cross-certificates it signed whose authority key identifier names it by issuer
 and old serial:
 those keep chaining to the old certificate only. The `POST` (`{"validity_days": 3650, "acknowledge_aki": true}`, both

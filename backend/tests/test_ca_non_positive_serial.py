@@ -421,7 +421,7 @@ def _drop_policy(app, pid):
 def test_a_policy_digest_is_taken_by_the_reissue(app, auth_client):
     cn, key, der = _root('sha384', 'zero')
     ca_id, _ = _store(app, cn, der, key)
-    pid = _policy(app, ca_id, {'allowed_digests': ['sha384']})
+    pid = _policy(app, None, {'allowed_digests': ['sha384']})
     try:
         preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
         assert preview['signature_hash'] == 'sha384'
@@ -466,11 +466,28 @@ def test_an_already_recorded_certificate_answers_409(app, auth_client):
         assert not AuditLog.query.filter_by(action='ca_reissued_same_key', resource_id=str(ca_id)).all()
 
 
+def test_a_policy_scoped_to_the_root_binds_its_leaves_not_its_reissue(app, auth_client):
+    """As at a root creation: a policy scoped to this CA governs what it signs."""
+    cn, key, der = _root('scoped', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    pid = _policy(app, ca_id, {'max_validity_days': 100, 'allowed_digests': ['sha512']})
+    try:
+        preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+        assert preview['eligible'] and preview['remaining_validity_refused'] is None
+        assert preview['signature_hash'] != 'sha512'
+        r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
+        assert r.status_code == 200, r.get_json()
+    finally:
+        _drop_policy(app, pid)
+
+
 def test_a_validity_beyond_the_policy_cap_is_refused(app, auth_client):
     cn, key, der = _root('cap', 'zero')
     ca_id, _ = _store(app, cn, der, key)
-    pid = _policy(app, ca_id, {'max_validity_days': 100})
+    pid = _policy(app, None, {'max_validity_days': 100})
     try:
+        preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+        assert preview['eligible'] and '100' in (preview['remaining_validity_refused'] or '')
         r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
         assert r.status_code == 400, r.get_json()
         assert '100' in r.get_json()['message']

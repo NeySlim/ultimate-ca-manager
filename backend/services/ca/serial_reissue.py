@@ -8,13 +8,11 @@ import base64
 import hashlib
 import logging
 import math
-import warnings
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
-from cryptography.utils import CryptographyDeprecationWarning
 from sqlalchemy.exc import IntegrityError
 
 from models import CA, Certificate, db
@@ -33,9 +31,8 @@ class ReissueRefused(Exception):
 
 
 def _load(der: bytes) -> x509.Certificate:
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
-        return x509.load_der_x509_certificate(der)
+    # The process-wide filter of utils.ca_serial already quiets these serials
+    return x509.load_der_x509_certificate(der)
 
 
 def _current(ca: CA):
@@ -100,7 +97,15 @@ def _signing_hash(ca: CA, old: x509.Certificate, key, *, days=None, not_after=No
     *days* ending at *not_after* (their cap, the key type horizons); a cap is never applied silently."""
     from services.policy_service import PolicyEvaluationService, key_label_for_public_key, normalize_digest
     from utils.issuance_defaults import digest_for_key, stronger_digest
-    policies = PolicyEvaluationService.applicable_policies(ca.id, None, ca.common_name)
+    # Read as for a root creation: unscoped policies and the CA's own profile; the policies
+    # scoped to this root bind the certificates it signs, not its own certificate
+    import compliance_profiles
+    policies = PolicyEvaluationService.applicable_policies(None, None, ca.common_name)
+    own_profile = compliance_profiles.profile_of_ca(ca.id)
+    if own_profile:
+        own = compliance_profiles.profile_policy(own_profile)
+        if own is not None and not any(getattr(p, 'name', None) == own.name for p in policies):
+            policies = policies + [own]
     label = key_label_for_public_key(old.public_key())
     context = {'operation': 'ca_serial_reissue', 'subject': ca.common_name}
     if days is not None:
@@ -144,8 +149,17 @@ def preview(ca: CA) -> dict:
         sign_hash = _signing_hash(ca, cert, _signing_key(ca, cert), notify=False)
     except ReissueRefused as e:
         return {'eligible': False, 'reason': e.message, 'old_serial': None, 'aki_serial_bound': 0}
+    # The default keeps the remaining validity: say beforehand when the policies refuse it
+    end = cert.not_valid_after_utc
+    remaining = max(1, (end - datetime.now(timezone.utc)).days)
+    try:
+        _signing_hash(ca, cert, _signing_key(ca, cert), days=remaining, not_after=end, notify=False)
+        keep_refused = None
+    except ReissueRefused as e:
+        keep_refused = e.message
     return {
         'eligible': True, 'reason': None, 'old_serial': str(serial),
+        'remaining_validity_refused': keep_refused,
         'signature_hash': sign_hash.name if sign_hash is not None else None,
         'valid_to': cert.not_valid_after_utc.isoformat(),
         'issued_certificates': Certificate.query.filter_by(caref=ca.refid).count(),
