@@ -409,6 +409,29 @@ def test_the_tag_is_refused_before_any_build_without_its_text(tmp_path, v, neede
         assert _run_step(step, tmp_path, env={'GITHUB_REF': f'refs/tags/v{v}'}).returncode == 0
 
 
+@pytest.mark.parametrize('v,changelog,refused', [
+    ('3.2', '## [Unreleased]\n- x\n', True),
+    ('3.2', '## [3.2] - 2026-12-01\n- x\n', False),
+    ('3.2-rc1', '## [3.1] - 2026-11-30\n- x\n', True),
+    ('3.2-rc1', '## [Unreleased]\n- x\n', False),
+])
+def test_the_tag_is_refused_before_any_build_without_its_changelog_section(tmp_path, v, changelog, refused):
+    step = _step('build-release.yml', 'validate-tag', 'Check the CHANGELOG section')
+    (tmp_path / 'scripts').mkdir()
+    (tmp_path / 'scripts' / 'ci').symlink_to(ROOT / 'scripts' / 'ci')
+    (tmp_path / 'CHANGELOG.md').write_text(changelog)
+    result = _run_step(step, tmp_path, env={'GITHUB_REF': f'refs/tags/v{v}'})
+    assert (result.returncode != 0) == refused, result.stdout + result.stderr
+    if refused:
+        assert 'CHANGELOG.md has no [' in result.stderr
+
+
+def test_the_changelog_check_runs_where_the_text_check_runs():
+    text = _step('build-release.yml', 'validate-tag', 'Check the written release text')
+    changelog = _step('build-release.yml', 'validate-tag', 'Check the CHANGELOG section')
+    assert changelog['if'] == text['if']
+
+
 def test_the_text_check_runs_before_the_images_on_a_tag_only():
     jobs = _workflow('build-release.yml')['jobs']
     step = _step('build-release.yml', 'validate-tag', 'Check the written release text')
