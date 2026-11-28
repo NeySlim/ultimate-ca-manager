@@ -6,6 +6,8 @@ import logging
 from typing import Optional
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
+# Imported for its filter: cryptography's per-load serial warning gives way to one line per CA
+import utils.ca_serial  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -442,6 +444,46 @@ class CA(db.Model):
         return None
 
     @property
+    def certificate_serial(self) -> Optional[int]:
+        """Serial read from the stored DER, without cryptography; None when pending or unreadable."""
+        from utils.ca_serial import stored_serial
+        return stored_serial(self.crt) if self.crt else None
+
+    @property
+    def serial_non_positive(self) -> bool:
+        serial = self.certificate_serial
+        return serial is not None and serial <= 0
+
+    @property
+    def certificate_readable(self) -> bool:
+        """Whether cryptography loads the certificate; a refusal leaves the CA listed from its columns."""
+        if not self.crt:
+            return True
+        import base64
+        from cryptography import x509
+        try:
+            x509.load_pem_x509_certificate(base64.b64decode(self.crt))
+        except Exception:
+            return False
+        return True
+
+    def conformity_issues(self, readable: Optional[bool] = None) -> list:
+        """What the certificate breaks, each with the action UCM offers (RFC 5280 §4.1.2.2)."""
+        from utils.ca_serial import RFC_REFERENCE, note_ca
+        issues = []
+        serial = self.certificate_serial
+        if serial is not None and serial <= 0:
+            note_ca(self, serial)
+            issues.append({
+                'code': 'serial_non_positive', 'reference': RFC_REFERENCE, 'serial': str(serial),
+                # Only a root signs its own replacement; an intermediate goes back to its parent
+                'action': 'reissue_same_key' if self.is_root else 'reissue_by_parent',
+            })
+        if not (self.certificate_readable if readable is None else readable):
+            issues.append({'code': 'certificate_unreadable', 'reference': None, 'action': None})
+        return issues
+
+    @property
     def key_facts(self) -> dict:
         """key_type, key_algorithm, key_size, security_level, post_quantum, verifiable."""
         from utils.key_facts import UNREADABLE, key_facts
@@ -602,6 +644,7 @@ class CA(db.Model):
         # Determine CA type (lowercase for frontend)
         ca_type = "root" if self.is_root else "intermediate"
         key_facts = self.key_facts
+        readable = self.certificate_readable
         
         # Determine status: pending (awaiting external certificate) wins,
         # otherwise derived from expiry
@@ -715,6 +758,10 @@ class CA(db.Model):
             "verifiable": key_facts['verifiable'],
             "signature_algorithm": self.signature_algorithm,
             "hash_algorithm": self.hash_algorithm,
+            # RFC 5280 §4.1.2.2 and a certificate cryptography refuses: shown, never a 500
+            "serial_non_positive": self.serial_non_positive,
+            "certificate_readable": readable,
+            "conformity_issues": self.conformity_issues(readable),
             "signature_scheme": self.signature_scheme or 'pkcs1v15',
             "compliance_profile": self.compliance_profile,
             "issuance_hidden": bool(self.issuance_hidden),

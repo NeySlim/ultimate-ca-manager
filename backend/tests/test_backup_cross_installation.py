@@ -493,6 +493,8 @@ def _seed_source():
     add('ca_template_pins', ca_id=authorities[1].id, template_id=templates[1].id)
     cross = add('ca_cross_certificates', ca_id=authorities[1].id, crt='xinst-cross-crt',
         fingerprint_sha256='xinst-cross-fingerprint', issuer_caref='xinst-ca-a')
+    add('ca_previous_certificates', ca_id=authorities[1].id, crt='xinst-previous-crt',
+        fingerprint_sha256='xinst-previous-fingerprint', serial_number='0', replaced_at=now)
     add('group_members', group_id=groups[1].id, user_id=users[1].id, role='member')
     add('user_sso_identities', user_id=users[1].id, provider_id=providers[1].id,
         external_id='xinst-sub')
@@ -784,7 +786,7 @@ RESTORABLE_SECTIONS = tuple(
         # round trip like any other.
         'role_permissions', 'group_members', 'user_sso_identities', 'webauthn_credentials',
         'deploy_bindings', 'crl_deploy_bindings', 'ca_template_pins',
-        'ca_cross_certificates',
+        'ca_cross_certificates', 'ca_previous_certificates',
         'key_recovery_requests',
     ) if name not in ABORTS_THE_RESTORE
 )

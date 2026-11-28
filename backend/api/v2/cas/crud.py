@@ -768,6 +768,8 @@ def get_ca(ca_id):
         cert_count = list_prefetch.count_by_issuer_cn(
             list_prefetch.issuer_counts(), ca_data['common_name'])
     ca_data['certs'] = cert_count
+    # Certificates replaced by a same-key reissue (RFC 5280 §4.1.2.2), kept for export
+    ca_data['previous_certificates'] = [row.to_dict() for row in ca.previous_certificates]
 
     # Get CRL status
     crl_status = 'Not Generated'

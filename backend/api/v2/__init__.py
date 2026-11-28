@@ -26,6 +26,7 @@ from api.v2.cas import key  # noqa: F401
 from api.v2.cas import cross_certificates  # noqa: F401
 from api.v2.cas import parent  # noqa: F401
 from api.v2.cas import cross_repair  # noqa: F401
+from api.v2.cas import serial_reissue  # noqa: F401
 # Certificates: import package (creates bp) then all route modules
 from api.v2.certificates import bp as certificates_bp
 from api.v2.certificates import crud  # noqa: F401

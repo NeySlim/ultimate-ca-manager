@@ -919,6 +919,30 @@ issued certificates and settings to the root and deletes the duplicate; `restore
 self-signed certificate back and keeps the replaced one as a cross-certificate. A self-signed root that was
 overwritten or deleted only comes back from a backup or through `restore-primary`.
 
+### Serial numbers that are not positive
+
+RFC 5280 §4.1.2.2 requires a positive serial. A CA whose certificate has a zero or negative serial stays usable:
+`GET /api/v2/cas` and `GET /api/v2/cas/{ca_id}` carry `serial_non_positive`, `certificate_readable` (false when the
+cryptography library refuses the certificate: the CA is then listed from its stored subject and dates) and
+`conformity_issues`, a list of `{code, reference, action}` with `code` `serial_non_positive` (action
+`reissue_same_key` for a root, `reissue_by_parent` for an intermediate) or `certificate_unreadable`. The compliance
+preflight reports them as `ca.serial_positive`, whatever the profile. The journal names each CA once per start.
+
+```http
+GET  /api/v2/cas/{ca_id}/reissue-same-key                       # write:cas, reads only
+POST /api/v2/cas/{ca_id}/reissue-same-key                       # write:cas
+GET  /api/v2/cas/{ca_id}/previous-certificates/{row_id}         # read:cas, PEM
+```
+
+The `GET` answers `eligible`, `reason` (why not), `old_serial`, `valid_to`, `issued_certificates` and `aki_serial_bound`,
+the number of certificates and CAs under it whose authority key identifier names it by issuer and old serial:
+those keep chaining to the old certificate only. The `POST` (`{"validity_days": 3650, "acknowledge_aki": true}`, both
+optional; without `validity_days` the new certificate ends when the old one does) signs a new certificate with the same
+subject, key, SKI and extensions under a positive random serial, keeps the old one (listed in the CA detail as
+`previous_certificates`) and audits `ca_reissued_same_key`. Everything the key signed before still verifies. It answers
+`409` for a CA with a positive serial, an intermediate (its parent CA reissues it), a CA without its key, an offline or
+revoked CA, and when `aki_serial_bound` is not zero without `acknowledge_aki`; `400` for an unusable `validity_days`.
+
 ### CAs Awaiting an External Certificate
 A CA created from an external CSR holds no certificate until one is installed. Unknown CAs answer `404`.
 
