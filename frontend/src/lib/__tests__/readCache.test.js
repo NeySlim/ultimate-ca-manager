@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
-  beginRead, keepRead, peekRead, readRoute, setReadAccount, setLiveEvents, resetReads,
+  beginRead, keepRead, peekRead, readRoute, setReadAccount, setLiveEvents, resetReads, duringWrite,
   READ_MAX_AGE_MS, READ_MAX_ENTRIES,
 } from '../sharedRequest'
 
@@ -31,6 +31,22 @@ describe('read memory', () => {
     expect(peekRead('/certificates')).toBeUndefined()
   })
 
+  it('a write that ends after a reset still holds the memory back during the next write', async () => {
+    let endFirst
+    const first = duringWrite(() => new Promise((resolve) => { endFirst = resolve }))
+    resetReads()
+    setReadAccount(ALICE)
+    setLiveEvents(true)
+    endFirst()
+    await first
+    let endSecond
+    const second = duringWrite(() => new Promise((resolve) => { endSecond = resolve }))
+    keep('/cas', { data: [1] })
+    expect(peekRead('/cas')).toBeUndefined()
+    endSecond()
+    await second
+  })
+
   it('gives each reader its own copy', () => {
     keep('/cas', { data: [{ id: 1 }] })
     peekRead('/cas').data.push({ id: 2 })
@@ -49,6 +65,16 @@ describe('read memory', () => {
     ['/system/backup/list'],
     ['/certificates?page=2&per_page=100'],
     ['/dashboard/activity?limit=20&offset=20'],
+    // No socket event tells this tab of another author's change to these
+    ['/acme/accounts?per_page=100&page=1'],
+    ['/acme/orders'],
+    ['/acme/history?page=1&per_page=25'],
+    ['/csrs?page=1&per_page=25'],
+    ['/csrs/history?page=1&per_page=1'],
+    ['/templates'],
+    ['/hsm/providers'],
+    ['/system/compliance-profiles'],
+    ['/acme/stats'],
   ])('never keeps %s', (endpoint) => {
     expect(readRoute(endpoint)).toBeNull()
     keep(endpoint, { data: 'x' })
@@ -56,8 +82,8 @@ describe('read memory', () => {
   })
 
   it('never keeps a blob, even on a listed route', () => {
-    keep('/templates', { data: 'x' }, { responseType: 'blob' })
-    expect(peekRead('/templates')).toBeUndefined()
+    keep('/cas', { data: 'x' }, { responseType: 'blob' })
+    expect(peekRead('/cas')).toBeUndefined()
   })
 
   it('keeps nothing without an account, and shows nothing to another one', () => {
@@ -73,21 +99,21 @@ describe('read memory', () => {
   // I19: events name a resource
   it('forgets on `ucm:data-changed` the answers of its resource, and those only', () => {
     keep('/certificates', { data: ['c'] })
-    keep('/templates', { data: ['t'] })
+    keep('/crl', { data: ['t'] })
     keep('/dashboard/stats', { data: { total: 1 } })
     window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'certificate' } }))
     expect(peekRead('/certificates')).toBeUndefined()
     expect(peekRead('/dashboard/stats')).toBeUndefined()
-    expect(peekRead('/templates')).toEqual({ data: ['t'] })
+    expect(peekRead('/crl')).toEqual({ data: ['t'] })
   })
 
   it('forgets everything on a change that names no known resource', () => {
-    keep('/templates', { data: ['t'] })
+    keep('/crl', { data: ['t'] })
     window.dispatchEvent(new Event('ucm:data-changed'))
-    expect(peekRead('/templates')).toBeUndefined()
-    keep('/templates', { data: ['t'] })
+    expect(peekRead('/crl')).toBeUndefined()
+    keep('/crl', { data: ['t'] })
     window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'key_recovery' } }))
-    expect(peekRead('/templates')).toBeUndefined()
+    expect(peekRead('/crl')).toBeUndefined()
   })
 
   it('does not store an answer to a read sent before a change of its resource', () => {
@@ -102,16 +128,17 @@ describe('read memory', () => {
     keep('/cas', { data: [1] })
     setLiveEvents(false)
     expect(peekRead('/cas')).toBeUndefined()
-    setLiveEvents(true, { reconnected: true })
+    setLiveEvents(true)
     expect(peekRead('/cas')).toBeUndefined()
   })
 
-  it('shows what was read before the first connection once the socket is up', () => {
-    setLiveEvents(false)
+  it('never shows what was read before the first connection: its events were not heard', () => {
+    resetReads()
+    setReadAccount(ALICE)
     keep('/cas', { data: [1] })
     expect(peekRead('/cas')).toBeUndefined()
-    setLiveEvents(true, { reconnected: false })
-    expect(peekRead('/cas')).toEqual({ data: [1] })
+    setLiveEvents(true)
+    expect(peekRead('/cas')).toBeUndefined()
   })
 
   // I20: age and size

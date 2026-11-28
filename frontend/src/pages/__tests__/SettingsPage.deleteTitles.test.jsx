@@ -30,7 +30,9 @@ const renderAt = (tab) => render(
 describe('SettingsPage delete confirmations', () => {
   it('titles the SSO provider deletion with its own question, the named one in the body', async () => {
     renderAt('sso')
-    await act(async () => { (await screen.findByText('delete-sso')).click() })
+    // Found outside act: the section is drawn once its own reads have answered
+    const target = await screen.findByText('delete-sso')
+    await act(async () => { target.click() })
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('sso.deleteTitle')
     expect(dialog).not.toHaveTextContent('common.confirmDelete')
@@ -39,7 +41,9 @@ describe('SettingsPage delete confirmations', () => {
 
   it('titles the webhook deletion with its own question', async () => {
     renderAt('webhooks')
-    await act(async () => { (await screen.findByText('delete-webhook')).click() })
+    // Found outside act: the section is drawn once its own reads have answered
+    const target = await screen.findByText('delete-webhook')
+    await act(async () => { target.click() })
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('webhooks.deleteTitle')
     expect(dialog).not.toHaveTextContent('common.confirmDelete')

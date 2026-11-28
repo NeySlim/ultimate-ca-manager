@@ -26,7 +26,13 @@ vi.mock('../../contexts/AuthContext', () => ({
   AuthProvider: ({ children }) => children,
 }))
 
-import { WebSocketProvider } from '../useWebSocket'
+import { WebSocketProvider, useWebSocket } from '../useWebSocket'
+
+let socketApi = null
+function Probe() {
+  socketApi = useWebSocket()
+  return null
+}
 
 const remember = () => keepRead(beginRead('/cas'), { data: [1] })
 
@@ -35,15 +41,41 @@ describe('the socket and the read memory', () => {
     socketHandlers.clear()
     vi.useFakeTimers()
     setReadAccount({ key: 'alice', grant: 'admin' })
-    render(<WebSocketProvider><div /></WebSocketProvider>)
+    render(<WebSocketProvider><Probe /></WebSocketProvider>)
   })
   afterEach(() => vi.useRealTimers())
 
-  it('shows nothing before the first connection, then what was read', () => {
+  it('never shows what was read before the first connection', () => {
     remember()
     expect(peekRead('/cas')).toBeUndefined()
     act(() => { socketHandlers.get('connect')() })
-    expect(peekRead('/cas')).toEqual({ data: [1] })
+    expect(peekRead('/cas')).toBeUndefined()
+  })
+
+  it('an event of another author forgets its resource at once, before the reload is announced', () => {
+    act(() => { socketHandlers.get('connect')() })
+    remember()
+    const announced = vi.fn()
+    window.addEventListener('ucm:data-changed', announced)
+    act(() => { socketHandlers.get('event')({ type: 'ca.updated', data: { name: 'x' } }) })
+    expect(peekRead('/cas')).toBeUndefined()
+    expect(announced).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(300) })
+    expect(announced).toHaveBeenCalled()
+    window.removeEventListener('ucm:data-changed', announced)
+  })
+
+  it('an event heard while the toasts are muted still forgets its resource, without a reload', () => {
+    act(() => { socketHandlers.get('connect')() })
+    remember()
+    const announced = vi.fn()
+    window.addEventListener('ucm:data-changed', announced)
+    act(() => { socketApi.muteToasts(3000) })
+    act(() => { socketHandlers.get('event')({ type: 'ca.updated', data: { name: 'x' } }) })
+    expect(peekRead('/cas')).toBeUndefined()
+    act(() => { vi.advanceTimersByTime(300) })
+    expect(announced).not.toHaveBeenCalled()
+    window.removeEventListener('ucm:data-changed', announced)
   })
 
   it('shows nothing while the socket is down, and forgets everything at the reconnection', () => {

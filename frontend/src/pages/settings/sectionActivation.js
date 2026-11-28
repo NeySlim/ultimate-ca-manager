@@ -1,12 +1,14 @@
 /**
  * Sections of the stacked settings page, loaded when shown: the section the address names
- * first, then the frames in view, then at idle the neighbours of each shown section once it is
+ * first, then the frames in view (at the latest after GATE_FALLBACK_MS), then at idle the neighbours of each shown section once it is
  * complete. A section never shown and next to none shown asks nothing.
  */
 import { useEffect, useRef, useState } from 'react'
 
 // Moving on the page loads the frames in view even while the named section still waits
 const GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+// And so does this delay: a named section that never answers holds the frames in view no longer
+export const GATE_FALLBACK_MS = 1500
 
 export function whenIdle(run) {
   if (typeof window.requestIdleCallback === 'function') {
@@ -32,9 +34,9 @@ async function drain(list) {
   } while (list.length !== seen)
 }
 
-function createActivation(latest, publish) {
+function createActivation(latest, publish, publishOpened) {
   const st = {
-    active: new Set(), shown: new Set(), complete: new Set(), visible: new Set(),
+    active: new Set(), shown: new Set(), complete: new Set(), visible: new Set(), opened: new Set(),
     loads: {}, trackers: {}, idle: new Map(), gate: false, gone: false,
   }
   const trackerFor = (id) => {
@@ -62,8 +64,18 @@ function createActivation(latest, publish) {
     if (!st.active.has(id)) {
       st.active.add(id)
       const track = trackerFor(id)
-      for (const work of latest().open(id) || []) track(work)
+      const works = (latest().open(id) || []).map(track)
+      // Drawn once the page's own reads of the section have answered: never on default values
+      if (works.length === 0) st.opened.add(id)
+      else {
+        Promise.allSettled(works).then(() => {
+          if (st.gone) return
+          st.opened.add(id)
+          publishOpened(new Set(st.opened))
+        })
+      }
       publish(new Set(st.active))
+      if (works.length === 0) publishOpened(new Set(st.opened))
     } else if (shown && st.complete.has(id)) {
       preload(id)
     }
@@ -99,15 +111,17 @@ function createActivation(latest, publish) {
 
 /**
  * `ids`: the sections in page order; `target`: the section shown first; `open(id)`: starts the
- * page's own reads of a section and returns their promises; `also`: sections loaded at once
- * (a draft or an error the save bar names); `frameId(id)`: the element observed in view.
+ * page's own reads of a section and returns their promises, the section being `opened` once they
+ * end; `also`: sections loaded at once (a draft or an error the save bar names); `frameId(id)`:
+ * the element observed in view.
  */
 export function useSectionActivation({ ids, target, open, also = [], frameId }) {
   const [active, setActive] = useState(() => new Set())
+  const [opened, setOpened] = useState(() => new Set())
   const latest = useRef(null)
   latest.current = { ids, target, open }
   const ctl = useRef(null)
-  if (!ctl.current) ctl.current = createActivation(() => latest.current, setActive)
+  if (!ctl.current) ctl.current = createActivation(() => latest.current, setActive, setOpened)
   const c = ctl.current
 
   useEffect(() => {
@@ -151,8 +165,13 @@ export function useSectionActivation({ ids, target, open, also = [], frameId }) 
   useEffect(() => {
     const go = () => c.openGate()
     GESTURES.forEach((e) => window.addEventListener(e, go, { once: true, passive: true }))
-    return () => GESTURES.forEach((e) => window.removeEventListener(e, go))
+    const fallback = setTimeout(go, GATE_FALLBACK_MS)
+    return () => {
+      clearTimeout(fallback)
+      GESTURES.forEach((e) => window.removeEventListener(e, go))
+    }
   }, [c])
 
-  return { active, isActive: (id) => c.st.active.has(id), trackerFor: c.trackerFor, settle: c.settle }
+  // `opened`: the active sections whose reads `open(id)` started have all answered
+  return { active, opened, isActive: (id) => c.st.active.has(id), trackerFor: c.trackerFor, settle: c.settle }
 }

@@ -45,6 +45,11 @@ vi.mock('../../hooks', async () => {
   }
 })
 
+// The authorities the page hands to its issue form, which stays reachable after a failed read
+vi.mock('../certificates/IssueCertificateDialog', () => ({
+  IssueCertificateDialog: ({ cas }) => <output data-testid="issue-cas">{cas.map((ca) => ca.descr).join(',')}</output>,
+}))
+
 import CertificatesPage from '../CertificatesPage'
 
 const cert = (status) => ({ id: 42, cn: 'host.example.com', common_name: 'host.example.com', status, caref: 'ca-1' })
@@ -125,6 +130,17 @@ describe('CertificatesPage and the read memory', () => {
     expect(row()).toBeInTheDocument()
     await act(async () => { answer.settle(json({ detail: 'Permission denied' }, 403)) })
     await waitFor(() => expect(row()).toBeNull())
+  })
+
+  it('a refusal of the new read also takes back the remembered authorities', async () => {
+    await visitedOnce()
+    const answer = hold()
+    list = answer.promise
+    open()
+    expect(screen.getByTestId('issue-cas')).toHaveTextContent('CA 1')
+    await act(async () => { answer.settle(json({ detail: 'Permission denied' }, 403)) })
+    await waitFor(() => expect(row()).toBeNull())
+    expect(screen.getByTestId('issue-cas')).toBeEmptyDOMElement()
   })
 
   it('keeps the selection made on the remembered rows when the answer replaces them', async () => {

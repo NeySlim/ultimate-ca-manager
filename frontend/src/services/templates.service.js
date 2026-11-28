@@ -1,15 +1,10 @@
 /**
  * Templates Service
  */
-import { apiClient, buildQueryString, createCRUDService } from './apiClient'
-import { peekRead } from '../lib/sharedRequest'
+import { apiClient, createCRUDService } from './apiClient'
 
 export const templatesService = {
   ...createCRUDService('templates'),
-
-  peekAll(params) {
-    return peekRead(`/templates${buildQueryString(params)}`)
-  },
 
   async duplicate(id) {
     return apiClient.post(`/templates/${id}/duplicate`)

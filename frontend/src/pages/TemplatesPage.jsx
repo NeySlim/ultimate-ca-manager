@@ -41,8 +41,6 @@ const TEMPLATE_SECTIONS = ['overview', 'subject', 'extensions', 'enrollment']
 const BY_NAME = { key: 'name', asc: true }
 const TEMPLATE_SORT_KEYS = ['name', 'source', 'validity_days', 'key', 'usage_count', 'state']
 
-const peekTemplates = () => templatesService.peekAll()?.data
-
 export default function TemplatesPage() {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning, showConfirm } = useNotification()
@@ -66,7 +64,7 @@ export default function TemplatesPage() {
     showModal: showTemplateModal, setShowModal: setShowTemplateModal,
     editing: editingTemplate, setEditing: setEditingTemplate,
     loadData,
-  } = useCRUDPage({ loadFn, peekFn: peekTemplates, loadErrorMsg: t('messages.errors.loadFailed.templates') })
+  } = useCRUDPage({ loadFn, loadErrorMsg: t('messages.errors.loadFailed.templates') })
 
   // Modals (page-specific)
   const [showImportModal, setShowImportModal] = useState(false)

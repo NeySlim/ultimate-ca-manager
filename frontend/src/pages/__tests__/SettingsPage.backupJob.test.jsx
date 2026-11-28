@@ -56,7 +56,9 @@ const renderPage = () => render(
 
 async function startBackup() {
   renderPage()
-  await act(async () => { (await screen.findByText('open-backup')).click() })
+  // Found outside act: the section is drawn once its own reads have answered
+  const target = await screen.findByText('open-backup')
+  await act(async () => { target.click() })
   fireEvent.change(screen.getByPlaceholderText('settings.min12Characters'),
     { target: { value: 'A-long-enough-Passw0rd!' } })
   await act(async () => { screen.getByText('settings.createAndDownload').click() })
@@ -94,7 +96,9 @@ describe('SettingsPage: backup job', () => {
     jobsService.cancel.mockResolvedValueOnce({ data: { ...running, cancel_requested: true } })
     jobsService.get.mockResolvedValue({ data: { ...running, state: 'cancelled', reason: 'cancelled' } })
     await startBackup()
-    await act(async () => { (await screen.findByTestId('backup-job-cancel')).click() })
+    // Found outside act: the section is drawn once its own reads have answered
+    const target = await screen.findByTestId('backup-job-cancel')
+    await act(async () => { target.click() })
     expect(jobsService.cancel).toHaveBeenCalledWith('b1')
     await waitFor(() => expect(screen.queryByTestId('backup-job')).toBeNull(), { timeout: 3000 })
     expect(screen.queryByTestId('backup-ready')).toBeNull()

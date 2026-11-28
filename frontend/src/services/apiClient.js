@@ -17,7 +17,7 @@
 import i18next from 'i18next'
 import { loginUrl } from '../navigation/safeNext'
 import { adoptSharedLock, adoptServerLock, SESSION_LOCKED_PROBLEM } from '../lib/sessionLock'
-import { beginRead, dropRead, forgetReads, keepRead } from '../lib/sharedRequest'
+import { beginRead, dropRead, duringWrite, forgetReads, keepRead } from '../lib/sharedRequest'
 
 const API_BASE_URL = '/api/v2'
 
@@ -209,13 +209,8 @@ class APIClient {
 
   // A write, answered, refused or lost on the way, forgets the tab's reads before its caller goes on
   async request(endpoint, options = {}, replayed = false, renewed = false) {
-    const writes = isWrite(options.method)
-    if (writes) forgetReads()
-    try {
-      return await this.send(endpoint, options, replayed, renewed)
-    } finally {
-      if (writes) forgetReads()
-    }
+    if (!isWrite(options.method)) return this.send(endpoint, options, replayed, renewed)
+    return duringWrite(() => this.send(endpoint, options, replayed, renewed))
   }
 
   // `replayed`: this call already follows a 401 and a session check, its own 401 signs out.
@@ -393,12 +388,7 @@ class APIClient {
    * @param {object} options - Additional options
    */
   async upload(endpoint, formData, options = {}, renewed = false) {
-    forgetReads()
-    try {
-      return await this.sendFile(endpoint, formData, options, renewed)
-    } finally {
-      forgetReads()
-    }
+    return duringWrite(() => this.sendFile(endpoint, formData, options, renewed))
   }
 
   async sendFile(endpoint, formData, options, renewed) {

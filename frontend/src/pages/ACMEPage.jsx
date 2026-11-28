@@ -21,7 +21,6 @@ import { useDockSelection, asId } from '../components/atelier/useDockParam'
 import { stateLabel } from '../lib/stateLabel'
 import { downloadBlob, publicBaseUrl } from '../lib/utils'
 import { fetchPages, fetchListing } from '../lib/fetchAllPages'
-import { remembered } from '../lib/sharedRequest'
 import { dateOf } from './admin/adminDates'
 import AccountDock from './acme/AccountDetailPanel'
 import LetsEncryptTab from './acme/LetsEncryptTab'
@@ -48,8 +47,6 @@ import { ACCOUNT_TONES, accountLabel, accountContact } from './protocols/protoco
 const CLIENT_ORDERS_MAX = 5000
 // The accounts too: every page is read (100 a page), so the list sorts and searches them all
 const ACCOUNTS_MAX = 5000
-// The accounts are read by pages of this size; the first one is what the tab keeps
-const ACCOUNTS_PAGE = 100
 
 // The default sorts: the newest account, the latest certificate first
 const NEWEST_ACCOUNT = { key: 'created', asc: false }
@@ -75,8 +72,6 @@ export default function ACMEPage() {
   // Data states - ACME Server
   const [accounts, setAccounts] = useState([])
   const [accountsPartial, setAccountsPartial] = useState(null)
-  // The accounts on screen come from the tab's memory and are being read again
-  const [accountsKept, setAccountsKept] = useState(false)
   const [orders, setOrders] = useState([])
   const [challenges, setChallenges] = useState([])
   const [acmeSettings, setAcmeSettings] = useState({})
@@ -259,24 +254,14 @@ export default function ACMEPage() {
   const loadHistory = useCallback(async () => {
     // An answer older than the last request sent is dropped
     const seq = ++historySeq.current
-    const params = historyParams({ page: historyPage, per_page: historyPerPage })
-    const show = (res) => {
+    try {
+      const res = await acmeService.getHistory(historyParams({ page: historyPage, per_page: historyPerPage }))
+      if (seq !== historySeq.current) return
       setHistory(res.data || [])
       setHistoryTotal(res.meta?.total ?? (res.data || []).length)
       setHistoryCAs((res.meta?.cas || []).map((name) => ({ value: name, label: name })))
-    }
-    // What the tab last read for this query, shown while it is read again
-    const memory = remembered(() => acmeService.peekHistory(params))
-    if (memory) { show(memory); setHistoryLoading(false) }
-    try {
-      const res = await acmeService.getHistory(params)
-      if (seq !== historySeq.current) return
-      show(res)
     } catch (error) {
-      if (seq !== historySeq.current) return
-      // Rows shown from memory are not the server's: they go with the failed read
-      if (memory) { setHistory([]); setHistoryTotal(0) }
-      notifyRef.current(error.message)
+      if (seq === historySeq.current) notifyRef.current(error.message)
     } finally {
       if (seq === historySeq.current) setHistoryLoading(false)
     }
@@ -293,17 +278,9 @@ export default function ACMEPage() {
   const loadData = async ({ history = true } = {}) => {
     setLoading(true)
     setLoadError(null)
-    // A listing the tab read whole in one page is shown while every part of the page is read again
-    const first = remembered(() => acmeService.peekAccounts({ per_page: ACCOUNTS_PAGE, page: 1 }))
-    const kept = first && (first.meta?.total ?? Infinity) <= (first.data || []).length
-    if (kept) {
-      setAccounts(first.data)
-      setAccountsPartial(null)
-    }
-    setAccountsKept(Boolean(kept))
     try {
       const [accountsRes, settingsRes, casRes, clientOrdersRes, clientSettingsRes, dnsProvidersRes, dnsTypesRes, domainsRes, localDomainsRes, eabReqRes, caAccountsRes] = await Promise.all([
-        fetchListing((page) => acmeService.getAccounts(page), { max: ACCOUNTS_MAX, perPage: ACCOUNTS_PAGE }).then(({ rows, partial }) => ({ data: rows, partial })),
+        fetchListing((page) => acmeService.getAccounts(page), { max: ACCOUNTS_MAX }).then(({ rows, partial }) => ({ data: rows, partial })),
         acmeService.getSettings(),
         casService.getAll(),
         fetchPages((page) => acmeService.getClientOrders(undefined, undefined, page), { max: CLIENT_ORDERS_MAX })
@@ -341,11 +318,9 @@ export default function ACMEPage() {
       setLocalDomains(localDomainsRes.data || [])
       if (history) loadHistoryRef.current()
     } catch (error) {
-      if (kept) setAccounts([])
       setLoadError(error)
       showError(error.message || t('messages.errors.loadFailed.acme'))
     } finally {
-      setAccountsKept(false)
       setLoading(false)
     }
   }
@@ -981,7 +956,7 @@ export default function ACMEPage() {
 
   const accountsView = (<>
     {accountsPartial && <Notice tone="warn" role="status">{t('acme.accountsListPartial', accountsPartial)}</Notice>}
-    <ListView label="ACME" caption={t('acme.accountsCaption')} icon="refresh" list={accountList} nameSort="name" loading={loading && !accountsKept}
+    <ListView label="ACME" caption={t('acme.accountsCaption')} icon="refresh" list={accountList} nameSort="name" loading={loading}
       filters={{
         views: [{ id: '', label: t('common.all'), count: searchedAccounts.length },
           ...accountStates.map((s) => ({ id: s, label: t(`acme.accountStates.${s}`), count: searchedAccounts.filter((a) => a.status === s).length }))],

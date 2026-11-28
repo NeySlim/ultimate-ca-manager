@@ -40,12 +40,14 @@ describe('a refused SSO or webhook action says why', () => {
     const del = spy()
     del.mockRejectedValueOnce(refused(BUSY))
     await open(tab)
-    await act(async () => { (await screen.findByText(opener)).click() })
+    // Found outside act: the section is drawn once its own reads have answered
+    const target = await screen.findByText(opener)
+    await act(async () => { target.click() })
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common.delete' }))
     await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith(BUSY))
     // No reason from the server: the generic text
     del.mockRejectedValueOnce(new Error(''))
-    await act(async () => { (await screen.findByText(opener)).click() })
+    await act(async () => { screen.getByText(opener).click() })
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common.delete' }))
     await waitFor(() => expect(notificationSpies.showError).toHaveBeenLastCalledWith(fallback))
   })
@@ -56,7 +58,9 @@ describe('a refused SSO or webhook action says why', () => {
   ])('switch: %s', async (tab, opener, spy) => {
     spy().mockRejectedValueOnce(refused(BUSY))
     await open(tab)
-    await act(async () => { (await screen.findByText(opener)).click() })
+    // Found outside act: the section is drawn once its own reads have answered
+    const target = await screen.findByText(opener)
+    await act(async () => { target.click() })
     await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith(BUSY))
   })
 })

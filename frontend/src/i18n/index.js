@@ -66,14 +66,22 @@ i18n
     },
   })
 
-// A switch waits for the strings, so no raw key shows; a failed load leaves the English fallback
+// A switch waits for the strings, so no raw key shows; a failed load leaves the English fallback.
+// Only the latest request is applied: one whose strings arrive after a later one's is dropped.
 const switchLanguage = i18n.changeLanguage.bind(i18n)
+let latestRequest = 0
 i18n.changeLanguage = async (lng, callback) => {
+  const request = ++latestRequest
   await loadLanguage(lng)
+  if (request !== latestRequest) {
+    const t = (...args) => i18n.t(...args)
+    callback?.(null, t)
+    return t
+  }
   return switchLanguage(lng, callback)
 }
 
 /** Resolves once the detected (stored) language is loaded and applied: await before the first render. */
-export const i18nReady = loadLanguage(i18n.language).then(() => switchLanguage(i18n.language)).catch(() => {})
+export const i18nReady = i18n.changeLanguage(i18n.language).catch(() => {})
 
 export default i18n

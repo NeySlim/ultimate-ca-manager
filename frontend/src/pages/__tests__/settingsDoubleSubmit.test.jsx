@@ -64,7 +64,9 @@ describe('a deletion already sent ignores a second click', () => {
     const [p, done] = pending()
     del.mockReturnValue(p)
     render(<MemoryRouter initialEntries={[`/settings?tab=${tab}`]}><SettingsPage /></MemoryRouter>)
-    await act(async () => { (await screen.findByText(opener)).click() })
+    // Found outside act: the section is drawn once its own reads have answered
+    const target = await screen.findByText(opener)
+    await act(async () => { target.click() })
     const dialog = await screen.findByRole('dialog')
     const confirm = within(dialog).getByRole('button', { name: 'common.delete' })
     fireEvent.click(confirm)

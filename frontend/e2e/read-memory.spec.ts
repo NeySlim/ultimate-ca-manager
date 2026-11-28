@@ -19,16 +19,20 @@ async function listSearched(page: Page, cn: string) {
 async function awayAndBack(page: Page) {
   await page.getByRole('navigation', { name: 'Main navigation' }).locator('a[href="/audit"]').click()
   await expect(page).toHaveURL(url => url.pathname === '/audit')
+  // The list really left: a Back taken before the next page shows would keep it mounted
+  await expect(table(page)).toBeHidden()
   await page.goBack()
   await expect(page).toHaveURL(url => url.pathname === '/certificates')
 }
 
 // Holds back the list's answers while `held.on`: a single route, so no answer is ever handled twice
 async function holdListReads(page: Page) {
-  const held = { on: false, reads: 0 }
+  // `released`: the reads let through, the held ones once their delay is over
+  const held = { on: false, reads: 0, released: 0 }
   await page.route(/\/api\/v2\/certificates\?/, async route => {
     held.reads += 1
     if (held.on) await new Promise(resolve => setTimeout(resolve, HELD_MS))
+    held.released += 1
     await route.continue()
   })
   return held
@@ -45,11 +49,12 @@ async function neverShows(page: Page, cn: string, stale: string) {
 }
 
 test('a revocation, another module, then back: the list shows the new state without the socket', async ({ page, api }) => {
-  // The socket of this tab never delivers the revocation
+  // The socket of this tab delivers no event: neither the revocation nor what tests beside do,
+  // which would forget the memory this test shows
   await page.routeWebSocket(/socket\.io/, ws => {
     const server = ws.connectToServer()
     ws.onMessage(message => server.send(message))
-    server.onMessage(message => { if (!String(message).includes('certificate.revoked')) ws.send(message) })
+    server.onMessage(message => { if (!String(message).startsWith('42["event"')) ws.send(message) })
   })
   const cert = await issueCert(api, (await createCA(api)).id)
   const cn = cert.common_name
@@ -64,10 +69,16 @@ test('a revocation, another module, then back: the list shows the new state with
   await dialog.getByRole('button', { name: 'Revoke', exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect.poll(async () => (await api.get(`/certificates/${cert.id}`)).revoked).toBe(true)
+  // The list read after the revocation is the one the tab keeps
+  await expect(rowOf(page, cn)).toContainText('Revoked')
 
   held.on = true
   const before = held.reads
+  const released = held.released
   await awayAndBack(page)
+  // Shown at once from the tab's memory, while the list's new answer is still held back
+  await expect(rowOf(page, cn)).toContainText('Revoked', { timeout: HELD_MS - 1000 })
+  expect(held.released).toBe(released)
   await neverShows(page, cn, 'Valid')
   await expect(rowOf(page, cn)).toContainText('Revoked')
   // The list was asked again on the way back: memory never stands in for the request

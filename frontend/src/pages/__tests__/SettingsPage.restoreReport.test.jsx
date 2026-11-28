@@ -47,7 +47,9 @@ async function startRestore() {
       <SettingsPage />
     </MemoryRouter>,
   )
-  await act(async () => { (await screen.findByText('pick-archive')).click() })
+  // Found outside act: the section is drawn once its own reads have answered
+  const target = await screen.findByText('pick-archive')
+  await act(async () => { target.click() })
   fireEvent.change(screen.getByPlaceholderText('settings.enterBackupPassword'),
     { target: { value: 'a-long-enough-password' } })
   await act(async () => { screen.getByText('settings.restoreBackup').click() })

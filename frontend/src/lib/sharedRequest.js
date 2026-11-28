@@ -35,7 +35,7 @@ export function dropSharedRequests() {
 
 // Older than this, an answer is not shown at all
 export const READ_MAX_AGE_MS = 5 * 60 * 1000
-// The dashboard (about 12 routes), the reference data (6) and the first page of four lists under a few
+// The dashboard (about 12 routes), the reference data and the first page of two lists under a few
 // filters fit; a list page is 80 KB at most (100 certificates), so the cache stays under 4 MB
 export const READ_MAX_ENTRIES = 50
 
@@ -43,7 +43,9 @@ export const READ_MAX_ENTRIES = 50
 const ANY = '*'
 
 // The routes whose answer is kept, by path without query, with the `ucm:data-changed` resources they
-// show. Lists and reference data only: no secret, token, export or download is ever on this list.
+// show. Lists and reference data only: no secret, token, export or download is ever on this list, and
+// no route whose changes by another author no socket event announces (CSR, ACME, templates, HSM). The
+// dashboard routes also show approvals and pending requests, which have no event: revalidation covers them.
 const READ_ROUTES = {
   '/dashboard/stats': [ANY],
   '/dashboard/queue': [ANY],
@@ -55,17 +57,8 @@ const READ_ROUTES = {
   '/dashboard/activity': [ANY],
   '/cas': ['ca', 'certificate', 'crl'],
   '/crl': ['ca', 'crl'],
-  '/hsm/providers': ['hsm'],
-  '/templates': ['template'],
-  '/system/compliance-profiles': ['compliance'],
   '/certificates/stats': ['certificate', 'ca'],
-  '/acme/stats': ['acme', 'certificate'],
   '/certificates': ['certificate', 'ca'],
-  '/csrs': ['csr', 'certificate'],
-  '/csrs/history': ['csr', 'certificate'],
-  '/acme/accounts': ['acme'],
-  '/acme/orders': ['acme'],
-  '/acme/history': ['acme', 'certificate'],
 }
 const KNOWN_RESOURCES = new Set(Object.values(READ_ROUTES).flat().filter((r) => r !== ANY))
 
@@ -75,6 +68,8 @@ let generation = 0
 let account = null
 // Events reach this tab only while its socket is up: without it, nothing is shown from memory
 let live = false
+// Writes of this tab not answered yet: a read answered meanwhile may predate them, so none is kept or shown
+let writesInFlight = 0
 
 /** The route's resources when its answer may be kept: listed path, first page, JSON body. */
 export function readRoute(endpoint, options = {}) {
@@ -103,9 +98,10 @@ export function setReadAccount(next) {
   account = normalized
 }
 
-/** The socket's state: an answer is shown only while it is up; coming back up forgets everything. */
-export function setLiveEvents(up, { reconnected = false } = {}) {
-  if (up && reconnected) forgetReads()
+/** The socket's state: an answer is shown only while it is up; any connection, the first one too,
+ * forgets everything read while no event could be heard. */
+export function setLiveEvents(up) {
+  if (up) forgetReads()
   live = Boolean(up)
 }
 
@@ -116,8 +112,20 @@ export function beginRead(endpoint, options) {
   return { key: keyOf(endpoint), account: account.key, generation, resources }
 }
 
+/** Runs a write of this tab: while it is under way, no answer is kept or shown. */
+export async function duringWrite(run) {
+  writesInFlight += 1
+  forgetReads()
+  try {
+    return await run()
+  } finally {
+    writesInFlight = Math.max(0, writesInFlight - 1)
+    forgetReads()
+  }
+}
+
 export function keepRead(token, value) {
-  if (!token || token.generation !== generation || token.account !== account?.key) return
+  if (!token || writesInFlight > 0 || token.generation !== generation || token.account !== account?.key) return
   reads.delete(token.key)
   reads.set(token.key, { value: copy(value), at: Date.now(), resources: token.resources })
   while (reads.size > READ_MAX_ENTRIES) reads.delete(reads.keys().next().value)
@@ -129,7 +137,7 @@ export function dropRead(token) {
 
 /** A copy of the last answer of `endpoint` for this account, or undefined. */
 export function peekRead(endpoint) {
-  if (!live || !account) return undefined
+  if (!live || !account || writesInFlight > 0) return undefined
   const key = keyOf(endpoint)
   const hit = reads.get(key)
   if (!hit) return undefined
@@ -167,6 +175,7 @@ export function resetReads() {
   forgetReads()
   account = null
   live = false
+  writesInFlight = 0
 }
 
 if (typeof window !== 'undefined') {

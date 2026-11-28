@@ -2360,7 +2360,7 @@ export default function SettingsPage() {
               <SettingsFrame key={section.id} id={section.id} label={section.label} desc={section.description}
                 aside={sectionAside[section.id]} error={sectionErrors[section.id]} wide={WIDE_SECTIONS.has(section.id)}>
                 <SectionBody id={section.id} track={sectionsLoaded.trackerFor(section.id)} onReady={sectionsLoaded.settle}
-                  ready={sectionsLoaded.active.has(section.id) && !(loading && SETTINGS_SECTIONS.has(section.id))}
+                  ready={sectionsLoaded.opened.has(section.id) && !(loading && SETTINGS_SECTIONS.has(section.id))}
                   placeholder={<SkeletonPanel label={t('settings.loadingSettings')} />}>
                   {renderCategoryContent(section.id)}
                 </SectionBody>
