@@ -353,6 +353,7 @@ def list_cas():
     # Grouped queries for the whole page: the cost does not grow with the CA count
     from services.ca import list_prefetch
     prefetched = list_prefetch.build(paginated_cas)
+    list_prefetch.prime_chains(paginated_cas, all_cas)
     by_issuer = None
     result = []
     for ca in paginated_cas:
