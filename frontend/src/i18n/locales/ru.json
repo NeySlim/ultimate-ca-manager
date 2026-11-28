@@ -1676,6 +1676,29 @@
       "saved": "Имя и описание сохранены",
       "saveFailed": "Не удалось сохранить имя и описание",
       "nameRequired": "Отображаемое имя не может быть пустым"
+    },
+    "serial": {
+      "mark": "Non-conforming certificate",
+      "markTitle": "The certificate of this CA does not conform: see its detail",
+      "notice": "Serial number not positive ({{serial}}), which {{reference}} forbids: a future version of the cryptography library will refuse this certificate.",
+      "noticeRoot": "Reissue the root with the same key: a new certificate under a positive serial number, same subject and key.",
+      "noticeByParent": "This intermediate CA must be reissued by its parent CA.",
+      "noticeNoKey": "UCM does not hold the key of this CA: reissue it where its key is kept.",
+      "unreadable": "The cryptography library refuses this certificate: the CA is shown from its stored subject and dates, and cannot sign until it is reissued.",
+      "reissue": "Reissue the root with the same key",
+      "dialogTitle": "Reissue the root with the same key",
+      "dialogIntro": "A new certificate is signed with the same subject, key and extensions under a positive random serial number, and the CA switches to it. The old certificate is kept and can be downloaded; what the CA signed before stays valid.",
+      "issuedCount": "Certificates issued by this CA: {{count}}",
+      "validity": "Validity",
+      "keepValidity": "Keep the remaining validity (until {{date}})",
+      "chooseDays": "Choose a new validity",
+      "days": "Days",
+      "akiWarning": "{{count}} certificate(s) issued by this CA name it by its old serial number in their authority key identifier: they will keep chaining to the old certificate only.",
+      "akiConfirm": "Reissue anyway",
+      "done": "CA certificate reissued with the same key",
+      "failed": "The CA certificate could not be reissued",
+      "previousTitle": "Certificates replaced by a reissue:",
+      "previousRow": "serial {{serial}}, replaced on {{date}}"
     }
   },
   "csrs": {

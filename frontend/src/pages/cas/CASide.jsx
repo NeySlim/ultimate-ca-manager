@@ -22,6 +22,7 @@ import { IssuanceVisibilityField } from '../../components/cas/IssuanceVisibility
 import { UniqueSubjectField } from '../../components/cas/UniqueSubjectField'
 import { CALabelField } from '../../components/cas/CALabelField'
 import { ParentConfirmationSection } from '../../components/cas/ParentConfirmationSection'
+import { SerialConformitySection } from '../../components/cas/SerialConformitySection'
 import { CrossCertificatesSection } from '../../components/cas/CrossCertificatesSection'
 import { ChainUsageSection } from '../../components/cas/ChainUsageSection'
 import { SideAction } from '../../components/cas/SideField'
@@ -159,6 +160,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
       )}
       {ca.revoked_in_chain && !revokedCa && <p className="notice bad"><Icon name="block" />{t('cas.chainRevokedBanner')}</p>}
       {ca.offline && <p className="notice warn"><Icon name="lock" />{t('cas.side.offlineNote')}</p>}
+      <SerialConformitySection ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
       <ParentConfirmationSection ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
       {holdsNoKey(ca) && (
         <p className={needsKeyImport(ca) ? 'notice warn' : 'notice'}>

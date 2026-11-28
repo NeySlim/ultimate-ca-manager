@@ -194,6 +194,19 @@ export const casService = {
     })
   },
 
+  // A root whose certificate serial is not positive (RFC 5280 §4.1.2.2): reissued with the same key
+  async previewReissue(id) {
+    return apiClient.get(`/cas/${id}/reissue-same-key`)
+  },
+
+  async reissueSameKey(id, body = {}) {
+    return apiClient.post(`/cas/${id}/reissue-same-key`, body)
+  },
+
+  async downloadPreviousCertificate(id, rowId) {
+    return apiClient.get(`/cas/${id}/previous-certificates/${rowId}`, { responseType: 'blob' })
+  },
+
   async renewCsr(id, { digest } = {}) {
     return apiClient.post(`/cas/${id}/renew-csr`, digest ? { digest } : {})
   },

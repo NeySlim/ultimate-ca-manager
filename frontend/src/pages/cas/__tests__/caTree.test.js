@@ -3,7 +3,7 @@
  * of a large installation, the state of an authority, when chain repair shows unasked.
  */
 import { describe, it, expect } from 'vitest'
-import { buildForest, layoutRoots, viewCounts, filterCAs, caState, chainNeedsAttention, nestedForest, IDLE_BUNDLE_MIN } from '../caTree'
+import { buildForest, layoutRoots, viewCounts, filterCAs, caState, caMarks, chainNeedsAttention, nestedForest, IDLE_BUNDLE_MIN } from '../caTree'
 import { ca, smallHierarchy, largeInstallation } from './caFixtures'
 
 const ids = (list) => list.map((c) => c.id)
@@ -118,5 +118,14 @@ describe('chainNeedsAttention', () => {
     expect(chainNeedsAttention({ stats: { same_key_distinct_certs: 2 } })).toBe(true)
     expect(chainNeedsAttention({ stats: {} }, [{ kind: 'shadowed_root' }])).toBe(true)
     expect(chainNeedsAttention({ stats: {} }, [], true)).toBe(true)
+  })
+})
+
+describe('caMarks', () => {
+  it('marks a CA whose certificate does not conform, and no other', () => {
+    const t = (key) => key
+    const flagged = caMarks(ca(1, { conformity_issues: [{ code: 'serial_non_positive' }] }), t)
+    expect(flagged.find((m) => m.id === 'nonconforming')).toMatchObject({ label: 'cas.serial.mark', tone: 'warn' })
+    expect(caMarks(ca(2, { conformity_issues: [] }), t).some((m) => m.id === 'nonconforming')).toBe(false)
   })
 })
