@@ -577,12 +577,12 @@ jobs:
           pytest --tb=short -rs -m needs_redis tests/
 
   # Real UCM nodes (two, then three) in HA mode on one PostgreSQL (docs/testing/ha-bench.md).
-  # Manual only: run the workflow by hand with the `ha` input ticked. In shards
+  # Every night on dev, and on a manual run with the `ha` input ticked. In shards
   # (scripts/ci/ha-bench-shard.sh): the whole bench in one job outlasts the time limit.
   test-ha-bench:
     name: HA bench (three nodes, ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && inputs.ha
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.ha)
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -607,6 +607,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The nightly run plays the tip of dev (the default branch is main)
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

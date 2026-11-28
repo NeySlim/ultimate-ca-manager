@@ -50,7 +50,8 @@ def test_a_manual_run_with_full_plays_what_a_push_plays_but_the_fips_build(ref):
 
 def test_pull_requests_and_the_nightly_run_keep_their_jobs():
     assert _running('pull_request', 'refs/pull/1/merge') == set(_jobs()) - DISPATCH_ONLY - PUSH_ONLY
-    assert _running('schedule', 'refs/heads/main') == {'test-backend-sequential'} | EVERY_RUN
+    # The HA bench too: the nightly run is where it runs between two release candidates
+    assert _running('schedule', 'refs/heads/main') == DISPATCH_ONLY | EVERY_RUN
 
 
 # The two pytest commands of the single PostgreSQL job before it was split

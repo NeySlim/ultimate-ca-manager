@@ -1,10 +1,12 @@
 """The HA bench runs in CI as shards that together are every file of tests/ha, once each: in one
-job it outlasts the job's time limit."""
+job it outlasts the job's time limit. It runs every night on dev and on a manual run with `ha`."""
 import pathlib
 import re
 import subprocess
 
 import pytest
+
+from tests.workflow_support import evaluate, github_context, load, render
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHARD = ROOT / 'scripts' / 'ci' / 'ha-bench-shard.sh'
@@ -65,3 +67,20 @@ def test_a_test_file_in_a_subfolder_of_the_bench_lands_in_the_rest_shard(tmp_pat
     rest = subprocess.run([str(SHARD), 'rest'], cwd=tmp_path, capture_output=True, text=True, check=True)
     assert rest.stdout.split() == ['tests/ha/nested/deeper/test_deep.py', 'tests/ha/nested/test_sub.py',
                                    'tests/ha/test_top.py']
+
+
+@pytest.mark.parametrize('event, ha, runs', [
+    ('schedule', False, True), ('workflow_dispatch', True, True), ('workflow_dispatch', False, False),
+    ('push', False, False), ('pull_request', False, False)])
+def test_the_bench_runs_every_night_and_on_a_manual_run_with_ha(event, ha, runs):
+    job = load('tests.yml')['jobs']['test-ha-bench']
+    ctx = {'github': github_context(event, 'refs/heads/main'), 'inputs': {'ha': ha, 'full': False}}
+    assert bool(evaluate(job['if'], ctx)) is runs
+
+
+def test_the_nightly_bench_plays_the_tip_of_dev():
+    job = load('tests.yml')['jobs']['test-ha-bench']
+    checkout = next(s for s in job['steps'] if 'actions/checkout' in s.get('uses', ''))
+    ref = checkout.get('with', {}).get('ref', '')
+    assert render(ref, {'github': github_context('schedule', 'refs/heads/main', sha='abc')}) == 'dev'
+    assert render(ref, {'github': github_context('workflow_dispatch', 'refs/heads/test', sha='abc')}) == 'abc'
