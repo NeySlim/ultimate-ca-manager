@@ -75,6 +75,8 @@ let generation = 0
 let account = null
 // Events reach this tab only while its socket is up: without it, nothing is shown from memory
 let live = false
+// Writes of this tab not answered yet: a read answered meanwhile may predate them, so none is kept or shown
+let writesInFlight = 0
 
 /** The route's resources when its answer may be kept: listed path, first page, JSON body. */
 export function readRoute(endpoint, options = {}) {
@@ -116,8 +118,20 @@ export function beginRead(endpoint, options) {
   return { key: keyOf(endpoint), account: account.key, generation, resources }
 }
 
+/** Runs a write of this tab: while it is under way, no answer is kept or shown. */
+export async function duringWrite(run) {
+  writesInFlight += 1
+  forgetReads()
+  try {
+    return await run()
+  } finally {
+    writesInFlight -= 1
+    forgetReads()
+  }
+}
+
 export function keepRead(token, value) {
-  if (!token || token.generation !== generation || token.account !== account?.key) return
+  if (!token || writesInFlight > 0 || token.generation !== generation || token.account !== account?.key) return
   reads.delete(token.key)
   reads.set(token.key, { value: copy(value), at: Date.now(), resources: token.resources })
   while (reads.size > READ_MAX_ENTRIES) reads.delete(reads.keys().next().value)
@@ -129,7 +143,7 @@ export function dropRead(token) {
 
 /** A copy of the last answer of `endpoint` for this account, or undefined. */
 export function peekRead(endpoint) {
-  if (!live || !account) return undefined
+  if (!live || !account || writesInFlight > 0) return undefined
   const key = keyOf(endpoint)
   const hit = reads.get(key)
   if (!hit) return undefined
@@ -167,6 +181,7 @@ export function resetReads() {
   forgetReads()
   account = null
   live = false
+  writesInFlight = 0
 }
 
 if (typeof window !== 'undefined') {

@@ -95,6 +95,29 @@ describe('apiClient and the read memory', () => {
     expect(peekRead('/certificates?page=1')).toBeUndefined()
   })
 
+  it('a read answered while a write is under way is neither shown during it nor after it', async () => {
+    const write = deferred()
+    global.fetch.mockReturnValueOnce(write.promise)
+    const sent = apiClient.post('/certificates/1/revoke', {})
+    global.fetch.mockResolvedValueOnce(json({ data: [{ id: 1, status: 'valid' }] }))
+    await apiClient.get('/certificates?page=1')
+    expect(peekRead('/certificates?page=1')).toBeUndefined()
+    write.resolve(json({ data: {} }))
+    await sent
+    expect(peekRead('/certificates?page=1')).toBeUndefined()
+  })
+
+  it('an upload under way keeps nothing a read answers', async () => {
+    const write = deferred()
+    global.fetch.mockReturnValueOnce(write.promise)
+    const sent = apiClient.upload('/certificates/import', new FormData())
+    global.fetch.mockResolvedValueOnce(json({ data: ['during'] }))
+    await apiClient.get('/certificates?page=1')
+    expect(peekRead('/certificates?page=1')).toBeUndefined()
+    write.resolve(json({ data: {} }))
+    await sent
+  })
+
   it('a read sent before a write and answered after it is never kept', async () => {
     const read = deferred()
     global.fetch.mockReturnValueOnce(read.promise)
