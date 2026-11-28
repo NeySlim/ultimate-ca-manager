@@ -1,34 +1,64 @@
-/** Opening Settings asks each route once: the sections that need the same data share the request. */
+/** Settings sections that open together and need the same data share one request. */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import './pageRenderingSetup.jsx'
+import { showSections, recordNetwork } from './settingsNetwork'
+
+// The readers mount for an administrator: About's compliance panel, Security, HTTPS
+vi.mock('../../hooks/usePermission', () => ({
+  usePermission: () => ({
+    hasPermission: () => true, canRead: () => true, canWrite: () => true, canDelete: () => true,
+    isAdmin: () => true, permissions: ['*'],
+  }),
+}))
 
 let SettingsPage
 let apiClient
 let dropSharedRequests
+let net
 
 beforeAll(async () => {
-  // The three services run for real here, over the mocked HTTP client
-  for (const name of ['cas', 'settings', 'system']) vi.doUnmock(`../../services/${name}.service`)
+  // The services run for real here, over the mocked HTTP client
+  for (const name of ['cas', 'settings', 'system', 'audit', 'certificates']) vi.doUnmock(`../../services/${name}.service`)
   vi.resetModules()
   ;({ apiClient } = await import('../../services/apiClient'))
   ;({ dropSharedRequests } = await import('../../lib/sharedRequest'))
   ;({ default: SettingsPage } = await import('../SettingsPage'))
-})
+  // The page's module tree is imported afresh: on a loaded host it takes more than the 10 s default
+}, 60000)
 
 beforeEach(() => {
-  // An answer takes time, as on the network: the sections ask while it is in flight
+  // The services' own copy of the shared requests (modules were reset): none passes between tests
   dropSharedRequests()
-  apiClient.get.mockReset()
-  apiClient.get.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ data: [] }), 20)))
+  net = recordNetwork(apiClient)
 })
 
+const open = (route) => render(<MemoryRouter initialEntries={[route]}><SettingsPage /></MemoryRouter>)
+const times = (url) => net.asked().filter((u) => u === url).length
+
 describe('Settings page requests', () => {
-  it.each(['/cas', '/settings/general', '/system/service/status'])('asks %s once', async (route) => {
-    render(<MemoryRouter initialEntries={['/settings']}><SettingsPage /></MemoryRouter>)
-    await new Promise((r) => setTimeout(r, 300))
-    const asked = apiClient.get.mock.calls.map(([url]) => url).filter((url) => url === route)
-    expect(asked, `${route} asked ${asked.length} times`).toHaveLength(1)
+  // General's service widget, About, then Security and HTTPS (the page reads the kind of install)
+  it('asks /system/service/status once with every section in view', async () => {
+    showSections('all')
+    open('/settings')
+    await net.quiet()
+    expect(times('/system/service/status')).toBe(1)
+  })
+
+  // Security (the trusted CA of mTLS) and XCEP/WSTEP open together once General has answered
+  it('asks /cas once with every section in view', async () => {
+    showSections('all')
+    open('/settings')
+    await net.quiet()
+    expect(times('/cas')).toBe(1)
+  })
+
+  // The page's settings and About's compliance panel open together
+  it('asks /settings/general once with About open', async () => {
+    showSections(['about'])
+    open('/settings?tab=about')
+    await net.quiet()
+    expect(times('/settings/general')).toBe(1)
   })
 })

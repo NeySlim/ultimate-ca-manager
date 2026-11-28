@@ -57,7 +57,9 @@ import { setDateFormat, setShowTime } from '../stores/dateFormatStore'
 import { reportSilentFailure } from '../lib/silentFailure'
 import { autoRenewalWaitingMessage } from '../lib/autoRenewalWaiting'
 import { secretRequiredForTarget, smtpSecretTargets, smtpSentProvider } from '../lib/secretTarget'
-import { SavePartsContext, useSavePartsRegistry, changedKeys, useUnloadGuard } from '../hooks/useSaveParts'
+import { SavePartsContext, useSavePartsRegistry, changedKeys, useUnloadGuard, keptPartSections } from '../hooks/useSaveParts'
+import { useSectionActivation } from './settings/sectionActivation'
+import SectionBody from './settings/SectionBody'
 import { usePhoneWidth } from '../hooks/useMediaQuery'
 import { keepDraft, readDraft } from '../lib/draftMemory'
 import { Zone, PageHead, Pill, SkeletonPanel, jumpTo } from '../components/atelier'
@@ -110,6 +112,11 @@ const SETTINGS_GROUPS = [
   { id: 'automation', labelKey: 'settings.groups.automation', ids: ['email', 'webhooks', 'autoRenewal', 'deploy'] },
   { id: 'integrations', labelKey: 'settings.groups.integrations', ids: ['microsoftCA', 'adConnector', 'xcepWstep'] },
 ]
+
+// Sections drawn from the page's settings: their body waits for the first read of them
+const SETTINGS_SECTIONS = new Set(['general', 'email', 'security', 'backup', 'audit'])
+// The section of each part of a draft kept for the tab, loaded with the page so the save bar counts it
+const KEPT_SECTIONS = { oauthDirty: 'email', expiry: 'email', syslog: 'audit', mtls: 'security', ct: 'ct', ar: 'autoRenewal' }
 
 // Audit actions a save of these sections writes (resource_type settings)
 const SETTINGS_SAVE_ACTIONS = ['settings_update', 'syslog_config_updated', 'mtls_settings_update', 'ct_settings_updated']
@@ -201,6 +208,11 @@ export default function SettingsPage() {
   const parts = useSavePartsRegistry()
   // What was left pending when the page was last left, taken back part by part as each loads
   const kept = useRef(readDraft(SETTINGS_DRAFT))
+  // Sections holding a part of that draft load with the page: the save bar counts and names them
+  const [keptSections] = useState(() => [
+    ...Object.keys(kept.current || {}).map((name) => KEPT_SECTIONS[name]).filter(Boolean),
+    ...keptPartSections(),
+  ])
   const takeKept = (name) => {
     const value = kept.current?.[name]
     if (kept.current) delete kept.current[name]
@@ -263,10 +275,11 @@ export default function SettingsPage() {
     jumpToSection(categoryId)
   }
 
-  // A link to /settings?tab=<id> (overview, palette, other pages) lands on that section's frame
+  // A link to /settings?tab=<id> (overview, palette, other pages) lands on that section's frame,
+  // drawn at once: the frames above stay placeholders until shown
   const tabParam = sectionParam
   useEffect(() => {
-    if (loading || !tabParam) return undefined
+    if (!tabParam) return undefined
     jumpToSection(tabParam, { quiet: true })
     // Sections above still load and grow: the frame is held in place until the user moves
     const form = document.getElementById('settings-form')
@@ -284,7 +297,7 @@ export default function SettingsPage() {
       clearTimeout(timer)
       events.forEach((e) => window.removeEventListener(e, release))
     }
-  }, [tabParam, loading, jumpToSection])
+  }, [tabParam, jumpToSection])
   
   // Backup modal states
   const [showBackupModal, setShowBackupModal] = useState(false)
@@ -439,28 +452,34 @@ export default function SettingsPage() {
   // All settings categories (SSO now integrated directly)
   const SETTINGS_CATEGORIES = BASE_SETTINGS_CATEGORIES
 
+  // The settings and the history of saves serve every section and the save bar; each section reads the rest when shown
   useEffect(() => {
     loadSettings({ initial: true })
     loadSettingsLog()
-    // Backup listing is admin:system now — don't fire a request every other
-    // role is refused.
-    if (hasPermission('admin:system')) loadBackups()
-    else if (hasPermission('read:settings')) loadBackupSchedule()
-    loadHttpsInfo()
-    loadCAs()
-    loadDbStats()
-    loadSsoProviders()
-    loadWebhooks()
-    loadMscaConnections()
-    loadEncryptionStatus()
-    loadAnomalies()
-    loadExpiryAlerts()
-    loadSyslogConfig()
-    loadMtlsSettings()
-    loadCtSettings()
-    loadAutoRenewalSettings()
-    systemService.getServiceStatus({ reuse: true }).then(r => setIsDocker(r.data?.is_docker || false)).catch(() => {})
   }, [])
+
+  // The page's own reads of each section, started when the section is first shown or preloaded
+  const openSection = (id) => {
+    switch (id) {
+      case 'email': return [loadExpiryAlerts(), loadOauthPresets()]
+      case 'security': return [loadEncryptionStatus(), loadAnomalies(), loadMtlsSettings(), loadCAs(), loadServiceKind()]
+      case 'sso': return [loadSsoProviders()]
+      // Listing the archives is admin:system, as the section itself
+      case 'backup': return hasPermission('admin:system') ? [loadBackupSchedule(), loadBackups(backupQuery, { withSchedule: false })] : []
+      case 'audit': return [loadSyslogConfig()]
+      case 'database': return [loadDbStats()]
+      case 'https': return [loadHttpsInfo(), loadServiceKind()]
+      case 'webhooks': return [loadWebhooks()]
+      case 'ct': return [loadCtSettings()]
+      case 'autoRenewal': return [loadAutoRenewalSettings()]
+      case 'microsoftCA': return [loadMscaConnections()]
+      default: return []
+    }
+  }
+
+  // A Docker install restarts by itself: the mTLS and HTTPS changes then wait for no restart here
+  const loadServiceKind = () => systemService.getServiceStatus({ reuse: true })
+    .then(r => setIsDocker(r.data?.is_docker || false)).catch(() => {})
 
   // `keep`: keys whose draft survives the reload (a part whose save failed).
   // `keepPending`: every key still differing from what was loaded survives too, except `stored`.
@@ -517,15 +536,19 @@ export default function SettingsPage() {
       })
       setSavedSettings({ ...generalSettings, ...email })
       setSavedEmail(email)
-      // Load OAuth provider presets in parallel (best-effort, non-blocking)
-      settingsService.getSmtpOAuthProviders()
-        .then(res => setOauthPresets(res?.data?.providers || res?.providers || {}))
-        .catch(() => { /* presets optional, frontend has fallbacks */ })
     } catch (error) {
       showError(error.message || t('messages.errors.loadFailed.settings'))
     } finally {
       setLoading(false)
     }
+  }
+
+  // The OAuth providers' presets, read with the e-mail section beside its settings (optional: the form has fallbacks)
+  const loadOauthPresets = async () => {
+    try {
+      const res = await settingsService.getSmtpOAuthProviders()
+      setOauthPresets(res?.data?.providers || res?.providers || {})
+    } catch { /* presets optional, frontend has fallbacks */ }
   }
 
   // The settings carry no date: the last saves are read from the audit log, when readable.
@@ -618,8 +641,11 @@ export default function SettingsPage() {
   }
 
   // Back or a link that changes the order reads the archives again in it
+  // (a section not yet shown only takes the order, read when it opens)
   useEffect(() => {
-    if (urlBackupOrder !== backupQuery.sort && hasPermission('admin:system')) updateBackupQuery({ sort: urlBackupOrder })
+    if (urlBackupOrder === backupQuery.sort || !hasPermission('admin:system')) return
+    if (sectionsLoaded.isActive('backup')) updateBackupQuery({ sort: urlBackupOrder })
+    else setBackupQuery((q) => ({ ...q, sort: urlBackupOrder, page: 1 }))
   }, [urlBackupOrder]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleSelectBackup = (filename) => {
@@ -988,12 +1014,14 @@ export default function SettingsPage() {
 
   // Encryption management
   const loadEncryptionStatus = async () => {
-    try {
-      const response = await settingsService.getEncryptionStatus()
-      setEncryptionStatus(response.data)
-    } catch (error) { reportSilentFailure('loadEncryptionStatus', error) }
-    // Enabling or disabling encryption changes how the session key rotates
-    loadSecretsStatus()
+    const readStatus = async () => {
+      try {
+        const response = await settingsService.getEncryptionStatus()
+        setEncryptionStatus(response.data)
+      } catch (error) { reportSilentFailure('loadEncryptionStatus', error) }
+    }
+    // Read beside it: enabling or disabling encryption changes how the session key rotates
+    await Promise.all([readStatus(), loadSecretsStatus()])
   }
 
   const handleEnableEncryption = async () => {
@@ -1900,6 +1928,18 @@ export default function SettingsPage() {
     ...parts.list.filter((part) => part.count > 0).map((part) => ({ key: part.key, section: part.section })),
   ]
 
+  // Sections in the order of the table of contents (permission-gated ones hidden from other roles)
+  const allowed = SETTINGS_CATEGORIES.filter(cat => !cat.permission || [].concat(cat.permission).some(hasPermission))
+  const sectionIds = SETTINGS_GROUPS.flatMap(g => g.ids).filter(id => allowed.some(cat => cat.id === id))
+  // A draft, a failed save or a field to correct is named by the save bar: its section loads at once
+  const sectionsLoaded = useSectionActivation({
+    ids: sectionIds,
+    target: sectionIds.includes(selectedCategory) ? selectedCategory : sectionIds[0],
+    open: openSection,
+    also: [...keptSections, ...pendingSections, ...Object.keys(sectionErrors), ...Object.keys(fieldErrors).map(fieldSection)],
+    frameId: (id) => `set-sec-${id}`,
+  })
+
   const resetAll = () => {
     setSettings((prev) => ({ ...savedSettings, _testRecipient: prev._testRecipient }))
     for (const part of [...pageParts, ...parts.list]) if (part.count > 0) part.reset?.()
@@ -2258,24 +2298,12 @@ export default function SettingsPage() {
     }
   }
 
-  // Sections in the order of the table of contents (permission-gated ones hidden from other roles)
-  const allowed = SETTINGS_CATEGORIES.filter(cat => !cat.permission || [].concat(cat.permission).some(hasPermission))
-  const sections = SETTINGS_GROUPS.flatMap(g => g.ids)
+  const sections = sectionIds
     .map(id => allowed.find(cat => cat.id === id))
-    .filter(Boolean)
     .map(cat => ({ id: cat.id, label: t(cat.labelKey), description: t(cat.descKey), icon: SECTION_ICONS[cat.id] }))
   const head = (bar) => (
     <PageHead title={t('common.settings')} total={t('sectioned.sectionCount', { count: sections.length })} intent={t('shell.moduleDesc.settings')} bar={bar} />
   )
-
-  if (loading) {
-    return (
-      <Zone testId="settings-page">
-        {head()}
-        <div className="scroll-view" id="view-scroll"><SkeletonPanel label={t('settings.loadingSettings')} /></div>
-      </Zone>
-    )
-  }
 
   const flags = {}
   for (const id of pendingSections) flags[id] = 'modified'
@@ -2331,7 +2359,11 @@ export default function SettingsPage() {
             {sections.map(section => (
               <SettingsFrame key={section.id} id={section.id} label={section.label} desc={section.description}
                 aside={sectionAside[section.id]} error={sectionErrors[section.id]} wide={WIDE_SECTIONS.has(section.id)}>
-                {renderCategoryContent(section.id)}
+                <SectionBody id={section.id} track={sectionsLoaded.trackerFor(section.id)} onReady={sectionsLoaded.settle}
+                  ready={sectionsLoaded.active.has(section.id) && !(loading && SETTINGS_SECTIONS.has(section.id))}
+                  placeholder={<SkeletonPanel label={t('settings.loadingSettings')} />}>
+                  {renderCategoryContent(section.id)}
+                </SectionBody>
               </SettingsFrame>
             ))}
             {!saveBar ? (

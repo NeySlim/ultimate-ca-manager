@@ -6,6 +6,7 @@ import { adConnectorsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { formatDate } from '../../lib/utils'
 import AdConnectorForm from './AdConnectorForm'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 // The connectors by name, the sort in the address under this list's scope (the settings stack their sections)
 const BY_NAME = { key: 'name', asc: true }
@@ -46,7 +47,8 @@ export default function AdConnectorSection({ hasPermission }) {
     }
   }, [showError, t])
 
-  useEffect(() => { load() }, [load])
+  const track = useSectionLoad()
+  useEffect(() => { track(load()) }, [track, load])
 
   const handleSave = async (data) => {
     try {

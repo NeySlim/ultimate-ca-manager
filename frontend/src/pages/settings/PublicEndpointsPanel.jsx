@@ -8,6 +8,7 @@ import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks/useClipboard'
 import { settingsService } from '../../services'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 // The state of one check as the mockup's badge: tone and icon, so the colour is never the only signal
 const STATUS = { ok: ['good', 'statusOk'], fail: ['bad', 'statusFail'], warn: ['warn', 'statusWarn'] }
@@ -53,9 +54,10 @@ export default function PublicEndpointsPanel({ settings, updateSetting, refreshK
     }
   }, [showError, t])
 
+  const track = useSectionLoad()
   useEffect(() => {
-    loadEffective()
-  }, [loadEffective, refreshKey, settings.base_url, settings.acme_public_vhost])
+    track(loadEffective())
+  }, [track, loadEffective, refreshKey, settings.base_url, settings.acme_public_vhost])
 
   const runPreflight = async () => {
     setChecking(true)

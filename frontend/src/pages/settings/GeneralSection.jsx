@@ -11,6 +11,7 @@ import ServiceStatusWidget from './ServiceStatusWidget'
 import PublicEndpointsPanel from './PublicEndpointsPanel'
 import AdminLockLabel from './AdminLockLabel'
 import { shownNumber, typedNumber } from './numberFields'
+import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const TIMEZONES = [
   ['UTC', 'UTC (GMT+0)'], ['Europe/London', 'Europe/London (GMT+0/+1)'], ['Europe/Paris', 'Europe/Paris (GMT+1/+2)'],
@@ -52,12 +53,13 @@ export default function GeneralSection({ settings, fieldErrors = {}, updateSetti
   }
   // The saved choice is named by one certificate read, so the closed selector shows it
   const savedTlsCertId = settings.acme_public_tls_cert_id ? String(settings.acme_public_tls_cert_id) : ''
+  const track = useSectionLoad()
   useEffect(() => {
     if (!savedTlsCertId || tlsCertOptions.some((o) => o.value === savedTlsCertId)) return undefined
     let cancelled = false
-    certificatesService.getById(savedTlsCertId)
+    track(certificatesService.getById(savedTlsCertId)
       .then((res) => { if (!cancelled && res?.data) setSavedTlsCert(certOption(res.data)) })
-      .catch(() => {})
+      .catch(() => {}))
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedTlsCertId])
