@@ -225,6 +225,33 @@ def test_an_empty_list_or_a_pattern_without_a_file_is_refused(repo, content):
     assert _impact(repo, 'HEAD', 'HEAD', list_='bad.txt').returncode == 2
 
 
+# A line's `!glob` words exclude paths from that line's glob only
+EXCLUDING = 'watched/** !watched/skip/**\nwatched/skip/kept/**\n'
+
+
+@pytest.mark.parametrize('path, runs', [('watched/a.sh', True), ('watched/x.txt', True), ('watched/skip/b.sh', False),
+                                        ('watched/skip/kept/c.sh', True), ('unrelated.txt', False)])
+def test_an_exclude_leaves_out_its_paths_from_its_own_line_only(repo, path, runs):
+    (repo / 'watched' / 'skip' / 'kept').mkdir(parents=True)
+    for rel in ('watched/skip/b.sh', 'watched/skip/kept/c.sh'):
+        (repo / rel).write_text('x\n')
+    (repo / 'excl.txt').write_text(EXCLUDING)
+    _git(repo, 'add', '-A')
+    _git(repo, 'commit', '-q', '-m', 'excl')
+    base = _git(repo, 'rev-parse', 'HEAD')
+    head = _commit(repo, path, 'changed\n')
+    out = _impact(repo, base, head, list_='excl.txt')
+    assert out.returncode == (0 if runs else 1), out.stdout + out.stderr
+    (repo / path).write_text('again\n')
+    assert _impact(repo, head, list_='excl.txt').returncode == (0 if runs else 1)
+
+
+@pytest.mark.parametrize('content', ['!watched/**\n', 'watched/** !gone/**\n'])
+def test_a_line_that_starts_with_an_exclude_or_excludes_nothing_is_refused(repo, content):
+    (repo / 'bad.txt').write_text(content)
+    assert _impact(repo, 'HEAD', 'HEAD', list_='bad.txt').returncode == 2
+
+
 # --- the jobs
 
 def _job():
