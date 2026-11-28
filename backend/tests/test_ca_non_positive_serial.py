@@ -1,0 +1,364 @@
+"""A CA certificate whose serial is zero or negative (RFC 5280 §4.1.2.2): read, flagged, reissued.
+
+"Certificate users SHOULD be prepared to gracefully handle such certificates": the CA stays listed
+and readable, its detail and the compliance check name the problem, and a root UCM holds the key
+of is reissued under a positive serial with the same subject and key, the old certificate kept.
+"""
+import base64
+import logging
+import uuid
+import warnings
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.utils import CryptographyDeprecationWarning
+from cryptography.x509.oid import NameOID
+
+from models import CA, AuditLog, Certificate, db
+from tests.fixtures.cross_pki import key_pem, make_cert, new_key, openssl_verify, pem
+from utils.key_codec import store_pem_bytes
+
+
+@pytest.fixture(autouse=True)
+def _forget_cas(app):
+    with app.app_context():
+        before = {c.id for c in CA.query.all()}
+        certs_before = {c.id for c in Certificate.query.all()}
+    yield
+    with app.app_context():
+        for cert in Certificate.query.filter(~Certificate.id.in_(certs_before)).all():
+            db.session.delete(cert)
+        for ca in CA.query.filter(~CA.id.in_(before)).order_by(CA.id.desc()).all():
+            db.session.delete(ca)
+        db.session.commit()
+
+
+def _der_len(n):
+    if n < 0x80:
+        return bytes([n])
+    body = n.to_bytes((n.bit_length() + 7) // 8, 'big')
+    return bytes([0x80 | len(body)]) + body
+
+
+def _tlv(tag, body):
+    return bytes([tag]) + _der_len(len(body)) + body
+
+
+def _children(der):
+    """(tag, full TLV bytes) of the elements inside a constructed TLV."""
+    i = 1
+    first = der[i]
+    i += 1 + (first & 0x7F if first & 0x80 else 0)
+    out = []
+    while i < len(der):
+        start, tag = i, der[i]
+        n = der[i + 1]
+        i += 2
+        if n & 0x80:
+            k = n & 0x7F
+            n, i = int.from_bytes(der[i:i + k], 'big'), i + k
+        i += n
+        out.append((tag, der[start:i]))
+    return out
+
+
+def with_serial(cert, key, serial_bytes):
+    """*cert* with its serial INTEGER replaced by *serial_bytes* (two's complement) and signed again."""
+    der = cert.public_bytes(serialization.Encoding.DER)
+    (_, tbs), (_, sig_alg), _sig = _children(der)
+    parts = _children(tbs)
+    at = 1 if parts[0][0] == 0xA0 else 0
+    parts[at] = (0x02, _tlv(0x02, serial_bytes))
+    new_tbs = _tlv(0x30, b''.join(p for _, p in parts))
+    signature = key.sign(new_tbs, ec.ECDSA(hashes.SHA256()))
+    return _tlv(0x30, new_tbs + sig_alg + _tlv(0x03, b'\x00' + signature))
+
+
+SERIALS = {'zero': b'\x00', 'negative': b'\x80\x01'}
+
+
+def _quiet_load(der):
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
+        return x509.load_der_x509_certificate(der)
+
+
+def _root(tag, serial='zero', *, key=None, with_key=True, days=365):
+    key = key or new_key()
+    cn = f'Serial {tag} {uuid.uuid4().hex[:6]}'
+    der = with_serial(make_cert(cn, key, days=days), key, SERIALS[serial])
+    return cn, key, der
+
+
+def _store(app, cn, der, key=None, *, caref=None, issuer=None):
+    cert = _quiet_load(der)
+    pem_bytes = cert.public_bytes(serialization.Encoding.PEM)
+    with app.app_context():
+        ca = CA(refid=str(uuid.uuid4()), descr=cn, crt=base64.b64encode(pem_bytes).decode(),
+                prv=store_pem_bytes(key_pem(key).encode()) if key is not None else None,
+                subject=cert.subject.rfc4514_string(), issuer=issuer or cert.issuer.rfc4514_string(),
+                serial_number=str(cert.serial_number), caref=caref,
+                ski=cert.extensions.get_extension_for_class(x509.SubjectKeyIdentifier)
+                .value.key_identifier.hex(':').upper(),
+                valid_from=cert.not_valid_before_utc.replace(tzinfo=None),
+                valid_to=cert.not_valid_after_utc.replace(tzinfo=None), imported_from='manual')
+        db.session.add(ca)
+        db.session.commit()
+        return ca.id, ca.refid
+
+
+def _listed(auth_client, ca_id):
+    r = auth_client.get('/api/v2/cas')
+    assert r.status_code == 200, r.get_json()
+    return next(c for c in r.get_json()['data'] if c['id'] == ca_id)
+
+
+@pytest.mark.parametrize('serial', sorted(SERIALS))
+def test_list_detail_and_compliance_flag_the_serial(app, auth_client, serial):
+    cn, key, der = _root('flag', serial)
+    ca_id, _ = _store(app, cn, der, key)
+    listed = _listed(auth_client, ca_id)
+    assert listed['serial_non_positive'] is True
+    assert listed['certificate_readable'] is True
+    r = auth_client.get(f'/api/v2/cas/{ca_id}')
+    assert r.status_code == 200, r.get_json()
+    issue = r.get_json()['data']['conformity_issues'][0]
+    assert issue['code'] == 'serial_non_positive'
+    assert issue['reference'] == 'RFC 5280 §4.1.2.2'
+    assert issue['action'] == 'reissue_same_key'
+    r = auth_client.get('/api/v2/system/compliance-preflight?profile=anssi')
+    assert r.status_code == 200, r.get_json()
+    finding = next(f for f in r.get_json()['data']['findings'] if f['id'] == 'ca.serial_positive')
+    assert any(f'#{ca_id}' in example for example in finding['examples'])
+
+
+def test_a_conforming_ca_carries_no_issue(app, auth_client):
+    key = new_key()
+    cn = f'Serial positive {uuid.uuid4().hex[:6]}'
+    ca_id, _ = _store(app, cn, make_cert(cn, key).public_bytes(serialization.Encoding.DER), key)
+    listed = _listed(auth_client, ca_id)
+    assert listed['serial_non_positive'] is False
+    assert listed['conformity_issues'] == []
+
+
+def test_an_intermediate_points_to_its_parent(app, auth_client):
+    root_key, int_key = new_key(), new_key()
+    root_cn = f'Serial parent {uuid.uuid4().hex[:6]}'
+    root = make_cert(root_cn, root_key)
+    _, root_ref = _store(app, root_cn, root.public_bytes(serialization.Encoding.DER), root_key)
+    int_cn = f'Serial child {uuid.uuid4().hex[:6]}'
+    der = with_serial(make_cert(int_cn, int_key, root_cn, root_key), root_key, SERIALS['zero'])
+    int_id, _ = _store(app, int_cn, der, int_key, caref=root_ref)
+    issue = _listed(auth_client, int_id)['conformity_issues'][0]
+    assert issue['action'] == 'reissue_by_parent'
+    r = auth_client.post(f'/api/v2/cas/{int_id}/reissue-same-key', json={})
+    assert r.status_code == 409, r.get_json()
+    assert 'parent' in r.get_json()['message'].lower()
+
+
+def test_the_journal_says_it_once_per_ca(app, auth_client, caplog):
+    first, second = _root('journal a'), _root('journal b', 'negative')
+    ids = [_store(app, cn, der, key)[0] for cn, key, der in (first, second)]
+    caplog.set_level(logging.WARNING)
+    for _ in range(3):
+        assert auth_client.get('/api/v2/cas').status_code == 200
+        for ca_id in ids:
+            assert auth_client.get(f'/api/v2/cas/{ca_id}').status_code == 200
+    for ca_id in ids:
+        lines = [r for r in caplog.records if 'RFC 5280' in r.getMessage() and f'#{ca_id})' in r.getMessage()]
+        assert len(lines) == 1, [r.getMessage() for r in lines]
+
+
+def test_cryptography_does_not_warn_once_the_filter_is_in(app):
+    from utils.ca_serial import quiet_serial_warnings
+    _, _, der = _root('quiet')
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter('always')
+        quiet_serial_warnings()
+        assert x509.load_der_x509_certificate(der).serial_number == 0
+    assert not [w for w in seen if issubclass(w.category, CryptographyDeprecationWarning)]
+
+
+def _refusing_loader(bad_der):
+    real_pem, real_der = x509.load_pem_x509_certificate, x509.load_der_x509_certificate
+
+    def as_der(data):
+        data = data.encode() if isinstance(data, str) else bytes(data)
+        if b'-----BEGIN' not in data:
+            return data
+        body = b''.join(line for line in data.strip().splitlines() if not line.startswith(b'-----'))
+        return base64.b64decode(body)
+
+    def load_pem(data, *args, **kwargs):
+        if as_der(data) == bad_der:
+            raise ValueError('error parsing asn1 value: invalid serial number')
+        return real_pem(data, *args, **kwargs)
+
+    def load_der(data, *args, **kwargs):
+        if bytes(data) == bad_der:
+            raise ValueError('error parsing asn1 value: invalid serial number')
+        return real_der(data, *args, **kwargs)
+    return load_pem, load_der
+
+
+def test_a_future_refusal_keeps_the_ca_listed_and_marked(app, auth_client):
+    cn, key, der = _root('refused', 'negative')
+    ca_id, _ = _store(app, cn, der, key)
+    load_pem, load_der = _refusing_loader(der)
+    with mock.patch.object(x509, 'load_pem_x509_certificate', load_pem), \
+            mock.patch.object(x509, 'load_der_x509_certificate', load_der):
+        listed = _listed(auth_client, ca_id)
+        r = auth_client.get(f'/api/v2/cas/{ca_id}')
+        preflight = auth_client.get('/api/v2/system/compliance-preflight?profile=anssi')
+        reissue = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert listed['certificate_readable'] is False
+    assert listed['serial_non_positive'] is True
+    assert listed['subject'] and listed['valid_to']
+    assert r.status_code == 200, r.get_json()
+    detail = r.get_json()['data']
+    assert detail['certificate_readable'] is False
+    assert {i['code'] for i in detail['conformity_issues']} == {'serial_non_positive', 'certificate_unreadable'}
+    assert preflight.status_code == 200
+    assert reissue.status_code == 409, reissue.get_json()
+
+
+def _leaf_under(root_cn, root_key):
+    return make_cert(f'leaf-{uuid.uuid4().hex[:6]}.example', new_key(), root_cn, root_key, ca=False, days=30)
+
+
+def test_reissue_keeps_subject_and_key_under_a_positive_serial(app, auth_client):
+    cn, key, der = _root('reissue', 'negative')
+    ca_id, refid = _store(app, cn, der, key)
+    old = _quiet_load(der)
+    leaf = _leaf_under(cn, key)
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        ca = db.session.get(CA, ca_id)
+        new = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
+        assert new.serial_number > 0 and int(ca.serial_number) == new.serial_number
+        assert new.subject == old.subject and new.issuer == old.subject
+        assert new.public_key().public_bytes(serialization.Encoding.DER,
+                                              serialization.PublicFormat.SubjectPublicKeyInfo) == \
+            old.public_key().public_bytes(serialization.Encoding.DER,
+                                          serialization.PublicFormat.SubjectPublicKeyInfo)
+        ski = new.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value
+        assert ski == old.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value
+        assert [e.oid for e in new.extensions] == [e.oid for e in old.extensions]
+        assert new.not_valid_after_utc == old.not_valid_after_utc
+        new_root = pem(new)
+        audit = AuditLog.query.filter_by(action='ca_reissued_same_key', resource_id=str(ca_id)).all()
+        assert audit and audit[-1].success
+    ok, output = openssl_verify(leaf, [new_root])
+    assert ok, output
+    detail = auth_client.get(f'/api/v2/cas/{ca_id}').get_json()['data']
+    assert detail['serial_non_positive'] is False and detail['conformity_issues'] == []
+    kept = detail['previous_certificates']
+    assert len(kept) == 1 and int(kept[0]['serial_number']) == old.serial_number
+    got = auth_client.get(f'/api/v2/cas/{ca_id}/previous-certificates/{kept[0]["id"]}')
+    assert got.status_code == 200
+    assert x509.load_pem_x509_certificate(got.data).fingerprint(hashes.SHA256()) == old.fingerprint(hashes.SHA256())
+
+
+def test_reissue_takes_a_chosen_validity(app, auth_client):
+    cn, key, der = _root('days', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': 3650})
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        new = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca_id).crt))
+    left = new.not_valid_after_utc - datetime.now(timezone.utc)
+    assert timedelta(days=3649) < left <= timedelta(days=3650)
+
+
+@pytest.mark.parametrize('days', [0, -3, 'x', True])
+def test_reissue_refuses_an_unusable_validity(app, auth_client, days):
+    cn, key, der = _root('bad days', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': days})
+    assert r.status_code == 400, r.get_json()
+
+
+def test_reissue_refuses_a_conforming_ca(app, auth_client):
+    key = new_key()
+    cn = f'Serial fine {uuid.uuid4().hex[:6]}'
+    ca_id, _ = _store(app, cn, make_cert(cn, key).public_bytes(serialization.Encoding.DER), key)
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert r.status_code == 409, r.get_json()
+    with app.app_context():
+        assert not AuditLog.query.filter_by(action='ca_reissued_same_key', resource_id=str(ca_id)).all()
+
+
+def test_reissue_refuses_a_ca_without_its_key(app, auth_client):
+    cn, _key, der = _root('keyless', 'zero')
+    ca_id, _ = _store(app, cn, der, None)
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 409
+
+
+def test_reissue_needs_write_cas(app, viewer_client):
+    cn, key, der = _root('viewer', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    assert viewer_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 403
+    with app.app_context():
+        assert db.session.get(CA, ca_id).serial_number == '0'
+
+
+def _leaf_citing_serial(root_cn, root_key, old):
+    """A leaf whose AKI names its issuer by issuer name and serial (authorityCertSerialNumber)."""
+    now = datetime.now(timezone.utc)
+    leaf_key = new_key()
+    ski = old.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value.key_identifier
+    aki = x509.AuthorityKeyIdentifier(ski, [x509.DirectoryName(old.subject)], old.serial_number)
+    return (x509.CertificateBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'aki.example')]))
+            .issuer_name(old.subject).public_key(leaf_key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
+            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+            .add_extension(aki, critical=False)
+            .sign(root_key, hashes.SHA256()))
+
+
+def test_issued_certificates_citing_the_old_serial_are_announced(app, auth_client):
+    cn, key, der = _root('aki', 'zero')
+    ca_id, refid = _store(app, cn, der, key)
+    old = _quiet_load(der)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
+        leaf = _leaf_citing_serial(cn, key, old)
+    with app.app_context():
+        db.session.add(Certificate(refid=str(uuid.uuid4()), descr='aki leaf', caref=refid,
+                                   crt=base64.b64encode(pem(leaf).encode()).decode(),
+                                   serial_number=str(leaf.serial_number), subject='CN=aki.example'))
+        db.session.commit()
+    preview = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key')
+    assert preview.status_code == 200, preview.get_json()
+    data = preview.get_json()['data']
+    assert data['eligible'] is True and data['aki_serial_bound'] == 1
+    refused = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
+    assert refused.status_code == 409 and refused.get_json()['message']
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key',
+                            json={'acknowledge_aki': True}).status_code == 200
+
+
+def test_preview_of_a_clean_root(app, auth_client):
+    cn, key, der = _root('preview', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    data = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
+    assert data['eligible'] is True and data['aki_serial_bound'] == 0
+    assert data['old_serial'] == '0'
+
+
+def test_deleting_a_reissued_ca_drops_its_previous_certificates(app, auth_client):
+    from models.ca_previous_certificate import CAPreviousCertificate
+    cn, key, der = _root('deleted', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 200
+    r = auth_client.delete(f'/api/v2/cas/{ca_id}')
+    assert r.status_code in (200, 204), r.get_json()
+    with app.app_context():
+        assert CAPreviousCertificate.query.filter_by(ca_id=ca_id).count() == 0

@@ -1491,6 +1491,29 @@
       "saved": "Nom et description enregistrés",
       "saveFailed": "Le nom et la description n’ont pas pu être enregistrés",
       "nameRequired": "Le nom affiché ne peut pas être vide"
+    },
+    "serial": {
+      "mark": "Certificat non conforme",
+      "markTitle": "Le certificat de cette AC n'est pas conforme : voir son détail",
+      "notice": "Numéro de série non positif ({{serial}}), ce que la {{reference}} interdit : une version future de la bibliothèque cryptography refusera ce certificat.",
+      "noticeRoot": "Réémettez la racine avec la même clé : un nouveau certificat sous un numéro de série positif, même sujet et même clé.",
+      "noticeByParent": "Cette AC intermédiaire doit être réémise par son AC parente.",
+      "noticeNoKey": "UCM ne détient pas la clé de cette AC : réémettez-la là où sa clé est conservée.",
+      "unreadable": "La bibliothèque cryptography refuse ce certificat : l'AC est affichée d'après son sujet et ses dates enregistrés, et ne peut plus signer tant qu'elle n'est pas réémise.",
+      "reissue": "Réémettre la racine avec la même clé",
+      "dialogTitle": "Réémettre la racine avec la même clé",
+      "dialogIntro": "Un nouveau certificat est signé avec le même sujet, la même clé et les mêmes extensions sous un numéro de série positif aléatoire, et l'AC passe sur lui. L'ancien certificat est conservé et reste téléchargeable ; ce que l'AC a signé avant reste valide.",
+      "issuedCount": "Certificats émis par cette AC : {{count}}",
+      "validity": "Validité",
+      "keepValidity": "Garder la validité restante (jusqu'au {{date}})",
+      "chooseDays": "Choisir une nouvelle validité",
+      "days": "Jours",
+      "akiWarning": "{{count}} certificat(s) émis par cette AC la désignent par son ancien numéro de série dans leur identifiant de clé d'autorité : ils ne se chaîneront plus qu'à l'ancien certificat.",
+      "akiConfirm": "Réémettre quand même",
+      "done": "Certificat de l'AC réémis avec la même clé",
+      "failed": "Le certificat de l'AC n'a pas pu être réémis",
+      "previousTitle": "Certificats remplacés par une réémission :",
+      "previousRow": "série {{serial}}, remplacé le {{date}}"
     }
   },
   "certificates": {

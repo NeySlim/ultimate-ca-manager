@@ -86,6 +86,12 @@ Open **Modules** > **PKI** > **Certificate Authorities**, or **Certificate Autho
 
 **Algorithms and profiles.** The key type and validity are chosen at creation, and a CA can sign RSA certificates with RSA-PSS instead of PKCS#1 v1.5 (**Sign with RSA-PSS** in its details). A **Compliance profile** (ANSSI, BSI or EU ACM) binds what the CA issues: key types, digests, RSA scheme and date horizons. Pick one at creation or attach it from the CA details; the rules apply to future issuance only. Templates and policies carry their own key types and digests (see Templates and Policies below), and the protocols sign with those of the profile or template they use.
 
+### CA Certificates With a Serial Number That Is Not Positive
+
+RFC 5280 §4.1.2.2 requires a positive serial number; some older CAs were issued with a zero or negative one. UCM keeps such a CA working: its detail shows **Serial number not positive (RFC 5280 §4.1.2.2)**, the list marks it **Non-conforming certificate**, the compliance check reports it under every profile, and the journal names it once per start. If the cryptography library refuses the certificate outright, the CA stays listed from its stored subject and dates, marked as unreadable.
+
+For a self-signed root whose key UCM holds (software or HSM), **Reissue the root with the same key** in the notice signs a new certificate with the same subject, key, SKI and extensions under a positive random serial, until the end of the old one or for the days you choose (`write:cas`, audited). The CA switches to the new certificate; the old one is kept and downloadable from the CA detail, and everything the key signed before still verifies. Certificates whose authority key identifier names the CA by its old serial keep chaining to the old certificate only: UCM counts them and asks for a confirmation first. An intermediate CA must be reissued by its parent CA.
+
 ### Taking a CA Offline
 
 Offline mode prevents a CA from signing anything (CSRs, certificates, intermediate CAs, new CRLs). Useful for Root CAs that should only be brought online during planned signing events.

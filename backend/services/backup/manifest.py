@@ -174,6 +174,12 @@ SECTIONS: Dict[str, Section] = {
         exclude={**_SURROGATE},
         references={'ca_id': 'certificate_authorities'},
     ),
+    'ca_previous_certificates': Section(
+        model='models.ca_previous_certificate:CAPreviousCertificate',
+        identity=('fingerprint_sha256',),
+        exclude={**_SURROGATE},
+        references={'ca_id': 'certificate_authorities'},
+    ),
     'trusted_certificates': Section(
         model='models.truststore:TrustedCertificate',
         identity=('fingerprint_sha256',),

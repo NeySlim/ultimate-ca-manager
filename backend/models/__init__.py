@@ -36,6 +36,7 @@ from models.windows_profile import WindowsEnrollmentProfile, WindowsProfileTempl
 from models.discovered_certificate import ScanProfile, ScanRun, DiscoveredCertificate
 from models.ca_template_pin import CATemplatePin
 from models.ca_cross_certificate import CACrossCertificate
+from models.ca_previous_certificate import CAPreviousCertificate
 from models.related_cert_request import RelatedCertRequestUse
 from models.webhook_delivery import WebhookDelivery
 from models.key_recovery import KeyRecoveryRequest
@@ -69,7 +70,7 @@ __all__ = [
     "HsmProvider", "HsmKey",
     "ScanProfile", "ScanRun", "DiscoveredCertificate",
     "SSHCertificateAuthority", "SSHCertificate", "SSHKRL", "SSHHost", "SSHHostEnrollmentToken",
-    "CATemplatePin",
+    "CATemplatePin", "CAPreviousCertificate",
     "WebhookDelivery",
     "KeyRecoveryRequest",
     "ADConnectorConfig", "WindowsEnrollmentProfile", "WindowsProfileTemplate",

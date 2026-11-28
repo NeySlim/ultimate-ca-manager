@@ -135,6 +135,7 @@ GENERIC_SECTIONS = (
     'webhook_endpoints',
     'deploy_targets',
     'ca_cross_certificates',
+    'ca_previous_certificates',
     'deploy_bindings',
     'crl_deploy_bindings',
     'intune_apps',

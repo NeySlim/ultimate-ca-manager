@@ -263,6 +263,25 @@ DETECTORS.append(Detector(
     _ca_hsm_certification))
 
 
+def _ca_serial(ctx):
+    """CAs whose certificate serial is zero or negative: RFC 5280 §4.1.2.2, whatever the profile."""
+    cas = [ctx.ca] if ctx.ca is not None else CA.query.order_by(CA.id).all()
+    found = []
+    for ca in cas:
+        serial = ca.certificate_serial
+        if serial is not None and serial <= 0:
+            remedy = 'reissue it with the same key' if ca.is_root else 'have its parent CA reissue it'
+            found.append(_ca_name(ca, f'serial {serial}, {remedy}'))
+    return found
+
+
+DETECTORS.append(Detector(
+    'ca.serial_positive', WARNING,
+    'Certificate authorities whose certificate has a serial number that is not positive (RFC 5280 §4.1.2.2)',
+    'Reissue a root with the same key from its detail page; an intermediate must be reissued by its parent CA.',
+    _ca_serial))
+
+
 # --- certificates -------------------------------------------------------------
 
 @graded('certificates.key_horizon',

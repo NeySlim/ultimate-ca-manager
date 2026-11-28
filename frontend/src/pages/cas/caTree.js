@@ -146,6 +146,10 @@ export function caMarks(ca, t, { orphan = false } = {}) {
   if (ca.revoked_in_chain && !ca.revoked) {
     marks.push({ id: 'chain', icon: 'warning', tone: 'bad', label: t('cas.chainRevoked'), title: t('cas.chainRevokedBanner') })
   }
+  // RFC 5280 §4.1.2.2, or a certificate the cryptography library refuses: listed, marked
+  if (ca.conformity_issues?.length) {
+    marks.push({ id: 'nonconforming', icon: 'warning', tone: 'warn', label: t('cas.serial.mark'), title: t('cas.serial.markTitle') })
+  }
   if (ca.cross_certificate_count > 0) {
     marks.push({ id: 'cross', icon: 'link', cross: true, label: t('crossCerts.badge', { count: ca.cross_certificate_count }) })
   }
