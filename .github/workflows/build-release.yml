@@ -77,6 +77,11 @@ jobs:
                fi ;;
           esac
 
+      # The release job's own notes check, run before any image: a stable needs its section, a RC one or [Unreleased]
+      - name: Check the CHANGELOG section
+        if: startsWith(github.ref, 'refs/tags/') && inputs.dry_run != true
+        run: python3 scripts/ci/release_version.py notes "${GITHUB_REF#refs/tags/v}" CHANGELOG.md > /dev/null
+
       # A tag run builds the tag's version: the tagged commit must say the same in VERSION.
       # A rehearsal builds its input version whatever VERSION says, so it is exempt.
       - name: Check VERSION matches the tag
@@ -1124,7 +1129,7 @@ jobs:
           REPO="${{ github.repository }}"
           
           # Its own section; a RC without one takes [Unreleased]. A missing stable section stops the
-          # release, and only warns in a rehearsal, which runs before the bump commit. Past its
+          # release (validate-tag refuses it first), and only warns in a rehearsal, which runs before the bump commit. Past its
           # budget the list stops on an entry and links the CHANGELOG at the tag (GitHub: 125 000).
           NOTES_MODE=()
           if [ "$REHEARSAL" = true ]; then NOTES_MODE=(--rehearsal); fi

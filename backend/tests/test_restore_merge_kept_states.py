@@ -534,6 +534,38 @@ def test_requests_approved_here_at_one_instant_each_keep_their_own_row(installat
 
 
 
+def test_a_request_approved_here_never_takes_the_row_another_archived_request_is(installation):
+    """X approved before the archive, Y since: the archived Y, read first, takes Y, not X by its
+    instant, so X is written once and Y gets its archived values back."""
+    from models.policy import ApprovalRequest
+    x_id = _make_approval_request()
+    when = db.session.get(ApprovalRequest, x_id).created_at
+    _revoke_here(ApprovalRequest, x_id, ('row', _approve_here))
+    y = ApprovalRequest(request_type='certificate', requester_comment=f'kept-{_tag()}',
+                        status='pending', created_at=when)
+    db.session.add(y)
+    db.session.commit()
+    y_id = y.id
+    comments = {row_id: db.session.get(ApprovalRequest, row_id).requester_comment for row_id in (x_id, y_id)}
+    master, payload = _archive(('approval_requests', 'users'))
+    payload = {name: copy.deepcopy(list(payload[name])) for name in ('approval_requests', 'users')}
+    payload['approval_requests'].reverse()
+    _revoke_here(ApprovalRequest, y_id, ('row', _approve_here))
+    db.session.get(ApprovalRequest, y_id).requester_comment = 'changed-here'
+    db.session.commit()
+    certificates = {row_id: db.session.get(ApprovalRequest, row_id).certificate_id for row_id in (x_id, y_id)}
+
+    _merge(master, payload)
+
+    db.session.expire_all()
+    for row_id in (x_id, y_id):
+        row = db.session.get(ApprovalRequest, row_id)
+        assert (row.requester_comment, row.status, row.certificate_id) == (
+            comments[row_id], 'approved', certificates[row_id]), row_id
+    assert ApprovalRequest.query.filter(
+        ApprovalRequest.requester_comment.in_(list(comments.values()))).count() == 2
+
+
 def test_an_older_archive_naming_a_policy_without_its_identity_still_merges(installation):
     """An archive older than the reference identities: its policy number alone stops nothing."""
     from models.policy import ApprovalRequest
