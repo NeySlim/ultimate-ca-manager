@@ -95,3 +95,29 @@ def test_parents_found_by_aki_and_subject_answer_as_the_walk(app, auth_client, u
     by_name = {d['descr']: d for d in primed}
     assert by_name['Unlinked Inter']['revoked'] is True
     assert by_name['Unlinked Sub']['revoked_in_chain'] is True
+
+
+def test_two_records_read_as_the_smallest_id_in_the_list_and_the_detail(app, auth_client, create_ca):
+    """The listing keeps the first record by id; the detail of the CA reads the same one."""
+    from sqlalchemy import text
+    root = create_ca(cn='Twice Root')
+    inter = create_ca(cn='Twice Inter', type='intermediate', parentCAId=root['id'])
+    with app.app_context():
+        r, i = db.session.get(CA, root['id']), db.session.get(CA, inter['id'])
+        serial = format(x509.load_pem_x509_certificate(base64.b64decode(i.crt)).serial_number, 'x')
+        first, second = (RevokedSerial(caref=r.refid, serial_number=serial, revoked_at=utc_now(),
+                                       revoke_reason=reason, valid_to=i.valid_to)
+                         for reason in ('keyCompromise', 'superseded'))
+        db.session.add(first)
+        db.session.flush()
+        db.session.add(second)
+        db.session.commit()
+        # Rewritten: a scan without ORDER BY may now meet it after the other one
+        db.session.execute(text('UPDATE revoked_serials SET revoke_reason = revoke_reason WHERE id = :id'),
+                           {'id': first.id})
+        db.session.commit()
+    _, listed = _listing(app, auth_client)
+    detail = get_json(auth_client.get(f"/api/v2/cas/{inter['id']}"))['data']
+    by_name = {d['descr']: d for d in listed}
+    assert by_name['Twice Inter']['revoke_reason'] == 'keyCompromise'
+    assert detail['revoke_reason'] == 'keyCompromise'

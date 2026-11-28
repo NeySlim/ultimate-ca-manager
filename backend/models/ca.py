@@ -56,7 +56,9 @@ class _DatabaseCALookup:
 
 def _revocation_by_query(caref, serial):
     from models.revoked_serial import RevokedSerial
-    return RevokedSerial.query.filter(RevokedSerial.caref == caref, RevokedSerial.serial_number == serial).first()
+    # The smallest id, as the CA listing keeps it (list_prefetch.prime_chains)
+    return (RevokedSerial.query.filter(RevokedSerial.caref == caref, RevokedSerial.serial_number == serial)
+            .order_by(RevokedSerial.id).first())
 
 
 class CA(db.Model):
