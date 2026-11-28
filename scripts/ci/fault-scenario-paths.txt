@@ -1,0 +1,16 @@
+# What the fault scenarios (fault-scenario-tests.txt) test, import or read: a push of dev that changes
+# none of these skips their jobs (impact.sh); the nightly run, a manual run and other events always run them.
+# backend/tests/test_workflow_fault_scope.py checks this list against what the scenarios import and read.
+packaging/scripts/archive-leftovers.sh
+backend/tests/test_package_leftover_*.py
+backend/tests/package_leftover_chaos.py
+backend/tests/__init__.py
+backend/tests/conftest.py
+backend/migrations/_from_2_254/__init__.py
+backend/pyproject.toml
+backend/requirements*.txt
+scripts/ci/fault-scenario-tests.txt
+scripts/ci/fault-scenario-paths.txt
+scripts/ci/impact.sh
+scripts/ci/shard-tests.sh
+.github/workflows/tests.yml

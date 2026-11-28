@@ -153,7 +153,8 @@ jobs:
   test-backend-faults:
     name: Backend Tests (fault scenarios ${{ matrix.shard }}/7)
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)
+    # Every event, the nightly run included; on a push of dev the scope step below may skip them
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -162,17 +163,44 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      
+        with:
+          # The nightly run plays the tip of dev (the default branch is main)
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+
+      # A push of dev replays them only when a path they test changed since the commit before the
+      # push (scripts/ci/fault-scenario-paths.txt); every other run, and an unknown before, plays them
+      - name: Scope
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          run=true
+          if [ "$EVENT" = push ] && [ "$BRANCH" = dev ]; then
+            git fetch -q --no-tags --depth=1 origin "$BEFORE" || true
+            set +e
+            sh scripts/ci/impact.sh scripts/ci/fault-scenario-paths.txt "$BEFORE" HEAD
+            e=$?
+            set -e
+            case $e in 0) ;; 1) run=false ;; *) exit $e ;; esac
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          [ "$run" = true ] || echo "::notice::Fault scenarios skipped: nothing they test changed since $BEFORE"
+
       - name: Set up Python
+        if: steps.scope.outputs.run == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
           cache: 'pip'
       
       - name: Install system dependencies
+        if: steps.scope.outputs.run == 'true'
         run: scripts/ci/apt-install.sh libkrb5-dev
       
       - name: Install dependencies
+        if: steps.scope.outputs.run == 'true'
         run: |
           pip install --upgrade pip
           pip install -r backend/requirements-dev.txt
@@ -180,6 +208,7 @@ jobs:
           pip install --no-deps pyjks==20.0.0
       
       - name: Run tests
+        if: steps.scope.outputs.run == 'true'
         env:
           SECRET_KEY: test-secret-key-for-ci
           UCM_ENV: test
@@ -548,12 +577,12 @@ jobs:
           pytest --tb=short -rs -m needs_redis tests/
 
   # Real UCM nodes (two, then three) in HA mode on one PostgreSQL (docs/testing/ha-bench.md).
-  # Manual only: run the workflow by hand with the `ha` input ticked. In shards
+  # Every night on dev, and on a manual run with the `ha` input ticked. In shards
   # (scripts/ci/ha-bench-shard.sh): the whole bench in one job outlasts the time limit.
   test-ha-bench:
     name: HA bench (three nodes, ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && inputs.ha
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.ha)
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -578,6 +607,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The nightly run plays the tip of dev (the default branch is main)
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
