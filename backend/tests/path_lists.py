@@ -78,14 +78,7 @@ def closure(start):
     return seen
 
 
-def _autouse(fn):
-    return any(isinstance(d, ast.Call) and any(k.arg == 'autouse' and getattr(k.value, 'value', False) is True
-                                               for k in d.keywords) for d in fn.decorator_list)
-
-
 def conftest_imports(conftest=BACKEND / 'tests' / 'conftest.py'):
-    """What a conftest imports for every test: its module level and the bodies of its autouse fixtures."""
-    body = [n for n in ast.parse(conftest.read_text()).body
-            if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-            or (not isinstance(n, ast.ClassDef) and _autouse(n))]
-    return {conftest} | imports(ast.Module(body=body, type_ignores=[]), conftest)
+    """What a conftest may import for any test: the whole file (module level, hooks, fixtures and
+    the helpers they call), not only its autouse fixtures."""
+    return {conftest} | imports(ast.parse(conftest.read_text()), conftest)
