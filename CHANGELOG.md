@@ -22,6 +22,13 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - The code of the pages in the menu is fetched ahead, at idle once the current page is shown and when a menu entry is hovered or focused (only pages the account can see, nothing on a data-saving connection, no API call), so opening a page no longer waits for its download.
 - The dashboard cards and the first page of the certificate, CA, CSR, ACME and template lists open at once on what the tab last showed, then update from the server, which is always asked again; nothing is shown from memory after a change made in the tab, a sign-out or a lock, while the live connection is down, or once 5 minutes old.
+- Swagger UI's files (`/flasgger_static/`) no longer carry the session cookie nor `Vary: Cookie` either; the API documentation page keeps its session.
+- An API key sent with a session cookie was checked twice per request and its last use written twice; it is now checked and recorded once.
+- The encryption status counted a value whose base64 starts like that of `ENC:` (`ENC8`, `ENC9`, `ENC;`) as encrypted; only values marked `ENC:` count now.
+
+### Changed
+
+- Each request reads the settings every request needs (HSTS, session limits, public host names) in one query, checks its session or API key once and no longer loads the account's SSO identities: the fixed cost of an authenticated API call falls from 15 queries to 3, the epoch a restore advances still read at every request.
 - The general settings and the report schedules are read with one query instead of one per setting (41 and 12 queries before, 2 and 1 now), and the encryption status counts its values in three queries instead of one per row.
 - The interface loads only English and the language in use; the other languages are fetched when selected, which cuts the main script from 5.5 MB to 1.0 MB.
 - The update check serves the last answer from GitHub up to 6 hours old, with its age (`checked_at`, shown as "Last checked"), and remembers a failed check for 15 minutes, so opening Settings no longer waits for GitHub; "Check now" (`force=true`) always asks it. Install takes the version the operator confirmed and answers 409 when GitHub now gives another one.

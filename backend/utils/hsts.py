@@ -56,9 +56,8 @@ _UNREADABLE = object()
 def _cfg_value(key: str, unreadable=None):
     """Read a SystemConfig value, tolerating any DB error / missing table."""
     try:
-        from models import SystemConfig
-        row = SystemConfig.query.filter_by(key=key).first()
-        return row.value if row else None
+        from utils.request_settings import setting_value
+        return setting_value(key)
     except Exception:
         return unreadable
 

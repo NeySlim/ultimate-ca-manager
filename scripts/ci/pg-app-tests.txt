@@ -157,3 +157,4 @@ tests/test_key_recovery*.py
 tests/test_query_budget.py
 tests/test_master_key_count_queries.py
 tests/test_settings_query_budget.py
+tests/test_request_memo.py

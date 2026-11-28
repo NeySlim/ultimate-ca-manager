@@ -96,9 +96,11 @@ class User(db.Model):
 
     # Relationships
     custom_role = db.relationship('CustomRole', foreign_keys=[custom_role_id], lazy='select')
-    # The providers that open this account, one row each (UserSSOIdentity)
-    sso_identities = db.relationship('UserSSOIdentity', back_populates='user', lazy='selectin',
-                                     cascade='all, delete-orphan', passive_deletes=True,
+    # The providers that open this account, one row each (UserSSOIdentity): loaded where read,
+    # never by an authentication; a listing loads them with selectinload. Loaded on delete too:
+    # SQLite runs without foreign keys, so no ON DELETE CASCADE removes them
+    sso_identities = db.relationship('UserSSOIdentity', back_populates='user', lazy='select',
+                                     cascade='all, delete-orphan',
                                      order_by='UserSSOIdentity.id')
 
     @property
@@ -137,6 +139,8 @@ class User(db.Model):
         (replaced, new) for keep_current_session()."""
         if self.id is None:
             return  # not saved yet: no session to end
+        from auth.unified import forget_identity
+        forget_identity()
         db.session.execute(
             update(User).where(User.id == self.id)
             .values(session_version=func.coalesce(User.session_version, 0) + 1)

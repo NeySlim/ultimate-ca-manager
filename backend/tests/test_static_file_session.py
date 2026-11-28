@@ -16,7 +16,9 @@ from tests.header_guard import guarded
 from tests.redis_support import needs_redis
 
 ASSET = '/assets/vendor-AbC123.js'
-FILES = (ASSET, '/favicon.ico', '/manifest.webmanifest', '/fonts/inter-latin-400.woff2')
+# Swagger UI's files too, served by the flasgger blueprint from its own folder
+SWAGGER_FILE = '/flasgger_static/swagger-ui.css'
+FILES = (ASSET, '/favicon.ico', '/manifest.webmanifest', '/fonts/inter-latin-400.woff2', SWAGGER_FILE)
 INDEX = '<!doctype html>\n<html lang="en"><body><div id="root"></div></body></html>\n'
 PREFIX = 'ucm:session:'
 STORE_CALLS = ('_retrieve_session_data', '_upsert_session', '_delete_session', '_record_exists',
@@ -225,9 +227,10 @@ def test_a_hook_writing_to_a_file_request_session_stores_nothing(store_app, spy)
     assert _records(store_app) == stored
 
 
-# index.html, a missing asset (index.html in its place), the guide's pages and the API
+# index.html, a missing asset (index.html in its place), the guide's pages, the API and its
+# documentation page
 SESSION_PATHS = ('/', '/index.html', '/certificates', '/assets/gone-XyZ987.js', '/guide-prerender/en/cas.html',
-                 '/guide/cas.html', '/api/v2/account/profile')
+                 '/guide/cas.html', '/api/v2/account/profile', '/api/docs')
 
 
 @pytest.mark.parametrize('path', SESSION_PATHS)

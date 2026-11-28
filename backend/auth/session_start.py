@@ -49,6 +49,8 @@ def begin_session(user, unlocking=False):
     from auth.session_lock import SessionLocked, is_locked
     if is_locked() and not unlocking:
         raise SessionLocked()
+    from auth.unified import forget_identity
+    forget_identity()
     session.clear()
     session['session_version'] = user.session_version or 0
     session[ACCOUNT_KEY] = account_proof(user)
@@ -78,6 +80,8 @@ def keep_current_session(user) -> bool:
     if not _account_exists(user):
         return False  # deleted since the change committed: nothing left to sign in to
     session['session_version'] = new
+    from auth.unified import forget_identity
+    forget_identity()
     try:
         _new_identifier(keep_lock=True)
     except Exception as exc:
