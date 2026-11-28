@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { Icon } from '../atelier/Icon'
 import { markSrc } from '../atelier/icons'
 import { familyOf, glyphOf, isVisible, moduleById } from '../../navigation/registry'
+import { prefetchModule } from '../../navigation/prefetch'
 import { FIXED_IDS } from './pins'
 import { ModulesButton, ModulesMenu } from './ModulesMenu'
 import { PinnedModules } from './PinnedModules'
@@ -50,6 +51,8 @@ export function TopBar({ can, pins, onTogglePin, activeId, onOpenSearch, onOpenH
               className={active ? 'active' : undefined}
               aria-current={active ? 'page' : undefined}
               onClick={badged ? dismiss : undefined}
+              onMouseEnter={() => prefetchModule(m.id, can)}
+              onFocus={() => prefetchModule(m.id, can)}
             >
               <Icon name={glyphOf(m)} />{t(m.barKey)}
               {badged && <span className="notif-count nav-count" aria-hidden="true">{expiring > 99 ? '99+' : expiring}</span>}
@@ -57,7 +60,7 @@ export function TopBar({ can, pins, onTogglePin, activeId, onOpenSearch, onOpenH
             </Link>
           )
         })}
-        <PinnedModules pins={pins} activeId={current} />
+        <PinnedModules pins={pins} activeId={current} can={can} />
         <ModulesButton menu={menu} can={can} pins={pins} activeId={current} />
       </nav>
       <ModulesMenu menu={menu} can={can} pins={pins} onTogglePin={onTogglePin} activeId={current} onOpenHelp={onOpenHelp} onNotice={onNotice} />
