@@ -11,9 +11,6 @@ vi.mock('../../../components', () => ({
   Select: () => <select />,
   FileUpload: () => <div />,
   Badge: ({ children }) => <span>{children}</span>,
-  DetailHeader: ({ title }) => <header>{title}</header>,
-  DetailSection: ({ title, children }) => <section><h2>{title}</h2>{children}</section>,
-  DetailContent: ({ children }) => <div>{children}</div>,
 }))
 
 const copy = vi.fn(async () => true)

@@ -10,9 +10,6 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('../../../services', () => ({ casService: { getAll: () => Promise.resolve({ data: [] }) } }))
 vi.mock('../../../components', () => ({
-  DetailHeader: () => null,
-  DetailSection: ({ children }) => <div>{children}</div>,
-  DetailContent: ({ children }) => <div>{children}</div>,
   Modal: ({ open, children }) => (open ? <div>{children}</div> : null),
 }))
 vi.mock('../WindowsSettingsPanel', () => ({ default: () => null }))

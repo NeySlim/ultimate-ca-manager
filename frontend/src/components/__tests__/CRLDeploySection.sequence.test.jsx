@@ -19,7 +19,6 @@ vi.mock('../../services', () => ({ deployService: mocks }))
 vi.mock('../index', () => ({
   Badge: ({ children }) => <span>{children}</span>,
   Button: ({ children, loading: _loading, ...props }) => <button {...props}>{children}</button>,
-  CompactSection: ({ children }) => <section>{children}</section>,
 }))
 
 import { CRLDeploySection } from '../CRLDeploySection'

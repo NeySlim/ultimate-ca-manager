@@ -23,12 +23,6 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 
-// Radix Select portals need a container
-vi.mock('@radix-ui/react-select', async () => {
-  const actual = await vi.importActual('@radix-ui/react-select')
-  return actual
-})
-
 import WebhookForm from '../settings/WebhookForm'
 
 const noop = () => {}

@@ -397,34 +397,6 @@ html {
   background-clip: text;
 }
 
-/* ============================================
-   DetailCard Component Styles (theme-aware)
-   ============================================ */
-.detail-header-gradient {
-  background: var(--detail-header-bg);
-  border: 1px solid var(--detail-header-border);
-  box-shadow: var(--detail-header-shadow);
-}
-
-.detail-icon-gradient {
-  background: var(--detail-icon-bg);
-  box-shadow: var(--detail-icon-shadow);
-}
-
-.detail-stats-border {
-  border-color: var(--detail-stats-border);
-}
-
-.detail-section-frame {
-  background: var(--detail-section-bg);
-  border: 1px solid var(--detail-section-border);
-}
-
-.detail-field-frame {
-  background: var(--detail-field-bg);
-  border: 1px solid var(--detail-field-border);
-}
-
 /* The interface reads at the font's own line height, as the Atelier mockup does */
 html {
   line-height: normal;
