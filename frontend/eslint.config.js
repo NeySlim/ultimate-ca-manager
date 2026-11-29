@@ -2,7 +2,6 @@ import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
-import react from 'eslint-plugin-react'
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'coverage/**'] },
@@ -41,7 +40,6 @@ export default [
       },
     },
     plugins: {
-      react,
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
     },
@@ -49,19 +47,23 @@ export default [
       // React hooks — catches stale closures & missing deps
       ...reactHooks.configs.recommended.rules,
 
-      // React 19 strict rules — disable (only in react-hooks v7+)
-      // 'react-hooks/set-state-in-effect': 'off',
-      // 'react-hooks/refs': 'off',
-      // 'react-hooks/purity': 'off',
-      // 'react-hooks/immutability': 'off',
+      // React Compiler rules of react-hooks 7: the interface does not use the compiler (React 18),
+      // and the patterns they report are sound without it. Each one is off for its own reason:
+      // loading data from an effect sets state there by design (a fetch, a reset on a prop change)
+      'react-hooks/set-state-in-effect': 'off',
+      // the latest-value ref written during render is how callbacks read current props without re-subscribing
+      'react-hooks/refs': 'off',
+      // a function declared below the effect that calls it, a ref assigned in a ref callback: both run after render
+      'react-hooks/immutability': 'off',
+      // Date.now() in render draws a relative time that is meant to move at each render
+      'react-hooks/purity': 'off',
+      // JSON.stringify in a dependency list compares a filter array by value on purpose
+      'react-hooks/use-memo': 'off',
+      // reports only that the compiler would skip a component, which nothing compiles
+      'react-hooks/preserve-manual-memoization': 'off',
 
       // React refresh — warns on non-component exports
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-
-      // React JSX runtime (no need to import React)
-      'react/react-in-jsx-scope': 'off',
-      'react/jsx-uses-react': 'off',
-      'react/jsx-uses-vars': 'error',
 
       // Catch real bugs
       'no-undef': 'error',
@@ -78,12 +80,12 @@ export default [
       'eqeqeq': ['warn', 'smart'],
 
       // Off — too noisy for existing codebase
-      'react/prop-types': 'off',
-      'react/display-name': 'off',
       'no-prototype-builtins': 'off',
     },
-    settings: {
-      react: { version: 'detect' },
-    },
+  },
+  // A test probe stores what a hook returns in a variable of the test file: that is its purpose
+  {
+    files: ['**/*.test.{js,jsx}', '**/test/**/*.{js,jsx}', '**/__tests__/**/*.{js,jsx}'],
+    rules: { 'react-hooks/globals': 'off' },
   },
 ]
