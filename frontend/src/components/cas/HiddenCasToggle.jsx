@@ -14,7 +14,7 @@ export function HiddenCasToggle({ count, shown, onToggle }) {
     <button
       type="button"
       onClick={onToggle}
-      className={inZone ? 'text-link' : 'mt-1 text-xs text-text-tertiary hover:text-text-secondary transition-colors'}
+      className={inZone ? 'text-link' : 'mt-1 text-xs text-text-tertiary hover:text-text-secondary transition-[color,background-color,border-color,text-decoration-color,fill,stroke]'}
     >
       {shown ? t('cas.hideHiddenCas') : t('cas.showHiddenCas', { count })}
     </button>
