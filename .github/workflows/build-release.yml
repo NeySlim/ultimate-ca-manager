@@ -486,6 +486,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=std-${{ matrix.arch }}
           build-args: |
             VERSION=${{ needs.build-deb.outputs.version }}
+            UCM_APT_REFRESH=${{ github.run_id }}
 
       - name: Push by digest to the rehearsal registry
         id: rehearse
@@ -499,6 +500,7 @@ jobs:
           cache-from: type=gha,scope=std-${{ matrix.arch }}
           build-args: |
             VERSION=${{ needs.build-deb.outputs.version }}
+            UCM_APT_REFRESH=${{ github.run_id }}
 
       - name: Digest of the build
         id: built
@@ -796,6 +798,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=fips-${{ matrix.arch }}
           build-args: |
             VERSION=${{ needs.build-deb.outputs.version }}
+            UCM_APT_REFRESH=${{ github.run_id }}
             UCM_FIPS_BUILD=1
 
       # Before any push: an image that fails here never reaches a registry
@@ -830,6 +833,7 @@ jobs:
           cache-from: type=gha,scope=fips-${{ matrix.arch }}
           build-args: |
             VERSION=${{ needs.build-deb.outputs.version }}
+            UCM_APT_REFRESH=${{ github.run_id }}
             UCM_FIPS_BUILD=1
 
       - name: Push by digest to the rehearsal registry
@@ -844,6 +848,7 @@ jobs:
           cache-from: type=gha,scope=fips-${{ matrix.arch }}
           build-args: |
             VERSION=${{ needs.build-deb.outputs.version }}
+            UCM_APT_REFRESH=${{ github.run_id }}
             UCM_FIPS_BUILD=1
 
       - name: Digest of the build

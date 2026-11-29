@@ -36,3 +36,30 @@ def test_build_stages_do_not_upgrade():
     assert len(stages) > 1
     for stage in stages[:-1]:
         assert not any('apt-get upgrade' in r or 'dist-upgrade' in r for r in stage), stage
+
+
+def _final_stage_lines():
+    text = re.sub(r'\\\n', ' ', (ROOT / 'Dockerfile').read_text())
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith('#')]
+    start = max(i for i, line in enumerate(lines) if line.startswith('FROM '))
+    return lines[start:]
+
+
+def test_the_upgrade_layer_follows_a_refresh_argument():
+    """A declared ARG whose value changes makes every later RUN miss the build cache."""
+    lines = _final_stage_lines()
+    arg = lines.index('ARG UCM_APT_REFRESH')
+    upgrade = next(i for i, line in enumerate(lines) if 'apt-get upgrade' in line)
+    assert arg < upgrade
+
+
+def test_every_release_image_build_passes_a_new_refresh_value():
+    import yaml
+    jobs = yaml.safe_load((ROOT / '.github/workflows/build-release.yml').read_text())['jobs']
+    builds = [step for job in jobs.values() for step in job.get('steps', [])
+              if 'docker/build-push-action' in str(step.get('uses', ''))]
+    assert len(builds) >= 5
+    for step in builds:
+        args = step['with'].get('build-args', '')
+        assert 'UCM_APT_REFRESH=${{ github.run_id }}' in args, step.get('name')
+

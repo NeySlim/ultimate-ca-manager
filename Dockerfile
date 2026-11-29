@@ -122,7 +122,9 @@ LABEL maintainer="NeySlim <https://github.com/NeySlim>" \
       org.opencontainers.image.source="https://github.com/NeySlim/ultimate-ca-manager" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
-# Apply published Debian updates, then install only runtime dependencies
+# Apply published Debian updates, then install only runtime dependencies. A release passes its run id
+# so this layer never comes from the build cache with the updates of an older build.
+ARG UCM_APT_REFRESH
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
     curl \
