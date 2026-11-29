@@ -528,6 +528,13 @@ def _describe_route_limit(response):
         logger.debug("Route rate limit not described", exc_info=True)
 
 
+def is_interface_file(req) -> bool:
+    """A file of the build or of a blueprint, public and immutable: no limit counts it,
+    else opening the interface spends the quota of the API calls it makes next."""
+    from api.ui_routes import is_static_file_request
+    return is_static_file_request(req)
+
+
 def init_rate_limiter(app=None) -> RateLimiter:
     """Initialize rate limiter and optionally register middleware"""
     global _rate_limiter
@@ -538,6 +545,8 @@ def init_rate_limiter(app=None) -> RateLimiter:
         def rate_limit_middleware():
             # Skip for certain paths
             if request.path.startswith('/static') or request.path in ['/health', '/api/health', '/api/v2/health']:
+                return None
+            if is_interface_file(request):
                 return None
             
             ip = request.remote_addr

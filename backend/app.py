@@ -42,7 +42,7 @@ limiter = Limiter(
 
 @limiter.request_filter
 def _rate_limit_lan_exempt():
-    """Bypass flask-limiter for LAN/loopback/link-local peers.
+    """Bypass flask-limiter for the interface's files, and for LAN/loopback/link-local peers.
 
     UCM is a LAN-deployed PKI: RFC1918, loopback and link-local clients are
     the primary use case, not an attack vector. This mirrors the LAN-trust
@@ -64,7 +64,9 @@ def _rate_limit_lan_exempt():
     attacker-controlled, and the exemption would follow it.
     """
     try:
-        from security.rate_limiter import _is_lan_ip, _get_env_bool
+        from security.rate_limiter import _is_lan_ip, _get_env_bool, is_interface_file
+        if is_interface_file(request):
+            return True
         if not _get_env_bool('RATE_LIMIT_TRUST_LAN', True):
             return False
         return _is_lan_ip(get_remote_address())

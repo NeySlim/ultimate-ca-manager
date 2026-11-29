@@ -7,6 +7,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- Opened from an address outside the local network, the 3.2 interface could use up the rate limit and leave its pages loading (429). The interface's own files (scripts, styles, fonts) no longer count against either limit; the API and the protocols keep theirs.
+
 ## [3.2] - 2026-11-29
 
 ### Added
