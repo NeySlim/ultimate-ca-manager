@@ -23,22 +23,6 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 
-// Radix Select renders its items in a portal only once open; a plain <select>
-// exposes the same option list to the test.
-vi.mock('../Select', () => ({
-  SelectComponent: ({ label, options = [], onChange, disabled }) => (
-    <select
-      aria-label={label}
-      disabled={disabled}
-      onChange={(e) => onChange && onChange(e.target.value)}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>{o.label}</option>
-      ))}
-    </select>
-  ),
-}))
-
 const getAll = vi.fn()
 vi.mock('../../services', () => ({
   apiClient: { post: vi.fn().mockResolvedValue({ data: { objects: [] } }) },

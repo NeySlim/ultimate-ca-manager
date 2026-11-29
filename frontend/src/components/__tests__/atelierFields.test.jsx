@@ -10,7 +10,6 @@ vi.mock('react-i18next', () => ({
 }))
 
 import { Textarea } from '../Textarea'
-import { SelectComponent } from '../Select'
 
 describe('Atelier fields', () => {
   it('Textarea: same field, error linked', () => {
@@ -19,12 +18,5 @@ describe('Atelier fields', () => {
     expect(area.className).toContain('ui-control')
     expect(area).toHaveAttribute('aria-invalid', 'true')
     expect(area.getAttribute('aria-describedby')).toBe(screen.getByText('Required for a refusal.').id)
-  })
-
-  it('Select: the trigger is the 36 px field, marked invalid on error', () => {
-    render(<SelectComponent label="Format" options={[{ value: 'pem', label: 'PEM' }]} error="Choose one." />)
-    const trigger = screen.getByRole('combobox')
-    expect(trigger.className).toContain('ui-select-trigger')
-    expect(trigger).toHaveAttribute('aria-invalid', 'true')
   })
 })

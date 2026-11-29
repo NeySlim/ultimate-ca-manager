@@ -258,8 +258,8 @@ for floating panels / overlays.
 | `--ease-smooth` | `cubic-bezier(0.4,0,0.2,1)` | Default |
 | `--ease-out` / `--ease-bounce` / `--ease-spring` | — | Entrances, playful motion |
 
-Keyframe animations (Tailwind): `animate-fade-in`, `animate-slide-up`,
-`animate-slide-in-right`, `animate-pulse-slow`.
+Keyframe animations (Tailwind): `animate-slide-up`, `animate-slide-in-right`,
+`animate-pulse-slow`.
 
 ## Component Patterns
 

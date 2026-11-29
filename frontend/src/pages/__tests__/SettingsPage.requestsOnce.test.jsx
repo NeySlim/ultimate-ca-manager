@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
-import { showSections, recordNetwork } from './settingsNetwork'
+import { showSections, revealSection, recordNetwork } from './settingsNetwork'
 
 // The readers mount for an administrator: About's compliance panel, Security, HTTPS
 vi.mock('../../hooks/usePermission', () => ({
@@ -52,6 +52,28 @@ describe('Settings page requests', () => {
     open('/settings')
     await net.quiet()
     expect(times('/cas')).toBe(1)
+  })
+
+  // Security scrolled to just after XCEP/WSTEP opened takes its CA list instead of asking again
+  it('asks /cas once when Security is scrolled to after XCEP/WSTEP', async () => {
+    showSections(['xcepWstep'])
+    open('/settings?tab=xcepWstep')
+    await net.quiet()
+    expect(times('/cas')).toBe(1)
+    await revealSection('security')
+    await net.quiet()
+    expect(times('/cas')).toBe(1)
+  })
+
+  // General's service widget opening just after About (scrolled to) takes About's answer instead of asking again
+  it('asks /system/service/status once when General is scrolled to after About', async () => {
+    showSections(['about'])
+    open('/settings?tab=about')
+    await net.quiet()
+    expect(times('/system/service/status')).toBe(1)
+    await revealSection('general')
+    await net.quiet()
+    expect(times('/system/service/status')).toBe(1)
   })
 
   // The page's settings and About's compliance panel open together

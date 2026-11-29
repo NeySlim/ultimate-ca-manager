@@ -167,6 +167,8 @@
    neighbours; a block that scrolls (a release notes' pre) scrolls inside it. */
 .atl .settings-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .atl .settings-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* A button of a group's actions holds to the group: a long label (a file's name) wraps inside it, icon first. */
+.atl .settings-actions>.btn{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
 .atl .settings-grid>.settings-actions,.atl .settings-grid>.notice{grid-column:1/-1}
 .atl .settings-grid>.notice,.atl .settings-stack>.notice,.atl .settings-body>.notice{margin:0}
 /* A list in a section or a group of it (Operations, the API keys, the anomalies) keeps to its width: its own region scrolls. */
