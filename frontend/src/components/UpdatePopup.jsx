@@ -55,7 +55,7 @@ export function UpdatePopup() {
     <AtelierDialog title={t('updatePopup.title', { version: info.version })} size="wide" onClose={dismiss} testId="update-popup"
       subtitle={info.installed_at ? t('updatePopup.installedOn', { date: formatDate(info.installed_at) }) : undefined}>
       {info.release_notes ? (
-        <div className="event-detail" style={{ maxHeight: '50dvh', overflow: 'auto' }}>
+        <div className="event-detail update-popup-notes" style={{ maxHeight: '50dvh', overflow: 'auto' }}>
           <ReactMarkdown components={MARKDOWN_COMPONENTS}>{info.release_notes}</ReactMarkdown>
         </div>
       ) : (
