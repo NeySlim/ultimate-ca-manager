@@ -20,6 +20,7 @@ This guide covers all installation methods for Ultimate Certificate Manager.
 - **Python:** 3.11+ (for source installation)
 - **Node.js:** 22.22+ or 24+ with npm (to build the web interface from source)
 - **Database:** SQLite (included) or PostgreSQL 13+ (optional, set via `DATABASE_URL`)
+- **Web browser:** Chrome or Edge 111+, Safari 16.4+ or Firefox 128+ (to use the web interface)
 
 ### Optional: Kerberos/SPNEGO support
 

@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.2
+
+- **Browsers: Chrome or Edge 111, Safari 16.4, Firefox 128 or later.** The interface is now built with Tailwind CSS 4, whose styles rely on cascade layers, registered custom properties and `color-mix()`: an older browser shows its pages with a broken layout. Update the browser before upgrading.
+
 ### Upgrading to v3.1
 
 - **Email settings: the SMTP target needs `admin:settings`.** Host, port, transport security, authentication method, user name, sender address, the OAuth2 client ID and endpoints, and a new OAuth2 consent (`POST /api/v2/settings/email/oauth/authorize-url` and its callback) are now refused (403) to an account holding only `write:settings`, such as an operator or a custom role; that account still saves the other fields and the password of the same server. Changing or resetting the email templates (`PATCH /api/v2/settings/email/template`, `POST …/template/reset`) needs `admin:settings` as well.
