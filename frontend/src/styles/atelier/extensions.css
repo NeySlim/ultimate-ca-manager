@@ -163,8 +163,8 @@
 .atl .settings-toc:not(.guide-toc) a:focus-visible{outline-offset:-2px}
 .atl .group-hint{font-size:12px;line-height:1.6;color:var(--muted)}
 .atl .settings-group>legend .badge{font-weight:400}
-/* A stack is one column of its group's width: an unbreakable line (a command in release notes) scrolls in its block
-   instead of widening the column, its rules and its neighbours past the group. */
+/* A stack is one column of its group's width: a wide child is held to it instead of widening the column and its
+   neighbours; a block that scrolls (a release notes' pre) scrolls inside it. */
 .atl .settings-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .atl .settings-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .atl .settings-grid>.settings-actions,.atl .settings-grid>.notice{grid-column:1/-1}
@@ -197,7 +197,7 @@
 .atl .release-notes-body p{margin:4px 0}
 .atl .release-notes-body ul,.atl .release-notes-body ol{margin:4px 0;padding-left:18px}
 .atl .release-notes-body code{font-family:Fira,monospace;font-size:12px}
-.atl .release-notes-body pre{overflow-x:auto}
+.atl :is(.release-notes-body,.update-popup-notes) pre{overflow-x:auto}
 .atl .release-notes-body a{color:var(--accent)}
 .atl .segmented .swatch{margin-right:6px;vertical-align:-1px}
 /*

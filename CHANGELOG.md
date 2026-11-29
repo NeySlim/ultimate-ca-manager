@@ -10,7 +10,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ## [Unreleased]
 
 ### Fixed
+
 - Settings > Updates: release notes with long command lines no longer widen their group past its column and under the automatic updates beside it; a long line now scrolls inside its own block.
+- The "What's new" window shown after an update: a long command line in the notes scrolls inside its block instead of scrolling the whole text sideways.
 
 ## [3.2] - 2026-11-29
 
