@@ -71,28 +71,32 @@ def fresh_app():
 def fresh_app_fixtures(scope='module'):
     """The fixtures `app`, `auth_client`, `create_ca`, `create_cert`, `create_user` on a fresh app.
 
-    `*_bound` takes the instance when they are class attributes; the fixtures they
+    `*_bound` takes the class when they are class attributes; the fixtures they
     depend on are keyword-only, which pytest resolves by name either way.
     """
 
-    @pytest.fixture(scope=scope)
+    def fixture(func):
+        # A class-scoped fixture binds to the class: pytest 10 refuses one bound to an instance
+        return pytest.fixture(scope=scope)(classmethod(func) if scope == 'class' else func)
+
+    @fixture
     def app(*_bound):
         with fresh_app() as application:
             yield application
 
-    @pytest.fixture(scope=scope)
+    @fixture
     def auth_client(*_bound, app):
         return admin_client(app)
 
-    @pytest.fixture(scope=scope)
+    @fixture
     def create_ca(*_bound, auth_client):
         return ca_factory(auth_client)
 
-    @pytest.fixture(scope=scope)
+    @fixture
     def create_cert(*_bound, auth_client, create_ca):
         return cert_factory(auth_client, create_ca)
 
-    @pytest.fixture(scope=scope)
+    @fixture
     def create_user(*_bound, auth_client):
         return user_factory(auth_client)
 

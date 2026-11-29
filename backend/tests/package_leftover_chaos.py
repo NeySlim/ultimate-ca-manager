@@ -215,12 +215,14 @@ class _ChaosBase:
     env = 'full'
 
     @pytest.fixture(scope='class')
-    def lab(self, request, tmp_path_factory):
-        yield from lab_of(request, tmp_path_factory.mktemp('lab'), self.layout, self.env)
+    @classmethod
+    def lab(cls, request, tmp_path_factory):
+        yield from lab_of(request, tmp_path_factory.mktemp('lab'), cls.layout, cls.env)
 
     @pytest.fixture(scope='class')
-    def outside_lab(self, request, tmp_path_factory):
-        yield from lab_of(request, tmp_path_factory.mktemp('outside'), self.layout, self.env, outside=True)
+    @classmethod
+    def outside_lab(cls, request, tmp_path_factory):
+        yield from lab_of(request, tmp_path_factory.mktemp('outside'), cls.layout, cls.env, outside=True)
 
     def _scenario(self, lab, first, second=None):
         """`first` = (call, mode) of the archiving run; `second` = (call, mode) of the same
@@ -453,8 +455,9 @@ class NothingRenamesSuite:
     layout = None
 
     @pytest.fixture(scope='class')
-    def lab(self, request, tmp_path_factory):
-        yield from lab_of(request, tmp_path_factory.mktemp('lab'), self.layout, refused=True)
+    @classmethod
+    def lab(cls, request, tmp_path_factory):
+        yield from lab_of(request, tmp_path_factory.mktemp('lab'), cls.layout, refused=True)
 
     def test_every_fault_still_puts_everything_back(self, lab):
         """Failed or killed at any call, the next attempt puts everything back (exit 1); once
