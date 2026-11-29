@@ -1,6 +1,8 @@
 """GET /api/v2/cas walks the chains of real intermediates (issuer by signature, the parent's
 revocation record) without one query per CA, and answers as the per-CA walk did."""
 import base64
+import itertools
+import types
 
 import pytest
 from cryptography import x509
@@ -18,9 +20,12 @@ app, auth_client, create_ca, create_cert, create_user = fresh_app_fixtures()
 
 
 def _listing(app, client):
+    from utils.admin_allowlist import invalidate_cache
     seen = []
     with app.app_context():
         client.get('/api/v2/cas')
+        # The allowlist cache expires after seconds: read on every counted request, never on one of two
+        invalidate_cache()
         hook = lambda conn, cursor, statement, *rest: seen.append(statement)  # noqa: E731
         event.listen(db.engine, 'before_cursor_execute', hook)
         try:
@@ -68,6 +73,18 @@ def test_chain_walks_add_no_statement_per_ca(app, auth_client, chains):
     assert len(data) == len(before) + 3
     assert len(big) == len(small), (len(small), len(big))
     assert sum('revoked_serials' in s for s in big) == 1
+
+
+def test_the_count_does_not_follow_the_allowlist_cache_clock(app, auth_client, chains, monkeypatch):
+    """The allowlist cache expiring between the warm-up and the counted request, or not, gives
+    the same count: the counted request always reads the allowlist."""
+    from utils import admin_allowlist
+    ticks = itertools.count(10 ** 12, 3600)
+    monkeypatch.setattr(admin_allowlist, 'time', types.SimpleNamespace(monotonic=lambda: next(ticks)))
+    expired, _ = _listing(app, auth_client)
+    monkeypatch.setattr(admin_allowlist, 'time', types.SimpleNamespace(monotonic=lambda: 10.0 ** 13))
+    kept, _ = _listing(app, auth_client)
+    assert len(expired) == len(kept), (expired, kept)
 
 
 @pytest.fixture(scope='module')
