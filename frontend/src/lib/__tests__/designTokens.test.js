@@ -1,6 +1,6 @@
 /**
  * The theme is a set of CSS variables declared in `styles/tokens.css` (selected
- * by data-theme / data-mode) and `index.css`, exposed to Tailwind through `tailwind.config.js`. A class or a
+ * by data-theme / data-mode) and `index.css`, exposed to Tailwind by the `@theme` block of `index.css`. A class or a
  * `var(--x)` that names a token nobody declared produces no CSS at all: the
  * colour silently does not render, and nothing in the build complains.
  * `DESIGN_SYSTEM.md` documents the tokens this test accepts.
@@ -8,7 +8,8 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import tailwindConfig from '../../../tailwind.config.js'
+import postcss from 'postcss'
+import { buildTailwindCss } from '../../test/tailwind'
 
 const SRC = path.resolve(__dirname, '../..')
 const INDEX_CSS = fs.readFileSync(path.join(SRC, 'index.css'), 'utf8')
@@ -61,6 +62,15 @@ function declaredVariables(files) {
   return found
 }
 
+/** The class names a stylesheet's selectors name, unescaped. */
+function selectorClasses(root) {
+  const found = new Set()
+  root.walkRules((rule) => {
+    for (const m of rule.selector.matchAll(/\.((?:\\.|[a-zA-Z0-9_-])+)/g)) found.add(m[1].replace(/\\(.)/g, '$1'))
+  })
+  return found
+}
+
 /** Every class selector hand-written in index.css. */
 function handWrittenClasses() {
   const found = new Set()
@@ -95,16 +105,17 @@ describe('design tokens', () => {
     ).toEqual([])
   })
 
-  it('every token-coloured class resolves to a Tailwind colour or a hand-written rule', () => {
-    const colors = new Set(Object.keys(tailwindConfig.theme.extend.colors))
+  it('every token-coloured class resolves to a Tailwind colour or a hand-written rule', async () => {
+    const candidates = [...collect(jsFiles, COLOR_CLASS, (m) => m[0]).keys()]
+    // index.css as the build compiles it: Tailwind's classes for these names and the hand-written rules
+    const built = selectorClasses(postcss.parse(await buildTailwindCss(path.join(SRC, 'index.css'), candidates)))
     const classes = handWrittenClasses()
     const used = collect(jsFiles, COLOR_CLASS, (m) => {
       const [whole, variants, base, opacity] = m
       if (/-op[0-9]+$/.test(base)) return null // covered by opacityClasses.test.js
-      // Tailwind cannot apply `/NN` to a var() colour: the class is dropped.
+      // `/NN` would mix in oklab where the -opNN helpers mix in srgb: the helpers are the one way to fade a token
       if (opacity) return whole
-      const token = base.replace(new RegExp(`^${UTILITIES}-`), '')
-      if (colors.has(token) || classes.has(base) || classes.has(whole)) return null
+      if (built.has(whole) || classes.has(base) || classes.has(whole)) return null
       return variants + base
     })
     const unresolved = report(used, new Set())
@@ -126,10 +137,10 @@ describe('design tokens', () => {
 describe('compatibility aliases', () => {
   const TOKENS_CSS = fs.readFileSync(path.join(SRC, 'styles/tokens.css'), 'utf8')
 
-  it('tokens.css declares every legacy colour name the Tailwind config reads', () => {
+  it('tokens.css declares every legacy colour name the Tailwind theme reads', () => {
     const wanted = new Set()
-    const config = fs.readFileSync(path.resolve(SRC, '../tailwind.config.js'), 'utf8')
-    for (const m of config.matchAll(/var\(--([a-z0-9-]+)\)/g)) wanted.add(m[1])
+    for (const m of INDEX_CSS.matchAll(/^\s*--color-[a-z0-9-]+:\s*var\(--([a-z0-9-]+)\)/gm)) wanted.add(m[1])
+    expect(wanted.size).toBeGreaterThan(10)
     const declared = new Set([...TOKENS_CSS.matchAll(/--([a-z0-9-]+)\s*:/g)].map((m) => m[1]))
     // border-hover reads --text-tertiary, status-* read the accent-* aliases
     const missing = [...wanted].filter((n) => !declared.has(n))

@@ -5,7 +5,8 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import tailwindConfig from '../../../tailwind.config.js'
+import postcss from 'postcss'
+import { buildTailwindCss } from '../../test/tailwind'
 
 const SRC = path.resolve(__dirname, '../..')
 
@@ -43,8 +44,11 @@ function whiteOnAccent(text) {
 }
 
 describe('text on accent fills', () => {
-  it('exposes text-on-accent to Tailwind as var(--on-accent)', () => {
-    expect(tailwindConfig.theme.extend.colors['on-accent']).toBe('var(--on-accent)')
+  it('exposes text-on-accent to Tailwind as var(--on-accent)', async () => {
+    const root = postcss.parse(await buildTailwindCss(path.join(SRC, 'index.css'), ['text-on-accent']))
+    const colors = []
+    root.walkRules('.text-on-accent', (rule) => rule.walkDecls('color', (d) => { colors.push(d.value) }))
+    expect(colors).toEqual(['var(--on-accent)'])
   })
 
   it('detects white text on the accent fill', () => {

@@ -1,8 +1,9 @@
-/** No font size below 12px: index.css, tokens.css, tailwind.config.js and text-[Npx] classes in src JSX files. */
+/** No font size below 12px: index.css, tokens.css, the sizes its @theme adds and text-[Npx] classes in src JSX files. */
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import tailwindConfig from '../../../tailwind.config.js'
+import postcss from 'postcss'
+import { buildTailwindCss } from '../../test/tailwind'
 
 const SRC = path.resolve(__dirname, '../..')
 const MIN_PX = 12
@@ -38,17 +39,31 @@ function arbitraryClassSizes() {
   })
 }
 
-function tailwindSizes() {
-  const sizes = tailwindConfig.theme.extend.fontSize ?? {}
-  return Object.entries(sizes).map(([name, v]) => {
-    const raw = Array.isArray(v) ? v[0] : v
-    const m = String(raw).match(/^([0-9.]+)(px|rem)$/)
-    return { where: `tailwind fontSize.${name}`, px: toPx(parseFloat(m[1]), m[2]), text: raw }
-  })
+// The text-* sizes the @theme blocks of index.css declare, as Tailwind builds their classes
+async function tailwindSizes() {
+  const css = fs.readFileSync(path.join(SRC, 'index.css'), 'utf8')
+  const names = new Set()
+  for (const block of css.matchAll(/@theme[^{]*\{([^}]*)\}/g)) {
+    for (const m of block[1].matchAll(/--text-([a-z0-9]+):/g)) names.add(m[1])
+  }
+  const root = postcss.parse(await buildTailwindCss(path.join(SRC, 'index.css'), [...names].map((n) => `text-${n}`)))
+  const sizes = []
+  for (const name of names) {
+    root.walkRules(`.text-${name}`, (rule) => rule.walkDecls('font-size', (d) => {
+      const m = d.value.match(/^([0-9.]+)(px|rem)$/)
+      sizes.push({ where: `@theme --text-${name}`, px: m ? toPx(parseFloat(m[1]), m[2]) : NaN, text: d.value })
+    }))
+  }
+  return sizes
 }
 
-describe('minimum font size', () => {
-  const all = [...cssSizes('index.css'), ...cssSizes('styles/tokens.css'), ...tailwindSizes(), ...arbitraryClassSizes()]
+describe('minimum font size', async () => {
+  const themeSizes = await tailwindSizes()
+  const all = [...cssSizes('index.css'), ...cssSizes('styles/tokens.css'), ...themeSizes, ...arbitraryClassSizes()]
+
+  it('builds the sizes the @theme adds', () => {
+    expect(themeSizes.map((s) => s.where)).toEqual(expect.arrayContaining(['@theme --text-2xs', '@theme --text-3xs']))
+  })
 
   it('reads a non-trivial number of declarations', () => {
     expect(all.length).toBeGreaterThan(4)

@@ -2,9 +2,82 @@
 @import './styles/primitives.css';
 @import './styles/atelier/adjust.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss' source(none);
+
+/* The files scanned for class names, as under Tailwind 3: the page and the sources, not the docs
+   or the end-to-end tests (source(none) turns the automatic scan off) */
+@source "../index.html";
+@source "./**/*.{js,ts,jsx,tsx}";
+
+/* Grid classes the pages build from a column count, which the source scan cannot see */
+@source inline("{,lg:,xl:}grid-cols-{1,2,3,4}");
+@source inline("lg:gap-4 lg:gap-6 lg:p-6 lg:space-y-6");
+
+/* Colours resolve where they are used, as palette variables of tokens.css (inline: the utility
+   holds var(--bg-primary), not a copy taken on :root). Sizes are those of the 3.x configuration. */
+@theme inline {
+  --color-bg-primary: var(--bg-primary);
+  --color-bg-secondary: var(--bg-secondary);
+  --color-bg-tertiary: var(--bg-tertiary);
+  --color-bg-hover: var(--bg-tertiary);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-pro: var(--accent-pro);
+  /* Text on an accent fill; contrast checked per palette in themeContrast.test.js */
+  --color-on-accent: var(--on-accent);
+  /* Fixed in every theme: QR backing, knobs, fixed-colour tiles */
+  --color-paper: var(--paper);
+
+  --color-status-success: var(--accent-success);
+  --color-status-warning: var(--accent-warning);
+  --color-status-danger: var(--accent-danger);
+  --color-status-error: var(--accent-danger);
+  --color-status-info: var(--accent-primary);
+
+  --color-accent-success: var(--accent-success);
+  --color-accent-warning: var(--accent-warning);
+  --color-accent-danger: var(--accent-danger);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-hover: var(--text-tertiary);
+
+  /* Compact UI sizes; 12px is the floor, so they equal text-xs in size */
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1rem;
+  --text-3xs: 0.75rem;
+  --text-3xs--line-height: 1rem;
+
+  --font-sans: IBM Plex Sans, system-ui, sans-serif;
+  --font-mono: Fira Code, ui-monospace, monospace;
+
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+
+  --animate-pulse-slow: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-slide-in-right: slideInRight 0.2s ease-out;
+  --animate-slide-up: slideUp 0.25s ease-out;
+  --animate-fade-in: fadeIn 0.15s ease-out;
+
+  @keyframes slideInRight {
+    0% { transform: translateX(100%); opacity: 0; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+  @keyframes slideUp {
+    0% { transform: translateY(100%); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes fadeIn {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+}
 
 /* ============================================
    SELF-HOSTED FONTS

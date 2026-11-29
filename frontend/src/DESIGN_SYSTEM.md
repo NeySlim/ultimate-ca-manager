@@ -3,7 +3,7 @@
 > Source of truth: `src/styles/tokens.css` (colour tokens), `src/index.css`
 > (non-colour tokens, component classes),
 > `src/contexts/ThemeContext.jsx` (family and mode selection) and
-> `tailwind.config.js` (Tailwind aliases). This document describes what those
+> the `@theme` block of `src/index.css` (Tailwind aliases). This document describes what those
 > files actually implement. `src/lib/__tests__/designTokens.test.js` and
 > `opacityClasses.test.js` fail the suite when the source uses a token, class or
 > `var(--x)` that none of them declares.
@@ -95,7 +95,7 @@ sepia palette, and the email preview canvas.
 | `text-xl` | 20px | Page subtitles |
 | `text-2xl` | 24px | Page titles |
 
-`minFontSize.test.js` fails if `index.css`, `tokens.css` or `tailwind.config.js`
+`minFontSize.test.js` fails if `index.css` (its `@theme` sizes included) or `tokens.css`
 declare a size below 12px, or if a component uses an arbitrary `text-[N]` class
 below 12px. Inline `fontSize` styles are not covered.
 
@@ -107,7 +107,7 @@ below 12px. Inline `fontSize` styles are not covered.
 ## Colors
 
 All values below are the **Atelier / dark** defaults; they shift per theme family
-and mode. Tailwind aliases (`tailwind.config.js`) map to the CSS vars.
+and mode. Tailwind aliases (`@theme` in `index.css`) map to the CSS vars.
 
 ### Background
 | Tailwind alias | CSS var | Usage |
@@ -147,8 +147,9 @@ and mode. Tailwind aliases (`tailwind.config.js`) map to the CSS vars.
 > `--accent-*` vars instead.
 
 ### Opacity with CSS-var colors — use the helper classes
-Tailwind's `/opacity` syntax does **not** work on these var-backed colors:
-`bg-bg-tertiary/40` is dropped from the build. `index.css` hand-writes
+Tailwind's `/opacity` syntax is **not** used on these var-backed colors:
+Tailwind 4 would mix `bg-bg-tertiary/40` in oklab, not in the sRGB of the
+helpers, and `designTokens.test.js` rejects it. `index.css` hand-writes
 `color-mix()` helpers named `<utility>-<token>-opNN`, with `hover:`,
 `focus:` and `enabled:hover:` variants where the UI needs them:
 

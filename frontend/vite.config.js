@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import fs from 'fs'
 import bundleModules from './scripts/bundle-modules.js'
@@ -11,7 +12,8 @@ const appVersion = fs.readFileSync(path.resolve(__dirname, '../VERSION'), 'utf-8
 // so it does not record bundle-modules.json
 export default defineConfig(({ isSsrBuild }) => ({
   // bundle-modules.json: the modules fused into dist/, read by scripts/ci/sbom.py
-  plugins: isSsrBuild ? [react()] : [react(), bundleModules({ root: __dirname, file: path.resolve(__dirname, 'bundle-modules.json') })],
+  // Tailwind leaves minifying to Vite, as the 3.x PostCSS plugin did: its own pass adds colour fallbacks
+  plugins: isSsrBuild ? [react(), tailwindcss({ optimize: false })] : [react(), tailwindcss({ optimize: false }), bundleModules({ root: __dirname, file: path.resolve(__dirname, 'bundle-modules.json') })],
   // Per checkout: node_modules may be a link shared by several checkouts
   cacheDir: path.resolve(__dirname, '.vite'),
   define: {

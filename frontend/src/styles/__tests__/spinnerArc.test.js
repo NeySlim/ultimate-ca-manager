@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import postcss from 'postcss'
-import tailwindcss from 'tailwindcss'
-import tailwindConfig from '../../../tailwind.config.js'
+import { buildTailwindCss } from '../../test/tailwind'
 
 const SRC = path.resolve(__dirname, '../..')
 
@@ -62,12 +61,9 @@ function onAccentSpinners() {
   return { found, unreadable }
 }
 
-// Built CSS with the same Tailwind config, scanned over the spinner markup only.
+// index.css built by Tailwind as the build does, with the spinner markup as the only source.
 async function buildCss(classes) {
-  const css = fs.readFileSync(path.join(SRC, 'index.css'), 'utf8')
-  const config = { ...tailwindConfig, content: [{ raw: classes.join(' '), extension: 'html' }], safelist: [] }
-  const result = await postcss([tailwindcss(config)]).process(css, { from: path.join(SRC, 'index.css') })
-  return result.root
+  return postcss.parse(await buildTailwindCss(path.join(SRC, 'index.css'), classes))
 }
 
 // The top value of a border-color shorthand: its first space-separated component outside parentheses.
