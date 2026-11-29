@@ -422,6 +422,34 @@
         "valid": true
       },
       {
+        "value": "xn---bbk.example",
+        "valid": false
+      },
+      {
+        "value": "xn--bbk.example",
+        "valid": true
+      },
+      {
+        "value": "XN--R8JZ45G.jp",
+        "valid": true
+      },
+      {
+        "value": "xn--ls8h.example",
+        "valid": false
+      },
+      {
+        "value": "xn--a-ecp.example",
+        "valid": false
+      },
+      {
+        "value": "xn--ab--c.example",
+        "valid": false
+      },
+      {
+        "value": "ü.xn--zz.example",
+        "valid": false
+      },
+      {
         "value": "256.1.1.1",
         "valid": false
       },

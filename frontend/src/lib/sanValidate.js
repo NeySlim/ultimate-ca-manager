@@ -115,11 +115,123 @@ export function looksLikeHostname(value) {
   return v.split('.').every((label) => HOSTNAME_LABEL.test(label))
 }
 
+// RFC 3492 Punycode, written out so that the A-label check never depends on
+// the URL parser of the engine, which differs between versions on `xn--`.
+const PUNY = { base: 36, tmin: 1, tmax: 26, skew: 38, damp: 700, bias: 72, n: 128 }
+
+function punyAdapt(delta, numPoints, first) {
+  let d = first ? Math.floor(delta / PUNY.damp) : Math.floor(delta / 2)
+  d += Math.floor(d / numPoints)
+  let k = 0
+  while (d > ((PUNY.base - PUNY.tmin) * PUNY.tmax) / 2) {
+    d = Math.floor(d / (PUNY.base - PUNY.tmin))
+    k += PUNY.base
+  }
+  return k + Math.floor(((PUNY.base - PUNY.tmin + 1) * d) / (d + PUNY.skew))
+}
+
+function punyThreshold(k, bias) {
+  if (k <= bias + PUNY.tmin) return PUNY.tmin
+  if (k >= bias + PUNY.tmax) return PUNY.tmax
+  return k - bias
+}
+
+function punyDigit(code) {
+  if (code >= 0x61 && code <= 0x7a) return code - 0x61
+  if (code >= 0x30 && code <= 0x39) return code - 0x30 + 26
+  return -1
+}
+
+// Splits on the last hyphen even when it leads, as Python's codec does, so that
+// `xn---bbk` decodes and is refused by the round trip, as on the server.
+function punyDecode(input) {
+  const cut = input.lastIndexOf('-')
+  const out = cut === -1 ? [] : [...input.slice(0, cut)].map((c) => c.codePointAt(0))
+  if (out.some((cp) => cp >= 0x80)) return null
+  let n = PUNY.n
+  let i = 0
+  let bias = PUNY.bias
+  for (let pos = cut + 1; pos < input.length;) {
+    const oldi = i
+    let w = 1
+    for (let k = PUNY.base; ; k += PUNY.base) {
+      if (pos >= input.length) return null
+      const digit = punyDigit(input.charCodeAt(pos++))
+      if (digit < 0) return null
+      i += digit * w
+      const t = punyThreshold(k, bias)
+      if (digit < t) break
+      w *= PUNY.base - t
+      if (i > 0x10ffff * (out.length + 1)) return null
+    }
+    bias = punyAdapt(i - oldi, out.length + 1, oldi === 0)
+    n += Math.floor(i / (out.length + 1))
+    i %= out.length + 1
+    if (n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) return null
+    out.splice(i, 0, n)
+    i++
+  }
+  return String.fromCodePoint(...out)
+}
+
+function punyEncode(str) {
+  const cps = [...str].map((c) => c.codePointAt(0))
+  let out = cps.filter((cp) => cp < 0x80).map((cp) => String.fromCodePoint(cp)).join('')
+  const b = out.length
+  let h = b
+  if (b > 0) out += '-'
+  let n = PUNY.n
+  let delta = 0
+  let bias = PUNY.bias
+  const digit = (d) => String.fromCharCode(d < 26 ? 0x61 + d : 0x30 + d - 26)
+  while (h < cps.length) {
+    const m = Math.min(...cps.filter((cp) => cp >= n))
+    delta += (m - n) * (h + 1)
+    n = m
+    for (const cp of cps) {
+      if (cp < n) delta++
+      if (cp !== n) continue
+      let q = delta
+      for (let k = PUNY.base; ; k += PUNY.base) {
+        const t = punyThreshold(k, bias)
+        if (q < t) break
+        out += digit(t + ((q - t) % (PUNY.base - t)))
+        q = Math.floor((q - t) / (PUNY.base - t))
+      }
+      out += digit(q)
+      bias = punyAdapt(delta, h + 1, h === b)
+      delta = 0
+      h++
+    }
+    delta++
+    n++
+  }
+  return out
+}
+
+// What the server's idna.ulabel asks of an `xn--` label (RFC 5891 §5.3): it
+// decodes, re-encodes to itself, and the U-label passes an approximation of
+// IDNA2008 (NFKC-stable, no jamo, lowercase letters, marks, digits, hyphens).
+function isALabelOrLdh(label) {
+  const lower = label.toLowerCase()
+  if (!lower.startsWith('xn--')) return true
+  const puny = lower.slice(4)
+  if (!puny || puny.endsWith('-')) return false
+  const u = punyDecode(puny)
+  if (u === null || punyEncode(u) !== puny) return false
+  if (/^[\x00-\x7f]*$/.test(u) || u.normalize('NFKC') !== u) return false
+  // RFC 5892 §2.9: conjoining Hangul jamo are DISALLOWED
+  if (/[\u1100-\u11ff\ua960-\ua97f\ud7b0-\ud7ff]/u.test(u)) return false
+  if (u.startsWith('-') || u.endsWith('-') || u.slice(2, 4) === '--') return false
+  if (/^\p{M}/u.test(u)) return false
+  return /^[\p{Ll}\p{Lo}\p{Lm}\p{Mn}\p{Mc}\p{Nd}-]+$/u.test(u)
+}
+
 // U-label to A-label, as the server issues it (RFC 9549); null when not convertible.
 // A port, path or userinfo is refused first: URL would drop it from the hostname.
 function toALabel(v) {
   if (/[:/?#%@\\\s]/.test(v)) return null
-  if (/^[\x00-\x7f]*$/.test(v) && !/(^|\.)xn--/i.test(v)) return v
+  if (/^[\x00-\x7f]*$/.test(v)) return v
   try {
     return new URL(`http://${v}`).hostname
   } catch {
@@ -138,7 +250,7 @@ export function isValidDnsName(value) {
   const labels = ascii.split('.')
   // RFC 1123 §2.1: the last label is never all digits
   if (/^\d+$/.test(labels[labels.length - 1])) return false
-  return labels.every((label) => HOSTNAME_LABEL.test(label))
+  return labels.every((label) => HOSTNAME_LABEL.test(label) && isALabelOrLdh(label))
 }
 
 /** FQDN / wildcard — excludes email and literal IP.
