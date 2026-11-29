@@ -20,7 +20,7 @@ pyOpenSSL==26.4.0
 asn1crypto==1.5.1
 
 # WebAuthn/FIDO2 Support
-webauthn==2.7.1
+webauthn==3.0.1
 cbor2==6.3.0
 
 # TOTP/2FA Support
