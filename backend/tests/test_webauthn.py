@@ -287,7 +287,8 @@ class TestWebAuthnOfferedAlgorithms:
         with app.app_context():
             stored = self._stored_keys(credential_id, drop=True)
         assert r.status_code == 400, r.data
-        assert 'Unsupported credential public key alg' in r.get_data(as_text=True)
+        body = r.get_data(as_text=True)
+        assert 'an algorithm UCM did not offer (ES256 or RS256)' in body and 'COSEAlgorithmIdentifier' not in body
         assert stored == 0
 
     def test_es256_key_is_registered(self, app, auth_client):

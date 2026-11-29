@@ -26,6 +26,7 @@ from webauthn.helpers.structs import (
     ResidentKeyRequirement,
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
+from webauthn.helpers.exceptions import InvalidRegistrationResponse
 
 import fips_mode
 from models import db, User
@@ -226,6 +227,12 @@ class WebAuthnService:
             logger.info(f"WebAuthn credential registered: user_id={user_id}, cred_id={verification.credential_id.hex()[:16]}...")
             return True, "Credential registered successfully", credential
             
+        except InvalidRegistrationResponse as e:
+            db.session.rollback()
+            logger.error(f"WebAuthn registration error: {str(e)}", exc_info=True)
+            if 'public key alg' in str(e):
+                return False, "Registration failed: the security key uses an algorithm UCM did not offer (ES256 or RS256)", None
+            return False, f"Registration failed: {str(e)}", None
         except Exception as e:
             db.session.rollback()
             logger.error(f"WebAuthn registration error: {str(e)}", exc_info=True)
