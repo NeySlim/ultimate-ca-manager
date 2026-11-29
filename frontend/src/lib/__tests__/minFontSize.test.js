@@ -43,9 +43,7 @@ function arbitraryClassSizes() {
 async function tailwindSizes() {
   const css = fs.readFileSync(path.join(SRC, 'index.css'), 'utf8')
   const names = new Set()
-  for (const block of css.matchAll(/@theme[^{]*\{([^}]*)\}/g)) {
-    for (const m of block[1].matchAll(/--text-([a-z0-9]+):/g)) names.add(m[1])
-  }
+  postcss.parse(css).walkAtRules('theme', (at) => at.walkDecls(/^--text-[a-z0-9]+$/, (d) => names.add(d.prop.slice(7))))
   const root = postcss.parse(await buildTailwindCss(path.join(SRC, 'index.css'), [...names].map((n) => `text-${n}`)))
   const sizes = []
   for (const name of names) {
@@ -63,6 +61,10 @@ describe('minimum font size', async () => {
 
   it('builds the sizes the @theme adds', () => {
     expect(themeSizes.map((s) => s.where)).toEqual(expect.arrayContaining(['@theme --text-2xs', '@theme --text-3xs']))
+  })
+
+  it('reads every size as a number of pixels', () => {
+    expect(all.filter((s) => !Number.isFinite(s.px))).toEqual([])
   })
 
   it('reads a non-trivial number of declarations', () => {

@@ -18,10 +18,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - A security key registration whose public key uses an algorithm UCM did not offer (ES256 or RS256), such as Ed25519, is now refused, as WebAuthn requires.
 - DEB: `apt purge ucm` moved a kept `ucm.env`, `master.key` or `audit-chain.keys` that the service account had made a hard link to another file, then made it root only, which changed that other file too; such a file is now archived as a copy of its own.
 - The built-in help for the session key now says the rotation is refused in Docker (409) and where the key comes from, in the five help languages.
-- A language file that fails to load or never answers no longer holds the first render: after five seconds at most the interface shows English, keeps the chosen language and tries again at the next switch.
 - A CA certificate with a serial that is not positive no longer floods the journal with a cryptography warning on every read (at most one line per CA and process, when the CA is read); its detail, the CA list and the compliance check flag it, and a certificate the library refuses leaves the CA listed instead of failing.
 - A language file that fails to load or never answers no longer holds the first render: after five seconds at most the interface shows English and keeps the chosen language, which it shows as soon as a late file arrives, and tries again at the next switch.
-- A CA certificate with a serial that is not positive no longer floods the journal with a cryptography warning on every read (one line per CA and start); its detail, the CA list and the compliance check flag it, and a certificate the library refuses leaves the CA listed instead of failing.
 - Duplicate requests when a screen opens: the ACME history, the work queue (shell and Overview cards), the service status, the CA list and the general settings are each asked once instead of two or three times.
 - Settings no longer loads up to 500 certificates when it opens: the ACME public TLS certificate selector fetches its list the first time it is used, and the saved choice is named by a single certificate read.
 - The first Reports schedule or PDF templates request after a restart no longer waits for the PDF library to load (about 750 ms on a Raspberry Pi); it loads when a PDF is first rendered.
@@ -34,7 +32,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Building the interface from source needs Node.js 22.22 or later instead of 20.19, and the release builds use Node.js 24.
 - The interface runs on React 19 and react-router 8 instead of React 18 and react-router 7, with the same pages, addresses and Back button behavior.
-- The interface is built with Tailwind CSS 4 instead of 3.4 and looks the same; it now needs Chrome or Edge 111, Safari 16.4 or Firefox 128 or later.
+- The interface is built with Tailwind CSS 4 instead of 3.4 and looks the same; it now needs Chrome or Edge 117, Safari 16.4 or Firefox 128 or later.
 - The code of the pages in the menu is fetched ahead, at idle once the current page is shown and when a menu entry is hovered or focused (only pages the account can see, nothing on a data-saving connection, no API call), so opening a page no longer waits for its download.
 - Most dashboard cards and the first page of the certificate and CA lists open at once on what the tab last showed, then update from the server, which is always asked again; nothing is shown from memory after a change made in the tab, a sign-out or a lock, while the live connection is down, or once 5 minutes old.
 - Swagger UI's files (`/flasgger_static/`) no longer carry the session cookie nor `Vary: Cookie` either; the API documentation page keeps its session.

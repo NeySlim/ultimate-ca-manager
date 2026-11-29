@@ -66,7 +66,6 @@
   "overrides": {
     "ws": "8.23.1",
     "js-yaml": "^4.3.2",
-    "@babel/core": "^7.29.16",
-    "postcss-selector-parser": "7.2.1"
+    "@babel/core": "^7.29.16"
   }
 }
