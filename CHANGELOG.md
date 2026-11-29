@@ -38,9 +38,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Swagger UI's files (`/flasgger_static/`) no longer carry the session cookie nor `Vary: Cookie` either; the API documentation page keeps its session.
 - An API key sent with a session cookie was checked twice per request and its last use written twice; it is now checked and recorded once.
 - The encryption status counted a value whose base64 starts like that of `ENC:` (`ENC8`, `ENC9`, `ENC;`) as encrypted; only values marked `ENC:` count now.
-
-### Changed
-
 - Each request reads the settings every request needs (HSTS, session limits, public host names) in one query, checks its session or API key once and no longer loads the account's SSO identities: the fixed cost of an authenticated API call falls from 15 queries to 3, the epoch a restore advances still read at every request.
 - The general settings and the report schedules are read with one query instead of one per setting (41 and 12 queries before, 2 and 1 now), and the encryption status counts its values in three queries instead of one per row.
 - The interface loads only English and the language in use; the other languages are fetched when selected, which cuts the main script from 5.5 MB to 1.2 MB (370 kB compressed).
