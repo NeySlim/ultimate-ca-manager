@@ -122,8 +122,9 @@ LABEL maintainer="NeySlim <https://github.com/NeySlim>" \
       org.opencontainers.image.source="https://github.com/NeySlim/ultimate-ca-manager" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
-# Install only runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Apply published Debian updates, then install only runtime dependencies
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
     openssl \
