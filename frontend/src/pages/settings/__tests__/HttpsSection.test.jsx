@@ -8,11 +8,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Badge: ({ children }) => <span>{children}</span>,
-  DetailHeader: ({ title }) => <header>{title}</header>,
-  DetailSection: ({ title, children }) => <section><h2>{title}</h2>{children}</section>,
-  DetailGrid: ({ children }) => <div>{children}</div>,
-  DetailField: ({ label, value }) => <div>{label}{value}</div>,
-  DetailContent: ({ children }) => <div>{children}</div>,
 }))
 
 import HttpsSection from '../HttpsSection'

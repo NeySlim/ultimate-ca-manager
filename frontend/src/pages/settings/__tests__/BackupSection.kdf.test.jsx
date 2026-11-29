@@ -18,9 +18,6 @@ vi.mock('../../../components', () => ({
   ),
   FileUpload: () => <div />,
   Badge: ({ children }) => <span>{children}</span>,
-  DetailHeader: ({ title }) => <header>{title}</header>,
-  DetailSection: ({ title, children }) => <section><h2>{title}</h2>{children}</section>,
-  DetailContent: ({ children }) => <div>{children}</div>,
 }))
 
 

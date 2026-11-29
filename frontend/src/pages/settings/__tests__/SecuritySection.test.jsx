@@ -15,10 +15,6 @@ vi.mock('../../../components', () => ({
   Badge: ({ children }) => <span>{children}</span>,
   LoadingSpinner: () => <span>loading</span>,
   ExperimentalBadge: () => <span>experimental</span>,
-  DetailHeader: ({ title }) => <header>{title}</header>,
-  DetailSection: ({ title, badge, children }) => <section><h2>{title}</h2>{badge}{children}</section>,
-  DetailGrid: ({ children }) => <div>{children}</div>,
-  DetailContent: ({ children }) => <div>{children}</div>,
 }))
 
 

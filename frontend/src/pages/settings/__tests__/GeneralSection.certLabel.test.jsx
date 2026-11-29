@@ -12,10 +12,6 @@ vi.mock('../../../components', () => ({
     <select id={id} onFocus={onFocus}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
   ),
   Badge: ({ children }) => <span>{children}</span>,
-  DetailHeader: ({ title }) => <header>{title}</header>,
-  DetailSection: ({ children }) => <section>{children}</section>,
-  DetailGrid: ({ children }) => <div>{children}</div>,
-  DetailContent: ({ children }) => <div>{children}</div>,
 }))
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))
 vi.mock('../ServiceStatusWidget', () => ({ default: () => null }))

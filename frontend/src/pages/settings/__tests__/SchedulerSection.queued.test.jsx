@@ -21,9 +21,6 @@ vi.mock('../../../services', () => ({ systemService: api }))
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Badge: ({ children }) => <span>{children}</span>,
-  DetailHeader: ({ title }) => <header>{title}</header>,
-  DetailSection: ({ children }) => <section>{children}</section>,
-  DetailContent: ({ children }) => <div>{children}</div>,
 }))
 
 import SchedulerSection from '../SchedulerSection'

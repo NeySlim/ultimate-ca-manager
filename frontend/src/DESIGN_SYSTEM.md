@@ -60,7 +60,7 @@ commit (`UPDATE_THEME_BASELINE=1 npx vitest run src/lib/__tests__/themeBaseline.
 ### Compatibility aliases (being retired)
 
 The pre-Atelier names (`--bg-primary`, `--text-secondary`, `--accent-danger`,
-`--border`, `--detail-*`, `--icon-*`, `--gradient-*`, `--logo-gradient-*`…) are
+`--border`, `--icon-*`, `--gradient-*`, `--logo-gradient-*`…) are
 defined once in `tokens.css` from the tokens above, so existing pages keep
 rendering. New code uses the 21 tokens; an alias goes away when its last
 consumer does. Icon hues, `--violet` and the logo gradient depend on the mode
@@ -181,12 +181,6 @@ Colored tile backgrounds that avoid "ton sur ton" clashes per theme:
 `icon-bg-purple`, backed by `--icon-{blue,orange,amber,emerald,teal,violet}-{bg,text}`.
 Derived from status tokens: `icon-bg-red` (`--accent-danger`),
 `icon-bg-gray` (`--text-tertiary`).
-
-### Detail panel tokens
-`tokens.css` also defines `--gradient-bg` and the `--detail-*` set
-(`detail-header-bg/border/shadow`, `detail-icon-bg/shadow`,
-`detail-stats-border`, `detail-section-bg/border`, `detail-field-bg/border`),
-consumed by the detail panel classes in `index.css`.
 
 ## Spacing
 

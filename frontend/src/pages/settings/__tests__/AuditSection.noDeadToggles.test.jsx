@@ -13,9 +13,6 @@ vi.mock('../../../components', () => ({
   Select: () => null,
   Button: ({ children, loading: _loading, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label, helperText: _helperText, ...props }) => <input aria-label={label} {...props} />,
-  DetailHeader: ({ title }) => <header>{title}</header>,
-  DetailSection: ({ title, children }) => <section><h2>{title}</h2>{children}</section>,
-  DetailContent: ({ children }) => <div>{children}</div>,
 }))
 
 import AuditSection from '../AuditSection'
