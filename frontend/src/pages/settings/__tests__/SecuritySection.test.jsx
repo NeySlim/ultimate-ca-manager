@@ -8,7 +8,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label }) => <label>{label}</label>,
-  Select: ({ label }) => <label>{label}</label>,
   Textarea: ({ label, value, onChange, disabled }) => (
     <label>{label}<textarea aria-label={label} value={value} onChange={onChange} disabled={disabled} /></label>
   ),

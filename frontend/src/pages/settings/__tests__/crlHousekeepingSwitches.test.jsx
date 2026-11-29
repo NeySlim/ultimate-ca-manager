@@ -17,7 +17,6 @@ vi.mock('../../../components', () => ({
   Textarea: ({ label, value, disabled }) => (
     <div data-field="">{label}<textarea readOnly value={value ?? ''} disabled={disabled} /></div>
   ),
-  Select: ({ label }) => <div data-field="">{label}</div>,
   Badge: ({ children }) => <span>{children}</span>,
   LoadingSpinner: () => <span>loading</span>,
   ExperimentalBadge: () => <span>experimental</span>,

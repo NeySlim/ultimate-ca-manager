@@ -64,7 +64,6 @@ vi.mock('../../components', () => ({
   Modal: ({ open, children }) => (open ? <div>{children}</div> : null),
   Textarea: (props) => <textarea {...props} />,
   HelpCard: ({ children }) => <div>{children}</div>,
-  FormSelect: () => null,
 }))
 vi.mock('../../components/SmartImport', () => ({ SmartImportModal: () => null }))
 

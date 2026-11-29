@@ -69,7 +69,6 @@ vi.mock('../../components', () => ({
   Modal: ({ open, children }) => (open ? <div>{children}</div> : null),
   Textarea: (props) => <textarea {...props} />,
   HelpCard: ({ children }) => <div>{children}</div>,
-  FormSelect: () => null,
 }))
 // Stub Smart Import: a button that fires onImportComplete with a given result
 let importResult = null

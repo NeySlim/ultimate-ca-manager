@@ -14,11 +14,6 @@ vi.mock('../../../contexts', () => ({
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label, helperText, ...props }) => <input aria-label={label} {...props} />,
-  Select: ({ label, value, onChange, options }) => (
-    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
 }))
 
 import CreateAccountForm from '../CreateAccountForm'

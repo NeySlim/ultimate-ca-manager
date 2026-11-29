@@ -40,17 +40,6 @@ vi.mock('../../../components', () => ({
   Modal: ({ open, children }) => (open ? <div>{children}</div> : null),
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label, ...props }) => <input aria-label={label || props.name} {...props} />,
-  Select: ({ label, options = [], value, onChange }) => (
-    <select
-      aria-label={label}
-      value={value ?? ''}
-      onChange={(e) => onChange?.(e.target.value)}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>{o.label}</option>
-      ))}
-    </select>
-  ),
 }))
 
 import { CreateCAModal } from '../CreateCAModal'

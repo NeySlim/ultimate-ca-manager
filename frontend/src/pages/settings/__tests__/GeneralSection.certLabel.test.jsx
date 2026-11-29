@@ -8,9 +8,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Input: () => <input />,
-  Select: ({ options = [], onFocus, id }) => (
-    <select id={id} onFocus={onFocus}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-  ),
   Badge: ({ children }) => <span>{children}</span>,
 }))
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))

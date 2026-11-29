@@ -21,14 +21,6 @@ vi.mock('../../../services', () => ({ scepService: mocks }))
 vi.mock('../../../components', () => ({
   Button: ({ children, loading: _loading, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label, helperText: _h, noAutofill: _n, ...props }) => <label>{label}<input {...props} /></label>,
-  Select: ({ label, value, onChange, options = [], placeholder }) => (
-    <label>{label}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{placeholder}</option>
-        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </label>
-  ),
   Card: ({ children }) => <section>{children}</section>,
   Badge: ({ children }) => <span>{children}</span>,
   Modal: ({ open, children }) => open ? <div role="dialog">{children}</div> : null,

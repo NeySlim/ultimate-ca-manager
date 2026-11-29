@@ -31,15 +31,6 @@ vi.mock('../../services', () => ({
 vi.mock('../../components', async (orig) => ({
   ...(await orig()),
   ResponsiveLayout: ({ children }) => <div>{children}</div>,
-  Select: ({ label, options = [], value, helperText }) => (
-    <div data-testid={`field-${label}`}>
-      <select aria-label={label} value={value ?? ''} onChange={() => {}}>
-        <option value="">-</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      {helperText && <p>{helperText}</p>}
-    </div>
-  ),
 }))
 
 import ESTPage from '../ESTPage'

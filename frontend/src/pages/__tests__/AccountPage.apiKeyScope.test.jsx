@@ -62,11 +62,6 @@ vi.mock('../../components', async (orig) => ({
   HelpCard: () => null,
   Modal: ({ open, children }) => (open ? <div>{children}</div> : null),
   Input: ({ label, helperText: _helperText, ...props }) => <input aria-label={label} {...props} />,
-  Select: ({ label, options = [], value, onChange }) => (
-    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange?.(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
 }))
 
 import AccountPage from '../AccountPage'

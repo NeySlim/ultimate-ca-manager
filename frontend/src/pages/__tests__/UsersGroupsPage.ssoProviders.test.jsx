@@ -84,12 +84,6 @@ vi.mock('../../services', () => ({
 
 vi.mock('../../components', async (orig) => ({
   ...(await orig()),
-  Select: ({ label, value, onChange, options = [] }) => (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">-</option>
-      {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
 }))
 
 import UsersGroupsPage from '../UsersGroupsPage'

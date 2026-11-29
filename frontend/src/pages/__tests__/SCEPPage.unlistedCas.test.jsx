@@ -27,14 +27,6 @@ vi.doMock('../../hooks', async (orig) => ({
 // A native select exposes the options and the helper text that the real one hides in a portal.
 vi.doMock('../../components', async (orig) => ({
   ...(await orig()),
-  Select: ({ label, options = [], value, onChange, helperText, disabled }) => (
-    <div data-testid={`field-${label}`}>
-      <select aria-label={label} value={value ?? ''} disabled={disabled} onChange={(e) => onChange?.(e.target.value)}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      {helperText && <p>{helperText}</p>}
-    </div>
-  ),
 }))
 
 const CAS = [

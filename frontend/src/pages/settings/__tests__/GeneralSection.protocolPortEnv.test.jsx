@@ -14,7 +14,6 @@ vi.mock('../../../components', () => ({
       <small>{helperText}</small>
     </label>
   ),
-  Select: () => <select />,
   Badge: ({ children }) => <span>{children}</span>,
 }))
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))

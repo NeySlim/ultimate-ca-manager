@@ -26,10 +26,6 @@ vi.mock('../../stores/userPreferencesStore', () => ({
   persistPreference: mocks.persistPreference,
 }))
 
-vi.mock('../Button', () => ({
-  Button: ({ children, ...props }) => <button {...props}>{children}</button>,
-}))
-
 import { UpdatePopup } from '../UpdatePopup'
 
 const whatsNew = (version, baselineVersion) => ({

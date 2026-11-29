@@ -18,9 +18,6 @@ vi.mock('../../../components', () => ({
   Textarea: ({ label, value, disabled }) => (
     <div data-field="">{label}<textarea readOnly value={value ?? ''} disabled={disabled} /></div>
   ),
-  Select: ({ label, value, disabled }) => (
-    <div data-field="">{label}<select value={value ?? ''} disabled={disabled} onChange={() => {}}><option value={value ?? ''} /></select></div>
-  ),
   FileUpload: () => <div />,
   Badge: ({ children }) => <span>{children}</span>,
   LoadingSpinner: () => <span>loading</span>,

@@ -50,11 +50,6 @@ vi.mock('../../../hooks', () => ({
 // The Radix select does not open in jsdom: a native select keeps the form testable.
 vi.mock('../../../components', async (importOriginal) => ({
   ...(await importOriginal()),
-  Select: ({ label, value, onChange, options }) => (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
 }))
 
 import { effectiveDnsUpdatePort } from '../dnsUpdatePort'

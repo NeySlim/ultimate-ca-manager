@@ -17,11 +17,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Badge: ({ children }) => <span>{children}</span>,
-  Select: ({ label, options = [], value, onChange, disabled }) => (
-    <select aria-label={label} value={value ?? ''} disabled={disabled} onChange={(e) => onChange?.(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
 }))
 vi.mock('../../../contexts', () => ({
   useNotification: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }),

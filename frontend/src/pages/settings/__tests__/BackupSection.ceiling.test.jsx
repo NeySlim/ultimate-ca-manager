@@ -8,7 +8,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label, value, onChange }) => <label>{label}<input aria-label={label} value={value} onChange={onChange} /></label>,
-  Select: () => <select />,
   FileUpload: () => <div />,
   Badge: ({ children }) => <span>{children}</span>,
 }))

@@ -8,7 +8,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../components', () => ({
   Button: ({ children, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label, value, helperText }) => <label>{label}<input readOnly value={value} />{helperText}</label>,
-  Select: ({ label }) => <label>{label}</label>,
   FileUpload: () => <div />,
   Badge: ({ children }) => <span>{children}</span>,
 }))

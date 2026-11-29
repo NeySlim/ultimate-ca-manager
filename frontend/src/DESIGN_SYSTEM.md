@@ -257,35 +257,6 @@ Keyframe animations (Tailwind): `animate-slide-up`, `animate-slide-in-right`,
 
 ## Component Patterns
 
-### Buttons (`components/Button.jsx`)
-```jsx
-<Button variant="primary" size="sm">Action</Button>
-<Button type="submit" loading={saving} loadingText={t('common.saving')}>Save</Button>
-```
-- **Variants**: `primary` (gradient — `btn-gradient`), `secondary` (`btn-soft`),
-  `success`, `danger` (gradient), `danger-soft`, `warning-soft`, `ghost`,
-  `outline`. Non-gradient variants get a `focus-ring`.
-- **Sizes**: `xs`, `sm` (default), `default`, `lg`.
-- **`type` defaults to `button`**, not the HTML `submit`: a button inside a
-  form never submits it by accident. A submit button passes `type="submit"`.
-- `loading` disables the button and shows a spinner + `loadingText`; it wins
-  over an explicit `disabled={false}`.
-
-`primary` is a **gradient with a shine sweep on hover** (`--gradient-primary`),
-not a flat `bg-accent-primary`. Match this when rebuilding buttons elsewhere.
-
-### Badges (`components/Badge.jsx`)
-```jsx
-<Badge variant="success" dot pulse icon={Icon}>Active</Badge>
-```
-- **Semantic variants**: `default`, `primary`, `secondary`, `success`,
-  `warning`, `danger`, `info`, `outline`.
-- **Color aliases** (theme-aware): `emerald`, `red`, `blue`, `yellow`,
-  `purple`/`violet`, `amber`, `orange`, `cyan`/`teal`, `gray`.
-- **Props**: `dot` (status dot), `pulse` (animate dot), `icon`, `size`
-  (`sm` pill / `default` / `lg`). Base class `badge-enhanced`.
-- Helpers: `<ExperimentalBadge />`, `<CATypeIcon isRoot />`.
-
 ### Cards (`components/Card.jsx`)
 ```jsx
 <Card variant="elevated" accent="primary">
@@ -299,7 +270,7 @@ not a flat `bg-accent-primary`. Match this when rebuilding buttons elsewhere.
   (`card-interactive`: `translateY(-2px)` + accent-tinted border on hover).
 - **`accent`** left-border: `primary`, `success`, `warning`, `danger`, `info`,
   `purple`.
-- `Card.Header` renders an `IconBadge` + `section-header-gradient`.
+- `Card.Header` renders an `IconBadge` and the title row.
 
 ### Status indicators
 ```jsx

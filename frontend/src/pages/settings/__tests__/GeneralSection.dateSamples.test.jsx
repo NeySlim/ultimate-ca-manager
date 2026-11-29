@@ -17,7 +17,6 @@ vi.mock('../../../components', () => ({
       <small>{helperText}</small>
     </label>
   ),
-  Select: ({ label, options = [] }) => <select aria-label={label}>{options.map((o) => <option key={o.value}>{o.label}</option>)}</select>,
   Badge: ({ children }) => <span>{children}</span>,
 }))
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))

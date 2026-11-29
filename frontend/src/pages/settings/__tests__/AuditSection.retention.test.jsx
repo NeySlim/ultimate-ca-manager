@@ -11,7 +11,6 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('../../../components', () => ({
-  Select: () => null,
   Button: ({ children, loading: _loading, ...props }) => <button {...props}>{children}</button>,
   Input: ({ label, helperText: _helperText, ...props }) => <input aria-label={label} {...props} />,
 }))

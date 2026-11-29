@@ -8,11 +8,6 @@ import { apiClient } from '../../services/apiClient'
 vi.mock('../../components', async (importOriginal) => ({
   ...(await importOriginal()),
   Input: ({ label, helperText, ...props }) => <input aria-label={label} {...props} />,
-  Select: ({ label, value, onChange, options }) => (
-    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
 }))
 
 import { KeyModal } from '../HSMPage'

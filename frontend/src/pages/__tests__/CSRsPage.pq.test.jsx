@@ -76,11 +76,6 @@ vi.mock('../../services', () => ({
 // A native select exposes the options the real one renders in a portal
 vi.mock('../../components', async (orig) => ({
   ...(await orig()),
-  Select: ({ label, options = [], value, onChange }) => (
-    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange?.(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
 }))
 vi.mock('../../components/SmartImport', () => ({ SmartImportModal: () => null }))
 
