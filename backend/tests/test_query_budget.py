@@ -3,6 +3,7 @@
 A change that lowers a route's cost lowers its budget in the same commit.
 """
 import json
+import threading
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -99,6 +100,24 @@ def lecteur(viewer_client):
     return viewer_client
 
 
+def _tally(engines, call):
+    """(session, other statements, result) of call() on this thread; another thread's are not its cost."""
+    session, other, mine = [], [], threading.get_ident()
+
+    def listener(conn, cursor, statement, parameters, context, executemany):
+        if threading.get_ident() == mine:
+            (session if SESSION_TABLE in statement else other).append(statement)
+
+    for engine in engines:
+        event.listen(engine, 'before_cursor_execute', listener)
+    try:
+        result = call()
+    finally:
+        for engine in engines:
+            event.remove(engine, 'before_cursor_execute', listener)
+    return session, other, result
+
+
 def _measure(app, client, url, expected=200):
     """(session statements, other statements) one GET runs, after a warm-up request."""
     from utils import admin_allowlist
@@ -110,18 +129,7 @@ def _measure(app, client, url, expected=200):
         engines = {db.engine}
         if hasattr(app.session_interface, 'dispose'):  # the SQL store has a pool of its own
             engines.add(app.session_interface._engine())
-    session, other = [], []
-
-    def listener(conn, cursor, statement, parameters, context, executemany):
-        (session if SESSION_TABLE in statement else other).append(statement)
-
-    for engine in engines:
-        event.listen(engine, 'before_cursor_execute', listener)
-    try:
-        response = client.get(url)
-    finally:
-        for engine in engines:
-            event.remove(engine, 'before_cursor_execute', listener)
+    session, other, response = _tally(engines, lambda: client.get(url))
     assert response.status_code == expected, (url, response.status_code, response.data[:200])
     return len(session), len(other)
 
@@ -172,3 +180,21 @@ def test_query_budget_sql_sessions(monkeypatch, asset_dir):
             _check(application, admin_client(application), 'postgresql+sql-sessions', 'admin')
         finally:
             application.session_interface.dispose()
+
+
+def test_a_statement_of_another_thread_is_not_counted(app):
+    from sqlalchemy import text
+
+    def elsewhere():
+        with app.app_context():
+            db.session.execute(text('SELECT 1'))
+            db.session.remove()
+
+    def call():
+        worker = threading.Thread(target=elsewhere)
+        worker.start()
+        worker.join()
+    with app.app_context():
+        engines = {db.engine}
+    session, other, _ = _tally(engines, call)
+    assert (session, other) == ([], [])
