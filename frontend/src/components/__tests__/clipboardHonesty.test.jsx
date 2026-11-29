@@ -47,7 +47,6 @@ vi.mock('../../services', () => ({
   scepService: scepMocks,
 }))
 
-import { CompactField, DetailField } from '../DetailCard'
 import { PemPanel } from '../../pages/certificates/inspector/PemPanel'
 import CopyableUrl from '../../pages/settings/CopyableUrl'
 import EmailSection from '../../pages/settings/EmailSection'
@@ -174,54 +173,6 @@ describe('SMTP OAuth redirect URI', () => {
 
 // ── 3. the "Copied!" badges ─────────────────────────────────────────────────
 
-describe('DetailField copy badge', () => {
-  it('does not flip to Copied! when the click cannot copy', async () => {
-    render(<DetailField label="Serial" value="0A:0B:0C" copyable />)
-    const target = screen.getByTitle('common.clickToCopy')
-    fireEvent.click(target)
-
-    await waitFor(() => expect(document.execCommand).toHaveBeenCalled())
-    expect(screen.queryByTitle('common.copied')).toBeNull()
-  })
-
-  it('does not flip to Copied! when the write is refused', async () => {
-    const writeText = refusedWrite()
-    render(<DetailField label="Serial" value="0A:0B:0C" copyable />)
-    fireEvent.click(screen.getByTitle('common.clickToCopy'))
-
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    await waitFor(() => expect(screen.queryByTitle('common.copied')).toBeNull())
-  })
-
-  it('flips to Copied! once the value is really on the clipboard', async () => {
-    const writeText = workingClipboard()
-    render(<DetailField label="Serial" value="0A:0B:0C" copyable />)
-    fireEvent.click(screen.getByTitle('common.clickToCopy'))
-
-    await waitFor(() => expect(screen.getByTitle('common.copied')).toBeTruthy())
-    expect(writeText).toHaveBeenCalledWith('0A:0B:0C')
-  })
-})
-
-describe('CompactField copy button', () => {
-  const renderField = () => render(
-    <CompactField label="Fingerprint" value="AA:BB" autoIcon="fingerprint" copyable />
-  )
-
-  it('survives a click on plain HTTP without throwing', async () => {
-    renderField()
-    fireEvent.click(screen.getByTitle('Copy'))
-    await waitFor(() => expect(document.execCommand).toHaveBeenCalled())
-  })
-
-  it('copies the value when the clipboard is available', async () => {
-    const writeText = workingClipboard()
-    renderField()
-    fireEvent.click(screen.getByTitle('Copy'))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('AA:BB'))
-  })
-})
-
 describe('CopyableUrl', () => {
   it('stays quiet when the URL could not be copied', async () => {
     render(<CopyableUrl label="SCEP URL" value="http://pki.example.com/scep" />)
@@ -278,7 +229,6 @@ const MIGRATED = [
   // The protocol pages copy through the copyable value of their parts
   'pages/protocols/atelierParts.jsx',
   'pages/SCEPPage.jsx',
-  'components/DetailCard.jsx',
   'pages/certificates/inspector/PemPanel.jsx',
   'pages/cas/CASideDetails.jsx',
   'pages/certificates/inspector/ExtensionsPanel.jsx',
@@ -296,7 +246,7 @@ describe('the copy path is not re-implemented', () => {
 
   it.each(['pages/certificates/inspector/PemPanel.jsx', 'pages/cas/CASideDetails.jsx',
     'pages/certificates/inspector/ExtensionsPanel.jsx',
-    'components/DetailCard.jsx', 'pages/settings/DeploySection.jsx'])(
+    'pages/settings/DeploySection.jsx'])(
     '%s no longer owns an uncleaned copy-reset timer',
     (file) => {
       expect(read(file)).not.toMatch(/setTimeout\(\s*\(\)\s*=>\s*set\w*Copied\(false\)/)

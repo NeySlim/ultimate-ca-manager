@@ -33,15 +33,6 @@ vi.mock('../../contexts', () => ({
 vi.mock('../../hooks', () => ({ useClipboard: () => ({ copy: vi.fn() }) }))
 vi.mock('../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: (p) => perms.granted.includes(p) }) }))
 
-// Radix Select renders its items in a portal; a native <select> exposes the same options
-vi.mock('../../components/Select', () => ({
-  SelectComponent: ({ label, options = [], value, onChange }) => (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
-}))
-
 const convert = vi.hoisted(() => vi.fn())
 vi.mock('../../services', () => ({
   toolsService: { convert: (...a) => convert(...a) },

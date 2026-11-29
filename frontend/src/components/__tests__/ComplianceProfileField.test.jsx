@@ -34,15 +34,6 @@ vi.mock('../../services', () => ({
   systemService: { getCompliancePreflight: mocks.preflight, getComplianceProfiles: mocks.profiles },
 }))
 
-vi.mock('../Select', () => ({
-  SelectComponent: ({ label, options = [], value, onChange }) => (
-    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange?.(e.target.value)}>
-      <option value="" />
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  ),
-}))
-
 import { ComplianceProfileField } from '../cas/ComplianceProfileField'
 
 const PROFILES = [
