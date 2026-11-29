@@ -1,5 +1,7 @@
 """The overview routes run a fixed number of SQL statements whatever the table
 sizes: with 5,000 certificates each GET stays within a small statement budget."""
+import threading
+import time
 import uuid
 from datetime import timedelta
 
@@ -19,11 +21,14 @@ MARK = 'dashboard-volume'
 
 
 def _count(app, call):
-    """Statements the engine runs during call()."""
-    statements = []
+    """Statements the engine runs on this thread during call(); another thread's are not its cost."""
+    statements, mine = [], threading.get_ident()
     with app.app_context():
         engine = db.engine
-    listener = lambda *args: statements.append(args[2])  # noqa: E731
+
+    def listener(*args):
+        if threading.get_ident() == mine:
+            statements.append(args[2])
     event.listen(engine, 'before_cursor_execute', listener)
     try:
         result = call()
@@ -38,22 +43,35 @@ def _get(client, url):
     return r
 
 
+@pytest.fixture(scope='module', autouse=True)
+def allowlist_kept():
+    """The admin allowlist, the only cache on these routes read again after a delay (5 s), is
+    kept for the module: a warm-up slower than that must not count its reload."""
+    from utils import admin_allowlist
+    saved = admin_allowlist._CACHE_TTL_SECONDS
+    admin_allowlist._CACHE_TTL_SECONDS = 3600.0
+    yield
+    admin_allowlist._CACHE_TTL_SECONDS = saved
+
+
 def _warm(client, url):
-    """A request that leaves every per-request cache fresh for the one measured next:
-    the admin allowlist re-reads its row every 5 s, which would add a statement."""
+    """A request that leaves every cache read on the path fresh for the one measured next."""
     from utils import admin_allowlist
     admin_allowlist.invalidate_cache()
     _get(client, url)
 
 
+def _measure(app, client, url, pause=lambda: None):
+    """Statements of one GET after a warm-up request."""
+    _warm(client, url)
+    pause()
+    return _count(app, lambda: _get(client, url))[0]
+
+
 @pytest.fixture(scope='module')
 def empty_counts(app, auth_client):
     """Statements per route before the volume is loaded (after a warm-up request)."""
-    counts = {}
-    for url in ROUTES:
-        _warm(auth_client, url)
-        counts[url] = len(_count(app, lambda u=url: _get(auth_client, u))[0])
-    return counts
+    return {url: _measure(app, auth_client, url) for url in ROUTES}
 
 
 @pytest.fixture(scope='module')
@@ -89,6 +107,33 @@ def test_each_aggregate_stays_within_the_budget(app, many_certificates, name, ar
 @pytest.mark.parametrize('url', ROUTES)
 def test_a_request_runs_as_many_statements_on_5000_rows_as_on_none(app, auth_client, empty_counts,
                                                                    many_certificates, url):
-    _warm(auth_client, url)
-    statements, _ = _count(app, lambda: _get(auth_client, url))
-    assert len(statements) == empty_counts[url], '\n'.join(statements)
+    statements = _measure(app, auth_client, url)
+    assert len(statements) == len(empty_counts[url]), '\n\n'.join(
+        ('\n'.join(statements), '--- before the volume:', '\n'.join(empty_counts[url])))
+
+
+@pytest.mark.parametrize('url', ROUTES)
+def test_a_warm_up_slower_than_the_allowlist_cache_counts_the_same(app, auth_client, monkeypatch, url):
+    steady = _measure(app, auth_client, url)
+    real = time.monotonic
+    # More than the allowlist's 5 s between the warm-up and the counted request (a loaded runner)
+    slow = _measure(app, auth_client, url,
+                    pause=lambda: monkeypatch.setattr(time, 'monotonic', lambda: real() + 60))
+    assert len(slow) == len(steady), '\n'.join(slow)
+
+
+def test_a_statement_of_another_thread_is_not_counted(app, auth_client):
+    from sqlalchemy import text
+
+    def elsewhere():
+        with app.app_context():
+            db.session.execute(text('SELECT 1'))
+            db.session.remove()
+
+    def call():
+        _get(auth_client, ROUTES[0])
+        worker = threading.Thread(target=elsewhere)
+        worker.start()
+        worker.join()
+    _warm(auth_client, ROUTES[0])
+    assert len(_count(app, call)[0]) == len(_measure(app, auth_client, ROUTES[0]))
