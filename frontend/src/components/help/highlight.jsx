@@ -26,5 +26,7 @@ export function highlightTree(node, terms, key) {
   if (typeof node === 'string') return markText(node, terms, key)
   if (Array.isArray(node)) return node.map((child, i) => highlightTree(child, terms, isValidElement(child) ? child.key : `t${i}`))
   if (!isValidElement(node) || node.props.children == null) return node
-  return cloneElement(node, undefined, highlightTree(node.props.children, terms, 't0'))
+  const children = highlightTree(node.props.children, terms, 't0')
+  // Passed one by one, as JSX passes them: an array argument would ask each unkeyed child for a key
+  return Array.isArray(children) ? cloneElement(node, undefined, ...children) : cloneElement(node, undefined, children)
 }

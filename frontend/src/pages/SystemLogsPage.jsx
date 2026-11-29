@@ -51,6 +51,7 @@ const levelPill = (level) => (level ? <Pill label={level} tone={LEVEL_TONE[level
 
 // The file's lines sort by their time only, the newest first by default, kept in the address
 const NEWEST_FIRST = { key: 'time', asc: false }
+const NO_IDS = new Set()
 const TIME_KEYS = ['time']
 
 export default function SystemLogsPage() {
@@ -69,8 +70,11 @@ export default function SystemLogsPage() {
   const [loading, setLoading] = useState(true)
   const [showFilters, setShowFilters] = useState(false)
   const [exclude, setExclude] = useState('')
-  const [selectedIds, setSelectedIds] = useState(() => new Set())
-  useEffect(() => { setSelectedIds((prev) => (prev.size ? new Set() : prev)) }, [result])   // ids are row indexes
+  // Ticks (row indexes) belong to the answer they were made on: a new one starts with none, even when
+  // a click lands before the effects of its render have run
+  const [ticked, setTicked] = useState(() => ({ of: null, ids: NO_IDS }))
+  const selectedIds = ticked.of === result ? ticked.ids : NO_IDS
+  const setSelectedIds = (next) => setTicked((cur) => ({ of: result, ids: typeof next === 'function' ? next(cur.of === result ? cur.ids : NO_IDS) : next }))
   const query = useSettled(search)
   const omit = useSettled(exclude)
 

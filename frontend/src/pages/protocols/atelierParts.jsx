@@ -203,7 +203,7 @@ export function ViewSwitch({ id, label, value, onChange, options = [], groups = 
               return (
                 <button key={o.value} type="button" role="tab" id={tabId(o.value)} data-view={o.value} className={o.value === value ? 'view-btn active' : 'view-btn'}
                   aria-selected={o.value === value} aria-controls={panelId} tabIndex={o.value === value && !out ? 0 : -1}
-                  aria-hidden={out || undefined} inert={out ? '' : undefined} data-overflow={out ? '' : undefined}
+                  aria-hidden={out || undefined} inert={out || undefined} data-overflow={out ? '' : undefined}
                   aria-describedby={describedBy(g, gi)} onClick={() => onChange(o.value)} onKeyDown={onKey}>
                   {o.label}
                   {counter(o)}
