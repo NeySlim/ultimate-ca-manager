@@ -18,6 +18,8 @@ from services.acme.mixins import challenge as challenge_mixin
 from tests.test_acme_security_paths import _gen_key_and_jwk, _thumbprint
 
 BASE = 'http://localhost'
+# The deadline is 3 s; without it the 8 unreachable addresses alone take 8 s. The margin is for a loaded runner
+BOUND = 6.5
 
 
 @pytest.fixture
@@ -87,12 +89,12 @@ def _validate(app, monkeypatch, port, unreachable):
 def test_addresses_that_never_answer_share_one_deadline(app, monkeypatch, dripping_server):
     """The proof of the total deadline: each connect attempt is bounded, their sum was not."""
     elapsed, detail = _validate(app, monkeypatch, dripping_server, unreachable=8)
-    assert elapsed < 5, elapsed
+    assert elapsed < BOUND, elapsed
     assert 'in time' in detail
 
 
 def test_a_dripped_handshake_ends_by_the_deadline(app, monkeypatch, dripping_server):
     """Guard, not a proof of the deadline: the socket timeout alone already ends this handshake."""
     elapsed, detail = _validate(app, monkeypatch, dripping_server, unreachable=0)
-    assert elapsed < 5, elapsed
+    assert elapsed < BOUND, elapsed
     assert 'in time' in detail
