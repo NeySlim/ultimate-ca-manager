@@ -835,7 +835,7 @@ def get_dependencies_status():
         'provider': 'pkcs11',
         'label': 'PKCS#11 (SoftHSM, Thales, nCipher, AWS CloudHSM)',
         'installed': pkcs11_installed,
-        'packages': ['python-pkcs11>=0.7.0'],
+        'packages': ['python-pkcs11>=0.9.5'],
         'install_command': 'pip install python-pkcs11',
         'system_packages': {
             'debian': 'apt install softhsm2',
@@ -855,7 +855,7 @@ def get_dependencies_status():
         'provider': 'azure-keyvault',
         'label': 'Azure Key Vault',
         'installed': azure_installed,
-        'packages': ['azure-keyvault-keys>=4.9.0', 'azure-identity>=1.15.0'],
+        'packages': ['azure-keyvault-keys>=4.12.0', 'azure-identity>=1.27'],
         'install_command': 'pip install azure-keyvault-keys azure-identity'
     })
     
@@ -870,7 +870,7 @@ def get_dependencies_status():
         'provider': 'google-kms',
         'label': 'Google Cloud KMS',
         'installed': gcp_installed,
-        'packages': ['google-cloud-kms>=2.21.0'],
+        'packages': ['google-cloud-kms>=3.11.0'],
         'install_command': 'pip install google-cloud-kms'
     })
     

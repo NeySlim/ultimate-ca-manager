@@ -1179,15 +1179,6 @@ button, a, input, select, textarea {
 .elevation-glow-success { box-shadow: var(--shadow-md), var(--shadow-glow-success); }
 .elevation-glow-danger { box-shadow: var(--shadow-md), var(--shadow-glow-danger); }
 
-/* === GLASSMORPHISM PANEL === */
-.glass-panel {
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-
 /* === SOFT CARDS (subtle) === */
 .card-soft {
   background: var(--bg-secondary);
@@ -1618,12 +1609,6 @@ button, a, input, select, textarea {
     var(--shadow-inner-highlight);
 }
 
-.modal-backdrop {
-  background: color-mix(in srgb, var(--ink) 60%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
 /* === ACCESSIBILITY === */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1636,13 +1621,6 @@ button, a, input, select, textarea {
 }
 
 @media (prefers-contrast: high) {
-  .glass-panel {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: var(--bg-secondary);
-    border-width: 2px;
-  }
-  
   .card-soft,
   .card-interactive {
     border-width: 2px;

@@ -292,7 +292,7 @@ jobs:
           CSRF_DISABLED: 'true'
           UCM_DEV_MODE: 'true'
         run: |
-          pip install pytest-randomly==5.0.0
+          pip install pytest-randomly==5.1.0
           sha=$(git rev-parse HEAD)
           cd backend
           seed=$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
@@ -305,7 +305,7 @@ jobs:
           {
             echo "### Random order: seed $seed, commit $sha, pytest exit $status"
             echo
-            echo "Replay: \`git checkout $sha && pip install pytest-randomly==5.0.0 && cd backend && pytest -p randomly --randomly-seed=$seed -m 'not ha and not slow'\`"
+            echo "Replay: \`git checkout $sha && pip install pytest-randomly==5.1.0 && cd backend && pytest -p randomly --randomly-seed=$seed -m 'not ha and not slow'\`"
             echo
             echo "Files with failures or errors:"
             echo

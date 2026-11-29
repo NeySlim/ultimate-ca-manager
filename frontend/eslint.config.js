@@ -51,9 +51,11 @@ export default [
       // and the patterns they report are sound without it. Each one is off for its own reason:
       // loading data from an effect sets state there by design (a fetch, a reset on a prop change)
       'react-hooks/set-state-in-effect': 'off',
-      // the latest-value ref written during render is how callbacks read current props without re-subscribing
+      // the latest-value ref written during render is how callbacks read current props without re-subscribing,
+      // and refs that are read during render
       'react-hooks/refs': 'off',
-      // a function declared below the effect that calls it, a ref assigned in a ref callback: both run after render
+      // a function declared below the effect that calls it, a ref assigned in a ref callback (both run after
+      // render), and objects written during render
       'react-hooks/immutability': 'off',
       // Date.now() in render draws a relative time that is meant to move at each render
       'react-hooks/purity': 'off',

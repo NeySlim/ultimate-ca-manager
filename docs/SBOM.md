@@ -28,7 +28,7 @@ Each component carries a role in the property `ucm:role`:
 
 - `content`: shipped in the deliverable. For the images: the operating system packages (read by Trivy from the package database), the Python distributions with the version and licence their installed metadata declare, libraries bundled inside wheels (by file and hash, version unknown), the OpenSSL FIPS Provider of the FIPS image (version and source archive from the Dockerfile, hash of the binary actually copied), the Python version the base image declares. For every deliverable: UCM itself, the legal texts, the npm packages whose code the bundler put into the web interface (with the bundle files that carry them) and the fonts, with their licence.
 - `build-input`: npm production dependencies used by the build whose code is not in the bundle.
-- `install-requirement`: what a package needs on the host. Python requirements keep their constraint as written (`SQLAlchemy>=2.0.45,<2.2`, never a version), with `--no-deps` for pyjks and the substitutions of a `UCM_FIPS_BUILD=1` install; system dependencies keep their `Depends`/`Requires` line.
+- `install-requirement`: what a package needs on the host. Python requirements keep their constraint as written (`SQLAlchemy>=2.1.9,<2.2`, never a version), with `--no-deps` for pyjks and the substitutions of a `UCM_FIPS_BUILD=1` install; system dependencies keep their `Depends`/`Requires` line.
 
 A licence the evidence does not give is left out and the component carries `ucm:license` = `unknown`: no component receives UCM's licence by default.
 

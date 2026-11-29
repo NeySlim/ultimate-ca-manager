@@ -317,6 +317,24 @@ class TestDependencies:
             assert 'installed' in dep
             assert isinstance(dep['installed'], bool)
 
+    def test_displayed_floors_are_those_of_requirements(self, auth_client):
+        # Each package the page names carries the floor requirements.txt installs
+        import re
+        req_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                'requirements.txt')
+        floors = {}
+        for line in open(req_path):
+            m = re.match(r'^([A-Za-z0-9_.-]+)\s*(>=[^\s#,;]+)', line)
+            if m:
+                floors[m.group(1).lower()] = m.group(2)
+        data = assert_success(auth_client.get(f'{HSM_BASE}/dependencies'))
+        shown = [spec for dep in data['dependencies'] for spec in dep.get('packages', []) if '>=' in spec]
+        assert {spec.split('>=')[0] for spec in shown} == {
+            'python-pkcs11', 'azure-keyvault-keys', 'azure-identity', 'google-cloud-kms'}
+        for spec in shown:
+            name, floor = re.match(r'^([A-Za-z0-9_.-]+)(>=.+)$', spec).groups()
+            assert floors.get(name.lower()) == floor, spec
+
     def test_install_dependencies_missing_provider(self, auth_client, monkeypatch):
         # Runtime pip install is disabled by default; opt in for the
         # validation-path tests below.

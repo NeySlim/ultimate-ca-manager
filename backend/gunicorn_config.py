@@ -279,7 +279,7 @@ proc_name = 'ucm'
 preload_app = True
 
 # Server mechanics
-# Gunicorn opens a control socket by default (25: the working directory; 26 and later:
+# Gunicorn opens a control socket by default (25.1: the working directory; 25.2 and later:
 # $XDG_RUNTIME_DIR or ~/.gunicorn), unwritable under ProtectSystem=strict (#349). UCM never
 # uses it. The key is control_socket_disable: gunicorn ignores an unknown key in silence.
 control_socket_disable = True
