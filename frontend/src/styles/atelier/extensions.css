@@ -197,7 +197,7 @@
 .atl .release-notes-body p{margin:4px 0}
 .atl .release-notes-body ul,.atl .release-notes-body ol{margin:4px 0;padding-left:18px}
 .atl .release-notes-body code{font-family:Fira,monospace;font-size:12px}
-.atl :is(.release-notes-body,.update-popup-notes) pre{overflow-x:auto}
+.atl .release-notes-body pre,.atl .update-popup-notes pre{overflow-x:auto}
 .atl .release-notes-body a{color:var(--accent)}
 .atl .segmented .swatch{margin-right:6px;vertical-align:-1px}
 /*
