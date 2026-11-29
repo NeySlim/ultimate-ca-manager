@@ -50,7 +50,7 @@ psutil==7.2.2
 bcrypt==5.0.0
 
 # Production Server
-gunicorn==25.1.0
+gunicorn==27.0.1
 
 # Email validation
 email-validator==2.4.0
@@ -80,7 +80,7 @@ redis>=8.2.0
 # WebSocket Support
 flask-socketio==5.7.2
 python-socketio==5.18.1
-gevent==25.9.1
+gevent==26.9.0
 gevent-websocket==0.10.1
 fpdf2>=2.9
 matplotlib>=3.11
