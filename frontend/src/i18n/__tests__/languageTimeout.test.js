@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import i18n, { loaders, loadLanguage, LANGUAGE_LOAD_TIMEOUT_MS } from '../index'
 
 // A language file that never answers (dropped connection). A spy on the loader, not vi.mock:
-// vitest serves the real module to a second import made while a mock factory is still pending.
+// vitest serves the real module to a second import from the same module made while a mock factory is still pending.
 const neverAnswers = (code) => vi.spyOn(loaders, code).mockImplementation(() => new Promise(() => {}))
 
 describe('a language file that never answers', () => {
