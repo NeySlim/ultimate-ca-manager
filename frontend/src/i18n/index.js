@@ -25,7 +25,7 @@ i18n.on('languageChanged', (lng) => {
 })
 
 // English is the bundled fallback; every other language is fetched when first asked for
-const loaders = {
+export const loaders = {
   fr: () => import('./locales/fr.json'),
   de: () => import('./locales/de.json'),
   es: () => import('./locales/es.json'),
