@@ -137,7 +137,7 @@ export function dropRead(token) {
 
 /** A copy of the last answer of `endpoint` for this account, or undefined. */
 export function peekRead(endpoint) {
-  if (!live || !account || writesInFlight > 0) return undefined
+  if (!live || !account) return undefined
   const key = keyOf(endpoint)
   const hit = reads.get(key)
   if (!hit) return undefined
