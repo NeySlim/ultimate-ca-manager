@@ -2094,7 +2094,8 @@ def test_every_suite_lab_goes_with_its_class(tmp_path, suite, name):
     import types
     session = types.SimpleNamespace(testsfailed=0)
     factory = types.SimpleNamespace(mktemp=lambda kind: tmp_path / kind)
-    labs = vars(suite)[name].__wrapped__(
+    fixture = vars(suite)[name].__wrapped__
+    labs = getattr(fixture, '__func__', fixture)(
         types.SimpleNamespace(layout='plain', env='full'),
         types.SimpleNamespace(session=session), factory)
     lab = next(labs)
