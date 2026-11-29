@@ -1,5 +1,6 @@
 """The settings and report-schedule readers load their keys in one query, not one per key."""
 import json
+import threading
 from contextlib import contextmanager
 
 import pytest
@@ -9,10 +10,12 @@ from models import db
 
 
 def _count(app, fn):
-    statements = []
+    """Statements fn() runs on this thread: a thread left by another test is not its cost."""
+    statements, mine = [], threading.get_ident()
 
     def spy(conn, cursor, statement, *a):
-        statements.append(statement)
+        if threading.get_ident() == mine:
+            statements.append(statement)
 
     engine = db.engine
     event.listen(engine, 'before_cursor_execute', spy)
@@ -115,3 +118,22 @@ def test_report_schedule_reads_in_one_query(app):
     response = response[0] if isinstance(response, tuple) else response
     body = json.loads(response.get_data())
     assert 'pdf_executive' in body['data'] and 'expiring_certificates' in body['data']
+
+
+def test_a_statement_of_another_thread_is_not_counted(app):
+    from sqlalchemy import text
+
+    def other_thread():
+        with app.app_context():
+            db.session.execute(text('SELECT 1'))
+            db.session.remove()
+
+    def call():
+        worker = threading.Thread(target=other_thread)
+        worker.start()
+        worker.join()
+
+    with app.app_context():
+        _, statements = _count(app, call)
+    assert statements == []
+
