@@ -1,9 +1,9 @@
 # Development and test tools, kept out of the packages and the image
 -r requirements.txt
-pytest==9.0.3
-pytest-cov==7.0.0
+pytest==9.2.0
+pytest-cov==7.1.0
 pytest-mock
 pytest-xdist==3.8.0
 black==26.10.1
-flake8==7.3.0
-ruff==0.17.5
+flake8==7.5.0
+ruff==0.17.6

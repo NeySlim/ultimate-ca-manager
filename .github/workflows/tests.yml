@@ -56,7 +56,7 @@ jobs:
           cache: 'pip'
       
       - name: Install ruff
-        run: pip install ruff==0.17.5
+        run: pip install ruff==0.17.6
 
       # Blocking: undefined names, bad star imports, syntax errors. The four
       # ignored codes are style debt tracked in backend/pyproject.toml.
