@@ -155,8 +155,8 @@ export function SettingsTest({ id, label, icon = 'send', onTest, busy = false, r
 export function SettingsSection({ section: s, values, errors, onChange }) {
   return (
     <SettingsFrame id={s.id} label={s.label} desc={s.desc} error={s.error}>
-      {s.groups.map((g) => (
-        <SettingsGroup key={g.legend} legend={g.legend}>
+      {s.groups.map((g, gi) => (
+        <SettingsGroup key={g.legend ?? gi} legend={g.legend}>
           {g.fields.map((f) => (
             <SettingsField key={f.key} field={f} value={values[f.key]} error={errors[f.key]} onChange={onChange} />
           ))}
