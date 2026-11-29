@@ -8,7 +8,7 @@ import bundleModules from './scripts/bundle-modules.js'
 const appVersion = fs.readFileSync(path.resolve(__dirname, '../VERSION'), 'utf-8').trim()
 
 // The SSR build (scripts/prerender-guide.js) draws the guide at build time: it ships nothing,
-// so it neither records bundle-modules.json nor splits chunks
+// so it does not record bundle-modules.json
 export default defineConfig(({ isSsrBuild }) => ({
   // bundle-modules.json: the modules fused into dist/, read by scripts/ci/sbom.py
   plugins: isSsrBuild ? [react()] : [react(), bundleModules({ root: __dirname, file: path.resolve(__dirname, 'bundle-modules.json') })],
@@ -35,21 +35,9 @@ export default defineConfig(({ isSsrBuild }) => ({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    rollupOptions: isSsrBuild ? {} : {
-      output: {
-        manualChunks: {
-          // Core React libraries
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          // UI component library
-          radix: [
-            '@radix-ui/react-dialog', 
-            '@radix-ui/react-dropdown-menu', 
-            '@radix-ui/react-tabs',
-            '@radix-ui/react-tooltip',
-            '@radix-ui/react-select',
-          ],
-        },
-      },
-    },
+    // No manual chunk groups: under Rolldown they move the entry's shared modules into extra chunks
+    // and split its stylesheet in an order that changes the cascade.
+    // The browsers Vite 7 built for: Vite 8 raised its default, which would drop Safari 16.0 to 16.3
+    target: ['chrome107', 'edge107', 'firefox104', 'safari16'],
   },
 }))

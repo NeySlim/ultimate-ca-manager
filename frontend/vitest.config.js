@@ -23,11 +23,6 @@ export default defineConfig({
       },
     },
     pool: 'forks',
-    maxForks: 2,
-    minForks: 1,
-    forks: {
-      execArgv: ['--max-old-space-size=4096'],
-    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
