@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { Facts } from '../atelier/Detail'
+import { Breakable } from '../atelier/Breakable'
 import { useAuth } from '../../contexts/AuthContext'
 import { languages } from '../../i18n'
 import { chooseLanguage } from '../../lib/chooseLanguage'
@@ -148,7 +149,8 @@ export function UserMenu({ can, onOpenHelp }) {
           </p>
           {(email || method || factors || minutes || endsAt) ? (
             <Facts className="user-facts" items={[
-              email && [t('common.email'), email],
+              // An address wraps after its @ and dots, never inside a word
+              email && [t('common.email'), <Breakable text={email} />],
               method && [t('shell.userCard.signIn'), method],
               // Second factors off: a neutral state, no policy here says it should be on
               factors && { label: t('shell.userCard.mfa'), ...(mfaOn ? { value: factors } : { state: ['muted', factors] }) },
