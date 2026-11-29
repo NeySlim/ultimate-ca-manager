@@ -126,7 +126,7 @@ Protection against brute force and DoS attacks.
 | `/ocsp`, `/cdp/` | 500 | 100 |
 | Default | 600 | 100 |
 
-The four base rates can be changed with `RATE_LIMIT_{AUTH,HEAVY,STANDARD,PROTOCOL}_{RPM,BURST}`. Two limiters apply, as described under [Rate limits](HA.md#rate-limits) in the HA guide: a flask-limiter default of 200 requests per minute and 2000 per hour per client address on routes without their own limit, and the UCM limiter whose tiers the table lists. Counts are kept per node. Unless `RATE_LIMIT_TRUST_LAN` is set to false, neither limiter counts requests from RFC 1918, loopback and link-local addresses.
+The four base rates can be changed with `RATE_LIMIT_{AUTH,HEAVY,STANDARD,PROTOCOL}_{RPM,BURST}`. Two limiters apply, as described under [Rate limits](HA.md#rate-limits) in the HA guide: a flask-limiter default of 200 requests per minute and 2000 per hour per client address on routes without their own limit, and the UCM limiter whose tiers the table lists. Counts are kept per node. Unless `RATE_LIMIT_TRUST_LAN` is set to false, neither limiter counts requests from RFC 1918, loopback and link-local addresses. Neither limiter counts the interface's own files (build assets, favicon, fonts, Swagger UI files); index.html, the guide pages, the API and the protocols are counted.
 
 #### Response Headers
 ```

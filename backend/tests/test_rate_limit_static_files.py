@@ -129,7 +129,20 @@ def test_the_api_stays_route_limited(client):
     assert codes[:150] == [200] * 150 and 429 in codes
 
 
-@pytest.mark.parametrize('path', ['/', '/index.html', '/acme', '/certificates', '/guide/cas',
-                                  '/acme/directory.json', '/assets/missing-AbC.js'])
+NOT_FILES = ['/', '/index.html', '/acme', '/certificates', '/guide/cas.html', '/acme/directory.json',
+             '/assets/missing-AbC.js']
+
+
+@pytest.mark.parametrize('path', NOT_FILES)
 def test_what_is_no_interface_file_stays_limited(client, path):
     assert 429 in _codes(client, [path] * FILES), path
+
+
+@pytest.mark.parametrize('path', NOT_FILES + ['/cgi-bin/pkiclient.exe', '/cdp/missing.crl'])
+def test_what_is_no_interface_file_stays_route_limited(client, path):
+    from security.rate_limiter import RateLimitConfig
+    RateLimitConfig.add_whitelist(client.addr)  # only Flask-Limiter can refuse
+    try:
+        assert 429 in _codes(client, [path] * ROUTE_FILES), path
+    finally:
+        RateLimitConfig.remove_whitelist(client.addr)
