@@ -57,8 +57,11 @@ describe('issuances by source', () => {
   it('hatches WSTEP and import over the colour they share with EST and manual', async () => {
     await show()
     const fill = (k) => col('2026-11-22').querySelector(`rect[data-series="${k}"]`).style.fill
-    expect(fill('wstep')).toMatch(/^url\(#/)
-    expect(fill('import')).toMatch(/^url\(#/)
+    // jsdom 31 serialises url() quoted: the fill must name a pattern of the card either way
+    const pattern = (k) => document.getElementById(fill(k).match(/^url\("?#([^")]+)"?\)$/)?.[1])
+    expect(pattern('wstep')?.tagName).toBe('pattern')
+    expect(pattern('import')?.tagName).toBe('pattern')
+    expect(pattern('wstep')).not.toBe(pattern('import'))
     expect(fill('est')).toBe('var(--s3)')
   })
 
