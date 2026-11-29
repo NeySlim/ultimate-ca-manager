@@ -5,7 +5,7 @@
  * and every chapter at once for printing.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within, act, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 const h = vi.hoisted(() => ({ lang: 'en', perms: [], load: vi.fn() }))
@@ -56,7 +56,8 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
   window.scrollTo = vi.fn()
 })
-afterEach(() => { delete Element.prototype.scrollIntoView; delete window.scrollTo })
+// Unmounted before its stubs go: React 19 may run the page's last effect after the test's own end
+afterEach(() => { cleanup(); delete Element.prototype.scrollIntoView; delete window.scrollTo })
 
 describe('GuidePage: a chapter and its anchor', () => {
   it('opens a chapter with its title as the page\'s h1 and its sections as h2 and h3', async () => {

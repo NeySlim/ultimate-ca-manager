@@ -160,7 +160,8 @@ describe('SetupWizard: the first-run course', () => {
     const { user, unmount } = setup()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'shell.setup.doneTitle' })).toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'shell.setup.issueFirst' })).toHaveAttribute('href', '/certificates?action=create')
-    expect(m.persistPreference).toHaveBeenCalledWith(SETUP_PREF, 'done')
+    // Written by an effect, which React 19 may run a task after the heading's render
+    await waitFor(() => expect(m.persistPreference).toHaveBeenCalledWith(SETUP_PREF, 'done'))
     await user.click(screen.getByRole('button', { name: 'shell.setup.hide' }))
     expect(card()).toBeNull()
     unmount()

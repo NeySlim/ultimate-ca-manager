@@ -14,11 +14,11 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 
+// One object, as the provider's memoized value: new functions on each render reload the list without
+// end, and under React 19 that endless work keeps the router's navigation transition from committing
+const notify = vi.hoisted(() => ({}))
 vi.mock('../../contexts', () => ({
-  useNotification: () => ({
-    showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(),
-    showConfirm: vi.fn().mockResolvedValue(false),
-  }),
+  useNotification: () => notify,
   useMobile: () => ({ isMobile: false, isTablet: false, sidebarOpen: true, setSidebarOpen: vi.fn() }),
 }))
 
@@ -53,6 +53,10 @@ const renderPage = () => render(<MemoryRouter><SSHCAsPage /></MemoryRouter>)
 
 describe('SSHCAsPage — opening the CA just created or imported', () => {
   beforeEach(() => {
+    Object.assign(notify, {
+      showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(),
+      showConfirm: vi.fn().mockResolvedValue(false),
+    })
     window.localStorage.clear()
     getAll.mockReset()
     create.mockReset()

@@ -96,7 +96,8 @@ describe('the zone inspector frame (dockFrame)', () => {
     await open('open-7', 'web.example.com')
     expect(dock().closest('.atl')).not.toBeNull()
     expect(dock()).toHaveAttribute('aria-label', 'inspector.regionCertificate')
-    expect(within(dock().querySelector('.open-tabs')).getByRole('button', { name: /web\.example\.com/, pressed: true })).toBeInTheDocument()
+    // The tab is named by an effect, which React 19 may run a task after the heading's render
+    expect(await within(dock().querySelector('.open-tabs')).findByRole('button', { name: /web\.example\.com/, pressed: true })).toBeInTheDocument()
   })
 
   it('opens a second certificate as a tab, switches, and closes a tab by its own button', async () => {
