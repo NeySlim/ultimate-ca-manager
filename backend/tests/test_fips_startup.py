@@ -467,7 +467,8 @@ class TestEntrypointGroupsOnTheWire:
     """A server on the entrypoint's Groups negotiates the ML-KEM hybrids, never X25519 alone."""
 
     @pytest.fixture(scope='class')
-    def server(self, tmp_path_factory):
+    @classmethod
+    def server(cls, tmp_path_factory):
         import subprocess
         import time
         tmp = tmp_path_factory.mktemp('groups')

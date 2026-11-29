@@ -1,12 +1,12 @@
 # Ultimate Certificate Manager - Backend Dependencies
-# Updated: 2026-02-21 - Compatible with Python 3.13
+# Updated: 2026-11-29 - Compatible with Python 3.12 and 3.13
 
 # Flask Core
 Flask==3.1.3
 Flask-RESTX==1.3.2
 Flask-SQLAlchemy==3.1.1
-# Validated up to 2.1; the next minor gets the same check before the bound moves
-SQLAlchemy>=2.0.45,<2.2
+# Validated on 2.1; the next minor gets the same check before the bound moves
+SQLAlchemy>=2.1.9,<2.2
 Flask-Migrate==4.1.0
 Flask-CORS==6.0.5
 Flask-Limiter==4.1.1
@@ -15,17 +15,17 @@ Flask-Session==0.8.0
 
 # Cryptography & OpenSSL
 cryptography==50.0.2
-argon2-cffi>=23.1.0
+argon2-cffi>=25.1.0
 pyOpenSSL==26.4.0
 asn1crypto==1.5.1
 
 # WebAuthn/FIDO2 Support
-webauthn==2.7.1
+webauthn==3.0.1
 cbor2==6.3.0
 
 # TOTP/2FA Support
-pyotp>=2.9.0
-qrcode>=7.4
+pyotp>=2.12.2
+qrcode>=8.2
 Pillow>=13.0.0
 
 # SCEP Support (pycryptodome dropped — SCEP now uses pyca/cryptography's ciphers)
@@ -33,7 +33,7 @@ pyasn1==0.6.5
 pyasn1-modules==0.4.2
 
 # ACME Support
-josepy>=2.2.0
+josepy>=2.3.0
 dnspython==2.9.2
 
 # Deploy hooks (#299) — SSH/SFTP push of issued certificates to remote hosts
@@ -42,7 +42,7 @@ paramiko==5.1.0
 # HTTP & Utils
 requests==2.34.2
 python-dotenv==1.2.4
-python-dateutil==2.9.0.post0
+python-dateutil==4.0.0
 marshmallow==4.4.0
 psutil==7.2.2
 
@@ -50,13 +50,13 @@ psutil==7.2.2
 bcrypt==5.0.0
 
 # Production Server
-gunicorn==25.1.0
+gunicorn==27.0.1
 
 # Email validation
 email-validator==2.4.0
 
 # API Documentation
-flasgger>=0.9.7
+flasgger>=0.9.7.1
 
 # LDAP/Active Directory Integration
 ldap3>=2.9.1
@@ -66,27 +66,27 @@ python3-saml>=1.16.0
 
 # HSM Support (PKCS#11, Azure Key Vault, Google Cloud KMS)
 python-pkcs11>=0.9.5
-azure-keyvault-keys>=4.9.0
-azure-identity>=1.25
+azure-keyvault-keys>=4.12.0
+azure-identity>=1.27
 google-cloud-kms>=3.11.0
 
 # PostgreSQL support (for HA / multi-node deployments)
 # psycopg 3 binds parameters on the server: an error quoting the statement carries no value
-psycopg[binary]>=3.3,<4
+psycopg[binary]>=3.3.9,<4
 
 # Redis session store and Socket.IO message queue, used only when a Redis URL is set
-redis>=5.0.0
+redis>=8.2.0
 
 # WebSocket Support
 flask-socketio==5.7.2
 python-socketio==5.18.1
-gevent==25.9.1
+gevent==26.9.0
 gevent-websocket==0.10.1
-fpdf2>=2.8
-matplotlib>=3.8
+fpdf2>=2.9
+matplotlib>=3.11
 
 # Microsoft AD CS Integration
-certsrv>=2.1.0
+certsrv>=2.1.1
 # Kerberos auth to MS CA (certsrv and the WinRM channel) uses python-gssapi,
 # from pyspnego[kerberos] below: the Docker images ship it, other installs add it.
 # WinRM admin channel (revoke/unrevoke/publish CRL/inventory on the CA).
@@ -108,27 +108,27 @@ requests-ntlm>=1.3.0
 # requirements below are satisfied. Its actual runtime deps are listed here
 # (javaobj-py3, pycryptodomex, pyasn1, pyasn1-modules — all pure python or
 # manylinux wheels). If you change pyjks version, update postinst + ucm.spec.
-javaobj-py3>=0.4.3
-pycryptodomex>=3.20
+javaobj-py3>=0.6.1
+pycryptodomex>=3.24
 defusedxml>=0.7.1
 
 # MS-XCEP / MS-WSTEP (Windows autoenrollment, GH #229): SOAP/XML envelope
 # parsing and construction. Mature manylinux + Windows wheels, no native
 # lib beyond libxml2 (already pulled in transitively by other deps).
-lxml>=6.1
+lxml>=6.2
 # WS-Security XML-DSig verification for WSTEP's Certificate-bound renewal
 # binding (a real Windows CES client signs the RST with its current
 # certificate's private key; UCM verifies that signature before treating
 # it as an authenticated renewal request). Was already a transitive
 # dependency via python3-saml (SAML SSO); listed directly now that WSTEP
 # relies on it explicitly rather than incidentally.
-xmlsec>=1.3.13
+xmlsec>=1.3.18
 
 # Certificate conformance linting (RFC 5280 / CA-Browser Forum).
 # Pure-python wheel; its deps (pyasn1, pyasn1-modules, cryptography) are
 # already pulled in above. Optional at runtime — the linting feature
 # degrades gracefully (reports "linter unavailable") if it is not installed.
-pkilint>=0.12
+pkilint>=0.13.4
 
 # MS-XCEP / MS-WSTEP Kerberos binding (Phase 3, GH #229/#230):
 # ADPolicyProvider_CEP_Kerberos / ADCertificateService_CES_Kerberos
