@@ -41,6 +41,7 @@ paramiko==5.1.0
 
 # HTTP & Utils
 requests==2.34.2
+idna==3.20
 python-dotenv==1.2.4
 python-dateutil==4.0.0
 marshmallow==4.4.0

@@ -450,6 +450,46 @@
         "valid": false
       },
       {
+        "value": "col·legi.cat",
+        "valid": true
+      },
+      {
+        "value": "xn--collegi-xma.cat",
+        "valid": true
+      },
+      {
+        "value": "ア・イ.jp",
+        "valid": true
+      },
+      {
+        "value": "xn--ccke4x.jp",
+        "valid": true
+      },
+      {
+        "value": "می\u200cخواهم.ir",
+        "valid": true
+      },
+      {
+        "value": "xn--mgbn2ecje63gr19l.ir",
+        "valid": true
+      },
+      {
+        "value": "ᎠᎡ.example",
+        "valid": true
+      },
+      {
+        "value": "xn--58dc.example",
+        "valid": true
+      },
+      {
+        "value": "〇一.jp",
+        "valid": true
+      },
+      {
+        "value": "xn--w6j351g.jp",
+        "valid": true
+      },
+      {
         "value": "256.1.1.1",
         "valid": false
       },

@@ -138,13 +138,14 @@ function punyThreshold(k, bias) {
 
 function punyDigit(code) {
   if (code >= 0x61 && code <= 0x7a) return code - 0x61
+  if (code >= 0x41 && code <= 0x5a) return code - 0x41
   if (code >= 0x30 && code <= 0x39) return code - 0x30 + 26
   return -1
 }
 
 // Splits on the last hyphen even when it leads, as Python's codec does, so that
 // `xn---bbk` decodes and is refused by the round trip, as on the server.
-function punyDecode(input) {
+export function punyDecode(input) {
   const cut = input.lastIndexOf('-')
   const out = cut === -1 ? [] : [...input.slice(0, cut)].map((c) => c.codePointAt(0))
   if (out.some((cp) => cp >= 0x80)) return null
@@ -174,7 +175,7 @@ function punyDecode(input) {
   return String.fromCodePoint(...out)
 }
 
-function punyEncode(str) {
+export function punyEncode(str) {
   const cps = [...str].map((c) => c.codePointAt(0))
   let out = cps.filter((cp) => cp < 0x80).map((cp) => String.fromCodePoint(cp)).join('')
   const b = out.length
@@ -209,9 +210,9 @@ function punyEncode(str) {
   return out
 }
 
-// What the server's idna.ulabel asks of an `xn--` label (RFC 5891 §5.3): it
-// decodes, re-encodes to itself, and the U-label passes an approximation of
-// IDNA2008 (NFKC-stable, no jamo, lowercase letters, marks, digits, hyphens).
+// An `xn--` label decodes and re-encodes to itself (RFC 5891 §5.3), and its
+// U-label holds nothing RFC 5892 ever forbids; contextual rules and exceptions
+// are left to the server, so the page never refuses a name the server takes.
 function isALabelOrLdh(label) {
   const lower = label.toLowerCase()
   if (!lower.startsWith('xn--')) return true
@@ -222,9 +223,11 @@ function isALabelOrLdh(label) {
   if (/^[\x00-\x7f]*$/.test(u) || u.normalize('NFKC') !== u) return false
   // RFC 5892 §2.9: conjoining Hangul jamo are DISALLOWED
   if (/[\u1100-\u11ff\ua960-\ua97f\ud7b0-\ud7ff]/u.test(u)) return false
-  if (u.startsWith('-') || u.endsWith('-') || u.slice(2, 4) === '--') return false
+  const cps = [...u]
+  if (cps[0] === '-' || cps[cps.length - 1] === '-' || cps.slice(2, 4).join('') === '--') return false
   if (/^\p{M}/u.test(u)) return false
-  return /^[\p{Ll}\p{Lo}\p{Lm}\p{Mn}\p{Mc}\p{Nd}-]+$/u.test(u)
+  // \p{Cn}: the engine may know fewer code points than the server's idna tables
+  return !/[^\p{L}\p{Mn}\p{Mc}\p{Nd}\p{Cn}\-\u00b7\u0375\u05f3\u05f4\u06fd\u06fe\u0f0b\u200c\u200d\u3007\u30fb]/u.test(u)
 }
 
 // U-label to A-label, as the server issues it (RFC 9549); null when not convertible.
