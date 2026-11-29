@@ -20,7 +20,7 @@ import os
 DEPENDENCIES = {
     'pkcs11': {
         'name': 'PKCS#11 (SoftHSM, Thales, nCipher, AWS CloudHSM)',
-        'packages': ['python-pkcs11>=0.7.0'],
+        'packages': ['python-pkcs11>=0.9.5'],
         'system_packages': {
             'debian': ['softhsm2', 'libsofthsm2-dev'],  # For testing
             'rhel': ['softhsm', 'softhsm-devel'],
@@ -29,13 +29,13 @@ DEPENDENCIES = {
     },
     'azure': {
         'name': 'Azure Key Vault',
-        'packages': ['azure-keyvault-keys>=4.9.0', 'azure-identity>=1.15.0'],
+        'packages': ['azure-keyvault-keys>=4.12.0', 'azure-identity>=1.27'],
         'system_packages': {},
         'post_install': 'Configure with Azure AD credentials or Managed Identity.'
     },
     'gcp': {
         'name': 'Google Cloud KMS',
-        'packages': ['google-cloud-kms>=2.21.0'],
+        'packages': ['google-cloud-kms>=3.11.0'],
         'system_packages': {},
         'post_install': 'Configure with service account JSON or application default credentials.'
     },

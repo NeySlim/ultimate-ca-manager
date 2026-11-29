@@ -331,7 +331,15 @@ class TestDependencies:
         shown = [spec for dep in data['dependencies'] for spec in dep.get('packages', []) if '>=' in spec]
         assert {spec.split('>=')[0] for spec in shown} == {
             'python-pkcs11', 'azure-keyvault-keys', 'azure-identity', 'google-cloud-kms'}
-        for spec in shown:
+        # The install script the page points to installs the same floors
+        import importlib.util
+        spec_ = importlib.util.spec_from_file_location('install_hsm_deps', os.path.join(
+            os.path.dirname(req_path), 'scripts', 'install_hsm_deps.py'))
+        script = importlib.util.module_from_spec(spec_)
+        spec_.loader.exec_module(script)
+        installed = [s for dep in script.DEPENDENCIES.values() for s in dep['packages']]
+        assert len(installed) == 4
+        for spec in shown + installed:
             name, floor = re.match(r'^([A-Za-z0-9_.-]+)(>=.+)$', spec).groups()
             assert floors.get(name.lower()) == floor, spec
 
