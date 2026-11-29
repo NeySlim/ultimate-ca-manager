@@ -14,6 +14,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Opened from an address outside the local network, the 3.2 interface could use up the rate limit and leave its pages loading (429). The interface's own files (scripts, styles, fonts) no longer count against either limiter; the API and the protocols keep theirs.
 - Settings > Updates: release notes with long command lines no longer widen their group past its column and under the automatic updates beside it; a long line now scrolls inside its own block.
 - The "What's new" window shown after an update: a long command line in the notes scrolls inside its block instead of scrolling the whole text sideways.
+- Tools > Converter: a download button that names a long file now wraps inside its group instead of running past it and widening the page on a narrow screen.
 
 ## [3.2] - 2026-11-29
 
