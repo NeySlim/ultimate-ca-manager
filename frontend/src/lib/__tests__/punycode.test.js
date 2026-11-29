@@ -31,6 +31,7 @@ const DAMP_VECTORS = [
   ['damp 1', [0x191C, 0x1941], '9ef4e'],
   ['damp 2', [0x191C, 0x1B10], '9ef62g'],
   ['damp 3', [0x1BD8, 0x1DCC], '9yf25f'],
+  ['damp 4', [0x1913, 0x4E00], '0ef212y'],
 ]
 
 // Mixed-case annotation (RFC 3492 Appendix A) is not used by IDNA: the encoder

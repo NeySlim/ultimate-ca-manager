@@ -490,6 +490,46 @@
         "valid": true
       },
       {
+        "value": "\u0f40\u0f0b\u0f41.example",
+        "valid": true
+      },
+      {
+        "value": "xn--nbd9he.example",
+        "valid": true
+      },
+      {
+        "value": "\u0627\u0644\u06fd.example",
+        "valid": true
+      },
+      {
+        "value": "xn--mgb2dx2a.example",
+        "valid": true
+      },
+      {
+        "value": "\u05d0\u05f3\u05d1.example",
+        "valid": true
+      },
+      {
+        "value": "xn--4dbc5h.example",
+        "valid": true
+      },
+      {
+        "value": "\u03c3\u0375\u03c3.example",
+        "valid": true
+      },
+      {
+        "value": "xn--wva9mb.example",
+        "valid": true
+      },
+      {
+        "value": "\ud840\udc00--ab.example",
+        "valid": true
+      },
+      {
+        "value": "xn----ab-kq84c.example",
+        "valid": true
+      },
+      {
         "value": "256.1.1.1",
         "valid": false
       },
