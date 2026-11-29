@@ -40,6 +40,12 @@ logger = logging.getLogger(__name__)
 # after the password ('2fa') it is the second factor and stays 'preferred'
 _KEY_ALONE = frozenset({'authentication', 'unlock'})
 
+# Offered in pubKeyCredParams and enforced at registration (W3C WebAuthn L3 7.1 step 20)
+OFFERED_PUB_KEY_ALGS = (
+    COSEAlgorithmIdentifier.ECDSA_SHA_256,
+    COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
+)
+
 
 def _user_verification(challenge_type: str) -> UserVerificationRequirement:
     if challenge_type in _KEY_ALONE:
@@ -148,10 +154,7 @@ class WebAuthnService:
                 user_verification=UserVerificationRequirement.PREFERRED,
                 resident_key=ResidentKeyRequirement.PREFERRED,  # PREFERRED allows non-discoverable credentials too
             ),
-            supported_pub_key_algs=[
-                COSEAlgorithmIdentifier.ECDSA_SHA_256,
-                COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
-            ],
+            supported_pub_key_algs=list(OFFERED_PUB_KEY_ALGS),
         )
         
         return json.loads(options_to_json(options))
@@ -189,6 +192,7 @@ class WebAuthnService:
                 expected_challenge=base64url_decode(challenge_record.challenge),
                 expected_rp_id=rp_id,
                 expected_origin=f"https://{hostname}",
+                supported_pub_key_algs=list(OFFERED_PUB_KEY_ALGS),
             )
             
             # Mark challenge as used and delete it

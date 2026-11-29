@@ -15,6 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- A security key registration whose public key uses an algorithm UCM did not offer (ES256 or RS256), such as Ed25519, is now refused, as WebAuthn requires.
 - DEB: `apt purge ucm` moved a kept `ucm.env`, `master.key` or `audit-chain.keys` that the service account had made a hard link to another file, then made it root only, which changed that other file too; such a file is now archived as a copy of its own.
 - The built-in help for the session key now says the rotation is refused in Docker (409) and where the key comes from, in the five help languages.
 - A language file that fails to load or never answers no longer holds the first render: after five seconds at most the interface shows English, keeps the chosen language and tries again at the next switch.
