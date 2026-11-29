@@ -86,7 +86,7 @@
 - **i18n** -- 10 langues (EN, FR, DE, ES, IT, PT, UK, RU, ZH, JA)
 - **État de l'interface conservé** -- Les filtres choisis persistent d'un rechargement à l'autre sur les principales pages de liste (certificats, AC, modèles, politiques, journaux d'audit, magasin de confiance, utilisateurs, SSH)
 - **Base de données** -- SQLite (par défaut) ou **backend PostgreSQL natif** avec interface de migration bidirectionnelle
-- **Interface adaptative** -- React 18 + Radix UI, adaptée au mobile
+- **Interface adaptative** -- React 19 + Radix UI, adaptée au mobile
 - **Inspecteur et fenêtres détachées** -- Chaque objet s'ouvre dans un inspecteur ancré avec un onglet par objet, ou détaché dans sa propre fenêtre qui reste d'une page à l'autre ; **Comparer** affiche deux à quatre certificats côte à côte, les lignes différentes étant marquées
 - **Temps réel** -- Mises à jour en direct par WebSocket : une modification faite par un autre opérateur actualise les listes qui l'affichent, et une reconnexion après une coupure les recharge au lieu de laisser des lignes périmées à l'écran
 - **Multiplateforme** -- Docker, Debian/Ubuntu (.deb), RHEL/Rocky/Fedora (.rpm), Kubernetes par le chart Helm (`oci://ghcr.io/neyslim/charts/ucm`) ; les paquets installent la rotation des journaux d'accès et d'erreurs
@@ -156,7 +156,7 @@ Voir le [guide d'installation](docs/installation/README.md) pour toutes les mét
 
 | Composant | Technologie |
 |-----------|-------------|
-| Frontend | React 18, Vite, Radix UI |
+| Frontend | React 19, Vite, Radix UI |
 | Backend | Python 3.11+, Flask, SQLAlchemy |
 | Base de données | SQLite ou PostgreSQL |
 | Serveur | Gunicorn + gevent WebSocket |

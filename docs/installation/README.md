@@ -18,7 +18,7 @@ This guide covers all installation methods for Ultimate Certificate Manager.
 ### Software Requirements
 - **Docker:** 20.10+ (for Docker installation)
 - **Python:** 3.11+ (for source installation)
-- **Node.js:** 22.12+ or 24+ with npm (to build the web interface from source)
+- **Node.js:** 22.22+ or 24+ with npm (to build the web interface from source)
 - **Database:** SQLite (included) or PostgreSQL 13+ (optional, set via `DATABASE_URL`)
 
 ### Optional: Kerberos/SPNEGO support

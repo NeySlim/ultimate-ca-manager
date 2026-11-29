@@ -86,7 +86,7 @@
 - **i18n** -- 10 lingue (EN, FR, DE, ES, IT, PT, UK, RU, ZH, JA)
 - **Stato dell'interfaccia persistente** -- I filtri selezionati restano dopo il ricaricamento nelle principali pagine a elenco (certificati, CA, modelli, policy, log di audit, archivio attendibilità, utenti, SSH)
 - **Database** -- SQLite (predefinito) o **backend PostgreSQL nativo** con interfaccia di migrazione bidirezionale
-- **Interfaccia responsive** -- React 18 + Radix UI, adatta ai dispositivi mobili
+- **Interfaccia responsive** -- React 19 + Radix UI, adatta ai dispositivi mobili
 - **Ispettore e finestre separate** -- Ogni oggetto si apre in un ispettore ancorato con una scheda per oggetto, oppure separato in una finestra propria che resta tra le pagine; **Confronta** mostra da due a quattro certificati affiancati, con le righe diverse evidenziate
 - **Tempo reale** -- Aggiornamenti dal vivo via WebSocket: una modifica fatta da un altro operatore aggiorna gli elenchi che la mostrano, e una riconnessione dopo un'interruzione li ricarica invece di lasciare righe obsolete a schermo
 - **Multipiattaforma** -- Docker, Debian/Ubuntu (.deb), RHEL/Rocky/Fedora (.rpm), Kubernetes tramite il chart Helm (`oci://ghcr.io/neyslim/charts/ucm`); i pacchetti installano la rotazione dei log di accesso e degli errori
@@ -156,7 +156,7 @@ Vedi la [guida all'installazione](docs/installation/README.md) per tutti i metod
 
 | Componente | Tecnologia |
 |-----------|------------|
-| Frontend | React 18, Vite, Radix UI |
+| Frontend | React 19, Vite, Radix UI |
 | Backend | Python 3.11+, Flask, SQLAlchemy |
 | Database | SQLite o PostgreSQL |
 | Server | Gunicorn + gevent WebSocket |

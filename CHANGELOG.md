@@ -32,7 +32,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
-- Building the interface from source needs Node.js 22.12 or later instead of 20.19, and the release builds use Node.js 24.
+- Building the interface from source needs Node.js 22.22 or later instead of 20.19, and the release builds use Node.js 24.
+- The interface runs on React 19 and react-router 8 instead of React 18 and react-router 7, with the same pages, addresses and Back button behavior.
 - The code of the pages in the menu is fetched ahead, at idle once the current page is shown and when a menu entry is hovered or focused (only pages the account can see, nothing on a data-saving connection, no API call), so opening a page no longer waits for its download.
 - Most dashboard cards and the first page of the certificate and CA lists open at once on what the tab last showed, then update from the server, which is always asked again; nothing is shown from memory after a change made in the tab, a sign-out or a lock, while the live connection is down, or once 5 minutes old.
 - Swagger UI's files (`/flasgger_static/`) no longer carry the session cookie nor `Vary: Cookie` either; the API documentation page keeps its session.

@@ -86,7 +86,7 @@
 - **i18n** -- 10 idiomas (EN, FR, DE, ES, IT, PT, UK, RU, ZH, JA)
 - **Estado de la interfaz persistente** -- Las selecciones de filtros se conservan entre recargas en las principales páginas de listas (certificados, CA, plantillas, políticas, registros de auditoría, almacén de confianza, usuarios, SSH)
 - **Base de datos** -- SQLite (por defecto) o **backend nativo de PostgreSQL** con interfaz de migración bidireccional
-- **Interfaz adaptable** -- React 18 + Radix UI, apta para móviles
+- **Interfaz adaptable** -- React 19 + Radix UI, apta para móviles
 - **Inspector y ventanas independientes** -- Cada objeto se abre en un inspector acoplado con una pestaña por objeto, o se separa en una ventana propia que permanece al cambiar de página; **Comparar** muestra de dos a cuatro certificados lado a lado, con las líneas distintas marcadas
 - **Tiempo real** -- Actualizaciones en vivo por WebSocket: un cambio hecho por otro operador actualiza las listas que lo muestran, y una reconexión tras una interrupción las recarga en lugar de dejar filas obsoletas en pantalla
 - **Multiplataforma** -- Docker, Debian/Ubuntu (.deb), RHEL/Rocky/Fedora (.rpm), Kubernetes mediante el chart de Helm (`oci://ghcr.io/neyslim/charts/ucm`); los paquetes instalan la rotación de registros para los registros de acceso y de errores
@@ -156,7 +156,7 @@ Consulta la [Guía de instalación](docs/installation/README.md) para todos los 
 
 | Componente | Tecnología |
 |-----------|------------|
-| Frontend | React 18, Vite, Radix UI |
+| Frontend | React 19, Vite, Radix UI |
 | Backend | Python 3.11+, Flask, SQLAlchemy |
 | Base de datos | SQLite o PostgreSQL |
 | Servidor | Gunicorn + gevent WebSocket |

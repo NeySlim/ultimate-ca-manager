@@ -86,7 +86,7 @@
 - **i18n** -- 10 种语言（EN、FR、DE、ES、IT、PT、UK、RU、ZH、JA）
 - **持久化界面状态** -- 主要列表页面（证书、CA、模板、策略、审计日志、信任库、用户、SSH）的筛选选择在重新加载后仍然保留
 - **数据库** -- SQLite（默认）或**原生 PostgreSQL 后端**，带双向迁移界面
-- **响应式界面** -- React 18 + Radix UI，对移动设备友好
+- **响应式界面** -- React 19 + Radix UI，对移动设备友好
 - **检查器与分离窗口** -- 每个对象都在停靠的检查器中打开，每个对象一个标签页，也可分离为独立窗口，跨页面保持不变；**比较**可并排显示两到四个证书，并标出不同的行
 - **实时** -- WebSocket 实时更新：其他操作员所做的更改会刷新显示它的列表，中断后重新连接会重新加载列表，而不是让过期的行留在屏幕上
 - **多平台** -- Docker、Debian/Ubuntu（.deb）、RHEL/Rocky/Fedora（.rpm）、通过 Helm chart 部署到 Kubernetes（`oci://ghcr.io/neyslim/charts/ucm`）；软件包会为访问日志和错误日志安装日志轮转
@@ -156,7 +156,7 @@ sudo systemctl enable --now ucm
 
 | 组件 | 技术 |
 |------|------|
-| 前端 | React 18、Vite、Radix UI |
+| 前端 | React 19、Vite、Radix UI |
 | 后端 | Python 3.11+、Flask、SQLAlchemy |
 | 数据库 | SQLite 或 PostgreSQL |
 | 服务器 | Gunicorn + gevent WebSocket |

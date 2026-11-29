@@ -103,7 +103,7 @@ volumes:
 
 | Component | Technology |
 |-----------|------------|
-| Frontend | React 18, Vite, Radix UI |
+| Frontend | React 19, Vite, Radix UI |
 | Backend | Python 3.13, Flask, SQLAlchemy |
 | Database | SQLite by default, or native PostgreSQL |
 | Server | Gunicorn + gevent WebSocket |
