@@ -72,6 +72,8 @@ i18n
   .init({
     resources: { en: { translation: en } },
     fallbackLng: 'en',
+    // An empty string is a translation that shows nothing (ja leaves out a part of some sentences)
+    returnEmptyString: true,
     interpolation: {
       escapeValue: false,
     },
