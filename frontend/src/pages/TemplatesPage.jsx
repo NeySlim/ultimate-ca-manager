@@ -15,6 +15,7 @@ import {
 } from '../components/atelier'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { fact } from '../components/atelier/facts'
+import { Breakable } from '../components/atelier/Breakable'
 import { templatesService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission, usePersistedState, useCRUDPage } from '../hooks'
@@ -354,7 +355,7 @@ export default function TemplatesPage() {
                 fact(t('templates.country'), open.dn_template?.C),
                 fact(t('templates.state'), open.dn_template?.ST),
                 fact(t('common.locality'), open.dn_template?.L),
-                fact(t('common.email'), open.dn_template?.emailAddress),
+                fact(t('common.email'), open.dn_template?.emailAddress && <Breakable text={open.dn_template.emailAddress} />),
               ]} />
             </Section>
             <Section title={t('templates.module.sections.rules')}>

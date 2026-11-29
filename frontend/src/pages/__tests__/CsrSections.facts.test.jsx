@@ -54,4 +54,11 @@ describe('a request\'s details', () => {
     expect(rowOf(en.common.email).querySelector('dd.v')).toBeNull()
     expect(rowOf(en.common.signature).querySelector('dd.v')).toHaveTextContent(/^SHA-256$/)
   })
+
+  it('lets a long email wrap after its separators, never inside a word', () => {
+    render(<CsrSections csr={{ ...SIGNED, email: 'pki.operations@infrastructure.example.test' }} signed section="details" />)
+    const value = rowOf(en.common.email).querySelector('dd.v')
+    expect(value).toHaveTextContent('pki.operations@infrastructure.example.test')
+    expect(value.querySelectorAll('wbr').length).toBeGreaterThan(0)
+  })
 })

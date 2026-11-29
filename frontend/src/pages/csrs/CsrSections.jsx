@@ -6,6 +6,7 @@
 import { useTranslation } from 'react-i18next'
 import { Pill, Section, Facts } from '../../components/atelier'
 import { fact } from '../../components/atelier/facts'
+import { Breakable } from '../../components/atelier/Breakable'
 import { certificateKeyLabel, serialHex } from '../../lib/certificateDetail'
 import { signatureHashName } from '../../lib/signatureName'
 import { dateOf } from '../admin/adminDates'
@@ -61,7 +62,7 @@ export function CsrSections({ csr, signed, section }) {
               fact(t('common.country'), csr.country),
               fact(t('common.state'), csr.state),
               fact(t('common.locality'), csr.locality),
-              fact(t('common.email'), csr.email),
+              fact(t('common.email'), csr.email && <Breakable text={csr.email} />),
               // Named by its hash, as a certificate's signature is
               fact(t('common.signature'), csr.signature_algorithm && signatureHashName(csr.signature_algorithm)),
             ]} />

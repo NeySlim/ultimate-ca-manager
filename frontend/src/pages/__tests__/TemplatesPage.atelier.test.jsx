@@ -42,7 +42,7 @@ import TemplatesPage from '../TemplatesPage'
 
 const TLS = {
   id: 1, name: 'Web Server', is_system: true, is_active: true, validity_days: 397, key_type: 'EC-P256', usage_count: 1, digest: 'sha256',
-  description: 'TLS servers', dn_template: { CN: '{hostname}', O: 'Example' }, ad_derived_subject: true,
+  description: 'TLS servers', dn_template: { CN: '{hostname}', O: 'Example', emailAddress: 'pki.operations@infrastructure.example.test' }, ad_derived_subject: true,
   extensions_template: { key_usage: ['digitalSignature'], extended_key_usage: ['serverAuth'], san_types: ['dns'] },
   pinned_subject_fields: { O: 'Example' }, allowed_ad_group: 'PKI-Users',
 }
@@ -152,6 +152,10 @@ describe('Template dock', () => {
     expect(dock).toHaveTextContent('AD, ACL, Pinned')
     fireEvent.click(within(dock).getByRole('tab', { name: 'Subject' }))
     expect(dock).toHaveTextContent('{hostname}')
+    // a long email wraps after its separators, never inside a word
+    const email = within(dock).getByText('Email', { selector: 'dt' }).closest('.row').querySelector('dd.v')
+    expect(email).toHaveTextContent('pki.operations@infrastructure.example.test')
+    expect(email.querySelectorAll('wbr').length).toBeGreaterThan(0)
     fireEvent.click(within(dock).getByRole('tab', { name: 'Extensions' }))
     expect(within(dock).getByText('serverAuth')).toBeTruthy()
     fireEvent.click(within(dock).getByRole('tab', { name: 'Enrollment' }))

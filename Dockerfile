@@ -125,7 +125,7 @@ LABEL maintainer="NeySlim <https://github.com/NeySlim>" \
 # Apply published Debian updates, then install only runtime dependencies. A release passes its run id
 # so this layer never comes from the build cache with the updates of an older build.
 ARG UCM_APT_REFRESH
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+RUN export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
