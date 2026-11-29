@@ -182,6 +182,8 @@ Database migrations run automatically at startup.
 ### Upgrading to v3.2
 
 - **Browsers: Chrome or Edge 117, Safari 16.6, Firefox 128 or later.** The interface is now built with Tailwind CSS 4, whose styles rely on cascade layers, registered custom properties and `color-mix()`: an older browser shows its pages with a broken layout (Chrome and Edge already needed 117, for CSS subgrid). Update the browser before upgrading.
+- **Native installations without a Base URL read the host name at startup.** With no Base URL, `FQDN` or `UCM_FQDN` set, UCM now runs `hostname -f` once when the service starts instead of on every request: after changing the host name, restart the service, or set a Base URL.
+- **Installing an update answers 409 when the offered version changed.** `POST /api/v2/system/updates/install` with a `version` in its body (the interface sends the one the operator confirmed) answers 409 when GitHub now offers another version: check again, then install. A call without `version` within the same major version is unchanged.
 
 ### Upgrading to v3.1
 

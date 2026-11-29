@@ -25,6 +25,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - The first Reports schedule or PDF templates request after a restart no longer waits for the PDF library to load (about 750 ms on a Raspberry Pi); it loads when a PDF is first rendered.
 - A native installation without a Base URL, `FQDN` or `UCM_FQDN` ran `hostname -f` three times per API request (60 to 75 ms per request on a Raspberry Pi); the name is now read once at startup, so a host name change takes effect after a service restart.
 - The interface's static files (build assets, favicon, fonts), which any cache may keep, no longer carry the session cookie nor `Vary: Cookie`, and serving them no longer reads or writes the session store; index.html, the guide and the API refresh the session as before.
+- SAN entries: the interface checks an `xn--` label itself, by the rules the server applies (RFC 5891 and 5892), instead of through the browser's URL parser, so every browser accepts and refuses the same names.
 - A merge restore no longer writes one approval request twice and leaves another untouched when a request approved here since the archive shares its creation instant with one approved before it.
 - The dashboard compliance card scores each group of certificates sharing a key, signature hash, SAN, lifetime and expiry band once instead of each certificate (about 220 ms to 40 ms at 10,000 certificates), and the dashboard and certificate statistics and the CA list run a fixed number of queries instead of one per figure or per intermediate CA.
 
@@ -32,6 +33,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Building the interface from source needs Node.js 22.22 or later instead of 20.19, and the release builds use Node.js 24.
 - The interface runs on React 19 and react-router 8 instead of React 18 and react-router 7, with the same pages, addresses and Back button behavior.
+- The server runs on gunicorn 27, gevent 26, SQLAlchemy 2.1, webauthn 3 and python-dateutil 4.
 - The interface is built with Tailwind CSS 4 instead of 3.4 and looks the same; it now needs Chrome or Edge 117, Safari 16.6 or Firefox 128 or later.
 - The code of the pages in the menu is fetched ahead, at idle once the current page is shown and when a menu entry is hovered or focused (only pages the account can see, nothing on a data-saving connection, no API call), so opening a page no longer waits for its download.
 - Most dashboard cards and the first page of the certificate and CA lists open at once on what the tab last showed, then update from the server, which is always asked again; nothing is shown from memory after a change made in the tab, a sign-out or a lock, while the live connection is down, or once 5 minutes old.
