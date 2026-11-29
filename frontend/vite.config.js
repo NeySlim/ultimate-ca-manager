@@ -39,5 +39,14 @@ export default defineConfig(({ isSsrBuild }) => ({
     // and split its stylesheet in an order that changes the cascade.
     // The browsers Vite 7 built for: Vite 8 raised its default, which would drop Safari 16.0 to 16.3
     target: ['chrome107', 'edge107', 'firefox104', 'safari16'],
+    rolldownOptions: {
+      treeshake: {
+        // These barrels hold only `export … from`: what the entry does not import is dropped.
+        // src/i18n/index.js runs code on import and must never be listed.
+        moduleSideEffects: [
+          { test: /[\\/]src[\\/](services|hooks|contexts|components(?:[\\/](help|overview|atelier|work))?)[\\/]index\.js$/, sideEffects: false },
+        ],
+      },
+    },
   },
 }))
