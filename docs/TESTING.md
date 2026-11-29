@@ -12,7 +12,7 @@ UCM uses a comprehensive testing strategy with unit tests and E2E tests.
 | Linting (Frontend) | ESLint v10 | Active |
 | Linting (Backend) | Ruff | Active |
 
-Node.js versions for the frontend lint and tests: ESLint 10 needs `^22.13`, Vitest 5 `^22.12 || ^24 || >=26` and jsdom 31 `^22.22.2 || ^24.15 || >=26`.
+Node.js versions for the frontend lint and tests: ESLint 10 needs `^20.19 || ^22.13 || >=24`, Vitest 5 `^22.12 || ^24 || >=26` and jsdom 31 `^22.22.2 || ^24.15 || >=26`.
 
 ## Linting
 
