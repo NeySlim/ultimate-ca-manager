@@ -24,7 +24,7 @@ export function ChainVariantSelect({ variants, value, onChange, disableUnservabl
       id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={className || 'w-full px-3 py-2 bg-bg-tertiary border border-border rounded-md text-sm text-text-primary focus:outline-none focus:border-accent-primary'}
+      className={className || 'w-full px-3 py-2 bg-bg-tertiary border border-border rounded-md text-sm text-text-primary focus:outline-hidden focus:border-accent-primary'}
     >
       {options.map(v => (
         <option key={v.id} value={v.id} disabled={disableUnservable && v.servable === false && v.id !== value}>

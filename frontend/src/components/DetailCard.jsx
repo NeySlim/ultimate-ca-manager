@@ -247,7 +247,7 @@ export function DetailSection({ title, description, subtitle, actions, children,
         <div className="mb-2.5 flex items-center gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="ui-section-title !mb-0">
+              <h2 className="ui-section-title mb-0!">
                 {Icon && <Icon aria-hidden="true" />}
                 {title}
               </h2>

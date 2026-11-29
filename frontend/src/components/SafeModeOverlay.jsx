@@ -50,7 +50,7 @@ export function SafeModeOverlay() {
   const mismatch = reason === 'encryption_key_mismatch'
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-scrim-70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-scrim-70 backdrop-blur-xs">
       <div className="max-w-lg w-full mx-4 bg-bg-primary rounded-xl shadow-2xl border border-border p-8 text-center">
         <div className="w-16 h-16 rounded-full bg-status-warning-op20 flex items-center justify-center mx-auto mb-4">
           <ShieldWarning size={32} className="text-status-warning" weight="fill" />
@@ -67,7 +67,7 @@ export function SafeModeOverlay() {
 
         <div className="bg-bg-tertiary rounded-lg p-4 text-left mb-4 space-y-3">
           <div className="flex items-start gap-2">
-            <Key size={18} className="text-accent-primary flex-shrink-0 mt-0.5" />
+            <Key size={18} className="text-accent-primary shrink-0 mt-0.5" />
             <div className="text-sm text-text-primary">
               <p className="font-medium mb-1">{t(foreign ? 'safeMode.foreignKekStep1Title'
                 : mismatch ? 'safeMode.mismatchStep1Title' : 'safeMode.step1Title')}</p>
@@ -77,7 +77,7 @@ export function SafeModeOverlay() {
             </div>
           </div>
           <div className="flex items-start gap-2">
-            <ArrowsClockwise size={18} className="text-accent-primary flex-shrink-0 mt-0.5" />
+            <ArrowsClockwise size={18} className="text-accent-primary shrink-0 mt-0.5" />
             <div className="text-sm text-text-primary">
               <p className="font-medium">{t('safeMode.step2Title')}</p>
               <code className="text-xs bg-bg-secondary px-2 py-1 rounded block mt-1">

@@ -215,7 +215,7 @@ function SearchableSelect({ label, options, value, onChange, placeholder, error,
               <input
                 ref={inputRef}
                 type="text"
-                className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-tertiary outline-none"
+                className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-tertiary outline-hidden"
                 placeholder={`Search...`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

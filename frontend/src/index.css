@@ -2,16 +2,26 @@
 @import './styles/primitives.css';
 @import './styles/atelier/adjust.css';
 
-@import 'tailwindcss' source(none);
+/* Tailwind 4 in the cascade of the 3.x build: preflight, the base rules and the utilities stay unlayered
+   and in this order, so a mockup rule beats a utility on weight or on order exactly as before. */
+@import 'tailwindcss/theme.css' layer(theme);
+@import './styles/preflight.css';
 
 /* The files scanned for class names, as under Tailwind 3: the page and the sources, not the docs
-   or the end-to-end tests (source(none) turns the automatic scan off) */
+   or the end-to-end tests (source(none) on the utilities turns the automatic scan off) */
 @source "../index.html";
 @source "./**/*.{js,ts,jsx,tsx}";
 
 /* Grid classes the pages build from a column count, which the source scan cannot see */
 @source inline("{,lg:,xl:}grid-cols-{1,2,3,4}");
 @source inline("lg:gap-4 lg:gap-6 lg:p-6 lg:space-y-6");
+/* Tailwind 3 had no border-3: the large LoadingSpinner drew no ring, and still draws none */
+@source not inline("border-3");
+/* sr-only is written out below as 3.x had it (clip), where Tailwind 4 clips with clip-path */
+@source not inline("sr-only");
+
+/* hover: on every pointer, as under Tailwind 3 (Tailwind 4 limits it to devices that can hover) */
+@custom-variant hover (&:hover);
 
 /* Colours resolve where they are used, as palette variables of tokens.css (inline: the utility
    holds var(--bg-primary), not a copy taken on :root). Sizes are those of the 3.x configuration. */
@@ -52,6 +62,33 @@
   --text-3xs: 0.75rem;
   --text-3xs--line-height: 1rem;
 
+  /* The 3.x breakpoints in px: Tailwind 4's rem ones move with the browser's default font size */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  /* The 3.x type scale: line heights in rem, where Tailwind 4 gives ratios that inherit differently */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+
   --font-sans: IBM Plex Sans, system-ui, sans-serif;
   --font-mono: Fira Code, ui-monospace, monospace;
 
@@ -78,6 +115,104 @@
     100% { opacity: 1; }
   }
 }
+
+/* Base rules: after preflight, before the utilities */
+* {
+  @apply border-border;
+}
+
+body {
+  @apply bg-bg-primary text-text-primary font-sans antialiased;
+}
+
+/* Native checkboxes in the accent colour, as the Atelier mockup draws them */
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 0;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+input[type="radio"] {
+  accent-color: var(--accent-primary);
+}
+
+/* Smooth transitions for interactive elements */
+button, a, input, select, textarea {
+  @apply transition-all duration-150;
+}
+
+/* Fix autofill background color - browser autofill can make inputs bright white */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+textarea:-webkit-autofill:active,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+select:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-tertiary) inset !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  background-color: var(--bg-tertiary) !important;
+  caret-color: var(--text-primary) !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Firefox autofill */
+input:autofill,
+textarea:autofill,
+select:autofill {
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Ensure form inputs have correct background in all cases; a zone copied from the Atelier mockup (.atl) keeps its own.
+   The doubled class keeps the rule's weight (0,2,1) above the primitives' :hover and :focus rules. */
+input:not(.atl.atl *), textarea:not(.atl.atl *), select:not(.atl.atl *) {
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-primary);
+  transition: 
+    background-color var(--duration-normal) var(--ease-smooth),
+    border-color var(--duration-normal) var(--ease-smooth),
+    box-shadow var(--duration-normal) var(--ease-smooth);
+}
+
+/* Focus as the Atelier mockup draws it: a 2 px accent outline 3 px out, no halo */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* The first utility, as Tailwind 3 generated it */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+@import 'tailwindcss/utilities.css' source(none);
 
 /* ============================================
    SELF-HOSTED FONTS
@@ -319,90 +454,6 @@ html, body, #root {
   width: 100%;
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  
-  body {
-    @apply bg-bg-primary text-text-primary font-sans antialiased;
-  }
-  
-  /* Native checkboxes in the accent colour, as the Atelier mockup draws them */
-  input[type="checkbox"] {
-    accent-color: var(--accent);
-    width: 16px;
-    height: 16px;
-    min-width: 16px;
-    min-height: 0;
-    margin: 0;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  input[type="checkbox"]:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-  input[type="radio"] {
-    accent-color: var(--accent-primary);
-  }
-
-  /* Smooth transitions for interactive elements */
-  button, a, input, select, textarea {
-    @apply transition-all duration-150;
-  }
-  
-  /* Fix autofill background color - browser autofill can make inputs bright white */
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus,
-  input:-webkit-autofill:active,
-  textarea:-webkit-autofill,
-  textarea:-webkit-autofill:hover,
-  textarea:-webkit-autofill:focus,
-  textarea:-webkit-autofill:active,
-  select:-webkit-autofill,
-  select:-webkit-autofill:hover,
-  select:-webkit-autofill:focus,
-  select:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px var(--bg-tertiary) inset !important;
-    -webkit-text-fill-color: var(--text-primary) !important;
-    background-color: var(--bg-tertiary) !important;
-    caret-color: var(--text-primary) !important;
-    transition: background-color 5000s ease-in-out 0s;
-  }
-  
-  /* Firefox autofill */
-  input:autofill,
-  textarea:autofill,
-  select:autofill {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-  }
-  
-  /* Ensure form inputs have correct background in all cases; a zone copied from the Atelier mockup (.atl) keeps its own.
-     The doubled class keeps the rule's weight (0,2,1) above the primitives' :hover and :focus rules. */
-  input:not(.atl.atl *), textarea:not(.atl.atl *), select:not(.atl.atl *) {
-    background-color: var(--bg-secondary) !important;
-    color: var(--text-primary);
-    transition: 
-      background-color var(--duration-normal) var(--ease-smooth),
-      border-color var(--duration-normal) var(--ease-smooth),
-      box-shadow var(--duration-normal) var(--ease-smooth);
-  }
-  
-  /* Focus as the Atelier mockup draws it: a 2 px accent outline 3 px out, no halo */
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-  
-  /* Smooth scrolling */
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
 /* Subtle animations */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
@@ -568,7 +619,12 @@ tr.row-selected td:first-child {
 
 /* Hover lift effect */
 .hover-lift {
-  @apply transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg;
+  @apply transition-all duration-200;
+}
+/* transform, as Tailwind 3 moved it (Tailwind 4 moves through the separate translate property) */
+.hover-lift:hover {
+  transform: translateY(-0.125rem);
+  @apply shadow-lg;
 }
 
 /* Interactive card hover */
