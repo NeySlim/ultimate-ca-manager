@@ -4,7 +4,7 @@
  * sections, and an authority or a trusted certificate opened in its own zone.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const env = vi.hoisted(() => ({ write: true, audit: true }))

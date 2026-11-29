@@ -11,7 +11,7 @@
  */
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, Link, useSearchParams } from 'react-router-dom'
+import { useNavigate, Link, useSearchParams } from 'react-router'
 import { useAuth, useNotification } from '../contexts'
 import { AuthFrame, AuthField } from '../components/auth/AuthFrame'
 import { describedBy } from '../components/auth/describedBy'

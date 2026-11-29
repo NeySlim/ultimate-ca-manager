@@ -5,7 +5,7 @@
  * the arrows to move through them, Enter or a click to open one, Escape to close.
  */
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../atelier/Icon'
 import { loadGuideIndex } from './guideIndex'

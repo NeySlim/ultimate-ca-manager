@@ -1,7 +1,7 @@
 /** Issuances by source: stacked columns per UTC day, the window against the previous one, a day opens its list. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, configure } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 
 vi.mock('react-i18next', async () => {
   const { cloneElement } = await vi.importActual('react')

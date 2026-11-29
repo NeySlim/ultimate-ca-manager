@@ -2,7 +2,7 @@
  * New password from an emailed reset link (?token=), in the sign-in frame.
  */
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { AuthFrame, AuthField } from '../components/auth/AuthFrame'
 import { describedBy } from '../components/auth/describedBy'

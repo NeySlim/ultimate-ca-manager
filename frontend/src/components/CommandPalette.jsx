@@ -4,7 +4,7 @@
  * each with its icon, its name and a hint. Arrows move between the field and the results.
  */
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog } from './atelier/AtelierDialog'

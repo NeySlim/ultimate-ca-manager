@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
 // An operator who may deactivate an account at an upstream CA

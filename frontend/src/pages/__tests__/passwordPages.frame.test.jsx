@@ -1,7 +1,7 @@
 /** Forgotten password and reset pages in the sign-in frame: every state and its way out. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router'
 
 const s = vi.hoisted(() => ({ forgotPassword: vi.fn(), resetPassword: vi.fn() }))
 vi.mock('react-i18next', () => ({

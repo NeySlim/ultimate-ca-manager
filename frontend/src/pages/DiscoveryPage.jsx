@@ -6,7 +6,7 @@
  * scan, delete:certificates to remove a found certificate).
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
   Zone, Btn, Icon, PageHead, Toolbar, SearchField, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,

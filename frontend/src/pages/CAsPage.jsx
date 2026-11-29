@@ -6,7 +6,7 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams, useParams, useNavigate } from 'react-router-dom'
+import { useSearchParams, useParams, useNavigate } from 'react-router'
 import {
   Zone, PageHead, Btn, IconBtn, Icon, StateFilters, Toolbar, SearchField, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog,
 } from '../components/atelier'

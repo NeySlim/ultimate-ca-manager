@@ -5,7 +5,7 @@
  */
 import React from 'react'
 import { renderToString } from 'react-dom/server'
-import { StaticRouter } from 'react-router-dom'
+import { StaticRouter } from 'react-router'
 import App from '../App'
 import i18n from '../i18n'
 import { chapterText } from '../components/help'

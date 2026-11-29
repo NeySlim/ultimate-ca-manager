@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, Link } from 'react-router'
 
 const m = vi.hoisted(() => ({ createApiKey: vi.fn(), updateProfile: vi.fn(), persistPreference: vi.fn() }))
 vi.mock('../../stores/userPreferencesStore', async (orig) => ({ ...(await orig()), persistPreference: m.persistPreference }))

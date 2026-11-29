@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, waitFor as rtlWaitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 const m = vi.hoisted(() => ({
   admin: true, stats: { total: 0 }, cas: [], acme: { enabled: true, issuing_ca_id: '' }, scep: { enabled: false }, est: { enabled: false },

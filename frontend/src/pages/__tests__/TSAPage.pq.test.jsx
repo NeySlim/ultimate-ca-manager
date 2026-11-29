@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 // The page sees one more TSA label, a key the product reads but does not generate
 vi.mock('../../lib/keyAlgorithms', async (importOriginal) => {

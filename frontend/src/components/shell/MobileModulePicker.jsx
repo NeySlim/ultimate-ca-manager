@@ -1,6 +1,6 @@
 /** Phone-width picker, the mockup's select.mobile-nav: the main pages, then the groups of the Modules menu. */
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { isVisible, menuGroupsFor, menuLabelKey, moduleById, MAIN_IDS } from '../../navigation/registry'
 
 export function MobileModulePicker({ can, activeId }) {

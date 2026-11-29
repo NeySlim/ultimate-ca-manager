@@ -9,7 +9,7 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import {
   Zone, Btn, Pill, PageHead, Toolbar, SearchField, IconBtn, ListView, Dock, DockBody, Section, Facts, SettingsView, SkeletonPanel,
   LoadError, LoadCause, EmptyBlock, NoMatch, AtelierDialog, Icon, useClientList, useSortParam, CodeValue, RowAction,

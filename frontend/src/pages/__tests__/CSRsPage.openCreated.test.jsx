@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation, useSearchParams } from 'react-router-dom'
+import { MemoryRouter, useLocation, useSearchParams } from 'react-router'
 
 beforeAll(() => {
   global.ResizeObserver = global.ResizeObserver || class {
@@ -33,8 +33,8 @@ const openEntity = vi.fn()
 const showWarning = vi.fn()
 const navigate = vi.fn()
 
-vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual('react-router-dom')
+vi.mock('react-router', async () => {
+  const actual = await vi.importActual('react-router')
   // The page's own moves are observed; the dock's URL writes (a location object, a step back) go through
   return { ...actual, useNavigate: () => { const real = actual.useNavigate(); return (to, o) => (typeof to === 'string' ? navigate(to, o) : real(to, o)) } }
 })

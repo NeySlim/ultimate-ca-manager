@@ -1,6 +1,6 @@
 /** Closes the inspector objects when the operator changes page, while the "close on navigate" preference is on. */
 import { useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { useInspector } from '../../contexts/InspectorContext'
 // A detail URL (/certificates/12) belongs to its list page: opening one is no page change
 import { pageOf } from '../../lib/pageOf'

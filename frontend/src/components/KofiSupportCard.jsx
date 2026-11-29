@@ -5,7 +5,7 @@
  * preference (`kofi_seen_version`), so it follows the user across browsers.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Coffee } from '@phosphor-icons/react'
 import { Icon } from './atelier/Icon'

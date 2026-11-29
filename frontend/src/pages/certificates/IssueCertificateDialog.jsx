@@ -4,7 +4,7 @@
  * (issued, renewed, or held for approval). The focus goes back to the opener when it closes.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useInRouterContext, useNavigate } from 'react-router-dom'
+import { useInRouterContext, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog } from '../../components/atelier/AtelierDialog'
 import { Icon } from '../../components/atelier/Icon'

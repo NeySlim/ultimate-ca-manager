@@ -5,7 +5,7 @@
  */
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Icon } from '../atelier'
 import { overviewService } from '../../services'
 import { usePermission } from '../../hooks/usePermission'

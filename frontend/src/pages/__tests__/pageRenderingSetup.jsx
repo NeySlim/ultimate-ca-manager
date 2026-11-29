@@ -3,6 +3,7 @@
  * Import this file at the top of each split test file.
  */
 import { vi, beforeAll } from 'vitest'
+import { MemoryRouter } from 'react-router'
 
 // Fix ResizeObserver to be constructable
 beforeAll(() => {
@@ -335,7 +336,6 @@ vi.mock('../../contexts/InspectorContext', () => ({
 
 // ── Shared test wrapper ────────────────────────────────────────────
 export function TestWrapper({ children, route = '/' }) {
-  const { MemoryRouter } = require('react-router-dom')
   return (
     <MemoryRouter initialEntries={[route]}>
       {children}

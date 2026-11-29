@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act } from '@testing-library/react'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router'
 
 const wm = vi.hoisted(() => ({ closeAll: vi.fn(), windowCount: 1, closeOnNav: true }))
 

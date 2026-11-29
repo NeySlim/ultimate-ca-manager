@@ -3,7 +3,7 @@
  * key takes no digest, even if the API still reports one (a CA pending on its CSR).
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { GROUP_PQ, KEY_ALGORITHMS } from '../../lib/keyAlgorithms'
 

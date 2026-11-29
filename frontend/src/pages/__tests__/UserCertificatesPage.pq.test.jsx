@@ -4,7 +4,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 const serviceMocks = vi.hoisted(() => ({
   getAll: vi.fn(), getStats: vi.fn(), getById: vi.fn(), export: vi.fn(), revoke: vi.fn(), delete: vi.fn(),

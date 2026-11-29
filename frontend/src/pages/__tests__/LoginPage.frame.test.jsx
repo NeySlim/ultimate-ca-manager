@@ -1,7 +1,7 @@
 /** The sign-in form of the frame: fields, reveal, inline errors and every other door. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 
 const s = vi.hoisted(() => ({
   loginPassword: vi.fn(), loginMTLS: vi.fn(), authenticateWebAuthn: vi.fn(), login: vi.fn(), getSsoProviders: vi.fn(),

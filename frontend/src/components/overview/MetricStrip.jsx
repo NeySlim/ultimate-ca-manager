@@ -4,7 +4,7 @@
  * cards that read the same routes; a figure the API did not give is a dash and leads nowhere.
  */
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Bar, Icon, skWidth } from '../atelier'
 import { dashboardService, overviewService } from '../../services'
 import { queueSplit } from '../../lib/overviewQueue'

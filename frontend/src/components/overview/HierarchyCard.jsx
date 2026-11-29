@@ -5,7 +5,7 @@
  */
 import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { EmptyBlock, Icon } from '../atelier'
 import { casService, overviewService } from '../../services'
 import { HIERARCHY_LIMIT, boundedTree, nameOf } from '../../lib/overviewHierarchy'

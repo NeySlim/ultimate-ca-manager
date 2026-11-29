@@ -1,7 +1,7 @@
 /** Sign-in frame: one titled card, theme and language at the top right, version and project link below. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 const i18n = vi.hoisted(() => ({ language: 'en', changeLanguage: vi.fn() }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key, i18n }) }))

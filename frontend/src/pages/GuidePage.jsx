@@ -10,7 +10,7 @@
  * first render of a page it drew is the same, without what depends on the account's rights.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../components/atelier/Icon'
 import { markSrc } from '../components/atelier/icons'

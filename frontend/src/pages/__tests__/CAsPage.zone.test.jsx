@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { sortKeys, sortedHeaders, absorbing, numberHeads, recordFacts } from '../../test/listColumns'
-import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router'
 import { ca, smallHierarchy, largeInstallation } from '../cas/__tests__/caFixtures'
 
 const stable = vi.hoisted(() => ({

@@ -1,6 +1,6 @@
 /** Pinned modules, in the stored order, after Activity and before the Modules button (the mockup's pinned links). */
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { prefetchModule } from '../../navigation/prefetch'
 import { familyOf, glyphOf, moduleById, menuLabelKey } from '../../navigation/registry'

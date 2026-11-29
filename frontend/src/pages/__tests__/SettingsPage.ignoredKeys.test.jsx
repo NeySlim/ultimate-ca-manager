@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/BackupSection', () => ({
   default: ({ handleSave }) => <button onClick={() => handleSave('backup')}>save-backup</button>,

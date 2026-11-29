@@ -3,7 +3,7 @@
  * to tell when an old root can be retired.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../atelier/Icon'
 import { FactRow, Facts } from '../atelier/Detail'

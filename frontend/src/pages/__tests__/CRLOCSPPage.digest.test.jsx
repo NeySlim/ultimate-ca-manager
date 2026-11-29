@@ -3,7 +3,7 @@
  * the API reports crl_digest null for ML-DSA and EdDSA CAs and refuses one.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({

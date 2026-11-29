@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, within, configure, waitFor, fireEvent, act } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 import fr from '../../../i18n/locales/fr.json'
 
 const lang = vi.hoisted(() => ({ fr: false }))

@@ -5,7 +5,7 @@
  * filters) borrows the mockup's own gabarits: filter selects, applied filters, table footer, dialogs.
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
   Zone, Icon, Btn, IconBtn, PageHead, Toolbar, SearchField, FilterSelect, ToolsDivider, AppliedFilters,

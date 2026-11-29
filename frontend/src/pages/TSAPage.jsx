@@ -6,7 +6,7 @@
  */
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import {
   Zone, Icon, Btn, Pill, PageHead, ListView, Dock, DockBody, Section, Facts, SettingsView, SkeletonPanel,
   LoadError, LoadCause,

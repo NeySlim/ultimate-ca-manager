@@ -3,7 +3,7 @@
  * The answer is the same whether the address exists or not (no enumeration).
  */
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { AuthFrame, AuthField } from '../components/auth/AuthFrame'
 import { describedBy } from '../components/auth/describedBy'

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { AtelierDialog, Btn, Notice } from '../../components/atelier'
 
 // What a restore did and what it left to do. With nothing to do it is the old short

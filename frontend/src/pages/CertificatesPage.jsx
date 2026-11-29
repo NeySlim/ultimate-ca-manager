@@ -6,7 +6,7 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams, useLocation } from 'react-router-dom'
+import { useParams, useLocation } from 'react-router'
 import {
   Zone, PageHead, Btn, IconBtn, TextLink, StateFilters, TableView, SearchField, FilterSelect, AppliedFilters, BatchBar,
   TableFooter, LoadError, LoadCause, EmptyBlock, NoMatch, useSortParam,

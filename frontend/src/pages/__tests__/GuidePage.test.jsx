@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within, act, cleanup } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 
 const h = vi.hoisted(() => ({ lang: 'en', perms: [], load: vi.fn() }))
 

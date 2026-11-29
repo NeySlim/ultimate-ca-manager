@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, fallback) => (typeof fallback === 'string' ? fallback : key), i18n: { language: 'en' } }),
 }))
-vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate }))
+vi.mock('react-router', () => ({ useNavigate: () => mocks.navigate }))
 vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => mocks.openEntity }))
 vi.mock('../../hooks', () => ({
   useAllRecentHistory: () => ({ allRecent: [], refreshHistory: vi.fn() }),

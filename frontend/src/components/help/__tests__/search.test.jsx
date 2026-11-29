@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { chapterSections, excerpt, fold, foldWithMap, indexEntries, queryTerms, searchIndex, termRanges, groupByChapter } from '../search'
 import { highlightTree, markText } from '../highlight'
 import { GuideContent } from '../GuideContent'

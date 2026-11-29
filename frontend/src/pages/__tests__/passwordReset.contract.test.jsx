@@ -123,7 +123,7 @@ describe('account password change honours its own confirmation field', () => {
       userCertificatesService: { export: vi.fn() },
     }))
 
-    const { MemoryRouter } = await import('react-router-dom')
+    const { MemoryRouter } = await import('react-router')
     const { default: AccountPage } = await import('../AccountPage')
     render(<MemoryRouter><AccountPage /></MemoryRouter>)
 

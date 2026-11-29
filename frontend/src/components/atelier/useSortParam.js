@@ -5,7 +5,7 @@
  * An unknown key falls back on the default without an error. A reload, a shared link and Back give the same order.
  */
 import { useCallback, useMemo } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { useLatestLocation, useLatestNavigate } from './useLatestLocation'
 
 /**

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { PATHS } from '../../atelier/icons'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 const theme = vi.hoisted(() => ({
   setThemeFamily: vi.fn(), setMode: vi.fn(),

@@ -2,7 +2,7 @@
  * A page's quick help (helpContent.js) in the mockup's .help-grid.
  */
 import { useTranslation } from 'react-i18next'
-import { Link, useInRouterContext } from 'react-router-dom'
+import { Link, useInRouterContext } from 'react-router'
 import { guideChapter, guideHref } from '../../navigation/guide'
 import { Facts } from '../atelier/Detail'
 import { highlightTree, markText } from './highlight'

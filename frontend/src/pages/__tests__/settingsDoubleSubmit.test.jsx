@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/SsoSection', () => ({
   default: ({ setSsoConfirmDelete }) => <button onClick={() => setSsoConfirmDelete({ id: 3, name: 'Corp LDAP' })}>delete-sso</button>,

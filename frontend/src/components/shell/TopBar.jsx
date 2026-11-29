@@ -4,7 +4,7 @@
  */
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { markSrc } from '../atelier/icons'
 import { familyOf, glyphOf, isVisible, moduleById } from '../../navigation/registry'

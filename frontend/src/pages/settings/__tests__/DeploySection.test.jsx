@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 // The targets keep their sort in the address
 const render = (ui) => rtlRender(ui, { wrapper: MemoryRouter })

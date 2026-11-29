@@ -12,7 +12,7 @@ const getStats = vi.hoisted(() => vi.fn())
 vi.mock('../../../services/approvals.service', () => ({ approvalsService: { getStats } }))
 
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { StatusBar } from '../StatusBar'
 import { Dock } from '../../atelier/Dock'
 import { canFor } from './shellTestUtils'

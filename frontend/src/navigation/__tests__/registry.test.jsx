@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { render, screen, waitFor, cleanup } from '@testing-library/react'
-import { MemoryRouter, createRoutesFromChildren, useLocation } from 'react-router-dom'
+import { MemoryRouter, createRoutesFromChildren, useLocation } from 'react-router'
 
 const auth = vi.hoisted(() => ({ value: {} }))
 vi.mock('../../contexts', () => ({
@@ -16,7 +16,7 @@ vi.mock('../../contexts', () => ({
 }))
 vi.mock('../../hooks/useWebSocket', () => ({ WebSocketProvider: ({ children }) => children }))
 vi.mock('../../components', async () => {
-  const { Outlet } = await vi.importActual('react-router-dom')
+  const { Outlet } = await vi.importActual('react-router')
   return {
     AppShell: () => <Outlet />,
     ErrorBoundary: ({ children }) => children,
@@ -38,7 +38,7 @@ vi.mock('../pages', async () => {
 })
 
 import { AppRoutes, moduleRoutes, guarded } from '../../App'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route } from 'react-router'
 import { pages } from '../pages'
 import {
   MODULES, GROUPS, REDIRECTS, visibleModules, groupsFor,

@@ -4,7 +4,7 @@
  * Réessayer, and the journal link for who may read it. The other views stay usable.
  */
 import { Trans, useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Icon } from './Icon'
 
 /** The cause of a failed read, from { status, request, message }. */

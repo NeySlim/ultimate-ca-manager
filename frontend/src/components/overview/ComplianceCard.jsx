@@ -5,7 +5,7 @@
  * the one population the route names (`population.count`, the active certificates).
  */
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Icon } from '../atelier'
 import { overviewService } from '../../services'
 import { listHref } from '../../lib/overviewFilters'

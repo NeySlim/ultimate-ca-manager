@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { ROLES, canFor, tStub } from './shellTestUtils'
 
 const i18n = vi.hoisted(() => ({ language: 'fr-FR', changeLanguage: vi.fn() }))

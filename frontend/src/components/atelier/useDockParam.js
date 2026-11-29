@@ -6,7 +6,7 @@
  * A dock with several open objects (`list`) also keeps them, as the mockup's `open=1,2,3`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router'
 import { useLatestLocation, useLatestNavigate } from './useLatestLocation'
 
 export const ITEM_PARAM = 'item'

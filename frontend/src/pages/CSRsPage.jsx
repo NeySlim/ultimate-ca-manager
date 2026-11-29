@@ -7,7 +7,7 @@
  */
 import { showNotices } from '../lib/notices'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { useSearchParams, useNavigate } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { EkuMultiSelect } from '../components'
 import { Input, Select, Textarea, ToggleSwitch, SegmentedField, SecretInput } from '../components/atelier/Form'

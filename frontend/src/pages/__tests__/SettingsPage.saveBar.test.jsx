@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Link, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Link, Routes, Route } from 'react-router'
 
 vi.mock('../settings/GeneralSection', () => ({
   default: ({ settings, updateSetting }) => (

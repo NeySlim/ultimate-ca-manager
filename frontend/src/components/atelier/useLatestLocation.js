@@ -4,7 +4,7 @@
  * another component (the dock, the page's search) wrote meanwhile.
  */
 import { useCallback, useContext, useEffect, useRef } from 'react'
-import { UNSAFE_NavigationContext, parsePath, useLocation, useNavigate } from 'react-router-dom'
+import { UNSAFE_NavigationContext, parsePath, useLocation, useNavigate } from 'react-router'
 
 // Per history: the last address written through useLatestNavigate and the drawn address it was written over
 const written = new WeakMap()

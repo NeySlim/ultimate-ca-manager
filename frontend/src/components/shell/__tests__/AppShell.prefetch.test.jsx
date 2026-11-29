@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { lazy } from 'react'
 import { render, act, cleanup } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router'
 import { tStub } from './shellTestUtils'
 
 const perms = vi.hoisted(() => ({ list: ['*'] }))

@@ -1,7 +1,7 @@
 /** The server's 429 banner on LDAP and WebAuthn 2FA, and its removal by any other failure. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 const s = vi.hoisted(() => ({
   detectMethods: vi.fn(), loginPassword: vi.fn(), authenticateWebAuthn: vi.fn(), login2FAWebAuthn: vi.fn(), ldapLogin: vi.fn(),

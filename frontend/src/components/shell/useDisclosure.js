@@ -5,7 +5,7 @@
  * from the root (the Modules menu after the bar's links, the notifications in their slot): inside too.
  */
 import { useCallback, useEffect, useId, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { usePanel } from './openPanel'
 
 export function useDisclosure({ light = true } = {}) {

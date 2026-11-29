@@ -1,7 +1,7 @@
 /** The history is asked once when the page opens, not once per render that changes a filter's identity. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
 import ACMEPage from '../ACMEPage'

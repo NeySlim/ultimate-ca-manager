@@ -4,7 +4,7 @@
  * says otherwise; any other button is one only when `write` is set.
  */
 import { forwardRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Icon } from './Icon'
 
 const writeMark = (write, tone) => {

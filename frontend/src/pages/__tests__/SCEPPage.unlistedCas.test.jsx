@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { scepService } from '../../services/scep.service'
 import { casService } from '../../services/cas.service'

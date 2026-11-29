@@ -1,7 +1,7 @@
 /** Latest operations: a timeline by day, successive sign-ins folded, each entry with its time and the exact date behind it. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
   Trans: ({ i18nKey }) => i18nKey,
@@ -20,7 +20,7 @@ import { ActivityCard } from '..'
 
 const HOUR = 3600000
 const nav = vi.hoisted(() => vi.fn())
-vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
+vi.mock('react-router', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
 const entry = (i, action = 'cert_created') => ({ action, message: `event ${i}`, user: 'admin', timestamp: new Date(Date.now() - i * HOUR).toISOString() })
 
 beforeEach(() => { vi.clearAllMocks(); ws.state = 'connected'; api.can.mockReturnValue(true) })

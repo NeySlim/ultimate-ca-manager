@@ -6,7 +6,7 @@
  * (DockPreferenceContext), as the mockup's one state.dock.
  */
 import { createContext, useContext, useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom'
+import { useInRouterContext, useLocation, useNavigate } from 'react-router'
 import { useAuth } from './AuthContext'
 import { arePreferencesLoaded, getPreferences, persistPreference, subscribePreferences } from '../stores/userPreferencesStore'
 import { pageOf } from '../lib/pageOf'

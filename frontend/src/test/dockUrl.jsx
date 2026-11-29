@@ -2,7 +2,7 @@
  * Renders a page at a URL and reads the URL it writes: the dock's object and section live there.
  */
 import { render, waitFor } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 
 export function renderAtUrl(ui, url) {
   const seen = { url }

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), getIssuance: vi.fn(), peekAll: vi.fn(), peekIssuance: vi.fn() }))
 vi.mock('react-i18next', () => ({

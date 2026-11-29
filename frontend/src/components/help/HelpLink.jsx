@@ -1,4 +1,4 @@
-import { Link, useInRouterContext } from 'react-router-dom'
+import { Link, useInRouterContext } from 'react-router'
 
 // A guide's link to a page of the application: the router's link, a plain one outside a router
 export function HelpLink({ to, children }) {

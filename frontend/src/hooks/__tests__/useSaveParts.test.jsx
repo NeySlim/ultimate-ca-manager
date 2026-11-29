@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, Link } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, Link } from 'react-router'
 import { useState } from 'react'
 
 import { changedKeys, keptPartDraft, useUnloadGuard, useSavePart, useSavePartsRegistry, SavePartsContext } from '../useSaveParts'

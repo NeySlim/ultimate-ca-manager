@@ -4,7 +4,7 @@
  * title; one section at a time: the new frame's title takes the focus once it is drawn.
  */
 import { useCallback, useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { jumpTo } from './helpers'
 
 export function useSectionParam(ids, fallback, { stacked = false, ready = true } = {}) {

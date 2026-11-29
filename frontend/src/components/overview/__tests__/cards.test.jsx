@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({ Trans: ({ i18nKey }) => i18nKey, useTranslation: () => ({ t: (k, o) => (o?.defaultValue ?? k) }) }))
 const api = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ vi.mock('../../../hooks/useWebSocket', () => ({
 }))
 vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: api.can }) }))
 const nav = vi.hoisted(() => vi.fn())
-vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
+vi.mock('react-router', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
 
 import { OverviewContext } from '../shared'
 import { QueueCard, ComplianceCard, HealthCard, HierarchyCard, HorizonCard, ActivityCard, IssuanceCard, AuthoritiesCard, RevocationCard } from '..'

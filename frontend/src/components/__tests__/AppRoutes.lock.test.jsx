@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 
 const auth = vi.hoisted(() => ({ value: {} }))
 
@@ -18,7 +18,7 @@ vi.mock('../../contexts', () => ({
 }))
 vi.mock('../../hooks/useWebSocket', () => ({ WebSocketProvider: ({ children }) => children }))
 vi.mock('../../components', async () => {
-  const { Outlet } = await vi.importActual('react-router-dom')
+  const { Outlet } = await vi.importActual('react-router')
   return {
     AppShell: () => <div>app-shell<input aria-label="shell-search" /><Outlet /></div>,
     ErrorBoundary: ({ children }) => children,

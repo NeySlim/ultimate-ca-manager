@@ -15,7 +15,7 @@ const lookup = (tree, key) => key.split('.').reduce((o, k) => (o == null ? o : o
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => lookup(lang.tree, key) ?? key, i18n: { language: 'en' } }),
 }))
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
+vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => vi.fn() }))
 vi.mock('../../hooks', () => ({
   useAllRecentHistory: () => ({ allRecent: [], refreshHistory: vi.fn() }),

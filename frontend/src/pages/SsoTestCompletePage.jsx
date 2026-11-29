@@ -3,7 +3,7 @@
  * shows the application, whoever signed in at the IdP. The result is read on the provider screen.
  */
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { AuthFrame } from '../components/auth/AuthFrame'
 import { Icon } from '../components/atelier/Icon'

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import WebhooksSection from '../WebhooksSection'
 
 vi.mock('react-i18next', () => ({

@@ -6,7 +6,7 @@
  * &item=<template id>.
  */
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import {
   Zone, PageHead, Btn, Pill, StateFilters, TableView, SearchField, FilterSelect, TableFooter, LoadError, EmptyBlock,
   ListView, Dock, DockBody, SimpleOverview, WorkView, RecordRow, SettingsView, Card, Icon, BatchBar, IconBtn,

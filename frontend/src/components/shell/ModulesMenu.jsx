@@ -6,7 +6,7 @@
  */
 import { useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { familyOf, glyphOf, menuGroupsFor, menuLabelKey } from '../../navigation/registry'
 import { prefetchModule } from '../../navigation/prefetch'

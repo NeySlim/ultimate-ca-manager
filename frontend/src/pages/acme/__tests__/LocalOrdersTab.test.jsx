@@ -57,7 +57,7 @@ vi.mock('../../../hooks', async () => ({
 }))
 vi.mock('../../../stores/timezoneStore', () => ({ getAppTimezone: () => 'UTC' }))
 
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import LocalOrdersTab from '../LocalOrdersTab'
 import { WithDockSlot } from '../../protocols/__tests__/withDockSlot'
 

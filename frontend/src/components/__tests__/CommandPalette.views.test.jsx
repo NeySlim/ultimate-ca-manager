@@ -16,7 +16,7 @@ const interpolate = (text, params) => (params ? text.replace(/\{\{(\w+)\}\}/g, (
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, params) => interpolate(lookup(lang.tree, key) ?? key, params), i18n: { language: 'en' } }),
 }))
-vi.mock('react-router-dom', () => ({ useNavigate: () => nav.navigate }))
+vi.mock('react-router', () => ({ useNavigate: () => nav.navigate }))
 vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => vi.fn() }))
 vi.mock('../../hooks', () => ({
   useAllRecentHistory: () => ({ allRecent: [], refreshHistory: vi.fn() }),

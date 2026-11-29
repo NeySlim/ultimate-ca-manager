@@ -1,7 +1,7 @@
 /** Hierarchy card: a CA's status reads in the user's language. */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, configure } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import fr from '../../../i18n/locales/fr.json'
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), getIssuance: vi.fn() }))

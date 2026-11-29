@@ -2,7 +2,7 @@
  * The default CA picker and the label mapping of the EST page list the CAs
  * able to sign, keep the saved ones visible and count the others (#426).
  */
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 

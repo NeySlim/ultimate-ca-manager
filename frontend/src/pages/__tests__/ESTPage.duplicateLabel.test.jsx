@@ -32,7 +32,7 @@ vi.mock('../../components', async (orig) => ({
   ResponsiveLayout: ({ children }) => <div>{children}</div>,
 }))
 
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import ESTPage from '../ESTPage'
 
 describe('ESTPage label mapping', () => {

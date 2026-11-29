@@ -1,7 +1,7 @@
 /** The shell and the Overview cards read the queue once when the page opens. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, renderHook, screen, act } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({ Trans: ({ i18nKey }) => i18nKey, useTranslation: () => ({ t: (k) => k }) }))
 const get = vi.hoisted(() => vi.fn())

@@ -1,7 +1,7 @@
 /** Parcours 18 and 20: return to the page asked for, and the server's 429 shown as sent. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 
 const services = vi.hoisted(() => ({ detectMethods: vi.fn(), loginPassword: vi.fn(), login: vi.fn(), showError: vi.fn() }))
 

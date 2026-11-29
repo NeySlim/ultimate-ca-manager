@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
   Trans: ({ i18nKey }) => i18nKey,
@@ -29,7 +29,7 @@ vi.mock('../../../hooks/useWebSocket', () => ({
 }))
 vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: api.can }) }))
 const nav = vi.hoisted(() => vi.fn())
-vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
+vi.mock('react-router', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
 
 import { QueueCard } from '..'
 import { OverviewContext } from '../shared'

@@ -6,7 +6,7 @@
 import { useContext, useMemo } from 'react'
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { BrowserRouter, MemoryRouter, Routes, Route, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter, Routes, Route, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router'
 import { useDockParam } from '../useDockParam'
 import { useSortParam } from '../useSortParam'
 

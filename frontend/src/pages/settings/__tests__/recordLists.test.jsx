@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render as rtlRender, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import '../../__tests__/pageRenderingSetup.jsx'
 import SsoSection from '../SsoSection'
 import WebhooksSection from '../WebhooksSection'

@@ -5,7 +5,7 @@
  * Certificates page docks a certificate in place; a type no zone draws opens nothing.
  */
 import { act, render, screen } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }))

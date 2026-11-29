@@ -1,7 +1,7 @@
 /** Settings sections that open together and need the same data share one request. */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { showSections, recordNetwork } from './settingsNetwork'
 

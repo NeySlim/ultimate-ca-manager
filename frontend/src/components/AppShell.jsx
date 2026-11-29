@@ -5,7 +5,7 @@
  */
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router'
 import { LoadingSpinner } from './LoadingSpinner'
 import { TopBar } from './shell/TopBar'
 import { StatusBar } from './shell/StatusBar'

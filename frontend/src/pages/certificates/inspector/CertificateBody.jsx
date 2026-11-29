@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { DockBody, SkeletonPanel, Btn, IconBtn } from '../../../components/atelier'
 import { useInspector, useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'

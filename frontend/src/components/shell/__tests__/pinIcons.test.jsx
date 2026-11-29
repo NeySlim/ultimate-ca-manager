@@ -1,7 +1,7 @@
 /** The shell draws the mockup's pictograms: a module's own in the bar and the menu, the pin in the menu. */
 import { describe, it, expect, vi } from 'vitest'
 import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { tStub, canFor, ROLES } from './shellTestUtils'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: tStub, i18n: { language: 'en' } }) }))

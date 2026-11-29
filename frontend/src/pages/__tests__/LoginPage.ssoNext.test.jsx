@@ -1,7 +1,7 @@
 /** An OAuth2/SAML sign-in returns to the page asked for, only when safeNext accepts it. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 
 const services = vi.hoisted(() => ({ getSsoProviders: vi.fn(), verifySession: vi.fn(), login: vi.fn() }))
 

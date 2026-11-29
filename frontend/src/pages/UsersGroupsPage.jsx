@@ -7,7 +7,7 @@
  * the product's dialogs.
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { MemberTransferModal } from '../components'
 import {

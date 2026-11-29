@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { pageOf } from '../../../lib/pageOf'
 import { Dock } from '../../../components/atelier'
 import { useDockParam, asId } from '../../../components/atelier/useDockParam'
