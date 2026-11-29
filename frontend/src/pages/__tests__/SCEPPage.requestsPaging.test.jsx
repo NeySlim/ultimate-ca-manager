@@ -39,6 +39,16 @@ describe('SCEPPage requests paging', () => {
     expect(screen.queryByText('dev26')).toBeNull()
   })
 
+  it('asks for the list once when the page opens, and again on refresh', async () => {
+    render(<MemoryRouter initialEntries={['/scep-config?tab=requests']}><SCEPPage /></MemoryRouter>)
+    await screen.findAllByText('dev1')
+    await waitFor(() => expect(scepService.getStats).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(scepService.getRequests).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'common.refresh' }))
+    await waitFor(() => expect(scepService.getRequests).toHaveBeenCalledTimes(2))
+  })
+
   it('sends the typed search to the server', async () => {
     render(<MemoryRouter initialEntries={['/scep-config?tab=requests']}><SCEPPage /></MemoryRouter>)
     await screen.findAllByText('dev1')

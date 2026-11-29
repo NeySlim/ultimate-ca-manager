@@ -123,7 +123,8 @@ export default function SCEPPage() {
   const [announce, setAnnounce] = useState('')
   const stateRef = useRef(null)
 
-  const loadData = async () => {
+  // The mount effect of loadRequests already asks for the list: the first load does not again
+  const loadData = async ({ requests = true } = {}) => {
     setLoadError(null)
     try {
       const [configRes, casRes, statsRes, profilesRes, templatesRes] = await Promise.all([
@@ -137,7 +138,7 @@ export default function SCEPPage() {
       setStats(statsRes.data || { pending: 0, approved: 0, rejected: 0, total: 0 })
       setProfiles(profilesRes.data || [])
       setTemplates((templatesRes.data || []).filter((tpl) => tpl.template_type !== 'ca'))
-      loadRequestsRef.current()
+      if (requests) loadRequestsRef.current()
     } catch (error) {
       setLoadError(error)
       showError(error.message || t('messages.errors.loadFailed.scep'))
@@ -169,7 +170,7 @@ export default function SCEPPage() {
   const loadRequestsRef = useRef(loadRequests)
   loadRequestsRef.current = loadRequests
   useEffect(() => { loadRequests() }, [loadRequests])
-  useEffect(() => { loadData() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadData({ requests: false }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A request off the page (a reload) is read by id
   const loadRequest = useCallback((id) => scepService.getRequest(asId(id)).then((res) => res?.data), [])
