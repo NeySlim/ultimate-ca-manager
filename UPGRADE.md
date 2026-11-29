@@ -181,7 +181,7 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.2
 
-- **Browsers: Chrome or Edge 117, Safari 16.4, Firefox 128 or later.** The interface is now built with Tailwind CSS 4, whose styles rely on cascade layers, registered custom properties and `color-mix()`, and its lists use CSS subgrid: an older browser shows its pages with a broken layout. Update the browser before upgrading.
+- **Browsers: Chrome or Edge 117, Safari 16.6, Firefox 128 or later.** The interface is now built with Tailwind CSS 4, whose styles rely on cascade layers, registered custom properties and `color-mix()`: an older browser shows its pages with a broken layout (Chrome and Edge already needed 117, for CSS subgrid). Update the browser before upgrading.
 
 ### Upgrading to v3.1
 

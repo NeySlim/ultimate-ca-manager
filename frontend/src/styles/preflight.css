@@ -1,8 +1,9 @@
 /*
   Preflight of Tailwind CSS 3.4.19, as the 3.x build emitted it (theme() resolved, vendor prefixes added):
   Tailwind 4's own resets more (every margin and padding, form controls, the button cursor), so this one
-  keeps the pages as they were. Its two grey literals take Tailwind 4's currentColor values: every border
-  is coloured by index.css, every placeholder by `.atl input::placeholder`, `.ui-control` or a utility.
+  keeps the pages as they were. Its two grey literals give way to Tailwind 4's values (currentColor, and a
+  guarded half-opacity placeholder): every border is coloured by index.css, every placeholder by
+  `.atl input::placeholder`, `.ui-control` or a utility.
 
   MIT License
 
@@ -356,19 +357,27 @@ textarea {
 }
 
 /*
-1. Reset the default placeholder opacity in Firefox. (https://github.com/tailwindlabs/tailwindcss/issues/3300)
-2. Set the default placeholder color (currentColor here, see the header).
+Reset the default placeholder opacity in Firefox. (https://github.com/tailwindlabs/tailwindcss/issues/3300)
 */
 
 input::-moz-placeholder, textarea::-moz-placeholder {
-  opacity: 1; /* 1 */
-  color: color-mix(in oklab, currentColor 50%, transparent); /* 2 */
+  opacity: 1;
 }
 
 input::placeholder,
 textarea::placeholder {
-  opacity: 1; /* 1 */
-  color: color-mix(in oklab, currentColor 50%, transparent); /* 2 */
+  opacity: 1;
+}
+
+/*
+Default placeholder color, as Tailwind 4 sets it: only where color-mix() with currentColor does not crash
+Safari 16.4 and 16.5. (https://github.com/tailwindlabs/tailwindcss/issues/17194)
+*/
+@supports (not (-webkit-appearance: -apple-pay-button)) or (contain-intrinsic-size: 1px) {
+  input::placeholder,
+  textarea::placeholder {
+    color: color-mix(in oklab, currentColor 50%, transparent);
+  }
 }
 
 /*

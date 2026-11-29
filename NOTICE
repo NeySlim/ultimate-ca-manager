@@ -43,3 +43,12 @@ The web interface ships these fonts, unmodified, under frontend/dist/fonts/
 
 The other third-party components of each release, with their declared
 licences, are listed in its SBOM (docs/SBOM.md).
+
+---
+
+THIRD-PARTY STYLESHEET
+
+The web interface's stylesheet includes the Preflight base styles of Tailwind CSS 3.4.19
+(frontend/src/styles/preflight.css, with the licence text in its header),
+Copyright (c) Tailwind Labs, Inc., https://github.com/tailwindlabs/tailwindcss,
+MIT License.

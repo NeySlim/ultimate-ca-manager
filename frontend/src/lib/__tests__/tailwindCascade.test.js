@@ -22,6 +22,18 @@ const rule = (selector) => {
 const decl = (r, prop) => r?.nodes.find((d) => d.type === 'decl' && d.prop === prop)?.value
 
 describe('Tailwind cascade', () => {
+  it('keeps the placeholder color-mix() on currentColor away from Safari 16 (tailwindcss#17194)', () => {
+    const found = []
+    const ancestors = (n) => { const all = []; for (let p = n.parent; p; p = p.parent) all.push(p); return all }
+    root.walkDecls((d) => {
+      const up = ancestors(d)
+      if (!/placeholder/.test(up.find((p) => p.selector)?.selector || '') || !/color-mix\([^)]*currentcolor/i.test(d.value)) return
+      found.push(up.some((p) => p.type === 'atrule' && p.name === 'supports' && p.params.includes('contain-intrinsic-size')))
+    })
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.every(Boolean)).toBe(true)
+  })
+
   it('leaves preflight, base rules and utilities out of any cascade layer', () => {
     const layered = []
     root.walkAtRules('layer', (a) => { if (a.nodes) a.walkRules((r) => { layered.push(`${a.params} ${r.selector}`) }) })
