@@ -48,7 +48,7 @@ Technical documentation for Ultimate Certificate Manager.
 | API | REST v2 (`/api/v2`) |
 | Auth | Session-based |
 | Database | SQLite (default) or PostgreSQL 13+ |
-| Frontend | React 18 + Radix UI + Vite |
+| Frontend | React 19 + Radix UI + Vite |
 
 ## Links
 

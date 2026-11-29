@@ -10,8 +10,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: 'fr' } }), Trans: ({ children }) => children,
   initReactI18next: { type: '3rdParty', init: () => {} },
 }))
+// One object, as the provider's memoized value: new functions on each render reload the list without end
+const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), showPrompt: vi.fn() }))
 vi.mock('../../contexts', () => ({
-  useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), showPrompt: vi.fn() }),
+  useNotification: () => notify,
   useMobile: () => ({ isMobile: false }),
   useInspector: () => ({ openEntity: vi.fn(), closeWindow: vi.fn(), windows: [] }),
 }))

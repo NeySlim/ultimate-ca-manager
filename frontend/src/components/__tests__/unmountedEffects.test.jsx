@@ -2,7 +2,7 @@
  * Effects whose cleanup cancelled the timer but not the in-flight request
  * (DUP-FE-005).
  *
- * React 18 makes a setState on an unmounted component a silent no-op, so a
+ * React makes a setState on an unmounted component a silent no-op, so a
  * leak is only observable where the continuation has an effect OUTSIDE the
  * component. Both cases below do: they raise a toast through the notification
  * provider, which outlives the component (it wraps the whole route tree in

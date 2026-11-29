@@ -100,7 +100,7 @@ function Loading() {
   return <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
 }
 
-// A guide chapter the server drew is taken over with no Suspense boundary around it: React 18 leaves a
+// A guide chapter the server drew is taken over with no Suspense boundary around it: React leaves a
 // boundary dehydrated after the first pass and draws it again at the first context update. The page is
 // loaded before React takes over, so it never suspends.
 function GuideRoute() {

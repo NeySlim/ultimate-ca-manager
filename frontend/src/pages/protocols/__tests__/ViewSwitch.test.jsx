@@ -152,6 +152,8 @@ describe('the views past the room', () => {
     expect(dns).toHaveAttribute('data-overflow')
     expect(dns).toHaveAttribute('aria-hidden', 'true')
     expect(dns).toHaveAttribute('tabindex', '-1')
+    expect(dns).toHaveAttribute('inert')
+    expect(container.querySelector('#acme-view-tab-accounts')).not.toHaveAttribute('inert')
     // The « More » button follows the row, a menu button
     const button = more()
     expect(button.closest('.views-more').previousElementSibling).toHaveAttribute('role', 'tablist')

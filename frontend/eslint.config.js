@@ -47,7 +47,7 @@ export default [
       // React hooks — catches stale closures & missing deps
       ...reactHooks.configs.recommended.rules,
 
-      // React Compiler rules of react-hooks 7: the interface does not use the compiler (React 18),
+      // React Compiler rules of react-hooks 7: the interface does not use the compiler,
       // and the patterns they report are sound without it. Each one is off for its own reason:
       // loading data from an effect sets state there by design (a fetch, a reset on a prop change)
       'react-hooks/set-state-in-effect': 'off',
