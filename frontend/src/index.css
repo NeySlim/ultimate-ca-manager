@@ -673,29 +673,14 @@ tr.row-selected td:first-child {
 .bg-accent-25 { background-color: color-mix(in srgb, var(--accent-primary) 25%, transparent); }
 .text-accent-70 { color: color-mix(in srgb, var(--accent-primary) 70%, transparent); }
 
-
 /* ========================================
  * Color-mix opacity utilities
- * Auto-generated - do not edit manually
+ * Written by hand; opacityClasses.test.js checks the markup uses only these
  * ======================================== */
-
-
-
-
-
-
 
 .bg-accent-primary-op5 {
   background-color: color-mix(in srgb, var(--accent-primary) 5%, transparent);
 }
-
-
-
-
-
-
-
-
 
 .bg-primary-op50 {
   background-color: color-mix(in srgb, var(--bg-primary) 50%, transparent);
@@ -705,15 +690,9 @@ tr.row-selected td:first-child {
   background-color: color-mix(in srgb, var(--bg-primary) 80%, transparent);
 }
 
-
 .bg-secondary-op10 {
   background-color: color-mix(in srgb, var(--bg-secondary) 10%, transparent);
 }
-
-
-
-
-
 
 .bg-tertiary-op30 {
   background-color: color-mix(in srgb, var(--bg-tertiary) 30%, transparent);
@@ -723,17 +702,9 @@ tr.row-selected td:first-child {
   background-color: color-mix(in srgb, var(--bg-tertiary) 40%, transparent);
 }
 
-
-
-
 .border-border-op30 {
   border-color: color-mix(in srgb, var(--border) 30%, transparent);
 }
-
-
-
-
-
 
 .from-accent-primary-op5 {
   --tw-gradient-from: color-mix(in srgb, var(--accent-primary) 5%, transparent);
@@ -741,26 +712,9 @@ tr.row-selected td:first-child {
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
 }
 
-
-
-
-
-
 .hover\:bg-accent-primary-op90:hover {
   background-color: color-mix(in srgb, var(--accent-primary) 90%, transparent);
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 .text-secondary-op60 {
   color: color-mix(in srgb, var(--text-secondary) 60%, transparent);
@@ -770,76 +724,21 @@ tr.row-selected td:first-child {
   color: color-mix(in srgb, var(--text-tertiary) 50%, transparent);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 .bg-status-warning-op20 {
   background-color: color-mix(in srgb, var(--accent-warning) 20%, transparent);
 }
-
-
-
-
 
 .border-accent-primary-op20 {
   border-color: color-mix(in srgb, var(--accent-primary) 20%, transparent);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 .divide-border-op30 > :not([hidden]) ~ :not([hidden]) {
   border-color: color-mix(in srgb, var(--border) 30%, transparent);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 .ring-accent-primary-op30 {
   --tw-ring-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
 }
-
-
 
 .text-accent-primary-op60 {
   color: color-mix(in srgb, var(--accent-primary) 60%, transparent);
@@ -848,7 +747,6 @@ tr.row-selected td:first-child {
 .text-secondary-op60 {
   color: color-mix(in srgb, var(--text-secondary) 60%, transparent);
 }
-
 
 .to-accent-primary-op70 {
   --tw-gradient-to: color-mix(in srgb, var(--accent-primary) 70%, transparent);
@@ -862,9 +760,6 @@ tr.row-selected td:first-child {
    utility resolved to nothing: the tint, the border and the hover feedback
    simply did not render. `opacityClasses.test.js` now fails when a `-opNN`
    class is used without a matching rule. */
-
-
-
 
 /* CompactSection header gradient - theme aware with accent tint */
 
@@ -1746,7 +1641,6 @@ button, a, input, select, textarea {
   color: var(--icon-teal-text);
 }
 
-
 .icon-bg-gray {
   background: color-mix(in srgb, var(--text-tertiary) 15%, transparent);
   color: var(--text-secondary);
@@ -1830,7 +1724,6 @@ button, a, input, select, textarea {
   background: color-mix(in srgb, var(--accent-danger) 15%, transparent);
   color: var(--accent-danger);
 }
-
 
 /* ============================================
    CA TREE VIEW — Organigramme + Columns styles
@@ -1942,7 +1835,6 @@ button, a, input, select, textarea {
   background: var(--gradient-primary);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 30%, transparent);
 }
-
 
 /* ============================================
    MOBILE PREMIUM POLISH

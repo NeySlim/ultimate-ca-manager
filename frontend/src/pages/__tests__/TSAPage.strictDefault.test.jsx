@@ -51,9 +51,6 @@ vi.mock('../../hooks/useWebSocket', () => ({
   ConnectionState: { DISCONNECTED: 'disconnected' },
 }))
 
-vi.mock('../../components', async (orig) => ({
-  ...(await orig()),
-}))
 
 const config = vi.hoisted(() => ({ current: {} }))
 

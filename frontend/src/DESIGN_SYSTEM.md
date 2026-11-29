@@ -150,20 +150,8 @@ and mode. Tailwind aliases (`@theme` in `index.css`) map to the CSS vars.
 Tailwind's `/opacity` syntax is **not** used on these var-backed colors:
 Tailwind 4 would mix `bg-bg-tertiary/40` in oklab, not in the sRGB of the
 helpers, and `designTokens.test.js` rejects it. `index.css` hand-writes
-`color-mix()` helpers named `<utility>-<token>-opNN`, with `hover:`,
-`focus:` and `enabled:hover:` variants where the UI needs them:
-
-- Surfaces: `bg-primary-op50/80/90`, `bg-secondary-op10…op95`, `bg-tertiary-op30/40/50/60/80`.
-- Accent: `bg-accent-primary-op5…op80`, `border-accent-primary-op20…op50`,
-  `ring-accent-primary-op30/40/50`, `text-accent-primary-op60`,
-  `from-accent-primary-op5`, `to-accent-primary-op70`.
-- Status: `bg-status-{success,warning,danger,info}-opNN` and
-  `border-status-…-opNN` at the steps the UI uses (5 to 40), and the same
-  families under the `accent-` spelling.
-- Border and text: `border-border-op30/40/50/60`, `divide-border-op30`,
-  `text-secondary-op60`, `text-tertiary-op50`, `placeholder-secondary-op60`.
-
-The exact list is the set of `-opNN` selectors in `index.css`;
+`color-mix()` helpers named `<utility>-<token>-opNN` (with a `hover:`
+variant where the UI needs one). The exact list is the set of `-opNN` selectors in `index.css`;
 `opacityClasses.test.js` fails when the markup uses one that is not declared.
 Add the missing rule rather than rounding to a neighbour.
 

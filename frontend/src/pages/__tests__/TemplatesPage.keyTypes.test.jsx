@@ -12,10 +12,6 @@ vi.mock('../../services/eku.service', () => ({
   ekuService: { getKnown: vi.fn().mockResolvedValue({ data: { ekus: [] } }) },
 }))
 
-// A native select exposes the options the real one renders in a portal
-vi.mock('../../components', async (orig) => ({
-  ...(await orig()),
-}))
 
 import { TemplateForm } from '../TemplatesPage'
 

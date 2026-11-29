@@ -138,37 +138,25 @@ npm run test:watch
 
 ```
 frontend/src/
-├── components/__tests__/
-│   ├── Button.test.jsx
-│   ├── Card.test.jsx
-│   ├── Table.test.jsx
-│   ├── Modal.test.jsx
-│   ├── Select.test.jsx
-│   └── Pagination.test.jsx
-├── pages/__tests__/
-│   └── ...
-└── services/__tests__/
-    └── ...
+├── components/__tests__/          # shell, dialogs, shared components
+├── components/atelier/__tests__/  # Atelier primitives (Facts, Breakable, tables)
+├── pages/__tests__/               # one file per behaviour of a page
+├── lib/__tests__/ and services/__tests__/
+└── styles/__tests__/              # tokens, contrast, the copied mockup CSS
 ```
 
 ### Writing Tests
 
 ```jsx
-import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
-import { Button } from '../Button'
+import { render } from '@testing-library/react'
+import { describe, it, expect } from 'vitest'
+import { Breakable } from '../Breakable'
 
-describe('Button', () => {
-  it('renders with text', () => {
-    render(<Button>Click me</Button>)
-    expect(screen.getByText('Click me')).toBeInTheDocument()
-  })
-
-  it('calls onClick when clicked', () => {
-    const onClick = vi.fn()
-    render(<Button onClick={onClick}>Click</Button>)
-    fireEvent.click(screen.getByText('Click'))
-    expect(onClick).toHaveBeenCalled()
+describe('Breakable', () => {
+  it('lets a long name wrap after its separators', () => {
+    const { container } = render(<p><Breakable text="pki.example.test" /></p>)
+    expect(container).toHaveTextContent('pki.example.test')
+    expect(container.querySelectorAll('wbr')).toHaveLength(2)
   })
 })
 ```

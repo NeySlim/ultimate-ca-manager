@@ -30,9 +30,6 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 
-vi.mock('../../components', async (importOriginal) => ({
-  ...(await importOriginal()),
-}))
 
 vi.mock('../../contexts', () => ({
   useAuth: () => ({ user: { id: 1, username: 'op', role: 'operator' } }),

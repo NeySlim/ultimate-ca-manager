@@ -82,9 +82,6 @@ vi.mock('../../services', () => ({
   },
 }))
 
-vi.mock('../../components', async (orig) => ({
-  ...(await orig()),
-}))
 
 import UsersGroupsPage from '../UsersGroupsPage'
 

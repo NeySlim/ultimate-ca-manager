@@ -24,10 +24,6 @@ vi.doMock('../../hooks', async (orig) => ({
   usePermission: () => ({ canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true }),
 }))
 
-// A native select exposes the options and the helper text that the real one hides in a portal.
-vi.doMock('../../components', async (orig) => ({
-  ...(await orig()),
-}))
 
 const CAS = [
   { id: 1, name: 'Signing CA', has_private_key: true },

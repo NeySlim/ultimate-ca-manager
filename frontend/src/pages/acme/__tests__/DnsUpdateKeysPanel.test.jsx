@@ -47,10 +47,6 @@ vi.mock('../../../hooks', () => ({
   useClipboard: () => ({ copy: vi.fn() }),
 }))
 
-// The Radix select does not open in jsdom: a native select keeps the form testable.
-vi.mock('../../../components', async (importOriginal) => ({
-  ...(await importOriginal()),
-}))
 
 import { effectiveDnsUpdatePort } from '../dnsUpdatePort'
 import DnsUpdateKeysPanel from '../DnsUpdateKeysPanel'

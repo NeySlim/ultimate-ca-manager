@@ -73,10 +73,6 @@ vi.mock('../../services', () => ({
   ekuService: { getKnown: vi.fn().mockResolvedValue({ data: { ekus: [] } }) },
   policiesService: { getEffective: vi.fn(() => Promise.resolve({ data: mocks.effective })) },
 }))
-// A native select exposes the options the real one renders in a portal
-vi.mock('../../components', async (orig) => ({
-  ...(await orig()),
-}))
 vi.mock('../../components/SmartImport', () => ({ SmartImportModal: () => null }))
 
 import CSRsPage from '../CSRsPage'
