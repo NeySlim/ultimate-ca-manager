@@ -5,7 +5,7 @@
  * of contents that links to a page address, and the quiet focus of a link landing.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k) }),
@@ -173,6 +173,78 @@ describe('settings table of contents taller than the page', () => {
     expect(toc.scrollTo).not.toHaveBeenCalled()
     rerender(layout('s1'))
     expect(toc.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 38 - 8 }))
+  })
+})
+
+describe('settings table of contents that follows the reading', () => {
+  const secs = [{ id: 'updates', label: 'Updates', icon: 'download' }, { id: 'scheduler', label: 'Scheduler', icon: 'clock' }, { id: 'database', label: 'Database', icon: 'server' }]
+  // Offsets of the frames in the scroll area, whose top is at y 100; it scrolls 2200 px (3000 tall, 800 shown)
+  const OFFSET = { updates: 0, scheduler: 900, database: 2500 }
+  const setup = () => {
+    const onJump = vi.fn()
+    render(
+      <SettingsLayout toc={<SettingsToc sections={secs} label="Sections" current="updates" follow onJump={onJump} />}>
+        <SettingsJump sections={secs} current="updates" follow onJump={onJump} />
+        {secs.map((s) => <SettingsFrame key={s.id} id={s.id} label={s.label}><p>x</p></SettingsFrame>)}
+      </SettingsLayout>,
+    )
+    const view = document.getElementById('view-scroll')
+    view.style.overflowY = 'auto'
+    let y = 0
+    Object.defineProperty(view, 'scrollHeight', { configurable: true, value: 3000 })
+    Object.defineProperty(view, 'clientHeight', { configurable: true, value: 800 })
+    Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => y, set: (v) => { y = v } })
+    view.getBoundingClientRect = () => ({ top: 100, bottom: 900, left: 0, right: 1000, width: 1000, height: 800 })
+    for (const s of secs) document.getElementById(`set-sec-${s.id}`).getBoundingClientRect = () => ({ top: 100 + OFFSET[s.id] - y })
+    // `hand`: the user scrolls (a wheel first); else the page scrolls itself (a jump)
+    const scroll = (to, hand = true) => {
+      if (hand) fireEvent.wheel(view)
+      act(() => { y = to; fireEvent.scroll(view) })
+    }
+    const marked = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'true').map((a) => a.dataset.jump)
+    const select = () => screen.getByLabelText('sectioned.jumpLabel').value
+    return { scroll, marked, select, onJump }
+  }
+
+  it('marks the last section begun under the top as the page scrolls, the last one at its foot, the address untouched', () => {
+    const { scroll, marked, select, onJump } = setup()
+    expect(marked()).toEqual(['updates'])
+    scroll(840)
+    expect(marked()).toEqual(['updates'])
+    scroll(880)
+    expect(marked()).toEqual(['scheduler'])
+    expect(select()).toBe('scheduler')
+    // at the foot: the database's top is 400 px down, short of the line, and it is still the one marked
+    scroll(2200)
+    expect(marked()).toEqual(['database'])
+    expect(select()).toBe('database')
+    scroll(0)
+    expect(marked()).toEqual(['updates'])
+    expect(onJump).not.toHaveBeenCalled()
+  })
+
+  it('keeps a clicked link marked through the scroll of its jump and after it, then follows the user again', () => {
+    const { scroll, marked, select, onJump } = setup()
+    scroll(2200)
+    expect(marked()).toEqual(['database'])
+    const updates = screen.getByRole('link', { name: /Updates/ })
+    fireEvent.pointerDown(updates)
+    fireEvent.click(updates)
+    expect(onJump).toHaveBeenCalledWith('updates')
+    expect(marked()).toEqual(['updates'])
+    // the jump's own scroll passes the scheduler: the mark stays on the link clicked
+    scroll(1500, false)
+    expect(marked()).toEqual(['updates'])
+    scroll(0, false)
+    expect(marked()).toEqual(['updates'])
+    // a jump from the phone select keeps its section, even where its scroll ends at the foot
+    fireEvent.change(screen.getByLabelText('sectioned.jumpLabel'), { target: { value: 'scheduler' } })
+    scroll(2200, false)
+    expect(select()).toBe('scheduler')
+    scroll(880)
+    expect(marked()).toEqual(['scheduler'])
+    scroll(100)
+    expect(marked()).toEqual(['updates'])
   })
 })
 

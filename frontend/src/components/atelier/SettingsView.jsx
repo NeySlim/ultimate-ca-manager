@@ -5,7 +5,7 @@
  * when the sections hold forms of their own (a form cannot nest one), a `<form>` otherwise.
  * SettingsView draws the whole form from data, as the mockup's settingsFields does.
  */
-import { Component, useEffect, useRef } from 'react'
+import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { CodeValue } from './Detail'
@@ -173,13 +173,64 @@ const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: redu
 
 const plainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 
+// A section has begun once its top (less its scroll margin) is within a line of the top of the scroll area, as in the guide
+const READ_LINE = 34
+const BY_HAND = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+
+/** The section being read: the last one begun, or the last of all once the page is scrolled to its foot. */
+function sectionAt(ids, from) {
+  const view = from?.closest('.scroll-view')
+  const own = !!view && view.scrollHeight > view.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(view).overflowY)
+  const box = own ? view : document.scrollingElement || document.documentElement
+  if (box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2) return ids[ids.length - 1]
+  const top = (own ? view.getBoundingClientRect().top : 0) + (parseFloat(getComputedStyle(box).scrollPaddingTop) || 0)
+  let at = ids[0]
+  for (const id of ids) {
+    const node = document.getElementById(`set-sec-${id}`)
+    if (!node) continue
+    if (node.getBoundingClientRect().top - (parseFloat(getComputedStyle(node).scrollMarginTop) || 0) > top + READ_LINE) break
+    at = id
+  }
+  return at
+}
+
+/**
+ * With `follow`, the section to mark: `current` or a jump is held until the user scrolls by hand (wheel, touch, key,
+ * pointer), so a jump's own scroll never moves the mark; then the section being read. The address is not touched.
+ */
+function useSectionInView(ref, sections, current, follow) {
+  const [shown, setShown] = useState(current)
+  const held = useRef(true)
+  const hold = useCallback((id) => { held.current = true; setShown(id) }, [])
+  useEffect(() => { hold(current) }, [current, hold])
+  const ids = sections.map((s) => s.id).join('\n')
+  useEffect(() => {
+    if (!follow) return undefined
+    const list = ids.split('\n')
+    const release = () => { held.current = false }
+    const onScroll = (e) => {
+      if (held.current || (e.target !== document && e.target !== ref.current?.closest('.scroll-view'))) return
+      setShown(sectionAt(list, ref.current))
+    }
+    BY_HAND.forEach((n) => window.addEventListener(n, release, { capture: true, passive: true }))
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      BY_HAND.forEach((n) => window.removeEventListener(n, release, { capture: true }))
+      document.removeEventListener('scroll', onScroll, { capture: true })
+    }
+  }, [follow, ids, ref])
+  return [follow ? shown : current, hold]
+}
+
 /**
  * The table of contents: a link per section, marked « À corriger » or « Modifié »; `current` is the
- * shown one. `hrefFor` gives a link that opens the section in a new tab (the mockup's anchor otherwise).
+ * shown one, or with `follow` the one being read as the page scrolls. `hrefFor` gives a link that opens
+ * the section in a new tab (the mockup's anchor otherwise).
  */
-export function SettingsToc({ sections, flags = {}, current, label, onJump, hrefFor }) {
+export function SettingsToc({ sections, flags = {}, current, label, onJump, hrefFor, follow = false }) {
   const { t } = useTranslation()
   const ref = useRef(null)
+  const [marked, hold] = useSectionInView(ref, sections, current, follow)
   // Sticky at the top of the scroll area, never taller than what it shows: its last entries stay reachable
   useEffect(() => {
     const toc = ref.current
@@ -199,7 +250,7 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
   const first = useRef(true)
   useEffect(() => {
     const toc = ref.current
-    const link = current && toc?.querySelector(`[data-jump="${attrValue(current)}"]`)
+    const link = marked && toc?.querySelector(`[data-jump="${attrValue(marked)}"]`)
     const instant = first.current
     first.current = false
     if (!link || !toc.clientHeight) return
@@ -208,16 +259,17 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
     const to = top < toc.scrollTop + TOC_MARGIN ? top - TOC_MARGIN
       : bottom > toc.scrollTop + toc.clientHeight - TOC_MARGIN ? bottom - toc.clientHeight + TOC_MARGIN : null
     if (to !== null) toc.scrollTo?.({ top: Math.max(0, to), behavior: instant || reducedMotion() ? 'auto' : 'smooth' })
-  }, [current, sections.length])
+  }, [marked, sections.length])
   return (
     <nav className="settings-toc" id="settings-toc" aria-label={label} ref={ref}>
       <ul>
         {sections.map((s) => (
           <li key={s.id}>
-            <a href={hrefFor ? hrefFor(s.id) : `#set-sec-${s.id}`} data-jump={s.id} aria-current={current === s.id ? 'true' : undefined}
+            <a href={hrefFor ? hrefFor(s.id) : `#set-sec-${s.id}`} data-jump={s.id} aria-current={marked === s.id ? 'true' : undefined}
               onClick={(e) => {
                 if (!plainClick(e)) return
                 e.preventDefault()
+                hold(s.id)
                 jumpTo(s.id)
                 onJump?.(s.id)
               }}>
@@ -232,13 +284,15 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
   )
 }
 
-/** The table of contents of a phone: `.field.settings-jump`, a select that jumps to the section. */
-export function SettingsJump({ sections, current, onJump }) {
+/** The table of contents of a phone: `.field.settings-jump`, a select that jumps to the section (`follow`: as SettingsToc). */
+export function SettingsJump({ sections, current, onJump, follow = false }) {
   const { t } = useTranslation()
+  const ref = useRef(null)
+  const [marked, hold] = useSectionInView(ref, sections, current, follow)
   return (
-    <div className="field settings-jump">
+    <div className="field settings-jump" ref={ref}>
       <label htmlFor="settings-jump">{t('sectioned.jumpLabel')}</label>
-      <select id="settings-jump" value={current || sections[0]?.id || ''} onChange={(e) => { jumpTo(e.target.value); onJump?.(e.target.value) }}>
+      <select id="settings-jump" value={marked || sections[0]?.id || ''} onChange={(e) => { hold(e.target.value); jumpTo(e.target.value); onJump?.(e.target.value) }}>
         {sections.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
       </select>
     </div>

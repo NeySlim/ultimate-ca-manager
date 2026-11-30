@@ -2347,13 +2347,14 @@ export default function SettingsPage() {
         <SavePartsContext.Provider value={parts.api}>
           <SettingsLayout
             toc={(
-              <SettingsToc label={t('settings.tocLabel')} sections={sections} flags={flags} current={selectedCategory}
+              <SettingsToc label={t('settings.tocLabel')} sections={sections} flags={flags} current={selectedCategory} follow
                 hrefFor={(id) => (id === 'general' ? '/settings' : `/settings?tab=${id}`)} onJump={handleCategoryChange} />
             )}
             history={settingsLog && <SettingsHistory entries={settingsLog} />}
             onKeyDown={saveOnEnter}
           >
-            <SettingsJump sections={sections} current={selectedCategory} onJump={handleCategoryChange} />
+            {/* The menu marks the section being read; selectedCategory and the address change only by a jump or a link */}
+            <SettingsJump sections={sections} current={selectedCategory} onJump={handleCategoryChange} follow />
             {sections.map(section => (
               <SettingsFrame key={section.id} id={section.id} label={section.label} desc={section.description}
                 aside={sectionAside[section.id]} error={sectionErrors[section.id]}>
