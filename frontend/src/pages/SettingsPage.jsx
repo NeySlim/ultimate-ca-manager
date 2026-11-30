@@ -62,7 +62,7 @@ import { useSectionActivation } from './settings/sectionActivation'
 import SectionBody from './settings/SectionBody'
 import { usePhoneWidth } from '../hooks/useMediaQuery'
 import { keepDraft, readDraft } from '../lib/draftMemory'
-import { Zone, PageHead, Pill, SkeletonPanel, jumpTo } from '../components/atelier'
+import { Zone, PageHead, Pill, SkeletonPanel, jumpTo, holdSection } from '../components/atelier'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsSaveBar } from '../components/atelier/SettingsView'
 import { useSaveBarFocus } from '../hooks/useSaveBarFocus'
 import { DockSlot, DockSlotProvider } from './protocols/dockSlot'
@@ -283,6 +283,7 @@ export default function SettingsPage() {
     const form = document.getElementById('settings-form')
     if (!form || typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(() => {
+      holdSection(tabParam)
       document.getElementById(`set-sec-${tabParam}`)?.scrollIntoView?.({ block: 'start' })
     })
     const release = () => observer.disconnect()

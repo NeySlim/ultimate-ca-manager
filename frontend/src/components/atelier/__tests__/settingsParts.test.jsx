@@ -4,7 +4,7 @@
  * group with its sentence, a test with its outcome announced, a save bar outside any form, a table
  * of contents that links to a page address, and the quiet focus of a link landing.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
@@ -179,7 +179,33 @@ describe('settings table of contents taller than the page', () => {
 describe('settings table of contents that follows the reading', () => {
   const secs = [{ id: 'updates', label: 'Updates', icon: 'download' }, { id: 'scheduler', label: 'Scheduler', icon: 'clock' }, { id: 'database', label: 'Database', icon: 'server' }]
   // Offsets of the frames in the scroll area, whose top is at y 100; it scrolls 2200 px (3000 tall, 800 shown)
-  const OFFSET = { updates: 0, scheduler: 900, database: 2500 }
+  let offset, height, frames, observers, hidden, margins
+  const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')
+  beforeEach(() => {
+    offset = { updates: 0, scheduler: 900, database: 2500 }
+    height = 3000
+    frames = []
+    observers = []
+    hidden = new Set()
+    margins = {}
+    // One frame runs when the test says so; a hidden element has no offsetParent; a frame may have a scroll margin
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    vi.stubGlobal('ResizeObserver', class { constructor(cb) { this.cb = cb; this.targets = []; observers.push(this) } observe(t) { this.targets.push(t) } unobserve() {} disconnect() { this.cb = null } })
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return hidden.has(this) ? null : this.parentElement } })
+    const style = window.getComputedStyle
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const s = style(el, pseudo)
+      const m = margins[el.id]
+      return m === undefined ? s : new Proxy(s, { get: (t, k) => (k === 'scrollMarginTop' ? `${m}px` : t[k]) })
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent)
+  })
   const setup = () => {
     const onJump = vi.fn()
     render(
@@ -191,22 +217,34 @@ describe('settings table of contents that follows the reading', () => {
     const view = document.getElementById('view-scroll')
     view.style.overflowY = 'auto'
     let y = 0
-    Object.defineProperty(view, 'scrollHeight', { configurable: true, value: 3000 })
+    Object.defineProperty(view, 'scrollHeight', { configurable: true, get: () => height })
     Object.defineProperty(view, 'clientHeight', { configurable: true, value: 800 })
     Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => y, set: (v) => { y = v } })
     view.getBoundingClientRect = () => ({ top: 100, bottom: 900, left: 0, right: 1000, width: 1000, height: 800 })
-    for (const s of secs) document.getElementById(`set-sec-${s.id}`).getBoundingClientRect = () => ({ top: 100 + OFFSET[s.id] - y })
-    // `hand`: the user scrolls (a wheel first); else the page scrolls itself (a jump)
-    const scroll = (to, hand = true) => {
+    const rects = {}
+    for (const s of secs) {
+      rects[s.id] = vi.fn(() => ({ top: 100 + offset[s.id] - y }))
+      document.getElementById(`set-sec-${s.id}`).getBoundingClientRect = rects[s.id]
+    }
+    const frame = () => act(() => { frames.splice(0).forEach((cb) => cb(0)) })
+    // `hand`: a wheel first; else the page scrolls with no input event (a scroll bar, a reader, a jump)
+    const scroll = (to, hand = false) => {
       if (hand) fireEvent.wheel(view)
       act(() => { y = to; fireEvent.scroll(view) })
+      frame()
     }
+    const end = () => act(() => { fireEvent(view, new Event('scrollend')) })
+    const resize = () => { act(() => { window.dispatchEvent(new Event('resize')) }); frame() }
+    // the sections' container changes height: what observes it hears it
+    const layout = view.querySelector('.settings-layout')
+    const grow = () => { act(() => { observers.filter((o) => o.targets.includes(layout)).forEach((o) => o.cb?.([])) }); frame() }
     const marked = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'true').map((a) => a.dataset.jump)
     const select = () => screen.getByLabelText('sectioned.jumpLabel').value
-    return { scroll, marked, select, onJump }
+    const click = (name) => fireEvent.click(screen.getByRole('link', { name }))
+    return { scroll, end, resize, grow, frame, click, marked, select, onJump, rects }
   }
 
-  it('marks the last section begun under the top as the page scrolls, the last one at its foot, the address untouched', () => {
+  it('marks the last section begun under the top as the page scrolls, with no input event, the last one at its foot', () => {
     const { scroll, marked, select, onJump } = setup()
     expect(marked()).toEqual(['updates'])
     scroll(840)
@@ -218,33 +256,108 @@ describe('settings table of contents that follows the reading', () => {
     scroll(2200)
     expect(marked()).toEqual(['database'])
     expect(select()).toBe('database')
-    scroll(0)
+    scroll(0, true)
     expect(marked()).toEqual(['updates'])
     expect(onJump).not.toHaveBeenCalled()
   })
 
-  it('keeps a clicked link marked through the scroll of its jump and after it, then follows the user again', () => {
-    const { scroll, marked, select, onJump } = setup()
+  it('keeps a clicked link marked through its jump and after it, until a scroll follows', () => {
+    const { scroll, end, resize, click, marked, select, onJump } = setup()
     scroll(2200)
     expect(marked()).toEqual(['database'])
-    const updates = screen.getByRole('link', { name: /Updates/ })
-    fireEvent.pointerDown(updates)
-    fireEvent.click(updates)
+    click(/Updates/)
     expect(onJump).toHaveBeenCalledWith('updates')
     expect(marked()).toEqual(['updates'])
     // the jump's own scroll passes the scheduler: the mark stays on the link clicked
-    scroll(1500, false)
+    scroll(1500)
     expect(marked()).toEqual(['updates'])
-    scroll(0, false)
+    scroll(0)
+    end()
     expect(marked()).toEqual(['updates'])
-    // a jump from the phone select keeps its section, even where its scroll ends at the foot
-    fireEvent.change(screen.getByLabelText('sectioned.jumpLabel'), { target: { value: 'scheduler' } })
-    scroll(2200, false)
-    expect(select()).toBe('scheduler')
-    scroll(880)
+    // a jump that ends at the foot: the link clicked wins over the foot's rule, through a resize too
+    click(/Scheduler/)
+    scroll(2200)
+    end()
     expect(marked()).toEqual(['scheduler'])
+    resize()
+    expect(marked()).toEqual(['scheduler'])
+    // the jump over, a scroll with no input event moves the mark again
+    scroll(1000)
+    expect(marked()).toEqual(['scheduler'])
+    scroll(2200)
+    expect(marked()).toEqual(['database'])
+    // a jump from the phone select keeps its section the same way
+    fireEvent.change(screen.getByLabelText('sectioned.jumpLabel'), { target: { value: 'scheduler' } })
+    scroll(2200)
+    end()
+    expect(select()).toBe('scheduler')
     scroll(100)
     expect(marked()).toEqual(['updates'])
+  })
+
+  it('ends a jump after a pause of its scroll where the browser has no scrollend', () => {
+    const own = Object.getOwnPropertyDescriptor(window, 'onscrollend')
+    delete window.onscrollend
+    try {
+      const { scroll, click, marked } = setup()
+      click(/Scheduler/)
+      scroll(1500)
+      act(() => { vi.advanceTimersByTime(100) })
+      // still within the jump: its scroll moves nothing
+      scroll(2200)
+      expect(marked()).toEqual(['scheduler'])
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(marked()).toEqual(['scheduler'])
+      act(() => { vi.advanceTimersByTime(100) })
+      scroll(0)
+      expect(marked()).toEqual(['updates'])
+    } finally {
+      if (own) Object.defineProperty(window, 'onscrollend', own)
+    }
+  })
+
+  it('marks again when the window is resized or the page grows without a scroll', () => {
+    const { scroll, resize, grow, marked } = setup()
+    scroll(880)
+    expect(marked()).toEqual(['scheduler'])
+    // a wider window: the frames above get shorter or taller, the scheduler starts further down
+    offset.scheduler = 1000
+    resize()
+    expect(marked()).toEqual(['updates'])
+    offset.scheduler = 900
+    scroll(2200)
+    expect(marked()).toEqual(['database'])
+    // at the foot, sections drawn late make the page taller: no longer the foot, the scheduler is the one read
+    height = 3600
+    offset.database = 3100
+    grow()
+    expect(marked()).toEqual(['scheduler'])
+  })
+
+  it('takes a frame\'s scroll margin off its top', () => {
+    const { scroll, marked } = setup()
+    margins['set-sec-scheduler'] = 100
+    // the scheduler's top is 200 px down, 100 px once its margin is off: within the line
+    scroll(800)
+    expect(marked()).toEqual(['scheduler'])
+  })
+
+  it('computes once a frame, and only for the contents in view', () => {
+    const { scroll, resize, frame, marked, select, rects } = setup()
+    hidden.add(document.querySelector('.settings-jump'))
+    const view = document.getElementById('view-scroll')
+    for (const to of [600, 700, 800, 880, 890]) act(() => { view.scrollTop = to; fireEvent.scroll(view) })
+    expect(rects.scheduler).not.toHaveBeenCalled()
+    frame()
+    expect(rects.scheduler).toHaveBeenCalledTimes(1)
+    expect(marked()).toEqual(['scheduler'])
+    // the phone's select, hidden, is not followed; shown again (a narrower window), it catches up
+    expect(select()).toBe('updates')
+    hidden.clear()
+    resize()
+    expect(select()).toBe('scheduler')
+    scroll(0)
+    expect(select()).toBe('updates')
   })
 })
 

@@ -15,7 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
-- Settings: the sections menu (and the section list of a phone) stayed on the last section clicked while the page scrolled; it now marks the section being read, and the last one at the foot of the page.
+- Settings: the sections menu (and the section list of a phone) stayed on the last section clicked while the page scrolled; it now marks the section being read, whatever scrolls the page or resizes it, and the last one at the foot of the page.
 
 ## [3.3] - 2026-11-30
 

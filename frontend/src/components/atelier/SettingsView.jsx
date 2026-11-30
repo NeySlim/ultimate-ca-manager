@@ -5,11 +5,11 @@
  * when the sections hold forms of their own (a form cannot nest one), a `<form>` otherwise.
  * SettingsView draws the whole form from data, as the mockup's settingsFields does.
  */
-import { Component, useCallback, useEffect, useRef, useState } from 'react'
+import { Component, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { CodeValue } from './Detail'
-import { jumpTo } from './helpers'
+import { jumpTo, SECTION_JUMP } from './helpers'
 
 /** A field's error under it: the warning icon and the words, named by aria-describedby. */
 export function FieldError({ id, message }) {
@@ -176,6 +176,9 @@ const plainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shift
 // A section has begun once its top (less its scroll margin) is within a line of the top of the scroll area, as in the guide
 const READ_LINE = 34
 const BY_HAND = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+// A jump ends at its scrollend, or once its scroll has paused this long (no scrollend, or a jump that moved nothing)
+const SETTLE_MS = 150
+const SETTLE_SCROLLEND_MS = 1000
 
 /** The section being read: the last one begun, or the last of all once the page is scrolled to its foot. */
 function sectionAt(ids, from) {
@@ -195,31 +198,65 @@ function sectionAt(ids, from) {
 }
 
 /**
- * With `follow`, the section to mark: `current` or a jump is held until the user scrolls by hand (wheel, touch, key,
- * pointer), so a jump's own scroll never moves the mark; then the section being read. The address is not touched.
+ * With `follow`, the section to mark: the section being read, measured once a frame on a scroll, a resize or a change of
+ * the page's height, and only while `ref` is shown. A jump (holdSection) is held through its own scroll, and stays marked
+ * after it until the next scroll. The address is not touched.
  */
 function useSectionInView(ref, sections, current, follow) {
   const [shown, setShown] = useState(current)
-  const held = useRef(true)
-  const hold = useCallback((id) => { held.current = true; setShown(id) }, [])
-  useEffect(() => { hold(current) }, [current, hold])
+  const jump = useRef({ held: false, pinned: false, timer: 0 })
+  const last = useRef(current)
+  useEffect(() => {
+    if (last.current === current) return
+    last.current = current
+    jump.current.pinned = true
+    setShown(current)
+  }, [current])
   const ids = sections.map((s) => s.id).join('\n')
   useEffect(() => {
     if (!follow) return undefined
     const list = ids.split('\n')
-    const release = () => { held.current = false }
-    const onScroll = (e) => {
-      if (held.current || (e.target !== document && e.target !== ref.current?.closest('.scroll-view'))) return
+    const j = jump.current
+    const settle = 'onscrollend' in window ? SETTLE_SCROLLEND_MS : SETTLE_MS
+    let frame = 0
+    const release = () => { clearTimeout(j.timer); j.held = false }
+    const arm = () => { clearTimeout(j.timer); j.timer = setTimeout(release, settle) }
+    const mark = () => {
+      frame = 0
+      if (j.held || j.pinned || !ref.current?.offsetParent) return
       setShown(sectionAt(list, ref.current))
     }
+    const later = () => { if (!frame) frame = requestAnimationFrame(mark) }
+    const ours = (e) => e.target === document || e.target === ref.current?.closest('.scroll-view')
+    const onJump = (e) => { j.held = true; j.pinned = true; setShown(e.detail); arm() }
+    const onScroll = (e) => {
+      if (!ours(e)) return
+      if (j.held) { arm(); return }
+      j.pinned = false
+      later()
+    }
+    const onEnd = (e) => { if (ours(e) && j.held) release() }
+    const onResize = () => { if (!j.held) later() }
+    const area = ref.current?.closest('.settings-layout')
+    const observer = typeof ResizeObserver === 'undefined' || !area ? null : new ResizeObserver(onResize)
+    observer?.observe(area)
+    window.addEventListener(SECTION_JUMP, onJump)
+    window.addEventListener('resize', onResize)
     BY_HAND.forEach((n) => window.addEventListener(n, release, { capture: true, passive: true }))
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    document.addEventListener('scrollend', onEnd, { capture: true, passive: true })
     return () => {
+      observer?.disconnect()
+      if (frame) cancelAnimationFrame(frame)
+      clearTimeout(j.timer)
+      window.removeEventListener(SECTION_JUMP, onJump)
+      window.removeEventListener('resize', onResize)
       BY_HAND.forEach((n) => window.removeEventListener(n, release, { capture: true }))
       document.removeEventListener('scroll', onScroll, { capture: true })
+      document.removeEventListener('scrollend', onEnd, { capture: true })
     }
   }, [follow, ids, ref])
-  return [follow ? shown : current, hold]
+  return follow ? shown : current
 }
 
 /**
@@ -230,7 +267,7 @@ function useSectionInView(ref, sections, current, follow) {
 export function SettingsToc({ sections, flags = {}, current, label, onJump, hrefFor, follow = false }) {
   const { t } = useTranslation()
   const ref = useRef(null)
-  const [marked, hold] = useSectionInView(ref, sections, current, follow)
+  const marked = useSectionInView(ref, sections, current, follow)
   // Sticky at the top of the scroll area, never taller than what it shows: its last entries stay reachable
   useEffect(() => {
     const toc = ref.current
@@ -269,7 +306,6 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
               onClick={(e) => {
                 if (!plainClick(e)) return
                 e.preventDefault()
-                hold(s.id)
                 jumpTo(s.id)
                 onJump?.(s.id)
               }}>
@@ -288,11 +324,11 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
 export function SettingsJump({ sections, current, onJump, follow = false }) {
   const { t } = useTranslation()
   const ref = useRef(null)
-  const [marked, hold] = useSectionInView(ref, sections, current, follow)
+  const marked = useSectionInView(ref, sections, current, follow)
   return (
     <div className="field settings-jump" ref={ref}>
       <label htmlFor="settings-jump">{t('sectioned.jumpLabel')}</label>
-      <select id="settings-jump" value={marked || sections[0]?.id || ''} onChange={(e) => { hold(e.target.value); jumpTo(e.target.value); onJump?.(e.target.value) }}>
+      <select id="settings-jump" value={marked || sections[0]?.id || ''} onChange={(e) => { jumpTo(e.target.value); onJump?.(e.target.value) }}>
         {sections.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
       </select>
     </div>

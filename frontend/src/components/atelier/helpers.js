@@ -15,6 +15,10 @@ export const heightMin = () => Math.min(210, heightMax())
 
 export const focusMainTitle = () => requestAnimationFrame(() => document.getElementById('main-title')?.focus())
 
+/** A jump to a settings section: the contents that follow the reading keep it marked until its scroll ends. */
+export const SECTION_JUMP = 'ucm:section-jump'
+export const holdSection = (id) => window.dispatchEvent(new CustomEvent(SECTION_JUMP, { detail: id }))
+
 /**
  * Scrolls to a settings section and gives its title the focus without moving the page again.
  * `quiet` (a link landing, no key pressed) keeps the focus without its keyboard outline until the title loses it.
@@ -22,6 +26,7 @@ export const focusMainTitle = () => requestAnimationFrame(() => document.getElem
 export function jumpTo(id, { quiet = false } = {}) {
   const sec = document.getElementById(`set-sec-${id}`)
   if (!sec) return
+  holdSection(id)
   sec.scrollIntoView?.({ block: 'start' })
   const title = document.getElementById(`set-title-${id}`)
   if (!title) return
