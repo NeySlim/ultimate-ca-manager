@@ -1,9 +1,10 @@
 import { test, expect, open, showEverySection } from './support/fixtures'
 
-// Settings at a laptop's widths: every card takes the whole column, a form as wide as a table (no 960 px cap beside the scheduler)
+// Settings at a laptop's widths: every card takes the whole column, a form as wide as a table (no 960 px cap beside the scheduler);
+// 1489 and 1300 px give a column of 1217 and 1028 px, both between the old cap of 960 px and the switch of the groups at 1280
 const EPS = 1
 
-for (const [width, height] of [[1489, 971], [1100, 900]] as const) {
+for (const [width, height] of [[1489, 971], [1300, 900]] as const) {
   test(`at ${width} x ${height} every settings card has the width of the column`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height })
     await open(page, '/settings')
