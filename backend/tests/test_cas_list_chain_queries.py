@@ -14,6 +14,7 @@ from services.ca import list_prefetch
 from tests.conftest import get_json
 from tests.fresh_app import fresh_app_fixtures
 from utils.datetime_utils import utc_now
+from tests.own_thread import on_this_thread
 
 # A database of its own: the statement counts are compared between two listings
 app, auth_client, create_ca, create_cert, create_user = fresh_app_fixtures()
@@ -26,7 +27,7 @@ def _listing(app, client):
         client.get('/api/v2/cas')
         # The allowlist cache expires after seconds: read on every counted request, never on one of two
         invalidate_cache()
-        hook = lambda conn, cursor, statement, *rest: seen.append(statement)  # noqa: E731
+        hook = on_this_thread(lambda conn, cursor, statement, *rest: seen.append(statement))
         event.listen(db.engine, 'before_cursor_execute', hook)
         try:
             r = client.get('/api/v2/cas')

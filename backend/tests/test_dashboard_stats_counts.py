@@ -15,6 +15,7 @@ from utils.cert_status import (
     revoked_condition, valid_condition,
 )
 from utils.datetime_utils import utc_now
+from tests.own_thread import on_this_thread
 
 # A database of its own: the figures are compared to a reference over the same rows
 app, auth_client, create_ca, create_cert, create_user = fresh_app_fixtures()
@@ -114,6 +115,7 @@ def test_each_route_counts_its_certificates_in_one_statement(app, auth_client, v
     auth_client.get(url)
     seen = []
 
+    @on_this_thread
     def hook(conn, cursor, statement, *rest):
         if 'certificates' in statement or 'ssh_' in statement or 'acme_orders' in statement:
             seen.append(statement)

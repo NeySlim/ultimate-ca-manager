@@ -17,6 +17,7 @@ from gevent import pywsgi
 
 from models import SystemConfig, db
 from websocket import origin_gate
+from tests.own_thread import on_this_thread
 
 POLL = '/socket.io/?EIO=4&transport=polling'
 WS = '/socket.io/?EIO=4&transport=websocket'
@@ -227,6 +228,7 @@ def _base_url_reads(app):
     table = SystemConfig.__tablename__
     reads = []
 
+    @on_this_thread
     def seen(conn, cursor, statement, parameters, context, executemany):
         values = parameters.values() if isinstance(parameters, dict) else parameters or ()
         if table in statement and 'base_url' in values:

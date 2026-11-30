@@ -11,6 +11,7 @@ from services.smart_import.importer import SmartImporter
 from tests.fixtures.cross_pki import make_cert, new_key, pem
 from tests.fixtures.cross_world import build_world, set_served
 from utils.datetime_utils import utc_now
+from tests.own_thread import on_this_thread
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -218,6 +219,7 @@ def test_reading_the_usage_stores_no_issuer_link(app, auth_client, world):
     from sqlalchemy import event
     cross_row(app, world.xid, issuer_caref='gone-' + uuid.uuid4().hex[:8])
     seen = []
+    @on_this_thread
     def hook(conn, cursor, statement, *a):
         if statement.lstrip().upper().startswith('UPDATE') and 'ca_cross_certificates' in statement:
             seen.append(statement)
@@ -459,6 +461,7 @@ def test_crosses_issued_by_a_ca_below_are_listed_for_the_root(app, auth_client):
 def _queries(app, fn):
     from sqlalchemy import event
     seen = []
+    @on_this_thread
     def hook(conn, cursor, statement, *a):
         seen.append(statement)
     with app.app_context():

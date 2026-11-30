@@ -18,6 +18,7 @@ from tests.header_guard import guarded
 
 from models import AuditLog, User, db
 from models.webauthn import WebAuthnCredential
+from tests.own_thread import on_this_thread
 from tests.redis_support import needs_redis
 from tests.test_webauthn_second_factor import SoftKey
 
@@ -1014,6 +1015,7 @@ def test_the_deletion_of_an_account_locks_its_row_before_its_keys(app, auth_clie
     user = _make_user(app, key=SoftKey())
     writes = []
 
+    @on_this_thread
     def _record(_conn, _cursor, statement, _params, _context, _many):
         head = statement.lstrip().upper()
         if head.startswith(('UPDATE USERS', 'DELETE FROM USERS', 'DELETE FROM WEBAUTHN_CREDENTIALS')):

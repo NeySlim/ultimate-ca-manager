@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, text
 from models import db
 from services.acme import dns_txt_lock
 from services.acme.dns_txt_lock import txt_record_lock
+from tests.own_thread import on_this_thread
 
 _PG_URL = os.environ.get('UCM_TEST_PG_URL')
 NAME = '_acme-challenge.example.com'
@@ -166,6 +167,7 @@ def test_the_lock_session_has_the_server_keepalives(app, ha, on_postgresql):
     from sqlalchemy.engine import Engine
     ran = []
 
+    @on_this_thread
     def seen(conn, _cursor, statement, *_args):
         ran.append((id(conn.connection.dbapi_connection), statement))
     event.listen(Engine, 'before_cursor_execute', seen)

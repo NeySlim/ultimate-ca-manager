@@ -19,6 +19,7 @@ from services.crl_scheduler_task import CRLSchedulerTask
 from services.notification import scheduler as notification_scheduler
 from services.notification.sender import NotificationSenderMixin
 from services.notification_service import NotificationService
+from tests.own_thread import on_this_thread
 from tests.test_crl_number_monotonic import _authority, _ca_row
 from tests.test_expiry_alert_thresholds import (  # noqa: F401  (fixtures)
     _set_validity, expiry_config, smtp_spy)
@@ -563,6 +564,7 @@ def test_a_crl_sync_revokes_in_id_order(app, fake_adcs, patched_network, monkeyp
                         staticmethod(lambda msca: sorted(real(msca), key=lambda c: -c.id)))
     updated = []
 
+    @on_this_thread
     def witness(conn, cursor, statement, params, context, executemany):
         if statement.lstrip().upper().startswith('UPDATE CERTIFICATES'):
             updated.append((statement, params))

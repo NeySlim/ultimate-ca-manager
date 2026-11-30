@@ -10,6 +10,7 @@ import secrets
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
+from tests.own_thread import on_this_thread
 from tests.seeded_rows import delete_client_accounts, ensure_acme_account, placeholder_certificate_id
 
 import pytest
@@ -739,6 +740,7 @@ def test_cache_warm_snapshot_runs_no_sql_pos(app, env, monkeypatch):
         records.get_active_snapshot()
         statements = []
 
+        @on_this_thread
         def _count(conn, cursor, statement, *_a):
             statements.append(statement)
 
@@ -846,6 +848,7 @@ def test_cache_invalidate_after_failure_retries_at_once_neg(app, monkeypatch):
 def _count_statements():
     statements = []
 
+    @on_this_thread
     def _count(conn, cursor, statement, *_a):
         statements.append(statement.lstrip().split(None, 1)[0].upper())
 

@@ -20,6 +20,7 @@ from cryptography.x509.oid import NameOID
 from sqlalchemy import event
 
 from models import CA, AuditLog, Certificate, db
+from tests.own_thread import on_this_thread
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -126,6 +127,7 @@ def test_a_new_ca_does_not_enforce_and_issues_a_subject_twice(app, auth_client, 
 def _lookups(app, issue, statements=None):
     statements = [] if statements is None else statements
 
+    @on_this_thread
     def record(conn, cursor, statement, *args):
         statements.append(statement)
     with app.app_context():

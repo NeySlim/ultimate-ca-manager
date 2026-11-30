@@ -2,6 +2,7 @@
 from sqlalchemy import event, text
 
 from models import db
+from tests.own_thread import on_this_thread
 
 
 def plan_of(app, call, marker):
@@ -10,7 +11,7 @@ def plan_of(app, call, marker):
     with app.app_context():
         engine = db.engine
         statements = []
-        listener = lambda *args: statements.append((args[2], args[3]))  # noqa: E731
+        listener = on_this_thread(lambda *args: statements.append((args[2], args[3])))
         event.listen(engine, 'before_cursor_execute', listener)
         try:
             call()

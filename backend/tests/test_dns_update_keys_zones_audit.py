@@ -11,6 +11,7 @@ import json
 import logging
 import uuid
 from datetime import datetime
+from tests.own_thread import on_this_thread
 from tests.seeded_rows import delete_client_accounts
 
 import dns.name
@@ -84,11 +85,12 @@ def env(app):
                 self.n = 0
 
             def __enter__(self):
-                event.listen(db.engine, 'before_cursor_execute', self._hit)
+                self._spy = on_this_thread(self._hit)
+                event.listen(db.engine, 'before_cursor_execute', self._spy)
                 return self
 
             def __exit__(self, *a):
-                event.remove(db.engine, 'before_cursor_execute', self._hit)
+                event.remove(db.engine, 'before_cursor_execute', self._spy)
 
             def _hit(self, conn, cursor, statement, *args, **kw):
                 self.last = statement
@@ -620,6 +622,7 @@ def test_D2_invalidation_error_never_changes_result_neg(env, monkeypatch):
 def _eab_statements(env, fn):
     statements = []
 
+    @on_this_thread
     def hit(conn, cursor, statement, parameters, *a, **kw):
         if 'FROM acme_eab_credentials' in statement:
             statements.append((statement, parameters))

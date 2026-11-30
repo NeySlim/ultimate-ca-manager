@@ -11,6 +11,7 @@ from sqlalchemy import event
 
 from auth.session_epoch import EPOCH_KEY
 from models import User, db
+from tests.own_thread import on_this_thread
 from tests.test_factor_change_sessions import (  # noqa: F401 (fixtures)
     PASSWORD, _cleanup, _code, _drop_session_table_from_metadata, _make_user, _post,
     _signed_in, nodes)
@@ -251,11 +252,12 @@ class _Statements:
             self.epoch += 1
 
     def __enter__(self):
-        event.listen(self.engine, 'before_cursor_execute', self)
+        self._spy = on_this_thread(self)
+        event.listen(self.engine, 'before_cursor_execute', self._spy)
         return self
 
     def __exit__(self, *exc):
-        event.remove(self.engine, 'before_cursor_execute', self)
+        event.remove(self.engine, 'before_cursor_execute', self._spy)
 
 
 def _statements(app, call):

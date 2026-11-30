@@ -16,6 +16,7 @@ from models import Certificate, db
 from services.backup import export_generic
 
 from tests.fresh_app import fresh_app_fixtures
+from tests.own_thread import on_this_thread
 
 app, auth_client, create_ca, create_cert, create_user = fresh_app_fixtures()
 
@@ -71,6 +72,7 @@ def _write(app):
     from services.backup_service import BackupService
     statements = []
 
+    @on_this_thread
     def count(conn, cursor, statement, parameters, context, executemany):
         if statement.lstrip().upper().startswith('SELECT') and 'FROM certificates' in statement:
             statements.append(statement)
@@ -146,6 +148,7 @@ def test_identities_are_read_without_the_key_material(app, template, small_pages
     _fill(app, template, SMALL)
     statements = []
 
+    @on_this_thread
     def record(conn, cursor, statement, parameters, context, executemany):
         statements.append(statement)
 

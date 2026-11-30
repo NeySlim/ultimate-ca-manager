@@ -18,6 +18,7 @@ from services.ad_connector import lookup as ad_lookup
 from services.trust_store.csr_operations_mixin import _ad_security_extension, ad_security_extension_sid
 from services.wstep import wstep_service
 from tests.ad_connector_support import add_connector
+from tests.own_thread import on_this_thread
 from tests.test_revocation_record_rule import _wait_for_a_lock_waiter
 from tests.test_wstep_cn_pattern import _connector, _csr, _renew, _served_realm, pattern_ca  # noqa: F401
 from tests.windows_profile_support import connectors_kept, default_profile, windows_profiles_restored  # noqa: F401
@@ -182,6 +183,7 @@ def test_a_template_without_a_pattern_runs_no_more_query(app, pattern_ca, accoun
     before anything is published (the CT logs), one under the CA row lock."""
     statements = []
 
+    @on_this_thread
     def record(conn, cursor, statement, *args):
         statements.append(statement)
     plain_id, _ = pattern_ca('CN unique plain CA')

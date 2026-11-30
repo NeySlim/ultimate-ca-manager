@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import uuid
+from tests.own_thread import on_this_thread
 from tests.seeded_rows import delete_client_accounts, ensure_acme_account
 
 import dns.name
@@ -434,6 +435,7 @@ def test_account_list_key_count_uses_one_query_neg(auth_client, env):
         _post(auth_client, a)
     hits = []
 
+    @on_this_thread
     def _count(conn, cursor, statement, *_a):
         if 'acme_dns_update_keys' in statement:
             hits.append(statement)
@@ -1062,6 +1064,7 @@ def test_F5_settings_get_reads_stored_port_once_pos(auth_client, app, env, monke
         _set_cfg(PORT_KEY, '8053')
     hits = []
 
+    @on_this_thread
     def _count(conn, cursor, statement, parameters, *_a):
         if 'system_config' in statement and PORT_KEY in repr(parameters):
             hits.append(statement)
