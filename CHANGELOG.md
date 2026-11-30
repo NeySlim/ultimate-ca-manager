@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Changed
 
 - The Docker image applies the Debian updates published at the time it is built, instead of keeping the packages of its base image.
+- Chinese interface: about a thousand strings reviewed, with one term per concept, X.509 terms from GB/T 20518-2018 and four sentences whose meaning was lost restored (#460, thanks @sdjnmxd).
 
 ### Fixed
 
