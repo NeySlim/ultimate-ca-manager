@@ -322,13 +322,10 @@
 :root[data-theme|=aurore] .atl .btn-sm:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 18%,transparent)}
 
 /* The measures of the page: past a 1920 px window the bars' contents and the stage keep the 1920 px layout, centred,
-   the bars' grounds edge to edge. A form card (not the guide's) holds 960 px beside its contents while its column is
-   narrower than 1280 px (a card of a dense table, .settings-wide, keeps the column), the whole column from there;
-   a help reads on 62ch, a notice on 78ch. */
-:root .atl{--page-max:1852px;--form-max:960px;--measure:62ch;--notice-measure:78ch;--field-max:640px;--field-mid:452px;--field-short:220px}
+   the bars' grounds edge to edge. A form card takes its whole column at every width; what it holds keeps its own
+   measure: a help reads on 62ch, a notice on 78ch, a field on --field-*. */
+:root .atl{--page-max:1852px;--measure:62ch;--notice-measure:78ch;--field-max:640px;--field-mid:452px;--field-short:220px}
 @media(min-width:1921px){:root .atl :is(.masthead,.statusbar,.stage){padding-left:calc((100% - var(--page-max))/2);padding-right:calc((100% - var(--page-max))/2)}}
-/* The cap is a switch on the column's own width: --form-max under 1280 px, none from 1280 px. */
-@media(min-width:801px){:root .atl .settings-layout:not(.guide-layout) :is(.settings-main,.settings-form)>:not(.settings-form,.settings-wide){max-width:max(var(--form-max),(100% - 1279.99px)*1000000)}}
 :root .atl .settings-body :is(small,p:not(.field-error,.notice)),:root .atl .settings-section .panel-heading p{max-width:var(--measure)}
 /* A card of 1280 px or more: its groups of fields in two independent columns, 48 px apart, balanced by the browser.
    The rest keeps the whole card: what is not a group of fields (a table, a notice, a test line), a group marked .wide
@@ -583,12 +580,12 @@
 }
 
 /* Wide screens: the save state and its buttons are text of the page head, which does not scroll, centred over the form
-   column (past the contents and their gutter: --form-max wide, the whole column from 1280 px) or, short of room, just right of the title; no frame (#455).
+   column (past the contents and their gutter) or, short of room, just right of the title; no frame (#455).
    The title keeps its width up to half the window; a long state is cut to two lines, whole in its title. Short of room
    for the state (10em) beside its buttons, the two buttons pass together under it. */
 :root .atl{--toc-col:200px;--toc-gap:24px}
 @media(min-width:801px){:root .atl .settings-layout:not(.guide-layout){grid-template-columns:var(--toc-col) minmax(0,1fr);gap:var(--toc-gap)}}
-:root .atl .page-head:has(>.settings-savebar){display:grid;grid-template-columns:1fr auto 1fr clamp(0px,(1279.99px - 100%)*1000000,100% - var(--form-max));gap:0;padding-left:calc(var(--toc-col) + var(--toc-gap))}
+:root .atl .page-head:has(>.settings-savebar){display:grid;grid-template-columns:1fr auto 1fr;gap:0;padding-left:calc(var(--toc-col) + var(--toc-gap))}
 :root .atl .page-head:has(>.settings-savebar)>div:first-child{grid-column:1;justify-self:start;width:max-content;max-width:50vw;margin-left:calc(-1*(var(--toc-col) + var(--toc-gap)))}
 :root .atl .page-head>.settings-savebar{grid-column:2;position:static;flex-wrap:wrap;margin:0 20px;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
 :root .atl .page-head>.settings-savebar .settings-state{flex:1 1 0;min-width:min(100%,10em);margin-top:0}

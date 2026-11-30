@@ -1,8 +1,7 @@
 import { test, expect } from './support/fixtures'
 
 // Real geometry of the sectioned pages at 1600 px, as the Atelier form with a table of
-// contents draws it: 200 px contents, 24 px gap, frames on the whole column from 1280 px of it
-// (960 px under it, adjust.css --form-max: page-width.spec.ts)
+// contents draws it: 200 px contents, 24 px gap, frames on the whole column at every width (page-width.spec.ts)
 const EPS = 1
 const W = 1600
 const H = 1000
@@ -87,14 +86,13 @@ test('every settings section is in view in the table of contents, no title cut',
 })
 
 test('a short field keeps a short width, a long one its group, a button the width of its text', async ({ page, api }) => {
-  // Its 1440 px half is a guard against regression (green on the base as after)
-  // 1440 px, a card of 960 px: 918 px of fields in 4 columns of 217.5 (short), the public URL on the whole line, 16 px gaps
+  // 1440 px, the card on the column (1168 px): 1126 px of fields in 4 columns of 269.5 (short), the public URL on the whole line, 16 px gaps
   await page.setViewportSize({ width: 1440, height: H })
   await page.goto('/settings')
   const general = page.getByRole('region', { name: 'General', exact: true })
   await expect(general).toBeVisible()
-  expect(Math.abs((await box(general.getByLabel('ACME public port'))).width - 217.5)).toBeLessThanOrEqual(2)
-  expect(Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - 918)).toBeLessThanOrEqual(2)
+  expect(Math.abs((await box(general.getByLabel('ACME public port'))).width - 269.5)).toBeLessThanOrEqual(2)
+  expect(Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - 1126)).toBeLessThanOrEqual(2)
   // 1600 px, the card on the column, the group on half of it (619 px): a short field stops at 220 px, the public URL fills the group
   await page.setViewportSize({ width: W, height: H })
   const half = (FORM - 2 - 40 - 48) / 2

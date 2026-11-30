@@ -57,9 +57,9 @@ describe('settings frame and group', () => {
     expect(blocks.querySelector('.group-hint')).toBeNull()
   })
 
-  it('marks the group that keeps the whole card, and the frame of a dense table', () => {
+  it('marks the group that keeps the whole card', () => {
     const { container } = render(
-      <SettingsFrame id="s" label="Planificateur" wide>
+      <SettingsFrame id="s" label="Planificateur">
         <SettingsGroup legend="Champs"><div className="field" /></SettingsGroup>
         <SettingsGroup legend="Tâches" grid={false} wide><table /></SettingsGroup>
       </SettingsFrame>,
@@ -67,9 +67,6 @@ describe('settings frame and group', () => {
     const [fields, table] = container.querySelectorAll('fieldset.settings-group')
     expect(fields).not.toHaveClass('wide')
     expect(table).toHaveClass('wide')
-    expect(container.querySelector('.settings-section')).toHaveClass('settings-wide')
-    const { container: plain } = render(<SettingsFrame id="g" label="Général"><p>x</p></SettingsFrame>)
-    expect(plain.querySelector('.settings-section')).not.toHaveClass('settings-wide')
   })
 })
 

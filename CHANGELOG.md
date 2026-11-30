@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Changed
+
+- Settings, Account, Certificate Tools, Operations and the protocols' configuration: every card now takes the whole width of its column, as the scheduler's table did, instead of stopping at 960 px on a column narrower than 1280 px.
+
 ## [3.3] - 2026-11-30
 
 ### Changed

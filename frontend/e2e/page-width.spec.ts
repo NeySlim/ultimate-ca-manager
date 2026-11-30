@@ -135,10 +135,9 @@ test('under 1100 px of inspector an extension keeps its value at the right of it
   near(m.value, m.right, 'value at the right edge of its row')
 })
 
-// The form pages (Settings, Account, the tools, the operations, the protocols' configuration): a card holds 960 px beside the
-// contents while its column is narrower than 1280 px (the scheduler's, a dense table, the column); from 1280 px it takes the column and lays its groups of
-// fields in two columns 48 px apart. No field nor text grows: helps 62ch, notices 78ch, fields 640 px (220 px short).
-const FORM = 960
+// The form pages (Settings, Account, the tools, the operations, the protocols' configuration): a card takes the whole column
+// at every width; from 1280 px of column it lays its groups of fields in two columns 48 px apart. No field nor text grows:
+// helps 62ch, notices 78ch, fields 640 px (220 px short).
 const WIDE = 1280
 const GUTTER = 48
 const FIELD = 640
@@ -192,8 +191,7 @@ const expectCards = async (page, width: number, where: string) => {
   expect(cards.length, where).toBeGreaterThan(0)
   for (const c of cards) {
     near(c.x, toc.x + 200 + 24, `${where} ${c.id} beside the contents`)
-    // under 1280 px of column the scheduler's table of nine columns is the exception: it keeps the whole column
-    near(c.width, wide || c.id === 'set-sec-scheduler' ? col : Math.min(FORM, col), `${where} ${c.id} width`)
+    near(c.width, col, `${where} ${c.id} width`)
     const half = (c.inner.width - GUTTER) / 2
     const plain = c.blocks.filter((b) => b.plain)
     for (const b of c.blocks) {
@@ -226,9 +224,9 @@ const expectCards = async (page, width: number, where: string) => {
   return { toc, cards, wide, col }
 }
 
-// 1551, 1552, 1553: a column of 1279, 1280, 1281 px, each side of the switch of the cards
+// 1551, 1552, 1553: a column of 1279, 1280, 1281 px, each side of the switch of the groups
 for (const width of [1280, 1440, 1551, 1552, 1553, 1600, 1920, 2560, 3440]) {
-  test(`at ${width}px the settings' cards hold 960 px or, from 1280 px of column, the column with two groups abreast`, async ({ page, api: _api }) => {
+  test(`at ${width}px the settings' cards take the column, with two groups abreast from 1280 px of it`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 1000 })
     await open(page, '/settings')
     await showEverySection(page)
@@ -243,7 +241,7 @@ for (const width of [1280, 1440, 1551, 1552, 1553, 1600, 1920, 2560, 3440]) {
     near(backup.blocks[backup.blocks.length - 1].width, backup.inner.width, 'restore from backup')
     // The save state is in the page head, centred over the cards' column (#455)
     const bar = await box(page.locator('.page-head #settings-savebar'))
-    near(bar.x + bar.width / 2, toc.x + 200 + 24 + (wide ? col : Math.min(FORM, col)) / 2, 'save state over the middle of the cards')
+    near(bar.x + bar.width / 2, toc.x + 200 + 24 + col / 2, 'save state over the middle of the cards')
     // A help held to the measure in a centred empty block stays centred under its title
     const empties = await page.locator('.atl .settings-layout').evaluate((layout) => [...layout.querySelectorAll('.settings-body .empty p')]
       .filter((p) => (p as HTMLElement).offsetParent)
@@ -268,11 +266,11 @@ for (const width of [1280, 1600, 1920, 2560]) {
         for (const b of c.blocks.filter((k) => k.group && !k.plain)) near(b.width, c.inner.width, `${path} ${c.id} ${b.what}: alone, on the card`)
       }
       if (path === '/acme?tab=config') {
-        // the profiles editor holds its stacked group's width: never narrower than in a card of 960 px
+        // the profiles editor holds its stacked group's width: its card's, on the whole column
         const profiles = cards.find((c) => c.id === 'set-sec-profiles')!
         const editor = await box(page.locator('#set-sec-profiles .profiles-editor'))
         near(editor.width, profiles.inner.width, 'profiles editor on its card')
-        expect(editor.width).toBeGreaterThanOrEqual(Math.min(FORM, column(width)) - 2 - 40 - EPS)
+        expect(editor.width).toBeGreaterThanOrEqual(column(width) - 2 - 40 - EPS)
         // a stacked group keeps the card even beside a group of fields (none does today: one is set beside it)
         if (wide) {
           const stacked = await page.locator('#set-sec-profiles .settings-group.stacked').evaluate((el) => {
@@ -288,9 +286,9 @@ for (const width of [1280, 1600, 1920, 2560]) {
   })
 }
 
-// Guard against regression, green on the base as after: under the switch nothing changed
+// Under the switch of the groups: one group per line, the card on the whole column
 for (const width of [820, 1024]) {
-  test(`at ${width}px the settings keep one group per line in cards of 960 px at most`, async ({ page, api: _api }) => {
+  test(`at ${width}px the settings keep one group per line in cards on the whole column`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 1000 })
     await open(page, '/settings')
     await showEverySection(page)
@@ -299,7 +297,7 @@ for (const width of [820, 1024]) {
     const cards = await cardsOf(page)
     expect(cards.length).toBeGreaterThan(10)
     for (const c of cards) {
-      near(c.width, c.id === 'set-sec-scheduler' ? width - 2 * m - 224 : Math.min(FORM, width - 2 * m - 224), `${c.id} width`)
+      near(c.width, width - 2 * m - 224, `${c.id} width`)
       for (const b of c.blocks) near(b.width, c.inner.width, `${c.id} ${b.what} width`)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
