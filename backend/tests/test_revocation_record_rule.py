@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import CA, Certificate, RevokedSerial, db
+from tests.own_thread import on_this_thread
 from tests.test_import_issuer_signature import _import, _leaf, _pem, _store
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
@@ -881,6 +882,7 @@ class TestTheCrlReadsTheRecordsOnce:
             with app.app_context():
                 db.session.expire_all()
 
+                @on_this_thread
                 def count(*_args):
                     seen.append(1)
                 event.listen(db.engine, 'before_cursor_execute', count)

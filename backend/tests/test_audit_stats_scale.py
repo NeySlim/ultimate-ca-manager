@@ -9,6 +9,7 @@ from sqlalchemy import event, insert
 
 from models import AuditLog, db
 from services.audit import AuditService
+from tests.own_thread import on_this_thread
 from tests.planner_stats import STATES, planner_statistics
 from utils.datetime_utils import utc_now
 
@@ -51,7 +52,7 @@ def _add(now, count, days_ago, users=7):
 
 def _statements(call):
     seen = []
-    listener = lambda conn, cur, statement, params, ctx, many: seen.append((statement, params))  # noqa: E731
+    listener = on_this_thread(lambda conn, cur, statement, params, ctx, many: seen.append((statement, params)))
     event.listen(db.engine, 'before_cursor_execute', listener)
     try:
         call()

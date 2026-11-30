@@ -13,6 +13,7 @@ from sqlalchemy import event
 from auth.unified import AuthManager
 from models import SystemConfig, User, db
 from models.api_key import APIKey
+from tests.own_thread import on_this_thread
 from tests.test_session_lifecycle import _cert_login, _login, _sid, make_user  # noqa: F401 (fixture)
 
 HSTS = 'Strict-Transport-Security'
@@ -52,11 +53,12 @@ class _Statements:
         self.seen.append((statement, parameters))
 
     def __enter__(self):
-        event.listen(self.engine, 'before_cursor_execute', self._listen)
+        self._spy = on_this_thread(self._listen)
+        event.listen(self.engine, 'before_cursor_execute', self._spy)
         return self
 
     def __exit__(self, *exc):
-        event.remove(self.engine, 'before_cursor_execute', self._listen)
+        event.remove(self.engine, 'before_cursor_execute', self._spy)
 
     def on(self, table):
         return [(s, p) for s, p in self.seen if f'FROM {table}' in s or f'UPDATE {table}' in s]

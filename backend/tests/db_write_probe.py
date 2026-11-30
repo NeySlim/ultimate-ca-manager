@@ -4,17 +4,21 @@ from contextlib import contextmanager
 from sqlalchemy import event
 
 from models import db
+from tests.own_thread import on_this_thread
 
 
 @contextmanager
 def watching_writes():
-    """Yields a probe: the writes not yet committed, once autoflush has run as a real call does."""
+    """Yields a probe: the writes not yet committed, once autoflush has run as a real call does.
+    Another thread's writes, commits and rollbacks are not the call's."""
     writes = []
 
+    @on_this_thread
     def record(_conn, _cursor, statement, *_args):
         if statement.split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE'):
             writes.append(statement)
 
+    @on_this_thread
     def forget(_conn):
         writes.clear()
 

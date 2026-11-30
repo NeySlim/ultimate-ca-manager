@@ -6,6 +6,7 @@ from sqlalchemy import event
 
 from models import SystemConfig, db
 from security import encryption as enc
+from tests.own_thread import on_this_thread
 
 ENCRYPTED = base64.b64encode(enc.ENCRYPTED_MARKER + b'x' * 40).decode()
 KEYS = {
@@ -49,6 +50,7 @@ def test_count_matches_walking_the_rows(app, seeded):
 def test_count_takes_few_queries(app, seeded):
     statements = []
 
+    @on_this_thread
     def spy(conn, cursor, statement, *a):
         statements.append(statement)
 

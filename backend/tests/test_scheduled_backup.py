@@ -8,6 +8,7 @@ import pytest
 
 from models import db, SystemConfig
 from utils.datetime_utils import utc_now, utc_isoformat
+from tests.own_thread import on_this_thread
 
 
 def _set(key, value):
@@ -95,6 +96,7 @@ class TestConclusionMarker:
             _set(_CONCLUDED_KEY, 'an earlier run')
             statements = []
 
+            @on_this_thread
             def record(conn, cursor, statement, *args):
                 statements.append(statement)
             engine = db.engine

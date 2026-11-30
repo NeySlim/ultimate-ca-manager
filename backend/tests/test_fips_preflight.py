@@ -26,6 +26,7 @@ from models import (CA, AcmeClientOrder, Certificate, CertificatePolicy, Certifi
                     DeployTarget, DnsProvider, HsmKey, HsmProvider, MicrosoftCA, SSHCertificate,
                     SSHCertificateAuthority, SystemConfig, User, db)
 from services import fips_preflight
+from tests.own_thread import on_this_thread
 from tests.test_backup_cross_installation import _bound_to
 from utils.datetime_utils import utc_now
 from utils.db_url import postgres_gssenc_problem, postgres_tls_problem
@@ -783,6 +784,7 @@ class TestStartupBlockers:
         monkeypatch.setattr(fips_mode, 'enabled', lambda: True)
         statements = []
 
+        @on_this_thread
         def count(*args):
             statements.append(args[2])
 

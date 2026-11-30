@@ -15,6 +15,7 @@ from models.acme_models import AcmeClientOrder
 from models.policy import ApprovalRequest
 from services import dashboard_aggregates as da
 from tests.dashboard_pem import self_signed
+from tests.own_thread import on_this_thread
 from tests.planner_stats import STATES, planner_statistics
 from utils.cert_status import EXPIRY_WINDOW_DAYS, holds_certificate
 from utils.datetime_utils import utc_now
@@ -355,6 +356,7 @@ def _statements(app, call):
     with app.app_context():
         engine = db.engine
 
+    @on_this_thread
     def listener(conn, cursor, statement, parameters, context, executemany):
         if statement.lstrip().upper().startswith('SELECT'):
             seen.append((statement, parameters))
@@ -563,11 +565,12 @@ def _request_reads(call):
         counts.append(len(frozen.data))
         return frozen()
 
-    event.listen(Session, 'do_orm_execute', listener)
+    mine = on_this_thread(listener)
+    event.listen(Session, 'do_orm_execute', mine)
     try:
         call()
     finally:
-        event.remove(Session, 'do_orm_execute', listener)
+        event.remove(Session, 'do_orm_execute', mine)
     return counts
 
 

@@ -11,6 +11,7 @@ import pytest
 from cryptography import x509
 
 from models import Certificate, db
+from tests.own_thread import on_this_thread
 from tests.test_renewal_concurrency_pg import _leaf
 
 _PG_URL = os.environ.get('UCM_TEST_PG_URL')
@@ -969,6 +970,7 @@ def test_the_named_a_is_found_without_reading_every_certificate(app, tmp_path):
             a.crt  # loaded before counting
             statements = []
 
+            @on_this_thread
             def seen(conn, cursor, statement, *args):
                 statements.append(statement)
 

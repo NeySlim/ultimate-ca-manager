@@ -21,6 +21,7 @@ from services.backup.restore.replace import (
     CLOSED_WITH_TARGET, DEPENDENT_TABLES, _foreign_keys_into, link_scope,
 )
 from services.backup.export_generic import load_model
+from tests.own_thread import on_this_thread
 from tests.test_backup_cross_installation import (
     PASSWORD, Keys, _authority, _installation, _leaf, _only, _service,
     _stored_certificate, _stored_key,
@@ -1040,6 +1041,7 @@ def test_the_shared_email_refusal_reads_the_accounts_in_one_query(target):
     db.session.commit()
     seen = []
 
+    @on_this_thread
     def count(_conn, _cursor, statement, *_args):
         if 'users' in statement:
             seen.append(statement)

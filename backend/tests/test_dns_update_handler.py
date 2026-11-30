@@ -21,6 +21,7 @@ import struct
 import threading
 from datetime import datetime, timedelta, timezone
 from unittest import mock
+from tests.own_thread import on_this_thread
 from tests.seeded_rows import delete_client_accounts, ensure_acme_account
 
 import dns.edns
@@ -2044,11 +2045,12 @@ def real(app):
             n = 0
 
             def __enter__(self):
-                event.listen(db.engine, "before_cursor_execute", self._hit)
+                self._spy = on_this_thread(self._hit)
+                event.listen(db.engine, "before_cursor_execute", self._spy)
                 return self
 
             def __exit__(self, *a):
-                event.remove(db.engine, "before_cursor_execute", self._hit)
+                event.remove(db.engine, "before_cursor_execute", self._spy)
 
             def _hit(self, *a, **kw):
                 self.n += 1

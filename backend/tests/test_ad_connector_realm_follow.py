@@ -9,6 +9,7 @@ from models import AuditLog, WindowsEnrollmentProfile, db
 from services.ad_connector import lookup
 from tests.ad_connector_support import add_connector, clear_connectors
 from tests.keytab_support import keytab
+from tests.own_thread import on_this_thread
 from tests.windows_profile_support import connectors_kept
 
 URL = '/api/v2/ad-connectors'
@@ -159,6 +160,7 @@ def test_the_list_costs_the_same_queries_for_any_number_of_flagged_profiles(app,
     def count():
         seen = []
 
+        @on_this_thread
         def hook(conn, cursor, statement, *a):
             seen.append(statement)
         with app.app_context():
@@ -194,6 +196,7 @@ def test_the_connector_row_is_not_written_before_the_domain_sid_is_read(app, aut
         return None
     monkeypatch.setattr(lookup, 'fetch_domain_sid', fetch)
 
+    @on_this_thread
     def record(conn, cursor, statement, *args):
         if statement.lstrip().lower().startswith('update ad_connector_config'):
             order.append('update')

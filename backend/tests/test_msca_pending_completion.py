@@ -6,6 +6,7 @@ import pytest
 
 from tests.deploy_leftovers import delete_leftovers
 from tests.event_recorder import events  # noqa: F401
+from tests.own_thread import on_this_thread
 from tests.test_msca_inventory import FakeADCS, _make_msca
 
 _cleanup = pytest.fixture(autouse=True)(delete_leftovers)
@@ -498,6 +499,7 @@ def test_closing_a_known_request_looks_up_its_serial_not_the_whole_store(app, ca
         db.session.commit()
         statements = []
 
+        @on_this_thread
         def record(conn, cursor, statement, *a):
             statements.append(statement)
 
