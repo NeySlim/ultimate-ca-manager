@@ -58,6 +58,18 @@ test.describe('at 1489 x 971', () => {
     await page.waitForTimeout(600)
     expect(await marked(page)).toEqual(['updates'])
   })
+
+  test('a scroll with no input event during a jump moves the mark once the jump is over', async ({ page, api: _api }) => {
+    await open(page, '/settings')
+    await showEverySection(page)
+    // a jump that moves nothing (General is already in place): no scrollend comes, the jump holds until its delay
+    await page.locator('#settings-toc a[data-jump="general"]').click()
+    await expect.poll(() => marked(page)).toEqual(['general'])
+    // meanwhile a scroll bar or a reader moves the page to the database, with no wheel, key nor pointer
+    await page.waitForTimeout(200)
+    await page.evaluate(() => document.getElementById('set-sec-database')!.scrollIntoView({ block: 'start' }))
+    await expect.poll(() => marked(page), { timeout: 4000 }).toEqual(['database'])
+  })
 })
 
 test.describe('on a phone', () => {

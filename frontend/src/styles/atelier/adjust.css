@@ -438,8 +438,8 @@
 :root .atl .ca-fold+.ca-fold{border-top:0;margin-top:0;padding-top:0}
 /* A lone SAN row has no remove button: its value takes the button's place. */
 :root .atl .san-row.lone>input{grid-column:2/-1}
-/* A wide settings grid: a short field with a help takes two quarters, its input staying one, so the help reads on a half. */
-@container (min-width:900px){:root .atl .settings-grid>.field.short:has(>small){grid-column:span 2}:root .atl .settings-grid>.field.short:has(>small)>:is(input,select){max-width:calc(50% - 8px)}}
+/* A wide settings grid: a short field with a help takes two quarters, so the help reads on a half; its input keeps its own cap. */
+@container (min-width:900px){:root .atl .settings-grid>.field.short:has(>small){grid-column:span 2}}
 /* One height for every filters row: a chip without a counter, or a setting beside the chips, moves no rule by a pixel. */
 :root .atl .filters-row>.views .view-btn{min-height:38px}
 @media(min-width:801px){:root .atl .filters-row>.active-filters>.checkbox-line{min-height:0}}

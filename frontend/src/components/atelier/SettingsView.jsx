@@ -180,12 +180,19 @@ const BY_HAND = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 const SETTLE_MS = 150
 const SETTLE_SCROLLEND_MS = 1000
 
-/** The section being read: the last one begun, or the last of all once the page is scrolled to its foot. */
-function sectionAt(ids, from) {
+/** What scrolls the page: its scroll area when that scrolls, the document otherwise. */
+function scrollerOf(from) {
   const view = from?.closest('.scroll-view')
   const own = !!view && view.scrollHeight > view.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(view).overflowY)
-  const box = own ? view : document.scrollingElement || document.documentElement
-  if (box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2) return ids[ids.length - 1]
+  return { view, own, box: own ? view : document.scrollingElement || document.documentElement }
+}
+
+const atFoot = (box) => box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2
+
+/** The section being read: the last one begun, or the last of all once the page is scrolled to its foot. */
+function sectionAt(ids, from) {
+  const { view, own, box } = scrollerOf(from)
+  if (atFoot(box)) return ids[ids.length - 1]
   const top = (own ? view.getBoundingClientRect().top : 0) + (parseFloat(getComputedStyle(box).scrollPaddingTop) || 0)
   let at = ids[0]
   for (const id of ids) {
@@ -220,7 +227,13 @@ function useSectionInView(ref, sections, current, follow) {
     const settle = 'onscrollend' in window ? SETTLE_SCROLLEND_MS : SETTLE_MS
     let frame = 0
     const release = () => { clearTimeout(j.timer); j.held = false }
-    const arm = () => { clearTimeout(j.timer); j.timer = setTimeout(release, settle) }
+    // A jump over: a scroll the hold swallowed (scroll bar, reader) has moved the page off it, so the mark follows again
+    const settled = () => {
+      release()
+      if (!j.pinned || !ref.current?.offsetParent || atFoot(scrollerOf(ref.current).box)) return
+      if (sectionAt(list, ref.current) !== j.id) { j.pinned = false; later() }
+    }
+    const arm = () => { clearTimeout(j.timer); j.timer = setTimeout(settled, settle) }
     const mark = () => {
       frame = 0
       if (j.held || j.pinned || !ref.current?.offsetParent) return
@@ -228,14 +241,14 @@ function useSectionInView(ref, sections, current, follow) {
     }
     const later = () => { if (!frame) frame = requestAnimationFrame(mark) }
     const ours = (e) => e.target === document || e.target === ref.current?.closest('.scroll-view')
-    const onJump = (e) => { j.held = true; j.pinned = true; setShown(e.detail); arm() }
+    const onJump = (e) => { j.held = true; j.pinned = true; j.id = e.detail; setShown(e.detail); arm() }
     const onScroll = (e) => {
       if (!ours(e)) return
       if (j.held) { arm(); return }
       j.pinned = false
       later()
     }
-    const onEnd = (e) => { if (ours(e) && j.held) release() }
+    const onEnd = (e) => { if (ours(e) && j.held) settled() }
     const onResize = () => { if (!j.held) later() }
     const area = ref.current?.closest('.settings-layout')
     const observer = typeof ResizeObserver === 'undefined' || !area ? null : new ResizeObserver(onResize)

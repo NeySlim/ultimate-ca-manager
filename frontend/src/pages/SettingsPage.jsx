@@ -282,7 +282,11 @@ export default function SettingsPage() {
     // Sections above still load and grow: the frame is held in place until the user moves
     const form = document.getElementById('settings-form')
     if (!form || typeof ResizeObserver === 'undefined') return undefined
+    // An observer calls once on observe(): only a change of height re-scrolls (and holds the mark)
+    let height = form.offsetHeight
     const observer = new ResizeObserver(() => {
+      if (form.offsetHeight === height) return
+      height = form.offsetHeight
       holdSection(tabParam)
       document.getElementById(`set-sec-${tabParam}`)?.scrollIntoView?.({ block: 'start' })
     })

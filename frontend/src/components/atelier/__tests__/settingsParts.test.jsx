@@ -316,6 +316,44 @@ describe('settings table of contents that follows the reading', () => {
     }
   })
 
+  it('holds a jump through a scroll that pauses less than its delay where the browser has no scrollend', () => {
+    const own = Object.getOwnPropertyDescriptor(window, 'onscrollend')
+    delete window.onscrollend
+    try {
+      const { scroll, click, marked } = setup()
+      click(/Scheduler/)
+      // a smooth jump: each step comes 100 ms after the last, under the 150 ms that end it
+      for (const to of [300, 600, 900]) {
+        act(() => { vi.advanceTimersByTime(100) })
+        scroll(to)
+        expect(marked(), String(to)).toEqual(['scheduler'])
+      }
+    } finally {
+      if (own) Object.defineProperty(window, 'onscrollend', own)
+    }
+  })
+
+  it('lets a wheel during a jump end it: the mark follows the hand at once', () => {
+    const { scroll, click, marked } = setup()
+    click(/Database/)
+    scroll(1500)
+    expect(marked()).toEqual(['database'])
+    scroll(880, true)
+    expect(marked()).toEqual(['scheduler'])
+  })
+
+  it('follows a scroll the jump swallowed once the jump is over, when it moved the page off the section', () => {
+    const { scroll, frame, click, marked } = setup()
+    click(/Scheduler/)
+    scroll(900)
+    // a scroll bar moves the page back to the top while the jump still holds; no scrollend comes
+    scroll(0)
+    expect(marked()).toEqual(['scheduler'])
+    act(() => { vi.advanceTimersByTime(1000) })
+    frame()
+    expect(marked()).toEqual(['updates'])
+  })
+
   it('marks again when the window is resized or the page grows without a scroll', () => {
     const { scroll, resize, grow, marked } = setup()
     scroll(880)
