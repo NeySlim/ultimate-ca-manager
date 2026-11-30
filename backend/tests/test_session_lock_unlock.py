@@ -8,8 +8,10 @@ the same account (password, then its second factor as at sign-in; client certifi
 passkey), each attempt audited and counted as the sign-in counts it.
 """
 import json
+import sys
 import threading
 import time
+import traceback
 import uuid
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -701,32 +703,9 @@ def test_the_lock_holds_on_every_node_and_any_node_unlocks(nodes, make_user, cer
 
 # --- A request in flight never undoes the lock -------------------------------------------
 
-@contextmanager
 def _profile_in_flight(application, client):
-    """A GET /account/profile of ``client`` held at its view, its session copy already read,
-    until the block ends; it then completes and saves that copy. Yields its response holder."""
-    endpoint = application.url_map.bind('localhost').match('/api/v2/account/profile', method='GET')[0]
-    view = application.view_functions[endpoint]
-    entered, release, held, response = threading.Event(), threading.Event(), [], {}
-
-    def holding(*args, **kwargs):
-        if not held:
-            held.append(1)
-            entered.set()
-            release.wait(15)
-        return view(*args, **kwargs)
-
-    application.view_functions[endpoint] = holding
-    worker = threading.Thread(target=lambda: response.setdefault('r', _profile(client)))
-    worker.start()
-    try:
-        assert entered.wait(15), 'the request in flight never reached its view'
-        yield response
-    finally:
-        release.set()
-        worker.join(30)
-        application.view_functions[endpoint] = view
-    assert not worker.is_alive()
+    """A GET /account/profile of ``client`` held at its view (_in_flight)."""
+    return _in_flight(application, client, 'GET', '/api/v2/account/profile')
 
 
 def _held_by(application, cookie):
@@ -859,6 +838,40 @@ LOCK_NOT_STORED = 'urn:ucm:problem:session-lock-not-stored'
 NEW_PASSWORD = 'An0ther-L0ck-Rotation!'
 
 
+# How long a request in flight may take to reach its view; the tests of the helper shorten it
+IN_FLIGHT_REACH = 15
+
+
+def _send(client, method, url, body, response):
+    """Sends the request from a worker thread: ``response`` gets 'r' or the traceback it raised."""
+    try:
+        payload = {} if method == 'GET' else {
+            'data': json.dumps(body or {}), 'content_type': 'application/json'}
+        response['r'] = client.open(url, method=method, **payload)
+    except BaseException:
+        response['raised'] = traceback.format_exc()
+
+
+def _where(worker):
+    """The stack of ``worker`` now, to say where a request that missed its step was."""
+    frame = sys._current_frames().get(worker.ident)
+    return ''.join(traceback.format_stack(frame)) if frame is not None else 'its thread had ended\n'
+
+
+def _outcome(worker, response, reached=None):
+    """What the request did: when it reached its view, then its answer or exception."""
+    said = []
+    if reached:
+        said.append(f'it reached its view after {reached[0]:.1f}s')
+    if 'r' in response:
+        said.append(f"it answered {response['r'].status_code}: {response['r'].get_data(as_text=True)[:500]}")
+    elif 'raised' in response:
+        said.append(f"it raised:\n{response['raised']}")
+    elif worker.is_alive():
+        said.append('it is still on its way')
+    return '; '.join(said) or 'it ended without an answer'
+
+
 @contextmanager
 def _in_flight(application, client, method, url, body=None):
     """``client``'s request held at its view, its session copy already read, until the block
@@ -866,23 +879,26 @@ def _in_flight(application, client, method, url, body=None):
     endpoint = application.url_map.bind('localhost').match(url, method=method)[0]
     view = application.view_functions[endpoint]
     entered, release, held, response = threading.Event(), threading.Event(), [], {}
+    started = time.monotonic()
 
     def holding(*args, **kwargs):
         if not held:
-            held.append(1)
+            held.append(time.monotonic() - started)
             entered.set()
             release.wait(15)
         return view(*args, **kwargs)
 
-    def send():
-        response['r'] = client.open(url, method=method, data=json.dumps(body or {}),
-                                     content_type='application/json')
-
     application.view_functions[endpoint] = holding
-    worker = threading.Thread(target=send)
+    worker = threading.Thread(target=_send, args=(client, method, url, body, response))
     worker.start()
     try:
-        assert entered.wait(15), 'the request in flight never reached its view'
+        if not entered.wait(IN_FLIGHT_REACH):
+            where = _where(worker)
+            release.set()
+            worker.join(30)
+            raise AssertionError(f'{method} {url} in flight never reached its view within '
+                                 f'{IN_FLIGHT_REACH}s; where it was then:\n{where}'
+                                 f'{_outcome(worker, response, held)}')
         yield response
     finally:
         release.set()
@@ -913,6 +929,50 @@ def _renewal(application, user, operation, factors):
     with application.app_context():
         row_id = WebAuthnCredential.query.filter_by(credential_id=credential).one().id
     return 'DELETE', f'/api/v2/webauthn/credentials/{row_id}', None, PASSWORD
+
+
+def _first_hook(application, monkeypatch, hook):
+    monkeypatch.setitem(application.before_request_funcs, None,
+                        [hook] + list(application.before_request_funcs.get(None, [])))
+
+
+def test_a_request_answered_before_its_view_says_what_it_answered(app, make_user, monkeypatch):
+    c = _password_session(app, make_user())
+    _first_hook(app, monkeypatch, lambda: ('refused before the view', 429))
+    monkeypatch.setattr(sys.modules[__name__], 'IN_FLIGHT_REACH', 0.5)
+    with pytest.raises(AssertionError) as failure:
+        with _in_flight(app, c, 'GET', '/api/v2/account/profile'):
+            pass
+    assert 'answered 429' in str(failure.value)
+    assert 'refused before the view' in str(failure.value)
+
+
+def test_a_request_that_raised_before_its_view_says_what_it_raised(app, make_user, monkeypatch):
+    c = _password_session(app, make_user())
+
+    def breaks(environ, start_response):
+        raise RuntimeError('broken before the view')
+    monkeypatch.setattr(app, 'wsgi_app', breaks)
+    monkeypatch.setattr(sys.modules[__name__], 'IN_FLIGHT_REACH', 0.5)
+    with pytest.raises(AssertionError) as failure:
+        with _in_flight(app, c, 'GET', '/api/v2/account/profile'):
+            pass
+    assert 'broken before the view' in str(failure.value)
+
+
+def test_a_request_held_before_its_view_says_where_and_when_it_got_there(app, make_user, monkeypatch):
+    c = _password_session(app, make_user())
+
+    def stalls_before_the_view():
+        threading.Event().wait(1.5)
+    _first_hook(app, monkeypatch, stalls_before_the_view)
+    monkeypatch.setattr(sys.modules[__name__], 'IN_FLIGHT_REACH', 0.5)
+    with pytest.raises(AssertionError) as failure:
+        with _in_flight(app, c, 'GET', '/api/v2/account/profile'):
+            pass
+    assert 'stalls_before_the_view' in str(failure.value)
+    assert 'reached its view after' in str(failure.value)
+    assert 'answered 200' in str(failure.value)
 
 
 @pytest.mark.parametrize('operation', ['change-password', 'close-other-sessions',
@@ -1004,11 +1064,6 @@ def _held_before_its_save(application):
         hooks.remove(holding)
 
 
-def _send(client, method, url, body, response):
-    response['r'] = client.open(url, method=method, data=json.dumps(body or {}),
-                                content_type='application/json')
-
-
 def _session_cookie_sent(r):
     return any(h.startswith('session=') for h in r.headers.getlist('Set-Cookie'))
 
@@ -1072,7 +1127,7 @@ def test_a_request_of_the_old_cookie_during_a_renewal_never_ends_the_kept_sessio
     with _held_before_its_save(second) as entered:
         worker = threading.Thread(target=_send, args=(renewing, method, url, body, flight))
         worker.start()
-        assert entered.wait(15), 'the renewal never answered'
+        assert entered.wait(15), 'the renewal never answered: ' + _where(worker) + _outcome(worker, flight)
         stale = _profile(_held_by(first, held))
         assert stale.status_code == 401 and stale.get_json()['type'] == AUTH_REQUIRED
     worker.join(30)
@@ -1118,7 +1173,7 @@ def test_a_renewed_record_removed_before_the_save_is_not_written_back(
     with _held_before_its_save(second) as entered:
         worker = threading.Thread(target=_send, args=(renewing, method, url, body, flight))
         worker.start()
-        assert entered.wait(15), 'the renewal never answered'
+        assert entered.wait(15), 'the renewal never answered: ' + _where(worker) + _outcome(worker, flight)
         _remove_records_of(first, user['id'])
     worker.join(30)
     assert flight['r'].status_code == 200, flight['r'].data
@@ -1171,10 +1226,10 @@ def test_a_lock_whose_session_went_before_its_write_says_it_was_not_stored(
     locking = _held_by(second, held)
     response = {}
     with _lock_held_before_its_write(second) as entered:
-        worker = threading.Thread(target=lambda: response.setdefault(
-            'r', _post(locking, '/api/v2/auth/lock', {'reason': 'manual'})))
+        worker = threading.Thread(target=_send, args=(
+            locking, 'POST', '/api/v2/auth/lock', {'reason': 'manual'}, response))
         worker.start()
-        assert entered.wait(15)
+        assert entered.wait(15), 'the lock never reached its write: ' + _where(worker) + _outcome(worker, response)
         if ending == 'renewal':
             assert _post(c, '/api/v2/account/sessions/revoke-all').status_code == 200
         else:
