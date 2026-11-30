@@ -340,7 +340,7 @@
   :root .atl .settings-body>:not(dialog,.settings-group:not(.wide,.stacked):is(.settings-group:not(.wide,.stacked)+*,.settings-group:not(.wide,.stacked)+dialog+*,:has(+.settings-group:not(.wide,.stacked),+dialog+.settings-group:not(.wide,.stacked)))):not(:last-child){margin-bottom:20px}
   :root .atl .settings-body>:not(dialog,.settings-group:not(.wide,.stacked):is(.settings-group:not(.wide,.stacked)+*,.settings-group:not(.wide,.stacked)+dialog+*,:has(+.settings-group:not(.wide,.stacked),+dialog+.settings-group:not(.wide,.stacked))))+:not(dialog){margin-top:0}
   /* A group on half a card: two columns of fields under 700 px of group, four from there. On the whole card: four
-     columns 48 px apart, a long field on a half. No field grows: a long one stops at 640 px, a short one at 220 px. */
+     columns 48 px apart, a long field on a half. */
   :root .atl .settings-body{--sg-cols:2;--sg-gap:16px;--sg-span:1;--sg-full:1/-1;--sg-short-help:1;--sg-short-max:var(--field-short)}
   :root .atl .settings-body>:not(dialog,.settings-group:not(.wide,.stacked):is(.settings-group:not(.wide,.stacked)+*,.settings-group:not(.wide,.stacked)+dialog+*,:has(+.settings-group:not(.wide,.stacked),+dialog+.settings-group:not(.wide,.stacked)))){--sg-cols:4;--sg-gap:48px;--sg-span:2;--sg-full:span 2;--sg-short-help:2;--sg-short-max:var(--field-short)}
   :root .atl .settings-body .settings-grid{grid-template-columns:repeat(var(--sg-cols),minmax(0,1fr));column-gap:var(--sg-gap)}
@@ -348,7 +348,10 @@
   :root .atl .settings-body .settings-grid>.field.short{grid-column:span 1}
   :root .atl .settings-body .settings-grid>.field.full{grid-column:var(--sg-full)}
   :root .atl .settings-body .settings-grid>.field.short:has(>small){grid-column:span var(--sg-short-help)}
-  :root .atl .settings-body .settings-grid>.field.short:has(>small)>:is(input,select){max-width:var(--sg-short-max)}
+}
+/* No field grows with its card, above a phone: a long one stops at 640 px, an ordinary one at 452, a short one at 220. */
+@media(min-width:801px){
+  :root .atl .settings-body .settings-grid>.field.short:has(>small)>:is(input,select){max-width:var(--sg-short-max,var(--field-short))}
   :root .atl .settings-body .field>:is(input:not([type=checkbox],[type=radio]),select,textarea){max-width:var(--field-max)}
   :root .atl .settings-body .field:not(.full,.short)>:is(input,select){max-width:var(--field-mid)}
   :root .atl .settings-body .field.short>:is(input,select){max-width:var(--field-short)}

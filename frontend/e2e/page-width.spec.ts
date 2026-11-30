@@ -216,8 +216,9 @@ const expectCards = async (page, width: number, where: string) => {
       for (const b of c.blocks.filter((k) => k.grid)) {
         expect(b.grid, `${where} ${c.id} ${b.what}: columns of a group of ${Math.round(b.width)} px`).toBe(b.plain && half < 700 ? 2 : 4)
       }
-      for (const f of c.fields) expect(f.width, `${where} ${c.id} #${f.id}`).toBeLessThanOrEqual((f.short ? SHORT : FIELD) + EPS)
     }
+    // a field keeps its cap at every width, whether the card lays its groups abreast or not
+    for (const f of c.fields) expect(f.width, `${where} ${c.id} #${f.id}`).toBeLessThanOrEqual((f.short ? SHORT : FIELD) + EPS)
   }
   expect(await overMeasure(page, '.settings-body small, .settings-body p:not(.notice), .settings-section .panel-heading p', 62), `${where}: helps`).toEqual([])
   expect(await overMeasure(page, '.notice > span', 78), `${where}: notices`).toEqual([])
@@ -235,7 +236,7 @@ for (const width of [1280, 1440, 1551, 1552, 1553, 1600, 1920, 2560, 3440]) {
     // the limits themselves are on the page: a notice and a help long enough to be cut, a long field at its cap
     const general = cards.find((c) => c.id === 'set-sec-general')!
     expect(general.blocks.filter((b) => b.plain).length).toBeGreaterThanOrEqual(4)
-    if (wide) near(general.fields.find((f) => f.id === 'set-base_url')!.width, Math.min(FIELD, (general.inner.width - GUTTER) / 2), 'public URL')
+    near(general.fields.find((f) => f.id === 'set-base_url')!.width, Math.min(FIELD, wide ? (general.inner.width - GUTTER) / 2 : general.inner.width), 'public URL')
     // the restore of a backup, alone after the list of archives, takes the card
     const backup = cards.find((c) => c.id === 'set-sec-backup')!
     near(backup.blocks[backup.blocks.length - 1].width, backup.inner.width, 'restore from backup')
@@ -285,6 +286,25 @@ for (const width of [1280, 1600, 1920, 2560]) {
     }
   })
 }
+
+// The public URL never grows past its cap as the window grows, and never shrinks on either side of the switch of the groups;
+// at the switch (1551 to 1552) it only gives back what its cap exceeds a half card (640 to 595 px, not 1237 to 595)
+test('the public URL widens with the window up to its cap, on either side of the switch of the groups', async ({ page, api: _api }) => {
+  const url = async (width: number) => {
+    await page.setViewportSize({ width, height: 1000 })
+    await open(page, '/settings')
+    await expect(page.locator('#set-base_url')).toBeVisible()
+    return (await box(page.locator('#set-base_url'))).width
+  }
+  const narrow: number[] = [], wide: number[] = []
+  for (const w of [1100, 1300, 1489, 1551]) narrow.push(await url(w))
+  for (const w of [1552, 1553, 1600, 1920]) wide.push(await url(w))
+  for (const side of [narrow, wide]) for (let i = 1; i < side.length; i++) expect(side[i], `${side}`).toBeGreaterThanOrEqual(side[i - 1] - EPS)
+  for (const w of [...narrow, ...wide]) expect(w, `${narrow} | ${wide}`).toBeLessThanOrEqual(FIELD + EPS)
+  const half = (column(1552) - 2 - 40 - GUTTER) / 2
+  near(wide[0], Math.min(FIELD, half), 'public URL on half a card at 1552 px')
+  expect(narrow[narrow.length - 1] - wide[0], `1551 then 1552: ${narrow} | ${wide}`).toBeLessThanOrEqual(FIELD - half + EPS)
+})
 
 // Under the switch of the groups: one group per line, the card on the whole column
 for (const width of [820, 1024]) {

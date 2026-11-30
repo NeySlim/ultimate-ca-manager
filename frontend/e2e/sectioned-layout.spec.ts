@@ -86,13 +86,13 @@ test('every settings section is in view in the table of contents, no title cut',
 })
 
 test('a short field keeps a short width, a long one its group, a button the width of its text', async ({ page, api }) => {
-  // 1440 px, the card on the column (1168 px): 1126 px of fields in 4 columns of 269.5 (short), the public URL on the whole line, 16 px gaps
+  // 1440 px, the card on the column (1168 px), its fields under their caps: a short one 220 px, the public URL 640 px
   await page.setViewportSize({ width: 1440, height: H })
   await page.goto('/settings')
   const general = page.getByRole('region', { name: 'General', exact: true })
   await expect(general).toBeVisible()
-  expect(Math.abs((await box(general.getByLabel('ACME public port'))).width - 269.5)).toBeLessThanOrEqual(2)
-  expect(Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - 1126)).toBeLessThanOrEqual(2)
+  expect(Math.abs((await box(general.getByLabel('ACME public port'))).width - 220)).toBeLessThanOrEqual(2)
+  expect(Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - 640)).toBeLessThanOrEqual(2)
   // 1600 px, the card on the column, the group on half of it (619 px): a short field stops at 220 px, the public URL fills the group
   await page.setViewportSize({ width: W, height: H })
   const half = (FORM - 2 - 40 - 48) / 2
