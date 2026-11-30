@@ -565,11 +565,12 @@ def _request_reads(call):
         counts.append(len(frozen.data))
         return frozen()
 
-    event.listen(Session, 'do_orm_execute', listener)
+    mine = on_this_thread(listener)
+    event.listen(Session, 'do_orm_execute', mine)
     try:
         call()
     finally:
-        event.remove(Session, 'do_orm_execute', listener)
+        event.remove(Session, 'do_orm_execute', mine)
     return counts
 
 

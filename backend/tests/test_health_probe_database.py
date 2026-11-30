@@ -5,7 +5,7 @@ import time
 from contextlib import contextmanager
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from config.settings import Config
 
@@ -15,17 +15,21 @@ READY = ['/health/ready', '/api/health/ready', '/api/v2/health/ready']
 
 @contextmanager
 def database_use(app):
-    """Every pool checkout and statement of the application engine while the block runs."""
+    """Every pool checkout and statement of the application engine while the block runs, on this
+    thread or one born in the block (the probe's check): a thread left by an earlier test is not seen."""
     from models import db
     with app.app_context():
         engine = db.engine
     seen = []
+    older = {t.ident for t in threading.enumerate()} - {threading.get_ident()}
 
     def checkout(*_):
-        seen.append('checkout')
+        if threading.get_ident() not in older:
+            seen.append('checkout')
 
     def statement(conn, cursor, sql, *_):
-        seen.append(sql)
+        if threading.get_ident() not in older:
+            seen.append(sql)
     event.listen(engine.pool, 'checkout', checkout)
     event.listen(engine, 'before_cursor_execute', statement)
     try:
@@ -33,6 +37,25 @@ def database_use(app):
     finally:
         event.remove(engine.pool, 'checkout', checkout)
         event.remove(engine, 'before_cursor_execute', statement)
+
+
+def test_a_thread_older_than_the_block_is_not_seen(app):
+    from models import db
+    go, done = threading.Event(), threading.Event()
+
+    def leftover():
+        go.wait(5)
+        with app.app_context():
+            db.session.execute(text('SELECT 2'))
+            db.session.remove()
+        done.set()
+    t = threading.Thread(target=leftover, daemon=True)
+    t.start()
+    with database_use(app) as seen:
+        go.set()
+        assert done.wait(5)
+    t.join(5)
+    assert seen == []
 
 
 @pytest.fixture
