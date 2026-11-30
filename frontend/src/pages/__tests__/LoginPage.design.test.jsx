@@ -252,6 +252,7 @@ describe('LoginPage, as designed', () => {
   it('names the screen in the tab title', async () => {
     renderLogin()
     await screen.findByLabelText('auth.page.username')
-    expect(document.title).toBe('auth.page.signInTitle · UCM')
+    // the title is set by an effect, which a loaded runner may run after the field shows
+    await waitFor(() => expect(document.title).toBe('auth.page.signInTitle · UCM'))
   })
 })
