@@ -39,3 +39,34 @@ def test_an_issuance_at_the_last_microsecond_counts_on_its_day(app):
         finally:
             db.session.delete(row)
             db.session.commit()
+
+
+def test_the_certificate_trend_counts_the_last_microsecond_on_its_day(app, auth_client, monkeypatch):
+    import api.v2.dashboard as dashboard
+    monkeypatch.setattr(dashboard, 'utc_now', lambda: datetime(2026, 12, 30, 12, 0))
+
+    def trend():
+        r = auth_client.get('/api/v2/dashboard/certificate-trend?days=3')
+        assert r.status_code == 200, r.data
+        return {p['date']: p for p in r.get_json()['data']['trend']}
+
+    before = trend()
+    last = datetime(2026, 12, 29, 23, 59, 59, 999999)
+    with app.app_context():
+        rows = [Certificate(refid=str(uuid.uuid4()), descr='utc-day-trend', source='manual', created_at=last,
+                            revoked=True, revoked_at=last, crt=self_signed(ec.generate_private_key(ec.SECP256R1()))),
+                Certificate(refid=str(uuid.uuid4()), descr='utc-day-trend', source='manual', revoked=False,
+                            created_at=datetime(2026, 12, 1), valid_to=last, crt=self_signed(ec.generate_private_key(ec.SECP256R1())))]
+        db.session.add_all(rows)
+        db.session.commit()
+        ids = [r.id for r in rows]
+    try:
+        after = trend()
+        for key in ('issued', 'revoked', 'expired'):
+            assert (after['2026-12-29'][key] - before['2026-12-29'][key],
+                    after['2026-12-30'][key] - before['2026-12-30'][key]) == (1, 0), key
+    finally:
+        with app.app_context():
+            for i in ids:
+                db.session.delete(db.session.get(Certificate, i))
+            db.session.commit()

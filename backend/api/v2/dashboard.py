@@ -23,7 +23,7 @@ from utils.cert_status import (
     holds_request, issued_certificates, revoked_condition, valid_condition,
 )
 from models.ssh import SSHCertificateAuthority, SSHCertificate
-from sqlalchemy import and_, text, true
+from sqlalchemy import and_, func, select, text, true
 from utils.datetime_utils import utc_now, utc_isoformat, to_naive_utc
 from utils.days_remaining import days_remaining
 
@@ -33,7 +33,7 @@ bp = Blueprint('dashboard_v2', __name__)
 
 # A dedicated TSA signer within this many days of expiry shows as `warning` on
 # the System Health widget; the overview alerts at the same threshold.
-from services.dashboard_aggregates import TSA_SIGNER_WARN_DAYS  # noqa: E402
+from services.dashboard_aggregates import TSA_SIGNER_WARN_DAYS, utc_day  # noqa: E402
 
 
 def _scep_ca_usable(ca):
@@ -376,38 +376,18 @@ def get_certificate_trend():
         start_dt = datetime.combine(start_date, datetime.min.time())
         end_dt = datetime.combine(today, datetime.max.time())
         
-        # 3 grouped queries instead of 3×N
-        issued_rows = db.session.execute(
-            text("""
-                SELECT DATE(created_at) as day, COUNT(*) as cnt
-                FROM certificates
-                WHERE created_at >= :start AND created_at <= :end
-                GROUP BY DATE(created_at)
-            """),
-            {'start': start_dt, 'end': end_dt}
-        ).fetchall()
-        
-        revoked_rows = db.session.execute(
-            text("""
-                SELECT DATE(revoked_at) as day, COUNT(*) as cnt
-                FROM certificates
-                WHERE revoked_at >= :start AND revoked_at <= :end
-                GROUP BY DATE(revoked_at)
-            """),
-            {'start': start_dt, 'end': end_dt}
-        ).fetchall()
-        
-        expired_rows = db.session.execute(
-            text("""
-                SELECT DATE(valid_to) as day, COUNT(*) as cnt
-                FROM certificates
-                WHERE valid_to >= :start AND valid_to <= :end
-                  AND revoked IS NOT TRUE
-                GROUP BY DATE(valid_to)
-            """),
-            {'start': start_dt, 'end': end_dt}
-        ).fetchall()
-        
+        # 3 grouped queries instead of 3×N, by whole UTC days on both engines
+        def per_day(column, *where):
+            day = utc_day(column)
+            return db.session.execute(
+                select(day, func.count()).select_from(Certificate)
+                .where(column >= start_dt, column <= end_dt, *where).group_by(day)
+            ).fetchall()
+
+        issued_rows = per_day(Certificate.created_at)
+        revoked_rows = per_day(Certificate.revoked_at)
+        expired_rows = per_day(Certificate.valid_to, Certificate.revoked.is_not(True))
+
         # Index by date string for O(1) lookup
         issued_map = {str(r[0]): r[1] for r in issued_rows}
         revoked_map = {str(r[0]): r[1] for r in revoked_rows}

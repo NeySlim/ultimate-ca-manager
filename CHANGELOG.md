@@ -21,7 +21,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - The "What's new" window shown after an update: a long command line in the notes scrolls inside its block instead of scrolling the whole text sideways.
 - Account menu, requests and templates: a long email address was cut in the middle of a word; it now wraps after its @, dots or hyphens.
 - Certificate Tools > SSL Converter: a download button that names a long file now wraps inside its group instead of running past it and widening the page on a narrow screen.
-- Overview on SQLite: an expiration, issuance or health event in the last half millisecond of the 29th, 30th or 31st of a month was counted on the next day, unlike the filtered list. Each now counts on its own UTC day.
+- Overview and `GET /api/v2/dashboard/certificate-trend` on SQLite: an expiration, issuance, revocation or health event in the last half millisecond of the 29th, 30th or 31st of a month was counted on the next day, unlike the filtered list. Each now counts on its own UTC day.
 
 ## [3.2] - 2026-11-29
 

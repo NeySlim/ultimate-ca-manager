@@ -219,6 +219,6 @@ def test_a_key_without_read_dashboard_is_refused(app, auth_client):
 
 def test_the_window_reads_the_valid_to_index(app):
     """The per-day statement starts from ix_certificates_valid_to on both backends."""
-    # The certificates' per-day statement runs before the CAs' one
-    plan = plan_of(app, lambda: dashboard_horizon.expirations(db.session, 365), 'GROUP BY date(')
+    # The certificates' per-day statement, whichever engine renders its UTC day
+    plan = plan_of(app, lambda: dashboard_horizon.expirations(db.session, 365), 'FROM certificates \nWHERE')
     assert 'ix_certificates_valid_to' in plan, plan
