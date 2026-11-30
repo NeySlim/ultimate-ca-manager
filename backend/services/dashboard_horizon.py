@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, bindparam, case, false, func, or_, select
 
 from models import CA, Certificate, SystemConfig
-from services.dashboard_aggregates import CLIENT_RENEWED_SOURCES, _active_ca, _day
+from services.dashboard_aggregates import CLIENT_RENEWED_SOURCES, _active_ca, _day, utc_day
 from utils.cert_status import holds_certificate
 from utils.datetime_utils import utc_isoformat, utc_now
 
@@ -48,7 +48,7 @@ def expirations(session, days, now=None):
     start = datetime.combine(now.date(), datetime.min.time())
     end = start + timedelta(days=days)
     dates = [(start.date() + timedelta(days=i)).isoformat() for i in range(days)]
-    day = func.date(Certificate.valid_to)
+    day = utc_day(Certificate.valid_to)
     automatic = and_(Certificate.source.isnot(None), Certificate.source.in_(AUTOMATIC_SOURCES))
     count_if = lambda cond: func.coalesce(func.sum(case((cond, 1), else_=0)), 0)  # noqa: E731
     rows = session.execute(
@@ -57,7 +57,7 @@ def expirations(session, days, now=None):
                Certificate.valid_to > now, Certificate.valid_to < end)
         .group_by(day)).all()
     per_day = {_day(d): (int(n), int(auto), int(signers)) for d, n, auto, signers in rows}
-    ca_day = func.date(CA.valid_to)
+    ca_day = utc_day(CA.valid_to)
     cas = {_day(d): int(n) for d, n in session.execute(
         select(ca_day, func.count()).where(_active_ca(now), CA.valid_to.isnot(None), CA.valid_to < end)
         .group_by(ca_day)).all()}

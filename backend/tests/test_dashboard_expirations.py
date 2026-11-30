@@ -1,7 +1,7 @@
 """GET /api/v2/dashboard/expirations: certificates expiring per UTC day from today, split manual
 and automatic, the signers and active CAs of each day, each day reproduced by the certificate list."""
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -155,6 +155,44 @@ def test_each_day_and_the_window_open_the_same_rows_in_the_list(auth_client, see
     assert _listed(auth_client, **hint) == data['total']
 
 
+# 29/11 put the last microsecond on 28/12, 30/11 on 29/12: SQLite misread days 29 to 31 only
+FROZEN = [datetime(2026, 11, 29, 12), datetime(2026, 11, 30, 12), datetime(2027, 1, 2, 12)]
+
+
+@pytest.mark.parametrize('now', FROZEN, ids=lambda n: n.date().isoformat())
+def test_the_last_microsecond_of_a_day_stays_on_that_day(app, auth_client, now):
+    """Frozen clock: the window's last instant counts on its last day, as the list filter places it."""
+    midnight = lambda n: datetime.combine(now.date(), datetime.min.time()) + timedelta(days=n)  # noqa: E731
+    last, first = midnight(30) - timedelta(microseconds=1), midnight(30)
+    days = [midnight(29).date().isoformat(), midnight(30).date().isoformat()]
+
+    def counts():
+        with app.app_context():
+            per_day = _by_date(dashboard_horizon.expirations(db.session, 31, now=now))
+        listed = [_listed(auth_client, expires_from=d, expires_to=(date.fromisoformat(d) + timedelta(days=1)).isoformat())
+                  for d in days]
+        return [per_day[d]['total'] for d in days], listed
+
+    before = counts()
+    made = []
+    with app.app_context():
+        pem = self_signed(ec.generate_private_key(ec.SECP256R1()))
+        for valid_to in (last, first):
+            row = Certificate(refid=str(uuid.uuid4()), descr='expirations-frozen', crt=pem, valid_to=valid_to)
+            db.session.add(row)
+            db.session.flush()
+            made.append(row.id)
+        db.session.commit()
+    try:
+        (totals, listed), (totals0, listed0) = counts(), before
+        assert [t - t0 for t, t0 in zip(totals, totals0)] == [1, 1]
+        assert [n - n0 for n, n0 in zip(listed, listed0)] == [1, 1]
+    finally:
+        with app.app_context():
+            Certificate.query.filter(Certificate.id.in_(made)).delete(synchronize_session=False)
+            db.session.commit()
+
+
 def test_ninety_days_by_default(auth_client):
     assert _get(auth_client)['days'] == 90
 
@@ -181,5 +219,6 @@ def test_a_key_without_read_dashboard_is_refused(app, auth_client):
 
 def test_the_window_reads_the_valid_to_index(app):
     """The per-day statement starts from ix_certificates_valid_to on both backends."""
-    plan = plan_of(app, lambda: dashboard_horizon.expirations(db.session, 365), 'GROUP BY date(certificates.valid_to)')
+    # The certificates' per-day statement runs before the CAs' one
+    plan = plan_of(app, lambda: dashboard_horizon.expirations(db.session, 365), 'GROUP BY date(')
     assert 'ix_certificates_valid_to' in plan, plan

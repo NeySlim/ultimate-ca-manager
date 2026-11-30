@@ -12,6 +12,8 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import aliased
 from sqlalchemy import (DateTime, String, and_, bindparam, case, cast, false, func, literal, literal_column,
                         or_, select, true, type_coerce, union_all)
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.expression import FunctionElement
 
 from models import CA, Certificate, DeployBinding, DeployTarget, SystemConfig, db
 from models.acme_models import AcmeClientOrder, AcmeOrder
@@ -98,6 +100,23 @@ def _active_ca(now):
 def _day(value) -> str:
     """DATE() comes back as a string on SQLite and as a date on PostgreSQL."""
     return value.isoformat() if hasattr(value, 'isoformat') else str(value)
+
+
+class utc_day(FunctionElement):
+    """The UTC day of a stored naive-UTC instant, its last microsecond included."""
+    name = 'utc_day'
+    inherit_cache = True
+
+
+@compiles(utc_day)
+def _utc_day_sqlite(element, compiler, **kw):
+    # date() rounds to the millisecond, so on days 29 to 31 the last half millisecond moved to the next day
+    return 'date(substr(%s, 1, 19))' % compiler.process(element.clauses, **kw)
+
+
+@compiles(utc_day, 'postgresql')
+def _utc_day_pg(element, compiler, **kw):
+    return 'date(%s)' % compiler.process(element.clauses, **kw)
 
 
 def _window(days, now):
@@ -520,7 +539,7 @@ def _series(dates, ok_rows, failed_rows):
 
 
 def _by_day(session, column, start, *where):
-    day = func.date(column)
+    day = utc_day(column)
     return session.execute(select(day, func.count()).where(column >= start, *where).group_by(day)).all()
 
 
@@ -536,7 +555,7 @@ def _audit_status(success):
 
 def _acme_health(session, start, dates):
     acme = AuditLog.action.startswith('acme.', autoescape=True)
-    day = func.date(AuditLog.timestamp)
+    day = utc_day(AuditLog.timestamp)
     rows = session.execute(select(day, AuditLog.success, func.count())
                            .where(acme, AuditLog.timestamp >= start)
                            .group_by(day, AuditLog.success)).all()
@@ -550,7 +569,7 @@ def _acme_health(session, start, dates):
 
 
 def _scep_health(session, start, dates):
-    day = func.date(SCEPRequest.created_at)
+    day = utc_day(SCEPRequest.created_at)
     rows = session.execute(select(day, SCEPRequest.status, func.count())
                            .where(SCEPRequest.created_at >= start,
                                   SCEPRequest.status.in_(('approved', 'rejected')))
@@ -941,7 +960,7 @@ def compliance_summary(session, now=None):
 
 def _per_ca_day(session, column, start):
     """``(caref, ca id, ca name, day, count)`` of the rows whose ``column`` falls in the window."""
-    day = func.date(column)
+    day = utc_day(column)
     return session.execute(
         select(Certificate.caref, CA.id, CA.descr, day, func.count())
         .select_from(Certificate).outerjoin(CA, CA.refid == Certificate.caref)
@@ -963,7 +982,7 @@ def _flow_counts(session, start, end=None, by_day=True):
     parts = []
     for column in (Certificate.created_at, Certificate.renewed_at):
         bounds = [column >= start] + ([column < end] if end is not None else [])
-        day = func.date(column) if by_day else literal_column('NULL')
+        day = utc_day(column) if by_day else literal_column('NULL')
         parts.append(select(day.label('day'), source.label('source'))
                      .where(holds_certificate(), *bounds))
     events = union_all(*parts).subquery()
