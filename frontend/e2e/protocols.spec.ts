@@ -6,7 +6,12 @@ const save = (page) => page.locator('#settings-save').click()
 test('SCEP: a configuration saved on screen is read back', async ({ page, api }) => {
   await page.goto('/scep-config?tab=config')
   const field = page.getByRole('textbox', { name: /Challenge Password Validity/ })
-  const value = String(48 + Math.floor(Math.random() * 100))
+  const saved = Number((await api.get('/scep/config')).challenge_validity)
+  await expect(field).toHaveValue(String(saved))
+  // A value equal to the stored one leaves nothing to save: step past it, within 48..147
+  let hours = 48 + Math.floor(Math.random() * 100)
+  if (hours === saved) hours = 48 + ((hours - 48 + 1) % 100)
+  const value = String(hours)
   await field.fill(value)
   await save(page)
   await expect.poll(async () => String((await api.get('/scep/config')).challenge_validity ?? JSON.stringify(await api.get('/scep/config')))).toContain(value)
