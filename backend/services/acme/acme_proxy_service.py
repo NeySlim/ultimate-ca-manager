@@ -2099,7 +2099,7 @@ class AcmeProxyService:
                     return False
                 challenges_data = order.challenges_dict
                 challenges_data[chall_url] = {'status': 'initiated',
-                                              'started_at': _automation_clock().isoformat()}
+                                              'started_at': utc_isoformat(_automation_clock())}
                 order.set_challenges_dict(challenges_data)
                 db.session.commit()
         except Exception:
@@ -2113,7 +2113,7 @@ class AcmeProxyService:
         def _submitted(row):
             challenges_data = row.challenges_dict
             entry = challenges_data.get(chall_url, {})
-            entry.update(status='submitted', submitted_at=datetime.now().isoformat(), records=records)
+            entry.update(status='submitted', submitted_at=utc_isoformat(_automation_clock()), records=records)
             challenges_data[chall_url] = entry
             row.set_challenges_dict(challenges_data)
 
@@ -2156,7 +2156,7 @@ class AcmeProxyService:
             if (challenges_data.get(chall_url) or {}).get('status') != 'initiated':
                 return
             challenges_data[chall_url] = {'status': 'abandoned',
-                                          'abandoned_at': datetime.now().isoformat()}
+                                          'abandoned_at': utc_isoformat(_automation_clock())}
             row.set_challenges_dict(challenges_data)
 
         _update_order_row(order, _abandon)
@@ -2183,7 +2183,7 @@ class AcmeProxyService:
 
     def _fail_locally(self, order, chall_url, error, message, problem=None, linger=()):
         """Record a challenge that will never be submitted, fail the order and release its TXT records."""
-        state = {'status': 'failed', 'error': error, 'failed_at': datetime.now().isoformat()}
+        state = {'status': 'failed', 'error': error, 'failed_at': utc_isoformat(_automation_clock())}
         if problem:
             state['problem'] = problem
 

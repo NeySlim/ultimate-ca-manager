@@ -2,7 +2,7 @@
 ACME Protocol Models (RFC 8555)
 Automatic Certificate Management Environment
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from . import db
 import ipaddress
 import logging
@@ -551,6 +551,30 @@ class AcmeClientOrder(db.Model):
         """Set challenges from dict"""
         self.challenges_data = json.dumps(challenges)
 
+    # Proxy challenge states written with the server's naive local time before they were UTC
+    _LOCAL_TIME_STATES = ('submitted_at', 'abandoned_at', 'failed_at')
+
+    def challenges_for_api(self):
+        """challenges_dict with each proxy challenge state's time in UTC, ending in Z."""
+        from utils.datetime_utils import utc_iso_text
+        challenges = self.challenges_dict
+        for state in challenges.values() if isinstance(challenges, dict) else ():
+            if not isinstance(state, dict):
+                continue
+            for key in ('started_at',) + self._LOCAL_TIME_STATES:
+                value = state.get(key)
+                if not isinstance(value, str):
+                    continue
+                try:
+                    moment = datetime.fromisoformat(value.replace('Z', '+00:00'))
+                except ValueError:
+                    continue
+                if moment.tzinfo is None and key in self._LOCAL_TIME_STATES:
+                    state[key] = utc_isoformat(moment.astimezone(timezone.utc))
+                else:
+                    state[key] = utc_iso_text(value)
+        return challenges
+
     @property
     def deactivated_authz_list(self):
         """Upstream authz URLs deactivated by this order's client."""
@@ -618,7 +642,7 @@ class AcmeClientOrder(db.Model):
             'source_certificate_id': self.source_certificate_id,
             'status': self.status,
             'order_url': self.order_url,
-            'challenges': self.challenges_dict,
+            'challenges': self.challenges_for_api(),
             'dns_provider_id': self.dns_provider_id,
             'dns_provider_name': self.dns_provider.name if self.dns_provider else None,
             'certificate_id': self.certificate_id,
