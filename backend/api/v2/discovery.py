@@ -513,12 +513,13 @@ def _dns_params(data):
 @require_auth(['admin:system'])
 def bulk_resolve_dns():
     """Resolve the reverse DNS names of the certificates found, as a background job: 202 with
-    its state at once, 409 with the running one's state while another runs.
+    its state at once, 409 with the running one's state while another runs, or the 409 naming
+    another kind of job (a restore) that holds the slot.
 
     Body (all optional): profile_id (one profile's certificates) or ids (those certificates),
     concurrency (lookups in flight, 8 by default), timeout (seconds per lookup, 2 by default).
     Without a scope: every certificate found but those in error."""
-    from api.v2.system.jobs import location, suspended_response
+    from api.v2.system.jobs import busy_response, location, suspended_response
     from services import jobs
     from services.jobs import discovery_dns
     data = request.get_json(silent=True) or {}
@@ -533,7 +534,10 @@ def bulk_resolve_dns():
         return suspended_response()
     except jobs.SlotBusy as busy:
         held = busy.job
-        details = {'job': _dns_view(jobs.get_job(held['id']) or held)} if held else None
+        # Another kind of job (a restore holds every slot) is named as such, never followed as this one
+        if not held or held['kind'] != discovery_dns.KIND:
+            return busy_response(busy)
+        details = {'job': _dns_view(jobs.get_job(held['id']) or held)}
         return error_response('A reverse DNS resolution is already running: try again once it ends',
                               409, details=details)
     body, status = success_response(data={'job': _dns_view(jobs.get_job(job_id))},

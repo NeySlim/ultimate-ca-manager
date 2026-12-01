@@ -209,9 +209,11 @@ export default function DiscoveryPage() {
       const res = await discoveryService.bulkResolveDns(scope)
       job = res?.data?.job ?? res?.job
     } catch (err) {
-      // Another resolution runs: said, then followed in place of this one
+      // Another resolution runs: said, then followed in place of this one; another kind of job
+      // (a restore) is only named by the server's message, never followed as a resolution
       showError(err?.message || t('discovery.dns.failed'))
-      job = err?.status === 409 ? err?.data?.details?.job : null
+      const held = err?.status === 409 ? err?.data?.details?.job : null
+      job = held?.kind === 'discovery_dns' ? held : null
     } finally {
       setDnsStarting(false)
     }

@@ -178,6 +178,20 @@ describe('the resolution of the names', () => {
     expect(jobsApi.get).toHaveBeenCalledWith('j9')
   })
 
+  it('names another job holding the slot and does not follow it as a resolution', async () => {
+    svc.bulkResolveDns.mockRejectedValue(Object.assign(new Error('Another job is active (restore): try again once it ends'), {
+      status: 409, data: { details: { job: { id: 'r1', kind: 'restore', state: 'running' } } },
+    }))
+    renderAt()
+    fireEvent.click(await screen.findByRole('button', { name: 'discovery.dns.resolveAll' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('Another job is active (restore): try again once it ends'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(jobsApi.get).not.toHaveBeenCalled()
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+    expect(screen.queryByText(/discovery.dns.progress/)).toBeNull()
+    expect(document.querySelector('#found-dns')).not.toBeDisabled()
+  })
+
   it('follows a resolution still running after a reload', async () => {
     jobsApi.list.mockResolvedValue({ data: [running(5, 8, 'j5')] })
     jobsApi.get.mockReturnValue(new Promise(() => {}))

@@ -422,3 +422,22 @@ def test_a_lookup_whose_thread_does_not_start_gives_its_slot_back(monkeypatch, p
     assert slots.acquire(timeout=0.1), 'the slot of a lookup that never started was lost'
     slots.release()
 
+
+def test_another_job_holding_the_slot_is_named_and_not_taken_for_a_resolution(app, auth_client, found,
+                                                                             dispatch):
+    from services import jobs
+    with app.app_context():
+        restore = store.create_job(db.session, kind='restore', slot=jobs.SLOT_RESTORE, exclusive=True,
+                                   exclusive_slots=jobs.EXCLUSIVE_SLOTS, now=jobs._now())
+    try:
+        r = auth_client.post(URL, json={'profile_id': found['a']})
+        assert r.status_code == 409, r.data
+        body = r.get_json()
+        assert body['details']['job']['id'] == restore and body['details']['job']['kind'] == 'restore'
+        assert 'Another job is active (restore)' in (body.get('message') or body.get('detail') or '')
+        assert 'reverse DNS' not in r.get_data(as_text=True)
+        assert not dispatch.noted
+    finally:
+        with app.app_context():
+            assert jobs.request_cancellation(restore) == 'cancelled'
+
