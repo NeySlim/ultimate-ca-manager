@@ -10,17 +10,16 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ## [Unreleased]
 
 ### Added
-### Security
-
-- SQLite: a CA or template created after the last one was deleted took its id, so a pending approval request naming the deleted CA was issued by the new one; CA and template ids are no longer handed out again, on new and upgraded databases. Deleting a CA now closes the approval requests waiting on it, and an approved request is issued only by the CA it names (see UPGRADE.md).
-
-### Changed
 
 - Overview: a Revocations per day card charts the certificates revoked per UTC day over 7, 30 or 90 days, with the period's total and a link to the revoked certificates; it comes last on an existing layout.
 - Overview: under the four figures, a line counts the pending signing requests, the revoked certificates and the SSH certificates again, each opening its list for an account that may read it.
 - Search (Ctrl K): a revoked or expired certificate found carries its state badge, as in the certificate list.
 - Discovery: the found certificates have two more views, Expiring within 30 days and Expired, counted and filtered by the server for the list and the export (`expiry` parameter of `GET /api/v2/discovery` and of its export).
 - `POST /api/v2/csrs/preview-sans` returns the alternative names a certificate signed from a CSR will carry, by the signature's own rule; the Sign CSR review shows them.
+
+### Security
+
+- SQLite: a CA or template created after the last one was deleted took its id, so a pending approval request naming the deleted CA was issued by the new one; CA and template ids are no longer handed out again, on new and upgraded databases. Deleting a CA now closes the approval requests waiting on it, and an approved request is issued only by the CA it names (see UPGRADE.md).
 
 ### Changed
 

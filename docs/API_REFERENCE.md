@@ -1616,7 +1616,7 @@ the CSR's own names, the subject's emailAddress, the names its CN implies when t
 the names added, then the template's SAN types. Nothing is stored. Each name is `"TYPE:value"`,
 as `san_entries`: `{"sans": ["DNS:www.example.com", "Email:ops@example.com", "IP:192.0.2.10"]}`.
 It needs `write:csrs` and `write:certificates`, plus `write:cas` for `intermediate_ca` (`403`);
-a request the signature would refuse is answered `400` with its reason.
+a request whose names the signature would refuse is answered `400` with its reason.
 
 ### Delete CSR
 ```http
