@@ -45,6 +45,7 @@ describe('server times without zone, in a browser five hours behind UTC', () => 
   it('reads a time without zone as UTC, keeps a date alone and a zoned time', () => {
     expect(serverDate(NAIVE).getTime()).toBe(Date.parse(ZONED))
     expect(serverDate('2026-01-06 12:00:00.123456').getTime()).toBe(Date.parse('2026-01-06T12:00:00.123Z'))
+    expect(serverDate('2026-01-06 12:00:00 UTC').getTime()).toBe(Date.parse(ZONED))
     expect(serverDate('2026-01-06').getTime()).toBe(new Date('2026-01-06').getTime())
     expect(serverDate('2026-01-06T12:00:00+02:00').getTime()).toBe(Date.parse('2026-01-06T10:00:00Z'))
     expect(serverDate(NOW).getTime()).toBe(NOW)

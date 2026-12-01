@@ -14,7 +14,7 @@ import { cardFacts, labelledFact } from '../../components/atelier/cardFacts'
 import { PasswordMeter } from '../../components/auth/PasswordMeter'
 import AdminLockLabel from './AdminLockLabel'
 import { useClipboard } from '../../hooks/useClipboard'
-import { formatSize, formatBytes, formatPercent, serverUtcToIso } from '../../lib/fileSize'
+import { formatSize, formatBytes, formatPercent } from '../../lib/fileSize'
 import { formatDate } from '../../lib/utils'
 import { restoreMaxBytes, restoreLegacyCeilingExceeded } from './restoreLimits'
 import { shownNumber, typedNumber } from './numberFields'
@@ -74,7 +74,7 @@ export default function BackupSection({
     setShowRestoreModal(true)
   }
 
-  const created = (b) => formatDate(serverUtcToIso(b.created_at), { time: true })
+  const created = (b) => formatDate(b.created_at, { time: true })
   const shownSize = (b) => (typeof b.size_bytes === 'number' ? size(b.size_bytes) : b.size)
   const digest = (b) => b.sha256 && (
     <span className="rl-meta backup-digest">

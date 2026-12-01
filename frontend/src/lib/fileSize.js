@@ -19,12 +19,6 @@ export function formatBytes(bytes, locale) {
   }
 }
 
-// A server time « YYYY-MM-DD HH:MM:SS UTC » as an ISO instant the date formatter reads everywhere.
-export function serverUtcToIso(text) {
-  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)\s*UTC$/.exec(String(text || '').trim())
-  return m ? `${m[1]}T${m[2]}Z` : text
-}
-
 // A percentage given as 0..100 in the reader's notation (« 55,8 % », « 55.8% »).
 export function formatPercent(value, locale) {
   try {

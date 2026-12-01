@@ -1,8 +1,9 @@
 /**
  * Times the server sends. It writes UTC: a date and time without zone ('2026-12-01T10:00:00') is UTC,
- * never the browser's local time; a date alone and a time that names its zone read as Date reads them.
+ * never the browser's local time, nor is one ending in ' UTC' (backups); a date alone and a time that names its
+ * zone read as Date reads them.
  */
-const NAIVE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/
+const NAIVE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*UTC)?$/
 
 export function serverDate(value) {
   // No time is no instant, as Date.parse has it (new Date(null) would be 1970)
