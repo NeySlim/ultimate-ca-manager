@@ -125,7 +125,7 @@ export function describeRequest(request, {
       text: `${x.oid} = ${x.value}`, muted: x.critical ? ` · ${t(`${P}critical`)}` : '', mono: true,
     })), ['custom_extensions'])
   }
-  const title = kind === 'csr' ? (csrInfo?.cn || csrInfo?.subject || '') : body.cn
+  const title = kind === 'csr' ? (csrInfo?.cn || '') : body.cn
   return { title, rows }
 }
 

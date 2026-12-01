@@ -9,7 +9,7 @@ import { Facts } from '../../components/atelier/Detail'
 import { templatesService, ekuService, toolsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
-import { daysRemaining, extractCN, formatDate } from '../../lib/utils'
+import { daysRemaining, formatDate } from '../../lib/utils'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { RENEW_MAX_DAYS, originalDurationDays } from '../../lib/renewalPrompt'
 import { ISSUE_DEFAULT_LABELS, findAlgorithm, isBrainpool, isPostQuantum, isUsable } from '../../lib/keyAlgorithms'
@@ -533,7 +533,8 @@ export function IssueCertificateForm({
         const info = res?.data || res || {}
         const key = info.public_key
         next.csrInfo = {
-          subject: info.subject, cn: extractCN(info.subject) || info.subject,
+          // The API gives the subject as an object keyed by attribute name
+          cn: info.subject?.commonName || Object.values(info.subject || {}).join(', '),
           key: key ? keyLabel([key.type, key.curve || key.size].filter(Boolean).join(' '), t) : '',
         }
       } catch (err) {
