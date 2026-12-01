@@ -20,7 +20,8 @@ logger = logging.getLogger(__name__)
 
 # Slots: one active job each. A restore holds them all: nothing else runs beside it.
 SLOT_BACKUP, SLOT_AUDIT_VERIFY, SLOT_RESTORE = 'backup', 'audit_verify', 'restore'
-SLOTS = frozenset({SLOT_BACKUP, SLOT_AUDIT_VERIFY, SLOT_RESTORE})
+SLOT_DISCOVERY_DNS = 'discovery_dns'
+SLOTS = frozenset({SLOT_BACKUP, SLOT_AUDIT_VERIFY, SLOT_RESTORE, SLOT_DISCOVERY_DNS})
 EXCLUSIVE_SLOTS = frozenset({SLOT_RESTORE})
 
 # The bounded wait of a starting route, under a proxy's 60 s and the worker's timeout
@@ -281,4 +282,4 @@ def public_view(row: dict, with_result: bool = True) -> dict:
 
 
 # The job types this release ships, registered in every process that imports the service
-from services.jobs import audit_verify, backup, restore  # noqa: E402,F401
+from services.jobs import audit_verify, backup, discovery_dns, restore  # noqa: E402,F401

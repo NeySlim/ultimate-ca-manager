@@ -6804,8 +6804,6 @@
     "adHocScan": "Ad-hoc-Scan",
     "advancedOptions": "Erweiterte Optionen",
     "allProfiles": "Alle Profile",
-    "bulkDnsSuccess": "DNS aufgelöst: {{updated}}/{{total}} aktualisiert",
-    "bulkResolveDns": "DNS auflösen",
     "certDetails": "Zertifikatdetails",
     "certsFound": "Zertifikate gefunden",
     "changed": "Geändert",
@@ -7020,7 +7018,16 @@
       "workersHint": "Gleichzeitige Verbindungen, 1 bis 50."
     },
     "quickScanTitle": "Schnellscan",
-    "reverseDnsName": "Reverse DNS name"
+    "reverseDnsName": "Reverse DNS name",
+    "dns": {
+      "resolveAll": "Resolve all names",
+      "resolveProfile": "Resolve this profile's names",
+      "resolveOne": "Resolve name",
+      "resolving": "Resolving names…",
+      "progress": "Resolving names: {{done}} of {{total}}",
+      "done": "{{updated}} names updated out of {{total}}",
+      "failed": "The name resolution failed"
+    }
   },
   "compliance": {
     "title": "Konformitätsbewertung",
@@ -8361,7 +8368,8 @@
         "backup": "Sicherung läuft",
         "restore": "Wiederherstellung läuft",
         "audit_verify": "Prüfung der Audit-Kette läuft",
-        "other": "Hintergrundaufgabe läuft"
+        "other": "Hintergrundaufgabe läuft",
+        "discovery_dns": "Name resolution in progress"
       }
     }
   },

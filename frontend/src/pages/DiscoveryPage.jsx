@@ -14,7 +14,7 @@ import {
 } from '../components/atelier'
 import { discoveryService } from '../services'
 import { useNotification } from '../contexts'
-import { usePermission, useWebSocket } from '../hooks'
+import { usePermission, useWebSocket, useJob } from '../hooks'
 import { useDockParam, asId } from '../components/atelier/useDockParam'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { ScanDialog, RemoveDialog } from './discovery/DiscoveryDialogs'
@@ -184,11 +184,41 @@ export default function DiscoveryPage() {
     if (profileFilter) params.profile_id = profileFilter
     downloadBlob(await discoveryService.export('csv', params), 'discovered_certificates.csv')
   }, t('discovery.exportSuccess'), t('discovery.exportFailed'))
-  const resolveDns = () => act(async () => {
-    const res = await discoveryService.bulkResolveDns()
+  // The reverse DNS resolution runs on the server: followed to its end, then the list is read again
+  const { job: dnsJob, running: dnsRunning, follow: followDns, resume: resumeDns } = useJob()
+  const [dnsStarting, setDnsStarting] = useState(false)
+  const dnsEnd = (job) => {
     loadFound().catch(() => {})
-    return res?.data ?? res
-  }, (d) => t('discovery.bulkDnsSuccess', { updated: d?.updated ?? 0, total: d?.total ?? 0 }), t('discovery.scanFailed'))
+    const data = job?.result?.data
+    if (job?.state === 'succeeded' && data) showSuccess(t('discovery.dns.done', { updated: data.updated ?? 0, total: data.total ?? 0 }))
+    else showError(job?.result?.message || t('discovery.dns.failed'))
+  }
+  const dnsEndRef = useRef(dnsEnd)
+  dnsEndRef.current = dnsEnd
+  // After a reload: a resolution still running is followed again
+  useEffect(() => {
+    if (!canScan) return undefined
+    let gone = false
+    resumeDns('discovery_dns').then((job) => { if (!gone && job) dnsEndRef.current(job) }).catch(() => {})
+    return () => { gone = true }
+  }, [canScan, resumeDns])
+  const resolveDns = async (scope = {}) => {
+    setDnsStarting(true)
+    let job
+    try {
+      const res = await discoveryService.bulkResolveDns(scope)
+      job = res?.data?.job ?? res?.job
+    } catch (err) {
+      // Another resolution runs: said, then followed in place of this one
+      showError(err?.message || t('discovery.dns.failed'))
+      job = err?.status === 409 ? err?.data?.details?.job : null
+    } finally {
+      setDnsStarting(false)
+    }
+    if (!job) return
+    try { dnsEndRef.current(await followDns(job)) } catch (err) { showError(err?.message || t('discovery.dns.failed')) }
+  }
+  const dnsBusy = dnsStarting || dnsRunning
 
   // ── Analyses: a profile and its last run ──
   const last = useMemo(() => lastRuns(runs), [runs])
@@ -246,8 +276,9 @@ export default function DiscoveryPage() {
       <RunDock run={openedItem} onClose={() => setOpened(null)} />
     ) : (
       <FoundDock cert={openedItem} onClose={() => setOpened(null)}
-        actions={<FoundActions cert={openedItem} canScan={canScan} canRemove={canRemove} busy={scanning}
-          onRetry={retry} onRemove={(c) => setDialog({ kind: 'removeFound', item: c, from: 'found-remove' })} />} />
+        actions={<FoundActions cert={openedItem} canScan={canScan} canRemove={canRemove} busy={scanning} resolving={dnsBusy}
+          onRetry={retry} onResolve={(c) => resolveDns({ ids: [c.id] })}
+          onRemove={(c) => setDialog({ kind: 'removeFound', item: c, from: 'found-remove' })} />} />
     )
   )
 
@@ -270,6 +301,12 @@ export default function DiscoveryPage() {
     <div className="notice" role="status">
       <Icon name="radar" />
       <span>{progress?.total > 0 ? t('discovery.scans.progress', { scanned: progress.scanned, total: progress.total, found: progress.found }) : t('discovery.scanning')}</span>
+    </div>
+  )
+  const dnsNote = dnsRunning && view === 'discovered' && (
+    <div className="notice" role="status" id="found-dns-progress">
+      <Icon name="globe" />
+      <span>{dnsJob?.progress?.total ? t('discovery.dns.progress', { done: dnsJob.progress.done || 0, total: dnsJob.progress.total }) : t('discovery.dns.resolving')}</span>
     </div>
   )
   const foundPages = Math.max(1, Math.ceil(found.total / perPage))
@@ -301,6 +338,7 @@ export default function DiscoveryPage() {
           {view === 'profiles' && createScan && <Btn tone="primary" icon="plus" id="scan-new" onClick={createScan.onClick}>{createScan.label}</Btn>}
         </>} />
       {progressNote}
+      {dnsNote}
 
       {view === 'profiles' && (
         <ListView label={t('shell.moduleLabel.discovery')} caption={t('discovery.scans.caption')} icon="radar" list={scanList} nameSort="name" loading={loading}
@@ -336,7 +374,11 @@ export default function DiscoveryPage() {
               {search('found-search', t('discovery.searchDiscovered'))}
               <FilterSelect id="found-profile" label={t('discovery.filterByProfile')} value={profileFilter} onChange={(v) => { setProfileFilter(v); setPage(1) }} options={profileOptions} />
               <Btn icon="download" id="found-export" disabled={busy || !found.total || undefined} onClick={exportFound}>{t('common.export')}</Btn>
-              {canScan && found.total > 0 && <Btn icon="globe" id="found-dns" write disabled={busy || undefined} onClick={resolveDns}>{t('discovery.bulkResolveDns')}</Btn>}
+              {canScan && found.total > 0 && (
+                <Btn icon="globe" id="found-dns" write disabled={dnsBusy || undefined} onClick={() => resolveDns(profileFilter ? { profile_id: Number(profileFilter) } : {})}>
+                  {dnsBusy ? t('discovery.dns.resolving') : profileFilter ? t('discovery.dns.resolveProfile') : t('discovery.dns.resolveAll')}
+                </Btn>
+              )}
               {canScan && stats.errors > 0 && <Btn icon="refresh" id="found-retry-all" write disabled={scanning || undefined} onClick={retryErrors}>{t('discovery.retryAllErrors')}</Btn>}
               {canScan && found.total > 0 && <Btn tone="danger" icon="close" id="found-purge" onClick={() => setDialog({ kind: 'removeAll', from: 'found-purge' })}>{t('discovery.deleteAll')}…</Btn>}
             </Toolbar>

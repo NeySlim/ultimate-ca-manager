@@ -7108,8 +7108,6 @@
     "adHocScan": "Разовое сканирование",
     "advancedOptions": "Дополнительные параметры",
     "allProfiles": "Все профили",
-    "bulkDnsSuccess": "DNS определён: обновлено {{updated}} из {{total}}",
-    "bulkResolveDns": "Определить DNS",
     "certDetails": "Сведения о сертификате",
     "certsFound": "Найдено сертификатов",
     "changed": "Изменён",
@@ -7338,7 +7336,16 @@
       "workersHint": "Одновременных соединений, от 1 до 50."
     },
     "quickScanTitle": "Быстрое сканирование",
-    "reverseDnsName": "Reverse DNS name"
+    "reverseDnsName": "Обратное DNS-имя",
+    "dns": {
+      "resolveAll": "Определить все имена",
+      "resolveProfile": "Определить имена этого профиля",
+      "resolveOne": "Определить имя",
+      "resolving": "Определение имён…",
+      "progress": "Определение имён: {{done}} из {{total}}",
+      "done": "Обновлено имён: {{updated}} из {{total}}",
+      "failed": "Не удалось определить имена"
+    }
   },
   "compliance": {
     "title": "Оценка соответствия",
@@ -8753,7 +8760,8 @@
         "backup": "Идет резервное копирование",
         "restore": "Идет восстановление",
         "audit_verify": "Идет проверка цепочки журнала",
-        "other": "Выполняется фоновая задача"
+        "other": "Выполняется фоновая задача",
+        "discovery_dns": "Идёт определение имён"
       }
     }
   },

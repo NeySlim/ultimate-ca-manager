@@ -1,0 +1,307 @@
+"""The reverse DNS resolution of the certificates found, as a background job (#461).
+
+202 with its state at once, read back by GET; its scopes (all but errors, a profile, ids);
+the bound on lookups in flight and the deadline of each; a name found replaces the stored one,
+"no name" clears it, a time-out or a failure keeps it; 409 while one runs; admin:system; the
+audit line names the scope.
+"""
+import socket
+import threading
+import time
+import uuid
+
+import pytest
+
+from models import AuditLog, DiscoveredCertificate, ScanProfile, db
+from services.discovery import reverse_dns
+from services.jobs import runner, store
+from tests.job_dispatch_support import DeferredDispatch
+
+pytestmark = pytest.mark.usefixtures('drop_new_users')
+URL = '/api/v2/discovery/bulk-resolve-dns'
+
+
+@pytest.fixture
+def dispatch(app, monkeypatch):
+    deferred = DeferredDispatch(app, monkeypatch)
+    yield deferred
+    deferred.conclude_leftovers()
+
+
+class Resolver:
+    """socket.gethostbyaddr by table: a name, an h_errno to raise, or 'hang' (until released)."""
+
+    def __init__(self, table):
+        self.table = table
+        self.asked = []
+        self.in_flight = 0
+        self.most = 0
+        self.lock = threading.Lock()
+        self.release = threading.Event()
+        self.delay = 0.0
+
+    def __call__(self, address):
+        with self.lock:
+            self.asked.append(address)
+            self.in_flight += 1
+            self.most = max(self.most, self.in_flight)
+        try:
+            if self.delay:
+                time.sleep(self.delay)
+            answer = self.table.get(address, 2)  # an address of another test: no answer, kept
+            if answer == 'hang':
+                self.release.wait(20)
+                raise socket.herror(2, 'Host name lookup failure')
+            if isinstance(answer, int):
+                raise socket.herror(answer, 'lookup failed')
+            return answer, [], [address]
+        finally:
+            with self.lock:
+                self.in_flight -= 1
+
+
+@pytest.fixture
+def resolver(monkeypatch):
+    made = []
+
+    def install(table):
+        r = Resolver(table)
+        monkeypatch.setattr(socket, 'gethostbyaddr', r)
+        made.append(r)
+        return r
+    yield install
+    for r in made:
+        r.release.set()
+
+
+@pytest.fixture
+def found(app):
+    """Two profiles. A: .1 on two ports, .2 named, .3 named, a .4 in error. B: .5 named."""
+    net = f'198.18.{uuid.uuid4().int % 250}'
+    with app.app_context():
+        a = ScanProfile(name=f'dns-a-{uuid.uuid4().hex[:6]}', targets='["x"]')
+        b = ScanProfile(name=f'dns-b-{uuid.uuid4().hex[:6]}', targets='["x"]')
+        db.session.add_all([a, b])
+        db.session.commit()
+
+        def row(host, port, profile, name=None, status='unmanaged'):
+            return DiscoveredCertificate(
+                target=f'{net}.{host}', port=port, scan_profile_id=profile.id, status=status,
+                dns_hostname=name, subject=f'CN={host}-{port}',
+                fingerprint_sha256=None if status == 'error' else uuid.uuid4().hex * 2)
+        rows = [row(1, 443, a), row(1, 8443, a, 'stale.example.test'), row(2, 443, a, 'gone.example.test'),
+                row(3, 443, a, 'kept.example.test'), row(4, 443, a, 'err.example.test', status='error'),
+                row(5, 443, b, 'b.example.test')]
+        db.session.add_all(rows)
+        db.session.commit()
+        info = {'net': net, 'a': a.id, 'b': b.id, 'ids': {f'{r.target}:{r.port}': r.id for r in rows}}
+    yield info
+    with app.app_context():
+        DiscoveredCertificate.query.filter(DiscoveredCertificate.id.in_(info['ids'].values())).delete(
+            synchronize_session=False)
+        ScanProfile.query.filter(ScanProfile.id.in_([info['a'], info['b']])).delete(synchronize_session=False)
+        db.session.commit()
+
+
+def _names(app, info):
+    with app.app_context():
+        rows = DiscoveredCertificate.query.filter(DiscoveredCertificate.id.in_(info['ids'].values())).all()
+        out = {f'{r.target}:{r.port}': r.dns_hostname for r in rows}
+        db.session.rollback()
+    return out
+
+
+def _run(app, client, dispatch, body=None):
+    r = client.post(URL, json=body or {})
+    assert r.status_code == 202, r.data
+    job = r.get_json()['data']['job']
+    assert r.headers['Location'].endswith(job['id'])
+    assert job['kind'] == 'discovery_dns' and job['state'] in ('pending', 'running')
+    assert runner.join_local(job['id'], 30)
+    return job
+
+
+def test_a_profile_is_resolved_in_the_background_and_read_back(app, auth_client, found, resolver, dispatch):
+    n = found['net']
+    r = resolver({f'{n}.1': 'one.example.test', f'{n}.2': 1, f'{n}.3': 2, f'{n}.5': 'five.example.test'})
+    job = _run(app, auth_client, dispatch, {'profile_id': found['a']})
+    names = _names(app, found)
+    # Found: replaces (both ports of .1, one lookup); NXDOMAIN: clears; no answer: keeps
+    assert names[f'{n}.1:443'] == 'one.example.test' and names[f'{n}.1:8443'] == 'one.example.test'
+    assert names[f'{n}.2:443'] is None
+    assert names[f'{n}.3:443'] == 'kept.example.test'
+    # In error: out of scope; profile B: out of scope
+    assert names[f'{n}.4:443'] == 'err.example.test' and names[f'{n}.5:443'] == 'b.example.test'
+    assert sorted(r.asked) == [f'{n}.1', f'{n}.2', f'{n}.3']
+    state = auth_client.get(URL).get_json()['data']['job']
+    assert state['id'] == job['id'] and state['state'] == 'succeeded'
+    assert state['progress'] == {'done': 4, 'total': 4}
+    assert state['counts'] == {'updated': 3, 'cleared': 1, 'failed': 1}
+    assert state['scope'] == f"profile {found['a']}"
+    assert state['message'] == 'Updated 3 of 4 DNS hostnames'
+
+
+def test_no_data_clears_too_and_an_absent_name_stays_absent(app, auth_client, found, resolver, dispatch):
+    n = found['net']
+    resolver({f'{n}.1': 4, f'{n}.2': 4, f'{n}.3': 3})
+    _run(app, auth_client, dispatch, {'profile_id': found['a']})
+    names = _names(app, found)
+    assert names[f'{n}.1:443'] is None and names[f'{n}.1:8443'] is None and names[f'{n}.2:443'] is None
+    assert names[f'{n}.3:443'] == 'kept.example.test'
+    counts = auth_client.get(URL).get_json()['data']['job']['counts']
+    # .1:443 had no name: nothing to clear there
+    assert counts == {'updated': 2, 'cleared': 2, 'failed': 1}
+
+
+def test_every_found_certificate_but_those_in_error(app, auth_client, found, resolver, dispatch):
+    n = found['net']
+    r = resolver({f'{n}.5': 'five.example.test'})
+    job = _run(app, auth_client, dispatch)
+    assert f'{n}.4' not in r.asked
+    assert {f'{n}.1', f'{n}.2', f'{n}.3', f'{n}.5'} <= set(r.asked)
+    assert _names(app, found)[f'{n}.5:443'] == 'five.example.test'
+    assert auth_client.get(URL).get_json()['data']['job']['scope'] == 'all' == job['scope']
+
+
+def test_ids_resolve_those_certificates_whatever_their_state(app, auth_client, found, resolver, dispatch):
+    n = found['net']
+    r = resolver({f'{n}.4': 'four.example.test', f'{n}.5': 'five.example.test'})
+    ids = [found['ids'][f'{n}.4:443']]
+    _run(app, auth_client, dispatch, {'ids': ids})
+    assert r.asked == [f'{n}.4']
+    names = _names(app, found)
+    assert names[f'{n}.4:443'] == 'four.example.test' and names[f'{n}.5:443'] == 'b.example.test'
+
+
+def test_lookups_in_flight_never_pass_the_bound(app, auth_client, found, resolver, dispatch):
+    n = found['net']
+    with app.app_context():
+        extra = [DiscoveredCertificate(target=f'{n}.{100 + i}', port=443, scan_profile_id=found['b'],
+                                       status='unmanaged', fingerprint_sha256=uuid.uuid4().hex * 2)
+                 for i in range(24)]
+        db.session.add_all(extra)
+        db.session.commit()
+        found['ids'].update({f'{e.target}:443': e.id for e in extra})
+    r = resolver({f'{n}.{100 + i}': f'h{i}.example.test' for i in range(24)})
+    r.delay = 0.1
+    _run(app, auth_client, dispatch, {'profile_id': found['b'], 'concurrency': 3})
+    assert len(r.asked) == 25
+    assert 2 <= r.most <= 3
+    assert _names(app, found)[f'{n}.123:443'] == 'h23.example.test'
+
+
+def test_a_lookup_past_its_deadline_keeps_the_name_and_does_not_hold_the_job(app, auth_client, found,
+                                                                           resolver, dispatch):
+    n = found['net']
+    r = resolver({f'{n}.1': 'one.example.test', f'{n}.2': 'hang', f'{n}.3': 'hang'})
+    started = time.monotonic()
+    _run(app, auth_client, dispatch, {'profile_id': found['a'], 'timeout': 0.5})
+    # Two hung lookups side by side: about one deadline, far from the resolver's 20 s
+    assert time.monotonic() - started < 5
+    names = _names(app, found)
+    assert names[f'{n}.2:443'] == 'gone.example.test' and names[f'{n}.3:443'] == 'kept.example.test'
+    assert names[f'{n}.1:443'] == 'one.example.test'
+    assert auth_client.get(URL).get_json()['data']['job']['counts']['failed'] == 2
+
+
+def test_a_second_request_while_one_runs_is_409_with_its_state(app, auth_client, found, resolver, dispatch):
+    n = found['net']
+    r = resolver({f'{n}.1': 'hang'})
+    first = auth_client.post(URL, json={'profile_id': found['a'], 'timeout': 10})
+    assert first.status_code == 202
+    job_id = first.get_json()['data']['job']['id']
+    dispatch.release()
+    deadline = time.monotonic() + 10
+    while f'{n}.1' not in r.asked and time.monotonic() < deadline:
+        time.sleep(0.05)
+    second = auth_client.post(URL, json={})
+    assert second.status_code == 409, second.data
+    held = second.get_json()['details']['job']
+    assert held['id'] == job_id and held['state'] == 'running' and held['progress']['total'] == 4
+    running = auth_client.get(URL).get_json()['data']['job']
+    assert running['id'] == job_id and running['state'] == 'running'
+    r.release.set()
+    assert runner.join_local(job_id, 30)
+    assert auth_client.get(URL).get_json()['data']['job']['state'] == 'succeeded'
+
+
+def test_the_audit_line_names_the_scope_and_the_counts(app, auth_client, found, resolver, dispatch):
+    n = found['net']
+    resolver({f'{n}.1': 'one.example.test', f'{n}.2': 1, f'{n}.3': 2})
+    job = _run(app, auth_client, dispatch, {'profile_id': found['a']})
+    with app.app_context():
+        line = AuditLog.query.filter_by(action='discovery_bulk_dns', resource_id=job['id']).one()
+        assert line.resource_type == 'discovery' and line.success
+        assert line.resource_name == f"profile {found['a']}"
+        assert line.details == (f"Resolved 4 certificates (profile {found['a']}): "
+                                "3 updated, 1 cleared, 1 unanswered")
+        assert line.username == 'admin'
+        db.session.rollback()
+
+
+@pytest.mark.parametrize('body, code', [
+    ({'profile_id': 'x'}, 400), ({'ids': []}, 400), ({'ids': ['1']}, 400), ({'ids': [1], 'profile_id': 1}, 400),
+    ({'concurrency': 0}, 400), ({'concurrency': 33}, 400), ({'timeout': 0.1}, 400), ({'timeout': 11}, 400),
+    ({'profile_id': 987654321}, 404), ({'ids': [987654321]}, 404),
+])
+def test_a_bad_request_starts_nothing(app, auth_client, body, code, dispatch):
+    r = auth_client.post(URL, json=body)
+    assert r.status_code == code, r.data
+    assert not dispatch.noted
+    with app.app_context():
+        assert not store.active_jobs(db.session, 'discovery_dns')
+        db.session.rollback()
+
+
+def test_admin_system_only(app, viewer_client, dispatch):
+    assert viewer_client.post(URL, json={}).status_code == 403
+    assert viewer_client.get(URL).status_code == 403
+    assert not dispatch.noted
+
+
+def test_reverse_lookup_outcomes(monkeypatch):
+    table = {'192.0.2.1': 'one.example.test', '192.0.2.2': 1, '192.0.2.3': 4, '192.0.2.4': 2,
+             '192.0.2.5': 3, '192.0.2.6': '192.0.2.6'}
+
+    def fake(address):
+        answer = table[address]
+        if isinstance(answer, int):
+            raise socket.herror(answer, 'x')
+        return answer, [], [address]
+    monkeypatch.setattr(socket, 'gethostbyaddr', fake)
+    slots = threading.BoundedSemaphore(2)
+    look = lambda a: reverse_dns.reverse_lookup(a, timeout=1, slots=slots)  # noqa: E731
+    assert look('192.0.2.1') == (reverse_dns.FOUND, 'one.example.test')
+    assert look('192.0.2.2') == (reverse_dns.ABSENT, None)
+    assert look('192.0.2.3') == (reverse_dns.ABSENT, None)
+    assert look('192.0.2.4') == (reverse_dns.UNKNOWN, None)
+    assert look('192.0.2.5') == (reverse_dns.UNKNOWN, None)
+    assert look('192.0.2.6') == (reverse_dns.ABSENT, None)
+
+    def gai(address):
+        raise socket.gaierror(-2, 'Name or service not known')
+    monkeypatch.setattr(socket, 'gethostbyaddr', gai)
+    assert look('unresolvable.example.test') == (reverse_dns.UNKNOWN, None)
+
+
+def test_a_lookup_given_up_on_still_holds_its_slot(monkeypatch):
+    release = threading.Event()
+    asked = []
+
+    def hang(address):
+        asked.append(address)
+        release.wait(10)
+        return 'late.example.test', [], [address]
+    monkeypatch.setattr(socket, 'gethostbyaddr', hang)
+    slots = threading.BoundedSemaphore(1)
+    started = time.monotonic()
+    assert reverse_dns.reverse_lookup('192.0.2.7', timeout=0.3, slots=slots) == (reverse_dns.UNKNOWN, None)
+    # The first lookup still runs: the second waits for its slot no longer than its own deadline
+    assert reverse_dns.reverse_lookup('192.0.2.8', timeout=0.3, slots=slots) == (reverse_dns.UNKNOWN, None)
+    assert time.monotonic() - started < 2
+    assert asked == ['192.0.2.7'], 'a second lookup ran beside the one given up on'
+    release.set()
+    deadline = time.monotonic() + 5
+    while not slots.acquire(timeout=0.1):
+        assert time.monotonic() < deadline
+    slots.release()

@@ -57,7 +57,10 @@ export const discoveryService = {
   export: (format = 'csv', params = {}) =>
     apiClient.get(`/discovery/export${buildQueryString({ format, ...params })}`, { responseType: 'blob' }),
 
-  // ── Bulk Operations ──────────────────────────────────
-  bulkResolveDns: () =>
-    apiClient.post('/discovery/bulk-resolve-dns'),
+  // ── Reverse DNS: a background job over all, a profile ({ profile_id }) or some ({ ids }) ──
+  bulkResolveDns: (scope = {}) =>
+    apiClient.post('/discovery/bulk-resolve-dns', scope),
+
+  dnsResolution: () =>
+    apiClient.get('/discovery/bulk-resolve-dns'),
 }

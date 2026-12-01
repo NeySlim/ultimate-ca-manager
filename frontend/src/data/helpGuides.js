@@ -3364,6 +3364,8 @@ The page opens on the analyses, one per scan profile: its range, what its last r
 ### Found certificates
 Every certificate the scans met, with host, issuer, expiry and state. A name opens the certificate in the dock: its subject, issuer, validity, extensions and fingerprints, and, for one in error, the error and a hint on its cause.
 
+The host column shows the host's name (its SNI name, else its reverse DNS name) above its address, and the search matches both names. **Resolve all names** (or **Resolve this profile's names**, when the list is filtered on an analysis) looks the names up in the background, eight at a time and two seconds at most each, and reloads the list at the end; **Resolve name** in a certificate's panel does it for one host. A host whose DNS answers without a name loses the old one; a host whose DNS does not answer keeps it.
+
 ### Run history
 Every run, of an analysis or a quick scan, newest first, with what it found, the targets scanned and its duration.
 

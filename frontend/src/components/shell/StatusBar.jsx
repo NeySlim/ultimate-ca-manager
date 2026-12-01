@@ -17,9 +17,10 @@ import { haState, useHealth } from './health'
 import { useActivity } from './useActivity'
 import { useAnyDockOpen } from '../atelier/openDocks'
 
-// Where a running job is followed: backup and restore in Settings, the chain check in the journal
-const JOB_PAGES = { backup: '/settings?tab=backup', restore: '/settings?tab=backup', audit_verify: '/audit' }
-const JOB_KINDS = ['backup', 'restore', 'audit_verify']
+// Where a running job is followed: backup and restore in Settings, the chain check in the journal,
+// the reverse DNS resolution among the certificates found
+const JOB_PAGES = { backup: '/settings?tab=backup', restore: '/settings?tab=backup', audit_verify: '/audit', discovery_dns: '/discovery?tab=discovered' }
+const JOB_KINDS = ['backup', 'restore', 'audit_verify', 'discovery_dns']
 
 /** The cluster in a few words, the mockup's haIndicator(): all current, nodes late, or maintenance. */
 function haSummary(ha, t) {

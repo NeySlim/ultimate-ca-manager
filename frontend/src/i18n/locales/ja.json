@@ -6804,8 +6804,6 @@
     "adHocScan": "アドホックスキャン",
     "advancedOptions": "詳細オプション",
     "allProfiles": "すべてのプロファイル",
-    "bulkDnsSuccess": "DNS解決: {{updated}}/{{total}} 更新",
-    "bulkResolveDns": "DNS解決",
     "certDetails": "証明書の詳細",
     "certsFound": "発見された証明書",
     "changed": "変更",
@@ -7020,7 +7018,16 @@
       "workersHint": "同時接続数（1〜50）。"
     },
     "quickScanTitle": "クイックスキャン",
-    "reverseDnsName": "Reverse DNS name"
+    "reverseDnsName": "Reverse DNS name",
+    "dns": {
+      "resolveAll": "Resolve all names",
+      "resolveProfile": "Resolve this profile's names",
+      "resolveOne": "Resolve name",
+      "resolving": "Resolving names…",
+      "progress": "Resolving names: {{done}} of {{total}}",
+      "done": "{{updated}} names updated out of {{total}}",
+      "failed": "The name resolution failed"
+    }
   },
   "compliance": {
     "title": "コンプライアンススコア",
@@ -8361,7 +8368,8 @@
         "backup": "バックアップ中",
         "restore": "復元中",
         "audit_verify": "監査チェーンを検証中",
-        "other": "バックグラウンドタスクを実行中"
+        "other": "バックグラウンドタスクを実行中",
+        "discovery_dns": "Name resolution in progress"
       }
     }
   },

@@ -6804,8 +6804,6 @@
     "adHocScan": "临时扫描",
     "advancedOptions": "高级选项",
     "allProfiles": "所有配置文件",
-    "bulkDnsSuccess": "DNS 已解析：{{updated}}/{{total}} 已更新",
-    "bulkResolveDns": "解析 DNS",
     "certDetails": "证书详情",
     "certsFound": "发现的证书",
     "changed": "已更改",
@@ -7020,7 +7018,16 @@
       "workersHint": "同时连接数，1 到 50。"
     },
     "quickScanTitle": "快速扫描",
-    "reverseDnsName": "Reverse DNS name"
+    "reverseDnsName": "Reverse DNS name",
+    "dns": {
+      "resolveAll": "Resolve all names",
+      "resolveProfile": "Resolve this profile's names",
+      "resolveOne": "Resolve name",
+      "resolving": "Resolving names…",
+      "progress": "Resolving names: {{done}} of {{total}}",
+      "done": "{{updated}} names updated out of {{total}}",
+      "failed": "The name resolution failed"
+    }
   },
   "compliance": {
     "title": "合规评分",
@@ -8361,7 +8368,8 @@
         "backup": "备份进行中",
         "restore": "恢复进行中",
         "audit_verify": "审计链检查进行中",
-        "other": "后台任务进行中"
+        "other": "后台任务进行中",
+        "discovery_dns": "Name resolution in progress"
       }
     }
   },

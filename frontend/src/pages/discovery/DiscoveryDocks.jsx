@@ -187,12 +187,15 @@ export function FoundDock({ cert, onClose, actions }) {
 }
 
 /** The dock heading's actions on a found certificate. */
-export function FoundActions({ cert, canScan, canRemove, busy, onRetry, onRemove }) {
+export function FoundActions({ cert, canScan, canRemove, busy, resolving, onRetry, onResolve, onRemove }) {
   const { t } = useTranslation()
   return (
     <>
       {cert.status === 'error' && canScan && (
         <Btn icon="refresh" id="found-retry" write disabled={busy || undefined} onClick={() => onRetry(cert)}>{t('discovery.retry')}</Btn>
+      )}
+      {canScan && onResolve && (
+        <Btn icon="globe" id="found-resolve" write disabled={resolving || undefined} onClick={() => onResolve(cert)}>{t('discovery.dns.resolveOne')}</Btn>
       )}
       {canRemove && <Btn tone="danger" icon="close" id="found-remove" onClick={() => onRemove(cert)}>{t('common.delete')}…</Btn>}
     </>

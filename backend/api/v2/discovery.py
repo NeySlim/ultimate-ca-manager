@@ -460,11 +460,94 @@ def export_discovered():
 
 # ==================== Bulk Operations ====================
 
+def _dns_view(row):
+    """A resolution job as the discovery routes show it: its state, progress and counters."""
+    import json
+    from services import jobs
+    view = jobs.public_view(row)
+    params = json.loads(row['params']) if row['params'] else {}
+    result = view.pop('result', None) or {}
+    data = result.get('data') if isinstance(result.get('data'), dict) else None
+    counts = data or (json.loads(row['steps']) if row['steps'] else {})
+    view.update(scope=params.get('scope'), message=result.get('message'),
+                counts={k: counts.get(k, 0) for k in ('updated', 'cleared', 'failed')})
+    return view
+
+
+def _dns_params(data):
+    """The job's parameters from the request body, or (None, the 4xx answer)."""
+    from models import ScanProfile, DiscoveredCertificate
+    from services.discovery import reverse_dns
+    from services.jobs import discovery_dns
+    profile_id, ids = data.get('profile_id'), data.get('ids')
+    if profile_id is not None and ids is not None:
+        return None, error_response("Give either 'profile_id' or 'ids', not both", 400)
+    if profile_id is not None:
+        if not isinstance(profile_id, int) or isinstance(profile_id, bool):
+            return None, error_response("'profile_id' must be an integer", 400)
+        if db.session.get(ScanProfile, profile_id) is None:
+            return None, error_response("Profile not found", 404)
+    if ids is not None:
+        if (not isinstance(ids, list) or not ids or len(ids) > 10000
+                or any(not isinstance(i, int) or isinstance(i, bool) for i in ids)):
+            return None, error_response("'ids' must be a non-empty list of integers", 400)
+        ids = sorted(set(ids))
+        found = DiscoveredCertificate.query.filter(DiscoveredCertificate.id.in_(ids)).count()
+        if found != len(ids):
+            return None, error_response("Discovered certificate not found", 404)
+    concurrency = data.get('concurrency')
+    if concurrency is not None and (not isinstance(concurrency, int) or isinstance(concurrency, bool)
+                                    or not 1 <= concurrency <= reverse_dns.MAX_CONCURRENCY):
+        return None, error_response(
+            f"'concurrency' must be an integer from 1 to {reverse_dns.MAX_CONCURRENCY}", 400)
+    timeout = data.get('timeout')
+    if timeout is not None and (not isinstance(timeout, (int, float)) or isinstance(timeout, bool)
+                                or not reverse_dns.MIN_TIMEOUT <= timeout <= reverse_dns.MAX_TIMEOUT):
+        return None, error_response(
+            f"'timeout' must be from {reverse_dns.MIN_TIMEOUT} to {reverse_dns.MAX_TIMEOUT} seconds", 400)
+    db.session.rollback()
+    return discovery_dns.params_of(profile_id, ids, concurrency, timeout), None
+
+
 @bp.route('/api/v2/discovery/bulk-resolve-dns', methods=['POST'])
 @require_auth(['admin:system'])
 def bulk_resolve_dns():
-    """Re-resolve reverse DNS for all discovered certificates."""
-    svc = _get_service()
-    result = svc.bulk_resolve_dns()
-    _audit('discovery_bulk_dns', details=f"Resolved {result['updated']}/{result['total']} certificates")
-    return success_response(data=result, message=f"Updated {result['updated']} DNS hostnames")
+    """Resolve the reverse DNS names of the certificates found, as a background job: 202 with
+    its state at once, 409 with the running one's state while another runs.
+
+    Body (all optional): profile_id (one profile's certificates) or ids (those certificates),
+    concurrency (lookups in flight, 8 by default), timeout (seconds per lookup, 2 by default).
+    Without a scope: every certificate found but those in error."""
+    from api.v2.system.jobs import location, suspended_response
+    from services import jobs
+    from services.jobs import discovery_dns
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return error_response("The body must be a JSON object", 400)
+    params, refusal = _dns_params(data)
+    if refusal is not None:
+        return refusal
+    try:
+        job_id = jobs.start_job(discovery_dns.KIND, params=params)
+    except jobs.JobsSuspended:
+        return suspended_response()
+    except jobs.SlotBusy as busy:
+        held = busy.job
+        details = {'job': _dns_view(jobs.get_job(held['id']) or held)} if held else None
+        return error_response('A reverse DNS resolution is already running: try again once it ends',
+                              409, details=details)
+    body, status = success_response(data={'job': _dns_view(jobs.get_job(job_id))},
+                                    message='Accepted: the resolution runs in the background', status=202)
+    body.headers['Location'] = location(job_id)
+    return body, status
+
+
+@bp.route('/api/v2/discovery/bulk-resolve-dns', methods=['GET'])
+@require_auth(['admin:system'])
+def bulk_resolve_dns_state():
+    """The latest reverse DNS resolution, running or ended: state, progress (done of total)
+    and counters (updated, cleared, failed); job null when none ever ran."""
+    from services import jobs
+    from services.jobs import discovery_dns
+    rows = jobs.list_jobs([discovery_dns.KIND], 'active', 1) or jobs.list_jobs([discovery_dns.KIND], None, 1)
+    return success_response(data={'job': _dns_view(rows[0]) if rows else None})

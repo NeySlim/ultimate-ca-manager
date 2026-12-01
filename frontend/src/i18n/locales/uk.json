@@ -7108,8 +7108,6 @@
     "adHocScan": "Разове сканування",
     "advancedOptions": "Розширені параметри",
     "allProfiles": "Всі профілі",
-    "bulkDnsSuccess": "DNS розв'язано: {{updated}}/{{total}} оновлено",
-    "bulkResolveDns": "Розв'язати DNS",
     "certDetails": "Деталі сертифіката",
     "certsFound": "Знайдено сертифікатів",
     "changed": "Змінено",
@@ -7338,7 +7336,16 @@
       "workersHint": "Одночасних підключень, від 1 до 50."
     },
     "quickScanTitle": "Швидке сканування",
-    "reverseDnsName": "Reverse DNS name"
+    "reverseDnsName": "Reverse DNS name",
+    "dns": {
+      "resolveAll": "Resolve all names",
+      "resolveProfile": "Resolve this profile's names",
+      "resolveOne": "Resolve name",
+      "resolving": "Resolving names…",
+      "progress": "Resolving names: {{done}} of {{total}}",
+      "done": "{{updated}} names updated out of {{total}}",
+      "failed": "The name resolution failed"
+    }
   },
   "compliance": {
     "title": "Оцінка відповідності",
@@ -8749,7 +8756,8 @@
         "backup": "Триває резервне копіювання",
         "restore": "Триває відновлення",
         "audit_verify": "Триває перевірка ланцюжка аудиту",
-        "other": "Триває фонове завдання"
+        "other": "Триває фонове завдання",
+        "discovery_dns": "Name resolution in progress"
       },
       "queue_few": "{{count}} потребують дії",
       "queue_many": "{{count}} потребують дії",
