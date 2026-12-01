@@ -37,10 +37,15 @@ def two_groups(auth_client, create_user):
     bob = create_user(username=f'bob_{tag}', email=f'bob_{tag}@example.test')
     decoy = _group(auth_client, 'decoy')
     group = _group(auth_client, 'pki-ops')
-    # Rows taken first in another group shift the membership ids away from the user ids
-    for user in (bob, alice, bob):
-        _add(auth_client, decoy['id'], user['id'])
-    assert _add(auth_client, group['id'], alice['id']).status_code == 201
+    _add(auth_client, decoy['id'], bob['id'])
+    # Alice's membership row must not carry her user id: a row taken in the other group moves it on
+    for extra in (None, alice):
+        if extra:
+            assert _add(auth_client, decoy['id'], extra['id']).status_code == 201
+        assert _add(auth_client, group['id'], alice['id']).status_code == 201
+        if _members(auth_client, group['id'])['members'][0]['id'] != alice['id']:
+            break
+        auth_client.delete(f"/api/v2/groups/{group['id']}/members/{alice['id']}")
     yield group, alice, bob
     auth_client.delete(f"/api/v2/groups/{group['id']}")
     auth_client.delete(f"/api/v2/groups/{decoy['id']}")
