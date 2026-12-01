@@ -6964,7 +6964,11 @@
       "inDays_other": "{{count}}日後",
       "extensions": "拡張",
       "remove": "検出された証明書を削除",
-      "purged": "検出された証明書を削除しました"
+      "purged": "検出された証明書を削除しました",
+      "view": {
+        "expiring": "30日以内に期限切れ",
+        "expired": "期限切れ"
+      }
     },
     "runs": {
       "unit_one": "{{count}} 件の実行",
@@ -8395,7 +8399,8 @@
       "activity": "最新の操作",
       "issuance": "発行元別の発行",
       "authorities": "認証局と HSM",
-      "revocation": "失効のカバレッジ"
+      "revocation": "失効のカバレッジ",
+      "revocations": "日別の失効"
     },
     "state": {
       "loading": "読み込み中...",
@@ -8807,7 +8812,15 @@
       },
       "expiryPeak": "{{date}} にピーク {{count}} 件",
       "expiryAlt_one": "{{count}} 週間の週別期限切れ: {{total}} 件",
-      "expiryAlt_other": "{{count}} 週間の週別期限切れ: {{total}} 件"
+      "expiryAlt_other": "{{count}} 週間の週別期限切れ: {{total}} 件",
+      "more": {
+        "pendingCsrs_one": "件の保留中の署名要求",
+        "pendingCsrs_other": "件の保留中の署名要求",
+        "revoked_one": "件の失効済み証明書",
+        "revoked_other": "件の失効済み証明書",
+        "sshCertificates_one": "件のSSH証明書",
+        "sshCertificates_other": "件のSSH証明書"
+      }
     },
     "cause": {
       "acme_order_failed": "過去7日間にACMEオーダーが無効で終了しました",
@@ -8919,6 +8932,20 @@
       "tableCaption_other": "失効のカバレッジ、有効な認証局 {{count}} 件",
       "nextIn": "次の CRL {{when}}",
       "publish": "公開"
+    },
+    "revocations": {
+      "openList": "失効済み証明書",
+      "revoked": "失効",
+      "sub_one": "過去 {{count}} 日間の UTC 日ごとの失効証明書。",
+      "sub_other": "過去 {{count}} 日間の UTC 日ごとの失効証明書。",
+      "quiet_one": "過去 {{count}} 日間に失効はありません。",
+      "quiet_other": "過去 {{count}} 日間に失効はありません。",
+      "word_one": "件の失効",
+      "word_other": "件の失効",
+      "alt_one": "{{count}} 日間の日別失効、最大 {{max}}（{{date}}）",
+      "alt_other": "{{count}} 日間の日別失効、最大 {{max}}（{{date}}）",
+      "tableCaption_one": "日別の失効、{{count}} 日",
+      "tableCaption_other": "日別の失効、{{count}} 日"
     }
   },
   "sectioned": {

@@ -31,7 +31,7 @@ vi.mock('../../components/overview', async () => {
   return {
     QueueCard: card('queue'), HealthCard: card('health'), ComplianceCard: card('compliance'), HierarchyCard: card('hierarchy'),
     HorizonCard: card('horizon'), ActivityCard: card('activity'), IssuanceCard: card('issuance'),
-    AuthoritiesCard: card('authorities'), RevocationCard: card('revocation'),
+    AuthoritiesCard: card('authorities'), RevocationCard: card('revocation'), RevocationsCard: card('revocations'),
     MetricStrip: () => <div data-testid="strip" />, CardsDialog,
   }
 })
@@ -57,7 +57,7 @@ vi.mock('../../stores/userPreferencesStore', () => ({
 import OverviewPage from '../OverviewPage'
 import { REFRESH_EVENT } from '../../lib/overviewRefresh'
 
-const ALL = ['queue', 'health', 'issuance', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities']
+const ALL = ['queue', 'health', 'issuance', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities', 'revocations']
 function Where() {
   const { pathname, search } = useLocation()
   return <p data-testid="where">{pathname + search}</p>
@@ -70,7 +70,7 @@ const frame = () => new Promise((done) => requestAnimationFrame(() => done()))
 beforeEach(() => { store.prefs = {}; store.persist.mockClear(); perms.list = ['*']; vi.clearAllMocks() })
 
 describe('cards shown', () => {
-  it('shows the nine cards by default in the mockup order, under the banner, the assistant and the figures strip', () => {
+  it('shows the ten cards by default in the mockup order, under the banner, the assistant and the figures strip', () => {
     show()
     expect(cards()).toEqual(ALL)
     const view = document.getElementById('view-scroll')
@@ -81,7 +81,7 @@ describe('cards shown', () => {
   it('a layout saved before keeps its order and hidden cards; the cards added since come after', () => {
     store.prefs = { dashboard: { order: ['activity', 'queue', 'states', 'horizon', 'health', 'hierarchy', 'compliance'], hidden: ['health'] } }
     show()
-    expect(cards()).toEqual(['activity', 'queue', 'horizon', 'hierarchy', 'compliance', 'issuance', 'revocation', 'authorities'])
+    expect(cards()).toEqual(['activity', 'queue', 'horizon', 'hierarchy', 'compliance', 'issuance', 'revocation', 'authorities', 'revocations'])
   })
 
   it('a head preset shows its cards, is saved under the dashboard key and reads as pressed', () => {
@@ -93,7 +93,7 @@ describe('cards shown', () => {
     expect(cards()).toEqual(['compliance', 'horizon', 'hierarchy', 'activity'])
     const [key, value] = saved()
     expect(key).toBe('dashboard')
-    expect(value.hidden.sort()).toEqual(['authorities', 'health', 'issuance', 'queue', 'revocation'])
+    expect(value.hidden.sort()).toEqual(['authorities', 'health', 'issuance', 'queue', 'revocation', 'revocations'])
     expect(Object.keys(value).sort()).toEqual(['hidden', 'order', 'queueShowAll'])
     expect(screen.getByText('overview.presets.manager').getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText('overview.presets.operator').getAttribute('aria-pressed')).toBe('false')
@@ -202,7 +202,7 @@ describe('Cards dialog', () => {
     show()
     const dialog = open()
     expect(dialog.getByRole('button', { name: 'overview.layout.up:overview.cards.queue' }).disabled).toBe(true)
-    expect(dialog.getByRole('button', { name: 'overview.layout.down:overview.cards.authorities' }).disabled).toBe(true)
+    expect(dialog.getByRole('button', { name: 'overview.layout.down:overview.cards.revocations' }).disabled).toBe(true)
     fireEvent.click(dialog.getByRole('button', { name: 'overview.layout.down:overview.cards.queue' }))
     expect(saved()[1].order.slice(0, 2)).toEqual(['health', 'queue'])
     await act(frame)

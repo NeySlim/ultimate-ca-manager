@@ -6964,7 +6964,11 @@
       "inDays_other": "in {{count}} days",
       "extensions": "Extensions",
       "remove": "Delete the found certificate",
-      "purged": "Found certificates deleted"
+      "purged": "Found certificates deleted",
+      "view": {
+        "expiring": "Expiring within 30 days",
+        "expired": "Expired"
+      }
     },
     "runs": {
       "unit_one": "{{count}} run",
@@ -8395,7 +8399,8 @@
       "activity": "Latest operations",
       "issuance": "Issuances by source",
       "authorities": "Authorities and HSM",
-      "revocation": "Revocation coverage"
+      "revocation": "Revocation coverage",
+      "revocations": "Revocations per day"
     },
     "state": {
       "loading": "Loading...",
@@ -8807,7 +8812,15 @@
       },
       "expiryPeak": "peak of {{count}} on {{date}}",
       "expiryAlt_one": "Expirations per week over {{count}} week: {{total}}",
-      "expiryAlt_other": "Expirations per week over {{count}} weeks: {{total}}"
+      "expiryAlt_other": "Expirations per week over {{count}} weeks: {{total}}",
+      "more": {
+        "pendingCsrs_one": "pending signing request",
+        "pendingCsrs_other": "pending signing requests",
+        "revoked_one": "revoked certificate",
+        "revoked_other": "revoked certificates",
+        "sshCertificates_one": "SSH certificate",
+        "sshCertificates_other": "SSH certificates"
+      }
     },
     "cause": {
       "acme_order_failed": "An ACME order ended invalid in the last 7 days",
@@ -8919,6 +8932,20 @@
       "tableCaption_other": "Revocation coverage, {{count}} active authorities",
       "nextIn": "Next CRL {{when}}",
       "publish": "Publish"
+    },
+    "revocations": {
+      "openList": "Revoked certificates",
+      "revoked": "Revoked",
+      "sub_one": "Certificates revoked per UTC day over the last day ({{count}}).",
+      "sub_other": "Certificates revoked per UTC day over the last {{count}} days.",
+      "quiet_one": "No revocation over the last day ({{count}}).",
+      "quiet_other": "No revocation over the last {{count}} days.",
+      "word_one": "revocation",
+      "word_other": "revocations",
+      "alt_one": "Revocations per day over {{count}} day, peak {{max}} on {{date}}",
+      "alt_other": "Revocations per day over {{count}} days, peak {{max}} on {{date}}",
+      "tableCaption_one": "Revocations per day, {{count}} day",
+      "tableCaption_other": "Revocations per day, {{count}} days"
     }
   },
   "sectioned": {

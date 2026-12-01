@@ -1,6 +1,6 @@
 /** Overview card layout: default order, presets, and the stored preference (`dashboard` key). */
 // The mockup's cards (dashCards) and the widgets of the overview study, two per line where they pair
-export const CARD_IDS = ['queue', 'health', 'issuance', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities']
+export const CARD_IDS = ['queue', 'health', 'issuance', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities', 'revocations']
 // A card renamed since: a stored layout keeps its place and its visibility under the new id
 const RENAMED = { trend: 'issuance' }
 export const PRESETS = {

@@ -13,13 +13,13 @@ export const helpGuides = {
     content: `
 ## Overview
 
-The Overview is the home page: a strip of four figures, then the cards of the overview over the live data of your PKI. Each card loads on its own and shows its own loading, empty, error or missing-permission state.
+The Overview is the home page: a strip of four figures and three counts under it, then the cards of the overview over the live data of your PKI. Each card loads on its own and shows its own loading, empty, error or missing-permission state.
 
 ## First steps
 On an instance without any certificate, an administrator sees three steps above the figures: create a root CA, then an issuing CA, then set up a protocol (ACME, SCEP or EST). Each step leads to the screen that does it; a step waits for the one before. **Later** folds the steps into one line that keeps the progress, **Resume** brings them back. Once the three are done, **Issue a first certificate** opens the certificate form and **Hide** closes the steps for good.
 
 ## Figures
-Four figures head the page, each with what situates it. **Certificates**: the full inventory, a curve of the certificates issued per day over 30 days, how many were issued and how many are active (valid or expiring). **To handle**: the items to handle, split in a bar into critical, to do and to watch. **Expiring within 30 days**: the certificates that expire in the coming 30 days, the next 30 UTC days in weekly columns with the busiest day named, and those already expired under it. **Failures today**: the ACME, SCEP and EST failures of the current UTC day, 14 days in columns and the gap with yesterday, a rise in red. Pointing at a figure, or focusing it, shows its details. Certificates and Expiring open the certificate list; To handle shows the To handle card, bringing it back if you had hidden it; the failures show the same card on its ACME rows. A figure the server did not give reads as a dash.
+Four figures head the page, each with what situates it. **Certificates**: the full inventory, a curve of the certificates issued per day over 30 days, how many were issued and how many are active (valid or expiring). **To handle**: the items to handle, split in a bar into critical, to do and to watch. **Expiring within 30 days**: the certificates that expire in the coming 30 days, the next 30 UTC days in weekly columns with the busiest day named, and those already expired under it. **Failures today**: the ACME, SCEP and EST failures of the current UTC day, 14 days in columns and the gap with yesterday, a rise in red. Pointing at a figure, or focusing it, shows its details. Certificates and Expiring open the certificate list; To handle shows the To handle card, bringing it back if you had hidden it; the failures show the same card on its ACME rows. A figure the server did not give reads as a dash. Under the figures, one line counts the pending signing requests, the revoked certificates and the SSH certificates; each count opens its list (the pending requests, the certificates filtered on Revoked, the SSH certificates for who may read them).
 
 ## Cards
 
@@ -50,8 +50,11 @@ Six tiles at most: the authorities in alert first (revoked, expired, CRL overdue
 ### Revocation coverage
 The share of active authorities whose CRL is current, then the whole as a bar of three parts: current CRL, CRL to publish (overdue or missing) and no distribution point, each counted in the legend. Under it, the authorities to publish first, five at most: each opens its CRL page, and **Publish**, with the right to write CRLs, publishes a CRL for an authority that can sign one; an offline authority is said so instead.
 
+### Revocations per day
+The certificates revoked per UTC day over 7, 30 or 90 days: one column per day, the busiest one labelled, and the total of the period above them. Pointing at a day, or focusing the chart and pressing the arrow keys (Home and End for the ends), shows the count of that day. **Revoked certificates** opens the certificate list filtered on Revoked. A period without revocation says so in one line.
+
 ## Charts and their tables
-The menu of a card with a chart (Automation health, Expiry horizon, Issuances by source, Compliance, Revocation coverage) has **Table view**: the card shows its figures as tables, for a screen reader or to copy them, and **Download as CSV** saves them; **Chart view** brings the chart back. Every chart reads the same way: pointing at a mark or focusing it shows one tooltip, the value first, and Escape closes it. When the system asks for reduced motion, the charts appear without animation.
+The menu of a card with a chart (Automation health, Expiry horizon, Issuances by source, Compliance, Revocation coverage, Revocations per day) has **Table view**: the card shows its figures as tables, for a screen reader or to copy them, and **Download as CSV** saves them; **Chart view** brings the chart back. Every chart reads the same way: pointing at a mark or focusing it shows one tooltip, the value first, and Escape closes it. When the system asks for reduced motion, the charts appear without animation.
 
 ## Opening a filtered list
 Every figure that has a list opens the Certificates page filtered to exactly the certificates it counts. The filter appears as a chip above the table; remove it with its x. An interval picked on the expiry horizon or on the issuances (a day, a week) reads as one chip giving its dates, whose x removes both bounds.
@@ -3400,7 +3403,7 @@ When an endpoint presents a different certificate than the previous scan, the ch
 
 ## Filtering & Export
 
-- **State chips**: All, In UCM, Unknown to UCM, In error
+- **State chips**: All, In UCM, Unknown to UCM, Expiring within 30 days, Expired, In error. The two expiry chips count and list the certificates ending within 30 days or already past their end date, rows in error left out
 - **Profile filter**: Restrict results to one scan profile
 - **Export**: Download, as CSV, the found certificates the search, state and analysis filters show
 - **Retry**: Re-scan individual error targets, or **Retry all errors** shown on the current page

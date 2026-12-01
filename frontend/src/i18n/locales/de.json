@@ -6964,7 +6964,11 @@
       "inDays_other": "in {{count}} Tagen",
       "extensions": "Erweiterungen",
       "remove": "Gefundenes Zertifikat löschen",
-      "purged": "Gefundene Zertifikate gelöscht"
+      "purged": "Gefundene Zertifikate gelöscht",
+      "view": {
+        "expiring": "Laufen in 30 Tagen ab",
+        "expired": "Abgelaufen"
+      }
     },
     "runs": {
       "unit_one": "{{count}} Lauf",
@@ -8395,7 +8399,8 @@
       "activity": "Letzte Vorgänge",
       "issuance": "Ausstellungen nach Quelle",
       "authorities": "Zertifizierungsstellen und HSM",
-      "revocation": "Widerrufsabdeckung"
+      "revocation": "Widerrufsabdeckung",
+      "revocations": "Widerrufe pro Tag"
     },
     "state": {
       "loading": "Wird geladen...",
@@ -8807,7 +8812,15 @@
       },
       "expiryPeak": "Spitze von {{count}} am {{date}}",
       "expiryAlt_one": "Abläufe pro Woche über {{count}} Woche: {{total}}",
-      "expiryAlt_other": "Abläufe pro Woche über {{count}} Wochen: {{total}}"
+      "expiryAlt_other": "Abläufe pro Woche über {{count}} Wochen: {{total}}",
+      "more": {
+        "pendingCsrs_one": "ausstehende Zertifikatsanforderung",
+        "pendingCsrs_other": "ausstehende Zertifikatsanforderungen",
+        "revoked_one": "widerrufenes Zertifikat",
+        "revoked_other": "widerrufene Zertifikate",
+        "sshCertificates_one": "SSH-Zertifikat",
+        "sshCertificates_other": "SSH-Zertifikate"
+      }
     },
     "cause": {
       "acme_order_failed": "Eine ACME-Bestellung ist in den letzten 7 Tagen ungültig geendet",
@@ -8919,6 +8932,20 @@
       "tableCaption_other": "Widerrufsabdeckung, {{count}} aktive Zertifizierungsstellen",
       "nextIn": "Nächste CRL {{when}}",
       "publish": "Veröffentlichen"
+    },
+    "revocations": {
+      "openList": "Widerrufene Zertifikate",
+      "revoked": "Widerrufen",
+      "sub_one": "Widerrufene Zertifikate pro UTC-Tag am letzten Tag ({{count}}).",
+      "sub_other": "Widerrufene Zertifikate pro UTC-Tag in den letzten {{count}} Tagen.",
+      "quiet_one": "Kein Widerruf am letzten Tag ({{count}}).",
+      "quiet_other": "Kein Widerruf in den letzten {{count}} Tagen.",
+      "word_one": "Widerruf",
+      "word_other": "Widerrufe",
+      "alt_one": "Widerrufe pro Tag über {{count}} Tag, Höchstwert {{max}} am {{date}}",
+      "alt_other": "Widerrufe pro Tag über {{count}} Tage, Höchstwert {{max}} am {{date}}",
+      "tableCaption_one": "Widerrufe pro Tag, {{count}} Tag",
+      "tableCaption_other": "Widerrufe pro Tag, {{count}} Tage"
     }
   },
   "sectioned": {

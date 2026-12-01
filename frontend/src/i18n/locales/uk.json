@@ -7278,7 +7278,11 @@
       "inDays_other": "через {{count}} днів",
       "extensions": "Розширення",
       "remove": "Видалити знайдений сертифікат",
-      "purged": "Знайдені сертифікати видалено"
+      "purged": "Знайдені сертифікати видалено",
+      "view": {
+        "expiring": "Спливають протягом 30 днів",
+        "expired": "Прострочені"
+      }
     },
     "runs": {
       "unit_one": "{{count}} запуск",
@@ -8787,7 +8791,8 @@
       "activity": "Останні операції",
       "issuance": "Випуск за джерелами",
       "authorities": "ЦС і HSM",
-      "revocation": "Охоплення відкликання"
+      "revocation": "Охоплення відкликання",
+      "revocations": "Відкликання за днями"
     },
     "state": {
       "loading": "Завантаження...",
@@ -9317,7 +9322,21 @@
       "expiryAlt_one": "Закінчень за тиждень за {{count}} тиждень: {{total}}",
       "expiryAlt_few": "Закінчень за тиждень за {{count}} тижні: {{total}}",
       "expiryAlt_many": "Закінчень за тиждень за {{count}} тижнів: {{total}}",
-      "expiryAlt_other": "Закінчень за тиждень за {{count}} тижнів: {{total}}"
+      "expiryAlt_other": "Закінчень за тиждень за {{count}} тижнів: {{total}}",
+      "more": {
+        "pendingCsrs_one": "запит на підпис в очікуванні",
+        "pendingCsrs_other": "запитів на підпис в очікуванні",
+        "revoked_one": "відкликаний сертифікат",
+        "revoked_other": "відкликаних сертифікатів",
+        "sshCertificates_one": "SSH сертифікат",
+        "sshCertificates_other": "SSH сертифікатів",
+        "pendingCsrs_few": "запити на підпис в очікуванні",
+        "pendingCsrs_many": "запитів на підпис в очікуванні",
+        "revoked_few": "відкликані сертифікати",
+        "revoked_many": "відкликаних сертифікатів",
+        "sshCertificates_few": "SSH сертифікати",
+        "sshCertificates_many": "SSH сертифікатів"
+      }
     },
     "cause": {
       "acme_order_failed": "Замовлення ACME завершилося недійсним за останні 7 днів",
@@ -9453,6 +9472,30 @@
       "tableCaption_other": "Охоплення відкликання, {{count}} активних ЦС",
       "nextIn": "Наступний CRL {{when}}",
       "publish": "Опублікувати"
+    },
+    "revocations": {
+      "openList": "Відкликані сертифікати",
+      "revoked": "Відкликано",
+      "sub_one": "Відкликані сертифікати за добу UTC за останній {{count}} день.",
+      "sub_other": "Відкликані сертифікати за добу UTC за останні {{count}} дня.",
+      "sub_few": "Відкликані сертифікати за добу UTC за останні {{count}} дні.",
+      "sub_many": "Відкликані сертифікати за добу UTC за останні {{count}} днів.",
+      "quiet_one": "Немає відкликань за останній {{count}} день.",
+      "quiet_other": "Немає відкликань за останні {{count}} дня.",
+      "quiet_few": "Немає відкликань за останні {{count}} дні.",
+      "quiet_many": "Немає відкликань за останні {{count}} днів.",
+      "word_one": "відкликання",
+      "word_other": "відкликань",
+      "word_few": "відкликання",
+      "word_many": "відкликань",
+      "alt_one": "Відкликання за днями за {{count}} день, максимум {{max}} {{date}}",
+      "alt_other": "Відкликання за днями за {{count}} дня, максимум {{max}} {{date}}",
+      "alt_few": "Відкликання за днями за {{count}} дні, максимум {{max}} {{date}}",
+      "alt_many": "Відкликання за днями за {{count}} днів, максимум {{max}} {{date}}",
+      "tableCaption_one": "Відкликання за днями, {{count}} день",
+      "tableCaption_other": "Відкликання за днями, {{count}} дня",
+      "tableCaption_few": "Відкликання за днями, {{count}} дні",
+      "tableCaption_many": "Відкликання за днями, {{count}} днів"
     }
   },
   "sectioned": {

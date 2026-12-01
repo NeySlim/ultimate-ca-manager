@@ -35,7 +35,7 @@ export default {
       },
     ],
     tips: [
-      'Filtrar los certificados encontrados con los chips de estado: Todos, En UCM, Desconocido para UCM, Con error',
+      'Filtrar los certificados encontrados con los chips de estado: Todos, En UCM, Desconocido para UCM, Expiran en 30 días, Expirados, Con error. Los dos chips de caducidad dejan fuera las filas con error',
       'Exportar descarga, como CSV, los certificados encontrados que muestran los filtros de búsqueda, estado y análisis',
       'Programar un escaneo diario de las subredes de servidores con la notificación de certificados nuevos activada',
     ],
@@ -94,7 +94,7 @@ Cuando un punto final presenta un certificado distinto del escaneo anterior, el 
 
 ## Filtrado y exportación
 
-- **Chips de estado**: Todos, En UCM, Desconocido para UCM, Con error
+- **Chips de estado**: Todos, En UCM, Desconocido para UCM, Expiran en 30 días, Expirados, Con error. Los dos chips de caducidad cuentan y listan los certificados que expiran en los próximos 30 días o que ya pasaron su fecha de fin, sin las filas con error
 - **Filtro de perfil**: limitar los resultados a un perfil de escaneo
 - **Exportar**: descargar, como CSV, los certificados encontrados que muestran los filtros de búsqueda, estado y análisis
 - **Reintentar**: volver a escanear objetivos con error concretos, o **Reintentar errores** mostrados en la página actual

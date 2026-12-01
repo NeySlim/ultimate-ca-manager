@@ -57,6 +57,12 @@
 .atl .metric.stat .metric-chart svg{max-width:100%;height:auto}
 .atl .metric.stat small{grid-area:sub;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:2px}
 .atl .metric.stat[href]:hover .value,.atl .metric.stat[href]:focus-visible .value{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+/* Under the strip: the counts without a figure of their own, one line that wraps, each a link to its list */
+.atl .metric-strip.with-more{margin-bottom:0}
+.atl .metric-more{display:flex;flex-wrap:wrap;gap:6px 24px;padding:10px 0;margin-bottom:20px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.atl .metric-more>*{color:inherit;text-decoration:none;white-space:nowrap}
+.atl .metric-more b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.atl .metric-more a:hover b,.atl .metric-more a:focus-visible b{text-decoration:underline;text-underline-offset:3px}
 .atl .delta{display:inline-flex;align-items:center;gap:3px;font-weight:500}
 .atl .delta .icon{width:12px;height:12px}
 .atl .delta.good{color:var(--good)}
@@ -261,6 +267,9 @@
 .atl .flow .lab{fill:var(--text);font-weight:600}
 .atl .flow .hit{fill:transparent}
 .atl .flow .col{cursor:pointer}
+/* A column that opens nothing (revocations per day); the head's link opens the list */
+.atl .flow .col.static{cursor:default}
+.atl .flow-head .flow-link{margin-left:auto}
 .atl .flow .col.on .hit{fill:color-mix(in srgb,var(--text) 6%,transparent)}
 .atl .flow .hatch-line{stroke:var(--panel);stroke-width:2}
 :root[data-theme|=aurore] .atl .flow .col1{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--s1) 45%,transparent))}

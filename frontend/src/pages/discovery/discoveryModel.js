@@ -44,6 +44,9 @@ export const RUN_TONES = { running: 'warn', completed: 'good', failed: 'bad' }
 export const runState = (run) => (RUN_TONES[run.status] ? run.status : 'failed')
 
 export const FOUND_TONES = { managed: 'good', unmanaged: 'warn', error: 'bad' }
+// The views the server narrows by expiry (`expiry`), the others by state (`status`)
+export const EXPIRY_VIEWS = ['expiring', 'expired']
+export const foundFilter = (view) => (!view ? {} : EXPIRY_VIEWS.includes(view) ? { expiry: view } : { status: [view] })
 export const foundState = (c) => (FOUND_TONES[c.status] ? c.status : 'error')
 
 export const SCHEDULES = [0, 60, 360, 720, 1440, 10080]

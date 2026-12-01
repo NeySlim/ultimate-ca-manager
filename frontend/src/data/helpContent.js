@@ -19,13 +19,13 @@ export const helpContent = {
   dashboard: {
     title: 'Overview',
     subtitle: 'What needs action, and the state of the PKI',
-    overview: 'A strip of four figures, then the cards of the overview over the live data of your PKI, in the order and selection you choose. Each card loads on its own and shows its own loading, empty, error or missing-permission state. Every figure that has a list opens the certificate list filtered to exactly the certificates it counts.',
+    overview: 'A strip of four figures and, under it, three counts, then the cards of the overview over the live data of your PKI, in the order and selection you choose. Each card loads on its own and shows its own loading, empty, error or missing-permission state. Every figure that has a list opens the certificate list filtered to exactly the certificates it counts.',
     sections: [
       {
         title: 'Cards',
         icon: ListChecks,
         items: [
-          { label: 'Figures', text: 'Certificates (the inventory, its issuances per day over 30 days and the active ones), the items to handle (split into critical, to do and to watch), the certificates expiring within 30 days (the next 30 UTC days in weekly columns, the busiest day named, those already expired under it), and the ACME, SCEP and EST failures of the current UTC day (14 days in columns and the gap with yesterday); pointing at a figure or focusing it shows its details; the second shows the To handle card, the last shows it on its ACME rows' },
+          { label: 'Figures', text: 'Certificates (the inventory, its issuances per day over 30 days and the active ones), the items to handle (split into critical, to do and to watch), the certificates expiring within 30 days (the next 30 UTC days in weekly columns, the busiest day named, those already expired under it), and the ACME, SCEP and EST failures of the current UTC day (14 days in columns and the gap with yesterday); pointing at a figure or focusing it shows its details; the second shows the To handle card, the last shows it on its ACME rows. Under them, the pending signing requests, the revoked certificates and the SSH certificates, each opening its list' },
           { label: 'First steps', text: 'On an empty instance, an administrator sees three steps above the figures (a root CA, an issuing CA, a protocol), each leading to its screen; Later folds them into one line that keeps the progress, Resume brings them back' },
           { label: 'To handle', text: 'The interventions by urgency, critical first, six shown and Show the others for the rest; each row gives the name and its type, the cause, a short delay with the exact date under it, and a button: Renew, Retry or Publish now where UCM can act, Review, View the CA or Open otherwise. Chips filter by type with their totals, and what only needs watching is folded apart; a deadline still to come carries a bar that empties over its last 30 days' },
           { label: 'Automation health', text: 'Per protocol (ACME, SCEP, EST) the last operation, 30 days of bars, successes rising and failures dropping, and the success rate; the ACME rate opens To handle on ACME, a day with ACME failures opens the Audit Logs on that day\'s failed ACME operations. Then, as pills, the TSA signer, the scheduler (its pill pulses when a newer run comes in) and, with the right to read settings, email, webhooks and auto-renewal, each with its state' },
@@ -36,6 +36,7 @@ export const helpContent = {
           { label: 'Issuances by source', text: 'The certificates issued and renewed per UTC day over 7, 30 or 90 days, stacked by source (ACME, SCEP, EST, WSTEP, import, manual), with the total, its gap with the period before and the automated share; a day opens the Certificates page on the certificates created that day' },
           { label: 'Authorities and HSM', text: 'Six tiles at most, the authorities in alert first, then the most active, then the HSM modules: an authority with its state, algorithm, key guard, validity spent, CRL, OCSP and issuances over 7 days, a module with its state, keys, authorities served and last test, which Test runs again' },
           { label: 'Revocation coverage', text: 'The share of active authorities whose CRL is current, the whole split into current, to publish and without distribution point, then the authorities to publish first, each with Publish where it can sign a CRL' },
+          { label: 'Revocations per day', text: 'The certificates revoked per UTC day over 7, 30 or 90 days, one column per day with the busiest one labelled, and their total over the period; pointing at a day, or focusing the chart and pressing the arrow keys, shows its count; Revoked certificates opens the certificate list filtered on Revoked' },
         ]
       },
     ],
@@ -68,7 +69,7 @@ export const helpContent = {
         title: 'Search and shortcuts',
         icon: Stack,
         items: [
-          { label: 'Search', text: 'Press Ctrl K (Cmd K on macOS) or select the search field to jump to any page of the menu you may open (listed under its menu name, its menu group as the hint), run an action (Issue New Certificate opens its form), open a tab of the ACME, SCEP, EST and TSA pages by typing its name (ACME: DNS providers), or find a certificate, an authority, a user, a template, an ACME account or a SCEP profile. Down Arrow moves from the field to the results, Up Arrow from the first result back to the field, and Enter in the field opens the first result. An object found opens in the detail of its page' },
+          { label: 'Search', text: 'Press Ctrl K (Cmd K on macOS) or select the search field to jump to any page of the menu you may open (listed under its menu name, its menu group as the hint), run an action (Issue New Certificate opens its form), open a tab of the ACME, SCEP, EST and TSA pages by typing its name (ACME: DNS providers), or find a certificate, an authority, a user, a template, an ACME account or a SCEP profile. Down Arrow moves from the field to the results, Up Arrow from the first result back to the field, and Enter in the field opens the first result. An object found opens in the detail of its page; a revoked or expired certificate carries its state badge, as in the certificate list' },
           { label: 'Address', text: 'The object open in a page\'s detail dock and its section are part of the address: a reload or a shared link reopens them, and the browser\'s Back closes the dock' },
           { label: 'Help', text: 'Press ? outside a text field, or select the help button of the bar, to open the help of the current page; on a narrow screen, where the bar has no help button, search Help for this page' },
           { label: 'Phone width', text: 'The top bar shows a single list of pages instead of the links and the menu' },
@@ -2067,7 +2068,7 @@ export const helpContent = {
       },
     ],
     tips: [
-      'Filter the found certificates with the state chips: All, In UCM, Unknown to UCM, In error',
+      'Filter the found certificates with the state chips: All, In UCM, Unknown to UCM, Expiring within 30 days, Expired, In error. The two expiry chips leave out the rows in error',
       'Export downloads, as CSV, the found certificates the search, state and analysis filters show',
       'Schedule a daily scan of your server subnets with the new-certificate notification enabled',
     ],

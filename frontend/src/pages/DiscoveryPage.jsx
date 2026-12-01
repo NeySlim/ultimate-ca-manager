@@ -21,7 +21,7 @@ import { ScanDialog, RemoveDialog } from './discovery/DiscoveryDialogs'
 import {
   ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundPill,
 } from './discovery/DiscoveryDocks'
-import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle, hostNameOf, addressOf } from './discovery/discoveryModel'
+import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle, hostNameOf, addressOf, foundFilter } from './discovery/discoveryModel'
 
 const VIEWS = ['profiles', 'discovered', 'history']
 const DISCOVERY_SECTIONS = ['overview', 'runs']
@@ -63,7 +63,7 @@ export default function DiscoveryPage() {
   const [profiles, setProfiles] = useState([])
   const [runs, setRuns] = useState([])
   const [found, setFound] = useState({ items: [], total: 0 })
-  const [stats, setStats] = useState({ total: 0, managed: 0, unmanaged: 0, errors: 0 })
+  const [stats, setStats] = useState({ total: 0, managed: 0, unmanaged: 0, expired: 0, expiring_soon: 0, errors: 0 })
   const [scanning, setScanning] = useState(false)
   const [progress, setProgress] = useState(null)
   // The object open in the view's dock and its section live in the URL (`item`, `section`)
@@ -98,8 +98,8 @@ export default function DiscoveryPage() {
     const params = {
       limit: perPage, offset: (page - 1) * perPage, search: query.trim() || undefined,
       sort_by: FOUND_SORT[foundSort.sort.key], sort_order: foundSort.sort.asc ? 'asc' : 'desc',
+      ...foundFilter(foundView),
     }
-    if (foundView) params.status = [foundView]
     if (profileFilter) params.profile_id = profileFilter
     const [res, st] = await Promise.all([discoveryService.getAll(params), discoveryService.getStats(profileFilter || null).catch(() => null)])
     setFound(pageOf(res))
@@ -179,8 +179,7 @@ export default function DiscoveryPage() {
   }
   const exportFound = () => act(async () => {
     // The file holds what the list holds: the same search, state and analysis
-    const params = { search: query.trim() || undefined }
-    if (foundView) params.status = [foundView]
+    const params = { search: query.trim() || undefined, ...foundFilter(foundView) }
     if (profileFilter) params.profile_id = profileFilter
     downloadBlob(await discoveryService.export('csv', params), 'discovered_certificates.csv')
   }, t('discovery.exportSuccess'), t('discovery.exportFailed'))
@@ -369,6 +368,9 @@ export default function DiscoveryPage() {
             { id: '', label: t('common.all'), count: stats.total ?? found.total },
             { id: 'managed', label: t('discovery.found.state.managed'), count: stats.managed ?? 0 },
             { id: 'unmanaged', label: t('discovery.found.state.unmanaged'), count: stats.unmanaged ?? 0 },
+            // Counted by the server as it filters them: past their end date, or ending within 30 days
+            { id: 'expiring', label: t('discovery.found.view.expiring'), count: stats.expiring_soon ?? 0, warn: stats.expiring_soon > 0 },
+            { id: 'expired', label: t('discovery.found.view.expired'), count: stats.expired ?? 0 },
             ...(stats.errors > 0 ? [{ id: 'error', label: t('discovery.found.state.error'), count: stats.errors, warn: true }] : []),
           ], active: foundView, onChange: (v) => { setFoundView(v); setPage(1) }, label: t('discovery.filterByState') }}
           toolbar={(

@@ -140,8 +140,10 @@ tests/test_scep_requests_list.py
 tests/test_ssh_ca_list_all.py
 tests/test_truststore_export_purpose.py
 tests/test_discovery_export_filters.py
+tests/test_discovery_expiry_views.py
 tests/test_like_search_literal.py
 tests/test_search_protocol_objects.py
+tests/test_search_certificate_state.py
 tests/test_guide_prerender_route.py
 tests/test_list_sort*.py
 tests/test_smart_import_trust_store.py

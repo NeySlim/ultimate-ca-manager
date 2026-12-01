@@ -35,7 +35,7 @@ export default {
       },
     ],
     tips: [
-      'Filtrez les certificats trouvés avec les pastilles d’état : Tous, Dans UCM, Inconnu d’UCM, En erreur',
+      'Filtrez les certificats trouvés avec les pastilles d’état : Tous, Dans UCM, Inconnu d’UCM, Expirent sous 30 jours, Expirés, En erreur. Les deux pastilles d’expiration laissent de côté les lignes en erreur',
       'L’export télécharge en CSV les certificats trouvés que montrent la recherche, l’état et le filtre par analyse',
       'Planifiez un scan quotidien de vos sous-réseaux serveurs avec la notification de nouveau certificat activée',
     ],
@@ -94,7 +94,7 @@ Lorsqu’un terminal présente un certificat différent du scan précédent, le 
 
 ## Filtrage et export
 
-- **Pastilles d’état** : Tous, Dans UCM, Inconnu d’UCM, En erreur
+- **Pastilles d’état** : Tous, Dans UCM, Inconnu d’UCM, Expirent sous 30 jours, Expirés, En erreur. Les deux pastilles d’expiration comptent et listent les certificats qui expirent dans les 30 jours ou ont déjà dépassé leur date de fin, sans les lignes en erreur
 - **Filtre par profil** : Restreindre les résultats à un profil de scan
 - **Export** : Télécharger en CSV les certificats trouvés que montrent la recherche, l’état et le filtre par analyse
 - **Réessayer** : Relancer individuellement les cibles en erreur, ou **Réessayer toutes les erreurs** affichées sur la page courante
