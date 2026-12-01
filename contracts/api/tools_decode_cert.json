@@ -1,0 +1,40 @@
+{
+  "_comment": "POST /tools/decode-cert for a self-signed EC certificate naming one SAN of each type the product issues. Checked by backend/tests/test_tools_decode_csr.py, read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "POST /api/v2/tools/decode-cert",
+  "response": {
+    "days_until_expiry": 30,
+    "extensions": {
+      "subject_alt_names": [
+        "DNS:tool.example.com",
+        "IP:2001:db8::1",
+        "Email:ops@example.com",
+        "URI:https://tool.example.com/",
+        "UPN:ops@example.com"
+      ]
+    },
+    "fingerprints": {
+      "sha1": "47:3B:0E:C2:23:91:8E:1A:59:4E:70:FF:C0:90:A4:5B:77:9B:70:31",
+      "sha256": "B0:95:1D:DA:16:7E:54:19:07:F7:EC:F1:86:19:5A:20:FC:01:4B:86:E7:8F:4D:4B:B8:6B:CB:F4:E9:B7:3E:BF"
+    },
+    "is_ca": false,
+    "issuer": {
+      "commonName": "tool.example.com"
+    },
+    "not_valid_after": "2026-12-31T19:59:55Z",
+    "not_valid_before": "2026-12-01T19:54:55Z",
+    "public_key": {
+      "curve": "secp256r1",
+      "post_quantum": false,
+      "security_level": null,
+      "size": 256,
+      "type": "ECDSA"
+    },
+    "serial_number": "6DB4707E488343BDB4C7AB969C511D9938853DE9",
+    "signature_algorithm": "ecdsa-with-SHA256",
+    "status": "valid",
+    "subject": {
+      "commonName": "tool.example.com"
+    },
+    "version": "v3"
+  }
+}

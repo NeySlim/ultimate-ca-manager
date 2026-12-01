@@ -21,13 +21,13 @@ export function certificateHash(cert) {
 export const certificateType = (cert) => String(cert?.cert_type || '').replace(/_cert$/, '') || 'custom'
 
 /**
- * The first name of decode-csr's SAN list ("<DNSName(value='x')>", "<IPAddress(value=x)>") of one
- * of *kinds*, at most *max* characters long.
+ * The first name of decode-csr's SAN list ("DNS:x", "IP:x") of one of *kinds*, at most *max*
+ * characters long.
  */
 const firstSanName = (names, kinds, max = Infinity) => {
   for (const name of Array.isArray(names) ? names : []) {
-    const m = String(name).match(/^<(DNSName|IPAddress)\(value='?([^')]*)'?\)>$/)
-    if (m?.[2] && kinds.includes(m[1]) && m[2].length <= max) return m[2]
+    const m = String(name).match(/^(DNS|IP):(.+)$/)
+    if (m && kinds.includes(m[1]) && m[2].length <= max) return m[2]
   }
   return ''
 }
@@ -41,7 +41,7 @@ const firstSanName = (names, kinds, max = Infinity) => {
 export function csrReviewInfo(decoded, t) {
   const subject = subjectText(decoded?.subject)
   const sans = decoded?.extensions?.subject_alt_names
-  const named = (!subject && firstSanName(sans, ['DNSName', 'IPAddress'], 64)) || firstSanName(sans, ['DNSName'])
+  const named = (!subject && firstSanName(sans, ['DNS', 'IP'], 64)) || firstSanName(sans, ['DNS'])
   const key = decoded?.public_key
   return {
     subject,

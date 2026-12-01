@@ -182,6 +182,7 @@ Database migrations run automatically at startup.
 ### Upgrading to v3.4
 
 - **Discovery: the reverse DNS resolution answers 202.** `POST /api/v2/discovery/bulk-resolve-dns` now starts a background job and answers `202` with `job` at once, instead of `200` with `updated` and `total` once every name was resolved; a second call while one runs answers `409`. A script reads the counts with `GET /api/v2/discovery/bulk-resolve-dns` once the job's `state` is `succeeded`. The audit line `discovery_bulk_dns` is written when the job ends.
+- **Certificate tools: alternative names as `TYPE:value`.** `POST /api/v2/tools/decode-cert`, `/tools/decode-csr` and `/tools/check-ssl` now list `extensions.subject_alt_names` as `DNS:www.example.com`, `IP:192.0.2.1`, `Email:…`, `URI:…`, `UPN:…`, instead of the Python representation `<DNSName(value='www.example.com')>`: a script that parsed the old strings reads the type before the first colon and the name after it.
 
 ### Upgrading to v3.2
 

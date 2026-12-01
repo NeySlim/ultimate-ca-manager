@@ -171,11 +171,11 @@ describe('IssueCertificateDialog', () => {
       expect(within(step).getByRole('heading').textContent).toBe('192.0.2.1')
       cleanup()
       const long = `${'a'.repeat(53)}.example.com`
-      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`<DNSName(value='${long}')>`, "<DNSName(value='short.example')>"] } })
+      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`DNS:${long}`, 'DNS:short.example'] } })
       expect(within(step).getByRole('heading').textContent).toBe('short.example')
       cleanup()
       // None fits a CN: the certificate list names it after its first DNS name
-      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`<DNSName(value='${long}')>`] } })
+      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`DNS:${long}`] } })
       expect(within(step).getByRole('heading').textContent).toBe(long)
     })
 

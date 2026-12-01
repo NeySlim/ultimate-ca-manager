@@ -21,7 +21,7 @@
     },
     "extensions": {
       "subject_alt_names": [
-        "<DNSName(value='iLOGXP.home.arpa')>"
+        "DNS:iLOGXP.home.arpa"
       ]
     }
   }
