@@ -46,11 +46,13 @@ vi.mock('../../services', () => ({
     getOcspStats: vi.fn().mockResolvedValue({ data: { total_requests: 0, cache_hits: 0 } }),
     getForCA: vi.fn().mockResolvedValue({ data: null }),
     getOcspResponder: vi.fn().mockResolvedValue({ data: { responder: null } }),
-    getEligibleResponders: vi.fn().mockResolvedValue({ data: [] }),
+    // The server's answer (contracts/api/cas_eligible_ocsp_responders.json)
+    getEligibleOcspResponders: vi.fn(async () => ({ data: apiContract('cas_eligible_ocsp_responders') })),
     configureCrl: vi.fn().mockResolvedValue({}),
   },
 }))
 
+import { apiContract } from '../../test/apiContract'
 import CRLOCSPPage from '../CRLOCSPPage'
 
 async function selectCA(name) {
