@@ -98,7 +98,7 @@ Lorsqu’un terminal présente un certificat différent du scan précédent, le 
 - **Filtre par profil** : Restreindre les résultats à un profil de scan
 - **Export** : Télécharger en CSV les certificats trouvés que montrent la recherche, l’état et le filtre par analyse
 - **Réessayer** : Relancer individuellement les cibles en erreur, ou **Réessayer toutes les erreurs** affichées sur la page courante
-- **Résoudre le DNS** : Résolution DNS inverse en masse des IP découvertes
+- **Résoudre tous les noms** (ou **Résoudre les noms de ce profil**) : noms DNS inverses des hôtes trouvés, en tâche de fond ; **Résoudre le nom** dans le volet d’un certificat pour un seul hôte
 
 ## Limites et sécurité
 

@@ -3404,7 +3404,7 @@ When an endpoint presents a different certificate than the previous scan, the ch
 - **Profile filter**: Restrict results to one scan profile
 - **Export**: Download, as CSV, the found certificates the search, state and analysis filters show
 - **Retry**: Re-scan individual error targets, or **Retry all errors** shown on the current page
-- **Resolve DNS**: Bulk reverse-DNS resolution for discovered IPs
+- **Resolve all names** (or **Resolve this profile's names**): reverse DNS names of the found hosts, in the background; **Resolve name** in a certificate's panel for one host
 
 ## Limits & Security
 

@@ -98,7 +98,7 @@ Cuando un punto final presenta un certificado distinto del escaneo anterior, el 
 - **Filtro de perfil**: limitar los resultados a un perfil de escaneo
 - **Exportar**: descargar, como CSV, los certificados encontrados que muestran los filtros de búsqueda, estado y análisis
 - **Reintentar**: volver a escanear objetivos con error concretos, o **Reintentar errores** mostrados en la página actual
-- **Resolver DNS**: resolución DNS inversa en bloque de las IP descubiertas
+- **Resolver todos los nombres** (o **Resolver los nombres de este perfil**): nombres DNS inversos de los hosts encontrados, en segundo plano; **Resolver el nombre** en el panel de un certificado para un solo host
 
 ## Límites y seguridad
 
