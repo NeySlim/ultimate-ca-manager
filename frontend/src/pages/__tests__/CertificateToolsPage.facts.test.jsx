@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import en from '../../i18n/locales/en.json'
+import { ISSUE_462_CSR, ISSUE_462_DECODED, NO_SUBJECT_CSR, NO_SUBJECT_DECODED } from '../../test/issue462Csr'
 
 const i18n = vi.hoisted(() => ({ en: null }))
 vi.mock('react-i18next', () => {
@@ -96,6 +97,20 @@ describe('certificate tools results', () => {
     // a result keeps the whole card on a wide screen, never half of it beside the form
     expect(document.querySelector('dl.kv').closest('fieldset.settings-group')).toHaveClass('wide')
   })
+
+  it.each([['the CSR of #462', ISSUE_462_CSR, ISSUE_462_DECODED, ['iLOGXP.home.arpa']],
+    ['a CSR without subject', NO_SUBJECT_CSR, NO_SUBJECT_DECODED, ['192.0.2.1', 'san.example.com']]])(
+    'lists the SANs requested by %s, as decode-csr answers them', async (_name, pem, data, names) => {
+      decoded.data = data
+      render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
+      fireEvent.click(screen.getByRole('link', { name: en.tools.csrDecoder }))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: pem } })
+      fireEvent.click(screen.getByText(en.tools.decodeCsr))
+      await screen.findAllByText(en.common.keyType)
+      const sans = row(en.tools.requestedSans)
+      expect(sans).toHaveClass('long')
+      for (const name of names) expect(sans.querySelector('dd.v')).toHaveTextContent(name)
+    })
 
   it('lays a decoded certificate on the whole card', async () => {
     await decode(CERT)

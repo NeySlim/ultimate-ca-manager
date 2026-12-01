@@ -4,7 +4,7 @@
  */
 import { certificateKeyLabel, keyLabel } from '../../../lib/certificateDetail'
 import { issueKeyLabel } from '../../../lib/policyAlgorithms'
-import { formatDate } from '../../../lib/utils'
+import { extractCN, formatDate, subjectText } from '../../../lib/utils'
 
 export const SAN_FIELDS = [['san_dns', 'DNS'], ['san_ip', 'IP'], ['san_email', 'Email'], ['san_uri', 'URI'], ['san_upn', 'UPN']]
 const SUBJECT_FIELDS = [['country', 'C'], ['state', 'ST'], ['locality', 'L'], ['organization', 'O'], ['organizational_unit', 'OU'], ['email', 'E']]
@@ -19,6 +19,36 @@ export function certificateHash(cert) {
 
 /** The issue form's type of a stored certificate ("server_cert" is "server"). */
 export const certificateType = (cert) => String(cert?.cert_type || '').replace(/_cert$/, '') || 'custom'
+
+/**
+ * The first name of decode-csr's SAN list ("<DNSName(value='x')>", "<IPAddress(value=x)>") of one
+ * of *kinds*, at most *max* characters long.
+ */
+const firstSanName = (names, kinds, max = Infinity) => {
+  for (const name of Array.isArray(names) ? names : []) {
+    const m = String(name).match(/^<(DNSName|IPAddress)\(value='?([^')]*)'?\)>$/)
+    if (m?.[2] && kinds.includes(m[1]) && m[2].length <= max) return m[2]
+  }
+  return ''
+}
+
+/**
+ * What the Review step shows of a CSR decoded by decode-csr (subject as a dict): its name is
+ * the CN; without subject, the first DNS or IP name the signature takes as CN (64 characters
+ * at most, ub-common-name); else the first DNS name as the certificate list does, the readable
+ * subject, a dash.
+ */
+export function csrReviewInfo(decoded, t) {
+  const subject = subjectText(decoded?.subject)
+  const sans = decoded?.extensions?.subject_alt_names
+  const named = (!subject && firstSanName(sans, ['DNSName', 'IPAddress'], 64)) || firstSanName(sans, ['DNSName'])
+  const key = decoded?.public_key
+  return {
+    subject,
+    cn: extractCN(decoded?.subject) || named || subject || '—',
+    key: key ? keyLabel([key.type, key.curve || key.size].filter(Boolean).join(' '), t) : '',
+  }
+}
 
 const DAY_MS = 86400000
 export const endDate = (days, now = Date.now()) => formatDate(new Date(now + Number(days) * DAY_MS), { time: false })

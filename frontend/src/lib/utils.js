@@ -24,12 +24,42 @@ export function safeJsonParse(json, fallback = []) {
 }
 
 /**
- * Extract Common Name from subject DN
+ * Extract Common Name from subject DN. A subject dict (decode-csr, the tools) gives its
+ * commonName; any other value that is not a string gives ''.
  */
 export function extractCN(subject) {
   if (!subject) return ''
+  if (typeof subject === 'object') return Array.isArray(subject) ? '' : String(subject.commonName || subject.CN || '')
+  if (typeof subject !== 'string') return ''
   const match = subject.match(/CN=([^,]+)/)
   return match ? match[1] : subject
+}
+
+const DN_SHORT = [
+  ['commonName', 'CN'], ['organizationalUnitName', 'OU'], ['organizationName', 'O'], ['localityName', 'L'],
+  ['stateOrProvinceName', 'ST'], ['countryName', 'C'], ['emailAddress', 'E'],
+]
+
+/** An attribute value escaped as RFC 4514 section 2.4 requires, so a DN of them reads back unambiguously. */
+export function escapeDnValue(value) {
+  const chars = [...String(value)]
+  return chars.map((c, i) => {
+    if ('"+,;<>\\'.includes(c)) return `\\${c}`
+    if (c === '\0') return '\\00'
+    if ((i === 0 && (c === ' ' || c === '#')) || (i === chars.length - 1 && c === ' ')) return `\\${c}`
+    return c
+  }).join('')
+}
+
+/** A subject as a readable DN: a dict of attribute names in a fixed order (CN first), a string as it is. */
+export function subjectText(subject) {
+  if (typeof subject === 'string') return subject
+  if (!subject || typeof subject !== 'object' || Array.isArray(subject)) return ''
+  const known = new Map(DN_SHORT)
+  const rdn = (type, value) => `${type}=${escapeDnValue(value)}`
+  const parts = DN_SHORT.filter(([name]) => subject[name]).map(([name, short]) => rdn(short, subject[name]))
+  for (const [name, value] of Object.entries(subject)) if (!known.has(name) && value) parts.push(rdn(name, value))
+  return parts.join(', ')
 }
 
 /**

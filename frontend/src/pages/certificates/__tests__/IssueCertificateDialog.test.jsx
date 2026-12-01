@@ -4,9 +4,12 @@
  * uploaded once and signed.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { LABEL, P, choose, reviewAndIssue, type } from './issueFormTestUtils'
+import { LABEL, P, choose, reviewAndIssue, toReview, type } from './issueFormTestUtils'
+import {
+  IP_FIRST_CSR, IP_FIRST_DECODED, ISSUE_462_CN, ISSUE_462_CSR, ISSUE_462_DECODED, NO_SUBJECT_CSR, NO_SUBJECT_DECODED, NO_SUBJECT_DNS,
+} from '../../../test/issue462Csr'
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(), renew: vi.fn(), upload: vi.fn(), sign: vi.fn(), decodeCsr: vi.fn(),
@@ -112,7 +115,8 @@ describe('IssueCertificateDialog', () => {
 
   it('uploads a CSR once and signs it, also when a refused signature is tried again', async () => {
     mocks.scopes = ['write:csrs']
-    mocks.decodeCsr.mockResolvedValue({ data: { subject: 'CN=device.example.com' } })
+    // The shape decode-csr answers: a subject dict, the key described apart
+    mocks.decodeCsr.mockResolvedValue({ data: { subject: { commonName: 'device.example.com' }, public_key: { type: 'RSA', size: 2048 }, extensions: {} } })
     mocks.upload.mockResolvedValue({ data: { id: 55 } })
     mocks.sign.mockRejectedValueOnce(new Error('Policy refuses RSA-1024')).mockResolvedValueOnce({ data: { id: 56 } })
     const { onIssued } = renderDialog()
@@ -128,6 +132,60 @@ describe('IssueCertificateDialog', () => {
     expect(mocks.upload).toHaveBeenCalledTimes(1)
     expect(mocks.sign).toHaveBeenCalledTimes(2)
     expect(mocks.sign.mock.calls[1].slice(0, 4)).toEqual([55, '3', 365, 'server'])
+  })
+
+  describe('reads the CSR as decode-csr describes it (#462)', () => {
+    const review = async (decoded, pem = ISSUE_462_CSR) => {
+      mocks.scopes = ['write:csrs']
+      mocks.decodeCsr.mockResolvedValue({ data: decoded })
+      renderDialog()
+      choose(LABEL.ca, '3')
+      fireEvent.click(screen.getByLabelText(new RegExp(`${P}keyCsr`)))
+      type(`${P}csr`, pem)
+      return toReview()
+    }
+
+    it('names the review after the CN of the HPE iLO CSR and its key, then signs it', async () => {
+      mocks.upload.mockResolvedValue({ data: { id: 55 } })
+      mocks.sign.mockResolvedValue({ data: { id: 56 } })
+      const step = await review(ISSUE_462_DECODED)
+      expect(mocks.decodeCsr).toHaveBeenCalledWith({ pem: ISSUE_462_CSR.trim() })
+      expect(screen.queryByText(new RegExp(`${P}csrUnreadable`))).toBeNull()
+      expect(within(step).getByRole('heading').textContent).toBe(ISSUE_462_CN)
+      expect(step.querySelector('[data-row="key"] dd').textContent).toBe('RSA 2048')
+      expect(step.textContent).not.toContain('[object Object]')
+      fireEvent.click(screen.getByTestId('issue-submit'))
+      await screen.findByTestId('issue-result')
+      expect(mocks.upload.mock.calls[0][0]).toContain('BEGIN CERTIFICATE REQUEST')
+      expect(mocks.sign).toHaveBeenCalledTimes(1)
+    })
+
+    it('names a CSR without subject after its first DNS name', async () => {
+      const step = await review(NO_SUBJECT_DECODED, NO_SUBJECT_CSR)
+      expect(within(step).getByRole('heading').textContent).toBe(NO_SUBJECT_DNS)
+      expect(step.querySelector('[data-row="key"] dd').textContent).toBe('ECDSA P-256')
+    })
+
+    it('names a CSR without subject as its signature will: the first DNS or IP name of at most 64 characters', async () => {
+      let step = await review(IP_FIRST_DECODED, IP_FIRST_CSR)
+      expect(within(step).getByRole('heading').textContent).toBe('192.0.2.1')
+      cleanup()
+      const long = `${'a'.repeat(53)}.example.com`
+      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`<DNSName(value='${long}')>`, "<DNSName(value='short.example')>"] } })
+      expect(within(step).getByRole('heading').textContent).toBe('short.example')
+      cleanup()
+      // None fits a CN: the certificate list names it after its first DNS name
+      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`<DNSName(value='${long}')>`] } })
+      expect(within(step).getByRole('heading').textContent).toBe(long)
+    })
+
+    it('names a CSR whose subject has no CN after its subject, then a dash when nothing names it', async () => {
+      let step = await review({ subject: { organizationName: 'Example', countryName: 'FR' }, public_key: { type: 'RSA', size: 3072 }, extensions: {} })
+      expect(within(step).getByRole('heading').textContent).toBe('O=Example, C=FR')
+      cleanup()
+      step = await review({ subject: {}, public_key: { type: 'RSA', size: 2048 }, extensions: {} })
+      expect(within(step).getByRole('heading').textContent).toBe('—')
+    })
   })
 
   it('renews: the title says so and only the duration travels', async () => {

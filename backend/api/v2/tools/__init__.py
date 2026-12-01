@@ -15,6 +15,7 @@ from cryptography.x509.oid import NameOID, ExtensionOID
 
 import logging
 
+from utils.csr_extensions import csr_extensions
 from utils.datetime_utils import utc_isoformat
 from utils.foreign_algorithms import describe_public_key, spki_der
 from utils.key_facts import key_facts
@@ -27,9 +28,12 @@ tools_bp = Blueprint('tools', __name__, url_prefix='/api/v2/tools')
 
 def get_extension_value(cert, oid):
     """Get extension value safely"""
+    return get_extension_value_from(cert.extensions, oid)
+
+
+def get_extension_value_from(extensions, oid):
     try:
-        ext = cert.extensions.get_extension_for_oid(oid)
-        return ext.value
+        return extensions.get_extension_for_oid(oid).value
     except x509.ExtensionNotFound:
         return None
 
@@ -38,8 +42,8 @@ def format_name(name):
     """Format X.509 Name to dict"""
     result = {}
     for attr in name:
-        oid_name = attr.oid._name
-        result[oid_name] = attr.value
+        # A repeated attribute keeps its last value: the most specific CN, as Certificate.common_name
+        result[attr.oid._name] = attr.value
     return result
 
 
@@ -193,17 +197,15 @@ def csr_to_dict(csr):
         result['public_key'] = {'type': type(pub_key).__name__}
     result['public_key'].update(security_level=facts['security_level'], post_quantum=facts['post_quantum'])
 
-    # Extensions from CSR attributes
+    # Requested extensions; ones that cannot be decoded leave the rest of the CSR readable
     result['extensions'] = {}
     try:
-        for attr in csr.attributes:
-            if attr.oid == x509.oid.AttributeOID.EXTENSION_REQUEST:
-                for ext in attr.value:
-                    if ext.oid == ExtensionOID.SUBJECT_ALTERNATIVE_NAME:
-                        san = ext.value
-                        result['extensions']['subject_alt_names'] = [str(name) for name in san]
-    except Exception:
-        pass
+        san = get_extension_value_from(csr_extensions(csr), ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
+    except (ValueError, x509.DuplicateExtension, x509.UnsupportedGeneralNameType) as exc:
+        logger.info(f'CSR extensions cannot be read: {exc}')
+        san = None
+    if san:
+        result['extensions']['subject_alt_names'] = [str(name) for name in san]
 
     return result
 
