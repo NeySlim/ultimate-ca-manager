@@ -441,3 +441,35 @@ def test_another_job_holding_the_slot_is_named_and_not_taken_for_a_resolution(ap
         with app.app_context():
             assert jobs.request_cancellation(restore) == 'cancelled'
 
+
+def test_names_and_counters_show_while_the_job_runs(app, auth_client, found, resolver, dispatch, monkeypatch):
+    """Names are written by batches, not once at the end, and the counters are readable meanwhile."""
+    import json
+    from services.jobs import discovery_dns
+    n = found['net']
+    r = resolver({f'{n}.1': 'one.example.test', f'{n}.2': 'hang', f'{n}.3': 'hang'})
+    monkeypatch.setattr(discovery_dns, 'BATCH_ROWS', 1)
+    monkeypatch.setattr(discovery_dns, 'BATCH_SECONDS', 60)
+    counted = threading.Event()
+    real_progress = store.write_progress
+
+    def progress(conn, job_id, executor, done=None, total=None, phase=None, steps=None):
+        asked = real_progress(conn, job_id, executor, done, total, phase, steps)
+        if steps and json.loads(steps).get('updated'):
+            counted.set()
+        return asked
+    monkeypatch.setattr(store, 'write_progress', progress)
+    first = auth_client.post(URL, json={'profile_id': found['a'], 'concurrency': 2, 'timeout': 10})
+    assert first.status_code == 202, first.data
+    job_id = first.get_json()['data']['job']['id']
+    dispatch.release()
+    try:
+        assert counted.wait(8), 'no progress with counters before the hung lookups end'
+        names = _names(app, found)
+        assert names[f'{n}.1:443'] == 'one.example.test' and names[f'{n}.1:8443'] == 'one.example.test'
+        running = auth_client.get(URL).get_json()['data']['job']
+        assert running['id'] == job_id and running['state'] == 'running'
+        assert running['counts']['updated'] == 2
+    finally:
+        r.release.set()
+    assert runner.join_local(job_id, 30)
