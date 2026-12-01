@@ -42,8 +42,8 @@ def format_name(name):
     """Format X.509 Name to dict"""
     result = {}
     for attr in name:
-        oid_name = attr.oid._name
-        result[oid_name] = attr.value
+        # A repeated attribute keeps its first value, the CN a CSR's signature names
+        result.setdefault(attr.oid._name, attr.value)
     return result
 
 

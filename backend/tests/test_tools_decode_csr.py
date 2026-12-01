@@ -1,7 +1,8 @@
 """POST /tools/decode-csr reads a CSR's requested SANs (the review names a CSR without subject
-by its first DNS name, the decoder lists them), and answers a CSR whose extensions cannot be
-read without them."""
+by its first DNS name, the decoder lists them), keeps the first value of a repeated subject
+attribute as the signature does, and answers a CSR whose extensions cannot be read without them."""
 import json
+from datetime import datetime, timedelta, timezone
 
 import asn1crypto.csr
 import asn1crypto.x509
@@ -125,3 +126,28 @@ def test_unreadable_extensions_leave_the_rest_decoded(auth_client, csr):
     assert data['extensions'] == {}
     assert data['subject'] == {} and data['public_key']['type'] == 'ECDSA'
 
+
+_REPEATED = x509.Name([
+    x509.NameAttribute(NameOID.COMMON_NAME, 'first.example'),
+    x509.NameAttribute(NameOID.COMMON_NAME, 'second.example'),
+    x509.NameAttribute(NameOID.ORGANIZATIONAL_UNIT_NAME, 'Unit A'),
+    x509.NameAttribute(NameOID.ORGANIZATIONAL_UNIT_NAME, 'Unit B'),
+])
+
+
+def test_a_repeated_subject_attribute_keeps_its_first_value_in_a_csr(auth_client):
+    # The signature of a CSR names the certificate after its first CN
+    assert _decode(auth_client, _pem(_csr(_REPEATED)))['subject'] == {
+        'commonName': 'first.example', 'organizationalUnitName': 'Unit A'}
+
+
+def test_a_repeated_subject_attribute_keeps_its_first_value_in_a_certificate(auth_client):
+    key = ec.generate_private_key(ec.SECP256R1())
+    now = datetime.now(timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(_REPEATED).issuer_name(_REPEATED)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=30))
+            .sign(key, hashes.SHA256()))
+    data = _decode(auth_client, _pem(cert), route='decode-cert')
+    expected = {'commonName': 'first.example', 'organizationalUnitName': 'Unit A'}
+    assert data['subject'] == expected and data['issuer'] == expected
