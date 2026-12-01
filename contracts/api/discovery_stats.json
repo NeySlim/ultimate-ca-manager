@@ -1,5 +1,5 @@
 {
-  "_comment": "The counts of one profile. Checked by backend/tests/test_discovery_list_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "_comment": "The counts of one profile: one certificate found, unknown to UCM, expiring soon. Checked by backend/tests/test_discovery_list_contracts.py and backend/tests/test_discovery_expiry_views.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/pages/__tests__/DiscoveryPage.expiry.test.jsx, DiscoveryPage.export.test.jsx, DiscoveryPage.permissions.test.jsx).",
   "route": "GET /api/v2/discovery/stats",
   "response": {
     "errors": 0,
