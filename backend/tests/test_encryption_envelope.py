@@ -16,6 +16,7 @@ from models import db, SharedFile, SystemConfig
 from services import shared_files
 from security.dek_rotation import GRACE_KEY
 from tests import pg_app_harness
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 from tests.windows_profile_support import windows_profiles_restored  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
@@ -450,21 +451,9 @@ WEEK = 7 * DAY
 @pytest.fixture
 def grace(monkeypatch):
     """A grace period of ten minutes; ``later(seconds)`` moves the cluster clock on."""
-    from datetime import timedelta
     from security import dek_rotation
-    from services import scheduler_leader
-    from utils.datetime_utils import utc_now
     monkeypatch.setattr(dek_rotation, 'GRACE_SECONDS', 600.0)
-    # Frozen: the HA tests' nodes write no heartbeat, so only later() may age them, never the
-    # time a loaded host takes to run the test (past the stale threshold they count as gone)
-    start = utc_now()
-    offset = [timedelta(0)]
-    monkeypatch.setattr(scheduler_leader, 'cluster_utc_now',
-                        lambda executor=None: start + offset[0])
-
-    def later(seconds):
-        offset[0] += timedelta(seconds=seconds)
-    return later
+    return freeze_cluster_clock(monkeypatch)
 
 
 def _late_write(app, values, fernet):
@@ -709,6 +698,7 @@ def test_a_kek_changed_without_the_previous_one_is_safe_mode(set_env, app, value
 
 def _ha(monkeypatch):
     monkeypatch.setattr(Config, 'HA_MODE', True)
+    freeze_cluster_clock(monkeypatch)  # the test's nodes write one heartbeat
 
 
 def _commands(app):
@@ -865,6 +855,7 @@ def test_a_node_whose_kek_differs_from_a_live_peer_does_not_start(app, values, m
         db.session.add(ClusterNode(node_id='envtest-other', started_at=now, heartbeat_at=now,
                                    is_leader=True, kek_fingerprint='f' * 16))
         db.session.commit()
+        host_clock_moves(monkeypatch, 194)  # a stalled host must not make the peer's one heartbeat stale
         with pytest.raises(SystemExit, match='envtest-other'):
             refuse_kek_mismatch_with_peers()
         monkeypatch.setattr(Config, 'HA_MODE', False)
@@ -1530,6 +1521,7 @@ def test_in_ha_a_reload_never_encrypts_under_a_kek_no_live_peer_shares(
         db.session.add(ClusterNode(node_id='envtest-a', started_at=now, heartbeat_at=now,
                                    is_leader=True, kek_fingerprint='f' * 16))
         db.session.commit()
+        host_clock_moves(monkeypatch, 194)  # a stalled host must not make the peer's one heartbeat stale
         try:
             reload_encryption_state(app)
             assert app.config['SAFE_MODE'] is True
@@ -1686,18 +1678,6 @@ def _node_acknowledges(app, acknowledged=True):
     db.session.commit()
 
 
-def _host_clock_moves(monkeypatch, seconds):
-    """This host's and PostgreSQL's clocks jump ``seconds`` on, as when a loaded host stalls."""
-    from datetime import timedelta
-    from sqlalchemy import text
-    from services import scheduler_leader
-    from utils import datetime_utils
-    real = datetime_utils.utc_now
-    monkeypatch.setattr(datetime_utils, 'utc_now', lambda: real() + timedelta(seconds=seconds))
-    monkeypatch.setattr(scheduler_leader, '_SERVER_NOW_SQL', text(
-        f"SELECT clock_timestamp() AT TIME ZONE 'UTC' + interval '{int(seconds)} seconds'"))
-
-
 def test_in_ha_the_grace_waits_for_a_lagging_node_then_a_margin(app, auth_client, values, grace,
                                                                 monkeypatch):
     from security import dek_rotation
@@ -1706,7 +1686,7 @@ def test_in_ha_the_grace_waits_for_a_lagging_node_then_a_margin(app, auth_client
     data = _lagging_disable(app, auth_client, monkeypatch)
     # The lagging node writes no heartbeat: only the fixture's clock may age it, never a host
     # slow enough to pass the stale threshold during the test
-    _host_clock_moves(monkeypatch, STALE_PASSES * WAKE_INTERVAL_SECONDS + 14)
+    host_clock_moves(monkeypatch, STALE_PASSES * WAKE_INTERVAL_SECONDS + 14)
     # No time is announced before every live node has reloaded
     assert data['enable_available_after'] is None
     status = auth_client.get('/api/v2/system/security/encryption-status').get_json()['data']
