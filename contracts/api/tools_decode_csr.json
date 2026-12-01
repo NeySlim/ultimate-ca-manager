@@ -1,0 +1,28 @@
+{
+  "_comment": "POST /tools/decode-csr for the CSR of #462 (frontend/src/test/issue462Csr.js). Checked by backend/tests/test_tools_decode_csr.py, read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "POST /api/v2/tools/decode-csr",
+  "response": {
+    "subject": {
+      "commonName": "iLOGXP.home.arpa",
+      "countryName": "US",
+      "localityName": "Americas",
+      "organizationName": "Hewlett Packard Enterprise",
+      "organizationalUnitName": "ISS",
+      "stateOrProvinceName": "Houston"
+    },
+    "signature_algorithm": "sha256WithRSAEncryption",
+    "is_signature_valid": true,
+    "public_key": {
+      "type": "RSA",
+      "size": 2048,
+      "exponent": 65537,
+      "security_level": null,
+      "post_quantum": false
+    },
+    "extensions": {
+      "subject_alt_names": [
+        "<DNSName(value='iLOGXP.home.arpa')>"
+      ]
+    }
+  }
+}
