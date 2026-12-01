@@ -1,6 +1,6 @@
 """POST /tools/decode-csr reads a CSR's requested SANs (the review names a CSR without subject
-by its first DNS name, the decoder lists them), keeps the first value of a repeated subject
-attribute as the signature does, and answers a CSR whose extensions cannot be read without them."""
+by its first DNS name, the decoder lists them), keeps the last value of a repeated subject
+attribute as the product names a certificate, and answers a CSR whose extensions cannot be read without them."""
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -153,13 +153,21 @@ _REPEATED = x509.Name([
 ])
 
 
-def test_a_repeated_subject_attribute_keeps_its_first_value_in_a_csr(auth_client):
-    # The signature of a CSR names the certificate after its first CN
+def test_a_repeated_subject_attribute_keeps_its_last_value_in_a_csr(auth_client):
+    # The most specific CN, the one Certificate.common_name and the upload's descr take
     assert _decode(auth_client, _pem(_csr(_REPEATED)))['subject'] == {
-        'commonName': 'first.example', 'organizationalUnitName': 'Unit A'}
+        'commonName': 'second.example', 'organizationalUnitName': 'Unit B'}
 
 
-def test_a_repeated_subject_attribute_keeps_its_first_value_in_a_certificate(auth_client):
+def test_a_directory_subject_is_named_after_its_person_not_its_container(auth_client):
+    directory = x509.Name([
+        x509.NameAttribute(NameOID.DOMAIN_COMPONENT, 'pet'), x509.NameAttribute(NameOID.DOMAIN_COMPONENT, 'lab'),
+        x509.NameAttribute(NameOID.COMMON_NAME, 'Users'), x509.NameAttribute(NameOID.COMMON_NAME, 'Roy Hagland'),
+    ])
+    assert _decode(auth_client, _pem(_csr(directory)))['subject']['commonName'] == 'Roy Hagland'
+
+
+def test_a_repeated_subject_attribute_keeps_its_last_value_in_a_certificate(auth_client):
     key = ec.generate_private_key(ec.SECP256R1())
     now = datetime.now(timezone.utc)
     cert = (x509.CertificateBuilder().subject_name(_REPEATED).issuer_name(_REPEATED)
@@ -167,5 +175,5 @@ def test_a_repeated_subject_attribute_keeps_its_first_value_in_a_certificate(aut
             .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=30))
             .sign(key, hashes.SHA256()))
     data = _decode(auth_client, _pem(cert), route='decode-cert')
-    expected = {'commonName': 'first.example', 'organizationalUnitName': 'Unit A'}
+    expected = {'commonName': 'second.example', 'organizationalUnitName': 'Unit B'}
     assert data['subject'] == expected and data['issuer'] == expected
