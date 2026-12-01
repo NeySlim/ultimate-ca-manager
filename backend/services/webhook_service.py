@@ -13,9 +13,16 @@ import logging
 
 import fips_mode
 from services.scheduler_leader import cluster_utc_now
-from utils.datetime_utils import utc_now, utc_isoformat
+from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text
 
 logger = logging.getLogger(__name__)
+
+
+def _json_default(value):
+    """A datetime in a webhook body is UTC with its zone named ('Z'); anything else as text."""
+    if isinstance(value, datetime):
+        return utc_isoformat(value)
+    return str(value)
 
 
 def _safe_commit():
@@ -318,8 +325,8 @@ class WebhookService:
             return
 
         now = cluster_utc_now()  # next_attempt_at is a lease: one clock for every node
-        payload_json = json.dumps(payload, default=str)
-        ts = now.isoformat()
+        payload_json = json.dumps(payload, default=_json_default)
+        ts = utc_isoformat(now)
         queued = 0
         for endpoint in endpoints:
             subscribed = endpoint.get_events()
@@ -359,7 +366,9 @@ class WebhookService:
 
     @staticmethod
     def _build_body_json(event_type: str, payload: dict, timestamp: str) -> str:
-        return json.dumps({'event': event_type, 'timestamp': timestamp, 'data': payload}, default=str)
+        # A delivery queued before the times named their zone holds naive UTC
+        return json.dumps({'event': event_type, 'timestamp': utc_iso_text(timestamp), 'data': payload},
+                          default=_json_default)
 
     @staticmethod
     def _perform_delivery(endpoint: WebhookEndpoint, event_type: str, body_json: str):
@@ -493,11 +502,11 @@ class WebhookService:
         test_payload = {
             'message': 'This is a test webhook from UCM',
             'endpoint_name': endpoint.name,
-            'test_timestamp': utc_now().isoformat()
+            'test_timestamp': utc_isoformat(utc_now())
         }
         # Test sends synchronously for immediate operator feedback (unlike real
         # lifecycle events, which are queued and delivered asynchronously).
-        body_json = WebhookService._build_body_json('test', test_payload, utc_now().isoformat())
+        body_json = WebhookService._build_body_json('test', test_payload, utc_isoformat(utc_now()))
         ok, code, err = WebhookService._perform_delivery(endpoint, 'test', body_json)
         if ok:
             return True, f"Success: {code}"
