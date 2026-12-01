@@ -48,33 +48,50 @@ test('ACME: an order finalized by a client shows in the local orders and account
   await expect(origin(await openCertificate(page, domain))).toHaveText(/^Local ACME/)
 })
 
-// The EST server has one configuration: every run sets the same values on a CA made once, and an
-// enrolment refused because another test changed it meanwhile is sent again with them set back
 const EST_USER = 'e2e-est-client'
 const EST_PASSWORD = 'E2e!est!client!Qz9'
 
 async function estEnroll(api: Api, request: APIRequestContext, csr: Buffer) {
   const ca = await seedOnce('est-ca', () => createCA(api))
-  const auth = `Basic ${Buffer.from(`${EST_USER}:${EST_PASSWORD}`).toString('base64')}`
-  for (let attempt = 1; ; attempt += 1) {
-    await api.patch('/est/config', { enabled: true, ca_id: ca.id, username: EST_USER, password: EST_PASSWORD })
-    const r = await request.post('/.well-known/est/simpleenroll', {
-      headers: { Authorization: auth, 'Content-Type': 'application/pkcs10', 'Content-Transfer-Encoding': 'base64' },
-      data: csr.toString('base64'),
-    })
-    if (r.ok() || attempt === 3) return r
-  }
+  await api.patch('/est/config', { enabled: true, ca_id: ca.id, username: EST_USER, password: EST_PASSWORD })
+  return request.post('/.well-known/est/simpleenroll', {
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${EST_USER}:${EST_PASSWORD}`).toString('base64')}`,
+      'Content-Type': 'application/pkcs10', 'Content-Transfer-Encoding': 'base64',
+    },
+    data: csr.toString('base64'),
+  })
 }
 
-test('EST: a certificate enrolled by a client is listed with its EST origin', async ({ page, api, request }) => {
-  const cn = `${uid('est')}.example.com`
-  const r = await estEnroll(api, request, csrDer(cn))
-  expect(r.status(), await r.text()).toBe(200)
-  expect(r.headers()['content-type']).toContain('application/pkcs7-mime')
+// The EST server has one configuration, its credentials included: the only two tests that write
+// them run one after the other in this file, so neither changes them under the other
+test.describe('EST, the one server configuration', () => {
+  test.describe.configure({ mode: 'serial' })
 
-  const [cert] = await issued(api, cn)
-  expect(cert).toMatchObject({ source: 'est' })
-  await expect(origin(await openCertificate(page, cn))).toHaveText(/^EST/)
+  test('EST: a configuration saved on screen is read back', async ({ page, api }) => {
+    await page.goto('/est-config')
+    await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Configuration' }).click()
+    const enable = page.getByRole('checkbox', { name: /Enable EST Server/ })
+    if (!(await enable.isChecked())) await enable.click()
+    const user = uid('est').replace(/-/g, '')
+    await page.getByLabel('Username').fill(user)
+    await page.locator('#settings-save').click()
+    await expect.poll(async () => JSON.stringify(await api.get('/est/config'))).toContain(user)
+
+    await page.reload()
+    await expect(page.getByLabel('Username')).toHaveValue(user)
+  })
+
+  test('EST: a certificate enrolled by a client is listed with its EST origin', async ({ page, api, request }) => {
+    const cn = `${uid('est')}.example.com`
+    const r = await estEnroll(api, request, csrDer(cn))
+    expect(r.status(), await r.text()).toBe(200)
+    expect(r.headers()['content-type']).toContain('application/pkcs7-mime')
+
+    const [cert] = await issued(api, cn)
+    expect(cert).toMatchObject({ source: 'est' })
+    await expect(origin(await openCertificate(page, cn))).toHaveText(/^EST/)
+  })
 })
 
 test('SCEP: a request without challenge waits in the requests, is approved there, and its certificate is issued', async ({ page, api, request }) => {

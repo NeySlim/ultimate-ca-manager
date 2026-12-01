@@ -15,19 +15,7 @@ test('SCEP: a configuration saved on screen is read back', async ({ page, api })
   await expect(page.getByRole('textbox', { name: /Challenge Password Validity/ })).toHaveValue(value)
 })
 
-test('EST: a configuration saved on screen is read back', async ({ page, api }) => {
-  await page.goto('/est-config')
-  await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Configuration' }).click()
-  const enable = page.getByRole('checkbox', { name: /Enable EST Server/ })
-  if (!(await enable.isChecked())) await enable.click()
-  const user = uid('est').replace(/-/g, '')
-  await page.getByLabel('Username').fill(user)
-  await save(page)
-  await expect.poll(async () => JSON.stringify(await api.get('/est/config'))).toContain(user)
-
-  await page.reload()
-  await expect(page.getByLabel('Username')).toHaveValue(user)
-})
+// EST's own configuration test runs in protocol-enrollment.spec.ts, beside the enrolment that also writes it
 
 test('ACME: a local server setting saved on screen is read back', async ({ page, api }) => {
   await page.goto('/acme')
