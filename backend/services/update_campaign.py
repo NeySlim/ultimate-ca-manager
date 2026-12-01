@@ -18,6 +18,8 @@ from collections import namedtuple
 from copy import deepcopy
 from datetime import datetime
 
+from utils.datetime_utils import utc_iso_text
+
 logger = logging.getLogger('ucm.updates')
 
 CAMPAIGN_KEY = 'ha_update_campaign'
@@ -64,7 +66,14 @@ def public_view(campaign):
         return None
     keys = ('id', 'status', 'target', 'initiated_by', 'started_at', 'finished_at', 'order',
             'skipped', 'done', 'current', 'failed', 'packages', 'families')
-    return {k: deepcopy(campaign.get(k)) for k in keys}
+    view = {k: deepcopy(campaign.get(k)) for k in keys}
+    # Stored naive (UTC) for the comparisons above; sent with their 'Z' to a browser
+    for key in ('started_at', 'finished_at'):
+        view[key] = utc_iso_text(view[key])
+    for part, key in (('current', 'since'), ('failed', 'at')):
+        if isinstance(view[part], dict) and key in view[part]:
+            view[part][key] = utc_iso_text(view[part][key])
+    return view
 
 
 def _stale_seconds():

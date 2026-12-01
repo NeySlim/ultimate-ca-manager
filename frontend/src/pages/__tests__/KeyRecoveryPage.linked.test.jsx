@@ -35,11 +35,17 @@ vi.mock('../../hooks', () => ({
 const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), approve: vi.fn(), reject: vi.fn(), recover: vi.fn() }))
 vi.mock('../../services', () => ({ keyRecoveryService: api }))
 
+import { apiContract } from '../../test/apiContract'
 import { renderAtUrl } from '../../test/dockUrl'
 import KeyRecoveryPage from '../KeyRecoveryPage'
 
 const ADMIN = ['admin:key_recovery', 'write:key_recovery', 'read:key_recovery']
-const req = (id, status, cn, by = 'alice') => ({ id, status, cert_id: id, cert_cn: cn, reason: 'lost', requested_by: by, requested_by_id: stable.ids[by], requested_at: new Date(Date.now() - 3 * 3600000).toISOString() })
+// The server's answer (contracts/api/key_recovery_*.json): UTC times ending in Z; an open request has no decision yet
+const ANSWER = apiContract('key_recovery_detail')
+const UNDECIDED = { decided_by: null, decided_by_id: null, decided_at: null, decision_note: null, recovered_by: null, recovered_at: null }
+const req = (id, status, cn, by = 'alice') => ({ ...ANSWER, ...(status === 'pending' ? UNDECIDED : {}), id, status, cert_id: id, cert_cn: cn, reason: 'lost',
+  requested_by: by, requested_by_id: stable.ids[by], requested_at: new Date(Date.now() - 3 * 3600000).toISOString() })
+const listed = (requests, dualControl) => ({ data: { ...apiContract('key_recovery_list'), requests, dual_control: dualControl } })
 let rows
 let dual
 const renderPage = (path = '/key-recovery') => render(<MemoryRouter initialEntries={[path]}><KeyRecoveryPage /></MemoryRouter>)
@@ -53,7 +59,7 @@ beforeEach(() => {
   dual = true
   rows = [req(1, 'pending', 'cn-one'), req(2, 'approved', 'cn-two'), req(3, 'pending', 'cn-mine', 'bob'), req(4, 'recovered', 'cn-done'), req(900, 'pending', 'cn-linked')]
   // The list stops before the linked request, as past the 500 it holds
-  api.list.mockImplementation(async () => ({ data: { requests: rows.filter((r) => r.id !== 900).map((r) => ({ ...r })), dual_control: dual } }))
+  api.list.mockImplementation(async () => listed(rows.filter((r) => r.id !== 900).map((r) => ({ ...r })), dual))
   api.get.mockImplementation(async (id) => ({ data: { ...rows.find((r) => String(r.id) === String(id)) } }))
 })
 
@@ -245,7 +251,7 @@ describe('KeyRecoveryPage linked request', () => {
   })
 
   it('the listed copy of the linked request wins over the copy read on opening', async () => {
-    api.list.mockImplementation(async () => ({ data: { requests: rows.map((r) => (r.id === 900 ? { ...r, status: 'approved' } : { ...r })), dual_control: true } }))
+    api.list.mockImplementation(async () => listed(rows.map((r) => (r.id === 900 ? { ...r, status: 'approved' } : { ...r })), true))
     renderPage('/key-recovery?request=900')
     const dock = await screen.findByRole('complementary', { name: 'Détail : Récupération de clés' })
     expect(within(group('À récupérer')).getByText('cn-linked')).toBeInTheDocument()

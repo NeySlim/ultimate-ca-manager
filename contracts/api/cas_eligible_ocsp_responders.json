@@ -1,0 +1,12 @@
+{
+  "_comment": "A certificate the CA can name as its OCSP responder. Checked by backend/tests/test_ocsp_service.py, read by the CRLOCSPPage vitest mocks.",
+  "route": "GET /api/v2/cas/<id>/eligible-ocsp-responders",
+  "response": [
+    {
+      "common_name": "responder-config.example.com",
+      "id": 4,
+      "serial_number": "496344022532163664476558267548905525063881168858",
+      "valid_to": "2027-01-30T20:02:03.249415Z"
+    }
+  ]
+}

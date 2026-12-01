@@ -646,3 +646,14 @@ def test_a_stop_is_audited_and_pushed_to_the_browsers(app, ha, monkeypatch):
     assert alerts[-1][:3] == ('update_campaign', 'critical', uc.STOPPED)
     assert 'network down' in alerts[-1][3]
     assert audits[-1]['success'] is False and 'network down' in audits[-1]['details']
+
+
+def test_the_public_view_sends_utc_times_and_keeps_the_stored_ones():
+    """Stored naive for the comparisons of plan_step, sent with their 'Z' to the browser."""
+    from tests.iso_dates import naive_times
+    stored = _campaign(finished_at=T0.isoformat(), current={'node': 'a', 'since': T0.isoformat(), 'state': uc.DISPATCHED},
+                       failed={'node': 'b', 'reason': 'x', 'at': T0.isoformat()})
+    view = uc.public_view(stored)
+    assert naive_times(view) == []
+    assert (view['started_at'], view['current']['since'], view['failed']['at']) == (T0.isoformat() + 'Z',) * 3
+    assert stored['current']['since'] == T0.isoformat()

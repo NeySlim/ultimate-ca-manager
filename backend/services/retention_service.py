@@ -8,7 +8,7 @@ from typing import Dict, Any, Optional
 from flask import g, has_request_context
 from models import db, AuditLog
 from services.audit.staging import stage_audit_entry
-from utils.datetime_utils import utc_now
+from utils.datetime_utils import utc_isoformat, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -123,11 +123,11 @@ class RetentionPolicy:
             'archive_before_delete': False,
             'total_logs': total_logs,
             'logs_to_delete': logs_to_delete,
-            'oldest_log': oldest_log.isoformat() if oldest_log else None,
-            'newest_log': newest_log.isoformat() if newest_log else None,
+            'oldest_log': utc_isoformat(oldest_log),
+            'newest_log': utc_isoformat(newest_log),
             'last_cleanup': cls._stats['last_cleanup'],
             'total_deleted_lifetime': cls._stats['total_deleted'],
-            'cutoff_date': cutoff.isoformat() if cutoff else None
+            'cutoff_date': utc_isoformat(cutoff)
         }
 
 
@@ -211,7 +211,7 @@ def cleanup_audit_logs(retention_days: Optional[int] = None) -> Dict[str, Any]:
         _purge(cutoff, retention_days, progress)
         total_deleted = progress['deleted']
 
-        RetentionPolicy._stats['last_cleanup'] = utc_now().isoformat()
+        RetentionPolicy._stats['last_cleanup'] = utc_isoformat(utc_now())
         if total_deleted == 0:
             logger.info("No audit logs to clean up")
         else:
@@ -220,7 +220,7 @@ def cleanup_audit_logs(retention_days: Optional[int] = None) -> Dict[str, Any]:
         return {
             'deleted': total_deleted,
             'retention_days': retention_days,
-            'cutoff_date': cutoff.isoformat(),
+            'cutoff_date': utc_isoformat(cutoff),
             'message': f'Successfully deleted {total_deleted} old audit logs'
         }
 

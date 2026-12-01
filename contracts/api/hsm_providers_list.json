@@ -1,0 +1,27 @@
+{
+  "_comment": "An OpenBao provider in the list, after a failed test: no configuration. Checked by backend/tests/test_hsm_api_contracts.py, read by the HSMPage vitest mocks.",
+  "route": "GET /api/v2/hsm/providers",
+  "response": [
+    {
+      "certification": null,
+      "created_at": "2026-12-01T20:08:15.634008Z",
+      "enabled": false,
+      "error_message": "connection refused",
+      "id": 1,
+      "key_count": 0,
+      "last_tested_at": "2026-12-01T20:08:15.639548Z",
+      "module_info": {
+        "firmware_version": "2.4",
+        "library": "OpenBao",
+        "library_version": "2.4",
+        "manufacturer": "OpenBao"
+      },
+      "name": "Contract Bao",
+      "provider_type": "openbao",
+      "softhsm": false,
+      "status": "error",
+      "type": "openbao",
+      "updated_at": "2026-12-01T20:08:15.639925Z"
+    }
+  ]
+}

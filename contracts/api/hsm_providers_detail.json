@@ -1,0 +1,33 @@
+{
+  "_comment": "The same provider with its configuration, secrets masked. Checked by backend/tests/test_hsm_api_contracts.py, read by the HSMPage vitest mocks.",
+  "route": "GET /api/v2/hsm/providers/<id>",
+  "response": {
+    "certification": null,
+    "config": {
+      "mount_path": "pki-transit",
+      "token": "********",
+      "url": "https://bao.example:8200"
+    },
+    "created_at": "2026-12-01T20:08:15.634008Z",
+    "enabled": false,
+    "error_message": "connection refused",
+    "id": 1,
+    "key_count": 0,
+    "last_tested_at": "2026-12-01T20:08:15.639548Z",
+    "module_info": {
+      "firmware_version": "2.4",
+      "library": "OpenBao",
+      "library_version": "2.4",
+      "manufacturer": "OpenBao"
+    },
+    "name": "Contract Bao",
+    "openbao_mount_path": "pki-transit",
+    "openbao_token": "***",
+    "openbao_url": "https://bao.example:8200",
+    "provider_type": "openbao",
+    "softhsm": false,
+    "status": "error",
+    "type": "openbao",
+    "updated_at": "2026-12-01T20:08:15.639925Z"
+  }
+}

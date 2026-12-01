@@ -12,6 +12,7 @@ from cryptography.x509 import ocsp
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from tests.api_contract import assert_contract
 from api.ocsp_routes import OCSP_REQUEST_TYPE, _find_ca_by_issuer_hash
 from models import db, CA, Certificate, OCSPResponse, SystemConfig
 from services.cert_service import CertificateService
@@ -965,7 +966,10 @@ class TestDelegatedResponderIssuance:
             cert = self._issue(auth_client, ca['id'], 'responder-config.example.com',
                                extra_ekus=['1.3.6.1.5.5.7.3.9'])
             r = auth_client.get(f"/api/v2/cas/{ca['id']}/eligible-ocsp-responders")
-            assert cert['id'] in {c['id'] for c in json.loads(r.data)['data']}
+            offered = [c for c in json.loads(r.data)['data'] if c['id'] == cert['id']]
+            assert offered
+            # What the CRL and OCSP page's mocks answer (CRLOCSPPage.*.test.jsx)
+            assert_contract('cas_eligible_ocsp_responders', offered)
             r = auth_client.post(f"/api/v2/cas/{ca['id']}/ocsp-responder",
                                  data=json.dumps({'certificate_id': cert['id']}),
                                  content_type='application/json')

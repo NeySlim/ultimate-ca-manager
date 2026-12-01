@@ -6,6 +6,7 @@ making it impossible for label/URL to drift apart.
 """
 from datetime import datetime
 from models import db
+from utils.datetime_utils import utc_isoformat
 
 
 class AcmeClientAccount(db.Model):
@@ -132,8 +133,8 @@ class AcmeClientAccount(db.Model):
             'order_poll_interval_sec': self.get_order_poll_interval_sec(),
             'http_timeout_sec': self.get_http_timeout_sec(),
             'preferred_chain': self.preferred_chain,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+            'created_at': utc_isoformat(self.created_at),
+            'updated_at': utc_isoformat(self.updated_at),
             'eab_hmac_key_set': bool(self.eab_hmac_key),
             'account_key_set': bool(self.account_key),
         }

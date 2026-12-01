@@ -93,7 +93,8 @@ describe('TrustStorePage — opens detail after add/import', () => {
       { id: 1, descr: 'CA One', is_root: true },
       { id: 2, descr: 'CA Two', is_root: true },
     ] })
-    exportCA.mockResolvedValue({ data: 'PEM-DATA' })
+    // A blob export: apiClient answers the Blob itself, no envelope
+    exportCA.mockResolvedValue(new Blob(['PEM-DATA'], { type: 'application/x-pem-file' }))
     getById.mockReset().mockImplementation((id) => Promise.resolve({ data: { id, name: `Anchor ${id}` } }))
     importResult = null
   })
@@ -106,6 +107,7 @@ describe('TrustStorePage — opens detail after add/import', () => {
     fireEvent.click((await screen.findByText('CA One')).closest('label').querySelector('input'))
     fireEvent.click(screen.getByText('trustStore.addSelected:1'))
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
+    expect(add.mock.calls[0][0].certificate_pem).toBe('PEM-DATA')
     // The page's own dock shows the entry
     await waitFor(() => expect(getById).toHaveBeenCalledWith(101))
     expect(await screen.findByRole('heading', { name: 'Anchor 101' })).toBeTruthy()

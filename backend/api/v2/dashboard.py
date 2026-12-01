@@ -24,7 +24,7 @@ from utils.cert_status import (
 )
 from models.ssh import SSHCertificateAuthority, SSHCertificate
 from sqlalchemy import and_, func, select, text, true
-from utils.datetime_utils import utc_now, utc_isoformat, to_naive_utc
+from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text, to_naive_utc
 from utils.days_remaining import days_remaining
 
 logger = logging.getLogger(__name__)
@@ -341,10 +341,9 @@ def get_activity_log():
                 else:
                     message = action_label
             
-            # Handle timestamp
+            # A raw query gives SQLite's text, PostgreSQL's datetime: both UTC, sent with their 'Z'
             ts = row.timestamp
-            if ts and hasattr(ts, 'isoformat'):
-                ts = utc_isoformat(ts)
+            ts = utc_isoformat(ts) if hasattr(ts, 'isoformat') else utc_iso_text(ts)
             
             activity.append({
                 'type': resource or 'system',

@@ -26,6 +26,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificate Signing Requests: the panel listed only the DNS names of a request; it now lists every alternative name (IP, email, URI, UPN), as its detached window does.
 - Certificate Tools: the SSL Checker and the certificate and CSR decoders showed the alternative names as Python objects (`<DNSName(value='www.example.com')>`); they now show the names, a DNS name bare and another type before its value.
 - Certificates and Certificate Signing Requests: a post-quantum key was named without its NIST level and without the post-quantum chip; the panel and its detached window now show "ML-DSA-65 (level 3)" and the chip, as an authority's do.
+- SSH CAs > Edit: the key algorithm read Ed25519 whatever the CA's key, and after saving the panel's key type showed Ed25519 until the CA was opened again; the form now shows the CA's own key type and the panel what the server saved.
+- SSH Certificates: the panel's CA section never showed the fingerprint of the issuing CA; the certificate API (`GET /api/v2/ssh/certificates` and `/<id>`) now sends it as `ca_fingerprint`.
+- HSM: the Config tab of a provider opened from the list showed empty fields, slot "Auto" and mount path "transit" whatever its configuration, until a connection test; the panel now reads the provider's own configuration when it opens.
+- Key recovery: the times a request was made, decided and recovered were shown shifted by the browser's offset from UTC (an hour early in Paris, a request just made "1 h ago"); the API now sends them in UTC with their "Z".
+- Approvals > Log: the time of each vote was shifted the same way, and a vote cast within that offset of the request was listed before it; votes are now sent in UTC with their "Z", the ones stored before included.
+- API: a few dates and times were still sent without their zone, which a browser reads as local time: Windows enrollment profiles, ACME client accounts, audit retention and cleanup, TSA signer candidates and the configured signer, Microsoft CA health, the rolling update campaign, a certificate issued on approval, and the overview's recent activity on SQLite. They now end in "Z" (see UPGRADE.md).
 
 ## [3.3] - 2026-11-30
 

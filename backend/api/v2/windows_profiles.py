@@ -18,6 +18,7 @@ from services import windows_profiles
 from services.audit_service import AuditService
 from services.ad_connector import lookup
 from services.deletion_blockers import first_blocker, windows_profile_deletion_blockers
+from utils.datetime_utils import utc_isoformat
 from utils.db_transaction import safe_commit
 from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.response import error_response, success_response
@@ -142,8 +143,8 @@ def _render(profile, ca_names, connectors=None, failing=None, templates=None, de
         'template_ids': templates.get(profile.id, []),
         'keytab_set': bool(profile.keytab),
         'kerberos_refusal': windows_profiles.kerberos_unserved_reason(profile, binding_reason, key_realms),
-        'created_at': profile.created_at.isoformat() if profile.created_at else None,
-        'updated_at': profile.updated_at.isoformat() if profile.updated_at else None,
+        'created_at': utc_isoformat(profile.created_at),
+        'updated_at': utc_isoformat(profile.updated_at),
     }
     if detail:
         data['keytab_entries'], data['keytab_error'] = keytab_entries(profile)

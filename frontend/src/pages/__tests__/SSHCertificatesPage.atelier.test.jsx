@@ -39,11 +39,15 @@ vi.mock('../../services', () => ({
   sshCasService: { getAll: () => Promise.resolve({ data: [{ id: 4, name: 'Users CA', descr: 'Users CA', ca_type: 'user' }] }) },
 }))
 
+import { apiContract } from '../../test/apiContract'
 import { renderAtUrl } from '../../test/dockUrl'
 import SSHCertificatesPage from '../SSHCertificatesPage'
 
-const ALICE = { id: 1, key_id: 'alice', cert_type: 'user', principals: ['ops', 'dba', 'web'], ca_name: 'Users CA', serial: 7,
-  valid_to: '2099-01-01T00:00:00Z', extensions: ['permit-pty'], critical_options: { 'force-command': '/bin/true' }, certificate: 'ssh-ed25519-cert-v01 AAAA' }
+// The server's answers (contracts/api/ssh_certificates_*.json): extensions are a {name: value} map
+const alice = (answer) => ({ ...answer, id: 1, key_id: 'alice', principals: ['ops', 'dba', 'web'], ca_name: 'Users CA', serial: 7,
+  valid_to: '2099-01-01T00:00:00Z', critical_options: { 'force-command': '/bin/true' }, certificate: 'ssh-ed25519-cert-v01 AAAA' })
+const ALICE = alice(apiContract('ssh_certificates_list')[0])
+const ALICE_DETAIL = alice(apiContract('ssh_certificates_detail'))
 const lastParams = () => getAll.mock.calls.at(-1)[0]
 const page = () => render(<MemoryRouter><SSHCertificatesPage /></MemoryRouter>)
 
@@ -53,7 +57,7 @@ beforeEach(() => {
   m.write = true
   m.mobile = false
   getAll.mockResolvedValue({ data: [ALICE], meta: { total: 1 } })
-  getById.mockResolvedValue({ data: ALICE })
+  getById.mockResolvedValue({ data: ALICE_DETAIL })
 })
 
 describe('the SSH certificate list', () => {
@@ -168,6 +172,8 @@ describe('the SSH certificate dock in the URL', () => {
     await waitFor(() => expect(within(dock).getByRole('heading', { level: 2 })).toHaveTextContent('alice'))
     expect(within(dock).getByRole('tab', { name: 'sshCertificates.grants' })).toHaveAttribute('aria-selected', 'true')
     expect(getById).toHaveBeenCalledWith(1)
+    // The server's map of extensions, named in the grants
+    await waitFor(() => expect(within(dock).getByText('sshCertificates.extensions', { selector: 'dt' }).closest('div.row')).toHaveTextContent('permit-pty'))
     fireEvent.click(within(dock).getByRole('tab', { name: 'sshCertificates.certificate' }))
     expect(r.where()).toBe('/ssh/certificates?item=1&section=certificate')
   })
@@ -175,7 +181,8 @@ describe('the SSH certificate dock in the URL', () => {
 
 describe('the SSH certificate dock in typed rows', () => {
   const FP = 'SHA256:9fT1bW0x3hJp2Lq7Vz8Kc5Nd4Rm6Ys1Ae0Gu2Io3Pk'
-  const BOB = { ...ALICE, id: 2, key_id: 'bob', principals: [], extensions: [], fingerprint: FP, ca_fingerprint: 'SHA256:caFP', key_type: null }
+  const bob = (answer) => ({ ...answer, id: 2, key_id: 'bob', principals: [], extensions: {}, fingerprint: FP, ca_fingerprint: 'SHA256:caFP', key_type: '' })
+  const BOB = bob(ALICE)
   const rowIn = (dock, label) => within(dock).getByText(label, { selector: 'dt' }).closest('div.row')
   let writeText
   beforeEach(() => {
@@ -183,7 +190,7 @@ describe('the SSH certificate dock in typed rows', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
     getAll.mockResolvedValue({ data: [BOB], meta: { total: 1 } })
-    getById.mockResolvedValue({ data: BOB })
+    getById.mockResolvedValue({ data: bob(ALICE_DETAIL) })
   })
   const openBob = async () => {
     const { container } = page()

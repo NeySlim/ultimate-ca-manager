@@ -261,3 +261,29 @@ class TestWhatTheAuditTrailKeeps:
                              data=json.dumps({'reason': 'not justified'}), content_type='application/json')
         assert r.status_code == 200
         assert _audited(app, rid) == ['key_recovery.rejected', 'key_recovery.requested']
+
+
+class TestTimesNameTheirZone:
+    """A browser reads a time without zone as local: each one the routes send ends in 'Z'."""
+
+    def test_every_route_sends_utc_times(self, app, auth_client, archived_cert):
+        from tests.api_contract import assert_contract
+        from tests.iso_dates import naive_times
+        _set_dual_control(app, False)
+        r = auth_client.post(f'/api/v2/certificates/{archived_cert}/key-recovery',
+                             data=json.dumps({'reason': 'zone'}), content_type='application/json')
+        created = json.loads(r.data)['data']
+        assert created['requested_at'].endswith('Z') and naive_times(created) == []
+        rid = created['id']
+        auth_client.post(f'/api/v2/key-recovery/{rid}/approve',
+                         data=json.dumps({}), content_type='application/json')
+        r = auth_client.post(f'/api/v2/key-recovery/{rid}/recover',
+                             data=json.dumps({'password': 'recover-pw-123'}), content_type='application/json')
+        assert r.status_code == 200
+        detail = json.loads(auth_client.get(f'/api/v2/key-recovery/{rid}').data)['data']
+        assert all(detail[k].endswith('Z') for k in ('requested_at', 'decided_at', 'recovered_at'))
+        assert_contract('key_recovery_detail', detail)
+        listed = json.loads(auth_client.get('/api/v2/key-recovery').data)['data']
+        mine = [x for x in listed['requests'] if x['id'] == rid]
+        assert naive_times(mine) == []
+        assert_contract('key_recovery_list', {**listed, 'requests': mine})

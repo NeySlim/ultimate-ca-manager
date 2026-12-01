@@ -11,6 +11,7 @@ import logging
 import re
 
 from models import db
+from utils.datetime_utils import utc_isoformat
 from utils.days_remaining import days_remaining
 from models.msca import MicrosoftCA
 
@@ -214,7 +215,7 @@ class MicrosoftCACAControlMixin:
             days_left = days_remaining(not_after)
             health['ca_cert'] = {
                 'subject': ca_cert.subject.rfc4514_string(),
-                'not_after': not_after.isoformat(),
+                'not_after': utc_isoformat(not_after),
                 'days_until_expiry': days_left,
             }
             if days_left < 90:
@@ -231,8 +232,8 @@ class MicrosoftCACAControlMixin:
             next_update = crl.next_update_utc.replace(tzinfo=None) if crl.next_update_utc else None
             health['crl'] = {
                 'url': crl_url,
-                'last_update': crl.last_update_utc.replace(tzinfo=None).isoformat() if crl.last_update_utc else None,
-                'next_update': next_update.isoformat() if next_update else None,
+                'last_update': utc_isoformat(crl.last_update_utc),
+                'next_update': utc_isoformat(next_update),
                 'revoked_count': sum(1 for _ in crl),
                 'expired': bool(next_update and next_update < utc_now()),
             }

@@ -16,7 +16,7 @@ import logging
 import base64
 import uuid
 import fips_mode
-from utils.datetime_utils import cert_not_before, utc_now
+from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
 from utils.leaf_key_usage import key_usage_for_key, key_usage_notice
 from utils.revocation_reasons import revocable
 from utils.serial_format import names_certificate
@@ -887,8 +887,8 @@ def _issue_approved_certificate(approval):
         'id': db_cert.id,
         'cn': data['cn'],
         'serial_number': db_cert.serial_number,
-        'valid_from': now.isoformat(),
-        'valid_to': (now + timedelta(days=validity_days)).isoformat(),
+        'valid_from': utc_isoformat(now),
+        'valid_to': utc_isoformat(now + timedelta(days=validity_days)),
         'notices': _notices,
     }
 

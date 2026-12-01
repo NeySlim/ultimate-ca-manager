@@ -38,14 +38,20 @@ const svc = vi.hoisted(() => ({
 }))
 vi.mock('../../services', () => ({ hsmService: svc }))
 
+import { apiContract } from '../../test/apiContract'
 import { renderAtUrl } from '../../test/dockUrl'
 import HSMPage from '../HSMPage'
 
+// The server's answers (contracts/api/hsm_providers_*.json): the list names no configuration,
+// the provider's own answer does; null where the server sends it (never tested, no error)
+const [ROW] = apiContract('hsm_providers_list')
+const DETAIL = apiContract('hsm_providers_detail')
 const P = [
-  { id: 1, name: 'Partition 1', provider_type: 'pkcs11', status: 'connected', key_count: 2, last_tested_at: '2026-11-08T11:58:00Z', error_message: null },
-  { id: 2, name: 'Bao transit', provider_type: 'openbao', status: 'error', key_count: 0, last_tested_at: null, error_message: 'connection refused',
-    openbao_url: 'https://bao.example:8200' },
+  { ...ROW, id: 1, name: 'Partition 1', type: 'pkcs11', provider_type: 'pkcs11', status: 'connected', enabled: true, key_count: 2,
+    last_tested_at: '2026-11-08T11:58:00Z', error_message: null },
+  { ...ROW, id: 2, name: 'Bao transit', key_count: 0, last_tested_at: null },
 ]
+const detailOf = (id) => ({ data: { ...DETAIL, ...P.find((p) => p.id === id) } })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -53,6 +59,7 @@ beforeEach(() => {
   perms.write = true
   perms.del = true
   svc.getProviders.mockResolvedValue({ data: P })
+  svc.getProvider.mockImplementation(async (id) => detailOf(id))
   svc.getStatus.mockResolvedValue({ data: { ready: true } })
   svc.getKeys.mockResolvedValue({ data: [{ id: 9, label: 'ca-root', algorithm: 'RSA-3072', purpose: 'signing' }] })
   notify.showConfirm.mockResolvedValue(true)
@@ -171,7 +178,10 @@ describe('the HSM dock', () => {
     fireEvent.click(within(dock).getByRole('button', { name: 'hsm.deleteKey {"name":"ca-root"}' }))
     await waitFor(() => expect(svc.deleteKey).toHaveBeenCalledWith(9))
     fireEvent.click(within(dock).getByRole('tab', { name: 'common.config' }))
-    expect(within(dock).getByTitle('https://bao.example:8200')).toBeTruthy()
+    // Read from GET /hsm/providers/<id>: the listed row has no configuration
+    expect(await within(dock).findByTitle('https://bao.example:8200')).toBeTruthy()
+    expect(svc.getProvider).toHaveBeenCalledWith(2)
+    expect(within(dock).getByText('hsm.openbaoConfig.mountPath', { selector: 'dt' }).closest('div.row')).toHaveTextContent('pki-transit')
     expect(rowOf('Bao transit')).toHaveClass('opened')
   })
 
@@ -192,9 +202,12 @@ describe('the HSM dock', () => {
 
   it('tests a provider and shows what the server read, then closes on Fermer', async () => {
     svc.testProvider.mockResolvedValue({ data: { success: true, message: 'ok' } })
-    svc.getProvider.mockResolvedValue({ data: { ...P[0], module_info: { library: 'SoftHSM', manufacturer: 'OpenDNSSEC', library_version: '2.6', firmware_version: '2.6' } } })
     const { container } = render(<MemoryRouter><HSMPage /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Partition 1' }))
+    await waitFor(() => expect(svc.getProvider).toHaveBeenCalledWith(1))
+    expect(screen.queryByText('OpenDNSSEC')).toBeNull()
+    const read = detailOf(1)
+    svc.getProvider.mockResolvedValue({ data: { ...read.data, module_info: { ...read.data.module_info, library: 'SoftHSM', manufacturer: 'OpenDNSSEC' } } })
     fireEvent.click(screen.getByRole('button', { name: 'common.test' }))
     await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('ok'))
     expect(await screen.findByText('OpenDNSSEC')).toBeTruthy()

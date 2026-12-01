@@ -1,0 +1,36 @@
+{
+  "_comment": "The edited SSH CA the server answers, the key type it was created with. Checked by backend/tests/test_ssh_api_contracts.py, read by the SSHCAsPage vitest mocks.",
+  "route": "PUT /api/v2/ssh/cas/<id>",
+  "response": {
+    "allow_any_principal": true,
+    "allow_custom_key_id": false,
+    "allowed_principals": [],
+    "ca_type": "user",
+    "cert_count": 0,
+    "comment": null,
+    "created_at": "2026-12-01T20:02:02.384585Z",
+    "created_by": "admin",
+    "default_extensions": [
+      "permit-pty",
+      "permit-user-rc",
+      "permit-agent-forwarding",
+      "permit-port-forwarding",
+      "permit-X11-forwarding"
+    ],
+    "default_ttl": 86400,
+    "descr": "Contract SSH CA 2",
+    "fingerprint": "SHA256:1lSPw06lfPjnninwAHFUzHsMe5pYgspEgZE2DaVMc3g",
+    "hsm_key_id": null,
+    "hsm_key_label": null,
+    "id": 1,
+    "key_source": "software",
+    "key_type": "ecdsa-p384",
+    "max_ttl": 0,
+    "name": "Contract SSH CA 2",
+    "owner_group_name": null,
+    "public_key": "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBLxpXt/17oVML3GlpqOCSleU+HhnKqNXvespTSCSPTWo6ACsQAGDg4sHdaYlQgQPUmuLhTEEzVzt6iqJvxtOWEd1euSHSBlJpGlW3Tn6EMaXGJikuNHhzpYoIpT1nWFPrg==",
+    "refid": "5199cd01-a22a-4010-9613-66b3325cc2e0",
+    "revoked_count": 0,
+    "serial_counter": 0
+  }
+}

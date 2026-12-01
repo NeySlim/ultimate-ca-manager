@@ -107,12 +107,13 @@ export default function SSHCAsPage() {
 
   const handleUpdate = async (data) => {
     try {
-      await sshCasService.update(editingCA.id, data)
+      const response = await sshCasService.update(editingCA.id, data)
       showSuccess(t('messages.success.update.sshCa'))
       setShowModal(false)
       setEditingCA(null)
       loadData()
-      if (selectedCA?.id === editingCA.id) setSelectedCA({ ...selectedCA, ...data })
+      // The panel shows the CA the server saved, never the form's fields
+      if (selectedCA?.id === editingCA.id && response?.data) setSelectedCA({ ...selectedCA, ...response.data })
     } catch (error) {
       showError(error.message || t('messages.errors.updateFailed.sshCa'))
       throw error
@@ -418,7 +419,8 @@ function SSHCAModal({ ca, onSave, onClose }) {
   const [formData, setFormData] = useState({
     description: ca?.descr || '',
     ca_type: ca?.ca_type || 'user',
-    key_algorithm: ca?.key_algorithm || 'ed25519',
+    // The API names the algorithm of a CA `key_type`
+    key_algorithm: ca?.key_type || 'ed25519',
     default_ttl: ca?.default_ttl || '',
     max_ttl: ca?.max_ttl || '',
     default_extensions: ca?.default_extensions || ['permit-pty', 'permit-agent-forwarding'],
@@ -486,9 +488,10 @@ function SSHCAModal({ ca, onSave, onClose }) {
         allow_any_principal: formData.allow_any_principal,
         allow_custom_key_id: formData.allow_custom_key_id,
       }
-      if (ca || keySource === 'software') payload.key_type = formData.key_algorithm
+      // An existing CA keeps its key: only a new one names it
+      if (!ca && keySource === 'software') payload.key_type = formData.key_algorithm
       // An HSM CA: the server reads the key type off the token itself
-      else payload.hsm_key_id = parseInt(hsmKeyId, 10)
+      else if (!ca) payload.hsm_key_id = parseInt(hsmKeyId, 10)
       setFieldErrors({})
       await onSave(payload)
     } catch (error) {

@@ -162,3 +162,17 @@ def test_an_operator_cannot_change_the_retention(app, history, create_user):
     assert r.status_code == 403
     with app.app_context():
         assert RetentionPolicy.get_retention_days() == 0
+
+
+def test_the_cleanup_and_the_settings_send_utc_times(app, auth_client, history):
+    """A browser reads a time without zone as local: the cutoff and the oldest entry end in 'Z'."""
+    with app.app_context():
+        _row(-1, 40)
+    r = auth_client.post('/api/v2/system/audit/cleanup', data=json.dumps(
+        {'retention_days': 30}), content_type='application/json')
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()['data']['cutoff_date'].endswith('Z')
+    with app.app_context():
+        _row(-2, 10)
+        stats = RetentionPolicy.get_stats()
+    assert all(stats[k].endswith('Z') for k in ('oldest_log', 'newest_log', 'last_cleanup'))
