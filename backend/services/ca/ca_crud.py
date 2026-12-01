@@ -78,6 +78,11 @@ class CAcrudMixin:
         purged = purge_ca_dependents(ca)
         if purged:
             logger.info(f"{purged} for CA {_ca_name}")
+        # Its pending requests could only be issued by a CA given its number or reference later
+        from services.approval_gate import close_requests_of_deleted_ca, notify_rejected, request_snapshots
+        from services.cert.mixins.lifecycle import _request_user_id
+        closed = close_requests_of_deleted_ca(ca, username, _request_user_id(username))
+        closed_snapshots = request_snapshots(closed)
 
         # The files go after the commit: a refused delete (a foreign key the
         # blockers did not know) must leave the authority whole. The row is
@@ -130,5 +135,8 @@ class CAcrudMixin:
 
         from services.webhook_service import emit_ca_deleted
         emit_ca_deleted(_ca_snapshot, actor=username)
+        notify_rejected(closed_snapshots, reason='CA deleted', actor=username)
+        from services import protocol_approval
+        protocol_approval.propagate_closed([a for a in closed if protocol_approval.is_protocol_request(a)])
 
         return True

@@ -62,6 +62,39 @@ def pair_policy(policy, other):
     raise PairApprovalConflict(policy, other)
 
 
+def stored_ca(data: dict):
+    """The CA a stored request names: by its refid when one was recorded, since an id SQLite
+    gave again (before migration 183) names another CA; else by id or reference."""
+    from models import CA
+    if data.get('ca_refid'):
+        return CA.query.filter_by(refid=str(data['ca_refid'])).first()
+    ca_ref = data.get('ca_id')
+    if ca_ref is None or isinstance(ca_ref, bool):
+        return None
+    if isinstance(ca_ref, int) or str(ca_ref).isdecimal():
+        return db.session.get(CA, int(ca_ref))
+    return CA.query.filter_by(refid=str(ca_ref)).first()
+
+
+# What a deleted CA's pending requests name it by: they are closed with it
+_CA_NAMING_KEYS = (('certificate', 'ca_id'), ('csr', 'ca_id'), ('ca_revocation', 'target_ca_id'),
+                   ('acme_order', 'ca_refid'), ('est_enroll', 'ca_refid'), ('scep_request', 'ca_refid'),
+                   ('wstep_request', 'ca_refid'))
+
+
+def close_requests_of_deleted_ca(ca, username: str, user_id=None) -> list:
+    """Close as rejected, in the caller's transaction, the pending requests that would be issued
+    by or act on *ca*, which is being deleted; returns them."""
+    closed = {}
+    for request_type, key in _CA_NAMING_KEYS:
+        target = ca.refid if key == 'ca_refid' else ca.id
+        for approval in resolve_moot_requests(request_type, key, target, outcome='rejected',
+                                              username=username, user_id=user_id,
+                                              reason='CA deleted', commit=False):
+            closed[approval.id] = approval
+    return list(closed.values())
+
+
 def queue_if_approval_required(user, *, ca_id, template_id, cn, san_list,
                                request_type: str, request_data: dict,
                                comment: Optional[str] = None,

@@ -11,7 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- SQLite: a CA or template created after the last one was deleted took its id, so a pending approval request naming the deleted CA was issued by the new one; CA and template ids are no longer handed out again, on new and upgraded databases.
+- SQLite: a CA or template created after the last one was deleted took its id, so a pending approval request naming the deleted CA was issued by the new one; CA and template ids are no longer handed out again, on new and upgraded databases. Deleting a CA now closes the approval requests waiting on it, and an approved request is issued only by the CA it names (see UPGRADE.md).
 
 ### Changed
 

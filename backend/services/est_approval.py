@@ -7,8 +7,9 @@ client comes back, so no private key waits in the database.
 """
 from cryptography import x509
 
-from models import CA, Certificate, db
+from models import Certificate, db
 from services import protocol_approval
+from services.approval_gate import stored_ca
 from services.protocol_approval import ProtocolRequestGone
 
 
@@ -16,7 +17,7 @@ def _issue(approval, data):
     if data.get('operation') == 'serverkeygen':
         return {'id': None, 'cn': data.get('cn'), 'protocol': 'est', 'deferred': True}
     from api.est_protocol import sign_est_csr
-    ca = db.session.get(CA, int(data['ca_id'])) if data.get('ca_id') is not None else None
+    ca = stored_ca(data)
     if ca is None:
         raise ProtocolRequestGone('The EST CA no longer exists', refusal=protocol_approval.ISSUANCE_REFUSAL)
     csr = x509.load_pem_x509_csr(data['csr'].encode())
@@ -42,7 +43,7 @@ def _issue(approval, data):
 
 
 def _gone(approval, data):
-    if data.get('ca_id') is None or db.session.get(CA, int(data['ca_id'])) is None:
+    if stored_ca(data) is None:
         return 'The EST CA no longer exists'
     return None
 

@@ -111,8 +111,8 @@ def create_certificate():
           else CA.query.filter_by(refid=str(ca_ref)).first())
     if not ca:
         return error_response('CA not found', 404)
-    # The stored request (approval workflow) replays the numeric id
-    data['ca_id'] = ca.id
+    # The stored request (approval workflow) replays the numeric id, checked by the refid
+    data['ca_id'], data['ca_refid'] = ca.id, ca.refid
 
     # Resolve template: its digest is honored at signing and the link is
     # persisted on the issued row (usage counting, "template used" display)
