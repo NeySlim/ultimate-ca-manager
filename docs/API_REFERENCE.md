@@ -4374,7 +4374,7 @@ Content-Type: application/json
   "pem": "-----BEGIN CERTIFICATE-----\n..."
 }
 ```
-Both decoders, and the SSL checker, list `extensions.subject_alt_names` as `TYPE:value` strings: `DNS:www.example.com`, `IP:192.0.2.1`, `Email:…`, `URI:…`, `UPN:…`.
+Both decoders, and the SSL checker, list `extensions.subject_alt_names` as `TYPE:value` strings: `DNS:www.example.com`, `IP:192.0.2.1`, `Email:…`, `URI:…`, `UPN:…`, and for the rarer types `DirName:commonName=…, organizationName=…`, `RegisteredID:<OID>`, `OtherName(<OID>):<UTF-8 value, else hex>` and `Unknown:<description>`. The type is always what comes before the first colon.
 
 ### Match Keys
 ```http
