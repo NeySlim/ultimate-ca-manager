@@ -157,16 +157,8 @@ def test_unreadable_est_labels_do_not_block(app, auth_client, create_ca):
             _put_back('est_labels', before)
 
 
-def test_the_product_schema_gives_a_deleted_ca_number_again():
-    """SQLite reuses the highest number of a table without AUTOINCREMENT: the CA table is one.
-    The session database of the tests turns AUTOINCREMENT on, so the next test sets the number."""
-    from sqlalchemy.dialects import sqlite
-    from sqlalchemy.schema import CreateTable
-    assert 'AUTOINCREMENT' not in str(CreateTable(CA.__table__).compile(dialect=sqlite.dialect())).upper()
-
-
 def test_the_next_ca_never_becomes_the_acme_issuing_ca(app, auth_client, create_ca):
-    """The number taking-over is SQLite's; the CA holding it is written with that number here."""
+    """A CA written under a deleted CA's number (SQLite gave it before migration 183)."""
     import uuid
     from services.acme.mixins.issuance import IssuanceMixin
     chosen = create_ca(cn='ACME issuing after the change')

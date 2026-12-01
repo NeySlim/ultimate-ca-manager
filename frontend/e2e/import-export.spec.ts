@@ -78,8 +78,9 @@ test('a CA imported on the authorities page from its PKCS#12 keeps its key and o
 
   await expect(page.getByRole('complementary', { name: cn })).toBeVisible()
   const [ca] = items(await api.get(`/cas?search=${encodeURIComponent(cn)}`)).filter((c) => c.common_name === cn)
-  // A new row (SQLite may give it the id of the one removed), the key imported with it
+  // A new row, never the id of the one removed, the key imported with it
   expect(ca).toMatchObject({ has_private_key: true })
+  expect(ca.id).not.toBe(made.id)
 })
 
 test('a PKCS#12 exported from the inspector opens with the password typed, certificate and key', async ({ page, api }) => {

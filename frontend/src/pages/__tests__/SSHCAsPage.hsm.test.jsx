@@ -52,6 +52,7 @@ vi.mock('../../services', () => ({
   },
 }))
 
+import { apiContract } from '../../test/apiContract'
 import SSHCAsPage from '../SSHCAsPage'
 
 // A PIV card as the HSM page would list it: a signing key per slot
@@ -186,5 +187,18 @@ describe('SSHCAsPage SSH CA on HSM', () => {
     expect([...form.querySelectorAll('input[type="radio"]')].every(r => r.disabled)).toBe(true)
     expect(getProviders).not.toHaveBeenCalled()
     expect(getSigningKeys).not.toHaveBeenCalled()
+  })
+
+  it('names the size of an RSA key from the card in edition, not the 4096 bits a new CA gets', async () => {
+    // The server's list (contracts/api/ssh_cas_list.json), on an RSA-2048 key of a card
+    const [row] = apiContract('ssh_cas_list')
+    getAll.mockResolvedValue({ data: [{
+      ...row, id: 5, descr: 'Card RSA CA', key_type: 'rsa', key_source: 'hsm', hsm_key_id: 12, hsm_key_label: 'piv-rsa',
+      public_key: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDnKpCMH/a9n+Ys1ptmCDW6CFI27sZtvHeaAVHwcYNsvJ0wQRc8ska4vAWHDyJyBXDIpHSnJREa+lo2+A7m5Z11mEUAEkuw562cdx9mLvLn5Su0BkjPhPotbpQDHlwGYB4OXHBMJwJuCoD4ywLIbPuDjwdjD6ESKnvoI1BRIUXUsBw7meKqEXA98YixyMGMu+d27Hct0fA44tI3cxaelWfjJsQoVLBOO+vTuwhx1vkpAwOQe02Q5hhNfVOVJQ/j3zMWd3PDLL5M+MryeBICN7ubUOBkHtrxTBCQ9nzwOH8q6r8FHc5Ni6DNNgZMls9UcKiBlz7UBaG88op8rrW+Ccwp',
+    }] })
+    render(<MemoryRouter><SSHCAsPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByTitle('common.edit'))
+    await waitFor(() => expect(document.querySelector('form')).toBeTruthy())
+    expect(screen.getByLabelText('sshCas.keyAlgorithm').selectedOptions[0].textContent).toBe('RSA 2048')
   })
 })

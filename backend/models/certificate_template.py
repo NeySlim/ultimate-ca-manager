@@ -11,7 +11,9 @@ from utils.validity import DEFAULT_TEMPLATE_VALIDITY_DAYS
 class CertificateTemplate(db.Model):
     """Certificate Template for pre-configured certificate profiles"""
     __tablename__ = "certificate_templates"
-    
+    # A deleted template's id is never handed out again (migration 183 on upgrades)
+    __table_args__ = {'sqlite_autoincrement': True}
+
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), unique=True, nullable=False, index=True)
     description = db.Column(db.Text)

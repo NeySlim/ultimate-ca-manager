@@ -76,6 +76,7 @@ tests/test_migration_165*.py
 tests/test_migration_166*.py
 tests/test_migration_168*.py
 tests/test_migration_173*.py
+tests/test_migration_183*.py
 tests/test_ssh_serial_counter_matrix.py
 tests/test_ssh_serial_unique.py
 tests/test_restore_tsa_ca_signer.py
@@ -165,3 +166,4 @@ tests/test_ca_non_positive_serial.py
 tests/test_api_times_have_a_zone.py
 tests/test_approval_vote_times.py
 tests/test_csr_preview_sans.py
+tests/test_approval_names_its_ca.py

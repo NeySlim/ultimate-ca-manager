@@ -58,3 +58,10 @@ def test_the_analysis_places_each_certificate_in_its_chain(auth_client):
 
 def test_the_mocks_answer_of_import_analyze_is_the_servers(auth_client):
     assert_contract('import_analyze', _analyze(auth_client, _cert_and_key()))
+
+
+def test_the_chains_carry_the_same_key_match_as_the_objects(auth_client):
+    data = _analyze(auth_client, _cert_and_key('analyze-chain-match.example.com'))
+    leaf = data['chains'][0]['leaf']
+    assert leaf['matched_key_index'] is not None
+    assert leaf == data['objects'][leaf['index']]

@@ -148,13 +148,9 @@ def _row(model, ref):
 
 
 def _ca_for_request(data):
-    """The signing CA a stored request names, by id or reference."""
-    ca_ref = data.get('ca_id')
-    if ca_ref is None:
-        return None
-    if isinstance(ca_ref, int) or str(ca_ref).isdecimal():
-        return db.session.get(CA, int(ca_ref))
-    return CA.query.filter_by(refid=str(ca_ref)).first()
+    """The signing CA a stored request names (by refid when recorded), None when gone."""
+    from services.approval_gate import stored_ca
+    return stored_ca(data)
 
 
 def _approval_target_gone(approval):
@@ -165,9 +161,13 @@ def _approval_target_gone(approval):
     from services import protocol_approval
     if protocol_approval.is_protocol_request(approval):
         return protocol_approval.target_gone(approval)
-    if approval.request_type not in ('csr', 'renewal', 'revocation', 'ca_revocation', 'cross_revocation'):
+    if approval.request_type not in ('certificate', 'csr', 'renewal', 'revocation', 'ca_revocation',
+                                     'cross_revocation'):
         return None
     data = PolicyEvaluationService.get_request_data(approval) or {}
+    if approval.request_type == 'certificate':
+        names_ca = data.get('ca_id') is not None or data.get('ca_refid')
+        return 'The signing CA no longer exists' if names_ca and _ca_for_request(data) is None else None
     if approval.request_type == 'csr':
         cert = _row(Certificate, data.get('csr_id'))
         if cert is None or not cert.csr:
@@ -386,7 +386,9 @@ def _revoke_approved_certificate(approval, data):
         # Revoked from the user certificates page: the enrolment is disabled too
         from models import AuthCertificate
         auth_cert = db.session.get(AuthCertificate, data['auth_certificate_id'])
-        if auth_cert is not None:
+        # Only the enrolment of the certificate revoked: a number can name another one
+        from services.mtls_enrollment import certificate_row_for
+        if auth_cert is not None and getattr(certificate_row_for(auth_cert), 'id', None) == cert_id:
             auth_cert.enabled = False
             enrolment = (auth_cert.id, auth_cert.name or data.get('cn'))
     _link_duplicates(duplicate_ids, cert_id)
@@ -523,11 +525,11 @@ def _issue_approved_certificate(approval):
     validity_days = min(requested_validity, effective_max)
     data['validity_days'] = validity_days  # propagate clamp to the rest of the function
     
-    ca_ref = data['ca_id']
-    ca = (db.session.get(CA, int(ca_ref)) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
-          else CA.query.filter_by(refid=str(ca_ref)).first())
+    ca = _ca_for_request(data)
     if not ca:
-        raise ValueError(f"CA {data['ca_id']} not found")
+        raise ValueError(f"CA {data.get('ca_id')} not found")
+    # The policies and key defaults below read the CA the request was made for
+    data['ca_id'] = ca.id
     if not ca.has_private_key:
         raise ValueError("CA private key not available")
     if not ca.crt:

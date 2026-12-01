@@ -66,8 +66,9 @@ def _revocation_by_query(caref, serial):
 class CA(db.Model):
     """Certificate Authority model"""
     __tablename__ = "certificate_authorities"
-    # One HSM key backs one X.509 CA at most (upgrade step 163); NULLs stay distinct
-    __table_args__ = (db.Index('uq_ca_hsm_key_id', 'hsm_key_id', unique=True),)
+    # One HSM key backs one X.509 CA at most (upgrade step 163); NULLs stay distinct.
+    # A deleted CA's id is never handed out again (migration 183 on upgrades)
+    __table_args__ = (db.Index('uq_ca_hsm_key_id', 'hsm_key_id', unique=True), {'sqlite_autoincrement': True})
     
     id = db.Column(db.Integer, primary_key=True)
     refid = db.Column(db.String(36), unique=True, nullable=False, index=True)

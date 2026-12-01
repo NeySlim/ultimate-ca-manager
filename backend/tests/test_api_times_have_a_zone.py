@@ -2,7 +2,7 @@
 '2026-12-01T10:00:00' as its own local time (tests/iso_dates.py). Each argument-free GET route is
 read over rows that hold each kind of time the routes once sent without zone."""
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -20,9 +20,11 @@ OFFLINE = {'/api/v2/system/updates/check'}
 @pytest.fixture
 def rows(app, auth_client, create_cert):
     """A Windows profile, an ACME client account, a decided key recovery, a vote on an approval,
-    a time-stamping candidate and a revoked dedicated signer: one row per corrected time."""
+    a time-stamping candidate, a revoked dedicated signer and a proxy order's challenge states
+    (times nested in a dict): one row per corrected time."""
     from models import (AcmeClientAccount, Certificate, KeyRecoveryRequest, SystemConfig,
                         WindowsEnrollmentProfile)
+    from models.acme_models import AcmeClientOrder
     from models.policy import ApprovalRequest
     from services.tsa_service import SIGNER_CONFIG_KEY
     create_cert(cn='zone-tsa-candidate', extra_ekus=[TS_OID])
@@ -44,15 +46,24 @@ def rows(app, auth_client, create_cert):
         approval = ApprovalRequest(request_type='certificate', requester_id=1, status='pending',
                                    required_approvals=2, expires_at=now + timedelta(days=1))
         approval.add_approval(user_id=1, username='admin', action='approve')
-        db.session.add_all([profile, account, recovery, approval])
+        # As 3.3 stored them: started_at in naive UTC, the three others in the server's naive local time
+        stamp = now.replace(tzinfo=None).isoformat()
+        proxy = AcmeClientOrder(domains='["zone.example"]', status='pending', is_proxy_order=True,
+                                challenges_data=json.dumps({
+                                    'https://ca.zone.example/chall/1': {'status': 'submitted', 'started_at': stamp,
+                                                                        'submitted_at': stamp},
+                                    'https://ca.zone.example/chall/2': {'status': 'abandoned', 'abandoned_at': stamp},
+                                    'https://ca.zone.example/chall/3': {'status': 'failed', 'failed_at': stamp}}))
+        db.session.add_all([profile, account, recovery, approval, proxy])
         db.session.commit()
-        ids = (profile.id, account.id, recovery.id, approval.id)
+        ids = (profile.id, account.id, recovery.id, approval.id, proxy.id)
     yield
     with app.app_context():
         WindowsEnrollmentProfile.query.filter_by(id=ids[0]).delete()
         AcmeClientAccount.query.filter_by(id=ids[1]).delete()
         KeyRecoveryRequest.query.filter_by(id=ids[2]).delete()
         ApprovalRequest.query.filter_by(id=ids[3]).delete()
+        AcmeClientOrder.query.filter_by(id=ids[4]).delete()
         SystemConfig.query.filter_by(key=SIGNER_CONFIG_KEY).update({'value': previous_signer})
         db.session.commit()
 
@@ -85,3 +96,46 @@ def test_the_seeded_times_are_read(auth_client, rows):
     assert any(c['valid_to'] for c in data('/api/v2/tsa/signer-candidates'))
     assert data('/api/v2/tsa/config')['signer']['not_after']
     assert data('/api/v2/dashboard/activity')['activity'][0]['timestamp']
+    proxy = next(o for o in data('/api/v2/acme/client/orders') if o['primary_domain'] == 'zone.example')
+    assert {k for c in proxy['challenges'].values() for k in c if k.endswith('_at')} == {
+        'started_at', 'submitted_at', 'abandoned_at', 'failed_at'}
+
+
+def test_a_proxy_challenge_time_stored_in_local_time_is_sent_in_utc(monkeypatch):
+    """submitted_at, abandoned_at and failed_at were written with datetime.now(): the server's local time."""
+    import time
+    from models.acme_models import AcmeClientOrder
+    monkeypatch.setenv('TZ', 'Europe/Paris')
+    time.tzset()
+    try:
+        order = AcmeClientOrder(challenges_data=json.dumps({'u': {
+            'started_at': '2026-12-01T10:00:00', 'submitted_at': '2026-12-01T11:00:00',
+            'failed_at': '2026-12-01T11:00:00Z', 'records': [{'value': '2026-12-01T11:00:00'}]}}))
+        assert order.challenges_for_api() == {'u': {
+            'started_at': '2026-12-01T10:00:00Z', 'submitted_at': '2026-12-01T10:00:00Z',
+            'failed_at': '2026-12-01T11:00:00Z', 'records': [{'value': '2026-12-01T11:00:00'}]}}
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_the_proxy_writes_each_challenge_state_time_in_utc(app):
+    from models.acme_models import AcmeClientOrder
+    from services.acme.acme_proxy_service import AcmeProxyService
+    with app.app_context():
+        order = AcmeClientOrder(domains='["zone-writer.example"]', status='pending', is_proxy_order=True,
+                                challenges_data=json.dumps({'u2': {'status': 'initiated', 'started_at': 'x'}}))
+        db.session.add(order)
+        db.session.commit()
+        try:
+            AcmeProxyService._mark_submitted(order, 'u1', [])
+            AcmeProxyService._abandon_challenge(order, 'u2')
+            AcmeProxyService('https://ucm.zone.example')._fail_locally(order, 'u3', 'refused', 'refused')
+            states = db.session.get(AcmeClientOrder, order.id).challenges_dict
+            stamps = [states['u1']['submitted_at'], states['u2']['abandoned_at'], states['u3']['failed_at']]
+            assert all(s.endswith('Z') for s in stamps), stamps
+            assert all(abs(datetime.fromisoformat(s.replace('Z', '+00:00')).replace(tzinfo=None) - utc_now())
+                       < timedelta(minutes=1) for s in stamps), stamps
+        finally:
+            AcmeClientOrder.query.filter_by(id=order.id).delete()
+            db.session.commit()

@@ -285,7 +285,7 @@ def _approval_for_csr(user, ca, cert, data, validity_days, cert_type, extra_ekus
         user, ca_id=ca.id, template_id=data.get('template_id'), cn=csr_cn, san_list=csr_dns,
         request_type='csr',
         request_data={
-            'csr_id': cert.id, 'ca_id': ca.id, 'cn': csr_cn, 'cert_type': cert_type,
+            'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': csr_cn, 'cert_type': cert_type,
             'validity_days': validity_days, 'extra_ekus': extra_ekus,
             'template_id': data.get('template_id'),
             # Names added to the request's own (#389), signed as approved

@@ -18,6 +18,7 @@ import services.acme.acme_proxy_service as proxy_mod
 from models import AcmeClientOrder, db
 from services.acme.acme_proxy_service import AcmeProxyService
 from tests.test_acme_proxy_resolution import _Resp, _Upstream, _b64, _order
+from utils.datetime_utils import to_naive_utc
 
 _PG_URL = os.environ.get('UCM_TEST_PG_URL')
 UPSTREAM = 'https://ca-c1.example'
@@ -213,7 +214,9 @@ def _stuck_scenario(app, monkeypatch, now):
         assert [(args[1], args[4]) for args in started] == [(CHALL['a'], stale)]
         state = db.session.get(AcmeClientOrder, stale).challenges_dict[CHALL['a']]
         assert state['status'] == 'initiated'
-        assert abs(datetime.fromisoformat(state['started_at']) - now) < timedelta(minutes=1)
+        # Stored in UTC with its Z
+        assert state['started_at'].endswith('Z')
+        assert abs(to_naive_utc(datetime.fromisoformat(state['started_at'])) - now) < timedelta(minutes=1)
         db.session.remove()
 
 

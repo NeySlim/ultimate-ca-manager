@@ -10,6 +10,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ## [Unreleased]
 
 ### Added
+### Security
+
+- SQLite: a CA or template created after the last one was deleted took its id, so a pending approval request naming the deleted CA was issued by the new one; CA and template ids are no longer handed out again, on new and upgraded databases. Deleting a CA now closes the approval requests waiting on it, and an approved request is issued only by the CA it names (see UPGRADE.md).
+
+### Changed
 
 - Overview: a Revocations per day card charts the certificates revoked per UTC day over 7, 30 or 90 days, with the period's total and a link to the revoked certificates; it comes last on an existing layout.
 - Overview: under the four figures, a line counts the pending signing requests, the revoked certificates and the SSH certificates again, each opening its list for an account that may read it.
@@ -38,12 +43,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificate Signing Requests: the panel listed only the DNS names of a request; it now lists every alternative name (IP, email, URI, UPN), as its detached window does.
 - Certificate Tools: the SSL Checker and the certificate and CSR decoders showed the alternative names as Python objects (`<DNSName(value='www.example.com')>`); they now show the names, a DNS name bare and another type before its value.
 - Certificates and Certificate Signing Requests: a post-quantum key was named without its NIST level and without the post-quantum chip; the panel and its detached window now show "ML-DSA-65 (level 3)" and the chip, as an authority's do.
-- SSH CAs > Edit: the key algorithm read Ed25519 whatever the CA's key, and after saving the panel's key type showed Ed25519 until the CA was opened again; the form now shows the CA's own key type and the panel what the server saved.
+- SSH CAs > Edit: the key algorithm read Ed25519 whatever the CA's key, and after saving the panel's key type showed Ed25519 until the CA was opened again; the form now shows the CA's own key type, with the size of an RSA key read from it (an HSM or imported key may have fewer than 4096 bits), and the panel what the server saved.
 - SSH Certificates: the panel's CA section never showed the fingerprint of the issuing CA; the certificate API (`GET /api/v2/ssh/certificates` and `/<id>`) now sends it as `ca_fingerprint`.
-- HSM: the Config tab of a provider opened from the list showed empty fields, slot "Auto" and mount path "transit" whatever its configuration, until a connection test; the panel now reads the provider's own configuration when it opens.
+- HSM: the Config tab of a provider opened from the list showed empty fields, slot "Auto" and mount path "transit" whatever its configuration, until a connection test; the panel now reads the provider's own configuration when it opens and after its configuration is saved.
 - Key recovery: the times a request was made, decided and recovered were shown shifted by the browser's offset from UTC (an hour early in Paris, a request just made "1 h ago"); the API now sends them in UTC with their "Z".
 - Approvals > Log: the time of each vote was shifted the same way, and a vote cast within that offset of the request was listed before it; votes are now sent in UTC with their "Z", the ones stored before included.
-- API: a few dates and times were still sent without their zone, which a browser reads as local time: Windows enrollment profiles, ACME client accounts, audit retention and cleanup, TSA signer candidates and the configured signer, Microsoft CA health, the rolling update campaign, a certificate issued on approval, and the overview's recent activity on SQLite. They now end in "Z" (see UPGRADE.md).
+- API: a few dates and times were still sent without their zone, which a browser reads as local time: Windows enrollment profiles, ACME client accounts, audit retention and cleanup, TSA signer candidates and the configured signer, Microsoft CA health, the rolling update campaign, a certificate issued on approval, the overview's recent activity on SQLite, and the challenge states of an ACME proxy order, three of which were in the server's local time. They now end in "Z" (see UPGRADE.md).
 - Smart Import: the analysis never said which key went with which certificate, nor where each certificate stood in its chain, so the "Has matching key", "Root" and "Intermediate" marks never showed; `POST /api/v2/import/analyze` now fills `matched_key_index`, `matched_cert_index` and `chain_position` of its objects.
 
 ## [3.3] - 2026-11-30
