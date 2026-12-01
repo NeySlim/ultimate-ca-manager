@@ -185,7 +185,7 @@ export default function HSMPage() {
     Promise.resolve().then(() => hsmService.getProvider(openId))
       .then((res) => { if (live && res?.data) setDetail(res.data) }, () => { /* the listed fields stay */ })
     return () => { live = false }
-  }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openId])
 
   const openProvider = (p) => {
     if (p.id !== openId) setDetail(null)
