@@ -53,6 +53,37 @@ function hsmSshKeyType(algorithm) {
   return null
 }
 
+// The size of an OpenSSH RSA public key ("ssh-rsa", e, n: RFC 4253 §6.6), or null
+function sshRsaBits(publicKey) {
+  try {
+    const bytes = Uint8Array.from(atob((publicKey || '').trim().split(/\s+/)[1] || ''), (c) => c.charCodeAt(0))
+    const view = new DataView(bytes.buffer)
+    let at = 0
+    const field = () => {
+      const size = view.getUint32(at)
+      if (at + 4 + size > bytes.length) throw new RangeError('truncated key')
+      const out = bytes.subarray(at + 4, at + 4 + size)
+      at += 4 + size
+      return out
+    }
+    if (new TextDecoder().decode(field()) !== 'ssh-rsa') return null
+    field()
+    const modulus = field()
+    let first = 0
+    while (first < modulus.length && modulus[first] === 0) first += 1
+    if (first === modulus.length) return null
+    return (modulus.length - first - 1) * 8 + (32 - Math.clz32(modulus[first]))
+  } catch {
+    return null
+  }
+}
+
+// An existing CA's own key: an RSA key, HSM or imported, may be other than the 4096 bits a new one gets
+function editKeyOptions(ca) {
+  const bits = ca?.key_type === 'rsa' ? sshRsaBits(ca.public_key) : null
+  return KEY_ALGORITHM_OPTIONS.map((o) => (o.value === 'rsa' ? { ...o, label: bits ? `RSA ${bits}` : 'RSA' } : o))
+}
+
 function principalList(ca) {
   const listed = ca?.allowed_principals
   if (Array.isArray(listed)) return listed
@@ -525,7 +556,7 @@ function SSHCAModal({ ca, onSave, onClose }) {
           placeholder={hsmProvidersLoading ? t('common.loading') : undefined} disabled={hsmProvidersLoading} />
       ) : (
         <Select label={t('sshCas.keyAlgorithm')} value={formData.key_algorithm} onChange={(value) => handleChange('key_algorithm', value)}
-          options={ca ? KEY_ALGORITHM_OPTIONS : sshKeyOptions(KEY_ALGORITHM_OPTIONS, fips, fipsKeys)} disabled={!!ca} />
+          options={ca ? editKeyOptions(ca) : sshKeyOptions(KEY_ALGORITHM_OPTIONS, fips, fipsKeys)} disabled={!!ca} />
       )}
 
       {/* An HSM-backed CA names the key it signs with; nothing here generates one */}
