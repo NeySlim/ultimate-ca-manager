@@ -18,6 +18,7 @@ export default {
           { label: 'Emisiones por origen', text: 'Los certificados emitidos y renovados por día UTC durante 7, 30 o 90 días, apilados por origen (ACME, SCEP, EST, WSTEP, importación, manual), con el total, su diferencia con el período anterior y la parte automatizada; un día abre la página Certificados sobre los certificados creados ese día' },
           { label: 'Autoridades y HSM', text: 'Seis mosaicos como máximo, primero las autoridades en alerta, después las más activas y por último los módulos HSM: una autoridad con su estado, su algoritmo, la custodia de su clave, la validez consumida, su CRL, su OCSP y sus emisiones en 7 días, un módulo con su estado, sus claves, las autoridades que atiende y su última prueba, que Probar vuelve a ejecutar' },
           { label: 'Cobertura de revocación', text: 'La proporción de autoridades activas cuya CRL está al día, el conjunto repartido entre al día, por publicar y sin punto de distribución, y después las autoridades por publicar primero, cada una con Publicar cuando puede firmar una CRL' },
+          { label: 'Revocaciones por día', text: 'Los certificados revocados por día UTC durante 7, 30 o 90 días, una columna por día con el más cargado indicado, y su total en el periodo; al apuntar un día, o situar el foco en el gráfico y usar las flechas, se muestra su número; Certificados revocados abre la lista de certificados filtrada por Revocados' },
         ]
       },
     ],
@@ -70,8 +71,11 @@ Seis mosaicos como máximo: primero las autoridades en alerta (revocada, caducad
 ### Cobertura de revocación
 La proporción de autoridades activas cuya CRL está al día y, después, el conjunto como una barra de tres partes: CRL al día, CRL por publicar (vencida o ausente) y sin punto de distribución, cada una contada en la leyenda. Debajo, las autoridades por publicar primero, cinco como máximo: cada una abre su página CRL, y **Publicar**, con el derecho de escribir CRL, publica una CRL para una autoridad que puede firmarla; una autoridad sin conexión se indica como tal en su lugar.
 
+### Revocaciones por día
+Los certificados revocados por día UTC durante 7, 30 o 90 días: una columna por día, el más cargado indicado, y el total del periodo encima. Al apuntar un día, o situar el foco en el gráfico y usar las flechas (Inicio y Fin para los extremos), se muestra el número de ese día. **Certificados revocados** abre la lista de certificados filtrada por Revocados. Un periodo sin revocaciones lo indica en una línea.
+
 ## Gráficos y sus tablas
-El menú de una tarjeta con gráfico (Estado de la automatización, Horizonte de expiración, Emisiones por origen, Cumplimiento, Cobertura de revocación) ofrece **Vista de tabla**: la tarjeta muestra sus cifras en tablas, para un lector de pantalla o para copiarlas, y **Descargar como CSV** las guarda; **Vista de gráfico** devuelve el gráfico. Todos los gráficos se leen igual: al apuntar una marca o situar el foco en ella se muestra una única información emergente, con el valor primero, y Esc la cierra. Cuando el sistema pide reducir el movimiento, los gráficos se muestran sin animación.
+El menú de una tarjeta con gráfico (Estado de la automatización, Horizonte de expiración, Emisiones por origen, Cumplimiento, Cobertura de revocación, Revocaciones por día) ofrece **Vista de tabla**: la tarjeta muestra sus cifras en tablas, para un lector de pantalla o para copiarlas, y **Descargar como CSV** las guarda; **Vista de gráfico** devuelve el gráfico. Todos los gráficos se leen igual: al apuntar una marca o situar el foco en ella se muestra una única información emergente, con el valor primero, y Esc la cierra. Cuando el sistema pide reducir el movimiento, los gráficos se muestran sin animación.
 
 ## Abrir una lista filtrada
 Cada cifra que tiene una lista abre la página Certificados filtrada exactamente sobre los certificados que cuenta. El filtro aparece como una etiqueta sobre la tabla; quítelo con su cruz. Un intervalo elegido en el horizonte de expiración o en las emisiones (un día, una semana) se lee como una sola etiqueta que da sus fechas, y su cruz quita los dos límites.

@@ -13,7 +13,7 @@ import { listHref } from '../../lib/overviewFilters'
 import { FLOW_SERIES, axisTop, flowColumns, nextDay } from '../../lib/overviewHorizon'
 import { ISSUANCE_DAYS } from '../../lib/overviewViz'
 import { NB, OverviewCard, OverviewContext, SEP, useCardData, useLang } from './shared'
-import { SeriesFrame } from './viz'
+import { SeriesFrame, useWidth } from './viz'
 
 const PERIODS = [7, 30, 90]
 const H = 230
@@ -22,21 +22,6 @@ const domId = (raw) => `f${String(raw).replace(/[^a-zA-Z0-9_-]/g, '')}`
 
 function dayLabel(date, lang) {
   try { return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)) } catch { return date }
-}
-
-// A callback ref: the frame appears only once the card has loaded, after the first render
-function useWidth(initial) {
-  const [el, setEl] = useState(null)
-  const [width, setWidth] = useState(initial)
-  useEffect(() => {
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const measure = () => { if (el.clientWidth > 0) setWidth(Math.round(el.clientWidth)) }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [el])
-  return [setEl, width]
 }
 
 // Room a dated tick leaves to the right-aligned « today » label, so the two never overlap on a narrow card

@@ -36,6 +36,7 @@ export const helpContent = {
           { label: 'Issuances by source', text: 'The certificates issued and renewed per UTC day over 7, 30 or 90 days, stacked by source (ACME, SCEP, EST, WSTEP, import, manual), with the total, its gap with the period before and the automated share; a day opens the Certificates page on the certificates created that day' },
           { label: 'Authorities and HSM', text: 'Six tiles at most, the authorities in alert first, then the most active, then the HSM modules: an authority with its state, algorithm, key guard, validity spent, CRL, OCSP and issuances over 7 days, a module with its state, keys, authorities served and last test, which Test runs again' },
           { label: 'Revocation coverage', text: 'The share of active authorities whose CRL is current, the whole split into current, to publish and without distribution point, then the authorities to publish first, each with Publish where it can sign a CRL' },
+          { label: 'Revocations per day', text: 'The certificates revoked per UTC day over 7, 30 or 90 days, one column per day with the busiest one labelled, and their total over the period; pointing at a day, or focusing the chart and pressing the arrow keys, shows its count; Revoked certificates opens the certificate list filtered on Revoked' },
         ]
       },
     ],

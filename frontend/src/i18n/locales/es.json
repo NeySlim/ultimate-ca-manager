@@ -8399,7 +8399,8 @@
       "activity": "Últimas operaciones",
       "issuance": "Emisiones por origen",
       "authorities": "Autoridades y HSM",
-      "revocation": "Cobertura de revocación"
+      "revocation": "Cobertura de revocación",
+      "revocations": "Revocaciones por día"
     },
     "state": {
       "loading": "Cargando...",
@@ -8931,6 +8932,20 @@
       "tableCaption_other": "Cobertura de revocación, {{count}} autoridades activas",
       "nextIn": "Próxima CRL {{when}}",
       "publish": "Publicar"
+    },
+    "revocations": {
+      "openList": "Certificados revocados",
+      "revoked": "Revocados",
+      "sub_one": "Certificados revocados por día UTC en el último día ({{count}}).",
+      "sub_other": "Certificados revocados por día UTC en los últimos {{count}} días.",
+      "quiet_one": "Ninguna revocación en el último día ({{count}}).",
+      "quiet_other": "Ninguna revocación en los últimos {{count}} días.",
+      "word_one": "revocación",
+      "word_other": "revocaciones",
+      "alt_one": "Revocaciones por día en {{count}} día, máximo {{max}} el {{date}}",
+      "alt_other": "Revocaciones por día en {{count}} días, máximo {{max}} el {{date}}",
+      "tableCaption_one": "Revocaciones por día, {{count}} día",
+      "tableCaption_other": "Revocaciones por día, {{count}} días"
     }
   },
   "sectioned": {

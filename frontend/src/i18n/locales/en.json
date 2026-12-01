@@ -8399,7 +8399,8 @@
       "activity": "Latest operations",
       "issuance": "Issuances by source",
       "authorities": "Authorities and HSM",
-      "revocation": "Revocation coverage"
+      "revocation": "Revocation coverage",
+      "revocations": "Revocations per day"
     },
     "state": {
       "loading": "Loading...",
@@ -8931,6 +8932,20 @@
       "tableCaption_other": "Revocation coverage, {{count}} active authorities",
       "nextIn": "Next CRL {{when}}",
       "publish": "Publish"
+    },
+    "revocations": {
+      "openList": "Revoked certificates",
+      "revoked": "Revoked",
+      "sub_one": "Certificates revoked per UTC day over the last day ({{count}}).",
+      "sub_other": "Certificates revoked per UTC day over the last {{count}} days.",
+      "quiet_one": "No revocation over the last day ({{count}}).",
+      "quiet_other": "No revocation over the last {{count}} days.",
+      "word_one": "revocation",
+      "word_other": "revocations",
+      "alt_one": "Revocations per day over {{count}} day, peak {{max}} on {{date}}",
+      "alt_other": "Revocations per day over {{count}} days, peak {{max}} on {{date}}",
+      "tableCaption_one": "Revocations per day, {{count}} day",
+      "tableCaption_other": "Revocations per day, {{count}} days"
     }
   },
   "sectioned": {

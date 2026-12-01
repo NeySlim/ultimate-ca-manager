@@ -8791,7 +8791,8 @@
       "activity": "Последние операции",
       "issuance": "Выпуски по источникам",
       "authorities": "Центры сертификации и HSM",
-      "revocation": "Охват отзыва"
+      "revocation": "Охват отзыва",
+      "revocations": "Отзывы по дням"
     },
     "state": {
       "loading": "Загрузка...",
@@ -9471,6 +9472,30 @@
       "tableCaption_other": "Охват отзыва, {{count}} активных ЦС",
       "nextIn": "Следующий CRL {{when}}",
       "publish": "Опубликовать"
+    },
+    "revocations": {
+      "openList": "Отозванные сертификаты",
+      "revoked": "Отозвано",
+      "sub_one": "Отозванные сертификаты по суткам UTC за последний {{count}} день.",
+      "sub_other": "Отозванные сертификаты по суткам UTC за последние {{count}} дня.",
+      "sub_few": "Отозванные сертификаты по суткам UTC за последние {{count}} дня.",
+      "sub_many": "Отозванные сертификаты по суткам UTC за последние {{count}} дней.",
+      "quiet_one": "Нет отзывов за последний {{count}} день.",
+      "quiet_other": "Нет отзывов за последние {{count}} дня.",
+      "quiet_few": "Нет отзывов за последние {{count}} дня.",
+      "quiet_many": "Нет отзывов за последние {{count}} дней.",
+      "word_one": "отзыв",
+      "word_other": "отзыва",
+      "word_few": "отзыва",
+      "word_many": "отзывов",
+      "alt_one": "Отзывы по дням за {{count}} день, максимум {{max}} {{date}}",
+      "alt_other": "Отзывы по дням за {{count}} дня, максимум {{max}} {{date}}",
+      "alt_few": "Отзывы по дням за {{count}} дня, максимум {{max}} {{date}}",
+      "alt_many": "Отзывы по дням за {{count}} дней, максимум {{max}} {{date}}",
+      "tableCaption_one": "Отзывы по дням, {{count}} день",
+      "tableCaption_other": "Отзывы по дням, {{count}} дня",
+      "tableCaption_few": "Отзывы по дням, {{count}} дня",
+      "tableCaption_many": "Отзывы по дням, {{count}} дней"
     }
   },
   "sectioned": {

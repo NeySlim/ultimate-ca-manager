@@ -39,6 +39,10 @@ export const dashboardService = {
     return apiClient.get(`/dashboard/certificate-trend${buildQueryString({ days })}`)
   },
 
+  peekCertificateTrend(days = 7) {
+    return peekRead(`/dashboard/certificate-trend${buildQueryString({ days })}`)
+  },
+
   /** Work queue: `kinds` restricts the items (repeated `kind`), `counts` keeps the full totals. */
   async getQueue(kinds = []) {
     return apiClient.get(`/dashboard/queue${buildQueryString({ kind: kinds })}`)

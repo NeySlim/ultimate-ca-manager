@@ -8399,7 +8399,8 @@
       "activity": "最新操作",
       "issuance": "按来源统计的签发",
       "authorities": "CA 与 HSM",
-      "revocation": "吊销覆盖率"
+      "revocation": "吊销覆盖率",
+      "revocations": "每日吊销"
     },
     "state": {
       "loading": "加载中…",
@@ -8931,6 +8932,20 @@
       "tableCaption_other": "吊销覆盖率，{{count}} 个有效证书颁发机构",
       "nextIn": "下次 CRL {{when}}",
       "publish": "发布"
+    },
+    "revocations": {
+      "openList": "已吊销证书",
+      "revoked": "已吊销",
+      "sub_one": "最近 {{count}} 天每个 UTC 日吊销的证书。",
+      "sub_other": "最近 {{count}} 天每个 UTC 日吊销的证书。",
+      "quiet_one": "最近 {{count}} 天没有吊销。",
+      "quiet_other": "最近 {{count}} 天没有吊销。",
+      "word_one": "次吊销",
+      "word_other": "次吊销",
+      "alt_one": "{{count}} 天内每日吊销，峰值 {{max}}（{{date}}）",
+      "alt_other": "{{count}} 天内每日吊销，峰值 {{max}}（{{date}}）",
+      "tableCaption_one": "每日吊销，{{count}} 天",
+      "tableCaption_other": "每日吊销，{{count}} 天"
     }
   },
   "sectioned": {

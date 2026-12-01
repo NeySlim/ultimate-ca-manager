@@ -50,8 +50,11 @@ Six tiles at most: the authorities in alert first (revoked, expired, CRL overdue
 ### Revocation coverage
 The share of active authorities whose CRL is current, then the whole as a bar of three parts: current CRL, CRL to publish (overdue or missing) and no distribution point, each counted in the legend. Under it, the authorities to publish first, five at most: each opens its CRL page, and **Publish**, with the right to write CRLs, publishes a CRL for an authority that can sign one; an offline authority is said so instead.
 
+### Revocations per day
+The certificates revoked per UTC day over 7, 30 or 90 days: one column per day, the busiest one labelled, and the total of the period above them. Pointing at a day, or focusing the chart and pressing the arrow keys (Home and End for the ends), shows the count of that day. **Revoked certificates** opens the certificate list filtered on Revoked. A period without revocation says so in one line.
+
 ## Charts and their tables
-The menu of a card with a chart (Automation health, Expiry horizon, Issuances by source, Compliance, Revocation coverage) has **Table view**: the card shows its figures as tables, for a screen reader or to copy them, and **Download as CSV** saves them; **Chart view** brings the chart back. Every chart reads the same way: pointing at a mark or focusing it shows one tooltip, the value first, and Escape closes it. When the system asks for reduced motion, the charts appear without animation.
+The menu of a card with a chart (Automation health, Expiry horizon, Issuances by source, Compliance, Revocation coverage, Revocations per day) has **Table view**: the card shows its figures as tables, for a screen reader or to copy them, and **Download as CSV** saves them; **Chart view** brings the chart back. Every chart reads the same way: pointing at a mark or focusing it shows one tooltip, the value first, and Escape closes it. When the system asks for reduced motion, the charts appear without animation.
 
 ## Opening a filtered list
 Every figure that has a list opens the Certificates page filtered to exactly the certificates it counts. The filter appears as a chip above the table; remove it with its x. An interval picked on the expiry horizon or on the issuances (a day, a week) reads as one chip giving its dates, whose x removes both bounds.

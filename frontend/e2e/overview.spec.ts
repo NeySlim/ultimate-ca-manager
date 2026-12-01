@@ -5,7 +5,7 @@ import { freezeApi, type Frozen } from './support/frozen'
 
 const CARDS = [
   'To handle', 'Automation health', 'Issuances by source', 'Expiry horizon', 'Compliance', 'Revocation coverage',
-  'Hierarchy', 'Latest operations', 'Authorities and HSM',
+  'Hierarchy', 'Latest operations', 'Authorities and HSM', 'Revocations per day',
 ]
 
 test('the overview cards load their data', async ({ page, api }) => {
@@ -40,7 +40,7 @@ test('a queue entry opens the object it names', async ({ page, api }) => {
   await expect(page.getByRole('complementary', { name: ca.common_name })).toBeVisible()
 })
 
-const DEFAULT_ORDER = ['queue', 'health', 'issuance', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities']
+const DEFAULT_ORDER = ['queue', 'health', 'issuance', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities', 'revocations']
 const shownOrder = (page: Page) => page.locator('.dash-cards > .dash-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-card')))
 
 /** Runs `body` on the cards in `order`, then puts the administrator's own preference back. */
@@ -91,7 +91,7 @@ test('the cards follow the mockup widths: the queue on its own line, then pairs 
 
 test('the authorities first, then compliance before another card than revocation, share a line at 62 and 38 %', async ({ page, api }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  const order = ['authorities', 'compliance', 'health', 'issuance', 'horizon', 'revocation', 'hierarchy', 'activity', 'queue']
+  const order = ['authorities', 'compliance', 'health', 'issuance', 'horizon', 'revocation', 'hierarchy', 'activity', 'queue', 'revocations']
   await withLayout(api, order, async () => {
     await page.goto('/')
     await expect(page.locator('.dash-cards > .dash-card')).toHaveCount(order.length)
@@ -132,7 +132,7 @@ test('a card moves in the Cards dialog, keeps the focus, and the order survives 
     await expect(dialog).toBeVisible()
     const put = saved()
     await dialog.getByRole('button', { name: 'Move Automation health down' }).click()
-    const after = ['queue', 'issuance', 'health', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities']
+    const after = ['queue', 'issuance', 'health', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities', 'revocations']
     await expect.poll(() => shownOrder(page)).toEqual(after)
     await expect(dialog.getByRole('button', { name: 'Move Automation health down' })).toBeFocused()
     await put

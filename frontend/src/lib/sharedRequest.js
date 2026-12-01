@@ -54,6 +54,7 @@ const READ_ROUTES = {
   '/dashboard/issuance': [ANY],
   '/dashboard/expirations': [ANY],
   '/dashboard/revocation': [ANY],
+  '/dashboard/certificate-trend': [ANY],
   '/dashboard/activity': [ANY],
   '/cas': ['ca', 'certificate', 'crl'],
   '/crl': ['ca', 'crl'],

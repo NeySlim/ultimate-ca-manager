@@ -276,6 +276,21 @@ export function ChartTable({ tables, filename }) {
   )
 }
 
+/** A frame's width, followed as it changes; a callback ref, the frame appearing only once the card has loaded. */
+export function useWidth(initial) {
+  const [el, setEl] = useState(null)
+  const [width, setWidth] = useState(initial)
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const measure = () => { if (el.clientWidth > 0) setWidth(Math.round(el.clientWidth)) }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [el])
+  return [setEl, width]
+}
+
 /** The one-line empty state: an icon, a sentence, the useful action after it. */
 export function EmptyLine({ icon = 'check', text, children }) {
   return (

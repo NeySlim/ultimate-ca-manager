@@ -8399,7 +8399,8 @@
       "activity": "最新の操作",
       "issuance": "発行元別の発行",
       "authorities": "認証局と HSM",
-      "revocation": "失効のカバレッジ"
+      "revocation": "失効のカバレッジ",
+      "revocations": "日別の失効"
     },
     "state": {
       "loading": "読み込み中...",
@@ -8931,6 +8932,20 @@
       "tableCaption_other": "失効のカバレッジ、有効な認証局 {{count}} 件",
       "nextIn": "次の CRL {{when}}",
       "publish": "公開"
+    },
+    "revocations": {
+      "openList": "失効済み証明書",
+      "revoked": "失効",
+      "sub_one": "過去 {{count}} 日間の UTC 日ごとの失効証明書。",
+      "sub_other": "過去 {{count}} 日間の UTC 日ごとの失効証明書。",
+      "quiet_one": "過去 {{count}} 日間に失効はありません。",
+      "quiet_other": "過去 {{count}} 日間に失効はありません。",
+      "word_one": "件の失効",
+      "word_other": "件の失効",
+      "alt_one": "{{count}} 日間の日別失効、最大 {{max}}（{{date}}）",
+      "alt_other": "{{count}} 日間の日別失効、最大 {{max}}（{{date}}）",
+      "tableCaption_one": "日別の失効、{{count}} 日",
+      "tableCaption_other": "日別の失効、{{count}} 日"
     }
   },
   "sectioned": {

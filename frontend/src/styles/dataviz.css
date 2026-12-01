@@ -267,6 +267,9 @@
 .atl .flow .lab{fill:var(--text);font-weight:600}
 .atl .flow .hit{fill:transparent}
 .atl .flow .col{cursor:pointer}
+/* A column that opens nothing (revocations per day); the head's link opens the list */
+.atl .flow .col.static{cursor:default}
+.atl .flow-head .flow-link{margin-left:auto}
 .atl .flow .col.on .hit{fill:color-mix(in srgb,var(--text) 6%,transparent)}
 .atl .flow .hatch-line{stroke:var(--panel);stroke-width:2}
 :root[data-theme|=aurore] .atl .flow .col1{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--s1) 45%,transparent))}

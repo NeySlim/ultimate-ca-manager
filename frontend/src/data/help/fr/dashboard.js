@@ -18,6 +18,7 @@ export default {
           { label: 'Émissions par source', text: 'Les certificats émis et renouvelés par jour UTC sur 7, 30 ou 90 jours, empilés par source (ACME, SCEP, EST, WSTEP, import, manuel), avec le total, son écart avec la période précédente et la part automatisée ; un jour ouvre la page Certificats sur les certificats créés ce jour-là' },
           { label: 'Autorités et HSM', text: 'Six tuiles au plus, les autorités en alerte d’abord, puis les plus actives, puis les modules HSM : une autorité avec son état, son algorithme, la garde de sa clé, la validité écoulée, sa CRL, son OCSP et ses émissions sur 7 jours, un module avec son état, ses clés, les autorités qu’il sert et son dernier test, que Tester relance' },
           { label: 'Couverture de la révocation', text: 'La part des autorités actives dont la CRL est à jour, l’ensemble réparti entre à jour, à publier et sans point de distribution, puis les autorités à publier d’abord, chacune avec Publier quand elle peut signer une CRL' },
+          { label: 'Révocations par jour', text: 'Les certificats révoqués par jour UTC sur 7, 30 ou 90 jours, une colonne par jour avec le plus chargé indiqué, et leur total sur la période ; pointer un jour, ou placer le focus sur le graphique et utiliser les flèches, en donne le nombre ; Certificats révoqués ouvre la liste des certificats filtrée sur Révoqués' },
         ]
       },
     ],
@@ -70,8 +71,11 @@ Six tuiles au plus : les autorités en alerte d’abord (révoquée, expirée, C
 ### Couverture de la révocation
 La part des autorités actives dont la CRL est à jour, puis l’ensemble en une barre de trois parts : CRL à jour, CRL à publier (échue ou manquante) et sans point de distribution, chacune comptée dans la légende. Dessous, les autorités à publier d’abord, cinq au plus : chacune ouvre sa page CRL, et **Publier**, avec le droit d’écrire les CRL, publie une CRL pour une autorité qui peut en signer une ; une autorité hors ligne est dite telle à la place.
 
+### Révocations par jour
+Les certificats révoqués par jour UTC sur 7, 30 ou 90 jours : une colonne par jour, le plus chargé indiqué, et le total de la période au-dessus. Pointer un jour, ou placer le focus sur le graphique et utiliser les flèches (Début et Fin pour les extrémités), donne le nombre de ce jour. **Certificats révoqués** ouvre la liste des certificats filtrée sur Révoqués. Une période sans révocation le dit en une ligne.
+
 ## Graphiques et tableaux
-Le menu d’une carte qui a un graphique (Santé de l’automatisation, Horizon des expirations, Émissions par source, Conformité, Couverture de la révocation) propose **Vue en tableau** : la carte affiche ses chiffres en tableaux, pour un lecteur d’écran ou pour les copier, et **Télécharger en CSV** les enregistre ; **Vue graphique** ramène le graphique. Tous les graphiques se lisent de la même façon : pointer une marque ou y placer le focus affiche une infobulle, la valeur d’abord, et Échap la ferme. Quand le système demande de réduire les animations, les graphiques s’affichent sans mouvement.
+Le menu d’une carte qui a un graphique (Santé de l’automatisation, Horizon des expirations, Émissions par source, Conformité, Couverture de la révocation, Révocations par jour) propose **Vue en tableau** : la carte affiche ses chiffres en tableaux, pour un lecteur d’écran ou pour les copier, et **Télécharger en CSV** les enregistre ; **Vue graphique** ramène le graphique. Tous les graphiques se lisent de la même façon : pointer une marque ou y placer le focus affiche une infobulle, la valeur d’abord, et Échap la ferme. Quand le système demande de réduire les animations, les graphiques s’affichent sans mouvement.
 
 ## Ouvrir une liste filtrée
 Chaque chiffre qui a une liste ouvre la page Certificats filtrée sur exactement les certificats qu’il compte. Le filtre apparaît sous forme de puce au-dessus du tableau ; retirez-le avec sa croix. Un intervalle choisi sur l’horizon des expirations ou sur les émissions (un jour, une semaine) se lit comme une seule puce qui donne ses dates, et sa croix retire les deux bornes.

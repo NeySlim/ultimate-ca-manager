@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router'
 import { Btn, Icon, IconBtn, PageHead, Zone } from '../components/atelier'
 import {
   ActivityCard, AuthoritiesCard, CardsDialog, ComplianceCard, HealthCard, HierarchyCard, HorizonCard, IssuanceCard, MetricStrip,
-  QueueCard, RevocationCard,
+  QueueCard, RevocationCard, RevocationsCard,
 } from '../components/overview'
 import { OverviewContext } from '../components/overview/shared'
 import { KeyEncryptionBanner } from '../components/overview/KeyEncryptionBanner'
@@ -24,7 +24,7 @@ import { normalizeLayout, presetActive, presetLayout, setCardHidden, visibleCard
 const CARDS = {
   queue: QueueCard, health: HealthCard, hierarchy: HierarchyCard, horizon: HorizonCard,
   compliance: ComplianceCard, activity: ActivityCard, issuance: IssuanceCard, authorities: AuthoritiesCard,
-  revocation: RevocationCard,
+  revocation: RevocationCard, revocations: RevocationsCard,
 }
 const HEAD_PRESETS = ['operator', 'manager']
 
