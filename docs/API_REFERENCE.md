@@ -2938,6 +2938,9 @@ GET /api/v2/dashboard/certificate-trend?days=30
 }
 ```
 
+`days` is kept between 1 and 90; each entry is a UTC day, the oldest first. A failure to read the
+counts answers `500`, never an empty `trend`.
+
 ### Overview Aggregates
 ```http
 GET /api/v2/dashboard/queue?limit=100
@@ -4437,6 +4440,9 @@ Certificates match on their subject, issuer, display name, serial number and com
   }
 }
 ```
+
+Each entry of `certificates` carries its `status`: `revoked`, else `expired` once its notAfter has
+passed, else `valid` (the state of the certificate list, a revoked certificate never `expired`).
 
 `certificates` needs `read:certificates`, `cas` needs `read:cas`, `templates` needs `read:templates`, `users` needs `read:users`, `acme_accounts` (matched on contact and account ID, named by the first contact) needs `read:acme`, and `scep_profiles` (matched on name, URL path and description) needs `read:scep`; without the permission the group is empty.
 
