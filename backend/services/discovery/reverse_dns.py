@@ -6,6 +6,8 @@ waits at most its deadline. A slot is held until the lookup really returns, so l
 on still count against the bound. A "no name" of the system resolver is only believed once a
 direct PTR query confirms it: behind another NSS module, a DNS time-out also says "no host".
 """
+import ipaddress
+import re
 import socket
 import threading
 import time
@@ -23,8 +25,23 @@ MIN_TIMEOUT, MAX_TIMEOUT = 0.5, 10.0
 # TRY_AGAIN and NO_RECOVERY (time-out, server failure) say nothing about the name.
 _NO_NAME = (1, 4)
 
+# What the system resolver would accept as a host name (glibc refuses other PTR targets)
+_HOST_LABEL = re.compile(r'(?!-)[A-Za-z0-9_-]{1,63}(?<!-)')
+
 # The lookups of every scan of this process share one bound
 SCAN_SLOTS = threading.BoundedSemaphore(DEFAULT_CONCURRENCY)
+
+
+def _host_name(name):
+    return 0 < len(name) <= 253 and all(_HOST_LABEL.fullmatch(label) for label in name.split('.'))
+
+
+def _address_of(target):
+    """The address a PTR query is about: the target itself, or a host name's first address."""
+    try:
+        return str(ipaddress.ip_address(target))
+    except ValueError:
+        return socket.getaddrinfo(target, None)[0][4][0]
 
 
 def _confirmed_absent(address, deadline):
@@ -40,7 +57,8 @@ def _confirmed_absent(address, deadline):
     except Exception:  # noqa: BLE001 - time-out, no server answering, no resolv.conf: no answer
         return UNKNOWN, None
     names = [str(rr).rstrip('.') for rr in answer]
-    return (FOUND, names[0]) if names and names[0] else (UNKNOWN, None)
+    # A target the system resolver would refuse is no name to store, nor proof there is none
+    return (FOUND, names[0]) if names and _host_name(names[0]) else (UNKNOWN, None)
 
 
 def reverse_lookup(address, timeout=None, slots=None):
@@ -66,7 +84,7 @@ def reverse_lookup(address, timeout=None, slots=None):
                 box['result'] = FOUND, name
             elif no_name:
                 # Under the same slot and deadline: no lookup in flight outside the bound
-                box['result'] = _confirmed_absent(address, deadline)
+                box['result'] = _confirmed_absent(_address_of(address), deadline)
         except Exception:  # noqa: BLE001 - gaierror, OSError, anything: no answer about the name
             pass
         finally:

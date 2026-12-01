@@ -473,3 +473,28 @@ def test_names_and_counters_show_while_the_job_runs(app, auth_client, found, res
     finally:
         r.release.set()
     assert runner.join_local(job_id, 30)
+
+
+@pytest.mark.parametrize('target, outcome', [
+    ('x_y.example.test', reverse_dns.FOUND), ('x_y.<b>.example', reverse_dns.UNKNOWN),
+    ('bad\\032name.example', reverse_dns.UNKNOWN), ('-lead.example.test', reverse_dns.UNKNOWN),
+    (('a' * 64) + '.example.test', reverse_dns.UNKNOWN),
+])
+def test_a_ptr_target_the_system_would_refuse_is_not_stored(monkeypatch, ptr, target, outcome):
+    def no_name(address):
+        raise socket.herror(1, 'Unknown host')
+    monkeypatch.setattr(socket, 'gethostbyaddr', no_name)
+    ptr.table['192.0.2.14'] = target
+    look = reverse_dns.reverse_lookup('192.0.2.14', timeout=1, slots=threading.BoundedSemaphore(1))
+    assert look == ((outcome, target) if outcome == reverse_dns.FOUND else (outcome, None))
+
+
+def test_a_host_name_target_is_confirmed_on_its_address(monkeypatch, ptr):
+    def no_name(address):
+        raise socket.herror(1, 'Unknown host')
+    monkeypatch.setattr(socket, 'gethostbyaddr', no_name)
+    monkeypatch.setattr(socket, 'getaddrinfo', lambda host, port, *a, **k: [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('192.0.2.20', 0))] if host == 'www.example.test' else [])
+    look = reverse_dns.reverse_lookup('www.example.test', timeout=1, slots=threading.BoundedSemaphore(1))
+    assert look == (reverse_dns.ABSENT, None)
+    assert [a for a, _ in ptr.asked] == ['192.0.2.20']
