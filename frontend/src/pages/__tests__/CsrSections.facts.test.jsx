@@ -12,6 +12,7 @@ vi.mock('react-i18next', async () => {
 vi.mock('../certificates/inspector/PemPanel', () => ({ PemPanel: () => <pre data-testid="pem" /> }))
 
 import en from '../../i18n/locales/en.json'
+import { apiContract } from '../../test/apiContract'
 import { CsrSections } from '../csrs/CsrSections'
 
 const SIGNED = {
@@ -60,5 +61,15 @@ describe('a request\'s details', () => {
     const value = rowOf(en.common.email).querySelector('dd.v')
     expect(value).toHaveTextContent('pki.operations@infrastructure.example.test')
     expect(value.querySelectorAll('wbr').length).toBeGreaterThan(0)
+  })
+})
+
+describe('a request\'s alternative names', () => {
+  it('lists every type the request asks for, not only the DNS names of the list\'s row', () => {
+    // A row of GET /csrs: `sans` holds its DNS names only, san_combined every one
+    const row = apiContract('csrs_list')
+    const { container } = render(<CsrSections csr={row} section="details" />)
+    expect([...container.querySelectorAll('.record-list li')].map((li) => li.textContent))
+      .toEqual(['DNS:pending.contract.example.test', 'IP:192.0.2.1', 'Email:ops@example.test'])
   })
 })

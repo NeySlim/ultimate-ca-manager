@@ -32,7 +32,8 @@ export function CsrSections({ csr, signed, section }) {
     : (csr.descr || t('csrs.module.pendingSummary'))
   // A value the request has, else the absence in grey
   const serial = serialHex(csr.serial_number)
-  const sans = csr.sans?.length ? csr.sans : (csr.san_combined ? csr.san_combined.split(',').map((s) => s.trim()).filter(Boolean) : [])
+  // Every type of name the request asks for: a list row's `sans` holds its DNS names only
+  const sans = csr.san_combined ? csr.san_combined.split(',').map((s) => s.trim()).filter(Boolean) : []
   return (
     <>
       {section === 'overview' && (
