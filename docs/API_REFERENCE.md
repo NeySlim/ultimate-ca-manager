@@ -114,7 +114,8 @@ Content-Type: application/json
       "id": 1,
       "username": "admin",
       "email": "admin@ucm.local",
-      "role": "admin"
+      "role": "admin",
+      "custom_role_name": null
     },
     "role": "admin",
     "permissions": ["*"],
@@ -228,7 +229,7 @@ Public: answers `{"authenticated": false}` without a valid session or key. Signe
 {
   "data": {
     "authenticated": true,
-    "user": { "id": 3, "username": "alice", "email": "alice@example.com", "full_name": "Alice Martin", "role": "operator" },
+    "user": { "id": 3, "username": "alice", "email": "alice@example.com", "full_name": "Alice Martin", "role": "operator", "custom_role_name": "PKI desk" },
     "auth_method": "sso",
     "auth_provider": "Company SSO",
     "mfa": { "enabled": true, "methods": ["totp", "webauthn"] },
@@ -237,7 +238,7 @@ Public: answers `{"authenticated": false}` without a valid session or key. Signe
   }
 }
 ```
-`auth_method` is how the session was opened, kept from its login: `password` (with or without a second factor), `mtls` (certificate login), `certificate` (certificate auto-login), `webauthn`, `sso` (OIDC or SAML) or `ldap`; a call with an API key says `api_key`. `auth_provider` is the display name of the SSO or LDAP provider, else `null`. `mfa.methods` lists the second factors a password sign-in asks for (`totp`, `webauthn`). `session.idle_timeout_s` is the inactivity timeout and `session.expires_at` the end of the session's maximum lifetime, both `null` for an API key.
+`user.custom_role_name` (also in the login answers) names the account's custom role, `null` without one; `role` stays its built-in role. `auth_method` is how the session was opened, kept from its login: `password` (with or without a second factor), `mtls` (certificate login), `certificate` (certificate auto-login), `webauthn`, `sso` (OIDC or SAML) or `ldap`; a call with an API key says `api_key`. `auth_provider` is the display name of the SSO or LDAP provider, else `null`. `mfa.methods` lists the second factors a password sign-in asks for (`totp`, `webauthn`). `session.idle_timeout_s` is the inactivity timeout and `session.expires_at` the end of the session's maximum lifetime, both `null` for an API key.
 
 Each answer carries a new `csrf_token` for the session. Every write of a session sends one in `X-CSRF-Token`; a token stays valid for 24 hours and only for the session it was issued to, also after a restart of the service. A missing, expired or foreign token is answered `403` with the problem type `urn:ucm:problem:csrf-invalid`: get a new one from this route and send the request again.
 
