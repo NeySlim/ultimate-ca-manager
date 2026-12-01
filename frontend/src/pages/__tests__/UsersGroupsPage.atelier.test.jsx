@@ -15,7 +15,7 @@ vi.mock('react-i18next', () => ({
 }))
 const m = vi.hoisted(() => ({
   update: vi.fn(), getAll: vi.fn(), getApiKeys: vi.fn(), effective: vi.fn(), catalog: vi.fn(), download: vi.fn(),
-  groupById: vi.fn(), create: vi.fn(), addMember: vi.fn(), removeMember: vi.fn(), write: true, del: true, granted: null,
+  groupById: vi.fn(), create: vi.fn(), rolesGetAll: vi.fn(), addMember: vi.fn(), removeMember: vi.fn(), write: true, del: true, granted: null,
 }))
 const stable = vi.hoisted(() => ({
   i18n: { t: (k, o) => (o ? `${k} ${JSON.stringify(o)}` : k), i18n: { language: 'fr', changeLanguage: () => {}, on: () => {}, off: () => {} } },
@@ -52,7 +52,7 @@ vi.mock('../../services', () => ({
     getAvailablePermissions: () => Promise.resolve({ data: ['read:cas', 'read:certificates', 'write:certificates'] }),
   },
   rolesService: {
-    getAll: () => Promise.resolve({ data: [] }), listRoles: () => Promise.resolve({ data: [] }),
+    getAll: (...a) => m.rolesGetAll(...a), listRoles: () => Promise.resolve({ data: [] }),
     getEffectivePermissions: (...a) => m.effective(...a), listPermissions: (...a) => m.catalog(...a),
   },
   casService: { getAll: () => Promise.resolve({ data: [] }) },
@@ -111,6 +111,12 @@ describe('the account list', () => {
     expect(screen.getByRole('button', { name: 'Chloé Durand' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Administrateur' })).toBeNull()
     expect(container.querySelector('footer.table-footer')).toHaveTextContent('users.range {"shown":1,"count":3}')
+  })
+
+  it('reads no list of roles it would not show', async () => {
+    page()
+    await screen.findByRole('button', { name: 'Chloé Durand' })
+    expect(m.rolesGetAll).not.toHaveBeenCalled()
   })
 
   it('says why an empty list is empty, in a sentence under its title, as the other empty blocks', async () => {

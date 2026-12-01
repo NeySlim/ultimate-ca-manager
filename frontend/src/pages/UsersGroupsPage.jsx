@@ -57,21 +57,18 @@ export default function UsersGroupsPage() {
   // Tab state
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'users')
   
-  // groups/roles must be declared before loadFn (loadFn sets them as side effects)
+  // groups must be declared before loadFn (loadFn sets them as a side effect)
   const [groups, setGroups] = useState([])
-  const [roles, setRoles] = useState([])
 
   // Hook: CRUD state (users sub-section)
   const loadFn = useCallback(async () => {
-    const [usersRes, groupsRes, rolesRes] = await Promise.all([
+    const [usersRes, groupsRes] = await Promise.all([
       usersService.getAll(),
       groupsService.getAll(),
-      rolesService.getAll().catch(() => ({ data: [] }))
     ])
     setGroups(groupsRes.data || [])
-    setRoles(rolesRes.data || [])
     return usersRes.data || []
-  }, []) // setGroups/setRoles are stable setState refs
+  }, []) // setGroups is a stable setState ref
   const {
     items: users, setItems: setUsers,
     loading,

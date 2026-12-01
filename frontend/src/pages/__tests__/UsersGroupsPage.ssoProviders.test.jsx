@@ -74,7 +74,7 @@ vi.mock('../../services', () => ({
     resetSsoIdentity: (...a) => mocks.resetSsoIdentity(...a),
   },
   groupsService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
-  rolesService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
+  rolesService: {},
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
   accountService: {},
   ssoService: {
