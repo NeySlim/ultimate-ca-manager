@@ -323,6 +323,7 @@ class SSHCertificate(db.Model if db else object):
             'descr': self.descr,
             'ssh_ca_id': self.ssh_ca_id,
             'ca_name': self.ca.descr if self.ca else None,
+            'ca_fingerprint': self.ca.fingerprint if self.ca else None,
             'cert_type': self.cert_type,
             'key_id': self.key_id,
             'public_key': self.public_key,

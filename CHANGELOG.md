@@ -20,6 +20,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Discovery: a scan with the profile's "resolve reverse DNS" option could take several seconds per host on a slow DNS server, for that name and for the SNI fallback by PTR name; each lookup now stops after two seconds, and the scan clears a stored name the DNS servers confirm is gone (#461).
 - Settings: the sections menu (and the section list of a phone) stayed on the last section clicked while the page scrolled; it now marks the section being read, whatever scrolls the page or resizes it, and the last one at the foot of the page.
 - Certificates > Issue with a provided CSR: reviewing any CSR failed with "The CSR cannot be read: e.match is not a function"; the review now names the request after its CN, or, without subject, after the name its signature takes, and the CSR is signed. Decoding a CSR (API and Certificate Tools) now lists its requested SANs (#462).
+- SSH CAs > Edit: the key algorithm read Ed25519 whatever the CA's key, and after saving the panel's key type showed Ed25519 until the CA was opened again; the form now shows the CA's own key type and the panel what the server saved.
+- SSH Certificates: the panel's CA section never showed the fingerprint of the issuing CA; the certificate API (`GET /api/v2/ssh/certificates` and `/<id>`) now sends it as `ca_fingerprint`.
 
 ## [3.3] - 2026-11-30
 

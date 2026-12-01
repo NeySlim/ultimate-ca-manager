@@ -1,8 +1,9 @@
 /**
- * SSHCAsPage: emptying the default or maximum validity of a CA sends null, so the server clears it.
+ * SSHCAsPage: emptying the default or maximum validity of a CA sends null, so the server clears it;
+ * the edit form shows the key type of the CA and the panel keeps it once saved.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -43,12 +44,13 @@ vi.mock('../../services', () => ({
   policiesService: { getEffective: (...a) => getEffective(...a) },
 }))
 
+import { apiContract } from '../../test/apiContract'
 import SSHCAsPage from '../SSHCAsPage'
 
-const CA = {
-  id: 1, descr: 'Users CA', ca_type: 'user', key_type: 'ed25519', fingerprint: 'SHA256:aaa',
-  cert_count: 0, default_ttl: 28800, max_ttl: 86400, allowed_principals: [], default_extensions: [],
-}
+// The server's answers (contracts/api/ssh_cas_*.json): an ECDSA P-384 CA, not the form's default
+const [LISTED] = apiContract('ssh_cas_list')
+const CA = { ...LISTED, id: 1, descr: 'Users CA', default_ttl: 28800, max_ttl: 86400, default_extensions: [] }
+const SAVED = { ...apiContract('ssh_cas_detail'), id: 1, descr: 'Users CA', default_ttl: 28800, max_ttl: 86400 }
 
 async function editCa() {
   render(<MemoryRouter><SSHCAsPage /></MemoryRouter>)
@@ -67,7 +69,7 @@ describe('SSHCAsPage durations', () => {
     vi.clearAllMocks()
     getAll.mockResolvedValue({ data: [CA] })
     getEffective.mockResolvedValue({ data: { allowed_key_types: null } })
-    update.mockResolvedValue({ data: CA })
+    update.mockResolvedValue({ data: SAVED })
   })
 
   it('sends null for a field emptied on edit', async () => {
@@ -88,4 +90,33 @@ describe('SSHCAsPage durations', () => {
     await waitFor(() => expect(update).toHaveBeenCalled())
     expect(update.mock.calls[0][1].default_ttl).toBe(28800)
   })
+
+  it('shows the key type of the CA, sends none, and the panel keeps it once saved', async () => {
+    expect(CA.key_type).toBe('ecdsa-p384')
+    const form = await editCa()
+    const algorithm = [...form.querySelectorAll('select')].find((el) => [...el.options].some((o) => o.value === 'ecdsa-p384'))
+    expect(algorithm.value).toBe('ecdsa-p384')
+    fireEvent.click(form.querySelector('button[type="submit"]'))
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    const sent = update.mock.calls[0][1]
+    expect(sent).not.toHaveProperty('key_type')
+    expect(sent).not.toHaveProperty('hsm_key_id')
+    await waitFor(() => expect(document.querySelector('form')).toBeNull())
+    const keyRow = within(document.querySelector('aside#inspector')).getByText('sshCas.keyType', { selector: 'dt' }).closest('div.row')
+    expect(keyRow).toHaveTextContent('ecdsa-p384')
+  })
+
+  it('shows in the panel the validity the server saved, not the text typed', async () => {
+    update.mockResolvedValue({ data: { ...SAVED, default_ttl: 43200 } })
+    const form = await editCa()
+    const ttl = [...form.querySelectorAll('input')].find((i) => i.value === '28800')
+    fireEvent.change(ttl, { target: { value: '12h' } })
+    fireEvent.click(form.querySelector('button[type="submit"]'))
+    await waitFor(() => expect(update.mock.calls[0][1].default_ttl).toBe('12h'))
+    await waitFor(() => expect(document.querySelector('form')).toBeNull())
+    const dock = document.querySelector('aside#inspector')
+    fireEvent.click(within(dock).getByRole('tab', { name: 'sshCas.configuration' }))
+    expect(within(dock).getByText('sshCas.defaultTtl', { selector: 'dt' }).closest('div.row')).toHaveTextContent('43200')
+  })
 })
+

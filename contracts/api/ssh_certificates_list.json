@@ -1,0 +1,39 @@
+{
+  "_comment": "A row of the SSH certificate list (data). Checked by backend/tests/test_ssh_api_contracts.py, read by the SSHCertificatesPage vitest mocks.",
+  "route": "GET /api/v2/ssh/certificates",
+  "response": [
+    {
+      "ca_fingerprint": "SHA256:Tp193Vct4MbxO0SFHJ+1ik3sxdLcG0xUFFbjFUNv9aE",
+      "ca_name": "Contract cert CA",
+      "cert_type": "user",
+      "certificate": "ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIOY1oGQfBF1fNBXk/+IleuiAQhmLqH6Q9l2jKimd7G3IAAAAIHiH/D9x4jmtXthpkhA5HGG5hFF4nIfOTCzSbsdvmTDPAAAAAAAAAAEAAAABAAAAFmFsaWNlQENvbnRyYWN0IGNlcnQgQ0EAAAAJAAAABWFsaWNlAAAAAGsPJo4AAAAAaw81ygAAAAAAAAASAAAACnBlcm1pdC1wdHkAAAAAAAAAAAAAADMAAAALc3NoLWVkMjU1MTkAAAAg1K2KtgeEskFXEricFl9PzrgRBA6VgUh+YalLlIYfuFYAAABTAAAAC3NzaC1lZDI1NTE5AAAAQKNfgNCUtveutMCmsFuuvT1q9HwLP6gLeJlaupMNy17jONBHLM6TEa1RkxLJDWCP2DK3/cM6YWRNQKfanN1tmgs=",
+      "created_at": "2026-12-01T20:02:02.407614Z",
+      "created_by": "admin",
+      "critical_options": {},
+      "descr": "User cert for alice",
+      "extensions": {
+        "permit-pty": ""
+      },
+      "fingerprint": "SHA256:yNZmA7IC6uqaeF03k9E/wKupBJvLAvRrBh/Yl309JZA",
+      "id": 1,
+      "key_id": "alice@Contract cert CA",
+      "key_type": "ed25519",
+      "owner_group_name": null,
+      "principals": [
+        "alice"
+      ],
+      "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHiH/D9x4jmtXthpkhA5HGG5hFF4nIfOTCzSbsdvmTDP",
+      "refid": "f8a4c631-64b8-4ec4-81cf-ca26aa970f26",
+      "revoke_reason": null,
+      "revoked": false,
+      "revoked_at": null,
+      "serial": 1,
+      "serial_shared_with": [],
+      "source": "web",
+      "ssh_ca_id": 2,
+      "status": "valid",
+      "valid_from": "2026-12-01T19:57:02Z",
+      "valid_to": "2026-12-01T21:02:02Z"
+    }
+  ]
+}
