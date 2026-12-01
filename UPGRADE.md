@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.4
+
+- **Discovery: the reverse DNS resolution answers 202.** `POST /api/v2/discovery/bulk-resolve-dns` now starts a background job and answers `202` with `job` at once, instead of `200` with `updated` and `total` once every name was resolved; a second call while one runs answers `409`. A script reads the counts with `GET /api/v2/discovery/bulk-resolve-dns` once the job's `state` is `succeeded`. The audit line `discovery_bulk_dns` is written when the job ends.
+
 ### Upgrading to v3.2
 
 - **Browsers: Chrome or Edge 117, Safari 16.6, Firefox 128 or later.** The interface is now built with Tailwind CSS 4, whose styles rely on cascade layers, registered custom properties and `color-mix()`: an older browser shows its pages with a broken layout (Chrome and Edge already needed 117, for CSS subgrid). Update the browser before upgrading.

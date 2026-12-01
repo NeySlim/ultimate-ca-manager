@@ -140,7 +140,7 @@ export function FoundDock({ cert, onClose, actions }) {
             <Facts items={[
               { label: t('discovery.host'), value: `${cert.target}:${cert.port || 443}`, kind: 'url' },
               cert.sni_hostname && ['SNI', mono(cert.sni_hostname)],
-              cert.dns_hostname && [t('discovery.dnsHostname'), cert.dns_hostname],
+              cert.dns_hostname ? [t('discovery.reverseDnsName'), cert.dns_hostname] : { label: t('discovery.reverseDnsName'), absent: '—' },
               { label: t('atelier.state'), state: [FOUND_TONES[foundState(cert)], t(`discovery.found.state.${foundState(cert)}`)] },
               cert.ucm_certificate_id && [t('discovery.found.inInventory'),
                 <button type="button" className="text-link" onClick={() => openEntity('certificate', cert.ucm_certificate_id)}>#{cert.ucm_certificate_id}</button>],
@@ -187,12 +187,15 @@ export function FoundDock({ cert, onClose, actions }) {
 }
 
 /** The dock heading's actions on a found certificate. */
-export function FoundActions({ cert, canScan, canRemove, busy, onRetry, onRemove }) {
+export function FoundActions({ cert, canScan, canRemove, busy, resolving, onRetry, onResolve, onRemove }) {
   const { t } = useTranslation()
   return (
     <>
       {cert.status === 'error' && canScan && (
         <Btn icon="refresh" id="found-retry" write disabled={busy || undefined} onClick={() => onRetry(cert)}>{t('discovery.retry')}</Btn>
+      )}
+      {canScan && onResolve && (
+        <Btn icon="globe" id="found-resolve" write disabled={resolving || undefined} onClick={() => onResolve(cert)}>{t('discovery.dns.resolveOne')}</Btn>
       )}
       {canRemove && <Btn tone="danger" icon="close" id="found-remove" onClick={() => onRemove(cert)}>{t('common.delete')}…</Btn>}
     </>

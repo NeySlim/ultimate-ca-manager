@@ -3364,6 +3364,8 @@ The page opens on the analyses, one per scan profile: its range, what its last r
 ### Found certificates
 Every certificate the scans met, with host, issuer, expiry and state. A name opens the certificate in the dock: its subject, issuer, validity, extensions and fingerprints, and, for one in error, the error and a hint on its cause.
 
+The host column shows the host's name (its SNI name, else its reverse DNS name) above its address, and the search matches both names. **Resolve all names** (or **Resolve this profile's names**, when the list is filtered on an analysis) looks the names up in the background, eight at a time and two seconds at most each, and reloads the list at the end; **Resolve name** in a certificate's panel does it for one host. A name the system finds (the hosts file included) replaces the old one. When it finds none, the DNS servers are asked for the PTR record directly: a name that does not exist or has no PTR record clears the old one, a time-out or a server that does not answer keeps it.
+
 ### Run history
 Every run, of an analysis or a quick scan, newest first, with what it found, the targets scanned and its duration.
 
@@ -3402,7 +3404,7 @@ When an endpoint presents a different certificate than the previous scan, the ch
 - **Profile filter**: Restrict results to one scan profile
 - **Export**: Download, as CSV, the found certificates the search, state and analysis filters show
 - **Retry**: Re-scan individual error targets, or **Retry all errors** shown on the current page
-- **Resolve DNS**: Bulk reverse-DNS resolution for discovered IPs
+- **Resolve all names** (or **Resolve this profile's names**): reverse DNS names of the found hosts, in the background; **Resolve name** in a certificate's panel for one host
 
 ## Limits & Security
 

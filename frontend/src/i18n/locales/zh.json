@@ -6804,8 +6804,6 @@
     "adHocScan": "临时扫描",
     "advancedOptions": "高级选项",
     "allProfiles": "所有配置文件",
-    "bulkDnsSuccess": "DNS 已解析：{{updated}}/{{total}} 已更新",
-    "bulkResolveDns": "解析 DNS",
     "certDetails": "证书详情",
     "certsFound": "发现的证书",
     "changed": "已更改",
@@ -6824,7 +6822,6 @@
     "deleteAll": "全部删除",
     "deleteAllConfirm": "删除所有已发现证书？此操作不可撤销。",
     "deleteDiscoveredConfirm": "确定要删除此发现的证书吗？",
-    "dnsHostname": "DNS 主机名",
     "duration": "持续时间",
     "editProfile": "编辑配置",
     "errorHintDns": "DNS 解析失败，主机名无法解析。请检查域名是否正确、DNS 是否正常。",
@@ -6877,7 +6874,7 @@
     "recentScans": "最近扫描",
     "retry": "重试",
     "retryAllErrors": "重试所有错误",
-    "reverseDns": "反向 DNS 解析（PTR 记录）",
+    "reverseDns": "解析已发现主机的名称（反向 DNS）",
     "runDetails": "扫描详情",
     "scan": "扫描",
     "scanFailed": "扫描失败",
@@ -7018,9 +7015,20 @@
         "10080": "每周"
       },
       "timeoutHint": "每个连接的秒数，1 到 30。",
-      "workersHint": "同时连接数，1 到 50。"
+      "workersHint": "同时连接数，1 到 50。",
+      "reverseDnsHint": "查找每个出示证书的主机的反向 DNS 名称（PTR），每个主机最多 2 秒。默认关闭。"
     },
-    "quickScanTitle": "快速扫描"
+    "quickScanTitle": "快速扫描",
+    "reverseDnsName": "反向 DNS 名称",
+    "dns": {
+      "resolveAll": "解析所有名称",
+      "resolveProfile": "解析此配置文件的名称",
+      "resolveOne": "解析名称",
+      "resolving": "正在解析名称…",
+      "progress": "正在解析名称：{{done}} / {{total}}",
+      "done": "已更新 {{updated}} 个名称，共 {{total}} 个",
+      "failed": "名称解析失败"
+    }
   },
   "compliance": {
     "title": "合规评分",
@@ -8361,7 +8369,8 @@
         "backup": "备份进行中",
         "restore": "恢复进行中",
         "audit_verify": "审计链检查进行中",
-        "other": "后台任务进行中"
+        "other": "后台任务进行中",
+        "discovery_dns": "正在解析名称"
       }
     }
   },

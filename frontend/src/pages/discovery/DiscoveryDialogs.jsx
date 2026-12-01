@@ -63,9 +63,9 @@ export function ScanDialog({ quick = false, profile, busy, onSubmit, onClose, re
   }
   const error = (id, text) => text && <p className="field-error" id={`err-${id}`}><Icon name="warning" /><span>{text}</span></p>
   const described = (id, text) => (text ? `hint-${id} err-${id}` : `hint-${id}`)
-  const check = (k, label) => (
+  const check = (k, label, hint) => (
     <label className="checkbox-line">
-      <input type="checkbox" name={k} checked={f[k]} onChange={(e) => set(k, e.target.checked)} /><span>{label}</span>
+      <input type="checkbox" name={k} checked={f[k]} aria-describedby={hint} onChange={(e) => set(k, e.target.checked)} /><span>{label}</span>
     </label>
   )
   const preset = PORT_PRESETS.find((p) => p.ports.join(', ') === splitList(f.ports).join(', '))?.id || ''
@@ -153,7 +153,10 @@ export function ScanDialog({ quick = false, profile, busy, onSubmit, onClose, re
               onChange={(e) => set('max_workers', clamp(e.target.value, 1, 50, 20))} />
             <small id="hint-scan-workers">{t('discovery.form.workersHint')}</small>
           </div>
-          <div className="field full">{check('resolve_dns', t('discovery.reverseDns'))}</div>
+          <div className="field full">
+            {check('resolve_dns', t('discovery.reverseDns'), 'hint-scan-rdns')}
+            <small id="hint-scan-rdns">{t('discovery.form.reverseDnsHint')}</small>
+          </div>
         </div>
         <div className="modal-actions">
           <Btn data-action="close-modal" onClick={onClose}>{t('common.cancel')}</Btn>

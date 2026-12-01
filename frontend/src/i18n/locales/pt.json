@@ -6804,8 +6804,6 @@
     "adHocScan": "Varredura pontual",
     "advancedOptions": "Opções avançadas",
     "allProfiles": "Todos os perfis",
-    "bulkDnsSuccess": "DNS resolvido: {{updated}}/{{total}} atualizados",
-    "bulkResolveDns": "Resolver DNS",
     "certDetails": "Detalhes do certificado",
     "certsFound": "Certificados encontrados",
     "changed": "Alterado",
@@ -6824,7 +6822,6 @@
     "deleteAll": "Excluir tudo",
     "deleteAllConfirm": "Excluir todos os certificados descobertos? Esta ação não pode ser desfeita.",
     "deleteDiscoveredConfirm": "Tem certeza de que deseja excluir este certificado descoberto?",
-    "dnsHostname": "Nome de host DNS",
     "duration": "Duração",
     "editProfile": "Editar perfil",
     "errorHintDns": "Resolução DNS falhou. O nome do host não pôde ser resolvido.",
@@ -6877,7 +6874,7 @@
     "recentScans": "Varreduras recentes",
     "retry": "Tentar novamente",
     "retryAllErrors": "Tentar novamente todos os erros",
-    "reverseDns": "Resolução DNS reversa (registros PTR)",
+    "reverseDns": "Resolver os nomes dos hosts encontrados (DNS reverso)",
     "runDetails": "Detalhes da varredura",
     "scan": "Escanear",
     "scanFailed": "Escaneamento falhou",
@@ -7018,9 +7015,20 @@
         "10080": "Todas as semanas"
       },
       "timeoutHint": "Segundos por conexão, de 1 a 30.",
-      "workersHint": "Conexões simultâneas, de 1 a 50."
+      "workersHint": "Conexões simultâneas, de 1 a 50.",
+      "reverseDnsHint": "Consulta o nome DNS reverso (PTR) de cada host que respondeu com um certificado, no máximo dois segundos por host. Desativado por padrão."
     },
-    "quickScanTitle": "Análise rápida"
+    "quickScanTitle": "Análise rápida",
+    "reverseDnsName": "Nome DNS reverso",
+    "dns": {
+      "resolveAll": "Resolver todos os nomes",
+      "resolveProfile": "Resolver os nomes deste perfil",
+      "resolveOne": "Resolver nome",
+      "resolving": "Resolvendo nomes…",
+      "progress": "Resolvendo nomes: {{done}} de {{total}}",
+      "done": "{{updated}} nomes atualizados de {{total}}",
+      "failed": "A resolução de nomes falhou"
+    }
   },
   "compliance": {
     "title": "Pontuação de conformidade",
@@ -8361,7 +8369,8 @@
         "backup": "Backup em andamento",
         "restore": "Restauração em andamento",
         "audit_verify": "Verificação da cadeia de auditoria em andamento",
-        "other": "Tarefa em segundo plano em andamento"
+        "other": "Tarefa em segundo plano em andamento",
+        "discovery_dns": "Resolução de nomes em andamento"
       }
     }
   },

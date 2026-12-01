@@ -94,7 +94,7 @@ describe('DiscoveryPage — scan actions follow admin:system', () => {
     await renderPage()
     expect(screen.queryByText('discovery.quickScanAsk')).not.toBeInTheDocument()
     expect(screen.queryByText('discovery.deleteAll…')).not.toBeInTheDocument()
-    expect(screen.queryByText('discovery.bulkResolveDns')).not.toBeInTheDocument()
+    expect(screen.queryByText('discovery.dns.resolveAll')).not.toBeInTheDocument()
   })
 
   it('still offers the export, which only needs read:certificates', async () => {
@@ -108,7 +108,7 @@ describe('DiscoveryPage — scan actions follow admin:system', () => {
     await renderPage()
     expect((await screen.findAllByText('discovery.quickScanAsk')).length).toBeGreaterThan(0)
     expect(screen.getByText('discovery.deleteAll…')).toBeInTheDocument()
-    expect(screen.getByText('discovery.bulkResolveDns')).toBeInTheDocument()
+    expect(screen.getByText('discovery.dns.resolveAll')).toBeInTheDocument()
   })
 
   it('offers them to a custom role holding admin:system', async () => {

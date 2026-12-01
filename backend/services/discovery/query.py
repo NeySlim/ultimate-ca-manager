@@ -1,7 +1,6 @@
 """
 Query mixin — discovered certificate and scan run retrieval helpers.
 """
-import socket
 import logging
 from datetime import timedelta
 from typing import List, Dict, Optional, Tuple
@@ -13,32 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 class QueryMixin:
-
-    def bulk_resolve_dns(self) -> Dict:
-        """Re-resolve reverse DNS for all discovered certificates."""
-        certs = DiscoveredCertificate.query.filter(
-            DiscoveredCertificate.status != 'error',
-            DiscoveredCertificate.fingerprint_sha256.isnot(None),
-        ).all()
-
-        updated = 0
-        for cert in certs:
-            try:
-                hostname, _, _ = socket.gethostbyaddr(cert.target)
-                if hostname and hostname != cert.target:
-                    if cert.dns_hostname != hostname:
-                        cert.dns_hostname = hostname
-                        updated += 1
-            except (socket.herror, socket.gaierror, OSError):
-                pass
-
-        try:
-            db.session.commit()
-        except Exception as _commit_err:
-            db.session.rollback()
-            logger.error(f"Commit failed in services/discovery/query.py:34: {_commit_err}", exc_info=True)
-            raise
-        return {'total': len(certs), 'updated': updated}
 
     def get_all(self, limit: int = 200, offset: int = 0,
                 profile_id: int = None, status=None, search: str = None,
@@ -62,6 +35,8 @@ class QueryMixin:
                 DiscoveredCertificate.issuer.ilike(pattern, escape='\\'),
                 DiscoveredCertificate.target.ilike(pattern, escape='\\'),
                 DiscoveredCertificate.serial_number.ilike(pattern, escape='\\'),
+                DiscoveredCertificate.dns_hostname.ilike(pattern, escape='\\'),
+                DiscoveredCertificate.sni_hostname.ilike(pattern, escape='\\'),
             ))
         total = query.count()
         order_by = order_by or [DiscoveredCertificate.last_seen.desc(), DiscoveredCertificate.id.desc()]

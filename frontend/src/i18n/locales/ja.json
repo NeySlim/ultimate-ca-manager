@@ -6804,8 +6804,6 @@
     "adHocScan": "アドホックスキャン",
     "advancedOptions": "詳細オプション",
     "allProfiles": "すべてのプロファイル",
-    "bulkDnsSuccess": "DNS解決: {{updated}}/{{total}} 更新",
-    "bulkResolveDns": "DNS解決",
     "certDetails": "証明書の詳細",
     "certsFound": "発見された証明書",
     "changed": "変更",
@@ -6824,7 +6822,6 @@
     "deleteAll": "すべて削除",
     "deleteAllConfirm": "すべての検出された証明書を削除しますか？元に戻せません。",
     "deleteDiscoveredConfirm": "この検出された証明書を削除しますか？",
-    "dnsHostname": "DNSホスト名",
     "duration": "所要時間",
     "editProfile": "プロファイル編集",
     "errorHintDns": "DNS解決に失敗しました。ホスト名を解決できませんでした。",
@@ -6877,7 +6874,7 @@
     "recentScans": "最近のスキャン",
     "retry": "再試行",
     "retryAllErrors": "すべてのエラーを再試行",
-    "reverseDns": "逆引きDNS解決（PTRレコード）",
+    "reverseDns": "検出したホストの名前を解決する（逆引きDNS）",
     "runDetails": "スキャン実行詳細",
     "scan": "スキャン",
     "scanFailed": "スキャン失敗",
@@ -7018,9 +7015,20 @@
         "10080": "毎週"
       },
       "timeoutHint": "接続あたりの秒数（1〜30）。",
-      "workersHint": "同時接続数（1〜50）。"
+      "workersHint": "同時接続数（1〜50）。",
+      "reverseDnsHint": "証明書を返した各ホストの逆引きDNS名（PTR）を取得します。1ホストあたり最大2秒。デフォルトでは無効です。"
     },
-    "quickScanTitle": "クイックスキャン"
+    "quickScanTitle": "クイックスキャン",
+    "reverseDnsName": "逆引きDNS名",
+    "dns": {
+      "resolveAll": "すべての名前を解決",
+      "resolveProfile": "このプロファイルの名前を解決",
+      "resolveOne": "名前を解決",
+      "resolving": "名前を解決中…",
+      "progress": "名前を解決中: {{done}} / {{total}}",
+      "done": "{{total}}件中{{updated}}件の名前を更新しました",
+      "failed": "名前の解決に失敗しました"
+    }
   },
   "compliance": {
     "title": "コンプライアンススコア",
@@ -8361,7 +8369,8 @@
         "backup": "バックアップ中",
         "restore": "復元中",
         "audit_verify": "監査チェーンを検証中",
-        "other": "バックグラウンドタスクを実行中"
+        "other": "バックグラウンドタスクを実行中",
+        "discovery_dns": "名前を解決中"
       }
     }
   },

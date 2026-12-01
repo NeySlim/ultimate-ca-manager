@@ -18,7 +18,8 @@ export default {
           { label: 'Escaneo rápido', text: 'Escaneo puntual sin guardar un perfil: introducir objetivos y puertos, los resultados llegan en directo' },
           { label: 'Objetivos', text: 'Uno por línea, o separados por comas: nombre de host, IP, rango IPv4 (192.0.2.0/24) o host:puerto (mail.example.com:465). Un comodín DNS (*.example.com), un rango IPv6 y un rango IPv4 de más de 65 536 hosts se rechazan en el formulario: el escáner no alcanza ningún host en los dos primeros y rechaza el tercero' },
           { label: 'Puertos', text: 'Puertos TCP separados por comas (por ejemplo 443, 8443, 636), o el preajuste de puertos habituales' },
-          { label: 'Opciones avanzadas', text: 'Resolución DNS inversa (registros PTR), tiempo de espera y concurrencia' },
+          { label: 'Opciones avanzadas', text: 'Resolución DNS inversa (registros PTR), desactivada por defecto: activada, cada escaneo busca el nombre de cada host que presentó un certificado, dos segundos como máximo cada uno, y actualiza los nombres guardados. Tiempo de espera y concurrencia' },
+          { label: 'Nombres DNS inversos', text: 'La columna Host muestra el nombre de un host (su nombre SNI o, si no, su nombre DNS inverso) encima de su dirección, y la búsqueda cubre ambos. Resolver todos los nombres, o Resolver los nombres de este perfil cuando la lista está filtrada por un análisis, busca los nombres en segundo plano, ocho a la vez y dos segundos como máximo cada uno; Resolver el nombre, en el panel de un certificado, lo hace para un host. Un nombre que encuentra el sistema (archivo hosts incluido) sustituye al anterior. Cuando no encuentra ninguno, el registro PTR se pide directamente a los servidores DNS: un nombre inexistente o sin registro PTR borra el anterior, un tiempo de espera agotado o un servidor que no responde lo conserva' },
           { label: 'Programación', text: 'Los perfiles se ejecutan manualmente o de forma automática cada 1h / 6h / 12h / 24h / 7d' },
           { label: 'Notificaciones', text: 'Alertas por correo ante certificados nuevos, cambios de certificado o expiraciones próximas. Un certificado encontrado mediante SNI en un objetivo IP se cuenta como nuevo en cada escaneo' },
         ]
@@ -56,6 +57,8 @@ La página se abre en los análisis, uno por perfil de escaneo: su rango, lo que
 
 ### Certificados encontrados
 Todos los certificados que se toparon los escaneos, con host, emisor, expiración y estado. Un nombre abre el certificado en el panel: su sujeto, emisor, validez, extensiones y huellas y, para uno con error, el error y una pista sobre su causa.
+
+La columna Host muestra el nombre del host (su nombre SNI o, si no, su nombre DNS inverso) encima de su dirección, y la búsqueda cubre ambos nombres. **Resolver todos los nombres** (o **Resolver los nombres de este perfil**, cuando la lista está filtrada por un análisis) busca los nombres en segundo plano, ocho a la vez y dos segundos como máximo cada uno, y luego recarga la lista; **Resolver el nombre**, en el panel de un certificado, lo hace para un host. Un nombre que encuentra el sistema (archivo hosts incluido) sustituye al anterior. Cuando no encuentra ninguno, el registro PTR se pide directamente a los servidores DNS: un nombre inexistente o sin registro PTR borra el anterior, un tiempo de espera agotado o un servidor que no responde lo conserva.
 
 ### Historial de ejecuciones
 Todas las ejecuciones, de un análisis o de un escaneo rápido, la más reciente primero, con lo que encontró, los objetivos escaneados y su duración.
@@ -95,7 +98,7 @@ Cuando un punto final presenta un certificado distinto del escaneo anterior, el 
 - **Filtro de perfil**: limitar los resultados a un perfil de escaneo
 - **Exportar**: descargar, como CSV, los certificados encontrados que muestran los filtros de búsqueda, estado y análisis
 - **Reintentar**: volver a escanear objetivos con error concretos, o **Reintentar errores** mostrados en la página actual
-- **Resolver DNS**: resolución DNS inversa en bloque de las IP descubiertas
+- **Resolver todos los nombres** (o **Resolver los nombres de este perfil**): nombres DNS inversos de los hosts encontrados, en segundo plano; **Resolver el nombre** en el panel de un certificado para un solo host
 
 ## Límites y seguridad
 

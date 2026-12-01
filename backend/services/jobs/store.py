@@ -138,11 +138,11 @@ def renew_lease(conn, job_id, executor, now, lease_seconds=LEASE_SECONDS):
         lease_expires_at=now + timedelta(seconds=lease_seconds))).rowcount == 1
 
 
-def write_progress(conn, job_id, executor, done=None, total=None, phase=None):
+def write_progress(conn, job_id, executor, done=None, total=None, phase=None, steps=None):
     """Write the progress of a running job; True when a cancellation was asked. JobLost when
-    the job is no longer this executor's."""
+    the job is no longer this executor's. ``steps``: the run's own counters, as JSON text."""
     values = {k: v for k, v in (('progress_done', done), ('progress_total', total),
-                                ('phase', phase)) if v is not None}
+                                ('phase', phase), ('steps', steps)) if v is not None}
     where = (T.c.id == job_id, T.c.state == RUNNING, T.c.executor == executor)
     if values:
         conn.execute(update(T).where(*where).values(**values))

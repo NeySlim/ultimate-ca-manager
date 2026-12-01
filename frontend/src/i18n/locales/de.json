@@ -6804,8 +6804,6 @@
     "adHocScan": "Ad-hoc-Scan",
     "advancedOptions": "Erweiterte Optionen",
     "allProfiles": "Alle Profile",
-    "bulkDnsSuccess": "DNS aufgelöst: {{updated}}/{{total}} aktualisiert",
-    "bulkResolveDns": "DNS auflösen",
     "certDetails": "Zertifikatdetails",
     "certsFound": "Zertifikate gefunden",
     "changed": "Geändert",
@@ -6824,7 +6822,6 @@
     "deleteAll": "Alle löschen",
     "deleteAllConfirm": "Alle entdeckten Zertifikate löschen? Dies kann nicht rückgängig gemacht werden.",
     "deleteDiscoveredConfirm": "Möchten Sie dieses entdeckte Zertifikat wirklich löschen?",
-    "dnsHostname": "DNS-Hostname",
     "duration": "Dauer",
     "editProfile": "Profil bearbeiten",
     "errorHintDns": "DNS-Auflösung fehlgeschlagen. Der Hostname konnte nicht aufgelöst werden.",
@@ -6877,7 +6874,7 @@
     "recentScans": "Letzte Scans",
     "retry": "Wiederholen",
     "retryAllErrors": "Alle Fehler wiederholen",
-    "reverseDns": "Reverse-DNS-Auflösung (PTR-Einträge)",
+    "reverseDns": "Hostnamen der gefundenen Hosts auflösen (Reverse-DNS)",
     "runDetails": "Scan-Details",
     "scan": "Scannen",
     "scanFailed": "Scan fehlgeschlagen",
@@ -7018,9 +7015,20 @@
         "10080": "Jede Woche"
       },
       "timeoutHint": "Sekunden pro Verbindung, 1 bis 30.",
-      "workersHint": "Gleichzeitige Verbindungen, 1 bis 50."
+      "workersHint": "Gleichzeitige Verbindungen, 1 bis 50.",
+      "reverseDnsHint": "Ermittelt den Reverse-DNS-Namen (PTR) jedes Hosts, der mit einem Zertifikat geantwortet hat, höchstens zwei Sekunden pro Host. Standardmäßig deaktiviert."
     },
-    "quickScanTitle": "Schnellscan"
+    "quickScanTitle": "Schnellscan",
+    "reverseDnsName": "Reverse-DNS-Name",
+    "dns": {
+      "resolveAll": "Alle Namen auflösen",
+      "resolveProfile": "Namen dieses Profils auflösen",
+      "resolveOne": "Namen auflösen",
+      "resolving": "Namen werden aufgelöst…",
+      "progress": "Namen werden aufgelöst: {{done}} von {{total}}",
+      "done": "{{updated}} Namen von {{total}} aktualisiert",
+      "failed": "Die Namensauflösung ist fehlgeschlagen"
+    }
   },
   "compliance": {
     "title": "Konformitätsbewertung",
@@ -8361,7 +8369,8 @@
         "backup": "Sicherung läuft",
         "restore": "Wiederherstellung läuft",
         "audit_verify": "Prüfung der Audit-Kette läuft",
-        "other": "Hintergrundaufgabe läuft"
+        "other": "Hintergrundaufgabe läuft",
+        "discovery_dns": "Namensauflösung läuft"
       }
     }
   },

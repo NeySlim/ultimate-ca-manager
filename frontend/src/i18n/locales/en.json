@@ -6804,8 +6804,6 @@
     "adHocScan": "Ad-hoc Scan",
     "advancedOptions": "Advanced Options",
     "allProfiles": "All Profiles",
-    "bulkDnsSuccess": "DNS resolved: {{updated}}/{{total}} updated",
-    "bulkResolveDns": "Resolve DNS",
     "certDetails": "Certificate Details",
     "certsFound": "Certs Found",
     "changed": "Changed",
@@ -6824,7 +6822,6 @@
     "deleteAll": "Delete All",
     "deleteAllConfirm": "Delete all discovered certificates? This cannot be undone.",
     "deleteDiscoveredConfirm": "Are you sure you want to delete this discovered certificate?",
-    "dnsHostname": "DNS Hostname",
     "duration": "Duration",
     "editProfile": "Edit Profile",
     "errorHintDns": "DNS resolution failed. The hostname could not be resolved. Check that the domain name is correct and DNS is working.",
@@ -6877,7 +6874,7 @@
     "recentScans": "Recent Scans",
     "retry": "Retry",
     "retryAllErrors": "Retry all errors",
-    "reverseDns": "Resolve reverse DNS (PTR records)",
+    "reverseDns": "Resolve the names of the hosts found (reverse DNS)",
     "runDetails": "Scan Run Details",
     "scan": "Scan",
     "scanFailed": "Scan failed",
@@ -7018,9 +7015,20 @@
         "10080": "Every week"
       },
       "timeoutHint": "Seconds per connection, 1 to 30.",
-      "workersHint": "Connections at once, 1 to 50."
+      "workersHint": "Connections at once, 1 to 50.",
+      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
     },
-    "quickScanTitle": "Quick scan"
+    "quickScanTitle": "Quick scan",
+    "reverseDnsName": "Reverse DNS name",
+    "dns": {
+      "resolveAll": "Resolve all names",
+      "resolveProfile": "Resolve this profile's names",
+      "resolveOne": "Resolve name",
+      "resolving": "Resolving names…",
+      "progress": "Resolving names: {{done}} of {{total}}",
+      "done": "{{updated}} names updated out of {{total}}",
+      "failed": "The name resolution failed"
+    }
   },
   "compliance": {
     "title": "Compliance Score",
@@ -8361,7 +8369,8 @@
         "backup": "Backup in progress",
         "restore": "Restore in progress",
         "audit_verify": "Audit chain check in progress",
-        "other": "Background task in progress"
+        "other": "Background task in progress",
+        "discovery_dns": "Name resolution in progress"
       }
     }
   },

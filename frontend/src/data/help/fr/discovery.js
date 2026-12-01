@@ -18,7 +18,8 @@ export default {
           { label: 'Scan rapide', text: 'Scan ponctuel sans enregistrer de profil, saisissez cibles et ports, les résultats arrivent en direct' },
           { label: 'Cibles', text: 'Une par ligne, ou séparées par des virgules : nom d’hôte, IP, plage IPv4 (192.0.2.0/24) ou hôte:port (mail.example.com:465). Un joker DNS (*.example.com), une plage IPv6 et une plage IPv4 de plus de 65 536 hôtes sont refusés dans le formulaire : l’analyse n’atteint aucun hôte pour les deux premiers et refuse le troisième' },
           { label: 'Ports', text: 'Ports TCP séparés par des virgules (p. ex. 443, 8443, 636), ou le préréglage des ports courants' },
-          { label: 'Options avancées', text: 'Résolution DNS inverse (enregistrements PTR), délai d’attente et concurrence' },
+          { label: 'Options avancées', text: 'Résolution DNS inverse (enregistrements PTR), désactivée par défaut : active, chaque scan cherche le nom de chaque hôte qui a présenté un certificat, deux secondes au plus chacun, et rafraîchit les noms gardés. Délai d’attente et concurrence' },
+          { label: 'Noms DNS inverses', text: 'La colonne Hôte montre le nom d’un hôte (son nom SNI, sinon son nom DNS inverse) au-dessus de son adresse, et la recherche porte sur les deux. Résoudre tous les noms, ou Résoudre les noms de ce profil quand la liste est filtrée sur une analyse, cherche les noms en tâche de fond, huit à la fois et deux secondes au plus chacun ; Résoudre le nom, dans le panneau d’un certificat, le fait pour un hôte. Un nom trouvé par le système (fichier hosts compris) remplace l’ancien. Quand il n’en trouve pas, l’enregistrement PTR est demandé directement aux serveurs DNS : un nom inexistant ou sans enregistrement PTR efface l’ancien, un délai dépassé ou un serveur qui ne répond pas le garde' },
           { label: 'Planification', text: 'Les profils s’exécutent manuellement ou automatiquement toutes les 1h / 6h / 12h / 24h / 7j' },
           { label: 'Notifications', text: 'Alertes e-mail sur nouveaux certificats, changements de certificat ou expiration imminente. Un certificat trouvé via SNI sur une cible IP est compté comme nouveau à chaque scan' },
         ]
@@ -56,6 +57,8 @@ La page s’ouvre sur les analyses, une par profil de scan : sa plage, ce que sa
 
 ### Certificats trouvés
 Tous les certificats rencontrés par les analyses, avec hôte, émetteur, expiration et état. Un nom ouvre le certificat dans le panneau de détail : sujet, émetteur, validité, extensions et empreintes, et, pour un certificat en erreur, l’erreur et une indication sur sa cause.
+
+La colonne Hôte montre le nom de l’hôte (son nom SNI, sinon son nom DNS inverse) au-dessus de son adresse, et la recherche porte sur les deux noms. **Résoudre tous les noms** (ou **Résoudre les noms de ce profil**, quand la liste est filtrée sur une analyse) cherche les noms en tâche de fond, huit à la fois et deux secondes au plus chacun, puis recharge la liste ; **Résoudre le nom**, dans le panneau d’un certificat, le fait pour un hôte. Un nom trouvé par le système (fichier hosts compris) remplace l’ancien. Quand il n’en trouve pas, l’enregistrement PTR est demandé directement aux serveurs DNS : un nom inexistant ou sans enregistrement PTR efface l’ancien, un délai dépassé ou un serveur qui ne répond pas le garde.
 
 ### Historique des analyses
 Chaque exécution, d’une analyse ou d’une analyse rapide, de la plus récente à la plus ancienne, avec ce qu’elle a trouvé, les cibles analysées et sa durée.
@@ -95,7 +98,7 @@ Lorsqu’un terminal présente un certificat différent du scan précédent, le 
 - **Filtre par profil** : Restreindre les résultats à un profil de scan
 - **Export** : Télécharger en CSV les certificats trouvés que montrent la recherche, l’état et le filtre par analyse
 - **Réessayer** : Relancer individuellement les cibles en erreur, ou **Réessayer toutes les erreurs** affichées sur la page courante
-- **Résoudre le DNS** : Résolution DNS inverse en masse des IP découvertes
+- **Résoudre tous les noms** (ou **Résoudre les noms de ce profil**) : noms DNS inverses des hôtes trouvés, en tâche de fond ; **Résoudre le nom** dans le volet d’un certificat pour un seul hôte
 
 ## Limites et sécurité
 

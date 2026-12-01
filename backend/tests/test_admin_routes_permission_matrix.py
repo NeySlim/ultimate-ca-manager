@@ -56,6 +56,7 @@ ROUTES = {
     # api.v2.discovery
     'DELETE /api/v2/discovery': ADMIN_SYSTEM,
     'DELETE /api/v2/discovery/profiles/<int:profile_id>': ADMIN_SYSTEM,
+    'GET /api/v2/discovery/bulk-resolve-dns': ADMIN_SYSTEM,
     'POST /api/v2/discovery/bulk-resolve-dns': ADMIN_SYSTEM,
     'POST /api/v2/discovery/profiles': ADMIN_SYSTEM,
     'POST /api/v2/discovery/profiles/<int:profile_id>/scan': ADMIN_SYSTEM,

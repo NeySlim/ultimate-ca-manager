@@ -12,6 +12,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 
 from .helpers import _is_blocked_ip
+from .reverse_dns import FOUND, reverse_lookup
 
 logger = logging.getLogger(__name__)
 
@@ -27,11 +28,8 @@ class TLSProbeMixin:
 
         SEC-06: the PTR name must resolve back to the same IP (anti-rebinding).
         """
-        try:
-            ptr_host, _, _ = socket.gethostbyaddr(host)
-        except (socket.herror, socket.gaierror, OSError):
-            return None
-        if not ptr_host or ptr_host == host:
+        outcome, ptr_host = reverse_lookup(host)
+        if outcome != FOUND:
             return None
         try:
             resolved = socket.getaddrinfo(ptr_host, None)[0][4][0]
@@ -141,14 +139,13 @@ class TLSProbeMixin:
                             'san_uris': san_uris,
                         })
 
-                # Reverse DNS resolution
+                # Reverse DNS of a host that answered, with the lookup's deadline; the outcome
+                # tells the scan whether to keep, replace or clear the stored name
                 if resolve_dns and not sni_hostname:
-                    try:
-                        hostname, _, _ = socket.gethostbyaddr(host)
-                        if hostname and hostname != host:
-                            result['dns_hostname'] = hostname
-                    except (socket.herror, socket.gaierror, OSError):
-                        pass
+                    outcome, hostname = reverse_lookup(host)
+                    result['dns_lookup'] = outcome
+                    if hostname:
+                        result['dns_hostname'] = hostname
 
                 return result  # Success — stop retrying
 

@@ -6804,8 +6804,6 @@
     "adHocScan": "Escaneo puntual",
     "advancedOptions": "Opciones avanzadas",
     "allProfiles": "Todos los perfiles",
-    "bulkDnsSuccess": "DNS resuelto: {{updated}}/{{total}} actualizados",
-    "bulkResolveDns": "Resolver DNS",
     "certDetails": "Detalles del certificado",
     "certsFound": "Certificados encontrados",
     "changed": "Cambiado",
@@ -6824,7 +6822,6 @@
     "deleteAll": "Eliminar todo",
     "deleteAllConfirm": "¿Eliminar todos los certificados descubiertos? Esta acción no se puede deshacer.",
     "deleteDiscoveredConfirm": "¿Está seguro de que desea eliminar este certificado descubierto?",
-    "dnsHostname": "Nombre de host DNS",
     "duration": "Duración",
     "editProfile": "Editar perfil",
     "errorHintDns": "Resolución DNS fallida. El nombre de host no pudo resolverse.",
@@ -6877,7 +6874,7 @@
     "recentScans": "Escaneos recientes",
     "retry": "Reintentar",
     "retryAllErrors": "Reintentar errores",
-    "reverseDns": "Resolución DNS inversa (registros PTR)",
+    "reverseDns": "Resolver el nombre de los hosts encontrados (DNS inverso)",
     "runDetails": "Detalles del escaneo",
     "scan": "Escanear",
     "scanFailed": "Escaneo fallido",
@@ -7018,9 +7015,20 @@
         "10080": "Cada semana"
       },
       "timeoutHint": "Segundos por conexión, de 1 a 30.",
-      "workersHint": "Conexiones simultáneas, de 1 a 50."
+      "workersHint": "Conexiones simultáneas, de 1 a 50.",
+      "reverseDnsHint": "Busca el nombre DNS inverso (PTR) de cada host que presentó un certificado, dos segundos como máximo por host. Desactivado por defecto."
     },
-    "quickScanTitle": "Análisis rápido"
+    "quickScanTitle": "Análisis rápido",
+    "reverseDnsName": "Nombre DNS inverso",
+    "dns": {
+      "resolveAll": "Resolver todos los nombres",
+      "resolveProfile": "Resolver los nombres de este perfil",
+      "resolveOne": "Resolver el nombre",
+      "resolving": "Resolviendo nombres…",
+      "progress": "Resolviendo nombres: {{done}} de {{total}}",
+      "done": "{{updated}} nombres actualizados de {{total}}",
+      "failed": "La resolución de nombres ha fallado"
+    }
   },
   "compliance": {
     "title": "Puntuación de cumplimiento",
@@ -8361,7 +8369,8 @@
         "backup": "Copia de seguridad en curso",
         "restore": "Restauración en curso",
         "audit_verify": "Verificación de la cadena de auditoría en curso",
-        "other": "Tarea en segundo plano en curso"
+        "other": "Tarea en segundo plano en curso",
+        "discovery_dns": "Resolución de nombres en curso"
       }
     }
   },

@@ -14,14 +14,14 @@ import {
 } from '../components/atelier'
 import { discoveryService } from '../services'
 import { useNotification } from '../contexts'
-import { usePermission, useWebSocket } from '../hooks'
+import { usePermission, useWebSocket, useJob } from '../hooks'
 import { useDockParam, asId } from '../components/atelier/useDockParam'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { ScanDialog, RemoveDialog } from './discovery/DiscoveryDialogs'
 import {
   ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundPill,
 } from './discovery/DiscoveryDocks'
-import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle } from './discovery/discoveryModel'
+import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle, hostNameOf, addressOf } from './discovery/discoveryModel'
 
 const VIEWS = ['profiles', 'discovered', 'history']
 const DISCOVERY_SECTIONS = ['overview', 'runs']
@@ -37,6 +37,12 @@ const LATEST_FIRST = { key: 'started', asc: false }
 const EXPIRY_FIRST = { key: 'expires', asc: true }
 const SCAN_SORT_KEYS = ['name', 'range', 'found', 'last', 'state']
 const RUN_SORT_KEYS = ['name', 'started', 'found', 'targets', 'duration', 'state']
+// A found host by its name, its address under it; the address alone when it has no name
+function hostCell(c) {
+  const name = hostNameOf(c)
+  if (!name) return <span className="mono">{addressOf(c)}</span>
+  return <span className="host-cell"><span className="host-name">{name}</span><span className="sub mono">{addressOf(c)}</span></span>
+}
 // The certificates found are paged by the server: each column's key there
 const FOUND_SORT = { name: 'subject', host: 'target', issuer: 'issuer', expires: 'not_after', state: 'status' }
 
@@ -178,11 +184,43 @@ export default function DiscoveryPage() {
     if (profileFilter) params.profile_id = profileFilter
     downloadBlob(await discoveryService.export('csv', params), 'discovered_certificates.csv')
   }, t('discovery.exportSuccess'), t('discovery.exportFailed'))
-  const resolveDns = () => act(async () => {
-    const res = await discoveryService.bulkResolveDns()
+  // The reverse DNS resolution runs on the server: followed to its end, then the list is read again
+  const { job: dnsJob, running: dnsRunning, follow: followDns, resume: resumeDns } = useJob()
+  const [dnsStarting, setDnsStarting] = useState(false)
+  const dnsEnd = (job) => {
     loadFound().catch(() => {})
-    return res?.data ?? res
-  }, (d) => t('discovery.bulkDnsSuccess', { updated: d?.updated ?? 0, total: d?.total ?? 0 }), t('discovery.scanFailed'))
+    const data = job?.result?.data
+    if (job?.state === 'succeeded' && data) showSuccess(t('discovery.dns.done', { updated: data.updated ?? 0, total: data.total ?? 0 }))
+    else showError(job?.result?.message || t('discovery.dns.failed'))
+  }
+  const dnsEndRef = useRef(dnsEnd)
+  dnsEndRef.current = dnsEnd
+  // After a reload: a resolution still running is followed again
+  useEffect(() => {
+    if (!canScan) return undefined
+    let gone = false
+    resumeDns('discovery_dns').then((job) => { if (!gone && job) dnsEndRef.current(job) }).catch(() => {})
+    return () => { gone = true }
+  }, [canScan, resumeDns])
+  const resolveDns = async (scope = {}) => {
+    setDnsStarting(true)
+    let job
+    try {
+      const res = await discoveryService.bulkResolveDns(scope)
+      job = res?.data?.job ?? res?.job
+    } catch (err) {
+      // Another resolution runs: said, then followed in place of this one; another kind of job
+      // (a restore) is only named by the server's message, never followed as a resolution
+      showError(err?.message || t('discovery.dns.failed'))
+      const held = err?.status === 409 ? err?.data?.details?.job : null
+      job = held?.kind === 'discovery_dns' ? held : null
+    } finally {
+      setDnsStarting(false)
+    }
+    if (!job) return
+    try { dnsEndRef.current(await followDns(job)) } catch (err) { showError(err?.message || t('discovery.dns.failed')) }
+  }
+  const dnsBusy = dnsStarting || dnsRunning
 
   // ── Analyses: a profile and its last run ──
   const last = useMemo(() => lastRuns(runs), [runs])
@@ -240,8 +278,9 @@ export default function DiscoveryPage() {
       <RunDock run={openedItem} onClose={() => setOpened(null)} />
     ) : (
       <FoundDock cert={openedItem} onClose={() => setOpened(null)}
-        actions={<FoundActions cert={openedItem} canScan={canScan} canRemove={canRemove} busy={scanning}
-          onRetry={retry} onRemove={(c) => setDialog({ kind: 'removeFound', item: c, from: 'found-remove' })} />} />
+        actions={<FoundActions cert={openedItem} canScan={canScan} canRemove={canRemove} busy={scanning} resolving={dnsBusy}
+          onRetry={retry} onResolve={(c) => resolveDns({ ids: [c.id] })}
+          onRemove={(c) => setDialog({ kind: 'removeFound', item: c, from: 'found-remove' })} />} />
     )
   )
 
@@ -264,6 +303,12 @@ export default function DiscoveryPage() {
     <div className="notice" role="status">
       <Icon name="radar" />
       <span>{progress?.total > 0 ? t('discovery.scans.progress', { scanned: progress.scanned, total: progress.total, found: progress.found }) : t('discovery.scanning')}</span>
+    </div>
+  )
+  const dnsNote = dnsRunning && view === 'discovered' && (
+    <div className="notice" role="status" id="found-dns-progress">
+      <Icon name="globe" />
+      <span>{dnsJob?.progress?.total ? t('discovery.dns.progress', { done: dnsJob.progress.done || 0, total: dnsJob.progress.total }) : t('discovery.dns.resolving')}</span>
     </div>
   )
   const foundPages = Math.max(1, Math.ceil(found.total / perPage))
@@ -295,6 +340,7 @@ export default function DiscoveryPage() {
           {view === 'profiles' && createScan && <Btn tone="primary" icon="plus" id="scan-new" onClick={createScan.onClick}>{createScan.label}</Btn>}
         </>} />
       {progressNote}
+      {dnsNote}
 
       {view === 'profiles' && (
         <ListView label={t('shell.moduleLabel.discovery')} caption={t('discovery.scans.caption')} icon="radar" list={scanList} nameSort="name" loading={loading}
@@ -330,7 +376,11 @@ export default function DiscoveryPage() {
               {search('found-search', t('discovery.searchDiscovered'))}
               <FilterSelect id="found-profile" label={t('discovery.filterByProfile')} value={profileFilter} onChange={(v) => { setProfileFilter(v); setPage(1) }} options={profileOptions} />
               <Btn icon="download" id="found-export" disabled={busy || !found.total || undefined} onClick={exportFound}>{t('common.export')}</Btn>
-              {canScan && found.total > 0 && <Btn icon="globe" id="found-dns" write disabled={busy || undefined} onClick={resolveDns}>{t('discovery.bulkResolveDns')}</Btn>}
+              {canScan && found.total > 0 && (
+                <Btn icon="globe" id="found-dns" write disabled={dnsBusy || undefined} onClick={() => resolveDns(profileFilter ? { profile_id: Number(profileFilter) } : {})}>
+                  {dnsBusy ? t('discovery.dns.resolving') : profileFilter ? t('discovery.dns.resolveProfile') : t('discovery.dns.resolveAll')}
+                </Btn>
+              )}
               {canScan && stats.errors > 0 && <Btn icon="refresh" id="found-retry-all" write disabled={scanning || undefined} onClick={retryErrors}>{t('discovery.retryAllErrors')}</Btn>}
               {canScan && found.total > 0 && <Btn tone="danger" icon="close" id="found-purge" onClick={() => setDialog({ kind: 'removeAll', from: 'found-purge' })}>{t('discovery.deleteAll')}…</Btn>}
             </Toolbar>
@@ -341,7 +391,7 @@ export default function DiscoveryPage() {
             canRemove && { icon: 'block', label: t('common.delete'), onClick: (x) => setDialog({ kind: 'removeFound', item: x }) },
           ].filter(Boolean)}
           columns={[
-            { id: 'host', label: t('discovery.host'), cell: (c) => <span className="mono">{c.target}:{c.port || 443}</span>, title: (c) => `${c.target}:${c.port || 443}`,
+            { id: 'host', label: t('discovery.host'), cell: hostCell, title: (c) => [hostNameOf(c), addressOf(c)].filter(Boolean).join(' · '),
               kind: 'text', priority: 3, sort: 'host' },
             { id: 'issuer', label: t('common.issuer'), cell: (c) => (c.status === 'error' ? c.scan_error : cnOf(c.issuer) || c.issuer || '—'), kind: 'text', priority: 4, grow: true, muted: true, sort: 'issuer' },
             { id: 'expires', label: t('common.expires'), labelFull: t('table.fullExpires'), cell: (c) => (c.not_after ? formatDate(c.not_after) : '—'), kind: 'fit', priority: 2, labelled: true, sort: 'expires' },

@@ -137,14 +137,17 @@ class JobContext:
     def file_path(self):
         return os.path.join(store.jobs_tmp_dir(), self.file_name) if self.file_name else None
 
-    def progress(self, done=None, total=None, phase=None):
-        """Record progress on a connection of its own; JobCancelled when one was asked."""
+    def progress(self, done=None, total=None, phase=None, counts=None):
+        """Record progress on a connection of its own; JobCancelled when one was asked.
+        ``counts``: a dict of the run's own counters, readable while it runs."""
         from models import db
         from services.cluster_maintenance import exempt
+        steps = json.dumps(counts) if counts is not None else None
 
         def write():
             with exempt(), db.engine.begin() as conn:
-                return store.write_progress(conn, self.job_id, self.executor, done, total, phase)
+                return store.write_progress(conn, self.job_id, self.executor, done, total, phase,
+                                            steps)
         asked = _waiting_for_writers(write)
         if asked:
             raise jobs.JobCancelled(self.job_id)
