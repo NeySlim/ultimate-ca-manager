@@ -72,6 +72,15 @@ export class Api {
     return { status: r.status, body: r.body, headers: r.headers }
   }
 
+  /** A binary answer (an export, a DER) as the server sent it, not read as text. */
+  async bytes(method: string, path: string, data?: unknown): Promise<Buffer> {
+    const r = await this.request.fetch(`/api/v2${path}`, {
+      method, headers: { 'X-CSRF-Token': this.csrf }, ...(data === undefined ? {} : { data }),
+    })
+    if (!r.ok()) throw new ApiError(r.status(), await r.text(), `${method} ${path}`)
+    return r.body()
+  }
+
   async get(path: string) { return (await this.call('GET', path)).body?.data }
   async post(path: string, data: unknown = {}) { return (await this.call('POST', path, data)).body?.data }
   async put(path: string, data: unknown = {}) { return (await this.call('PUT', path, data)).body?.data }

@@ -215,6 +215,16 @@ class SmartImporter:
         
         # Parse content
         objects = self._parse_fresh(content, password)
+
+        # Build chains
+        chains = self.chain_builder.build_chains(objects)
+        result.chains = [c.to_dict() for c in chains]
+        
+        # Match keys
+        matching = self.matcher.match_all(objects)
+        result.matching = matching
+
+        # Serialized last: the chains set chain_position and chain_depth on the objects, the match their key indices
         result.objects = [o.to_dict() for o in objects]
         if include_pem:
             for obj, entry in zip(objects, result.objects):
@@ -223,14 +233,6 @@ class SmartImporter:
                         obj.type == ObjectType.PRIVATE_KEY and not obj.error
                         and 'ENCRYPTED' not in obj.raw_pem):
                     entry['pem'] = obj.raw_pem
-        
-        # Build chains
-        chains = self.chain_builder.build_chains(objects)
-        result.chains = [c.to_dict() for c in chains]
-        
-        # Match keys
-        matching = self.matcher.match_all(objects)
-        result.matching = matching
         
         # Validate
         validation = self.validator.validate_all(objects, chains)

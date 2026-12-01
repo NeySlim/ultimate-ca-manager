@@ -41,6 +41,27 @@ test('TOTP enrolled on screen is asked at the next sign-in', async ({ api, signI
   expect((await request.post('/api/v2/auth/login/2fa', { data: { code: codes[0] } })).status()).toBe(200)
 })
 
+test('a user with TOTP signs in on the sign-in screen with the code of the moment', async ({ page, api, signIn }) => {
+  const user = await createUser(api, 'viewer')
+  const { api: own } = await signIn(user.username, user.password)
+  const { secret } = await own.post('/account/2fa/enable')
+  // Confirmed with the previous step's code: a code is taken once, the sign-in gives the current one
+  await own.post('/account/2fa/confirm', { code: totp(secret, Date.now() - 30_000) })
+
+  await page.context().clearCookies()
+  await page.goto('/login')
+  await page.getByLabel('Username', { exact: true }).fill(user.username)
+  await page.getByLabel('Password', { exact: true }).fill(user.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible()
+  await page.getByLabel('Verification code').fill(totp(secret))
+  await page.getByRole('button', { name: 'Verify', exact: true }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  const verify = await (await page.request.get('/api/v2/auth/verify')).json()
+  expect(verify.data).toMatchObject({ authenticated: true, user: { username: user.username } })
+})
+
 // The server never takes back an identifier it replaced (session fixation): a request the page
 // sent with it is refused, and the page checks its current session and sends that request again.
 async function stalePageRequest(page: Page, request: APIRequestContext, renew: () => Promise<unknown>) {

@@ -1,4 +1,6 @@
-import { test, expect, createCA, issueCert } from './support/fixtures'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { test, expect, createCA, issueCert, pemBody } from './support/fixtures'
 
 test('a managed CA added on screen enters the trust store', async ({ page, api }) => {
   const ca = await createCA(api)
@@ -52,4 +54,25 @@ test('an anchor\'s details are typed rows: its digest in pairs copied whole, its
   const value = (await issuer.locator('dd.v').boundingBox())!
   expect(value.y).toBeGreaterThan(term.y + term.height - 1)
   expect(Math.abs(value.x - term.x)).toBeLessThanOrEqual(1)
+})
+
+// The DER blocks of a PEM bundle, by their SHA-256 (as the trust store gives its fingerprints)
+const fingerprints = (bundle: string) => (bundle.match(/-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g) || [])
+  .map((pem) => createHash('sha256').update(pemBody(pem)).digest('hex'))
+
+test('the bundle exported on screen holds the anchors of the type filtered, and only them', async ({ page, api }) => {
+  const root = await createCA(api)
+  const inter = await createCA(api, { parentCAId: root.id })
+  const rootAnchor = await api.post(`/truststore/add-from-ca/${root.refid}`, { purpose: 'root_ca' })
+  const interAnchor = await api.post(`/truststore/add-from-ca/${inter.refid}`, { purpose: 'intermediate_ca' })
+
+  await page.goto('/truststore')
+  await page.getByRole('main').getByLabel('Filter by type').selectOption('root_ca')
+  const download = page.waitForEvent('download')
+  await page.getByRole('main').getByRole('button', { name: 'Export Bundle' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('truststore-bundle.pem')
+  const inside = fingerprints(readFileSync(await file.path(), 'utf8'))
+  expect(inside).toContain(rootAnchor.fingerprint_sha256)
+  expect(inside).not.toContain(interAnchor.fingerprint_sha256)
 })

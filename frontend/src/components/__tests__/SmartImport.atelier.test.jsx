@@ -16,12 +16,19 @@ const post = vi.hoisted(() => vi.fn())
 vi.mock('../../services', () => ({ apiClient: { post } }))
 
 import { SmartImportModal } from '../SmartImport'
+import { apiContract } from '../../test/apiContract'
 
 const PEM = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----'
-const OBJECTS = [
-  { type: 'certificate', index: 0, subject: 'CN=leaf', issuer: 'CN=ca', is_ca: false, matched_key_index: 1, key_algorithm: 'RSA', key_size: 2048 },
-  { type: 'private_key', index: 1, matched_key_index: null, is_encrypted: true },
-]
+// The server's analysis of a certificate and its key (contracts/api/import_analyze.json), its values renamed
+const analysis = () => {
+  const a = apiContract('import_analyze')
+  Object.assign(a.objects[0], { subject: 'CN=leaf', issuer: 'CN=ca', key_algorithm: 'RSA', key_size: 2048 })
+  a.objects[1].is_encrypted = true
+  Object.assign(a.chains[0], { chain_length: 2, errors: ['gap'] })
+  a.chains[0].leaf.subject = 'CN=leaf'
+  a.validation.warnings = ['weak']
+  return a
+}
 const productDrawn = (root) => root.querySelector('[class*="space-y"],[class*="text-sm"],[class*="text-xs"],[class*="rounded"],[class*="border-"],.ui-notice')
 const file = (text, name) => { const f = new File([text], name); f.arrayBuffer = async () => new TextEncoder().encode(text).buffer; return f }
 
@@ -44,7 +51,7 @@ describe('SmartImport in the mockup\'s vocabulary', () => {
 
   it('shows the analysis as record lists, pills and notices, and the result as sections', async () => {
     post.mockImplementation(async (url) => (url === '/import/analyze'
-      ? { data: { objects: OBJECTS, chains: [{ chain_length: 2, is_complete: false, errors: ['gap'], leaf: { subject: 'CN=leaf' } }], matching: { matched_pairs: [[0, 1]] }, validation: { warnings: ['weak'] } } }
+      ? { data: analysis() }
       : { data: { certificates_imported: 1, keys_matched: 1, errors: ['one failed'], warnings: [] } }))
     render(<SmartImportModal isOpen onClose={vi.fn()} />)
     const dialog = screen.getByTestId('smart-import-dialog')
