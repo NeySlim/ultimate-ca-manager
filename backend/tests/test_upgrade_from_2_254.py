@@ -115,7 +115,8 @@ def _filler(column, n):
 
 
 @pytest.mark.parametrize('table', ['windows_enrollment_profiles', 'windows_profile_templates',
-                                   'acme_proxy_challenge_links', 'users', 'websocket_relay'])
+                                   'acme_proxy_challenge_links', 'users', 'websocket_relay',
+                                   'certificate_authorities', 'certificate_templates'])
 def test_a_fresh_sqlite_install_never_hands_a_deleted_id_out_again(table, tmp_path, monkeypatch):
     """The same AUTOINCREMENT as the upgrade creates: a deleted last row keeps its id."""
     for db in make_base('sqlite', tmp_path, monkeypatch, 'ai', sql=''):

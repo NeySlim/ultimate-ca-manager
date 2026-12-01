@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Security
+
+- SQLite: a CA or template created after the last one was deleted took its id, so a pending approval request naming the deleted CA was issued by the new one; CA and template ids are no longer handed out again, on new and upgraded databases.
+
 ### Changed
 
 - Overview: a Revocations per day card charts the certificates revoked per UTC day over 7, 30 or 90 days, with the period's total and a link to the revoked certificates; it comes last on an existing layout.
