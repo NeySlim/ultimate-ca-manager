@@ -402,6 +402,9 @@ class TestCaHealthService:
         assert health['crl']['expired'] is False
         assert health['crl']['last_update']
         assert health['crl']['next_update']
+        # The health route's times are UTC, named as such for the browser
+        assert all(t.endswith('Z') for t in (health['ca_cert']['not_after'], health['crl']['last_update'],
+                                             health['crl']['next_update']))
 
     def test_health_degraded_sources_populate_warnings(self, app, fake_ca,
                                                        monkeypatch):

@@ -25,6 +25,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: the Config tab of a provider opened from the list showed empty fields, slot "Auto" and mount path "transit" whatever its configuration, until a connection test; the panel now reads the provider's own configuration when it opens.
 - Key recovery: the times a request was made, decided and recovered were shown shifted by the browser's offset from UTC (an hour early in Paris, a request just made "1 h ago"); the API now sends them in UTC with their "Z".
 - Approvals > Log: the time of each vote was shifted the same way, and a vote cast within that offset of the request was listed before it; votes are now sent in UTC with their "Z", the ones stored before included.
+- API: a few dates and times were still sent without their zone, which a browser reads as local time: Windows enrollment profiles, ACME client accounts, audit retention and cleanup, TSA signer candidates and the configured signer, Microsoft CA health, the rolling update campaign, a certificate issued on approval, and the overview's recent activity on SQLite. They now end in "Z" (see UPGRADE.md).
 
 ## [3.3] - 2026-11-30
 

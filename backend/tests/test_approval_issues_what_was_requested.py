@@ -30,6 +30,8 @@ def test_approved_certificate_carries_every_requested_field(app, create_ca):
             'ocsp_must_staple': True,
         }))
         result = _issue_approved_certificate(approval)
+        # The approve route's answer: UTC times, named as such for the browser
+        assert result['valid_from'].endswith('Z') and result['valid_to'].endswith('Z')
         row = db.session.get(Certificate, result['id'])
         cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt), default_backend())
         assert row.ocsp_must_staple is True

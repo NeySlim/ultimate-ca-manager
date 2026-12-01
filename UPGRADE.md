@@ -181,6 +181,7 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.4
 
+- **API: UTC times end in `Z`.** The fields below were sent as UTC without zone (`2026-12-01T10:00:00`) and now end in `Z`, as the other times of the API: `requested_at`, `decided_at` and `recovered_at` of key recovery, `approvals[].timestamp` of an approval request (stored votes included), `created_at` and `updated_at` of Windows enrollment profiles and ACME client accounts, `oldest_log`, `newest_log`, `last_cleanup` and `cutoff_date` of the audit retention, `valid_to` of TSA signer candidates and `signer.not_after` of `GET /api/v2/tsa/config`, `ca_cert.not_after`, `crl.last_update` and `crl.next_update` of the Microsoft CA health, the `started_at`, `finished_at`, `current.since` and `failed.at` of the rolling update campaign, `valid_from` and `valid_to` of a certificate issued on approval, and `activity[].timestamp` of `GET /api/v2/dashboard/activity` on SQLite. A script that appended a `Z` itself must stop doing so.
 - **Discovery: the reverse DNS resolution answers 202.** `POST /api/v2/discovery/bulk-resolve-dns` now starts a background job and answers `202` with `job` at once, instead of `200` with `updated` and `total` once every name was resolved; a second call while one runs answers `409`. A script reads the counts with `GET /api/v2/discovery/bulk-resolve-dns` once the job's `state` is `succeeded`. The audit line `discovery_bulk_dns` is written when the job ends.
 
 ### Upgrading to v3.2

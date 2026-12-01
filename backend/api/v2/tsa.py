@@ -9,6 +9,7 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response
 from models import db, SystemConfig, CA, Certificate, AuditLog
 from services.audit_service import AuditService
+from utils.datetime_utils import utc_isoformat
 from services.settings_registry import effective
 from services.tsa_service import (
     configured_signer_refid, describe_configured_signer, tsa_signer_key_problem)
@@ -81,7 +82,7 @@ def _signer_candidate_view(cert):
         'subject_cn': cert.subject_cn or cert.common_name,
         'serial_number': cert.serial_number,
         'key_type': cert.key_type,
-        'valid_to': cert.valid_to.isoformat() if cert.valid_to else None,
+        'valid_to': utc_isoformat(cert.valid_to),
         'ca_name': cert.ca.descr if cert.ca else None,
         'eku_critical_exclusive': critical_exclusive,
     }

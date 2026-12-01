@@ -49,6 +49,7 @@ HASH_CLASSES = {
 import fips_mode
 from utils import key_algorithms
 from utils.cms_signed import signature_suite, signed_data
+from utils.datetime_utils import utc_isoformat
 
 # EdDSA stays out: UCM signs no RFC 8419 SignerInfo (Ed448 would need SHAKE256)
 TSA_SIGNER_FAMILIES = ('RSA', 'EC', 'ML-DSA')
@@ -543,7 +544,7 @@ def describe_configured_signer() -> dict:
                     'descr': record.descr,
                     'subject': record.subject,
                     'serial': record.serial_number,
-                    'not_after': record.valid_to.isoformat() if record.valid_to else None,
+                    'not_after': utc_isoformat(record.valid_to),
                     'revoked': bool(record.revoked),
                 })
         except Exception:
