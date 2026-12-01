@@ -76,10 +76,20 @@ def stored_ca(data: dict):
     return CA.query.filter_by(refid=str(ca_ref)).first()
 
 
-# What a deleted CA's pending requests name it by: they are closed with it
-_CA_NAMING_KEYS = (('certificate', 'ca_id'), ('csr', 'ca_id'), ('ca_revocation', 'target_ca_id'),
-                   ('acme_order', 'ca_refid'), ('est_enroll', 'ca_refid'), ('scep_request', 'ca_refid'),
-                   ('wstep_request', 'ca_refid'))
+# What a deleted CA's pending requests name it by: they are closed with it. A certificate or CSR
+# request names its CA by refid when it recorded one, by id only otherwise (as stored_ca reads it)
+_CA_NAMING_KEYS = (('certificate', 'ca_refid'), ('csr', 'ca_refid'), ('certificate', 'ca_id'), ('csr', 'ca_id'),
+                   ('ca_revocation', 'target_ca_id'), ('acme_order', 'ca_refid'), ('est_enroll', 'ca_refid'),
+                   ('scep_request', 'ca_refid'), ('wstep_request', 'ca_refid'))
+
+
+def _names_no_refid(approval) -> bool:
+    import json
+    try:
+        data = json.loads(approval.request_data or '{}')
+    except (TypeError, ValueError):
+        return True
+    return not (isinstance(data, dict) and data.get('ca_refid'))
 
 
 def close_requests_of_deleted_ca(ca, username: str, user_id=None) -> list:
@@ -88,9 +98,11 @@ def close_requests_of_deleted_ca(ca, username: str, user_id=None) -> list:
     closed = {}
     for request_type, key in _CA_NAMING_KEYS:
         target = ca.refid if key == 'ca_refid' else ca.id
+        by_id_only = key == 'ca_id' and request_type in ('certificate', 'csr')
         for approval in resolve_moot_requests(request_type, key, target, outcome='rejected',
                                               username=username, user_id=user_id,
-                                              reason='CA deleted', commit=False):
+                                              reason='CA deleted', commit=False,
+                                              naming=_names_no_refid if by_id_only else None):
             closed[approval.id] = approval
     return list(closed.values())
 
@@ -459,7 +471,7 @@ def _acted_by_requester(approval, user_id, username) -> bool:
 
 def _resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: str,
                           username: str, user_id=None, certificate_id=None,
-                          reason: str, commit: bool = True) -> list:
+                          reason: str, commit: bool = True, naming=None) -> list:
     """Resolve the pending requests a direct action made moot.
 
     ``outcome`` ``'approved'``: the action itself was the approval (an
@@ -476,6 +488,8 @@ def _resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: s
     resolved = []
     touched = 0
     for approval in pending_requests_naming(request_type, key, target_id, lock=True):
+        if naming is not None and not naming(approval):
+            continue
         touched += 1
         if approval_is_expired(approval):
             # Past its expiry and not yet noticed: it expired, the action
@@ -512,7 +526,7 @@ def _resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: s
 
 def resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: str,
                           username: str, user_id=None, certificate_id=None,
-                          reason: str, commit: bool = True) -> list:
+                          reason: str, commit: bool = True, naming=None) -> list:
     """See ``_resolve_moot_requests``. With ``commit`` the action itself is
     already committed: a failure here is logged and never fails or undoes
     it. Without it the caller owns the transaction and must learn about
@@ -520,11 +534,13 @@ def resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: st
     if not commit:
         return _resolve_moot_requests(request_type, key, target_id, outcome=outcome,
                                       username=username, user_id=user_id,
-                                      certificate_id=certificate_id, reason=reason, commit=False)
+                                      certificate_id=certificate_id, reason=reason, commit=False,
+                                      naming=naming)
     try:
         return _resolve_moot_requests(request_type, key, target_id, outcome=outcome,
                                       username=username, user_id=user_id,
-                                      certificate_id=certificate_id, reason=reason, commit=True)
+                                      certificate_id=certificate_id, reason=reason, commit=True,
+                                      naming=naming)
     except Exception:
         db.session.rollback()
         logger.exception("Failed to resolve superseded approval requests for %s %s", request_type, target_id)

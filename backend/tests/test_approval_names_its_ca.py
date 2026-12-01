@@ -79,6 +79,17 @@ def test_deleting_a_ca_closes_the_requests_waiting_on_it(app, auth_client, creat
     assert r.status_code == 400, r.get_json()
 
 
+def test_a_deletion_closes_a_request_by_the_ca_its_refid_names(app, auth_client, create_ca, policy):
+    """A request whose number and refid name two CAs (ids remapped by a merging restore) is the
+    refid's: deleting the CA holding its number leaves it, deleting the one its refid names closes it."""
+    pid, domain = policy
+    numbered, named = create_ca(cn='Approval CA by number'), create_ca(cn='Approval CA by refid')
+    waiting = _queue(app, pid, 'certificate', {'ca_id': numbered['id'], 'ca_refid': named['refid'], 'cn': f'e.{domain}'})
+    assert auth_client.delete(f"/api/v2/cas/{numbered['id']}").status_code == 204
+    assert _status(app, waiting) == ('pending', [])
+    assert auth_client.delete(f"/api/v2/cas/{named['id']}").status_code == 204
+    assert _status(app, waiting) == ('rejected', ['CA deleted'])
+
 def test_a_request_is_never_issued_by_another_ca_holding_its_number(app, auth_client, create_ca, create_user,
                                                                     policy):
     _pid, domain = policy
