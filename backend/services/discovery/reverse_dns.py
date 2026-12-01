@@ -3,11 +3,14 @@
 socket.gethostbyaddr keeps the system's own resolution (nsswitch, /etc/hosts, the resolver's
 search and options) but takes no timeout: each lookup runs in a thread of its own and the caller
 waits at most its deadline. A slot is held until the lookup really returns, so lookups given up
-on still count against the bound.
+on still count against the bound. A "no name" of the system resolver is only believed once a
+direct PTR query confirms it: behind another NSS module, a DNS time-out also says "no host".
 """
 import socket
 import threading
 import time
+
+import dns.resolver
 
 FOUND, ABSENT, UNKNOWN = 'found', 'absent', 'unknown'
 
@@ -16,12 +19,28 @@ DEFAULT_CONCURRENCY = 8
 MAX_CONCURRENCY = 32
 MIN_TIMEOUT, MAX_TIMEOUT = 0.5, 10.0
 
-# h_errno of a definitive answer without a name: HOST_NOT_FOUND (NXDOMAIN) and NO_DATA (no PTR).
+# h_errno of "no name": HOST_NOT_FOUND and NO_DATA, still to be confirmed by the DNS itself.
 # TRY_AGAIN and NO_RECOVERY (time-out, server failure) say nothing about the name.
 _NO_NAME = (1, 4)
 
 # The lookups of every scan of this process share one bound
 SCAN_SLOTS = threading.BoundedSemaphore(DEFAULT_CONCURRENCY)
+
+
+def _confirmed_absent(address, deadline):
+    """The DNS's own word on a name the system resolver did not find: (ABSENT, None) on NXDOMAIN
+    or no PTR, (FOUND, name) when it has one, (UNKNOWN, None) on a time-out or any failure."""
+    lifetime = deadline - time.monotonic()
+    if lifetime <= 0:
+        return UNKNOWN, None
+    try:
+        answer = dns.resolver.resolve_address(address, lifetime=lifetime)
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+        return ABSENT, None
+    except Exception:  # noqa: BLE001 - time-out, no server answering, no resolv.conf: no answer
+        return UNKNOWN, None
+    names = [str(rr).rstrip('.') for rr in answer]
+    return (FOUND, names[0]) if names and names[0] else (UNKNOWN, None)
 
 
 def reverse_lookup(address, timeout=None, slots=None):
@@ -38,21 +57,28 @@ def reverse_lookup(address, timeout=None, slots=None):
 
     def lookup():
         try:
-            box['name'] = socket.gethostbyaddr(address)[0]
-        except socket.herror as e:
-            box['absent'] = bool(e.args) and e.args[0] in _NO_NAME
+            try:
+                name = socket.gethostbyaddr(address)[0]
+                no_name = name == address
+            except socket.herror as e:
+                name, no_name = None, bool(e.args) and e.args[0] in _NO_NAME
+            if name and not no_name:
+                box['result'] = FOUND, name
+            elif no_name:
+                # Under the same slot and deadline: no lookup in flight outside the bound
+                box['result'] = _confirmed_absent(address, deadline)
         except Exception:  # noqa: BLE001 - gaierror, OSError, anything: no answer about the name
-            box['absent'] = False
+            pass
         finally:
             slots.release()
             done.set()
 
-    threading.Thread(target=lookup, name='rdns-lookup', daemon=True).start()
+    try:
+        threading.Thread(target=lookup, name='rdns-lookup', daemon=True).start()
+    except BaseException:
+        # A thread that never ran never gives its slot back
+        slots.release()
+        raise
     if not done.wait(max(0.0, deadline - time.monotonic())):
         return UNKNOWN, None
-    name = box.get('name')
-    if name and name != address:
-        return FOUND, name
-    if name or box.get('absent'):
-        return ABSENT, None
-    return UNKNOWN, None
+    return box.get('result', (UNKNOWN, None))

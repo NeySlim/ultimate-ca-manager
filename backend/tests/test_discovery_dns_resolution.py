@@ -10,6 +10,7 @@ import threading
 import time
 import uuid
 
+import dns.resolver
 import pytest
 
 from models import AuditLog, DiscoveredCertificate, ScanProfile, db
@@ -60,8 +61,34 @@ class Resolver:
                 self.in_flight -= 1
 
 
+class Ptr:
+    """dns.resolver.resolve_address by table: a name, an exception class to raise, or a callable
+    (address, lifetime); NXDOMAIN when not in the table. Records (address, lifetime) of each query."""
+
+    def __init__(self):
+        self.table = {}
+        self.asked = []
+
+    def __call__(self, address, lifetime=None, **kwargs):
+        self.asked.append((address, lifetime))
+        answer = self.table.get(address, dns.resolver.NXDOMAIN)
+        if isinstance(answer, str):
+            return [f'{answer}.']
+        if isinstance(answer, type):
+            raise answer()
+        return answer(address, lifetime)
+
+
 @pytest.fixture
-def resolver(monkeypatch):
+def ptr(monkeypatch):
+    """The direct PTR query that confirms a "no name" of the system resolver."""
+    fake = Ptr()
+    monkeypatch.setattr(dns.resolver, 'resolve_address', fake)
+    return fake
+
+
+@pytest.fixture
+def resolver(monkeypatch, ptr):
     made = []
 
     def install(table):
@@ -305,3 +332,93 @@ def test_a_lookup_given_up_on_still_holds_its_slot(monkeypatch):
     while not slots.acquire(timeout=0.1):
         assert time.monotonic() < deadline
     slots.release()
+
+
+def test_a_no_name_of_the_system_resolver_clears_only_when_the_dns_confirms_it(app, auth_client, found,
+                                                                               resolver, ptr, dispatch):
+    """herror 1 also comes of a DNS time-out behind another NSS module: the direct PTR query
+    decides; NXDOMAIN or no PTR clears, a time-out or no server answering keeps."""
+    n = found['net']
+    resolver({f'{n}.1': 1, f'{n}.2': 1, f'{n}.3': 4, f'{n}.5': 1})
+    ptr.table.update({f'{n}.1': dns.resolver.LifetimeTimeout, f'{n}.2': dns.resolver.NXDOMAIN,
+                      f'{n}.3': dns.resolver.NoAnswer, f'{n}.5': dns.resolver.NoNameservers})
+    ids = [found['ids'][k] for k in (f'{n}.1:8443', f'{n}.2:443', f'{n}.3:443', f'{n}.5:443')]
+    _run(app, auth_client, dispatch, {'ids': ids, 'timeout': 2})
+    names = _names(app, found)
+    assert names[f'{n}.1:8443'] == 'stale.example.test'
+    assert names[f'{n}.2:443'] is None and names[f'{n}.3:443'] is None
+    assert names[f'{n}.5:443'] == 'b.example.test'
+    assert sorted(a for a, _ in ptr.asked) == [f'{n}.1', f'{n}.2', f'{n}.3', f'{n}.5']
+    assert all(0 < lifetime <= 2 for _, lifetime in ptr.asked)
+    counts = auth_client.get(URL).get_json()['data']['job']['counts']
+    assert counts == {'updated': 2, 'cleared': 2, 'failed': 2}
+
+
+@pytest.mark.parametrize('error, outcome', [
+    (dns.resolver.NXDOMAIN, reverse_dns.ABSENT), (dns.resolver.NoAnswer, reverse_dns.ABSENT),
+    (dns.resolver.LifetimeTimeout, reverse_dns.UNKNOWN), (dns.resolver.NoNameservers, reverse_dns.UNKNOWN),
+    (dns.resolver.NoResolverConfiguration, reverse_dns.UNKNOWN), (OSError, reverse_dns.UNKNOWN),
+])
+def test_the_dns_confirms_a_no_name_before_it_counts(monkeypatch, ptr, error, outcome):
+    def no_name(address):
+        raise socket.herror(1, 'Unknown host')
+    monkeypatch.setattr(socket, 'gethostbyaddr', no_name)
+    ptr.table['192.0.2.9'] = error
+    slots = threading.BoundedSemaphore(1)
+    assert reverse_dns.reverse_lookup('192.0.2.9', timeout=1, slots=slots) == (outcome, None)
+    assert [a for a, _ in ptr.asked] == ['192.0.2.9']
+
+
+def test_a_name_the_dns_has_but_the_system_did_not_find_is_taken(monkeypatch, ptr):
+    def no_name(address):
+        raise socket.herror(1, 'Unknown host')
+    monkeypatch.setattr(socket, 'gethostbyaddr', no_name)
+    ptr.table['192.0.2.13'] = 'ptr-only.example.test'
+    look = reverse_dns.reverse_lookup('192.0.2.13', timeout=1, slots=threading.BoundedSemaphore(1))
+    assert look == (reverse_dns.FOUND, 'ptr-only.example.test')
+
+
+def test_a_name_found_needs_no_confirmation(monkeypatch, ptr):
+    monkeypatch.setattr(socket, 'gethostbyaddr', lambda a: ('hosts-file.example.test', [], [a]))
+    look = reverse_dns.reverse_lookup('192.0.2.10', timeout=1, slots=threading.BoundedSemaphore(1))
+    assert look == (reverse_dns.FOUND, 'hosts-file.example.test')
+    assert ptr.asked == []
+
+
+def test_the_confirmation_keeps_the_deadline_and_the_slot(monkeypatch, ptr):
+    release = threading.Event()
+
+    def no_name(address):
+        raise socket.herror(1, 'Unknown host')
+
+    def slow(address, lifetime):
+        release.wait(10)
+        raise dns.resolver.NXDOMAIN()
+    monkeypatch.setattr(socket, 'gethostbyaddr', no_name)
+    ptr.table['192.0.2.11'] = slow
+    slots = threading.BoundedSemaphore(1)
+    started = time.monotonic()
+    try:
+        assert reverse_dns.reverse_lookup('192.0.2.11', timeout=0.4, slots=slots) == (reverse_dns.UNKNOWN, None)
+        assert time.monotonic() - started < 2
+        assert 0 < ptr.asked[0][1] <= 0.4
+        # The confirmation runs in the lookup's own thread: its slot stays taken
+        assert not slots.acquire(timeout=0.2)
+    finally:
+        release.set()
+    deadline = time.monotonic() + 5
+    while not slots.acquire(timeout=0.1):
+        assert time.monotonic() < deadline
+    slots.release()
+
+
+def test_a_lookup_whose_thread_does_not_start_gives_its_slot_back(monkeypatch, ptr):
+    def refuse(self):
+        raise RuntimeError("can't start new thread")
+    monkeypatch.setattr(threading.Thread, 'start', refuse)
+    slots = threading.BoundedSemaphore(1)
+    with pytest.raises(RuntimeError):
+        reverse_dns.reverse_lookup('192.0.2.12', timeout=0.5, slots=slots)
+    assert slots.acquire(timeout=0.1), 'the slot of a lookup that never started was lost'
+    slots.release()
+

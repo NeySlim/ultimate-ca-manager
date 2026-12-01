@@ -12,6 +12,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import dns.resolver
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -90,12 +91,27 @@ def test_a_probe_with_the_option_names_the_host(tls_server, monkeypatch):
     assert r['dns_lookup'] == reverse_dns.FOUND
 
 
-def test_a_probe_says_when_the_dns_has_no_name(tls_server, monkeypatch):
-    def nxdomain(address):
+@pytest.mark.parametrize('ptr_error, outcome', [
+    (dns.resolver.NXDOMAIN, reverse_dns.ABSENT), (dns.resolver.NoAnswer, reverse_dns.ABSENT),
+    (dns.resolver.LifetimeTimeout, reverse_dns.UNKNOWN), (dns.resolver.NoNameservers, reverse_dns.UNKNOWN),
+])
+def test_a_probe_says_there_is_no_name_only_when_the_dns_confirms_it(tls_server, monkeypatch,
+                                                                     ptr_error, outcome):
+    """herror 1 also comes of a DNS time-out behind another NSS module: the PTR query decides."""
+    asked = []
+
+    def no_name(address):
         raise socket.herror(1, 'Unknown host')
-    monkeypatch.setattr(socket, 'gethostbyaddr', nxdomain)
+
+    def ptr(address, lifetime=None, **kwargs):
+        asked.append((address, lifetime))
+        raise ptr_error()
+    monkeypatch.setattr(socket, 'gethostbyaddr', no_name)
+    monkeypatch.setattr(dns.resolver, 'resolve_address', ptr)
     r = DiscoveryService().probe_tls('192.0.2.41', 443, timeout=1, resolve_dns=True)
-    assert 'dns_hostname' not in r and r['dns_lookup'] == reverse_dns.ABSENT
+    assert 'dns_hostname' not in r and r['dns_lookup'] == outcome
+    assert [a for a, _ in asked] == ['192.0.2.41']
+    assert 0 < asked[0][1] <= reverse_dns.DEFAULT_TIMEOUT
 
 
 def test_a_slow_resolver_does_not_hold_the_probe(tls_server, hanging_resolver):
