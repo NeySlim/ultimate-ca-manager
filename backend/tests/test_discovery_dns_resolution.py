@@ -193,7 +193,7 @@ def test_lookups_in_flight_never_pass_the_bound(app, auth_client, found, resolve
 def test_a_lookup_past_its_deadline_keeps_the_name_and_does_not_hold_the_job(app, auth_client, found,
                                                                            resolver, dispatch):
     n = found['net']
-    r = resolver({f'{n}.1': 'one.example.test', f'{n}.2': 'hang', f'{n}.3': 'hang'})
+    resolver({f'{n}.1': 'one.example.test', f'{n}.2': 'hang', f'{n}.3': 'hang'})
     started = time.monotonic()
     _run(app, auth_client, dispatch, {'profile_id': found['a'], 'timeout': 0.5})
     # Two hung lookups side by side: about one deadline, far from the resolver's 20 s

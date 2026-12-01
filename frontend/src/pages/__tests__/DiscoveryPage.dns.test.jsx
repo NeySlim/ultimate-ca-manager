@@ -187,3 +187,13 @@ describe('the resolution of the names', () => {
     expect(document.querySelector('#found-dns')).toBeDisabled()
   })
 })
+
+describe('the profile option', () => {
+  it('says what it resolves, off by default', async () => {
+    renderAt('/discovery')
+    fireEvent.click(await screen.findByRole('button', { name: 'discovery.scans.create' }))
+    const box = await screen.findByRole('checkbox', { name: 'discovery.reverseDns' })
+    expect(box).not.toBeChecked()
+    expect(document.getElementById(box.getAttribute('aria-describedby'))).toHaveTextContent('discovery.form.reverseDnsHint')
+  })
+})

@@ -8,6 +8,7 @@ total-probe cap, windowed execution with selective result retention, scheduler
 re-trigger protection, and stale-run recovery at boot.
 """
 import json
+import time
 from datetime import datetime, timezone, timedelta
 
 import pytest
@@ -201,11 +202,12 @@ def test_probe_refused_does_no_ptr_lookup(app, service, monkeypatch):
     def refuse(*a, **k):
         raise ConnectionRefusedError()
 
-    def no_ptr(*a, **k):
-        raise AssertionError('gethostbyaddr must not be called for a dead host')
-
+    # Recorded, not raised: a lookup runs in a thread of its own, where a raise is swallowed
+    asked = []
     monkeypatch.setattr(socket_mod, 'create_connection', refuse)
-    monkeypatch.setattr(socket_mod, 'gethostbyaddr', no_ptr)
+    monkeypatch.setattr(socket_mod, 'gethostbyaddr', lambda a: asked.append(a) or ('x', [], [a]))
 
     result = service.probe_tls('192.0.2.99', 443, timeout=1)
+    time.sleep(0.2)
     assert result['error_type'] == 'refused'
+    assert asked == [], 'gethostbyaddr must not be called for a dead host'

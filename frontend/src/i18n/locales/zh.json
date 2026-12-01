@@ -7015,7 +7015,8 @@
         "10080": "每周"
       },
       "timeoutHint": "每个连接的秒数，1 到 30。",
-      "workersHint": "同时连接数，1 到 50。"
+      "workersHint": "同时连接数，1 到 50。",
+      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
     },
     "quickScanTitle": "快速扫描",
     "reverseDnsName": "Reverse DNS name",

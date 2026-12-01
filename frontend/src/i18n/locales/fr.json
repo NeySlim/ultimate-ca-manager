@@ -6874,7 +6874,7 @@
     "recentScans": "Scans récents",
     "retry": "Réessayer",
     "retryAllErrors": "Réessayer les erreurs",
-    "reverseDns": "Résolution DNS inverse (enregistrements PTR)",
+    "reverseDns": "Résoudre le nom des hôtes trouvés (DNS inverse)",
     "runDetails": "Détails du scan",
     "scan": "Scanner",
     "scanFailed": "Échec du scan",
@@ -7015,7 +7015,8 @@
         "10080": "Toutes les semaines"
       },
       "timeoutHint": "Secondes par connexion, de 1 à 30.",
-      "workersHint": "Connexions simultanées, de 1 à 50."
+      "workersHint": "Connexions simultanées, de 1 à 50.",
+      "reverseDnsHint": "Cherche le nom DNS inverse (PTR) de chaque hôte qui a présenté un certificat, deux secondes au plus par hôte. Désactivé par défaut."
     },
     "quickScanTitle": "Analyse rapide",
     "reverseDnsName": "Nom DNS inverse",

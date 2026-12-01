@@ -7015,7 +7015,8 @@
         "10080": "Ogni settimana"
       },
       "timeoutHint": "Secondi per connessione, da 1 a 30.",
-      "workersHint": "Connessioni simultanee, da 1 a 50."
+      "workersHint": "Connessioni simultanee, da 1 a 50.",
+      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
     },
     "quickScanTitle": "Scansione rapida",
     "reverseDnsName": "Reverse DNS name",

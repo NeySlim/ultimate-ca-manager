@@ -15,6 +15,7 @@ from utils.datetime_utils import utc_now
 
 from .helpers import (_validate_port, _scan_semaphore, _MAX_CONCURRENT_SCANS,
                       _MAX_SCAN_HOSTS, _MAX_SCAN_JOBS, _parse_target, _parse_iso)
+from .reverse_dns import ABSENT
 
 logger = logging.getLogger(__name__)
 
@@ -340,8 +341,12 @@ class ScannerMixin:
                 existing.san_ip_addresses = san_ips_json
                 existing.san_emails = san_emails_json
                 existing.san_uris = san_uris_json
+                # A scan with the option refreshes the name: replaced when found, cleared when
+                # the DNS says there is none, kept when it did not answer
                 if r.get('dns_hostname'):
                     existing.dns_hostname = r['dns_hostname']
+                elif r.get('dns_lookup') == ABSENT:
+                    existing.dns_hostname = None
             else:
                 new_certs += 1
                 dc = DiscoveredCertificate(

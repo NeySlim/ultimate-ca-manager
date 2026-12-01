@@ -7333,7 +7333,8 @@
         "10080": "Щотижня"
       },
       "timeoutHint": "Секунд на підключення, від 1 до 30.",
-      "workersHint": "Одночасних підключень, від 1 до 50."
+      "workersHint": "Одночасних підключень, від 1 до 50.",
+      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
     },
     "quickScanTitle": "Швидке сканування",
     "reverseDnsName": "Reverse DNS name",

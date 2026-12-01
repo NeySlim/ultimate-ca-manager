@@ -6874,7 +6874,7 @@
     "recentScans": "Recent Scans",
     "retry": "Retry",
     "retryAllErrors": "Retry all errors",
-    "reverseDns": "Resolve reverse DNS (PTR records)",
+    "reverseDns": "Resolve the names of the hosts found (reverse DNS)",
     "runDetails": "Scan Run Details",
     "scan": "Scan",
     "scanFailed": "Scan failed",
@@ -7015,7 +7015,8 @@
         "10080": "Every week"
       },
       "timeoutHint": "Seconds per connection, 1 to 30.",
-      "workersHint": "Connections at once, 1 to 50."
+      "workersHint": "Connections at once, 1 to 50.",
+      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
     },
     "quickScanTitle": "Quick scan",
     "reverseDnsName": "Reverse DNS name",

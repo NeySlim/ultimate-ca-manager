@@ -7015,7 +7015,8 @@
         "10080": "毎週"
       },
       "timeoutHint": "接続あたりの秒数（1〜30）。",
-      "workersHint": "同時接続数（1〜50）。"
+      "workersHint": "同時接続数（1〜50）。",
+      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
     },
     "quickScanTitle": "クイックスキャン",
     "reverseDnsName": "Reverse DNS name",
