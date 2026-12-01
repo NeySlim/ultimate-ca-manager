@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { LABEL, P, choose, reviewAndIssue, toReview, type } from './issueFormTestUtils'
-import { ISSUE_462_CN, ISSUE_462_CSR, ISSUE_462_DECODED } from '../../../test/issue462Csr'
+import { ISSUE_462_CN, ISSUE_462_CSR, ISSUE_462_DECODED, NO_SUBJECT_CSR, NO_SUBJECT_DECODED, NO_SUBJECT_DNS } from '../../../test/issue462Csr'
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(), renew: vi.fn(), upload: vi.fn(), sign: vi.fn(), decodeCsr: vi.fn(),
@@ -159,9 +159,8 @@ describe('IssueCertificateDialog', () => {
     })
 
     it('names a CSR without subject after its first DNS name', async () => {
-      const step = await review({ subject: {}, public_key: { type: 'ECDSA', curve: 'secp256r1', size: 256 },
-        extensions: { subject_alt_names: ["<IPAddress(value=192.0.2.1)>", "<DNSName(value='san.example.com')>"] } })
-      expect(within(step).getByRole('heading').textContent).toBe('san.example.com')
+      const step = await review(NO_SUBJECT_DECODED, NO_SUBJECT_CSR)
+      expect(within(step).getByRole('heading').textContent).toBe(NO_SUBJECT_DNS)
       expect(step.querySelector('[data-row="key"] dd').textContent).toBe('ECDSA P-256')
     })
 

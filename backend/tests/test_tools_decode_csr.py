@@ -35,8 +35,19 @@ y20K43Bvi4yEDiAvGv4c+lbixElBTzm6r4Z3n4P4HKjeL2jEsfZhJw==
 -----END CERTIFICATE REQUEST-----
 """
 
-# No subject, SANs IP 192.0.2.1 then DNS san.example.com (EC P-256); also in the frontend fixtures
+# No subject, SANs DNS san.example.com then IP 192.0.2.1 (EC P-256); both CSRs are frontend fixtures too
 NO_SUBJECT_CSR = """-----BEGIN CERTIFICATE REQUEST-----
+MIHuMIGVAgEAMAAwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATo6BUQhb+ZcmSc
+nsB17Ab5maw4nmCCJVp0ETbe89PvfMl8Z6HAkRgPyBvBLD9utxPhF135vFKYdTYp
+fpJQDaivoDMwMQYJKoZIhvcNAQkOMSQwIjAgBgNVHREEGTAXgg9zYW4uZXhhbXBs
+ZS5jb22HBMAAAgEwCgYIKoZIzj0EAwIDSAAwRQIhAPoUUT8rnqEku1QhqALiUBQh
+03j6sIHBRZjLiTqkoFMsAiAZ2b/uh2lGCcZn155x2Trcfd0QaZX8II850bO96TqA
+NQ==
+-----END CERTIFICATE REQUEST-----
+"""
+
+# No subject, SANs IP 192.0.2.1 then DNS san.example.com
+IP_FIRST_CSR = """-----BEGIN CERTIFICATE REQUEST-----
 MIHuMIGVAgEAMAAwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATFK8j6GMrs6R06
 icijhK7Jw5isW0iXVc0uyOCYZm53354d4DGL8jUzfB35N4OM5hiqH77b/iAj2oZh
 3yoaf/pRoDMwMQYJKoZIhvcNAQkOMSQwIjAgBgNVHREEGTAXhwTAAAIBgg9zYW4u
@@ -66,6 +77,11 @@ NO_SUBJECT_DECODED = {
     'signature_algorithm': 'ecdsa-with-SHA256',
     'is_signature_valid': True,
     'public_key': {'type': 'ECDSA', 'curve': 'secp256r1', 'size': 256, 'security_level': None, 'post_quantum': False},
+    'extensions': {'subject_alt_names': ["<DNSName(value='san.example.com')>", '<IPAddress(value=192.0.2.1)>']},
+}
+
+IP_FIRST_DECODED = {
+    **NO_SUBJECT_DECODED,
     'extensions': {'subject_alt_names': ['<IPAddress(value=192.0.2.1)>', "<DNSName(value='san.example.com')>"]},
 }
 
@@ -92,8 +108,10 @@ def test_the_csr_of_issue_462_is_decoded_whole(auth_client):
     assert _decode(auth_client, ISSUE_462_CSR) == ISSUE_462_DECODED
 
 
-def test_a_csr_without_subject_gives_its_requested_sans(auth_client):
-    assert _decode(auth_client, NO_SUBJECT_CSR) == NO_SUBJECT_DECODED
+@pytest.mark.parametrize('pem,decoded', [(NO_SUBJECT_CSR, NO_SUBJECT_DECODED), (IP_FIRST_CSR, IP_FIRST_DECODED)],
+                         ids=['dns-first', 'ip-first'])
+def test_a_csr_without_subject_gives_its_requested_sans_in_order(auth_client, pem, decoded):
+    assert _decode(auth_client, pem) == decoded
 
 
 def test_a_csr_without_extension_gives_no_extension(auth_client):
