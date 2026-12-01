@@ -6874,7 +6874,7 @@
     "recentScans": "Escaneos recientes",
     "retry": "Reintentar",
     "retryAllErrors": "Reintentar errores",
-    "reverseDns": "Resolución DNS inversa (registros PTR)",
+    "reverseDns": "Resolver el nombre de los hosts encontrados (DNS inverso)",
     "runDetails": "Detalles del escaneo",
     "scan": "Escanear",
     "scanFailed": "Escaneo fallido",
@@ -7016,18 +7016,18 @@
       },
       "timeoutHint": "Segundos por conexión, de 1 a 30.",
       "workersHint": "Conexiones simultáneas, de 1 a 50.",
-      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
+      "reverseDnsHint": "Busca el nombre DNS inverso (PTR) de cada host que presentó un certificado, dos segundos como máximo por host. Desactivado por defecto."
     },
     "quickScanTitle": "Análisis rápido",
-    "reverseDnsName": "Reverse DNS name",
+    "reverseDnsName": "Nombre DNS inverso",
     "dns": {
-      "resolveAll": "Resolve all names",
-      "resolveProfile": "Resolve this profile's names",
-      "resolveOne": "Resolve name",
-      "resolving": "Resolving names…",
-      "progress": "Resolving names: {{done}} of {{total}}",
-      "done": "{{updated}} names updated out of {{total}}",
-      "failed": "The name resolution failed"
+      "resolveAll": "Resolver todos los nombres",
+      "resolveProfile": "Resolver los nombres de este perfil",
+      "resolveOne": "Resolver el nombre",
+      "resolving": "Resolviendo nombres…",
+      "progress": "Resolviendo nombres: {{done}} de {{total}}",
+      "done": "{{updated}} nombres actualizados de {{total}}",
+      "failed": "La resolución de nombres ha fallado"
     }
   },
   "compliance": {
@@ -8370,7 +8370,7 @@
         "restore": "Restauración en curso",
         "audit_verify": "Verificación de la cadena de auditoría en curso",
         "other": "Tarea en segundo plano en curso",
-        "discovery_dns": "Name resolution in progress"
+        "discovery_dns": "Resolución de nombres en curso"
       }
     }
   },

@@ -7178,7 +7178,7 @@
     "recentScans": "Останні сканування",
     "retry": "Повторити",
     "retryAllErrors": "Повторити всі помилки",
-    "reverseDns": "Зворотне DNS-розпізнавання (PTR-записи)",
+    "reverseDns": "Визначати імена знайдених хостів (зворотний DNS)",
     "runDetails": "Деталі сканування",
     "scan": "Сканувати",
     "scanFailed": "Сканування не вдалося",
@@ -7334,18 +7334,18 @@
       },
       "timeoutHint": "Секунд на підключення, від 1 до 30.",
       "workersHint": "Одночасних підключень, від 1 до 50.",
-      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
+      "reverseDnsHint": "Визначає зворотне DNS-ім'я (PTR) кожного хоста, який відповів із сертифікатом, не більше двох секунд на хост. Вимкнено за замовчуванням."
     },
     "quickScanTitle": "Швидке сканування",
-    "reverseDnsName": "Reverse DNS name",
+    "reverseDnsName": "Зворотне DNS-ім'я",
     "dns": {
-      "resolveAll": "Resolve all names",
-      "resolveProfile": "Resolve this profile's names",
-      "resolveOne": "Resolve name",
-      "resolving": "Resolving names…",
-      "progress": "Resolving names: {{done}} of {{total}}",
-      "done": "{{updated}} names updated out of {{total}}",
-      "failed": "The name resolution failed"
+      "resolveAll": "Визначити всі імена",
+      "resolveProfile": "Визначити імена цього профілю",
+      "resolveOne": "Визначити ім'я",
+      "resolving": "Визначення імен…",
+      "progress": "Визначення імен: {{done}} з {{total}}",
+      "done": "Оновлено імен: {{updated}} із {{total}}",
+      "failed": "Не вдалося визначити імена"
     }
   },
   "compliance": {
@@ -8758,7 +8758,7 @@
         "restore": "Триває відновлення",
         "audit_verify": "Триває перевірка ланцюжка аудиту",
         "other": "Триває фонове завдання",
-        "discovery_dns": "Name resolution in progress"
+        "discovery_dns": "Триває визначення імен"
       },
       "queue_few": "{{count}} потребують дії",
       "queue_many": "{{count}} потребують дії",

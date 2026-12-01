@@ -6874,7 +6874,7 @@
     "recentScans": "Scansioni recenti",
     "retry": "Riprova",
     "retryAllErrors": "Riprova tutti gli errori",
-    "reverseDns": "Risoluzione DNS inversa (record PTR)",
+    "reverseDns": "Risolvi i nomi degli host trovati (DNS inverso)",
     "runDetails": "Dettagli scansione",
     "scan": "Scansiona",
     "scanFailed": "Scansione fallita",
@@ -7016,18 +7016,18 @@
       },
       "timeoutHint": "Secondi per connessione, da 1 a 30.",
       "workersHint": "Connessioni simultanee, da 1 a 50.",
-      "reverseDnsHint": "Looks up the reverse DNS name (PTR) of each host that answered with a certificate, two seconds at most per host. Off by default."
+      "reverseDnsHint": "Cerca il nome DNS inverso (PTR) di ogni host che ha risposto con un certificato, al massimo due secondi per host. Disattivato per impostazione predefinita."
     },
     "quickScanTitle": "Scansione rapida",
-    "reverseDnsName": "Reverse DNS name",
+    "reverseDnsName": "Nome DNS inverso",
     "dns": {
-      "resolveAll": "Resolve all names",
-      "resolveProfile": "Resolve this profile's names",
-      "resolveOne": "Resolve name",
-      "resolving": "Resolving names…",
-      "progress": "Resolving names: {{done}} of {{total}}",
-      "done": "{{updated}} names updated out of {{total}}",
-      "failed": "The name resolution failed"
+      "resolveAll": "Risolvi tutti i nomi",
+      "resolveProfile": "Risolvi i nomi di questo profilo",
+      "resolveOne": "Risolvi nome",
+      "resolving": "Risoluzione dei nomi in corso…",
+      "progress": "Risoluzione dei nomi: {{done}} di {{total}}",
+      "done": "{{updated}} nomi aggiornati su {{total}}",
+      "failed": "Risoluzione dei nomi non riuscita"
     }
   },
   "compliance": {
@@ -8370,7 +8370,7 @@
         "restore": "Ripristino in corso",
         "audit_verify": "Verifica della catena di audit in corso",
         "other": "Attività in background in corso",
-        "discovery_dns": "Name resolution in progress"
+        "discovery_dns": "Risoluzione dei nomi in corso"
       }
     }
   },
