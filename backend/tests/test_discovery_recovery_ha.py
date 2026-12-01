@@ -9,13 +9,15 @@ from config.settings import Config
 from models import ClusterNode, ScanRun, db
 from services.discovery_scheduler_task import DiscoverySchedulerTask
 from services.scheduler_service import SchedulerService
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 from utils.datetime_utils import utc_now
 
 NODE = f'disc-{secrets.token_hex(3)}-'
 
 
 @pytest.fixture
-def runs(app):
+def runs(app, monkeypatch):
+    freeze_cluster_clock(monkeypatch)  # the nodes beat once: a slow host must not age them
     made = []
 
     def add(node_id, triggered_by='manual', started_at=None):
@@ -66,6 +68,7 @@ def test_takeover_fails_only_what_no_live_node_runs(app, runs, monkeypatch):
     db.session.add(ClusterNode(node_id=NODE + 'gone', started_at=booted - timedelta(hours=1),
                                heartbeat_at=now - timedelta(hours=1)))
     db.session.commit()
+    host_clock_moves(monkeypatch, 194)  # the one heartbeat must not age with the host
     kept = runs(NODE + 'alive', 'manual')
     scheduled = runs(NODE + 'alive', 'scheduled', started_at=booted + timedelta(minutes=1))
     before_boot = runs(NODE + 'alive', 'scheduled', started_at=booted - timedelta(minutes=1))
@@ -147,6 +150,7 @@ def test_each_pass_fails_the_runs_of_nodes_gone_since_takeover(app, runs, monkey
     orphan = db.session.get(ScanRun, gone)
     orphan.scan_profile_id = profile.id
     db.session.commit()
+    host_clock_moves(monkeypatch, 194)  # the one heartbeat must not age with the host
     started = []
     monkeypatch.setattr(DiscoveryService, 'start_scan', lambda self, **kw: started.append(kw['profile_id']))
     scheduler = SchedulerService(wake_interval=60)
@@ -181,6 +185,7 @@ def test_each_pass_fails_the_scheduled_runs_of_a_live_nodes_former_process(app, 
     orphan = runs(NODE + 'a', 'scheduled', started_at=now - timedelta(minutes=10))
     db.session.get(ScanRun, orphan).scan_profile_id = profile.id
     db.session.commit()
+    host_clock_moves(monkeypatch, 194)  # the one heartbeat must not age with the host
     started = []
     monkeypatch.setattr(DiscoveryService, 'start_scan', lambda self, **kw: started.append(kw['profile_id']))
     scheduler = SchedulerService(wake_interval=60)
