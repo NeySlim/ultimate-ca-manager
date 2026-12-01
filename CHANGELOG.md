@@ -17,6 +17,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Lock screen and sign-in greeting: an account holding a custom role was shown with its built-in role (for example "Viewer"), and the lock screen changed role after a reload; both now name the custom role, as the sign-in and `/api/v2/auth/verify` answers carry `custom_role_name`.
 - Users > Groups > Manage members: the dialog ticked the account whose id was that of a membership, not the members, and saving added or removed the wrong accounts; it now ticks, adds and removes the group's members.
 - Discovery: a scan with the profile's "resolve reverse DNS" option could take several seconds per host on a slow DNS server, for that name and for the SNI fallback by PTR name; each lookup now stops after two seconds, and the scan clears a stored name the DNS servers confirm is gone (#461).
 - Settings: the sections menu (and the section list of a phone) stayed on the last section clicked while the page scrolled; it now marks the section being read, whatever scrolls the page or resizes it, and the last one at the foot of the page.

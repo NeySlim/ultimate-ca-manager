@@ -39,6 +39,7 @@ vi.mock('../../services/auth-methods.service', () => ({
 
 import LoginPage from '../LoginPage'
 import { findAlert } from '../../test/filledAlert'
+import { apiContract } from '../../test/apiContract.js'
 
 const renderLogin = (entry = '/login') => render(
   <MemoryRouter initialEntries={[entry]}>
@@ -234,6 +235,15 @@ describe('LoginPage, as designed', () => {
     renderLogin()
     await submit('alice', 'right')
     await waitFor(() => expect(s.showSuccess).toHaveBeenCalledWith('auth.page.signedIn|Alice Martin|common.operator'))
+  })
+
+  it('welcomes an account holding a custom role by that role, as its lock screen names it', async () => {
+    // The sign-in answer of a viewer holding a custom role, as the server gives it
+    const answer = apiContract('auth_login_password')
+    s.loginPassword.mockResolvedValue({ ...answer, user: { ...answer.user, username: 'c.durand', full_name: 'Claire Durand', role: 'viewer', custom_role_name: 'PKI desk' } })
+    renderLogin()
+    await submit('c.durand', 'right')
+    await waitFor(() => expect(s.showSuccess).toHaveBeenCalledWith('auth.page.signedIn|Claire Durand|PKI desk'))
   })
 
   it('draws the design chevron on "Sign in" and its padlock on "Unlock"', async () => {

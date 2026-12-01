@@ -163,14 +163,14 @@ class TestPreservedContract:
                       'session_timeout', 'preferences', 'auth_provider', 'mfa', 'session'):
             assert field in data, f'/verify lost {field}'
         # /verify returns a narrower user block than login does, plus the
-        # email (#386) and full name a reloaded page needs.
-        assert set(data['user']) == {'id', 'username', 'email', 'full_name', 'role'}
+        # email (#386), full name and custom role a reloaded page needs.
+        assert set(data['user']) == {'id', 'username', 'email', 'full_name', 'role', 'custom_role_name'}
 
     def test_login_keeps_the_wide_user_block(self, app):
         client = app.test_client()
         data = _login(client).get_json()['data']
         assert set(data['user']) == {
-            'id', 'username', 'email', 'full_name', 'role', 'active'}
+            'id', 'username', 'email', 'full_name', 'role', 'custom_role_name', 'active'}
 
     def test_unauthenticated_verify_is_unchanged(self, app):
         client = app.test_client()
