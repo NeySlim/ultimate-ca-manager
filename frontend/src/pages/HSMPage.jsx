@@ -261,6 +261,11 @@ export default function HSMPage() {
         await hsmService.updateProvider(editing.id, formData)
         showSuccess(t('messages.success.update.provider'))
         setDetail(null)
+        // The list leaves the configuration out: the provider open in the dock is read again
+        if (editing.id === openId) {
+          hsmService.getProvider(editing.id)
+            .then((res) => { if (res?.data) setDetail(res.data) }, () => { /* the listed fields stay */ })
+        }
       } else {
         await hsmService.createProvider(formData)
         showSuccess(t('messages.success.create.provider'))

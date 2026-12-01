@@ -35,6 +35,7 @@ vi.mock('../../stores/timezoneStore', () => ({ getAppTimezone: () => 'UTC' }))
 
 const svc = vi.hoisted(() => ({
   getProviders: vi.fn(), getStatus: vi.fn(), getKeys: vi.fn(), getProvider: vi.fn(), testProvider: vi.fn(), deleteKey: vi.fn(), deleteProvider: vi.fn(),
+  updateProvider: vi.fn(),
 }))
 vi.mock('../../services', () => ({ hsmService: svc }))
 
@@ -213,6 +214,24 @@ describe('the HSM dock', () => {
     expect(await screen.findByText('OpenDNSSEC')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'inspector.close' }))
     expect(container.querySelector('aside#inspector')).toBeNull()
+  })
+})
+
+describe('the provider saved from its dock', () => {
+  it('keeps the configuration the server holds in the Config tab after Enregistrer', async () => {
+    const { container } = render(<MemoryRouter><HSMPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Bao transit' }))
+    const dock = container.querySelector('aside#inspector')
+    fireEvent.click(within(dock).getByRole('tab', { name: 'common.config' }))
+    const mountPath = () => within(dock).getByText('hsm.openbaoConfig.mountPath', { selector: 'dt' }).closest('div.row')
+    await waitFor(() => expect(mountPath()).toHaveTextContent('pki-transit'))
+    fireEvent.click(within(dock).getByRole('button', { name: 'common.edit' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(svc.updateProvider).toHaveBeenCalledWith(2, expect.anything()))
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalled())
+    await waitFor(() => expect(svc.getProviders).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(mountPath()).toHaveTextContent('pki-transit'))
+    expect(within(dock).getByTitle('https://bao.example:8200')).toBeTruthy()
   })
 })
 
