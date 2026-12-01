@@ -6824,7 +6824,6 @@
     "deleteAll": "Elimina tutto",
     "deleteAllConfirm": "Eliminare tutti i certificati scoperti? Questa azione è irreversibile.",
     "deleteDiscoveredConfirm": "Sei sicuro di voler eliminare questo certificato scoperto?",
-    "dnsHostname": "Nome host DNS",
     "duration": "Durata",
     "editProfile": "Modifica profilo",
     "errorHintDns": "Risoluzione DNS fallita. Il nome host non può essere risolto.",
@@ -7020,7 +7019,8 @@
       "timeoutHint": "Secondi per connessione, da 1 a 30.",
       "workersHint": "Connessioni simultanee, da 1 a 50."
     },
-    "quickScanTitle": "Scansione rapida"
+    "quickScanTitle": "Scansione rapida",
+    "reverseDnsName": "Reverse DNS name"
   },
   "compliance": {
     "title": "Punteggio di conformità",

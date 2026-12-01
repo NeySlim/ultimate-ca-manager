@@ -7128,7 +7128,6 @@
     "deleteAll": "Видалити все",
     "deleteAllConfirm": "Видалити всі виявлені сертифікати? Цю дію не можна скасувати.",
     "deleteDiscoveredConfirm": "Ви впевнені, що хочете видалити цей виявлений сертифікат?",
-    "dnsHostname": "DNS-ім'я хоста",
     "duration": "Тривалість",
     "editProfile": "Редагувати профіль",
     "errorHintDns": "Розв'язання DNS не вдалося. Ім'я хоста не може бути розв'язане.",
@@ -7338,7 +7337,8 @@
       "timeoutHint": "Секунд на підключення, від 1 до 30.",
       "workersHint": "Одночасних підключень, від 1 до 50."
     },
-    "quickScanTitle": "Швидке сканування"
+    "quickScanTitle": "Швидке сканування",
+    "reverseDnsName": "Reverse DNS name"
   },
   "compliance": {
     "title": "Оцінка відповідності",

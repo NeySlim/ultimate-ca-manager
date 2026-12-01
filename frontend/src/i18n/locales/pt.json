@@ -6824,7 +6824,6 @@
     "deleteAll": "Excluir tudo",
     "deleteAllConfirm": "Excluir todos os certificados descobertos? Esta ação não pode ser desfeita.",
     "deleteDiscoveredConfirm": "Tem certeza de que deseja excluir este certificado descoberto?",
-    "dnsHostname": "Nome de host DNS",
     "duration": "Duração",
     "editProfile": "Editar perfil",
     "errorHintDns": "Resolução DNS falhou. O nome do host não pôde ser resolvido.",
@@ -7020,7 +7019,8 @@
       "timeoutHint": "Segundos por conexão, de 1 a 30.",
       "workersHint": "Conexões simultâneas, de 1 a 50."
     },
-    "quickScanTitle": "Análise rápida"
+    "quickScanTitle": "Análise rápida",
+    "reverseDnsName": "Reverse DNS name"
   },
   "compliance": {
     "title": "Pontuação de conformidade",

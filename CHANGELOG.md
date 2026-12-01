@@ -11,6 +11,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
+- Discovery: the certificates found show the name of their host (SNI name, else reverse DNS name) above its address, the detail panel has a "Reverse DNS name" row, and the search also matches both names, in the list and the export (#461).
+
 - Settings, Account, Certificate Tools, Operations and the protocols' configuration: every card now takes the whole width of its column, as the scheduler's table did, instead of stopping at 960 px on a column narrower than 1280 px; a field keeps its own cap at every width above a phone's (640 px long, 220 px short).
 
 ### Fixed

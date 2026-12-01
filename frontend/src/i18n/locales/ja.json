@@ -6824,7 +6824,6 @@
     "deleteAll": "すべて削除",
     "deleteAllConfirm": "すべての検出された証明書を削除しますか？元に戻せません。",
     "deleteDiscoveredConfirm": "この検出された証明書を削除しますか？",
-    "dnsHostname": "DNSホスト名",
     "duration": "所要時間",
     "editProfile": "プロファイル編集",
     "errorHintDns": "DNS解決に失敗しました。ホスト名を解決できませんでした。",
@@ -7020,7 +7019,8 @@
       "timeoutHint": "接続あたりの秒数（1〜30）。",
       "workersHint": "同時接続数（1〜50）。"
     },
-    "quickScanTitle": "クイックスキャン"
+    "quickScanTitle": "クイックスキャン",
+    "reverseDnsName": "Reverse DNS name"
   },
   "compliance": {
     "title": "コンプライアンススコア",

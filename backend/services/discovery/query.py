@@ -62,6 +62,8 @@ class QueryMixin:
                 DiscoveredCertificate.issuer.ilike(pattern, escape='\\'),
                 DiscoveredCertificate.target.ilike(pattern, escape='\\'),
                 DiscoveredCertificate.serial_number.ilike(pattern, escape='\\'),
+                DiscoveredCertificate.dns_hostname.ilike(pattern, escape='\\'),
+                DiscoveredCertificate.sni_hostname.ilike(pattern, escape='\\'),
             ))
         total = query.count()
         order_by = order_by or [DiscoveredCertificate.last_seen.desc(), DiscoveredCertificate.id.desc()]

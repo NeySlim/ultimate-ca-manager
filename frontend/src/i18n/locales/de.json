@@ -6824,7 +6824,6 @@
     "deleteAll": "Alle löschen",
     "deleteAllConfirm": "Alle entdeckten Zertifikate löschen? Dies kann nicht rückgängig gemacht werden.",
     "deleteDiscoveredConfirm": "Möchten Sie dieses entdeckte Zertifikat wirklich löschen?",
-    "dnsHostname": "DNS-Hostname",
     "duration": "Dauer",
     "editProfile": "Profil bearbeiten",
     "errorHintDns": "DNS-Auflösung fehlgeschlagen. Der Hostname konnte nicht aufgelöst werden.",
@@ -7020,7 +7019,8 @@
       "timeoutHint": "Sekunden pro Verbindung, 1 bis 30.",
       "workersHint": "Gleichzeitige Verbindungen, 1 bis 50."
     },
-    "quickScanTitle": "Schnellscan"
+    "quickScanTitle": "Schnellscan",
+    "reverseDnsName": "Reverse DNS name"
   },
   "compliance": {
     "title": "Konformitätsbewertung",

@@ -21,7 +21,7 @@ import { ScanDialog, RemoveDialog } from './discovery/DiscoveryDialogs'
 import {
   ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundPill,
 } from './discovery/DiscoveryDocks'
-import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle } from './discovery/discoveryModel'
+import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle, hostNameOf, addressOf } from './discovery/discoveryModel'
 
 const VIEWS = ['profiles', 'discovered', 'history']
 const DISCOVERY_SECTIONS = ['overview', 'runs']
@@ -37,6 +37,12 @@ const LATEST_FIRST = { key: 'started', asc: false }
 const EXPIRY_FIRST = { key: 'expires', asc: true }
 const SCAN_SORT_KEYS = ['name', 'range', 'found', 'last', 'state']
 const RUN_SORT_KEYS = ['name', 'started', 'found', 'targets', 'duration', 'state']
+// A found host by its name, its address under it; the address alone when it has no name
+function hostCell(c) {
+  const name = hostNameOf(c)
+  if (!name) return <span className="mono">{addressOf(c)}</span>
+  return <span className="host-cell"><span className="host-name">{name}</span><span className="sub mono">{addressOf(c)}</span></span>
+}
 // The certificates found are paged by the server: each column's key there
 const FOUND_SORT = { name: 'subject', host: 'target', issuer: 'issuer', expires: 'not_after', state: 'status' }
 
@@ -341,7 +347,7 @@ export default function DiscoveryPage() {
             canRemove && { icon: 'block', label: t('common.delete'), onClick: (x) => setDialog({ kind: 'removeFound', item: x }) },
           ].filter(Boolean)}
           columns={[
-            { id: 'host', label: t('discovery.host'), cell: (c) => <span className="mono">{c.target}:{c.port || 443}</span>, title: (c) => `${c.target}:${c.port || 443}`,
+            { id: 'host', label: t('discovery.host'), cell: hostCell, title: (c) => [hostNameOf(c), addressOf(c)].filter(Boolean).join(' · '),
               kind: 'text', priority: 3, sort: 'host' },
             { id: 'issuer', label: t('common.issuer'), cell: (c) => (c.status === 'error' ? c.scan_error : cnOf(c.issuer) || c.issuer || '—'), kind: 'text', priority: 4, grow: true, muted: true, sort: 'issuer' },
             { id: 'expires', label: t('common.expires'), labelFull: t('table.fullExpires'), cell: (c) => (c.not_after ? formatDate(c.not_after) : '—'), kind: 'fit', priority: 2, labelled: true, sort: 'expires' },

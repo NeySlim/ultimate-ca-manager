@@ -115,6 +115,13 @@ export function errorHint(error) {
 }
 
 export const runTitle = (run, t) => run.profile_name || t('discovery.adHocScan')
+// The name a found host answers to: its SNI name, else its reverse DNS name; none when it is the target itself
+export const hostNameOf = (c) => {
+  const name = c?.sni_hostname || c?.dns_hostname
+  return name && name !== c.target ? name : null
+}
+export const addressOf = (c) => `${c.target}:${c.port || 443}`
+
 export const foundTitle = (c, t) => (c.status === 'error' ? `${c.target}:${c.port || 443}` : cnOf(c.subject) || c.target || t('common.unknown'))
 
 /** The analysis' figures, shared by the list cells and the dock. */

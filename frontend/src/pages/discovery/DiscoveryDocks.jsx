@@ -140,7 +140,7 @@ export function FoundDock({ cert, onClose, actions }) {
             <Facts items={[
               { label: t('discovery.host'), value: `${cert.target}:${cert.port || 443}`, kind: 'url' },
               cert.sni_hostname && ['SNI', mono(cert.sni_hostname)],
-              cert.dns_hostname && [t('discovery.dnsHostname'), cert.dns_hostname],
+              cert.dns_hostname ? [t('discovery.reverseDnsName'), cert.dns_hostname] : { label: t('discovery.reverseDnsName'), absent: '—' },
               { label: t('atelier.state'), state: [FOUND_TONES[foundState(cert)], t(`discovery.found.state.${foundState(cert)}`)] },
               cert.ucm_certificate_id && [t('discovery.found.inInventory'),
                 <button type="button" className="text-link" onClick={() => openEntity('certificate', cert.ucm_certificate_id)}>#{cert.ucm_certificate_id}</button>],

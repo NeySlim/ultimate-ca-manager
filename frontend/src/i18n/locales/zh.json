@@ -6824,7 +6824,6 @@
     "deleteAll": "全部删除",
     "deleteAllConfirm": "删除所有已发现证书？此操作不可撤销。",
     "deleteDiscoveredConfirm": "确定要删除此发现的证书吗？",
-    "dnsHostname": "DNS 主机名",
     "duration": "持续时间",
     "editProfile": "编辑配置",
     "errorHintDns": "DNS 解析失败，主机名无法解析。请检查域名是否正确、DNS 是否正常。",
@@ -7020,7 +7019,8 @@
       "timeoutHint": "每个连接的秒数，1 到 30。",
       "workersHint": "同时连接数，1 到 50。"
     },
-    "quickScanTitle": "快速扫描"
+    "quickScanTitle": "快速扫描",
+    "reverseDnsName": "Reverse DNS name"
   },
   "compliance": {
     "title": "合规评分",

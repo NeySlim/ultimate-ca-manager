@@ -6824,7 +6824,6 @@
     "deleteAll": "Delete All",
     "deleteAllConfirm": "Delete all discovered certificates? This cannot be undone.",
     "deleteDiscoveredConfirm": "Are you sure you want to delete this discovered certificate?",
-    "dnsHostname": "DNS Hostname",
     "duration": "Duration",
     "editProfile": "Edit Profile",
     "errorHintDns": "DNS resolution failed. The hostname could not be resolved. Check that the domain name is correct and DNS is working.",
@@ -7020,7 +7019,8 @@
       "timeoutHint": "Seconds per connection, 1 to 30.",
       "workersHint": "Connections at once, 1 to 50."
     },
-    "quickScanTitle": "Quick scan"
+    "quickScanTitle": "Quick scan",
+    "reverseDnsName": "Reverse DNS name"
   },
   "compliance": {
     "title": "Compliance Score",
