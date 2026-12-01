@@ -463,21 +463,21 @@ def test_another_job_holding_the_slot_is_named_and_not_taken_for_a_resolution(ap
 
 def test_names_and_counters_show_while_the_job_runs(app, auth_client, found, resolver, dispatch, monkeypatch):
     """Names are written by batches, not once at the end, and the counters are readable meanwhile."""
-    import json
     from services.jobs import discovery_dns
     n = found['net']
     r = resolver({f'{n}.1': 'one.example.test', f'{n}.2': 'hang', f'{n}.3': 'hang'})
     monkeypatch.setattr(discovery_dns, 'BATCH_ROWS', 1)
     monkeypatch.setattr(discovery_dns, 'BATCH_SECONDS', 60)
     counted = threading.Event()
-    real_progress = store.write_progress
+    real_progress = runner.JobContext.progress
 
-    def progress(conn, job_id, executor, done=None, total=None, phase=None, steps=None):
-        asked = real_progress(conn, job_id, executor, done, total, phase, steps)
-        if steps and json.loads(steps).get('updated'):
+    # Told once the counters are committed: this suite's threads share one SQLite connection, and a
+    # read of the test before that commit ends the job's transaction under it
+    def progress(self, done=None, total=None, phase=None, counts=None):
+        real_progress(self, done=done, total=total, phase=phase, counts=counts)
+        if counts and counts.get('updated'):
             counted.set()
-        return asked
-    monkeypatch.setattr(store, 'write_progress', progress)
+    monkeypatch.setattr(runner.JobContext, 'progress', progress)
     first = auth_client.post(URL, json={'profile_id': found['a'], 'concurrency': 2, 'timeout': 10})
     assert first.status_code == 202, first.data
     job_id = first.get_json()['data']['job']['id']
