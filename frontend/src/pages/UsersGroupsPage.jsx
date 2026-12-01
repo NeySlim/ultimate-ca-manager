@@ -447,7 +447,8 @@ export default function UsersGroupsPage() {
     
     setSavingMembers(true)
     try {
-      const currentIds = new Set((selectedGroup.members || []).map(m => m.id || m.user_id))
+      // A membership's `id` is its row: the routes add and remove by `user_id`
+      const currentIds = new Set((selectedGroup.members || []).map(m => m.user_id))
       const newIds = new Set(newMemberIds)
       
       // Find members to add
@@ -779,7 +780,7 @@ export default function UsersGroupsPage() {
             <Section title={t('groups.members')}>
               <RecordList empty={t('groups.noMembers')}>
                 {(selectedGroup.members || []).map((m) => (
-                  <RecordRow key={m.id || m.user_id || m.username} title={m.username} meta={m.email} />
+                  <RecordRow key={m.user_id} title={m.username} meta={m.email} />
                 ))}
               </RecordList>
               {canWrite('users') && <div className="copy-url"><Btn icon="users" write onClick={() => setShowMemberModal(true)}>{t('groups.manageMembers')}</Btn></div>}

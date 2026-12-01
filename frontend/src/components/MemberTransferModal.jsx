@@ -9,8 +9,8 @@ import { AtelierDialog } from './atelier/AtelierDialog'
 import { Btn } from './atelier/Btn'
 import { Icon } from './atelier/Icon'
 
-// A member arrives as the user ({ id }) or as the membership ({ user_id })
-const memberId = (m) => m.id ?? m.user_id
+// A member is a membership row (GET /groups/<id>): its `id` is the row's, the user is `user_id`
+const memberId = (m) => m.user_id
 
 const matches = (u, q) => !q || [u.username, u.email, u.full_name].some((v) => v?.toLowerCase().includes(q))
 

@@ -15,7 +15,7 @@ vi.mock('react-i18next', () => ({
 }))
 const m = vi.hoisted(() => ({
   update: vi.fn(), getAll: vi.fn(), getApiKeys: vi.fn(), effective: vi.fn(), catalog: vi.fn(), download: vi.fn(),
-  groupById: vi.fn(), create: vi.fn(), write: true, del: true, granted: null,
+  groupById: vi.fn(), create: vi.fn(), addMember: vi.fn(), removeMember: vi.fn(), write: true, del: true, granted: null,
 }))
 const stable = vi.hoisted(() => ({
   i18n: { t: (k, o) => (o ? `${k} ${JSON.stringify(o)}` : k), i18n: { language: 'fr', changeLanguage: () => {}, on: () => {}, off: () => {} } },
@@ -48,6 +48,7 @@ vi.mock('../../services', () => ({
   groupsService: {
     getAll: () => Promise.resolve({ data: [{ id: 3, name: 'pki-ops', description: 'Exploitation', member_count: 1 }] }),
     getById: (...a) => m.groupById(...a), create: (...a) => m.create(...a),
+    addMember: (...a) => m.addMember(...a), removeMember: (...a) => m.removeMember(...a),
     getAvailablePermissions: () => Promise.resolve({ data: ['read:cas', 'read:certificates', 'write:certificates'] }),
   },
   rolesService: {
@@ -60,6 +61,7 @@ vi.mock('../../services', () => ({
 }))
 
 import UsersGroupsPage from '../UsersGroupsPage'
+import { apiContract } from '../../test/apiContract.js'
 
 const ME = { id: 1, username: 'admin', full_name: 'Administrateur', email: 'admin@example.com', role: 'admin', active: true,
   last_login: '2026-11-08T11:58:00Z', two_factor_enabled: true, sso_identities: [] }
@@ -67,6 +69,12 @@ const CHLOE = { id: 2, username: 'c.durand', full_name: 'Chloé Durand', email: 
   last_login: null, two_factor_enabled: false,
   sso_identities: [{ id: 9, provider_id: 4, provider_name: 'sso.example.com', provider_type: 'oauth2', external_id: 'sub', state: 'bound' }] }
 const OLD = { id: 3, username: 'ancien', email: 'old@example.com', role: 'viewer', active: false, sso_identities: [] }
+
+// The group as GET /groups/<id> answers it: membership row 1 holds user 2 (c.durand), the row id
+// being also the id of another account (admin)
+const DETAIL = apiContract('groups_detail')
+const GROUP = { ...DETAIL, id: 3, name: 'pki-ops', description: 'Exploitation', member_count: 1, permissions: ['read:audit'],
+  members: [{ ...DETAIL.members[0], id: 1, group_id: 3, user_id: 2, username: 'c.durand', email: 'c@example.com', full_name: 'Chloé Durand' }] }
 
 const page = (route = '/users') => render(<MemoryRouter initialEntries={[route]}><UsersGroupsPage /></MemoryRouter>)
 const dockOf = (container) => container.querySelector('aside#inspector')
@@ -84,7 +92,9 @@ beforeEach(() => {
     last_used_at: null, expires_at: null, is_active: true, is_expired: false }] })
   m.effective.mockResolvedValue({ data: ['read:*', 'write:certificates'] })
   m.catalog.mockResolvedValue({ data: ['read:certificates', 'write:certificates', 'delete:certificates'] })
-  m.groupById.mockResolvedValue({ data: { id: 3, name: 'pki-ops', description: 'Exploitation', members: [{ id: 2, username: 'c.durand', email: 'c@example.com' }], permissions: ['read:audit'] } })
+  m.groupById.mockResolvedValue({ data: GROUP })
+  m.addMember.mockResolvedValue({})
+  m.removeMember.mockResolvedValue({})
 })
 
 describe('the account list', () => {
@@ -331,6 +341,25 @@ describe('the groups view', () => {
     expect(await screen.findByRole('button', { name: 'Chloé Durand' })).toBeTruthy()
   })
 
+  it('ticks the members by their user and saves the change by user id', async () => {
+    const { container } = page('/users?tab=groups')
+    fireEvent.click(await screen.findByRole('button', { name: 'pki-ops' }))
+    await waitFor(() => expect(m.groupById).toHaveBeenCalledWith(3))
+    fireEvent.click(within(dockOf(container)).getByRole('tab', { name: 'groups.members' }))
+    fireEvent.click(await within(dockOf(container)).findByRole('button', { name: 'groups.manageMembers' }))
+    const dialog = await screen.findByRole('dialog')
+    const box = (name) => within(dialog).getByRole('checkbox', { name: new RegExp(`^${name}`) })
+    expect(box('c.durand')).toBeChecked()
+    expect(box('admin')).not.toBeChecked()
+    fireEvent.click(box('c.durand'))
+    fireEvent.click(box('ancien'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(m.removeMember).toHaveBeenCalledWith(3, 2))
+    expect(m.addMember).toHaveBeenCalledWith(3, 3)
+    expect(m.addMember).toHaveBeenCalledTimes(1)
+    expect(m.removeMember).toHaveBeenCalledTimes(1)
+  })
+
   it('reads a group\'s permissions in the dialog\'s grid, named and marked allowed or not', async () => {
     const { container } = page('/users?tab=groups')
     fireEvent.click(await screen.findByRole('button', { name: 'pki-ops' }))
@@ -348,6 +377,8 @@ describe('the groups view', () => {
   })
 
   it('reads a group\'s overview as typed rows: its description long, a missing date muted', async () => {
+    // groups.created_at is a nullable column: to_dict gives null then
+    m.groupById.mockResolvedValue({ data: { ...GROUP, created_at: null } })
     const { container } = page('/users?tab=groups')
     fireEvent.click(await screen.findByRole('button', { name: 'pki-ops' }))
     await waitFor(() => expect(m.groupById).toHaveBeenCalledWith(3))

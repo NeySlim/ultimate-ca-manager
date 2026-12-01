@@ -1,0 +1,24 @@
+{
+  "_comment": "A group with one member, alice, whose membership row id is not her user id. Checked by backend/tests/test_group_members_by_user_id.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/groups/<id>",
+  "response": {
+    "created_at": "2026-12-01T19:58:30.360939Z",
+    "description": "Operations",
+    "id": 4,
+    "member_count": 1,
+    "members": [
+      {
+        "email": "alice_849d0f22@example.test",
+        "full_name": "Alice Martin",
+        "group_id": 4,
+        "id": 3,
+        "joined_at": "2026-12-01T19:58:30.375717Z",
+        "user_id": 2,
+        "username": "alice_849d0f22"
+      }
+    ],
+    "name": "pki-ops-c096654e",
+    "permissions": [],
+    "updated_at": "2026-12-01T19:58:30.360941Z"
+  }
+}
