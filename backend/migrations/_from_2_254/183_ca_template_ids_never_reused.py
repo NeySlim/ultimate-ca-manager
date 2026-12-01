@@ -69,6 +69,19 @@ def _ids_in_audit(rows):
                 yield found
 
 
+# Settings naming a CA by its number, in the value or in the key (services/backup/manifest.py)
+_CA_SETTING_VALUES = ('scep_ca_id', 'acme.issuing_ca_id')
+_CA_SETTING_KEY = re.compile(r'(?:ocsp_responder_cert|scep_challenge|ca_url_alias)_(\d+)(?:_generated_at)?')
+
+
+def _ids_in_settings(rows):
+    for key, value in rows:
+        named = _CA_SETTING_KEY.fullmatch(key or '')
+        found = _as_id(named.group(1)) if named else _as_id(value) if key in _CA_SETTING_VALUES else None
+        if found is not None:
+            yield found
+
+
 def _highest_named(table, scalar, rows, has_column):
     """The highest id of *table* the database still names anywhere (0 if none)."""
     references, keys, resource_type = TABLES[table]
@@ -78,6 +91,8 @@ def _highest_named(table, scalar, rows, has_column):
             highest = max(highest, scalar(f"SELECT MAX({column}) FROM {other}") or 0)
     if has_column('approval_requests', 'request_data'):
         highest = max([highest, *_ids_in_requests(rows("SELECT request_data FROM approval_requests"), keys)])
+    if table == 'certificate_authorities' and has_column('system_config', 'key'):
+        highest = max([highest, *_ids_in_settings(rows("SELECT key, value FROM system_config"))])
     if has_column('audit_logs', 'resource_id') and has_column('audit_logs', 'resource_type'):
         highest = max([highest, *_ids_in_audit(rows(
             f"SELECT resource_id FROM audit_logs WHERE resource_type = '{resource_type}'"))])

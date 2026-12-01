@@ -90,6 +90,7 @@ def test_a_deletion_closes_a_request_by_the_ca_its_refid_names(app, auth_client,
     assert auth_client.delete(f"/api/v2/cas/{named['id']}").status_code == 204
     assert _status(app, waiting) == ('rejected', ['CA deleted'])
 
+
 def test_a_request_is_never_issued_by_another_ca_holding_its_number(app, auth_client, create_ca, create_user,
                                                                     policy):
     _pid, domain = policy

@@ -126,6 +126,20 @@ def test_the_counter_starts_above_ids_pending_requests_and_other_rows_still_name
     assert _new_template(conn) == 7
 
 
+
+@pytest.mark.parametrize('key, value', [('acme.issuing_ca_id', '19'), ('scep_ca_id', '19'),
+                                        ('scep_challenge_19', 'x'), ('scep_challenge_19_generated_at', 'x'),
+                                        ('ocsp_responder_cert_19', '3'), ('ca_url_alias_19', 'a-refid')])
+def test_the_counter_starts_above_a_ca_number_a_setting_still_names(key, value):
+    conn = _model_schema(CA, CertificateTemplate, without_autoincrement=True)
+    conn.executescript("CREATE TABLE system_config (id INTEGER PRIMARY KEY, key VARCHAR(100), value TEXT);")
+    _new_ca(conn)
+    conn.executemany("INSERT INTO system_config (key, value) VALUES (?, ?)",
+                     [(key, value), ('scep_ca_refid', '50'), ('ca_url_alias_my-slug', 'b-refid')])
+    conn.commit()
+    _migration().upgrade(conn)
+    assert _new_ca(conn) == 20
+    assert _new_template(conn) == 1
 def test_a_failure_halfway_leaves_both_tables_untouched_and_a_rerun_completes(monkeypatch):
     conn = _model_schema(CA, CertificateTemplate, without_autoincrement=True)
     _new_ca(conn), _new_template(conn)
