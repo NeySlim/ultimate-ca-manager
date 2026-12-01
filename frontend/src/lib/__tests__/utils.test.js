@@ -111,6 +111,17 @@ describe('utils', () => {
       expect(subjectText('CN=a, O=b')).toBe('CN=a, O=b')
     })
 
+    it('escapes each value as RFC 4514 section 2.4 asks, so the DN reads back as written', () => {
+      expect(subjectText({ commonName: 'a+b', organizationName: 'Example, Inc.' })).toBe('CN=a\\+b, O=Example\\, Inc.')
+      expect(subjectText({ organizationName: 'say "hi"; <x> \\ y' })).toBe('O=say \\"hi\\"\\; \\<x\\> \\\\ y')
+      // '#' and a space only at the start, a space only at the end; '=' and inner spaces stay
+      expect(subjectText({ commonName: '#1 a=b ' })).toBe('CN=\\#1 a=b\\ ')
+      expect(subjectText({ commonName: ' x#' })).toBe('CN=\\ x#')
+      expect(subjectText({ commonName: ' ' })).toBe('CN=\\ ')
+      expect(subjectText({ commonName: 'nul\u0000' })).toBe('CN=nul\\00')
+      expect(subjectText({ 'Unknown OID': 'v,w' })).toBe('Unknown OID=v\\,w')
+    })
+
     it('gives an empty string for an empty or missing subject', () => {
       expect(subjectText({})).toBe('')
       expect(subjectText(null)).toBe('')
