@@ -24,6 +24,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificate Signing Requests: the PEM tab of a pending request said "No PEM for this certificate."; it now shows the request, in the panel and in its detached window.
 - Certificate Signing Requests: the panel listed only the DNS names of a request; it now lists every alternative name (IP, email, URI, UPN), as its detached window does.
 - Certificate Tools: the SSL Checker and the certificate and CSR decoders showed the alternative names as Python objects (`<DNSName(value='www.example.com')>`); they now show the names, a DNS name bare and another type before its value.
+- Certificates and Certificate Signing Requests: a post-quantum key was named without its NIST level and without the post-quantum chip; the panel and its detached window now show "ML-DSA-65 (level 3)" and the chip, as an authority's do.
 
 ## [3.3] - 2026-11-30
 

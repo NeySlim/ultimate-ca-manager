@@ -8,7 +8,7 @@ import { DockBody } from '../../components/atelier/Dock'
 import { SkeletonPanel } from '../../components/atelier/Skeleton'
 import { csrsService } from '../../services'
 import { extractData } from '../../lib/utils'
-import { CsrSections, csrName, csrPill, csrSections, csrSigned } from './CsrSections'
+import { CsrSections, csrBadges, csrName, csrSections, csrSigned } from './CsrSections'
 
 export default function CsrFloat({ ids, idPrefix, onTitle }) {
   const { t } = useTranslation()
@@ -27,7 +27,7 @@ export default function CsrFloat({ ids, idPrefix, onTitle }) {
   // The detail of a request carries its certificate's dates once signed
   const signed = csrSigned(csr, Boolean(csr.valid_to))
   return (
-    <DockBody icon="file" title={csrName(t, csr)} badge={csrPill(t, csr, signed)} section={section} onSection={setSection}
+    <DockBody icon="file" title={csrName(t, csr)} badge={csrBadges(t, csr, signed)} section={section} onSection={setSection}
       sectionsLabel={t('atelier.sectionsOf', { name: csrName(t, csr) })} sections={csrSections(t, signed)} idPrefix={idPrefix}>
       <CsrSections csr={csr} signed={signed} section={section} />
     </DockBody>

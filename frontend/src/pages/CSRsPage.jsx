@@ -35,7 +35,7 @@ import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useDockSelection, asId } from '../components/atelier/useDockParam'
 import { issueWithSubjectOverride } from '../lib/uniqueSubject'
 import { dateOf } from './admin/adminDates'
-import { CsrSections, csrSections, csrName as csrNameOf, csrSubject as csrSubjectOf, csrPill as csrPillOf, csrRequester, csrKey } from './csrs/CsrSections'
+import { CsrSections, csrSections, csrName as csrNameOf, csrSubject as csrSubjectOf, csrPill as csrPillOf, csrBadges, csrRequester, csrKey } from './csrs/CsrSections'
 import { useDetached } from '../components/detached/useDetached'
 import { CertMenu } from './certificates/inspector/CertMenu'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
@@ -940,7 +940,7 @@ export default function CSRsPage() {
     <Dock label={t('atelier.detailOf', { name: t('common.csrs') })} tabsLabel={t('atelier.openItem')} activeKey={open.id}
       tabs={[{ key: open.id, title: csrName(open), icon: 'file' }]} onClose={() => setSelectedCSR(null)}
       onDetach={detached?.available ? () => { detached.open('csr', [open.id]); setSelectedCSR(null) } : undefined}>
-      <DockBody icon="file" title={csrName(open)} badge={csrPill(open)} section={section} onSection={setSection}
+      <DockBody icon="file" title={csrName(open)} badge={csrBadges(t, open, signed)} section={section} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: csrName(open) })}
         sections={csrSections(t, openSigned)}
         actions={<>

@@ -1,5 +1,6 @@
 """The answers of the CSR routes the vitest mocks are built on (contracts/api/csrs_*.json): a pending
-row of GET /csrs, a signed row of GET /csrs/history and the detail GET /csrs/<id> of a pending request."""
+row of GET /csrs, a signed row of GET /csrs/history and the detail GET /csrs/<id> of a pending request,
+classical and ML-DSA-65."""
 import ipaddress
 
 import pytest
@@ -9,6 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from tests.api_contract import assert_contract
+from tests.pqc_fixtures import fixture_bytes
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -63,3 +65,11 @@ def test_the_detail_of_a_pending_request_is_the_mocks(auth_client):
     r = auth_client.get(f'{CSRS}/{csr_id}')
     assert r.status_code == 200, r.get_json()
     assert_contract('csrs_detail', r.get_json()['data'])
+
+
+def test_the_detail_of_a_post_quantum_request_is_the_mocks(auth_client):
+    r = auth_client.post(f'{CSRS}/upload', json={'pem': fixture_bytes('mldsa65-csr.pem').decode()})
+    assert r.status_code in (200, 201), r.get_json()
+    r = auth_client.get(f"{CSRS}/{r.get_json()['data']['id']}")
+    assert r.status_code == 200, r.get_json()
+    assert_contract('csrs_detail_pq', r.get_json()['data'])

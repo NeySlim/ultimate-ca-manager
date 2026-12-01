@@ -7,10 +7,11 @@ import { useTranslation } from 'react-i18next'
 import { Pill, Section, Facts } from '../../components/atelier'
 import { fact } from '../../components/atelier/facts'
 import { Breakable } from '../../components/atelier/Breakable'
-import { certificateKeyLabel, serialHex } from '../../lib/certificateDetail'
+import { certificateKeyLabel, certificateKeyLevelLabel, serialHex } from '../../lib/certificateDetail'
 import { signatureHashName } from '../../lib/signatureName'
 import { dateOf } from '../admin/adminDates'
 import { PemPanel } from '../certificates/inspector/PemPanel'
+import { PostQuantumMark } from '../certificates/PostQuantumMark'
 
 /** Signed: its state says so, or it comes from the signed list and is not pending. */
 export const csrSigned = (row, fromHistory = false) => row.status === 'Signed' || (fromHistory && row.status !== 'Pending')
@@ -18,6 +19,8 @@ export const csrName = (t, row) => t('csrs.module.name', { id: row.id })
 export const csrPill = (t, row, fromHistory = false) => (csrSigned(row, fromHistory)
   ? <Pill label={t('csrs.states.signed')} tone="good" />
   : <Pill label={t('csrs.states.pending')} tone="warn" />)
+/** The heading's badges: the state, then the post-quantum chip of such a key. */
+export const csrBadges = (t, row, fromHistory = false) => <>{csrPill(t, row, fromHistory)}<PostQuantumMark item={row} t={t} /></>
 export const csrSubject = (t, row) => row.common_name || row.cn || row.subject || t('common.unnamed')
 export const csrRequester = (row) => row.requester || row.created_by || '—'
 export const csrKey = (row) => certificateKeyLabel(row) || '—'
@@ -42,7 +45,7 @@ export function CsrSections({ csr, signed, section }) {
             <Facts items={[
               [t('csrs.module.subject'), csrSubject(t, csr)],
               fact(t('csrs.module.requester'), csr.requester || csr.created_by),
-              fact(t('csrs.module.key'), certificateKeyLabel(csr)),
+              fact(t('csrs.module.key'), certificateKeyLevelLabel(csr, t)),
               fact(t('csrs.module.submitted'), dateOf(csr.created_at, locale)),
               [t('atelier.state'), csrPill(t, csr, signed)],
               signed && fact(t('common.signedBy'), csr.signed_by || csr.issuer_name),

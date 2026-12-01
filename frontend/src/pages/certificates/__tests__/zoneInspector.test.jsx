@@ -43,6 +43,7 @@ vi.mock('../../../components/deploy/CertDeploySection', () => ({ CertDeploySecti
 import { InspectorProvider, useInspector } from '../../../contexts/InspectorContext'
 import { Zone } from '../../../components/atelier'
 import { CertificateInspector } from '../inspector/CertificateInspector'
+import { apiContract } from '../../../test/apiContract'
 
 const NOW = Date.now()
 const iso = (days) => new Date(NOW + days * 86400000).toISOString()
@@ -261,5 +262,26 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     await open('open-7', 'web.example.com')
     fireEvent.click(within(dock().querySelector('.chain-mini')).getByRole('button', { name: 'Issuing CA' }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/cas/3'))
+  })
+})
+
+describe('a post-quantum certificate', () => {
+  // GET /certificates/<id> of an ML-DSA-65 certificate: security_level 3, post_quantum true
+  const PQ = { ...apiContract('certificates_detail_pq'), id: 7 }
+  const keyRow = () => [...dock().querySelectorAll('dl.kv > div.row')].find((r) => r.querySelector('dt')?.textContent === 'common.keyAlgorithm')
+
+  it('names its key with its NIST level and marks it post-quantum, as an authority is', async () => {
+    mocks.getById.mockImplementation(() => Promise.resolve({ data: PQ }))
+    mount()
+    await open('open-7', PQ.common_name)
+    expect(keyRow().querySelector('dd')).toHaveTextContent(/^common\.keyAlgorithmLevel:ML-DSA-65$/)
+    expect(dock().querySelector('.dock-heading [data-testid="post-quantum-badge"]')).toHaveTextContent('common.postQuantum')
+  })
+
+  it('marks no classical key', async () => {
+    mount()
+    await open('open-7', 'web.example.com')
+    expect(keyRow().querySelector('dd')).toHaveTextContent(/^ECDSA P-256$/)
+    expect(dock().querySelector('[data-testid="post-quantum-badge"]')).toBeNull()
   })
 })

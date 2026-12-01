@@ -40,6 +40,7 @@ vi.mock('../../hooks', async () => {
   }
 })
 
+const detail = vi.hoisted(() => ({ name: 'csrs_detail' }))
 const getAll = vi.fn()
 const getHistory = vi.fn()
 vi.mock('../../services', () => ({
@@ -47,7 +48,7 @@ vi.mock('../../services', () => ({
     getAll: (...a) => getAll(...a),
     getHistory: (...a) => getHistory(...a),
     // The real detail of a pending request: its PEM is csr_pem, pem stays null until it is signed
-    getById: (id) => Promise.resolve({ data: { ...apiContract('csrs_detail'), id } }),
+    getById: (id) => Promise.resolve({ data: { ...apiContract(detail.name), id } }),
     download: vi.fn(), downloadKey: vi.fn(), delete: vi.fn(),
   },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
@@ -76,6 +77,7 @@ const renderAt = (url = '/csrs') => render(<MemoryRouter initialEntries={[url]}>
 
 beforeEach(() => {
   perms.write = true; perms.del = true; perms.audit = true
+  detail.name = 'csrs_detail'
   getAll.mockReset().mockImplementation((p) => page(p.per_page === 1 ? [PENDING] : [PENDING], 6))
   getHistory.mockReset().mockImplementation(() => page([SIGNED], 38))
 })
@@ -254,6 +256,14 @@ describe('CSR dock in the URL', () => {
     const { container } = at('/csrs?selected=777')
     const dock = await dockIn(container)
     expect(within(dock).getByRole('heading', { name: 'CSR-777' })).toBeTruthy()
+    expect(dock.querySelector('[data-testid="post-quantum-badge"]')).toBeNull()
+  })
+
+  it('marks a post-quantum request in its heading, as an authority is', async () => {
+    detail.name = 'csrs_detail_pq'
+    const { container } = at('/csrs?selected=777')
+    const dock = await dockIn(container)
+    await waitFor(() => expect(dock.querySelector('.dock-heading [data-testid="post-quantum-badge"]')).toHaveTextContent('Post-quantum'))
   })
 
   it('writes the open request and its section, and the chip change closes it', async () => {

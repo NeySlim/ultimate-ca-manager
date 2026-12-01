@@ -76,3 +76,11 @@ describe('a request\'s alternative names', () => {
       .toEqual(['DNS:pending.contract.example.test', 'IP:192.0.2.1', 'Email:ops@example.test'])
   })
 })
+
+describe('a post-quantum request', () => {
+  it('names its key with its NIST level, as an authority\'s is', () => {
+    // GET /csrs/<id> of an ML-DSA-65 request: security_level 3
+    render(<CsrSections csr={apiContract('csrs_detail_pq')} section="overview" />)
+    expect(rowOf(en.csrs.module.key).querySelector('dd.v')).toHaveTextContent(/^ML-DSA-65 \(level 3\)$/)
+  })
+})
