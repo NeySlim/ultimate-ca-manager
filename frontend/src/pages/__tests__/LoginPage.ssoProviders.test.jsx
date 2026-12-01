@@ -55,6 +55,7 @@ vi.mock('../../services/auth-methods.service', () => ({
 }))
 
 import LoginPage from '../LoginPage'
+import { apiContract } from '../../test/apiContract.js'
 
 function renderLogin() {
   return render(<MemoryRouter initialEntries={['/login']}><LoginPage /></MemoryRouter>)
@@ -65,7 +66,7 @@ const networkError = () => Object.assign(new Error('Network error'), { status: 0
 describe('LoginPage — SSO provider loading', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    services.isEmailConfigured.mockResolvedValue({ configured: false })
+    services.isEmailConfigured.mockResolvedValue({ data: apiContract('auth_email_configured') })
     services.detectMethods.mockResolvedValue({ password: true, mtls: false })
   })
 
