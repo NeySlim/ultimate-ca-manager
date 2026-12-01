@@ -1,0 +1,112 @@
+{
+  "_comment": "The catalog of known extended key usages. Checked by backend/tests/test_certificate_api_contracts.py, read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/eku/known (data)",
+  "response": {
+    "ekus": [
+      {
+        "name": "serverAuth",
+        "oid": "1.3.6.1.5.5.7.3.1"
+      },
+      {
+        "name": "clientAuth",
+        "oid": "1.3.6.1.5.5.7.3.2"
+      },
+      {
+        "name": "codeSigning",
+        "oid": "1.3.6.1.5.5.7.3.3"
+      },
+      {
+        "name": "emailProtection",
+        "oid": "1.3.6.1.5.5.7.3.4"
+      },
+      {
+        "name": "ipsecEndSystem",
+        "oid": "1.3.6.1.5.5.7.3.5"
+      },
+      {
+        "name": "ipsecTunnel",
+        "oid": "1.3.6.1.5.5.7.3.6"
+      },
+      {
+        "name": "ipsecUser",
+        "oid": "1.3.6.1.5.5.7.3.7"
+      },
+      {
+        "name": "timeStamping",
+        "oid": "1.3.6.1.5.5.7.3.8"
+      },
+      {
+        "name": "OCSPSigning",
+        "oid": "1.3.6.1.5.5.7.3.9"
+      },
+      {
+        "name": "iKEIntermediate",
+        "oid": "1.3.6.1.5.5.8.2.2"
+      },
+      {
+        "name": "id-pkinit-KPClientAuth",
+        "oid": "1.3.6.1.5.2.3.4"
+      },
+      {
+        "name": "id-pkinit-KPkdc",
+        "oid": "1.3.6.1.5.2.3.5"
+      },
+      {
+        "name": "msCTLSign",
+        "oid": "1.3.6.1.4.1.311.10.3.1"
+      },
+      {
+        "name": "msCodeSGC",
+        "oid": "1.3.6.1.4.1.311.10.3.3"
+      },
+      {
+        "name": "msEFS",
+        "oid": "1.3.6.1.4.1.311.10.3.4"
+      },
+      {
+        "name": "msDocumentSigning",
+        "oid": "1.3.6.1.4.1.311.10.3.12"
+      },
+      {
+        "name": "msSmartcardLogin",
+        "oid": "1.3.6.1.4.1.311.20.2.2"
+      },
+      {
+        "name": "nsSGC",
+        "oid": "2.16.840.1.113730.4.1"
+      },
+      {
+        "name": "msRemoteDesktop",
+        "oid": "1.3.6.1.4.1.311.54.1.2"
+      },
+      {
+        "name": "evSSLServer",
+        "oid": "2.23.140.1.31"
+      },
+      {
+        "name": "msIndividualCodeSigning",
+        "oid": "1.3.6.1.4.1.311.2.1.21"
+      },
+      {
+        "name": "msCommercialCodeSigning",
+        "oid": "1.3.6.1.4.1.311.2.1.22"
+      },
+      {
+        "name": "msLifetimeSigning",
+        "oid": "1.3.6.1.4.1.311.10.3.13"
+      },
+      {
+        "name": "msKernelModeCodeSigning",
+        "oid": "1.3.6.1.4.1.311.61.1.1"
+      },
+      {
+        "name": "appleCodeSigning",
+        "oid": "1.2.840.113635.100.4.1"
+      },
+      {
+        "name": "appleDeveloperIDApplication",
+        "oid": "1.2.840.113635.100.4.13"
+      }
+    ]
+  }
+}
