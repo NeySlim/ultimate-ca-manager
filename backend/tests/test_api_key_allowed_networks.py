@@ -6,6 +6,7 @@ import pytest
 
 from models import db
 from models.api_key import APIKey
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 from tests.conftest import assert_success
 
 CONSOLE = '192.0.2.10'
@@ -157,14 +158,15 @@ def cluster(app, monkeypatch):
     from datetime import timedelta
     from config.settings import Config
     from models.cluster import ClusterNode
-    from utils.datetime_utils import utc_now
+    from services.scheduler_leader import cluster_utc_now
     monkeypatch.setattr(Config, 'HA_MODE', True)
     monkeypatch.setattr(Config, 'NODE_ID', 'kn-a')
+    freeze_cluster_clock(monkeypatch)  # a row beats once: a slow host must not age it
     added = []
 
     def add(name, version, age=0, pid=1):
         with app.app_context():
-            now = utc_now()
+            now = cluster_utc_now()
             db.session.add(ClusterNode(node_id=name, started_at=now - timedelta(minutes=10),
                                        heartbeat_at=now - timedelta(seconds=age), is_leader=False,
                                        pid=pid, version=version))
@@ -182,9 +184,10 @@ def _limited_body(name):
     return {'name': name, 'permissions': ['read:certificates'], 'allowed_networks': ['192.0.2.0/24']}
 
 
-def test_a_list_is_refused_while_a_node_older_than_3_1_runs(auth_client, cluster):
+def test_a_list_is_refused_while_a_node_older_than_3_1_runs(auth_client, cluster, monkeypatch):
     cluster('kn-a', '3.0')          # this node's own row: the version it ran before this start
     cluster('kn-b', '3.0~rc9')
+    host_clock_moves(monkeypatch, 194)  # past the stale threshold: only the cluster clock counts
     r = _create(auth_client, _limited_body('kn-rolling'))
     assert r.status_code == 409
     assert b'kn-b (3.0~rc9)' in r.data and b'kn-a' not in r.data
