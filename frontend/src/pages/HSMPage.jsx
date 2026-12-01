@@ -178,8 +178,14 @@ export default function HSMPage() {
   const open = listed ? { ...listed, ...(detail?.id === openId ? detail : {}) } : null
   useEffect(() => {
     setKeys([])
-    if (openId != null) loadKeys(openId)
-  }, [openId])
+    if (openId == null) return undefined
+    loadKeys(openId)
+    // The list leaves the configuration out: the Config tab reads the provider's own answer
+    let live = true
+    Promise.resolve().then(() => hsmService.getProvider(openId))
+      .then((res) => { if (live && res?.data) setDetail(res.data) }, () => { /* the listed fields stay */ })
+    return () => { live = false }
+  }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openProvider = (p) => {
     if (p.id !== openId) setDetail(null)

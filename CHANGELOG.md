@@ -22,6 +22,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificates > Issue with a provided CSR: reviewing any CSR failed with "The CSR cannot be read: e.match is not a function"; the review now names the request after its CN, or, without subject, after the name its signature takes, and the CSR is signed. Decoding a CSR (API and Certificate Tools) now lists its requested SANs (#462).
 - SSH CAs > Edit: the key algorithm read Ed25519 whatever the CA's key, and after saving the panel's key type showed Ed25519 until the CA was opened again; the form now shows the CA's own key type and the panel what the server saved.
 - SSH Certificates: the panel's CA section never showed the fingerprint of the issuing CA; the certificate API (`GET /api/v2/ssh/certificates` and `/<id>`) now sends it as `ca_fingerprint`.
+- HSM: the Config tab of a provider opened from the list showed empty fields, slot "Auto" and mount path "transit" whatever its configuration, until a connection test; the panel now reads the provider's own configuration when it opens.
 
 ## [3.3] - 2026-11-30
 
