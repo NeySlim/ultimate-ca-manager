@@ -9,6 +9,8 @@ import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog } from './atelier/AtelierDialog'
 import { Icon } from './atelier/Icon'
+import { Pill } from './atelier/Pill'
+import { STATES } from '../pages/certificates/certState'
 import { useAllRecentHistory, useAllFavorites } from '../hooks'
 import { searchService } from '../services'
 import { familyOf, glyphOf, moduleById, moduleForPath, paletteCommands, paletteViews } from '../navigation/registry'
@@ -190,10 +192,12 @@ export function CommandPalette({ open, onOpenChange, can, onOpenHelp, guideHref 
     ['templates', 'template', (i) => i.description],
     ['csrs', 'csr', () => null],
   ]
+  // A revoked or expired certificate shows the badge of the certificate lists; a valid one none
+  const stateOf = (type, item) => (type === 'certificate' && ['revoked', 'expired'].includes(item.status) ? STATES[item.status] : null)
   const found = [
     ...SEARCHED.flatMap(([key, type, hint]) => (searchResults?.[key] || []).map(item => ({
       key: `${type}-${item.id}`, icon: getTypeIcon(type), family: typeFamily(type), name: item.name, hint: hint(item) || t(`commandPalette.searchSections.${key === 'cas' ? 'certificateAuthorities' : key}`),
-      run: () => openItem(type, item.id),
+      state: stateOf(type, item), run: () => openItem(type, item.id),
     }))),
     // The mockup's module objects (M:741): named by their type, opened in their page's dock (`?item=`)
     ...PROTOCOL_OBJECTS.flatMap(([key, hint, path, glyph, family]) => (searchResults?.[key] || []).map(item => ({
@@ -273,7 +277,9 @@ export function CommandPalette({ open, onOpenChange, can, onOpenHelp, guideHref 
         <div className="command-results" id="command-results" ref={listRef} aria-busy={isSearching || undefined} onKeyDown={onKeyDown}>
           {results.map(r => (
             <button key={r.key} type="button" className="command-result" data-family={r.family} onClick={r.run}>
-              <Icon name={r.icon} /><span className="name" title={r.name}>{r.name}</span>{r.hint && <span className="hint" title={r.hint}>{r.hint}</span>}
+              <Icon name={r.icon} /><span className="name" title={r.name}>{r.name}</span>
+              {r.state && <Pill label={t(r.state.key)} tone={r.state.tone} icon={r.state.icon} />}
+              {r.hint && <span className="hint" title={r.hint}>{r.hint}</span>}
             </button>
           ))}
           {results.length === 0 && !isSearching && (

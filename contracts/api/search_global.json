@@ -1,0 +1,46 @@
+{
+  "_comment": "GET /search?q= finding a valid, an expired and a revoked certificate and their CA. Checked by backend/tests/test_search_certificate_state.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/components/__tests__/CommandPalette.state.test.jsx).",
+  "route": "GET /api/v2/search",
+  "response": {
+    "acme_accounts": [],
+    "cas": [
+      {
+        "id": 1,
+        "is_root": true,
+        "name": "srchstatea82c14 CA",
+        "refid": "22190d19-a6dd-4684-93a0-566deed0bcab",
+        "subject": "CN=srchstatea82c14 CA,O=Test Org,L=Test City,ST=CA,C=US",
+        "type": "ca"
+      }
+    ],
+    "certificates": [
+      {
+        "id": 1,
+        "name": "valid.srchstatea82c14.example.com",
+        "refid": "42aee396",
+        "status": "valid",
+        "subject": "CN=valid.srchstatea82c14.example.com",
+        "type": "certificate"
+      },
+      {
+        "id": 2,
+        "name": "expired.srchstatea82c14.example.com",
+        "refid": "184ef545",
+        "status": "expired",
+        "subject": "CN=expired.srchstatea82c14.example.com",
+        "type": "certificate"
+      },
+      {
+        "id": 3,
+        "name": "revoked.srchstatea82c14.example.com",
+        "refid": "fa751cc0",
+        "status": "revoked",
+        "subject": "CN=revoked.srchstatea82c14.example.com",
+        "type": "certificate"
+      }
+    ],
+    "scep_profiles": [],
+    "templates": [],
+    "users": []
+  }
+}
