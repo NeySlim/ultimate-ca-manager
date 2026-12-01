@@ -16,7 +16,7 @@ test('a CSR pasted in the issue dialog is reviewed under its CN and signed (#462
   await expect(review.getByRole('heading', { name: ISSUE_462_CN })).toBeVisible()
   await expect(review.locator('[data-row="key"] dd')).toHaveText('RSA 2048')
   await expect(review).not.toContainText('[object Object]')
-  await review.getByRole('button', { name: 'Issue the certificate' }).click()
+  await review.getByRole('button', { name: 'Sign the CSR' }).click()
 
   const result = page.getByRole('dialog', { name: 'Issuance complete' })
   await expect(result.getByRole('heading', { name: 'Certificate issued' })).toBeVisible()
