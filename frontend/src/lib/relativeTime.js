@@ -4,6 +4,7 @@
  * part of a day left out both ways, as the mockup counts them ("in 4 d" at 4 d 22 h).
  */
 import { daysRemaining } from './utils'
+import { serverMs } from './serverTime'
 
 const HOUR = 3600000
 const DAY = 24 * HOUR
@@ -12,7 +13,7 @@ const HOURS_WINDOW = 48 * HOUR
 
 const toTime = (date) => {
   if (date === null || date === undefined || date === '') return null
-  const ms = new Date(date).getTime()
+  const ms = serverMs(date)
   return Number.isNaN(ms) ? null : ms
 }
 

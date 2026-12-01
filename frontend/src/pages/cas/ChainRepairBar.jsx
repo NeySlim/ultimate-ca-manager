@@ -5,6 +5,7 @@
  */
 import { useState, useEffect } from 'react'
 import { Icon } from '../../components/atelier'
+import { serverMs } from '../../lib/serverTime'
 
 function FindingRow({ finding, canConvert, canRestore, onConvert, onRestore, caName, t }) {
   const label = finding.kind === 'shadowed_root'
@@ -38,7 +39,7 @@ export function ChainRepairBar({ data, running, onRun, canRunRepair, t, findings
   useEffect(() => {
     if (!task.next_run) return undefined
     const update = () => {
-      const diff = Math.max(0, Math.floor((new Date(task.next_run).getTime() - Date.now()) / 1000))
+      const diff = Math.max(0, Math.floor((serverMs(task.next_run) - Date.now()) / 1000))
       setCountdown(`${Math.floor(diff / 60)}:${String(diff % 60).padStart(2, '0')}`)
     }
     update()

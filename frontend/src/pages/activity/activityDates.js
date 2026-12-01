@@ -4,6 +4,7 @@
  * Locale of the interface, time zone of the application.
  */
 import { getAppTimezone } from '../../stores/timezoneStore'
+import { serverDate } from '../../lib/serverTime'
 
 const cache = new Map()
 function fmt(locale, options) {
@@ -21,7 +22,7 @@ const TIME = { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle:
 
 const valid = (value) => {
   if (value === null || value === undefined || value === '') return null
-  const d = new Date(value)
+  const d = serverDate(value)
   return Number.isNaN(d.getTime()) ? null : d
 }
 

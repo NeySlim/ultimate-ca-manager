@@ -6,6 +6,7 @@
 import { casService } from '../../services'
 import { compactAgo } from '../../lib/relativeTime'
 import { formatDate } from '../../lib/utils'
+import { serverDate, serverMs } from '../../lib/serverTime'
 
 const HOUR = 3600000
 export const REQUEST_LIFETIME_MS = 7 * 24 * HOUR
@@ -16,8 +17,8 @@ export const REQUEST_TYPES = ['certificate', 'csr', 'renewal', 'revocation', 'ca
 export const STATE_TONES = { pending: 'warn', approved: 'good', rejected: 'bad', expired: 'muted', cancelled: 'muted' }
 
 export function requestDeadline(req) {
-  if (req?.expires_at) return new Date(req.expires_at)
-  if (req?.created_at) return new Date(new Date(req.created_at).getTime() + REQUEST_LIFETIME_MS)
+  if (req?.expires_at) return serverDate(req.expires_at)
+  if (req?.created_at) return new Date(serverMs(req.created_at) + REQUEST_LIFETIME_MS)
   return null
 }
 

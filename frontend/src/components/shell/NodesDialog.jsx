@@ -9,6 +9,7 @@ import { AtelierDialog } from '../atelier/AtelierDialog'
 import { Icon } from '../atelier/Icon'
 import { systemService } from '../../services/system.service'
 import { relativeAgo } from '../../lib/relativeTime'
+import { serverMs } from '../../lib/serverTime'
 
 // Heartbeats are seconds apart: seconds and minutes first, then the usual wording
 function beatText(ms, t, now = Date.now()) {
@@ -46,7 +47,7 @@ export function NodesDialog({ open, onClose, ha }) {
         <ul className="node-list">
           {nodes.map(n => {
             const late = n.stale && !n.stopped
-            const beat = Date.parse(n.heartbeat_at)
+            const beat = serverMs(n.heartbeat_at)
             return (
               <li key={n.node_id} className={`node-card${late ? ' late' : ''}`} id={`node-${n.node_id}`}>
                 <div className="node-head">

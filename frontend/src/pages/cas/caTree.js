@@ -3,6 +3,7 @@
  */
 import { buildTree } from '../../lib/overviewHierarchy'
 import { daysRemaining } from '../../lib/utils'
+import { serverMs } from '../../lib/serverTime'
 import { EXPIRY_WINDOW_DAYS, expiryBucket } from '../../lib/expiry'
 import { holdsNoKey, needsKeyImport } from '../../lib/caSelection'
 import { isPostQuantum } from '../../lib/keyAlgorithms'
@@ -167,7 +168,7 @@ export function issueBlockReason(ca, t) {
   if (ca.pending || ca.status === 'Pending') return t('cas.side.blocked.pending')
   if (ca.revoked || ca.status === 'Revoked') return t('cas.side.blocked.revoked')
   if (ca.revoked_in_chain) return t('cas.side.blocked.chainRevoked')
-  if (ca.status === 'Expired' || (ca.valid_to && Date.parse(ca.valid_to) < Date.now())) return t('cas.side.blocked.expired')
+  if (ca.status === 'Expired' || (ca.valid_to && serverMs(ca.valid_to) < Date.now())) return t('cas.side.blocked.expired')
   if (ca.offline) return t('cas.side.blocked.offline')
   if (!ca.has_private_key && !ca.uses_hsm) return t('cas.side.blocked.noKey')
   return ''

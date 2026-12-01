@@ -5,6 +5,7 @@ import { getAppTimezone } from '../stores/timezoneStore'
 import { getDateFormat, getShowTime } from '../stores/dateFormatStore'
 import { sanitizeDownloadName } from './filename'
 import { csvCell } from './csv'
+import { serverDate } from './serverTime'
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs))
@@ -104,7 +105,7 @@ export function formatDate(date, { time, ...options } = {}) {
     const fmt = getDateFormat()
     // `time` (true or false) overrides the user's "show time" preference for one call
     const showTime = typeof time === 'boolean' ? time : getShowTime()
-    const d = new Date(date)
+    const d = serverDate(date)
 
     const timeOpts = showTime ? { hour: '2-digit', minute: '2-digit' } : {}
 
@@ -274,22 +275,10 @@ export function publicBaseUrl(configured, fallbackPath) {
  */
 export function daysRemaining(validTo, now = new Date()) {
   if (!validTo) return null
-  const end = new Date(validTo)
+  const end = serverDate(validTo)
   if (Number.isNaN(end.getTime())) return null
   const millis = end - new Date(now)
   return millis > 0 ? Math.ceil(millis / 86400000) : Math.floor(millis / 86400000)
-}
-
-/**
- * Parse a date string ensuring UTC interpretation.
- * Backend stores UTC timestamps without 'Z' suffix — JS would parse as local time.
- */
-function parseUTC(date) {
-  if (date instanceof Date) return date
-  if (typeof date === 'string' && !date.endsWith('Z') && !date.includes('+') && !date.includes('-', 10)) {
-    return new Date(date + 'Z')
-  }
-  return new Date(date)
 }
 
 /**
@@ -310,7 +299,7 @@ export function formatRelativeTime(date, t) {
   if (!date) return '-'
 
   const now = new Date()
-  const then = parseUTC(date)
+  const then = serverDate(date)
   const diffMs = now - then
   if (diffMs < 0) return formatDate(date)
   const diffSecs = Math.floor(diffMs / 1000)

@@ -20,6 +20,7 @@ import { copyRow, fact } from '../components/atelier/facts'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { CertMenu } from './certificates/inspector/CertMenu'
 import { formatDate, downloadBlob } from '../lib/utils'
+import { serverMs } from '../lib/serverTime'
 import { sanitizeDownloadName } from '../lib/filename'
 import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
 
@@ -61,7 +62,7 @@ function getStatus(cert, t) {
   // Expired reads as the X.509 certificates do: red and a warning sign, amber is for what is due soon
   if (cert.status === 'expired') return { key: 'expired', label: t('sshCertificates.statusExpired'), tone: 'bad', icon: 'warning' }
   if (cert.valid_to) {
-    const validTo = new Date(cert.valid_to).getTime()
+    const validTo = serverMs(cert.valid_to)
     if (!isNaN(validTo) && Date.now() > validTo) return { key: 'expired', label: t('sshCertificates.statusExpired'), tone: 'bad', icon: 'warning' }
   }
   return { key: 'valid', label: t('sshCertificates.statusValid'), tone: 'good', icon: 'check' }

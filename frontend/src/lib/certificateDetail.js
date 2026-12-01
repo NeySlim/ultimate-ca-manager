@@ -5,6 +5,7 @@
  */
 import { daysRemaining } from './utils'
 import { algorithmForKeyType, keyAlgorithmLabel } from './keyAlgorithms'
+import { serverMs } from './serverTime'
 
 const EC_CURVES = { secp256r1: 'P-256', prime256v1: 'P-256', secp384r1: 'P-384', secp521r1: 'P-521' }
 
@@ -45,7 +46,7 @@ export function serialHex(serial) {
 
 const toMs = (d) => {
   if (!d) return null
-  const ms = new Date(d).getTime()
+  const ms = serverMs(d)
   return Number.isNaN(ms) ? null : ms
 }
 

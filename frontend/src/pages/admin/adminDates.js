@@ -3,6 +3,7 @@
  * « 8 nov. 2026, 11:58 » (dateTime), in the interface's language and the application's time zone.
  */
 import { getAppTimezone } from '../../stores/timezoneStore'
+import { serverDate } from '../../lib/serverTime'
 
 const cache = new Map()
 function fmt(locale, options) {
@@ -19,7 +20,7 @@ const TIME = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
 
 const valid = (value) => {
   if (value === null || value === undefined || value === '') return null
-  const d = new Date(value)
+  const d = serverDate(value)
   return Number.isNaN(d.getTime()) ? null : d
 }
 
