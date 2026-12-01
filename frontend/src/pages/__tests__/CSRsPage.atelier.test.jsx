@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router'
 import { renderAtUrl } from '../../test/dockUrl'
 import { sortKeys, sortedHeaders, absorbing } from '../../test/listColumns'
+import { apiContract } from '../../test/apiContract'
 
 beforeAll(() => {
   global.ResizeObserver = global.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} }
@@ -39,13 +40,15 @@ vi.mock('../../hooks', async () => {
   }
 })
 
+const detail = vi.hoisted(() => ({ name: 'csrs_detail' }))
 const getAll = vi.fn()
 const getHistory = vi.fn()
 vi.mock('../../services', () => ({
   csrsService: {
     getAll: (...a) => getAll(...a),
     getHistory: (...a) => getHistory(...a),
-    getById: (id) => Promise.resolve({ data: { id } }),
+    // The real detail of a pending request: its PEM is csr_pem, pem stays null until it is signed
+    getById: (id) => Promise.resolve({ data: { ...apiContract(detail.name), id } }),
     download: vi.fn(), downloadKey: vi.fn(), delete: vi.fn(),
   },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
@@ -58,12 +61,15 @@ vi.mock('../../components/SmartImport', () => ({ SmartImportModal: () => null })
 import CSRsPage from '../CSRsPage'
 
 const PENDING = {
+  ...apiContract('csrs_list'),
   id: 139, cn: 'e2e-appr.example.test', common_name: 'e2e-appr.example.test', requester: 'admin', key_type: 'EC secp256r1',
-  created_at: '2026-07-11T09:43:43Z', status: 'Pending', has_private_key: true, descr: 'CSR for e2e-appr', pem: '-----BEGIN CERTIFICATE REQUEST-----',
+  created_at: '2026-07-11T09:43:43Z', status: 'Pending', has_private_key: true, descr: 'CSR for e2e-appr',
 }
+// A row of GET /csrs/history: signed_at is a datetime as Flask writes one (RFC 1123), not ISO 8601
 const SIGNED = {
+  ...apiContract('csrs_history'),
   id: 298, cn: 'smartcard.example.test', common_name: 'smartcard.example.test', requester: 'system', key_type: 'RSA 2048',
-  created_at: '2026-10-12T15:30:29Z', status: 'Signed', signed_by: 'Smoke CA', signed_at: '2026-10-12T15:15:29Z',
+  created_at: '2026-10-12T15:30:29Z', status: 'Signed', signed_by: 'Smoke CA', signed_at: 'Mon, 12 Oct 2026 15:15:29 GMT',
   san_combined: 'Email:rc@example.com', valid_to: '2026-11-11T15:30:29Z',
 }
 const page = (rows, total = rows.length) => Promise.resolve({ data: rows, meta: { total } })
@@ -71,6 +77,7 @@ const renderAt = (url = '/csrs') => render(<MemoryRouter initialEntries={[url]}>
 
 beforeEach(() => {
   perms.write = true; perms.del = true; perms.audit = true
+  detail.name = 'csrs_detail'
   getAll.mockReset().mockImplementation((p) => page(p.per_page === 1 ? [PENDING] : [PENDING], 6))
   getHistory.mockReset().mockImplementation(() => page([SIGNED], 38))
 })
@@ -203,7 +210,7 @@ describe('CSR dock', () => {
     expect(dock.querySelector('.summary')).toHaveTextContent('CSR for e2e-appr')
     expect(within(dock).getByRole('button', { name: /Sign/ })).toBeTruthy()
     fireEvent.click(within(dock).getByRole('tab', { name: 'PEM' }))
-    expect(dock.querySelector('.code-preview')).toHaveTextContent('BEGIN CERTIFICATE REQUEST')
+    expect(dock.querySelector('.code-preview').textContent).toBe(apiContract('csrs_detail').csr_pem)
   })
 
   it('opens a signed request with its signer, its names and no PEM tab', async () => {
@@ -211,7 +218,7 @@ describe('CSR dock', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'CSR-298' }))
     const dock = await waitFor(() => { const d = container.querySelector('#inspector'); expect(d).toBeTruthy(); return d })
     expect([...dock.querySelectorAll('[role=tab]')].map((x) => x.textContent)).toEqual(['Overview', 'Details'])
-    expect(dock.querySelector('.summary').textContent).toMatch(/^Signed by Smoke CA on /)
+    expect(dock.querySelector('.summary').textContent).toMatch(/^Signed by Smoke CA on .*2026/)
     fireEvent.click(within(dock).getByRole('tab', { name: 'Details' }))
     expect(within(dock).getByText('Email:rc@example.com')).toBeTruthy()
     expect(within(dock).queryByRole('button', { name: /^Sign$/ })).toBeNull()
@@ -249,6 +256,14 @@ describe('CSR dock in the URL', () => {
     const { container } = at('/csrs?selected=777')
     const dock = await dockIn(container)
     expect(within(dock).getByRole('heading', { name: 'CSR-777' })).toBeTruthy()
+    expect(dock.querySelector('[data-testid="post-quantum-badge"]')).toBeNull()
+  })
+
+  it('marks a post-quantum request in its heading, as an authority is', async () => {
+    detail.name = 'csrs_detail_pq'
+    const { container } = at('/csrs?selected=777')
+    const dock = await dockIn(container)
+    await waitFor(() => expect(dock.querySelector('.dock-heading [data-testid="post-quantum-badge"]')).toHaveTextContent('Post-quantum'))
   })
 
   it('writes the open request and its section, and the chip change closes it', async () => {

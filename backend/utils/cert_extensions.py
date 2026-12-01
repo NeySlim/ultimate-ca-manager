@@ -300,6 +300,11 @@ def parse_certificate_info(pem_data):
     return info
 
 
+def san_texts(san_value):
+    """Each SAN as "TYPE:value" ("DNS:a.example", "IP:192.0.2.1"), the form of Certificate.san_entries."""
+    return [f"{e['type']}:{e['value']}" for e in _parse_san(san_value)]
+
+
 def _parse_san(san_value):
     """Parse SAN extension value into typed entries."""
     entries = []

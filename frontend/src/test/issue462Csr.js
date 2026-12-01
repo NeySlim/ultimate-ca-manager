@@ -58,10 +58,10 @@ export const NO_SUBJECT_DECODED = {
   signature_algorithm: 'ecdsa-with-SHA256',
   is_signature_valid: true,
   public_key: { type: 'ECDSA', curve: 'secp256r1', size: 256, security_level: null, post_quantum: false },
-  extensions: { subject_alt_names: ["<DNSName(value='san.example.com')>", '<IPAddress(value=192.0.2.1)>'] },
+  extensions: { subject_alt_names: ['DNS:san.example.com', 'IP:192.0.2.1'] },
 }
 
 export const IP_FIRST_DECODED = {
   ...NO_SUBJECT_DECODED,
-  extensions: { subject_alt_names: ['<IPAddress(value=192.0.2.1)>', "<DNSName(value='san.example.com')>"] },
+  extensions: { subject_alt_names: ['IP:192.0.2.1', 'DNS:san.example.com'] },
 }

@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import en from '../../i18n/locales/en.json'
 import { ISSUE_462_CSR, ISSUE_462_DECODED, NO_SUBJECT_CSR, NO_SUBJECT_DECODED } from '../../test/issue462Csr'
+import { apiContract } from '../../test/apiContract'
 
 const i18n = vi.hoisted(() => ({ en: null }))
 vi.mock('react-i18next', () => {
@@ -42,11 +43,10 @@ import CertificateToolsPage from '../CertificateToolsPage'
 
 const SHA1 = '0F:1E:2D:3C:4B:5A:69:78:87:96:A5:B4:C3:D2:E1:F0:01:12:23:34'
 const SHA256 = Array.from({ length: 32 }, (_, i) => (i * 7 + 16).toString(16).toUpperCase().padStart(2, '0').slice(-2)).join(':')
+// What decode-cert answers for a certificate naming one SAN of each type, a few values changed
 const CERT = {
-  subject: { commonName: 'tool.example.com' }, issuer: { commonName: 'Tool CA' }, serial_number: 'ABC0123',
-  version: 'v3', not_valid_before: '2026-01-01T00:00:00Z', not_valid_after: '2027-01-01T00:00:00Z', days_until_expiry: 0,
-  signature_algorithm: 'SHA256-RSA', public_key: { type: 'RSA', size: 2048 },
-  extensions: { subject_alt_names: ['DNS:tool.example.com', 'DNS:www.tool.example.com'] },
+  ...apiContract('tools_decode_cert'),
+  issuer: { commonName: 'Tool CA' }, serial_number: 'ABC0123', days_until_expiry: 0,
   fingerprints: { sha1: SHA1, sha256: SHA256 },
 }
 const row = (term) => [...document.querySelectorAll('dl.kv > div.row')].find((r) => r.querySelector('dt')?.textContent === term)
@@ -77,6 +77,9 @@ describe('certificate tools results', () => {
     fireEvent.click(sha1.querySelector('.code-value .cp'))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(SHA1))
     expect(row(en.common.subjectAltNames)).toHaveClass('long')
+    // Each name as the certificate inspector writes it: a DNS name bare, another type before its value
+    expect(row(en.common.subjectAltNames).querySelector('dd.v')).toHaveTextContent(
+      /^tool\.example\.com, IP: 2001:db8::1, Email: ops@example\.com, URI: https:\/\/tool\.example\.com\/, UPN: ops@example\.com$/)
     // a missing organization is an absence; zero days left a value
     expect(row(en.common.organization).querySelector('dd')).toHaveClass('absent')
     expect(row(en.tools.daysLeft).querySelector('dd.v')).toHaveTextContent(/^0$/)
@@ -98,8 +101,8 @@ describe('certificate tools results', () => {
     expect(document.querySelector('dl.kv').closest('fieldset.settings-group')).toHaveClass('wide')
   })
 
-  it.each([['the CSR of #462', ISSUE_462_CSR, ISSUE_462_DECODED, ['iLOGXP.home.arpa']],
-    ['a CSR without subject', NO_SUBJECT_CSR, NO_SUBJECT_DECODED, ['192.0.2.1', 'san.example.com']]])(
+  it.each([['the CSR of #462', ISSUE_462_CSR, ISSUE_462_DECODED, 'iLOGXP.home.arpa'],
+    ['a CSR without subject', NO_SUBJECT_CSR, NO_SUBJECT_DECODED, 'san.example.com, IP: 192.0.2.1']])(
     'lists the SANs requested by %s, as decode-csr answers them', async (_name, pem, data, names) => {
       decoded.data = data
       render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
@@ -109,7 +112,7 @@ describe('certificate tools results', () => {
       await screen.findAllByText(en.common.keyType)
       const sans = row(en.tools.requestedSans)
       expect(sans).toHaveClass('long')
-      for (const name of names) expect(sans.querySelector('dd.v')).toHaveTextContent(name)
+      expect(sans.querySelector('dd.v').textContent).toBe(names)
     })
 
   it('lays a decoded certificate on the whole card', async () => {

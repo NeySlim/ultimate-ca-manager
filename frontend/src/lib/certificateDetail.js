@@ -4,7 +4,7 @@
  * extensions as label, OID and value, and the history of the object.
  */
 import { daysRemaining } from './utils'
-import { algorithmForKeyType } from './keyAlgorithms'
+import { algorithmForKeyType, keyAlgorithmLabel } from './keyAlgorithms'
 
 const EC_CURVES = { secp256r1: 'P-256', prime256v1: 'P-256', secp384r1: 'P-384', secp521r1: 'P-521' }
 
@@ -22,6 +22,9 @@ export function certificateKeyLabel(cert, _t) {
   if (row) return row.display
   return cert?.key_algorithm || cert?.key_algo || type || null
 }
+
+/** The key with the NIST level of a post-quantum one, "ML-DSA-65 (level 3)", as an authority's detail names it. */
+export const certificateKeyLevelLabel = (cert, t) => keyAlgorithmLabel(certificateKeyLabel(cert, t), t, cert?.security_level)
 
 /** A key named by its spelling alone (a registry label, a policy's key type). */
 export const keyLabel = (spelling, _t) => certificateKeyLabel({ key_type: spelling }) || ''

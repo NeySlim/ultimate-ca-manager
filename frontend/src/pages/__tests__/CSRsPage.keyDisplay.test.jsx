@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import en from '../../i18n/locales/en.json'
+import { apiContract } from '../../test/apiContract'
 
 beforeAll(() => {
   global.ResizeObserver = global.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} }
@@ -74,9 +75,11 @@ vi.mock('../../components/SmartImport', () => ({ SmartImportModal: () => null })
 
 import CSRsPage from '../CSRsPage'
 
-// The key reads as the Certificates zone names it: the algorithm, never a post-quantum level (the mockup shows none)
+// The list names the algorithm; the dock adds the NIST level of a post-quantum key, as an authority's detail does
 const PQ_LABEL = 'ML-DSA-65'
-const PQ = { id: 5, cn: 'pq.example.com', common_name: 'pq.example.com', key_algorithm: 'ML-DSA-65', security_level: 3 }
+const PQ_LEVEL_LABEL = 'ML-DSA-65 (level 3)'
+// GET /csrs/<id> of an ML-DSA-65 request
+const PQ = { ...apiContract('csrs_detail_pq'), id: 5, cn: 'pq.example.com', common_name: 'pq.example.com' }
 const UNNAMED = { id: 6, cn: 'nokey.example.com', common_name: 'nokey.example.com', key_algorithm: null }
 
 const openRow = async (tab, row) => {
@@ -94,7 +97,8 @@ describe('CSRsPage key display', () => {
   it('names a pending ML-DSA request in the list and in the dock', async () => {
     const listed = await openRow('pending', PQ)
     expect(listed).toBe(1)
-    expect(screen.getAllByText(PQ_LABEL)).toHaveLength(2)
+    expect(screen.getAllByText(PQ_LABEL)).toHaveLength(1)
+    expect(screen.getAllByText(PQ_LEVEL_LABEL)).toHaveLength(1)
   })
 
   it('shows a pending request with an unnamed key as a dash, never RSA', async () => {
@@ -103,8 +107,9 @@ describe('CSRsPage key display', () => {
   })
 
   it('names a signed ML-DSA certificate in the list and in the dock', async () => {
-    await openRow('history', PQ)
-    expect(screen.getAllByText(PQ_LABEL)).toHaveLength(2)
+    await openRow('history', { ...PQ, status: 'Signed' })
+    expect(screen.getAllByText(PQ_LABEL)).toHaveLength(1)
+    expect(screen.getAllByText(PQ_LEVEL_LABEL)).toHaveLength(1)
   })
 
   it('shows a signed certificate with an unnamed key as a dash, never RSA', async () => {

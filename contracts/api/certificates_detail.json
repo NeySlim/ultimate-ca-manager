@@ -1,0 +1,182 @@
+{
+  "_comment": "An EC P-256 certificate with two DNS names issued by a root CA. Checked by backend/tests/test_certificate_api_contracts.py, read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/certificates/<id> (data)",
+  "response": {
+    "aki": "89:61:F1:07:F1:F5:18:1F:3D:8E:15:0E:0E:E9:98:3B:E8:1A:47:35",
+    "archived": false,
+    "caref": "17273094-aa04-4ff9-9678-27e7d4256638",
+    "cert_type": "server",
+    "chain_status": {
+      "chain": [
+        {
+          "name": "CSR contract CA",
+          "type": "managed_ca"
+        }
+      ],
+      "chain_length": 1,
+      "status": "complete",
+      "trust_anchor": "CSR contract CA",
+      "trust_source": "managed_ca",
+      "variants": [
+        {
+          "ca_id": 1,
+          "ca_name": "CSR contract CA",
+          "cross_certificate_id": null,
+          "default": true,
+          "id": "primary",
+          "issuer": null,
+          "servable": true,
+          "served": false,
+          "valid_to": null
+        }
+      ]
+    },
+    "cn": "web.contract.example.test",
+    "comment": "",
+    "common_name": "web.contract.example.test",
+    "compliance": {
+      "breakdown": {
+        "key_strength": {
+          "max": 30,
+          "reason": "ECDSA P-256",
+          "score": 25
+        },
+        "lifetime": {
+          "max": 10,
+          "reason": "short",
+          "score": 10
+        },
+        "san": {
+          "max": 10,
+          "reason": "present",
+          "score": 10
+        },
+        "signature": {
+          "max": 25,
+          "reason": "SHA-256",
+          "score": 22
+        },
+        "validity": {
+          "max": 25,
+          "reason": "valid",
+          "score": 25
+        }
+      },
+      "grade": "A",
+      "score": 92
+    },
+    "country": "",
+    "created_at": "2026-12-01T19:56:49.804577Z",
+    "created_by": "admin",
+    "ct_scts": null,
+    "days_remaining": 365,
+    "descr": "web.contract.example.test",
+    "email": "",
+    "extensions": {
+      "authority_key_identifier": {
+        "critical": false,
+        "key_id": "89:61:F1:07:F1:F5:18:1F:3D:8E:15:0E:0E:E9:98:3B:E8:1A:47:35"
+      },
+      "basic_constraints": {
+        "ca": false,
+        "critical": true,
+        "path_length": null
+      },
+      "crl_distribution_points": {
+        "critical": false,
+        "urls": [
+          "http://ucm.test:8080/cdp/17273094-aa04-4ff9-9678-27e7d4256638.crl"
+        ]
+      },
+      "extended_key_usage": {
+        "critical": false,
+        "usages": [
+          {
+            "name": "serverAuth",
+            "oid": "1.3.6.1.5.5.7.3.1"
+          }
+        ]
+      },
+      "key_usage": {
+        "critical": true,
+        "usages": [
+          "digitalSignature"
+        ]
+      },
+      "subject_alt_names": {
+        "critical": false,
+        "entries": [
+          {
+            "type": "DNS",
+            "value": "web.contract.example.test"
+          },
+          {
+            "type": "DNS",
+            "value": "www.contract.example.test"
+          }
+        ]
+      },
+      "subject_key_identifier": {
+        "critical": false,
+        "value": "B3:17:8C:3A:41:4E:48:29:E4:90:D1:C9:B2:B9:3D:8B:2F:45:6A:91"
+      }
+    },
+    "has_private_key": true,
+    "hybrid_role": null,
+    "id": 3,
+    "imported_from": null,
+    "invalidity_at": null,
+    "issuer": "CN=CSR contract CA,O=Test Org,L=Test City,ST=CA,C=US",
+    "issuer_name": "CSR contract CA",
+    "key_algo": "EC secp256r1",
+    "key_algorithm": "EC",
+    "key_size": 0,
+    "key_type": "EC secp256r1",
+    "local_revocation_lift": null,
+    "locality": "",
+    "not_valid_after": "2027-12-01 19:56:49 UTC",
+    "not_valid_before": "2026-12-01 19:41:49 UTC",
+    "ocsp_must_staple": false,
+    "ocsp_uri": null,
+    "organization": "",
+    "organizational_unit": "",
+    "owner_group_name": null,
+    "pem": "-----BEGIN CERTIFICATE-----\nMIIDUDCCAjigAwIBAgIUbxgWVeu/ffnOJftuUa6S4VV0l/UwDQYJKoZIhvcNAQEL\nBQAwWzELMAkGA1UEBhMCVVMxCzAJBgNVBAgMAkNBMRIwEAYDVQQHDAlUZXN0IENp\ndHkxETAPBgNVBAoMCFRlc3QgT3JnMRgwFgYDVQQDDA9DU1IgY29udHJhY3QgQ0Ew\nHhcNMjYxMjAxMTk0MTQ5WhcNMjcxMjAxMTk1NjQ5WjAkMSIwIAYDVQQDDBl3ZWIu\nY29udHJhY3QuZXhhbXBsZS50ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE\nCLfy02JFy6Q99xJU17LYvEUiOEEmH9zZt2NLYEEGK8hHprv+Fvr/JAdSjtRR9ll9\nrf/ICtUhw6/GDubHWpvB3aOCAQwwggEIMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/\nBAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMD8GA1UdEQQ4MDaCGXdlYi5jb250\ncmFjdC5leGFtcGxlLnRlc3SCGXd3dy5jb250cmFjdC5leGFtcGxlLnRlc3QwHQYD\nVR0OBBYEFLMXjDpBTkgp5JDRybK5PYsvRWqRMB8GA1UdIwQYMBaAFIlh8Qfx9Rgf\nPY4VDg7pmDvoGkc1MFIGA1UdHwRLMEkwR6BFoEOGQWh0dHA6Ly91Y20udGVzdDo4\nMDgwL2NkcC8xNzI3MzA5NC1hYTA0LTRmZjktOTY3OC0yN2U3ZDQyNTY2MzguY3Js\nMA0GCSqGSIb3DQEBCwUAA4IBAQC8XLGJm61x7BBNZiTq4QaI8YTVmBXDn6UK8Cmj\n9EVqGjhF8rDf4hD/b3J4/crQyiKdUZUysZcrHvBeqSPHpsgtekvgvAVuQDRXxfHx\n55e8Z8/Dpo5OiKpZetoF3LygLfvzAQa6ZEKqYriyzOP8TgcJ4DJgg+4hh2INs8Ch\n1imtkpZs0N3mDLjdTE7ORupxfUE50qb9P33j4CWw2ZfOcdTo9mwcF6JtxU6sEZS6\nccvQgtTpvC7equjcvwfJXETjtXVjiYbS4L5f+e7H+4KE5cBSUW/7+7J9nGXDK+XM\naMaZOsr3+fd9X/5R5zsDoaPhXp4aiF9kRoeztrmOPEu8l7QP\n-----END CERTIFICATE-----\n",
+    "post_quantum": false,
+    "private_key_location": "stored",
+    "refid": "8f252167",
+    "related_certificate_id": null,
+    "related_on_hold_id": null,
+    "renewed_at": null,
+    "renewed_times": 0,
+    "revocation_published": true,
+    "revoke_reason": null,
+    "revoked": false,
+    "revoked_at": null,
+    "san_combined": "DNS:web.contract.example.test, DNS:www.contract.example.test",
+    "san_count": 2,
+    "san_dns": "[\"web.contract.example.test\", \"www.contract.example.test\"]",
+    "san_email": "[]",
+    "san_ip": "[]",
+    "san_upn": null,
+    "san_uri": "[]",
+    "security_level": null,
+    "serial_number": "634235139153865471952719582134354803897851484149",
+    "signature_algorithm": "SHA256-RSA",
+    "ski": "B3:17:8C:3A:41:4E:48:29:E4:90:D1:C9:B2:B9:3D:8B:2F:45:6A:91",
+    "source": "manual",
+    "state": "",
+    "status": "valid",
+    "subject": "CN=web.contract.example.test",
+    "template_id": null,
+    "template_name": null,
+    "template_overrides": [],
+    "thumbprint_sha1": "54:FC:12:FC:07:9D:7E:E2:42:D0:5E:DB:28:90:F0:9C:D1:5B:7A:0B",
+    "thumbprint_sha256": "61:55:1B:3F:C0:7F:BC:AB:9D:D1:88:FF:B8:FC:15:70:01:57:26:D4:56:38:7B:A8:37:48:E8:AA:90:58:32:A4",
+    "valid_from": "2026-12-01T19:41:49.802121Z",
+    "valid_to": "2027-12-01T19:56:49.802120Z",
+    "verifiable": true,
+    "windows_profile_id": null,
+    "windows_profile_name": null
+  }
+}

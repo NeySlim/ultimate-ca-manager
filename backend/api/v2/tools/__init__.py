@@ -15,6 +15,7 @@ from cryptography.x509.oid import NameOID, ExtensionOID
 
 import logging
 
+from utils.cert_extensions import san_texts
 from utils.csr_extensions import csr_extensions
 from utils.datetime_utils import utc_isoformat
 from utils.foreign_algorithms import describe_public_key, spki_der
@@ -111,7 +112,7 @@ def cert_to_dict(cert):
     # SANs
     san = get_extension_value(cert, ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
     if san:
-        result['extensions']['subject_alt_names'] = [str(name) for name in san]
+        result['extensions']['subject_alt_names'] = san_texts(san)
 
     # Key Usage
     ku = get_extension_value(cert, ExtensionOID.KEY_USAGE)
@@ -205,7 +206,7 @@ def csr_to_dict(csr):
         logger.info(f'CSR extensions cannot be read: {exc}')
         san = None
     if san:
-        result['extensions']['subject_alt_names'] = [str(name) for name in san]
+        result['extensions']['subject_alt_names'] = san_texts(san)
 
     return result
 

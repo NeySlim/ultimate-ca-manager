@@ -160,6 +160,36 @@ describe('IssueCertificateDialog', () => {
       expect(mocks.sign).toHaveBeenCalledTimes(1)
     })
 
+    // The lines of the review's SAN row, one per name
+    const sanLines = (step) => [...step.querySelector('[data-row="sans"] dd').childNodes].map((n) => n.textContent).filter(Boolean)
+
+    it('lists the names the CSR of #462 asks for, which its certificate keeps', async () => {
+      const step = await review(ISSUE_462_DECODED)
+      expect(sanLines(step)).toEqual([`DNS : ${ISSUE_462_CN}`])
+    })
+
+    it('lists the CSR\'s names, then those added in the dialog that it lacks, as the signature joins them', async () => {
+      mocks.scopes = ['write:csrs']
+      mocks.decodeCsr.mockResolvedValue({ data: ISSUE_462_DECODED })
+      renderDialog()
+      choose(LABEL.ca, '3')
+      fireEvent.click(screen.getByLabelText(new RegExp(`${P}keyCsr`)))
+      type(`${P}csr`, ISSUE_462_CSR)
+      fireEvent.change(screen.getAllByLabelText(new RegExp(`${P}sanValue`))[0], { target: { value: 'extra.home.arpa' } })
+      fireEvent.click(screen.getByRole('button', { name: `${P}addSan` }))
+      fireEvent.change(screen.getAllByLabelText(new RegExp(`${P}sanValue`))[1], { target: { value: ISSUE_462_CN } })
+      const step = await toReview()
+      expect(sanLines(step)).toEqual([`DNS : ${ISSUE_462_CN}`, 'DNS : extra.home.arpa'])
+    })
+
+    it('lists every type of name decode-csr reads, in its order', async () => {
+      const names = ['DNS:tool.example.com', 'IP:2001:db8::1', 'Email:ops@example.com', 'URI:https://tool.example.com/', 'UPN:ops@example.com']
+      const step = await review({ ...ISSUE_462_DECODED, extensions: { subject_alt_names: names } })
+      expect(sanLines(step)).toEqual([
+        'DNS : tool.example.com', 'IP : 2001:db8::1', 'Email : ops@example.com', 'URI : https://tool.example.com/', 'UPN : ops@example.com',
+      ])
+    })
+
     it('names a CSR without subject after its first DNS name', async () => {
       const step = await review(NO_SUBJECT_DECODED, NO_SUBJECT_CSR)
       expect(within(step).getByRole('heading').textContent).toBe(NO_SUBJECT_DNS)
@@ -171,11 +201,11 @@ describe('IssueCertificateDialog', () => {
       expect(within(step).getByRole('heading').textContent).toBe('192.0.2.1')
       cleanup()
       const long = `${'a'.repeat(53)}.example.com`
-      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`<DNSName(value='${long}')>`, "<DNSName(value='short.example')>"] } })
+      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`DNS:${long}`, 'DNS:short.example'] } })
       expect(within(step).getByRole('heading').textContent).toBe('short.example')
       cleanup()
       // None fits a CN: the certificate list names it after its first DNS name
-      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`<DNSName(value='${long}')>`] } })
+      step = await review({ ...NO_SUBJECT_DECODED, extensions: { subject_alt_names: [`DNS:${long}`] } })
       expect(within(step).getByRole('heading').textContent).toBe(long)
     })
 

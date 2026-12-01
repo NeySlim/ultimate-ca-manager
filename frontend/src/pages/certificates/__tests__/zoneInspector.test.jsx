@@ -43,15 +43,22 @@ vi.mock('../../../components/deploy/CertDeploySection', () => ({ CertDeploySecti
 import { InspectorProvider, useInspector } from '../../../contexts/InspectorContext'
 import { Zone } from '../../../components/atelier'
 import { CertificateInspector } from '../inspector/CertificateInspector'
+import { apiContract } from '../../../test/apiContract'
 
 const NOW = Date.now()
 const iso = (days) => new Date(NOW + days * 86400000).toISOString()
+// GET /certificates/<id> of an EC P-256 certificate, its names, dates and chain changed for the scenarios
+const DETAIL = apiContract('certificates_detail')
 const CERT = {
+  ...DETAIL,
   id: 7, common_name: 'web.example.com', cn: 'web.example.com', descr: 'Front door', status: 'expiring', valid_from: iso(-345), valid_to: iso(20),
-  issuer: 'CN=Issuing CA', issuer_name: 'Issuing CA', has_private_key: true, key_type: 'EC-P256', key_algorithm: 'EC-P256', signature_algorithm: 'sha256WithRSAEncryption',
-  serial_number: '0A0B', source: 'manual', created_at: iso(-345), template_name: 'Serveur TLS', san_combined: 'web.example.com, www.example.com', pem: '-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----',
-  chain_status: { status: 'complete', chain: [{ name: 'Issuing CA', type: 'ca' }, { name: 'Root CA', type: 'ca' }] },
-  extensions: { basic_constraints: { ca: false, critical: true } },
+  issuer: 'CN=Issuing CA', issuer_name: 'Issuing CA', has_private_key: true, serial_number: '2571', source: 'manual', created_at: iso(-345),
+  san_combined: 'DNS:web.example.com, DNS:www.example.com',
+  chain_status: { ...DETAIL.chain_status, chain: [{ name: 'Issuing CA', type: 'managed_ca' }, { name: 'Root CA', type: 'managed_ca' }] },
+  extensions: {
+    ...DETAIL.extensions,
+    subject_alt_names: { critical: false, entries: [{ type: 'DNS', value: 'web.example.com' }, { type: 'DNS', value: 'www.example.com' }] },
+  },
 }
 const OTHER = { ...CERT, id: 8, common_name: 'api.example.com', cn: 'api.example.com', revoked: true, status: 'revoked' }
 
@@ -261,5 +268,26 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     await open('open-7', 'web.example.com')
     fireEvent.click(within(dock().querySelector('.chain-mini')).getByRole('button', { name: 'Issuing CA' }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/cas/3'))
+  })
+})
+
+describe('a post-quantum certificate', () => {
+  // GET /certificates/<id> of an ML-DSA-65 certificate: security_level 3, post_quantum true
+  const PQ = { ...apiContract('certificates_detail_pq'), id: 7 }
+  const keyRow = () => [...dock().querySelectorAll('dl.kv > div.row')].find((r) => r.querySelector('dt')?.textContent === 'common.keyAlgorithm')
+
+  it('names its key with its NIST level and marks it post-quantum, as an authority is', async () => {
+    mocks.getById.mockImplementation(() => Promise.resolve({ data: PQ }))
+    mount()
+    await open('open-7', PQ.common_name)
+    expect(keyRow().querySelector('dd')).toHaveTextContent(/^common\.keyAlgorithmLevel:ML-DSA-65$/)
+    expect(dock().querySelector('.dock-heading [data-testid="post-quantum-badge"]')).toHaveTextContent('common.postQuantum')
+  })
+
+  it('marks no classical key', async () => {
+    mount()
+    await open('open-7', 'web.example.com')
+    expect(keyRow().querySelector('dd')).toHaveTextContent(/^ECDSA P-256$/)
+    expect(dock().querySelector('[data-testid="post-quantum-badge"]')).toBeNull()
   })
 })

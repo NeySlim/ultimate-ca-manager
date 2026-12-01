@@ -235,7 +235,12 @@ export default function CertificateToolsPage() {
     resetResult()
   }
 
-  const listed = (values) => (values?.length ? values.map((v) => String(v).replace('DNS:', '')).join(', ') : null)
+  const listed = (values) => (values?.length ? values.join(', ') : null)
+  // The API writes a SAN "TYPE:value": a DNS name bare, another type before its value, as the certificate inspector does
+  const sanListed = (values) => listed(values?.map((v) => {
+    const [type, ...rest] = String(v).split(':')
+    return type === 'DNS' ? rest.join(':') : `${type}: ${rest.join(':')}`
+  }))
   const dated = (value) => value && formatDate(value)
   // A digest in its chip on a long row; a serial in octets (the API writes it in hexadecimal, unpadded)
   const digest = (label, value) => ({ ...fact(label, value), kind: 'hex', long: true })
@@ -382,7 +387,7 @@ export default function CertificateToolsPage() {
         fact(t('tools.cipher'), d.cipher?.name),
         fact(t('common.keyType'), publicKeyText(d.public_key, t, '-bit')),
         signature(t('common.issuerSignatureShort'), d.signature_algorithm),
-        listed(d.extensions?.subject_alt_names) && { label: t('common.subjectAltNames'), value: listed(d.extensions.subject_alt_names), long: true },
+        sanListed(d.extensions?.subject_alt_names) && { label: t('common.subjectAltNames'), value: sanListed(d.extensions.subject_alt_names), long: true },
         digest(t('common.sha256'), d.fingerprints?.sha256),
       ]} />
     </SettingsGroup>
@@ -397,7 +402,7 @@ export default function CertificateToolsPage() {
         fact(t('common.state'), d.subject?.stateOrProvinceName),
         fact(t('common.keyType'), publicKeyText(d.public_key, t)),
         { label: t('tools.signatureValid'), state: d.is_signature_valid ? ['good', t('common.yes')] : ['bad', t('common.no')] },
-        listed(d.extensions?.subject_alt_names) && { label: t('tools.requestedSans'), value: listed(d.extensions.subject_alt_names), long: true },
+        sanListed(d.extensions?.subject_alt_names) && { label: t('tools.requestedSans'), value: sanListed(d.extensions.subject_alt_names), long: true },
       ]} />
     </SettingsGroup>
   )
@@ -418,7 +423,7 @@ export default function CertificateToolsPage() {
         signature(t('common.issuerSignatureAlgorithm'), d.signature_algorithm),
         listed(d.extensions?.key_usage) && { label: t('common.keyUsage'), value: listed(d.extensions.key_usage), long: true },
         listed(d.extensions?.extended_key_usage) && { label: t('common.extKeyUsage'), value: listed(d.extensions.extended_key_usage), long: true },
-        listed(d.extensions?.subject_alt_names) && { label: t('common.subjectAltNames'), value: listed(d.extensions.subject_alt_names), long: true },
+        sanListed(d.extensions?.subject_alt_names) && { label: t('common.subjectAltNames'), value: sanListed(d.extensions.subject_alt_names), long: true },
         digest(t('tools.sha1'), d.fingerprints?.sha1),
         digest(t('tools.sha256'), d.fingerprints?.sha256),
       ]} />

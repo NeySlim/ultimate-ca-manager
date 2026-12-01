@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon, Facts, CodeValue, RowAction } from '../../../components/atelier'
 import { Breakable } from '../../../components/atelier/Breakable'
 import { formatDate, extractCN } from '../../../lib/utils'
-import { validityFacts, chainNodes, lastAcmeFailure, certificateKeyLabel, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../../../lib/certificateDetail'
+import { validityFacts, chainNodes, lastAcmeFailure, certificateKeyLevelLabel, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../../../lib/certificateDetail'
 import { compactAgo } from '../../../lib/relativeTime'
 import { signatureHashName } from '../../../lib/signatureName'
 import { sourceLabel, sourceOf, SOURCE_LABEL_KEYS } from '../certificateSources'
@@ -162,7 +162,7 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
         sans.length
           ? { label: t('inspector.cert.altName'), value: sans.map((s, i) => <Fragment key={i}>{i > 0 && <br />}<Breakable text={s} /></Fragment>) }
           : { label: t('inspector.cert.altName'), absent: none },
-        [t('common.keyAlgorithm'), certificateKeyLabel(cert, t) || '—'],
+        [t('common.keyAlgorithm'), certificateKeyLevelLabel(cert, t) || '—'],
         [t('inspector.cert.signature'), <>{sig || '—'}{weakSig && <> <span className="warn"><Icon name="warning" />{t('inspector.cert.obsolete')}</span></>}</>],
         [t('inspector.cert.origin'), [sourceLabel(sourceOf(cert), t), template].filter(Boolean).join(' / ')],
         // A serial longer than a short value goes under its term in a narrow panel

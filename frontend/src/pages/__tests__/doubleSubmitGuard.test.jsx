@@ -9,10 +9,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, fireEvent, waitFor, screen, act } from '@testing-library/react'
 import { LABEL, choose, toReview, type } from '../certificates/__tests__/issueFormTestUtils'
 
-vi.mock('../../services', () => ({
-  templatesService: { getAll: vi.fn().mockResolvedValue({ data: [] }), getForCA: vi.fn().mockResolvedValue({ data: [] }) },
-  ekuService: { getKnown: vi.fn().mockResolvedValue({ data: [] }) },
-}))
+vi.mock('../../services', async () => {
+  // GET /eku/known answers { ekus: [{ oid, name }] }
+  const { apiContract } = await import('../../test/apiContract')
+  return {
+    templatesService: { getAll: vi.fn().mockResolvedValue({ data: [] }), getForCA: vi.fn().mockResolvedValue({ data: [] }) },
+    ekuService: { getKnown: vi.fn().mockResolvedValue({ data: apiContract('eku_known') }) },
+  }
+})
 
 const t = (key) => key
 

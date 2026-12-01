@@ -21,13 +21,13 @@ export function certificateHash(cert) {
 export const certificateType = (cert) => String(cert?.cert_type || '').replace(/_cert$/, '') || 'custom'
 
 /**
- * The first name of decode-csr's SAN list ("<DNSName(value='x')>", "<IPAddress(value=x)>") of one
- * of *kinds*, at most *max* characters long.
+ * The first name of decode-csr's SAN list ("DNS:x", "IP:x") of one of *kinds*, at most *max*
+ * characters long.
  */
 const firstSanName = (names, kinds, max = Infinity) => {
   for (const name of Array.isArray(names) ? names : []) {
-    const m = String(name).match(/^<(DNSName|IPAddress)\(value='?([^')]*)'?\)>$/)
-    if (m?.[2] && kinds.includes(m[1]) && m[2].length <= max) return m[2]
+    const m = String(name).match(/^(DNS|IP):(.+)$/)
+    if (m && kinds.includes(m[1]) && m[2].length <= max) return m[2]
   }
   return ''
 }
@@ -41,12 +41,15 @@ const firstSanName = (names, kinds, max = Infinity) => {
 export function csrReviewInfo(decoded, t) {
   const subject = subjectText(decoded?.subject)
   const sans = decoded?.extensions?.subject_alt_names
-  const named = (!subject && firstSanName(sans, ['DNSName', 'IPAddress'], 64)) || firstSanName(sans, ['DNSName'])
+  const named = (!subject && firstSanName(sans, ['DNS', 'IP'], 64)) || firstSanName(sans, ['DNS'])
   const key = decoded?.public_key
   return {
     subject,
     cn: extractCN(decoded?.subject) || named || subject || '—',
     key: key ? keyLabel([key.type, key.curve || key.size].filter(Boolean).join(' '), t) : '',
+    // "TYPE:value" split at its first colon: an IPv6 value keeps its own
+    sans: (Array.isArray(sans) ? sans : []).map((n) => String(n).match(/^([^:]+):(.*)$/))
+      .filter(Boolean).map(([, type, value]) => ({ type, value })),
   }
 }
 
@@ -129,7 +132,11 @@ export function describeRequest(request, {
       ['key_type', 'key_size'])
   }
   row('validity', t(`${P}validity`), { text: t(`${P}validityUntil`, { days: body.validity_days, date: endDate(body.validity_days, now) }) }, ['validity_days'])
-  const names = SAN_FIELDS.flatMap(([field, type]) => (body[field] || []).map((v) => `${type} : ${v}`))
+  // A CSR's own names stay first; those added in the dialog join them, once (CSROperationsMixin.sign_csr)
+  const names = (kind === 'csr' ? csrInfo?.sans || [] : []).map(({ type, value }) => `${type} : ${value}`)
+  SAN_FIELDS.forEach(([field, type]) => (body[field] || []).forEach((v) => {
+    if (!names.includes(`${type} : ${v}`)) names.push(`${type} : ${v}`)
+  }))
   row('sans', t(`${P}sans`), names.length ? names.map((text) => ({ text })) : none(`${P}noneMasc`), SAN_FIELDS.map(([f]) => f))
 
   // Advanced: the template's (or the default) values, or what changed, each named after it

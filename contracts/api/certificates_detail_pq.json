@@ -1,0 +1,178 @@
+{
+  "_comment": "An ML-DSA-65 certificate issued by an ML-DSA-65 root CA: key_type, security_level and post_quantum. Checked by backend/tests/test_certificate_api_contracts.py, read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/certificates/<id> (data)",
+  "response": {
+    "aki": "56:D6:FE:94:1E:8A:96:77:02:DE:0F:12:8E:FF:B7:6F:91:8B:F4:63",
+    "archived": false,
+    "caref": "b57a55bd-e17a-4931-b706-239fa42e40c2",
+    "cert_type": "server",
+    "chain_status": {
+      "chain": [
+        {
+          "name": "Post-quantum contract CA",
+          "type": "managed_ca"
+        }
+      ],
+      "chain_length": 1,
+      "status": "complete",
+      "trust_anchor": "Post-quantum contract CA",
+      "trust_source": "managed_ca",
+      "variants": [
+        {
+          "ca_id": 1,
+          "ca_name": "Post-quantum contract CA",
+          "cross_certificate_id": null,
+          "default": true,
+          "id": "primary",
+          "issuer": null,
+          "servable": true,
+          "served": false,
+          "valid_to": null
+        }
+      ]
+    },
+    "cn": "pq.contract.example.test",
+    "comment": "",
+    "common_name": "pq.contract.example.test",
+    "compliance": {
+      "breakdown": {
+        "key_strength": {
+          "max": 30,
+          "reason": "ML-DSA-65",
+          "score": 30
+        },
+        "lifetime": {
+          "max": 10,
+          "reason": "short",
+          "score": 10
+        },
+        "san": {
+          "max": 10,
+          "reason": "present",
+          "score": 10
+        },
+        "signature": {
+          "max": 25,
+          "reason": "ML-DSA-65",
+          "score": 25
+        },
+        "validity": {
+          "max": 25,
+          "reason": "valid",
+          "score": 25
+        }
+      },
+      "grade": "A+",
+      "score": 100
+    },
+    "country": "",
+    "created_at": "2026-12-01T20:02:15.626673Z",
+    "created_by": "admin",
+    "ct_scts": null,
+    "days_remaining": 365,
+    "descr": "pq.contract.example.test",
+    "email": "",
+    "extensions": {
+      "authority_key_identifier": {
+        "critical": false,
+        "key_id": "56:D6:FE:94:1E:8A:96:77:02:DE:0F:12:8E:FF:B7:6F:91:8B:F4:63"
+      },
+      "basic_constraints": {
+        "ca": false,
+        "critical": true,
+        "path_length": null
+      },
+      "crl_distribution_points": {
+        "critical": false,
+        "urls": [
+          "http://ucm.test:8080/cdp/b57a55bd-e17a-4931-b706-239fa42e40c2.crl"
+        ]
+      },
+      "extended_key_usage": {
+        "critical": false,
+        "usages": [
+          {
+            "name": "serverAuth",
+            "oid": "1.3.6.1.5.5.7.3.1"
+          }
+        ]
+      },
+      "key_usage": {
+        "critical": true,
+        "usages": [
+          "digitalSignature"
+        ]
+      },
+      "subject_alt_names": {
+        "critical": false,
+        "entries": [
+          {
+            "type": "DNS",
+            "value": "pq.contract.example.test"
+          }
+        ]
+      },
+      "subject_key_identifier": {
+        "critical": false,
+        "value": "9B:0C:F5:C7:7C:FB:0A:3C:71:F2:DF:22:1D:6C:7F:97:1D:95:90:81"
+      }
+    },
+    "has_private_key": true,
+    "hybrid_role": null,
+    "id": 2,
+    "imported_from": null,
+    "invalidity_at": null,
+    "issuer": "CN=Post-quantum contract CA,O=Test Org,L=Test City,ST=CA,C=US",
+    "issuer_name": "Post-quantum contract CA",
+    "key_algo": "ML-DSA-65",
+    "key_algorithm": "ML-DSA-65",
+    "key_size": null,
+    "key_type": "ML-DSA-65",
+    "local_revocation_lift": null,
+    "locality": "",
+    "not_valid_after": "2027-12-01 20:02:15 UTC",
+    "not_valid_before": "2026-12-01 19:47:15 UTC",
+    "ocsp_must_staple": false,
+    "ocsp_uri": null,
+    "organization": "",
+    "organizational_unit": "",
+    "owner_group_name": null,
+    "pem": "-----BEGIN CERTIFICATE-----\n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\n1KNqGL002/2B0LNbvKZWDQ/kw3OAvoHYXc4VZpkLzrO9eEioxhNLFeKKLN20mMo3\n3kPUCaXsb68ZavK9myjq2ZvbODYgUIwDt4Q2eaDIWE+WFaSSk3E8jBmhcbJhYRyT\nVkFeOipDVLzDqFpGv9i7IgoxVOCHyz9+gUKQWc2ClD6pqjWOFz3Bu8d3cbeJ7Ffw\nhP3SUM+7CSwdga2rEXuHpMInr9K3JF+8+6dEeQECQLNdnNtK6u+uzsRrdPNxRGUj\nLt+GyTqGtvHp+k1K9/UGwz3cZU7n5RyKmM5D6hdRpF5w86szZKSd5Q4/ieih4VD+\nYk+DRxFjuTRTE6RTlmRUvO2WUDSWz8/TEFV6XW/YFod/jlBvrzBDybY7UH5X6hOb\nP3tVYagHFB+zUIfgFmdFB0m+JymM2bxvFtEfas9qQfHAaXnFKN5JGU69kuWm/SN7\nv0VEipql5O7/PKC4a6OqXZegPm0COpZOMXUxQGY1mSmso4HvMIHsMAwGA1UdEwEB\n/wQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMCMGA1Ud\nEQQcMBqCGHBxLmNvbnRyYWN0LmV4YW1wbGUudGVzdDAdBgNVHQ4EFgQUmwz1x3z7\nCjxx8t8iHWx/lx2VkIEwHwYDVR0jBBgwFoAUVtb+lB6KlncC3g8Sjv+3b5GL9GMw\nUgYDVR0fBEswSTBHoEWgQ4ZBaHR0cDovL3VjbS50ZXN0OjgwODAvY2RwL2I1N2E1\nNWJkLWUxN2EtNDkzMS1iNzA2LTIzOWZhNDJlNDBjMi5jcmwwCwYJYIZIAWUDBAMS\nA4IM7gCr4KEVq6m1w3ER7sIAzxINZz910g3WDfVteHJoqrEpPHIrEtAn4Fep2OqQ\n4fgfRm/iiliSEtyHlBToH/Dlw6jO/k4T9CocQ00ryXx3nHGlnGXRSdn/JYBoQRmx\nCepfX5m5legCpC6rvasGf3Rbaqg6/PUOLWlgwd6IzR0lrzXMuwmy6kYC/AIE6SUY\nucL4IpG/xLqgEi+MyVBhGT/NVS5tOj2OK/HMIV1V+8b2CSPlu2eoVtPb5TYRQNVX\n0XkvuPONOp0uRj/WIgSRi3Gpxrv9sAQnwTHz5/5hqTMtkeKkRPUqJBIpllHLvAs1\nb1ToOGYOdxMc9Z66Oe4pz5pMAAYxDj+4Apt3bzbC2ER06hepOo2fFImE4Kg29IQP\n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\nIic=\n-----END CERTIFICATE-----\n",
+    "post_quantum": true,
+    "private_key_location": "stored",
+    "refid": "088218f0",
+    "related_certificate_id": null,
+    "related_on_hold_id": null,
+    "renewed_at": null,
+    "renewed_times": 0,
+    "revocation_published": true,
+    "revoke_reason": null,
+    "revoked": false,
+    "revoked_at": null,
+    "san_combined": "DNS:pq.contract.example.test",
+    "san_count": 1,
+    "san_dns": "[\"pq.contract.example.test\"]",
+    "san_email": "[]",
+    "san_ip": "[]",
+    "san_upn": null,
+    "san_uri": "[]",
+    "security_level": 3,
+    "serial_number": "392179870188438124259577169137824654442279599733",
+    "signature_algorithm": "ML-DSA-65",
+    "ski": "9B:0C:F5:C7:7C:FB:0A:3C:71:F2:DF:22:1D:6C:7F:97:1D:95:90:81",
+    "source": "manual",
+    "state": "",
+    "status": "valid",
+    "subject": "CN=pq.contract.example.test",
+    "template_id": null,
+    "template_name": null,
+    "template_overrides": [],
+    "thumbprint_sha1": "38:22:9E:6E:B6:27:7A:5C:AD:42:70:A0:01:97:49:AD:1D:70:0F:17",
+    "thumbprint_sha256": "38:97:B9:0E:9D:84:C3:7C:97:14:88:8A:BE:09:D7:1F:A7:5D:E7:49:35:2A:7D:55:B2:AE:FB:71:EC:D9:C3:8C",
+    "valid_from": "2026-12-01T19:47:15.623008Z",
+    "valid_to": "2027-12-01T20:02:15.623007Z",
+    "verifiable": true,
+    "windows_profile_id": null,
+    "windows_profile_name": null
+  }
+}
