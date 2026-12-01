@@ -1,0 +1,18 @@
+{
+  "_comment": "GET /dashboard/stats. Checked by backend/tests/test_dashboard_overview_contracts.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/components/overview/__tests__/metricsMore.test.jsx).",
+  "route": "GET /api/v2/dashboard/stats",
+  "response": {
+    "acme_renewals": 0,
+    "expired": 1,
+    "expiring_soon": 0,
+    "pending_csrs": 0,
+    "revoked": 2,
+    "ssh_cas": 0,
+    "ssh_certificates": 0,
+    "ssh_host_certs": 0,
+    "ssh_user_certs": 0,
+    "total_cas": 2,
+    "total_certificates": 4,
+    "valid": 1
+  }
+}

@@ -8811,7 +8811,15 @@
       },
       "expiryPeak": "{{date}} にピーク {{count}} 件",
       "expiryAlt_one": "{{count}} 週間の週別期限切れ: {{total}} 件",
-      "expiryAlt_other": "{{count}} 週間の週別期限切れ: {{total}} 件"
+      "expiryAlt_other": "{{count}} 週間の週別期限切れ: {{total}} 件",
+      "more": {
+        "pendingCsrs_one": "件の保留中の署名要求",
+        "pendingCsrs_other": "件の保留中の署名要求",
+        "revoked_one": "件の失効済み証明書",
+        "revoked_other": "件の失効済み証明書",
+        "sshCertificates_one": "件のSSH証明書",
+        "sshCertificates_other": "件のSSH証明書"
+      }
     },
     "cause": {
       "acme_order_failed": "過去7日間にACMEオーダーが無効で終了しました",

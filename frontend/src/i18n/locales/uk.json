@@ -9321,7 +9321,21 @@
       "expiryAlt_one": "Закінчень за тиждень за {{count}} тиждень: {{total}}",
       "expiryAlt_few": "Закінчень за тиждень за {{count}} тижні: {{total}}",
       "expiryAlt_many": "Закінчень за тиждень за {{count}} тижнів: {{total}}",
-      "expiryAlt_other": "Закінчень за тиждень за {{count}} тижнів: {{total}}"
+      "expiryAlt_other": "Закінчень за тиждень за {{count}} тижнів: {{total}}",
+      "more": {
+        "pendingCsrs_one": "запит на підпис в очікуванні",
+        "pendingCsrs_other": "запитів на підпис в очікуванні",
+        "revoked_one": "відкликаний сертифікат",
+        "revoked_other": "відкликаних сертифікатів",
+        "sshCertificates_one": "SSH сертифікат",
+        "sshCertificates_other": "SSH сертифікатів",
+        "pendingCsrs_few": "запити на підпис в очікуванні",
+        "pendingCsrs_many": "запитів на підпис в очікуванні",
+        "revoked_few": "відкликані сертифікати",
+        "revoked_many": "відкликаних сертифікатів",
+        "sshCertificates_few": "SSH сертифікати",
+        "sshCertificates_many": "SSH сертифікатів"
+      }
     },
     "cause": {
       "acme_order_failed": "Замовлення ACME завершилося недійсним за останні 7 днів",

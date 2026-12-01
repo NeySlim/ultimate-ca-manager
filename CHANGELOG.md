@@ -11,6 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
+- Overview: under the four figures, a line counts the pending signing requests, the revoked certificates and the SSH certificates again, each opening its list.
 - Search (Ctrl K): a revoked or expired certificate found carries its state badge, as in the certificate list.
 - Discovery: the found certificates have two more views, Expiring within 30 days and Expired, counted and filtered by the server for the list and the export (`expiry` parameter of `GET /api/v2/discovery` and of its export).
 - Discovery: the certificates found show the name of their host (SNI name, else reverse DNS name) above its address, the detail panel has a "Reverse DNS name" row, and the search also matches both names, in the list and the export (#461).

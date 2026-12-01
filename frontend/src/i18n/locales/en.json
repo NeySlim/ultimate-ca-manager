@@ -8811,7 +8811,15 @@
       },
       "expiryPeak": "peak of {{count}} on {{date}}",
       "expiryAlt_one": "Expirations per week over {{count}} week: {{total}}",
-      "expiryAlt_other": "Expirations per week over {{count}} weeks: {{total}}"
+      "expiryAlt_other": "Expirations per week over {{count}} weeks: {{total}}",
+      "more": {
+        "pendingCsrs_one": "pending signing request",
+        "pendingCsrs_other": "pending signing requests",
+        "revoked_one": "revoked certificate",
+        "revoked_other": "revoked certificates",
+        "sshCertificates_one": "SSH certificate",
+        "sshCertificates_other": "SSH certificates"
+      }
     },
     "cause": {
       "acme_order_failed": "An ACME order ended invalid in the last 7 days",

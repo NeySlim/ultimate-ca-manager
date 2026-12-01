@@ -8811,7 +8811,15 @@
       },
       "expiryPeak": "{{date}} 达到峰值 {{count}}",
       "expiryAlt_one": "{{count}} 周内按周统计的到期数：{{total}}",
-      "expiryAlt_other": "{{count}} 周内按周统计的到期数：{{total}}"
+      "expiryAlt_other": "{{count}} 周内按周统计的到期数：{{total}}",
+      "more": {
+        "pendingCsrs_one": "个待处理的签名请求",
+        "pendingCsrs_other": "个待处理的签名请求",
+        "revoked_one": "个已吊销证书",
+        "revoked_other": "个已吊销证书",
+        "sshCertificates_one": "个 SSH 证书",
+        "sshCertificates_other": "个 SSH 证书"
+      }
     },
     "cause": {
       "acme_order_failed": "过去 7 天内有 ACME 订单以无效结束",

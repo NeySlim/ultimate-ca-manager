@@ -1,0 +1,57 @@
+{
+  "_comment": "GET /dashboard/certificate-trend?days=7 the day two certificates were revoked. Checked by backend/tests/test_dashboard_overview_contracts.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/components/overview/__tests__/revocations.test.jsx).",
+  "route": "GET /api/v2/dashboard/certificate-trend",
+  "response": {
+    "trend": [
+      {
+        "date": "2026-11-25",
+        "expired": 0,
+        "issued": 0,
+        "name": "Wed",
+        "revoked": 0
+      },
+      {
+        "date": "2026-11-26",
+        "expired": 0,
+        "issued": 0,
+        "name": "Thu",
+        "revoked": 0
+      },
+      {
+        "date": "2026-11-27",
+        "expired": 0,
+        "issued": 0,
+        "name": "Fri",
+        "revoked": 0
+      },
+      {
+        "date": "2026-11-28",
+        "expired": 0,
+        "issued": 0,
+        "name": "Sat",
+        "revoked": 0
+      },
+      {
+        "date": "2026-11-29",
+        "expired": 1,
+        "issued": 0,
+        "name": "Sun",
+        "revoked": 0
+      },
+      {
+        "date": "2026-11-30",
+        "expired": 0,
+        "issued": 0,
+        "name": "Mon",
+        "revoked": 0
+      },
+      {
+        "date": "2026-12-01",
+        "expired": 0,
+        "issued": 4,
+        "name": "Tue",
+        "revoked": 2
+      }
+    ]
+  }
+}

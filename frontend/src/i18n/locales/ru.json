@@ -9321,7 +9321,21 @@
       "expiryAlt_one": "Истечения по неделям за {{count}} неделю: {{total}}",
       "expiryAlt_few": "Истечения по неделям за {{count}} недели: {{total}}",
       "expiryAlt_many": "Истечения по неделям за {{count}} недель: {{total}}",
-      "expiryAlt_other": "Истечения по неделям за {{count}} недели: {{total}}"
+      "expiryAlt_other": "Истечения по неделям за {{count}} недели: {{total}}",
+      "more": {
+        "pendingCsrs_one": "ожидающий запрос на подпись",
+        "pendingCsrs_other": "ожидающих запросов на подпись",
+        "revoked_one": "отозванный сертификат",
+        "revoked_other": "отозванных сертификатов",
+        "sshCertificates_one": "SSH-сертификат",
+        "sshCertificates_other": "SSH-сертификатов",
+        "pendingCsrs_few": "ожидающих запроса на подпись",
+        "pendingCsrs_many": "ожидающих запросов на подпись",
+        "revoked_few": "отозванных сертификата",
+        "revoked_many": "отозванных сертификатов",
+        "sshCertificates_few": "SSH-сертификата",
+        "sshCertificates_many": "SSH-сертификатов"
+      }
     },
     "cause": {
       "acme_order_failed": "Заказ ACME завершился как недействительный за последние 7 дней",

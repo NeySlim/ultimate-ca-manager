@@ -8811,7 +8811,15 @@
       },
       "expiryPeak": "Spitze von {{count}} am {{date}}",
       "expiryAlt_one": "Abläufe pro Woche über {{count}} Woche: {{total}}",
-      "expiryAlt_other": "Abläufe pro Woche über {{count}} Wochen: {{total}}"
+      "expiryAlt_other": "Abläufe pro Woche über {{count}} Wochen: {{total}}",
+      "more": {
+        "pendingCsrs_one": "ausstehende Zertifikatsanforderung",
+        "pendingCsrs_other": "ausstehende Zertifikatsanforderungen",
+        "revoked_one": "widerrufenes Zertifikat",
+        "revoked_other": "widerrufene Zertifikate",
+        "sshCertificates_one": "SSH-Zertifikat",
+        "sshCertificates_other": "SSH-Zertifikate"
+      }
     },
     "cause": {
       "acme_order_failed": "Eine ACME-Bestellung ist in den letzten 7 Tagen ungültig geendet",
