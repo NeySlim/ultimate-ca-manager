@@ -15,6 +15,7 @@ import pytest
 from config.settings import Config
 from services import cluster_commands as cc
 from tests import pg_app_harness
+from tests.cluster_clock_support import host_clock_moves
 from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.skipif(not pg_app_harness.ENABLED,
@@ -78,6 +79,8 @@ def ha(app, monkeypatch):
 
     def make(name, **kw):
         kw.setdefault('tick', TICK)
+        # The nodes beat once and no test ages one: a day, so a stalled host cannot make them gone
+        kw.setdefault('stale_seconds', 86400)
         kw.setdefault('started_at', utc_now() - timedelta(seconds=30))
         applier = cc.CommandApplier(app, PREFIX + name, **kw)
         made.append(applier)
@@ -228,7 +231,7 @@ def test_a_command_committed_late_behind_a_newer_one_is_still_applied(app, ha):
         engine.dispose()
 
 
-def test_a_restart_committed_late_still_runs_once_the_node_ahead_is_back(app, ha):
+def test_a_restart_committed_late_still_runs_once_the_node_ahead_is_back(app, ha, monkeypatch):
     """The restart lands in a hole while node a still runs its old process: b must not drop it."""
     from sqlalchemy.orm import Session
     from models import ClusterCommand
@@ -239,6 +242,7 @@ def test_a_restart_committed_late_still_runs_once_the_node_ahead_is_back(app, ha
     b = ha('b', restart_action=cluster.action('b'), guard=30,
            handlers={cc.RELOAD_SYSLOG: _recorder(log, 'b')})
     b.start()
+    host_clock_moves(monkeypatch, 194)  # a's one heartbeat must stay fresh
     assert wait_for(lambda: b.seen is not None)
     with app.app_context():
         engine = _dedicated_engine(application_url())
@@ -584,10 +588,11 @@ def test_skewed_clocks_keep_the_rolling_restart_in_turn(app, ha, monkeypatch):
     assert events == [('down', 'a'), ('up', 'a'), ('down', 'b')]
 
 
-def test_a_dead_node_holds_the_next_one_only_for_the_guard_delay(app, ha):
+def test_a_dead_node_holds_the_next_one_only_for_the_guard_delay(app, ha, monkeypatch):
     cluster = _Cluster(app)
     _node_row(app, 'a')  # fresh heartbeat, but nothing runs there any more
     _node_row(app, 'b')
+    host_clock_moves(monkeypatch, 194)  # a's heartbeat must stay fresh: only the guard releases b
     b = ha('b', restart_action=cluster.action('b'), guard=1.0)
     _emit(app, cc.RESTART)
     started = time.monotonic()
