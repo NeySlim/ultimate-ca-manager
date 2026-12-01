@@ -10,6 +10,7 @@ import pytest
 import services.update_campaign as uc
 import services.updates as updates
 from config.settings import Config
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 
 PREFIX = 'ucf-test-'
 DEB, EL9, FC = 'ucm_3.1_all.deb', 'ucm-el9-3.1-1.el9.noarch.rpm', 'ucm-3.1-1.fc43.noarch.rpm'
@@ -37,6 +38,7 @@ def _clean(app):
 @pytest.fixture
 def ha(app, monkeypatch, tmp_path):
     monkeypatch.setattr(Config, 'HA_MODE', True)
+    freeze_cluster_clock(monkeypatch)  # the rows beat once: a slow host must not age them
     monkeypatch.setattr(updates, 'DATA_DIR', tmp_path)
     monkeypatch.setattr(updates, 'fetch_expected_sha256', lambda url, name: SHAS.get(name))
     monkeypatch.setattr(updates, 'fetch_full_stop_marks', lambda url: {})
@@ -47,9 +49,9 @@ def ha(app, monkeypatch, tmp_path):
 
 def _rows(app, **families):
     from models import ClusterNode, db
-    from utils.datetime_utils import utc_now
-    now = utc_now()
+    from services.scheduler_leader import cluster_utc_now
     with app.app_context():
+        now = cluster_utc_now()
         for name, family in families.items():
             db.session.add(ClusterNode(node_id=PREFIX + name, started_at=now - timedelta(minutes=10),
                                        heartbeat_at=now, is_leader=False, pid=1, version='3.0',
@@ -59,10 +61,10 @@ def _rows(app, **families):
 
 def _back(app, name, version='3.1'):
     from models import ClusterNode, db
-    from utils.datetime_utils import utc_now
+    from services.scheduler_leader import cluster_utc_now
     with app.app_context():
         node = db.session.get(ClusterNode, PREFIX + name)
-        node.started_at = node.heartbeat_at = utc_now() + timedelta(seconds=1)
+        node.started_at = node.heartbeat_at = cluster_utc_now() + timedelta(seconds=1)
         node.version = version
         db.session.commit()
 
@@ -160,8 +162,9 @@ def test_the_heartbeat_publishes_the_family_in_the_node_list(app, monkeypatch):
 # ------------------------------------------------------------------ catalog at the start
 
 
-def test_a_mixed_cluster_freezes_one_package_per_present_family(app, ha):
+def test_a_mixed_cluster_freezes_one_package_per_present_family(app, ha, monkeypatch):
     _rows(app, a='deb', b='rpm-el9')
+    host_clock_moves(monkeypatch, 194)  # past the stale threshold: only the cluster clock counts
     ok, message, campaign = _start(app)
     assert ok, message
     assert campaign['packages'] == {
@@ -394,13 +397,13 @@ def test_the_package_the_watcher_is_installing_is_not_purged(app, ha, monkeypatc
 
 def test_the_end_message_names_the_nodes_left_out(app, ha, monkeypatch):
     from models import ClusterNode, db
-    from utils.datetime_utils import utc_now
+    from services.scheduler_leader import cluster_utc_now
     alerts = []
     import websocket.emitters as ws
     monkeypatch.setattr(ws, 'on_system_alert', lambda kind, message, severity, details: alerts.append(message))
     _rows(app, a='deb', s='deb')
     with app.app_context():
-        db.session.get(ClusterNode, PREFIX + 's').heartbeat_at = utc_now() - timedelta(hours=1)
+        db.session.get(ClusterNode, PREFIX + 's').heartbeat_at = cluster_utc_now() - timedelta(hours=1)
         db.session.commit()
     assert _start(app)[0]
     _back(app, 'a')

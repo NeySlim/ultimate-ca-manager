@@ -10,6 +10,7 @@ import pytest
 import services.update_campaign as uc
 import services.updates as updates
 from config.settings import Config
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 
 T0 = datetime(2026, 11, 12, 3, 0, 0)
 STALE = 180
@@ -150,6 +151,7 @@ def _clean(app):
 def ha(app, monkeypatch, tmp_path):
     monkeypatch.setattr(Config, 'HA_MODE', True)
     monkeypatch.setattr(Config, 'NODE_ID', PREFIX + 'a')
+    freeze_cluster_clock(monkeypatch)  # the rows beat once: a slow host must not age them
     monkeypatch.setattr(updates, 'DATA_DIR', tmp_path)
     monkeypatch.setattr(updates, 'package_family', lambda: 'deb')
     monkeypatch.setattr(updates, 'fetch_expected_sha256', lambda url, name: SHA)
@@ -166,9 +168,9 @@ FULL_STOP = {}
 
 def _rows(app, **versions):
     from models import ClusterNode, db
-    from utils.datetime_utils import utc_now
-    now = utc_now()
+    from services.scheduler_leader import cluster_utc_now
     with app.app_context():
+        now = cluster_utc_now()
         for name, version in versions.items():
             db.session.add(ClusterNode(node_id=PREFIX + name, started_at=now - timedelta(minutes=10),
                                        heartbeat_at=now, is_leader=False, pid=1, version=version,
@@ -178,10 +180,10 @@ def _rows(app, **versions):
 
 def _back(app, name, version):
     from models import ClusterNode, db
-    from utils.datetime_utils import utc_now
+    from services.scheduler_leader import cluster_utc_now
     with app.app_context():
         node = db.session.get(ClusterNode, PREFIX + name)
-        node.started_at = node.heartbeat_at = utc_now() + timedelta(seconds=1)
+        node.started_at = node.heartbeat_at = cluster_utc_now() + timedelta(seconds=1)
         node.version = version
         db.session.commit()
 
@@ -301,9 +303,10 @@ def test_two_campaigns_from_the_same_read_start_once(app, ha, monkeypatch):
     assert _state(app)['id'] == first[2]['id']
 
 
-def test_the_tick_sends_one_update_command_to_the_first_node_only(app, ha):
+def test_the_tick_sends_one_update_command_to_the_first_node_only(app, ha, monkeypatch):
     _rows(app, a='3.0', b='3.0')
-    _start(app)
+    host_clock_moves(monkeypatch, 194)  # past the stale threshold: only the cluster clock counts
+    assert _start(app)[0]
     with app.app_context():
         assert uc.campaign_tick()[0] == 'dispatch'
         assert uc.campaign_tick() is None  # a waits for its install: nothing more

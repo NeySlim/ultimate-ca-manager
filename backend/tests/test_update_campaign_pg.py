@@ -13,6 +13,7 @@ import services.update_campaign as uc
 import services.updates as updates
 from config.settings import Config
 from tests import pg_app_harness
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.skipif(not pg_app_harness.ENABLED,
@@ -42,6 +43,7 @@ def ha(app, monkeypatch):
     monkeypatch.setattr(updates, 'fetch_expected_sha256', lambda url, name: SHA)
     monkeypatch.setattr(updates, 'fetch_full_stop_marks', lambda url: {})
     _clean(app)
+    freeze_cluster_clock(monkeypatch)  # the rows beat once: a slow host must not age them
     now = utc_now()
     with app.app_context():
         for name in ('a', 'b'):
@@ -103,6 +105,7 @@ def test_two_admins_starting_at_once_start_one_campaign(app, ha, monkeypatch):
 
 
 def test_two_coordinators_at_once_dispatch_one_turn_and_one_command(app, ha, monkeypatch):
+    host_clock_moves(monkeypatch, 194)  # past the stale threshold: only the cluster clock counts
     with app.app_context():
         assert uc.start_campaign('3.1', ASSETS, 'admin')[0]
     results = _together(app, monkeypatch, lambda i: uc.campaign_tick())
