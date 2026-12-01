@@ -1,0 +1,14 @@
+{
+  "_comment": "Before sign-in: no per-user count. Checked by backend/tests/test_page_mock_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/auth/methods",
+  "response": {
+    "api_keys": true,
+    "mtls": false,
+    "mtls_certificates": 0,
+    "mtls_status": "not_present",
+    "password": true,
+    "sso_providers": [],
+    "webauthn": true,
+    "webauthn_credentials": 0
+  }
+}

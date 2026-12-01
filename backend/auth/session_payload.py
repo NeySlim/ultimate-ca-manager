@@ -35,6 +35,12 @@ def display_settings() -> dict:
     }
 
 
+def custom_role_name(user):
+    """The name of the account's custom role, None without one: the role the interface shows."""
+    custom = user.custom_role if user.custom_role_id else None
+    return custom.name if custom is not None else None
+
+
 def user_summary(user) -> dict:
     """The user block the login responses carry."""
     return {
@@ -43,6 +49,7 @@ def user_summary(user) -> dict:
         'email': user.email,
         'full_name': user.full_name,
         'role': user.role,
+        'custom_role_name': custom_role_name(user),
         'active': user.active,
     }
 

@@ -46,14 +46,18 @@ vi.mock('../../hooks/useWebSocket', () => ({
   ConnectionState: { DISCONNECTED: 'disconnected' },
 }))
 
-vi.mock('../../services/audit.service', () => ({
-  default: {
-    getLogs: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
-    getStats: vi.fn().mockResolvedValue({ data: {} }),
-    getActions: vi.fn().mockResolvedValue({ data: [] }),
-    verifyIntegrity: vi.fn(),
-  },
-}))
+vi.mock('../../services/audit.service', async () => {
+  const { apiContract } = await import('../../test/apiContract.js')
+  return {
+    default: {
+      getLogs: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
+      getStats: vi.fn().mockResolvedValue({ data: {} }),
+      // GET /audit/actions as the server answers it
+      getActions: vi.fn().mockResolvedValue({ data: apiContract('audit_actions') }),
+      verifyIntegrity: vi.fn(),
+    },
+  }
+})
 
 vi.mock('../../services/jobs.service', async (importOriginal) => {
   const real = await importOriginal()

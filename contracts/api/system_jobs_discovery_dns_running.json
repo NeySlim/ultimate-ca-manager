@@ -1,0 +1,24 @@
+{
+  "_comment": "A reverse DNS resolution still running: its progress, no result yet. Checked by backend/tests/test_discovery_dns_resolution.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/system/jobs/<id>",
+  "response": {
+    "cancel_requested": false,
+    "created_at": "2026-12-01T19:59:25.635346Z",
+    "finished_at": null,
+    "id": "91864ef7-5644-4eb9-98ba-9f671c8863c9",
+    "kind": "discovery_dns",
+    "phase": "resolving",
+    "progress": {
+      "done": 2,
+      "total": 4
+    },
+    "reason": null,
+    "requested_by": {
+      "id": 1,
+      "username": "admin"
+    },
+    "result": null,
+    "started_at": "2026-12-01T19:59:25.637427Z",
+    "state": "running"
+  }
+}

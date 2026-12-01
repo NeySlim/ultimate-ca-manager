@@ -62,6 +62,45 @@ test('a group created on screen is stored', async ({ page, api }) => {
   expect(JSON.stringify(groups.find((g) => g.name === name)?.permissions)).toContain('write:certificates')
 })
 
+test('the members of a group are managed by user, whatever the ids of their membership rows', async ({ page, api }) => {
+  const alice = await createUser(api, 'viewer')
+  const bob = await createUser(api, 'viewer')
+  const decoy = await api.post('/groups', { name: uid('decoy') })
+  const group = await api.post('/groups', { name: uid('group') })
+  await api.post(`/groups/${decoy.id}/members`, { user_id: bob.id })
+  // Alice's membership row must not carry her user id: a row taken in the other group moves it on
+  let row
+  for (const extra of [null, alice]) {
+    if (extra) await api.post(`/groups/${decoy.id}/members`, { user_id: extra.id })
+    await api.post(`/groups/${group.id}/members`, { user_id: alice.id })
+    ;[row] = (await api.get(`/groups/${group.id}`)).members
+    if (row.id !== alice.id) break
+    await api.del(`/groups/${group.id}/members/${alice.id}`)
+  }
+  expect(row.user_id).toBe(alice.id)
+  expect(row.id).not.toBe(alice.id)
+
+  const decoyMembers = async () => (await api.get(`/groups/${decoy.id}`)).members.map((m: { user_id: number }) => m.user_id).sort()
+  const kept = await decoyMembers()
+
+  await page.goto(`/users?tab=groups&item=${group.id}&section=members`)
+  await page.locator('#inspector').getByRole('button', { name: 'Manage members' }).click()
+  const dialog = page.getByRole('dialog')
+  const box = (name: string) => dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) })
+  await dialog.getByRole('searchbox').fill(alice.username)
+  await expect(box(alice.username)).toBeChecked()
+  await box(alice.username).uncheck()
+  await dialog.getByRole('searchbox').fill(bob.username)
+  await expect(box(bob.username)).not.toBeChecked()
+  await box(bob.username).check()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  await expect.poll(async () => (await api.get(`/groups/${group.id}`)).members.map((m: { user_id: number }) => m.user_id)).toEqual([bob.id])
+  // The other group kept its rows
+  expect(await decoyMembers()).toEqual(kept)
+})
+
 test('a custom role created on screen is stored', async ({ page, api }) => {
   const name = uid('role')
   await page.goto('/rbac')

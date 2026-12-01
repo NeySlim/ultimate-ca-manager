@@ -31,12 +31,16 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NotificationBell } from '../NotificationBell'
+import { apiContract } from '../../../test/apiContract.js'
 import { REQUEST_REFUSED } from '../notifications'
 
-const QUEUE = { data: { counts: {}, items: [
-  { kind: 'acme_order_failed', tier: 'critical', id: 7, label: 'web.example', due_at: '2026-11-09T10:00:00Z', href_hint: '/acme?tab=orders&order=7' },
-  { kind: 'approval_pending', tier: 'warning', id: 3, label: 'Sign CSR', due_at: null, href_hint: '/approvals?request=3' },
-  { kind: 'client_renewal_overdue', tier: 'warning', id: 9, label: 'noise', due_at: null, href_hint: '/certificates' },
+// GET /dashboard/queue as the server answers it: a failed ACME order, a pending approval, an overdue client renewal
+const SERVED = apiContract('dashboard_queue')
+const [FAILED, PENDING, OVERDUE] = SERVED.items
+const QUEUE = { data: { ...SERVED, items: [
+  { ...FAILED, id: 7, label: 'web.example', due_at: '2026-11-09T10:00:00Z', href_hint: '/acme?tab=localorders&order=7' },
+  { ...PENDING, id: 3, label: 'Sign CSR', due_at: '2026-11-01T10:00:00Z', href_hint: '/approvals?request=3' },
+  { ...OVERDUE, id: 9, label: 'noise', due_at: '2026-11-11T10:00:00Z', href_hint: '/certificates/9' },
 ] } }
 const LOGS = { data: [
   { id: 41, action: 'system_backup', success: false, username: 'root', resource_name: null, timestamp: '2026-11-09T09:00:00Z' },
@@ -76,7 +80,7 @@ describe('NotificationBell', () => {
     await user.click(bell())
     const panel = screen.getByRole('complementary', { name: 'shell.bell.title' })
     const rows = within(panel).getAllByRole('listitem').map(li => li.getAttribute('data-notif'))
-    // Newest first, the undated approval last
+    // Newest first, the oldest approval last
     expect(rows).toEqual(['acme_order_failed:7', 'audit:41', 'audit:43', 'approval_pending:3'])
     expect(m.getQueue).toHaveBeenCalledWith(expect.arrayContaining(['acme_order_failed', 'approval_pending', 'truststore_expiring']))
   })
@@ -169,7 +173,7 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(bell()).toHaveAccessibleName(/\|4/))
     await user.click(bell())
     const link = screen.getByRole('link', { name: /shell\.bell\.open: web\.example/ })
-    expect(link).toHaveAttribute('href', '/acme?tab=orders&order=7')
+    expect(link).toHaveAttribute('href', '/acme?tab=localorders&order=7')
     await user.click(link)
     expect(m.persistPreference).toHaveBeenLastCalledWith('notifications_read', ['acme_order_failed:7'])
   })

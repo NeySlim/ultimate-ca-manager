@@ -183,7 +183,7 @@ def verify():
     # password change (and anything added to it later) reaches the SPA on a
     # session restore too, not only on the login response. The narrower user
     # block is the one /verify has always returned.
-    from auth.session_payload import auth_session_payload
+    from auth.session_payload import auth_session_payload, custom_role_name
     from auth.twofa_enforcement import second_factor_methods
 
     auth_method, auth_provider = _signed_in_with()
@@ -199,7 +199,8 @@ def verify():
                 'username': g.current_user.username,
                 'email': g.current_user.email,
                 'full_name': g.current_user.full_name,
-                'role': g.current_user.role
+                'role': g.current_user.role,
+                'custom_role_name': custom_role_name(g.current_user),
             },
             authenticated=True,
             user_id=g.user_id,

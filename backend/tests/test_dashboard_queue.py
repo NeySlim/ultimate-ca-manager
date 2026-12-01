@@ -16,6 +16,7 @@ from models.hsm import HsmKey, HsmProvider
 from models.key_recovery import KeyRecoveryRequest
 from models.policy import ApprovalRequest
 from models.scep import SCEPRequest
+from tests.api_contract import assert_contract
 from tests.conftest import get_json
 from tests.dashboard_pem import self_signed
 from utils.datetime_utils import utc_now
@@ -299,6 +300,14 @@ def test_each_kind_with_its_tier_and_due_date(app, auth_client, seeded, kind, ke
     assert item is not None, (kind, key)
     assert item['tier'] == tier
     assert item['due_at'] and item['href_hint'] and item['label']
+
+
+def test_the_bells_mock_answers_as_the_queue(auth_client, seeded):
+    """contracts/api/dashboard_queue.json: a failed ACME order, a pending approval, an overdue client renewal."""
+    kinds = ('acme_order_failed', 'approval_pending', 'client_renewal_overdue')
+    data = _queue(auth_client, *kinds)
+    picked = [_find(data, kind, seeded[key]) for kind, key in zip(kinds, ('failed', 'calm', 'scep_nokey_5d'))]
+    assert_contract('dashboard_queue', {**data, 'items': picked})
 
 
 def test_crl_due_date_is_the_latest_full_crl(auth_client, seeded):

@@ -1,0 +1,46 @@
+{
+  "_comment": "A user, a CA, one of its certificates and a template found by one word. Checked by backend/tests/test_page_mock_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/search",
+  "response": {
+    "acme_accounts": [],
+    "cas": [
+      {
+        "id": 1,
+        "is_root": true,
+        "name": "srch1a69711c Root",
+        "refid": "7f565a94-6d76-4bc9-b7f8-d501b8fd1855",
+        "subject": "CN=srch1a69711c Root,O=Test Org,L=Test City,ST=CA,C=US",
+        "type": "ca"
+      }
+    ],
+    "certificates": [
+      {
+        "id": 1,
+        "name": "srch1a69711c.example.test",
+        "refid": "28591485",
+        "status": "valid",
+        "subject": "CN=srch1a69711c.example.test",
+        "type": "certificate"
+      }
+    ],
+    "scep_profiles": [],
+    "templates": [
+      {
+        "description": "Signs code",
+        "id": 9,
+        "name": "srch1a69711c Code Signing",
+        "type": "template"
+      }
+    ],
+    "users": [
+      {
+        "email": "srch1a69711c@example.test",
+        "id": 2,
+        "name": "Alice srch1a69711c",
+        "role": "operator",
+        "type": "user",
+        "username": "srch1a69711c_alice"
+      }
+    ]
+  }
+}

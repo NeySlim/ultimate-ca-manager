@@ -30,6 +30,7 @@ import { notificationSpies } from './pageRenderingSetup.jsx'
 
 import SettingsPage from '../SettingsPage'
 import { systemService } from '../../services/system.service'
+import { apiContract } from '../../test/apiContract.js'
 import jobsService from '../../services/jobs.service'
 
 const running = { id: 'b1', kind: 'backup', state: 'running', progress: { done: 3, total: 40 } }
@@ -41,7 +42,8 @@ const done = {
 beforeEach(() => {
   jobsService.list.mockResolvedValue({ data: [] })
   systemService.downloadBackup = vi.fn().mockResolvedValue(new Blob(['x']))
-  systemService.listBackups = vi.fn().mockResolvedValue({ data: [], meta: {} })
+  // GET /system/backups as the server answers it: { items, meta }, no archive yet
+  systemService.listBackups = vi.fn().mockResolvedValue({ data: apiContract('system_backups') })
 })
 afterEach(() => {
   cleanup()

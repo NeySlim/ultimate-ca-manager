@@ -1,0 +1,29 @@
+{
+  "_comment": "One completed scan of a profile. Checked by backend/tests/test_discovery_list_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/discovery/runs",
+  "response": {
+    "items": [
+      {
+        "certs_found": 1,
+        "changed_certs": 0,
+        "completed_at": "2026-12-01T19:58:30.266556Z",
+        "duration_seconds": 120.0,
+        "errors": 0,
+        "id": 3,
+        "max_workers": 20,
+        "new_certs": 1,
+        "profile_name": "Lab sweep 91dcd2",
+        "resolve_dns": false,
+        "scan_profile_id": 3,
+        "started_at": "2026-12-01T19:56:30.266556Z",
+        "status": "completed",
+        "targets_scanned": 254,
+        "timeout": 5,
+        "total_targets": 254,
+        "triggered_by": "manual",
+        "triggered_by_user": "admin"
+      }
+    ],
+    "total": 1
+  }
+}

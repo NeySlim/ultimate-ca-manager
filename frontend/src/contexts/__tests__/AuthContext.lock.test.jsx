@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import { AuthProvider, useAuth } from '../AuthContext'
 import { authService } from '../../services/auth.service'
+import { apiContract } from '../../test/apiContract.js'
 import { readLock, takeJustLocked, takeSignedOut, announceLock, shareLock, readSharedLock, clearSharedLock, clearUnconfirmedLock } from '../../lib/sessionLock'
 
 vi.mock('../../services/auth.service', () => ({
@@ -54,8 +55,10 @@ describe('AuthContext lock', () => {
   })
 
   it('keeps a custom role by its name for the lock screen', async () => {
+    // /auth/verify of a viewer holding a custom role, as the server answers it
+    const verify = apiContract('auth_verify')
     authService.getCurrentUser.mockResolvedValue({
-      data: { authenticated: true, user: { username: 'c.durand', full_name: 'Claire Durand', role: 'viewer', custom_role_name: 'PKI desk' }, permissions: ['read:certificates'], auth_method: 'password' },
+      data: { ...verify, user: { ...verify.user, username: 'c.durand', full_name: 'Claire Durand', role: 'viewer', custom_role_name: 'PKI desk' }, permissions: ['read:certificates'] },
     })
     authService.lock.mockResolvedValue({})
     render(<AuthProvider><Probe /></AuthProvider>)

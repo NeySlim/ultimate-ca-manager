@@ -47,7 +47,8 @@ vi.mock('../../services', () => ({
   csrsService: { getAll: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }), bulkSign: vi.fn() },
   templatesService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
   usersService: {
-    getAll: vi.fn().mockResolvedValue({ data: [{ id: 9, username: 'alice' }], meta: { total: 1 } }),
+    // GET /users as the server answers it: the accounts, no meta
+    getAll: vi.fn(async () => ({ data: [{ ...(await import('../../test/apiContract.js')).apiContract('users_list')[0], id: 9, username: 'alice' }] })),
     bulkDelete: (...args) => mocks.bulkDelete(...args),
   },
 }))

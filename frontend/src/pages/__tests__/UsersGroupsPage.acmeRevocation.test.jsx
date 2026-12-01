@@ -62,7 +62,7 @@ vi.mock('../../hooks', async () => {
 vi.mock('../../services', () => ({
   usersService: users,
   groupsService: { getAll: () => Promise.resolve({ data: [] }) },
-  rolesService: { getAll: () => Promise.resolve({ data: [] }) },
+  rolesService: {},
   casService: { getAll: () => Promise.resolve({ data: [] }) },
   accountService: {},
   ssoService: { getProviders: () => Promise.resolve({ data: [] }) },

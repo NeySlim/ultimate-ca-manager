@@ -30,6 +30,7 @@ vi.mock('../../services/auth-methods.service', () => ({
 }))
 
 import LoginPage from '../LoginPage'
+import { apiContract } from '../../test/apiContract.js'
 import { findAlert } from '../../test/filledAlert'
 
 function Where() {
@@ -50,7 +51,7 @@ describe('LoginPage form', () => {
     s.supported = true
     s.detectMethods.mockResolvedValue({ password: true, webauthn: true, mtls: false, mtls_status: 'not_present' })
     s.getSsoProviders.mockResolvedValue({ data: [] })
-    s.isEmailConfigured.mockResolvedValue({ configured: false })
+    s.isEmailConfigured.mockResolvedValue({ data: apiContract('auth_email_configured') })
     s.login.mockResolvedValue(undefined)
   })
 

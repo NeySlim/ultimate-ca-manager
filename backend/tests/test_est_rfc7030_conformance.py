@@ -16,6 +16,7 @@ from pyasn1.type import univ
 from models import CA, Certificate, db
 from models.system_config import SystemConfig
 from utils.datetime_utils import utc_now
+from tests.api_contract import assert_contract
 from tests.test_est_rfc7030 import (  # noqa: F401
     EST_BASE, EST_PASSWORD, _basic_auth, _make_client_certificate, _make_csr, _post_csr,
     _set_config, est_config,
@@ -258,6 +259,21 @@ class TestOperationNamesAreNotLabels:
             with app.app_context():
                 SystemConfig.query.filter_by(key='est_labels').delete()
                 db.session.commit()
+
+
+def test_the_config_names_each_label_with_its_ca(app, auth_client, est_config):
+    """contracts/api/est_config.json: a label maps to {ca_refid, ca_name}, not to a bare refid."""
+    with app.app_context():
+        refid = db.session.get(CA, est_config['id']).refid
+    assert auth_client.patch('/api/v2/est/config', json={'labels': {'web': refid}}).status_code == 200
+    try:
+        data = auth_client.get('/api/v2/est/config').get_json()['data']
+        assert data['labels'] == {'web': {'ca_refid': refid, 'ca_name': 'EST RFC 7030 CA'}}
+        assert_contract('est_config', data)
+    finally:
+        with app.app_context():
+            SystemConfig.query.filter_by(key='est_labels').delete()
+            db.session.commit()
 
 
 class TestBasicWithoutUsername:

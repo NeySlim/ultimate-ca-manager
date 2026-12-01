@@ -46,11 +46,12 @@ vi.mock('../../services/auth-methods.service', () => ({
 }))
 
 import LoginPage from '../LoginPage'
+import { apiContract } from '../../test/apiContract.js'
 
 describe('LoginPage SSO errors', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    services.isEmailConfigured.mockResolvedValue({ configured: false })
+    services.isEmailConfigured.mockResolvedValue({ data: apiContract('auth_email_configured') })
     services.detectMethods.mockResolvedValue({ password: true, mtls: false })
     services.getSsoProviders.mockResolvedValue({ data: [] })
   })

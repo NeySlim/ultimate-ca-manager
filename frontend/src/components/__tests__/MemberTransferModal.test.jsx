@@ -11,6 +11,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 import { MemberTransferModal } from '../MemberTransferModal'
+import { apiContract } from '../../test/apiContract.js'
 
 const USERS = [
   { id: 1, username: 'a.martin', email: 'a@example.com' },
@@ -18,9 +19,13 @@ const USERS = [
   { id: 3, username: 'svc-backup', email: 'ops@example.com' },
 ]
 
+// A member as GET /groups/<id> lists it: membership row 1 holds user 2 (c.durand)
+const [ROW] = apiContract('groups_detail').members
+const MEMBER = { ...ROW, id: 1, user_id: 2, username: 'c.durand', email: 'c@example.com', full_name: 'Claire Durand' }
+
 const setup = (props = {}) => {
   const onSave = vi.fn()
-  render(<MemberTransferModal open title="Members - pki-ops" allUsers={USERS} currentMembers={[{ id: 2, username: 'c.durand' }]} onSave={onSave} onClose={vi.fn()} {...props} />)
+  render(<MemberTransferModal open title="Members - pki-ops" allUsers={USERS} currentMembers={[MEMBER]} onSave={onSave} onClose={vi.fn()} {...props} />)
   return { onSave, save: () => screen.getByRole('button', { name: 'common.save' }) }
 }
 
@@ -34,9 +39,10 @@ describe('MemberTransferModal', () => {
     expect(screen.getByRole('checkbox', { name: /a\.martin/ }).closest('label')).toHaveClass('checkbox-line')
   })
 
-  it('reads a member given by user_id as well', () => {
-    setup({ currentMembers: [{ user_id: 3 }] })
+  it('ticks the member\'s user, never the user named by the membership row\'s id', () => {
+    setup({ currentMembers: [{ ...MEMBER, id: 2, user_id: 3, username: 'svc-backup' }] })
     expect(screen.getByRole('checkbox', { name: /svc-backup/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /c\.durand/ })).not.toBeChecked()
   })
 
   it('saves the ticked users once something changed', () => {

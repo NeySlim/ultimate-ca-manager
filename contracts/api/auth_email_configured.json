@@ -1,0 +1,7 @@
+{
+  "_comment": "No SMTP configured. Checked by backend/tests/test_page_mock_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/auth/email-configured",
+  "response": {
+    "configured": false
+  }
+}

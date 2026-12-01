@@ -1,0 +1,64 @@
+{
+  "_comment": "Items: a failed ACME order, a pending approval, an overdue client renewal. Checked by backend/tests/test_dashboard_queue.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/dashboard/queue",
+  "response": {
+    "counts": {
+      "acme_client_renewal_failed": 1,
+      "acme_order_failed": 1,
+      "approval_pending": 2,
+      "auto_renewal_blocked": 4,
+      "ca_expiring": 2,
+      "client_renewal_overdue": 1,
+      "crl_due": 3,
+      "crl_missing": 1,
+      "deploy_binding_left_behind": 0,
+      "https_binding_left_behind": 0,
+      "key_recovery_pending": 1,
+      "manual_renewal_due": 14,
+      "renewal_declined": 1,
+      "scep_request_pending": 1,
+      "truststore_expiring": 0
+    },
+    "filter_hints": {
+      "auto_renewal_blocked": {
+        "renewal": "auto_renewal_blocked"
+      },
+      "client_renewal_overdue": {
+        "renewal": "client_renewal_overdue"
+      },
+      "manual_renewal_due": {
+        "renewal": "manual_renewal_due"
+      },
+      "renewal_declined": {
+        "renewal": "renewal_declined"
+      }
+    },
+    "items": [
+      {
+        "due_at": "2026-11-30T19:58:30.066528Z",
+        "href_hint": "/acme?tab=localorders&order=1",
+        "id": 1,
+        "kind": "acme_order_failed",
+        "label": "queue-failed.test",
+        "tier": "critical"
+      },
+      {
+        "due_at": "2026-12-01T19:58:30.076867Z",
+        "href_hint": "/approvals?request=2",
+        "id": 2,
+        "kind": "approval_pending",
+        "label": "renewal",
+        "tier": "warning"
+      },
+      {
+        "due_at": "2026-12-06T19:58:30.066528Z",
+        "href_hint": "/certificates/22",
+        "id": 22,
+        "kind": "client_renewal_overdue",
+        "label": "queue-scep-5d",
+        "tier": "warning"
+      }
+    ],
+    "total": 32
+  }
+}

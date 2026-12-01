@@ -27,7 +27,8 @@ vi.mock('../../contexts/ThemeContext', () => ({
 vi.mock('../../services/auth.service', () => ({
   authService: {
     getSsoProviders: s.getSsoProviders, ldapLogin: s.ldapLogin,
-    isEmailConfigured: vi.fn().mockResolvedValue({ configured: false }),
+    // GET /auth/email-configured as the server answers it, in its envelope
+    isEmailConfigured: vi.fn(async () => ({ data: (await import('../../test/apiContract.js')).apiContract('auth_email_configured') })),
   },
 }))
 vi.mock('../../services/auth-methods.service', () => ({
@@ -38,6 +39,7 @@ vi.mock('../../services/auth-methods.service', () => ({
 }))
 
 import LoginPage from '../LoginPage'
+import { apiContract } from '../../test/apiContract.js'
 import { findAlert } from '../../test/filledAlert'
 
 const tooMany = () => Object.assign(new Error('Too many failed attempts.'), { status: 429, retryAfter: 30 })
@@ -127,7 +129,8 @@ describe('LoginPage 429 banner across methods', () => {
   })
 
   it('shows the server 429 of a passkey sign-in, and a later ordinary failure removes it', async () => {
-    s.detectMethods.mockResolvedValue({ password: true, webauthn: true, webauthn_credentials: 1 })
+    // GET /auth/methods counts no credential before sign-in
+    s.detectMethods.mockResolvedValue(apiContract('auth_methods'))
     s.authenticateWebAuthn.mockRejectedValueOnce(tooMany()).mockRejectedValue(new Error('no'))
     renderLogin()
     await typeUsername()

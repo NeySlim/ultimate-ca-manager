@@ -1,0 +1,27 @@
+{
+  "_comment": "One account found by ?search=. Checked by backend/tests/test_page_mock_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/users",
+  "response": [
+    {
+      "active": true,
+      "auth_source": "local",
+      "created_at": "2026-12-01T19:58:30.538554Z",
+      "custom_role_id": null,
+      "custom_role_source": null,
+      "email": "lista9fad994@example.test",
+      "failed_logins": 0,
+      "force_password_change": false,
+      "full_name": "",
+      "id": 3,
+      "last_login": null,
+      "login_count": 0,
+      "role": "operator",
+      "sso_identities": [],
+      "totp_enabled": false,
+      "totp_exempt": false,
+      "two_factor_enabled": false,
+      "username": "lista9fad994_alice",
+      "webauthn_2fa": false
+    }
+  ]
+}

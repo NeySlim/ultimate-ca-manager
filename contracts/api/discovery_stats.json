@@ -1,0 +1,12 @@
+{
+  "_comment": "The counts of one profile. Checked by backend/tests/test_discovery_list_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/discovery/stats",
+  "response": {
+    "errors": 0,
+    "expired": 0,
+    "expiring_soon": 1,
+    "managed": 0,
+    "total": 1,
+    "unmanaged": 1
+  }
+}

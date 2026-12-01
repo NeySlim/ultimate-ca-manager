@@ -156,11 +156,12 @@ def locked_summary():
     """What the lock screen shows of a locked session: its account and the ways to unlock it."""
     user = locked_account()
     state = locked_state() or {}
-    custom = getattr(user, 'custom_role', None)
+    from auth.session_payload import custom_role_name
     return {
         'username': session.get('username') or (user.username if user else None),
         'name': user.full_name if user else None,
-        'role': (custom.name if custom is not None else user.role) if user else None,
+        # The role the sign-in and /verify answers name, so a reloaded lock screen shows the same
+        'role': (custom_role_name(user) or user.role) if user else None,
         'method': session.get('auth_method'),
         'reason': state.get('reason'),
         'methods': unlock_methods(user),

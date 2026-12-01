@@ -25,7 +25,8 @@ vi.mock('../../services/auth.service', () => ({
   authService: {
     getSsoProviders: services.getSsoProviders,
     verifySession: services.verifySession,
-    isEmailConfigured: vi.fn().mockResolvedValue({ configured: false }),
+    // GET /auth/email-configured as the server answers it, in its envelope
+    isEmailConfigured: vi.fn(async () => ({ data: (await import('../../test/apiContract.js')).apiContract('auth_email_configured') })),
   },
 }))
 vi.mock('../../services/auth-methods.service', () => ({
