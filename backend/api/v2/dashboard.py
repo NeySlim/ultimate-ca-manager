@@ -408,9 +408,10 @@ def get_certificate_trend():
         
         return success_response(data={'trend': trend_data})
     except Exception as e:
+        # A failure is an error, never an empty trend: the Revocations card would read it as none
         logger.error(f"Certificate trend error: {e}")
-        # Return empty but valid data
-        return success_response(data={'trend': []})
+        _status_rollback()
+        return error_response('Certificate trend unavailable', 500)
 
 
 @bp.route('/api/v2/dashboard/system-status', methods=['GET'])

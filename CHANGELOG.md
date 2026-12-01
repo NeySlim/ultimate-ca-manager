@@ -26,6 +26,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Overview: when the certificate trend could not be read, the Revocations per day card said there was no revocation; `GET /api/v2/dashboard/certificate-trend` now answers `500` instead of an empty trend, and the card shows the error.
 - Lock screen and sign-in greeting: an account holding a custom role was shown with its built-in role (for example "Viewer"), and the lock screen changed role after a reload; both now name the custom role, as the sign-in and `/api/v2/auth/verify` answers carry `custom_role_name`.
 - Users > Groups > Manage members: the dialog ticked the account whose id was that of a membership, not the members, and saving added or removed the wrong accounts; it now ticks, adds and removes the group's members.
 - Users > Groups > Manage members: opened before the group's members had loaded, the dialog ticked none of them and saving removed them all; the button now waits for the members.

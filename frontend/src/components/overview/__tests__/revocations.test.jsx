@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { apiContract } from '../../../test/apiContract'
 
 vi.mock('react-i18next', () => ({
+  Trans: ({ i18nKey }) => i18nKey,
   useTranslation: () => ({ t: (k, o) => (o && typeof o === 'object' && Object.keys(o).length > 0 ? `${k}:${JSON.stringify(o)}` : k), i18n: { language: 'en' } }),
 }))
 const api = vi.hoisted(() => ({ getCertificateTrend: vi.fn() }))
@@ -52,6 +53,13 @@ describe('revocations per day', () => {
     await screen.findByTestId('revocations-chart')
     fireEvent.click(document.getElementById('revocations-7'))
     await waitFor(() => expect(api.getCertificateTrend).toHaveBeenLastCalledWith(7))
+  })
+
+  it('shows a failed trend as an error, never as a window without revocation', async () => {
+    api.getCertificateTrend.mockRejectedValue(Object.assign(new Error('Certificate trend unavailable'), { status: 500 }))
+    render(<MemoryRouter><RevocationsCard /></MemoryRouter>)
+    expect((await screen.findByRole('alert')).textContent).toContain('overview.state.errorTitle')
+    expect(screen.queryByText('overview.revocations.quiet:{"count":30}')).toBeNull()
   })
 
   it('says a window without revocation in one line', async () => {
