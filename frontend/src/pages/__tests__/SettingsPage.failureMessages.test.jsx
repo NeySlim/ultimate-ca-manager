@@ -41,12 +41,14 @@ import { notificationSpies } from './pageRenderingSetup.jsx'
 import SettingsPage from '../SettingsPage'
 import { settingsService } from '../../services/settings.service'
 import { systemService } from '../../services/system.service'
+import { apiContract } from '../../test/apiContract.js'
 import jobsService from '../../services/jobs.service'
 
 const realCreateObjectURL = URL.createObjectURL
 beforeEach(() => {
   jobsService.list.mockResolvedValue({ data: [] })
-  systemService.listBackups = vi.fn().mockResolvedValue({ data: [], meta: {} })
+  // GET /system/backups as the server answers it: { items, meta }, no archive yet
+  systemService.listBackups = vi.fn().mockResolvedValue({ data: apiContract('system_backups') })
 })
 afterEach(() => {
   URL.createObjectURL = realCreateObjectURL

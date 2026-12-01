@@ -118,7 +118,6 @@ vi.mock('../../services/acme.service', () => ({
   acmeService: {
     getAccounts: vi.fn().mockResolvedValue({ data: [] }),
     getOrders: vi.fn().mockResolvedValue({ data: [] }),
-    getConfig: vi.fn().mockResolvedValue({ data: {} }),
   }
 }))
 vi.mock('../../services/templates.service', () => ({
@@ -127,18 +126,9 @@ vi.mock('../../services/templates.service', () => ({
     getById: vi.fn().mockResolvedValue({ data: {} }),
   }
 }))
+// No settings read is answered: a test that needs one sets the service's real method itself
 vi.mock('../../services/settings.service', () => ({
-  settingsService: {
-    getGeneral: vi.fn().mockResolvedValue({ data: {} }),
-    getEmail: vi.fn().mockResolvedValue({ data: {} }),
-    getSecurity: vi.fn().mockResolvedValue({ data: {} }),
-    getAppearance: vi.fn().mockResolvedValue({ data: {} }),
-    getBackup: vi.fn().mockResolvedValue({ data: {} }),
-    getAudit: vi.fn().mockResolvedValue({ data: {} }),
-    getHttps: vi.fn().mockResolvedValue({ data: {} }),
-    getDatabase: vi.fn().mockResolvedValue({ data: {} }),
-    updateGeneral: vi.fn().mockResolvedValue({ data: {} }),
-  }
+  settingsService: {}
 }))
 vi.mock('../../services/users.service', () => ({
   usersService: {
@@ -149,19 +139,21 @@ vi.mock('../../services/users.service', () => ({
     getPasswordPolicy: vi.fn().mockResolvedValue({ data: { min_length: 8 } }),
   }
 }))
-vi.mock('../../services/audit.service', () => ({
-  default: {
-    getLogs: vi.fn().mockResolvedValue({ data: [] }),
-    getStats: vi.fn().mockResolvedValue({ data: {} }),
-    getActions: vi.fn().mockResolvedValue({ data: [] }),
-    exportLogs: vi.fn().mockResolvedValue({ data: '' }),
+vi.mock('../../services/audit.service', async () => {
+  const { apiContract } = await import('../../test/apiContract.js')
+  return {
+    default: {
+      getLogs: vi.fn().mockResolvedValue({ data: [] }),
+      getStats: vi.fn().mockResolvedValue({ data: {} }),
+      // GET /audit/actions as the server answers it; the export is the file itself (CSV text)
+      getActions: vi.fn().mockResolvedValue({ data: apiContract('audit_actions') }),
+      exportLogs: vi.fn().mockResolvedValue(''),
+    },
   }
-}))
+})
 vi.mock('../../services/scep.service', () => ({
   scepService: {
     getConfig: vi.fn().mockResolvedValue({ data: {} }),
-    getInfo: vi.fn().mockResolvedValue({ data: {} }),
-    getChallenges: vi.fn().mockResolvedValue({ data: [] }),
     getChallengeStates: vi.fn().mockResolvedValue({ data: [] }),
   }
 }))
@@ -174,8 +166,6 @@ vi.mock('../../services/crl.service', () => ({
 vi.mock('../../services/system.service', () => ({
   systemService: {
     getVersion: vi.fn().mockResolvedValue({ data: { version: '2.0.4' } }),
-    getHealth: vi.fn().mockResolvedValue({ data: {} }),
-    getInfo: vi.fn().mockResolvedValue({ data: {} }),
     getServiceStatus: vi.fn().mockResolvedValue({ data: { is_docker: false } }),
   }
 }))
