@@ -6964,7 +6964,11 @@
       "inDays_other": "en {{count}} días",
       "extensions": "Extensiones",
       "remove": "Eliminar el certificado encontrado",
-      "purged": "Certificados encontrados eliminados"
+      "purged": "Certificados encontrados eliminados",
+      "view": {
+        "expiring": "Expiran en 30 días",
+        "expired": "Expirados"
+      }
     },
     "runs": {
       "unit_one": "{{count}} ejecución",

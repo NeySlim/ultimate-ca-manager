@@ -252,7 +252,7 @@ Open **Modules** > **Governance** > **Certificate Discovery**. It scans your net
 
 1. The page opens on the analyses: **New analysis…** creates one with its range (hosts, IPs, IPv4 ranges), ports and a schedule
 2. Run it with **Analyse now** in its dock or let it run on schedule
-3. Review **Found certificates**: each certificate is In UCM, Unknown to UCM or In error, and a changed certificate is flagged
+3. Review **Found certificates**: each certificate is In UCM, Unknown to UCM or In error, and a changed certificate is flagged; the **Expiring within 30 days** and **Expired** views list those near or past their end date
 4. **Run history** lists past runs
 
 **Quick scan…** scans targets without saving an analysis. A DNS wildcard, an IPv6 range and an IPv4 range of more than 65,536 hosts are refused. Running scans and managing analyses requires administrator rights.

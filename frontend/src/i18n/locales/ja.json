@@ -6964,7 +6964,11 @@
       "inDays_other": "{{count}}日後",
       "extensions": "拡張",
       "remove": "検出された証明書を削除",
-      "purged": "検出された証明書を削除しました"
+      "purged": "検出された証明書を削除しました",
+      "view": {
+        "expiring": "30日以内に期限切れ",
+        "expired": "期限切れ"
+      }
     },
     "runs": {
       "unit_one": "{{count}} 件の実行",

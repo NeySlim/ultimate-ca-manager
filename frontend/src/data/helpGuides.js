@@ -3400,7 +3400,7 @@ When an endpoint presents a different certificate than the previous scan, the ch
 
 ## Filtering & Export
 
-- **State chips**: All, In UCM, Unknown to UCM, In error
+- **State chips**: All, In UCM, Unknown to UCM, Expiring within 30 days, Expired, In error. The two expiry chips count and list the certificates ending within 30 days or already past their end date, rows in error left out
 - **Profile filter**: Restrict results to one scan profile
 - **Export**: Download, as CSV, the found certificates the search, state and analysis filters show
 - **Retry**: Re-scan individual error targets, or **Retry all errors** shown on the current page

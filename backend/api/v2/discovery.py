@@ -310,6 +310,15 @@ def get_run(run_id):
 
 # ==================== Results ====================
 
+def _expiry_arg():
+    """The `expiry` view of the list and the export (expired, expiring), or a 400 for another value."""
+    from services.discovery.query import EXPIRY_VIEWS
+    expiry = request.args.get('expiry', '').strip() or None
+    if expiry and expiry not in EXPIRY_VIEWS:
+        return None, error_response(f"expiry must be one of: {', '.join(EXPIRY_VIEWS)}", 400)
+    return expiry, None
+
+
 @bp.route('/api/v2/discovery', methods=['GET'])
 @require_auth(['read:certificates'])
 def list_discovered():
@@ -335,11 +344,14 @@ def list_discovered():
     profile_id = request.args.get('profile_id', type=int)
     status_list = request.args.getlist('status')
     search = request.args.get('search', '').strip()
+    expiry, err = _expiry_arg()
+    if err:
+        return err
     svc = _get_service()
     items, total = svc.get_all(limit=limit, offset=offset,
                                profile_id=profile_id,
                                status=status_list if status_list else None,
-                               search=search or None, order_by=sort.clauses)
+                               search=search or None, order_by=sort.clauses, expiry=expiry)
     return success_response(data={'items': items, 'total': total})
 
 
@@ -421,10 +433,13 @@ def export_discovered():
     profile_id = request.args.get('profile_id', type=int)
     status_list = request.args.getlist('status')
     search = request.args.get('search', '').strip()
+    expiry, err = _expiry_arg()
+    if err:
+        return err
     svc = _get_service()
     items, total = svc.get_all(limit=10000, offset=0, profile_id=profile_id,
                                status=status_list if status_list else None,
-                               search=search or None)
+                               search=search or None, expiry=expiry)
 
     if fmt == 'json':
         import json

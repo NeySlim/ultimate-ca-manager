@@ -6964,7 +6964,11 @@
       "inDays_other": "in {{count}} Tagen",
       "extensions": "Erweiterungen",
       "remove": "Gefundenes Zertifikat löschen",
-      "purged": "Gefundene Zertifikate gelöscht"
+      "purged": "Gefundene Zertifikate gelöscht",
+      "view": {
+        "expiring": "Laufen in 30 Tagen ab",
+        "expired": "Abgelaufen"
+      }
     },
     "runs": {
       "unit_one": "{{count}} Lauf",

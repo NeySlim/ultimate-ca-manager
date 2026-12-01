@@ -6964,7 +6964,11 @@
       "inDays_other": "{{count}} 天后",
       "extensions": "扩展",
       "remove": "删除已发现证书",
-      "purged": "已删除已发现证书"
+      "purged": "已删除已发现证书",
+      "view": {
+        "expiring": "30 天内过期",
+        "expired": "已过期"
+      }
     },
     "runs": {
       "unit_one": "{{count}} 次运行",

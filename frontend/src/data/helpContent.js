@@ -2067,7 +2067,7 @@ export const helpContent = {
       },
     ],
     tips: [
-      'Filter the found certificates with the state chips: All, In UCM, Unknown to UCM, In error',
+      'Filter the found certificates with the state chips: All, In UCM, Unknown to UCM, Expiring within 30 days, Expired, In error. The two expiry chips leave out the rows in error',
       'Export downloads, as CSV, the found certificates the search, state and analysis filters show',
       'Schedule a daily scan of your server subnets with the new-certificate notification enabled',
     ],

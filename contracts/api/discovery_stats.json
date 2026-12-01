@@ -1,0 +1,12 @@
+{
+  "_comment": "GET /discovery/stats?profile_id= for one expired, one expiring and one later certificate and a scan error. Checked by backend/tests/test_discovery_expiry_views.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/pages/__tests__/DiscoveryPage.expiry.test.jsx).",
+  "route": "GET /api/v2/discovery/stats",
+  "response": {
+    "errors": 1,
+    "expired": 1,
+    "expiring_soon": 1,
+    "managed": 1,
+    "total": 3,
+    "unmanaged": 2
+  }
+}

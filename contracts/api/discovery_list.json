@@ -1,0 +1,36 @@
+{
+  "_comment": "GET /discovery?profile_id=&expiry=expired for the same records. Checked by backend/tests/test_discovery_expiry_views.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/pages/__tests__/DiscoveryPage.expiry.test.jsx).",
+  "route": "GET /api/v2/discovery",
+  "response": {
+    "items": [
+      {
+        "days_until_expiry": -4,
+        "dns_hostname": null,
+        "fingerprint_sha256": "d9aa70ae1dc34c328bc20a8c5a25da6cd9aa70ae1dc34c328bc20a8c5a25da6c",
+        "first_seen": "2026-12-01T20:09:35.311041Z",
+        "id": 1,
+        "is_expired": true,
+        "issuer": "CN=Issuer",
+        "last_changed_at": null,
+        "last_seen": "2026-12-01T20:09:35.311043Z",
+        "not_after": "2026-11-28T20:09:35Z",
+        "not_before": "2025-10-27T20:09:35Z",
+        "port": 443,
+        "previous_fingerprint": null,
+        "san_dns_names": [],
+        "san_emails": [],
+        "san_ip_addresses": [],
+        "san_uris": [],
+        "scan_error": null,
+        "scan_profile_id": 1,
+        "serial_number": "059da52d9bf147cb",
+        "sni_hostname": null,
+        "status": "managed",
+        "subject": "CN=expired-27f3699d",
+        "target": "expired-27f3699d.example.test",
+        "ucm_certificate_id": null
+      }
+    ],
+    "total": 1
+  }
+}

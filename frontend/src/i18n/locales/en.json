@@ -6964,7 +6964,11 @@
       "inDays_other": "in {{count}} days",
       "extensions": "Extensions",
       "remove": "Delete the found certificate",
-      "purged": "Found certificates deleted"
+      "purged": "Found certificates deleted",
+      "view": {
+        "expiring": "Expiring within 30 days",
+        "expired": "Expired"
+      }
     },
     "runs": {
       "unit_one": "{{count}} run",
