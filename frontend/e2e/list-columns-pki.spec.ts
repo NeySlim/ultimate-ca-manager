@@ -177,8 +177,9 @@ test.describe('phone', () => {
       // The sort select is drawn with the records of a sortable list
       await soft(page.locator('.atl .mobile-sort select'), list.name).toBeVisible()
       const m = await page.evaluate(() => {
-        // A lone number, or a date as the interface writes it (« Jan 1, 2040 », « 1 janv. 2040 », « 2040-01-01 »)
-        const plain = (s: string) => /^[\d\s.,]+$/.test(s) || /^(\p{L}{3,}\.? \d{1,2}, \d{4}|\d{1,2} \p{L}{3,}\.? \d{4}|\d{4}-\d{2}-\d{2})/u.test(s)
+        // A lone number, or a date as the interface writes it (« Jan 1, 2040 », « 1 janv. 2040 », « 2040-01-01 »);
+        // an IPv4 address (a subject named after it) reads as an address, not a number
+        const plain = (s: string) => (/^[\d\s.,]+$/.test(s) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(s)) || /^(\p{L}{3,}\.? \d{1,2}, \d{4}|\d{1,2} \p{L}{3,}\.? \d{4}|\d{4}-\d{2}-\d{2})/u.test(s)
         const out = { records: 0, lost: 0, empty: [] as string[], unnamed: [] as string[], spill: [] as string[], sort: !!document.querySelector('.atl .mobile-sort select') }
         for (const r of document.querySelectorAll('.atl article.mobile-record')) {
           out.records += 1
