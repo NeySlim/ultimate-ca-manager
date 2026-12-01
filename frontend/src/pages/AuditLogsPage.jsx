@@ -311,13 +311,13 @@ export default function AuditLogsPage() {
     || (log.resource_type ? `${log.resource_type}${log.resource_id ? ` #${log.resource_id}` : ''}` : '—')
   const openEvent = (log) => setDialog({ kind: 'event', log })
 
-  // Chips of the filters the toolbar does not show
+  // Chips of the filters the toolbar does not show; a picked day is local noon, never a server (UTC) time
   const chips = []
   const chip = (key, label, onRemove) => chips.push({ key, label, onRemove })
   if (filterUsername) chip('user', t('audit.chipUser', { user: filterUsername }), () => changeFilter(setFilterUsername)(''))
   if (filterSuccess) chip('result', filterSuccess === 'true' ? t('audit.resultsOk') : t('audit.resultsFailed'), () => changeFilter(setFilterSuccess)(''))
-  if (filterDateFrom) chip('from', t('audit.chipFrom', { date: eventDate(`${filterDateFrom}T12:00:00`, locale) }), () => changeFilter(setFilterDateFrom)(''))
-  if (filterDateTo) chip('to', t('audit.chipTo', { date: eventDate(`${filterDateTo}T12:00:00`, locale) }), () => changeFilter(setFilterDateTo)(''))
+  if (filterDateFrom) chip('from', t('audit.chipFrom', { date: eventDate(new Date(`${filterDateFrom}T12:00:00`), locale) }), () => changeFilter(setFilterDateFrom)(''))
+  if (filterDateTo) chip('to', t('audit.chipTo', { date: eventDate(new Date(`${filterDateTo}T12:00:00`), locale) }), () => changeFilter(setFilterDateTo)(''))
   for (const a of chosenActions) chip(`action-${a}`, t('audit.chipAction', { action: actionLabel(a, t) }), () => changeFilter(setFilterAction)(chosenActions.filter((x) => x !== a)))
 
   const firstRead = loading && !loadError

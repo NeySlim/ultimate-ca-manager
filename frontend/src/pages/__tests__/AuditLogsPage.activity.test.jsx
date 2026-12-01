@@ -45,6 +45,7 @@ import auditService from '../../services/audit.service'
 import jobsService from '../../services/jobs.service'
 import { downloadBlob } from '../../lib/utils'
 import AuditLogsPage from '../AuditLogsPage'
+import { getAppTimezone, setAppTimezone } from '../../stores/timezoneStore'
 
 const ACTIONS = ['cert_created', 'cert_revoked', 'login_success', 'login_failure', 'user_create', 'ca_created']
 const entry = (over = {}) => ({
@@ -397,6 +398,23 @@ describe('a link of the overview', () => {
     const chips = screen.getByRole('group', { name: 'table.activeFilters' })
     expect(chips).toHaveTextContent('audit.chipFrom')
     expect(chips).toHaveTextContent('audit.chipTo')
+  })
+
+  it('names the day picked, not the next one, twelve hours or more east of UTC', async () => {
+    const zone = process.env.TZ
+    const app = getAppTimezone()
+    process.env.TZ = 'Pacific/Auckland'
+    setAppTimezone('Pacific/Auckland')
+    try {
+      renderPage('/audit?date_from=2026-12-01&date_to=2026-12-01')
+      const chips = await screen.findByRole('group', { name: 'table.activeFilters' })
+      expect(chips).toHaveTextContent('audit.chipFrom {"date":"Dec 1, 2026"}')
+      expect(chips).toHaveTextContent('audit.chipTo {"date":"Dec 1, 2026"}')
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+      setAppTimezone(app)
+    }
   })
 
   it('opens on the actions of a prefix, the set the overview counts, and reads nothing before it knows them', async () => {
