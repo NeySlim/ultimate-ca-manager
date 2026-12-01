@@ -65,10 +65,11 @@ def target(request, app, tmp_path):
 
 # -- rows ---------------------------------------------------------------------
 
-def _authority_row(refid):
+def _authority_row(refid, number=None):
+    """A CA row; *number* gives it an id a deleted CA held, as SQLite did before migration 183."""
     from models import CA
     key, certificate = _authority(refid)
-    row = CA(refid=refid, descr=refid, url_slug=refid, crt=_stored_certificate(certificate),
+    row = CA(id=number, refid=refid, descr=refid, url_slug=refid, crt=_stored_certificate(certificate),
              prv=_stored_key(key), subject=certificate.subject.rfc4514_string(),
              issuer=certificate.issuer.rfc4514_string(),
              serial_number=format(certificate.serial_number, 'x'),

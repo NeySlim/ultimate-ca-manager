@@ -895,14 +895,16 @@ class TestEffects:
 
         def broken(*_a, **_k):
             raise RuntimeError('database is locked')
-        monkeypatch.setattr(gate, 'resolve_moot_requests', broken)
-        monkeypatch.setattr(OCSPService, 'responder_cas_for_certificate', staticmethod(broken))
-        monkeypatch.setattr(OCSPService, 'invalidate_cached_responses', staticmethod(broken))
         events = []
-        monkeypatch.setattr(webhooks, 'emit_cert_renewed', lambda *a, **k: events.append(1))
         cid = leaf()
         seen = _audit_ids(app, cid)
-        _renew(app, cid)
+        # undone before the CA fixture's teardown, which deletes the CA through the same functions
+        with monkeypatch.context() as m:
+            m.setattr(gate, 'resolve_moot_requests', broken)
+            m.setattr(OCSPService, 'responder_cas_for_certificate', staticmethod(broken))
+            m.setattr(OCSPService, 'invalidate_cached_responses', staticmethod(broken))
+            m.setattr(webhooks, 'emit_cert_renewed', lambda *a, **k: events.append(1))
+            _renew(app, cid)
         assert len(_audit_ids(app, cid) - seen) == 1
         assert events == [1] and _state(app, cid)['renewed_times'] == 1
 

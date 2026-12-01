@@ -236,7 +236,7 @@ def test_a_replacement_drops_the_settings_of_the_rows_it_removes(target):
     blob = _snapshot()
     db.session.delete(archived)
     db.session.flush()
-    later = _authority_row('settings-later')
+    later = _authority_row('settings-later', archived_number if target == 'sqlite' else None)
     leaf = _certificate_row('settings-later-leaf', later)
     number = later[0].id
     for key, value in {f'scep_challenge_{number}': 'later-challenge',
@@ -246,7 +246,7 @@ def test_a_replacement_drops_the_settings_of_the_rows_it_removes(target):
         _setting(key, value)
     db.session.commit()
     if target == 'sqlite':
-        assert number == archived_number    # the archived CA takes that number back
+        assert number == archived_number    # the later CA holds the archived CA's number
 
     _restore(blob)
 
@@ -266,7 +266,7 @@ def test_an_older_archive_of_this_database_takes_no_number_another_row_holds(tar
     blob = _edited(_snapshot(), _older)
     db.session.delete(archived)
     db.session.flush()
-    intruder = _authority_row('settings-intruder')[0]
+    intruder = _authority_row('settings-intruder', number if target == 'sqlite' else None)[0]
     db.session.commit()
     if target == 'sqlite':
         assert intruder.id == number
