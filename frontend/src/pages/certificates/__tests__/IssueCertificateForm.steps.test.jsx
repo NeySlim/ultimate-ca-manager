@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { LABEL, P, choose, field, openAdvanced, reviewAndIssue, toReview, type } from './issueFormTestUtils'
 import { DRAFT_FIELDS, keepDraft, takeDraft } from '../issue/issueDrafts'
 import { certificateKeyLabel } from '../../../lib/certificateDetail'
+import { apiContract } from '../../../test/apiContract'
 
 const mocks = vi.hoisted(() => ({ getEffective: vi.fn(), decodeCsr: vi.fn(), templates: [] }))
 
@@ -18,6 +19,7 @@ vi.mock('../../../services', () => ({
   ekuService: { getKnown: vi.fn().mockResolvedValue({ data: { ekus: [] } }) },
   policiesService: { getEffective: mocks.getEffective },
   toolsService: { decodeCsr: mocks.decodeCsr },
+  csrsService: { previewSans: vi.fn(() => Promise.resolve({ data: apiContract('csrs_preview_sans') })) },
 }))
 
 import { IssueCertificateForm } from '../IssueCertificateForm'

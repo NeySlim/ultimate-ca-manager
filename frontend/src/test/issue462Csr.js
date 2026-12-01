@@ -65,3 +65,15 @@ export const IP_FIRST_DECODED = {
   ...NO_SUBJECT_DECODED,
   extensions: { subject_alt_names: ['IP:192.0.2.1', 'DNS:san.example.com'] },
 }
+
+/** A subject with only CN cn-only.example.com, no SAN extension, an EC P-256 key. */
+export const CN_ONLY_CSR = `-----BEGIN CERTIFICATE REQUEST-----
+MIHZMIGAAgEAMB4xHDAaBgNVBAMME2NuLW9ubHkuZXhhbXBsZS5jb20wWTATBgcq
+hkjOPQIBBggqhkjOPQMBBwNCAAQqRwSdByzjA1Z+HnEt360MhWZHlEwqQ45x6iWZ
+BhcPKVYTxtmGju05KC/vr8ka39VQmnCRXN98/XGMcErPUsKSoAAwCgYIKoZIzj0E
+AwIDSAAwRQIgV9rb4E/E2CGXF3TMplIIacAbcS8X0F8v9sLc2w5NUSMCIQCyOy11
+mrgcrqY1UclswUn7EhqsrqyBwY7XuVaENK8bvA==
+-----END CERTIFICATE REQUEST-----
+`
+
+export const CN_ONLY_DNS = 'cn-only.example.com'

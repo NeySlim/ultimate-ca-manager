@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Added
+
+- `POST /api/v2/csrs/preview-sans` returns the alternative names a certificate signed from a CSR will carry, by the signature's own rule; the Sign CSR review shows them.
+
 ### Changed
 
 - Overview: a Revocations per day card charts the certificates revoked per UTC day over 7, 30 or 90 days, with the period's total and a link to the revoked certificates; it comes last on an existing layout.
@@ -27,7 +31,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Discovery: a scan with the profile's "resolve reverse DNS" option could take several seconds per host on a slow DNS server, for that name and for the SNI fallback by PTR name; each lookup now stops after two seconds, and the scan clears a stored name the DNS servers confirm is gone (#461).
 - Settings: the sections menu (and the section list of a phone) stayed on the last section clicked while the page scrolled; it now marks the section being read, whatever scrolls the page or resizes it, and the last one at the foot of the page.
 - Certificates > Issue with a provided CSR: reviewing any CSR failed with "The CSR cannot be read: e.match is not a function"; the review now names the request after its CN, or, without subject, after the name its signature takes, and the CSR is signed. Decoding a CSR (API and Certificate Tools) now lists its requested SANs (#462).
-- Certificates > Issue with a provided CSR: the review said "None" for the alternative names of a CSR that has some; it now lists the CSR's names, then those added in the dialog, as the signed certificate carries them (#462).
+- Certificates > Issue with a provided CSR: the review said "None" for the alternative names of a CSR that has some, and left out those the signature adds; it now lists the names the server will sign: the CSR's, those its CN or emailAddress give, and those added in the dialog, once each (#462).
 - Certificate Signing Requests: the PEM tab of a pending request said "No PEM for this certificate."; it now shows the request, in the panel and in its detached window.
 - Certificate Signing Requests: the panel listed only the DNS names of a request; it now lists every alternative name (IP, email, URI, UPN), as its detached window does.
 - Certificate Tools: the SSL Checker and the certificate and CSR decoders showed the alternative names as Python objects (`<DNSName(value='www.example.com')>`); they now show the names, a DNS name bare and another type before its value.
