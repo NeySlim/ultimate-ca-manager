@@ -20,6 +20,7 @@ from services import cluster_commands as cc
 from services import cluster_maintenance as cm
 from services.backup.manifest import SECTIONS
 from tests import pg_app_harness
+from tests.cluster_clock_support import host_clock_moves
 from tests.restore_support import post_to_the_end
 from utils.datetime_utils import utc_now
 
@@ -29,6 +30,8 @@ pytestmark = pytest.mark.skipif(not pg_app_harness.ENABLED,
 PREFIX = f'hd1-{secrets.token_hex(3)}-'
 PASSWORD = 'Hd1-Restore-Password-2026'
 TICK = 0.05
+# The nodes beat once and no test ages one: a day, so a stalled host cannot make them gone
+NODE_STALE_SECONDS = 86400
 
 
 def wait_for(predicate, timeout=8.0):
@@ -115,6 +118,7 @@ def cluster(app, monkeypatch):
     monkeypatch.setattr(cm, 'ACK_TIMEOUT_SECONDS', 4)
     monkeypatch.setattr(cm, 'ACK_POLL_SECONDS', 0.05)
     monkeypatch.setattr(cm, 'OBSERVE_TTL_SECONDS', 0.2)
+    monkeypatch.setattr(cm, '_stale_seconds', lambda: NODE_STALE_SECONDS)
     _clean(app)
     floor = _sql(app, "SELECT COALESCE(MAX(id), 0) FROM cluster_commands")[0][0]
     _reset_view(app)
@@ -127,6 +131,7 @@ def cluster(app, monkeypatch):
         target = app if name == 'a' else b
         applier = cc.CommandApplier(
             target, PREFIX + name, tick=TICK, record=True, scheduler_ack=True,
+            stale_seconds=NODE_STALE_SECONDS,
             started_at=started_at or utc_now() - timedelta(seconds=30),
             restart_action=lambda: restarts.append(name)).start()
         appliers.append(applier)
@@ -170,8 +175,9 @@ def _restore(client, blob, path='/api/v2/system/restore'):
                            content_type='multipart/form-data')
 
 
-def test_b_observes_the_maintenance_refuses_writes_and_acknowledges(cluster, auth_client):
+def test_b_observes_the_maintenance_refuses_writes_and_acknowledges(cluster, auth_client, monkeypatch):
     a, b = cluster.a, cluster.b
+    host_clock_moves(monkeypatch, 194)  # the nodes' one heartbeat must not age with the host
     cluster.start('a')
     cluster.start('b')
     bc = b.test_client()
@@ -241,8 +247,9 @@ def test_the_lease_of_a_dead_holder_ends_the_maintenance(cluster):
                 {'f': cluster.floor})[0][0] == 0
 
 
-def test_a_committed_restore_whose_holder_died_is_completed_by_another_node(cluster):
+def test_a_committed_restore_whose_holder_died_is_completed_by_another_node(cluster, monkeypatch):
     a, b = cluster.a, cluster.b
+    host_clock_moves(monkeypatch, 194)  # the nodes' one heartbeat must not age with the host
     with a.app_context():
         from models import User, UserSession
         admin = User.query.filter_by(username='admin').one()
