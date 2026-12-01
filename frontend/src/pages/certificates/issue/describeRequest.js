@@ -4,7 +4,7 @@
  */
 import { certificateKeyLabel, keyLabel } from '../../../lib/certificateDetail'
 import { issueKeyLabel } from '../../../lib/policyAlgorithms'
-import { formatDate } from '../../../lib/utils'
+import { extractCN, formatDate, subjectText } from '../../../lib/utils'
 
 export const SAN_FIELDS = [['san_dns', 'DNS'], ['san_ip', 'IP'], ['san_email', 'Email'], ['san_uri', 'URI'], ['san_upn', 'UPN']]
 const SUBJECT_FIELDS = [['country', 'C'], ['state', 'ST'], ['locality', 'L'], ['organization', 'O'], ['organizational_unit', 'OU'], ['email', 'E']]
@@ -19,6 +19,29 @@ export function certificateHash(cert) {
 
 /** The issue form's type of a stored certificate ("server_cert" is "server"). */
 export const certificateType = (cert) => String(cert?.cert_type || '').replace(/_cert$/, '') || 'custom'
+
+/** The first DNS name of decode-csr's SAN list, written as "<DNSName(value='x')>". */
+const firstDnsName = (names) => {
+  for (const name of Array.isArray(names) ? names : []) {
+    const m = String(name).match(/DNSName\(value='([^']*)'\)/)
+    if (m?.[1]) return m[1]
+  }
+  return ''
+}
+
+/**
+ * What the Review step shows of a CSR decoded by decode-csr (subject as a dict): its name is
+ * the CN, else the first DNS name, else the readable subject, else a dash.
+ */
+export function csrReviewInfo(decoded, t) {
+  const subject = subjectText(decoded?.subject)
+  const key = decoded?.public_key
+  return {
+    subject,
+    cn: extractCN(decoded?.subject) || firstDnsName(decoded?.extensions?.subject_alt_names) || subject || '—',
+    key: key ? keyLabel([key.type, key.curve || key.size].filter(Boolean).join(' '), t) : '',
+  }
+}
 
 const DAY_MS = 86400000
 export const endDate = (days, now = Date.now()) => formatDate(new Date(now + Number(days) * DAY_MS), { time: false })

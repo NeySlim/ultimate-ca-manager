@@ -9,7 +9,7 @@ import { Facts } from '../../components/atelier/Detail'
 import { templatesService, ekuService, toolsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
-import { daysRemaining, extractCN, formatDate } from '../../lib/utils'
+import { daysRemaining, formatDate } from '../../lib/utils'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { RENEW_MAX_DAYS, originalDurationDays } from '../../lib/renewalPrompt'
 import { ISSUE_DEFAULT_LABELS, findAlgorithm, isBrainpool, isPostQuantum, isUsable } from '../../lib/keyAlgorithms'
@@ -17,7 +17,7 @@ import { customExtensionsPayload, emptyExtensionRow } from '../../lib/customExte
 import { VALIDITY } from '../../constants/config'
 import { DRAFT_FIELDS, draftOp, dropDraft, keepDraft, takeDraft } from './issue/issueDrafts'
 import {
-  CERT_TYPE_KEYS, certificateHash, certificateType, describeRequest, listOf, SAN_FIELDS,
+  CERT_TYPE_KEYS, certificateHash, certificateType, csrReviewInfo, describeRequest, listOf, SAN_FIELDS,
 } from './issue/describeRequest'
 import { certificateKeyLabel, extKeyUsageName, keyLabel } from '../../lib/certificateDetail'
 
@@ -530,12 +530,7 @@ export function IssueCertificateForm({
       setReviewing(true)
       try {
         const res = await toolsService.decodeCsr({ pem: next.csr })
-        const info = res?.data || res || {}
-        const key = info.public_key
-        next.csrInfo = {
-          subject: info.subject, cn: extractCN(info.subject) || info.subject,
-          key: key ? keyLabel([key.type, key.curve || key.size].filter(Boolean).join(' '), t) : '',
-        }
+        next.csrInfo = csrReviewInfo(res?.data || res || {}, t)
       } catch (err) {
         setErrors({ csr: t(`${P}csrUnreadable`, { message: err?.message || '' }) })
         focusField('csr')

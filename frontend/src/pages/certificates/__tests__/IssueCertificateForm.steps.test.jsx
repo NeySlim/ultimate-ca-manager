@@ -239,7 +239,10 @@ describe('IssueCertificateForm steps', () => {
   })
 
   it('signs a provided CSR: the card shows for an operator who may, the CSR is read before the review', async () => {
-    mocks.decodeCsr.mockResolvedValue({ data: { subject: 'CN=device.example.com, O=Example', public_key: { type: 'ECDSA', curve: 'secp256r1' } } })
+    mocks.decodeCsr.mockResolvedValue({ data: {
+      subject: { commonName: 'device.example.com', organizationName: 'Example' },
+      public_key: { type: 'ECDSA', curve: 'secp256r1', size: 256 }, extensions: {},
+    } })
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     renderForm({ onSubmit, canUseCsr: true })
     choose(LABEL.ca, '3')

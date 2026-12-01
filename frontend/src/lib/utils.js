@@ -24,12 +24,30 @@ export function safeJsonParse(json, fallback = []) {
 }
 
 /**
- * Extract Common Name from subject DN
+ * Extract Common Name from subject DN. A subject dict (decode-csr, the tools) gives its
+ * commonName; any other value that is not a string gives ''.
  */
 export function extractCN(subject) {
   if (!subject) return ''
+  if (typeof subject === 'object') return Array.isArray(subject) ? '' : String(subject.commonName || subject.CN || '')
+  if (typeof subject !== 'string') return ''
   const match = subject.match(/CN=([^,]+)/)
   return match ? match[1] : subject
+}
+
+const DN_SHORT = [
+  ['commonName', 'CN'], ['organizationalUnitName', 'OU'], ['organizationName', 'O'], ['localityName', 'L'],
+  ['stateOrProvinceName', 'ST'], ['countryName', 'C'], ['emailAddress', 'E'],
+]
+
+/** A subject as a readable DN: a dict of attribute names in a fixed order (CN first), a string as it is. */
+export function subjectText(subject) {
+  if (typeof subject === 'string') return subject
+  if (!subject || typeof subject !== 'object' || Array.isArray(subject)) return ''
+  const known = new Map(DN_SHORT)
+  const parts = DN_SHORT.filter(([name]) => subject[name]).map(([name, short]) => `${short}=${subject[name]}`)
+  for (const [name, value] of Object.entries(subject)) if (!known.has(name) && value) parts.push(`${name}=${value}`)
+  return parts.join(', ')
 }
 
 /**

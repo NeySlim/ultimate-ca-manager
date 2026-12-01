@@ -3,6 +3,7 @@ import {
   cn, 
   safeJsonParse, 
   extractCN, 
+  subjectText,
   extractData, 
   formatDate,
   formatSerialNumberHex,
@@ -81,6 +82,39 @@ describe('utils', () => {
 
     it('handles undefined', () => {
       expect(extractCN(undefined)).toBe('')
+    })
+
+    // decode-csr and the tools return the subject as a dict of attribute names (#462)
+    it('reads the CN of a subject given as a dict', () => {
+      expect(extractCN({ commonName: 'iLOGXP.home.arpa', organizationName: 'HPE' })).toBe('iLOGXP.home.arpa')
+      expect(extractCN({ CN: 'short.example.com' })).toBe('short.example.com')
+    })
+
+    it('gives an empty string, never a TypeError, for a dict without CN or another value', () => {
+      expect(extractCN({ organizationName: 'Org' })).toBe('')
+      expect(extractCN({})).toBe('')
+      expect(extractCN(42)).toBe('')
+      expect(extractCN(['CN=x'])).toBe('')
+    })
+  })
+
+  describe('subjectText', () => {
+    it('writes a subject dict as a DN, CN first, then OU, O, L, ST, C', () => {
+      expect(subjectText({
+        commonName: 'iLOGXP.home.arpa', countryName: 'US', localityName: 'Americas',
+        organizationName: 'Hewlett Packard Enterprise', organizationalUnitName: 'ISS', stateOrProvinceName: 'Houston',
+      })).toBe('CN=iLOGXP.home.arpa, OU=ISS, O=Hewlett Packard Enterprise, L=Americas, ST=Houston, C=US')
+    })
+
+    it('keeps an attribute it has no short name for, and a DN string as it is', () => {
+      expect(subjectText({ organizationName: 'Org', serialNumber: '42' })).toBe('O=Org, serialNumber=42')
+      expect(subjectText('CN=a, O=b')).toBe('CN=a, O=b')
+    })
+
+    it('gives an empty string for an empty or missing subject', () => {
+      expect(subjectText({})).toBe('')
+      expect(subjectText(null)).toBe('')
+      expect(subjectText(undefined)).toBe('')
     })
   })
 
