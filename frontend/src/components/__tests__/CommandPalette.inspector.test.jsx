@@ -21,16 +21,21 @@ vi.mock('../../hooks', () => ({
 vi.mock('../../services', () => ({ searchService: { globalSearch: mocks.globalSearch } }))
 
 import { CommandPalette } from '../CommandPalette'
+import { apiContract } from '../../test/apiContract.js'
+
+// GET /search as the server answers it (searchService gives its data)
+const FOUND = apiContract('search_global')
+const one = (key, values) => [{ ...FOUND[key][0], ...values }]
 
 describe('CommandPalette results', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.globalSearch.mockResolvedValue({
-      certificates: [{ id: 7, name: 'web.example.com', subject: 'CN=web', status: 'valid' }],
-      cas: [{ id: 3, name: 'Root CA', subject: 'CN=Root' }],
-      users: [{ id: 5, name: 'alice', subject: 'alice@example.com' }],
-      templates: [{ id: 6, name: 'Code Signing', description: 'Signs code' }],
-      csrs: [{ id: 9, name: 'csr.example.com', subject: 'CN=csr' }],
+      ...FOUND,
+      certificates: one('certificates', { id: 7, name: 'web.example.com', subject: 'CN=web', status: 'valid' }),
+      cas: one('cas', { id: 3, name: 'Root CA', subject: 'CN=Root' }),
+      users: one('users', { id: 5, name: 'alice', username: 'alice', email: 'alice@example.com', role: 'operator' }),
+      templates: one('templates', { id: 6, name: 'Code Signing', description: 'Signs code' }),
     })
   })
 
@@ -55,7 +60,13 @@ describe('CommandPalette results', () => {
     await waitFor(() => expect(mocks.openEntity).toHaveBeenCalledWith('ca', 3, expect.any(Object)))
   })
 
-  it.each([['alice', '/users?item=5'], ['Code Signing', '/templates?item=6'], ['csr.example.com', '/csrs?item=9']])(
+  it('hints a user by its address', async () => {
+    await search()
+    const alice = await screen.findByText('alice')
+    expect(alice.closest('.command-result').querySelector('.hint')).toHaveTextContent('alice@example.com')
+  })
+
+  it.each([['alice', '/users?item=5'], ['Code Signing', '/templates?item=6']])(
     'opens %s in its page\'s dock (the dock\'s ?item=)', async (name, to) => {
       await search()
       fireEvent.click(await screen.findByText(name))

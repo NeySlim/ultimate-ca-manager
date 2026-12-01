@@ -34,10 +34,14 @@ vi.mock('../../components', async (orig) => ({
 
 import { MemoryRouter } from 'react-router'
 import ESTPage from '../ESTPage'
+import { apiContract } from '../../test/apiContract.js'
 
 describe('ESTPage label mapping', () => {
   it('refuses to save while two rows share a label, naming the second', async () => {
-    mocks.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, labels: { web: 'ca-sign' } } })
+    // GET /est/config as the server answers it: each label names its CA's refid and name
+    const config = apiContract('est_config')
+    mocks.getConfig.mockResolvedValue({ data: { ...config, enabled: true, ca_id: 1, ca_refid: 'ca-sign', ca_name: 'Signing CA',
+      labels: { web: { ca_refid: 'ca-sign', ca_name: 'Signing CA' } } } })
     mocks.getAll.mockResolvedValue({ data: [{ id: 1, refid: 'ca-sign', name: 'Signing CA', has_private_key: true }] })
     mocks.updateConfig.mockResolvedValue({})
     render(<MemoryRouter initialEntries={['/est-config?tab=config']}><ESTPage /></MemoryRouter>)

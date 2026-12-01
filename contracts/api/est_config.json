@@ -1,0 +1,23 @@
+{
+  "_comment": "One label, web, on the EST CA. Checked by backend/tests/test_est_rfc7030_conformance.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/est/config",
+  "response": {
+    "allow_empty_username": false,
+    "ca_id": 1,
+    "ca_name": "EST RFC 7030 CA",
+    "ca_refid": "1ed707b2-1f10-43a7-a890-9ef1d4b93888",
+    "csrattrs_legacy_encoding": false,
+    "enabled": true,
+    "ignore_challenge_password": false,
+    "labels": {
+      "web": {
+        "ca_name": "EST RFC 7030 CA",
+        "ca_refid": "1ed707b2-1f10-43a7-a890-9ef1d4b93888"
+      }
+    },
+    "password_set": true,
+    "response_include_chain": false,
+    "username": "est-test",
+    "validity_days": 30
+  }
+}
