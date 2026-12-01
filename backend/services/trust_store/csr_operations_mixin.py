@@ -6,7 +6,7 @@ import math
 import re
 import logging
 from datetime import datetime, timedelta
-from typing import List, Optional, Tuple
+from typing import List, NamedTuple, Optional, Tuple
 
 from cryptography import x509
 from utils.csr_extensions import csr_extensions
@@ -488,6 +488,96 @@ def _synthesize_san_from_subject(subject, cert_type='server_cert'):
     return cn_implied_names(subject, cert_type)
 
 
+class CertificateNames(NamedTuple):
+    subject: x509.Name
+    sans: list
+    rebuilt: bool  # the CSR's SAN extension gives way to ``sans``
+    has_csr_san: bool
+    override_san: Optional[list]
+
+
+def certificate_names(csr, cert_type='server_cert', *, csr_exts=None, override_subject=None,
+                      override_san=None, renewal_of=None, extra_san=None, san_template=None,
+                      notices=None) -> CertificateNames:
+    """Subject and SAN entries of the certificate *csr* is signed into (see sign_csr's arguments),
+    template SAN types and name syntax checked; the one rule of the signature and its preview."""
+    if csr_exts is None:
+        csr_exts = csr_extensions(csr)
+    # Effective subject: an override (if any) wins outright; otherwise
+    # fall back to populating CN from the CSR's own first SAN DNS name
+    # or IP address if the CSR's subject is empty.
+    subject = override_subject if override_subject is not None else csr.subject
+    if not list(subject):
+        try:
+            san_ext = csr_exts.get_extension_for_oid(ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
+            for name in san_ext.value:
+                value = (name.value if isinstance(name, x509.DNSName)
+                         else str(name.value) if isinstance(name, x509.IPAddress) else None)
+                # ub-common-name is 64: a longer name stays in the SAN only
+                if value and len(value) <= 64:
+                    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, value)])
+                    break
+        except x509.ExtensionNotFound:
+            pass
+
+    # Effective SAN for constraint-checking: the CSR's own SAN extension
+    # if it has one, else whatever will be auto-synthesized from the
+    # (possibly overridden) subject below -- NameConstraints must see
+    # the name that will actually land on the certificate, not an empty
+    # list just because the CSR itself omitted SAN.
+    try:
+        san_ext = csr_exts.get_extension_for_oid(ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
+        csr_sans = list(san_ext.value)
+        has_csr_san = True
+    except x509.ExtensionNotFound:
+        csr_sans = None
+        has_csr_san = False
+
+    if override_san is None and not has_csr_san and renewal_of is not None:
+        # A renewal keeps its identity: the renewed certificate's names, or none,
+        # never a name built from the CN (RFC 7030 §4.2.2)
+        try:
+            override_san = list(renewal_of.extensions.get_extension_for_class(
+                x509.SubjectAlternativeName).value)
+        except x509.ExtensionNotFound:
+            override_san = []
+    san_rebuilt = bool(extra_san)
+    if override_san is not None:
+        effective_sans = override_san
+    elif has_csr_san:
+        effective_sans = csr_sans
+        if cert_type != 'intermediate_ca':
+            # RFC 5280 §4.1.2.6: the subject's emailAddress is also an rfc822Name
+            missing = [n for n in subject_email_names(subject) if n not in csr_sans]
+            if san_template is not None and missing:
+                from services.template_service import allowed_san_types, san_type_of
+                allowed = allowed_san_types(san_template)
+                missing = [n for n in missing if allowed is None or san_type_of(n) in allowed]
+            if missing:
+                effective_sans = list(csr_sans) + missing
+                san_rebuilt = True
+    else:
+        effective_sans = _synthesize_san_from_subject(subject, cert_type)
+        cn_notice = cn_without_name_notice(subject, cert_type)
+        if cn_notice and notices is not None:
+            notices.append(cn_notice)
+    if extra_san:
+        effective_sans = list(effective_sans) + [
+            n for n in extra_san if n not in effective_sans]
+    if san_template is not None:
+        from services.template_service import allowed_san_types, check_san_types, san_type_of
+        # The names that land: the override when given, else the CSR's own SAN
+        requested = override_san if override_san is not None else list(csr_sans or [])
+        check_san_types(san_template, list(requested) + list(extra_san or []))
+        allowed = allowed_san_types(san_template)
+        if allowed is not None and override_san is None and not has_csr_san:
+            effective_sans = [n for n in effective_sans if san_type_of(n) in allowed]
+    # Subject bounds and the syntax of the names that land; an override subject is the caller's
+    refuse_malformed_request(subject if override_subject is None else None,
+                             effective_sans, renewal_of)
+    return CertificateNames(subject, effective_sans, san_rebuilt, has_csr_san, override_san)
+
+
 def _verified_related_certificate(csr, cert_type):
     """Certificate A a CSR's relatedCertRequest names, once verified (RFC 9763 §3.2); None without one."""
     from utils import related_cert
@@ -724,78 +814,11 @@ class CSROperationsMixin:
             raise RequestRejected(weak_csr_hash_error(csr) or "CSR has invalid signature")
         related_a = _verified_related_certificate(csr, cert_type)
 
-        # Effective subject: an override (if any) wins outright; otherwise
-        # fall back to populating CN from the CSR's own first SAN DNS name
-        # or IP address if the CSR's subject is empty.
-        subject = override_subject if override_subject is not None else csr.subject
-        if not list(subject):
-            try:
-                san_ext = csr_exts.get_extension_for_oid(ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
-                for name in san_ext.value:
-                    value = (name.value if isinstance(name, x509.DNSName)
-                             else str(name.value) if isinstance(name, x509.IPAddress) else None)
-                    # ub-common-name is 64: a longer name stays in the SAN only
-                    if value and len(value) <= 64:
-                        subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, value)])
-                        break
-            except x509.ExtensionNotFound:
-                pass
-
-        # Effective SAN for constraint-checking: the CSR's own SAN extension
-        # if it has one, else whatever will be auto-synthesized from the
-        # (possibly overridden) subject below -- NameConstraints must see
-        # the name that will actually land on the certificate, not an empty
-        # list just because the CSR itself omitted SAN.
-        try:
-            san_ext = csr_exts.get_extension_for_oid(ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
-            csr_sans = list(san_ext.value)
-            has_csr_san = True
-        except x509.ExtensionNotFound:
-            csr_sans = None
-            has_csr_san = False
-
-        if override_san is None and not has_csr_san and renewal_of is not None:
-            # A renewal keeps its identity: the renewed certificate's names, or none,
-            # never a name built from the CN (RFC 7030 §4.2.2)
-            try:
-                override_san = list(renewal_of.extensions.get_extension_for_class(
-                    x509.SubjectAlternativeName).value)
-            except x509.ExtensionNotFound:
-                override_san = []
-        san_rebuilt = bool(extra_san)
-        if override_san is not None:
-            effective_sans = override_san
-        elif has_csr_san:
-            effective_sans = csr_sans
-            if cert_type != 'intermediate_ca':
-                # RFC 5280 §4.1.2.6: the subject's emailAddress is also an rfc822Name
-                missing = [n for n in subject_email_names(subject) if n not in csr_sans]
-                if san_template is not None and missing:
-                    from services.template_service import allowed_san_types, san_type_of
-                    allowed = allowed_san_types(san_template)
-                    missing = [n for n in missing if allowed is None or san_type_of(n) in allowed]
-                if missing:
-                    effective_sans = list(csr_sans) + missing
-                    san_rebuilt = True
-        else:
-            effective_sans = _synthesize_san_from_subject(subject, cert_type)
-            cn_notice = cn_without_name_notice(subject, cert_type)
-            if cn_notice and notices is not None:
-                notices.append(cn_notice)
-        if extra_san:
-            effective_sans = list(effective_sans) + [
-                n for n in extra_san if n not in effective_sans]
-        if san_template is not None:
-            from services.template_service import allowed_san_types, check_san_types, san_type_of
-            # The names that land: the override when given, else the CSR's own SAN
-            requested = override_san if override_san is not None else list(csr_sans or [])
-            check_san_types(san_template, list(requested) + list(extra_san or []))
-            allowed = allowed_san_types(san_template)
-            if allowed is not None and override_san is None and not has_csr_san:
-                effective_sans = [n for n in effective_sans if san_type_of(n) in allowed]
-        # Subject bounds and the syntax of the names that land; an override subject is the caller's
-        refuse_malformed_request(subject if override_subject is None else None,
-                                 effective_sans, renewal_of)
+        names = certificate_names(csr, cert_type, csr_exts=csr_exts, override_subject=override_subject,
+                                  override_san=override_san, renewal_of=renewal_of, extra_san=extra_san,
+                                  san_template=san_template, notices=notices)
+        subject, effective_sans, san_rebuilt = names.subject, names.sans, names.rebuilt
+        has_csr_san, override_san = names.has_csr_san, names.override_san
 
         # The CA can only vouch inside its own validity window, and the leaf
         # never outlives it (RFC 5280 §6.1) -- checked here for every caller

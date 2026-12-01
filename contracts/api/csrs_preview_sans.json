@@ -1,0 +1,11 @@
+{
+  "_comment": "POST /csrs/preview-sans for a CSR whose CN is contract.preview.example with the emailAddress ops@preview.example, signed as a server certificate with the IP 192.0.2.10 added. Checked by backend/tests/test_csr_preview_sans.py, read by the vitest mocks of the Sign CSR review through frontend/src/test/apiContract.js.",
+  "route": "POST /api/v2/csrs/preview-sans",
+  "response": {
+    "sans": [
+      "DNS:contract.preview.example",
+      "Email:ops@preview.example",
+      "IP:192.0.2.10"
+    ]
+  }
+}

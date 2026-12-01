@@ -1597,6 +1597,27 @@ A request serves the first key it is presented with: the same key again (a retri
 accepted, another key is refused with `400`. A's own link moves to the newest such certificate; the previous one keeps
 naming A but no longer revokes or renews with it.
 
+### Preview the Names of a Signed CSR
+```http
+POST /api/v2/csrs/preview-sans
+Content-Type: application/json
+
+{
+  "pem": "-----BEGIN CERTIFICATE REQUEST-----...",
+  "cert_type": "server",
+  "template_id": 1,
+  "san_ip": ["192.0.2.10"]
+}
+```
+
+Returns the Subject Alternative Names a certificate signed from `pem` would carry with the same
+`cert_type`, `template_id` and added names as `POST /api/v2/csrs/{csr_id}/sign`, by the same rule:
+the CSR's own names, the subject's emailAddress, the names its CN implies when the CSR has none,
+the names added, then the template's SAN types. Nothing is stored. Each name is `"TYPE:value"`,
+as `san_entries`: `{"sans": ["DNS:www.example.com", "Email:ops@example.com", "IP:192.0.2.10"]}`.
+It needs `write:csrs` and `write:certificates`, plus `write:cas` for `intermediate_ca` (`403`);
+a request the signature would refuse is answered `400` with its reason.
+
 ### Delete CSR
 ```http
 DELETE /api/v2/csrs/{csr_id}
