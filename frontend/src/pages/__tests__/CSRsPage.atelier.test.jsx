@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router'
 import { renderAtUrl } from '../../test/dockUrl'
 import { sortKeys, sortedHeaders, absorbing } from '../../test/listColumns'
+import { apiContract } from '../../test/apiContract'
 
 beforeAll(() => {
   global.ResizeObserver = global.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} }
@@ -45,7 +46,8 @@ vi.mock('../../services', () => ({
   csrsService: {
     getAll: (...a) => getAll(...a),
     getHistory: (...a) => getHistory(...a),
-    getById: (id) => Promise.resolve({ data: { id } }),
+    // The real detail of a pending request: its PEM is csr_pem, pem stays null until it is signed
+    getById: (id) => Promise.resolve({ data: { ...apiContract('csrs_detail'), id } }),
     download: vi.fn(), downloadKey: vi.fn(), delete: vi.fn(),
   },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
@@ -58,8 +60,9 @@ vi.mock('../../components/SmartImport', () => ({ SmartImportModal: () => null })
 import CSRsPage from '../CSRsPage'
 
 const PENDING = {
+  ...apiContract('csrs_list'),
   id: 139, cn: 'e2e-appr.example.test', common_name: 'e2e-appr.example.test', requester: 'admin', key_type: 'EC secp256r1',
-  created_at: '2026-07-11T09:43:43Z', status: 'Pending', has_private_key: true, descr: 'CSR for e2e-appr', pem: '-----BEGIN CERTIFICATE REQUEST-----',
+  created_at: '2026-07-11T09:43:43Z', status: 'Pending', has_private_key: true, descr: 'CSR for e2e-appr',
 }
 const SIGNED = {
   id: 298, cn: 'smartcard.example.test', common_name: 'smartcard.example.test', requester: 'system', key_type: 'RSA 2048',
@@ -203,7 +206,7 @@ describe('CSR dock', () => {
     expect(dock.querySelector('.summary')).toHaveTextContent('CSR for e2e-appr')
     expect(within(dock).getByRole('button', { name: /Sign/ })).toBeTruthy()
     fireEvent.click(within(dock).getByRole('tab', { name: 'PEM' }))
-    expect(dock.querySelector('.code-preview')).toHaveTextContent('BEGIN CERTIFICATE REQUEST')
+    expect(dock.querySelector('.code-preview').textContent).toBe(apiContract('csrs_detail').csr_pem)
   })
 
   it('opens a signed request with its signer, its names and no PEM tab', async () => {

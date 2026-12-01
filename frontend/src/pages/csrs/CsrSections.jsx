@@ -73,7 +73,8 @@ export function CsrSections({ csr, signed, section }) {
           </Section>
         </div>
       )}
-      {section === 'pem' && !signed && <PemPanel cert={csr} />}
+      {/* A pending request has no certificate PEM: its own text is the detail's csr_pem */}
+      {section === 'pem' && !signed && <PemPanel cert={{ pem: csr.csr_pem }} />}
     </>
   )
 }
