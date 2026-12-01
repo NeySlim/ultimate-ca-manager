@@ -16,6 +16,7 @@ from config.settings import Config
 from models import db, SystemConfig
 from services import cluster_commands as cc
 from tests import pg_app_harness
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.skipif(not pg_app_harness.ENABLED,
@@ -99,10 +100,12 @@ def test_rotation_on_a_reaches_b_through_the_command(app, auth_client, ha, encry
     assert _value(app, key) == PEM
 
 
-def test_a_node_whose_kek_differs_from_a_live_peer_does_not_start(app, ha, encryption_enabled):
+def test_a_node_whose_kek_differs_from_a_live_peer_does_not_start(app, ha, encryption_enabled,
+                                                                  monkeypatch):
     from models import ClusterNode
     from services.scheduler_leader import cluster_utc_now
     from security.master_key_bootstrap import refuse_kek_mismatch_with_peers
+    freeze_cluster_clock(monkeypatch)  # the peer beats once: a slow host must not age it
     with app.app_context():
         now = cluster_utc_now()
         db.session.add(ClusterNode(node_id=PREFIX + 'peer', started_at=now, heartbeat_at=now,
@@ -112,6 +115,7 @@ def test_a_node_whose_kek_differs_from_a_live_peer_does_not_start(app, ha, encry
         refuse_kek_mismatch_with_peers()
         db.session.get(ClusterNode, PREFIX + 'peer').kek_fingerprint = 'e' * 16
         db.session.commit()
+        host_clock_moves(monkeypatch, 194)  # the peer's one heartbeat must not age with the host
         with pytest.raises(SystemExit, match=PREFIX + 'peer'):
             refuse_kek_mismatch_with_peers()
 
@@ -122,11 +126,13 @@ def test_rotation_waits_for_a_live_node_then_resumes(app, auth_client, ha, monke
     from security import dek_rotation
     from services.scheduler_leader import cluster_utc_now
     monkeypatch.setattr(dek_rotation, 'ACK_TIMEOUT_SECONDS', 0.5)
+    freeze_cluster_clock(monkeypatch)  # the node beats once: a slow host must not age it
     with app.app_context():
         now = cluster_utc_now()
         db.session.add(ClusterNode(node_id=PREFIX + 'slow', started_at=now, heartbeat_at=now,
                                    is_leader=False, command_seen=0))
         db.session.commit()
+    host_clock_moves(monkeypatch, 194)  # the node's one heartbeat must not age with the host
     r = auth_client.post('/api/v2/system/security/rotate-encryption-key')
     assert r.status_code == 202, r.data
     assert r.get_json()['data']['waiting_for'] == [PREFIX + 'slow']
