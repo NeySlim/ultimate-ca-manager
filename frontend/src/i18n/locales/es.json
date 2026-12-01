@@ -8814,12 +8814,12 @@
       "expiryAlt_one": "Caducidades por semana durante {{count}} semana: {{total}}",
       "expiryAlt_other": "Caducidades por semana durante {{count}} semanas: {{total}}",
       "more": {
-        "pendingCsrs_one": "solicitud de firma pendiente",
-        "pendingCsrs_other": "solicitudes de firma pendientes",
-        "revoked_one": "certificado revocado",
-        "revoked_other": "certificados revocados",
-        "sshCertificates_one": "certificado SSH",
-        "sshCertificates_other": "certificados SSH"
+        "pendingCsrs_one": "<0>{{count}}</0> solicitud de firma pendiente",
+        "pendingCsrs_other": "<0>{{count}}</0> solicitudes de firma pendientes",
+        "revoked_one": "<0>{{count}}</0> certificado revocado",
+        "revoked_other": "<0>{{count}}</0> certificados revocados",
+        "sshCertificates_one": "<0>{{count}}</0> certificado SSH",
+        "sshCertificates_other": "<0>{{count}}</0> certificados SSH"
       }
     },
     "cause": {
@@ -8940,8 +8940,8 @@
       "sub_other": "Certificados revocados por día UTC en los últimos {{count}} días.",
       "quiet_one": "Ninguna revocación en el último día ({{count}}).",
       "quiet_other": "Ninguna revocación en los últimos {{count}} días.",
-      "word_one": "revocación",
-      "word_other": "revocaciones",
+      "word_one": "<0>{{count}}</0> <1>revocación</1>",
+      "word_other": "<0>{{count}}</0> <1>revocaciones</1>",
       "alt_one": "Revocaciones por día en {{count}} día, máximo {{max}} el {{date}}",
       "alt_other": "Revocaciones por día en {{count}} días, máximo {{max}} el {{date}}",
       "tableCaption_one": "Revocaciones por día, {{count}} día",

@@ -8814,12 +8814,12 @@
       "expiryAlt_one": "{{count}} 周内按周统计的到期数：{{total}}",
       "expiryAlt_other": "{{count}} 周内按周统计的到期数：{{total}}",
       "more": {
-        "pendingCsrs_one": "个待处理的签名请求",
-        "pendingCsrs_other": "个待处理的签名请求",
-        "revoked_one": "个已吊销证书",
-        "revoked_other": "个已吊销证书",
-        "sshCertificates_one": "个 SSH 证书",
-        "sshCertificates_other": "个 SSH 证书"
+        "pendingCsrs_one": "<0>{{count}}</0> 个待处理的签名请求",
+        "pendingCsrs_other": "<0>{{count}}</0> 个待处理的签名请求",
+        "revoked_one": "<0>{{count}}</0> 个已吊销证书",
+        "revoked_other": "<0>{{count}}</0> 个已吊销证书",
+        "sshCertificates_one": "<0>{{count}}</0> 个 SSH 证书",
+        "sshCertificates_other": "<0>{{count}}</0> 个 SSH 证书"
       }
     },
     "cause": {
@@ -8940,8 +8940,8 @@
       "sub_other": "最近 {{count}} 天每个 UTC 日吊销的证书。",
       "quiet_one": "最近 {{count}} 天没有吊销。",
       "quiet_other": "最近 {{count}} 天没有吊销。",
-      "word_one": "次吊销",
-      "word_other": "次吊销",
+      "word_one": "<0>{{count}}</0> <1>次吊销</1>",
+      "word_other": "<0>{{count}}</0> <1>次吊销</1>",
       "alt_one": "{{count}} 天内每日吊销，峰值 {{max}}（{{date}}）",
       "alt_other": "{{count}} 天内每日吊销，峰值 {{max}}（{{date}}）",
       "tableCaption_one": "每日吊销，{{count}} 天",

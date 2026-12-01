@@ -8814,12 +8814,12 @@
       "expiryAlt_one": "{{count}} 週間の週別期限切れ: {{total}} 件",
       "expiryAlt_other": "{{count}} 週間の週別期限切れ: {{total}} 件",
       "more": {
-        "pendingCsrs_one": "件の保留中の署名要求",
-        "pendingCsrs_other": "件の保留中の署名要求",
-        "revoked_one": "件の失効済み証明書",
-        "revoked_other": "件の失効済み証明書",
-        "sshCertificates_one": "件のSSH証明書",
-        "sshCertificates_other": "件のSSH証明書"
+        "pendingCsrs_one": "<0>{{count}}</0> 件の保留中の署名要求",
+        "pendingCsrs_other": "<0>{{count}}</0> 件の保留中の署名要求",
+        "revoked_one": "<0>{{count}}</0> 件の失効済み証明書",
+        "revoked_other": "<0>{{count}}</0> 件の失効済み証明書",
+        "sshCertificates_one": "<0>{{count}}</0> 件のSSH証明書",
+        "sshCertificates_other": "<0>{{count}}</0> 件のSSH証明書"
       }
     },
     "cause": {
@@ -8940,8 +8940,8 @@
       "sub_other": "過去 {{count}} 日間の UTC 日ごとの失効証明書。",
       "quiet_one": "過去 {{count}} 日間に失効はありません。",
       "quiet_other": "過去 {{count}} 日間に失効はありません。",
-      "word_one": "件の失効",
-      "word_other": "件の失効",
+      "word_one": "<0>{{count}}</0> <1>件の失効</1>",
+      "word_other": "<0>{{count}}</0> <1>件の失効</1>",
       "alt_one": "{{count}} 日間の日別失効、最大 {{max}}（{{date}}）",
       "alt_other": "{{count}} 日間の日別失効、最大 {{max}}（{{date}}）",
       "tableCaption_one": "日別の失効、{{count}} 日",

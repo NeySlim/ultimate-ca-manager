@@ -3,7 +3,7 @@
  * a split and a named gap, and the one tooltip on hover and focus. Its requests are shared with the
  * cards that read the same routes; a figure the API did not give is a dash and leads nowhere.
  */
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Bar, Icon, skWidth } from '../atelier'
 import { dashboardService, overviewService } from '../../services'
@@ -196,7 +196,7 @@ export function MetricStrip({ showQueue }) {
       {more.length > 0 && (
         <p className="metric-more">
           {more.map((m) => {
-            const inner = <><b>{num(m.value)}</b> {t(`overview.metrics.more.${MORE_KEYS[m.id]}`, { count: m.value })}</>
+            const inner = <Trans i18nKey={`overview.metrics.more.${MORE_KEYS[m.id]}`} count={m.value} components={[<b key="n" />]} />
             return m.to
               ? <Link key={m.id} to={m.to} data-metric={m.id}>{inner}</Link>
               : <span key={m.id} data-metric={m.id}>{inner}</span>

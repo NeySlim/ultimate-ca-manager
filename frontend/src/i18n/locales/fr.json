@@ -8814,12 +8814,12 @@
       "expiryAlt_one": "Expirations par semaine sur {{count}} semaine : {{total}}",
       "expiryAlt_other": "Expirations par semaine sur {{count}} semaines : {{total}}",
       "more": {
-        "pendingCsrs_one": "demande de signature en attente",
-        "pendingCsrs_other": "demandes de signature en attente",
-        "revoked_one": "certificat révoqué",
-        "revoked_other": "certificats révoqués",
-        "sshCertificates_one": "certificat SSH",
-        "sshCertificates_other": "certificats SSH"
+        "pendingCsrs_one": "<0>{{count}}</0> demande de signature en attente",
+        "pendingCsrs_other": "<0>{{count}}</0> demandes de signature en attente",
+        "revoked_one": "<0>{{count}}</0> certificat révoqué",
+        "revoked_other": "<0>{{count}}</0> certificats révoqués",
+        "sshCertificates_one": "<0>{{count}}</0> certificat SSH",
+        "sshCertificates_other": "<0>{{count}}</0> certificats SSH"
       }
     },
     "cause": {
@@ -8940,8 +8940,8 @@
       "sub_other": "Certificats révoqués par jour UTC sur les {{count}} derniers jours.",
       "quiet_one": "Aucune révocation sur le dernier jour ({{count}}).",
       "quiet_other": "Aucune révocation sur les {{count}} derniers jours.",
-      "word_one": "révocation",
-      "word_other": "révocations",
+      "word_one": "<0>{{count}}</0> <1>révocation</1>",
+      "word_other": "<0>{{count}}</0> <1>révocations</1>",
       "alt_one": "Révocations par jour sur {{count}} jour, maximum {{max}} le {{date}}",
       "alt_other": "Révocations par jour sur {{count}} jours, maximum {{max}} le {{date}}",
       "tableCaption_one": "Révocations par jour, {{count}} jour",

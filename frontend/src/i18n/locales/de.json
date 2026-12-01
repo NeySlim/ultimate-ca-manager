@@ -8814,12 +8814,12 @@
       "expiryAlt_one": "Abläufe pro Woche über {{count}} Woche: {{total}}",
       "expiryAlt_other": "Abläufe pro Woche über {{count}} Wochen: {{total}}",
       "more": {
-        "pendingCsrs_one": "ausstehende Zertifikatsanforderung",
-        "pendingCsrs_other": "ausstehende Zertifikatsanforderungen",
-        "revoked_one": "widerrufenes Zertifikat",
-        "revoked_other": "widerrufene Zertifikate",
-        "sshCertificates_one": "SSH-Zertifikat",
-        "sshCertificates_other": "SSH-Zertifikate"
+        "pendingCsrs_one": "<0>{{count}}</0> ausstehende Zertifikatsanforderung",
+        "pendingCsrs_other": "<0>{{count}}</0> ausstehende Zertifikatsanforderungen",
+        "revoked_one": "<0>{{count}}</0> widerrufenes Zertifikat",
+        "revoked_other": "<0>{{count}}</0> widerrufene Zertifikate",
+        "sshCertificates_one": "<0>{{count}}</0> SSH-Zertifikat",
+        "sshCertificates_other": "<0>{{count}}</0> SSH-Zertifikate"
       }
     },
     "cause": {
@@ -8940,8 +8940,8 @@
       "sub_other": "Widerrufene Zertifikate pro UTC-Tag in den letzten {{count}} Tagen.",
       "quiet_one": "Kein Widerruf am letzten Tag ({{count}}).",
       "quiet_other": "Kein Widerruf in den letzten {{count}} Tagen.",
-      "word_one": "Widerruf",
-      "word_other": "Widerrufe",
+      "word_one": "<0>{{count}}</0> <1>Widerruf</1>",
+      "word_other": "<0>{{count}}</0> <1>Widerrufe</1>",
       "alt_one": "Widerrufe pro Tag über {{count}} Tag, Höchstwert {{max}} am {{date}}",
       "alt_other": "Widerrufe pro Tag über {{count}} Tage, Höchstwert {{max}} am {{date}}",
       "tableCaption_one": "Widerrufe pro Tag, {{count}} Tag",

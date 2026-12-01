@@ -3,7 +3,7 @@
  * busiest day labelled, the window's total in the head and the revoked certificates a link away.
  */
 import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { dashboardService } from '../../services'
 import { usePermission } from '../../hooks/usePermission'
@@ -83,8 +83,8 @@ export function RevocationsCard() {
       )}>
       <div className="panel-content">
         <div className="flow-head">
-          <span className="fig" data-total={total}>{total}</span>{' '}
-          <span className="muted">{t('overview.revocations.word', { count: total })}</span>
+          <Trans i18nKey="overview.revocations.word" count={total}
+            components={[<span key="fig" className="fig" data-total={total} />, <span key="word" className="muted" />]} />
           {listable && <Link className="flow-link" to="/certificates?status=revoked">{t('overview.revocations.openList')}</Link>}
         </div>
         <div ref={frame}>

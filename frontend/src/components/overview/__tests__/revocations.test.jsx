@@ -1,11 +1,13 @@
 /** Revocations per day: one column per UTC day of GET /dashboard/certificate-trend, the window's total, the revoked list a link away. */
+import { cloneElement } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, configure } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { apiContract } from '../../../test/apiContract'
 
 vi.mock('react-i18next', () => ({
-  Trans: ({ i18nKey }) => i18nKey,
+  // The real Trans puts the count in the first component and the words after it
+  Trans: ({ i18nKey, count, components }) => <>{components?.[0] ? cloneElement(components[0], {}, count) : null} {i18nKey}</>,
   useTranslation: () => ({ t: (k, o) => (o && typeof o === 'object' && Object.keys(o).length > 0 ? `${k}:${JSON.stringify(o)}` : k), i18n: { language: 'en' } }),
 }))
 const api = vi.hoisted(() => ({ getCertificateTrend: vi.fn() }))
