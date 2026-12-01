@@ -34,7 +34,8 @@ describe('FipsPreflightPanel', () => {
     await waitFor(() => expect(run).toBeDisabled())
     answer({ data: { ready: true, summary: {}, findings: [], errors: [] } })
     await screen.findByTestId('fips-preflight-report')
-    expect(document.activeElement).toBe(run)
+    // The focus comes back in a passive effect, which may run after the report is drawn
+    await waitFor(() => expect(document.activeElement).toBe(run))
   })
 
   it('runs the check only when asked, then shows the findings grouped by severity', async () => {
