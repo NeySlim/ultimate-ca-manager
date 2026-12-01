@@ -47,6 +47,9 @@ export function csrReviewInfo(decoded, t) {
     subject,
     cn: extractCN(decoded?.subject) || named || subject || '—',
     key: key ? keyLabel([key.type, key.curve || key.size].filter(Boolean).join(' '), t) : '',
+    // "TYPE:value" split at its first colon: an IPv6 value keeps its own
+    sans: (Array.isArray(sans) ? sans : []).map((n) => String(n).match(/^([^:]+):(.*)$/))
+      .filter(Boolean).map(([, type, value]) => ({ type, value })),
   }
 }
 
@@ -129,7 +132,11 @@ export function describeRequest(request, {
       ['key_type', 'key_size'])
   }
   row('validity', t(`${P}validity`), { text: t(`${P}validityUntil`, { days: body.validity_days, date: endDate(body.validity_days, now) }) }, ['validity_days'])
-  const names = SAN_FIELDS.flatMap(([field, type]) => (body[field] || []).map((v) => `${type} : ${v}`))
+  // A CSR's own names stay first; those added in the dialog join them, once (CSROperationsMixin.sign_csr)
+  const names = (kind === 'csr' ? csrInfo?.sans || [] : []).map(({ type, value }) => `${type} : ${value}`)
+  SAN_FIELDS.forEach(([field, type]) => (body[field] || []).forEach((v) => {
+    if (!names.includes(`${type} : ${v}`)) names.push(`${type} : ${v}`)
+  }))
   row('sans', t(`${P}sans`), names.length ? names.map((text) => ({ text })) : none(`${P}noneMasc`), SAN_FIELDS.map(([f]) => f))
 
   // Advanced: the template's (or the default) values, or what changed, each named after it

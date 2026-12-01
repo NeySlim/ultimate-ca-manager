@@ -15,6 +15,7 @@ test('a CSR pasted in the issue dialog is reviewed under its CN and signed (#462
   const review = page.getByRole('dialog', { name: 'Review the request' })
   await expect(review.getByRole('heading', { name: ISSUE_462_CN })).toBeVisible()
   await expect(review.locator('[data-row="key"] dd')).toHaveText('RSA 2048')
+  await expect(review.locator('[data-row="sans"] dd')).toHaveText(`DNS : ${ISSUE_462_CN}`)
   await expect(review).not.toContainText('[object Object]')
   await review.getByRole('button', { name: 'Sign the CSR' }).click()
 
@@ -24,6 +25,32 @@ test('a CSR pasted in the issue dialog is reviewed under its CN and signed (#462
   const certs = ((Array.isArray(data) ? data : data.items || data.certificates) as any[])
     .filter((c) => c.common_name === ISSUE_462_CN && c.issuer === `CN=${ca.common_name}`)
   expect(certs).toHaveLength(1)
+})
+
+// A name added in the dialog joins the CSR's own: the review lists both, as the certificate carries them
+test('the review of a CSR lists its names, then one added in the dialog, as signed (#462)', async ({ page, api }) => {
+  const ca = await createCA(api)
+  await page.goto('/certificates')
+  await page.getByRole('button', { name: 'Issue', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
+  await dialog.getByLabel('Authority').selectOption(String(ca.id))
+  await dialog.getByRole('radio', { name: /Provide a CSR/ }).check()
+  await dialog.getByLabel('Certificate signing request (PEM)').fill(ISSUE_462_CSR)
+  await dialog.getByLabel('Value of alternative name 1').fill('extra.home.arpa')
+  await dialog.getByRole('button', { name: 'Review the request' }).click()
+
+  const review = page.getByRole('dialog', { name: 'Review the request' })
+  const lines = review.locator('[data-row="sans"] dd')
+  await expect(lines).toContainText('extra.home.arpa')
+  expect(await lines.evaluate((dd) => [...dd.childNodes].map((n) => n.textContent).filter(Boolean)))
+    .toEqual([`DNS : ${ISSUE_462_CN}`, 'DNS : extra.home.arpa'])
+  await review.getByRole('button', { name: 'Sign the CSR' }).click()
+
+  const result = page.getByRole('dialog', { name: 'Issuance complete' })
+  await expect(result.getByRole('heading', { name: 'Certificate issued' })).toBeVisible()
+  const data = await api.get(`/certificates?ca_id=${ca.id}&per_page=100`)
+  const certs = (Array.isArray(data) ? data : data.items || data.certificates) as any[]
+  expect(certs.map((c) => JSON.parse(c.san_dns || '[]'))).toEqual([[ISSUE_462_CN, 'extra.home.arpa']])
 })
 
 // decode-csr gives the SANs a CSR asks for: one without subject is reviewed under the name it is issued with
