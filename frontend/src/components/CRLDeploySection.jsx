@@ -5,11 +5,12 @@ import { deployService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission } from '../hooks'
 import { extractData, formatDate } from '../lib/utils'
+import { serverMs } from '../lib/serverTime'
 
 const STATUS_TONE = { delivered: 'good', pending: 'warn', failed: 'bad' }
 
 function retryCountdown(nextAttemptAt, now) {
-  const milliseconds = new Date(nextAttemptAt).getTime() - now
+  const milliseconds = serverMs(nextAttemptAt) - now
   if (!Number.isFinite(milliseconds)) return ''
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000))
   const minutes = Math.floor(seconds / 60)

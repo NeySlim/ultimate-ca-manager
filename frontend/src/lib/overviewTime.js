@@ -1,5 +1,6 @@
 /** Relative delays of the overview, written by the browser in the interface language. */
 import { eventDate, eventTime, fullTime } from '../pages/activity/activityDates'
+import { serverMs } from './serverTime'
 
 const MINUTE = 60000
 const HOUR = 60 * MINUTE
@@ -17,7 +18,7 @@ export function spanOf(ms) {
 
 const time = (date) => {
   if (typeof date === 'number') return date
-  return date instanceof Date ? date.getTime() : Date.parse(date)
+  return date instanceof Date ? date.getTime() : serverMs(date)
 }
 
 /** "in 12 days" or "3 hours ago"; null without a readable date. */
@@ -56,15 +57,15 @@ export const urgencyOf = (days) => (days === null ? undefined : days <= URGENT_D
 
 /** Share of the validity already spent, 0 to 100; null without both dates. */
 export function elapsedPercent(validFrom, validTo, now = Date.now()) {
-  const from = Date.parse(validFrom)
-  const to = Date.parse(validTo)
+  const from = serverMs(validFrom)
+  const to = serverMs(validTo)
   if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null
   return Math.round(Math.min(1, Math.max(0, (now - from) / (to - from))) * 100)
 }
 
 /** The mockup's clock(): « aujourd’hui à 11:45 » on the same civil day as now (instance time zone), else the date and time. */
 export function clockOf(value, t, lang, now = Date.now()) {
-  const at = Date.parse(value)
+  const at = serverMs(value)
   if (!Number.isFinite(at)) return ''
   if (eventDate(at, lang) === eventDate(now, lang)) return t('overview.clockToday', { time: eventTime(value, lang).slice(0, 5) })
   return fullTime(value, lang).replace(/:\d\d$/, '')

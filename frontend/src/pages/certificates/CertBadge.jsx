@@ -1,6 +1,7 @@
 /** The mockup's badge() of a certificate and its expiry cell (tableView()). */
 import { Pill } from '../../components/atelier'
 import { formatDate } from '../../lib/utils'
+import { serverMs } from '../../lib/serverTime'
 import { relativeShort } from '../../lib/relativeTime'
 import { STATES, stateOf } from './certState'
 
@@ -15,7 +16,7 @@ export function CertBadge({ cert, t }) {
 export function ExpiryCell({ row, t }) {
   if (!row.valid_to) return <span className="expiry-cell">—</span>
   const state = stateOf(row)
-  const lapsed = new Date(row.valid_to).getTime() <= Date.now()
+  const lapsed = serverMs(row.valid_to) <= Date.now()
   const left = state === 'revoked' ? t('common.revoked') : relativeShort(row.valid_to, t)
   return (
     <span className={state === 'expiring' ? 'expiry-cell warn' : 'expiry-cell'}>

@@ -14,6 +14,7 @@ import { askRenewal } from '../../lib/renewalPrompt'
 import { compactAgo, compactDue, dueTone } from '../../lib/relativeTime'
 import { DAY_MS, countdownShare } from '../../lib/overviewQueue'
 import { formatDate } from '../../lib/utils'
+import { serverMs } from '../../lib/serverTime'
 import { CardEmpty, OverviewCard, OverviewContext, num, useCardData } from './shared'
 
 const VISIBLE = 6
@@ -84,7 +85,7 @@ function useRowActions(reload) {
 /** The row's deadline: a delay and the date, the countdown under it; a date that tells when it happened reads as « il y a ». */
 function Due({ item }) {
   const { t } = useTranslation()
-  const at = Date.parse(item.due_at)
+  const at = serverMs(item.due_at)
   if (!Number.isFinite(at) || UNDATED_KINDS.includes(item.kind)) return <QueueDue label="–" date="" tone="" />
   const since = SINCE_KINDS.includes(item.kind)
   const tone = since ? '' : dueTone(item.due_at)
@@ -118,7 +119,7 @@ function Row({ item, actions, hidden }) {
     : item.kind === 'ca_expiring' ? { icon: 'shield', label: t('overview.queue.viewCa') } : { icon: 'right', label: t('overview.queue.open') }
   return (
     <li className="queue-row" data-row={key} data-type={TYPE_OF[group] || group} data-kind={item.kind} data-tier={item.tier}
-      data-due={Date.parse(item.due_at) || undefined} hidden={hidden}>
+      data-due={serverMs(item.due_at) || undefined} hidden={hidden}>
       <span className="queue-icon" aria-hidden="true"><Icon name={critical ? 'warning' : (GROUP_ICON[group] || 'clock')} /></span>
       <div className="queue-main">
         <p className="queue-head">

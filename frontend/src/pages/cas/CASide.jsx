@@ -13,6 +13,7 @@ import { casService, certificatesService, crlService } from '../../services'
 import { downloadExport } from '../../lib/exportDownload'
 import { useNotification } from '../../contexts'
 import { extractData, formatDate } from '../../lib/utils'
+import { serverMs } from '../../lib/serverTime'
 import { holdsNoKey, needsKeyImport } from '../../lib/caSelection'
 import { keyAlgorithmLabel } from '../../lib/keyAlgorithms'
 import { signatureHashName } from '../../lib/signatureName'
@@ -106,7 +107,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const crossTo = crossLinks.filter((l) => l.from === ca.id).map((l) => byId.get(l.to)).filter(Boolean)
   const reason = issueBlockReason(ca, t)
   const revokedCa = ca.revoked || ca.status === 'Revoked'
-  const nextAt = crl?.next_update ? Date.parse(crl.next_update) : null
+  const nextAt = crl?.next_update ? serverMs(crl.next_update) : null
   const crlDue = !revokedCa && nextAt && nextAt - Date.now() < DAY
   const ocspActive = !!(ca.ocsp_enabled && ocsp?.enabled)
   const crlEligible = !ca.pending && (ca.offline || !ca.has_private_key)

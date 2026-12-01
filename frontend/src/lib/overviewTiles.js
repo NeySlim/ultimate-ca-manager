@@ -4,6 +4,7 @@
  */
 import { daysUntil, elapsedPercent } from './overviewTime'
 import { nameOf } from './overviewHierarchy'
+import { serverMs } from './serverTime'
 
 export const TILE_COUNT = 6
 // The validity gauge turns amber in its last third; an authority this close to its end is said
@@ -20,7 +21,7 @@ function crlOf(ca, crls, now) {
   if (!crls) return { state: 'unknown' }
   const crl = crls.get(ca.id)
   if (!crl) return { state: 'missing' }
-  const next = Date.parse(crl.next_update)
+  const next = serverMs(crl.next_update)
   if (crl.is_stale || (Number.isFinite(next) && next <= now)) return { state: 'stale', next_update: crl.next_update }
   return { state: 'current', next_update: crl.next_update }
 }
@@ -82,7 +83,7 @@ export function chooseTiles({ cas, crls, providers, issuance, now = Date.now() }
 }
 
 /** Whole days since a past date, one at least (« CRL échue depuis 192 j »). */
-export const daysSince = (date, now = Date.now()) => Math.max(1, Math.floor((now - Date.parse(date)) / DAY))
+export const daysSince = (date, now = Date.now()) => Math.max(1, Math.floor((now - serverMs(date)) / DAY))
 
 /** The three parts of the active authorities, in the bar's order. */
 export function coverParts(data) {

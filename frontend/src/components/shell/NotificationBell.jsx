@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { formatDate } from '../../lib/utils'
+import { serverMs } from '../../lib/serverTime'
 import { getAppTimezone } from '../../stores/timezoneStore'
 import { acmeService, crlService, settingsService } from '../../services'
 import { useDisclosure, moveFocus } from './useDisclosure'
@@ -39,7 +40,7 @@ const PHONE = '(max-width: 800px)'
 
 // A future due date (a CRL to publish) is shown at the time of reading
 const whenOf = (item, now) => {
-  const at = Date.parse(item.at)
+  const at = serverMs(item.at)
   return Number.isFinite(at) ? Math.min(at, now) : null
 }
 // Calendar day in the instance's time zone, as a sortable number (20261108)

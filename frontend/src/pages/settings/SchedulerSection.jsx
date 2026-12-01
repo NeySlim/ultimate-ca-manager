@@ -9,6 +9,7 @@ import { systemService } from '../../services'
 import { useRefocusAfter } from '../../hooks/useRefocus'
 import { compactRun } from '../../lib/relativeTime'
 import { formatDate } from '../../lib/utils'
+import { serverMs } from '../../lib/serverTime'
 import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const POLL_MS = 15000
@@ -16,9 +17,9 @@ const POLL_MS = 15000
 const BY_TASK = { key: 'task', asc: true }
 const SORT_KEYS = ['task', 'note', 'status', 'schedule', 'last', 'next', 'duration', 'runs']
 const STATE_RANK = ['warning', 'skipped', 'ok']
-const time = (iso) => (iso ? Date.parse(iso) : null)
+const time = (iso) => (iso ? serverMs(iso) : null)
 // A next run already due is imminent, never « a minute ago »: the scheduler takes it at its next tick
-const nextRun = (iso, t) => (iso && Date.parse(iso) <= Date.now() ? t('scheduler.imminent') : compactRun(iso, t))
+const nextRun = (iso, t) => (iso && serverMs(iso) <= Date.now() ? t('scheduler.imminent') : compactRun(iso, t))
 
 // The interval in words: whole days, hours or minutes when it divides, else seconds
 function humanizeInterval(seconds, t) {

@@ -1,11 +1,13 @@
 /** Pure helpers of the protocol pages, apart so the pages export components only. */
 
+import { serverMs } from '../../lib/serverTime'
+
 const DAY = 24 * 3600 * 1000
 
 /** The state of a CRL from its real dates: none, past its nextUpdate, due within 24 h, up to date. */
 export function crlState(row, now = Date.now()) {
   if (!row.has_crl) return 'none'
-  const next = row.crl_next_update ? Date.parse(row.crl_next_update) : NaN
+  const next = row.crl_next_update ? serverMs(row.crl_next_update) : NaN
   if (Number.isFinite(next) && next < now) return 'expired'
   if (Number.isFinite(next) && next - now < DAY) return 'soon'
   return 'current'

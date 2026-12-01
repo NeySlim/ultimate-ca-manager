@@ -25,12 +25,6 @@ export const crlService = {
     return apiClient.post(`/crl/${caId}/regenerate`)
   },
 
-  async download(id) {
-    return apiClient.get(`/crl/${id}/download`, {
-      responseType: 'blob'
-    })
-  },
-
   async regenerate(caId) {
     return apiClient.post(`/crl/${caId}/regenerate`)
   },
