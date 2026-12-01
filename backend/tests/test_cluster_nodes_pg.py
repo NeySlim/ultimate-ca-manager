@@ -10,6 +10,7 @@ from config.settings import Config
 from services import scheduler_leader, scheduler_service
 from services.scheduler_service import SchedulerService
 from tests import pg_app_harness
+from tests.cluster_clock_support import freeze_cluster_clock, host_clock_moves
 from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.skipif(not pg_app_harness.ENABLED,
@@ -89,18 +90,21 @@ def test_the_heartbeat_publishes_the_package_family(app, ha, monkeypatch):
     assert detail[PREFIX + 'a']['package_family'] == 'rpm-el9'
 
 
-def test_a_node_without_heartbeat_for_three_passes_is_stale(app, ha):
+def test_a_node_without_heartbeat_for_three_passes_is_stale(app, ha, monkeypatch):
     from models import ClusterNode, db
     a = ha('a')
     a.start(app=app)
     assert wait_for(lambda: PREFIX + 'a' in rows(app))
     a.stop(timeout=10)
+    freeze_cluster_clock(monkeypatch)  # a 0.1 s margin: only the test's ages count, never the host's
     with app.app_context():
+        now = scheduler_leader.cluster_utc_now()
         node = db.session.get(ClusterNode, PREFIX + 'a')
-        node.heartbeat_at = utc_now() - timedelta(seconds=3 * WAKE - 0.1)
+        node.heartbeat_at = now - timedelta(seconds=3 * WAKE - 0.1)
         db.session.commit()
+        host_clock_moves(monkeypatch, 194)
         fresh = scheduler_leader.cluster_summary(WAKE)
-        node.heartbeat_at = utc_now() - timedelta(seconds=3 * WAKE + 0.1)
+        node.heartbeat_at = now - timedelta(seconds=3 * WAKE + 0.1)
         db.session.commit()
         stale = scheduler_leader.cluster_summary(WAKE)
     assert fresh['nodes'] == 1 and fresh['stale'] == 0
