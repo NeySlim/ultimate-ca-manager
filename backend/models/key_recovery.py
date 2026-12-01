@@ -9,7 +9,7 @@ step audited. End-entity certificate keys only.
 from datetime import datetime
 
 from models import db
-from utils.datetime_utils import utc_now
+from utils.datetime_utils import utc_isoformat, utc_now
 
 STATUS_PENDING = 'pending'
 STATUS_APPROVED = 'approved'
@@ -47,7 +47,8 @@ class KeyRecoveryRequest(db.Model):
 
     def to_dict(self):
         def _iso(dt):
-            return dt.isoformat() if isinstance(dt, datetime) else None
+            # Naive UTC in the database: the 'Z' keeps a browser from reading it as local time
+            return utc_isoformat(dt) if isinstance(dt, datetime) else None
         return {
             'id': self.id,
             'cert_id': self.cert_id,

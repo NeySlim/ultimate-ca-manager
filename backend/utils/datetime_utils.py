@@ -48,3 +48,13 @@ def utc_isoformat(dt):
         return dt.isoformat() + 'Z'
     from datetime import timezone
     return dt.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+
+
+def utc_iso_text(text):
+    """A stored ISO time as utc_isoformat sends it: one without offset is UTC; unreadable text unchanged."""
+    if not isinstance(text, str):
+        return text
+    try:
+        return utc_isoformat(datetime.fromisoformat(text.replace('Z', '+00:00')))
+    except ValueError:
+        return text

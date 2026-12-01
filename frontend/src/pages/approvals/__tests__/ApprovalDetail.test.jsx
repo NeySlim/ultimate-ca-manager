@@ -22,7 +22,12 @@ const api = vi.hoisted(() => ({ approve: vi.fn(), reject: vi.fn(), getById: vi.f
 const cas = vi.hoisted(() => ({ getAll: vi.fn(async () => ({ data: [{ id: 1, common_name: 'Root CA' }, { id: 4, common_name: 'Services CA G2', parent_id: 1 }] })) }))
 vi.mock('../../../services', () => ({ approvalsService: api, casService: cas }))
 
+import { apiContract } from '../../../test/apiContract'
 import { ApprovalDock } from '../ApprovalDetail'
+
+// The server's answer (contracts/api/approvals_detail.json): a vote's time is UTC, ending in Z
+const ASKED = apiContract('approvals_detail')
+const vote = (fields) => ({ ...ASKED.approvals[0], ...fields })
 
 const PROTOCOL = {
   id: 51, request_type: 'est_enroll', status: 'pending', requester_username: 'est:basic:device', policy_name: 'Équipements',
@@ -54,7 +59,7 @@ describe('ApprovalDetail', () => {
 
   it('shows a decided request in French, with its decision', () => {
     show({ ...PROTOCOL, status: 'rejected', resolved_at: '2026-11-08T10:00:00Z',
-      approvals: [{ username: 'bob', action: 'reject', comment: 'Mauvais profil', timestamp: '2026-11-08T10:00:00Z' }] })
+      approvals: [vote({ username: 'bob', action: 'reject', comment: 'Mauvais profil', timestamp: '2026-11-08T10:00:00Z' })] })
     expect(screen.getAllByText('Refusée').length).toBeGreaterThan(0)
     expect(screen.getByText('Mauvais profil')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Approuver/ })).toBeNull()
@@ -79,7 +84,7 @@ describe('ApprovalDetail', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
     const { container } = show({ ...PROTOCOL, status: 'approved', resolved_at: '2026-11-08T10:00:00Z', requester_comment: 'Renouvellement du serveur de paiement',
-      approvals: [{ username: 'bob', action: 'approve', timestamp: '2026-11-08T10:00:00Z' }],
+      approvals: [vote({ username: 'bob', action: 'approve', comment: null, timestamp: '2026-11-08T10:00:00Z' })],
       request_summary: { ...PROTOCOL.request_summary, identity: '', serial_number: '1234', certificate_id: 9 } })
     expect(container.querySelector('dl.props')).toBeNull()
     const rows = (term) => screen.getAllByText(term, { selector: 'dt' }).map((dt) => dt.closest('.row'))
@@ -100,7 +105,8 @@ describe('ApprovalDetail', () => {
   })
 
   it('lists the log, newest first', () => {
-    show({ ...PROTOCOL, approvals: [{ username: 'alice', action: 'approve', comment: 'ok', timestamp: new Date().toISOString() }] }, 'log')
+    // The server's own times: the vote a few milliseconds after the request
+    show({ ...PROTOCOL, created_at: ASKED.created_at, approvals: [vote({ username: 'alice', comment: 'ok' })] }, 'log')
     const items = screen.getAllByRole('listitem').map((li) => li.querySelector('strong').textContent)
     expect(items).toEqual(['Demande approuvée', 'Demande déposée'])
     // The detail under the label, who and when on the right, as the mockup's journal

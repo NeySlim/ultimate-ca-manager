@@ -5,7 +5,7 @@ Defines certificate policies and approval workflows for compliance.
 from datetime import datetime
 from models import db
 import json
-from utils.datetime_utils import utc_now, utc_isoformat
+from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text
 
 # Operations a policy can govern
 OPERATIONS = ('issuance', 'renewal', 'revocation')
@@ -188,7 +188,7 @@ class ApprovalRequest(db.Model):
             'username': username,
             'action': action,  # 'approve' or 'reject'
             'comment': comment,
-            'timestamp': utc_now().isoformat()
+            'timestamp': utc_isoformat(utc_now())
         })
         self.approvals = json.dumps(approvals)
         
@@ -214,7 +214,9 @@ class ApprovalRequest(db.Model):
             'requester_username': self.requester.username if self.requester else None,
             'requester_comment': self.requester_comment,
             'status': self.status,
-            'approvals': self.get_approvals(),
+            # A vote stored before its 'Z' was written is UTC all the same
+            'approvals': [{**v, 'timestamp': utc_iso_text(v['timestamp'])} if isinstance(v, dict) and v.get('timestamp')
+                          else v for v in self.get_approvals()],
             'required_approvals': self.required_approvals,
             'created_at': utc_isoformat(self.created_at),
             'expires_at': utc_isoformat(self.expires_at),

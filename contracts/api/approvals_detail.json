@@ -1,0 +1,32 @@
+{
+  "_comment": "A pending request with one vote, its time in UTC. Checked by backend/tests/test_approval_vote_times.py, read by the approval vitest mocks.",
+  "route": "GET /api/v2/approvals/<id>",
+  "response": {
+    "approvals": [
+      {
+        "action": "approve",
+        "comment": "ok",
+        "timestamp": "2026-12-01T20:02:02.961486Z",
+        "user_id": 2,
+        "username": "bob"
+      }
+    ],
+    "certificate_id": null,
+    "created_at": "2026-12-01T20:02:02.957149Z",
+    "decision_rights": {
+      "approve": "own_request",
+      "reject": null
+    },
+    "expires_at": "2026-12-02T20:02:02.956736Z",
+    "id": 1,
+    "policy_id": 1,
+    "policy_name": "vote-times",
+    "request_type": "certificate",
+    "requester_comment": "vote times",
+    "requester_id": 1,
+    "requester_username": "admin",
+    "required_approvals": 2,
+    "resolved_at": null,
+    "status": "pending"
+  }
+}

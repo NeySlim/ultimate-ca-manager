@@ -1,0 +1,21 @@
+{
+  "_comment": "A recovered request, its three times in UTC. Checked by backend/tests/test_key_recovery.py, read by the KeyRecoveryPage vitest mocks.",
+  "route": "GET /api/v2/key-recovery/<id>",
+  "response": {
+    "cert_cn": "escrow-test.example.com",
+    "cert_id": 1,
+    "cert_refid": "c70a9d01",
+    "decided_at": "2026-12-01T20:02:02.629778Z",
+    "decided_by": "admin",
+    "decided_by_id": 1,
+    "decision_note": null,
+    "id": 1,
+    "reason": "zone",
+    "recovered_at": "2026-12-01T20:02:02.633026Z",
+    "recovered_by": "admin",
+    "requested_at": "2026-12-01T20:02:02.624573Z",
+    "requested_by": "admin",
+    "requested_by_id": 1,
+    "status": "recovered"
+  }
+}

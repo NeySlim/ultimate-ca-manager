@@ -34,6 +34,7 @@ vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => openEntity })
 const api = vi.hoisted(() => ({ list: vi.fn(), approve: vi.fn(), reject: vi.fn(), getById: vi.fn(), getStats: vi.fn() }))
 vi.mock('../../services', () => ({ approvalsService: api, casService: { getAll: async () => ({ data: [{ id: 4, common_name: 'Services CA G2' }] }) } }))
 
+import { apiContract } from '../../test/apiContract'
 import ApprovalsPage from '../ApprovalsPage'
 
 const HOUR = 3600000
@@ -56,7 +57,7 @@ beforeEach(() => {
     // No expires_at: the server's seven days from creation, here 12 h from now
     req(120, 'nodeadline.example.com', { expires_at: null, created_at: at(12 - 7 * 24) }),
     req(90, 'refused.example.com', { status: 'rejected', resolved_at: at(-30),
-      approvals: [{ username: 'bob', action: 'reject', comment: 'Mauvais modèle', timestamp: at(-30) }] }),
+      approvals: [{ ...apiContract('approvals_detail').approvals[0], username: 'bob', action: 'reject', comment: 'Mauvais modèle', timestamp: at(-30) }] }),
   ]
   api.list.mockImplementation(async () => ({ data: rows }))
 })
