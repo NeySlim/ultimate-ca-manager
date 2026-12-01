@@ -11,14 +11,15 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
-- `POST /api/v2/csrs/preview-sans` returns the alternative names a certificate signed from a CSR will carry, by the signature's own rule; the Sign CSR review shows them.
-
-### Changed
-
 - Overview: a Revocations per day card charts the certificates revoked per UTC day over 7, 30 or 90 days, with the period's total and a link to the revoked certificates; it comes last on an existing layout.
 - Overview: under the four figures, a line counts the pending signing requests, the revoked certificates and the SSH certificates again, each opening its list for an account that may read it.
 - Search (Ctrl K): a revoked or expired certificate found carries its state badge, as in the certificate list.
 - Discovery: the found certificates have two more views, Expiring within 30 days and Expired, counted and filtered by the server for the list and the export (`expiry` parameter of `GET /api/v2/discovery` and of its export).
+- `POST /api/v2/csrs/preview-sans` returns the alternative names a certificate signed from a CSR will carry, by the signature's own rule; the Sign CSR review shows them.
+
+### Changed
+
+- `GET /api/v2/dashboard/certificate-trend` answers `500` when its counts cannot be read, instead of an empty trend that the Revocations per day card would show as a window without revocation.
 - Discovery: the certificates found show the name of their host (SNI name, else reverse DNS name) above its address, the detail panel has a "Reverse DNS name" row, and the search also matches both names, in the list and the export (#461).
 - Discovery: resolving the reverse DNS names now runs in the background on the list's profile, or on everything found, eight lookups at a time with two seconds each, and writes the names as it goes; the button shows the progress, a host can be resolved from its detail panel, and `POST /api/v2/discovery/bulk-resolve-dns` answers `202` (see UPGRADE.md). A stale name is cleared only when the DNS servers confirm the host has no PTR record; a time-out keeps it (#461).
 - Settings, Account, Certificate Tools, Operations and the protocols' configuration: every card now takes the whole width of its column, as the scheduler's table did, instead of stopping at 960 px on a column narrower than 1280 px; a field keeps its own cap at every width above a phone's (640 px long, 220 px short).
@@ -26,7 +27,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
-- Overview: when the certificate trend could not be read, the Revocations per day card said there was no revocation; `GET /api/v2/dashboard/certificate-trend` now answers `500` instead of an empty trend, and the card shows the error.
 - Lock screen and sign-in greeting: an account holding a custom role was shown with its built-in role (for example "Viewer"), and the lock screen changed role after a reload; both now name the custom role, as the sign-in and `/api/v2/auth/verify` answers carry `custom_role_name`.
 - Users > Groups > Manage members: the dialog ticked the account whose id was that of a membership, not the members, and saving added or removed the wrong accounts; it now ticks, adds and removes the group's members.
 - Users > Groups > Manage members: opened before the group's members had loaded, the dialog ticked none of them and saving removed them all; the button now waits for the members.
