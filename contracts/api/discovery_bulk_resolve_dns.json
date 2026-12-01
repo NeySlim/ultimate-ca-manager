@@ -1,0 +1,32 @@
+{
+  "_comment": "The 202 of a resolution started on a profile: the job without its result, with its counters. Checked by backend/tests/test_discovery_dns_resolution.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "POST /api/v2/discovery/bulk-resolve-dns",
+  "response": {
+    "job": {
+      "cancel_requested": false,
+      "counts": {
+        "cleared": 0,
+        "failed": 0,
+        "updated": 0
+      },
+      "created_at": "2026-12-01T19:58:30.204400Z",
+      "finished_at": null,
+      "id": "1bfa540d-b630-4f77-b0c2-8a04abff81cc",
+      "kind": "discovery_dns",
+      "message": null,
+      "phase": null,
+      "progress": {
+        "done": null,
+        "total": null
+      },
+      "reason": null,
+      "requested_by": {
+        "id": 1,
+        "username": "admin"
+      },
+      "scope": "profile 3",
+      "started_at": null,
+      "state": "pending"
+    }
+  }
+}

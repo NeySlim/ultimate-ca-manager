@@ -1,0 +1,40 @@
+{
+  "_comment": "One certificate found on a profile. Checked by backend/tests/test_discovery_list_contracts.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/discovery",
+  "response": {
+    "items": [
+      {
+        "days_until_expiry": 20,
+        "dns_hostname": "web1.example.net",
+        "fingerprint_sha256": "9719bdb65d0c432699b7b0d7c4c7d2e79719bdb65d0c432699b7b0d7c4c7d2e7",
+        "first_seen": "2026-12-01T19:58:30.200110Z",
+        "id": 1,
+        "is_expired": false,
+        "issuer": "CN=Probe CA",
+        "last_changed_at": null,
+        "last_seen": "2026-12-01T19:58:30.200112Z",
+        "not_after": "2026-12-21T19:58:30.198227Z",
+        "not_before": "2026-11-01T19:58:30.198227Z",
+        "port": 443,
+        "previous_fingerprint": null,
+        "san_dns_names": [
+          "probe.example.net"
+        ],
+        "san_emails": [],
+        "san_ip_addresses": [
+          "192.0.2.10"
+        ],
+        "san_uris": [],
+        "scan_error": null,
+        "scan_profile_id": 1,
+        "serial_number": "0a1b2c",
+        "sni_hostname": "probe.example.net",
+        "status": "unmanaged",
+        "subject": "CN=probe.example.net",
+        "target": "192.0.2.10",
+        "ucm_certificate_id": null
+      }
+    ],
+    "total": 1
+  }
+}

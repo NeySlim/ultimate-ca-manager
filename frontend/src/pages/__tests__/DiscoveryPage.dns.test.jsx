@@ -42,6 +42,7 @@ const jobsApi = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn(), cancel: vi.fn()
 vi.mock('../../services/jobs.service', async (importOriginal) => ({ ...(await importOriginal()), default: jobsApi }))
 
 import DiscoveryPage from '../DiscoveryPage'
+import { apiContract } from '../../test/apiContract.js'
 
 const FOUND = [
   { id: 5, target: '192.0.2.10', port: 443, status: 'unmanaged', subject: 'CN=intranet.example.com', dns_hostname: 'web1.example.net', not_after: '2027-01-01T00:00:00Z' },
@@ -55,7 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   authState.permissions = ['*']
   svc.getProfiles.mockResolvedValue({ data: [{ id: 2, name: 'Site B', targets: ['192.0.2.0/24'], ports: [443] }] })
-  svc.getRuns.mockResolvedValue({ data: [] })
+  svc.getRuns.mockResolvedValue({ data: { ...apiContract('discovery_runs'), items: [], total: 0 } })
   svc.getAll.mockResolvedValue({ data: { items: FOUND, total: 3 } })
   svc.getStats.mockResolvedValue({ data: { total: 3, managed: 0, unmanaged: 3, errors: 0 } })
   svc.getById.mockResolvedValue({ data: {} })
@@ -109,23 +110,29 @@ describe('the dock of a certificate found', () => {
   })
 })
 
-const running = (done, total, id = 'j1') => ({ id, kind: 'discovery_dns', state: 'running', progress: { done, total } })
+// As the server answers: the 202 holds the job without its result, the page then follows it by
+// GET /system/jobs/<id>, running (no result yet), then ended with its result
+const STARTED = apiContract('discovery_bulk_resolve_dns')
+const RUNNING = apiContract('system_jobs_discovery_dns_running')
+const ENDED = apiContract('system_jobs_discovery_dns')
+const started = (id = 'j1') => ({ ...STARTED, job: { ...STARTED.job, id } })
+const running = (done, total, id = 'j1') => ({ ...RUNNING, id, progress: { done, total } })
 const succeeded = (updated, total, id = 'j1') => ({
-  id, kind: 'discovery_dns', state: 'succeeded', progress: { done: total, total },
-  result: { code: 200, message: 'Updated', data: { updated, total, cleared: 0, failed: 0 } },
+  ...ENDED, id, progress: { done: total, total },
+  result: { ...ENDED.result, data: { ...ENDED.result.data, updated, total, cleared: 0, failed: 0 } },
 })
 
 describe('the resolution of the names', () => {
   it('runs on everything found, shows its progress with the button off, then reloads and says how many changed', async () => {
     let finish
-    jobsApi.get.mockReturnValue(new Promise((resolve) => { finish = resolve }))
-    svc.bulkResolveDns.mockResolvedValue({ data: { job: running(1, 3) } })
+    jobsApi.get.mockResolvedValueOnce({ data: running(1, 3) }).mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    svc.bulkResolveDns.mockResolvedValue({ data: started() })
     renderAt()
     const button = await screen.findByRole('button', { name: 'discovery.dns.resolveAll' })
     const reads = svc.getAll.mock.calls.length
     fireEvent.click(button)
     expect(svc.bulkResolveDns).toHaveBeenCalledWith({})
-    expect(await screen.findByText('discovery.dns.progress:{"done":1,"total":3}')).toBeInTheDocument()
+    expect(await screen.findByText('discovery.dns.progress:{"done":1,"total":3}', {}, { timeout: 3000 })).toBeInTheDocument()
     const off = document.querySelector('#found-dns')
     expect(off).toBeDisabled()
     expect(off).toHaveTextContent('discovery.dns.resolving')
@@ -138,22 +145,24 @@ describe('the resolution of the names', () => {
   })
 
   it('runs on the profile the list is filtered on, and says so', async () => {
-    svc.bulkResolveDns.mockResolvedValue({ data: { job: succeeded(0, 1) } })
+    svc.bulkResolveDns.mockResolvedValue({ data: started() })
+    jobsApi.get.mockResolvedValue({ data: succeeded(0, 1) })
     renderAt()
     await screen.findByRole('button', { name: 'discovery.dns.resolveAll' })
     fireEvent.change(document.querySelector('#found-profile'), { target: { value: '2' } })
     fireEvent.click(await screen.findByRole('button', { name: 'discovery.dns.resolveProfile' }))
     expect(svc.bulkResolveDns).toHaveBeenCalledWith({ profile_id: 2 })
-    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('discovery.dns.done:{"updated":0,"total":1}'))
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('discovery.dns.done:{"updated":0,"total":1}'), { timeout: 4000 })
   })
 
   it('resolves one host from its dock', async () => {
-    svc.bulkResolveDns.mockResolvedValue({ data: { job: succeeded(1, 1) } })
+    svc.bulkResolveDns.mockResolvedValue({ data: started() })
+    jobsApi.get.mockResolvedValue({ data: succeeded(1, 1) })
     renderAt('/discovery?tab=discovered&item=7')
     const dock = await screen.findByRole('complementary', { name: 'atelier.detailOf' })
     fireEvent.click(within(dock).getByRole('button', { name: 'discovery.dns.resolveOne' }))
     expect(svc.bulkResolveDns).toHaveBeenCalledWith({ ids: [7] })
-    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('discovery.dns.done:{"updated":1,"total":1}'))
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('discovery.dns.done:{"updated":1,"total":1}'), { timeout: 4000 })
   })
 
   it('offers neither the resolution nor the dock action without admin:system', async () => {

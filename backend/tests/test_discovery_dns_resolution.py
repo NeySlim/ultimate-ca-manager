@@ -16,6 +16,7 @@ import pytest
 from models import AuditLog, DiscoveredCertificate, ScanProfile, db
 from services.discovery import reverse_dns
 from services.jobs import runner, store
+from tests.api_contract import assert_contract
 from tests.job_dispatch_support import DeferredDispatch
 
 pytestmark = pytest.mark.usefixtures('drop_new_users')
@@ -166,6 +167,24 @@ def test_a_profile_is_resolved_in_the_background_and_read_back(app, auth_client,
     assert state['counts'] == {'updated': 3, 'cleared': 1, 'failed': 1}
     assert state['scope'] == f"profile {found['a']}"
     assert state['message'] == 'Updated 3 of 4 DNS hostnames'
+
+
+def test_the_pages_mocks_answer_as_the_start_and_the_job(app, auth_client, found, resolver, dispatch):
+    """contracts/api/discovery_bulk_resolve_dns.json is the 202 (no result, counters instead);
+    contracts/api/system_jobs_discovery_dns.json the job the page follows to its result."""
+    n = found['net']
+    resolver({f'{n}.1': 'one.example.test', f'{n}.2': 1})
+    r = auth_client.post(URL, json={'profile_id': found['a']})
+    assert r.status_code == 202, r.data
+    started = r.get_json()['data']
+    assert 'result' not in started['job']
+    assert_contract('discovery_bulk_resolve_dns', started)
+    assert runner.join_local(started['job']['id'], 30)
+    ended = auth_client.get(f"/api/v2/system/jobs/{started['job']['id']}")
+    assert ended.status_code == 200, ended.data
+    job = ended.get_json()['data']
+    assert job['state'] == 'succeeded' and job['result']['data']['total'] == 4
+    assert_contract('system_jobs_discovery_dns', job)
 
 
 def test_no_data_clears_too_and_an_absent_name_stays_absent(app, auth_client, found, resolver, dispatch):
@@ -470,6 +489,10 @@ def test_names_and_counters_show_while_the_job_runs(app, auth_client, found, res
         running = auth_client.get(URL).get_json()['data']['job']
         assert running['id'] == job_id and running['state'] == 'running'
         assert running['counts']['updated'] == 2
+        # The job a page follows while it runs: progress, no result yet
+        polled = auth_client.get(f'/api/v2/system/jobs/{job_id}').get_json()['data']
+        assert polled['state'] == 'running' and polled['result'] is None
+        assert_contract('system_jobs_discovery_dns_running', polled)
     finally:
         r.release.set()
     assert runner.join_local(job_id, 30)

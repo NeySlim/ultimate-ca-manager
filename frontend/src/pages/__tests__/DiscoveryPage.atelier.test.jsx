@@ -40,6 +40,7 @@ vi.mock('../../services', () => ({ discoveryService: svc }))
 
 import { renderAtUrl } from '../../test/dockUrl'
 import DiscoveryPage from '../DiscoveryPage'
+import { apiContract } from '../../test/apiContract.js'
 import { targetProblem } from '../discovery/discoveryModel'
 
 const PROFILES = [
@@ -47,11 +48,16 @@ const PROFILES = [
   { id: 2, name: 'Réseau B', targets: ['198.51.100.0/24', 'web.example.com', 'mail.example.com'], ports: [443, 8443], schedule_enabled: true, next_scan_at: '2026-12-09T04:00:00Z' },
   { id: 3, name: 'Sous-domaines', targets: ['www.example.com'], ports: [443], schedule_enabled: false },
 ]
+// GET /discovery/runs as the server answers it: a { items, total } page of runs
+const RUNS_PAGE = apiContract('discovery_runs')
+const run = (values) => ({ ...RUNS_PAGE.items[0], ...values })
+const runsPage = (items) => ({ ...RUNS_PAGE, items, total: items.length })
 const RUNS = [
-  { id: 10, scan_profile_id: 1, profile_name: 'Réseau A', status: 'completed', certs_found: 14, new_certs: 2, targets_scanned: 254, started_at: '2026-11-08T04:00:00Z' },
-  { id: 9, scan_profile_id: 1, profile_name: 'Réseau A', status: 'failed', certs_found: 0, started_at: '2026-11-07T04:00:00Z' },
-  { id: 11, scan_profile_id: 3, profile_name: 'Sous-domaines', status: 'failed', certs_found: 0, started_at: '2026-11-08T05:00:00Z' },
-  { id: 12, scan_profile_id: null, profile_name: null, status: 'completed', certs_found: 1, started_at: '2026-11-09T05:00:00Z' },
+  run({ id: 10, scan_profile_id: 1, profile_name: 'Réseau A', status: 'completed', certs_found: 14, new_certs: 2, targets_scanned: 254, started_at: '2026-11-08T04:00:00Z' }),
+  run({ id: 9, scan_profile_id: 1, profile_name: 'Réseau A', status: 'failed', certs_found: 0, started_at: '2026-11-07T04:00:00Z' }),
+  run({ id: 11, scan_profile_id: 3, profile_name: 'Sous-domaines', status: 'failed', certs_found: 0, started_at: '2026-11-08T05:00:00Z' }),
+  // An ad hoc scan has no profile (the column is null)
+  run({ id: 12, scan_profile_id: null, profile_name: null, status: 'completed', certs_found: 1, started_at: '2026-11-09T05:00:00Z' }),
 ]
 const FOUND = [
   { id: 5, target: '192.0.2.10', port: 443, status: 'unmanaged', subject: 'CN=intranet.example.com,O=Example', issuer: 'CN=Old CA', not_after: '2027-01-01T00:00:00Z' },
@@ -64,7 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   authState.permissions = ['*']
   svc.getProfiles.mockResolvedValue({ data: PROFILES })
-  svc.getRuns.mockResolvedValue({ data: RUNS })
+  svc.getRuns.mockResolvedValue({ data: runsPage(RUNS) })
   svc.getAll.mockResolvedValue({ data: { items: FOUND, total: 2 } })
   svc.getStats.mockResolvedValue({ data: { total: 2, managed: 0, unmanaged: 1, errors: 1 } })
   svc.getById.mockResolvedValue({ data: {} })
@@ -168,7 +174,7 @@ describe('DiscoveryPage analyses (the mockup module list)', () => {
 
   it('says why the list is empty, and shows a read failure with Réessayer', async () => {
     svc.getProfiles.mockResolvedValueOnce({ data: [] })
-    svc.getRuns.mockResolvedValueOnce({ data: [] })
+    svc.getRuns.mockResolvedValueOnce({ data: runsPage([]) })
     const { unmount } = renderAt()
     expect(await screen.findByText('discovery.scans.empty')).toBeInTheDocument()
     // One primary action, the head's; the other views as bordered buttons beside it
@@ -254,8 +260,8 @@ describe('DiscoveryPage found certificates and history (the product views)', () 
   })
 
   it('sorts the runs from their headers and pages a long history by 25', async () => {
-    const many = Array.from({ length: 30 }, (_, i) => ({ id: 100 + i, scan_profile_id: 1, profile_name: 'Réseau A', status: 'completed', certs_found: i, targets_scanned: 10, duration_seconds: 30 - i, started_at: `2026-10-${String(i + 1).padStart(2, '0')}T04:00:00Z` }))
-    svc.getRuns.mockResolvedValue({ data: [...RUNS, ...many] })
+    const many = Array.from({ length: 30 }, (_, i) => run({ id: 100 + i, scan_profile_id: 1, profile_name: 'Réseau A', status: 'completed', certs_found: i, targets_scanned: 10, duration_seconds: 30 - i, started_at: `2026-10-${String(i + 1).padStart(2, '0')}T04:00:00Z` }))
+    svc.getRuns.mockResolvedValue({ data: runsPage([...RUNS, ...many]) })
     const { container } = renderAt('/discovery?tab=history')
     await screen.findByRole('button', { name: 'discovery.adHocScan' })
     const footer = container.querySelector('footer.table-footer')

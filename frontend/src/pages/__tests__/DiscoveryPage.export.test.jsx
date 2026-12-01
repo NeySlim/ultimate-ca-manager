@@ -6,13 +6,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const authState = vi.hoisted(() => ({ permissions: [] }))
-const discovered = vi.hoisted(() => ([
-  {
-    id: 1, target: '10.0.0.5', port: 443, status: 'ok',
-    subject: 'CN=probe.lan', issuer: 'CN=Probe CA', hostname: 'probe.lan',
-    valid_to: '2030-01-01T00:00:00Z', discovered_at: '2026-01-01T00:00:00Z',
-  },
-]))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -54,17 +47,27 @@ vi.mock('../../hooks/useWebSocket', () => ({
   ConnectionState: { DISCONNECTED: 'disconnected' },
 }))
 
-vi.mock('../../services', () => ({
-  discoveryService: {
-    getStats: vi.fn().mockResolvedValue({ data: { total: 1, valid: 1, expiring: 0, expired: 0, errors: 0 } }),
-    getProfiles: vi.fn().mockResolvedValue({ data: [{ id: 3, name: 'Lab sweep', targets: ['10.0.0.0/24'], ports: [443] }] }),
-    getAll: vi.fn().mockResolvedValue({ data: discovered, meta: { total: 1 } }),
-    getRuns: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
-    scan: vi.fn(), scanProfile: vi.fn(), delete: vi.fn(), deleteAll: vi.fn(),
-    createProfile: vi.fn(), updateProfile: vi.fn(), deleteProfile: vi.fn(),
-    bulkResolveDns: vi.fn(), export: vi.fn(),
-  },
-}))
+// The list, its counts and the runs as the server answers them: { items, total } pages
+vi.mock('../../services', async () => {
+  const { apiContract } = await import('../../test/apiContract.js')
+  const found = apiContract('discovery_list')
+  const probe = {
+    ...found.items[0], id: 1, target: '10.0.0.5', port: 443, status: 'unmanaged',
+    subject: 'CN=probe.lan', issuer: 'CN=Probe CA', sni_hostname: 'probe.lan', dns_hostname: 'probe.lan',
+    not_after: '2030-01-01T00:00:00Z', first_seen: '2026-01-01T00:00:00Z',
+  }
+  return {
+    discoveryService: {
+      getStats: vi.fn().mockResolvedValue({ data: { ...apiContract('discovery_stats'), total: 1, managed: 0, unmanaged: 1, expired: 0, expiring_soon: 0, errors: 0 } }),
+      getProfiles: vi.fn().mockResolvedValue({ data: [{ id: 3, name: 'Lab sweep', targets: ['10.0.0.0/24'], ports: [443] }] }),
+      getAll: vi.fn().mockResolvedValue({ data: { ...found, items: [probe], total: 1 } }),
+      getRuns: vi.fn().mockResolvedValue({ data: { ...apiContract('discovery_runs'), items: [], total: 0 } }),
+      scan: vi.fn(), scanProfile: vi.fn(), delete: vi.fn(), deleteAll: vi.fn(),
+      createProfile: vi.fn(), updateProfile: vi.fn(), deleteProfile: vi.fn(),
+      bulkResolveDns: vi.fn(), export: vi.fn(),
+    },
+  }
+})
 
 import DiscoveryPage from '../DiscoveryPage'
 import { discoveryService } from '../../services'
