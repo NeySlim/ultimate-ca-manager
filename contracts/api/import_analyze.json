@@ -1,0 +1,127 @@
+{
+  "_comment": "POST /import/analyze of a self-signed EC certificate and its key (backend/tests/test_import_analyze_key_match.py, which checks it), read by the vitest mocks of Smart Import through frontend/src/test/apiContract.js.",
+  "route": "POST /api/v2/import/analyze",
+  "response": {
+    "chains": [
+      {
+        "chain_length": 1,
+        "errors": [],
+        "intermediates": [],
+        "is_complete": false,
+        "is_valid": true,
+        "leaf": {
+          "chain_depth": 0,
+          "chain_position": "leaf",
+          "error": null,
+          "index": 0,
+          "is_ca": false,
+          "is_encrypted": false,
+          "is_self_signed": true,
+          "issuer": "CN=analyze-pair.example.com",
+          "key_algorithm": "EC secp256r1",
+          "key_cert_sign": false,
+          "key_size": 256,
+          "matched_cert_index": null,
+          "matched_key_index": null,
+          "not_after": "2026-12-31T20:02:33+00:00",
+          "not_before": "2026-12-01T19:57:33+00:00",
+          "san_dns": [],
+          "san_email": [],
+          "san_ip": [],
+          "san_uri": [],
+          "serial_number": "169945056801918279411919583102129801979254883004",
+          "subject": "CN=analyze-pair.example.com",
+          "type": "certificate"
+        },
+        "root": null,
+        "trust_anchor": null,
+        "trust_source": null,
+        "verifiable": true
+      }
+    ],
+    "matching": {
+      "certs_without_key": [],
+      "csr_key_pairs": [],
+      "matched_pairs": [
+        [
+          1,
+          0
+        ]
+      ],
+      "orphan_keys": []
+    },
+    "objects": [
+      {
+        "chain_depth": 0,
+        "chain_position": "leaf",
+        "error": null,
+        "index": 0,
+        "is_ca": false,
+        "is_encrypted": false,
+        "is_self_signed": true,
+        "issuer": "CN=analyze-pair.example.com",
+        "key_algorithm": "EC secp256r1",
+        "key_cert_sign": false,
+        "key_size": 256,
+        "matched_cert_index": null,
+        "matched_key_index": 1,
+        "not_after": "2026-12-31T20:02:33+00:00",
+        "not_before": "2026-12-01T19:57:33+00:00",
+        "san_dns": [],
+        "san_email": [],
+        "san_ip": [],
+        "san_uri": [],
+        "serial_number": "169945056801918279411919583102129801979254883004",
+        "subject": "CN=analyze-pair.example.com",
+        "type": "certificate"
+      },
+      {
+        "chain_depth": 0,
+        "chain_position": "",
+        "error": null,
+        "index": 1,
+        "is_ca": false,
+        "is_encrypted": false,
+        "is_self_signed": false,
+        "issuer": "",
+        "key_algorithm": "EC secp256r1",
+        "key_cert_sign": false,
+        "key_size": 256,
+        "matched_cert_index": 0,
+        "matched_key_index": null,
+        "not_after": null,
+        "not_before": null,
+        "san_dns": [],
+        "san_email": [],
+        "san_ip": [],
+        "san_uri": [],
+        "serial_number": "",
+        "subject": "",
+        "type": "private_key"
+      }
+    ],
+    "summary": {
+      "cas": 0,
+      "certificates": 1,
+      "chains_complete": 0,
+      "chains_incomplete": 1,
+      "csrs": 0,
+      "error_count": 0,
+      "is_valid": true,
+      "matched_key_pairs": 1,
+      "orphan_keys": 0,
+      "private_keys": 1,
+      "total_objects": 2,
+      "warning_count": 2
+    },
+    "validation": {
+      "errors": [],
+      "infos": [],
+      "is_valid": true,
+      "warnings": [
+        "Certificate 'analyze-pair.example.com' expires in 29 days",
+        "Chain for 'analyze-pair.example.com' is incomplete - issuing CA not found in managed CAs or Trust Store"
+      ]
+    }
+  }
+}
