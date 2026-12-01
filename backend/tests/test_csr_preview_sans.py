@@ -176,3 +176,8 @@ def test_the_mocks_answer_of_preview_sans_is_the_servers(auth_client):
     data = r.get_json()['data']
     assert data['sans'] == ['DNS:contract.preview.example', 'Email:ops@preview.example', 'IP:192.0.2.10']
     assert_contract('csrs_preview_sans', data)
+
+
+def test_a_pem_past_the_upload_s_bound_is_refused_before_it_is_parsed(auth_client):
+    r = _preview(auth_client, '-----BEGIN CERTIFICATE REQUEST-----\n' + 'A' * 70000 + '\n-----END CERTIFICATE REQUEST-----\n')
+    assert r.status_code == 413

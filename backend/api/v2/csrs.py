@@ -1056,6 +1056,8 @@ def preview_csr_sans():
     pem = data.get('pem')
     if not isinstance(pem, str) or not pem.strip():
         return error_response('pem is required', 400)
+    if len(pem) > 65536:  # the upload's own bound
+        return error_response('CSR PEM too large (max 64KB)', 413)
     extra_san, san_err = parse_extra_san_payload(data)
     if san_err:
         return error_response(san_err, 400)
