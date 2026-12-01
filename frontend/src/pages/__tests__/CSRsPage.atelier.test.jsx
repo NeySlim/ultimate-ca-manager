@@ -64,9 +64,11 @@ const PENDING = {
   id: 139, cn: 'e2e-appr.example.test', common_name: 'e2e-appr.example.test', requester: 'admin', key_type: 'EC secp256r1',
   created_at: '2026-07-11T09:43:43Z', status: 'Pending', has_private_key: true, descr: 'CSR for e2e-appr',
 }
+// A row of GET /csrs/history: signed_at is a datetime as Flask writes one (RFC 1123), not ISO 8601
 const SIGNED = {
+  ...apiContract('csrs_history'),
   id: 298, cn: 'smartcard.example.test', common_name: 'smartcard.example.test', requester: 'system', key_type: 'RSA 2048',
-  created_at: '2026-10-12T15:30:29Z', status: 'Signed', signed_by: 'Smoke CA', signed_at: '2026-10-12T15:15:29Z',
+  created_at: '2026-10-12T15:30:29Z', status: 'Signed', signed_by: 'Smoke CA', signed_at: 'Mon, 12 Oct 2026 15:15:29 GMT',
   san_combined: 'Email:rc@example.com', valid_to: '2026-11-11T15:30:29Z',
 }
 const page = (rows, total = rows.length) => Promise.resolve({ data: rows, meta: { total } })
@@ -214,7 +216,7 @@ describe('CSR dock', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'CSR-298' }))
     const dock = await waitFor(() => { const d = container.querySelector('#inspector'); expect(d).toBeTruthy(); return d })
     expect([...dock.querySelectorAll('[role=tab]')].map((x) => x.textContent)).toEqual(['Overview', 'Details'])
-    expect(dock.querySelector('.summary').textContent).toMatch(/^Signed by Smoke CA on /)
+    expect(dock.querySelector('.summary').textContent).toMatch(/^Signed by Smoke CA on .*2026/)
     fireEvent.click(within(dock).getByRole('tab', { name: 'Details' }))
     expect(within(dock).getByText('Email:rc@example.com')).toBeTruthy()
     expect(within(dock).queryByRole('button', { name: /^Sign$/ })).toBeNull()
