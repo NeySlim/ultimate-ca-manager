@@ -32,6 +32,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Discovery: the DNS query that confirms a host has no reverse DNS name kept the DNS servers read when the service started; a change of `/etc/resolv.conf` is now used by the next lookup, without a restart.
 - Interface: a server time sent without zone was read in the browser's time zone, so dates, times and countdowns were off by its offset; such a time is now read as UTC, as the server writes it.
 - Lock screen and sign-in greeting: an account holding a custom role was shown with its built-in role (for example "Viewer"), and the lock screen changed role after a reload; both now name the custom role, as the sign-in and `/api/v2/auth/verify` answers carry `custom_role_name`.
 - Users > Groups > Manage members: the dialog ticked the account whose id was that of a membership, not the members, and saving added or removed the wrong accounts; it now ticks, adds and removes the group's members.

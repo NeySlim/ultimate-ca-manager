@@ -7,6 +7,7 @@ on still count against the bound. A "no name" of the system resolver is only bel
 direct PTR query confirms it: behind another NSS module, a DNS time-out also says "no host".
 """
 import ipaddress
+import os
 import re
 import socket
 import threading
@@ -31,6 +32,25 @@ _HOST_LABEL = re.compile(r'(?!-)[A-Za-z0-9_-]{1,63}(?<!-)')
 # The lookups of every scan of this process share one bound
 SCAN_SLOTS = threading.BoundedSemaphore(DEFAULT_CONCURRENCY)
 
+RESOLV_CONF = '/etc/resolv.conf'
+_resolv_lock = threading.Lock()
+_resolv_seen = None
+
+
+def _follow_resolv_conf():
+    """dnspython reads resolv.conf once per process: its default resolver is rebuilt when the
+    file changed (time, size or inode, a replaced file included), never for an unchanged one."""
+    global _resolv_seen
+    try:
+        st = os.stat(RESOLV_CONF)
+        seen = (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        seen = 'missing'
+    with _resolv_lock:
+        if seen != _resolv_seen or dns.resolver.default_resolver is None:
+            dns.resolver.default_resolver = dns.resolver.Resolver(filename=RESOLV_CONF)
+            _resolv_seen = seen
+
 
 def _host_name(name):
     return 0 < len(name) <= 253 and all(_HOST_LABEL.fullmatch(label) for label in name.split('.'))
@@ -51,6 +71,7 @@ def _confirmed_absent(address, deadline):
     if lifetime <= 0:
         return UNKNOWN, None
     try:
+        _follow_resolv_conf()
         answer = dns.resolver.resolve_address(address, lifetime=lifetime)
     except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         return ABSENT, None
