@@ -75,6 +75,14 @@ describe('a request\'s alternative names', () => {
     expect([...container.querySelectorAll('.record-list li')].map((li) => li.textContent))
       .toEqual(['DNS:pending.contract.example.test', 'IP:192.0.2.1', 'Email:ops@example.test'])
   })
+
+  it('keeps a URI holding a comma whole, as the detail\'s JSON lists give it', () => {
+    const row = { ...apiContract('csrs_detail'), san_uri: '["https://x.example/a,b"]',
+      san_combined: 'DNS:pending.contract.example.test, IP:192.0.2.1, Email:ops@example.test, URI:https://x.example/a,b' }
+    const { container } = render(<CsrSections csr={row} section="details" />)
+    expect([...container.querySelectorAll('.record-list li')].map((li) => li.textContent))
+      .toEqual(['DNS:pending.contract.example.test', 'IP:192.0.2.1', 'Email:ops@example.test', 'URI:https://x.example/a,b'])
+  })
 })
 
 describe('a post-quantum request', () => {
