@@ -43,6 +43,12 @@ export const csrsService = {
     return apiClient.post(`/csrs/${id}/sign`, payload)
   },
 
+  // The names a certificate signed from *pem* with the sign body's cert_type, template_id
+  // and added names will carry, as the signature computes them ({ sans: ['DNS:x', ...] })
+  async previewSans(pem, body = {}) {
+    return apiClient.post('/csrs/preview-sans', { ...body, pem })
+  },
+
   // A signed request back in the pending list, to be signed again
   async resubmit(id) {
     return apiClient.post(`/csrs/${id}/resubmit`)

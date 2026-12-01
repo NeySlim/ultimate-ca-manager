@@ -97,6 +97,8 @@ export default function UsersGroupsPage() {
   const selectedUser = groupsTab ? null : userDockUrl.selected
   const setSelectedUser = userDockUrl.select
   const selectedGroup = groupsTab ? groupDockUrl.selected : null
+  // GET /groups/<id> brings `members`; a row of the list has none
+  const membersLoaded = Array.isArray(selectedGroup?.members)
   const setSelectedGroup = groupDockUrl.select
   const section = groupsTab ? groupDockUrl.section : userDockUrl.section
   const setSection = groupsTab ? groupDockUrl.setSection : userDockUrl.setSection
@@ -440,7 +442,7 @@ export default function UsersGroupsPage() {
 
   // Save members from the transfer modal
   const handleSaveMembers = async (newMemberIds) => {
-    if (!selectedGroup) return
+    if (!selectedGroup || !membersLoaded) return
     
     setSavingMembers(true)
     try {
@@ -780,7 +782,9 @@ export default function UsersGroupsPage() {
                   <RecordRow key={m.user_id} title={m.username} meta={m.email} />
                 ))}
               </RecordList>
-              {canWrite('users') && <div className="copy-url"><Btn icon="users" write onClick={() => setShowMemberModal(true)}>{t('groups.manageMembers')}</Btn></div>}
+              {/* The list row has no members: the dialog waits for the group's own record, else saving would remove them */}
+              {canWrite('users') && <div className="copy-url"><Btn icon="users" write disabled={!membersLoaded} aria-busy={!membersLoaded || undefined}
+                onClick={() => setShowMemberModal(true)}>{t('groups.manageMembers')}</Btn></div>}
             </Section>
           </div>
         )}
@@ -983,7 +987,7 @@ export default function UsersGroupsPage() {
       {/* Member Transfer Modal */}
       {selectedGroup && (
         <MemberTransferModal
-          open={showMemberModal}
+          open={showMemberModal && membersLoaded}
           onClose={() => setShowMemberModal(false)}
           title={`${t('groups.members')} - ${selectedGroup.name}`}
           allUsers={users}

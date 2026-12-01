@@ -24,6 +24,25 @@ export const csrBadges = (t, row, fromHistory = false) => <>{csrPill(t, row, fro
 export const csrSubject = (t, row) => row.common_name || row.cn || row.subject || t('common.unnamed')
 export const csrRequester = (row) => row.requester || row.created_by || '—'
 export const csrKey = (row) => certificateKeyLabel(row) || '—'
+const SAN_LISTS = [['san_dns', 'DNS'], ['san_ip', 'IP'], ['san_email', 'Email'], ['san_uri', 'URI'], ['san_upn', 'UPN']]
+/**
+ * Every name as "TYPE:value", read from the JSON lists as Certificate.san_entries reads them:
+ * a value may hold a comma (a URI), which splitting san_combined would cut.
+ */
+export function csrSanEntries(csr) {
+  return SAN_LISTS.flatMap(([field, type]) => {
+    const raw = csr?.[field]
+    if (Array.isArray(raw)) return raw.filter(Boolean).map((v) => `${type}:${v}`)
+    if (typeof raw !== 'string' || !raw) return []
+    if (!raw.startsWith('[')) return [`${type}:${raw}`]
+    try {
+      const values = JSON.parse(raw)
+      return Array.isArray(values) ? values.filter(Boolean).map((v) => `${type}:${v}`) : [`${type}:${raw}`]
+    } catch {
+      return [`${type}:${raw}`]
+    }
+  })
+}
 /** The section tabs: a signed request has no PEM of its own to show. */
 export const csrSections = (t, signed) => [['overview', t('atelier.overview')], ['details', t('csrs.module.details')], ...(signed ? [] : [['pem', 'PEM']])]
 
@@ -36,7 +55,7 @@ export function CsrSections({ csr, signed, section }) {
   // A value the request has, else the absence in grey
   const serial = serialHex(csr.serial_number)
   // Every type of name the request asks for: a list row's `sans` holds its DNS names only
-  const sans = csr.san_combined ? csr.san_combined.split(',').map((s) => s.trim()).filter(Boolean) : []
+  const sans = csrSanEntries(csr)
   return (
     <>
       {section === 'overview' && (

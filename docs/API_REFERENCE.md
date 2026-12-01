@@ -1597,6 +1597,27 @@ A request serves the first key it is presented with: the same key again (a retri
 accepted, another key is refused with `400`. A's own link moves to the newest such certificate; the previous one keeps
 naming A but no longer revokes or renews with it.
 
+### Preview the Names of a Signed CSR
+```http
+POST /api/v2/csrs/preview-sans
+Content-Type: application/json
+
+{
+  "pem": "-----BEGIN CERTIFICATE REQUEST-----...",
+  "cert_type": "server",
+  "template_id": 1,
+  "san_ip": ["192.0.2.10"]
+}
+```
+
+Returns the Subject Alternative Names a certificate signed from `pem` would carry with the same
+`cert_type`, `template_id` and added names as `POST /api/v2/csrs/{csr_id}/sign`, by the same rule:
+the CSR's own names, the subject's emailAddress, the names its CN implies when the CSR has none,
+the names added, then the template's SAN types. Nothing is stored. Each name is `"TYPE:value"`,
+as `san_entries`: `{"sans": ["DNS:www.example.com", "Email:ops@example.com", "IP:192.0.2.10"]}`.
+It needs `write:csrs` and `write:certificates`, plus `write:cas` for `intermediate_ca` (`403`);
+a request the signature would refuse is answered `400` with its reason.
+
 ### Delete CSR
 ```http
 DELETE /api/v2/csrs/{csr_id}
@@ -2916,6 +2937,9 @@ GET /api/v2/dashboard/certificate-trend?days=30
   }
 }
 ```
+
+`days` is kept between 1 and 90; each entry is a UTC day, the oldest first. A failure to read the
+counts answers `500`, never an empty `trend`.
 
 ### Overview Aggregates
 ```http
@@ -4353,7 +4377,7 @@ Content-Type: application/json
   "pem": "-----BEGIN CERTIFICATE-----\n..."
 }
 ```
-Both decoders, and the SSL checker, list `extensions.subject_alt_names` as `TYPE:value` strings: `DNS:www.example.com`, `IP:192.0.2.1`, `Email:…`, `URI:…`, `UPN:…`.
+Both decoders, and the SSL checker, list `extensions.subject_alt_names` as `TYPE:value` strings: `DNS:www.example.com`, `IP:192.0.2.1`, `Email:…`, `URI:…`, `UPN:…`, and for the rarer types `DirName:commonName=…, organizationName=…`, `RegisteredID:<OID>`, `OtherName(<OID>):<UTF-8 value, else hex>` and `Unknown:<description>`. The type is always what comes before the first colon.
 
 ### Match Keys
 ```http
@@ -4416,6 +4440,9 @@ Certificates match on their subject, issuer, display name, serial number and com
   }
 }
 ```
+
+Each entry of `certificates` carries its `status`: `revoked`, else `expired` once its notAfter has
+passed, else `valid` (the state of the certificate list, a revoked certificate never `expired`).
 
 `certificates` needs `read:certificates`, `cas` needs `read:cas`, `templates` needs `read:templates`, `users` needs `read:users`, `acme_accounts` (matched on contact and account ID, named by the first contact) needs `read:acme`, and `scep_profiles` (matched on name, URL path and description) needs `read:scep`; without the permission the group is empty.
 

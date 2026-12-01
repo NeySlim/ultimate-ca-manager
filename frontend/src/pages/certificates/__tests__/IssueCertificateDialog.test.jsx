@@ -10,9 +10,10 @@ import { LABEL, P, choose, reviewAndIssue, toReview, type } from './issueFormTes
 import {
   IP_FIRST_CSR, IP_FIRST_DECODED, ISSUE_462_CN, ISSUE_462_CSR, ISSUE_462_DECODED, NO_SUBJECT_CSR, NO_SUBJECT_DECODED, NO_SUBJECT_DNS,
 } from '../../../test/issue462Csr'
+import { apiContract } from '../../../test/apiContract'
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(), renew: vi.fn(), upload: vi.fn(), sign: vi.fn(), decodeCsr: vi.fn(),
+  create: vi.fn(), renew: vi.fn(), upload: vi.fn(), sign: vi.fn(), decodeCsr: vi.fn(), previewSans: vi.fn(),
   notify: { showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn(), showConfirm: vi.fn() },
   scopes: [],
 }))
@@ -26,7 +27,7 @@ const result = () => screen.getByTestId('issue-result')
 const button = (name) => screen.getByRole('button', { name })
 vi.mock('../../../services', () => ({
   certificatesService: { create: mocks.create, renew: mocks.renew },
-  csrsService: { upload: mocks.upload, sign: mocks.sign },
+  csrsService: { upload: mocks.upload, sign: mocks.sign, previewSans: mocks.previewSans },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
   templatesService: { getAll: vi.fn().mockResolvedValue({ data: [] }), getForCA: vi.fn().mockResolvedValue({ data: [] }) },
   ekuService: { getKnown: vi.fn().mockResolvedValue({ data: { ekus: [] } }) },
@@ -58,6 +59,7 @@ describe('IssueCertificateDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.scopes = []
+    mocks.previewSans.mockResolvedValue({ data: apiContract('csrs_preview_sans') })
   })
 
   it('names the step in its title, ends on a result screen and opens the certificate on demand', async () => {
@@ -134,10 +136,14 @@ describe('IssueCertificateDialog', () => {
     expect(mocks.sign.mock.calls[1].slice(0, 4)).toEqual([55, '3', 365, 'server'])
   })
 
+  // POST /csrs/preview-sans, its names changed to the case's
+  const previewOf = (sans) => ({ data: { ...apiContract('csrs_preview_sans'), sans } })
+
   describe('reads the CSR as decode-csr describes it (#462)', () => {
-    const review = async (decoded, pem = ISSUE_462_CSR) => {
+    const review = async (decoded, pem = ISSUE_462_CSR, issued = decoded?.extensions?.subject_alt_names || []) => {
       mocks.scopes = ['write:csrs']
       mocks.decodeCsr.mockResolvedValue({ data: decoded })
+      mocks.previewSans.mockResolvedValue(previewOf(issued))
       renderDialog()
       choose(LABEL.ca, '3')
       fireEvent.click(screen.getByLabelText(new RegExp(`${P}keyCsr`)))
@@ -168,9 +174,10 @@ describe('IssueCertificateDialog', () => {
       expect(sanLines(step)).toEqual([`DNS : ${ISSUE_462_CN}`])
     })
 
-    it('lists the CSR\'s names, then those added in the dialog that it lacks, as the signature joins them', async () => {
+    it('lists the names preview-sans answers for the CSR and the names added in the dialog', async () => {
       mocks.scopes = ['write:csrs']
       mocks.decodeCsr.mockResolvedValue({ data: ISSUE_462_DECODED })
+      mocks.previewSans.mockResolvedValue(previewOf([`DNS:${ISSUE_462_CN}`, 'DNS:extra.home.arpa']))
       renderDialog()
       choose(LABEL.ca, '3')
       fireEvent.click(screen.getByLabelText(new RegExp(`${P}keyCsr`)))
@@ -179,7 +186,35 @@ describe('IssueCertificateDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: `${P}addSan` }))
       fireEvent.change(screen.getAllByLabelText(new RegExp(`${P}sanValue`))[1], { target: { value: ISSUE_462_CN } })
       const step = await toReview()
+      expect(mocks.previewSans).toHaveBeenCalledWith(ISSUE_462_CSR.trim(), expect.objectContaining({
+        cert_type: 'server', san_dns: ['extra.home.arpa', ISSUE_462_CN],
+      }))
       expect(sanLines(step)).toEqual([`DNS : ${ISSUE_462_CN}`, 'DNS : extra.home.arpa'])
+    })
+
+    it('lists the names a CSR without SAN gets from its CN, as the server answers them', async () => {
+      const step = await review({ subject: { commonName: 'www.example.com' }, public_key: { type: 'RSA', size: 2048 }, extensions: {} },
+        ISSUE_462_CSR, ['DNS:www.example.com'])
+      expect(sanLines(step)).toEqual(['DNS : www.example.com'])
+    })
+
+    it('shows the answer of preview-sans as the server gives it', async () => {
+      const step = await review({ subject: { commonName: 'contract.preview.example' }, public_key: { type: 'RSA', size: 2048 }, extensions: {} },
+        ISSUE_462_CSR, apiContract('csrs_preview_sans').sans)
+      expect(sanLines(step)).toEqual(['DNS : contract.preview.example', 'Email : ops@preview.example', 'IP : 192.0.2.10'])
+    })
+
+    it('keeps the form on the CSR with the reason when the signature would refuse its names', async () => {
+      mocks.scopes = ['write:csrs']
+      mocks.decodeCsr.mockResolvedValue({ data: ISSUE_462_DECODED })
+      mocks.previewSans.mockRejectedValue(new Error("Invalid DNS name(s) in the request: 'bad_name.example'"))
+      renderDialog()
+      choose(LABEL.ca, '3')
+      fireEvent.click(screen.getByLabelText(new RegExp(`${P}keyCsr`)))
+      type(`${P}csr`, ISSUE_462_CSR)
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}toReview`) }))
+      expect(await screen.findByText("Invalid DNS name(s) in the request: 'bad_name.example'")).toBeTruthy()
+      expect(screen.queryByTestId('issue-review')).toBeNull()
     })
 
     it('lists every type of name decode-csr reads, in its order', async () => {

@@ -36,9 +36,9 @@ const firstSanName = (names, kinds, max = Infinity) => {
  * What the Review step shows of a CSR decoded by decode-csr (subject as a dict): its name is
  * the CN; without subject, the first DNS or IP name the signature takes as CN (64 characters
  * at most, ub-common-name); else the first DNS name as the certificate list does, the readable
- * subject, a dash.
+ * subject, a dash. *issued*: the names POST /csrs/preview-sans says the certificate carries.
  */
-export function csrReviewInfo(decoded, t) {
+export function csrReviewInfo(decoded, t, issued = []) {
   const subject = subjectText(decoded?.subject)
   const sans = decoded?.extensions?.subject_alt_names
   const named = (!subject && firstSanName(sans, ['DNS', 'IP'], 64)) || firstSanName(sans, ['DNS'])
@@ -48,7 +48,7 @@ export function csrReviewInfo(decoded, t) {
     cn: extractCN(decoded?.subject) || named || subject || '—',
     key: key ? keyLabel([key.type, key.curve || key.size].filter(Boolean).join(' '), t) : '',
     // "TYPE:value" split at its first colon: an IPv6 value keeps its own
-    sans: (Array.isArray(sans) ? sans : []).map((n) => String(n).match(/^([^:]+):(.*)$/))
+    sans: (Array.isArray(issued) ? issued : []).map((n) => String(n).match(/^([^:]+):(.*)$/))
       .filter(Boolean).map(([, type, value]) => ({ type, value })),
   }
 }
@@ -132,11 +132,11 @@ export function describeRequest(request, {
       ['key_type', 'key_size'])
   }
   row('validity', t(`${P}validity`), { text: t(`${P}validityUntil`, { days: body.validity_days, date: endDate(body.validity_days, now) }) }, ['validity_days'])
-  // A CSR's own names stay first; those added in the dialog join them, once (CSROperationsMixin.sign_csr)
-  const names = (kind === 'csr' ? csrInfo?.sans || [] : []).map(({ type, value }) => `${type} : ${value}`)
-  SAN_FIELDS.forEach(([field, type]) => (body[field] || []).forEach((v) => {
-    if (!names.includes(`${type} : ${v}`)) names.push(`${type} : ${v}`)
-  }))
+  // A CSR's names are the server's answer for this body (POST /csrs/preview-sans, the signature's
+  // rule), the names added included; an issued certificate's are the body's own
+  const names = kind === 'csr'
+    ? (csrInfo?.sans || []).map(({ type, value }) => `${type} : ${value}`)
+    : SAN_FIELDS.flatMap(([field, type]) => (body[field] || []).map((v) => `${type} : ${v}`))
   row('sans', t(`${P}sans`), names.length ? names.map((text) => ({ text })) : none(`${P}noneMasc`), SAN_FIELDS.map(([f]) => f))
 
   // Advanced: the template's (or the default) values, or what changed, each named after it

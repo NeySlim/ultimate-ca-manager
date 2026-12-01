@@ -159,10 +159,11 @@ export function MetricStrip({ showQueue }) {
   }
   const bind = (id) => (tips[id] ? tip.bind(tips[id]) : null)
 
-  // Under the figures: the counts of /dashboard/stats without a card of their own, each leading to its list
+  // Under the figures: the counts of /dashboard/stats without a card of their own, each leading to
+  // its list for an account that may read it
   const more = [
-    { id: 'pending_csrs', to: '/csrs?tab=pending' },
-    { id: 'revoked', to: '/certificates?status=revoked' },
+    { id: 'pending_csrs', to: hasPermission('read:csrs') ? '/csrs?tab=pending' : null },
+    { id: 'revoked', to: hasPermission('read:certificates') ? '/certificates?status=revoked' : null },
     { id: 'ssh_certificates', to: hasPermission('read:ssh') ? '/ssh/certificates' : null },
   ].map((m) => ({ ...m, value: count(stats[m.id]) })).filter((m) => m.value !== null)
 

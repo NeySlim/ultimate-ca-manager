@@ -233,23 +233,43 @@ def _policy_rule_refusal(ca, cert, template_id, validity_days, extra_dns=()):
 def _malformed_request_refusal(cert, cert_type, template_id=None):
     """The trunk's refusal of the request's subject and names, given before an
     approval is queued for a signing that would fail."""
-    from models.certificate_template import CertificateTemplate
-    from services.template_service import allowed_san_types, san_type_of
-    from utils.request_names import cn_implied_names, refuse_malformed_request
-    csr_obj = x509.load_pem_x509_csr(base64.b64decode(cert.csr))
     try:
-        names = list(csr_extensions(csr_obj).get_extension_for_class(
-            x509.SubjectAlternativeName).value)
-    except x509.ExtensionNotFound:
-        # As the trunk does, the names the CN implies pass the template's SAN types first
-        template = db.session.get(CertificateTemplate, template_id) if template_id else None
-        allowed = allowed_san_types(template) if template is not None else None
-        names = [n for n in cn_implied_names(csr_obj.subject, cert_type)
-                 if allowed is None or san_type_of(n) in allowed]
-    try:
-        refuse_malformed_request(csr_obj.subject, names)
-    except RequestRejected as e:
+        _names_of(x509.load_pem_x509_csr(base64.b64decode(cert.csr)), cert_type, template_id)
+    except (RequestRejected, PolicyViolation) as e:
         return str(e)
+    return None
+
+
+def _names_of(csr_obj, cert_type, template_id=None, extra_san=None):
+    """SAN entries the Sign CSR route's signature gives *csr_obj*, by the signature's own rule;
+    raises its refusal (RequestRejected, PolicyViolation)."""
+    from models.certificate_template import CertificateTemplate
+    from services.trust_store.csr_operations_mixin import certificate_names
+    template = db.session.get(CertificateTemplate, template_id) if template_id else None
+    return certificate_names(csr_obj, cert_type, san_template=template,
+                             extra_san=general_names_from_buckets(extra_san) if extra_san else None).sans
+
+
+# The Sign CSR form's certificate types, as the signature names them
+_SIGN_CERT_TYPES = {
+    'server': 'server_cert',
+    'client': 'client_cert',
+    'combined': 'combined_cert',
+    'code_signing': 'code_signing',
+    'email': 'email_cert',
+    'intermediate_ca': 'intermediate_ca',
+}
+
+
+def _ca_signing_refusal(backend_cert_type, extra_san):
+    """``(message, status)`` refusing a signature as a CA certificate with added names, or
+    without write:cas: minting a CA is a CA-management action (same right as POST /cas)."""
+    if backend_cert_type not in _CA_CERT_TYPES:
+        return None
+    if extra_san:
+        return 'Names cannot be added when signing a CA certificate', 400
+    if not has_permission('write:cas', getattr(g, 'permissions', []) or []):
+        return 'Signing a CSR as an intermediate CA requires the write:cas permission', 403
     return None
 
 
@@ -1021,6 +1041,46 @@ def upload_csr_private_key(csr_id):
         return error_response('Failed to upload private key', 500)
 
 
+@bp.route('/api/v2/csrs/preview-sans', methods=['POST'])
+@require_auth(['write:csrs', 'write:certificates'])
+def preview_csr_sans():
+    """
+    The Subject Alternative Names a certificate signed from a CSR will carry, as the Sign CSR route
+    would sign it (nothing is stored)
+
+    JSON body: pem, and the Sign CSR route's cert_type, template_id, san_dns, san_ip, san_email, san_uri
+    Returns: {sans: ["DNS:www.example.com", ...]}
+    """
+    from utils.cert_extensions import san_texts
+    data = request.get_json(silent=True) or {}
+    pem = data.get('pem')
+    if not isinstance(pem, str) or not pem.strip():
+        return error_response('pem is required', 400)
+    extra_san, san_err = parse_extra_san_payload(data)
+    if san_err:
+        return error_response(san_err, 400)
+    extra_san = extra_san if any(extra_san.values()) else None
+    backend_cert_type = _SIGN_CERT_TYPES.get(data.get('cert_type', 'server'), 'server_cert')
+    ca_refusal = _ca_signing_refusal(backend_cert_type, extra_san)
+    if ca_refusal:
+        return error_response(*ca_refusal)
+    from services.template_service import disabled_template_error
+    disabled = disabled_template_error(data.get('template_id'))
+    if disabled:
+        return error_response(disabled, 400)
+    try:
+        csr_obj = x509.load_pem_x509_csr(pem.strip().encode())
+    except (ValueError, TypeError) as e:
+        return error_response(f'Invalid CSR: {e}', 400)
+    try:
+        sans = _names_of(csr_obj, backend_cert_type, data.get('template_id'), extra_san)
+    except (RequestRejected, PolicyViolation) as e:
+        return error_response(str(e), 400)
+    except (ValueError, TypeError) as e:
+        return error_response(f'Invalid CSR: {e}', 400)
+    return success_response(data={'sans': san_texts(sans)})
+
+
 @bp.route('/api/v2/csrs/<int:csr_id>/sign', methods=['POST'])
 @require_auth(['write:csrs', 'write:certificates'])
 def sign_csr(csr_id):
@@ -1080,30 +1140,10 @@ def sign_csr(csr_id):
     if ext_err:
         return error_response(ext_err, 400)
 
-    # Map frontend cert_type to backend cert_type format
-    cert_type_map = {
-        'server': 'server_cert',
-        'client': 'client_cert', 
-        'combined': 'combined_cert',
-        'code_signing': 'code_signing',
-        'email': 'email_cert',
-        'intermediate_ca': 'intermediate_ca'
-    }
-    backend_cert_type = cert_type_map.get(cert_type, 'server_cert')
-
-    # Signing a CSR as an intermediate CA creates a real CA record with signing
-    # authority — that is a CA-management action, not a certificate-issuance
-    # one, and must require the same permission as POST /api/v2/cas. Without
-    # this a principal holding only write:csrs / write:certificates could mint
-    # an intermediate able to issue for arbitrary names.
-    if backend_cert_type in _CA_CERT_TYPES and extra_san:
-        return error_response('Names cannot be added when signing a CA certificate', 400)
-    if backend_cert_type in _CA_CERT_TYPES:
-        if not has_permission('write:cas', getattr(g, 'permissions', []) or []):
-            return error_response(
-                'Signing a CSR as an intermediate CA requires the write:cas permission',
-                403,
-            )
+    backend_cert_type = _SIGN_CERT_TYPES.get(cert_type, 'server_cert')
+    ca_refusal = _ca_signing_refusal(backend_cert_type, extra_san)
+    if ca_refusal:
+        return error_response(*ca_refusal)
 
     if not ca_id:
         return error_response('CA ID required', 400)

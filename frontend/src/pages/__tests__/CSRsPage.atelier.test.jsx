@@ -70,7 +70,7 @@ const SIGNED = {
   ...apiContract('csrs_history'),
   id: 298, cn: 'smartcard.example.test', common_name: 'smartcard.example.test', requester: 'system', key_type: 'RSA 2048',
   created_at: '2026-10-12T15:30:29Z', status: 'Signed', signed_by: 'Smoke CA', signed_at: 'Mon, 12 Oct 2026 15:15:29 GMT',
-  san_combined: 'Email:rc@example.com', valid_to: '2026-11-11T15:30:29Z',
+  san_combined: 'Email:rc@example.com', san_dns: '[]', san_ip: '[]', san_email: '["rc@example.com"]', valid_to: '2026-11-11T15:30:29Z',
 }
 const page = (rows, total = rows.length) => Promise.resolve({ data: rows, meta: { total } })
 const renderAt = (url = '/csrs') => render(<MemoryRouter initialEntries={[url]}><CSRsPage /></MemoryRouter>)

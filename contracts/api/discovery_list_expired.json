@@ -1,5 +1,5 @@
 {
-  "_comment": "GET /discovery?profile_id=&expiry=expired for the same records. Checked by backend/tests/test_discovery_expiry_views.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/pages/__tests__/DiscoveryPage.expiry.test.jsx). (the Expired view of a profile)",
+  "_comment": "GET /discovery?profile_id=&expiry=expired: the Expired view of a profile, one managed certificate past its notAfter. Checked by backend/tests/test_discovery_expiry_views.py, read by the vitest mocks through frontend/src/test/apiContract.js (frontend/src/pages/__tests__/DiscoveryPage.expiry.test.jsx).",
   "route": "GET /api/v2/discovery",
   "response": {
     "items": [

@@ -366,6 +366,30 @@ describe('the groups view', () => {
     expect(m.removeMember).toHaveBeenCalledTimes(1)
   })
 
+  it('lets the members be managed only once the group\'s own record has brought them', async () => {
+    // The list row has no members: a dialog opened before GET /groups/<id> answered would remove them all
+    let answer
+    m.groupById.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const { container } = page('/users?tab=groups')
+    fireEvent.click(await screen.findByRole('button', { name: 'pki-ops' }))
+    await waitFor(() => expect(m.groupById).toHaveBeenCalledWith(3))
+    fireEvent.click(within(dockOf(container)).getByRole('tab', { name: 'groups.members' }))
+    const manage = await within(dockOf(container)).findByRole('button', { name: 'groups.manageMembers' })
+    expect(manage).toBeDisabled()
+    fireEvent.click(manage)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    answer({ data: GROUP })
+    await waitFor(() => expect(manage).not.toBeDisabled())
+    fireEvent.click(manage)
+    const dialog = await screen.findByRole('dialog')
+    const box = (name) => within(dialog).getByRole('checkbox', { name: new RegExp(`^${name}`) })
+    expect(box('c.durand')).toBeChecked()
+    fireEvent.click(box('ancien'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(m.addMember).toHaveBeenCalledWith(3, 3))
+    expect(m.removeMember).not.toHaveBeenCalled()
+  })
+
   it('reads a group\'s permissions in the dialog\'s grid, named and marked allowed or not', async () => {
     const { container } = page('/users?tab=groups')
     fireEvent.click(await screen.findByRole('button', { name: 'pki-ops' }))

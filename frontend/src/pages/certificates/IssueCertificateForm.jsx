@@ -6,7 +6,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, useId } from 'react'
 import { Icon } from '../../components/atelier/Icon'
 import { Facts } from '../../components/atelier/Detail'
-import { templatesService, ekuService, toolsService } from '../../services'
+import { templatesService, ekuService, toolsService, csrsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { daysRemaining, formatDate } from '../../lib/utils'
@@ -529,10 +529,18 @@ export function IssueCertificateForm({
     if (next.kind === 'csr') {
       setReviewing(true)
       try {
-        const res = await toolsService.decodeCsr({ pem: next.csr })
-        next.csrInfo = csrReviewInfo(res?.data || res || {}, t)
+        let decoded
+        try {
+          const res = await toolsService.decodeCsr({ pem: next.csr })
+          decoded = res?.data || res || {}
+        } catch (err) {
+          throw new Error(t(`${P}csrUnreadable`, { message: err?.message || '' }))
+        }
+        // The names come from the server, by the signature's own rule; its refusal stays here
+        const preview = await csrsService.previewSans(next.csr, next.body)
+        next.csrInfo = csrReviewInfo(decoded, t, (preview?.data || preview || {}).sans)
       } catch (err) {
-        setErrors({ csr: t(`${P}csrUnreadable`, { message: err?.message || '' }) })
+        setErrors({ csr: err?.message || t('common.operationFailed') })
         focusField('csr')
         return
       } finally {

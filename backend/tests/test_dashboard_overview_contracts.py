@@ -44,3 +44,15 @@ def test_the_stats_give_the_three_figures_the_strip_shows(auth_client, revoked_t
 def test_the_mocks_answers_of_the_overview_routes_are_the_servers(auth_client, revoked_today):
     assert_contract('dashboard_stats', _get(auth_client, '/api/v2/dashboard/stats'))
     assert_contract('dashboard_certificate_trend', _get(auth_client, '/api/v2/dashboard/certificate-trend?days=7'))
+
+
+def test_a_failed_trend_is_an_error_never_a_quiet_window(auth_client, monkeypatch):
+    """The Revocations card would read an empty trend as no revocation: a failure answers 500."""
+    from api.v2 import dashboard
+
+    def broken(column):
+        raise RuntimeError('database gone')
+    monkeypatch.setattr(dashboard, 'utc_day', broken)
+    r = auth_client.get('/api/v2/dashboard/certificate-trend?days=7')
+    assert r.status_code == 500, r.data
+    assert 'trend' not in (get_json(r).get('data') or {})

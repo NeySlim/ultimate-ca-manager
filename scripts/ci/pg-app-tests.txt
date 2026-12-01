@@ -164,3 +164,4 @@ tests/test_request_memo.py
 tests/test_ca_non_positive_serial.py
 tests/test_api_times_have_a_zone.py
 tests/test_approval_vote_times.py
+tests/test_csr_preview_sans.py

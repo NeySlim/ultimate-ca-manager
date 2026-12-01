@@ -53,4 +53,14 @@ describe('figures strip: the three counts under the figures', () => {
     expect(more('ssh_certificates').getAttribute('href')).toBeNull()
     expect(more('revoked').getAttribute('href')).toBe('/certificates?status=revoked')
   })
+
+  it('leaves each count without a link for an account that may not read its list', async () => {
+    api.can.mockImplementation((p) => !['read:csrs', 'read:certificates'].includes(p))
+    render(<MemoryRouter><MetricStrip /></MemoryRouter>)
+    await waitFor(() => expect(more('pending_csrs')).not.toBeNull())
+    expect(more('pending_csrs').textContent).toBe('3 overview.metrics.more.pendingCsrs:3')
+    expect(more('pending_csrs').getAttribute('href')).toBeNull()
+    expect(more('revoked').getAttribute('href')).toBeNull()
+    expect(more('ssh_certificates').getAttribute('href')).toBe('/ssh/certificates')
+  })
 })

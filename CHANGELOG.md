@@ -9,12 +9,17 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
-### Changed
+### Added
 
 - Overview: a Revocations per day card charts the certificates revoked per UTC day over 7, 30 or 90 days, with the period's total and a link to the revoked certificates; it comes last on an existing layout.
-- Overview: under the four figures, a line counts the pending signing requests, the revoked certificates and the SSH certificates again, each opening its list.
+- Overview: under the four figures, a line counts the pending signing requests, the revoked certificates and the SSH certificates again, each opening its list for an account that may read it.
 - Search (Ctrl K): a revoked or expired certificate found carries its state badge, as in the certificate list.
 - Discovery: the found certificates have two more views, Expiring within 30 days and Expired, counted and filtered by the server for the list and the export (`expiry` parameter of `GET /api/v2/discovery` and of its export).
+- `POST /api/v2/csrs/preview-sans` returns the alternative names a certificate signed from a CSR will carry, by the signature's own rule; the Sign CSR review shows them.
+
+### Changed
+
+- `GET /api/v2/dashboard/certificate-trend` answers `500` when its counts cannot be read, instead of an empty trend that the Revocations per day card would show as a window without revocation.
 - Discovery: the certificates found show the name of their host (SNI name, else reverse DNS name) above its address, the detail panel has a "Reverse DNS name" row, and the search also matches both names, in the list and the export (#461).
 - Discovery: resolving the reverse DNS names now runs in the background on the list's profile, or on everything found, eight lookups at a time with two seconds each, and writes the names as it goes; the button shows the progress, a host can be resolved from its detail panel, and `POST /api/v2/discovery/bulk-resolve-dns` answers `202` (see UPGRADE.md). A stale name is cleared only when the DNS servers confirm the host has no PTR record; a time-out keeps it (#461).
 - Settings, Account, Certificate Tools, Operations and the protocols' configuration: every card now takes the whole width of its column, as the scheduler's table did, instead of stopping at 960 px on a column narrower than 1280 px; a field keeps its own cap at every width above a phone's (640 px long, 220 px short).
@@ -24,10 +29,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Lock screen and sign-in greeting: an account holding a custom role was shown with its built-in role (for example "Viewer"), and the lock screen changed role after a reload; both now name the custom role, as the sign-in and `/api/v2/auth/verify` answers carry `custom_role_name`.
 - Users > Groups > Manage members: the dialog ticked the account whose id was that of a membership, not the members, and saving added or removed the wrong accounts; it now ticks, adds and removes the group's members.
+- Users > Groups > Manage members: opened before the group's members had loaded, the dialog ticked none of them and saving removed them all; the button now waits for the members.
 - Discovery: a scan with the profile's "resolve reverse DNS" option could take several seconds per host on a slow DNS server, for that name and for the SNI fallback by PTR name; each lookup now stops after two seconds, and the scan clears a stored name the DNS servers confirm is gone (#461).
 - Settings: the sections menu (and the section list of a phone) stayed on the last section clicked while the page scrolled; it now marks the section being read, whatever scrolls the page or resizes it, and the last one at the foot of the page.
 - Certificates > Issue with a provided CSR: reviewing any CSR failed with "The CSR cannot be read: e.match is not a function"; the review now names the request after its CN, or, without subject, after the name its signature takes, and the CSR is signed. Decoding a CSR (API and Certificate Tools) now lists its requested SANs (#462).
-- Certificates > Issue with a provided CSR: the review said "None" for the alternative names of a CSR that has some; it now lists the CSR's names, then those added in the dialog, as the signed certificate carries them (#462).
+- Certificates > Issue with a provided CSR: the review said "None" for the alternative names of a CSR that has some, and left out those the signature adds; it now lists the names the server will sign: the CSR's, those its CN or emailAddress give, and those added in the dialog, once each (#462).
 - Certificate Signing Requests: the PEM tab of a pending request said "No PEM for this certificate."; it now shows the request, in the panel and in its detached window.
 - Certificate Signing Requests: the panel listed only the DNS names of a request; it now lists every alternative name (IP, email, URI, UPN), as its detached window does.
 - Certificate Tools: the SSL Checker and the certificate and CSR decoders showed the alternative names as Python objects (`<DNSName(value='www.example.com')>`); they now show the names, a DNS name bare and another type before its value.

@@ -1,5 +1,7 @@
 import { test, expect, createCA } from './support/fixtures'
-import { IP_FIRST_CSR, ISSUE_462_CN, ISSUE_462_CSR, NO_SUBJECT_CSR, NO_SUBJECT_DNS } from '../src/test/issue462Csr.js'
+import {
+  CN_ONLY_CSR, CN_ONLY_DNS, IP_FIRST_CSR, ISSUE_462_CN, ISSUE_462_CSR, NO_SUBJECT_CSR, NO_SUBJECT_DNS,
+} from '../src/test/issue462Csr.js'
 
 // The CSR of #462 (an HPE iLO): decode-csr gives its subject as a dict, the dialog reads it and signs
 test('a CSR pasted in the issue dialog is reviewed under its CN and signed (#462)', async ({ page, api }) => {
@@ -51,6 +53,28 @@ test('the review of a CSR lists its names, then one added in the dialog, as sign
   const data = await api.get(`/certificates?ca_id=${ca.id}&per_page=100`)
   const certs = (Array.isArray(data) ? data : data.items || data.certificates) as any[]
   expect(certs.map((c) => JSON.parse(c.san_dns || '[]'))).toEqual([[ISSUE_462_CN, 'extra.home.arpa']])
+})
+
+// A CSR with a CN and no SAN: the review shows the DNS name its certificate is signed with
+test('the review of a CSR naming only a CN shows the DNS name the certificate carries', async ({ page, api }) => {
+  const ca = await createCA(api)
+  await page.goto('/certificates')
+  await page.getByRole('button', { name: 'Issue', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
+  await dialog.getByLabel('Authority').selectOption(String(ca.id))
+  await dialog.getByRole('radio', { name: /Provide a CSR/ }).check()
+  await dialog.getByLabel('Certificate signing request (PEM)').fill(CN_ONLY_CSR)
+  await dialog.getByRole('button', { name: 'Review the request' }).click()
+
+  const review = page.getByRole('dialog', { name: 'Review the request' })
+  await expect(review.locator('[data-row="sans"] dd')).toHaveText(`DNS : ${CN_ONLY_DNS}`)
+  await review.getByRole('button', { name: 'Sign the CSR' }).click()
+
+  const result = page.getByRole('dialog', { name: 'Issuance complete' })
+  await expect(result.getByRole('heading', { name: 'Certificate issued' })).toBeVisible()
+  const data = await api.get(`/certificates?ca_id=${ca.id}&per_page=100`)
+  const certs = (Array.isArray(data) ? data : data.items || data.certificates) as any[]
+  expect(certs.map((c) => JSON.parse(c.san_dns || '[]'))).toEqual([[CN_ONLY_DNS]])
 })
 
 // decode-csr gives the SANs a CSR asks for: one without subject is reviewed under the name it is issued with
