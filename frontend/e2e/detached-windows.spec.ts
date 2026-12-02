@@ -423,6 +423,34 @@ test('with a window maximized, the list of the windows, the notifications, the a
   await page.locator('#modules-menu a').last().click({ trial: true })
 })
 
+test('the status bar keeps one line from 801 to 1000 px in French beside the dock, the list of the windows within reach', async ({ page, api }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'fr') } catch { /* noop */ } })
+  await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 1 } } }))
+  const ca = await createCA(api)
+  const tag = uid('bar')
+  const certs = []
+  for (const s of ['a', 'b', 'c', 'd']) certs.push(await issueCert(api, ca.id, { cn: `${tag}-${s}.example.com` }))
+  // Three windows open in the session, low on the right, clear of the list; the fourth certificate in the dock
+  await seedWindows(page, certs.slice(0, 3), [0, 1, 2].map((i) => ({ x: 540 + 28 * i, y: 400 + 10 * i, w: 380, h: 230 })))
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.goto('/certificates')
+  await openInInspector(page, certs[3].common_name)
+  await expect(page.locator('#detached-button')).toBeVisible()
+
+  for (const width of [801, 809, 820, 900, 1000]) {
+    await page.setViewportSize({ width, height: 700 })
+    const m = await page.locator('footer.statusbar').evaluate((bar) => ({
+      bar: bar.getBoundingClientRect().height,
+      parts: [...bar.children].map((k) => Math.round(k.getBoundingClientRect().height)),
+      button: document.querySelector('#detached-button')!.getBoundingClientRect().bottom,
+    }))
+    expect(m.bar, `${width} px`).toBeLessThanOrEqual(26)
+    for (const h of m.parts) expect(h, `${width} px`).toBeLessThanOrEqual(m.bar)
+    expect(m.button, `${width} px`).toBeLessThanOrEqual(700)
+    await page.locator('#detached-button').click({ trial: true })
+  }
+})
+
 // The support card shown: the account reads as not having seen this version; nothing is written to it
 async function showSupportCard(page) {
   const unseen = (prefs) => ({ ...(prefs || {}), kofi_seen_version: '0' })

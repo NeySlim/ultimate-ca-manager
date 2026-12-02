@@ -50,6 +50,17 @@
 @media (max-width: 800px) { :root .statusbar .live .ha-node { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } }
 /* The live connection's error tone, beside the mockup's good and warn tones of the bar's state links */
 :root .statusbar .ha-link.bad { color: var(--bad); }
+/* Over a phone's width the bar keeps its one line in any language: the activity and the cluster keep their room, the
+   service line ends in an ellipsis, the shortcuts give way first */
+@media (min-width: 801px) {
+  :root .atl .statusbar > * { white-space: nowrap; min-width: 0; }
+  :root .atl .statusbar > :is(.status-activity, .ha-link) { flex-shrink: 0; }
+  :root .statusbar .status-activity { flex-wrap: nowrap; }
+  :root .atl .statusbar > .live { overflow: hidden; }
+  :root .atl .statusbar .live > :not(.live-line) { flex-shrink: 0; }
+  :root .atl .statusbar .live-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  :root .atl .statusbar > .shortcut { display: block; flex: 0 100 auto; overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* Aurore family, the mockup's body rules: a drifting aurora behind the console, one layer: a band along the top
    (indigo, cyan, rose) and one down the right edge, sized in percent of the layer; at its worst point text keeps
