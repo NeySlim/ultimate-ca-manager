@@ -48,12 +48,20 @@ def _ca_number(value):
     if isinstance(value, int):
         return value
     if isinstance(value, str) and value:
+        # Read once per application context: a bulk operation emits one event per certificate
+        from flask import g, has_app_context
+        known = g.setdefault('_ws_ca_numbers', {}) if has_app_context() else {}
+        if value in known:
+            return known[value]
         try:
             from models import CA
             row = CA.query.filter_by(refid=value).first()
         except Exception:  # noqa: BLE001  # the scope room still gets it
             return None
-        return row.id if row is not None else None
+        if row is None:
+            return None
+        known[value] = row.id   # a refid never names another CA
+        return row.id
     return None
 
 

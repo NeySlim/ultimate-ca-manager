@@ -81,7 +81,8 @@ def list_groups():
         )
     
     groups = query.order_by(Group.name).all()
-    return success_response(data=[g.to_dict() for g in groups])
+    scopes = rbac_scope.ca_ids_by('group', [g.id for g in groups])
+    return success_response(data=[g.to_dict(ca_ids=scopes.get(g.id)) for g in groups])
 
 
 @bp.route('/api/v2/groups/available-permissions', methods=['GET'])

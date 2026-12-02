@@ -34,7 +34,8 @@ class CustomRole(db.Model):
         from auth.permissions import custom_role_permissions
         return custom_role_permissions(self)
     
-    def to_dict(self):
+    def to_dict(self, ca_ids=None):
+        """*ca_ids*: the role's CA ids when a list read them for every role (rbac_scope.ca_ids_by)."""
         from models import User
         builtin = SYSTEM_ROLE_USERS.get(self.name) if self.is_system else None
         try:
@@ -59,7 +60,7 @@ class CustomRole(db.Model):
             'all_permissions': all_permissions,
             # Granted on ca_ids only (#464); a built-in role has none
             'scoped_permissions': [] if builtin else permission_list(self.scoped_permissions),
-            'ca_ids': [] if builtin else ca_ids_of('rbac_role', self.id),
+            'ca_ids': [] if builtin else (ca_ids if ca_ids is not None else ca_ids_of('rbac_role', self.id)),
             'inherits_from': self.inherits_from,
             'parent_name': self.parent.name if self.parent else None,
             'is_system': self.is_system,

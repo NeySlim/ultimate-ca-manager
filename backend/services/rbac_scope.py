@@ -21,6 +21,17 @@ def ca_ids_of(resource_type, holder_id) -> list:
     return sorted(row.ca_id for row in model.query.filter(getattr(model, column) == holder_id))
 
 
+def ca_ids_by(resource_type, holder_ids) -> dict:
+    """``{holder id: sorted CA ids}`` for a whole list, read in one statement."""
+    model, column = HOLDERS[resource_type]
+    wanted = [i for i in holder_ids if i is not None]
+    found = {i: [] for i in wanted}
+    if wanted:
+        for row in model.query.filter(getattr(model, column).in_(wanted)):
+            found[getattr(row, column)].append(row.ca_id)
+    return {i: sorted(ids) for i, ids in found.items()}
+
+
 def clean_scoped(value, scopable, normalize=lambda p: p) -> list:
     """The ``scoped_permissions`` of a request, or ScopeError."""
     if value is None:

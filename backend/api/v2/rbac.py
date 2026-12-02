@@ -34,7 +34,8 @@ def list_permissions():
 def list_custom_roles():
     """List all custom roles"""
     roles = CustomRole.query.all()
-    return success_response(data=[r.to_dict() for r in roles])
+    scopes = rbac_scope.ca_ids_by('rbac_role', [r.id for r in roles])
+    return success_response(data=[r.to_dict(ca_ids=scopes.get(r.id)) for r in roles])
 
 # Every built-in role name, not a copy of some of them: `auditor` was
 # missing here, so a custom role could take the name of a built-in one
