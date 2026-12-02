@@ -14,7 +14,7 @@ import { splitTabs, tabsThatFit } from '../inspector/tabFit'
 import { useToolbarMenu } from '../list/useToolbarMenu'
 import { Icon } from './Icon'
 import { dockPage, heightMax, heightMin, listRoom } from './helpers'
-import { DOCK_RIGHT_MIN, DockSideContext, useDockPreference } from './dockSide'
+import { DOCK_DEFAULTS, DOCK_RIGHT_MIN, DockSideContext, useDockPreference } from './dockSide'
 import { useDockMounted } from './openDocks'
 
 const STEP = 20
@@ -303,7 +303,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   const setSize = (v) => {
     if (right) setStoredW(Math.round(clamp(v, WIDTH[0], WIDTH[1])))
     else {
-      const saved = Number(stored) || 278
+      const saved = Number(stored) || DOCK_DEFAULTS.height
       const want = Math.round(clamp(v, heightMin(), heightMax()))
       const next = want >= heightMax(room) && saved >= heightMax(room) ? saved : want
       if (next !== Number(stored)) setStored(next)
