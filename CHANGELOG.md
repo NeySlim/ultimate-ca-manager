@@ -30,6 +30,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Spanish and Portuguese interfaces: Smart Import read "Smart Importar"; it is now "Importación inteligente" and "Importação inteligente".
 - Certificate and CA panels and windows, and the Authorities page: a row's action (Add a comment, Edit, Enforce) no longer covers its value, on one column or two, a comment no longer shows one letter per line, and a label no longer breaks inside a word.
 - CA panel and window: a display name with no break point (joined by underscores) folds in its column instead of running under the button or past the panel's edge. In browsers without `calc-size()`, the action of every row that has one (such as Edit, Enforce) sits under its value.
 - ACME account and SCEP panels: a long contact address or a revealed challenge wraps inside the panel instead of running past its edge; in a column wider than 380 px it reads under its label, its actions beside the label.
