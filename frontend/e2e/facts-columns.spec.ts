@@ -280,6 +280,76 @@ for (const width of [1440, 900]) {
   })
 }
 
+// An engine without calc-size() (Firefox, Safari): the declaration is dropped, the value keeps min-content, and the
+// rules of @supports not (calc-size) apply. Replays that in Chromium on every same-origin sheet already loaded.
+async function withoutCalcSize(page) {
+  const fallbacks = await page.evaluate(() => {
+    const kept: string[] = []
+    const walk = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSSupportsRule) {
+          if (/^not\b/.test(rule.conditionText.trim()) && rule.conditionText.includes('calc-size')) kept.push(...[...rule.cssRules].map((r) => r.cssText))
+          continue
+        }
+        if (rule instanceof CSSStyleRule && rule.style.minWidth.includes('calc-size')) rule.style.setProperty('min-width', 'min-content')
+        if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules)
+      }
+    }
+    for (const sheet of document.styleSheets) {
+      try { walk(sheet.cssRules) } catch { /* a sheet from another origin */ }
+    }
+    const style = document.createElement('style')
+    style.textContent = kept.join('\n')
+    document.head.append(style)
+    return kept.length
+  })
+  expect(fallbacks, 'rules under @supports not (calc-size)').toBeGreaterThan(0)
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+}
+
+// The same name where calc-size() is unknown: the action goes under the value, the name folds in the column's width
+for (const lang of ['fr', 'de']) {
+  for (const width of [1440, 900, 430]) {
+    test.describe(`a CA named without a break, without calc-size, in ${lang} at ${width} px`, () => {
+      test.use({ viewport: { width, height: 1000 } })
+
+      test('keeps its name inside the panel, its action under it', async ({ page, api }) => {
+        const name = `Contoso_Corporate_Infrastructure_Issuing_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+        const root = await createCA(api, { commonName: name })
+        await useLanguage(page, lang)
+        await page.goto(`/cas/${root.id}`)
+        const side = page.getByTestId('ca-side')
+        const row = side.locator('dl.kv > .row:has(> dd.act)').filter({ has: page.locator('dd.v', { hasText: name }) })
+        await expect(row).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        await withoutCalcSize(page)
+        const check = async (where: string, panel) => {
+          expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: sideways scroll`).toBeLessThanOrEqual(1)
+          const s = await side.evaluate(survey)
+          expect(s.overlap, `${where}: overlap`).toEqual([])
+          expect(s.overflow, `${where}: overflow`).toEqual([])
+          const v = await box(row.locator('> dd.v')), a = await box(row.locator('> dd.act'))
+          expect(a.y, `${where}: the action under the name`).toBeGreaterThanOrEqual(v.y + v.height - 1)
+        }
+        await check(`${lang} ${width}px page`, side)
+        if (width !== 1440) return
+        await side.locator('[data-action=ca-detach]').click()
+        const win = page.getByRole('dialog', { name })
+        const inner = win.getByTestId('ca-side')
+        await expect(inner.locator('.kvg dl.kv').first()).toBeVisible()
+        await withoutCalcSize(page)
+        for (const w of [430, 520, 800]) {
+          await placeAndResize(page, win, w)
+          expect(await win.locator('.float-body').evaluate((el) => el.scrollWidth - el.clientWidth), `${w}px window: sideways scroll`).toBeLessThanOrEqual(1)
+          const s = await inner.evaluate(survey)
+          expect(s.overlap, `${lang} ${w}px window: overlap`).toEqual([])
+          expect(s.overflow, `${lang} ${w}px window: overflow`).toEqual([])
+        }
+      })
+    })
+  }
+}
+
 // A comment with no space in it, beside Edit comment in a certificate's window: it folds inside its column
 const UNBROKEN = `https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement_manuel_${'x'.repeat(60)}`
 

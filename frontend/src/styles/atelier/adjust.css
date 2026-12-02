@@ -283,8 +283,15 @@
 :root .atl .kv>.row>dd.v>.sub{display:block;margin-top:1px;color:var(--muted);font-size:12px;font-weight:400}
 :root .atl .kv>.row:has(>dd.act)>:is(dd.v,dd.absent){grid-column:2}
 /* Beside an action, a value keeps its longest word up to 8rem: the action wraps rather than squeeze it, and a longer
-   word folds inside the value rather than push the row past its panel (without calc-size: the whole word) */
+   word folds inside the value rather than push the row past its panel */
 :root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){min-width:min-content;min-width:calc-size(min-content,min(size,8rem))}
+/* Without calc-size (Firefox, Safari): such a row takes the narrow panel's layout at every width, the action under the
+   value, the value on the whole column, a word too long for it folding anywhere */
+@supports not (min-width:calc-size(min-content,size)){
+  :root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
+  :root .atl .kv>.row:has(>dd.act):not(.long)>dd.act{grid-column:2/-1;justify-self:start;margin-top:5px}
+  @container (max-width:260px){:root .atl .kv>.row:has(>dd.act):not(.long)>dd.act{margin-top:0}}
+}
 :root .atl .kv>.row>dd.act{grid-column:3;justify-self:end;display:flex;flex-wrap:wrap;gap:6px}
 :root .atl .kv>.row>dd.help{grid-column:1/-1;margin-top:6px;max-width:62ch;color:var(--muted);font-size:12px;line-height:1.55}
 /* The bottom dock's height is bounded by script (helpers.js listRoom), down to its own floor: no fixed minimum here. */
