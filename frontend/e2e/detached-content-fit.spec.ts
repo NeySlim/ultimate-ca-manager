@@ -170,3 +170,29 @@ test('an authority window goes to two columns past 760 px, its actions at their 
   const widths = await side.locator('.ca-actions .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
   for (const width of widths) expect(width).toBeLessThan(400)
 })
+
+async function comparison(api, page) {
+  const ca = await createCA(api)
+  const tag = uid('fitcmp')
+  const a = await issueCert(api, ca.id, { cn: `${tag}-a.example.com` })
+  const b = await issueCert(api, ca.id, { cn: `${tag}-b.example.com` })
+  await page.goto('/certificates')
+  return [a.id, b.id]
+}
+
+test('a comparison 220 px high keeps a useful table, the summary scrolling away above it', async ({ page, api }) => {
+  const ids = await comparison(api, page)
+  for (const w of [360, 600]) {
+    const win = await openWindow(page, '/certificates', 'compare', ids, { x: 40, y: 40, w, h: 220 })
+    const scroll = win.locator('.compare-scroll')
+    await expect(scroll.locator('tr[data-row="subject"]')).toBeAttached()
+    expect((await box(scroll)).height, `table height at ${w}`).toBeGreaterThanOrEqual(120)
+    // The body scrolls the summary away: the whole table then stands in the window
+    const body = win.locator('.float-body')
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    const s = await box(scroll)
+    const f = await box(body)
+    expect(s.y).toBeGreaterThanOrEqual(f.y - 1)
+    expect(s.y + s.height).toBeLessThanOrEqual(f.y + f.height + 1)
+  }
+})
