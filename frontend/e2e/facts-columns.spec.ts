@@ -4,6 +4,9 @@ import { test, expect, createCA, issueCert, uid } from './support/fixtures'
 // across the widths where the overview has three, two and one columns: a term, its value and its action never
 // overlap, a value is never narrower than its words, a term breaks between its words, nothing scrolls sideways.
 
+// A route still fetching when a test ends must not fail the run: every interception goes with its test
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }) })
+
 type Survey = { rows: number; overlap: string[]; overflow: string[]; broken: string[]; narrow: string[] }
 
 // Runs in the page: every visible row of every dl.kv under `root`
