@@ -48,7 +48,7 @@ export function DetachedWindow({ wkey, icon, kindLabel, title, rect, z, front, m
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       setLive(null)
-      // A slip under 3 px or a drag the work area held still keeps the place chosen, which the drawing may have
+      // A slip under SLOP or a drag the work area held still keeps the place chosen, which the drawing may have
       // fitted to a smaller browser; a move keeps the size chosen, a resize stores the size drawn
       const same = ['x', 'y', 'w', 'h'].every((k) => last[k] === rect[k])
       if (far >= SLOP && !same) onPlace(last, { move: step === moveBy })

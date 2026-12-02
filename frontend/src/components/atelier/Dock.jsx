@@ -190,8 +190,8 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   const [room, setRoom] = useState(Infinity)
   // The right needs room for the list beside it: under the threshold the dock goes back to the bottom
   const right = side === 'right' && viewW >= DOCK_RIGHT_MIN && !isMobile
-  const height = clamp(drag ?? Number(stored) ?? 278, heightMin(room), heightMax(room))
-  const width = clamp(drag ?? Number(storedW) ?? 460, WIDTH[0], WIDTH[1])
+  const height = clamp(drag ?? (Number(stored) || DOCK_DEFAULTS.height), heightMin(room), heightMax(room))
+  const width = clamp(drag ?? (Number(storedW) || DOCK_DEFAULTS.width), WIDTH[0], WIDTH[1])
   const folded = collapsed && !isMobile && !right
   const opener = useRef(typeof document !== 'undefined' ? document.activeElement : null)
   const active = useRef(activeKey)
@@ -365,7 +365,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
           )}
           <button type="button" className="icon-btn size-button" data-action="dock-size" aria-label={t(grown ? 'inspector.shrink' : 'inspector.grow')}
             title={t(right ? 'inspector.changeWidth' : 'inspector.changeHeight')}
-            onClick={() => setSize(right ? (grown ? 460 : 640) : (grown ? 278 : Math.min(420, heightMax(room))))}>
+            onClick={() => setSize(right ? (grown ? DOCK_DEFAULTS.width : 640) : (grown ? DOCK_DEFAULTS.height : Math.min(420, heightMax(room))))}>
             <Icon name="expand" />
           </button>
           {!right && (
