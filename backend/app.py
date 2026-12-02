@@ -1352,6 +1352,12 @@ def create_app(config_name=None):
         from auth.session_lock import locked_refusal
         return locked_refusal()
 
+    from auth.ca_scope import OutOfScope
+
+    @app.errorhandler(OutOfScope)
+    def handle_out_of_scope(e):
+        return e.response()
+
     from auth.session_start import SessionNotKept
 
     @app.errorhandler(SessionNotKept)

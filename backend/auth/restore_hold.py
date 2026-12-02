@@ -181,6 +181,7 @@ def _serve_job(view):
     g.current_user = types.SimpleNamespace(id=entry['user_id'], username=entry['username'])
     g.auth_method = entry['auth_method']
     g.permissions = entry['permissions']
+    g.ca_scope = {}
     g.user_id = entry['user_id']
     g.api_key_id = entry['api_key_id']
     from api.v2.system import jobs as routes

@@ -190,9 +190,12 @@ class AuthManager:
         # minted while its owner was an admin/operator keeps those scopes after
         # the owner is demoted (e.g. to viewer) — privilege that outlives the
         # role change. A key may narrow what its owner can do, never widen it.
-        from auth.permissions import get_effective_permissions
-        owner_permissions = get_effective_permissions(linked_user)
+        from auth.permissions import get_access
+        access = get_access(linked_user)
+        owner_permissions = access.global_perms
+        ca_scope = {}
         if '*' not in owner_permissions:
+            ca_scope = key_ca_scope(permissions, access.scoped)
             if '*' in permissions:
                 # A wildcard key is worth exactly its owner's current scopes.
                 permissions = list(owner_permissions)
@@ -227,6 +230,7 @@ class AuthManager:
             'user': api_key.user,
             'auth_method': 'api_key',
             'permissions': permissions,
+            'ca_scope': ca_scope,
             'api_key_id': api_key.id,
             'api_key_name': api_key.name,
             'api_key_expires_at': api_key.expires_at
@@ -268,14 +272,15 @@ class AuthManager:
         # Update last activity timestamp
         session['last_activity'] = now.isoformat()
         
-        from auth.permissions import get_effective_permissions
-        permissions = get_effective_permissions(user)
-        
+        from auth.permissions import get_access
+        access = get_access(user)
+
         return {
             'user_id': user.id,
             'user': user,
             'auth_method': 'session',
-            'permissions': permissions,
+            'permissions': access.global_perms,
+            'ca_scope': access.scoped,
             'session_expires': session.get('expires_at')
         }
     
@@ -393,6 +398,19 @@ class AuthManager:
     
 
 
+def key_ca_scope(key_permissions, owner_scoped) -> dict:
+    """The owner's limited permissions a key holds, on the owner's CAs of the moment: ``*``
+    and ``read:*`` stand for every one of them, or of that action."""
+    held = {}
+    for perm in key_permissions or []:
+        if not isinstance(perm, str):
+            continue
+        for owned, ca_ids in owner_scoped.items():
+            if perm in ('*', owned) or (perm.endswith(':*') and owned.split(':', 1)[0] == perm[:-2]):
+                held[owned] = ca_ids
+    return held
+
+
 def refuse_api_key_on_own_account(user_id):
     """403 when an API key reaches its owner's own account through an admin
     route, which would undo ``session_only`` on the account routes; else None."""
@@ -404,7 +422,7 @@ def refuse_api_key_on_own_account(user_id):
     return None
 
 
-def require_auth(permissions=None, session_only=False, any_of=False):
+def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=False):
     """
     Decorator to protect routes with authentication
     Supports: Session, JWT, API Key (auto-detected)
@@ -415,6 +433,8 @@ def require_auth(permissions=None, session_only=False, any_of=False):
         session_only: refuse API keys; for routes that change how the
                     account signs in, whatever scopes the key holds
         any_of: one of the permissions suffices instead of all of them
+        ca_scoped: a permission held on some CAs only passes too; the route filters by
+                    ``g.ca_scope`` (auth/ca_scope.py). Without it such a holder gets 403.
     
     Usage:
         @require_auth()  # Any authenticated user
@@ -474,12 +494,16 @@ def require_auth(permissions=None, session_only=False, any_of=False):
                     'must_change_password': True
                 }), 403
 
+            # A limited permission is never in g.permissions: it counts only where declared
+            ca_scope = dict(auth_result.get('ca_scope') or {}) if ca_scoped else {}
+
             # Check permissions if specified
             if permissions:
                 user_perms = auth_result['permissions']
                 
                 # Wildcard check - '*' means all permissions
-                held = [has_permission(perm, user_perms) for perm in permissions]
+                held = [has_permission(perm, user_perms) or bool(ca_scope.get(perm))
+                        for perm in permissions]
                 if '*' not in user_perms and not (any(held) if any_of else all(held)):
                     return jsonify({
                         'error': 'Forbidden',
@@ -490,6 +514,7 @@ def require_auth(permissions=None, session_only=False, any_of=False):
             g.current_user = auth_result['user']
             g.auth_method = auth_result['auth_method']
             g.permissions = auth_result['permissions']
+            g.ca_scope = ca_scope
             g.user_id = auth_result['user_id']
             g.api_key_id = auth_result.get('api_key_id')
             # Checked against the database during a restore's gate: kept for its held window
@@ -498,7 +523,8 @@ def require_auth(permissions=None, session_only=False, any_of=False):
 
             # Call the actual route function
             return f(*args, **kwargs)
-        
+
+        wrapper.ca_scoped = bool(ca_scoped)
         return wrapper
     return decorator
 
@@ -560,6 +586,7 @@ def verify_request_auth(request_obj=None):
         g.current_user = result['user']
         g.auth_method = result['auth_method']
         g.permissions = result['permissions']
+        g.ca_scope = {}
         g.user_id = result['user_id']
         return result
         
@@ -585,6 +612,7 @@ def mock_auth(user_id=1, permissions=None):
     g.current_user = MockUser(user_id)
     g.auth_method = 'mock'
     g.permissions = permissions or ['*']
+    g.ca_scope = {}
     g.user_id = user_id
 
 

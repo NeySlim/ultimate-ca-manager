@@ -2,6 +2,7 @@
 Role-based permissions for UCM
 """
 import logging
+from typing import NamedTuple
 
 logger = logging.getLogger(__name__)
 
@@ -190,6 +191,15 @@ CUSTOM_ROLE_GRANTABLE_PERMISSIONS = sorted({
     'read:xcep', 'write:xcep',
 })
 
+# What a custom role or a group may limit to some CAs (#464); every other permission is global.
+CA_SCOPABLE_PERMISSIONS = frozenset({
+    'read:certificates', 'write:certificates', 'delete:certificates', 'read:private_keys',
+    'read:csrs', 'write:csrs', 'delete:csrs', 'read:cas',
+    'read:approvals', 'write:approvals', 'read:key_recovery', 'write:key_recovery',
+})
+ROLE_SCOPABLE_PERMISSIONS = sorted(CA_SCOPABLE_PERMISSIONS & set(CUSTOM_ROLE_GRANTABLE_PERMISSIONS))
+GROUP_SCOPABLE_PERMISSIONS = sorted(CA_SCOPABLE_PERMISSIONS & set(GROUP_GRANTABLE_PERMISSIONS))
+
 # Written in every backup. An archive below 1 predates the ssh_cas scopes and
 # is restored through with_ssh_ca_scopes, as migration 116 did to the database.
 PERMISSIONS_REVISION = 1
@@ -320,6 +330,81 @@ def get_effective_permissions(user) -> list:
     for extra in (get_custom_role_permissions(user), get_group_permissions(user)):
         perms += [p for p in extra if p not in perms]
     return perms
+
+
+class Access(NamedTuple):
+    """What an account holds: ``global_perms`` on every CA, ``scoped`` {permission: CA ids}.
+
+    A permission held globally never appears in ``scoped``; a scoped set is never empty."""
+    global_perms: list
+    scoped: dict
+
+
+def _scoped_list(value, allowed) -> list:
+    from models.group import permission_list
+    return [p for p in (normalize_permission(p) for p in permission_list(value)) if p in allowed]
+
+
+def _scope_rows(model, holder_column, holder_ids):
+    """{holder id: CA ids} of the scope rows of existing CAs: an orphan row names no CA."""
+    from models import CA, db
+    if not holder_ids:
+        return {}
+    rows = (db.session.query(getattr(model, holder_column), model.ca_id)
+            .join(CA, CA.id == model.ca_id)
+            .filter(getattr(model, holder_column).in_(holder_ids)).all())
+    found = {}
+    for holder_id, ca_id in rows:
+        found.setdefault(holder_id, set()).add(ca_id)
+    return found
+
+
+def get_scoped_grants(user) -> dict:
+    """{permission: CA ids} each link of the custom role and each group gives on its own CAs.
+
+    Union over the sources; never raises (an unreadable table grants nothing limited)."""
+    if user is None or getattr(user, 'id', None) is None:
+        return {}
+    scoped = {}
+
+    def add(perms, ca_ids):
+        for perm in perms:
+            if ca_ids:
+                scoped.setdefault(perm, set()).update(ca_ids)
+    try:
+        from models import db
+        from models.ca_scope import CustomRoleCAScope, GroupCAScope
+        from models.group import Group, GroupMember
+        from models.rbac import CustomRole
+        role_id = getattr(user, 'custom_role_id', None)
+        chain = custom_role_chain(db.session.get(CustomRole, role_id)) if role_id else []
+        cas = _scope_rows(CustomRoleCAScope, 'role_id', [link.id for link in chain])
+        for link in chain:
+            add(_scoped_list(link.scoped_permissions, ROLE_SCOPABLE_PERMISSIONS), cas.get(link.id))
+        groups = (Group.query.join(GroupMember, GroupMember.group_id == Group.id)
+                  .filter(GroupMember.user_id == user.id)
+                  .with_entities(Group.id, Group.scoped_permissions).all())
+        cas = _scope_rows(GroupCAScope, 'group_id', [group_id for group_id, _ in groups])
+        for group_id, perms in groups:
+            add(_scoped_list(perms, GROUP_SCOPABLE_PERMISSIONS), cas.get(group_id))
+    except Exception as e:  # noqa: BLE001  # authorisation must not 500 on this
+        logger.warning(f"Could not resolve CA scopes for user {getattr(user, 'id', '?')}: {e}")
+        return {}
+    return scoped
+
+
+def get_access(user) -> Access:
+    """get_effective_permissions on every CA, beside the permissions held on some CAs only."""
+    perms = get_effective_permissions(user)
+    if '*' in perms:
+        return Access(perms, {})
+    scoped = {p: frozenset(ids) for p, ids in get_scoped_grants(user).items() if p not in perms}
+    return Access(perms, scoped)
+
+
+def ca_scopes_payload(scoped) -> dict:
+    """``scoped`` as JSON: {permission: [CA id, ...]} sorted."""
+    return {perm: sorted(ids) for perm, ids in sorted((scoped or {}).items())}
 
 
 def has_permission(user_role: str, required_permission: str) -> bool:
