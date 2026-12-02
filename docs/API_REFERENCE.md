@@ -119,12 +119,15 @@ Content-Type: application/json
     },
     "role": "admin",
     "permissions": ["*"],
+    "ca_scopes": {},
     "auth_method": "password",
     "force_password_change": false
   },
   "message": "Login successful"
 }
 ```
+
+`permissions` lists what the account holds on every CA; `ca_scopes` maps each permission it holds on some CAs only to their ids (see [Roles & Permissions](#roles--permissions-rbac)). Every sign-in answer, the unlock and `GET /api/v2/auth/verify` carry both; for an API key, `/verify` gives the key's own.
 
 **Lockout.** Each attempt is counted before its password is checked, on every node: here on a known, active account; at `POST /api/v2/sso/ldap/login` on the local account the directory entry opens, active or not, whatever name the user filter matched, and an entry with no local account yet is not counted. After `max_login_attempts` attempts without a success, the next ones answer 401 `Invalid credentials` without checking the password, the right one included, until `lockout_duration` has passed. An account whose count already reached a lowered `max_login_attempts` is locked by its next attempt, refused unchecked. A bind that proves the password but opens no session (account disabled here or in the directory, not in the required groups, no role mapped) stays counted, except the attempt that armed the lock, while that lock still runs: it lifts it and is not counted, so such binds never lock the account by themselves. Each lock is logged and sends the `account_locked` alert once. A success resets the count, and so does a new password: reset by link, set by an administrator (`POST /api/v2/users/{id}/reset-password`) or changed in a session (`POST /api/v2/account/password`). The count and the lock are those of the password and the LDAP bind: a client certificate or a passkey is not refused by them, and its success neither resets the count nor lifts the lock. When the count cannot be stored, the login answers 500 `Failed to record login attempt`; when a success cannot reset it, 500 `Failed to update login stats`, with no session opened and a lock armed by that attempt left in place. Either answers 503 with `Retry-After` instead when another write holds the SQLite database.
 
@@ -422,6 +425,8 @@ POST /api/v2/account/apikeys/{key_id}/regenerate
 # Delete API key
 DELETE /api/v2/account/apikeys/{key_id}
 ```
+
+**CA scope.** A key may name a permission its owner holds on some CAs only, and holds it on those CAs alone, as they are at each request: a CA taken out of the owner's role is out of the key at the next call. `*` and `read:*` stand for these permissions too. A listing and `GET .../{key_id}` give each key's `ca_scopes`, `{permission: [CA id, ...]}`.
 
 A key outlives a password change, so creating or regenerating one from a session needs the caller's `password` in the body, or `code`, the authenticator code, for an account without a local password (`403` with `details.reauth` otherwise). A call authenticated by an API key needs neither: the key it creates holds at most its scopes and expires with it.
 
@@ -2857,6 +2862,15 @@ GET /api/v2/rbac/effective-permissions/{user_id}
 GET /api/v2/groups/available-permissions
 ```
 Permission `admin:users` for the first two, `read:groups` for the third. `POST` creates a custom role: `name` (required, letters, digits, spaces, hyphens and underscores, not a built-in name: `409`; unique: `409`), `description`, `permissions` (a list drawn from `GET /api/v2/rbac/permissions`) and `inherits_from`. `effective-permissions` returns exactly what authorization applies to a user. `available-permissions` returns the sorted list of permissions a group may grant.
+
+The built-in roles are `admin`, `operator`, `auditor`, `viewer` and `none`. `none` grants no permission: the account holds what its custom role and groups give, nothing more. It is accepted wherever a built-in role is chosen (account creation and update, CSV import, SSO role mapping and `default_role`) and its name is reserved.
+
+**Limiting permissions to some CAs.** A custom role (`POST`, `PUT /api/v2/rbac/roles/...`) and a group (`POST`, `PUT /api/v2/groups/...`) take two more fields, returned by their `GET`:
+
+- `scoped_permissions`: permissions granted on the CAs of `ca_ids` only. Allowed: `meta.scopable` of `GET /api/v2/rbac/permissions` for a role (`read:certificates`, `write:certificates`, `delete:certificates`, `read:private_keys`, `read:csrs`, `write:csrs`, `delete:csrs`, `read:cas`, `read:approvals`, `write:approvals`, `read:key_recovery`, `write:key_recovery`), `meta.scopable` of `GET /api/v2/groups/available-permissions` for a group (the same, less `delete:certificates` and `read:private_keys`). Another permission answers `400` `Permission cannot be limited to CAs: <name>`; one also in `permissions` answers `400` `Permission both global and limited to CAs: <name>`.
+- `ca_ids`: the ids of the CAs, a flat list (a CA does not cover its sub-CAs). An unknown id answers `400` `CA not found: <id>`. A deleted CA leaves every list, with an audit entry on each role and group concerned; a list left empty grants nothing.
+
+The permissions of every source are united: a permission granted on every CA by the built-in role, a link of the custom role or a group is global; otherwise it covers the union of the CAs of the sources that limit it. `GET /api/v2/rbac/effective-permissions/{user_id}` lists the global ones in `data` and the limited ones in `meta.ca_scopes`, `{"read:certificates": [3, 5]}` (empty for an administrator). A route that has not been adapted to the CA scope refuses a permission held on some CAs only with `403`.
 
 ---
 

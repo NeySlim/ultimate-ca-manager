@@ -78,6 +78,7 @@ tests/test_migration_168*.py
 tests/test_migration_173*.py
 tests/test_migration_183*.py
 tests/test_ca_scope_*.py
+tests/test_builtin_role_none.py
 tests/test_ssh_serial_counter_matrix.py
 tests/test_ssh_serial_unique.py
 tests/test_restore_tsa_ca_signer.py

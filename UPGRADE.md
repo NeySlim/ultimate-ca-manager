@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.5
+
+- **Permissions limited to some CAs, and the built-in role `none`.** The upgrade adds `scoped_permissions` to custom roles and groups, the tables naming the CAs they cover, `ca_id` on approval requests (filled from each request's data) and the system role `No access`. Nothing existing changes: every role and group stays global until an administrator limits it. A limited read is possible only on an account whose built-in role is `none`, since `viewer` and the others read every CA. Going back to 3.4, or a 3.4 node during a rolling update, ignores the limited permissions: such an account holds less there, never more. An archive written by 3.5 and restored on 3.4 loses them the same way; a 3.4 archive restored on 3.5 restores its roles and groups global as they were.
+
 ### Upgrading to v3.4
 
 - **Deleting a CA closes its pending approval requests.** The requests that would be issued by the CA (certificate, CSR signing, ACME, EST, SCEP and WSTEP) or that would revoke it are closed as rejected, with the comment `CA deleted` and the rejection webhook, in the same transaction as the deletion. A pending certificate request whose CA no longer exists is closed by the first vote instead of failing at each approval. On SQLite the upgrade rebuilds the `certificate_authorities` and `certificate_templates` tables so their ids are never handed out again; it keeps every row.
