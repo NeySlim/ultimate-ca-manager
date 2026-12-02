@@ -22,6 +22,8 @@ export default function CAFloat({ ids, idPrefix, onTitle, onClose, onReplace }) 
   const [cas, setCas] = useState(null)
   const [ocsp, setOcsp] = useState(null)
   const [issueCA, setIssueCA] = useState(null)
+  // /ocsp/status is a global route (read:certificates on every CA): a holder limited to some
+  // CAs would be refused, so the per-CA canOnCa does not apply here
   const readCerts = canRead('certificates')
 
   useEffect(() => {

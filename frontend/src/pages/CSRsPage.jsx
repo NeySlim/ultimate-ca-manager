@@ -64,9 +64,9 @@ export default function CSRsPage() {
   const held = (p) => ({ write: canWrite, delete: canDelete }[p.split(':')[0]] || ((r) => hasPermission(`read:${r}`)))(p.split(':')[1])
   const any = (p) => (canAny ? canAny(p) : held(p))
   const signLimited = !!canAny && !hasPermission('write:certificates') && canAny('write:certificates')
-  // Direct private-key export is the admin-only read:private_keys scope,
-  // as on the certificates page
-  const canExportKey = hasPermission('read:private_keys')
+  // read:private_keys on one CA at least: the server judges each request (its signing CA, or
+  // the author's own pending one)
+  const canExportKey = canAny ? canAny('read:private_keys') : hasPermission('read:private_keys')
   const canReadCertificates = any('read:certificates')
   const [searchParams, setSearchParams] = useSearchParams()
   const { modals, open: openModal, close: closeModal } = useModals(['upload', 'sign', 'generate'])

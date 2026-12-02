@@ -122,6 +122,29 @@ describe('CSRsPage of an account limited to some CAs', () => {
     expect(casGetAll).toHaveBeenCalledWith({ for: 'write:certificates' })
   })
 
+  it('read:private_keys on some CAs offers the key of an own pending request, the server judging it', async () => {
+    const keyed = { ...PENDING_CSR, has_private_key: true }
+    getAll.mockReset().mockResolvedValue({ data: [keyed] })
+    getById.mockReset().mockResolvedValue({ data: keyed })
+    auth.value = { permissions: SESSION.permissions, caScopes: { ...SESSION.ca_scopes, 'read:csrs': [3], 'write:csrs': [3], 'read:private_keys': [3] } }
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    await openRow('pending.example.com')
+    fireEvent.click(await screen.findByRole('button', { name: 'csrs.module.moreActions' }))
+    expect(await screen.findByRole('button', { name: /csrs\.downloadKey/ })).toBeInTheDocument()
+  })
+
+  it('without read:private_keys on any CA, no key download', async () => {
+    const keyed = { ...PENDING_CSR, has_private_key: true }
+    getAll.mockReset().mockResolvedValue({ data: [keyed] })
+    getById.mockReset().mockResolvedValue({ data: keyed })
+    auth.value = { permissions: SESSION.permissions, caScopes: { ...SESSION.ca_scopes, 'read:csrs': [3], 'write:csrs': [3] } }
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    await openRow('pending.example.com')
+    fireEvent.click(await screen.findByRole('button', { name: 'csrs.module.moreActions' }))
+    await screen.findByRole('button', { name: /csrs\.rekey/ })
+    expect(screen.queryByRole('button', { name: /csrs\.downloadKey/ })).toBeNull()
+  })
+
   it('an account signing on every CA reads the whole list', async () => {
     auth.value = { permissions: ['read:cas', 'read:csrs', 'write:csrs', 'read:certificates', 'write:certificates'], caScopes: {} }
     render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
