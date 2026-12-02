@@ -3,7 +3,7 @@
 FIPS 140-3 keeps the security functions in the validated module: the MIT libk5crypto loaded in
 the process must hand its cryptography to the system OpenSSL (libcrypto among its DT_NEEDED),
 that OpenSSL must be in FIPS mode, derive the AES-SHA1 keys of Active Directory, and serve
-KRB5KDF from its FIPS module (from another provider only with UCM_FIPS_ALLOW_KRB5KDF=1).
+KRB5KDF from its FIPS module, or from another provider with a readiness warning.
 Debian's does its own, so the Docker image refuses Kerberos in FIPS mode, on certsrv and on the
 WinRM channel, with a 400 naming the library. GSSAPI and the probes are faked here.
 """
@@ -487,49 +487,36 @@ def test_a_library_that_cannot_derive_the_ad_keys_is_refused(loaded, monkeypatch
 
 
 
-@pytest.mark.parametrize('providers, allowed, refused, warning', [
-    ([('fips', True)], False, False, None),
-    ([('fips', True), ('default', False)], False, False, None),
-    ([('fips', False)], False, False, 'not_approved'),
-    ([('fips', False), ('default', False)], False, False, 'not_approved'),
-    ([('default', False)], False, True, None),
-    ([('default', False), ('legacy', False)], True, False, 'default_provider'),
-], ids=['approved', 'approved-and-default', 'unapproved', 'unapproved-and-default', 'outside', 'outside-allowed'])
-def test_krb5kdf_is_judged_by_the_providers_that_serve_it(loaded, monkeypatch, providers, allowed,
-                                                         refused, warning):
+@pytest.mark.parametrize('providers, warning', [
+    ([('fips', True)], None),
+    ([('fips', True), ('default', False)], None),
+    ([('fips', False)], 'not_approved'),
+    ([('fips', False), ('default', False)], 'not_approved'),
+    ([('default', False)], 'default_provider'),
+    ([('default', False), ('legacy', False)], 'default_provider'),
+], ids=['approved', 'approved-and-default', 'unapproved', 'unapproved-and-default', 'outside', 'outside-legacy'])
+@pytest.mark.parametrize('variable', [None, '0', '1'], ids=['unset', 'zero', 'one'])
+def test_krb5kdf_is_judged_by_the_providers_that_serve_it(loaded, monkeypatch, providers, warning, variable):
+    """KRB5KDF outside the module (RHEL in FIPS mode, a rebuilt krb5) is accepted with a warning;
+    no environment variable changes the verdict."""
     from services.msca import kerberos
-    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1') if allowed else \
-        monkeypatch.delenv('UCM_FIPS_ALLOW_KRB5KDF', raising=False)
+    monkeypatch.delenv('UCM_FIPS_ALLOW_KRB5KDF', raising=False)
+    if variable is not None:
+        monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', variable)
     loaded([CRYPTO])
     loaded.probe['providers'] = providers
-    assert kerberos.fips_crypto_problem() == (kerberos.KRB5KDF_OUTSIDE if refused else None)
+    assert kerberos.fips_crypto_problem() is None
     assert kerberos.fips_krb5kdf_warning() == warning
 
 
 def test_krb5kdf_served_by_no_provider_is_refused(loaded, monkeypatch):
     from services.msca import kerberos
-    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1')
     loaded([CRYPTO])
     loaded.probe['providers'] = []
     assert kerberos.fips_crypto_problem() == (
         f'no provider of {loaded.folder / CRYPTO} serves KRB5KDF (RFC 3961): where the Kerberos '
         'library derives its keys is unknown')
     assert kerberos.fips_krb5kdf_warning() is None
-
-
-@pytest.mark.parametrize('value, allowed', [('1', True), ('true', True), (' Yes ', True), ('on', True),
-                                            ('0', False), ('', False), ('no', False), (None, False)])
-def test_the_variable_is_read_as_softhsm_s_is_and_at_each_call(loaded, monkeypatch, value, allowed):
-    """The verdict is kept, the variable is not: what the process measured and what it accepts."""
-    from services.msca import kerberos
-    loaded([CRYPTO])
-    loaded.probe['providers'] = [('default', False)]
-    monkeypatch.delenv('UCM_FIPS_ALLOW_KRB5KDF', raising=False)
-    assert kerberos.fips_crypto_problem() == kerberos.KRB5KDF_OUTSIDE
-    if value is not None:
-        monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', value)
-    assert (kerberos.fips_crypto_problem() is None) is allowed
-    assert fips_mode.krb5kdf_outside_module_allowed() is allowed
 
 
 @pytest.mark.parametrize('probe', ['fips', 'derivation', 'providers'])
@@ -588,20 +575,12 @@ def test_a_library_that_is_not_loaded_is_never_mapped_to_probe_it(tmp_path):
     assert str(copy) not in open('/proc/self/maps').read()
 
 
-@pytest.mark.parametrize('allowed, refused', [(False, True), (True, False)], ids=['refused', 'allowed'])
-def test_krb5kdf_outside_the_module_refuses_the_sign_in_unless_allowed(monkeypatch, tmp_path, allowed, refused):
+def test_krb5kdf_outside_the_module_lets_the_sign_in_run(monkeypatch, tmp_path):
     from services.msca import kerberos
     gss = FakeGssapi().install(monkeypatch)
     monkeypatch.setattr(fips_mode, 'enabled', lambda: True)
     monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'outside'))
-    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1' if allowed else '0')
     path = tmp_path / 'svc.keytab'
     path.write_bytes(b'\x05\x02')
-    if refused:
-        with pytest.raises(kerberos.KerberosFipsRefused) as raised:
-            kerberos.initiator_credential(1, 'svc@ONE.TEST', str(path))
-        assert str(raised.value) == f'Kerberos sign-in not available in FIPS mode: {kerberos.KRB5KDF_OUTSIDE}'
-        assert gss.acquired == []
-    else:
-        kerberos.initiator_credential(1, 'svc@ONE.TEST', str(path))
-        assert gss.principals == ['svc@ONE.TEST']
+    kerberos.initiator_credential(1, 'svc@ONE.TEST', str(path))
+    assert gss.principals == ['svc@ONE.TEST']

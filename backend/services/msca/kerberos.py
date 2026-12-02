@@ -81,9 +81,6 @@ _MIT_VECTOR = (16, 18, 4,
                b'fourteen', bytes.fromhex('E08739E3279E2903EC8E3836'))
 _NO_AD_KEYS = ('the Kerberos library cannot derive the keys of the AES-SHA1 encryption types '
                'Active Directory uses: ')
-KRB5KDF_OUTSIDE = ('KRB5KDF (RFC 3961), which the AES-SHA1 encryption types of Active Directory need, '
-                   'is served only by an OpenSSL provider outside the FIPS module '
-                   '(UCM_FIPS_ALLOW_KRB5KDF=1 accepts it)')
 # fetch queries under the global default properties (fips=yes in FIPS mode); -fips drops that clause
 _KRB5KDF_QUERIES = (('approved', b'provider=fips,fips=yes'), ('unapproved', b'provider=fips,-fips'),
                     ('outside', b'provider!=fips,-fips'))
@@ -302,18 +299,12 @@ def fips_verdict():
 
 def fips_crypto_problem():
     """None when FIPS mode may run Kerberos on the library this process loaded, else why not."""
-    import fips_mode
-    verdict = fips_verdict()
-    if verdict.problem:
-        return verdict.problem
-    if verdict.krb5kdf == 'outside' and not fips_mode.krb5kdf_outside_module_allowed():
-        return KRB5KDF_OUTSIDE
-    return None
+    return fips_verdict().problem
 
 
 def fips_krb5kdf_warning():
-    """'not_approved' (the module serves KRB5KDF, unapproved) or 'default_provider' (another
-    provider serves it, accepted by UCM_FIPS_ALLOW_KRB5KDF) where FIPS mode runs Kerberos; else None."""
+    """'not_approved' (the module serves KRB5KDF, unapproved) or 'default_provider' (only another
+    provider serves it, as on RHEL in FIPS mode) where FIPS mode runs Kerberos; else None."""
     if fips_crypto_problem():
         return None
     return {'unapproved': 'not_approved', 'outside': 'default_provider'}.get(fips_verdict().krb5kdf)

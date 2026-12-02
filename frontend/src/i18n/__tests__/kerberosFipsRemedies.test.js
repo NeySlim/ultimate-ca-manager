@@ -31,4 +31,11 @@ describe('KRB5KDF warnings', () => {
       expect(checks[key].remedy, `${file} ${key}`).not.toContain('Certificate binding')
     }
   })
+
+  it.each(files)('%s: KRB5KDF outside the module names RHEL and no variable', (file) => {
+    const { title, remedy } = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+      .settings.fipsPreflight.checks.kerberos_krb5kdf_default_provider
+    expect(title, file).toContain('FIPS:AD-SUPPORT')
+    expect(title + remedy, file).not.toContain('UCM_FIPS_ALLOW_KRB5KDF')
+  })
 })

@@ -607,19 +607,18 @@ def test_without_kerberos_in_use_krb5kdf_is_not_measured(session, monkeypatch):
     assert not [f for f in report['findings'] if f['id'].startswith('kerberos.')]
 
 
-@pytest.mark.parametrize('allowed', [False, True], ids=['refused', 'allowed'])
-def test_krb5kdf_outside_the_module_blocks_unless_allowed_then_warns(session, monkeypatch, allowed):
-    """The blocker's predicate is the verdict: KRB5KDF of another provider blocks without the variable."""
+def test_krb5kdf_outside_the_module_warns_and_blocks_nothing(session, monkeypatch):
+    """The verdict 'outside' (RHEL in FIPS mode, a rebuilt krb5) is accepted with its warning."""
     from services.msca import kerberos
     monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'outside'))
-    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1' if allowed else '')
     session.add(MicrosoftCA(name='kdf-outside', server='adcs', auth_method='kerberos', winrm_enabled=False))
     session.flush()
     report = fips_preflight.run()
     assert report['errors'] == []
-    blocker = _finding(report, 'msca.kerberos_outside_fips')
+    assert _finding(report, 'msca.kerberos_outside_fips') is None
     warning = _finding(report, 'kerberos.krb5kdf_default_provider')
-    assert (blocker is None, warning is None) == ((True, False) if allowed else (False, True))
+    assert warning['severity'] == 'warning' and warning['count'] == 1
+    assert 'FIPS:AD-SUPPORT' in warning['title'] and 'UCM_FIPS_ALLOW_KRB5KDF' not in warning['title']
     assert _finding(report, 'kerberos.krb5kdf_not_approved') is None
 
 

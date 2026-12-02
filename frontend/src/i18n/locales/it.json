@@ -4506,8 +4506,8 @@
           "remedy": "Fai accettare al tuo auditor FIPS KRB5KDF come funzione non approvata dal modulo (su RHEL, la sottopolicy FIPS:AD-SUPPORT), oppure passa queste connessioni all'autenticazione con certificato o Basic e questi client alla Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) per il rinnovo e al binding UsernamePassword per la prima registrazione."
         },
         "kerberos_krb5kdf_default_provider": {
-          "title": "Kerberos in uso (accesso alla CA Microsoft, o binding Kerberos di XCEP e WSTEP) su un KRB5KDF fornito solo da un provider OpenSSL esterno al modulo FIPS, accettato da UCM_FIPS_ALLOW_KRB5KDF=1: quel provider è attivo per l'intero processo, e una richiesta che lo chiede esplicitamente viene eseguita fuori dal modulo",
-          "remedy": "Passa queste connessioni all'autenticazione con certificato o Basic e questi client alla Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) per il rinnovo e al binding UsernamePassword per la prima registrazione, poi rimuovi UCM_FIPS_ALLOW_KRB5KDF e il provider dalla configurazione di OpenSSL; fino ad allora, fai accettare la configurazione al tuo auditor FIPS."
+          "title": "Kerberos in uso (accesso alla CA Microsoft, o binding Kerberos di XCEP e WSTEP) con un KRB5KDF fornito solo da un provider OpenSSL esterno al modulo FIPS, come su RHEL con la subpolicy FIPS:AD-SUPPORT o con un krb5 ricompilato su OpenSSL: il provider default è attivo per l'intero processo, quindi KRB5KDF e ogni richiesta che chiede esplicitamente un'implementazione non FIPS vengono eseguiti fuori dal modulo",
+          "remedy": "Fai accettare questa configurazione al tuo auditor FIPS, oppure passa queste connessioni all'autenticazione con certificato o Basic e questi client alla Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) per il rinnovo e al binding UsernamePassword per la prima registrazione."
         },
         "backup_schedule_argon2id": {
           "title": "I backup pianificati sono scritti con Argon2id: tali archivi non possono essere ripristinati in modalità FIPS",

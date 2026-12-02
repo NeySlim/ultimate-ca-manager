@@ -4506,8 +4506,8 @@
           "remedy": "请让您的 FIPS 审核方接受 KRB5KDF 作为模块不批准的功能（在 RHEL 上为 FIPS:AD-SUPPORT 子策略），或将这些连接改为证书或 Basic 身份验证，并让这些客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期，首次注册使用 UsernamePassword 绑定。"
         },
         "kerberos_krb5kdf_default_provider": {
-          "title": "在仅由 FIPS 模块之外的 OpenSSL 提供程序提供的 KRB5KDF 上使用 Kerberos（Microsoft CA 登录，或 XCEP 和 WSTEP 的 Kerberos 绑定），并由 UCM_FIPS_ALLOW_KRB5KDF=1 放行：该提供程序对整个进程生效，显式请求它的请求会在模块之外运行",
-          "remedy": "请将这些连接改为证书或 Basic 身份验证，并让这些客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期，首次注册使用 UsernamePassword 绑定，然后移除 UCM_FIPS_ALLOW_KRB5KDF 以及 OpenSSL 配置中的该提供程序；在此之前，请让您的 FIPS 审核方接受此配置。"
+          "title": "使用 Kerberos（Microsoft CA 登录，或 XCEP 和 WSTEP 的 Kerberos 绑定）时，KRB5KDF 仅由 FIPS 模块之外的 OpenSSL 提供程序提供，例如启用 FIPS:AD-SUPPORT 子策略的 RHEL，或基于 OpenSSL 重新编译的 krb5：default 提供程序对整个进程生效，因此 KRB5KDF 以及任何显式请求非 FIPS 实现的请求都会在模块之外运行",
+          "remedy": "请让您的 FIPS 审核方接受此配置，或将这些连接改为证书或 Basic 身份验证，并让这些客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期，首次注册使用 UsernamePassword 绑定。"
         },
         "backup_schedule_argon2id": {
           "title": "计划备份使用 Argon2id 写入：此类归档在 FIPS 模式下无法恢复",

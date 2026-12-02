@@ -68,23 +68,16 @@ def test_outside_fips_mode_or_on_openssl_the_binding_negotiates(client, acceptor
 
 
 @pytest.mark.parametrize('url', [XCEP_KRB_URL, WSTEP_KRB_URL], ids=['xcep', 'wstep'])
-@pytest.mark.parametrize('allowed', [False, True], ids=['refused', 'allowed'])
-def test_krb5kdf_outside_the_module_needs_the_variable(client, acceptor, monkeypatch, url, allowed):
-    """KRB5KDF served only by a provider outside the module: 503 unless UCM_FIPS_ALLOW_KRB5KDF=1,
-    then the acceptor is reached and challenges."""
+def test_krb5kdf_outside_the_module_reaches_the_acceptor(client, acceptor, monkeypatch, url):
+    """KRB5KDF served only by a provider outside the module (RHEL in FIPS mode): the acceptor
+    is reached and challenges, without any environment variable."""
     legs = acceptor(True, None)
     monkeypatch.setattr(kerberos, 'fips_crypto_problem', _original_problem)
     monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'outside'))
-    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1' if allowed else '0')
     r = client.post(url, headers={'Authorization': 'Negotiate dG9rZW4='})
-    if allowed:
-        assert r.status_code == 401, r.data
-        assert legs == ['Negotiate dG9rZW4=']
-    else:
-        assert r.status_code == 503, r.data
-        assert r.data == b'Kerberos binding not available in FIPS mode' and legs == []
-        assert negotiate_auth.fips_refusal() == (
-            f'Kerberos binding not available in FIPS mode: {kerberos.KRB5KDF_OUTSIDE}')
+    assert r.status_code == 401, r.data
+    assert legs == ['Negotiate dG9rZW4=']
+    assert negotiate_auth.fips_refusal() is None
 
 
 def test_the_refusal_names_the_library(monkeypatch):

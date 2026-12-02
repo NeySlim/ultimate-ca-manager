@@ -52,12 +52,6 @@ def refuse_softhsm() -> None:
                              'validated module (UCM_FIPS_ALLOW_SOFTHSM=1 allows one for tests)')
 
 
-def krb5kdf_outside_module_allowed() -> bool:
-    """KRB5KDF served only by a provider outside the FIPS module (default, active for the whole
-    process) refuses Kerberos; UCM_FIPS_ALLOW_KRB5KDF=1 accepts it."""
-    return _allowed('UCM_FIPS_ALLOW_KRB5KDF')
-
-
 def library_version() -> str:
     from cryptography.hazmat.backends.openssl.backend import backend
     return backend.openssl_version_text()

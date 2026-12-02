@@ -4506,8 +4506,8 @@
           "remedy": "Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
         },
         "kerberos_krb5kdf_default_provider": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a KRB5KDF that only an OpenSSL provider outside the FIPS module serves, accepted by UCM_FIPS_ALLOW_KRB5KDF=1: that provider is active for the whole process, and a request that asks for it explicitly runs outside the module",
-          "remedy": "Move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment, then remove UCM_FIPS_ALLOW_KRB5KDF and the provider from the OpenSSL configuration; until then, have the setup accepted by your FIPS auditor."
+          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) with KRB5KDF served only by an OpenSSL provider outside the FIPS module, as on RHEL with the FIPS:AD-SUPPORT subpolicy or with a krb5 rebuilt on OpenSSL: the default provider is active for the whole process, so KRB5KDF and any request that asks for a non-FIPS implementation explicitly run outside the module",
+          "remedy": "Have this setup accepted by your FIPS auditor, or move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
         },
         "backup_schedule_argon2id": {
           "title": "Scheduled backups are written with Argon2id: such archives cannot be restored in FIPS mode",
