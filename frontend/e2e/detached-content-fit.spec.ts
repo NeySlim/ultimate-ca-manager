@@ -209,3 +209,19 @@ test('a comparison of two certificates 420 px wide fits without a sideways scrol
   const label = scroll.locator('tbody th').first()
   expect(await label.evaluate((el) => [getComputedStyle(el).hyphens, el.closest('[lang]')?.getAttribute('lang')])).toEqual(['auto', 'de'])
 })
+
+test('the radio of an export format keeps its size beside a long description', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const cert = await issueCert(api, ca.id)
+  await readAsPostQuantum(page, cert.id)
+  const win = await openWindow(page, '/certificates', 'certificate', [cert.id], { x: 40, y: 40, w: 360, h: 600 })
+  await win.locator(`[data-export="${cert.id}"]`).click()
+  const dialog = page.getByTestId('export-dialog')
+  await expect(dialog.locator('.format-option').first()).toBeVisible()
+  await expect(dialog.locator('.format-option:has(input[value=pkcs12])')).toContainText('ML-DSA-87')
+  const radios = await dialog.locator('.format-option > input[type=radio]').evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect()
+    return [(el as HTMLInputElement).value, Math.round(r.width * 10) / 10]
+  }))
+  for (const [format, width] of radios) expect(width, String(format)).toBeGreaterThanOrEqual(13)
+})

@@ -465,6 +465,8 @@
 :root .atl .checkbox-line>span>small{display:block;margin-top:2px}
 :root .atl .checkbox-line:has(>span>small){align-items:flex-start}
 :root .atl .checkbox-line:has(>span>small)>input{margin-top:1px}
+/* A format card's radio keeps its size beside a long description (flex would squeeze it to a dot). */
+:root .atl .format-option>input{flex-shrink:0}
 /* A notice titled by its first words in bold: the title on a line of its own, the steps under it. */
 :root .atl .notice>span>strong:has(+.pre-line){display:block;margin-bottom:6px}
 /* Atelier: a neutral pill keeps the box of the tinted ones and takes a ground of its own, so a state column lines up. */

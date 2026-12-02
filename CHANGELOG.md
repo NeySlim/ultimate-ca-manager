@@ -18,6 +18,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Comparison window: in a low window the table keeps a useful height (240 px, or the window's height when lower) and the summary scrolls away above it.
 - Comparison window: two certificates fit side by side without a sideways scroll as long as each column keeps 130 px.
 - Comparison: a long property name breaks at a syllable with a hyphen, in the interface's language, instead of anywhere in a word.
+- Export dialog: the radio button of a format with a long description keeps its size instead of shrinking to a dot.
 
 ## [3.4] - 2026-12-02
 
