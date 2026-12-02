@@ -3,6 +3,7 @@ UCM_TEST_APP_PG_URL): the TLS client certificate authenticates, before the body 
 holder of a valid certificate issued through Windows enrollment gets the policy of the profile
 recorded on it, under the same rules as renewal on the CES Certificate binding."""
 import datetime
+import io
 import logging
 
 import pytest
@@ -114,13 +115,42 @@ def test_a_forwarded_certificate_from_an_untrusted_peer_is_ignored(app, client, 
 
 # --- Criterion 3: authentication before the body ---------------------------------------------------
 
-def test_no_certificate_is_refused_before_the_body_is_read(app, client, directory, monkeypatch):
-    from api import xcep_protocol
-    read = []
-    monkeypatch.setattr(xcep_protocol, 'parse_get_policies', lambda body: read.append(body))
-    r = _cep(client, body=b'<not-soap')
-    assert _fault(r) == (400, 's:Sender', 'Authentication failed') and read == []
+class _WatchedInput(io.BytesIO):
+    """The WSGI input: records every read, whatever reads it (stream, get_data, data, form)."""
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.reads = 0
+
+    def read(self, *args):
+        self.reads += 1
+        return super().read(*args)
+
+    def readline(self, *args):
+        self.reads += 1
+        return super().readline(*args)
+
+    def readinto(self, buffer):
+        self.reads += 1
+        return super().readinto(buffer)
+
+
+def test_no_certificate_is_refused_before_the_body_is_read(app, client, directory):
+    body = _WatchedInput(b'<not-soap')
+    r = client.post(CEP_CERTIFICATE_PATH, input_stream=body, content_length=len(body.getvalue()), headers=SOAP)
+    assert _fault(r) == (400, 's:Sender', 'Authentication failed')
+    assert body.reads == 0 and body.tell() == 0
     assert b'RelatesTo' not in r.data
+
+
+def test_the_watched_input_sees_the_holder_s_body_read(client, held):
+    """The watch above is live: the holder's request reads its body through it."""
+    _w, old, _k = held
+    body = _WatchedInput(_get_policies())
+    r = client.post(CEP_CERTIFICATE_PATH, input_stream=body, content_length=len(body.getvalue()),
+                    environ_base={'peercert': _der(old)}, headers=SOAP)
+    assert r.status_code == 200, r.data
+    assert body.reads > 0
 
 
 def test_get_and_head_answer_200(client, directory):
@@ -197,6 +227,19 @@ def test_a_stored_certificate_that_may_not_renew_is_refused_and_audited(app, cli
     (details,) = _refusals(app, floor)
     assert details.startswith('CEP certificate request from 127.0.0.1 refused: ' + reason), details
     assert f'serial {old.serial_number}' in details
+
+
+def test_a_certificate_not_yet_valid_is_refused_and_audited(app, client, held, monkeypatch):
+    """Judged on the certificate's notBefore, as on the CES Certificate binding."""
+    from services.cert import issued_lookup
+    _w, old, _k = held
+    before = old.not_valid_before_utc.replace(tzinfo=None) - datetime.timedelta(days=1)
+    monkeypatch.setattr(issued_lookup, 'utc_now', lambda: before)
+    floor = _top(app)
+    reason = 'Signing certificate is not yet valid'
+    assert _fault(_cep(client, old)) == (400, 's:Sender', reason)
+    (details,) = _refusals(app, floor)
+    assert details.startswith('CEP certificate request from 127.0.0.1 refused: ' + reason), details
 
 
 def test_a_certificate_stored_nowhere_is_refused_without_audit(app, client, held):
