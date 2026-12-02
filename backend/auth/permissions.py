@@ -287,38 +287,47 @@ def get_role_permissions(role: str) -> list:
     return ROLE_PERMISSIONS.get(role, [])
 
 
-def get_group_permissions(user) -> list:
+_UNREAD = object()  # group rows not read yet (None means unreadable)
+
+
+def _group_rows(user):
+    """(Group.id, permissions, scoped_permissions) of the groups ``user`` belongs to; None when unreadable."""
+    if user is None or getattr(user, 'id', None) is None:
+        return []
+    try:
+        from models.group import Group, GroupMember
+        return (Group.query
+                .join(GroupMember, GroupMember.group_id == Group.id)
+                .filter(GroupMember.user_id == user.id)
+                .with_entities(Group.id, Group.permissions, Group.scoped_permissions)
+                .all())
+    except Exception as e:  # noqa: BLE001 — authorisation must not 500 on this
+        logger.warning(f"Could not resolve group permissions for user {getattr(user, 'id', '?')}: {e}")
+        return None
+
+
+def get_group_permissions(user, group_rows=_UNREAD) -> list:
     """Permissions granted to ``user`` through group membership.
 
     Filtered against GROUP_GRANTABLE_PERMISSIONS on read as well as on write:
     a permission that reached the database by another route (restore of an old
     backup, direct SQL) still cannot confer more than a group is allowed to.
     Never raises — an unavailable group table degrades to "no extra rights".
+    ``group_rows`` is what _group_rows(user) returned, when the caller already read it.
     """
-    if user is None or getattr(user, 'id', None) is None:
-        return []
-    try:
-        from models.group import Group, GroupMember, permission_list
+    from models.group import permission_list
 
-        rows = (Group.query
-                .join(GroupMember, GroupMember.group_id == Group.id)
-                .filter(GroupMember.user_id == user.id)
-                .with_entities(Group.permissions)
-                .all())
-    except Exception as e:  # noqa: BLE001 — authorisation must not 500 on this
-        logger.warning(f"Could not resolve group permissions for user {getattr(user, 'id', '?')}: {e}")
-        return []
-
+    rows = _group_rows(user) if group_rows is _UNREAD else group_rows
     grantable = set(GROUP_GRANTABLE_PERMISSIONS)
     granted = []
-    for (perms,) in rows:
+    for _, perms, _ in rows or []:
         for perm in permission_list(perms):
             if perm in grantable and perm not in granted:
                 granted.append(perm)
     return granted
 
 
-def get_effective_permissions(user) -> list:
+def get_effective_permissions(user, group_rows=_UNREAD) -> list:
     """Built-in role, unioned with the user's custom role and groups.
 
     This is what authorisation and the login response must both use, so the UI
@@ -327,7 +336,7 @@ def get_effective_permissions(user) -> list:
     perms = list(get_role_permissions(getattr(user, 'role', None)))
     if '*' in perms:
         return perms  # administrator: nothing to add
-    for extra in (get_custom_role_permissions(user), get_group_permissions(user)):
+    for extra in (get_custom_role_permissions(user), get_group_permissions(user, group_rows)):
         perms += [p for p in extra if p not in perms]
     return perms
 
@@ -359,10 +368,11 @@ def _scope_rows(model, holder_column, holder_ids):
     return found
 
 
-def get_scoped_grants(user) -> dict:
+def get_scoped_grants(user, group_rows=_UNREAD) -> dict:
     """{permission: CA ids} each link of the custom role and each group gives on its own CAs.
 
-    Union over the sources; never raises (an unreadable table grants nothing limited)."""
+    Union over the sources; never raises (an unreadable table grants nothing limited).
+    ``group_rows`` is what _group_rows(user) returned, when the caller already read it."""
     if user is None or getattr(user, 'id', None) is None:
         return {}
     scoped = {}
@@ -374,18 +384,17 @@ def get_scoped_grants(user) -> dict:
     try:
         from models import db
         from models.ca_scope import CustomRoleCAScope, GroupCAScope
-        from models.group import Group, GroupMember
         from models.rbac import CustomRole
         role_id = getattr(user, 'custom_role_id', None)
         chain = custom_role_chain(db.session.get(CustomRole, role_id)) if role_id else []
         cas = _scope_rows(CustomRoleCAScope, 'role_id', [link.id for link in chain])
         for link in chain:
             add(_scoped_list(link.scoped_permissions, ROLE_SCOPABLE_PERMISSIONS), cas.get(link.id))
-        groups = (Group.query.join(GroupMember, GroupMember.group_id == Group.id)
-                  .filter(GroupMember.user_id == user.id)
-                  .with_entities(Group.id, Group.scoped_permissions).all())
-        cas = _scope_rows(GroupCAScope, 'group_id', [group_id for group_id, _ in groups])
-        for group_id, perms in groups:
+        groups = _group_rows(user) if group_rows is _UNREAD else group_rows
+        if groups is None:  # unreadable, already logged
+            return {}
+        cas = _scope_rows(GroupCAScope, 'group_id', [group_id for group_id, _, _ in groups])
+        for group_id, _, perms in groups:
             add(_scoped_list(perms, GROUP_SCOPABLE_PERMISSIONS), cas.get(group_id))
     except Exception as e:  # noqa: BLE001  # authorisation must not 500 on this
         logger.warning(f"Could not resolve CA scopes for user {getattr(user, 'id', '?')}: {e}")
@@ -395,10 +404,14 @@ def get_scoped_grants(user) -> dict:
 
 def get_access(user) -> Access:
     """get_effective_permissions on every CA, beside the permissions held on some CAs only."""
-    perms = get_effective_permissions(user)
+    if '*' in get_role_permissions(getattr(user, 'role', None)):
+        return Access(list(get_role_permissions(user.role)), {})
+    # One read of the group memberships serves both the global and the limited permissions
+    groups = _group_rows(user)
+    perms = get_effective_permissions(user, groups)
     if '*' in perms:
         return Access(perms, {})
-    scoped = {p: frozenset(ids) for p, ids in get_scoped_grants(user).items() if p not in perms}
+    scoped = {p: frozenset(ids) for p, ids in get_scoped_grants(user, groups).items() if p not in perms}
     return Access(perms, scoped)
 
 
