@@ -153,22 +153,86 @@ test.describe('an authority window in a browser of 1000 px', () => {
   })
 })
 
-test('an authority window goes to two columns past 760 px, its actions at their width', async ({ page, api }) => {
+// Where the authority's sections stand: how many in each half of the panel, and the top of the first one of each half
+const sectionHalves = (side) => side.evaluate((el) => {
+  const s = el.getBoundingClientRect()
+  const mid = s.left + s.width / 2
+  const rects = [...el.querySelectorAll('.kvg section.ca-side-section')].map((x) => x.getBoundingClientRect())
+  const left = rects.filter((r) => r.right <= mid + 1), right = rects.filter((r) => r.left >= mid - 1)
+  return {
+    total: rects.length, left: left.length, right: right.length,
+    tops: [left, right].map((half) => (half.length ? Math.round(Math.min(...half.map((r) => r.top))) : null)),
+  }
+})
+
+// The words of the facts' terms and values drawn on two lines (technical values in their chip left out)
+const brokenWords = (side) => side.evaluate((el) => {
+  const out: string[] = []
+  for (const cell of el.querySelectorAll('.kvg dl.kv > .row > :is(dt, dd.v)')) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      if (node.parentElement?.closest('.code-value, .mono, code')) continue
+      for (const m of node.data.matchAll(/[\p{L}\p{N}]+/gu)) {
+        const range = document.createRange()
+        range.setStart(node, m.index!)
+        range.setEnd(node, m.index! + m[0].length)
+        if (new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1) out.push(m[0])
+      }
+    }
+  }
+  return out
+})
+
+test('an authority window goes to two columns past 760 px, its sections shared between them', async ({ page, api }) => {
   const ca = await createCA(api)
-  const columns = (side) => side.evaluate((el) => {
-    const cs = getComputedStyle(el)
-    return cs.display === 'grid' ? cs.gridTemplateColumns.split(' ').length : 1
-  })
   let win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 740, h: 600 })
   let side = win.getByTestId('ca-side')
   await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
-  expect(await columns(side)).toBe(1)
-  win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 1100, h: 600 })
-  side = win.getByTestId('ca-side')
-  await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
-  expect(await columns(side)).toBe(2)
-  const widths = await side.locator('.ca-actions .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
-  for (const width of widths) expect(width).toBeLessThan(400)
+  // One column: every section on the panel's whole width
+  expect(await sectionHalves(side)).toMatchObject({ total: 4, left: 0, right: 0 })
+  for (const w of [770, 1100]) {
+    win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w, h: 600 })
+    side = win.getByTestId('ca-side')
+    await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    // Two columns that both carry facts from their top: identity and key, then issuance and revocation
+    const halves = await sectionHalves(side)
+    expect(halves, `sections at ${w}`).toMatchObject({ total: 4, left: 2, right: 2 })
+    expect(Math.abs(halves.tops[0]! - halves.tops[1]!), `tops at ${w}`).toBeLessThanOrEqual(1)
+    const widths = await side.locator('.ca-actions .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+    for (const width of widths) expect(width).toBeLessThan(400)
+  }
+})
+
+test('an authority window of 770 px folds its facts on their column, no word cut (de)', async ({ page, api }) => {
+  await language(page, 'de')
+  const ca = await createCA(api)
+  const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w: 770, h: 700 })
+  const side = win.getByTestId('ca-side')
+  await expect(side.locator('.kvg dl.kv').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  expect(await brokenWords(side)).toEqual([])
+  // A column under 380 px puts a row's action under its value, as a narrow panel does
+  const rows = await side.locator('.kvg dl.kv > .row:has(> dd.act)').evaluateAll((els) => els.map((row) => {
+    const v = row.querySelector(':scope > :is(dd.v, dd.absent)')!.getBoundingClientRect()
+    const a = row.querySelector(':scope > dd.act')!.getBoundingClientRect()
+    return [row.querySelector('dt')!.textContent, Math.round(a.top - v.bottom)]
+  }))
+  expect(rows.length).toBeGreaterThan(0)
+  for (const [term, gap] of rows) expect(gap, `${term}: its action under its value`).toBeGreaterThanOrEqual(0)
+})
+
+test.describe('the Authorities page in a browser of 900 px', () => {
+  test.use({ viewport: { width: 900, height: 900 } })
+
+  test("shares the authority's sections between its two columns", async ({ page, api }) => {
+    const ca = await createCA(api)
+    await page.goto(`/cas?authority=${ca.id}`)
+    const side = page.getByRole('main').locator('aside.ca-side')
+    await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    const halves = await sectionHalves(side)
+    expect(halves).toMatchObject({ total: 4, left: 2, right: 2 })
+    expect(Math.abs(halves.tops[0]! - halves.tops[1]!)).toBeLessThanOrEqual(1)
+  })
 })
 
 async function comparison(api, page) {
@@ -197,17 +261,65 @@ test('a comparison 220 px high keeps a useful table, the summary scrolling away 
   }
 })
 
-test('a comparison of two certificates 420 px wide fits without a sideways scroll, its labels broken at syllables (de)', async ({ page, api }) => {
+// The places where each word of `el` goes to a new line (its letters' tops change)
+const breaks = (el) => {
+  const out: Array<[string, number]> = []
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    for (const m of node.data.matchAll(/[\p{L}]+/gu)) {
+      let top: number | null = null
+      for (let i = 0; i < m[0].length; i += 1) {
+        const range = document.createRange()
+        range.setStart(node, m.index! + i)
+        range.setEnd(node, m.index! + i + 1)
+        // A letter's own box (a range at a line's start also reports the end of the line before)
+        const t = Math.round(Math.max(...[...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top)))
+        if (top !== null && t > top + 2) out.push([m[0], i])
+        top = t
+      }
+    }
+  }
+  return out
+}
+
+for (const w of [360, 420]) {
+  test(`a comparison of two certificates ${w} px wide fits without a sideways scroll, its labels broken at syllables (de)`, async ({ page, api }) => {
+    await language(page, 'de')
+    const ids = await comparison(api, page)
+    const win = await openWindow(page, '/certificates', 'compare', ids, { x: 40, y: 40, w, h: 600 })
+    const scroll = win.locator('.compare-scroll')
+    await expect(scroll.locator('tr[data-row="subject"]')).toBeAttached()
+    await page.evaluate(() => document.fonts.ready)
+    const [client, full] = await scroll.evaluate((el) => [el.clientWidth, el.scrollWidth])
+    expect(full).toBeLessThanOrEqual(client + 1)
+    // Every label inside its cell; a long German one cut only between its syllables, as the hyphenation of "de" cuts it
+    const labels = scroll.locator('tbody th')
+    for (const over of await labels.evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth))) expect(over).toBeLessThanOrEqual(0)
+    const syllables = { Schlüsselalgorithmus: [6, 9, 11, 13, 17], Schlüsselverwendungen: [6, 9, 12, 15, 18] }
+    for (const row of ['key', 'usages']) {
+      const cuts = await scroll.locator(`tr[data-row="${row}"] th`).evaluate(breaks)
+      const long = cuts.filter(([word]) => word in syllables)
+      expect(long.length, `${row} at ${w}: its long word on two lines`).toBeGreaterThan(0)
+      for (const [word, at] of long) expect(syllables[word], `${word} cut after ${word.slice(0, at)}`).toContain(at)
+    }
+  })
+}
+
+test('a comparison of two certificates fits a phone without a sideways scroll (de)', async ({ page, api }) => {
   await language(page, 'de')
-  const ids = await comparison(api, page)
-  const win = await openWindow(page, '/certificates', 'compare', ids, { x: 40, y: 40, w: 420, h: 600 })
-  const scroll = win.locator('.compare-scroll')
+  const ca = await createCA(api)
+  const tag = uid('phcmp')
+  const certs = [await issueCert(api, ca.id, { cn: `${tag}-a.example.com` }), await issueCert(api, ca.id, { cn: `${tag}-b.example.com` })]
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/certificates')
+  await page.getByRole('main').getByRole('searchbox').fill(tag)
+  for (const c of certs) await page.getByRole('checkbox', { name: new RegExp(c.common_name.replace(/\./g, '\\.')) }).check()
+  await page.locator('.batchbar').getByRole('button', { name: /^Vergleich/ }).click()
+  const scroll = page.getByTestId('compare-dialog').locator('.compare-scroll')
   await expect(scroll.locator('tr[data-row="subject"]')).toBeAttached()
+  await page.evaluate(() => document.fonts.ready)
   const [client, full] = await scroll.evaluate((el) => [el.clientWidth, el.scrollWidth])
-  expect(full).toBeLessThanOrEqual(client + 1)
-  // A long German label is hyphenated in the page's language rather than cut anywhere
-  const label = scroll.locator('tbody th').first()
-  expect(await label.evaluate((el) => [getComputedStyle(el).hyphens, el.closest('[lang]')?.getAttribute('lang')])).toEqual(['auto', 'de'])
+  expect(full, `scroll ${full} for ${client}`).toBeLessThanOrEqual(client + 1)
 })
 
 test('the radio of an export format keeps its size beside a long description', async ({ page, api }) => {

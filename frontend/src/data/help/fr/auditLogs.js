@@ -17,16 +17,16 @@ export default {
       {
         title: 'Actions du journal',
         items: [
-          { label: 'Exporter le journal', text: 'CSV ou JSON, avec la recherche et les filtres en cours, 10 000 entrées au plus ; sur un téléphone, dans le menu « ⋯ »' },
-          { label: 'Vérifier l’intégrité', text: 'Dans le menu « ⋯ » : contrôle la chaîne d’empreintes du journal ; sur un gros journal, elle tourne en tâche de fond, son avancement et Annuler la vérification s’affichent dans la ligne de résumé' },
-          { label: 'Nettoyer les anciens journaux', text: 'Dans le menu « ⋯ », avec le droit de supprimer le journal : supprime les entrées plus anciennes qu’une durée de conservation de 30 à 3650 jours' },
+          { label: 'Exporter le journal', text: 'CSV ou JSON, avec la recherche et les filtres en cours, 10 000 entrées au plus ; sur un téléphone, dans le menu « ⋯ »' },
+          { label: 'Vérifier l’intégrité', text: 'Dans le menu « ⋯ » : contrôle la chaîne d’empreintes du journal ; sur un gros journal, elle tourne en tâche de fond, son avancement et Annuler la vérification s’affichent dans la ligne de résumé' },
+          { label: 'Nettoyer les anciens journaux', text: 'Dans le menu « ⋯ », avec le droit de supprimer le journal : supprime les entrées plus anciennes qu’une durée de conservation de 30 à 3650 jours' },
         ]
       },
     ],
     tips: [
       'Exportez régulièrement le journal à des fins de conformité et d’archivage',
       'Les connexions échouées sont enregistrées avec leur adresse IP source, et chaque entrée avec son client (user agent)',
-      'Le « Voir son activité » d’un certificat ouvre cette page sur une recherche de son nom',
+      'Le « Voir son activité » d’un certificat ouvre cette page sur une recherche de son nom',
     ],
     warnings: [
       'Le nettoyage est irréversible : un journal exporté ne peut pas être réimporté',
@@ -70,11 +70,11 @@ La liste est lue page par page sur le serveur : 10, 25, 50 ou 100 entrées par p
 - **CSV** : une ligne par entrée, pour un tableur
 - **JSON** : données structurées, tous les champs
 
-Sur un téléphone, le bouton de l’en-tête est masqué : l’export est dans le menu « ⋯ ».
+Sur un téléphone, le bouton de l’en-tête est masqué : l’export est dans le menu « ⋯ ».
 
 ## Nettoyage
 
-Dans le menu « ⋯ », avec le droit de supprimer le journal :
+Dans le menu « ⋯ », avec le droit de supprimer le journal :
 1. Choisissez **Nettoyer les anciens journaux…**
 2. Indiquez la durée de conservation en jours (30 à 3650)
 3. Choisissez **Supprimer les anciens journaux**
@@ -83,7 +83,7 @@ Dans le menu « ⋯ », avec le droit de supprimer le journal :
 
 ## Vérification d’intégrité
 
-**Vérifier l’intégrité**, dans le menu « ⋯ », contrôle la chaîne du journal d’audit. UCM utilise le chaînage de hachages pour détecter une entrée modifiée ou supprimée à l’intérieur de la chaîne ; la suppression des dernières entrées ne laisse aucune trace dans la chaîne elle-même, c’est pourquoi le transfert syslog en garde une copie ailleurs.
+**Vérifier l’intégrité**, dans le menu « ⋯ », contrôle la chaîne du journal d’audit. UCM utilise le chaînage de hachages pour détecter une entrée modifiée ou supprimée à l’intérieur de la chaîne ; la suppression des dernières entrées ne laisse aucune trace dans la chaîne elle-même, c’est pourquoi le transfert syslog en garde une copie ailleurs.
 
 Sur un gros journal, la vérification tourne en tâche de fond : la ligne de résumé indique combien d’entrées sont déjà contrôlées, **Annuler la vérification** l’arrête, et quitter ou recharger la page ne l’arrête pas (la page la reprend). Une seule vérification tourne à la fois.
 

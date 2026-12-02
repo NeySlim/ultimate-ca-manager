@@ -116,10 +116,10 @@ Chaque rapport de données et chaque modèle PDF peut être planifié, avec sa p
 3. Indiquez un ou plusieurs destinataires, séparés par des virgules : sans destinataire, rien n’est envoyé
 4. Cliquez sur **Planifier**
 
-Chaque rapport programmé est joint à l’e-mail dans son format : CSV ou JSON pour les rapports de données, PDF pour les modèles PDF. **Modifier la planification…** et **Suspendre la planification** sont dans le menu « ⋯ » de l’inspecteur ; cocher plusieurs lignes les suspend ensemble, en une seule mise à jour.
+Chaque rapport programmé est joint à l’e-mail dans son format : CSV ou JSON pour les rapports de données, PDF pour les modèles PDF. **Modifier la planification…** et **Suspendre la planification** sont dans le menu « ⋯ » de l’inspecteur ; cocher plusieurs lignes les suspend ensemble, en une seule mise à jour.
 
 ### Envoi test
-Avant de compter sur une planification, utilisez **Envoyer un test…** dans le menu « ⋯ » de l’inspecteur d’un rapport pour l’envoyer à une adresse e-mail. Cela vérifie que SMTP est correctement configuré et que le format du rapport répond à vos besoins.
+Avant de compter sur une planification, utilisez **Envoyer un test…** dans le menu « ⋯ » de l’inspecteur d’un rapport pour l’envoyer à une adresse e-mail. Cela vérifie que SMTP est correctement configuré et que le format du rapport répond à vos besoins.
 
 > ⚠ Les rapports programmés nécessitent que SMTP soit configuré dans **Paramètres → E-mail**. L’envoi test échouera si SMTP n’est pas configuré.
 

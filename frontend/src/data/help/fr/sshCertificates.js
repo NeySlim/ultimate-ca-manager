@@ -39,7 +39,7 @@ export default {
     tips: [
       'Utilisez des certificats éphémères (8h-24h) pour l’accès utilisateur afin de minimiser l’impact d’une compromission de clé.',
       'Le mode signature est préférable : la clé privée de l’utilisateur ne quitte jamais sa machine.',
-      'Lorsqu’une AC laisse les demandeurs définir le key ID, gardez-le descriptif (ex. : « jdoe-prod-2025 ») pour faciliter l’audit des journaux.',
+      'Lorsqu’une AC laisse les demandeurs définir le key ID, gardez-le descriptif (ex. : « jdoe-prod-2025 ») pour faciliter l’audit des journaux.',
       'Pour les certificats d’hôte, le principal doit correspondre au nom d’hôte utilisé par les clients pour se connecter.',
     ],
     warnings: [
@@ -84,7 +84,7 @@ UCM génère à la fois la paire de clés et le certificat. Utilisez ce mode lor
 
 **Procédure :**
 1. Sélectionnez une AC et remplissez les détails du certificat
-2. Choisissez le mode « Générer »
+2. Choisissez le mode « Générer »
 3. Cliquez sur **Émettre un certificat**
 4. Téléchargez les trois fichiers :
    - Clé privée (\`keyid\`) : **Conservez-la en lieu sûr !**

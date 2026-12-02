@@ -45,7 +45,8 @@ export function DockBody({ icon, title, badge, actions, sections, section, onSec
   return (
     <div className="dock-body">
       <header className="dock-heading">
-        <div className="detail-title"><Icon name={icon} /><h2>{title}</h2>{badge}</div>
+        {/* A low window cuts the name short: its tooltip gives it whole */}
+        <div className="detail-title"><Icon name={icon} /><h2 title={typeof title === 'string' || typeof title === 'number' ? String(title) : undefined}>{title}</h2>{badge}</div>
         <div className="actions">{actions}</div>
       </header>
       <div ref={ref} className="detail-tabs" role="tablist" aria-label={sectionsLabel}>

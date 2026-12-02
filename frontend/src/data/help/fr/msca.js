@@ -18,7 +18,7 @@ export default {
           { label: 'Sélection du modèle', text: 'Choisir parmi les modèles de certificats disponibles sur l’AC Microsoft' },
           { label: 'Auto-approuvé', text: 'Les modèles avec autoenroll retournent le certificat immédiatement' },
           { label: 'Approbation du gestionnaire', text: 'Certains modèles exigent l’approbation du gestionnaire, UCM suit la requête en attente' },
-          { label: 'Requêtes en attente', text: 'Une requête que l’AC retient pour son gestionnaire reste En attente dans UCM : utilisez Vérifier le statut dans les détails de la CSR, ou approuvez-la depuis le panneau de contrôle AC. La synchronisation de l’inventaire termine aussi une requête en attente que l’AC montre émise, et marque refusée celle qu’elle montre refusée. Une requête dont la CSR est signée ailleurs (AC locale, import) est close ; si ses détails sont encore ouverts, Vérifier le statut affiche « Cette CSR a été signée ailleurs : sa demande auprès de l’AC Microsoft est close ». Un certificat que l’AC émet malgré tout entre comme un certificat distinct quand la requête est approuvée depuis le panneau de contrôle AC, ou par une synchronisation complète de l’inventaire (full: true sur POST /api/v2/microsoft-cas/{id}/inventory-sync) : Importer depuis l’AC maintenant et la synchronisation planifiée sont incrémentales et peuvent le manquer' },
+          { label: 'Requêtes en attente', text: 'Une requête que l’AC retient pour son gestionnaire reste En attente dans UCM : utilisez Vérifier le statut dans les détails de la CSR, ou approuvez-la depuis le panneau de contrôle AC. La synchronisation de l’inventaire termine aussi une requête en attente que l’AC montre émise, et marque refusée celle qu’elle montre refusée. Une requête dont la CSR est signée ailleurs (AC locale, import) est close ; si ses détails sont encore ouverts, Vérifier le statut affiche « Cette CSR a été signée ailleurs : sa demande auprès de l’AC Microsoft est close ». Un certificat que l’AC émet malgré tout entre comme un certificat distinct quand la requête est approuvée depuis le panneau de contrôle AC, ou par une synchronisation complète de l’inventaire (full: true sur POST /api/v2/microsoft-cas/{id}/inventory-sync) : Importer depuis l’AC maintenant et la synchronisation planifiée sont incrémentales et peuvent le manquer' },
         ]
       },
       {
@@ -43,7 +43,7 @@ export default {
         items: [
           { label: 'Rôle', text: 'Exécute les opérations de gestion sur l’AC Windows (révoquer, dé-révoquer, publier la CRL, inventaire, approuver/refuser) via PowerShell remoting + certutil, ce que l’inscription Web AD CS ne sait pas faire.' },
           { label: 'Transport', text: 'NTLM ou Kerberos sur HTTP/HTTPS. Kerberos + HTTPS recommandé ; Kerberos réutilise le keytab de la connexion.' },
-          { label: 'Identifiants', text: 'Réutilise par défaut ceux de la connexion. Les connexions en mTLS doivent définir un compte WinRM dédié (officier « Émettre et gérer les certificats » à moindre privilège).' },
+          { label: 'Identifiants', text: 'Réutilise par défaut ceux de la connexion. Les connexions en mTLS doivent définir un compte WinRM dédié (officier « Émettre et gérer les certificats » à moindre privilège).' },
           { label: 'Prérequis', text: 'WinRM activé sur l’AC et le paquet optionnel pywinrm installé. Les opérations de gestion exigent admin:system ; propager une révocation ou une levée de suspension à l’AC suit le write:certificates du certificat.' },
         ]
       },
@@ -133,7 +133,7 @@ EOBO permet à un agent d’inscription de demander des certificats pour le comp
 ### Prérequis
 
 - Le compte de service UCM a besoin d’un **certificat d’agent d’inscription** émis par l’AC
-- Le modèle de certificat doit avoir la permission **« Inscrire pour le compte d’autres utilisateurs »** activée
+- Le modèle de certificat doit avoir la permission **« Inscrire pour le compte d’autres utilisateurs »** activée
 - L’onglet sécurité du modèle doit accorder à l’agent d’inscription le droit d’inscrire
 
 ### Utiliser EOBO dans UCM
@@ -176,7 +176,7 @@ Le canal admin permet à UCM d’exécuter sur l’AC Windows des opérations de
 ### Prérequis
 - **WinRM activé** sur l’AC (Enable-PSRemoting ; listener HTTPS sur 5986 recommandé)
 - Le paquet optionnel **pywinrm** installé dans UCM (pip install pywinrm)
-- Un compte autorisé à **gérer les certificats** sur l’AC (« Issue and Manage Certificates »)
+- Un compte autorisé à **gérer les certificats** sur l’AC (« Issue and Manage Certificates »)
 
 ### Configuration
 1. Modifiez la connexion et activez le **canal admin WinRM**

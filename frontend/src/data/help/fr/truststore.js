@@ -26,7 +26,7 @@ export default {
       },
     ],
     tips: [
-      'Utilisez « Synchroniser depuis le système » pour remplir rapidement le magasin de confiance avec les AC du système d’exploitation',
+      'Utilisez « Synchroniser depuis le système » pour remplir rapidement le magasin de confiance avec les AC du système d’exploitation',
       'Filtrez par type pour vous concentrer sur des catégories de certificats spécifiques ; les puces comptent les ancres Valide, Expire bientôt et Expirée',
       'La colonne Usage montre la description de l’entrée ; ses notes sont le résumé de son détail',
     ],

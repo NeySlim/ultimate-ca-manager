@@ -87,7 +87,7 @@ export default {
           { label: "Mode HA", text: "En mode HA, une restauration lancée depuis n’importe quel nœud fait d’abord refuser les écritures à tous les nœuds (503), sortis de la rotation du répartiteur jusqu’à sa fin ; elle est refusée, avec le nom du nœud, quand un nœud ne l’a pas acquittée en 30 s. Les nœuds redémarrent ensuite un par un, et chacun sert l’état restauré après son redémarrage" },
           { label: "Limite de téléversement", text: "Une archive créée depuis la 3.0 est restaurée par morceaux et n’a pas de limite de taille, sauf si BACKUP_MAX_ARCHIVE_MB en fixe une. Une archive plus ancienne est acceptée jusqu’à BACKUP_MAX_UPLOAD_MB (512 Mo par défaut). Les deux se règlent dans l’environnement du serveur et un refus nomme son paramètre. Un reverse proxy placé devant UCM conserve sa propre limite de corps de requête" },
           { label: "Contenu d’une archive", text: "Les archives incluent les orders du client ACME, les demandes d’approbation et les demandes de récupération de clé. Restaurer une archive écrite avant cette version laisse ces lignes ici telles quelles" },
-          { label: "Mêmes noms", text: "Un fournisseur DNS, un compte AC ACME ou un webhook dont le nom est déjà porté par une autre ligne ici est restauré sous « name (2) », et le résultat de restauration renvoyé par l’API le liste" },
+          { label: "Mêmes noms", text: "Un fournisseur DNS, un compte AC ACME ou un webhook dont le nom est déjà porté par une autre ligne ici est restauré sous « name (2) », et le résultat de restauration renvoyé par l’API le liste" },
           { label: "Paramètres qui désignent une ligne", text: "Les AC émettrices SCEP et ACME, les répondeurs OCSP et paramètres similaires suivent les lignes archivées. Depuis une archive plus ancienne restaurée sur une autre installation, ils sont vidés et doivent être choisis de nouveau" },
           { label: "Restauration en arrière-plan", text: "La restauration se déroule en arrière-plan, dans le processus du planificateur. Au-delà de 25 secondes, la boîte de dialogue montre son avancement et un bouton Annuler la restauration, qui ne restaure rien tant que la restauration n’est pas validée. Pendant qu’elle tourne, toute écriture est refusée (503), sur un seul nœud comme en HA, et les lectures, l’OCSP et les CRL restent servis. Sur un seul nœud avec SQLite, pendant que la restauration écrit les lignes de l’archive, sa transaction tient la base : seuls l’avancement, le bouton Annuler et les contrôles de santé répondent alors, toute autre requête reçoit 503 avec Retry-After et l’OCSP répond tryLater. Elle se termine en fermant toutes les sessions : la boîte de dialogue demande de se reconnecter, et le bilan s’affiche après la reconnexion. Une connexion refusée entre-temps (503 ; en HA jusqu’au redémarrage de ce nœud) est retentée seule par la page de connexion, après le délai demandé par le serveur, et un bouton Réessayer maintenant la retente aussitôt. Une connexion par clé de sécurité n’est jamais retentée seule : Réessayer maintenant redemande la clé. Rien d’autre ne tourne à côté d’une restauration : une sauvegarde ou une vérification lancée pendant ce temps est refusée (409). Une restauration validée qui n’a pas pu se terminer le dit dans un message qui reste affiché jusqu’à sa fermeture : redémarrez l’application avant de l’utiliser" },
         ]
@@ -96,7 +96,7 @@ export default {
         title: "Mises à jour automatiques (v2.215)",
         content: "Paramètres › Mises à jour : vérification quotidienne en arrière-plan des nouvelles versions, et installation sans surveillance optionnelle.",
         items: [
-          { label: "Canal", text: "« Versions stables » ne suit que les releases finales ; « Versions candidates » n’accepte en plus que les versions rcN, jamais les alpha/bêta" },
+          { label: "Canal", text: "« Versions stables » ne suit que les releases finales ; « Versions candidates » n’accepte en plus que les versions rcN, jamais les alpha/bêta" },
           { label: "Notification", text: "Une version nouvellement disponible déclenche l’événement webhook/e-mail system.update_available, une fois par version" },
           { label: "Versions majeures", text: "Les mises à jour restent dans la version majeure installée, sur les deux canaux. La dernière version finale de la version majeure suivante (installée + 1) est proposée à part, avec son propre bouton Mettre à niveau et une confirmation ; les mises à jour automatiques ne l’installent jamais, et system.update_available est émis une fois par version majeure proposée, avec major_upgrade positionné" },
           { label: "Installation auto", text: "Désactivée par défaut. Une fois activée, UCM télécharge, vérifie et installe la mise à jour à l’heure choisie, puis redémarre, installations DEB/RPM uniquement" },
@@ -131,7 +131,7 @@ export default {
           { label: 'HTTPS', text: 'Certificat TLS pour l’interface web UCM. Le certificat appliqué est mémorisé et réappliqué lors de son renouvellement (v2.217) ; le certificat lié est affiché avec un bouton pour le délier et ne plus suivre les renouvellements (v2.218). Un renouvellement par protocole dont UCM ne détient pas la clé laisse HTTPS sur le certificat précédent et le signale, jusqu’à l’import de la clé du certificat renouvelé' },
           { label: 'Mises à jour', text: 'Vérifier les nouvelles versions, voir le journal des modifications, vérification quotidienne planifiée avec installation sans surveillance en opt-in (DEB/RPM)' },
           { label: 'Webhooks', text: 'Webhooks HTTP pour les événements de certificat (émission, révocation, expiration) : URL de LAN interne autorisées, IP de métadonnées cloud bloquées. Authentification sortante optionnelle : Bearer, Basic, API key ou en-tête personnalisé' },
-          { label: "Noms de webhooks uniques (v2.251)", text: "Un nom de webhook déjà utilisé est refusé (409), à la création comme au renommage. La mise à jour a renommé les doublons existants « name (2) », « name (3) », du plus ancien au plus récent" },
+          { label: "Noms de webhooks uniques (v2.251)", text: "Un nom de webhook déjà utilisé est refusé (409), à la création comme au renommage. La mise à jour a renommé les doublons existants « name (2) », « name (3) », du plus ancien au plus récent" },
           { label: 'Déploiement', text: "Cibles de déploiement : connexions SSH/SFTP réutilisables, ou requête d’API HTTP (v2.252) ; chaque déploiement de certificat ou de CRL définit ses propres chemins et sa commande de rechargement facultative (réservé aux admins, v2.215)" },
           { label: 'Active Directory', text: "Connexion AD/LDAP propre à UCM pour les recherches liées aux certificats (résolution de principal Kerberos, sujets dérivés d’AD)" },
           { label: 'Auto-inscription Windows', text: 'Inscription Windows native MS-XCEP/MS-WSTEP : découverte de stratégie, émission de certificats et liaison Kerberos/SPNEGO' },
@@ -148,7 +148,7 @@ export default {
           { label: "Clé d’hôte", text: "Épinglée à la première connexion réussie (trust-on-first-use) ; tout changement ultérieur fait échouer la connexion. Changer l’hôte ré-épingle la clé" },
           { label: 'Commande de rechargement', text: "Une commande facultative, configurée sur chaque liaison de certificat ou de CRL et exécutée après un envoi réussi (par ex. systemctl reload nginx) : exit 0 = succès, pas de templating" },
           { label: 'Liaisons', text: "Les certificats sont attachés depuis le panneau de détails du certificat, les CRL depuis CRL & OCSP. Chaque liaison possède ses chemins, ses options de fichier et sa commande de rechargement" },
-          { label: 'Livraison', text: "Les envois s’exécutent de façon asynchrone via une file durable avec réessais et backoff ; statut par livraison, « Déployer maintenant » et réessai manuels, piste d’audit complète" },
+          { label: 'Livraison', text: "Les envois s’exécutent de façon asynchrone via une file durable avec réessais et backoff ; statut par livraison, « Déployer maintenant » et réessai manuels, piste d’audit complète" },
           { label: 'Moindre privilège', text: "Utilisez un compte SSH dédié sur chaque cible : accès en écriture aux chemins des certificats et permission de recharger le service, rien de plus" },
         ]
       },
@@ -199,7 +199,7 @@ export default {
       {
         title: 'Renouvellement automatique',
         items: [
-          { label: 'Sources', text: 'Le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole' },
+          { label: 'Sources', text: 'Le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole' },
           { label: 'En attente d’approbation', text: 'Un certificat dont le renouvellement est en file d’approbation est laissé à cette décision, tant qu’elle peut intervenir avant l’expiration du certificat' },
           { label: 'Renouvelé entre-temps', text: 'Un certificat qu’un opérateur a renouvelé pendant le lot n’est pas renouvelé une seconde fois ; un certificat supprimé pendant le lot est ignoré' },
           { label: 'Certificats courts', text: 'Le renouvellement ne commence jamais avant le dernier tiers de la durée d’un certificat : un certificat de 27 jours est renouvelé à 9 jours de l’échéance, et non dès son émission' },
@@ -476,7 +476,7 @@ Paramètres › Planificateur expose les tâches d’arrière-plan.
 
 Les paramètres de renouvellement automatique pilotent le planificateur de renouvellement.
 
-- **Sources** : le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole
+- **Sources** : le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole
 - **En attente d’approbation** : un certificat dont le renouvellement est en file d’approbation est laissé à cette décision, tant qu’elle peut intervenir avant l’expiration du certificat
 - **Renouvelé entre-temps** : un certificat qu’un opérateur a renouvelé pendant le lot n’est pas renouvelé une seconde fois ; un certificat supprimé pendant le lot est ignoré
 - **Certificats courts** : le renouvellement ne commence jamais avant le dernier tiers de la durée d’un certificat : un certificat de 27 jours est renouvelé à 9 jours de l’échéance, et non dès son émission
@@ -510,7 +510,7 @@ Les URL de stratégie d’inscription à enregistrer dans la stratégie de group
 
 ## Auto-inscription Windows (XCEP/WSTEP)
 
-Inscription de certificats Windows native via **MS-XCEP** (découverte de stratégie) et **MS-WSTEP** (émission et renouvellement de certificats) : les mêmes protocoles qu’un vrai ADCS utilise pour l’inscription interactive « Demander un nouveau certificat » dans MMC, \`certreq\`, et l’auto-inscription GPO sans surveillance.
+Inscription de certificats Windows native via **MS-XCEP** (découverte de stratégie) et **MS-WSTEP** (émission et renouvellement de certificats) : les mêmes protocoles qu’un vrai ADCS utilise pour l’inscription interactive « Demander un nouveau certificat » dans MMC, \`certreq\`, et l’auto-inscription GPO sans surveillance.
 
 ### Profils
 
@@ -553,7 +553,7 @@ Les images Docker embarquent ce backend depuis la v2.251.
 ### URL de stratégie d’inscription
 
 Les mêmes pour tous les profils : le routage se fait par realm, pas par URL.
-- **Nom d’utilisateur/Mot de passe** : Demande des identifiants ; pour l’inscription interactive « Demander un nouveau certificat », ne nécessite pas Active Directory
+- **Nom d’utilisateur/Mot de passe** : Demande des identifiants ; pour l’inscription interactive « Demander un nouveau certificat », ne nécessite pas Active Directory
 - **Kerberos** : Aucune invite d’identifiants ; nécessite un client joint au domaine et une configuration GPO
 
 ### Liaison de renouvellement par certificat
@@ -576,7 +576,7 @@ Lors d’une **émission authentifiée par Kerberos**, UCM intègre le SID AD du
 
 ### Sujets dérivés d’AD
 
-Un modèle de certificat peut choisir **Construire le sujet depuis Active Directory** (Modèles → Inscription) : pour l’auto-inscription GPO sans surveillance, le sujet et le SAN sont dérivés de l’objet AD du demandeur via le connecteur AD au lieu d’exiger que le client en fournisse un, comme pour un modèle ADCS réel configuré pour l’auto-inscription. Sur les endpoints Kerberos, le sujet d’un tel modèle et de chaque modèle machine (types Serveur web, VPN, signature OCSP) vient toujours d’Active Directory, quoi que nomme la requête : un modèle machine prend le nom DNS de l’ordinateur, est refusé à un compte utilisateur, et un modèle « Construire le sujet depuis Active Directory » est refusé à un ordinateur. Un modèle sans l’un ni l’autre garde le sujet fourni par le client, à condition qu’il configure ses EKU, comme tout modèle sur les endpoints Nom d’utilisateur/Mot de passe, qui n’ont pas d’identité d’annuaire pour en construire un. Sur les endpoints Kerberos, une requête qui ne correspond à aucun modèle reçoit aussi son sujet d’Active Directory : le nom DNS d’un ordinateur, celui d’un utilisateur seulement si un modèle l’a choisi, sinon elle est refusée. Indépendamment, **Autoriser l’auto-inscription** annonce le modèle comme \`autoEnroll=true\` dans la stratégie d’inscription de certificats, afin que les clients authentifiés par GPO/Kerberos le demandent automatiquement à la connexion.
+Un modèle de certificat peut choisir **Construire le sujet depuis Active Directory** (Modèles → Inscription) : pour l’auto-inscription GPO sans surveillance, le sujet et le SAN sont dérivés de l’objet AD du demandeur via le connecteur AD au lieu d’exiger que le client en fournisse un, comme pour un modèle ADCS réel configuré pour l’auto-inscription. Sur les endpoints Kerberos, le sujet d’un tel modèle et de chaque modèle machine (types Serveur web, VPN, signature OCSP) vient toujours d’Active Directory, quoi que nomme la requête : un modèle machine prend le nom DNS de l’ordinateur, est refusé à un compte utilisateur, et un modèle « Construire le sujet depuis Active Directory » est refusé à un ordinateur. Un modèle sans l’un ni l’autre garde le sujet fourni par le client, à condition qu’il configure ses EKU, comme tout modèle sur les endpoints Nom d’utilisateur/Mot de passe, qui n’ont pas d’identité d’annuaire pour en construire un. Sur les endpoints Kerberos, une requête qui ne correspond à aucun modèle reçoit aussi son sujet d’Active Directory : le nom DNS d’un ordinateur, celui d’un utilisateur seulement si un modèle l’a choisi, sinon elle est refusée. Indépendamment, **Autoriser l’auto-inscription** annonce le modèle comme \`autoEnroll=true\` dans la stratégie d’inscription de certificats, afin que les clients authentifiés par GPO/Kerberos le demandent automatiquement à la connexion.
 
 ## À propos
 
