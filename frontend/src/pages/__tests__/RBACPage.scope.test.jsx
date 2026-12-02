@@ -292,7 +292,7 @@ describe('the grid of a role that inherits a built-in role', () => {
   })
 
   it('under another built-in role, only what the server inherits is drawn inherited', async () => {
-    // the Auditor's stored row grants read:certificates; read:audit is shown, never inherited
+    // A fictional built-in parent whose stored row grants read:certificates; read:audit is shown, never inherited
     m.roles = [AUDITOR, child(AUDITOR, ['read:templates', 'read:certificates']), NONE_ROLE]
     await openRole('Legacy desk', 'common.permissions')
     const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
