@@ -151,14 +151,17 @@ export default function RBACPage() {
     setSelectedRole({ ...selectedRole, ...withScopeState(selectedRole, permission, state) })
   }
 
-  // The resource's box grants all its actions on every CA, or takes them all away
+  // The resource's box, as it is drawn (own and inherited), grants all its actions on every CA or takes the role's own away
   const toggleCategoryPermissions = (category) => {
     if (!selectedRole || selectedRole.is_system) return
     const categoryPerms = categories.find(c => c.key === category)?.permissions || []
-    const held = (p) => scopeState(p, selectedRole) !== 'none'
-    const allSelected = categoryPerms.every(held)
+    const allSelected = categoryPerms.every(holds)
     let next = selectedRole
-    for (const p of categoryPerms) next = { ...next, ...withScopeState(next, p, allSelected ? 'none' : (held(p) ? scopeState(p, next) : 'all')) }
+    for (const p of categoryPerms) {
+      if (above.includes(p)) continue
+      const own = scopeState(p, next)
+      next = { ...next, ...withScopeState(next, p, allSelected ? 'none' : (own !== 'none' ? own : 'all')) }
+    }
     setSelectedRole(next)
   }
 
@@ -215,7 +218,10 @@ export default function RBACPage() {
   const limited = role ? (role.scoped_permissions || []) : []
   const direct = role ? appliedPermissions(role.permissions, grantable) : []
   const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
-  const all = role ? (role.all_permissions || direct) : []
+  // Granted on every CA by the parent chain: the parent's all_permissions, never the role's own
+  const parent = role?.inherits_from ? roles.find((r) => r.id === role.inherits_from) : null
+  const above = parent && parent.id !== role.id ? (parent.all_permissions || []) : []
+  const holds = (p) => (role ? scopeState(p, role) !== 'none' : false) || above.includes(p)
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
   // Permissions an ancestor limits to its own CAs: the server's all_permissions holds the chain's global ones only
   const limitedAbove = useMemo(() => {
@@ -258,13 +264,13 @@ export default function RBACPage() {
           <div className="module-detail rbac-perms">
             <PermissionGrid label={t('common.permissions')} permissions={grantable}
               lead={{ label: t('common.all'), cell: ({ resource, name }) => (
-                <CategoryBox label={t('rbac.allOf', { name })} all={resource.permissions.every((p) => all.includes(p) || limited.includes(p))}
-                  some={resource.permissions.some((p) => all.includes(p) || limited.includes(p))} disabled={role.is_system} onChange={() => toggleCategoryPermissions(resource.key)} />
+                <CategoryBox label={t('rbac.allOf', { name })} all={resource.permissions.every(holds)}
+                  some={resource.permissions.some(holds)} disabled={role.is_system} onChange={() => toggleCategoryPermissions(resource.key)} />
               ) }}
               cell={({ perm, actionName, resourceName }) => {
                 const state = scopeState(perm, role)
                 // Granted on every CA up the chain: no own limit narrows it
-                const isInherited = state !== 'all' && all.includes(perm)
+                const isInherited = state !== 'all' && above.includes(perm)
                 const limitedBy = state === 'none' && !isInherited ? limitedAbove.get(perm) : null
                 const inheritedFrom = isInherited ? role.parent_name : limitedBy ? nameOf(limitedBy) : null
                 const names = { action: actionName, resource: resourceName }

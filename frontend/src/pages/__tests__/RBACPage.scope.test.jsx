@@ -111,6 +111,38 @@ describe('the CA scope of a custom role', () => {
     expect(sent.scoped_permissions).toEqual(['read:certificates'])
   })
 
+  // The server's all_permissions holds the role's own global permissions: they are no inherited right
+  const SAVED_GLOBAL = { ...ROLE, permissions: ['read:templates', 'read:certificates'], all_permissions: ['read:templates', 'read:certificates'], scoped_permissions: [] }
+
+  it('an own global permission already saved is limited by its CAs button', async () => {
+    m.roles = [SAVED_GLOBAL, NONE_ROLE]
+    await openRole(ROLE.name, 'common.permissions')
+    const button = screen.getByRole('button', { name: limit('read', 'certificates') })
+    fireEvent.click(button)
+    expect(screen.getByRole('button', { name: limit('read', 'certificates') })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('checkbox', { name: box('read', 'certificates') })).not.toBeDisabled()
+    fireEvent.click(screen.getByText('common.saveChanges'))
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalled())
+    const sent = m.updateRole.mock.calls[0][1]
+    expect(sent.permissions).toEqual(['read:templates'])
+    expect(sent.scoped_permissions).toEqual(['read:certificates'])
+  })
+
+  it('an own global permission already saved is unchecked', async () => {
+    m.roles = [SAVED_GLOBAL, NONE_ROLE]
+    await openRole(ROLE.name, 'common.permissions')
+    fireEvent.click(screen.getByRole('checkbox', { name: box('read', 'certificates') }))
+    const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
+    expect(read).not.toBeChecked()
+    expect(read).not.toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'rbac.allOf {"name":"rbac.categories.certificates"}' })).not.toBeChecked()
+    fireEvent.click(screen.getByText('common.saveChanges'))
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalled())
+    const sent = m.updateRole.mock.calls[0][1]
+    expect(sent.permissions).toEqual(['read:templates'])
+    expect(sent.scoped_permissions).toEqual([])
+  })
+
   it('unchecking a limited permission removes it from both lists', async () => {
     await openRole(ROLE.name, 'common.permissions')
     fireEvent.click(screen.getByRole('checkbox', { name: box('read', 'certificates') }))
