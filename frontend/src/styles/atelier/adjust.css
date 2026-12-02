@@ -250,7 +250,7 @@
 
 /* Facts (Detail.jsx): a row per fact, its term, its value (or the absence), its action apart, its help folded; rows on a
    subgrid so a group's sections share the term column; long values under their term below 380 px, a list below 260 px. */
-:root .atl .kv,:root .atl .kvg{display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr) auto;column-gap:14px}
+:root .atl .kv,:root .atl .kvg{display:grid;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px}
 :root .atl .kv{margin:0;font-size:12px;line-height:1.45}
 /* The issue form's hint: each term over its value, on the hint's width, the mockup's 14 px around the block and 6 px under a term */
 :root .atl .field-hint .kv{margin:14px 0}
@@ -264,7 +264,8 @@
 :root .atl .kv>.row{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:baseline;padding:5px 0;border-top:1px solid var(--kv-rule)}
 :root .atl .kv>.row:first-child{border-top:0;padding-top:1px}
 :root .atl .kv>.row:last-child{padding-bottom:1px}
-:root .atl .kv>.row>dt{grid-column:1;min-width:0;color:var(--muted);overflow-wrap:break-word}
+/* A term never narrower than its longest word: it wraps between its words */
+:root .atl .kv>.row>dt{grid-column:1;min-width:min-content;color:var(--muted);overflow-wrap:break-word}
 :root .atl .kv>.row>dd{margin:0;min-width:0}
 :root .atl .kv>.row>:is(dd.v,dd.absent){grid-column:2/-1}
 :root .atl .kv>.row>dd.v{font-size:13px;font-weight:500;line-height:1.4;overflow-wrap:break-word;text-wrap:pretty;font-variant-numeric:tabular-nums}
@@ -272,6 +273,8 @@
 :root .atl .kv>.row>dd.absent{color:var(--muted)}
 :root .atl .kv>.row>dd.v>.sub{display:block;margin-top:1px;color:var(--muted);font-size:12px;font-weight:400}
 :root .atl .kv>.row:has(>dd.act)>:is(dd.v,dd.absent){grid-column:2}
+/* Beside an action, a short value keeps the width of its longest word: the action wraps, never the value under it */
+:root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){min-width:min-content}
 :root .atl .kv>.row>dd.act{grid-column:3;justify-self:end;display:flex;flex-wrap:wrap;gap:6px}
 :root .atl .kv>.row>dd.help{grid-column:1/-1;margin-top:6px;max-width:62ch;color:var(--muted);font-size:12px;line-height:1.55}
 /* Compact in the dock under the list, short of height: 3 px above and below a row. */
@@ -295,6 +298,8 @@
   :root .atl .kv>.row>dd.v{text-wrap:balance}
   :root .atl .kv>.row>dd.act{margin-top:0}
   :root .atl .kv>.row>dd.help{flex-basis:100%}
+  /* The last resort: a word wider than the block breaks at a syllable, with its hyphen (the document's lang) */
+  :root .atl .kv>.row>dt{min-width:0;hyphens:auto}
 }
 /* The help button after a term: 24 px, the accent on the selection while its help is open. */
 :root .atl .kv .tip{display:inline-grid;place-items:center;width:24px;height:24px;margin:-5px 0 -5px 2px;border-radius:50%;color:var(--muted);vertical-align:middle}
