@@ -211,9 +211,15 @@ export default function RBACPage() {
   const limited = role ? (role.scoped_permissions || []) : []
   const direct = role ? appliedPermissions(role.permissions, grantable) : []
   const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
-  // Granted on every CA by the parent chain: the parent's all_permissions, never the role's own
+  // Granted on every CA by the parent chain: a custom parent's all_permissions; under a built-in parent, whose
+  // list is what it is shown to grant, the chain the server walked for this role (its saved all_permissions less its own)
   const parent = role?.inherits_from ? roles.find((r) => r.id === role.inherits_from) : null
-  const above = parent && parent.id !== role.id ? (parent.all_permissions || []) : []
+  const above = useMemo(() => {
+    if (!parent || parent.id === role?.id) return []
+    if (!parent.is_system) return parent.all_permissions || []
+    const own = new Set(normalizePermissions(saved?.permissions || []))
+    return (saved?.all_permissions || []).filter((p) => !own.has(p))
+  }, [parent, role?.id, saved])
   const holds = (p) => (role ? scopeState(p, role) !== 'none' : false) || above.includes(p)
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
   // Permissions an ancestor limits: {permission: CA ids}, each ancestor on its own CAs (the server's union)

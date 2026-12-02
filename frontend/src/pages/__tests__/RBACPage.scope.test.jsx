@@ -252,6 +252,41 @@ describe('the grid of a child role', () => {
   })
 })
 
+describe('the grid of a role that inherits a built-in role', () => {
+  // A built-in role lists what it is shown to grant; the server gives the child only its stored rows (none for the administrator's '*')
+  const ADMIN = { id: 1, name: 'Administrator', description: '', is_system: true, inherits_from: null, parent_name: null,
+    permissions: ['read:certificates', 'write:certificates', 'read:templates', 'read:audit'],
+    all_permissions: ['read:certificates', 'write:certificates', 'read:templates', 'read:audit'], scoped_permissions: [], ca_ids: [], user_count: 1 }
+  const AUDITOR = { id: 3, name: 'Auditor', description: '', is_system: true, inherits_from: null, parent_name: null,
+    permissions: ['read:certificates', 'read:audit'], all_permissions: ['read:certificates', 'read:audit'], scoped_permissions: [], ca_ids: [], user_count: 0 }
+  const child = (parent, all) => ({ id: 30, name: 'Legacy desk', description: '', is_system: false, inherits_from: parent.id, parent_name: parent.name,
+    permissions: ['read:templates'], all_permissions: all, scoped_permissions: [], ca_ids: [], user_count: 0 })
+
+  it('under the administrator, a permission the role does not hold is unchecked and editable', async () => {
+    m.roles = [ADMIN, child(ADMIN, ['read:templates']), NONE_ROLE]
+    await openRole('Legacy desk', 'common.permissions')
+    const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
+    expect(read).not.toBeChecked()
+    expect(read).not.toBeDisabled()
+    fireEvent.click(read)
+    fireEvent.click(screen.getByText('common.saveChanges'))
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalled())
+    expect([...m.updateRole.mock.calls[0][1].permissions].sort()).toEqual(['read:certificates', 'read:templates'])
+  })
+
+  it('under another built-in role, only what the server inherits is drawn inherited', async () => {
+    // the Auditor's stored row grants read:certificates; read:audit is shown, never inherited
+    m.roles = [AUDITOR, child(AUDITOR, ['read:templates', 'read:certificates']), NONE_ROLE]
+    await openRole('Legacy desk', 'common.permissions')
+    const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
+    expect(read).toBeChecked()
+    expect(read).toBeDisabled()
+    const audit = screen.getByRole('checkbox', { name: box('read', 'auditLogs') })
+    expect(audit).not.toBeChecked()
+    expect(audit).not.toBeDisabled()
+  })
+})
+
 describe('the No access role', () => {
   it('is named and described as a system role', async () => {
     render(<MemoryRouter><RBACPage /></MemoryRouter>)
