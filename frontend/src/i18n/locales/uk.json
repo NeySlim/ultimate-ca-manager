@@ -4981,6 +4981,7 @@
     "inheritNone": "Немає (самостійна роль)",
     "inheritHint": "Успадкувати дозволи від іншої ролі",
     "inherited": "Успадковано від {{name}}",
+    "inheritedCas": "Успадковано: {{cas}}",
     "helpSystemRoles": "Вбудовані ролі (admin, operator, auditor, viewer) не можуть бути змінені.",
     "categories": {
       "csrs": "Запити на сертифікати",

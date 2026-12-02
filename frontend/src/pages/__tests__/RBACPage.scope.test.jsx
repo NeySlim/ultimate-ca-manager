@@ -222,21 +222,32 @@ describe('the grid of a child role', () => {
   const CHILD = { id: 21, name: 'Child desk', description: '', is_system: false, inherits_from: 20, parent_name: 'Parent desk',
     permissions: ['read:templates'], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: ['write:certificates'], ca_ids: [9], user_count: 0 }
 
-  it('marks a permission the parent limits as inherited, read-only and limited', async () => {
+  it('a permission the parent limits stays the child\'s to set, beside the parent\'s CAs', async () => {
     m.roles = [PARENT, CHILD, NONE_ROLE]
     await openRole(CHILD.name, 'common.permissions')
     const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
-    expect(read).toBeChecked()
-    expect(read).toBeDisabled()
+    // the child's own state: not held, editable; the parent's CAs named beside it
+    expect(read).not.toBeChecked()
+    expect(read).not.toBeDisabled()
+    const cell = read.closest('td')
+    await waitFor(() => expect(cell).toHaveTextContent('rbac.inheritedCas {"cas":"Root A"}'))
+    fireEvent.click(read)
+    fireEvent.click(screen.getByRole('button', { name: limit('read', 'certificates') }))
     expect(screen.getByRole('button', { name: limit('read', 'certificates') })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: limit('read', 'certificates') })).toBeDisabled()
-    expect(read.closest('td, [role=cell], [role=gridcell]') || read.parentElement.parentElement).toHaveTextContent('rbac.inherited {"name":"Parent desk"}')
+    fireEvent.click(screen.getByText('common.saveChanges'))
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalled())
+    const sent = m.updateRole.mock.calls[0][1]
+    expect(sent.permissions).toEqual(['read:templates'])
+    expect([...sent.scoped_permissions].sort()).toEqual(['read:certificates', 'write:certificates'])
   })
 
   it('does not say selected CAs for a permission the parent grants on every CA', async () => {
     m.roles = [PARENT, CHILD, NONE_ROLE]
     await openRole(CHILD.name, 'common.permissions')
-    expect(screen.getByRole('checkbox', { name: box('write', 'certificates') })).toBeChecked()
+    const write = screen.getByRole('checkbox', { name: box('write', 'certificates') })
+    expect(write).toBeChecked()
+    expect(write).toBeDisabled()
+    expect(write.closest('td')).toHaveTextContent('rbac.inherited {"name":"Parent desk"}')
     expect(screen.getByRole('button', { name: limit('write', 'certificates') })).toHaveAttribute('aria-pressed', 'false')
   })
 })

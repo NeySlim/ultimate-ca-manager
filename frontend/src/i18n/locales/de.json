@@ -4805,6 +4805,7 @@
     "inheritNone": "Keine (eigenständige Rolle)",
     "inheritHint": "Berechtigungen von einer anderen Rolle erben",
     "inherited": "Geerbt von {{name}}",
+    "inheritedCas": "Geerbt: {{cas}}",
     "helpSystemRoles": "Integrierte Rollen (admin, operator, auditor, viewer) können nicht geändert werden.",
     "categories": {
       "csrs": "Zertifikatsanfragen",

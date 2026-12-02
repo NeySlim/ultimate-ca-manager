@@ -4805,6 +4805,7 @@
     "inheritNone": "Nessuno (ruolo autonomo)",
     "inheritHint": "Eredita permessi da un altro ruolo",
     "inherited": "Ereditato da {{name}}",
+    "inheritedCas": "Ereditato: {{cas}}",
     "helpSystemRoles": "I ruoli integrati (admin, operator, auditor, viewer) non possono essere modificati.",
     "categories": {
       "csrs": "Richieste certificato",

@@ -4805,6 +4805,7 @@
     "inheritNone": "None (standalone role)",
     "inheritHint": "Inherit permissions from another role",
     "inherited": "Inherited from {{name}}",
+    "inheritedCas": "Inherited: {{cas}}",
     "helpSystemRoles": "Built-in roles (admin, operator, auditor, viewer) cannot be modified.",
     "categories": {
       "csrs": "Certificate Requests",

@@ -1899,7 +1899,7 @@ A custom role, and a group, can grant these permissions on chosen CAs only: cert
 3. Open the **Scope: CA** section and tick the CAs, listed by hierarchy, each root followed by the CAs under it
 4. Click **Save Changes**
 
-A role inherited from keeps its own CAs: inheriting a role limited to some CAs gives its permissions on those CAs, not on more. With no CA ticked, the limited permissions grant nothing, and the section says so.
+A role inherited from keeps its own CAs: inheriting a role limited to some CAs gives its permissions on those CAs, not on more. With no CA ticked, the limited permissions grant nothing, and the section says so. In a child role's grid, a permission the parent grants on every CA is shown checked and read-only; one the parent limits keeps the child's own state, editable, with **Inherited:** and the parent's CAs beside it, since the child may still grant it on every CA or on its own CAs.
 
 ### Child CAs
 A CA does not cover its child CAs, and a CA created later enters no scope until it is added. **Add its child CAs** ticks every CA that exists under one when it is pressed.

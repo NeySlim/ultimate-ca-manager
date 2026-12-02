@@ -3429,6 +3429,7 @@
     "inheritNone": "Aucun (rôle autonome)",
     "inheritHint": "Hériter des permissions d’un autre rôle",
     "inherited": "Hérité de {{name}}",
+    "inheritedCas": "Héritée : {{cas}}",
     "helpSystemRoles": "Les rôles intégrés (admin, opérateur, auditeur, lecteur) ne peuvent pas être modifiés.",
     "categories": {
       "csrs": "Demandes de certificat",

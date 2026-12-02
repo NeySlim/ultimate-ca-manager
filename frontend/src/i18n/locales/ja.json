@@ -4805,6 +4805,7 @@
     "inheritNone": "なし (スタンドアロンロール)",
     "inheritHint": "別のロールから権限を継承する",
     "inherited": "{{name}} から継承",
+    "inheritedCas": "継承: {{cas}}",
     "helpSystemRoles": "組み込みロール（管理者、オペレーター、監査者、閲覧者）は変更できません。",
     "categories": {
       "csrs": "証明書リクエスト",

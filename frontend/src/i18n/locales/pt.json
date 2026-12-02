@@ -4805,6 +4805,7 @@
     "inheritNone": "Nenhum (função autónoma)",
     "inheritHint": "Herdar permissões de outra função",
     "inherited": "Herdado de {{name}}",
+    "inheritedCas": "Herdado: {{cas}}",
     "helpSystemRoles": "As funções incorporadas (admin, operator, auditor, viewer) não podem ser modificadas.",
     "categories": {
       "csrs": "Pedidos de Certificado",

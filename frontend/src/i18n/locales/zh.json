@@ -4805,6 +4805,7 @@
     "inheritNone": "无（独立角色）",
     "inheritHint": "从另一个角色继承权限",
     "inherited": "继承自 {{name}}",
+    "inheritedCas": "继承：{{cas}}",
     "helpSystemRoles": "内置角色（admin、operator、auditor、viewer）无法修改。",
     "categories": {
       "csrs": "证书请求",

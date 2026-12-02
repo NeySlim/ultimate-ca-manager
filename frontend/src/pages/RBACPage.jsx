@@ -15,7 +15,7 @@ import { useNotification } from '../contexts'
 import { useModals, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { rolesService, casService } from '../services'
-import { scopeState, withScopeState, sameSet } from '../lib/caScope'
+import { scopeState, withScopeState, sameSet, caLabel } from '../lib/caScope'
 import {
   groupPermissions, normalizePermissions, ignoredPermissions, appliedPermissions, describePermissions,
 } from '../lib/rbacPermissions'
@@ -170,13 +170,6 @@ export default function RBACPage() {
     setSelectedRole({ ...selectedRole, ca_ids: ids })
   }
 
-  useEffect(() => {
-    if (section !== 'scope' || scopeCas.list || scopeCas.loading) return
-    setScopeCas({ loading: true, list: null, error: null })
-    casService.getAll()
-      .then((res) => setScopeCas({ loading: false, list: res?.data || [], error: null }))
-      .catch((error) => setScopeCas({ loading: false, list: null, error }))
-  }, [section]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The five roles the server seeds are named and described in the language, as the account list names them
   const seeded = (r) => (r?.is_system ? SYSTEM_ROLES[r.name] : null)
@@ -223,16 +216,31 @@ export default function RBACPage() {
   const above = parent && parent.id !== role.id ? (parent.all_permissions || []) : []
   const holds = (p) => (role ? scopeState(p, role) !== 'none' : false) || above.includes(p)
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
-  // Permissions an ancestor limits to its own CAs: the server's all_permissions holds the chain's global ones only
+  // Permissions an ancestor limits: {permission: CA ids}, each ancestor on its own CAs (the server's union)
   const limitedAbove = useMemo(() => {
     const from = new Map()
     const seen = new Set([role?.id])
     for (let up = roles.find((r) => r.id === role?.inherits_from); up && !seen.has(up.id); up = roles.find((r) => r.id === up.inherits_from)) {
       seen.add(up.id)
-      for (const p of up.scoped_permissions || []) if (!from.has(p)) from.set(p, up)
+      if (!(up.ca_ids || []).length) continue
+      for (const p of up.scoped_permissions || []) from.set(p, new Set([...(from.get(p) || []), ...up.ca_ids]))
     }
     return from
   }, [roles, role?.id, role?.inherits_from])
+  const caNames = (ids) => [...ids].map((id) => {
+    const ca = (scopeCas.list || []).find((c) => c.id === id)
+    return ca ? caLabel(ca) : `#${id}`
+  }).join(', ')
+
+  // The CAs, read when the scope section opens or the grid names the CAs a parent limits a permission to
+  const needCas = section === 'scope' || (section === 'permissions' && limitedAbove.size > 0)
+  useEffect(() => {
+    if (!needCas || scopeCas.list || scopeCas.loading) return
+    setScopeCas({ loading: true, list: null, error: null })
+    casService.getAll()
+      .then((res) => setScopeCas({ loading: false, list: res?.data || [], error: null }))
+      .catch((error) => setScopeCas({ loading: false, list: null, error }))
+  }, [needCas]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const dock = role && (
     <Dock label={t('atelier.detailOf', { name: t('common.rbac') })} tabsLabel={t('atelier.openItem')} activeKey={role.id}
@@ -271,17 +279,18 @@ export default function RBACPage() {
                 const state = scopeState(perm, role)
                 // Granted on every CA up the chain: no own limit narrows it
                 const isInherited = state !== 'all' && above.includes(perm)
-                const limitedBy = state === 'none' && !isInherited ? limitedAbove.get(perm) : null
-                const inheritedFrom = isInherited ? role.parent_name : limitedBy ? nameOf(limitedBy) : null
+                // Limited above: the child may still grant it on every CA or on its own CAs, so it stays editable
+                const limitedOn = !isInherited ? limitedAbove.get(perm) : null
                 const names = { action: actionName, resource: resourceName }
                 // A permission no CA limits applies to all of them, which a role with a scope says
                 const everyCa = limited.length > 0 && state === 'all' && !scopable.includes(perm)
                 return (
                   <>
-                    <ScopeCell state={isInherited ? 'all' : limitedBy ? 'scoped' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || !!inheritedFrom || isInherited}
+                    <ScopeCell state={isInherited ? 'all' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || isInherited}
                       onChange={(next) => setPermissionState(perm, next)} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)}
-                      title={inheritedFrom || isInherited ? t('rbac.inherited', { name: inheritedFrom }) : everyCa ? t('rbac.scope.allCas') : undefined} />
-                    {(inheritedFrom || isInherited) && <span className="sr-only">{t('rbac.inherited', { name: inheritedFrom })}</span>}
+                      title={isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined} />
+                    {isInherited && <span className="sr-only">{t('rbac.inherited', { name: role.parent_name })}</span>}
+                    {limitedOn && <span className="small muted rbac-inherited-cas">{t('rbac.inheritedCas', { cas: caNames(limitedOn) })}</span>}
                   </>
                 )
               }} />

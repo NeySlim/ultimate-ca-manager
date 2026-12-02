@@ -41,6 +41,14 @@ describe('English help of the CA scope', () => {
     }
   })
 
+  it('says a child role\'s grid names the parent\'s CAs, with the console\'s label, in every help language', async () => {
+    for (const lang of ['en', 'fr', 'ru', 'zh', 'es']) {
+      const text = lang === 'en' ? helpOf('rbac') : strings((await import(`../help/${lang}/rbac.js`)).default).join('\n')
+      const locale = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../i18n/locales/${lang}.json`), 'utf8'))
+      expect(text, lang).toContain(`**${locale.rbac.inheritedCas.replace('{{cas}}', '').trim()}**`)
+    }
+  })
+
   it('defines the No access role among the system roles', () => {
     const terms = helpContent.rbac.sections.flatMap((sec) => (sec.definitions || []).map((d) => d.term))
     expect(terms).toContain(en.common.noAccess)
