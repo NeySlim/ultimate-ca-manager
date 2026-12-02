@@ -382,3 +382,47 @@ test.describe('an ACME account in the dock at the right', () => {
     expect(s.overflow, 'overflow').toEqual([])
   })
 })
+
+
+// A revealed SCEP challenge (a token with no break) beside Hide and Copy, in the dock at the right: it wraps in its panel
+const TOKEN = 'Q2hhbGxlbmdlVG9rZW5XaXRoTm9CcmVha0luSXQ'.repeat(3)
+
+test.describe('a SCEP challenge in the dock at the right', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('wraps the revealed challenge beside its actions', async ({ page, api }) => {
+    const ca = await createCA(api)
+    const inspector = { position: 'right', height: 420, width: 360 }
+    await page.route('**/api/v2/**', async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.pathname === '/api/v2/account/preferences' || url.pathname === '/api/v2/auth/verify') {
+        if (request.method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":{}}' })
+        const response = await route.fetch()
+        const body = await response.json()
+        if (url.pathname.endsWith('/preferences')) body.data = { ...(body.data || {}), inspector }
+        else if (body?.data) body.data.preferences = { ...(body.data.preferences || {}), inspector }
+        return route.fulfill({ response, json: body })
+      }
+      const json = (data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) })
+      if (request.method() === 'GET' && url.pathname === '/api/v2/scep/challenges') {
+        return json({ data: [{ ca_id: ca.id, configured: true, expired: false, generated_at: null, expires_at: null }] })
+      }
+      if (request.method() === 'GET' && url.pathname === `/api/v2/scep/challenge/${ca.id}`) return json({ data: { ca_id: ca.id, challenge: TOKEN } })
+      return route.continue()
+    })
+    await page.goto(`/scep-config?tab=challenges&item=${ca.id}`)
+    await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
+    const dock = page.locator('#inspector')
+    await dock.locator('#scep-ca-show').click()
+    await expect(dock.locator('#scep-ca-hide')).toBeVisible()
+    await expect(dock.locator('.code-value')).toContainText(TOKEN.slice(0, 20))
+    await page.evaluate(() => document.fonts.ready)
+    for (const dl of await dock.locator('dl.kv').all()) {
+      expect(await dl.evaluate((el) => el.scrollWidth - el.clientWidth), 'a row of facts wider than its panel').toBeLessThanOrEqual(1)
+    }
+    const s = await dock.evaluate(survey)
+    expect(s.overlap, 'overlap').toEqual([])
+    expect(s.overflow, 'overflow').toEqual([])
+  })
+})
