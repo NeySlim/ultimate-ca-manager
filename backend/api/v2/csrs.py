@@ -464,8 +464,9 @@ def create_csr():
             return error_response(
                 "Signing with the related certificate's private key requires the "
                 'read:private_keys permission', 403)
-        # A held on some CAs: readable (else not found) and its key within reach (else 403)
-        if related_to is not None and scope_of('read:private_keys') is not ALL:
+        # A readable (else not found, as an absent id) and, keys held on some CAs, its key in reach
+        if related_to is not None and (scope_of('read:private_keys') is not ALL
+                                       or scope_of('read:certificates') is not ALL):
             related = certificate_for(related_to, 'read:certificates')
             if not covers_certificate(related, 'read:private_keys'):
                 return error_response(NOT_IN_SCOPE, 403)

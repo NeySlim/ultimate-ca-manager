@@ -186,3 +186,17 @@ def test_resubmitting_never_moves_a_key_out_of_the_read_private_keys_scope(app, 
         r = client.post(f'/api/v2/csrs/{csr_id}/export', json=body)
         assert b'PRIVATE KEY' not in r.data
 
+
+
+def test_a_related_certificate_outside_read_certificates_is_not_found(scene):  # noqa: F811
+    """read:private_keys on every CA, certificates of AC1 only: AC2's certificate is as absent."""
+    world = scene.world
+    user = world.user(custom_role=world.role(permissions=['read:private_keys'],
+                                             scoped=['read:certificates', 'read:csrs', 'write:csrs'],
+                                             ca_ids=[scene.ca1]))
+    client, _ = world.login(user)
+    outside = client.post('/api/v2/csrs', json={'cn': 'scope-related-out.example.test', 'related_to': scene.cert2})
+    absent = client.post('/api/v2/csrs', json={'cn': 'scope-related-out.example.test', 'related_to': 987654})
+    assert outside.status_code == 404, outside.data
+    assert outside.get_json() == absent.get_json()
+    assert scene.marker.encode() not in outside.data
