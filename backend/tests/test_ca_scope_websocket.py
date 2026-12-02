@@ -153,3 +153,17 @@ def test_the_ca_room_hears_no_certificate_of_another_ca(app, world, two_cas):  #
         heard = [e['data']['previous_id'] for e in _named(limited.get_received(), 'event')]
         assert heard == [None, cert1]
         assert [e['data']['previous_id'] for e in _named(everywhere.get_received(), 'event')] == [cert2, cert1]
+
+
+def test_an_unreadable_partner_query_leaves_the_session_usable(app, monkeypatch, two_cas):
+    """A failed lookup names no partner and, on PostgreSQL, does not leave the transaction aborted."""
+    import sqlalchemy as sa
+    missing = sa.table('ws_scope_no_such_table', sa.column('id'))
+    cert1, cert2 = two_cas['certs']
+    with app.app_context():
+        monkeypatch.setattr(db, 'select', lambda *a: sa.select(missing.c.id))
+        data = emitters._for_ca_room({'previous_id': cert1}, two_cas['ca1'])
+        monkeypatch.undo()
+        assert data == {'previous_id': None}
+        assert db.session.execute(sa.text('SELECT 1')).scalar() == 1
+        assert db.session.get(Certificate, cert2) is not None

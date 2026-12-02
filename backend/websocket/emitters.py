@@ -76,11 +76,13 @@ def _for_ca_room(data: Dict[str, Any], ca_id: int) -> Dict[str, Any]:
              if isinstance(data.get(k), int) and not isinstance(data.get(k), bool)}
     if not named:
         return data
+    from models import CA, Certificate, db
     try:
-        from models import CA, Certificate, db
-        same_ca = set(db.session.execute(
-            db.select(Certificate.id).join(CA, CA.refid == Certificate.caref)
-            .where(Certificate.id.in_(sorted(named)), CA.id == ca_id)).scalars())
+        # A savepoint: a failed lookup must not leave the caller's transaction aborted (PostgreSQL)
+        with db.session.begin_nested():
+            same_ca = set(db.session.execute(
+                db.select(Certificate.id).join(CA, CA.refid == Certificate.caref)
+                .where(Certificate.id.in_(sorted(named)), CA.id == ca_id)).scalars())
     except Exception:  # noqa: BLE001  # unreadable: name none of them
         same_ca = set()
     return {k: (None if k in _PARTNER_KEYS and v in named and v not in same_ca else v)
