@@ -15,6 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
+- Global search: a pending signing request is found only by a reader of the CSR list, an account limited to some CAs finding its own requests only, as the CSR list shows them (#464).
 - Reports that list or count certificates require `read:certificates` besides the audit permissions, the overview counts only what the account may read, and the ACME and SCEP items of the work queue and the ACME, SCEP and EST health series need their protocol's read permission (see UPGRADE.md) (#464).
 
 ### Security

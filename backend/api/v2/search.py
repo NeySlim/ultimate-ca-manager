@@ -2,12 +2,14 @@
 Global Search API - Search across all entities
 """
 from flask import Blueprint, request, g
-from sqlalchemy import or_
+from sqlalchemy import and_, not_, or_
 from auth import ca_scope
+from auth.ca_scope import ALL
 from auth.unified import require_auth, has_permission
 from models import Certificate, CA, User, CertificateTemplate, AcmeAccount
 from models.scep import ScepProfile
 from utils.response import success_response
+from utils.cert_status import pending_condition
 from utils.pagination import parse_request_limit
 from utils.datetime_utils import utc_now
 from utils.serial_format import serial_search_forms
@@ -63,8 +65,14 @@ def global_search():
         Certificate.serial_number.in_(serial_search_forms(query)),
         Certificate.comment.ilike(search_pattern, escape='\\'),
     ]
-    certs = (Certificate.query.filter(or_(*cert_terms), ca_scope.certificate_filter('read:certificates'))
-             .limit(limit).all() if ca_scope.scope_of('read:certificates') else [])
+    # The rules of the lists: a pending request as the CSR list (a limited reader finds its own),
+    # any other row by its CA, archived ones too
+    cert_scope, csr_scope = ca_scope.scope_of('read:certificates'), ca_scope.scope_of('read:csrs')
+    owner = getattr(getattr(g, 'current_user', None), 'username', None)
+    readable = or_(and_(not_(pending_condition(scope=ALL)), ca_scope.scope_condition(cert_scope)),
+                   pending_condition(scope=csr_scope, owner=owner))
+    certs = (Certificate.query.filter(or_(*cert_terms), readable).limit(limit).all()
+             if cert_scope or csr_scope else [])
     
     from datetime import datetime
     

@@ -41,6 +41,46 @@ def test_the_search_of_a_global_reader_finds_both(auth_client, scoped):  # noqa:
     assert {c['id'] for c in found['cas']} == {scoped.ca2}
 
 
+def test_the_search_keeps_to_the_rules_of_the_lists(app, auth_client, scoped):  # noqa: F811
+    """Requests as the CSR list (pending: own ones only when limited), archived certificates by their CA."""
+    from models import Certificate, User
+    user, _role = scoped.account(scoped=READ + ('read:csrs',))
+    tag = f'searchrule-{uuid.uuid4().hex[:6]}'
+    with app.app_context():
+        name = db.session.get(User, user).username
+        other = f'someone-else-{uuid.uuid4().hex[:6]}'
+        rows = {
+            'own': Certificate(refid=str(uuid.uuid4()), descr=f'{tag}-own', csr='x', created_by=name),
+            'theirs': Certificate(refid=str(uuid.uuid4()), descr=f'{tag}-theirs', csr='x', created_by=other),
+            'theirs_ca1': Certificate(refid=str(uuid.uuid4()), descr=f'{tag}-theirs-ca1', csr='x',
+                                      created_by=other, caref=scoped.ref1),
+            'archived_ca2': Certificate(refid=str(uuid.uuid4()), descr=f'{tag}-archived', crt='x',
+                                        archived=True, caref=scoped.ref2),
+        }
+        db.session.add_all(rows.values())
+        db.session.commit()
+        ids = {k: r.id for k, r in rows.items()}
+    try:
+        client, _ = scoped.world.login(user)
+        found = {c['id'] for c in _data(client.get(f'/api/v2/search?q={tag}&limit=20'))['certificates']}
+        assert found == {ids['own']}
+        blind = scoped.client(scoped=READ)
+        assert _data(blind.get(f'/api/v2/search?q={tag}&limit=20'))['certificates'] == []
+        user2, _ = scoped.account(permissions=('read:certificates',), scoped=('read:csrs',))
+        with app.app_context():
+            db.session.get(Certificate, ids['own']).created_by = db.session.get(User, user2).username
+            db.session.commit()
+        client2, _ = scoped.world.login(user2)
+        found = {c['id'] for c in _data(client2.get(f'/api/v2/search?q={tag}&limit=20'))['certificates']}
+        assert found == {ids['own'], ids['archived_ca2']}
+        everyone = {c['id'] for c in _data(auth_client.get(f'/api/v2/search?q={tag}&limit=20'))['certificates']}
+        assert everyone == set(ids.values())
+    finally:
+        with app.app_context():
+            Certificate.query.filter(Certificate.id.in_(ids.values())).delete(synchronize_session=False)
+            db.session.commit()
+
+
 def test_the_counters_equal_the_scoped_lists(scoped):  # noqa: F811
     client = scoped.client(scoped=READ, permissions=('read:dashboard',))
     listed_cas = client.get('/api/v2/cas').get_json()['meta']['total']
