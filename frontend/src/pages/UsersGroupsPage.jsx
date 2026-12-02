@@ -1196,7 +1196,7 @@ function GroupForm({ group, onSubmit, onCancel }) {
               cell={({ perm, actionName, resourceName }) => {
                 const names = { action: actionName, resource: resourceName }
                 return (
-                  <ScopeCell state={scopeState(perm, formData)} scopable={scopable.includes(perm)} onChange={(next) => setPermissionState(perm, next)}
+                  <ScopeCell state={scopeState(perm, formData)} scopable={scopable.includes(perm)} reserve={scopable.length > 0} onChange={(next) => setPermissionState(perm, next)}
                     label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)} />
                 )
               }} />

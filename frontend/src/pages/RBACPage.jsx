@@ -256,7 +256,7 @@ export default function RBACPage() {
                 const everyCa = limited.length > 0 && state === 'all' && !scopable.includes(perm)
                 return (
                   <>
-                    <ScopeCell state={isInherited ? 'all' : state} scopable={scopable.includes(perm)} disabled={role.is_system || isInherited}
+                    <ScopeCell state={isInherited ? 'all' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || isInherited}
                       onChange={(next) => setPermissionState(perm, next)} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)}
                       title={isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined} />
                     {isInherited && <span className="sr-only">{t('rbac.inherited', { name: role.parent_name })}</span>}
@@ -284,7 +284,7 @@ export default function RBACPage() {
               {limited.length > 0 && !(role.ca_ids || []).length && <p className="notice warn" id="rbac-scope-empty"><Icon name="warning" /><span>{t('rbac.scope.noCa')}</span></p>}
               {scopeCas.error ? <p className="field-error" role="alert"><Icon name="warning" /><span>{t('rbac.scope.loadFailed')}</span></p>
                 : !scopeCas.list ? <p className="small muted" aria-busy="true">{t('common.loading')}</p>
-                  : <CaScopePicker cas={scopeCas.list} value={role.ca_ids || []} onChange={setCaIds} disabled={role.is_system} label={t('rbac.scope.casLabel')} id="rbac-scope-cas" />}
+                  : <CaScopePicker key={role.id} cas={scopeCas.list} value={role.ca_ids || []} onChange={setCaIds} disabled={role.is_system} label={t('rbac.scope.casLabel')} id="rbac-scope-cas" />}
             </Section>
           </div>
         )}

@@ -3506,7 +3506,9 @@
       "casLabel": "AC de la portée",
       "globalNote": "Les permissions sans la marque AC s’appliquent à toutes les AC.",
       "loadFailed": "Les AC n’ont pas pu être chargées.",
-      "unknownCa": "AC n°{{id}}"
+      "unknownCa": "AC n°{{id}}",
+      "chosen_one": "{{count}} AC choisie",
+      "chosen_other": "{{count}} AC choisies"
     }
   },
   "scep": {

@@ -4882,7 +4882,9 @@
       "casLabel": "CAs of the scope",
       "globalNote": "Permissions without CAs marked apply to all CAs.",
       "loadFailed": "The CAs could not be loaded.",
-      "unknownCa": "CA #{{id}}"
+      "unknownCa": "CA #{{id}}",
+      "chosen_one": "{{count}} CA selected",
+      "chosen_other": "{{count}} CAs selected"
     }
   },
   "hsm": {

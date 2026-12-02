@@ -58,9 +58,10 @@ export function PermissionGrid({ permissions = [], granted = () => false, label,
 
 /**
  * A grid cell in three states (#464): the box grants the permission, the CA button limits it to the
- * holder's CAs. `state`: 'none', 'all' or 'scoped'; `scopable` false draws the box alone.
+ * holder's CAs. `state`: 'none', 'all' or 'scoped'; `scopable` false draws the box alone, `reserve` keeps
+ * the button's room so the boxes of a column line up.
  */
-export function ScopeCell({ state, scopable, onChange, disabled, label, limitLabel, title }) {
+export function ScopeCell({ state, scopable, reserve, onChange, disabled, label, limitLabel, title }) {
   const { t } = useTranslation()
   const held = state !== 'none'
   return (
@@ -74,6 +75,7 @@ export function ScopeCell({ state, scopable, onChange, disabled, label, limitLab
           <span aria-hidden="true">{t('rbac.scope.cell')}</span>
         </button>
       )}
+      {!scopable && reserve && <span className="scope-toggle-slot" aria-hidden="true" />}
     </span>
   )
 }

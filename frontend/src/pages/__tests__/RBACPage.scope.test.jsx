@@ -151,6 +151,18 @@ describe('the CA scope of a custom role', () => {
     expect(within(list).getAllByRole('checkbox').map((b) => b.checked)).toEqual([false, true, true, false])
   })
 
+  it('the hierarchies holding a CA of the scope come first, and a click does not move them', async () => {
+    m.roles = [{ ...ROLE, ca_ids: [9] }, NONE_ROLE]
+    await openRole(ROLE.name, 'rbac.scope.title')
+    const list = await screen.findByRole('group', { name: 'rbac.scope.casLabel' })
+    const names = () => within(list).getAllByRole('checkbox').map((b) => b.closest('label').textContent)
+    expect(names()).toEqual(['Root B', 'Root A', 'Intermediate A', 'Issuing A'])
+    expect(within(list).getByText('rbac.scope.chosen:1')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('checkbox', { name: 'Root B' }))
+    fireEvent.click(within(list).getByRole('checkbox', { name: 'Issuing A' }))
+    expect(names()).toEqual(['Root B', 'Root A', 'Intermediate A', 'Issuing A'])
+  })
+
   it('a role with no limited permission says the list applies to none', async () => {
     m.roles = [{ ...ROLE, scoped_permissions: [], ca_ids: [] }, NONE_ROLE]
     await openRole(ROLE.name, 'rbac.scope.title')
