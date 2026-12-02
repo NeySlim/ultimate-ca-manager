@@ -62,6 +62,12 @@ function renderLogin() {
 }
 
 const networkError = () => Object.assign(new Error('Network error'), { status: 0 })
+// The retry listens for 'online' once the failure is known, from a passive effect that may run after
+// the form shows: send the event until the retry starts, well before its 2 s fallback timer
+const goOnline = () => waitFor(() => {
+  if (services.getSsoProviders.mock.calls.length < 2) act(() => { window.dispatchEvent(new Event('online')) })
+  expect(services.getSsoProviders).toHaveBeenCalledTimes(2)
+})
 
 describe('LoginPage — SSO provider loading', () => {
   beforeEach(() => {
@@ -97,11 +103,7 @@ describe('LoginPage — SSO provider loading', () => {
     expect(await screen.findByText('auth.page.lead')).toBeInTheDocument()
     expect(screen.queryByText(/^Company SSO · /)).not.toBeInTheDocument()
 
-    // The listener is set once the failure is known: going online before then changes nothing, so the event repeats
-    await waitFor(() => {
-      if (services.getSsoProviders.mock.calls.length < 2) act(() => { window.dispatchEvent(new Event('online')) })
-      expect(services.getSsoProviders).toHaveBeenCalledTimes(2)
-    })
+    await goOnline()
     expect(await screen.findByText(/^Company SSO · /)).toBeInTheDocument()
     expect(services.getSsoProviders).toHaveBeenCalledTimes(2)
   })
@@ -143,7 +145,7 @@ describe('LoginPage — SSO provider loading', () => {
       services.getSsoProviders.mockRejectedValueOnce(networkError()).mockResolvedValue(LDAP)
       renderLogin()
       expect(await screen.findByLabelText('auth.page.username')).toHaveValue('alice')
-      await act(async () => { window.dispatchEvent(new Event('online')) })
+      await goOnline()
       expect(await screen.findByText('auth.signingInWith LDAP')).toBeInTheDocument()
     })
 
@@ -151,8 +153,7 @@ describe('LoginPage — SSO provider loading', () => {
       services.getSsoProviders.mockRejectedValueOnce(networkError()).mockResolvedValue(LDAP)
       renderLogin()
       fireEvent.change(await screen.findByLabelText('auth.page.password'), { target: { value: 'p' } })
-      await act(async () => { window.dispatchEvent(new Event('online')) })
-      await waitFor(() => expect(services.getSsoProviders).toHaveBeenCalledTimes(2))
+      await goOnline()
       await act(async () => {})
       expect(screen.queryByText('auth.signingInWith LDAP')).not.toBeInTheDocument()
     })
