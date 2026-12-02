@@ -244,6 +244,16 @@
 .atl .compare-table.group-perms{min-width:0}
 .atl .group-perms th:not(:first-child),.atl .group-perms td:not(:first-child){width:84px;text-align:center}
 .atl .group-perms td{padding:8px}
+/* A permission limitable to CAs (#464): its box, then the CAs toggle that limits it to the scope's CAs,
+   pressed as the segmented control's selected button. */
+.atl .scope-cell{display:inline-flex;align-items:center;gap:6px}
+.atl .scope-toggle{min-height:24px;min-width:30px;padding:2px 5px;font-size:11px;border:1px solid var(--line);border-radius:3px;color:var(--muted)}
+.atl .scope-toggle[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--accent);font-weight:500}
+.atl .flag.scoped{color:var(--accent);font-size:11px}
+/* The CAs of a scope: a box per CA, the CAs under a root indented by their depth */
+.atl .scope-ca-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.atl .scope-ca-list>li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding-left:calc(var(--depth,0)*18px);min-height:30px}
+.atl .scope-ca-list label{display:inline-flex;align-items:center;gap:8px;min-height:28px;cursor:pointer}
 /* A module table with a checkbox column (absent from the mockup's modules) gives it the Certificates table's 40 px and 6 px;
    a spanning cell (the empty state's message) keeps the table's own padding. */
 .atl .module-table:has(>thead>tr>th:first-child>.check-hit) th:first-child,.atl .module-table:has(>thead>tr>th:first-child>.check-hit) td:first-child:not([colspan]){width:40px;padding:0 6px}

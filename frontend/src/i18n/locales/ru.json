@@ -485,7 +485,8 @@
     "notFound": "Не найдено",
     "popular": "Популярные",
     "other": "Другие",
-    "sshHosts": "Хосты SSH"
+    "sshHosts": "Хосты SSH",
+    "noAccess": "No access"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертификат, страница или действие…",
@@ -2178,10 +2179,13 @@
       "admin": "Все операции, включая настройки и учётные записи.",
       "operator": "Выпуск, продление и отзыв; без учётных записей и управления доступом.",
       "auditor": "Только чтение всех рабочих данных, включая журнал.",
-      "viewer": "Только чтение сертификатов, ЦС и шаблонов."
+      "viewer": "Только чтение сертификатов, ЦС и шаблонов.",
+      "none": "No permission of its own: a custom role or groups grant them."
     },
     "customRoleOf": "Пользовательская роль: {{name}}",
-    "noUsersDescription": "Создайте локальную учётную запись или разрешите вход через настроенного провайдера SSO."
+    "noUsersDescription": "Создайте локальную учётную запись или разрешите вход через настроенного провайдера SSO.",
+    "noAccessHint": "No access grants nothing: choose a custom role here, or add the account to a group.",
+    "noAccessWarning": "This account has no access: no custom role and no group grants it a permission."
   },
   "groups": {
     "group": "Группа",
@@ -5040,7 +5044,25 @@
       "admin": "Полный доступ к системе со всеми разрешениями",
       "operator": "Повседневные операции с сертификатами",
       "auditor": "Доступ только для чтения ко всем рабочим данным для соответствия и аудита",
-      "viewer": "Базовый доступ на чтение к сертификатам и ЦС"
+      "viewer": "Базовый доступ на чтение к сертификатам и ЦС",
+      "none": "No permission of its own: what the account holds comes from its custom role and groups"
+    },
+    "scope": {
+      "title": "Scope: CA",
+      "cell": "CAs",
+      "limit": "{{action}}: {{resource}}: selected CAs only",
+      "allCas": "All CAs",
+      "selectedCas": "Selected CAs",
+      "intro": "The permissions marked CAs apply to the CAs checked here only. A CA does not cover its child CAs.",
+      "noneLimited": "No permission is limited to selected CAs: this list applies to none. Mark a permission with CAs to limit it.",
+      "limitedList": "Limited to the CAs below: {{permissions}}.",
+      "noCa": "No CA is selected: the permissions limited to selected CAs grant nothing.",
+      "addChildren": "Add its child CAs",
+      "addChildrenOf": "Add the child CAs of {{name}}",
+      "casLabel": "CAs of the scope",
+      "globalNote": "Permissions without CAs marked apply to all CAs.",
+      "loadFailed": "The CAs could not be loaded.",
+      "unknownCa": "CA #{{id}}"
     }
   },
   "hsm": {

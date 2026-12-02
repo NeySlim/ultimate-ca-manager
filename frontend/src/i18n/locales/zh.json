@@ -483,7 +483,8 @@
     "notFound": "未找到",
     "popular": "热门",
     "other": "其他",
-    "sshHosts": "SSH 主机"
+    "sshHosts": "SSH 主机",
+    "noAccess": "No access"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -2100,10 +2101,13 @@
       "admin": "所有操作，包括设置和账户。",
       "operator": "签发、续期和吊销；不含账户和访问控制。",
       "auditor": "只读访问所有运营数据，包括日志。",
-      "viewer": "只读访问证书、CA 和模板。"
+      "viewer": "只读访问证书、CA 和模板。",
+      "none": "No permission of its own: a custom role or groups grant them."
     },
     "customRoleOf": "自定义角色：{{name}}",
-    "noUsersDescription": "创建本地账户，或允许用户通过已配置的 SSO 提供商登录。"
+    "noUsersDescription": "创建本地账户，或允许用户通过已配置的 SSO 提供商登录。",
+    "noAccessHint": "No access grants nothing: choose a custom role here, or add the account to a group.",
+    "noAccessWarning": "This account has no access: no custom role and no group grants it a permission."
   },
   "groups": {
     "group": "组",
@@ -4860,7 +4864,25 @@
       "admin": "拥有全部权限的完整系统访问",
       "operator": "日常证书操作",
       "auditor": "为合规与审计只读访问全部运营数据",
-      "viewer": "对证书和 CA 的基本读取访问"
+      "viewer": "对证书和 CA 的基本读取访问",
+      "none": "No permission of its own: what the account holds comes from its custom role and groups"
+    },
+    "scope": {
+      "title": "Scope: CA",
+      "cell": "CAs",
+      "limit": "{{action}}: {{resource}}: selected CAs only",
+      "allCas": "All CAs",
+      "selectedCas": "Selected CAs",
+      "intro": "The permissions marked CAs apply to the CAs checked here only. A CA does not cover its child CAs.",
+      "noneLimited": "No permission is limited to selected CAs: this list applies to none. Mark a permission with CAs to limit it.",
+      "limitedList": "Limited to the CAs below: {{permissions}}.",
+      "noCa": "No CA is selected: the permissions limited to selected CAs grant nothing.",
+      "addChildren": "Add its child CAs",
+      "addChildrenOf": "Add the child CAs of {{name}}",
+      "casLabel": "CAs of the scope",
+      "globalNote": "Permissions without CAs marked apply to all CAs.",
+      "loadFailed": "The CAs could not be loaded.",
+      "unknownCa": "CA #{{id}}"
     }
   },
   "hsm": {

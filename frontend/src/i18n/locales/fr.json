@@ -2523,7 +2523,8 @@
     "notFound": "Introuvable",
     "popular": "Populaires",
     "other": "Autres",
-    "sshHosts": "Hôtes SSH"
+    "sshHosts": "Hôtes SSH",
+    "noAccess": "Aucun accès"
   },
   "compare": {
     "title": "Comparer les certificats",
@@ -3487,7 +3488,25 @@
       "admin": "Accès complet au système, avec toutes les permissions",
       "operator": "Opérations courantes sur les certificats",
       "auditor": "Lecture seule de toutes les données d’exploitation, pour la conformité et l’audit",
-      "viewer": "Lecture des certificats et des AC"
+      "viewer": "Lecture des certificats et des AC",
+      "none": "Aucune permission propre : ce que le compte détient vient de son rôle personnalisé et de ses groupes"
+    },
+    "scope": {
+      "title": "Portée : AC",
+      "cell": "AC",
+      "limit": "{{action}} : {{resource}} : AC choisies seulement",
+      "allCas": "Toutes les AC",
+      "selectedCas": "AC choisies",
+      "intro": "Les permissions marquées AC ne valent que pour les AC cochées ici. Une AC ne couvre pas ses AC filles.",
+      "noneLimited": "Aucune permission n’est limitée à des AC choisies : cette liste ne s’applique à aucune. Marquez une permission avec AC pour la limiter.",
+      "limitedList": "Limitées aux AC ci-dessous : {{permissions}}.",
+      "noCa": "Aucune AC n’est choisie : les permissions limitées à des AC choisies ne donnent rien.",
+      "addChildren": "Ajouter ses AC filles",
+      "addChildrenOf": "Ajouter les AC filles de {{name}}",
+      "casLabel": "AC de la portée",
+      "globalNote": "Les permissions sans la marque AC s’appliquent à toutes les AC.",
+      "loadFailed": "Les AC n’ont pas pu être chargées.",
+      "unknownCa": "AC n°{{id}}"
     }
   },
   "scep": {
@@ -5511,10 +5530,13 @@
       "admin": "Toutes les opérations, y compris les paramètres et les comptes.",
       "operator": "Émettre, renouveler et révoquer ; ni comptes ni contrôle d’accès.",
       "auditor": "Lecture seule de toutes les données d’exploitation, journal compris.",
-      "viewer": "Lecture seule des certificats, des AC et des modèles."
+      "viewer": "Lecture seule des certificats, des AC et des modèles.",
+      "none": "Aucune permission propre : un rôle personnalisé ou des groupes les donnent."
     },
     "customRoleOf": "Rôle personnalisé : {{name}}",
-    "noUsersDescription": "Créez un compte local, ou laissez les utilisateurs se connecter par un fournisseur SSO configuré."
+    "noUsersDescription": "Créez un compte local, ou laissez les utilisateurs se connecter par un fournisseur SSO configuré.",
+    "noAccessHint": "Aucun accès ne donne rien : choisissez un rôle personnalisé ici, ou ajoutez le compte à un groupe.",
+    "noAccessWarning": "Ce compte n’a aucun accès : aucun rôle personnalisé ni aucun groupe ne lui donne de permission."
   },
   "validation": {
     "required": "Ce champ est requis",

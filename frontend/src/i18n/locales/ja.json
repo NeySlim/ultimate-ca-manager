@@ -483,7 +483,8 @@
     "notFound": "見つかりません",
     "popular": "人気",
     "other": "その他",
-    "sshHosts": "SSHホスト"
+    "sshHosts": "SSHホスト",
+    "noAccess": "No access"
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -2100,10 +2101,13 @@
       "admin": "設定とアカウントを含むすべての操作。",
       "operator": "発行、更新、失効。アカウントとアクセス制御は対象外。",
       "auditor": "ジャーナルを含むすべての運用データの読み取り専用アクセス。",
-      "viewer": "証明書、認証局、テンプレートの読み取り専用アクセス。"
+      "viewer": "証明書、認証局、テンプレートの読み取り専用アクセス。",
+      "none": "No permission of its own: a custom role or groups grant them."
     },
     "customRoleOf": "カスタムロール: {{name}}",
-    "noUsersDescription": "ローカルアカウントを作成するか、設定済みの SSO プロバイダーでのサインインを許可します。"
+    "noUsersDescription": "ローカルアカウントを作成するか、設定済みの SSO プロバイダーでのサインインを許可します。",
+    "noAccessHint": "No access grants nothing: choose a custom role here, or add the account to a group.",
+    "noAccessWarning": "This account has no access: no custom role and no group grants it a permission."
   },
   "groups": {
     "group": "グループ",
@@ -4860,7 +4864,25 @@
       "admin": "すべての権限を持つシステム全体へのアクセス",
       "operator": "日常的な証明書の操作",
       "auditor": "コンプライアンスと監査のための全運用データへの読み取り専用アクセス",
-      "viewer": "証明書と CA への基本的な読み取りアクセス"
+      "viewer": "証明書と CA への基本的な読み取りアクセス",
+      "none": "No permission of its own: what the account holds comes from its custom role and groups"
+    },
+    "scope": {
+      "title": "Scope: CA",
+      "cell": "CAs",
+      "limit": "{{action}}: {{resource}}: selected CAs only",
+      "allCas": "All CAs",
+      "selectedCas": "Selected CAs",
+      "intro": "The permissions marked CAs apply to the CAs checked here only. A CA does not cover its child CAs.",
+      "noneLimited": "No permission is limited to selected CAs: this list applies to none. Mark a permission with CAs to limit it.",
+      "limitedList": "Limited to the CAs below: {{permissions}}.",
+      "noCa": "No CA is selected: the permissions limited to selected CAs grant nothing.",
+      "addChildren": "Add its child CAs",
+      "addChildrenOf": "Add the child CAs of {{name}}",
+      "casLabel": "CAs of the scope",
+      "globalNote": "Permissions without CAs marked apply to all CAs.",
+      "loadFailed": "The CAs could not be loaded.",
+      "unknownCa": "CA #{{id}}"
     }
   },
   "hsm": {

@@ -25,6 +25,7 @@ export { Section, Props, Facts, FactsGroup, FactRow, CodeValue, RowAction, Recor
 export { SettingsView, SettingsSection, SettingsToc, SettingsField, FieldError } from './SettingsView'
 export { Card } from './Card'
 export { AtelierDialog } from './AtelierDialog'
-export { PermissionGrid } from './PermissionGrid'
+export { PermissionGrid, ScopeCell } from './PermissionGrid'
+export { CaScopePicker } from './CaScopePicker'
 export { Field, Input, Select, Textarea, ToggleSwitch, ChoiceField, Fold, FormFields, ModalActions, Notice, Modal, FormModal, ConfirmModal } from './Form'
 export { skWidth, barOf, TONE_ICONS, heightMax, heightMin, focusMainTitle, jumpTo, holdSection, workSpot, focusWork } from './helpers'

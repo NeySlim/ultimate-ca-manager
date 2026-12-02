@@ -9,12 +9,13 @@ import { useTranslation } from 'react-i18next'
 import { Input, FormModal, Select } from '../components/atelier/Form'
 import {
   Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, ListView, Dock, DockBody, Section, Facts,
-  EmptyBlock, NoMatch, LoadError, LoadCause, PermissionGrid, useClientList, useSortParam,
+  EmptyBlock, NoMatch, LoadError, LoadCause, PermissionGrid, ScopeCell, CaScopePicker, useClientList, useSortParam,
 } from '../components/atelier'
 import { useNotification } from '../contexts'
 import { useModals, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
-import { rolesService } from '../services'
+import { rolesService, casService } from '../services'
+import { scopeState, withScopeState, sameSet } from '../lib/caScope'
 import {
   groupPermissions, normalizePermissions, ignoredPermissions, appliedPermissions, describePermissions,
 } from '../lib/rbacPermissions'
@@ -26,14 +27,22 @@ function CategoryBox({ label, all, some, disabled, onChange }) {
   return <input ref={ref} type="checkbox" checked={all} disabled={disabled} onChange={onChange} aria-label={label} />
 }
 
-const ROLE_SECTIONS = ['overview', 'permissions']
+const ROLE_SECTIONS = ['overview', 'permissions', 'scope']
 // Named configuration: by name, kept in the address
 const BY_NAME = { key: 'name', asc: true }
 const SORT_KEYS = ['name', 'description', 'inherits', 'permissions', 'users', 'state']
 
 // The roles the server seeds (their English names), keyed as the account list's role names
-const SYSTEM_ROLES = { Administrator: 'admin', Operator: 'operator', Auditor: 'auditor', Viewer: 'viewer' }
-const SYSTEM_ROLE_NAMES = { admin: 'users.admin', operator: 'common.operator', auditor: 'common.auditor', viewer: 'common.viewer' }
+const SYSTEM_ROLES = { Administrator: 'admin', Operator: 'operator', Auditor: 'auditor', Viewer: 'viewer', 'No access': 'none' }
+const SYSTEM_ROLE_NAMES = { admin: 'users.admin', operator: 'common.operator', auditor: 'common.auditor', viewer: 'common.viewer', none: 'common.noAccess' }
+
+// A role as the editor holds it: legacy names normalised, the scope lists always present
+const editable = (role) => ({
+  ...role,
+  permissions: normalizePermissions(role.permissions),
+  scoped_permissions: role.scoped_permissions || [],
+  ca_ids: role.ca_ids || [],
+})
 
 export default function RBACPage() {
   const { t } = useTranslation()
@@ -43,17 +52,19 @@ export default function RBACPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [roles, setRoles] = useState([])
-  // What a custom role may grant, as the server enforces it
+  // What a custom role may grant, as the server enforces it, and what it may limit to some CAs (#464)
   const [grantable, setGrantable] = useState([])
+  const [scopable, setScopable] = useState([])
+  // The CAs a scope may name, read when the scope section first opens
+  const [scopeCas, setScopeCas] = useState({ loading: false, list: null, error: null })
   const categories = useMemo(() => groupPermissions(grantable), [grantable])
   // The open role and its section live in the URL (`item`, `section`); an unsaved permission edit is held
   const roleDock = useDockSelection(roles, { ready: !loading && !loadError, sections: ROLE_SECTIONS })
   const { section, setSection, select: setSelectedRole } = roleDock
   // Legacy names normalised once, so toggles and display read the same list
-  const selectedRole = useMemo(() => (roleDock.selected
-    ? { ...roleDock.selected, permissions: normalizePermissions(roleDock.selected.permissions) } : null), [roleDock.selected])
+  const selectedRole = useMemo(() => (roleDock.selected ? editable(roleDock.selected) : null), [roleDock.selected])
   const selectRole = useCallback((role) => {
-    setSelectedRole(role ? { ...role, permissions: normalizePermissions(role.permissions) } : null)
+    setSelectedRole(role ? editable(role) : null)
   }, [setSelectedRole])
   const [kind, setKind] = usePersistedState('ucm-rbac-kind', '')
   const [query, setQuery] = useState('')
@@ -77,6 +88,7 @@ export default function RBACPage() {
       ])
       setRoles(res.data || [])
       setGrantable(perms.data || [])
+      setScopable(perms.meta?.scopable || [])
       setLoadError(null)
     } catch (error) {
       setLoadError(error)
@@ -106,7 +118,9 @@ export default function RBACPage() {
     try {
       await rolesService.updateRole(selectedRole.id, {
         ...selectedRole,
-        permissions: normalizePermissions(selectedRole.permissions)
+        permissions: normalizePermissions(selectedRole.permissions),
+        scoped_permissions: selectedRole.scoped_permissions || [],
+        ca_ids: selectedRole.ca_ids || [],
       })
       showSuccess(t('messages.success.update.role'))
       loadRoles()
@@ -132,25 +146,34 @@ export default function RBACPage() {
     }
   }
 
-  const togglePermission = (permission) => {
+  const setPermissionState = (permission, state) => {
     if (!selectedRole || selectedRole.is_system) return
-    const current = selectedRole.permissions || []
-    const updated = current.includes(permission)
-      ? current.filter(p => p !== permission)
-      : [...current, permission]
-    setSelectedRole({ ...selectedRole, permissions: updated })
+    setSelectedRole({ ...selectedRole, ...withScopeState(selectedRole, permission, state) })
   }
 
+  // The resource's box grants all its actions on every CA, or takes them all away
   const toggleCategoryPermissions = (category) => {
     if (!selectedRole || selectedRole.is_system) return
     const categoryPerms = categories.find(c => c.key === category)?.permissions || []
-    const current = selectedRole.permissions || []
-    const allSelected = categoryPerms.every(p => current.includes(p))
-    const updated = allSelected
-      ? current.filter(p => !categoryPerms.includes(p))
-      : [...new Set([...current, ...categoryPerms])]
-    setSelectedRole({ ...selectedRole, permissions: updated })
+    const held = (p) => scopeState(p, selectedRole) !== 'none'
+    const allSelected = categoryPerms.every(held)
+    let next = selectedRole
+    for (const p of categoryPerms) next = { ...next, ...withScopeState(next, p, allSelected ? 'none' : (held(p) ? scopeState(p, next) : 'all')) }
+    setSelectedRole(next)
   }
+
+  const setCaIds = (ids) => {
+    if (!selectedRole || selectedRole.is_system) return
+    setSelectedRole({ ...selectedRole, ca_ids: ids })
+  }
+
+  useEffect(() => {
+    if (section !== 'scope' || scopeCas.list || scopeCas.loading) return
+    setScopeCas({ loading: true, list: null, error: null })
+    casService.getAll()
+      .then((res) => setScopeCas({ loading: false, list: res?.data || [], error: null }))
+      .catch((error) => setScopeCas({ loading: false, list: null, error }))
+  }, [section]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The four roles the server seeds are named and described in the language, as the account list names them
   const seeded = (r) => (r?.is_system ? SYSTEM_ROLES[r.name] : null)
@@ -185,7 +208,9 @@ export default function RBACPage() {
   const role = selectedRole
   // Save waits for a change: the open role's permissions against the ones the server listed
   const saved = role ? roles.find((r) => r.id === role.id) : null
-  const changed = !!role && !!saved && [...new Set(role.permissions || [])].sort().join() !== [...new Set(saved.permissions || [])].sort().join()
+  const changed = !!role && !!saved && (!sameSet(role.permissions, saved.permissions)
+    || !sameSet(role.scoped_permissions, saved.scoped_permissions) || !sameSet(role.ca_ids, saved.ca_ids))
+  const limited = role ? (role.scoped_permissions || []) : []
   const direct = role ? appliedPermissions(role.permissions, grantable) : []
   const all = role ? (role.all_permissions || direct) : []
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
@@ -195,7 +220,7 @@ export default function RBACPage() {
       tabs={[{ key: role.id, title: nameOf(role), icon: role.is_system ? 'lock' : 'shield' }]} onClose={() => setSelectedRole(null)}>
       <DockBody icon={role.is_system ? 'lock' : 'shield'} title={nameOf(role)} badge={pill(role)} section={section} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: nameOf(role) })}
-        sections={[['overview', t('atelier.overview')], ['permissions', t('common.permissions')]]}
+        sections={[['overview', t('atelier.overview')], ['permissions', t('common.permissions')], ['scope', t('rbac.scope.title')]]}
         actions={!role.is_system && <>
           <Btn tone="primary" icon="check" id="rbac-save" write disabled={!changed || undefined} onClick={handleUpdate}>{t('common.saveChanges')}</Btn>
           <Btn tone="danger" icon="block" id="rbac-delete" onClick={() => handleDelete(role)}>{t('common.delete')}</Btn>
@@ -220,21 +245,25 @@ export default function RBACPage() {
           <div className="module-detail rbac-perms">
             <PermissionGrid label={t('common.permissions')} permissions={grantable}
               lead={{ label: t('common.all'), cell: ({ resource, name }) => (
-                <CategoryBox label={t('rbac.allOf', { name })} all={resource.permissions.every((p) => all.includes(p))}
-                  some={resource.permissions.some((p) => all.includes(p))} disabled={role.is_system} onChange={() => toggleCategoryPermissions(resource.key)} />
+                <CategoryBox label={t('rbac.allOf', { name })} all={resource.permissions.every((p) => all.includes(p) || limited.includes(p))}
+                  some={resource.permissions.some((p) => all.includes(p) || limited.includes(p))} disabled={role.is_system} onChange={() => toggleCategoryPermissions(resource.key)} />
               ) }}
               cell={({ perm, actionName, resourceName }) => {
-                const isDirect = direct.includes(perm)
-                const isInherited = !isDirect && all.includes(perm)
+                const state = scopeState(perm, role)
+                const isInherited = state === 'none' && all.includes(perm)
+                const names = { action: actionName, resource: resourceName }
+                // A permission no CA limits applies to all of them, which a role with a scope says
+                const everyCa = limited.length > 0 && state === 'all' && !scopable.includes(perm)
                 return (
                   <>
-                    <input type="checkbox" checked={isDirect || isInherited} disabled={role.is_system || isInherited}
-                      onChange={() => togglePermission(perm)} aria-label={t('groups.grant', { action: actionName, resource: resourceName })}
-                      title={isInherited ? t('rbac.inherited', { name: role.parent_name }) : undefined} />
+                    <ScopeCell state={isInherited ? 'all' : state} scopable={scopable.includes(perm)} disabled={role.is_system || isInherited}
+                      onChange={(next) => setPermissionState(perm, next)} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)}
+                      title={isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined} />
                     {isInherited && <span className="sr-only">{t('rbac.inherited', { name: role.parent_name })}</span>}
                   </>
                 )
               }} />
+            {limited.length > 0 && <p className="small muted perm-intro" id="rbac-scope-note">{t('rbac.scope.globalNote')}</p>}
             {ignored.length > 0 && (
               <Section title={t('rbac.ignoredPermissions')}>
                 <p className="small muted perm-intro">{t('rbac.ignoredPermissionsHint')}</p>
@@ -243,6 +272,20 @@ export default function RBACPage() {
                 </ul>
               </Section>
             )}
+          </div>
+        )}
+        {section === 'scope' && (
+          <div className="module-detail rbac-scope">
+            <Section title={t('rbac.scope.title')}>
+              <p className="small muted perm-intro">{t('rbac.scope.intro')}</p>
+              {limited.length === 0
+                ? <p className="notice" id="rbac-scope-unused"><Icon name="help" /><span>{t('rbac.scope.noneLimited')}</span></p>
+                : <p className="small perm-intro">{t('rbac.scope.limitedList', { permissions: describePermissions(t, limited) })}</p>}
+              {limited.length > 0 && !(role.ca_ids || []).length && <p className="notice warn" id="rbac-scope-empty"><Icon name="warning" /><span>{t('rbac.scope.noCa')}</span></p>}
+              {scopeCas.error ? <p className="field-error" role="alert"><Icon name="warning" /><span>{t('rbac.scope.loadFailed')}</span></p>
+                : !scopeCas.list ? <p className="small muted" aria-busy="true">{t('common.loading')}</p>
+                  : <CaScopePicker cas={scopeCas.list} value={role.ca_ids || []} onChange={setCaIds} disabled={role.is_system} label={t('rbac.scope.casLabel')} id="rbac-scope-cas" />}
+            </Section>
           </div>
         )}
       </DockBody>

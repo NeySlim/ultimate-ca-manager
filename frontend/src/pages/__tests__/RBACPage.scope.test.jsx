@@ -1,0 +1,167 @@
+/**
+ * The role editor and the CA scope (#464): a permission the server lets a role limit is granted on
+ * every CA or on the CAs of the role's « Scope: CA » section only; the section lists the CAs by
+ * root, adds a CA's child CAs on demand, and Save sends scoped_permissions and ca_ids. The seeded
+ * « No access » role is named and described as the other system roles.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { apiContract } from '../../test/apiContract'
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key, opts) => (opts && typeof opts.count === 'number' ? `${key}:${opts.count}` : opts ? `${key} ${JSON.stringify(opts)}` : key),
+    i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() },
+  }),
+  Trans: ({ children }) => children,
+  initReactI18next: { type: '3rdParty', init: vi.fn() },
+}))
+vi.mock('../../contexts', () => ({
+  useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn() }),
+  useMobile: () => ({ isMobile: false, isTablet: false, sidebarOpen: true, setSidebarOpen: vi.fn() }),
+}))
+vi.mock('../../hooks', async () => {
+  const modals = await vi.importActual('../../hooks/useCommon')
+  const persisted = await vi.importActual('../../hooks/usePersistedState')
+  return {
+    useModals: modals.useModals,
+    usePersistedState: persisted.usePersistedState,
+    usePermission: () => ({ canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true }),
+  }
+})
+
+const m = vi.hoisted(() => ({ updateRole: vi.fn(), roles: [] }))
+// The CAs: root 3 with the intermediate 5 and its issuing CA 6; root 9 alone
+const CAS = [
+  { id: 3, refid: 'r3', descr: 'Root A', parent_id: null },
+  { id: 5, refid: 'r5', descr: 'Intermediate A', parent_id: 3 },
+  { id: 6, refid: 'r6', descr: 'Issuing A', parent_id: 5 },
+  { id: 9, refid: 'r9', descr: 'Root B', parent_id: null },
+]
+vi.mock('../../services', () => ({
+  rolesService: {
+    listRoles: () => Promise.resolve({ data: m.roles }),
+    listPermissions: () => Promise.resolve({
+      data: ['read:certificates', 'write:certificates', 'read:templates', 'read:audit'],
+      meta: { scopable: ['read:certificates', 'write:certificates'] },
+    }),
+    updateRole: (...a) => m.updateRole(...a),
+  },
+  casService: { getAll: () => Promise.resolve({ data: CAS }) },
+}))
+
+import RBACPage from '../RBACPage'
+
+const ROLE = apiContract('rbac_roles_detail')
+const NONE_ROLE = { id: 6, name: 'No access', description: 'x', is_system: true, permissions: [], all_permissions: [],
+  scoped_permissions: [], ca_ids: [], user_count: 0 }
+const box = (action, resource) => `groups.grant {"action":"groups.actions.${action}","resource":"rbac.categories.${resource}"}`
+const limit = (action, resource) => `rbac.scope.limit {"action":"groups.actions.${action}","resource":"rbac.categories.${resource}"}`
+
+async function openRole(name, tab) {
+  render(<MemoryRouter><RBACPage /></MemoryRouter>)
+  fireEvent.click((await screen.findAllByText(name))[0])
+  if (tab) fireEvent.click(await screen.findByRole('tab', { name: tab }))
+}
+
+beforeEach(() => {
+  m.updateRole.mockReset().mockResolvedValue({ data: {} })
+  m.roles = [ROLE, NONE_ROLE]
+})
+
+describe('the CA scope of a custom role', () => {
+  it('draws each limitable permission in three states', async () => {
+    await openRole(ROLE.name, 'common.permissions')
+    // read:certificates and write:certificates on the role's CAs only, read:templates on every CA
+    expect(screen.getByRole('checkbox', { name: box('read', 'certificates') })).toBeChecked()
+    expect(screen.getByRole('button', { name: limit('read', 'certificates') })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: limit('write', 'certificates') })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('checkbox', { name: box('read', 'templates') })).toBeChecked()
+    // a permission the server never limits has no such button
+    expect(screen.queryByRole('button', { name: limit('read', 'templates') })).toBeNull()
+    expect(screen.getByText('rbac.scope.globalNote')).toBeInTheDocument()
+  })
+
+  it('a permission moved to every CA, then dropped: Save sends both lists', async () => {
+    await openRole(ROLE.name, 'common.permissions')
+    const save = screen.getByText('common.saveChanges').closest('button')
+    expect(save).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: limit('write', 'certificates') }))
+    expect(screen.getByRole('button', { name: limit('write', 'certificates') })).toHaveAttribute('aria-pressed', 'false')
+    expect(save).not.toBeDisabled()
+    fireEvent.click(save)
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalledTimes(1))
+    const sent = m.updateRole.mock.calls[0][1]
+    expect([...sent.permissions].sort()).toEqual(['read:templates', 'write:certificates'])
+    expect(sent.scoped_permissions).toEqual(['read:certificates'])
+    expect(sent.ca_ids).toEqual([3, 5])
+  })
+
+  it('a permission granted on every CA is limited to the role\'s CAs by its CAs button', async () => {
+    m.roles = [{ ...ROLE, permissions: ['read:templates', 'read:certificates'], scoped_permissions: [] }, NONE_ROLE]
+    await openRole(ROLE.name, 'common.permissions')
+    // not granted: nothing to limit yet
+    expect(screen.getByRole('button', { name: limit('write', 'certificates') })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: limit('read', 'certificates') }))
+    fireEvent.click(screen.getByText('common.saveChanges'))
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalled())
+    const sent = m.updateRole.mock.calls[0][1]
+    expect(sent.permissions).toEqual(['read:templates'])
+    expect(sent.scoped_permissions).toEqual(['read:certificates'])
+  })
+
+  it('unchecking a limited permission removes it from both lists', async () => {
+    await openRole(ROLE.name, 'common.permissions')
+    fireEvent.click(screen.getByRole('checkbox', { name: box('read', 'certificates') }))
+    expect(screen.queryByRole('button', { name: limit('read', 'certificates') })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByText('common.saveChanges'))
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalled())
+    const sent = m.updateRole.mock.calls[0][1]
+    expect(sent.scoped_permissions).toEqual(['write:certificates'])
+    expect(sent.permissions).toEqual(['read:templates'])
+  })
+
+  it('the Scope: CA section lists the CAs by root, adds child CAs, and Save sends ca_ids', async () => {
+    await openRole(ROLE.name, 'rbac.scope.title')
+    const list = await screen.findByRole('group', { name: 'rbac.scope.casLabel' })
+    const boxes = within(list).getAllByRole('checkbox')
+    expect(boxes.map((b) => b.getAttribute('aria-label') || b.closest('label').textContent)).toEqual(['Root A', 'Intermediate A', 'Issuing A', 'Root B'])
+    expect(boxes.map((b) => b.checked)).toEqual([true, true, false, false])
+    const save = screen.getByText('common.saveChanges').closest('button')
+    expect(save).toBeDisabled()
+    // Intermediate A's child CAs: Issuing A
+    fireEvent.click(within(list).getByRole('button', { name: 'rbac.scope.addChildrenOf {"name":"Intermediate A"}' }))
+    expect(within(list).getAllByRole('checkbox').map((b) => b.checked)).toEqual([true, true, true, false])
+    fireEvent.click(within(list).getByRole('checkbox', { name: 'Root B' }))
+    fireEvent.click(within(list).getByRole('checkbox', { name: 'Root A' }))
+    expect(save).not.toBeDisabled()
+    fireEvent.click(save)
+    await waitFor(() => expect(m.updateRole).toHaveBeenCalled())
+    expect(m.updateRole.mock.calls[0][1].ca_ids).toEqual([5, 6, 9])
+    expect(m.updateRole.mock.calls[0][1].scoped_permissions).toEqual(['read:certificates', 'write:certificates'])
+  })
+
+  it('the root\'s button adds every CA below it, not only its direct children', async () => {
+    m.roles = [{ ...ROLE, ca_ids: [] }, NONE_ROLE]
+    await openRole(ROLE.name, 'rbac.scope.title')
+    const list = await screen.findByRole('group', { name: 'rbac.scope.casLabel' })
+    expect(screen.getByText('rbac.scope.noCa')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: 'rbac.scope.addChildrenOf {"name":"Root A"}' }))
+    expect(within(list).getAllByRole('checkbox').map((b) => b.checked)).toEqual([false, true, true, false])
+  })
+
+  it('a role with no limited permission says the list applies to none', async () => {
+    m.roles = [{ ...ROLE, scoped_permissions: [], ca_ids: [] }, NONE_ROLE]
+    await openRole(ROLE.name, 'rbac.scope.title')
+    expect(await screen.findByText('rbac.scope.noneLimited')).toBeInTheDocument()
+  })
+})
+
+describe('the No access role', () => {
+  it('is named and described as a system role', async () => {
+    render(<MemoryRouter><RBACPage /></MemoryRouter>)
+    expect((await screen.findAllByText('common.noAccess')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('rbac.systemRoles.none').length).toBeGreaterThan(0)
+  })
+})
