@@ -165,3 +165,24 @@ def test_a_request_names_its_related_certificate_only_to_who_may_read_it(scene, 
     assert _history_related(auth_client, scene.signed1) == scene.cert2
     assert auth_client.get(f'/api/v2/csrs/{scene.signed1}').get_json()['data']['related_certificate_id'] \
         == scene.cert2
+
+
+def test_resubmitting_never_moves_a_key_out_of_the_read_private_keys_scope(app, scene):  # noqa: F811
+    """Keys readable on AC2 only, requests of AC1 writable: AC1's key never lands in an own pending row."""
+    world = scene.world
+    user = world.user(custom_role=world.role(scoped=['read:private_keys'], ca_ids=[scene.ca2]))
+    world.group(scoped=['read:certificates', 'read:csrs', 'write:csrs'], ca_ids=[scene.ca1], members=[user])
+    client, _ = world.login(user)
+    body = {'format': 'key', 'password': 'Export-Pass-123!'}
+    assert client.post(f'/api/v2/csrs/{scene.signed1}/export', json=body).status_code == 403
+    with app.app_context():
+        before = Certificate.query.filter(Certificate.crt.is_(None)).count()
+    r = client.post(f'/api/v2/csrs/{scene.signed1}/resubmit')
+    assert r.status_code == 403, r.data
+    with app.app_context():
+        assert Certificate.query.filter(Certificate.crt.is_(None)).count() == before
+    own = {row['id'] for row in client.get('/api/v2/csrs?per_page=100').get_json()['data']}
+    for csr_id in own:
+        r = client.post(f'/api/v2/csrs/{csr_id}/export', json=body)
+        assert b'PRIVATE KEY' not in r.data
+

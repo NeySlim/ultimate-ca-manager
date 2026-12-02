@@ -782,6 +782,11 @@ def resubmit_csr(csr_id):
     certificate_for(csr_id, 'read:certificates', not_found='Signed request not found')
     if not signed.csr or not signed.crt:
         return error_response('Signed request not found', 404)
+    # The copied key becomes the caller's own pending one: read:private_keys held on some CAs
+    # must cover the signing CA, as the key export of the signed request asks
+    keys = scope_of('read:private_keys')
+    if signed.prv and keys and keys is not ALL and not covers_certificate(signed, 'read:private_keys'):
+        return error_response(NOT_IN_SCOPE, 403)
 
     # Already waiting to be signed again: answer with that row
     waiting = _pending().filter(Certificate.csr == signed.csr).first()
