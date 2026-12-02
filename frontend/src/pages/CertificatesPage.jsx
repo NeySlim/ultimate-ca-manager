@@ -22,6 +22,7 @@ import { remembered } from '../lib/sharedRequest'
 import { useSetup, setupPending, openSetupAction } from '../components/shell/useSetup'
 import { SetupWizardView } from '../components/overview/SetupWizard'
 import { canExportPrivateKey } from '../lib/exportPermissions'
+import { caIdOf } from '../lib/caScope'
 import { downloadExport } from '../lib/exportDownload'
 import { soleImported } from '../lib/importResult'
 import { useOpenEntity } from '../hooks/useOpenEntity'
@@ -39,6 +40,8 @@ import { certificateKeyLabel } from '../lib/certificateDetail'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
 const NONE = []
+// The CAs whose certificates the account reads, for an account reading some CAs only (#464)
+const READ_SCOPE = { for: 'read:certificates' }
 // The state tabs after « Tous », in the mockup's order; orphan when there are some, archived (no counter) last
 const STATE_VIEWS = ['expiring', 'valid', 'expired', 'revoked']
 // The page sizes of the server-paged footer, the choice kept
@@ -90,8 +93,10 @@ export default function CertificatesPage() {
   const dockedId = docked?.type === 'certificate' ? Number(docked.entityId) : undefined
   const { addToHistory } = useRecentHistory('certificates')
   const { showSuccess, showError, showWarning } = useNotification()
-  const { canWrite, hasPermission } = usePermission()
-  const canExportKey = canExportPrivateKey('certificate', { hasPermission, canWrite })
+  const { canWrite, hasPermission, canAny, canOnCa } = usePermission()
+  // Rights held on some CAs only (#464): the page's actions show on any of them, a row's on its own CA
+  const issueAnywhere = canAny ? canAny('write:certificates') : canWrite('certificates')
+  const readLimited = !!canAny && !hasPermission('read:certificates')
   const { muteToasts } = useWebSocket()
   const number = useMemo(() => new Intl.NumberFormat(i18n.language || undefined), [i18n.language])
   // The first-run assistant, read once: drawn above the list and followed by the empty state's action
@@ -220,13 +225,14 @@ export default function CertificatesPage() {
     }
     // What the tab last read for this query, shown while it is read again
     const memory = remembered(() => {
-      const parts = [certificatesService.peekAll(params), casService.peekAll(), certificatesService.peekStats()]
+      const parts = [certificatesService.peekAll(params), readLimited ? casService.peekAll(READ_SCOPE) : casService.peekAll(), certificatesService.peekStats()]
       return parts.every(Boolean) ? parts : undefined
     })
     try {
       if (memory) { show(memory); setLoading(false) } else setLoading(true)
       const answers = await Promise.all([
-        certificatesService.getAll(params), casService.getAll(), certificatesService.getStats(),
+        // The CA filter of an account reading some CAs only lists those CAs
+        certificatesService.getAll(params), readLimited ? casService.getAll(READ_SCOPE) : casService.getAll(), certificatesService.getStats(),
       ])
       if (seq !== requestSeq.current) return
       show(answers)
@@ -241,7 +247,7 @@ export default function CertificatesPage() {
       if (seq === requestSeq.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t])
+  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, readLimited])
 
   useEffect(() => { loadData() }, [loadData])
   // A new query drops the « every result » selection
@@ -257,7 +263,7 @@ export default function CertificatesPage() {
   // `?action=create` (the overview's Émettre) opens the form, then leaves the URL
   useEffect(() => {
     if (new URLSearchParams(location.search).get('action') !== 'create') return
-    if (canWrite('certificates')) setDialog('issue')
+    if (issueAnywhere) setDialog('issue')
     navigate({ pathname: location.pathname, search: withoutFilter(location.search, 'action') }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search])
@@ -265,7 +271,7 @@ export default function CertificatesPage() {
   // A re-key from the CSR page arrives with its prefill
   useEffect(() => {
     if (location.state?.prefill && location.state?.source === 'rekey') {
-      if (canWrite('certificates')) {
+      if (issueAnywhere) {
         setIssueInitialData(location.state.prefill)
         setDialog('issue')
       }
@@ -289,11 +295,13 @@ export default function CertificatesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlCertId])
 
-  // Orphans: a certificate whose CA is gone
+  // Orphans: a certificate whose CA is gone. Told from the CA list only when it holds every CA:
+  // read:cas held on some CAs only (#464) leaves out CAs that still exist
+  const allCas = hasPermission('read:cas')
   const rows = useMemo(() => {
     const refs = new Set(cas.map((ca) => ca.refid))
-    return certificates.map((cert) => ({ ...normalizeCertificate(cert), isOrphan: cert.caref && !refs.has(cert.caref) }))
-  }, [certificates, cas])
+    return certificates.map((cert) => ({ ...normalizeCertificate(cert), isOrphan: allCas && !!cert.caref && !refs.has(cert.caref) }))
+  }, [certificates, cas, allCas])
 
   const setStatus = useCallback((next) => {
     patchList(linkView ? { status: next, view: '', page: '' } : { view: next, page: '' })
@@ -499,7 +507,7 @@ export default function CertificatesPage() {
       // No count before the first read: a zero there would be a claim
       total={failed || !counted ? '' : t('certificates.total', { count: certStats.total })}
       intent={t('certificates.intent')}
-      actions={canWrite('certificates') && (
+      actions={issueAnywhere && (
         <>
           <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setDialog('import')}>{t('common.import')}</Btn>
           <PhoneMoreActions title={t('common.certificates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setDialog('import') }]} />
@@ -528,7 +536,8 @@ export default function CertificatesPage() {
       <ExportDialog open={!!exportRowCert} onClose={() => setExportRowCert(null)} entityType="certificate"
         entityName={exportRowCert?.common_name || exportRowCert?.cn || exportRowCert?.subject || ''} hasPrivateKey={!!exportRowCert?.has_private_key}
         keyAlgorithm={exportRowCert?.key_algorithm || exportRowCert?.key_type} relatedCertificateId={exportRowCert?.related_certificate_id ?? null}
-        canExportKey={canExportKey} onExport={handleExportRow} chainVariantsFor={exportRowCert ? { type: 'certificate', id: exportRowCert.id } : undefined} />
+        canExportKey={canExportPrivateKey('certificate', { hasPermission: (p) => (canOnCa ? canOnCa(p, caIdOf(exportRowCert, cas)) : hasPermission(p)), canWrite })}
+        onExport={handleExportRow} chainVariantsFor={exportRowCert ? { type: 'certificate', id: exportRowCert.id } : undefined} />
       {(dialog === 'bulk' || dialog === 'bulk-all') && (
         <BulkExportDialog all={dialog === 'bulk-all' || selectAll} count={dialog === 'bulk-all' ? total : selCount} pageCount={rows.length} query={searchValue.trim()}
           onExport={(format) => runBulkExport(format, dialog === 'bulk-all')} onClose={() => setDialog(null)} />
@@ -616,7 +625,7 @@ export default function CertificatesPage() {
           <EmptyBlock id="certificates" icon="cert" title={t('certificates.emptyTitle')}
             text={t(cas.length || !hasPermission('read:cas') ? 'certificates.emptyHintReady' : 'certificates.emptyHintNoCa')}
             action={setupPending(setup) ? openSetupAction(t)
-              : canWrite('certificates') ? { label: t('certificates.issueCertificate'), icon: 'plus', primary: true, onClick: () => setDialog('issue') } : undefined} />
+              : issueAnywhere ? { label: t('certificates.issueCertificate'), icon: 'plus', primary: true, onClick: () => setDialog('issue') } : undefined} />
         ) : (
           <NoMatch title={t('certificates.noMatchTitle')} text={t('certificates.noMatchHint')} resetLabel={t('certificates.resetFilters')} onReset={resetFilters} />
         )}

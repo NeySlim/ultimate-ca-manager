@@ -59,7 +59,8 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
     setLoading(true)
     certificatesService.getById(entityId)
       .then((res) => { if (!cancelled) setCert(extractData(res) || res?.data || res) })
-      .catch(() => { if (!cancelled) setFailed(true) })
+      // A 404 is a certificate gone or outside the account's CA scope (#464): the link names nothing left
+      .catch((err) => { if (!cancelled) setFailed(err?.status === 404 ? 'gone' : true) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [entityId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -78,7 +79,8 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
     return (
       <div className="dock-body">
         <div className="detail-panel" id={`${idPrefix || ''}detail-panel`} aria-busy={loading || undefined}>
-          {loading ? <SkeletonPanel label={t('common.loading')} /> : <p className="muted small">{failed ? t('inspector.loadFailed') : t('common.notFound')}</p>}
+          {loading ? <SkeletonPanel label={t('common.loading')} />
+            : <p className="muted small">{failed === 'gone' ? t('overview.link.gone', { id: entityId }) : failed ? t('inspector.loadFailed') : t('common.notFound')}</p>}
         </div>
       </div>
     )
