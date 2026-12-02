@@ -211,6 +211,17 @@ def test_a_served_file_that_cannot_be_read_serves_only_the_profiles_with_a_keyta
     assert _served_examples() == ['krb-own: OWN.TEST']
 
 
+def test_served_profiles_are_warned_of_an_unapproved_krb5kdf(profiles, monkeypatch):
+    monkeypatch.setattr(negotiate_auth, 'is_library_available', lambda: True)
+    monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'unapproved'))
+    report = fips_preflight.run()
+    assert report['errors'] == [] and _finding(report, 'kerberos.acceptor_outside_fips') is None
+    finding = _finding(report, 'kerberos.krb5kdf_not_approved')
+    assert finding['severity'] == 'warning'
+    assert [e.split(' (#')[0] + e.rpartition(')')[2] for e in finding['examples']] == [
+        'krb-own: OWN.TEST', 'krb-shared: SHARED.TEST']
+
+
 def test_a_binding_switched_off_without_spn_file_or_library_blocks_nothing(profiles, monkeypatch):
     monkeypatch.setattr(kerberos, 'fips_crypto_problem', lambda: PROBLEM)
     monkeypatch.setattr(negotiate_auth, 'is_library_available', lambda: False)
