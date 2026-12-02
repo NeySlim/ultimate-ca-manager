@@ -511,15 +511,27 @@ def test_each_probe(app, probed, label, at):
     assert answers[0] == answers[1], f'{label}: the session and the API key answer differently {answers}'
 
 
-REFERENCE_READS = sorted(label for label, cls in ROWS.items() if cls == REFERENCE and label.startswith('GET '))
+# B2's REFERENCE reads too, where B1 calls them NOT_LIMITABLE (dashboard/activity, policies/effective)
+REFERENCE_READS = sorted({label for label, cls in ROWS.items() if cls == REFERENCE and label.startswith('GET ')}
+                         | {f'GET {rule}' for (method, rule), cls in B2_GRID.items()
+                            if cls == REFERENCE and method == 'GET'})
+
+
+def _name_ac2_in_the_trail(auth_client, scene_):
+    """The newest audit events name AC2's certificate: a read that skipped its filter would carry them."""
+    url = f'/api/v2/certificates/{scene_.cert2}'
+    descr = auth_client.get(url).get_json()['data']['descr']
+    for name in (f'{scene_.marker}-renamed', descr):
+        assert auth_client.patch(url, json={'descr': name}).status_code == 200
 
 
 @pytest.mark.parametrize('label', REFERENCE_READS)
-def test_a_reference_route_carries_nothing_of_ac2(app, scene, label):  # noqa: F811
+def test_a_reference_route_carries_nothing_of_ac2(app, scene, auth_client, label):  # noqa: F811
     """REFERENCE means fixed data: the real view, called by the limited holder, never names AC2."""
     _endpoint, _module, gate = _covered(app)[label]
     extra = frozenset(set(_cell(gate, 'permissions') or ()) - CA_SCOPABLE_PERMISSIONS)
     for client in _clients(app, scene, extra):
+        _name_ac2_in_the_trail(auth_client, scene)
         r = client.get(_url(label.split(' ', 1)[1]))
         assert r.status_code == 200, (label, r.status_code, r.data[:200])
         assert scene.marker.encode() not in _all_bytes(r), (label, r.data[:300])

@@ -99,3 +99,40 @@ def test_a_ca_added_joins_its_room_and_a_global_grant_leaves_the_ca_rooms(app, t
         rooms = _rooms(ws)
         assert 'scope:certificates' in rooms
         assert not {r for r in rooms if r.startswith('scope:certificates:ca:')}
+
+
+@pytest.mark.usefixtures('drop_new_cas_and_certificates')
+def test_a_bulk_revocation_reads_its_ca_once_for_the_rooms(app, auth_client, create_ca, monkeypatch):
+    """One event per certificate, one CA query for the whole operation (_ca_number's cache)."""
+    import threading
+
+    from sqlalchemy import event
+
+    from tests.ca_scope_scene import issue
+    ca_id = create_ca(cn='ws-bulk-budget')['id']
+    ids = [issue(auth_client, ca_id, f'ws-bulk-{i}.example.test') for i in range(4)]
+    inside, statements, calls, mine = [False], [], [], threading.get_ident()
+    real = emitters._ca_number
+
+    def counted(value):
+        calls.append(value)
+        inside[0] = True
+        try:
+            return real(value)
+        finally:
+            inside[0] = False
+
+    def hook(conn, cursor, statement, *rest):
+        if inside[0] and threading.get_ident() == mine:
+            statements.append(statement)
+
+    monkeypatch.setattr(emitters, '_ca_number', counted)
+    with app.app_context():
+        event.listen(db.engine, 'before_cursor_execute', hook)
+        try:
+            r = auth_client.post('/api/v2/certificates/bulk/revoke', json={'ids': ids, 'reason': 'superseded'})
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', hook)
+    assert r.status_code == 200 and sorted(r.get_json()['data']['success']) == sorted(ids), r.data
+    assert len([c for c in calls if isinstance(c, str)]) >= len(ids)
+    assert len(statements) <= 1, statements
