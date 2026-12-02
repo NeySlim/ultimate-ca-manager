@@ -9,7 +9,7 @@ Every account has one built-in role. The built-in roles cannot be modified or de
 | Role | Permissions |
 |------|-------------|
 | **Admin** | Every permission |
-| **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates read-only; creates and edits groups; no access to users or access control |
+| **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates and groups read-only; no access to users or access control |
 | **Auditor** | Read-only access to operational data, the audit log included |
 | **Viewer** | Read-only access to certificates, user certificates, CAs, CSRs, templates, the trust store, SSH CAs and SSH certificates |
 | **No access** | No permission at all: the account holds what its custom role and its groups give, nothing more |
