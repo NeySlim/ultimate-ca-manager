@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Detached windows: a smaller browser window, or a reload in one, no longer overwrites the place and size chosen for a window, which come back once the browser grows again; a window no longer slides over the masthead when it is dragged, resized or squeezed.
+- Interface: the list of windows in the status bar, the notifications, the account menu and the modules menu opened behind the detached windows, and the Ko-fi card covered them; they now open in front of both.
 
 ## [3.4] - 2026-12-02
 

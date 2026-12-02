@@ -1,4 +1,6 @@
 /* The detached windows, a product addition: the mockup's dialog frame (panel, control border, 8 px corners, shadow) without its backdrop, its glass in Aurore. */
+/* Their layer: one place in the page's stacking (--z-detached, under the shell's menus and panels), the windows ranked inside it. */
+.atl.atl-island.detached-layer{display:block;position:fixed;top:0;left:0;width:0;height:0;z-index:var(--z-detached)}
 .atl .float-window{position:fixed;display:flex;flex-direction:column;background:var(--panel);color:var(--text);border:1px solid var(--control);border-radius:8px;box-shadow:0 24px 100px color-mix(in srgb,var(--ink) 47%,transparent);overflow:hidden;overscroll-behavior:contain}
 /* The title bar: the mockup's modal-head, tighter; the move handle at its start, the window's tools at its end. */
 .atl .float-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;user-select:none;flex-shrink:0;touch-action:none}

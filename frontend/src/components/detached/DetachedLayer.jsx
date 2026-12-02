@@ -25,7 +25,8 @@ const loadSheets = () => Promise.all([
   import('../../styles/atelier/detached.css'),
 ])
 
-const BASE_Z = 60
+// The windows' rank inside the layer, whose own place in the page's stacking is --z-detached (index.css)
+const BASE_Z = 1
 
 export function DetachedLayer() {
   const { t } = useTranslation()
