@@ -123,7 +123,8 @@ def test_a_bulk_revocation_reads_its_ca_once_for_the_rooms(app, auth_client, cre
             inside[0] = False
 
     def hook(conn, cursor, statement, *rest):
-        if inside[0] and threading.get_ident() == mine:
+        # Reads only: the lookup's savepoint adds SAVEPOINT and RELEASE, not a read
+        if inside[0] and threading.get_ident() == mine and statement.lstrip().upper().startswith('SELECT'):
             statements.append(statement)
 
     monkeypatch.setattr(emitters, '_ca_number', counted)

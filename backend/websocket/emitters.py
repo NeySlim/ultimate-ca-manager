@@ -54,8 +54,10 @@ def _ca_number(value):
         if value in known:
             return known[value]
         try:
-            from models import CA
-            row = CA.query.filter_by(refid=value).first()
+            from models import CA, db
+            # A savepoint: a failed lookup must not abort the session's transaction on PostgreSQL
+            with db.session.begin_nested():
+                row = CA.query.filter_by(refid=value).first()
         except Exception:  # noqa: BLE001  # the scope room still gets it
             return None
         if row is None:

@@ -175,7 +175,7 @@ def get_public_stats():
             'total_cas': 0,
             'total_certs': 0,
             'acme_accounts': 0,
-            'active_users': 1
+            'active_users': 0
         })
 
 
