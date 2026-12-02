@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Pill, RecordList } from '../../components/atelier'
 import { Input, ToggleSwitch, Notice } from '../../components/atelier/Form'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
-import { windowsProfilesService } from '../../services'
+import { windowsProfilesService, mtlsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { groupEntriesByRealm } from '../../lib/windowsProfile'
 import CopyableUrl from './CopyableUrl'
@@ -52,6 +53,18 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded }) {
 
   const track = useSectionLoad()
   useEffect(() => { track(load()) }, [track, load])
+
+  // null while unknown (not readable by this account, or not answered): no notice is drawn then
+  const [mtlsEnabled, setMtlsEnabled] = useState(null)
+  const canReadMtls = hasPermission('read:settings')
+  useEffect(() => {
+    if (!canReadMtls) return undefined
+    let cancelled = false
+    mtlsService.getSettings()
+      .then((response) => { if (!cancelled) setMtlsEnabled(Boolean(response.data?.enabled)) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [canReadMtls])
 
   const hasWstep = Boolean(settings && 'wstep_enabled' in settings)
   const hasKerberos = Boolean(settings && 'kerberos_enabled' in settings)
@@ -130,7 +143,7 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded }) {
       </SettingsGroup>
 
       {settings.xcep_enabled && (
-        <SettingsGroup legend={t('xcepWstep.urlsTitle')} hint={t('xcepWstep.urlsRoutedByRealm')} grid={false} wide>
+        <SettingsGroup legend={t('xcepWstep.urlsTitle')} hint={t('xcepWstep.urlsRoutedByRealmOrCertificate')} grid={false} wide>
           <RecordList>
             <CopyableUrl
               label={t('xcepWstep.urlUsernamePassword')}
@@ -142,7 +155,18 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded }) {
               value={`${baseUrl}/ADPolicyProvider_CEP_Kerberos/service.svc`}
               description={t('xcepWstep.urlKerberosDesc')}
             />
+            <CopyableUrl
+              label={t('xcepWstep.urlCertificate')}
+              value={`${baseUrl}/ADPolicyProvider_CEP_Certificate/service.svc`}
+              description={t('xcepWstep.urlCertificateDesc')}
+            />
           </RecordList>
+          {mtlsEnabled === false && (
+            <Notice tone="warn">
+              {t('xcepWstep.urlCertificateMtlsOff')}{' '}
+              <Link className="text-link" to="/settings?tab=security">{t('xcepWstep.urlCertificateMtlsLink')}</Link>
+            </Notice>
+          )}
         </SettingsGroup>
       )}
     </>
