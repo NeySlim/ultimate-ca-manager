@@ -163,7 +163,8 @@ for (const lang of ['fr', 'de']) {
   }
 }
 
-const CA_WIDTHS = [360, 430, 450, 480, 520, 580, 700, 1000]
+// 780 to 820: two columns of the window, each section folding by its own width
+const CA_WIDTHS = [360, 430, 450, 480, 520, 580, 700, 780, 800, 820, 1000]
 
 for (const lang of ['fr', 'de']) {
   test.describe(`an authority's window in ${lang}`, () => {
@@ -219,6 +220,23 @@ for (const lang of ['fr', 'de']) {
         const apart = b.y >= a.y + a.height - 1 || b.x - (a.x + a.width) >= 12
         expect(apart, `${where}: the notice's actions ${JSON.stringify([a, b])}`).toBe(true)
       }
+    })
+  })
+}
+
+// The CA page itself between 801 and 1000 px lays its side panel on two columns: each section folds by its own width
+for (const width of [810, 840]) {
+  test.describe(`the CA page in de at ${width} px`, () => {
+    test.use({ viewport: { width, height: 1000 } })
+
+    test('reads its facts in their column', async ({ page, api }) => {
+      const root = await createCA(api, { commonName: uid('Regional Infrastructure Authority') })
+      await useLanguage(page, 'de')
+      await page.goto(`/cas/${root.id}`)
+      const side = page.getByTestId('ca-side')
+      await expect(side.locator('.kvg dl.kv').first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      expectFit(await side.evaluate(survey), `de ${width}px page`)
     })
   })
 }

@@ -254,6 +254,8 @@
 }
 /* The panels a block of terms sizes itself on. */
 :root .atl :is(.ca-side,.user-id,.float-body,.modal-body){container-type:inline-size}
+/* The CA panel's facts fold by their section's width, on one column of the panel as on two */
+:root .atl .ca-side>:is(.kvg,section){container-type:inline-size}
 
 /* Facts (Detail.jsx): a row per fact, its term, its value (or the absence), its action apart, its help folded; rows on a
    subgrid so a group's sections share the term column; long values under their term below 380 px, a list below 260 px. */
