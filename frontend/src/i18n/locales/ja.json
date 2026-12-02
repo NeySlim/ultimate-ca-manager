@@ -484,7 +484,7 @@
     "popular": "人気",
     "other": "その他",
     "sshHosts": "SSHホスト",
-    "noAccess": "No access"
+    "noAccess": "アクセス権なし"
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -2102,12 +2102,12 @@
       "operator": "発行、更新、失効。アカウントとアクセス制御は対象外。",
       "auditor": "ジャーナルを含むすべての運用データの読み取り専用アクセス。",
       "viewer": "証明書、認証局、テンプレートの読み取り専用アクセス。",
-      "none": "No permission of its own: a custom role or groups grant them."
+      "none": "固有の権限はありません。カスタムロールまたはグループが権限を付与します。"
     },
     "customRoleOf": "カスタムロール: {{name}}",
     "noUsersDescription": "ローカルアカウントを作成するか、設定済みの SSO プロバイダーでのサインインを許可します。",
-    "noAccessHint": "No access grants nothing: choose a custom role here, or add the account to a group.",
-    "noAccessWarning": "This account has no access: no custom role and no group grants it a permission."
+    "noAccessHint": "「アクセス権なし」では何も付与されません。ここでカスタムロールを選択するか、アカウントをグループに追加してください。",
+    "noAccessWarning": "このアカウントにはアクセス権がありません。カスタムロールもグループも権限を付与していません。"
   },
   "groups": {
     "group": "グループ",
@@ -4865,26 +4865,26 @@
       "operator": "日常的な証明書の操作",
       "auditor": "コンプライアンスと監査のための全運用データへの読み取り専用アクセス",
       "viewer": "証明書と CA への基本的な読み取りアクセス",
-      "none": "No permission of its own: what the account holds comes from its custom role and groups"
+      "none": "固有の権限はありません。アカウントの権限はカスタムロールとグループから与えられます"
     },
     "scope": {
-      "title": "Scope: CA",
-      "cell": "CAs",
-      "limit": "{{action}}: {{resource}}: selected CAs only",
-      "allCas": "All CAs",
-      "selectedCas": "Selected CAs",
-      "intro": "The permissions marked CAs apply to the CAs checked here only. A CA does not cover its child CAs.",
-      "noneLimited": "No permission is limited to selected CAs: this list applies to none. Mark a permission with CAs to limit it.",
-      "limitedList": "Limited to the CAs below: {{permissions}}.",
-      "noCa": "No CA is selected: the permissions limited to selected CAs grant nothing.",
-      "addChildren": "Add its child CAs",
-      "addChildrenOf": "Add the child CAs of {{name}}",
-      "casLabel": "CAs of the scope",
-      "globalNote": "Permissions without CAs marked apply to all CAs.",
-      "loadFailed": "The CAs could not be loaded.",
+      "title": "スコープ: CA",
+      "cell": "CA",
+      "limit": "{{action}}: {{resource}}: 選択した CA のみ",
+      "allCas": "すべての CA",
+      "selectedCas": "選択した CA",
+      "intro": "「CA」と表示された権限は、ここでチェックした CA にのみ適用されます。CA はその子 CA を含みません。",
+      "noneLimited": "選択した CA に限定された権限はないため、この一覧はどの権限にも適用されません。権限に「CA」を指定して限定してください。",
+      "limitedList": "次の CA に限定: {{permissions}}。",
+      "noCa": "CA が選択されていません。選択した CA に限定された権限は何も付与しません。",
+      "addChildren": "子 CA を追加",
+      "addChildrenOf": "{{name}} の子 CA を追加",
+      "casLabel": "スコープの CA",
+      "globalNote": "CA を指定していない権限は、すべての CA に適用されます。",
+      "loadFailed": "CA を読み込めませんでした。",
       "unknownCa": "CA #{{id}}",
-      "chosen_one": "{{count}} CA selected",
-      "chosen_other": "{{count}} CAs selected"
+      "chosen_one": "{{count}} 件の CA を選択",
+      "chosen_other": "{{count}} 件の CA を選択"
     }
   },
   "hsm": {
