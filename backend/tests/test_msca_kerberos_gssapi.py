@@ -126,3 +126,17 @@ def test_a_wrong_key_or_checksum_type_is_a_derivation_problem():
     problem = _derivation_problem(*_reached_sonames(), vector=aes128)
     assert problem.startswith(f'{_NO_AD_KEYS}KRB5KDF (RFC 3961) is not reachable (') and '(error' not in problem
 
+
+def test_the_fips_image_check_reads_the_verdict_of_the_library_loaded():
+    """scripts/ci/kerberos-fips-verdict.py as check-fips-image.sh runs it, outside FIPS mode here."""
+    import os
+    import subprocess
+    import sys
+    from services.msca.kerberos import fips_crypto_problem
+    backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = {k: v for k, v in os.environ.items() if k != 'UCM_FIPS'}
+    with open(os.path.join(backend, '..', 'scripts', 'ci', 'kerberos-fips-verdict.py'), 'rb') as script:
+        run = subprocess.run([sys.executable, '-'], stdin=script, cwd=backend, env=env,
+                             capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ['fips_mode: False', f'problem: {fips_crypto_problem()}']
