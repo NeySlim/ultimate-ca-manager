@@ -569,7 +569,8 @@ crypto ca enroll UCM-CA`}</pre>
                 : { absent: t('scep.challengeAgeUnknown') }) },
               caOpen.challenge.expires_at && fact(t('scep.challengeExpires'), dateTimeOf(caOpen.challenge.expires_at, locale)),
               caOpen.challenge.configured ? {
-                label: t('scep.challenge'),
+                // A revealed challenge is a token with no break in it: `long`, so it wraps in its panel
+                label: t('scep.challenge'), long: revealed?.id === caOpen.id,
                 value: revealed?.id === caOpen.id
                   ? <CodeValue value={revealed.value} label={t('scep.challenge')} />
                   : <span className="mono muted" aria-label={t('scep.challengeHidden')}>••••••••••••</span>,

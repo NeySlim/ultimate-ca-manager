@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Certificate and CA windows: at narrow widths a row's action (Add a comment, Edit, Enforce) no longer covers its value, a comment no longer shows one letter per line, and a label no longer breaks inside a word; each column of the overview now folds its rows by its own width.
+- ACME account and SCEP panels: a long contact address or a revealed challenge beside its action wraps inside the panel instead of running past its edge.
 - CA panel and window: the two actions of the missing key notice (Import private key, Use a key from the HSM) sit on their own line, apart from each other, and no longer read as one link.
 - Certificate details: a UUID reference in Metadata (Reference ID, CA reference) wraps inside its chip instead of running under its Copy button and scrolling the panel sideways.
 - CA panel and window: a sub-CA name on two lines starts at the left like the others, and the counts of Still chaining to this CA no longer touch the list under them.
