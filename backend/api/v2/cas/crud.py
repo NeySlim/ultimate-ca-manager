@@ -10,6 +10,7 @@ import re
 import logging
 from datetime import datetime, timezone
 
+from auth import ca_scope
 from auth.unified import hsm_binding_refusal, require_auth, has_permission
 from utils.pagination import parse_request_pagination
 from utils.response import success_response, error_response, created_response, no_content_response
@@ -307,24 +308,34 @@ def _normalize_name_constraints(value, field):
     return cleaned, None
 
 
+_PERMISSION_NAME = re.compile(r'[a-z_]{1,40}:[a-z_*]{1,40}')
+
+
 @bp.route('/api/v2/cas', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def list_cas():
     """
     List CAs for current user
-    Query: ?page=1&per_page=20&search=xxx&type=xxx
+    Query: ?page=1&per_page=20&search=xxx&type=xxx&for=<permission>
     """
     page, per_page = parse_request_pagination(default_per_page=20)
     paginated = 'page' in request.args or 'per_page' in request.args
     search = request.args.get('search', '')
     ca_type = request.args.get('type', '')
+    wanted = request.args.get('for')
+    if wanted is not None and not _PERMISSION_NAME.fullmatch(wanted):
+        return error_response('for must be a permission name, such as write:certificates', 400)
 
     # Get all CAs
     all_cas = CAService.list_cas()
 
-    # Filter
+    # The CAs the caller reads, narrowed by ?for= to those it holds that permission on (#464)
+    readable = ca_scope.scope_of('read:cas')
+    acting = ca_scope.scope_of(wanted) if wanted else ca_scope.ALL
     filtered_cas = []
     for ca in all_cas:
+        if not (ca_scope.covers(readable, ca.id) and ca_scope.covers(acting, ca.id)):
+            continue
         if search and search.lower() not in ca.descr.lower():
             continue
 
@@ -355,12 +366,16 @@ def list_cas():
     prefetched = list_prefetch.build(paginated_cas)
     list_prefetch.prime_chains(paginated_cas, all_cas)
     by_issuer = None
+    certificates = ca_scope.scope_of('read:certificates')
     result = []
     for ca in paginated_cas:
         ca_dict = ca.to_dict(prefetched=prefetched)
         # Count certificates by refid first, then by issuer CN
         cert_count = ca_dict['certs']
-        if cert_count == 0 and ca_dict.get('common_name'):
+        if certificates is not ca_scope.ALL:
+            # Only what the caller reads: the issuer CN fallback counts rows of no CA of its scope
+            cert_count = cert_count if ca_scope.covers(certificates, ca.id) else 0
+        elif cert_count == 0 and ca_dict.get('common_name'):
             if by_issuer is None:
                 by_issuer = list_prefetch.issuer_counts()
             cert_count = list_prefetch.count_by_issuer_cn(by_issuer, ca_dict['common_name'])
@@ -750,19 +765,19 @@ def create_ca():
 
 
 @bp.route('/api/v2/cas/<int:ca_id>', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def get_ca(ca_id):
     """Get CA details"""
-    ca = CAService.get_ca(ca_id)
-    if not ca:
-        return error_response('CA not found', 404)
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
 
     # Get basic model data
     ca_data = ca.to_dict()
 
     # Add certificate count
-    cert_count = Certificate.query.filter_by(caref=ca.refid).count()
-    if cert_count == 0 and ca_data.get('common_name'):
+    certificates = ca_scope.scope_of('read:certificates')
+    cert_count = (Certificate.query.filter_by(caref=ca.refid).count()
+                  if ca_scope.covers(certificates, ca.id) else 0)
+    if certificates is ca_scope.ALL and cert_count == 0 and ca_data.get('common_name'):
         # The listing's match: the CN escaped as stored, on both backends
         from services.ca import list_prefetch
         cert_count = list_prefetch.count_by_issuer_cn(

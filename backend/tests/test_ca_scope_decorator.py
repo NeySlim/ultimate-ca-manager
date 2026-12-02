@@ -68,7 +68,8 @@ def test_a_real_business_route_stays_closed_to_a_limited_holder(app, world, limi
     client, login = world.login(limited['user'])
     assert 'read:certificates' not in login['permissions']
     assert client.get('/api/v2/certificates').status_code == 403
-    assert client.get(f"/api/v2/cas/{limited['ca1']}").status_code == 403
+    # Discovery stays for the holders on every CA (B2 adapted the CA routes)
+    assert client.get('/api/v2/discovery').status_code == 403
 
 
 def _helpers_in_scope(app, user_id, body):

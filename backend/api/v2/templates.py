@@ -34,10 +34,12 @@ def _stored_custom_extensions(entries):
 
 
 def _template_usage_counts():
-    """Issued-certificate count per template_id, one grouped query."""
+    """Issued-certificate count per template_id, one grouped query, over the certificates the
+    caller reads (#464)."""
+    from auth.ca_scope import certificate_filter
     rows = (
         db.session.query(Certificate.template_id, db.func.count(Certificate.id))
-        .filter(Certificate.template_id.isnot(None))
+        .filter(Certificate.template_id.isnot(None), certificate_filter('read:certificates'))
         .group_by(Certificate.template_id)
         .all()
     )
@@ -199,7 +201,7 @@ def _validate_template_payload(data, *, partial=False):
 
 
 @bp.route('/api/v2/templates', methods=['GET'])
-@require_auth(["read:templates"])
+@require_auth(["read:templates"], ca_scoped=True)
 def list_templates():
     """
     List all certificate templates
@@ -403,7 +405,7 @@ def create_template():
 
 
 @bp.route('/api/v2/templates/<int:template_id>', methods=['GET'])
-@require_auth(["read:templates"])
+@require_auth(["read:templates"], ca_scoped=True)
 def get_template(template_id):
     """Get single template details"""
     template = db.session.get(CertificateTemplate, template_id)
@@ -411,8 +413,9 @@ def get_template(template_id):
         return error_response('Template not found', 404)
 
     data = template.to_dict()
+    from auth.ca_scope import certificate_filter
     data['usage_count'] = (
-        Certificate.query.filter_by(template_id=template.id).count()
+        Certificate.query.filter_by(template_id=template.id).filter(certificate_filter('read:certificates')).count()
     )
     return success_response(data=data)
 
@@ -959,7 +962,7 @@ def import_template():
 # ============================================================================
 
 @bp.route('/api/v2/cas/<int:ca_id>/templates', methods=['GET'])
-@require_auth(['read:cas', 'read:templates'])
+@require_auth(['read:cas', 'read:templates'], ca_scoped=True)
 def list_templates_with_pin_status(ca_id):
     """
     List all templates with pin status for a specific CA
@@ -968,11 +971,9 @@ def list_templates_with_pin_status(ca_id):
     
     Returns all templates with is_pinned flag indicating which are pinned to this CA.
     """
-    # Verify CA exists
-    ca = db.session.get(CA, ca_id)
-    if not ca:
-        return error_response('CA not found', 404)
-    
+    from auth import ca_scope
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
+
     try:
         templates = TemplateService.get_templates_with_pin_status(ca_id)
         

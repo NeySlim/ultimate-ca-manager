@@ -15,6 +15,7 @@ from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
+from auth import ca_scope
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
@@ -50,12 +51,10 @@ def _load_certificate_pem(data: bytes):
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/csr', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def download_ca_csr(ca_id):
     """Download the CA's outstanding CSR (PEM)."""
-    ca = db.session.get(CA, ca_id)
-    if not ca:
-        return error_response('CA not found', 404)
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
     if not ca.csr:
         return error_response('No CSR available for this CA', 404)
 

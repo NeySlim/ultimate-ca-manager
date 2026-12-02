@@ -7,6 +7,7 @@ from flask import request, Response, g
 import base64
 import logging
 
+from auth import ca_scope
 from auth.unified import require_auth, has_permission
 from utils.response import success_response, error_response
 from utils.sanitize import content_disposition
@@ -100,7 +101,7 @@ def _audit_key_export(ca, export_format, password):
 
 
 @bp.route('/api/v2/cas/export', methods=['GET', 'POST'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def export_all_cas():
     """Export all CA certificates in various formats"""
 
@@ -112,7 +113,7 @@ def export_all_cas():
         export_format = request.args.get('format', 'pem').lower()
         variant_option = request.args.get('chain_variant')
 
-    cas = CA.query.filter(CA.crt.isnot(None), CA.crt != '').all()
+    cas = CA.query.filter(CA.crt.isnot(None), CA.crt != '', ca_scope.ca_filter('read:cas')).all()
     if not cas:
         return error_response('No CAs to export', 404)
     if export_format not in ('pem', 'pkcs7', 'p7b'):
@@ -160,7 +161,7 @@ EXPORT_OPTIONS = {
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/export', methods=['GET', 'POST'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def export_ca(ca_id):
     """
     Export CA certificate in various formats
@@ -172,9 +173,7 @@ def export_ca(ca_id):
         password: string - Required for PKCS12
     """
 
-    ca = db.session.get(CA, ca_id)
-    if not ca:
-        return error_response('CA not found', 404)
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
 
     if not ca.crt:
         return error_response('CA certificate data not available', 400)

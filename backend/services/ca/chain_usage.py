@@ -12,6 +12,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from sqlalchemy import and_, or_, select
 
+from contextvars import ContextVar
+
 from models import CA, Certificate, CRLDeployBinding, DeployBinding, DeployTarget, db
 from models.ca_cross_certificate import CACrossCertificate
 from services.ca import cross_certs
@@ -20,6 +22,8 @@ from utils.cert_issuer import authority_key_identifier_hex, same_key_refids
 from utils.datetime_utils import utc_isoformat, utc_now
 
 LIMIT = 100
+# The conditions on Certificate the caller's scope adds to every certificate read (#464)
+_SEEN = ContextVar('chain_usage_seen', default=())
 NOTE = ('UCM only sees what it issues and delivers: a client that cached a chain, '
         'or got it from somewhere else, is not counted.')
 
@@ -102,7 +106,7 @@ def _cert_item(cert, names):
 
 
 def _section(condition, names):
-    query = Certificate.query.filter(condition)
+    query = Certificate.query.filter(condition, *_SEEN.get())
     total = query.count()
     rows = (query.order_by(Certificate.valid_to.is_(None), Certificate.valid_to.asc(), Certificate.id.asc())
             .limit(LIMIT).all())
@@ -130,7 +134,7 @@ def _orphans(hits, orphan_cond, now):
     """``(issued_ids, via_ids)`` of certificates with no usable caref, chained as the export chains them."""
     from api.v2.certificates.export import _build_ca_chain
     groups = defaultdict(list)
-    for cert in Certificate.query.filter(orphan_cond, *_active(now)).all():
+    for cert in Certificate.query.filter(orphan_cond, *_active(now), *_SEEN.get()).all():
         groups[_group_key(cert)].append(cert)
     issued, via = set(), set()
     for members in groups.values():
@@ -167,7 +171,7 @@ def _binding_items(hits, concerned, orphan_cond, now, with_targets):
          .join(DeployTarget, DeployBinding.target_id == DeployTarget.id)
          .join(Certificate, DeployBinding.certificate_id == Certificate.id)
          .filter(DeployBinding.enabled.is_(True), DeployTarget.enabled.is_(True), with_chain, *_active(now),
-                 or_(concerned, orphan_cond, DeployBinding.chain_variant.in_(pins))))
+                 or_(concerned, orphan_cond, DeployBinding.chain_variant.in_(pins)), *_SEEN.get()))
     memo, found = {}, []
     for binding, target, cert in q.all():
         if target.is_http and not _sends_chain(target):
@@ -217,13 +221,18 @@ def _subordinates(scope, own, all_cas, now):
             'items': [{'id': c.id, 'name': c.descr, 'valid_to': utc_isoformat(c.valid_to)} for c in live[:LIMIT]]}
 
 
-def chain_usage(ca, with_targets=True):
-    """*with_targets* False counts the bindings but names none of them."""
-    with cross_certs.without_storing():
-        return _chain_usage(ca, with_targets)
+def chain_usage(ca, with_targets=True, certificates=None, cas=None):
+    """*with_targets* False counts the bindings but names none of them. *certificates* (a condition
+    on Certificate) and *cas* (CA ids, None for all) narrow every figure to what the caller reads."""
+    token = _SEEN.set(() if certificates is None else (certificates,))
+    try:
+        with cross_certs.without_storing():
+            return _chain_usage(ca, with_targets, cas)
+    finally:
+        _SEEN.reset(token)
 
 
-def _chain_usage(ca, with_targets):
+def _chain_usage(ca, with_targets, readable_cas=None):
     now = utc_now()
     all_cas = {c.refid: c for c in CA.query.all()}
     names = {r: c.descr for r, c in all_cas.items()}
@@ -243,10 +252,14 @@ def _chain_usage(ca, with_targets):
     via = _section(and_(or_(Certificate.caref.in_(list(via_carefs)), Certificate.id.in_(orphan_via)), *active), names)
     via['cross_certificates'] = [
         {'id': r.id, 'ca_id': r.ca_id, 'ca_name': r.ca.descr if r.ca else None, 'served': bool(r.served),
-         'servable': r.servable} for r in hits.issued_crosses]
+         'servable': r.servable} for r in hits.issued_crosses
+        if readable_cas is None or r.ca_id in readable_cas]
     concerned = Certificate.caref.in_(list(hits.scope | via_carefs))
+    seen = lambda c: readable_cas is None or c.id in readable_cas  # noqa: E731
     return {'issued': issued, 'via_cross': via,
-            'subordinate_cas': _subordinates(scope, own, all_cas, now),
+            'subordinate_cas': _subordinates({r for r in scope if r in all_cas and seen(all_cas[r])} | own,
+                                             own, all_cas, now),
             'deployments': _binding_items(hits, concerned, orphan_cond, now, with_targets),
-            'crl_deployments': _crl_items([all_cas[r].id for r in scope if r in all_cas], with_targets),
+            'crl_deployments': _crl_items([all_cas[r].id for r in scope if r in all_cas and seen(all_cas[r])],
+                                          with_targets),
             'note': NOTE}
