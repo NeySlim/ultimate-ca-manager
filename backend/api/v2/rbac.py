@@ -34,8 +34,21 @@ def list_permissions():
 def list_custom_roles():
     """List all custom roles"""
     roles = CustomRole.query.all()
-    scopes = rbac_scope.ca_ids_by('rbac_role', [r.id for r in roles])
-    return success_response(data=[r.to_dict(scopes=scopes) for r in roles])
+    # One read: every row for a role's own ca_ids, those of existing CAs for what it inherits,
+    # as the detail reads them (auth.permissions._scope_rows)
+    from models import CA
+    from models.ca_scope import CustomRoleCAScope
+    scopes, live = {r.id: [] for r in roles}, {}
+    if roles:
+        for role_id, ca_id, existing in (
+                db.session.query(CustomRoleCAScope.role_id, CustomRoleCAScope.ca_id, CA.id)
+                .outerjoin(CA, CA.id == CustomRoleCAScope.ca_id)
+                .filter(CustomRoleCAScope.role_id.in_(list(scopes)))):
+            scopes[role_id].append(ca_id)
+            if existing is not None:
+                live.setdefault(role_id, set()).add(ca_id)
+    scopes = {role_id: sorted(ids) for role_id, ids in scopes.items()}
+    return success_response(data=[r.to_dict(scopes=scopes, inherited_by=live) for r in roles])
 
 # Every built-in role name, not a copy of some of them: `auditor` was
 # missing here, so a custom role could take the name of a built-in one

@@ -284,3 +284,24 @@ def test_a_role_under_a_built_in_role_inherits_its_stored_row(app, auth_client, 
     child = world.role(permissions=[stored[0]], parent=parent_id)
     shown = auth_client.get(f'/api/v2/rbac/roles/{child}').get_json()['data']
     assert shown['inherited_permissions'] == stored and shown['inherited_scopes'] == {}
+
+
+def test_the_list_and_the_detail_read_the_inherited_scope_alike(app, auth_client, world):  # noqa: F811
+    """A parent's scope row naming a CA gone (SQLite without its foreign key check): the list,
+    as the detail, inherits none of it."""
+    with app.app_context():
+        if db.engine.dialect.name != 'sqlite':
+            pytest.skip('PostgreSQL removes the row with its CA')
+    kept, gone = world.ca(), world.ca()
+    parent = world.role(scoped=['read:certificates'], ca_ids=[kept, gone])
+    child = world.role(parent=parent)
+    with app.app_context():
+        with db.engine.connect() as conn:
+            conn.exec_driver_sql('PRAGMA foreign_keys=OFF')
+            conn.exec_driver_sql('DELETE FROM certificate_authorities WHERE id = ?', (gone,))
+            conn.commit()
+            conn.exec_driver_sql('PRAGMA foreign_keys=ON')
+    listed = {r['id']: r for r in auth_client.get('/api/v2/rbac/roles').get_json()['data']}
+    shown = auth_client.get(f'/api/v2/rbac/roles/{child}').get_json()['data']
+    assert shown['inherited_scopes'] == {'read:certificates': [kept]}
+    assert listed[child]['inherited_scopes'] == shown['inherited_scopes']
