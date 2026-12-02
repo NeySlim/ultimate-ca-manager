@@ -241,6 +241,35 @@ for (const width of [810, 840]) {
   })
 }
 
+// A comment of several lines, with an address, beside its action: it reads on the column's width, not in a strip
+const HEAVY = 'Renouvelé à la main après la migration du pare-feu de la salle B ; ne pas révoquer avant le 15/03 (voir le ticket INFRA-20931). Contact : équipe réseau, astreinte 24/7.\nDeuxième ligne : https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement-manuel-2026 puis la fin.'
+
+test.describe('a long comment in German', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('takes the width of its column, in the bottom dock and in a window', async ({ page, api }) => {
+    const ca = await createCA(api)
+    const cn = `${uid('heavy')}.example.com`
+    const cert = await issueCert(api, ca.id, { cn })
+    await api.patch(`/certificates/${cert.id}`, { comment: HEAVY })
+    await useLanguage(page, 'de')
+    await page.goto('/certificates')
+    await page.getByRole('main').getByRole('searchbox').fill(cn)
+    await page.getByRole('main').getByRole('button', { name: cn, exact: true }).click()
+    const overview = page.locator('#inspector [data-testid=certificate-overview]')
+    await expect(overview.locator('.cert-comment')).toContainText('INFRA-20931')
+    await page.evaluate(() => document.fonts.ready)
+    expectFit(await overview.evaluate(survey), 'de bottom dock')
+    await page.locator('#inspector [data-action=dock-detach]').click()
+    const win = page.getByRole('dialog', { name: cn })
+    await expect(win.locator('.cert-comment')).toBeVisible()
+    for (const width of [820, 1000, 1300]) {
+      await placeAndResize(page, win, width)
+      expectFit(await win.locator('[data-testid=certificate-overview]').evaluate(survey), `de ${width}px window`)
+    }
+  })
+})
+
 // A free value with no break in it (an e-mail address) beside its action, in the dock anchored at the right: it wraps
 // in its panel rather than widening the rows past it
 const EMAIL = 'pkiadministrators.team@corporateinfrastructure.example.com'
