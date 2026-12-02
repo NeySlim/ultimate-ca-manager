@@ -5189,7 +5189,7 @@
     "oidcRoleTenantsNoneWarning": "La mappatura dei ruoli ha regole e nessun tenant ha i propri ruoli rispettati: ogni accesso tramite questo provider sarà rifiutato.",
     "githubNotOidc": "GitHub non è un provider OpenID Connect: non emette alcun token ID, quindi la sua firma non può essere verificata. L'account è riconosciuto dal suo ID numerico GitHub.",
     "tenantPlaceholderHint": "Sostituisci {tenant} negli URL e nell'emittente con l'ID della tua directory (tenant).",
-    "defaultRoleNone": "Nessuno: accesso negato, o Visualizzatore con una regola senza ruolo base",
+    "defaultRoleNone": "Nessuno: accesso negato, o Visualizzatore per un nuovo account con una regola senza ruolo base",
     "ruleDefaultRole": "Ruolo predefinito",
     "provisioningRulesNotice": "Sono definite regole di mappatura dei ruoli: un utente che nessuna regola riconosce viene rifiutato all'accesso.",
     "provisioningNoRulesNotice": "Nessuna regola di mappatura dei ruoli: ogni utente autenticato da questo provider può accedere, e i nuovi account ricevono il ruolo {{role}}.",

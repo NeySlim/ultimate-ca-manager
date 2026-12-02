@@ -5189,7 +5189,7 @@
     "oidcRoleTenantsNoneWarning": "ロールマッピングにルールがあるのに、ロールを信頼するテナントがありません。このプロバイダー経由のサインインはすべて拒否されます。",
     "githubNotOidc": "GitHubはOpenID Connectプロバイダーではありません。IDトークンを発行しないため、署名を検証できません。アカウントはGitHubの数値IDで識別されます。",
     "tenantPlaceholderHint": "URLと発行者内の {tenant} を、ディレクトリ（テナント）IDに置き換えてください。",
-    "defaultRoleNone": "なし: サインインを拒否、基本ロールのないルールでは閲覧者",
+    "defaultRoleNone": "なし: サインインを拒否、基本ロールのないルールでは新規アカウントのみ閲覧者",
     "ruleDefaultRole": "デフォルトロール",
     "provisioningRulesNotice": "ロールマッピングルールが設定されています。どのルールにも一致しないユーザーはサインイン時に拒否されます。",
     "provisioningNoRulesNotice": "ロールマッピングルールがありません。このプロバイダーで認証されたすべてのユーザーがサインインでき、新しいアカウントには {{role}} ロールが付与されます。",

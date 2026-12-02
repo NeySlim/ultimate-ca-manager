@@ -5189,7 +5189,7 @@
     "oidcRoleTenantsNoneWarning": "角色映射有规则，但没有任何租户的角色受认可：通过此提供商的所有登录都将被拒绝。",
     "githubNotOidc": "GitHub 不是 OpenID Connect 提供商：它不签发 ID 令牌，因此无法验证其签名。账户通过其数字 GitHub id 识别。",
     "tenantPlaceholderHint": "请将 URL 和颁发者中的 {tenant} 替换为您的目录（租户）ID。",
-    "defaultRoleNone": "无：拒绝登录；若规则无基础角色，则为查看者",
+    "defaultRoleNone": "无：拒绝登录；若规则无基础角色，新账户为查看者",
     "ruleDefaultRole": "默认角色",
     "provisioningRulesNotice": "已设置角色映射规则：没有任何规则匹配的用户在登录时会被拒绝。",
     "provisioningNoRulesNotice": "没有角色映射规则：此提供商认证的所有用户都可以登录，新账户获得 {{role}} 角色。",

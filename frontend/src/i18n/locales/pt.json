@@ -5189,7 +5189,7 @@
     "oidcRoleTenantsNoneWarning": "O mapeamento de funções tem regras e as funções de nenhum tenant são consideradas: todos os logins através deste provedor serão recusados.",
     "githubNotOidc": "O GitHub não é um provedor OpenID Connect: não emite token de ID, portanto a respectiva assinatura não pode ser verificada. A conta é reconhecida pelo ID numérico do GitHub.",
     "tenantPlaceholderHint": "Substitua {tenant} nos URL e no emissor pelo ID do seu diretório (tenant).",
-    "defaultRoleNone": "Nenhum: início de sessão negado, ou Visualizador com uma regra sem função base",
+    "defaultRoleNone": "Nenhum: início de sessão negado, ou Visualizador para uma conta nova com uma regra sem função base",
     "ruleDefaultRole": "Papel padrão",
     "provisioningRulesNotice": "Existem regras de mapeamento de funções: um usuário que nenhuma regra reconhece é recusado ao fazer login.",
     "provisioningNoRulesNotice": "Nenhuma regra de mapeamento de funções: qualquer usuário autenticado por este provedor pode fazer login, e as novas contas recebem a função {{role}}.",
