@@ -16,6 +16,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Top bar: loaded straight in German at about 1024 px wide, the Modules button ran under the search field until the window was resized; the bar now fits its links again as soon as they change.
 - Phone: a page title made of one long word (such as the German "Zertifikatsanforderungen") ran under the page's buttons; it now breaks with a hyphen.
 - Phone: the module picker cut a long module name short without any mark; it now ends it with an ellipsis and names it in full in its tooltip.
+- Smart Import, Conformance lint and Trust store > Add from managed CAs: the dialog could scroll sideways (hidden file field, profile buttons, CA type badges); it now keeps to its width.
 
 ## [3.4] - 2026-12-02
 
