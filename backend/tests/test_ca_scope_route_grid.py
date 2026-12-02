@@ -14,10 +14,9 @@ A route without a row fails, which is what catches the next parallel path. In a 
 route whose decorator names permissions outside D4 is NOT_LIMITABLE, one without any decorator in
 a protocol module is PROTOCOL; every other route needs its row.
 
-The rows of the other lot (B2) carry the class the study gives them and an expected failure per
-route, strict and named ("pending B2: <route>"), until B2 makes them pass. B2 may write its rows
-and probes in ``tests/ca_scope_grid_b2.py`` (``ROWS``: label -> class, ``PROBES``: label -> list of
-Probe); they replace the pending rows here.
+The rows of lot B2 (CAs, dashboard, reports, approvals, key recovery) come from
+``tests/ca_scope_grid_b2.py`` (``B2_GRID``, its modules in ``B2_MODULES``); a route both lots
+class keeps the row written here. B2's own probes are in its test files, not in ``PROBES``.
 
 The gate check swaps the view for a recorder (nothing runs); the probes call the real views with
 the ids of AC2 and of AC1, by session and by API key, and look for AC2's marker in every byte.
@@ -38,11 +37,11 @@ from sqlalchemy import text
 from auth.permissions import CA_SCOPABLE_PERMISSIONS
 from auth.unified import require_auth
 from models import db
+from tests.ca_scope_grid_b2 import B2_GRID, B2_MODULES
 from tests.ca_scope_scene import scene  # noqa: F401 (fixture)
 
 SCOPED, GLOBAL_ONLY, REFERENCE, NOT_LIMITABLE, PROTOCOL = (
     'SCOPED', 'GLOBAL_ONLY', 'REFERENCE', 'NOT_LIMITABLE', 'PROTOCOL')
-PENDING_B2 = 'pending B2'
 
 # Modules that import Certificate, CA, ApprovalRequest or KeyRecoveryRequest (api/ only)
 MODULES = frozenset({
@@ -72,10 +71,6 @@ PROTOCOL_MODULES = frozenset({
     'api.wstep_protocol', 'api.v2.sso', 'api.v2.sso.saml_routes', 'api.v2.sso.saml_sp',
 })
 _MODELS = {'Certificate', 'CA', 'ApprovalRequest', 'KeyRecoveryRequest'}
-
-
-def _b2(cls):
-    return (cls, PENDING_B2)
 
 
 ROWS = {
@@ -123,36 +118,9 @@ ROWS = {
     'POST /api/v2/csrs/preview-sans': SCOPED,
     'POST /api/v2/csrs/<int:csr_id>/sign': SCOPED,
     'POST /api/v2/csrs/bulk/sign': SCOPED,
-    # --- B2: CAs (study 3.3)
-    'GET /api/v2/cas': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/certificates': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/chain-usage': _b2(SCOPED),
-    'GET /api/v2/cas/export': _b2(SCOPED),
-    'POST /api/v2/cas/export': _b2(SCOPED),
-    'POST /api/v2/cas/bulk/export': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/export': _b2(SCOPED),
-    'POST /api/v2/cas/<int:ca_id>/export': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/cross-certificates': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/cross-certificates/<int:xid>': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/cross-certificates/<int:xid>/export': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/chain-variants': _b2(SCOPED),
-    'GET /api/v2/cas/cross-findings': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/csr': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/ocsp-responder': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/eligible-ocsp-responders': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/previous-certificates/<int:row_id>': _b2(SCOPED),
-    'GET /api/v2/cas/<int:ca_id>/templates': _b2(SCOPED),
-    # read:cas outside the study's tables: the chain repair status lists CAs
-    'GET /api/v2/system/chain-repair': _b2(SCOPED),
-    # --- B2: search, dashboard (study 3.4)
-    'GET /api/v2/search': _b2(SCOPED),
-    'GET /api/v2/stats/overview': _b2(SCOPED),
-    'GET /api/v2/dashboard/stats': _b2(SCOPED),
-    'GET /api/v2/dashboard/certificate-trend': _b2(SCOPED),
-    'GET /api/v2/dashboard/system-status': _b2(SCOPED),
-    'GET /api/v2/dashboard/expiring-certs': _b2(SCOPED),
-    'GET /api/v2/dashboard/recent-cas': _b2(SCOPED),
+    # --- B2 (study 3.3 to 3.6): B2_GRID, merged below
+    # read:cas outside the study's tables: the chain repair task status, global
+    'GET /api/v2/system/chain-repair': GLOBAL_ONLY,
     # The journal: own lines without read:audit, global in 3.5 (Q7)
     'GET /api/v2/dashboard/activity': NOT_LIMITABLE,
     'GET /api/v2/ocsp/status': GLOBAL_ONLY,
@@ -181,16 +149,6 @@ ROWS = {
     'POST /api/v2/import/analyze': GLOBAL_ONLY,
     'POST /api/v2/import/execute': GLOBAL_ONLY,
     'POST /api/v2/tsa/signer-certificate': GLOBAL_ONLY,
-    # --- B2: approvals and key recovery (study 3.6)
-    'GET /api/v2/approvals': _b2(SCOPED),
-    'GET /api/v2/approvals/<int:request_id>': _b2(SCOPED),
-    'GET /api/v2/approvals/stats': _b2(SCOPED),
-    'POST /api/v2/approvals/<int:request_id>/approve': _b2(SCOPED),
-    'POST /api/v2/approvals/<int:request_id>/reject': _b2(SCOPED),
-    'POST /api/v2/certificates/<int:cert_id>/key-recovery': _b2(SCOPED),
-    'GET /api/v2/key-recovery': _b2(SCOPED),
-    'GET /api/v2/key-recovery/<int:rid>': _b2(SCOPED),
-    'POST /api/v2/key-recovery/<int:rid>/recover': _b2(SCOPED),
     # The effective algorithms of the policies: policies are global (study 2.3)
     'GET /api/v2/policies/effective': NOT_LIMITABLE,
     # --- user certificates (mTLS): another resource, the caller's own (study 3.6, out of #464)
@@ -297,21 +255,13 @@ PROBES = {
 # No object of a CA in these: the gate check is their whole part of the grid
 UNPROBED_SCOPED = {'POST /api/v2/csrs/upload', 'POST /api/v2/csrs/import', 'POST /api/v2/csrs/preview-sans'}
 
-try:  # the other lot's rows and probes, when present
-    from tests.ca_scope_grid_b2 import PROBES as _B2_PROBES, ROWS as _B2_ROWS
-except ImportError:
-    _B2_ROWS, _B2_PROBES = {}, {}
-ROWS.update(_B2_ROWS)
-PROBES.update(_B2_PROBES)
+B1_ROWS = frozenset(ROWS)
+for (_method, _rule), _cls in B2_GRID.items():
+    ROWS.setdefault(f'{_method} {_rule}', _cls)
 
 
 def _class(label):
-    row = ROWS[label]
-    return row if isinstance(row, str) else row[0]
-
-
-def _pending(label):
-    return not isinstance(ROWS[label], str)
+    return ROWS[label]
 
 
 # ------------------------------------------------------------------ the routes
@@ -341,7 +291,7 @@ def _covered(app):
         gate = _gate(view)
         perms = set(_cell(gate, 'permissions') or ()) if gate else set()
         module = getattr(view, '__module__', '')
-        if not (perms & CA_SCOPABLE_PERMISSIONS or module in MODULES):
+        if not (perms & CA_SCOPABLE_PERMISSIONS or module in MODULES or module in B2_MODULES):
             continue
         for method in rule.methods - {'HEAD', 'OPTIONS'}:
             found[f'{method} {rule.rule}'] = (rule.endpoint, module, gate)
@@ -406,15 +356,24 @@ def _recorded(app, endpoint):
         cell.cell_contents = original
 
 
-def _gate_rows():
-    params = []
-    for label in sorted(ROWS):
-        marks = [pytest.mark.xfail(strict=True, reason=f'{PENDING_B2}: {label}')] if _pending(label) else []
-        params.append(pytest.param(label, marks=marks, id=label))
-    return params
+def _clients(app, scene, extra):  # noqa: F811
+    """Session and API key of the limited account, holding on every CA the page rights ``extra``
+    a route asks besides the limitable ones (read:dashboard, read:templates, ...)."""
+    if not extra:
+        return scene.extra['client'], scene.extra['keyed']
+    cache = scene.extra.setdefault('with_pages', {})
+    if extra not in cache:
+        from auth.unified import AuthManager
+        from tests.ca_scope_scene import D4, KeyClient
+        user = scene.world.user(custom_role=scene.world.role(permissions=sorted(extra), scoped=D4,
+                                                              ca_ids=[scene.ca1]))
+        with app.app_context():
+            key = AuthManager().create_api_key(user, 'scope-grid-pages', D4 + sorted(extra))['key']
+        cache[extra] = (scene.world.login(user)[0], KeyClient(app, key))
+    return cache[extra]
 
 
-@pytest.mark.parametrize('label', _gate_rows())
+@pytest.mark.parametrize('label', sorted(ROWS))
 def test_the_gate_of_each_row(app, scene, label):  # noqa: F811
     endpoint, _module, gate = _covered(app)[label]
     cls = _class(label)
@@ -425,7 +384,10 @@ def test_the_gate_of_each_row(app, scene, label):  # noqa: F811
     perms = set(_cell(gate, 'permissions') or ())
     scoped = _cell(gate, 'ca_scoped')
     method, rule = label.split(' ', 1)
-    for client in (scene.extra['client'], scene.extra['keyed']):
+    if cls == GLOBAL_ONLY and not perms & CA_SCOPABLE_PERMISSIONS:
+        cls = NOT_LIMITABLE  # B2_GRID's GLOBAL_ONLY also names the routes no CA limits
+    extra = frozenset(perms - CA_SCOPABLE_PERMISSIONS) if cls != NOT_LIMITABLE else frozenset()
+    for client in _clients(app, scene, extra):
         with _recorded(app, endpoint) as calls:
             body = {} if method in ('POST', 'PUT', 'PATCH') else None
             r = client.open(_url(rule), method=method, json=body)
@@ -527,7 +489,7 @@ def test_each_probe(app, probed, label, at):
 
 
 def test_every_scoped_row_of_b1_has_its_probes():
-    b1 = {label for label, row in ROWS.items() if row in (SCOPED, REFERENCE)}
+    b1 = {label for label in B1_ROWS if ROWS[label] in (SCOPED, REFERENCE)}
     assert not b1 - set(PROBES) - UNPROBED_SCOPED, sorted(b1 - set(PROBES) - UNPROBED_SCOPED)
 
 
@@ -562,7 +524,6 @@ def test_the_compliance_population_is_the_filtered_live_list(scene, auth_client)
     assert total == live and total < auth_client.get('/api/v2/certificates/compliance').get_json()['data']['total']
 
 
-@pytest.mark.xfail(strict=True, reason=f'{PENDING_B2}: GET /api/v2/dashboard/stats')
 def test_the_dashboard_counters_equal_the_filtered_lists(scene):  # noqa: F811
     client = scene.extra['client']
     dash = client.get('/api/v2/dashboard/stats')
