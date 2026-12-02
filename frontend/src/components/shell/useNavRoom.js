@@ -82,10 +82,19 @@ export function useNavRoom(navRef, deps = []) {
     const schedule = () => { if (!frame) frame = requestAnimationFrame(apply) }
     apply()
     const ro = new ResizeObserver(schedule)
-    ro.observe(nav.parentElement)
-    ;[...nav.children].forEach(el => ro.observe(el))
+    const watch = () => {
+      ro.disconnect()
+      ro.observe(nav.parentElement)
+      ;[...nav.children].forEach(el => ro.observe(el))
+      const tools = nav.parentElement.querySelector('.global-tools')
+      if (tools) ro.observe(tools)
+    }
+    watch()
+    // Links come, go and change their words after the first measure (rights read, translations loaded)
+    const mo = new MutationObserver(() => { watch(); schedule() })
+    mo.observe(nav, { childList: true, subtree: true, characterData: true })
     document.fonts?.ready?.then(schedule)
-    return () => { ro.disconnect(); if (frame) cancelAnimationFrame(frame) }
+    return () => { ro.disconnect(); mo.disconnect(); if (frame) cancelAnimationFrame(frame) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 }

@@ -13,7 +13,7 @@ import { useMobile } from '../../contexts/MobileContext'
 import { splitTabs, tabsThatFit } from '../inspector/tabFit'
 import { useToolbarMenu } from '../list/useToolbarMenu'
 import { Icon } from './Icon'
-import { heightMax, heightMin } from './helpers'
+import { heightMax, heightMin, listRoom } from './helpers'
 import { DOCK_RIGHT_MIN, DockSideContext, useDockPreference } from './dockSide'
 import { useDockMounted } from './openDocks'
 
@@ -185,9 +185,11 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   const setSide = (v) => pref.setGeometry({ position: v })
   const [viewW, setViewW] = useState(() => window.innerWidth)
   const [drag, setDrag] = useState(null)
+  // What the page's list leaves the bottom dock (listRoom); the stored height is held to it on screen, never rewritten
+  const [room, setRoom] = useState(Infinity)
   // The right needs room for the list beside it: under the threshold the dock goes back to the bottom
   const right = side === 'right' && viewW >= DOCK_RIGHT_MIN && !isMobile
-  const height = clamp(drag ?? Number(stored) ?? 278, heightMin(), heightMax())
+  const height = clamp(drag ?? Number(stored) ?? 278, heightMin(room), heightMax(room))
   const width = clamp(drag ?? Number(storedW) ?? 460, WIDTH[0], WIDTH[1])
   const folded = collapsed && !isMobile && !right
   const opener = useRef(typeof document !== 'undefined' ? document.activeElement : null)
@@ -201,6 +203,24 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
+  // Read again after each render (rows arriving, another object) and on each resize of the stage or the page's parts
+  const bottom = !right && !isMobile
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- every render; set only on a change
+  useLayoutEffect(() => {
+    const next = bottom ? listRoom(ref.current) : Infinity
+    setRoom((cur) => (cur === next ? cur : next))
+  })
+  useEffect(() => {
+    const dock = ref.current
+    if (!bottom || !dock || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => {
+      const next = listRoom(dock)
+      setRoom((cur) => (cur === next ? cur : next))
+    })
+    if (dock.parentElement) observer.observe(dock.parentElement)
+    for (const el of dock.previousElementSibling?.children || []) observer.observe(el)
+    return () => observer.disconnect()
+  }, [bottom])
   useEffect(() => {
     setZoneRight?.(right)
     return () => setZoneRight?.(false)
@@ -280,14 +300,14 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
 
   const setSize = (v) => {
     if (right) setStoredW(Math.round(clamp(v, WIDTH[0], WIDTH[1])))
-    else setStored(Math.round(clamp(v, heightMin(), heightMax())))
+    else setStored(Math.round(clamp(v, heightMin(room), heightMax(room))))
     setCollapsed(false)
   }
   const size = right ? width : height
   const onGripKey = (e) => {
     const v = right
       ? { ArrowLeft: width + STEP, ArrowRight: width - STEP, Home: WIDTH[0], End: WIDTH[1] }[e.key]
-      : { ArrowUp: height + STEP, ArrowDown: height - STEP, Home: heightMin(), End: heightMax() }[e.key]
+      : { ArrowUp: height + STEP, ArrowDown: height - STEP, Home: heightMin(room), End: heightMax(room) }[e.key]
     if (v === undefined) return
     e.preventDefault()
     setSize(v)
@@ -299,7 +319,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
     let last = from
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const move = (ev) => {
-      last = right ? clamp(from + start - ev.clientX, WIDTH[0], WIDTH[1]) : clamp(from + start - ev.clientY, heightMin(), heightMax())
+      last = right ? clamp(from + start - ev.clientX, WIDTH[0], WIDTH[1]) : clamp(from + start - ev.clientY, heightMin(room), heightMax(room))
       setDrag(last)
     }
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null); setSize(last) }
@@ -313,7 +333,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
       {...(isMobile ? { role: 'dialog', 'aria-modal': 'true' } : {})} style={{ '--dock': `${height}px`, '--dock-w': `${width}px` }}>
       <div className="resize-grip" id="dock-resize" role="separator" tabIndex={0}
         aria-label={t(right ? 'inspector.resizeWidth' : 'inspector.resizeHeight')} aria-orientation={right ? 'vertical' : 'horizontal'}
-        aria-valuemin={right ? WIDTH[0] : heightMin()} aria-valuemax={right ? WIDTH[1] : heightMax()} aria-valuenow={Math.round(size)}
+        aria-valuemin={right ? WIDTH[0] : heightMin(room)} aria-valuemax={right ? WIDTH[1] : heightMax(room)} aria-valuenow={Math.round(size)}
         onKeyDown={onGripKey} onPointerDown={onGripDown} />
       <div className="dock-tabs">
         {onCloseTab ? (
@@ -337,7 +357,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
           )}
           <button type="button" className="icon-btn size-button" data-action="dock-size" aria-label={t(grown ? 'inspector.shrink' : 'inspector.grow')}
             title={t(right ? 'inspector.changeWidth' : 'inspector.changeHeight')}
-            onClick={() => setSize(right ? (grown ? 460 : 640) : (grown ? 278 : Math.min(420, heightMax())))}>
+            onClick={() => setSize(right ? (grown ? 460 : 640) : (grown ? 278 : Math.min(420, heightMax(room))))}>
             <Icon name="expand" />
           </button>
           {!right && (

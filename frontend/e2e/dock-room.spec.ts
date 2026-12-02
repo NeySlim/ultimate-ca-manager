@@ -1,0 +1,102 @@
+import type { Page } from '@playwright/test'
+import { test, expect, createCA, issueCert } from './support/fixtures'
+
+// The dock never takes the list's place: at the bottom it leaves three rows under the page head, at
+// the right the row of views scrolls inside the list's column instead of running under it.
+
+/** The page alone reads `inspector` as the account's dock preference; a write is answered, never stored. */
+async function dockPreference(page: Page, inspector: Record<string, unknown>) {
+  const writes: string[] = []
+  await page.route('**/api/v2/account/preferences', async (route) => {
+    if (route.request().method() !== 'GET') {
+      writes.push(route.request().postData() || '')
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":{}}' })
+    }
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data = { ...(body.data || {}), inspector }
+    return route.fulfill({ response, json: body })
+  })
+  await page.route('**/api/v2/auth/verify', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    if (body?.data) body.data.preferences = { ...(body.data.preferences || {}), inspector }
+    return route.fulfill({ response, json: body })
+  })
+  return writes
+}
+
+async function openFirstCertificate(page: Page) {
+  await page.goto('/certificates')
+  await expect(page.locator('h1#main-title')).toBeVisible()
+  const row = page.locator('.atl .table-scroll tbody button[data-open]:visible').first()
+  await expect(row).toBeVisible()
+  await row.click()
+  await expect(page.locator('#inspector .dock-body')).toBeVisible()
+}
+
+/** Rows of the list wholly shown between its sticky header and the dock. */
+const shownRows = (page: Page) => page.evaluate(() => {
+  const scroll = document.querySelector('.atl .page-content .table-scroll') as HTMLElement
+  const head = scroll.querySelector('thead')!.getBoundingClientRect()
+  const view = scroll.getBoundingClientRect()
+  const dock = document.getElementById('inspector')!.getBoundingClientRect()
+  const bottom = Math.min(view.bottom, dock.top)
+  return [...scroll.querySelectorAll('tbody tr')].filter((tr) => {
+    const r = tr.getBoundingClientRect()
+    return r.height > 0 && r.top >= head.bottom - 1 && r.bottom <= bottom + 1
+  }).length
+})
+
+for (const [width, height] of [[1280, 720], [1000, 700]]) {
+  test.describe(`bottom dock at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } })
+
+    test('three rows of the list stay in view, at the default height and grown', async ({ page, api }) => {
+      const ca = await createCA(api)
+      for (let i = 0; i < 4; i++) await issueCert(api, ca.id)
+      await dockPreference(page, { position: 'bottom', height: 278, width: 460 })
+      await openFirstCertificate(page)
+      await expect.poll(() => shownRows(page), { message: 'default height' }).toBeGreaterThanOrEqual(3)
+      await page.locator('#inspector [data-action="dock-size"]').click()
+      await expect.poll(() => shownRows(page), { message: 'grown' }).toBeGreaterThanOrEqual(3)
+    })
+
+    test('a remembered height too tall for the window is held back on screen, not rewritten', async ({ page, api }) => {
+      const ca = await createCA(api)
+      for (let i = 0; i < 4; i++) await issueCert(api, ca.id)
+      const writes = await dockPreference(page, { position: 'bottom', height: 450, width: 460 })
+      await openFirstCertificate(page)
+      await expect.poll(() => shownRows(page)).toBeGreaterThanOrEqual(3)
+      expect(writes.filter((w) => w.includes('"height"'))).toEqual([])
+    })
+  })
+}
+
+test.describe('right dock at 1280x720, 720 px wide', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('every view of the list is reachable and clear of the dock', async ({ page, api }) => {
+    await issueCert(api, (await createCA(api)).id)
+    await dockPreference(page, { position: 'right', height: 278, width: 720 })
+    await openFirstCertificate(page)
+    await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
+    const views = page.locator('.atl .page-content .views .view-btn')
+    const last = views.last()
+    await last.scrollIntoViewIfNeeded()
+    const clear = () => last.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      const column = el.closest('.page-content')!.getBoundingClientRect()
+      return !!hit && el.contains(hit) && r.right <= column.right + 1
+    })
+    await expect.poll(clear).toBe(true)
+    await last.click()
+    await expect(last).toHaveAttribute('aria-pressed', 'true')
+    // The row stays in its column: nothing of it is drawn under the dock
+    const row = await page.locator('.atl .page-content .views').evaluate((el) => ({
+      right: el.getBoundingClientRect().right, column: el.closest('.page-content')!.getBoundingClientRect().right,
+    }))
+    expect(row.right).toBeLessThanOrEqual(row.column + 1)
+  })
+})

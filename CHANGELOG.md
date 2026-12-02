@@ -27,6 +27,13 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Detached windows: a smaller browser window, or a reload in one, no longer overwrites the place and size chosen for a window, which come back once the browser grows again; a window no longer slides over the masthead when it is dragged, resized or squeezed.
 - Interface: the list of windows in the status bar, the notifications, the account menu and the modules menu opened behind the detached windows, and the Ko-fi card covered them; they now open in front of both.
 - Interface: just above phone width, the status bar could wrap inside its single line and push the list of windows out of reach; it now keeps one line and shortens the service state and the shortcuts instead.
+- Lists: the inspector docked at the bottom could cover the whole list on a laptop screen (1280x720, 1000x700); it now shrinks to leave the list's header and three rows in view, down to the height of its own title and tabs, without changing the height you saved.
+- Lists with views: with the inspector docked at the right, the last view tabs ran under it and could not be clicked; the row of views now wraps and scrolls inside the list's column.
+- Top bar: loaded straight in German at about 1024 px wide, the Modules button ran under the search field until the window was resized; the bar now fits its links again as soon as they change.
+- Phone: a page title made of one long word (such as the German "Zertifikatsanforderungen") ran under the page's buttons; it now breaks with a hyphen.
+- Phone: the module picker cut a long module name short without any mark; it now ends it with an ellipsis and names it in full in its tooltip.
+- Smart Import, Conformance lint and Trust store > Add from managed CAs: the dialog could scroll sideways (hidden file field, profile buttons, CA type badges); it now keeps to its width.
+- Search (Ctrl K): in a low window the whole dialog scrolled and its search field left the view; only the results scroll now.
 
 ## [3.4] - 2026-12-02
 

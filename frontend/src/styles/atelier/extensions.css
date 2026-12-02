@@ -179,6 +179,16 @@
 .atl .notice-actions{margin-top:8px}
 .atl .pre-line{white-space:pre-line}
 .atl .field>.segmented{align-self:flex-start;flex-wrap:wrap}
+/* A dialog never scrolls sideways: a segmented choice wraps at its edge, a field's hidden file input keeps its 1 px box, */
+/* a checklist keeps to the dialog's width and a line's badges go under its name when short of room. */
+.atl dialog .segmented{flex-wrap:wrap;max-width:100%}
+.atl .field input.sr-only{width:1px;height:1px;min-height:0;padding:0}
+.atl .columns-list{grid-template-columns:minmax(0,1fr)}
+.atl .columns-list>.checkbox-line:has(>.badge){flex-wrap:wrap;row-gap:4px}
+/* The search palette is a column held to the window: its head and field stay in view, only its results scroll. */
+.atl dialog[open]:has(>.modal-body>.command-results){display:flex;flex-direction:column;overflow:hidden}
+.atl dialog:has(>.modal-body>.command-results)>.modal-body{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
+.atl .modal-body>.command-results{flex:0 1 auto;min-height:44px}
 .atl .lock-mark{display:inline-flex;margin-left:5px;vertical-align:-2px;color:var(--muted)}
 .atl .lock-mark .icon{width:12px;height:12px}
 .atl .settings-section .panel-heading h2[data-quiet-focus]:focus-visible{outline:none;box-shadow:none}
