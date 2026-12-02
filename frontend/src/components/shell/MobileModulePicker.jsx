@@ -9,12 +9,16 @@ export function MobileModulePicker({ can, activeId }) {
   const groups = menuGroupsFor(can)
   const main = MAIN_IDS.map(moduleById).filter(m => m && isVisible(m, can))
   const current = activeId === '' ? 'dashboard' : activeId
-  const listed = main.some(m => m.id === current) || groups.some(g => g.modules.some(m => m.id === current))
+  const inMain = main.find(m => m.id === current)
+  const listed = !!inMain || groups.some(g => g.modules.some(m => m.id === current))
+  // A label longer than the select ends in an ellipsis (adjust.css): its title names it whole
+  const shown = inMain ? t(inMain.barKey) : listed ? t(menuLabelKey(moduleById(current))) : t('shell.navigate')
   return (
     <select
       className="mobile-nav"
       id="mobile-nav"
       aria-label={t('shell.navigate')}
+      title={shown}
       value={listed ? current : ''}
       onChange={(e) => {
         const mod = moduleById(e.target.value)

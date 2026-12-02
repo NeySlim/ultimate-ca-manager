@@ -16,8 +16,6 @@ const InspectorContext = createContext(null)
 
 export const MAX_OPEN = 8
 export const SIZE_LIMITS = { height: [200, 4000], width: [360, 720] }
-// What the bottom dock shows of the saved height: 210 to 450 px (and 60 % of the window), Agrandir 420
-export const DOCK_HEIGHT = { min: 210, max: 450, grown: 420 }
 const DEFAULTS = DOCK_DEFAULTS
 const PREFS_KEY = 'ucm-inspector-prefs'
 // The module docks' former per-browser geometry, carried over once into the account preference

@@ -173,6 +173,128 @@ describe('detached windows', () => {
     expect(now.x).toBeGreaterThanOrEqual(0)
   })
 
+  // The place is the user's: a narrower browser draws the window inside it, a wider one gives the place back
+  it('gives back the place and the size chosen once the browser grows again, a phone width passed', async () => {
+    shell()
+    setup()
+    act(() => { api.open('compare', [1, 2]) })
+    const w = await screen.findByRole('dialog', { name: 'compare 1,2' })
+    fireEvent.pointerDown(w.querySelector('.float-title'), { clientX: 300, clientY: 200, button: 0 })
+    fireEvent.pointerMove(window, { clientX: 400, clientY: 240 })
+    fireEvent.pointerUp(window)
+    const placed = box(win('compare 1,2'))
+    for (const [width, height] of [[1280, 720], [800, 600], [390, 844]]) {
+      act(() => { window.innerWidth = width; window.innerHeight = height; window.dispatchEvent(new Event('resize')) })
+      const now = box(win('compare 1,2'))
+      expect(now.y).toBeGreaterThanOrEqual(62)
+      expect(now.x + now.w).toBeLessThanOrEqual(width)
+      expect(now.y + now.h).toBeLessThanOrEqual(height - 25)
+      // Touched without being moved, it comes in front and keeps the place chosen
+      fireEvent.pointerDown(win('compare 1,2').querySelector('.float-title'), { clientX: 300, clientY: 200, button: 0 })
+      fireEvent.pointerUp(window)
+    }
+    act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
+    expect(box(win('compare 1,2'))).toEqual(placed)
+    expect(api.rects['compare:1,2']).toEqual({ x: placed.x, y: placed.y, w: placed.w, h: placed.h })
+  })
+
+  // Moved in a smaller browser, by a slip of the pointer or the arrows, the window keeps the size chosen
+  it('keeps the size chosen when moved in a smaller browser, by the pointer or the keyboard', async () => {
+    shell()
+    setup()
+    act(() => { api.open('compare', [1, 2]) })
+    const placed = box(await screen.findByRole('dialog', { name: 'compare 1,2' }))
+    act(() => { window.innerWidth = 1000; window.innerHeight = 700; window.dispatchEvent(new Event('resize')) })
+    fireEvent.pointerDown(win('compare 1,2').querySelector('.float-title'), { clientX: 300, clientY: 200, button: 0 })
+    fireEvent.pointerMove(window, { clientX: 301, clientY: 200 })
+    fireEvent.pointerUp(window)
+    fireEvent.keyDown(within(win('compare 1,2')).getByRole('button', { name: 'detached.moveHandle' }), { key: 'ArrowDown' })
+    act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
+    expect(box(win('compare 1,2'))).toMatchObject({ w: placed.w, h: placed.h })
+    expect(api.rects['compare:1,2']).toMatchObject({ w: placed.w, h: placed.h })
+  })
+
+  // Only a real move rewrites the place: a press that slips under 3 px, or a drag the work area holds still, keeps it
+  it('gives back the place chosen once the browser grows again unless the window was really moved', async () => {
+    shell()
+    window.innerWidth = 1000
+    window.innerHeight = 700
+    const stored = { x: 500, y: 300, w: 620, h: 500 }
+    sessionStorage.setItem('ucm-detached', JSON.stringify({
+      windows: [{ key: 'certificate:7', uid: 'w1', kind: 'certificate', ids: [7], title: '', z: 1 }],
+      rects: { 'certificate:7': stored }, maxed: {},
+    }))
+    setup()
+    const drawn = box(await screen.findByRole('dialog', { name: 'cert 7' }))
+    expect(drawn).toMatchObject({ x: 380, y: 175, w: 620, h: 500 })
+    const press = (dx, dy) => {
+      fireEvent.pointerDown(win('cert 7').querySelector('.float-title'), { clientX: 600, clientY: 200, button: 0 })
+      fireEvent.pointerMove(window, { clientX: 600 + dx, clientY: 200 + dy })
+      fireEvent.pointerUp(window)
+    }
+    press(40, 0)
+    expect(api.rects['certificate:7']).toEqual(stored)
+    press(-2, 2)
+    expect(api.rects['certificate:7']).toEqual(stored)
+    act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
+    expect(box(win('cert 7'))).toMatchObject(stored)
+    act(() => { window.innerWidth = 1000; window.innerHeight = 700; window.dispatchEvent(new Event('resize')) })
+    press(-100, -20)
+    expect(api.rects['certificate:7']).toEqual({ x: 280, y: 155, w: 620, h: 500 })
+    act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
+    expect(box(win('cert 7'))).toMatchObject({ x: 280, y: 155, w: 620, h: 500 })
+  })
+
+  // A window whose place in the session is unreadable is dropped, not kept counted and never drawn
+  it('drops a window read from the session without a valid place, and opens it again on demand', async () => {
+    sessionStorage.setItem('ucm-detached', JSON.stringify({
+      windows: [{ key: 'certificate:7', uid: 'w1', kind: 'certificate', ids: [7], title: '', z: 1 }],
+      rects: { 'certificate:7': { x: 'a' } }, maxed: {},
+    }))
+    setup()
+    expect(api.windows).toHaveLength(0)
+    act(() => { api.open('certificate', [7]) })
+    expect(await screen.findByRole('dialog', { name: 'cert 7' })).toBeInTheDocument()
+    expect(api.windows).toHaveLength(1)
+  })
+
+  // A place read back from the session, taken in a larger browser, is drawn inside this one and kept as it was
+  it('draws a place read from the session inside the work area without rewriting it', async () => {
+    shell()
+    window.innerWidth = 1000
+    window.innerHeight = 700
+    const stored = { x: 400, y: 140, w: 620, h: 560 }
+    sessionStorage.setItem('ucm-detached', JSON.stringify({
+      windows: [{ key: 'certificate:7', uid: 'w1', kind: 'certificate', ids: [7], title: '', z: 1 }],
+      rects: { 'certificate:7': stored }, maxed: {},
+    }))
+    setup()
+    const now = box(await screen.findByRole('dialog', { name: 'cert 7' }))
+    expect(now.x + now.w).toBeLessThanOrEqual(1000)
+    expect(now.y).toBeGreaterThanOrEqual(62)
+    expect(now.y + now.h).toBeLessThanOrEqual(700 - 25)
+    expect(JSON.parse(sessionStorage.getItem('ucm-detached')).rects['certificate:7']).toEqual(stored)
+  })
+
+  it('never takes a window over the masthead: drag, top edge and arrow up stop at the work area', async () => {
+    shell()
+    setup()
+    act(() => { api.open('certificate', [7]) })
+    const a = await screen.findByRole('dialog', { name: 'cert 7' })
+    fireEvent.pointerDown(a.querySelector('.float-title'), { clientX: 300, clientY: 200, button: 0 })
+    fireEvent.pointerMove(window, { clientX: 300, clientY: -2000 })
+    fireEvent.pointerUp(window)
+    expect(box(win('cert 7')).y).toBe(62)
+    fireEvent.keyDown(within(win('cert 7')).getByRole('button', { name: 'detached.moveHandle' }), { key: 'ArrowDown' })
+    fireEvent.pointerDown(win('cert 7').querySelector('[data-edge="n"]'), { clientX: 300, clientY: 82, button: 0 })
+    fireEvent.pointerMove(window, { clientX: 300, clientY: -2000 })
+    fireEvent.pointerUp(window)
+    expect(box(win('cert 7')).y).toBe(62)
+    const handle = within(win('cert 7')).getByRole('button', { name: 'detached.moveHandle' })
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(handle, { key: 'ArrowUp' })
+    expect(box(win('cert 7')).y).toBe(62)
+  })
+
   it('keeps the windows while the session is checked at load, and drops them at a sign-out', async () => {
     const first = setup()
     act(() => { api.open('certificate', [7]) })

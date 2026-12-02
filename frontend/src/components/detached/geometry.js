@@ -1,6 +1,6 @@
 /**
  * Geometry of the detached windows: a rect { x, y, w, h } in viewport pixels, always kept inside
- * the visible area, never under the minimum size, cascaded on opening.
+ * an area { x, y, w, h } (the work area, x and y 0 when omitted), never under the minimum size, cascaded on opening.
  */
 export const MIN_W = 360
 export const MIN_H = 220
@@ -38,11 +38,12 @@ export function maxRect(area, width) {
   return { x: area.x + s, y: area.y + m, w: Math.max(0, area.w - 2 * s), h: Math.max(0, area.h - 2 * m) }
 }
 
-/** The rect moved and shrunk to fit the viewport: inside it whole, as large as it fits, never under the minimum. */
-export function clampRect(rect, view) {
-  const w = clamp(Math.round(rect.w), MIN_W, view.w)
-  const h = clamp(Math.round(rect.h), MIN_H, view.h)
-  return { x: clamp(Math.round(rect.x), 0, view.w - w), y: clamp(Math.round(rect.y), 0, view.h - h), w, h }
+/** The rect moved and shrunk to fit the area: inside it whole, as large as it fits, never under the minimum. */
+export function clampRect(rect, area) {
+  const { x: ax = 0, y: ay = 0 } = area
+  const w = clamp(Math.round(rect.w), MIN_W, area.w)
+  const h = clamp(Math.round(rect.h), MIN_H, area.h)
+  return { x: clamp(Math.round(rect.x), ax, ax + area.w - w), y: clamp(Math.round(rect.y), ay, ay + area.h - h), w, h }
 }
 
 /** The n-th window opened: down and to the right of the one before, back to the top after eight; moved with a centred page. */
@@ -52,24 +53,25 @@ export function cascadeRect(n, size, view) {
   return clampRect({ x: ORIGIN.x + shift + step, y: ORIGIN.y + step, w: size.w, h: size.h }, view)
 }
 
-/** A drag of the edge (n, s, e, w or a corner such as 'se') by dx, dy: the opposite edges stay put. */
-export function resizeRect(rect, edge, dx, dy, view) {
+/** A drag of the edge (n, s, e, w or a corner such as 'se') by dx, dy: the opposite edges stay put, inside the area. */
+export function resizeRect(rect, edge, dx, dy, area) {
+  const { x: ax = 0, y: ay = 0 } = area
   let { x, y, w, h } = rect
-  if (edge.includes('e')) w = clamp(w + dx, MIN_W, view.w - x)
-  if (edge.includes('s')) h = clamp(h + dy, MIN_H, view.h - y)
+  if (edge.includes('e')) w = clamp(w + dx, MIN_W, ax + area.w - x)
+  if (edge.includes('s')) h = clamp(h + dy, MIN_H, ay + area.h - y)
   if (edge.includes('w')) {
     const right = x + w
-    const nx = clamp(x + dx, 0, right - MIN_W)
+    const nx = clamp(x + dx, ax, right - MIN_W)
     w = right - nx
     x = nx
   }
   if (edge.includes('n')) {
     const bottom = y + h
-    const ny = clamp(y + dy, 0, bottom - MIN_H)
+    const ny = clamp(y + dy, ay, bottom - MIN_H)
     h = bottom - ny
     y = ny
   }
-  return clampRect({ x, y, w, h }, view)
+  return clampRect({ x, y, w, h }, area)
 }
 
 /** The keyboard of the window's handle: arrows move it, Shift and arrows resize it. */

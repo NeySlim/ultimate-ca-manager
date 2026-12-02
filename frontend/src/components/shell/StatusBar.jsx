@@ -75,17 +75,17 @@ function Activity({ can, t }) {
     <span className="status-activity" role="group" aria-label={t('shell.activity.label')}>
       {approvals > 0 && (
         <Link to="/approvals" className="approvals-link" data-module="approvals">
-          <Icon name="approve" />{t('shell.approvalsPending', { count: approvals })}
+          <Icon name="approve" /><span className="status-text">{t('shell.approvalsPending', { count: approvals })}</span>
         </Link>
       )}
       {jobs.map((job) => (
         <Link key={job.id} to={JOB_PAGES[job.kind] || '/'} className="status-link" data-job={job.kind}>
-          <Icon name="refresh" />{t(`shell.activity.jobs.${JOB_KINDS.includes(job.kind) ? job.kind : 'other'}`)}
+          <Icon name="refresh" /><span className="status-text">{t(`shell.activity.jobs.${JOB_KINDS.includes(job.kind) ? job.kind : 'other'}`)}</span>
         </Link>
       ))}
       {queue > 0 && (
         <Link to="/" className="status-link" data-dashboard-link="queue">
-          <Icon name="warning" />{t('shell.activity.queue', { count: queue })}
+          <Icon name="warning" /><span className="status-text">{t('shell.activity.queue', { count: queue })}</span>
         </Link>
       )}
       {calm && <span className="status-link calm" data-calm=""><Icon name="check" />{t('shell.activity.calm')}</span>}
@@ -130,7 +130,7 @@ export function StatusBar({ onShowNodes, can }) {
     <footer className="statusbar">
       <span className="live" role="status">
         <i className={`dot ${tone}`} aria-hidden="true" />
-        {line}
+        <span className="live-line">{line}</span>
         {node.length > 0 && <span className="ha-node">{node.map((n) => <span key={n}> · {n}</span>)}</span>}
         {/* The live connection, the product's addition, after the service state */}
         <WebSocketIndicator />

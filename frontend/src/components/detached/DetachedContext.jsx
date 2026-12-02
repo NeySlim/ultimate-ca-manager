@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMobile } from '../../contexts/MobileContext'
 import { useAuth } from '../../contexts/AuthContext'
-import { cascadeRect, clampRect, viewport } from './geometry'
+import { cascadeRect, clampRect, viewport, workArea } from './geometry'
 import { DetachedContext, windowKey } from './useDetached'
 
 const KEY = 'ucm-detached'
@@ -31,14 +31,20 @@ function raise(s, key) {
 let lastUid = 0
 const newUid = () => `w${Date.now().toString(36)}-${++lastUid}`
 
-// `maxed` marks the maximized windows; their `rects` stay the place a restore gives back
+// `rects`: the places the user chose, never rewritten by the browser's size (the layer fits them to it when it draws);
+// `maxed` marks the maximized windows, their `rects` the place a restore gives back
 const EMPTY = { windows: [], rects: {}, maxed: {} }
+
+const isRect = (r) => !!r && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(r[k]))
 
 function readStored() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null')
     if (saved && Array.isArray(saved.windows) && saved.rects && typeof saved.rects === 'object') {
-      return { ...saved, maxed: saved.maxed && typeof saved.maxed === 'object' ? saved.maxed : {} }
+      const rects = Object.fromEntries(Object.entries(saved.rects).filter(([, r]) => isRect(r)))
+      // A window without a place could never be drawn nor opened again: it goes with its place
+      const windows = saved.windows.filter((w) => w && Object.hasOwn(rects, w.key))
+      return { ...saved, windows, rects, maxed: saved.maxed && typeof saved.maxed === 'object' ? saved.maxed : {} }
     }
   } catch { /* storage refused or garbled: start empty */ }
   return EMPTY
@@ -66,24 +72,13 @@ export function DetachedProvider({ children }) {
     wasSignedIn.current = signedIn
   }, [signedIn])
 
-  // A narrower browser window brings every window back inside it
-  useEffect(() => {
-    const onResize = () => setState((s) => {
-      const view = viewport()
-      const rects = Object.fromEntries(Object.entries(s.rects).map(([k, r]) => [k, clampRect(r, view)]))
-      return { ...s, rects }
-    })
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
-
   const open = useCallback((kind, ids, { title = '' } = {}) => {
     const key = windowKey(kind, ids)
     openers.current.set(key, document.activeElement)
     setState((s) => {
-      const view = viewport()
       if (s.windows.some((w) => w.key === key)) return raise(s, key)
-      const rect = s.rects[key] ? clampRect(s.rects[key], view) : cascadeRect(s.windows.length, (SIZES[kind] || SIZES.default)(view), view)
+      // A window reopened takes back the place chosen; a new one opens in the cascade, in the work area
+      const rect = s.rects[key] || cascadeRect(s.windows.length, (SIZES[kind] || SIZES.default)(viewport()), workArea())
       return { ...s, windows: [...s.windows, { key, uid: newUid(), kind, ids: [].concat(ids), title, z: topZ(s.windows) + 1 }], rects: { ...s.rects, [key]: rect } }
     })
     setFocusKey(key)
@@ -104,8 +99,13 @@ export function DetachedProvider({ children }) {
     if (focus) setFocusKey(key)
   }, [])
 
-  const place = useCallback((key, rect) => {
-    setState((s) => ({ ...s, rects: { ...s.rects, [key]: clampRect(rect, viewport()) } }))
+  // A move stores the new corner only: the size chosen stays, whatever size a smaller browser draws it at
+  const place = useCallback((key, rect, { move = false } = {}) => {
+    setState((s) => {
+      const kept = s.rects[key]
+      const next = move && kept ? { ...kept, x: Math.round(rect.x), y: Math.round(rect.y) } : clampRect(rect, workArea())
+      return { ...s, rects: { ...s.rects, [key]: next } }
+    })
   }, [])
 
   // Maximized or restored, the window comes in front; its restored place is never touched

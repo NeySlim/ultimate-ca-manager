@@ -30,7 +30,7 @@
  * The product has no study bar: what the mockup places under it (26 px) moves up by as much
  * (above 800 px only: a phone's panel covers the screen, its session banner sits at the bottom).
  */
-@media (min-width: 801px) {
+@media not all and (max-width: 800px) {
   :root .shell-app .modules-menu, :root .shell-app .notif-panel { top: 62px; }
   :root .shell-app .session-banner { top: 74px; }
 }
@@ -50,6 +50,26 @@
 @media (max-width: 800px) { :root .statusbar .live .ha-node { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } }
 /* The live connection's error tone, beside the mockup's good and warn tones of the bar's state links */
 :root .statusbar .ha-link.bad { color: var(--bad); }
+/* Over a phone's width the bar keeps its one line in any language: the shortcuts give way first, then the service
+   line and the HA node to an ellipsis (its dot and live connection stay), the activity's words last; the cluster and the
+   list of the windows keep their room */
+@media not all and (max-width: 800px) {
+  :root .atl .statusbar { min-width: 0; }
+  :root .atl .statusbar > * { white-space: nowrap; min-width: 0; }
+  :root .atl .statusbar > .ha-link { flex-shrink: 0; }
+  /* Shrink factors far apart, so each part gives way only once the one before is at its least */
+  :root .atl .statusbar > .status-activity { flex-shrink: 1; }
+  :root .atl .statusbar .status-activity { flex-wrap: nowrap; }
+  :root .atl .statusbar .status-activity > :not(.detached-wrap) { min-width: 0; }
+  :root .atl .statusbar .status-activity > .detached-wrap { flex-shrink: 0; }
+  :root .atl .statusbar .status-activity .status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Only the service line's column (and the HA node's) may reach zero: the item never shrinks under the dot and live connection */
+  :root .atl .statusbar > .live { flex-shrink: 1000; min-width: auto; display: grid; grid-auto-flow: column; grid-template-columns: auto minmax(0, auto); grid-auto-columns: auto; column-gap: 6px; }
+  :root .atl .statusbar .live-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  :root .atl .statusbar > .live:has(> .ha-node) { grid-template-columns: auto minmax(0, auto) minmax(0, auto); }
+  :root .atl .statusbar .live > .ha-node { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  :root .atl .statusbar > .shortcut { display: block; flex: 0 1000000 auto; overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* Aurore family, the mockup's body rules: a drifting aurora behind the console, one layer: a band along the top
    (indigo, cyan, rose) and one down the right edge, sized in percent of the layer; at its worst point text keeps
@@ -91,6 +111,8 @@
 /* The Ko-fi card, the product's own, in the gabarit of the mockup's floating card: in the corner over the
    status bar, or in the page flow; Ko-fi's colours on its rule, its icon and its button */
 :root .session-banner.kofi-card { top: auto; bottom: 37px; left: auto; right: 32px; transform: none; width: min(460px, calc(100vw - 32px)); border-color: var(--line); border-left-color: var(--kofi-coral); }
+/* Over the page, under the detached windows and the shell's menus and panels; the session alert, which shares its frame, stays in front */
+:root .atl .session-banner.kofi-card { z-index: var(--z-kofi); }
 :root .session-banner.kofi-card.kofi-inline { position: static; width: auto; max-width: 560px; box-shadow: none; }
 :root .session-banner.kofi-card > .icon { color: var(--kofi-coral-strong); }
 :root .session-banner.kofi-card p > span { color: var(--text); font-size: 13px; }

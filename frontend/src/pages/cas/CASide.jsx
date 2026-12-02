@@ -168,96 +168,107 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
           <Icon name="key" />
           <span>
             {t(needsKeyImport(ca) ? 'cas.certificateOnlyBanner' : 'cas.noPrivateKeyBanner')}
-            {importKey && <SideAction onClick={importKey}>{t('cas.importPrivateKey')}</SideAction>}
-            {attachHsmKey && <SideAction onClick={attachHsmKey} data-action="ca-attach-hsm-key">{t('cas.useHsmKey')}</SideAction>}
+            {/* The actions on a line of their own, apart from each other, so two links never read as one */}
+            {(importKey || attachHsmKey) && (
+              <span className="notice-actions">
+                {importKey && <SideAction onClick={importKey}>{t('cas.importPrivateKey')}</SideAction>}
+                {attachHsmKey && <SideAction onClick={attachHsmKey} data-action="ca-attach-hsm-key">{t('cas.useHsmKey')}</SideAction>}
+              </span>
+            )}
           </span>
         </p>
       )}
 
-      {/* The sections of the mockup share one term column, so their values line up */}
+      {/* The sections of the mockup share one term column, so their values line up; in a wide panel each half
+          (identity and key, then issuance and revocation) takes a column of its own */}
       <FactsGroup>
-        <section className="ca-side-section">
-          <h3 className="section-title">{t('cas.side.identity')}</h3>
-          <Facts items={[
-            [t('cas.side.typeLevel'), `${t(root ? 'cas.side.root' : 'cas.side.intermediate')} · ${t('cas.tree.level', { level })}`],
-            [t('cas.side.issuer'), (
-              <>
-                {parent ? <button type="button" className="text-link" data-ca-pick={parent.id} onClick={() => pick(parent.id)}>{nameOfCA(parent)}</button>
-                  : root ? t('cas.side.selfSigned') : (ca.issuer || '—')}
-                {crossFrom.map((c) => <span key={c.id} className="sub">{t('cas.side.crossIssuedBy', { name: nameOfCA(c) })}</span>)}
-              </>
-            )],
-            [t('cas.side.expiry'), ca.valid_to ? formatDate(ca.valid_to, { time: false }) : '—'],
-            ['pathLen', ca.path_length ?? t('cas.side.pathLenNone')],
-            { label: t('cas.side.subject'), value: ca.subject || '—', long: true, product: true },
-            serial ? { label: t('cas.side.serial'), value: serial, kind: 'hex', long: serial.length > 23, product: true } : { label: t('cas.side.serial'), value: '—', product: true },
-            { label: t('cas.side.validFrom'), value: ca.valid_from ? formatDate(ca.valid_from, { time: false }) : '—', product: true },
-          ]}>
-            <CALabelField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} idPrefix={idPrefix} />
-          </Facts>
-        </section>
-
-        <section className="ca-side-section">
-          <h3 className="section-title">{t('cas.side.key')}</h3>
-          <Facts items={[
-            [t('cas.side.algorithm'), keyAlgorithmLabel(ca.key_type, t, ca.security_level) || '—'],
-            {
-              label: t('cas.side.storage'), value: t(`cas.side.storageKinds.${storage}`),
-              sub: ca.uses_hsm && (ca.hsm_provider_name || ca.hsm_key_label) ? [ca.hsm_provider_name, ca.hsm_key_label].filter(Boolean).join(' / ') : undefined,
-            },
-            // Named by its hash, as a certificate's signature is
-            { label: t('cas.side.signature'), value: signature ? signatureHashName(signature) : '—', product: true },
-          ]}>
-            <SignatureSchemeField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
-          </Facts>
-        </section>
-
-        <section className="ca-side-section">
-          <h3 className="section-title">{t('cas.side.issuance')}</h3>
-          <Facts items={[
-            [t('cas.side.issued'), ca.certs || 0],
-            readCerts && [t('cas.side.revokedOf'), revoked === undefined ? '…' : revoked === null ? '—' : revoked],
-            kids.length
-              ? [t('cas.side.subAuthorities'), (
-                <ul className="link-list">
-                  {kids.map((k) => <li key={k.id}><button type="button" className="text-link" data-ca-pick={k.id} onClick={() => pick(k.id)}>{nameOfCA(k)}</button></li>)}
-                </ul>
-              )]
-              : { label: t('cas.side.subAuthorities'), absent: t('cas.side.none') },
-            crossTo.length > 0 && [t('cas.side.crossIssued'), (
-              <ul className="link-list">
-                {crossTo.map((k) => <li key={k.id}><button type="button" className="text-link" data-ca-pick={k.id} onClick={() => pick(k.id)}>{nameOfCA(k)}</button></li>)}
-              </ul>
-            )],
-          ]}>
-            <IssuanceVisibilityField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
-            <UniqueSubjectField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
-            <ComplianceProfileField ca={ca} canWrite={canWrite('cas')} canAttach={canWrite('cas') && hasPermission('admin:system')} onChanged={setDetail} />
-          </Facts>
-        </section>
-
-        {readCrl && (
+        <div className="kvg-col">
           <section className="ca-side-section">
-            <h3 className="section-title">{t('cas.side.revocation')}</h3>
+            <h3 className="section-title">{t('cas.side.identity')}</h3>
             <Facts items={[
-              crl === undefined ? [t('cas.side.crlPublished'), '…']
-                : crl ? [t('cas.side.crlPublished'), formatDate(crl.this_update)] : { label: t('cas.side.crlPublished'), absent: t('cas.crlNone'), long: true },
-              [t('cas.side.crlNext'), crl?.next_update ? formatDate(crl.next_update) : '—'],
-              [t('cas.side.crlNumber'), crl?.crl_number ?? '—'],
-              { label: t('cas.side.ocsp'), state: ocspActive ? ['good', t('cas.side.ocspActive')] : ['muted', t('cas.side.ocspInactive')] },
-              crl && { label: t('cas.crlEntries'), value: <>{crl.revoked_count ?? 0}{crl.is_external && <span className="muted"> · {t('cas.crlExternal')}</span>}</>, product: true },
-              ca.cdp_enabled && ca.cdp_url && { label: t('cas.side.cdp'), value: ca.cdp_url, kind: 'url', long: true, wide: true, product: true },
-              ca.ocsp_enabled && ca.ocsp_url && { label: t('cas.side.ocspUrl'), value: ca.ocsp_url, kind: 'url', long: true, wide: true, product: true },
-            ]} />
-            {crlDue && <p className="notice warn crl-due"><Icon name="warning" /><span>{t('cas.side.crlDue')}</span></p>}
-            {crl?.is_stale && !crlDue && <p className="notice warn"><Icon name="warning" /><span>{t('cas.crlStaleWarning')}</span></p>}
-            {crlEligible && canWrite('crl') && (
-              <div className="ca-side-tools">
-                <button type="button" className="btn" data-write="" onClick={() => setCrlUpload(true)}><Icon name="upload" />{t('cas.uploadCrl')}</button>
-              </div>
-            )}
+              [t('cas.side.typeLevel'), `${t(root ? 'cas.side.root' : 'cas.side.intermediate')} · ${t('cas.tree.level', { level })}`],
+              [t('cas.side.issuer'), (
+                <>
+                  {parent ? <button type="button" className="text-link" data-ca-pick={parent.id} onClick={() => pick(parent.id)}>{nameOfCA(parent)}</button>
+                    : root ? t('cas.side.selfSigned') : (ca.issuer || '—')}
+                  {crossFrom.map((c) => <span key={c.id} className="sub">{t('cas.side.crossIssuedBy', { name: nameOfCA(c) })}</span>)}
+                </>
+              )],
+              [t('cas.side.expiry'), ca.valid_to ? formatDate(ca.valid_to, { time: false }) : '—'],
+              ['pathLen', ca.path_length ?? t('cas.side.pathLenNone')],
+              { label: t('cas.side.subject'), value: ca.subject || '—', long: true, product: true },
+              serial ? { label: t('cas.side.serial'), value: serial, kind: 'hex', long: serial.length > 23, product: true } : { label: t('cas.side.serial'), value: '—', product: true },
+              { label: t('cas.side.validFrom'), value: ca.valid_from ? formatDate(ca.valid_from, { time: false }) : '—', product: true },
+            ]}>
+              <CALabelField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} idPrefix={idPrefix} />
+            </Facts>
           </section>
-        )}
+
+          <section className="ca-side-section">
+            <h3 className="section-title">{t('cas.side.key')}</h3>
+            <Facts items={[
+              [t('cas.side.algorithm'), keyAlgorithmLabel(ca.key_type, t, ca.security_level) || '—'],
+              {
+                label: t('cas.side.storage'), value: t(`cas.side.storageKinds.${storage}`),
+                sub: ca.uses_hsm && (ca.hsm_provider_name || ca.hsm_key_label) ? [ca.hsm_provider_name, ca.hsm_key_label].filter(Boolean).join(' / ') : undefined,
+              },
+              // Named by its hash, as a certificate's signature is
+              { label: t('cas.side.signature'), value: signature ? signatureHashName(signature) : '—', product: true },
+            ]}>
+              <SignatureSchemeField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
+            </Facts>
+          </section>
+
+        </div>
+
+        <div className="kvg-col">
+          <section className="ca-side-section">
+            <h3 className="section-title">{t('cas.side.issuance')}</h3>
+            <Facts items={[
+              [t('cas.side.issued'), ca.certs || 0],
+              readCerts && [t('cas.side.revokedOf'), revoked === undefined ? '…' : revoked === null ? '—' : revoked],
+              kids.length
+                ? [t('cas.side.subAuthorities'), (
+                  <ul className="link-list">
+                    {kids.map((k) => <li key={k.id}><button type="button" className="text-link" data-ca-pick={k.id} onClick={() => pick(k.id)}>{nameOfCA(k)}</button></li>)}
+                  </ul>
+                )]
+                : { label: t('cas.side.subAuthorities'), absent: t('cas.side.none') },
+              crossTo.length > 0 && [t('cas.side.crossIssued'), (
+                <ul className="link-list">
+                  {crossTo.map((k) => <li key={k.id}><button type="button" className="text-link" data-ca-pick={k.id} onClick={() => pick(k.id)}>{nameOfCA(k)}</button></li>)}
+                </ul>
+              )],
+            ]}>
+              <IssuanceVisibilityField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
+              <UniqueSubjectField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
+              <ComplianceProfileField ca={ca} canWrite={canWrite('cas')} canAttach={canWrite('cas') && hasPermission('admin:system')} onChanged={setDetail} />
+            </Facts>
+          </section>
+
+          {readCrl && (
+            <section className="ca-side-section">
+              <h3 className="section-title">{t('cas.side.revocation')}</h3>
+              <Facts items={[
+                crl === undefined ? [t('cas.side.crlPublished'), '…']
+                  : crl ? [t('cas.side.crlPublished'), formatDate(crl.this_update)] : { label: t('cas.side.crlPublished'), absent: t('cas.crlNone'), long: true },
+                [t('cas.side.crlNext'), crl?.next_update ? formatDate(crl.next_update) : '—'],
+                [t('cas.side.crlNumber'), crl?.crl_number ?? '—'],
+                { label: t('cas.side.ocsp'), state: ocspActive ? ['good', t('cas.side.ocspActive')] : ['muted', t('cas.side.ocspInactive')] },
+                crl && { label: t('cas.crlEntries'), value: <>{crl.revoked_count ?? 0}{crl.is_external && <span className="muted"> · {t('cas.crlExternal')}</span>}</>, product: true },
+                ca.cdp_enabled && ca.cdp_url && { label: t('cas.side.cdp'), value: ca.cdp_url, kind: 'url', long: true, wide: true, product: true },
+                ca.ocsp_enabled && ca.ocsp_url && { label: t('cas.side.ocspUrl'), value: ca.ocsp_url, kind: 'url', long: true, wide: true, product: true },
+              ]} />
+              {crlDue && <p className="notice warn crl-due"><Icon name="warning" /><span>{t('cas.side.crlDue')}</span></p>}
+              {crl?.is_stale && !crlDue && <p className="notice warn"><Icon name="warning" /><span>{t('cas.crlStaleWarning')}</span></p>}
+              {crlEligible && canWrite('crl') && (
+                <div className="ca-side-tools">
+                  <button type="button" className="btn" data-write="" onClick={() => setCrlUpload(true)}><Icon name="upload" />{t('cas.uploadCrl')}</button>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       </FactsGroup>
 
       <div className="ca-actions">

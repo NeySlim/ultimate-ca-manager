@@ -278,6 +278,17 @@ html {
   --kofi-coral: #FF5E5B;
   --kofi-coral-strong: #D63B36;
   --kofi-coral-hover: #B8312C;
+
+  /* The stacking of the shell, back to front: the page (its own menus up to 25), the Ko-fi card, the detached windows,
+     the masthead and the status bar with their menus, the notifications, the session alert, the messages. Modals
+     open in the top layer, over all of them. On a phone the Ko-fi card, the shell and its panels take back the
+     mockup's places around its full-screen inspector (30); the session alert stays in front of it. */
+  --z-detached: 30;
+  --z-kofi: 28;
+  --z-shell: 40;
+  --z-shell-panel: 42;
+  --z-session: 44;
+  --z-toast: 46;
   
   /* ===== ENHANCED SHADOW SYSTEM ===== */
   --shadow-color: var(--ink);
@@ -342,6 +353,9 @@ html {
     0 10px 40px color-mix(in srgb, var(--ink) 30%, transparent),
     0 2px 10px color-mix(in srgb, var(--ink) 20%, transparent);
   
+}
+@media (max-width: 800px) {
+  :root { --z-kofi: 9; --z-shell: 10; --z-shell-panel: 31; }
 }
 
 /* Custom scrollbar styling - thin and subtle */

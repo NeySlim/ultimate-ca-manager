@@ -49,6 +49,13 @@
 /* The side panel of an authority: the tools under a section, the content of a folded section. */
 .atl .ca-side-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .atl .ca-side .notice .text-link{min-height:24px;padding:2px 0}
+/* The key notice's actions: under its sentence, a gap between them, the second under the first when the line is short */
+.atl .ca-side .notice .notice-actions{display:flex;flex-wrap:wrap;column-gap:18px}
+/* The Authorities page in two columns (above 800 up to 1000 px, a fractional width included): each column of the facts carries its sections, folded on its width */
+@media not all and (max-width:800px){@media(max-width:1000px){
+  .atl .ca-layout>.ca-side>.kvg{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;align-items:start}
+  .atl .ca-layout>.ca-side>.kvg>.kvg-col{display:grid;grid-column:auto;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px;align-content:start;container-type:inline-size}
+}}
 .atl .ca-fold>div:not([hidden]){margin-top:10px}
 .atl .ca-fold .code-preview{margin:0;max-height:240px;overflow:auto}
 /* The chain repair strip under the page head: a notice holding the counts, the progress bar and the findings. */
@@ -177,6 +184,16 @@
 .atl .notice-actions{margin-top:8px}
 .atl .pre-line{white-space:pre-line}
 .atl .field>.segmented{align-self:flex-start;flex-wrap:wrap}
+/* A dialog never scrolls sideways: a segmented choice wraps at its edge, a field's hidden file input keeps its 1 px box, */
+/* a checklist keeps to the dialog's width and a line's badges go under its name when short of room. */
+.atl dialog .segmented{flex-wrap:wrap;max-width:100%}
+.atl .field input.sr-only{width:1px;height:1px;min-height:0;padding:0}
+.atl .columns-list{grid-template-columns:minmax(0,1fr)}
+.atl .columns-list>.checkbox-line:has(>.badge){flex-wrap:wrap;row-gap:4px}
+/* The search palette is a column held to the window: its head and field stay in view, only its results scroll. */
+.atl dialog[open]:has(>.modal-body>.command-results){display:flex;flex-direction:column;overflow:hidden}
+.atl dialog:has(>.modal-body>.command-results)>.modal-body{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
+.atl .modal-body>.command-results{flex:0 1 auto;min-height:44px}
 .atl .lock-mark{display:inline-flex;margin-left:5px;vertical-align:-2px;color:var(--muted)}
 .atl .lock-mark .icon{width:12px;height:12px}
 .atl .settings-section .panel-heading h2[data-quiet-focus]:focus-visible{outline:none;box-shadow:none}
@@ -462,6 +479,8 @@
    panel): three columns; two with the chain under the validity, the identity beside both; then one, validity, identity,
    chain. The overview takes its content's height, so « More details » follows it on screen. */
 .atl .detail-panel{container-type:inline-size}
+/* Each column of the overview and of « More details » is the container its facts fold by (adjust.css, Facts) */
+.atl .detail-panel .detail-overview>section,.atl .detail-panel .advanced-panel>section{container-type:inline-size}
 .atl .detail-panel .detail-overview{height:auto}
 @container (max-width:960px){.atl .detail-overview{gap:20px;grid-template-columns:1fr 1.2fr;grid-template-rows:auto 1fr}.atl .detail-overview>section+section{padding-left:20px}.atl .detail-overview>section:nth-child(2){grid-column:2;grid-row:1/span 2}.atl .detail-overview .overview-chain{display:block;grid-column:1;grid-row:2;border-left:0;border-top:1px solid var(--line);padding:18px 0 0}}
 @container (max-width:740px){.atl .extensions{grid-template-columns:1fr;gap:12px}}

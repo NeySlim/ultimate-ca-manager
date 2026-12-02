@@ -27,7 +27,7 @@ export default {
         items: [
           { label: 'Créer une requête', text: 'openssl ts -query -data file.txt -sha256 -cert -out request.tsq (-cert demande le certificat du signeur dans la réponse, dont openssl ts -verify a besoin)' },
           { label: 'Envoyer au TSA', text: 'curl -H "Content-Type: application/timestamp-query" --data-binary @request.tsq https://votre-serveur/tsa -o response.tsr' },
-          { label: 'Vérifier', text: 'openssl ts -verify -data file.txt -in response.tsr -CAfile ca-chain.pem (signeur dédié RSA ou ECDSA ; un jeton signé par le certificat de l’AC échoue avec « unsuitable certificate purpose »). Un jeton ML-DSA échoue à openssl ts -verify : vérifiez sa signature avec openssl cms -verify (OpenSSL 3.5 ou ultérieur), puis comparez l’empreinte du message avec le condensat du fichier' },
+          { label: 'Vérifier', text: 'openssl ts -verify -data file.txt -in response.tsr -CAfile ca-chain.pem (signeur dédié RSA ou ECDSA ; un jeton signé par le certificat de l’AC échoue avec « unsuitable certificate purpose »). Un jeton ML-DSA échoue à openssl ts -verify : vérifiez sa signature avec openssl cms -verify (OpenSSL 3.5 ou ultérieur), puis comparez l’empreinte du message avec le condensat du fichier' },
         ]
       },
     ],
@@ -73,7 +73,7 @@ L’autorité d’horodatage (TSA) implémente le **RFC 3161** pour fournir des 
 La clé privée de l’AC de signature est utilisée pour signer chaque jeton d’horodatage. Bonnes pratiques :
 
 - Utilisez une **sous-AC dédiée** pour l’horodatage plutôt que votre AC racine
-- La RFC 3161 §2.3 exige un signeur dont la seule EKU, critique, est **id-kp-timeStamping** (OID 1.3.6.1.5.5.7.3.8), qu’un certificat d’AC ne peut pas porter sans perdre ses autres usages. Les jetons signés par le certificat de l’AC sont refusés par les vérificateurs stricts : \`openssl ts -verify\` échoue avec « unsuitable certificate purpose » et jarsigner avec « Certificate is not valid for timestamping ». La configuration avertit tant que le certificat de l’AC signe : **générez-y un certificat de signature dédié** pour ces clients
+- La RFC 3161 §2.3 exige un signeur dont la seule EKU, critique, est **id-kp-timeStamping** (OID 1.3.6.1.5.5.7.3.8), qu’un certificat d’AC ne peut pas porter sans perdre ses autres usages. Les jetons signés par le certificat de l’AC sont refusés par les vérificateurs stricts : \`openssl ts -verify\` échoue avec « unsuitable certificate purpose » et jarsigner avec « Certificate is not valid for timestamping ». La configuration avertit tant que le certificat de l’AC signe : **générez-y un certificat de signature dédié** pour ces clients
 - Assurez-vous que le certificat de l’AC a une **validité suffisante** : les horodatages doivent rester vérifiables pendant des années. Une AC hors de sa période de validité ne signe pas : \`/tsa\` répond 503
 - Laissez **Exiger un certificat TSA dédié** activé pour l’imposer au moment de la signature
 
@@ -122,7 +122,7 @@ openssl ts -verify -data file.txt -in response.tsr \\
 
 ### Signature de code avec horodatages
 
-Lors de la signature de code, ajoutez l’URL TSA pour garantir que les signatures restent valides après l’expiration du certificat. Configurez d’abord un certificat de signature dédié : jarsigner refuse un jeton signé par le certificat de l’AC (« Certificate is not valid for timestamping »).
+Lors de la signature de code, ajoutez l’URL TSA pour garantir que les signatures restent valides après l’expiration du certificat. Configurez d’abord un certificat de signature dédié : jarsigner refuse un jeton signé par le certificat de l’AC (« Certificate is not valid for timestamping »).
 
 \`\`\`bash
 # Signer avec horodatage (osslsigncode)

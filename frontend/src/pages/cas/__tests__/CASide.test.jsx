@@ -81,7 +81,7 @@ describe('CASide: the mockup caSide()', () => {
     const aside = container.querySelector('aside.panel.ca-side')
     expect(aside).toHaveAttribute('aria-labelledby', 'ca-side-title')
     expect(aside.querySelector('header.ca-side-head h2#ca-side-title')).toHaveTextContent('Issuing')
-    expect([...aside.querySelectorAll(':scope > .kvg > section.ca-side-section > h3.section-title')].map((h) => h.textContent).slice(0, 4))
+    expect([...aside.querySelectorAll(':scope > .kvg > .kvg-col > section.ca-side-section > h3.section-title')].map((h) => h.textContent).slice(0, 4))
       .toEqual(['cas.side.identity', 'cas.side.key', 'cas.side.issuance', 'cas.side.revocation'])
     expect(row('cas.side.typeLevel')).toHaveTextContent('cas.side.intermediate · cas.tree.level 2')
     expect(row('pathLen')).toHaveTextContent('cas.side.pathLenNone')
@@ -253,7 +253,7 @@ describe('CASide: facts of the panel', () => {
     api.getById.mockImplementation((id) => Promise.resolve({ data: { ...family().find((c) => c.id === id), signature_algorithm: 'sha256WithRSAEncryption' } }))
     const { container } = renderSide(2)
     await waitFor(() => expect(row('cas.side.signature').querySelector('dd.v')).toHaveTextContent(/^SHA-256$/))
-    expect(container.querySelectorAll('.ca-side > .kvg > section.ca-side-section > dl.kv')).toHaveLength(4)
+    expect(container.querySelectorAll('.ca-side > .kvg > .kvg-col > section.ca-side-section > dl.kv')).toHaveLength(4)
   })
 
   it('puts each switch apart from its value, folds the help, writes an absence and a state apart from a value', () => {
@@ -346,5 +346,16 @@ describe('CASide: switches of the product, as rows of the mockup', () => {
     ;({ container } = renderSide(2, { cas }))
     expect(within(notice(container)).getByRole('button', { name: 'cas.importPrivateKey' })).toBeInTheDocument()
     expect(within(notice(container)).queryByRole('button', { name: 'cas.useHsmKey' })).toBeNull()
+  })
+
+  it('sets the actions of the key notice apart from its sentence and from each other', () => {
+    const cas = family().map((c) => (c.id === 2 ? { ...c, has_private_key: false, certificate_only: true } : c))
+    api.getById.mockImplementation((id) => Promise.resolve({ data: cas.find((c) => c.id === id) }))
+    granted = new Set(['read:cas', 'write:cas', 'read:hsm'])
+    const { container } = renderSide(2, { cas })
+    const notice = [...container.querySelectorAll('.ca-side > p.notice')].find((p) => p.textContent.includes('cas.certificateOnlyBanner'))
+    const actions = notice.querySelector('.notice-actions')
+    expect([...actions.children].map((b) => b.textContent)).toEqual(['cas.importPrivateKey', 'cas.useHsmKey'])
+    expect(actions.parentElement.firstChild.textContent).toBe('cas.certificateOnlyBanner')
   })
 })

@@ -10,7 +10,7 @@ import { useNotification } from '../../contexts/NotificationContext'
 import { useClipboard } from '../../hooks/useClipboard'
 import { Icon } from './Icon'
 import { Pill } from './Pill'
-import { hexLines, HEX_PER_LINE } from './helpers'
+import { hexLines, HEX_PER_LINE, isColonHex } from './helpers'
 import { Breakable } from './Breakable'
 
 export function Section({ title, children }) {
@@ -82,11 +82,13 @@ export function CodeValue({ value, kind, label }) {
   const [open, setOpen] = useState(false)
   const chip = useRef(null)
   const text = value === null || value === undefined ? '' : String(value)
-  const room = useHexRoom(chip, kind === 'hex' ? text : null)
+  // Only bytes keep their unbroken lines; any other reference (a UUID) wraps after its separators
+  const hex = kind === 'hex' && isColonHex(text)
+  const room = useHexRoom(chip, hex ? text : null)
   if (text === '') return null
   const cut = kind === 'url' && text.length > URL_TAIL + 6
   const toggle = () => setOpen(!open)
-  const shown = kind === 'hex'
+  const shown = hex
     ? <span className="val hex">{hexLines(text, room).split('\n').map((line, i) => <span key={i} className="line">{line}</span>)}</span>
     : cut
       ? (
@@ -97,7 +99,7 @@ export function CodeValue({ value, kind, label }) {
       )
       : <span className="val"><Breakable text={text} /></span>
   return (
-    <span ref={kind === 'hex' ? chip : null} className={kind ? `code-value ${kind}` : 'code-value'}>
+    <span ref={hex ? chip : null} className={kind ? `code-value ${kind}` : 'code-value'}>
       {shown}
       <button type="button" className="cp" aria-label={t('protocols.copyValue', { name: label })} title={t('protocols.copyValue', { name: label })}
         onClick={async () => { if (await copy(text)) notify?.showSuccess(t('common.copied')) }}>

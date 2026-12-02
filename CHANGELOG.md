@@ -20,6 +20,36 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Security
 
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
+### Fixed
+
+- Certificate and CA panels and windows, and the Authorities page: a row's action (Add a comment, Edit, Enforce) no longer covers its value, on one column or two, a comment no longer shows one letter per line, and a label no longer breaks inside a word.
+- CA panel and window: a display name with no break point (joined by underscores) folds in its column instead of running under the button or past the panel's edge. In browsers without `calc-size()`, the action of every row that has one (such as Edit, Enforce) sits under its value.
+- ACME account and SCEP panels: a long contact address or a revealed challenge wraps inside the panel instead of running past its edge; in a column wider than 380 px it reads under its label, its actions beside the label.
+- Certificate panel and window: in a column wider than 380 px, a comment reads on the column's full width under its label, Edit comment beside the label, instead of in a narrow strip beside the button.
+- CA panel and window: the two actions of the missing key notice (Import private key, Use a key from the HSM) sit on their own line, apart from each other, and no longer read as one link.
+- Certificate details: a UUID reference in Metadata (Reference ID, CA reference) wraps inside its chip instead of running under its Copy button and scrolling the panel sideways.
+- CA panel and window: a sub-CA name on two lines starts at the left like the others, and the counts of Still chaining to this CA no longer touch the list under them.
+- Detached windows: an authority's window scrolls again, so what lies below its height (revocation, actions, cross certificates, folded sections) can be reached.
+- Detached windows: the heading of a certificate or request wraps in a narrow window, the name on its own line with its badges and actions under it, instead of squeezing the name to one letter per line over the badges.
+- Detached windows: a low window keeps its section tabs in view and scrolls only the section's content; its heading tightens and More details no longer covers the panel.
+- Detached windows and inspector: the name in a detail's heading also shows in its tooltip, which gives it in full when a low window cuts it short.
+- Detached windows: an authority's window follows its own width rather than the browser's, in one column when narrow and in two from 760 px, its action buttons at their width.
+- CA panel and window: in two columns (a window from 760 px wide, the Authorities page above 800 and up to 1000 px) the facts fill both, identity and key on the left, issuance and revocation on the right, instead of leaving the right half empty.
+- Comparison window: in a low window the table keeps a useful height (240 px, or the window's height when lower) and the summary scrolls away above it.
+- Comparison: two certificates fit side by side without a sideways scroll, in a window or on a phone, as long as each column keeps 130 px (100 px under 400 px wide).
+- Comparison: a long property name breaks at a syllable with a hyphen, in the interface's language, instead of anywhere in a word.
+- Export dialog: the radio button of a format with a long description keeps its size instead of shrinking to a dot.
+- French interface and built-in help: guillemets stay with the text they quote at a line break.
+- Detached windows: a smaller browser window, or a click on a window's title bar in one, no longer overwrites the place and size chosen for it, which come back once the browser grows again; a window moved there keeps the size chosen, and a reload in a smaller browser no longer draws a window off screen; a window no longer slides over the masthead when it is dragged, resized or squeezed.
+- Interface: the list of windows in the status bar, the notifications, the account menu and the modules menu opened behind the detached windows, and the Ko-fi card covered them; they now open in front of both, and the Ko-fi card stays behind the windows.
+- Interface: just above phone width, the status bar could wrap inside its single line and push the list of windows out of reach; it now keeps one line and shortens the shortcuts, then the service state and the HA node's name, then the activity's labels, with the live connection indicator and the list of windows kept in view.
+- Lists: the inspector docked at the bottom could cover the whole list on a laptop screen (1280x720, 1000x700); it now shrinks to leave the list's header and three rows in view, down to the height of its own title and tabs, without changing the height you saved or moving the page under it.
+- Lists with views: with the inspector docked at the right, the last view tabs ran under it and could not be clicked; the row of views now wraps and scrolls inside the list's column.
+- Top bar: in German from 1000 to about 1024 px wide, the Modules button ran under the search field; the bar now fits its links again as soon as they change, and drops their icons when tighter spacing is not enough.
+- Phone: a page title made of one long word (such as the German "Zertifikatsanforderungen") ran under the page's buttons; it now breaks with a hyphen.
+- Phone: the module picker cut a long module name short without any mark; it now ends it with an ellipsis and names it in full in its tooltip.
+- Smart Import, Conformance lint and Trust store > Add from managed CAs: the dialog could scroll sideways (hidden file field, profile buttons, CA type badges); it now keeps to its width.
+- Search (Ctrl K): in a low window the whole dialog scrolled and its search field left the view; only the results scroll now.
 
 ## [3.4] - 2026-12-02
 

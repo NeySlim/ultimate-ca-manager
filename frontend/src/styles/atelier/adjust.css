@@ -103,7 +103,7 @@
 
 /* Above the phone a toolbar's search field stops at 540 px: the filters follow it, the tools (from their divider,
    or the first button of a toolbar without one) go to the right edge. A folded toolbar keeps the field on its line. */
-@media(min-width:801px){
+@media not all and (max-width:800px){
   :root .atl .toolbar:not(.folded)>.search{max-width:540px}
   :root .atl .toolbar:not(.folded)>.search~.tools-divider{margin-left:auto}
   :root .atl .toolbar:not(.folded,:has(>.tools-divider))>.search~:is(.btn,.icon-btn):not(:is(.btn,.icon-btn)~*){margin-left:auto}
@@ -120,19 +120,28 @@
 @media(min-width:1000px){:root .atl .main-nav>:is(a,button){font-size:13px}}
 @media(min-width:1200px){:root .atl .main-nav>:is(a,button){font-size:14px}}
 /* The bar never grows past the window and its tools never give way: the links take what is left. */
-@media(min-width:801px){:root .atl .masthead{min-width:0}:root .atl .masthead .global-tools{flex-shrink:0}:root .atl .main-nav{min-width:0}}
+@media not all and (max-width:800px){:root .atl .masthead{min-width:0}:root .atl .masthead .global-tools{flex-shrink:0}:root .atl .main-nav{min-width:0}}
+/* The shell's layers on one scale (index.css, --z-*): its bars and the menus they open, then its panels, stand over the
+   detached windows; the session alert over the panels. The status bar gets a stacking of its own for its menu. */
+:root .atl .masthead{z-index:var(--z-shell)}
+:root .atl .statusbar{position:relative;z-index:var(--z-shell)}
+:root .atl .notif-panel{z-index:var(--z-shell-panel)}
+:root .atl .session-banner{z-index:var(--z-session)}
+:root .atl #toast{z-index:var(--z-toast)}
 /* Short of room (shell/useNavRoom.js) the links' side padding tightens, the underline with it; */
 :root .atl .main-nav[style*="--nav-pad"]>:is(a,button){padding-left:var(--nav-pad,12px);padding-right:var(--nav-pad,12px)}
 :root .atl .main-nav[style*="--nav-pad"] .active:after{left:var(--nav-pad,12px);right:var(--nav-pad,12px)}
-/* then the pinned labels end in an ellipsis, then the pinned links fold away into the Modules menu. */
+/* then the pinned labels end in an ellipsis, then the pinned links fold away into the Modules menu, */
 :root .atl .main-nav>.pinned-link,:root .atl .main-nav .pin-label{min-width:0}
-:root .atl .main-nav[data-room=fold]>.pinned-link{display:none}
+:root .atl .main-nav[data-room~=fold]>.pinned-link{display:none}
+/* last the other links drop their icons, as they do under 1000 px. */
+:root .atl .main-nav[data-room~=bare]>:not(.pinned-link)>.icon{display:none}
 /* While useNavRoom measures, every link takes its natural width. */
 :root .atl .main-nav[data-room=measure]>*{flex-shrink:0}
 
 /* On a phone the language leaves the bar for the account menu, the page picker keeping its room. */
 @media(max-width:800px){:root .atl .global-tools .language-wrap{display:none}}
-@media(min-width:801px){:root .atl .user-menu .user-lang{display:none}}
+@media not all and (max-width:800px){:root .atl .user-menu .user-lang{display:none}}
 :root .atl .user-menu .user-lang select{min-height:32px;padding:4px 8px;font-size:13px}
 
 /* The theme menu holds two radio groups (family, mode), each under a muted title, a line between them. */
@@ -247,10 +256,12 @@
 }
 /* The panels a block of terms sizes itself on. */
 :root .atl :is(.ca-side,.user-id,.float-body,.modal-body){container-type:inline-size}
+/* The CA panel's facts fold by their section's width, on one column of the panel as on two */
+:root .atl .ca-side>:is(.kvg,section){container-type:inline-size}
 
 /* Facts (Detail.jsx): a row per fact, its term, its value (or the absence), its action apart, its help folded; rows on a
    subgrid so a group's sections share the term column; long values under their term below 380 px, a list below 260 px. */
-:root .atl .kv,:root .atl .kvg{display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr) auto;column-gap:14px}
+:root .atl .kv,:root .atl .kvg{display:grid;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px}
 :root .atl .kv{margin:0;font-size:12px;line-height:1.45}
 /* The issue form's hint: each term over its value, on the hint's width, the mockup's 14 px around the block and 6 px under a term */
 :root .atl .field-hint .kv{margin:14px 0}
@@ -258,13 +269,16 @@
 :root .atl .field-hint .kv>.row>:is(dt,dd.v,dd.absent){grid-column:1/-1}
 /* The mockup's margin of .event-detail .props, on the Facts of a journal entry */
 :root .atl .event-detail>.kv{margin:22px 0}
-:root .atl .kvg>*,:root .atl .kvg>section>*{grid-column:1/-1;min-width:0}
-:root .atl .kvg>section{display:grid;grid-template-columns:subgrid}
+:root .atl .kvg>*,:root .atl :is(.kvg,.kvg-col)>section>*,:root .atl .kvg-col>*{grid-column:1/-1;min-width:0}
+:root .atl :is(.kvg,.kvg-col)>section{display:grid;grid-template-columns:subgrid}
+/* A column of a group adds no box of its own until a wide panel gives it a column (CASide) */
+:root .atl .kvg>.kvg-col{display:contents}
 :root .atl .kvg .kv{grid-template-columns:subgrid}
 :root .atl .kv>.row{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:baseline;padding:5px 0;border-top:1px solid var(--kv-rule)}
 :root .atl .kv>.row:first-child{border-top:0;padding-top:1px}
 :root .atl .kv>.row:last-child{padding-bottom:1px}
-:root .atl .kv>.row>dt{grid-column:1;min-width:0;color:var(--muted);overflow-wrap:break-word}
+/* A term never narrower than its longest word: it wraps between its words */
+:root .atl .kv>.row>dt{grid-column:1;min-width:min-content;color:var(--muted);overflow-wrap:break-word}
 :root .atl .kv>.row>dd{margin:0;min-width:0}
 :root .atl .kv>.row>:is(dd.v,dd.absent){grid-column:2/-1}
 :root .atl .kv>.row>dd.v{font-size:13px;font-weight:500;line-height:1.4;overflow-wrap:break-word;text-wrap:pretty;font-variant-numeric:tabular-nums}
@@ -272,13 +286,34 @@
 :root .atl .kv>.row>dd.absent{color:var(--muted)}
 :root .atl .kv>.row>dd.v>.sub{display:block;margin-top:1px;color:var(--muted);font-size:12px;font-weight:400}
 :root .atl .kv>.row:has(>dd.act)>:is(dd.v,dd.absent){grid-column:2}
+/* Beside an action, a value keeps its longest word up to 8rem, past which the word folds inside the value; the action
+   keeps its own width first, its buttons wrapping only when the value would fall under its floor */
+:root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){min-width:min-content;min-width:calc-size(min-content,min(size,8rem))}
+/* Without calc-size (Firefox, Safari, Chromium before 129): such a row takes the narrow panel's layout at every width, the action under the
+   value, the value on the whole column, a word too long for it folding anywhere */
+@supports not (min-width:calc-size(min-content,size)){
+  :root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
+  :root .atl .kv>.row:has(>dd.act):not(.long)>dd.act{grid-column:2/-1;justify-self:start;margin-top:5px}
+  @container (max-width:260px){:root .atl .kv>.row:has(>dd.act):not(.long)>dd.act{margin-top:0}}
+}
 :root .atl .kv>.row>dd.act{grid-column:3;justify-self:end;display:flex;flex-wrap:wrap;gap:6px}
 :root .atl .kv>.row>dd.help{grid-column:1/-1;margin-top:6px;max-width:62ch;color:var(--muted);font-size:12px;line-height:1.55}
+/* The bottom dock's height is bounded by script (helpers.js listRoom), down to its own floor: no fixed minimum here. */
+:root .atl #app:not(.dock-right) .inspector:not(.collapsed){min-height:0}
 /* Compact in the dock under the list, short of height: 3 px above and below a row. */
 :root .atl #app:not(.dock-right) .inspector .kv>.row:not(:first-child){padding-top:3px}
 :root .atl #app:not(.dock-right) .inspector .kv>.row:not(:last-child){padding-bottom:3px}
 :root .atl .kv>.row.wide>dt{grid-column:1/3}
 :root .atl .kv>.row.wide>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
+/* A long value beside an action reads on the column's whole width, under its term; the action on the term's line */
+@container (width>380px){
+  :root .atl .kv>.row.long:has(>dd.act)>dt{grid-row:1}
+  :root .atl .kv>.row.long:has(>dd.act)>dd.act{grid-column:2/-1;grid-row:1}
+  :root .atl .kv>.row.long:has(>dd.act)>:is(dd.v,dd.absent){grid-column:1/-1;grid-row:2;margin-top:4px}
+}
+/* A link of a value starts at its left, on two lines too; a count stands apart from the list under it */
+:root .atl .kv>.row>dd.v .text-link{text-align:left}
+:root .atl .kv .counter+.link-list{margin-top:6px}
 @container (max-width:380px){
   :root .atl .kv>.row.long>dt{grid-column:1/-1}
   :root .atl .kv>.row.long>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
@@ -292,6 +327,8 @@
   :root .atl .kv>.row>dd.v{text-wrap:balance}
   :root .atl .kv>.row>dd.act{margin-top:0}
   :root .atl .kv>.row>dd.help{flex-basis:100%}
+  /* The last resort: a word wider than the block breaks at a syllable, with its hyphen (the document's lang) */
+  :root .atl .kv>.row>dt{min-width:0;hyphens:auto}
 }
 /* The help button after a term: 24 px, the accent on the selection while its help is open. */
 :root .atl .kv .tip{display:inline-grid;place-items:center;width:24px;height:24px;margin:-5px 0 -5px 2px;border-radius:50%;color:var(--muted);vertical-align:middle}
@@ -350,7 +387,7 @@
   :root .atl .settings-body .settings-grid>.field.short:has(>small){grid-column:span var(--sg-short-help)}
 }
 /* No field grows with its card, above a phone: a long one stops at 640 px, an ordinary one at 452, a short one at 220. */
-@media(min-width:801px){
+@media not all and (max-width:800px){
   :root .atl .settings-body .settings-grid>.field.short:has(>small)>:is(input,select){max-width:var(--sg-short-max,var(--field-short))}
   :root .atl .settings-body .field>:is(input:not([type=checkbox],[type=radio]),select,textarea){max-width:var(--field-max)}
   :root .atl .settings-body .field:not(.full,.short)>:is(input,select){max-width:var(--field-mid)}
@@ -442,7 +479,7 @@
 @container (min-width:900px){:root .atl .settings-grid>.field.short:has(>small){grid-column:span 2}}
 /* One height for every filters row: a chip without a counter, or a setting beside the chips, moves no rule by a pixel. */
 :root .atl .filters-row>.views .view-btn{min-height:38px}
-@media(min-width:801px){:root .atl .filters-row>.active-filters>.checkbox-line{min-height:0}}
+@media not all and (max-width:800px){:root .atl .filters-row>.active-filters>.checkbox-line{min-height:0}}
 /* A dock's two or three tabs keep together on a phone instead of spreading to its edges. */
 @media(max-width:800px){:root .atl .detail-tabs:not(:has(>:nth-child(4))){justify-content:flex-start;gap:24px}}
 /* A missing name (a credential without a label) reads in the grey of a missing value. */
@@ -454,6 +491,11 @@
 :root .atl .page-head .page-more{display:none}
 @media(max-width:800px){:root .atl .page-head .page-more{display:flex}:root .atl .page-head .page-more>.icon-btn{width:40px;min-height:40px}:root .atl .page-head .page-more .pop-menu{min-width:200px}}
 :root .atl .page-head .actions{display:flex;align-items:center;gap:8px}
+/* On a phone a page title of one long word (German) folds, hyphenated in the page's language, instead of running under
+   the actions; wider, it keeps its min-content so that the actions wrap first. */
+@media(max-width:800px){:root .atl .page-head h1{overflow-wrap:anywhere;hyphens:auto}}
+/* The phone's module picker: a label longer than the select ends in an ellipsis; its title names it whole. */
+:root .atl .mobile-nav{text-overflow:ellipsis}
 /* A head's main action named in full, a short verb on a phone. */
 :root .atl .phone-label{display:none}
 @media(max-width:800px){:root .atl .wide-label{display:none}:root .atl .phone-label{display:inline}}
@@ -465,6 +507,8 @@
 :root .atl .checkbox-line>span>small{display:block;margin-top:2px}
 :root .atl .checkbox-line:has(>span>small){align-items:flex-start}
 :root .atl .checkbox-line:has(>span>small)>input{margin-top:1px}
+/* A format card's radio keeps its size beside a long description (flex would squeeze it to a dot). */
+:root .atl .format-option>input{flex-shrink:0}
 /* A notice titled by its first words in bold: the title on a line of its own, the steps under it. */
 :root .atl .notice>span>strong:has(+.pre-line){display:block;margin-bottom:6px}
 /* Atelier: a neutral pill keeps the box of the tinted ones and takes a ground of its own, so a state column lines up. */
@@ -545,13 +589,17 @@
 /* Backup planning: the size ceiling, its long label and help, on a line of its own at a field's width. */
 @container (min-width:900px){:root .atl .settings-grid>.field:has(#set-backup_max_total_mb){grid-column:1/span 2}}
 /* A record list in columns: its states and actions line up from row to row; on a phone the actions take a line of their own. */
-@media(min-width:801px){:root .atl .record-list.rl-cols{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:16px}:root .atl .record-list.rl-cols>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}:root .atl .record-list.rl-cols>li>.rl-action{grid-column:3;justify-content:flex-end}}
+@media not all and (max-width:800px){:root .atl .record-list.rl-cols{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:16px}:root .atl .record-list.rl-cols>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}:root .atl .record-list.rl-cols>li>.rl-action{grid-column:3;justify-content:flex-end}}
 @media(max-width:800px){:root .atl .record-list.rl-cols>li>.rl-action{flex-basis:100%}}
 /* A group made of its test alone draws no rule under its legend; a test after its field lines its button up on the field. */
 :root .atl .settings-stack>.settings-test:first-child{border-top:0;padding-top:0}
 :root .atl .settings-test:has(>.field){align-items:flex-end}
 /* Phone: a row of tabs wider than the screen fades at its right edge; scrolled to, the last tab stands clear of the fade. */
 @media(max-width:800px){:root .atl .views{padding-right:28px;-webkit-mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent)}}
+/* Beside the right dock the list's column is narrow: the views wrap under the filters as under 1000 px, then scroll in the column with the same fade. */
+:root .atl #app.dock-right .filters-row{flex-wrap:wrap;row-gap:0}
+:root .atl #app.dock-right .filters-row>.active-filters:empty{display:none}
+:root .atl #app.dock-right .filters-row>.views{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding-right:28px;-webkit-mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent)}
 /* Phone records: a labelled fact on a line of its own; the detail chevron on the card's right edge. */
 :root .atl .mobile-record .row-meta>span:has(>.fact-label){flex-basis:100%;min-width:0;overflow-wrap:anywhere}
 :root .atl .mobile-record .row-top>.icon-btn.quiet:last-child{margin-right:-14px}
@@ -589,7 +637,7 @@
    The title keeps its width up to half the window; a long state is cut to two lines, whole in its title. Short of room
    for the state (10em) beside its buttons, the two buttons pass together under it. */
 :root .atl{--toc-col:200px;--toc-gap:24px}
-@media(min-width:801px){:root .atl .settings-layout:not(.guide-layout){grid-template-columns:var(--toc-col) minmax(0,1fr);gap:var(--toc-gap)}}
+@media not all and (max-width:800px){:root .atl .settings-layout:not(.guide-layout){grid-template-columns:var(--toc-col) minmax(0,1fr);gap:var(--toc-gap)}}
 :root .atl .page-head:has(>.settings-savebar){display:grid;grid-template-columns:1fr auto 1fr;gap:0;padding-left:calc(var(--toc-col) + var(--toc-gap))}
 :root .atl .page-head:has(>.settings-savebar)>div:first-child{grid-column:1;justify-self:start;width:max-content;max-width:50vw;margin-left:calc(-1*(var(--toc-col) + var(--toc-gap)))}
 :root .atl .page-head>.settings-savebar{grid-column:2;position:static;flex-wrap:wrap;margin:0 20px;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
