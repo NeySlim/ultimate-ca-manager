@@ -168,3 +168,36 @@ def test_an_unreadable_partner_query_leaves_the_session_usable(app, monkeypatch,
         assert data == {'previous_id': None}
         assert db.session.execute(sa.text('SELECT 1')).scalar() == 1
         assert db.session.get(Certificate, cert2) is not None
+
+
+def test_an_unreadable_ca_lookup_leaves_the_outer_transaction_committable(app, two_cas):
+    """_ca_number's read fails inside its savepoint: the caller's flushed INSERT still commits."""
+    import threading
+
+    from sqlalchemy import event
+    mine, inside = threading.get_ident(), [False]
+
+    def broken(conn, cursor, statement, parameters, context, executemany):
+        if inside[0] and threading.get_ident() == mine and statement.lstrip().upper().startswith('SELECT'):
+            return 'SELECT * FROM zz_no_such_table', ()
+        return statement, parameters
+
+    with app.app_context():
+        pending = Certificate(refid='ws-scope-savepoint', descr='ws', caref=two_cas['refs'][two_cas['ca1']], crt='-')
+        db.session.add(pending)
+        db.session.flush()
+        event.listen(db.engine, 'before_cursor_execute', broken, retval=True)
+        inside[0] = True
+        try:
+            assert emitters._ca_number(two_cas['refs'][two_cas['ca2']]) is None
+        finally:
+            inside[0] = False
+            event.remove(db.engine, 'before_cursor_execute', broken)
+        db.session.commit()
+        saved = pending.id
+    with app.app_context():
+        try:
+            assert db.session.get(Certificate, saved) is not None
+        finally:
+            Certificate.query.filter_by(id=saved).delete()
+            db.session.commit()
