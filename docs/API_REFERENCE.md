@@ -2938,7 +2938,7 @@ A database failure returns 500, never an empty `activity` list.
 GET /api/v2/dashboard/system-status
 ```
 
-Any authenticated caller. Each service is a `{status, message}` pair, `status` being `online`, `warning` or `offline`: `database`, `acme`, `scep`, `est`, `ocsp`, `crl`, `tsa` and `core` for every caller, `key_encryption` only for a caller holding `admin:system`, and `smtp`, `webhooks` and `auto_renewal` only for a caller holding `read:settings` (the gate and the rules of the same witnesses on `/dashboard/health`; one that cannot be read is `{"status": "warning", "message": "Status unavailable"}`).
+Any authenticated caller. Each service is a `{status, message}` pair, `status` being `online`, `warning` or `offline`: `database`, `acme`, `scep`, `est`, `ocsp`, `crl`, `tsa` and `core` for every caller, `key_encryption` only for a caller holding `admin:system`, and `smtp`, `webhooks` and `auto_renewal` only for a caller holding `read:settings` (the gate and the rules of the same witnesses on `/dashboard/health`; one that cannot be read is `{"status": "warning", "message": "Status unavailable"}`). The CAs counted by `ocsp` and `crl` are those of the caller's `read:cas` scope (`ocsp` reads `Enabled` when OCSP runs only on CAs it does not read); the ACME account count and the SCEP profile count show only to holders of `read:acme` and `read:scep`.
 
 **Response:**
 ```json
@@ -3090,6 +3090,8 @@ GET /api/v2/stats/overview
   }
 }
 ```
+
+`total_cas` and `total_certs` count what the caller reads; `acme_accounts` is 0 without `read:acme` and `active_users` (active accounts) 0 without `read:users`.
 
 ---
 

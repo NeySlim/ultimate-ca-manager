@@ -216,3 +216,53 @@ def test_the_status_counts_the_renewals_of_the_scope_only(scoped, monkeypatch): 
     assert status['auto_renewal']['message'] == 'Scheduled (1 pending)'
     blind = scoped.client(scoped=(), permissions=('read:settings',))
     assert _data(blind.get('/api/v2/dashboard/system-status'))['auto_renewal']['message'] == 'Scheduled'
+
+
+@pytest.fixture
+def protocol_rows(app, scoped):  # noqa: F811
+    """OCSP and CDP on both CAs, an ACME account and a SCEP profile on CA1."""
+    from models import CA
+    from models.acme_models import AcmeAccount
+    from models.scep import ScepProfile
+    tag = uuid.uuid4().hex[:8]
+    with app.app_context():
+        before = {c.id: (c.ocsp_enabled, c.cdp_enabled) for c in CA.query.filter(CA.id.in_([scoped.ca1, scoped.ca2]))}
+        for ca_id in (scoped.ca1, scoped.ca2):
+            row = db.session.get(CA, ca_id)
+            row.ocsp_enabled = row.cdp_enabled = True
+        account = AcmeAccount(account_id=f'scope-status-{tag}', jwk='{}', jwk_thumbprint=f'scope-status-{tag}')
+        profile = ScepProfile(name=f'scope-status-{tag}', url_slug=f'scope-status-{tag}', ca_refid=scoped.ref1)
+        db.session.add_all([account, profile])
+        db.session.commit()
+        made = (account.id, profile.id)
+    yield
+    with app.app_context():
+        for ca_id, (ocsp, cdp) in before.items():
+            row = db.session.get(CA, ca_id)
+            row.ocsp_enabled, row.cdp_enabled = ocsp, cdp
+        db.session.delete(db.session.get(AcmeAccount, made[0]))
+        db.session.delete(db.session.get(ScepProfile, made[1]))
+        db.session.commit()
+
+
+def test_the_status_counts_only_what_the_caller_may_read(scoped, protocol_rows):  # noqa: F811
+    """CAs under read:cas, protocol counters with read:acme and read:scep, users with read:users."""
+    limited = _data(scoped.client(scoped=READ).get('/api/v2/dashboard/system-status'))
+    assert limited['ocsp']['message'] == '1 CA(s) with OCSP'
+    assert limited['crl']['message'] == '1 CA(s) with CDP'
+    blind = _data(scoped.client(scoped=(), permissions=('read:dashboard',)).get('/api/v2/dashboard/system-status'))
+    assert (blind['ocsp']['status'], blind['ocsp']['message']) == ('online', 'Enabled')
+    assert (blind['crl']['status'], blind['crl']['message']) == ('online', 'Available on demand')
+    assert (blind['acme']['status'], blind['acme']['message']) == ('online', 'Enabled')
+    assert 'profile' not in blind['scep']['message']
+    protocols = _data(scoped.client(scoped=(), permissions=('read:acme', 'read:scep'))
+                      .get('/api/v2/dashboard/system-status'))
+    assert protocols['acme']['message'].endswith(' accounts')
+    assert 'profile(s)' in protocols['scep']['message']
+
+
+def test_the_overview_counts_accounts_only_for_their_readers(scoped, protocol_rows):  # noqa: F811
+    blind = _data(scoped.client(scoped=READ, permissions=('read:dashboard',)).get('/api/v2/stats/overview'))
+    assert (blind['acme_accounts'], blind['active_users']) == (0, 0)
+    readers = _data(scoped.client(scoped=(), permissions=('read:acme', 'read:users')).get('/api/v2/stats/overview'))
+    assert readers['acme_accounts'] >= 1 and readers['active_users'] >= 1

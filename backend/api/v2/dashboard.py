@@ -60,6 +60,12 @@ def _scep_global_ca(value):
     return ca
 
 
+def _holds(perm):
+    """Whether the caller holds ``perm`` (on every CA for a limitable one)."""
+    from auth.unified import has_permission
+    return has_permission(perm, g.permissions or [])
+
+
 def _status_rollback():
     """Reset the session after a failed status probe.
 
@@ -141,19 +147,21 @@ def get_public_stats():
         # the pending requests as certificates here too
         total_certs = issued_certificates(scope=scope_of('read:certificates')).count()
         
-        # Try ACME accounts table
-        try:
-            acme_accounts = db.session.execute(text("SELECT COUNT(*) FROM acme_accounts")).scalar() or 0
-        except Exception:
-            logger.debug("ACME accounts table not available")
-            acme_accounts = 0
-        
-        # Active users
-        try:
-            active_users = db.session.execute(text("SELECT COUNT(*) FROM users WHERE is_active = true")).scalar() or 0
-        except Exception:
-            logger.debug("Users table query failed")
-            active_users = 1
+        # Account counts are told to the readers of the accounts only: 0 to anyone else
+        acme_accounts = active_users = 0
+        if _holds('read:acme'):
+            try:
+                acme_accounts = db.session.execute(text("SELECT COUNT(*) FROM acme_accounts")).scalar() or 0
+            except Exception:
+                _status_rollback()
+                logger.debug("ACME accounts table not available")
+        if _holds('read:users'):
+            try:
+                from models import User
+                active_users = User.query.filter(User.active.is_(True)).count()
+            except Exception:
+                _status_rollback()
+                logger.debug("Users table query failed")
         
         return success_response(data={
             'total_cas': total_cas,
@@ -454,7 +462,7 @@ def get_system_status():
         is_enabled = acme_enabled != 'false' and acme_enabled != '0'
         
         if is_enabled:
-            if acme_count > 0:
+            if acme_count > 0 and _holds('read:acme'):
                 status['acme'] = {'status': 'online', 'message': f'{acme_count} accounts'}
             else:
                 status['acme'] = {'status': 'online', 'message': 'Enabled'}
@@ -490,7 +498,10 @@ def get_system_status():
                 profile_ca = CA.query.filter_by(refid=profile.ca_refid).first()
                 if profile_ca is not None and _scep_ca_usable(profile_ca):
                     usable_profiles += 1
-            if global_ok and usable_profiles:
+            # The profiles are counted to their readers only
+            if (global_ok or usable_profiles) and not _holds('read:scep'):
+                status['scep'] = {'status': 'online', 'message': 'Configured'}
+            elif global_ok and usable_profiles:
                 status['scep'] = {'status': 'online',
                                   'message': f'Configured, {usable_profiles} profile(s)'}
             elif global_ok:
@@ -527,11 +538,13 @@ def get_system_status():
     
     # OCSP responder status - check if any CA has OCSP enabled
     try:
-        ocsp_enabled_count = db.session.execute(
-            text("SELECT COUNT(*) FROM certificate_authorities WHERE ocsp_enabled = true")
-        ).scalar() or 0
-        if ocsp_enabled_count > 0:
-            status['ocsp'] = {'status': 'online', 'message': f'{ocsp_enabled_count} CA(s) with OCSP'}
+        # The service state is global; the CAs counted are those of the read:cas scope
+        ocsp_enabled_count = CA.query.filter(CA.ocsp_enabled.is_(True)).count()
+        ocsp_seen = CA.query.filter(CA.ocsp_enabled.is_(True), ca_scope.ca_filter('read:cas')).count()
+        if ocsp_seen > 0:
+            status['ocsp'] = {'status': 'online', 'message': f'{ocsp_seen} CA(s) with OCSP'}
+        elif ocsp_enabled_count > 0:
+            status['ocsp'] = {'status': 'online', 'message': 'Enabled'}
         else:
             status['ocsp'] = {'status': 'offline', 'message': 'No CA has OCSP enabled'}
     except Exception:
@@ -541,9 +554,7 @@ def get_system_status():
     
     # CRL distribution status - check if any CA has CDP enabled
     try:
-        cdp_count = db.session.execute(
-            text("SELECT COUNT(*) FROM certificate_authorities WHERE cdp_enabled = true")
-        ).scalar() or 0
+        cdp_count = CA.query.filter(CA.cdp_enabled.is_(True), ca_scope.ca_filter('read:cas')).count()
         if cdp_count > 0:
             status['crl'] = {'status': 'online', 'message': f'{cdp_count} CA(s) with CDP'}
         else:
