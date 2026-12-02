@@ -214,6 +214,37 @@ describe('detached windows', () => {
     expect(api.rects['compare:1,2']).toMatchObject({ w: placed.w, h: placed.h })
   })
 
+  // Only a real move rewrites the place: a press that slips under 3 px, or a drag the work area holds still, keeps it
+  it('gives back the place chosen once the browser grows again unless the window was really moved', async () => {
+    shell()
+    window.innerWidth = 1000
+    window.innerHeight = 700
+    const stored = { x: 500, y: 300, w: 620, h: 500 }
+    sessionStorage.setItem('ucm-detached', JSON.stringify({
+      windows: [{ key: 'certificate:7', uid: 'w1', kind: 'certificate', ids: [7], title: '', z: 1 }],
+      rects: { 'certificate:7': stored }, maxed: {},
+    }))
+    setup()
+    const drawn = box(await screen.findByRole('dialog', { name: 'cert 7' }))
+    expect(drawn).toMatchObject({ x: 380, y: 175, w: 620, h: 500 })
+    const press = (dx, dy) => {
+      fireEvent.pointerDown(win('cert 7').querySelector('.float-title'), { clientX: 600, clientY: 200, button: 0 })
+      fireEvent.pointerMove(window, { clientX: 600 + dx, clientY: 200 + dy })
+      fireEvent.pointerUp(window)
+    }
+    press(40, 0)
+    expect(api.rects['certificate:7']).toEqual(stored)
+    press(-2, 2)
+    expect(api.rects['certificate:7']).toEqual(stored)
+    act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
+    expect(box(win('cert 7'))).toMatchObject(stored)
+    act(() => { window.innerWidth = 1000; window.innerHeight = 700; window.dispatchEvent(new Event('resize')) })
+    press(-100, -20)
+    expect(api.rects['certificate:7']).toEqual({ x: 280, y: 155, w: 620, h: 500 })
+    act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
+    expect(box(win('cert 7'))).toMatchObject({ x: 280, y: 155, w: 620, h: 500 })
+  })
+
   // A window whose place in the session is unreadable is dropped, not kept counted and never drawn
   it('drops a window read from the session without a valid place, and opens it again on demand', async () => {
     sessionStorage.setItem('ucm-detached', JSON.stringify({

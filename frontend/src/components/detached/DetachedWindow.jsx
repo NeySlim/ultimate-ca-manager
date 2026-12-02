@@ -11,6 +11,8 @@ import { Icon } from '../atelier/Icon'
 import { keyRect, resizeRect, clampRect, workArea } from './geometry'
 
 const EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
+// A press whose pointer strays less than this from where it began is a click, not a move
+const SLOP = 3
 // A layer of its own inside the window (a menu, a dialog) answers Escape before the window does
 const OWN_LAYER = 'dialog, [role="dialog"]:not([data-detached]), [role="alertdialog"], [role="menu"], [role="listbox"]'
 
@@ -35,8 +37,10 @@ export function DetachedWindow({ wkey, icon, kindLabel, title, rect, z, front, m
     onFront()
     const start = { x: e.clientX, y: e.clientY }
     let last = rect
+    let far = 0
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const move = (ev) => {
+      far = Math.max(far, Math.abs(ev.clientX - start.x), Math.abs(ev.clientY - start.y))
       last = step(rect, ev.clientX - start.x, ev.clientY - start.y, workArea())
       setLive(last)
     }
@@ -44,9 +48,10 @@ export function DetachedWindow({ wkey, icon, kindLabel, title, rect, z, front, m
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       setLive(null)
-      // A press that moved nothing keeps the place chosen, which the drawing may have fitted to a smaller browser;
-      // a move keeps the size chosen, a resize stores the size drawn
-      if (last !== rect) onPlace(last, { move: step === moveBy })
+      // A slip under 3 px or a drag the work area held still keeps the place chosen, which the drawing may have
+      // fitted to a smaller browser; a move keeps the size chosen, a resize stores the size drawn
+      const same = ['x', 'y', 'w', 'h'].every((k) => last[k] === rect[k])
+      if (far >= SLOP && !same) onPlace(last, { move: step === moveBy })
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
