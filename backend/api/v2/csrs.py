@@ -12,7 +12,7 @@ import uuid
 from flask import Blueprint, request, jsonify, g, Response
 from sqlalchemy import func, or_
 from auth.ca_scope import (ALL, NOT_IN_SCOPE, OutOfScope, ca_filter, ca_for, certificate_for,
-                           covers_certificate, readable_request, scope_of)
+                           covers_certificate, hide_unreadable_related, readable_request, scope_of)
 from auth.unified import has_permission, require_auth
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
@@ -362,6 +362,7 @@ def list_csrs_history():
             
         item['signed_at'] = cert.valid_from
         data.append(item)
+    hide_unreadable_related(pagination.items, data)
     
     return success_response(
         data=data,
@@ -382,6 +383,7 @@ def get_csr(csr_id):
         return error_response('CSR not found', 404)
     
     data = cert.to_dict(include_private=False)
+    hide_unreadable_related([cert], [data])
     # Decode CSR PEM for display
     if cert.csr:
         try:

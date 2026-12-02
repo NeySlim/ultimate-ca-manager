@@ -65,6 +65,28 @@ def _ca_number(value):
     return None
 
 
+# Keys of a certificate event that name another certificate, possibly on another CA
+_PARTNER_KEYS = ('related_certificate_id', 'previous_id', 'old_id')
+
+
+def _for_ca_room(data: Dict[str, Any], ca_id: int) -> Dict[str, Any]:
+    """``data`` as the room of CA ``ca_id`` hears it: a partner certificate not on that CA is
+    None, since a socket limited to that CA may not read it (one query)."""
+    named = {data[k] for k in _PARTNER_KEYS
+             if isinstance(data.get(k), int) and not isinstance(data.get(k), bool)}
+    if not named:
+        return data
+    try:
+        from models import CA, Certificate, db
+        same_ca = set(db.session.execute(
+            db.select(Certificate.id).join(CA, CA.refid == Certificate.caref)
+            .where(Certificate.id.in_(sorted(named)), CA.id == ca_id)).scalars())
+    except Exception:  # noqa: BLE001  # unreadable: name none of them
+        same_ca = set()
+    return {k: (None if k in _PARTNER_KEYS and v in named and v not in same_ca else v)
+            for k, v in data.items()}
+
+
 def emit_ws_ca_event(event_type, data: Dict[str, Any], room: str, ca) -> None:
     """emit_ws_event to the scope room, and to its room for the CA ``ca`` names (#464): the
     sockets limited to that CA. An event without a CA reaches the global holders only."""
@@ -72,7 +94,7 @@ def emit_ws_ca_event(event_type, data: Dict[str, Any], room: str, ca) -> None:
     ca_id = _ca_number(ca)
     if ca_id is not None:
         from .events import ca_room
-        emit_ws_event(event_type, data, ca_room(room, ca_id))
+        emit_ws_event(event_type, _for_ca_room(data, ca_id), ca_room(room, ca_id))
 
 
 # ==================== Certificate Events ====================

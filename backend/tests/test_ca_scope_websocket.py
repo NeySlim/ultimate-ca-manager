@@ -136,3 +136,20 @@ def test_a_bulk_revocation_reads_its_ca_once_for_the_rooms(app, auth_client, cre
     assert r.status_code == 200 and sorted(r.get_json()['data']['success']) == sorted(ids), r.data
     assert len([c for c in calls if isinstance(c, str)]) >= len(ids)
     assert len(statements) <= 1, statements
+
+
+def test_the_ca_room_hears_no_certificate_of_another_ca(app, world, two_cas):  # noqa: F811
+    """A partner on AC2 is named in the scope room only; a partner on AC1 stays named in AC1's room."""
+    cert1, cert2 = two_cas['certs']
+    reader = world.user(role='viewer')
+    with _socket(app, _session_client(app, two_cas['user'])) as limited, \
+            _socket(app, _session_client(app, reader)) as everywhere:
+        limited.get_received()
+        everywhere.get_received()
+        with app.app_context():
+            for previous in (cert2, cert1):
+                emitters.on_certificate_binding_left_behind(7, previous, {'type': 'https'},
+                                                            ca=two_cas['refs'][two_cas['ca1']])
+        heard = [e['data']['previous_id'] for e in _named(limited.get_received(), 'event')]
+        assert heard == [None, cert1]
+        assert [e['data']['previous_id'] for e in _named(everywhere.get_received(), 'event')] == [cert2, cert1]

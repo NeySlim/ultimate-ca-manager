@@ -605,7 +605,7 @@ or `448` for Ed25519 or Ed448; `0` for EC and `null` for a post-quantum key), `s
 for an SLH-DSA signature, which UCM reads but cannot check). An ML-DSA CA reports `signature_algorithm`
 as its parameter set, e.g. `"ML-DSA-65"`, an EdDSA CA as `"Ed25519"` or `"Ed448"`. A certificate in a hybrid pair (RFC 9763) also
 reports `related_certificate_id` (the other member) and `hybrid_role` (`"classical"` or `"pq"`);
-both are `null` otherwise. The detail and the certificate lists give `related_certificate_id` as `null`
+both are `null` otherwise. The detail, the certificate lists, the signed CSR history and a CSR's detail give `related_certificate_id` as `null`
 to an account that does not read the other member (it is on a CA outside its `read:certificates` scope).
 
 ### Create CA

@@ -137,3 +137,31 @@ def test_bulk_signing_answers_alike_for_an_absent_ca_and_one_out_of_scope(scene)
     outside = client.post('/api/v2/csrs/bulk/sign', json={**body, 'ca_id': scene.ca2})
     assert absent.status_code == outside.status_code == 404
     assert absent.get_json() == outside.get_json()
+
+
+@pytest.fixture
+def signed1_paired_to_cert2(app, scene):  # noqa: F811
+    """The request signed on AC1 names AC2's certificate as its related one."""
+    from models import db
+    with app.app_context():
+        db.session.get(Certificate, scene.signed1).related_certificate_id = scene.cert2
+        db.session.commit()
+    yield
+    with app.app_context():
+        db.session.get(Certificate, scene.signed1).related_certificate_id = None
+        db.session.commit()
+
+
+def _history_related(client, csr_id):
+    rows = {row['id']: row for row in client.get('/api/v2/csrs/history?per_page=100').get_json()['data']}
+    return rows[csr_id]['related_certificate_id']
+
+
+def test_a_request_names_its_related_certificate_only_to_who_may_read_it(scene, auth_client,  # noqa: F811
+                                                                         signed1_paired_to_cert2):
+    client = scene.extra['client']
+    assert _history_related(client, scene.signed1) is None
+    assert client.get(f'/api/v2/csrs/{scene.signed1}').get_json()['data']['related_certificate_id'] is None
+    assert _history_related(auth_client, scene.signed1) == scene.cert2
+    assert auth_client.get(f'/api/v2/csrs/{scene.signed1}').get_json()['data']['related_certificate_id'] \
+        == scene.cert2
