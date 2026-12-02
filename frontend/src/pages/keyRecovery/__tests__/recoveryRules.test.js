@@ -62,4 +62,13 @@ describe('recoveryRights', () => {
     expect(recoveryRights(legacy, { hasPermission: OPERATOR, username: 'alice', userId: 11, dualControl: true }).recover).toBe(false)
     expect(recoveryRights(legacy, { hasPermission: ADMIN, username: 'bob', userId: 12, dualControl: true }).recover).toBe(true)
   })
+
+  it('lets the requester recover with write:key_recovery held on some CAs only (#464)', () => {
+    const limited = { hasPermission: READER, canAny: (p) => p === 'write:key_recovery', canOnCa: (p, ca) => p === 'write:key_recovery' && ca === 4, username: 'alice', userId: ID.alice, dualControl: true }
+    // The request names no CA: the server judges the scope
+    expect(recoveryRights(approved, limited).recover).toBe(true)
+    // It names one: the button follows that CA
+    expect(recoveryRights({ ...approved, ca_id: 4 }, limited).recover).toBe(true)
+    expect(recoveryRights({ ...approved, ca_id: 7 }, limited).recover).toBe(false)
+  })
 })
