@@ -31,7 +31,7 @@ const notify = vi.hoisted(() => ({
 }))
 const auth = vi.hoisted(() => ({
   user: { id: 1, username: 'alice', role: 'operator' }, isAuthenticated: true, sessionChecked: true,
-  permissions: [],
+  permissions: [], caScopes: {},
 }))
 const env = vi.hoisted(() => ({
   mobile: { isMobile: false, isDesktop: true, screenWidth: 1280, sidebarOpen: true, setSidebarOpen: () => {} },
@@ -110,6 +110,17 @@ describe('AccountPage: Certificates Only API key', () => {
     auth.permissions = ['read:certificates', 'write:certificates', 'read:cas', 'read:crl', 'read:ssh']
     expect(await createCertificatesKey()).toEqual(
       ['read:certificates', 'write:certificates', 'read:cas', 'read:crl', 'read:ssh'])
+  })
+
+  it('keeps the permissions the account holds on some CAs only: the server limits the key to them', async () => {
+    auth.permissions = ['read:certificates', 'read:crl']
+    auth.caScopes = { 'write:certificates': [3], 'read:cas': [3], 'write:ssh': [] }
+    try {
+      expect(await createCertificatesKey()).toEqual(
+        ['read:certificates', 'write:certificates', 'read:cas', 'read:crl'])
+    } finally {
+      auth.caScopes = {}
+    }
   })
 
   it('keeps the SSH scopes an account holds through a wildcard', async () => {

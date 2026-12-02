@@ -50,7 +50,9 @@ export default function AccountPage() {
   const { showSuccess, showError, showWarning, showConfirm, showPrompt } = useNotification()
   const askProof = useAccountProof()
   const { copy } = useClipboard()
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny } = usePermission()
+  // A key may name what the account holds on at least one CA: the server limits it to those CAs
+  const keyHolds = canAny || hasPermission
   const { closeOnNav, toggleCloseOnNav } = useInspector()
 
   const [loading, setLoading] = useState(true)
@@ -374,7 +376,7 @@ export default function AccountPage() {
         : null
       const payload = {
         name: apiKeyForm.name.trim(),
-        permissions: apiKeyScopePermissions(apiKeyForm.scope, hasPermission),
+        permissions: apiKeyScopePermissions(apiKeyForm.scope, keyHolds),
         expires_days: expiresDays,
         allowed_networks: networkList(apiKeyForm.allowed_networks),
       }
@@ -735,7 +737,7 @@ export default function AccountPage() {
   const asides = {
     'api-keys': <Btn tone="primary" icon="plus" id="account-new-key" onClick={() => setShowApiKeyModal(true)}>{t('account.createKey')}</Btn>,
   }
-  const scopePermissions = apiKeyScopePermissions(apiKeyForm.scope, hasPermission)
+  const scopePermissions = apiKeyScopePermissions(apiKeyForm.scope, keyHolds)
   const expiresBad = apiKeyForm.expires_days !== '' && !/^\d+$/.test(String(apiKeyForm.expires_days).trim())
   const unlistedCas = unlistedPickerCas(cas, mtlsForm.ca_id)
 
