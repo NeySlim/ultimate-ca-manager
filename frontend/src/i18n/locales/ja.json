@@ -4491,23 +4491,23 @@
         },
         "msca_winrm_ntlm": {
           "title": "WinRM チャネルが NTLM を使う Microsoft CA 接続：FIPS モードではチャネルが拒否されます",
-          "remedy": "Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a system whose Kerberos library UCM accepts in FIPS mode: on RHEL that also needs the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept. The Kerberos library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos there too. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
+          "remedy": "これらの接続の WinRM チャネルをオフにしてください。NTLM の代わりに Kerberos を使えるのは、UCM が FIPS モードで受け入れる Kerberos ライブラリを持つシステムだけです。RHEL では、さらに FIPS:AD-SUPPORT 暗号サブポリシーが必要で、FIPS 監査人の承認が要ります。Docker イメージの Kerberos ライブラリは独自に暗号処理を行うため、そこでは FIPS モードが Kerberos も拒否します。Windows クライアントは証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) で証明書を更新します。"
         },
         "msca_kerberos_outside_fips": {
           "title": "独自の暗号処理を FIPS モジュール外で行う Kerberos ライブラリ上で Kerberos サインイン (certsrv または WinRM チャネル) を行う Microsoft CA 接続：FIPS モードではサインインが拒否されます",
-          "remedy": "Switch these connections to certificate or Basic authentication and turn off their Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
+          "remedy": "これらの接続を証明書認証または Basic 認証に切り替えて Kerberos の WinRM チャネルをオフにするか、UCM が FIPS モードで受け入れる Kerberos ライブラリを持つシステム (FIPS:AD-SUPPORT 暗号サブポリシーを有効にした RHEL。FIPS 監査人の承認が必要) でパッケージ版の UCM を実行してください。Docker イメージの Kerberos ライブラリは受け入れられません。Windows クライアントは証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) で証明書を更新します。"
         },
         "kerberos_acceptor_outside_fips": {
           "title": "FIPS モジュール外で独自の暗号処理を行う Kerberos ライブラリ上で Kerberos (XCEP および WSTEP) により提供される Windows 登録プロファイル：FIPS モードでは Kerberos バインディングが 503 を返します",
-          "remedy": "Renew certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the profile) and enroll the first time over the UsernamePassword binding. Use the Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted."
+          "remedy": "証明書の更新には証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc、プロファイルの AC に対する相互 TLS) を使い、初回の登録は UsernamePassword バインディングで行ってください。Kerberos バインディングは、UCM が FIPS モードで Kerberos ライブラリを受け入れる環境 (FIPS:AD-SUPPORT 暗号サブポリシーを有効にした RHEL。FIPS 監査人の承認が必要) でのみ使用してください。Docker イメージの Kerberos ライブラリは受け入れられません。"
         },
         "kerberos_krb5kdf_not_approved": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active Directory derive their keys with it (RFC 3961), outside the approved functions",
-          "remedy": "Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
+          "title": "Kerberos を使用中 (Microsoft CA のサインイン、または XCEP と WSTEP の Kerberos バインディング) で、FIPS モジュールが KRB5KDF を提供するものの承認していない場合：Active Directory の AES-SHA1 暗号化タイプはこれで鍵を導出する (RFC 3961) ため、承認された機能の範囲外になります",
+          "remedy": "KRB5KDF をモジュールが承認していない機能として FIPS 監査人に受け入れてもらう (RHEL では FIPS:AD-SUPPORT サブポリシー) か、これらの接続を証明書認証または Basic 認証に、これらのクライアントを更新用の証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) と初回登録用の UsernamePassword バインディングに移行してください。"
         },
         "kerberos_krb5kdf_default_provider": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a KRB5KDF that only an OpenSSL provider outside the FIPS module serves, accepted by UCM_FIPS_ALLOW_KRB5KDF=1: that provider is active for the whole process, and a request that asks for it explicitly runs outside the module",
-          "remedy": "Move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment, then remove UCM_FIPS_ALLOW_KRB5KDF and the provider from the OpenSSL configuration; until then, have the setup accepted by your FIPS auditor."
+          "title": "Kerberos を使用中 (Microsoft CA のサインイン、または XCEP と WSTEP の Kerberos バインディング) で、KRB5KDF を FIPS モジュール外の OpenSSL プロバイダーだけが提供し、UCM_FIPS_ALLOW_KRB5KDF=1 で許可している場合：そのプロバイダーはプロセス全体で有効になり、明示的に指定した要求はモジュール外で実行されます",
+          "remedy": "これらの接続を証明書認証または Basic 認証に、これらのクライアントを更新用の証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) と初回登録用の UsernamePassword バインディングに移行し、その後 UCM_FIPS_ALLOW_KRB5KDF と OpenSSL 設定内のプロバイダーを削除してください。それまでは、この構成を FIPS 監査人に承認してもらってください。"
         },
         "backup_schedule_argon2id": {
           "title": "スケジュールバックアップが Argon2id で書き込まれています：FIPS モードではこのアーカイブを復元できません",

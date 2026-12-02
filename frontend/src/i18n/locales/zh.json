@@ -4491,23 +4491,23 @@
         },
         "msca_winrm_ntlm": {
           "title": "WinRM 通道使用 NTLM 的 Microsoft CA 连接：FIPS 模式下该通道将被拒绝",
-          "remedy": "Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a system whose Kerberos library UCM accepts in FIPS mode: on RHEL that also needs the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept. The Kerberos library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos there too. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
+          "remedy": "请关闭这些连接的 WinRM 通道。仅当系统的 Kerberos 库被 UCM 在 FIPS 模式下接受时，才能用 Kerberos 取代 NTLM：在 RHEL 上还需要 FIPS:AD-SUPPORT 加密子策略，且须经您的 FIPS 审核方接受。Docker 镜像的 Kerberos 库自行实现加密，因此 FIPS 模式在那里同样拒绝 Kerberos。Windows 客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期证书。"
         },
         "msca_kerberos_outside_fips": {
           "title": "通过自行实现加密（在 FIPS 模块之外）的 Kerberos 库以 Kerberos 登录（certsrv 或 WinRM 通道）的 Microsoft CA 连接：FIPS 模式下其登录将被拒绝",
-          "remedy": "Switch these connections to certificate or Basic authentication and turn off their Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
+          "remedy": "请将这些连接改为证书或 Basic 身份验证，并关闭其 Kerberos WinRM 通道；或在系统的 Kerberos 库被 UCM 在 FIPS 模式下接受的系统上，用软件包运行 UCM（RHEL 搭配 FIPS:AD-SUPPORT 加密子策略，且须经您的 FIPS 审核方接受）；Docker 镜像的 Kerberos 库不被接受。Windows 客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期证书。"
         },
         "kerberos_acceptor_outside_fips": {
           "title": "通过自行实现加密（在 FIPS 模块之外）的 Kerberos 库以 Kerberos（XCEP 和 WSTEP）提供服务的 Windows 注册配置文件：FIPS 模式下 Kerberos 绑定返回 503",
-          "remedy": "Renew certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the profile) and enroll the first time over the UsernamePassword binding. Use the Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted."
+          "remedy": "请通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc，针对配置文件所属 CA 的双向 TLS）续期证书，首次注册则通过 UsernamePassword 绑定。仅在 UCM 于 FIPS 模式下接受 Kerberos 库的环境中使用 Kerberos 绑定（RHEL 搭配 FIPS:AD-SUPPORT 加密子策略，且须经您的 FIPS 审核方接受）；Docker 镜像的 Kerberos 库不被接受。"
         },
         "kerberos_krb5kdf_not_approved": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active Directory derive their keys with it (RFC 3961), outside the approved functions",
-          "remedy": "Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
+          "title": "在提供 KRB5KDF 但不予批准的 FIPS 模块上使用 Kerberos（Microsoft CA 登录，或 XCEP 和 WSTEP 的 Kerberos 绑定）：Active Directory 的 AES-SHA1 加密类型用它派生密钥（RFC 3961），不在批准的功能之内",
+          "remedy": "请让您的 FIPS 审核方接受 KRB5KDF 作为模块不批准的功能（在 RHEL 上为 FIPS:AD-SUPPORT 子策略），或将这些连接改为证书或 Basic 身份验证，并让这些客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期，首次注册使用 UsernamePassword 绑定。"
         },
         "kerberos_krb5kdf_default_provider": {
-          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a KRB5KDF that only an OpenSSL provider outside the FIPS module serves, accepted by UCM_FIPS_ALLOW_KRB5KDF=1: that provider is active for the whole process, and a request that asks for it explicitly runs outside the module",
-          "remedy": "Move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment, then remove UCM_FIPS_ALLOW_KRB5KDF and the provider from the OpenSSL configuration; until then, have the setup accepted by your FIPS auditor."
+          "title": "在仅由 FIPS 模块之外的 OpenSSL 提供程序提供的 KRB5KDF 上使用 Kerberos（Microsoft CA 登录，或 XCEP 和 WSTEP 的 Kerberos 绑定），并由 UCM_FIPS_ALLOW_KRB5KDF=1 放行：该提供程序对整个进程生效，显式请求它的请求会在模块之外运行",
+          "remedy": "请将这些连接改为证书或 Basic 身份验证，并让这些客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期，首次注册使用 UsernamePassword 绑定，然后移除 UCM_FIPS_ALLOW_KRB5KDF 以及 OpenSSL 配置中的该提供程序；在此之前，请让您的 FIPS 审核方接受此配置。"
         },
         "backup_schedule_argon2id": {
           "title": "计划备份使用 Argon2id 写入：此类归档在 FIPS 模式下无法恢复",
