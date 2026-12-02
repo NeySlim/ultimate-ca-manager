@@ -74,6 +74,29 @@ def test_a_custom_role_cannot_be_called_none(auth_client):
     assert r.status_code == 409, r.data
 
 
+def test_a_custom_role_named_none_before_3_5_stays_editable(app, auth_client):
+    """Made on 3.4, when `none` was free: saved under its own name, renamed only to a free one."""
+    from models.rbac import CustomRole
+    with app.app_context():
+        row = CustomRole(name='None', permissions=['read:cas'])
+        db.session.add(row)
+        db.session.commit()
+        role_id = row.id
+    try:
+        r = auth_client.put(f'/api/v2/rbac/roles/{role_id}',
+                            json={'name': 'None', 'description': 'kept', 'permissions': ['read:cas']})
+        assert r.status_code == 200, r.data
+        assert auth_client.put(f'/api/v2/rbac/roles/{role_id}', json={'name': 'none'}).status_code == 409
+        assert auth_client.put(f'/api/v2/rbac/roles/{role_id}', json={'name': 'viewer'}).status_code == 409
+        renamed = f'was-none-{_tag()}'
+        assert auth_client.put(f'/api/v2/rbac/roles/{role_id}', json={'name': renamed}).status_code == 200
+        assert auth_client.put(f'/api/v2/rbac/roles/{role_id}', json={'name': 'None'}).status_code == 409
+    finally:
+        with app.app_context():
+            CustomRole.query.filter_by(id=role_id).delete()
+            db.session.commit()
+
+
 @pytest.fixture
 def provider(app):
     made = []

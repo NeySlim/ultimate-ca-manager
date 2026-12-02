@@ -67,7 +67,7 @@ def _scope_details(role, before=None) -> str:
     return now if before is None or before == now else f'{before} -> {now}'
 
 
-def _validate_role_payload(data, *, partial=False, role_id=None, stored=()):
+def _validate_role_payload(data, *, partial=False, role_id=None, stored=(), current_name=None):
     """Returns (cleaned_dict, error_response_or_None).
 
     Validates name (length, charset, reserved), description length,
@@ -82,7 +82,8 @@ def _validate_role_payload(data, *, partial=False, role_id=None, stored=()):
             return None, error_response("Role name is required", 400)
         if len(name) > MAX_ROLE_NAME_LEN:
             return None, error_response(f"Role name too long (max {MAX_ROLE_NAME_LEN})", 400)
-        if name.lower() in RESERVED_ROLE_NAMES:
+        # A role named so before the name was reserved keeps it, unchanged; none takes it anew
+        if name.lower() in RESERVED_ROLE_NAMES and name != (current_name or '').strip():
             return None, error_response(f"'{name}' is a reserved built-in role name", 409)
         # Charset: alnum, dash, underscore, space — no control chars / quotes
         import re as _re
@@ -202,7 +203,7 @@ def update_custom_role(role_id):
         return error_response("System roles cannot be modified", 403)
 
     cleaned, err = _validate_role_payload(data, partial=True, role_id=role_id,
-                                          stored=role.permissions or [])
+                                          stored=role.permissions or [], current_name=role.name)
     if err:
         return err
     err = _validate_scope(data, cleaned, role)
