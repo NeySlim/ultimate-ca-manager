@@ -43,6 +43,11 @@ async function readAsPostQuantum(page, id: number) {
 
 const language = (page, lng: string) => page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lng)
 
+// The elements of the window that scroll vertically, by class
+const scrollers = (win) => win.evaluate((w) => [...w.querySelectorAll('*')]
+  .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1)
+  .map((el) => String(el.className).split(' ')[0]))
+
 test('an authority window scrolls to its last section, at 600 x 600 and 360 x 360', async ({ page, api }) => {
   const ca = await createCA(api)
   for (const [w, h] of [[600, 600], [360, 360]]) {
@@ -60,6 +65,38 @@ test('an authority window scrolls to its last section, at 600 x 600 and 360 x 36
       return l.y + l.height <= body.y + body.height + 1
     }, { message: `the last section in view at ${w} x ${h}` }).toBe(true)
   }
+})
+
+test('a certificate window at 360 x 220 keeps its tabs in view and scrolls only its panel', async ({ page, api }) => {
+  const ca = await createCA(api)
+  // A long name and two badges: the heaviest heading
+  const cn = `${uid('low')}-concentrator.branch-office.example.com`
+  const cert = await issueCert(api, ca.id, { cn, san_dns: [cn, `www.${cn}`, `api.${cn}`, `mail.${cn}`] })
+  await readAsPostQuantum(page, cert.id)
+  const win = await openWindow(page, '/certificates', 'certificate', [cert.id], { x: 60, y: 60, w: 360, h: 220 })
+  const panel = win.locator('.detail-panel')
+  await expect(panel.locator('[data-testid=certificate-overview]')).toBeVisible()
+  await expect(win.getByTestId('post-quantum-badge')).toBeVisible()
+  const frame = await box(win)
+  // Every tab inside the window, not scrolled into view
+  for (const tab of await win.getByRole('tab').all()) {
+    const t = await box(tab)
+    expect(t.y + t.height, await tab.innerText()).toBeLessThanOrEqual(frame.y + frame.height + 0.5)
+  }
+  // One scroll: the panel's, of a useful height; the body holds still
+  expect(await scrollers(win)).toEqual(['detail-panel'])
+  expect((await box(panel)).height).toBeGreaterThanOrEqual(48)
+  // The panel's content is reached by the wheel
+  const p = await box(panel)
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2)
+  await expect.poll(async () => {
+    await page.mouse.wheel(0, 600)
+    return panel.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)
+  }).toBe(true)
+  // A tab answers a click where it stands
+  await win.getByRole('tab', { name: 'Extensions', exact: true }).click()
+  await expect(win.getByRole('tab', { name: 'Extensions', exact: true })).toHaveAttribute('aria-selected', 'true')
+  expect(await win.locator('.float-body').evaluate((el) => el.scrollTop)).toBe(0)
 })
 
 for (const lng of ['fr', 'de']) {
