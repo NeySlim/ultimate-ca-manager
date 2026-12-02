@@ -61,7 +61,7 @@ export default {
           { label: "Firmar de forma cruzada", text: "Firma la clave de esta CA con otra CA presente en UCM, con una validez y una longitud de ruta" },
           { label: "Servir", text: "Como máximo uno por CA se sirve en la cadena predeterminada (TLS, PKCS#12, ACME, WSTEP, TSA, despliegues, AIA .cer y .pem). Uno revocado, caducado o aún no válido nunca se sirve" },
           { label: "Cadena a presentar", text: "Las exportaciones y los enlaces de despliegue pueden fijar la cadena predeterminada, la raíz autofirmada o un certificado cruzado. ACME ofrece las demás cadenas como alternativas (certbot --preferred-chain)" },
-          { label: "Importación", text: "Un certificado sobre la clave de una CA presente se adjunta a una raíz autofirmada; en una intermedia, el 409 ofrece Adjuntar como certificado cruzado o Reemplazar. Smart Importar lo adjunta junto a una raíz presente o lo indica como omitido" },
+          { label: "Importación", text: "Un certificado sobre la clave de una CA presente se adjunta a una raíz autofirmada; en una intermedia, el 409 ofrece Adjuntar como certificado cruzado o Reemplazar. Importación inteligente lo adjunta junto a una raíz presente o lo indica como omitido" },
           { label: "Aún encadenadas", text: "Panel lateral de la CA › Aún encadenadas a esta CA lista los certificados, las subCA activas, los enlaces de despliegue y los envíos de CRL que aún dependen de la CA, directamente o mediante un certificado cruzado, para saber cuándo se puede retirar una raíz antigua; un cliente que guardó una cadena en caché no se cuenta" },
           { label: "Reparación", text: "La barra bajo las estadísticas lista los registros que dañó una importación anterior: Convertir en certificado cruzado (requiere delete:cas) y Restaurar como principal. Nada se ejecuta solo" },
         ]
@@ -214,7 +214,7 @@ Importe certificados de CA existentes mediante:
 
 Al importar sin clave privada, la CA puede verificar certificados pero no puede firmar otros nuevos.
 
-Un certificado que lleva el sujeto y la clave de una CA ya presente en UCM, bajo otro emisor, es un certificado cruzado y nunca reemplaza el certificado propio de la CA. En una raíz autofirmada se adjunta como certificado cruzado. En una intermedia, y al subirlo tras **Renovar mediante CSR**, la importación se rechaza (409) y ofrece **Adjuntar como certificado cruzado** o **Reemplazar**; un cambio de raíz (mismo nombre de emisor, clave nueva) reemplaza el certificado como lo hace una renovación. Smart Importar adjunta el que encuentra junto a una raíz presente y lo indica en el resultado; el que no puede adjuntar se omite y se informa como omitido.
+Un certificado que lleva el sujeto y la clave de una CA ya presente en UCM, bajo otro emisor, es un certificado cruzado y nunca reemplaza el certificado propio de la CA. En una raíz autofirmada se adjunta como certificado cruzado. En una intermedia, y al subirlo tras **Renovar mediante CSR**, la importación se rechaza (409) y ofrece **Adjuntar como certificado cruzado** o **Reemplazar**; un cambio de raíz (mismo nombre de emisor, clave nueva) reemplaza el certificado como lo hace una renovación. Importación inteligente adjunta el que encuentra junto a una raíz presente y lo indica en el resultado; el que no puede adjuntar se omite y se informa como omitido.
 
 ## Exportar una CA
 

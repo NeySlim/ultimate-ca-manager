@@ -146,7 +146,7 @@ Al firmar mediante una CA de Microsoft, se puede inscribir en nombre de otro usu
 Para un certificado de una CA pública o de terceros, conserve la clave en UCM y envíe solo la solicitud:
 
 1. **Genere la CSR** en UCM, luego **Descargue la CSR** y envíela a la CA externa
-2. Cuando vuelva el certificado, impórtelo en la página Certificados (**Importar**, archivo o PEM pegado) o mediante **Operaciones → Smart Importar**
+2. Cuando vuelva el certificado, impórtelo en la página Certificados (**Importar**, archivo o PEM pegado) o mediante **Operaciones → Importación inteligente**
 3. UCM reconoce el certificado por su clave pública, completa la CSR pendiente y conserva su clave privada: el certificado se exporta entonces con la clave (PEM, PKCS#12, JKS) como cualquier otro
 
 La CSR pasa de **Pendiente** a **Historial**. Si el certificado debe instalarse en otro lugar, **Descargar Clave Privada** en la CSR pendiente proporciona la clave (requiere el permiso read:private_keys, como toda exportación directa de claves).

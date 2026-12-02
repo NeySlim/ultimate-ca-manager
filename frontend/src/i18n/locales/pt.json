@@ -3319,7 +3319,7 @@
       "exportCerts": "Exportar Certs"
     },
     "smartImport": {
-      "title": "Smart Importar",
+      "title": "Importação inteligente",
       "description": "Importe certificados, chaves, CSRs e cadeias a partir de qualquer formato"
     },
     "opnsense": {
@@ -5488,7 +5488,7 @@
     "changeFailed": "Falha ao alterar a senha"
   },
   "import": {
-    "smartImport": "Smart Importar",
+    "smartImport": "Importação inteligente",
     "encrypted": "Encriptado",
     "hasMatchingKey": "Tem chave correspondente",
     "selfSigned": "Auto-assinado",
