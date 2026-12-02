@@ -13,6 +13,10 @@
 .atl .float-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;scrollbar-width:thin}
 /* An authority keeps its whole height (a panel clips, so it would shrink to the window): the body scrolls it. */
 .atl .float-body>.ca-side{border:0;border-radius:0;max-height:none;flex-shrink:0}
+/* A dock body's heading wraps: the name on its line, its badges after it, the actions under them; the name is never
+   squeezed to a letter a line beside them. */
+.atl .float-body .dock-heading{flex-wrap:wrap;gap:8px 16px}
+.atl .float-body .detail-title{flex-wrap:wrap;row-gap:4px}
 .atl .float-body>.compare-view{padding:16px 18px 18px}
 /* The edges and corners that resize the window. */
 .atl .float-edge{position:absolute;z-index:2;touch-action:none}
