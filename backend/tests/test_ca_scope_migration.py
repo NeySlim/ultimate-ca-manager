@@ -28,6 +28,9 @@ REQUESTS = ((json.dumps({'ca_refid': 'r9', 'ca_id': 7}), 9), (json.dumps({'ca_id
             (json.dumps({'ca_id': '7'}), 7), (json.dumps({'ca_id': 'r9'}), 9),
             (json.dumps({'ca_id': 42}), None), (json.dumps({'ca_refid': 'gone'}), None),
             (json.dumps({'cn': 'x'}), None), ('not json', None), (None, None))
+# Revoking a CA or a cross-certificate is global (study 3.6): never a CA, whatever its data names
+GLOBAL_REQUESTS = (('ca_revocation', json.dumps({'ca_id': 7, 'target_ca_id': 9})),
+                   ('cross_revocation', json.dumps({'ca_id': 9, 'cross_certificate_id': 1})))
 
 
 def _step():
@@ -59,13 +62,16 @@ def _seed_3_4(execute):
     for position, (data, _ca) in enumerate(REQUESTS, start=1):
         execute("INSERT INTO approval_requests (id, request_type, request_data) VALUES "
                 f"({position}, 'certificate', {'NULL' if data is None else repr(data)})")
+    for position, (kind, data) in enumerate(GLOBAL_REQUESTS, start=len(REQUESTS) + 1):
+        execute(f"INSERT INTO approval_requests (id, request_type, request_data) VALUES ({position}, '{kind}', {data!r})")
     execute("INSERT INTO pro_custom_roles (name, permissions, is_system) VALUES ('Viewer', '[]', "
             f"{'true' if execute.pg else '1'})")
 
 
 def _check_data(fetch):
     assert dict(fetch("SELECT id, ca_id FROM approval_requests")) == {
-        position: ca for position, (_data, ca) in enumerate(REQUESTS, start=1)}
+        position: ca for position, (_data, ca) in enumerate(REQUESTS, start=1)} | {
+        position: None for position in range(len(REQUESTS) + 1, len(REQUESTS) + len(GLOBAL_REQUESTS) + 1)}
     rows = fetch("SELECT name, is_system, permissions FROM pro_custom_roles WHERE name = 'No access'")
     assert len(rows) == 1
     name, is_system, permissions = rows[0]

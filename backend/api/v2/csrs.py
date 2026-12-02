@@ -68,9 +68,13 @@ def _pending(query=None):
 
 
 def _signing_ca(ca):
-    """The CA a signature uses, reached by both rights the signing routes ask (404 or 403 else)."""
+    """The CA a signature uses, reached by both rights the signing routes ask (404 or 403 else).
+    Once write:certificates reaches it the CA is known to the caller: write:csrs refuses with 403."""
     ca = ca_for(ca, 'write:certificates')
-    return ca_for(ca, 'write:csrs')
+    try:
+        return ca_for(ca, 'write:csrs')
+    except OutOfScope:
+        raise OutOfScope(403, NOT_IN_SCOPE) from None
 
 
 def _ca_by_id_or_refid(ca_id):
@@ -1359,10 +1363,10 @@ def bulk_sign_csrs():
     if not ca_id:
         return error_response('ca_id required', 400)
 
-    ca = _ca_by_id_or_refid(ca_id)
-    if not ca or not ca.crt or not ca.has_private_key:
-        return error_response('CA not found or not valid for signing', 404)
-    ca = _signing_ca(ca)
+    # The scope first: an absent CA and one out of scope answer alike (#464)
+    ca = _signing_ca(_ca_by_id_or_refid(ca_id))
+    if not ca.crt or not ca.has_private_key:
+        return error_response('CA is not valid for signing', 400)
     from services.template_service import disabled_template_error
     disabled = disabled_template_error(data.get('template_id'))
     if disabled:

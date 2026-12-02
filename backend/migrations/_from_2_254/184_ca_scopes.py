@@ -61,6 +61,10 @@ def request_ca(raw, by_refid, ids):
     return by_refid.get(str(ref))
 
 
+# Revoking a CA or a cross-certificate is global (study 3.6): such a request names no CA
+NOT_GLOBAL = "request_type NOT IN ('ca_revocation', 'cross_revocation')"
+
+
 def _fill_requests(rows, cas):
     """(request id, CA id) for each request whose data names a CA still present."""
     by_refid = {refid: ca_id for ca_id, refid in cas}
@@ -87,7 +91,7 @@ def _upgrade_sqlite(conn):
         conn.execute(INDEXES[2])
         if 'certificate_authorities' in tables:
             pending = conn.execute(
-                "SELECT id, request_data FROM approval_requests WHERE ca_id IS NULL").fetchall()
+                "SELECT id, request_data FROM approval_requests WHERE ca_id IS NULL AND " + NOT_GLOBAL).fetchall()
             cas = conn.execute("SELECT id, refid FROM certificate_authorities").fetchall()
             conn.executemany("UPDATE approval_requests SET ca_id = ? WHERE id = ?",
                              [(ca_id, request_id) for request_id, ca_id in _fill_requests(pending, cas)])
@@ -119,7 +123,7 @@ def _upgrade_pg(conn):
         conn.execute(text(INDEXES[2]))
         if 'certificate_authorities' in tables:
             pending = conn.execute(text(
-                "SELECT id, request_data FROM approval_requests WHERE ca_id IS NULL")).fetchall()
+                "SELECT id, request_data FROM approval_requests WHERE ca_id IS NULL AND " + NOT_GLOBAL)).fetchall()
             cas = conn.execute(text("SELECT id, refid FROM certificate_authorities")).fetchall()
             for request_id, ca_id in _fill_requests(pending, cas):
                 conn.execute(text("UPDATE approval_requests SET ca_id = :c WHERE id = :i"),

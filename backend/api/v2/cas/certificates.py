@@ -32,7 +32,8 @@ def list_ca_certificates(ca_id):
 
     # Profile names read once for the page, not once per Windows certificate
     names = profile_names_of(result['items'])
+    rows = [cert.to_dict(windows_profile_names=names) for cert in result['items']]
     return success_response(
-        data=[cert.to_dict(windows_profile_names=names) for cert in result['items']],
+        data=ca_scope.hide_unreadable_related(result['items'], rows),
         meta=result['meta']
     )

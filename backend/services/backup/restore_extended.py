@@ -679,8 +679,8 @@ class RestoreExtendedMixin:
                 results['approval_requests'] += 1
                 if 'ca_id' not in ar_data:
                     # An archive before #464: the CA its data names, as step 184 records it
-                    from services.approval_gate import stored_ca
-                    ca = stored_ca(_request_data(ar_data))
+                    from services.approval_gate import request_scope_ca
+                    ca = request_scope_ca(request.request_type, _request_data(ar_data))
                     request.ca_id = ca.id if ca is not None else None
 
         db.session.flush()

@@ -42,8 +42,33 @@ def test_the_list_counts_only_the_readable_certificates(scoped):  # noqa: F811
 def test_for_narrows_the_list_to_the_cas_of_that_permission(scoped):  # noqa: F811
     client = scoped.client(scoped=READ + ('write:certificates',), permissions=())
     assert _ids(client.get('/api/v2/cas?for=write:certificates')) & {scoped.ca1, scoped.ca2} == {scoped.ca1}
-    assert _ids(client.get('/api/v2/cas?for=write:cas')) == set()
     assert client.get('/api/v2/cas?for=not a permission').status_code == 400
+
+
+def test_for_lists_the_cas_of_that_permission_without_read_on_cas(scoped):  # noqa: F811
+    """A picker's list needs no read:cas: the CAs the caller holds the permission on, and only
+    the fields a picker shows; the full list keeps read:cas."""
+    client = scoped.client(scoped=('read:certificates',), permissions=())
+    r = client.get('/api/v2/cas?for=read:certificates')
+    assert _ids(r) == {scoped.ca1}
+    assert MARK.encode() not in r.data
+    row = r.get_json()['data'][0]
+    assert {'id', 'refid', 'descr', 'status', 'valid_to', 'parent_id', 'has_private_key'} <= set(row)
+    assert 'crl_validity_days' not in row and 'certs' not in row
+    assert _ids(client.get('/api/v2/cas?for=write:certificates')) == set()
+    assert client.get('/api/v2/cas').status_code == 403
+
+
+@pytest.mark.parametrize('wanted', ['foo:bar', 'read:nothing', 'grant:certificates', 'read:*', 'read'])
+def test_for_names_a_real_permission(scoped, wanted):  # noqa: F811
+    client = scoped.client(scoped=READ)
+    assert client.get(f'/api/v2/cas?for={wanted}').status_code == 400
+
+
+@pytest.mark.parametrize('wanted', ['read:audit', 'read:settings', 'read:acme', 'write:cas'])
+def test_for_names_a_permission_limitable_to_cas(auth_client, scoped, wanted):  # noqa: F811
+    for client in (scoped.client(scoped=READ), auth_client):
+        assert client.get(f'/api/v2/cas?for={wanted}').status_code == 400
 
 
 def test_a_global_reader_sees_both(app, auth_client, scoped):  # noqa: F811

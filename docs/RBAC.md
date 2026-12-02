@@ -9,7 +9,7 @@ Every account has one built-in role. The built-in roles cannot be modified or de
 | Role | Permissions |
 |------|-------------|
 | **Admin** | Every permission |
-| **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates and groups read-only; no access to users or access control |
+| **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates read-only; creates and edits groups; no access to users or access control |
 | **Auditor** | Read-only access to operational data, the audit log included |
 | **Viewer** | Read-only access to certificates, user certificates, CAs, CSRs, templates, the trust store, SSH CAs and SSH certificates |
 | **No access** | No permission at all: the account holds what its custom role and its groups give, nothing more |
@@ -70,7 +70,7 @@ The list of CAs is flat: a CA does not cover the CAs under it, and a CA created 
 2. In **Scope: CA**, tick the issuing CA. **Save Changes**.
 3. Give the account the built-in role **No access** and this custom role.
 
-The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Give `read:cas` on the same CAs as the certificate permissions: the CA choosers of the console list only the CAs the account reads.
+The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Without `read:cas`, the account still issues, signs and imports on the CAs of its `write:certificates` scope: the issuance and signing choosers list them by name, and only the CA pages need `read:cas`.
 
 ### What a limited account sees
 
@@ -78,7 +78,7 @@ The account lists, opens, issues, imports, renews, revokes, exports and deletes 
 - **A certificate, request or CA outside the scope** answers as one that does not exist (`404`). A link to one, opened in the console, says *Item #N no longer exists.*
 - **An action the scope does not cover** on an object the account can read is refused with `403` `Insufficient permissions for this CA`. The console offers the actions of each certificate according to its own CA.
 - **Bulk operations** fail an id outside the scope with `Not found`, as an id that does not exist, and carry out the others.
-- **Issuing and signing** offer only the CAs where the account holds `write:certificates` (and reads the CA).
+- **Issuing and signing** offer only the CAs where the account holds `write:certificates`, read or not through `read:cas`. A CA covered by neither answers as one that does not exist (`404`).
 - **Importing** a certificate is refused with `400` `The certificate was not issued by a CA in your scope` when its issuer is not a CA of the scope, a CA UCM does not hold included.
 - **A hybrid pair (RFC 9763)** across two CAs: revoking a member with the other or lifting their hold together, renewing a member (a pair renews as one) and the hybrid bundle export need the scope on both members, else `403` `The related certificate is outside your scope` and nothing is done. Unticking **Also revoke the linked certificate** revokes the member alone.
 - **Pending CSRs** have no CA yet: a limited holder of `read:csrs` sees the pending requests it created itself and the signed requests of its CAs.
@@ -105,7 +105,7 @@ An API key holds the CA scope of its owner, read again at each request: a permis
 ### CAs deleted, backups and upgrades
 
 - Deleting a CA removes it from every scope, with an audit entry on each role and group concerned. A role whose limited permissions no longer name any CA grants none of them; it never becomes global.
-- A backup carries the scopes by CA. Restored on an instance where a CA is missing, the scope loses that CA, never gains one.
+- A backup carries the scopes by CA. Restored on an instance where a CA is missing, the scope loses that CA, never gains one. A merging restore gives each role and group of the archive the archive's limited permissions and CAs, in place of those it held here.
 - Going back to 3.4, or a 3.4 node during a rolling update, ignores the limited permissions: such an account holds less there, never more. See [UPGRADE.md](../UPGRADE.md).
 
 The API of roles, groups and effective permissions is in the [API reference](API_REFERENCE.md#roles--permissions-rbac).

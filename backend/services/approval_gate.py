@@ -76,6 +76,15 @@ def stored_ca(data: dict):
     return CA.query.filter_by(refid=str(ca_ref)).first()
 
 
+# Revoking a CA or a cross-certificate is decided by approvers of every CA only (study 3.6, class G)
+GLOBAL_REQUEST_TYPES = frozenset({'ca_revocation', 'cross_revocation'})
+
+
+def request_scope_ca(request_type, data: dict):
+    """The CA whose scope holds a request: None for a global request type, else the one it names."""
+    return None if request_type in GLOBAL_REQUEST_TYPES else stored_ca(data)
+
+
 # What a deleted CA's pending requests name it by: they are closed with it. A certificate or CSR
 # request names its CA by refid when it recorded one, by id only otherwise (as stored_ca reads it)
 _CA_NAMING_KEYS = (('certificate', 'ca_refid'), ('csr', 'ca_refid'), ('certificate', 'ca_id'), ('csr', 'ca_id'),

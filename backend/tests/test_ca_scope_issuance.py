@@ -6,9 +6,11 @@ there. An issuer UCM does not hold is refused to it: the row would be one it cou
 An operation on a related pair that spans the two CAs is refused (403) and does nothing.
 """
 import base64
+import threading
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from sqlalchemy import event
 
 from models import Certificate, db
 from tests.ca_scope_scene import D4, issue, new_csr, scene  # noqa: F401 (fixture)
@@ -176,6 +178,12 @@ def test_lifting_a_hold_across_two_cas_is_refused(app, scene, auth_client, limit
     assert auth_client.get(f'/api/v2/certificates/{a}').get_json()['data']['related_on_hold_id'] == b
 
 
+def test_the_detail_names_the_related_certificate_only_to_who_may_read_it(auth_client, limited, cross_pair):  # noqa: F811
+    a, b = cross_pair
+    assert limited.get(f'/api/v2/certificates/{a}').get_json()['data']['related_certificate_id'] is None
+    assert auth_client.get(f'/api/v2/certificates/{a}').get_json()['data']['related_certificate_id'] == b
+
+
 def test_a_hybrid_bundle_across_two_cas_is_refused(scene, limited, cross_pair):  # noqa: F811
     a, _b = cross_pair
     r = limited.post(f'/api/v2/certificates/{a}/export', json={'format': 'hybrid-bundle'})
@@ -244,3 +252,113 @@ def test_an_import_updates_only_a_stored_certificate_of_the_callers_cas(app, sce
     assert (r.status_code, _message(r)) == (400, 'The certificate was not issued by a CA in your scope')
     with app.app_context():
         assert db.session.get(Certificate, scene.cert2).crt == before
+
+
+@pytest.fixture(scope='module')
+def writer_blind(scene):  # noqa: F811
+    """Certificates and requests on AC1 without read:cas: ?for= lists AC1, so it must issue there."""
+    world = scene.world
+    role = world.role(scoped=['read:certificates', 'write:certificates', 'read:csrs', 'write:csrs'],
+                      ca_ids=[scene.ca1])
+    client, _ = world.login(world.user(custom_role=role))
+    return client
+
+
+def test_the_ca_listed_for_issuing_is_usable_without_read_cas(scene, auth_client, writer_blind):  # noqa: F811
+    r = writer_blind.get('/api/v2/cas?for=write:certificates')
+    assert [ca['id'] for ca in r.get_json()['data']] == [scene.ca1]
+    r = writer_blind.post('/api/v2/certificates', json={'cn': 'blind-issue.example.test', 'ca_id': scene.ca1,
+                                                        'validity_days': 30})
+    assert r.status_code == 201, r.data
+    own = new_csr(writer_blind, 'blind-sign.example.test')
+    r = writer_blind.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': scene.ca1, 'validity_days': 30})
+    assert r.status_code == 200, r.data
+    bulk = new_csr(writer_blind, 'blind-bulk.example.test')
+    r = writer_blind.post('/api/v2/csrs/bulk/sign', json={'ids': [bulk], 'ca_id': scene.ca1})
+    assert r.status_code == 200 and r.get_json()['data']['success'] == [bulk], r.data
+    r = _import(writer_blind, _pem(auth_client, scene.cert1), ca_id=str(scene.ca1))
+    assert r.status_code in (200, 201), r.data
+
+
+def test_a_ca_outside_both_scopes_answers_as_an_absent_one(scene, writer_blind):  # noqa: F811
+    absent = 2 ** 31 - 7
+    for ca_id in (scene.ca2, absent):
+        r = writer_blind.post('/api/v2/certificates', json={'cn': 'blind-out.example.test', 'ca_id': ca_id,
+                                                            'validity_days': 30})
+        assert (r.status_code, _message(r)) == (404, 'CA not found')
+        own = new_csr(writer_blind, 'blind-out-sign.example.test')
+        r = writer_blind.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': ca_id, 'validity_days': 30})
+        assert (r.status_code, _message(r)) == (404, 'CA not found')
+
+
+def test_signing_on_a_ca_known_through_write_certificates_alone_is_forbidden(scene):  # noqa: F811
+    world = scene.world
+    issuer = world.role(scoped=['read:csrs', 'write:certificates'], ca_ids=[scene.ca1])
+    user = world.user(custom_role=issuer)
+    world.group(scoped=['read:csrs', 'write:csrs'], ca_ids=[scene.ca2], members=[user])
+    client, _ = world.login(user)
+    own = new_csr(client, 'known-ca-sign.example.test')
+    r = client.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': scene.ca1, 'validity_days': 30})
+    assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
+
+
+def test_bulk_signing_on_a_keyless_ca_says_it_cannot_sign(scene, auth_client):  # noqa: F811
+    keyless = scene.world.ca()
+    own = new_csr(auth_client, 'keyless-sign.example.test')
+    single = auth_client.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': keyless, 'validity_days': 30})
+    bulk = auth_client.post('/api/v2/csrs/bulk/sign', json={'ids': [own], 'ca_id': keyless})
+    assert (bulk.status_code, _message(bulk)) == (single.status_code, _message(single)) \
+        == (400, 'CA is not valid for signing')
+
+
+def _pair(app, a, b):
+    with app.app_context():
+        db.session.get(Certificate, a).related_certificate_id = b
+        db.session.get(Certificate, b).related_certificate_id = a
+        db.session.commit()
+
+
+def _related_in_lists(client, ca_id, ids):
+    out = []
+    for url in ('/api/v2/certificates?per_page=200', f'/api/v2/cas/{ca_id}/certificates?per_page=200'):
+        r = client.get(url)
+        assert r.status_code == 200, r.data
+        out.append({row['id']: row['related_certificate_id'] for row in r.get_json()['data'] if row['id'] in ids})
+    return out
+
+
+def test_lists_name_the_related_certificate_only_to_who_may_read_it(app, scene, auth_client, limited,  # noqa: F811
+                                                                     cross_pair):
+    a, b = cross_pair
+    c = issue(auth_client, scene.ca1, 'pair-in-c.example.test')
+    d = issue(auth_client, scene.ca1, 'pair-in-d.example.test')
+    _pair(app, c, d)
+    expected = {a: None, c: d, d: c}
+    assert _related_in_lists(limited, scene.ca1, {a, c, d}) == [expected, expected]
+    expected = {a: b, c: d, d: c}
+    assert _related_in_lists(auth_client, scene.ca1, {a, c, d}) == [expected, expected]
+
+
+def _statements(app, client, url):
+    seen, mine = [], threading.get_ident()
+
+    def hook(conn, cursor, statement, *rest):
+        if threading.get_ident() == mine:
+            seen.append(statement)
+
+    with app.app_context():
+        event.listen(db.engine, 'before_cursor_execute', hook)
+        try:
+            assert client.get(url).status_code == 200
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', hook)
+    return len(seen)
+
+
+def test_the_related_certificates_of_a_list_are_read_at_once(app, scene, auth_client, limited, cross_pair):  # noqa: F811
+    urls = ('/api/v2/certificates?per_page=200', f'/api/v2/cas/{scene.ca1}/certificates?per_page=200')
+    before = [_statements(app, limited, url) for url in urls]
+    for i in range(3):
+        _pair(app, issue(auth_client, scene.ca1, f'qc-in-{i}.example.test'),
+              issue(auth_client, scene.ca2, f'qc-out-{i}.example.test'))
+    assert [_statements(app, limited, url) for url in urls] == before

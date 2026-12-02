@@ -45,6 +45,7 @@ B2_GRID = {
     ('POST', '/api/v2/cas/<int:ca_id>/convert-to-cross'): GLOBAL_ONLY,
     ('POST', '/api/v2/cas/<int:ca_id>/restore-primary'): GLOBAL_ONLY,
     # cas/crud.py
+    # read:cas checked by the view; with ?for= none, the CAs of that permission (#464)
     ('GET', '/api/v2/cas'): SCOPED,
     ('POST', '/api/v2/cas'): GLOBAL_ONLY,
     ('GET', '/api/v2/cas/<int:ca_id>'): SCOPED,

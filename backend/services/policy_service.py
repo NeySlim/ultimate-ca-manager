@@ -672,8 +672,8 @@ class PolicyEvaluationService:
         Returns:
             The created ApprovalRequest
         """
-        from services.approval_gate import stored_ca
-        ca = stored_ca(request_data)
+        from services.approval_gate import request_scope_ca
+        ca = request_scope_ca(request_type, request_data)
         approval = ApprovalRequest(
             request_type=request_type,
             ca_id=ca.id if ca is not None else None,
