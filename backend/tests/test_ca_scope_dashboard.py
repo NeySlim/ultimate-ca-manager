@@ -171,12 +171,23 @@ def test_the_queue_lists_the_requests_of_its_cas(app, scoped):  # noqa: F811
             db.session.commit()
 
 
-def test_the_renewal_witness_counts_for_a_global_reader_only(app, monkeypatch):
+def test_the_renewal_witness_counts_within_the_scope(app, monkeypatch):
     from api.v2 import dashboard
     monkeypatch.setattr(dashboard, '_legacy_detail', lambda read: 7)
     witness = {'state': 'enabled', 'count': None}
     with app.test_request_context('/'):
         g.permissions, g.ca_scope = ['read:certificates'], {}
         assert dashboard._legacy_witness('auto_renewal', witness)['message'] == 'Scheduled (7 pending)'
-        g.permissions, g.ca_scope = [], {'read:certificates': frozenset({1})}
+        g.permissions, g.ca_scope = [], {}
         assert dashboard._legacy_witness('auto_renewal', witness)['message'] == 'Scheduled'
+
+
+def test_the_status_counts_the_renewals_of_the_scope_only(scoped, monkeypatch):  # noqa: F811
+    """read:settings on every CA, read:certificates on CA1: the witness counts CA1's certificates."""
+    from services import dashboard_aggregates
+    monkeypatch.setattr(dashboard_aggregates, '_renewal_config', lambda: {'enabled': True})
+    client = scoped.client(scoped=READ, permissions=('read:settings',))
+    status = _data(client.get('/api/v2/dashboard/system-status'))
+    assert status['auto_renewal']['message'] == 'Scheduled (1 pending)'
+    blind = scoped.client(scoped=(), permissions=('read:settings',))
+    assert _data(blind.get('/api/v2/dashboard/system-status'))['auto_renewal']['message'] == 'Scheduled'

@@ -104,7 +104,7 @@ B2_GRID = {
     ('GET', '/api/v2/dashboard/expiring-certs'): SCOPED,
     ('GET', '/api/v2/dashboard/activity'): REFERENCE,
     ('GET', '/api/v2/dashboard/certificate-trend'): SCOPED,
-    ('GET', '/api/v2/dashboard/system-status'): REFERENCE,
+    ('GET', '/api/v2/dashboard/system-status'): SCOPED,
     # dashboard_overview.py
     ('GET', '/api/v2/dashboard/queue'): SCOPED,
     ('GET', '/api/v2/dashboard/health'): GLOBAL_ONLY,

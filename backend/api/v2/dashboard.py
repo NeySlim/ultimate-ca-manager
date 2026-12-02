@@ -107,11 +107,12 @@ def _legacy_witness(name, witness):
         return {'status': 'warning', 'message': f'{count} endpoint(s), none active'}
     if name == 'auto_renewal' and state == 'enabled':
         now_dt = utc_now()
-        # A count over every CA: for who reads the certificates of every CA (#464)
+        # Counted over the CAs whose certificates the caller reads (#464)
+        scope = ca_scope.scope_of('read:certificates')
         pending = _legacy_detail(lambda: Certificate.query.filter(
             Certificate.revoked.isnot(True), Certificate.valid_to >= now_dt,
-            Certificate.valid_to <= now_dt + timedelta(days=30)).count()) if (
-            ca_scope.scope_of('read:certificates') is ca_scope.ALL) else None
+            Certificate.valid_to <= now_dt + timedelta(days=30),
+            ca_scope.scope_condition(scope)).count()) if scope else None
         return {'status': 'online', 'message': f'Scheduled ({pending} pending)' if pending else 'Scheduled'}
     status, message = _LEGACY_WITNESS[(name, state)]
     return {'status': status, 'message': message}
@@ -424,7 +425,7 @@ def get_certificate_trend():
 
 
 @bp.route('/api/v2/dashboard/system-status', methods=['GET'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def get_system_status():
     """Get system services status (any authenticated caller)"""
     
