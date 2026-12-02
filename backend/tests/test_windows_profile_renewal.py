@@ -454,7 +454,7 @@ def test_a_certificate_under_a_revoked_issuing_ca_is_refused_and_audited(app, cl
         db.session.commit()
     try:
         floor = _top_audit(app)
-        reason = 'The issuing CA C04 A CA of the Windows enrollment profile c04-a is revoked'
+        reason = 'The issuing CA C04 A CA of the Windows enrollment profile c04-a is revoked, itself or up its chain'
         assert _fault(_renew_xml(client, old, key)) == (503, 's:Receiver', reason)
         (_user, details), = _refusals(app, floor)
         assert reason in details and 'profile c04-a' in details and f'old serial {old.serial_number}' in details

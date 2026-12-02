@@ -1674,7 +1674,8 @@ def certificate_holder(cert, native, *, renewable=False, tls_refusal=TLS_RENEWAL
     (CES renewal, CEP policy): the profile recorded on it (``presented_certificate_profile``), that
     profile's issuing CA and the CA *cert* is judged under. *native*: the native TLS listener
     presented it, rule A5 applies; *renewable*: also refuse what ``profile_renewable_certificate``
-    refuses. ``status`` 503 for a profile without issuing CA, else None; ``served`` as audited."""
+    refuses. ``status`` 503 for a profile without issuing CA or whose issuing CA is revoked up its chain,
+    else None; ``served`` as audited."""
     from services.windows_profiles import issuing_ca, presented_certificate_profile
     from utils.client_cert import listener_former_refids, native_tls_admits
     profile, error, served = presented_certificate_profile(cert)
@@ -1686,9 +1687,9 @@ def certificate_holder(cert, native, *, renewable=False, tls_refusal=TLS_RENEWAL
             return (profile, None, None, f'The Windows enrollment profile {profile.name} has no issuing CA', 503,
                     served)
         if ca.revoked_in_chain:
-            # Nothing is served under a revoked CA (RFC 5280 6.1.3): the CEP, which signs nothing, included
+            # Nothing is served on a Certificate binding under a revoked CA (RFC 5280 6.1.3), the CEP included
             return (profile, ca, None, f'The issuing CA {ca.descr or ca.refid} of the Windows enrollment '
-                    f'profile {profile.name} is revoked', 503, served)
+                    f'profile {profile.name} is revoked, itself or up its chain', 503, served)
         issuer = certificate_issuer(ca, cert, profile=profile)
         # A5: the native listener anchors on the mTLS CA, and on the former CAs a profile lists;
         # a proxy terminating TLS answers for its own

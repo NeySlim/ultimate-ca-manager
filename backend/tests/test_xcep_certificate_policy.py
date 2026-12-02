@@ -260,7 +260,7 @@ def test_a_certificate_issued_another_way_is_refused(app, client, held):
     assert reason in details and 'profile -' in details
 
 
-ISSUING_CA_REVOKED = 'The issuing CA C04 A CA of the Windows enrollment profile c04-a is revoked'
+ISSUING_CA_REVOKED = 'The issuing CA C04 A CA of the Windows enrollment profile c04-a is revoked, itself or up its chain'
 
 
 def test_a_certificate_under_a_revoked_issuing_ca_is_refused_and_audited(app, client, held):
