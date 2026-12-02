@@ -486,7 +486,7 @@
     "popular": "Популярні",
     "other": "Інші",
     "sshHosts": "Хости SSH",
-    "noAccess": "No access"
+    "noAccess": "Без доступу"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертифікат, сторінка або дія…",
@@ -2180,12 +2180,12 @@
       "operator": "Видача, оновлення та відкликання; без облікових записів і керування доступом.",
       "auditor": "Доступ лише для читання до всіх операційних даних, зокрема журналу.",
       "viewer": "Доступ лише для читання до сертифікатів, ЦС і шаблонів.",
-      "none": "No permission of its own: a custom role or groups grant them."
+      "none": "Власних дозволів немає: їх надає власна роль або групи."
     },
     "customRoleOf": "Власна роль: {{name}}",
     "noUsersDescription": "Створіть локальний обліковий запис або дозвольте вхід через налаштованого провайдера SSO.",
-    "noAccessHint": "No access grants nothing: choose a custom role here, or add the account to a group.",
-    "noAccessWarning": "This account has no access: no custom role and no group grants it a permission."
+    "noAccessHint": "«Без доступу» нічого не надає: виберіть тут власну роль або додайте обліковий запис до групи.",
+    "noAccessWarning": "Цей обліковий запис не має доступу: жодна власна роль і жодна група не надають йому дозволів."
   },
   "groups": {
     "group": "Група",
@@ -5045,28 +5045,28 @@
       "operator": "Щоденні операції з сертифікатами",
       "auditor": "Доступ лише для читання до всіх робочих даних для відповідності й аудиту",
       "viewer": "Базовий доступ на читання до сертифікатів і ЦС",
-      "none": "No permission of its own: what the account holds comes from its custom role and groups"
+      "none": "Власних дозволів немає: усе, що має обліковий запис, надходить від його власної ролі та груп"
     },
     "scope": {
-      "title": "Scope: CA",
-      "cell": "CAs",
-      "limit": "{{action}}: {{resource}}: selected CAs only",
-      "allCas": "All CAs",
-      "selectedCas": "Selected CAs",
-      "intro": "The permissions marked CAs apply to the CAs checked here only. A CA does not cover its child CAs.",
-      "noneLimited": "No permission is limited to selected CAs: this list applies to none. Mark a permission with CAs to limit it.",
-      "limitedList": "Limited to the CAs below: {{permissions}}.",
-      "noCa": "No CA is selected: the permissions limited to selected CAs grant nothing.",
-      "addChildren": "Add its child CAs",
-      "addChildrenOf": "Add the child CAs of {{name}}",
-      "casLabel": "CAs of the scope",
-      "globalNote": "Permissions without CAs marked apply to all CAs.",
-      "loadFailed": "The CAs could not be loaded.",
-      "unknownCa": "CA #{{id}}",
-      "chosen_one": "{{count}} CA selected",
-      "chosen_other": "{{count}} CAs selected",
-      "chosen_few": "{{count}} CAs selected",
-      "chosen_many": "{{count}} CAs selected"
+      "title": "Область: ЦС",
+      "cell": "ЦС",
+      "limit": "{{action}}: {{resource}}: лише вибрані ЦС",
+      "allCas": "Усі ЦС",
+      "selectedCas": "Вибрані ЦС",
+      "intro": "Дозволи, позначені «ЦС», стосуються лише ЦС, відмічених тут. ЦС не охоплює свої дочірні ЦС.",
+      "noneLimited": "Жоден дозвіл не обмежено вибраними ЦС: цей список не застосовується ні до чого. Позначте дозвіл у стовпці «ЦС», щоб обмежити його.",
+      "limitedList": "Обмежено наведеними нижче ЦС: {{permissions}}.",
+      "noCa": "Жодного ЦС не вибрано: дозволи, обмежені вибраними ЦС, нічого не надають.",
+      "addChildren": "Додати його дочірні ЦС",
+      "addChildrenOf": "Додати дочірні ЦС для {{name}}",
+      "casLabel": "ЦС області",
+      "globalNote": "Дозволи без позначених ЦС стосуються всіх ЦС.",
+      "loadFailed": "Не вдалося завантажити ЦС.",
+      "unknownCa": "ЦС #{{id}}",
+      "chosen_one": "Вибрано {{count}} ЦС",
+      "chosen_other": "Вибрано {{count}} ЦС",
+      "chosen_few": "Вибрано {{count}} ЦС",
+      "chosen_many": "Вибрано {{count}} ЦС"
     }
   },
   "hsm": {
