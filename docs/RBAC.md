@@ -70,7 +70,7 @@ The list of CAs is flat: a CA does not cover the CAs under it, and a CA created 
 2. In **Scope: CA**, tick the issuing CA. **Save Changes**.
 3. Give the account the built-in role **No access** and this custom role.
 
-The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Give `read:cas` on the same CAs as the certificate permissions: the CA choosers of the console list only the CAs the account reads.
+The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Without `read:cas`, the account still issues, signs and imports on the CAs of its `write:certificates` scope: the issuance and signing choosers list them by name, and only the CA pages need `read:cas`.
 
 ### What a limited account sees
 
@@ -78,7 +78,7 @@ The account lists, opens, issues, imports, renews, revokes, exports and deletes 
 - **A certificate, request or CA outside the scope** answers as one that does not exist (`404`). A link to one, opened in the console, says *Item #N no longer exists.*
 - **An action the scope does not cover** on an object the account can read is refused with `403` `Insufficient permissions for this CA`. The console offers the actions of each certificate according to its own CA.
 - **Bulk operations** fail an id outside the scope with `Not found`, as an id that does not exist, and carry out the others.
-- **Issuing and signing** offer only the CAs where the account holds `write:certificates` (and reads the CA).
+- **Issuing and signing** offer only the CAs where the account holds `write:certificates`, read or not through `read:cas`. A CA covered by neither answers as one that does not exist (`404`).
 - **Importing** a certificate is refused with `400` `The certificate was not issued by a CA in your scope` when its issuer is not a CA of the scope, a CA UCM does not hold included.
 - **A hybrid pair (RFC 9763)** across two CAs: revoking a member with the other or lifting their hold together, renewing a member (a pair renews as one) and the hybrid bundle export need the scope on both members, else `403` `The related certificate is outside your scope` and nothing is done. Unticking **Also revoke the linked certificate** revokes the member alone.
 - **Pending CSRs** have no CA yet: a limited holder of `read:csrs` sees the pending requests it created itself and the signed requests of its CAs.

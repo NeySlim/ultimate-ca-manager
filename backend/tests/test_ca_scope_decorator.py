@@ -131,8 +131,10 @@ def test_the_certificate_filter_keeps_only_certificates_of_the_scope(app, limite
         assert out['own'] == ids[f"scope-cert-{limited['ca1']}"]
         assert out['read_only'] == (403, 'Insufficient permissions for this CA')
         assert out['other'] == out['no_ca'] == out['absent'] == (404, 'Certificate not found')
-        # CA1 is not readable as a CA (no read:cas there): not found, as CA3; CA2 readable, not writable
-        assert out['ca_write'] == out['ca_other'] == (404, 'CA not found')
+        # CA1 is usable through write:certificates alone (as ?for= lists it); CA3 is not found;
+        # CA2 readable, not writable
+        assert out['ca_write'] == limited['ca1']
+        assert out['ca_other'] == (404, 'CA not found')
         assert out['ca_read'] == (403, 'Insufficient permissions for this CA')
     finally:
         with app.app_context():

@@ -17,9 +17,9 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
   ``OutOfScope`` 404 ``Certificate not found`` when absent or outside the ``read:certificates``
   scope, 403 ``Insufficient permissions for this CA`` when readable but ``perm`` does not cover
   its CA.
-* ``usable_ca(ca_id, perm)`` -> the ``CA``; raises ``OutOfScope`` 404 ``CA not found`` when absent
-  or outside the ``read:cas`` scope, 403 ``Insufficient permissions for this CA`` when readable
-  but ``perm`` does not cover it.
+* ``usable_ca(ca_id, perm)`` -> the ``CA`` when ``perm`` covers it (``GET /cas?for=perm`` lists it);
+  raises ``OutOfScope`` 404 ``CA not found`` when absent or outside both the ``read:cas`` and the
+  ``perm`` scopes, 403 ``Insufficient permissions for this CA`` when readable but not covered.
 * ``OutOfScope`` is answered by the application as an RFC 9457 problem with its status and
   message (same body as the route's own not-found).
 * ``scope_condition(scope)`` -> the condition of ``certificate_filter`` for a scope value
@@ -142,14 +142,17 @@ def readable_certificate(cert_id, perm='read:certificates'):
 
 
 def usable_ca(ca_id, perm):
-    """The CA ``ca_id`` when the caller may read it and ``perm`` covers it."""
+    """The CA ``ca_id`` when ``perm`` covers it. A CA seen through neither ``read:cas`` nor
+    ``perm`` answers as an absent one (404); one read but not covered by ``perm``, 403."""
     from models import CA, db
     ca = db.session.get(CA, ca_id) if isinstance(ca_id, int) and not isinstance(ca_id, bool) else None
-    if ca is None or not _covers(scope_of('read:cas'), ca.id):
+    if ca is None:
         raise OutOfScope(404, 'CA not found')
-    if perm != 'read:cas' and not _covers(scope_of(perm), ca.id):
-        raise OutOfScope(403, NOT_IN_SCOPE)
-    return ca
+    if _covers(scope_of(perm), ca.id):
+        return ca
+    if perm == 'read:cas' or not _covers(scope_of('read:cas'), ca.id):
+        raise OutOfScope(404, 'CA not found')
+    raise OutOfScope(403, NOT_IN_SCOPE)
 
 
 def covers_certificate(cert, perm) -> bool:

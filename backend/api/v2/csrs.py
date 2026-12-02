@@ -68,9 +68,13 @@ def _pending(query=None):
 
 
 def _signing_ca(ca):
-    """The CA a signature uses, reached by both rights the signing routes ask (404 or 403 else)."""
+    """The CA a signature uses, reached by both rights the signing routes ask (404 or 403 else).
+    Once write:certificates reaches it the CA is known to the caller: write:csrs refuses with 403."""
     ca = ca_for(ca, 'write:certificates')
-    return ca_for(ca, 'write:csrs')
+    try:
+        return ca_for(ca, 'write:csrs')
+    except OutOfScope:
+        raise OutOfScope(403, NOT_IN_SCOPE) from None
 
 
 def _ca_by_id_or_refid(ca_id):

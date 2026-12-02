@@ -250,3 +250,51 @@ def test_an_import_updates_only_a_stored_certificate_of_the_callers_cas(app, sce
     assert (r.status_code, _message(r)) == (400, 'The certificate was not issued by a CA in your scope')
     with app.app_context():
         assert db.session.get(Certificate, scene.cert2).crt == before
+
+
+@pytest.fixture(scope='module')
+def writer_blind(scene):  # noqa: F811
+    """Certificates and requests on AC1 without read:cas: ?for= lists AC1, so it must issue there."""
+    world = scene.world
+    role = world.role(scoped=['read:certificates', 'write:certificates', 'read:csrs', 'write:csrs'],
+                      ca_ids=[scene.ca1])
+    client, _ = world.login(world.user(custom_role=role))
+    return client
+
+
+def test_the_ca_listed_for_issuing_is_usable_without_read_cas(scene, auth_client, writer_blind):  # noqa: F811
+    r = writer_blind.get('/api/v2/cas?for=write:certificates')
+    assert [ca['id'] for ca in r.get_json()['data']] == [scene.ca1]
+    r = writer_blind.post('/api/v2/certificates', json={'cn': 'blind-issue.example.test', 'ca_id': scene.ca1,
+                                                        'validity_days': 30})
+    assert r.status_code == 201, r.data
+    own = new_csr(writer_blind, 'blind-sign.example.test')
+    r = writer_blind.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': scene.ca1, 'validity_days': 30})
+    assert r.status_code == 200, r.data
+    bulk = new_csr(writer_blind, 'blind-bulk.example.test')
+    r = writer_blind.post('/api/v2/csrs/bulk/sign', json={'ids': [bulk], 'ca_id': scene.ca1})
+    assert r.status_code == 200 and r.get_json()['data']['success'] == [bulk], r.data
+    r = _import(writer_blind, _pem(auth_client, scene.cert1), ca_id=str(scene.ca1))
+    assert r.status_code in (200, 201), r.data
+
+
+def test_a_ca_outside_both_scopes_answers_as_an_absent_one(scene, writer_blind):  # noqa: F811
+    absent = 2 ** 31 - 7
+    for ca_id in (scene.ca2, absent):
+        r = writer_blind.post('/api/v2/certificates', json={'cn': 'blind-out.example.test', 'ca_id': ca_id,
+                                                            'validity_days': 30})
+        assert (r.status_code, _message(r)) == (404, 'CA not found')
+        own = new_csr(writer_blind, 'blind-out-sign.example.test')
+        r = writer_blind.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': ca_id, 'validity_days': 30})
+        assert (r.status_code, _message(r)) == (404, 'CA not found')
+
+
+def test_signing_on_a_ca_known_through_write_certificates_alone_is_forbidden(scene):  # noqa: F811
+    world = scene.world
+    issuer = world.role(scoped=['read:csrs', 'write:certificates'], ca_ids=[scene.ca1])
+    user = world.user(custom_role=issuer)
+    world.group(scoped=['read:csrs', 'write:csrs'], ca_ids=[scene.ca2], members=[user])
+    client, _ = world.login(user)
+    own = new_csr(client, 'known-ca-sign.example.test')
+    r = client.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': scene.ca1, 'validity_days': 30})
+    assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
