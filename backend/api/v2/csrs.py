@@ -1366,7 +1366,7 @@ def bulk_sign_csrs():
     # The scope first: an absent CA and one out of scope answer alike (#464)
     ca = _signing_ca(_ca_by_id_or_refid(ca_id))
     if not ca.crt or not ca.has_private_key:
-        return error_response('CA not found or not valid for signing', 404)
+        return error_response('CA is not valid for signing', 400)
     from services.template_service import disabled_template_error
     disabled = disabled_template_error(data.get('template_id'))
     if disabled:

@@ -18,6 +18,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Global search: a pending signing request is found only by a reader of the CSR list, an account limited to some CAs finding its own requests only, as the CSR list shows them (#464).
 - Reports that list or count certificates require `read:certificates` besides the audit permissions, the overview counts only what the account may read, and the ACME and SCEP items of the work queue and the ACME, SCEP and EST health series need their protocol's read permission (see UPGRADE.md) (#464).
 - Approvals and counts: a request whose requester lost `write:certificates` on its CA is closed as rejected at the first approve vote, and the certificate counts of CAs and templates count only what the caller reads. `GET /api/v2/cas?for=` lists the CAs of that permission without `read:cas`, which then issues, signs and imports on them, and `decision_rights` reads `no_permission` without `write:approvals` (see UPGRADE.md) (#464).
+- Bulk CSR signing on a CA without its key or certificate answers `400` `CA is not valid for signing`, as signing one request does, instead of `404` (#464).
 
 ### Security
 

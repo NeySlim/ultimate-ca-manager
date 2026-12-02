@@ -298,3 +298,12 @@ def test_signing_on_a_ca_known_through_write_certificates_alone_is_forbidden(sce
     own = new_csr(client, 'known-ca-sign.example.test')
     r = client.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': scene.ca1, 'validity_days': 30})
     assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
+
+
+def test_bulk_signing_on_a_keyless_ca_says_it_cannot_sign(scene, auth_client):  # noqa: F811
+    keyless = scene.world.ca()
+    own = new_csr(auth_client, 'keyless-sign.example.test')
+    single = auth_client.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': keyless, 'validity_days': 30})
+    bulk = auth_client.post('/api/v2/csrs/bulk/sign', json={'ids': [own], 'ca_id': keyless})
+    assert (bulk.status_code, _message(bulk)) == (single.status_code, _message(single)) \
+        == (400, 'CA is not valid for signing')
