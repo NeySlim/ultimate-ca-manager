@@ -4491,15 +4491,15 @@
         },
         "msca_winrm_ntlm": {
           "title": "WinRM 通道使用 NTLM 的 Microsoft CA 连接：FIPS 模式下该通道将被拒绝",
-          "remedy": "请关闭这些连接的 WinRM 通道。只有在 Kerberos 库基于系统 OpenSSL 构建的原生安装（RHEL）上，Kerberos 才能取代 NTLM；Docker 镜像中的 Kerberos 库使用自己的加密实现，因此 FIPS 模式在那里同样拒绝 Kerberos。"
+          "remedy": "Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a system whose Kerberos library UCM accepts in FIPS mode: on RHEL that also needs the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept. The Kerberos library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos there too. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
         },
         "msca_kerberos_outside_fips": {
           "title": "通过自行实现加密（在 FIPS 模块之外）的 Kerberos 库以 Kerberos 登录（certsrv 或 WinRM 通道）的 Microsoft CA 连接：FIPS 模式下其登录将被拒绝",
-          "remedy": "请将这些连接改为证书或 Basic 认证并关闭其 Kerberos WinRM 通道，或在 Kerberos 库基于系统 OpenSSL 构建的系统（RHEL）上通过软件包运行 UCM；Docker 镜像中的 Kerberos 库并非如此。"
+          "remedy": "Switch these connections to certificate or Basic authentication and turn off their Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
         },
         "kerberos_acceptor_outside_fips": {
           "title": "通过自行实现加密（在 FIPS 模块之外）的 Kerberos 库以 Kerberos（XCEP 和 WSTEP）提供服务的 Windows 注册配置文件：FIPS 模式下 Kerberos 绑定返回 503",
-          "remedy": "请改用 UsernamePassword 或 Certificate 绑定为这些客户端注册，或在 Kerberos 库基于系统 OpenSSL 构建的系统（RHEL）上通过软件包运行 UCM；Docker 镜像中的 Kerberos 库并非如此。"
+          "remedy": "Renew certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the profile) and enroll the first time over the UsernamePassword binding. Use the Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted."
         },
         "backup_schedule_argon2id": {
           "title": "计划备份使用 Argon2id 写入：此类归档在 FIPS 模式下无法恢复",

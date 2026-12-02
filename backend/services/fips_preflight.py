@@ -541,9 +541,11 @@ def _short_hmac_secrets():
 @detector('msca.winrm_ntlm', BLOCKER,
           'Microsoft CA connections whose WinRM channel uses NTLM: the channel is refused in FIPS mode',
           'Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a '
-          'native install whose Kerberos library is built on the system OpenSSL (RHEL); the '
-          'Kerberos library of the Docker image does its own cryptography, so FIPS mode refuses '
-          'Kerberos there too.')
+          'system whose Kerberos library UCM accepts in FIPS mode: on RHEL that also needs the '
+          'FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept. The Kerberos '
+          'library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos'
+          ' there too. Windows clients renew their certificates through the Certificate policy '
+          '(/ADPolicyProvider_CEP_Certificate/service.svc).')
 def _msca_ntlm():
     rows = MicrosoftCA.query.filter(MicrosoftCA.winrm_enabled.is_(True)).order_by(MicrosoftCA.id).all()
     return [_named(m.name, m.id) for m in rows
@@ -555,8 +557,11 @@ def _msca_ntlm():
           'Kerberos library that does its own cryptography, outside the FIPS module: their '
           'sign-in is refused in FIPS mode',
           'Switch these connections to certificate or Basic authentication and turn off their '
-          'Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos library '
-          'is built on the system OpenSSL (RHEL); the Kerberos library of the Docker image is not.')
+          'Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos '
+          'library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, '
+          'which your FIPS auditor must accept); the Kerberos library of the Docker image is '
+          'not accepted. Windows clients renew their certificates through the Certificate '
+          'policy (/ADPolicyProvider_CEP_Certificate/service.svc).')
 def _msca_kerberos_outside_fips():
     from services.msca.kerberos import fips_crypto_problem
     found = []
@@ -574,9 +579,12 @@ def _msca_kerberos_outside_fips():
           'Windows enrollment profiles served over Kerberos (XCEP and WSTEP) on a Kerberos library '
           'that does its own cryptography, outside the FIPS module: the Kerberos binding answers '
           '503 in FIPS mode',
-          'Enroll these clients over the UsernamePassword or Certificate binding, or run UCM from '
-          'the package on a system whose Kerberos library is built on the system OpenSSL (RHEL); '
-          'the Kerberos library of the Docker image is not.')
+          'Renew certificates through the Certificate policy '
+          '(/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the '
+          'profile) and enroll the first time over the UsernamePassword binding. Use the '
+          'Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with'
+          ' the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the '
+          'Kerberos library of the Docker image is not accepted.')
 def _kerberos_acceptor_outside_fips():
     from services import windows_profiles
     from services.kerberos import negotiate_auth

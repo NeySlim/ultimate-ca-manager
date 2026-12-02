@@ -549,6 +549,7 @@ def test_msca_winrm_ntlm(session):
     finding = _assert_found('msca.winrm_ntlm', 1, 'ntlm-ca')
     # Kerberos is no way out in the Docker image: its Kerberos library does its own cryptography
     assert finding['remedy'].startswith('Turn off the WinRM channel')
+    assert 'FIPS:AD-SUPPORT' in finding['remedy']
 
 
 @pytest.mark.parametrize('problem', ['/lib/libk5crypto.so.3 does its own cryptography', None])
@@ -844,3 +845,20 @@ class TestStartupBlockers:
         assert {f['id'] for f in report['findings'] if f['severity'] == 'blocker'} == {
             'users.password_scrypt', 'dns.tsig_hmac_md5'}
         assert fips_preflight.startup_state() == state
+
+
+@pytest.mark.parametrize('check_id, key', [
+    ('msca.winrm_ntlm', 'msca_winrm_ntlm'),
+    ('msca.kerberos_outside_fips', 'msca_kerberos_outside_fips'),
+    ('kerberos.acceptor_outside_fips', 'kerberos_acceptor_outside_fips'),
+])
+def test_kerberos_remedies_name_the_certificate_policy_and_match_the_locale(check_id, key):
+    import json, os
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'frontend', 'src', 'i18n',
+                        'locales', 'en.json')
+    with open(path, encoding='utf-8') as fh:
+        en = json.load(fh)['settings']['fipsPreflight']['checks'][key]['remedy']
+    remedy = next(d for d in fips_preflight.DETECTORS if d.id == check_id).remedy
+    assert remedy == en
+    assert '/ADPolicyProvider_CEP_Certificate/service.svc' in remedy
+    assert 'FIPS:AD-SUPPORT' in remedy

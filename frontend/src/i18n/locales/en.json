@@ -4491,15 +4491,15 @@
         },
         "msca_winrm_ntlm": {
           "title": "Microsoft CA connections whose WinRM channel uses NTLM: the channel is refused in FIPS mode",
-          "remedy": "Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a native install whose Kerberos library is built on the system OpenSSL (RHEL); the Kerberos library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos there too."
+          "remedy": "Turn off the WinRM channel of these connections. Kerberos replaces NTLM only on a system whose Kerberos library UCM accepts in FIPS mode: on RHEL that also needs the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept. The Kerberos library of the Docker image does its own cryptography, so FIPS mode refuses Kerberos there too. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
         },
         "msca_kerberos_outside_fips": {
           "title": "Microsoft CA connections that sign in with Kerberos (certsrv or the WinRM channel) on a Kerberos library that does its own cryptography, outside the FIPS module: their sign-in is refused in FIPS mode",
-          "remedy": "Switch these connections to certificate or Basic authentication and turn off their Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos library is built on the system OpenSSL (RHEL); the Kerberos library of the Docker image is not."
+          "remedy": "Switch these connections to certificate or Basic authentication and turn off their Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted. Windows clients renew their certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc)."
         },
         "kerberos_acceptor_outside_fips": {
           "title": "Windows enrollment profiles served over Kerberos (XCEP and WSTEP) on a Kerberos library that does its own cryptography, outside the FIPS module: the Kerberos binding answers 503 in FIPS mode",
-          "remedy": "Enroll these clients over the UsernamePassword or Certificate binding, or run UCM from the package on a system whose Kerberos library is built on the system OpenSSL (RHEL); the Kerberos library of the Docker image is not."
+          "remedy": "Renew certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the profile) and enroll the first time over the UsernamePassword binding. Use the Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted."
         },
         "backup_schedule_argon2id": {
           "title": "Scheduled backups are written with Argon2id: such archives cannot be restored in FIPS mode",
