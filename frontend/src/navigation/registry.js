@@ -3,7 +3,8 @@
  * command palette and the page title read it. Pure data and helpers; pages are
  * bound in ./pages.js so this file never loads them.
  *
- * guard: 'auth' (signed in) | 'admin' (wildcard permission) | { permission }.
+ * guard: 'auth' (signed in) | 'admin' (wildcard permission) | { permission, scoped? }. `scoped`: the server
+ *   filters the module by CA, so the permission held on some CAs only opens it (#464).
  * group: the console group (see GROUPS), null for modules outside any menu.
  * barKey: label of a page of the main bar (MAIN_IDS).
  * descKey: one line under the module in the Modules menu; menuKey: its menu and pin label when shorter.
@@ -69,9 +70,9 @@ const RAW_MODULES = [
     palette: {} },
   { id: 'policies', path: '/policies', labelKey: 'common.policies', descKey: 'shell.moduleDesc.policies', shortKey: 'common.policiesShort', icon: Scales, group: 'governance', guard: { permission: 'read:policies' }, pinnable: true,
     palette: {} },
-  { id: 'approvals', path: '/approvals', labelKey: 'common.approvals', descKey: 'shell.moduleDesc.approvals', shortKey: 'common.approvalsShort', icon: CheckCircle, group: 'governance', guard: { permission: 'read:approvals' }, pinnable: true,
+  { id: 'approvals', path: '/approvals', labelKey: 'common.approvals', descKey: 'shell.moduleDesc.approvals', shortKey: 'common.approvalsShort', icon: CheckCircle, group: 'governance', guard: { permission: 'read:approvals', scoped: true }, pinnable: true,
     palette: {} },
-  { id: 'keyRecovery', path: '/key-recovery', labelKey: 'common.keyRecovery', descKey: 'shell.moduleDesc.keyRecovery', icon: Vault, group: 'governance', guard: { permission: 'read:key_recovery' }, pinnable: true,
+  { id: 'keyRecovery', path: '/key-recovery', labelKey: 'common.keyRecovery', descKey: 'shell.moduleDesc.keyRecovery', icon: Vault, group: 'governance', guard: { permission: 'read:key_recovery', scoped: true }, pinnable: true,
     palette: {} },
   { id: 'reports', path: '/reports', labelKey: 'common.reports', descKey: 'shell.moduleDesc.reports', shortKey: 'common.reportsShort', icon: ChartBar, group: 'governance', guard: { permission: 'read:audit' }, pinnable: true,
     palette: {} },
@@ -109,19 +110,25 @@ export const REDIRECTS = [
 
 // Palette actions: the page opens the form its `?action=` names (M:1437 Émettre opens the issue form)
 const PALETTE_ACTIONS = [
-  { id: 'new-cert', labelKey: 'commands.actions.newCertificate', moduleId: 'certificates', action: 'new', query: 'action=create', guard: { permission: 'write:certificates' } },
+  { id: 'new-cert', labelKey: 'commands.actions.newCertificate', moduleId: 'certificates', action: 'new', query: 'action=create', guard: { permission: 'write:certificates', scoped: true } },
   { id: 'new-ca', labelKey: 'commands.actions.newCA', moduleId: 'cas', action: 'new', query: 'action=create', guard: { permission: 'write:cas' } },
-  { id: 'upload-csr', labelKey: 'commands.actions.uploadCSR', moduleId: 'csrs', action: 'upload', query: 'action=upload', guard: { permission: 'write:csrs' } },
+  { id: 'upload-csr', labelKey: 'commands.actions.uploadCSR', moduleId: 'csrs', action: 'upload', query: 'action=upload', guard: { permission: 'write:csrs', scoped: true } },
 ]
 const ACTION_CATEGORY = 'commands.categories.actions'
 
-/** `can` is { isAdmin(), hasPermission(p) }; omitted, everything is visible. */
+/** `can` is { isAdmin(), hasPermission(p), canAny?(p) }; omitted, everything is visible. */
 export function isVisible(mod, can) {
   if (!can) return true
   const { guard } = mod
   if (guard === 'admin') return !!can.isAdmin()
-  if (guard && guard.permission) return !!(can.isAdmin() || can.hasPermission(guard.permission))
+  if (guard && guard.permission) return !!(can.isAdmin() || holds(can, guard))
   return guard === 'auth'
+}
+
+/** The guard's permission held: on every CA, or on some CA when the guard is scoped. */
+export function holds(can, guard) {
+  if (guard.scoped && can.canAny) return can.canAny(guard.permission)
+  return can.hasPermission(guard.permission)
 }
 
 export function visibleModules(can) {

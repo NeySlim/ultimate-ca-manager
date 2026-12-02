@@ -58,22 +58,25 @@ function AdminRoute({ children }) {
   return children
 }
 
-function PermissionRoute({ children, permission }) {
+function PermissionRoute({ children, guard }) {
   const { pathname, search, hash } = useLocation()
   const toLogin = loginUrl(pathname, search, hash)
-  const { isAuthenticated, loading, permissions } = useAuth()
-  
+  const { isAuthenticated, loading, permissions, caScopes } = useAuth()
+
   if (loading) return <PageLoader />
   if (!isAuthenticated) return <Navigate to={toLogin} replace />
   if (permissions?.includes('*')) return children
-  if (permission && !permissions?.includes(permission)) return <Navigate to="/" replace />
-  
+  const { permission, scoped } = guard
+  // A scoped guard also opens on a permission held on some CAs only (#464)
+  const held = permissions?.includes(permission) || (scoped && (caScopes?.[permission] || []).length > 0)
+  if (permission && !held) return <Navigate to="/" replace />
+
   return children
 }
 
 export function guarded(guard, element) {
   if (guard === 'admin') return <AdminRoute>{element}</AdminRoute>
-  if (guard && guard.permission) return <PermissionRoute permission={guard.permission}>{element}</PermissionRoute>
+  if (guard && guard.permission) return <PermissionRoute guard={guard}>{element}</PermissionRoute>
   if (guard === 'auth') return <ProtectedRoute>{element}</ProtectedRoute>
   // A mistyped guard must not open the route to every signed-in user
   throw new Error(`navigation: unknown guard ${JSON.stringify(guard)}`)

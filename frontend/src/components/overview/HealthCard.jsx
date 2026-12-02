@@ -120,8 +120,8 @@ export function HealthCard() {
   const { t } = useTranslation()
   const lang = useLang()
   const page = useContext(OverviewContext)
-  const { isAdmin, hasPermission } = usePermission()
-  const can = { isAdmin, hasPermission }
+  const { isAdmin, hasPermission, canAny } = usePermission()
+  const can = { isAdmin, hasPermission, canAny }
   const state = useCardData(() => overviewService.getHealth(HEALTH_DAYS), ['certificate'], 'health',
     () => overviewService.peekHealth(HEALTH_DAYS))
   const protocols = state.data?.protocols || {}

@@ -41,8 +41,8 @@ function PageReady({ onReady }) {
 export function AppShell() {
   const { t } = useTranslation()
   const location = useLocation()
-  const { isAdmin, hasPermission } = usePermission()
-  const can = { isAdmin, hasPermission }
+  const { isAdmin, hasPermission, canAny } = usePermission()
+  const can = { isAdmin, hasPermission, canAny }
   const { pins, toggle: togglePin } = usePins(can)
   // Stable, reading the latest rights: a render must not restart the idle prefetch
   const canRef = useRef(can)
@@ -50,6 +50,7 @@ export function AppShell() {
   const prefetchMenu = useCallback(() => prefetchMenuAtIdle({
     isAdmin: () => canRef.current.isAdmin(),
     hasPermission: (p) => canRef.current.hasPermission(p),
+    canAny: (p) => canRef.current.canAny(p),
   }), [])
   // The shell's own messages (refused pin, network back), in the app's message area
   const messages = useNotification()
