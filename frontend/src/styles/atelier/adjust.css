@@ -289,7 +289,7 @@
 /* Beside an action, a value keeps its longest word up to 8rem, past which the word folds inside the value; the action
    keeps its own width first, its buttons wrapping only when the value would fall under its floor */
 :root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){min-width:min-content;min-width:calc-size(min-content,min(size,8rem))}
-/* Without calc-size (Firefox, Safari): such a row takes the narrow panel's layout at every width, the action under the
+/* Without calc-size (Firefox, Safari, Chromium before 129): such a row takes the narrow panel's layout at every width, the action under the
    value, the value on the whole column, a word too long for it folding anywhere */
 @supports not (min-width:calc-size(min-content,size)){
   :root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
