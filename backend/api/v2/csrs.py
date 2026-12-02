@@ -785,10 +785,13 @@ def resubmit_csr(csr_id):
     certificate_for(csr_id, 'read:certificates', not_found='Signed request not found')
     if not signed.csr or not signed.crt:
         return error_response('Signed request not found', 404)
-    # The copied key becomes the caller's own pending one: read:private_keys held on some CAs
-    # must cover the signing CA, as the key export of the signed request asks
+    # The copied key becomes the caller's own pending one: read:private_keys must cover the
+    # signing CA, as the key export of the signed request asks
+    # An account limited to some CAs never moves a key it may not read; a global write:csrs holder
+    # without read:private_keys keeps re-signing a request whose key the server holds (#389)
     keys = scope_of('read:private_keys')
-    if signed.prv and keys and keys is not ALL and not covers_certificate(signed, 'read:private_keys'):
+    limited = bool(keys) or scope_of('write:csrs') is not ALL
+    if signed.prv and keys is not ALL and limited and not covers_certificate(signed, 'read:private_keys'):
         return error_response(NOT_IN_SCOPE, 403)
 
     # Already waiting to be signed again: answer with that row

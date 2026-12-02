@@ -204,6 +204,19 @@ def test_resubmitting_never_moves_a_key_out_of_the_read_private_keys_scope(app, 
 
 
 
+def test_a_limited_writer_without_read_on_keys_moves_no_key(app, scene):  # noqa: F811
+    """Requests of AC1 writable, no read:private_keys anywhere: the copy would carry AC1's key to another CA."""
+    world = scene.world
+    user = world.user(custom_role=world.role(scoped=['read:certificates', 'read:csrs', 'write:csrs'], ca_ids=[scene.ca1]))
+    client, _ = world.login(user)
+    with app.app_context():
+        before = Certificate.query.filter(Certificate.crt.is_(None)).count()
+    r = client.post(f'/api/v2/csrs/{scene.signed1}/resubmit')
+    assert r.status_code == 403, r.data
+    with app.app_context():
+        assert Certificate.query.filter(Certificate.crt.is_(None)).count() == before
+
+
 def test_a_related_certificate_outside_read_certificates_is_not_found(scene):  # noqa: F811
     """read:private_keys on every CA, certificates of AC1 only: AC2's certificate is as absent."""
     world = scene.world
