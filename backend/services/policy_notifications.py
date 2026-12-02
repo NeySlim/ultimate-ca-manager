@@ -49,9 +49,16 @@ def validated_emails(value):
     return emails, None
 
 
-def recipients(policy) -> list:
+def _ca_ids(value) -> frozenset:
+    """The CA ids an operation names: one id, or the ids of a revocation's scope."""
+    values = value if isinstance(value, (list, tuple, set, frozenset)) else [value]
+    return frozenset(v for v in values if isinstance(v, int) and not isinstance(v, bool))
+
+
+def recipients(policy, ca_ids=None) -> list:
     """The policy's own addresses, else the e-mails of its approvers: the
-    members of its approval group, or without one every user who may approve."""
+    members of its approval group, or without one every user who may approve.
+    An approver limited to some CAs is told only of an operation on one of them (*ca_ids*, #464)."""
     try:
         own = json.loads(policy.notification_emails) if policy.notification_emails else []
     except (TypeError, ValueError):
@@ -59,8 +66,9 @@ def recipients(policy) -> list:
     own, _err = validated_emails(own if isinstance(own, list) else [])
     if own:
         return own
-    from auth.permissions import get_effective_permissions
+    from auth.permissions import get_access
     from auth.unified import has_permission
+    named = _ca_ids(ca_ids)
     from models import User
     if policy.approval_group_id:
         from models.group import GroupMember
@@ -72,7 +80,9 @@ def recipients(policy) -> list:
     for user in users:
         if not user.active or not user.email or user.email in found:
             continue
-        if has_permission('write:approvals', get_effective_permissions(user)):
+        access = get_access(user)
+        if has_permission('write:approvals', access.global_perms) or (
+                named & access.scoped.get('write:approvals', frozenset())):
             found.append(user.email)
     return found[:MAX_RECIPIENTS]
 
@@ -109,6 +119,7 @@ def violation(policies, reasons_by_policy: dict, context: dict = None):
             'operation': context.get('operation') or 'issuance',
             'subject': context.get('subject'),
             'ca': context.get('ca') or _ca_name(context.get('ca_id')),
+            'ca_ids': sorted(_ca_ids(context.get('ca_id'))),
             'requester': context.get('requester'),
             'reasons': list(reasons),
         })
@@ -129,6 +140,7 @@ def approval_queued(policy, approval, request_data: dict):
         'operation': approval.request_type,
         'subject': subject,
         'ca': _ca_name(data.get('ca_id')),
+        'ca_ids': [approval.ca_id] if approval.ca_id is not None else [],
         'requester': requester or _current_requester(),
         'reasons': [r for r in (data.get('reason'), approval.requester_comment) if r],
         'approval_id': approval.id,
@@ -238,7 +250,7 @@ def _send(policy_id, kind, resource_id, details, *, own_session) -> bool:
         policy = db.session.get(CertificatePolicy, policy_id)
         if policy is None:
             return False
-        to = recipients(policy)
+        to = recipients(policy, details.get('ca_ids'))
         if not to:
             logger.info("Policy %s: nobody to notify (%s)", policy.name, kind)
             return False

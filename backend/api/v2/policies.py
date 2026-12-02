@@ -3,6 +3,7 @@ Certificate Policy API - UCM
 Manages certificate policies and approval workflows.
 """
 from flask import Blueprint, request, g
+from auth import ca_scope
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -199,6 +200,30 @@ def _approval_target_gone(approval):
             data.get('serial_number'), cert, approval.created_at):
         return 'The certificate was renewed since the request; request its revocation again'
     return None
+
+
+# Carried out in the requester's name: refused once the requester no longer holds
+# write:certificates on the request's CA, a scope taken back meanwhile (Q8, #464)
+_DONE_FOR_REQUESTER = ('certificate', 'csr', 'renewal', 'revocation')
+REQUESTER_OUT_OF_SCOPE = 'The requester no longer holds write:certificates on this CA'
+
+
+def _requester_out_of_scope(approval):
+    """REQUESTER_OUT_OF_SCOPE when the requester lost the right to the operation on its CA, else None."""
+    if approval.request_type not in _DONE_FOR_REQUESTER or approval.requester is None:
+        return None
+    from services.policy_service import PolicyEvaluationService
+    data = PolicyEvaluationService.get_request_data(approval) or {}
+    if data.get('auth_certificate_id'):
+        return None  # asked from the user certificates page, under write:user_certificates
+    from auth.permissions import get_access
+    from auth.unified import has_permission
+    access = get_access(approval.requester)
+    if has_permission('write:certificates', access.global_perms):
+        return None
+    if approval.ca_id is not None and approval.ca_id in access.scoped.get('write:certificates', ()):
+        return None
+    return REQUESTER_OUT_OF_SCOPE
 
 
 def _close_request_target_gone(approval, reason, user_id, username):
@@ -1299,8 +1324,36 @@ def toggle_policy(policy_id):
 
 # ============ Approval Requests ============
 
+def _approvals_seen(perm='read:approvals'):
+    """Condition on ApprovalRequest: its CA is in the caller's scope of *perm*. A request that
+    names no CA is for the holders on every CA only (#464)."""
+    from sqlalchemy import false, true
+    scope = ca_scope.scope_of(perm)
+    if scope is ca_scope.ALL:
+        return true()
+    if not scope:
+        return false()
+    return ApprovalRequest.ca_id.in_(sorted(scope))
+
+
+def _covers_approval(approval, perm) -> bool:
+    return ca_scope.covers(ca_scope.scope_of(perm), approval.ca_id)
+
+
+def _scope_refusal(approval):
+    """404 for a request the caller can neither read nor decide, 403 when it may read it but not
+    decide it, else None (#464)."""
+    if not (_covers_approval(approval, 'read:approvals') or _covers_approval(approval, 'write:approvals')):
+        return error_response('Approval request not found', 404)
+    if not _covers_approval(approval, 'write:approvals'):
+        return error_response(ca_scope.NOT_IN_SCOPE, 403)
+    return None
+
+
 def _decision_rights(user, approval, member_of=None):
     """What approve and reject would refuse the current user, in their order: None when allowed."""
+    if not _covers_approval(approval, 'write:approvals'):
+        return {'approve': 'not_in_scope', 'reject': 'not_in_scope'}
     allowed, _ = _user_can_act_on_approval(user, approval, member_of)
     if not allowed:
         return {'approve': 'not_in_group', 'reject': 'not_in_group'}
@@ -1331,7 +1384,7 @@ def _group_membership_of(user):
 
 
 @bp.route('/api/v2/approvals', methods=['GET'])
-@require_auth(['read:approvals'])
+@require_auth(['read:approvals'], ca_scoped=True)
 def list_approvals():
     """List approval requests"""
     status = request.args.get('status', 'pending')
@@ -1340,7 +1393,7 @@ def list_approvals():
     from services.approval_gate import expire_stale_requests
     expire_stale_requests()
 
-    query = ApprovalRequest.query
+    query = ApprovalRequest.query.filter(_approvals_seen())
     if status != 'all':
         query = query.filter_by(status=status)
     
@@ -1351,17 +1404,19 @@ def list_approvals():
 
 
 @bp.route('/api/v2/approvals/<int:request_id>', methods=['GET'])
-@require_auth(['read:approvals'])
+@require_auth(['read:approvals'], ca_scoped=True)
 def get_approval(request_id):
     """Get approval request details"""
-    approval = db.get_or_404(ApprovalRequest, request_id)
+    approval = db.session.get(ApprovalRequest, request_id)
+    if approval is None or not _covers_approval(approval, 'read:approvals'):
+        return error_response('Approval request not found', 404)
     if approval.status == 'pending' and _approval_is_expired(approval):
         _expire_request(approval, notify=False)
     return success_response(data=_with_rights(approval))
 
 
 @bp.route('/api/v2/approvals/<int:request_id>/approve', methods=['POST'])
-@require_auth(['write:approvals'])
+@require_auth(['write:approvals'], ca_scoped=True)
 def approve_request(request_id):
     """Approve a request — triggers certificate issuance if fully approved."""
     return approve_approval_request(request_id, (request.get_json(silent=True) or {}).get('comment'))
@@ -1393,6 +1448,9 @@ def approve_approval_request(request_id, comment=None):
     )
     if approval is None:
         return error_response('Approval request not found', 404)
+    refused = _scope_refusal(approval)
+    if refused:
+        return refused
 
     if approval.status != 'pending':
         return error_response(f"Request is already {approval.status}", 400)
@@ -1419,7 +1477,7 @@ def approve_approval_request(request_id, comment=None):
         if any(v.get('user_id') == user_id for v in existing_votes):
             return error_response('You have already voted on this request', 409)
 
-    gone = _approval_target_gone(approval)
+    gone = _approval_target_gone(approval) or _requester_out_of_scope(approval)
     if gone:
         # Nothing will ever satisfy the request (its target or CA is gone):
         # closed by this vote rather than left pending until it expires
@@ -1546,7 +1604,7 @@ def approve_approval_request(request_id, comment=None):
 
 
 @bp.route('/api/v2/approvals/<int:request_id>/reject', methods=['POST'])
-@require_auth(['write:approvals'])
+@require_auth(['write:approvals'], ca_scoped=True)
 def reject_request(request_id):
     """Reject a request (race-safe, single vote per user)"""
     return reject_approval_request(request_id, (request.get_json(silent=True) or {}).get('comment'))
@@ -1570,6 +1628,9 @@ def reject_approval_request(request_id, comment):
     )
     if approval is None:
         return error_response('Approval request not found', 404)
+    refused = _scope_refusal(approval)
+    if refused:
+        return refused
 
     if approval.status != 'pending':
         return error_response(f"Request is already {approval.status}", 400)
@@ -1609,13 +1670,13 @@ def reject_approval_request(request_id, comment):
 
 
 @bp.route('/api/v2/approvals/stats', methods=['GET'])
-@require_auth(['read:approvals'])
+@require_auth(['read:approvals'], ca_scoped=True)
 def approval_stats():
     """Get approval statistics"""
     from services.approval_gate import expire_stale_requests
     expire_stale_requests()
     counts = dict(db.session.query(ApprovalRequest.status, db.func.count(ApprovalRequest.id))
-                  .group_by(ApprovalRequest.status).all())
+                  .filter(_approvals_seen()).group_by(ApprovalRequest.status).all())
     stats = {status: counts.get(status, 0)
              for status in ('pending', 'approved', 'rejected', 'expired', 'cancelled')}
     # The "all" list shows every request, whatever its status
