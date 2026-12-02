@@ -20,7 +20,7 @@ import {
 } from './approvals/approvalModel'
 import { ApprovalDock, DecisionButtons } from './approvals/ApprovalDetail'
 import { useApprovalDecision } from './approvals/useApprovalDecision'
-import { decidesOn } from '../lib/caScope'
+import { decidesOn, refusalOf } from '../lib/caScope'
 
 // The decided requests the history shows, newest first
 const HISTORY_SIZE = 100
@@ -142,7 +142,7 @@ export default function ApprovalsPage() {
       due: requestDeadline(req),
       dueDate: formatDate(requestDeadline(req), { time: true }),
       onOpen: () => open(req),
-      actions: mayDecideOn(req) ? (disabled) => <DecisionButtons onDecide={(kind) => ask(kind, [req])} disabled={disabled} name={requestTitle(req, t)} refused={req.decision_rights} /> : undefined,
+      actions: mayDecideOn(req) || refusalOf(req) ? (disabled) => <DecisionButtons onDecide={(kind) => ask(kind, [req])} disabled={disabled} name={requestTitle(req, t)} refused={req.decision_rights} /> : undefined,
     })),
   }))
 

@@ -67,6 +67,16 @@ export function decidesOn(req, { canAny, canOnCa }) {
 }
 
 /**
+ * The server's reason this user may not decide on `req` (decision_rights), shown even without the
+ * buttons; none for an account without write:approvals anywhere, which the page already tells.
+ */
+export const refusalOf = (req) => {
+  const rights = req?.decision_rights
+  const reason = (rights && typeof rights === 'object' && (rights.approve || rights.reject)) || null
+  return reason === 'no_permission' ? null : reason
+}
+
+/**
  * The id of the CA that issued `entity` (a certificate): its `ca_id` when the API gives one, else
  * the CA of `cas` whose refid is its `caref`; null when neither names one.
  */
