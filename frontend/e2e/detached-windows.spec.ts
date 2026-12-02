@@ -331,16 +331,19 @@ test('no Detach button and no window at phone width', async ({ page, api }) => {
   await expect(page.locator('#inspector').getByRole('button', { name: 'Detach into a window' })).toHaveCount(0)
 })
 
-// The window inside the work area: under the masthead, above the status bar, within the browser's width
+// The window inside the work area: under the masthead, above the status bar, within the browser's width;
+// awaited, since a reload draws the window once before the shell around it is laid out
 async function expectInWorkArea(page, win) {
   const view = page.viewportSize()!
-  const main = await box(page.locator('.shell-main'))
-  const bar = await box(page.locator('footer.statusbar'))
-  const r = await box(win)
-  expect(r.x).toBeGreaterThanOrEqual(0)
-  expect(r.x + r.width).toBeLessThanOrEqual(view.width)
-  expect(r.y).toBeGreaterThanOrEqual(main.y)
-  expect(r.y + r.height).toBeLessThanOrEqual(bar.y)
+  await expect(async () => {
+    const main = await box(page.locator('.shell-main'))
+    const bar = await box(page.locator('footer.statusbar'))
+    const r = await box(win)
+    expect(r.x).toBeGreaterThanOrEqual(0)
+    expect(r.x + r.width).toBeLessThanOrEqual(view.width)
+    expect(r.y).toBeGreaterThanOrEqual(main.y)
+    expect(r.y + r.height).toBeLessThanOrEqual(bar.y)
+  }).toPass({ timeout: 5000 })
 }
 
 test('a window keeps the place chosen across a smaller browser, a reload and a phone width, never over the masthead', async ({ page, api }) => {
