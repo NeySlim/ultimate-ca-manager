@@ -13,9 +13,11 @@ export default function ProvisioningNotice({ formData }) {
     return <Notice><span>{t('sso.provisioningRulesNotice')}</span>{' '}<span>{t('sso.provisioningRefusalAudited')}</span></Notice>
   }
   const role = formData.default_role
+  // Named as the role picker names it: 'none' is No access
+  const roleName = role === 'none' ? t('common.noAccess') : t(`common.${role}`)
   return (
     <Notice tone="warn" role="status">
-      {role ? t('sso.provisioningNoRulesNotice', { role: t(`common.${role}`) }) : t('sso.provisioningNobodyNotice')}
+      {role ? t('sso.provisioningNoRulesNotice', { role: roleName }) : t('sso.provisioningNobodyNotice')}
     </Notice>
   )
 }
