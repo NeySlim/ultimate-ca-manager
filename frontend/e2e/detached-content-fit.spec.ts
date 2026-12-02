@@ -261,6 +261,27 @@ test('a comparison 220 px high keeps a useful table, the summary scrolling away 
   }
 })
 
+// The places where each word of `el` goes to a new line (its letters' tops change)
+const breaks = (el) => {
+  const out: Array<[string, number]> = []
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    for (const m of node.data.matchAll(/[\p{L}]+/gu)) {
+      let top: number | null = null
+      for (let i = 0; i < m[0].length; i += 1) {
+        const range = document.createRange()
+        range.setStart(node, m.index! + i)
+        range.setEnd(node, m.index! + i + 1)
+        // A letter's own box (a range at a line's start also reports the end of the line before)
+        const t = Math.round(Math.max(...[...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top)))
+        if (top !== null && t > top + 2) out.push([m[0], i])
+        top = t
+      }
+    }
+  }
+  return out
+}
+
 for (const w of [360, 420]) {
   test(`a comparison of two certificates ${w} px wide fits without a sideways scroll, its labels broken at syllables (de)`, async ({ page, api }) => {
     await language(page, 'de')
@@ -271,9 +292,16 @@ for (const w of [360, 420]) {
     await page.evaluate(() => document.fonts.ready)
     const [client, full] = await scroll.evaluate((el) => [el.clientWidth, el.scrollWidth])
     expect(full).toBeLessThanOrEqual(client + 1)
-    // A long German label is hyphenated in the page's language rather than cut anywhere
-    const label = scroll.locator('tbody th').first()
-    expect(await label.evaluate((el) => [getComputedStyle(el).hyphens, el.closest('[lang]')?.getAttribute('lang')])).toEqual(['auto', 'de'])
+    // Every label inside its cell; a long German one cut only between its syllables, as the hyphenation of "de" cuts it
+    const labels = scroll.locator('tbody th')
+    for (const over of await labels.evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth))) expect(over).toBeLessThanOrEqual(0)
+    const syllables = { Schlüsselalgorithmus: [6, 9, 11, 13, 17], Schlüsselverwendungen: [6, 9, 12, 15, 18] }
+    for (const row of ['key', 'usages']) {
+      const cuts = await scroll.locator(`tr[data-row="${row}"] th`).evaluate(breaks)
+      const long = cuts.filter(([word]) => word in syllables)
+      expect(long.length, `${row} at ${w}: its long word on two lines`).toBeGreaterThan(0)
+      for (const [word, at] of long) expect(syllables[word], `${word} cut after ${word.slice(0, at)}`).toContain(at)
+    }
   })
 }
 
