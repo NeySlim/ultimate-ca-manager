@@ -122,7 +122,7 @@ Un rol personalizado, y un grupo, pueden conceder estos permisos solo sobre CA e
 3. Abra la sección **Alcance: CA** y marque las CA, listadas por jerarquía, cada raíz seguida de las CA que hay bajo ella
 4. Haga clic en **Guardar cambios**
 
-Un rol del que se hereda conserva sus propias CA: heredar un rol limitado a algunas CA da sus permisos sobre esas CA, no sobre más. Sin ninguna CA marcada, los permisos limitados no conceden nada, y la sección lo indica. En la cuadrícula de un rol hijo, un permiso que el padre concede sobre todas las CA aparece marcado y de solo lectura; uno que el padre limita conserva el estado propio del hijo, modificable, con **Heredado:** y las CA del padre al lado, ya que el hijo aún puede concederlo sobre todas las CA o sobre sus propias CA.
+Un rol del que se hereda conserva sus propias CA: heredar un rol limitado a algunas CA da sus permisos sobre esas CA, no sobre más. Sin ninguna CA marcada, los permisos limitados no conceden nada, y la sección lo indica. En la cuadrícula de un rol hijo, un permiso que el padre concede sobre todas las CA aparece marcado y de solo lectura; uno que el padre limita conserva el estado propio del hijo, modificable, con **Heredado:** y las CA de los roles por encima de él al lado, ya que el hijo aún puede concederlo sobre todas las CA o sobre sus propias CA.
 
 ### CA hijas
 Una CA no cubre sus CA hijas, y una CA creada después no entra en ningún alcance hasta que se añade. **Añadir sus CA hijas** marca todas las CA que existen bajo una en el momento de pulsarlo.

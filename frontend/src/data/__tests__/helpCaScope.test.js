@@ -49,6 +49,15 @@ describe('English help of the CA scope', () => {
     }
   })
 
+  // The grid names the CAs of every ancestor that limits a permission, not the parent's only
+  it.each([
+    ['en', 'the CAs of the roles above it'], ['fr', 'les AC des rôles au-dessus de lui'], ['ru', 'ЦС ролей над ней'],
+    ['zh', '其上各角色的 CA'], ['es', 'las CA de los roles por encima de él'],
+  ])('%s: the inherited CAs are those of the roles above the child', async (lang, phrase) => {
+    const text = lang === 'en' ? helpOf('rbac') : strings((await import(`../help/${lang}/rbac.js`)).default).join('\n')
+    expect(text).toContain(phrase)
+  })
+
   it('tells the SSO help that a limited account\'s base role is No access, in every help language', async () => {
     for (const lang of ['en', 'fr', 'ru', 'zh', 'es']) {
       const text = lang === 'en' ? helpOf('sso') : strings((await import(`../help/${lang}/sso.js`)).default).join('\n')
