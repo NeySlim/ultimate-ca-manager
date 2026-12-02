@@ -4,8 +4,11 @@ A report that lists or counts certificates needs read:certificates as well as th
 and holds only what the caller reads: an audit role without read:certificates no longer exports
 the whole park, and one limited to CA1 exports CA1's rows. The audit summary is unchanged.
 """
+import json
+
 import pytest
 
+from models import db
 from tests.ca_scope_b2_support import MARK, scoped  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.usefixtures('drop_new_users')
@@ -63,3 +66,48 @@ def test_the_pdf_data_holds_its_cas_only(auth_client, scoped, monkeypatch):  # n
     (certs, cas), (all_certs, all_cas) = seen
     assert certs == {scoped.cert1} and cas == {scoped.ca1}
     assert {scoped.cert1, scoped.cert2} <= all_certs and {scoped.ca1, scoped.ca2} <= all_cas
+
+
+@pytest.fixture
+def ca2_valid_to(app, scoped):  # noqa: F811
+    """Moves CA2's end of validity ``days`` from now, put back after the test."""
+    from datetime import timedelta
+    from models import CA
+    from utils.datetime_utils import utc_now
+    with app.app_context():
+        before = db.session.get(CA, scoped.ca2).valid_to
+
+    def _move(days):
+        with app.app_context():
+            db.session.get(CA, scoped.ca2).valid_to = utc_now() + timedelta(days=days)
+            db.session.commit()
+    yield _move
+    with app.app_context():
+        db.session.get(CA, scoped.ca2).valid_to = before
+        db.session.commit()
+
+
+def _expired_cas(r):
+    assert r.status_code == 200, r.data
+    found = []
+
+    def walk(node):
+        if isinstance(node, str) and node.startswith('{'):
+            walk(json.loads(node))
+        elif isinstance(node, dict):
+            if node.get('check') == 'Expired CAs':
+                found.append(node['count'])
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+    walk(r.get_json())
+    assert len(found) == 1, r.data
+    return found[0]
+
+
+def test_the_compliance_report_counts_the_readable_expired_cas_only(auth_client, scoped, ca2_valid_to):  # noqa: F811
+    ca2_valid_to(-1)
+    assert _expired_cas(_generate(auth_client, 'compliance_status')) >= 1
+    assert _expired_cas(_generate(scoped.client(scoped=READ, permissions=AUDIT), 'compliance_status')) == 0

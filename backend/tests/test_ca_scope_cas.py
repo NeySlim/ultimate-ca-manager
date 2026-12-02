@@ -189,3 +189,53 @@ def test_an_api_key_answers_as_the_session(scoped):  # noqa: F811
     assert plain.get(f'/api/v2/cas/{scoped.ca2}', headers=headers).status_code == 404
     assert plain.get(f'/api/v2/cas/{scoped.ca1}', headers=headers).status_code == 200
     assert _ids(plain.get('/api/v2/cas', headers=headers)) & {scoped.ca1, scoped.ca2} == {scoped.ca1}
+
+
+def test_chain_usage_counts_the_bindings_of_readable_certificates(app, auth_client, scoped,  # noqa: F811
+                                                                   create_ca, create_cert):
+    """A binding of a certificate below CA1 that the caller does not read is not counted."""
+    from models import DeployBinding, DeployTarget
+    sub = create_ca(cn=f'{MARK} bound sub', type='intermediate', parentCAId=scoped.ca1)['id']
+    hidden = create_cert(cn=f'{MARK}-bound.example.com', ca_id=sub, validity_days=30)['id']
+    made = []
+    with app.app_context():
+        for cert_id in (scoped.cert1, hidden):
+            target = DeployTarget(name=f'scope-t-{uuid.uuid4().hex[:8]}', host='h.example', username='u',
+                                  private_key='k')
+            db.session.add(target)
+            db.session.flush()
+            binding = DeployBinding(target_id=target.id, certificate_id=cert_id, fullchain_path='/srv/fc.pem',
+                                    chain_variant='auto', include_root=True)
+            db.session.add(binding)
+            db.session.flush()
+            made.append((binding.id, target.id))
+        db.session.commit()
+    try:
+        every = auth_client.get(f'/api/v2/cas/{scoped.ca1}/chain-usage').get_json()['data']
+        assert every['deployments']['count'] >= 2
+        client = scoped.client(scoped=('read:certificates',), permissions=('read:cas',))
+        mine = client.get(f'/api/v2/cas/{scoped.ca1}/chain-usage').get_json()['data']
+        assert mine['deployments']['count'] == every['deployments']['count'] - 1
+    finally:
+        with app.app_context():
+            for binding_id, target_id in made:
+                db.session.delete(db.session.get(DeployBinding, binding_id))
+                db.session.delete(db.session.get(DeployTarget, target_id))
+            db.session.commit()
+
+
+def test_the_csr_of_a_ca_out_of_scope_is_not_found(app, scoped):  # noqa: F811
+    from models import CA
+    with app.app_context():
+        db.session.get(CA, scoped.ca2).csr = base64.b64encode(b'pending request of CA2').decode()
+        db.session.commit()
+    try:
+        client = scoped.client(scoped=READ)
+        outside, absent = client.get(f'/api/v2/cas/{scoped.ca2}/csr'), client.get('/api/v2/cas/987654/csr')
+        assert outside.status_code == absent.status_code == 404
+        body = lambda r: {k: v for k, v in r.get_json().items() if k != 'instance'}  # noqa: E731
+        assert body(outside) == body(absent) and b'pending request' not in outside.data
+    finally:
+        with app.app_context():
+            db.session.get(CA, scoped.ca2).csr = None
+            db.session.commit()

@@ -266,3 +266,29 @@ def test_the_overview_counts_accounts_only_for_their_readers(scoped, protocol_ro
     assert (blind['acme_accounts'], blind['active_users']) == (0, 0)
     readers = _data(scoped.client(scoped=(), permissions=('read:acme', 'read:users')).get('/api/v2/stats/overview'))
     assert readers['acme_accounts'] >= 1 and readers['active_users'] >= 1
+
+
+@pytest.fixture
+def ca2_valid_to(app, scoped):  # noqa: F811
+    """Moves CA2's end of validity ``days`` from now, put back after the test."""
+    from datetime import timedelta
+    from models import CA
+    from utils.datetime_utils import utc_now
+    with app.app_context():
+        before = db.session.get(CA, scoped.ca2).valid_to
+
+    def _move(days):
+        with app.app_context():
+            db.session.get(CA, scoped.ca2).valid_to = utc_now() + timedelta(days=days)
+            db.session.commit()
+    yield _move
+    with app.app_context():
+        db.session.get(CA, scoped.ca2).valid_to = before
+        db.session.commit()
+
+
+def test_the_expirations_count_the_readable_cas_only(auth_client, scoped, ca2_valid_to):  # noqa: F811
+    ca2_valid_to(10)
+    every = _data(auth_client.get('/api/v2/dashboard/expirations?days=30'))
+    mine = _data(scoped.client(scoped=READ, permissions=('read:dashboard',)).get('/api/v2/dashboard/expirations?days=30'))
+    assert every['cas'] >= 1 and mine['cas'] == 0

@@ -190,6 +190,16 @@ def test_a_hybrid_bundle_across_two_cas_is_refused(scene, limited, cross_pair): 
     assert (r.status_code, _message(r)) == (403, 'The related certificate is outside your scope')
 
 
+def test_a_hybrid_bundle_with_keys_needs_read_private_keys_on_both_cas(scene, reader, cross_pair):  # noqa: F811
+    """Both members read, keys held on AC1 only: the bundle goes without keys, never with them."""
+    a, _b = cross_pair
+    r = reader.post(f'/api/v2/certificates/{a}/export',
+                    json={'format': 'hybrid-bundle', 'include_key': True, 'password': 'Export-Pass-123!'})
+    assert (r.status_code, _message(r)) == (403, 'The related certificate is outside your scope')
+    r = reader.post(f'/api/v2/certificates/{a}/export', json={'format': 'hybrid-bundle'})
+    assert _message(r) != 'The related certificate is outside your scope'
+
+
 def test_the_key_of_a_certificate_goes_with_read_private_keys_on_its_ca(scene, limited, reader):  # noqa: F811
     body = {'format': 'pem', 'include_key': True, 'password': 'Export-Pass-123!'}
     r = limited.post(f'/api/v2/certificates/{scene.cert1}/export', json=body)
