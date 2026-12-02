@@ -96,12 +96,12 @@ def test_texts_say_a_kerberos_renewal_keeps_its_template():
 def test_texts_say_how_a_former_ca_renews_and_how_to_cut_it():
     """Guide, API reference, UPGRADE, CHANGELOG and help (en, es, fr, ru, zh) say what a change of the issuing CA
     lists, that the list only shrinks, that a cut or a revocation stops renewals at once, and that the
-    listener trusts a listed CA for WSTEP renewal only."""
+    listener trusts a listed CA for WSTEP renewal and Certificate policy discovery only."""
     root = GUIDE.parents[1]
     text = GUIDE.read_text()
     assert "the outgoing CA is added to the profile's **Former CAs that still renew**" in text
     assert 'renews nothing from that moment' in text and 'The list only shrinks' in text
-    assert 'serves WSTEP renewal only: certificate login, EST and every other route do not see it' in text
+    assert 'serves WSTEP renewal and Certificate policy discovery only: certificate login, EST and every other route do not see it' in text
     assert 'a rolling restart of every node in HA' in text
     api = (root / 'docs' / 'API_REFERENCE.md').read_text()
     assert '`renewal_ca_refids` (a list of refids) may only remove entries' in api
