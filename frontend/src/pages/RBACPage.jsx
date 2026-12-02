@@ -217,6 +217,16 @@ export default function RBACPage() {
   const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
   const all = role ? (role.all_permissions || direct) : []
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
+  // Permissions an ancestor limits to its own CAs: the server's all_permissions holds the chain's global ones only
+  const limitedAbove = useMemo(() => {
+    const from = new Map()
+    const seen = new Set([role?.id])
+    for (let up = roles.find((r) => r.id === role?.inherits_from); up && !seen.has(up.id); up = roles.find((r) => r.id === up.inherits_from)) {
+      seen.add(up.id)
+      for (const p of up.scoped_permissions || []) if (!from.has(p)) from.set(p, up)
+    }
+    return from
+  }, [roles, role?.id, role?.inherits_from])
 
   const dock = role && (
     <Dock label={t('atelier.detailOf', { name: t('common.rbac') })} tabsLabel={t('atelier.openItem')} activeKey={role.id}
@@ -253,16 +263,19 @@ export default function RBACPage() {
               ) }}
               cell={({ perm, actionName, resourceName }) => {
                 const state = scopeState(perm, role)
-                const isInherited = state === 'none' && all.includes(perm)
+                // Granted on every CA up the chain: no own limit narrows it
+                const isInherited = state !== 'all' && all.includes(perm)
+                const limitedBy = state === 'none' && !isInherited ? limitedAbove.get(perm) : null
+                const inheritedFrom = isInherited ? role.parent_name : limitedBy ? nameOf(limitedBy) : null
                 const names = { action: actionName, resource: resourceName }
                 // A permission no CA limits applies to all of them, which a role with a scope says
                 const everyCa = limited.length > 0 && state === 'all' && !scopable.includes(perm)
                 return (
                   <>
-                    <ScopeCell state={isInherited ? 'all' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || isInherited}
+                    <ScopeCell state={isInherited ? 'all' : limitedBy ? 'scoped' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || !!inheritedFrom || isInherited}
                       onChange={(next) => setPermissionState(perm, next)} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)}
-                      title={isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined} />
-                    {isInherited && <span className="sr-only">{t('rbac.inherited', { name: role.parent_name })}</span>}
+                      title={inheritedFrom || isInherited ? t('rbac.inherited', { name: inheritedFrom }) : everyCa ? t('rbac.scope.allCas') : undefined} />
+                    {(inheritedFrom || isInherited) && <span className="sr-only">{t('rbac.inherited', { name: inheritedFrom })}</span>}
                   </>
                 )
               }} />

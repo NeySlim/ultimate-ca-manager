@@ -183,6 +183,32 @@ describe('the rights a role counts', () => {
   })
 })
 
+describe('the grid of a child role', () => {
+  const PARENT = { id: 20, name: 'Parent desk', description: '', is_system: false, inherits_from: null, parent_name: null,
+    permissions: ['write:certificates'], all_permissions: ['write:certificates'], scoped_permissions: ['read:certificates'], ca_ids: [3], user_count: 0 }
+  // The server's all_permissions holds the chain's permissions on every CA only
+  const CHILD = { id: 21, name: 'Child desk', description: '', is_system: false, inherits_from: 20, parent_name: 'Parent desk',
+    permissions: ['read:templates'], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: ['write:certificates'], ca_ids: [9], user_count: 0 }
+
+  it('marks a permission the parent limits as inherited, read-only and limited', async () => {
+    m.roles = [PARENT, CHILD, NONE_ROLE]
+    await openRole(CHILD.name, 'common.permissions')
+    const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
+    expect(read).toBeChecked()
+    expect(read).toBeDisabled()
+    expect(screen.getByRole('button', { name: limit('read', 'certificates') })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: limit('read', 'certificates') })).toBeDisabled()
+    expect(read.closest('td, [role=cell], [role=gridcell]') || read.parentElement.parentElement).toHaveTextContent('rbac.inherited {"name":"Parent desk"}')
+  })
+
+  it('does not say selected CAs for a permission the parent grants on every CA', async () => {
+    m.roles = [PARENT, CHILD, NONE_ROLE]
+    await openRole(CHILD.name, 'common.permissions')
+    expect(screen.getByRole('checkbox', { name: box('write', 'certificates') })).toBeChecked()
+    expect(screen.getByRole('button', { name: limit('write', 'certificates') })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
 describe('the No access role', () => {
   it('is named and described as a system role', async () => {
     render(<MemoryRouter><RBACPage /></MemoryRouter>)
