@@ -101,3 +101,39 @@ def test_a_request_whose_requester_lost_the_ca_is_refused_when_approved(app, sco
     assert body['certificate_issued'] is False and body['issue_error'] == REQUESTER_OUT_OF_SCOPE
     with app.app_context():
         assert db.session.get(ApprovalRequest, pending).status == 'rejected'
+
+
+@pytest.mark.parametrize('request_type', ['ca_revocation', 'cross_revocation'])
+def test_revoking_a_ca_is_for_approvers_of_every_ca_only(app, scoped, request_type):  # noqa: F811
+    """Revoking a CA or a cross-certificate is global (study 3.6, class G): an approver limited to
+    the parent CA neither reads, decides nor is told of the request its data names."""
+    from services import policy_notifications
+    from services.policy_service import PolicyEvaluationService
+    user, _role = scoped.account(scoped=APPROVER)
+    client = scoped.client(scoped=APPROVER)
+    with app.app_context():
+        from models import User
+        email = db.session.get(User, user).email
+        policy = CertificatePolicy(name=f'scope-g-{uuid.uuid4().hex[:6]}', policy_type='issuance',
+                                   requires_approval=True)
+        db.session.add(policy)
+        db.session.commit()
+        policy_id = policy.id
+        approval = PolicyEvaluationService.create_approval_request(
+            policy, {'target_ca_id': scoped.ca2, 'cross_certificate_id': 1, 'ca_id': scoped.ca1,
+                     'cn': 'sub', 'reason': 'unspecified'}, None, request_type=request_type)
+        pending, stored = approval.id, approval.ca_id
+        named = [stored] if stored is not None else []
+        told = policy_notifications.recipients(policy, named)
+    try:
+        assert stored is None
+        assert email not in told
+        listed = {r['id'] for r in client.get('/api/v2/approvals?status=all').get_json()['data']}
+        assert pending not in listed
+        assert client.get(f'/api/v2/approvals/{pending}').status_code == 404
+        assert client.post(f'/api/v2/approvals/{pending}/approve', json={}).status_code == 404
+    finally:
+        with app.app_context():
+            ApprovalRequest.query.filter_by(id=pending).delete()
+            CertificatePolicy.query.filter_by(id=policy_id).delete()
+            db.session.commit()

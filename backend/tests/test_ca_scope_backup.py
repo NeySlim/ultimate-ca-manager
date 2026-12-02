@@ -124,3 +124,25 @@ def test_an_archive_before_the_scope_restores_global_roles(target):
     assert CustomRole.query.filter_by(name='scope-backup-stray').first() is None
     assert CustomRoleCAScope.query.count() == 0
     assert [r.ca_id for r in ApprovalRequest.query] == [CA.query.filter_by(refid='scope-backup-ca1').one().id]
+
+
+def test_a_restored_ca_revocation_names_no_ca(target):
+    """An archive before #464: revoking a CA is for approvers of every CA, whatever its data names."""
+    _user('scope-backup-admin')
+    ca1, _k, _c = _authority_row('scope-backup-ca1')
+    for kind in ('ca_revocation', 'cross_revocation', 'certificate'):
+        db.session.add(ApprovalRequest(request_type=kind, request_data=json.dumps(
+            {'cn': 'x', 'ca_id': ca1.id, 'target_ca_id': ca1.id, 'cross_certificate_id': 1})))
+    db.session.flush()
+
+    def as_3_4(data):
+        for row in data['approval_requests']:
+            row.pop('ca_id', None)
+            row.pop('ca_id_ref', None)
+    blob = _edited(_snapshot(), as_3_4)
+    ApprovalRequest.query.delete()
+    db.session.commit()
+    _restore(blob)
+    kept = CA.query.filter_by(refid='scope-backup-ca1').one().id
+    assert sorted((r.request_type, r.ca_id) for r in ApprovalRequest.query) == [
+        ('ca_revocation', None), ('certificate', kept), ('cross_revocation', None)]

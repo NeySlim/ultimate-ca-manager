@@ -2884,7 +2884,7 @@ The permissions of every source are united: a permission granted on every CA by 
 - **Importing** a certificate whose issuer is not a CA of the caller's `write:certificates` scope, a CA UCM does not hold included, answers `400` `The certificate was not issued by a CA in your scope`.
 - **Hybrid pairs (RFC 9763)**: revoking a member with its partner, lifting their hold together, renewing a member and the `hybrid-bundle` export need the scope on both members, else `403` `The related certificate is outside your scope`.
 - **Pending CSRs** have no CA: a holder of `read:csrs` on some CAs lists the pending requests it created (`created_by`) and the signed requests of its CAs.
-- **Approvals**: a request is in a scope by its `ca_id`; one with no `ca_id` is for holders on every CA. An approve vote on a certificate, CSR, renewal or revocation request whose requester no longer holds `write:certificates` on its CA closes it as rejected, with the comment `The requester no longer holds write:certificates on this CA`.
+- **Approvals**: a request is in a scope by its `ca_id`; one with no `ca_id` is for holders on every CA, and so is every `ca_revocation` and `cross_revocation` request. An approve vote on a certificate, CSR, renewal or revocation request whose requester no longer holds `write:certificates` on its CA closes it as rejected, with the comment `The requester no longer holds write:certificates on this CA`.
 - **Certificates without a CA of UCM** (unknown issuer, Microsoft CA, ACME client toward an outside CA, orphan) are for holders on every CA only.
 - **WebSocket**: `read:certificates` held on some CAs opens a socket, which receives the certificate and CA events of the CAs its `read:certificates` and `read:cas` scopes cover.
 
