@@ -572,6 +572,56 @@ def test_msca_kerberos_outside_fips(session, monkeypatch, problem):
         'krb-both:certsrv and WinRM', 'krb-certsrv:certsrv', 'krb-winrm:WinRM']
 
 
+@pytest.mark.parametrize('warning', ['not_approved', 'default_provider', None])
+def test_kerberos_krb5kdf_warnings(session, monkeypatch, warning):
+    from services.msca import kerberos
+    monkeypatch.setattr(kerberos, 'fips_krb5kdf_warning', lambda: warning)
+    monkeypatch.setattr(kerberos, 'fips_crypto_problem', lambda: None)
+    for name, auth, transport, enabled in (('kdf-certsrv', 'kerberos', None, False),
+                                           ('kdf-winrm', 'basic', 'kerberos', True),
+                                           ('kdf-none', 'basic', 'ntlm', True)):
+        session.add(MicrosoftCA(name=name, server='adcs', auth_method=auth,
+                                winrm_enabled=enabled, winrm_transport=transport))
+    session.flush()
+    report = fips_preflight.run()
+    assert report['errors'] == []
+    for kind in ('not_approved', 'default_provider'):
+        finding = _finding(report, f'kerberos.krb5kdf_{kind}')
+        if kind != warning:
+            assert finding is None
+            continue
+        assert finding['severity'] == 'warning' and finding['count'] == 2
+        assert sorted(e.split(' (#')[0] + ':' + e.split(': ')[1] for e in finding['examples']) == [
+            'kdf-certsrv:certsrv', 'kdf-winrm:WinRM']
+    assert _finding(report, 'msca.kerberos_outside_fips') is None
+
+
+def test_without_kerberos_in_use_krb5kdf_is_not_measured(session, monkeypatch):
+    from services.msca import kerberos
+    monkeypatch.setattr(kerberos, 'fips_verdict', lambda: pytest.fail('the Kerberos library was probed'))
+    session.add(MicrosoftCA(name='kdf-basic', server='adcs', auth_method='basic', winrm_enabled=False))
+    session.flush()
+    report = fips_preflight.run()
+    assert report['errors'] == []
+    assert not [f for f in report['findings'] if f['id'].startswith('kerberos.')]
+
+
+@pytest.mark.parametrize('allowed', [False, True], ids=['refused', 'allowed'])
+def test_krb5kdf_outside_the_module_blocks_unless_allowed_then_warns(session, monkeypatch, allowed):
+    """The blocker's predicate is the verdict: KRB5KDF of another provider blocks without the variable."""
+    from services.msca import kerberos
+    monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'outside'))
+    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1' if allowed else '')
+    session.add(MicrosoftCA(name='kdf-outside', server='adcs', auth_method='kerberos', winrm_enabled=False))
+    session.flush()
+    report = fips_preflight.run()
+    assert report['errors'] == []
+    blocker = _finding(report, 'msca.kerberos_outside_fips')
+    warning = _finding(report, 'kerberos.krb5kdf_default_provider')
+    assert (blocker is None, warning is None) == ((True, False) if allowed else (False, True))
+    assert _finding(report, 'kerberos.krb5kdf_not_approved') is None
+
+
 @pytest.mark.parametrize('kdf, flagged', [('argon2id', True), ('pbkdf2', False)])
 def test_backup_schedule_argon2id(session, kdf, flagged):
     _config('auto_backup_enabled', 'true')

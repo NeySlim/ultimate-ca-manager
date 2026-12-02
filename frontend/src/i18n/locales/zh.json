@@ -4501,6 +4501,14 @@
           "title": "通过自行实现加密（在 FIPS 模块之外）的 Kerberos 库以 Kerberos（XCEP 和 WSTEP）提供服务的 Windows 注册配置文件：FIPS 模式下 Kerberos 绑定返回 503",
           "remedy": "请改用 UsernamePassword 或 Certificate 绑定为这些客户端注册，或在 Kerberos 库基于系统 OpenSSL 构建的系统（RHEL）上通过软件包运行 UCM；Docker 镜像中的 Kerberos 库并非如此。"
         },
+        "kerberos_krb5kdf_not_approved": {
+          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active Directory derive their keys with it (RFC 3961), outside the approved functions",
+          "remedy": "Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic authentication and these clients to the UsernamePassword or Certificate binding."
+        },
+        "kerberos_krb5kdf_default_provider": {
+          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a KRB5KDF that only an OpenSSL provider outside the FIPS module serves, accepted by UCM_FIPS_ALLOW_KRB5KDF=1: that provider is active for the whole process, and a request that asks for it explicitly runs outside the module",
+          "remedy": "Move these connections to certificate or Basic authentication and these clients to the UsernamePassword or Certificate binding, then remove UCM_FIPS_ALLOW_KRB5KDF and the provider from the OpenSSL configuration; until then, have the setup accepted by your FIPS auditor."
+        },
         "backup_schedule_argon2id": {
           "title": "计划备份使用 Argon2id 写入：此类归档在 FIPS 模式下无法恢复",
           "remedy": "请将计划备份的 KDF 设为 PBKDF2，并在切换前使用 kdf \"pbkdf2\" 手动备份一次。"
