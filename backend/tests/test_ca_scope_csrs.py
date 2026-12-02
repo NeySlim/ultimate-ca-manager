@@ -127,3 +127,13 @@ def test_resubmitting_asks_to_read_the_certificate_too(scene, wide_reader):  # n
     r = wide_reader.post(f'/api/v2/csrs/{scene.signed2}/resubmit')
     assert r.status_code == 404
     assert (r.get_json() or {}).get('message', (r.get_json() or {}).get('detail')) == 'Signed request not found'
+
+
+def test_bulk_signing_answers_alike_for_an_absent_ca_and_one_out_of_scope(scene):  # noqa: F811
+    """No oracle on CA numbers: CA2 and a number no CA holds give the same 404."""
+    client = scene.extra['client']
+    body = {'ids': [scene.pending_own], 'validity_days': 30}
+    absent = client.post('/api/v2/csrs/bulk/sign', json={**body, 'ca_id': 987654})
+    outside = client.post('/api/v2/csrs/bulk/sign', json={**body, 'ca_id': scene.ca2})
+    assert absent.status_code == outside.status_code == 404
+    assert absent.get_json() == outside.get_json()
