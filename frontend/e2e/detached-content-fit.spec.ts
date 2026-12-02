@@ -196,3 +196,13 @@ test('a comparison 220 px high keeps a useful table, the summary scrolling away 
     expect(s.y + s.height).toBeLessThanOrEqual(f.y + f.height + 1)
   }
 })
+
+test('a comparison of two certificates 420 px wide fits without a sideways scroll (de)', async ({ page, api }) => {
+  await language(page, 'de')
+  const ids = await comparison(api, page)
+  const win = await openWindow(page, '/certificates', 'compare', ids, { x: 40, y: 40, w: 420, h: 600 })
+  const scroll = win.locator('.compare-scroll')
+  await expect(scroll.locator('tr[data-row="subject"]')).toBeAttached()
+  const [client, full] = await scroll.evaluate((el) => [el.clientWidth, el.scrollWidth])
+  expect(full).toBeLessThanOrEqual(client + 1)
+})

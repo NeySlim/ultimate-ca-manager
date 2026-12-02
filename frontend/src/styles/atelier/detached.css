@@ -65,6 +65,8 @@
 @container (max-width:560px){.atl .compare-view .compare-table{--cmp-label:112px;--cmp-col:150px}}
 .atl .compare-sum{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0;font-size:12px}
 .atl .compare-view .compare-table{table-layout:fixed;width:100%;min-width:calc(var(--cmp-label) + var(--compare-cols,2) * var(--cmp-col))}
+/* In a window the columns take the width there is, down to 130 px each (a long word whole), before the table scrolls sideways. */
+.atl .float-body .compare-view .compare-table{min-width:min(calc(var(--cmp-label) + var(--compare-cols,2) * var(--cmp-col)),max(100%,calc(var(--cmp-label) + var(--compare-cols,2) * 130px)))}
 .atl .compare-view .compare-table :is(th,td){padding:9px 12px;border-bottom:1px solid var(--cmp-rule);vertical-align:top;text-align:left;height:auto}
 .atl .compare-view .compare-table thead th{border-bottom-color:var(--line);font-size:13px;font-weight:600;color:var(--text);overflow-wrap:break-word}
 .atl .compare-view .compare-table thead th:first-child{width:var(--cmp-label);font-size:12px;font-weight:500;color:var(--muted)}
