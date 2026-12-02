@@ -8,8 +8,10 @@ import io
 import json
 import logging
 import zipfile
-from flask import Response, request, g
-from auth.unified import require_auth, has_permission
+from flask import Response, request
+from auth.ca_scope import (NOT_IN_SCOPE, RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate,
+                           scope_of)
+from auth.unified import require_auth
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import serialization, hashes
@@ -65,6 +67,10 @@ def _hybrid_bundle(certificate, include_key, password):
                if certificate.related_certificate_id else None)
     if partner is None or not partner.crt:
         return error_response('This certificate has no related certificate to bundle with', 400)
+    # Both members within the caller's reach, keys included when asked
+    if not covers_certificate(partner, 'read:certificates') or (
+            include_key and not covers_certificate(partner, 'read:private_keys')):
+        return error_response(RELATED_OUT_OF_SCOPE, 403)
     cert, other = row_certificate(certificate), row_certificate(partner)
     if not (related_cert.references(cert, other) or related_cert.references(other, cert)):
         return error_response(
@@ -281,7 +287,7 @@ def inapplicable_option(export_format, include_key, include_chain):
 
 
 @bp.route('/api/v2/certificates/export', methods=['GET', 'POST'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def export_all_certificates():
     """Export all certificates in various formats"""
 
@@ -305,7 +311,7 @@ def export_all_certificates():
         password = request.args.get('password')
         legacy = False
 
-    certificates = issued_certificates().all()
+    certificates = issued_certificates(scope=scope_of('read:certificates')).all()
     if not certificates:
         return error_response('No certificates to export', 404)
 
@@ -339,7 +345,7 @@ EXPORT_OPTIONS = {
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/export', methods=['GET', 'POST'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def export_certificate(cert_id):
     """
     Export certificate in various formats
@@ -352,9 +358,7 @@ def export_certificate(cert_id):
         password: string - Required for PKCS12 and JKS
     """
 
-    certificate = db.session.get(Certificate, cert_id)
-    if not certificate:
-        return error_response('Certificate not found', 404)
+    certificate = certificate_for(cert_id, 'read:certificates')
 
     if not certificate.crt:
         return error_response('Certificate data not available', 400)
@@ -400,11 +404,14 @@ def export_certificate(cert_id):
     # approval-gated Key Recovery flow would be pointless, since anyone who could
     # request a recovery could just export the key here without approval (#232).
     if include_key or export_format in ('pkcs12', 'pfx', 'key', 'jks'):
-        if not has_permission('read:private_keys', g.permissions):
+        if not scope_of('read:private_keys'):
             return error_response(
                 'Private key export requires the read:private_keys permission; '
                 'roles without it must use the Key Recovery approval flow', 403
             )
+        # Held on some CAs: the key of a certificate of one of them only
+        if not covers_certificate(certificate, 'read:private_keys'):
+            return error_response(NOT_IN_SCOPE, 403)
 
     try:
         cert_pem = base64.b64decode(certificate.crt)

@@ -908,13 +908,13 @@ def score_groups(session, now, *where):
     return [(int(r[0]), int(r[1]), dict(zip(rules, (int(v) for v in r[2:]), strict=True))) for r in rows]
 
 
-def _scored(session, now):
+def _scored(session, now, where=()):
     """Over the live certificates: count, average score, per-grade counts, rule counters, compliant."""
     from services.compliance_sql import GRADE_THRESHOLDS, grade_of
     count = score_sum = compliant = 0
     counters = dict.fromkeys(_compliance_rules(session.get_bind().dialect.name), 0)
     distribution = dict.fromkeys((grade for _, grade in GRADE_THRESHOLDS), 0)
-    for score, n, flags in score_groups(session, now):
+    for score, n, flags in score_groups(session, now, *where):
         count += n
         score_sum += score * n
         distribution[grade_of(score)] += n
@@ -928,9 +928,10 @@ def _scored(session, now):
     return count, average, distribution, counters, compliant
 
 
-def compliance_score(session, now=None):
-    """Average score and grade distribution over the live certificates (``/certificates/compliance``)."""
-    count, average, distribution, _, _ = _scored(session, now or utc_now())
+def compliance_score(session, now=None, where=()):
+    """Average score and grade distribution over the live certificates (``/certificates/compliance``),
+    narrowed by the conditions ``where`` (the caller's CA scope)."""
+    count, average, distribution, _, _ = _scored(session, now or utc_now(), where)
     return {'average_score': average, 'distribution': distribution, 'total': count,
             'population': {**POPULATION, 'count': count}}
 

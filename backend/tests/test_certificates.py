@@ -1154,7 +1154,8 @@ class TestStatusBucketsAcrossViews:
             from utils.cert_status import (
                 expired_condition, issued_certificates, revoked_condition, valid_condition,
             )
-            certs = issued_certificates(include_archived=False)
+            from auth.ca_scope import ALL
+            certs = issued_certificates(include_archived=False, scope=ALL)
             total = certs.count()
             lifecycle_valid = certs.filter(valid_condition(exclude_expiring=False)).count()
             expired = certs.filter(expired_condition()).count()

@@ -6,7 +6,8 @@ Certificates Bulk Operations Routes
 import base64
 import logging
 from flask import request, g, Response
-from auth.unified import require_auth, has_permission
+from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate, scope_of
+from auth.unified import require_auth
 from sqlalchemy import or_
 
 from models import db, Certificate
@@ -36,8 +37,18 @@ from . import bp
 logger = logging.getLogger(__name__)
 
 
+def _in_scope(cert_id, perm):
+    """``(certificate, None)`` when ``perm`` reaches it, else ``(None, error)``: an id the caller
+    cannot read fails as an absent one, so a batch never tells which ids exist elsewhere."""
+    from auth.ca_scope import OutOfScope
+    try:
+        return certificate_for(cert_id, perm), None
+    except OutOfScope as refused:
+        return None, ('Not found' if refused.status == 404 else refused.message)
+
+
 @bp.route('/api/v2/certificates/bulk/revoke', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def bulk_revoke_certificates():
     """Bulk revoke certificates"""
 
@@ -72,9 +83,9 @@ def bulk_revoke_certificates():
             if cert_id in queued_with_pair:
                 results['pending_approval'].append(dict(queued_with_pair[cert_id], id=cert_id))
                 continue
-            cert = db.session.get(Certificate, cert_id)
-            if not cert:
-                results['failed'].append({'id': cert_id, 'error': 'Not found'})
+            cert, refused = _in_scope(cert_id, 'write:certificates')
+            if refused:
+                results['failed'].append({'id': cert_id, 'error': refused})
                 continue
             if not revocable(cert, reason):
                 if cert_id in revoked_with_pair:
@@ -87,6 +98,9 @@ def bulk_revoke_certificates():
             refusal = _related_choice_refusal(cert, partner_id, revoke_related)
             if refusal is not None:
                 results['failed'].append({'id': cert_id, 'error': refusal[0]})
+                continue
+            if revoke_related and partner_id and not covers_certificate(partner, 'write:certificates'):
+                results['failed'].append({'id': cert_id, 'error': RELATED_OUT_OF_SCOPE})
                 continue
             try:
                 policy, approval = queue_revocation(
@@ -149,7 +163,7 @@ def bulk_revoke_certificates():
 
 
 @bp.route('/api/v2/certificates/bulk/renew', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def bulk_renew_certificates():
     """Bulk renew certificates"""
 
@@ -179,11 +193,15 @@ def bulk_renew_certificates():
             if cert_id in queued_with_pair:
                 results['pending_approval'].append(dict(queued_with_pair[cert_id], id=cert_id))
                 continue
-            cert = db.session.get(Certificate, cert_id)
-            if not cert:
-                results['failed'].append({'id': cert_id, 'error': 'Not found'})
+            cert, refused = _in_scope(cert_id, 'write:certificates')
+            if refused:
+                results['failed'].append({'id': cert_id, 'error': refused})
                 continue
             check_renewable(cert, 'bulk')  # RenewalError → reported per item below
+            partner = renewal_partner(cert)
+            if partner is not None and not covers_certificate(partner, 'write:certificates'):
+                results['failed'].append({'id': cert_id, 'error': RELATED_OUT_OF_SCOPE})
+                continue
             try:
                 policy, approval = _approval_for_renewal(g.current_user, cert, data)
             except PairApprovalConflict as e:
@@ -257,7 +275,7 @@ def _publish_crls(cert_ids, username):
 
 
 @bp.route('/api/v2/certificates/bulk/delete', methods=['POST'])
-@require_auth(['delete:certificates'])
+@require_auth(['delete:certificates'], ca_scoped=True)
 def bulk_delete_certificates():
     """Bulk delete certificates"""
 
@@ -271,9 +289,9 @@ def bulk_delete_certificates():
 
     for cert_id in ids:
         try:
-            cert = db.session.get(Certificate, cert_id)
-            if not cert:
-                results['failed'].append({'id': cert_id, 'error': 'Not found'})
+            cert, refused = _in_scope(cert_id, 'delete:certificates')
+            if refused:
+                results['failed'].append({'id': cert_id, 'error': refused})
                 continue
 
             blocker = first_blocker(certificate_deletion_blockers(cert, published))
@@ -303,7 +321,7 @@ def bulk_delete_certificates():
 
 
 @bp.route('/api/v2/certificates/bulk/export', methods=['POST'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def bulk_export_certificates():
     """Export selected certificates"""
 
@@ -313,8 +331,9 @@ def bulk_export_certificates():
     data = request.get_json()
 
     export_format = data.get('format', 'pem').lower()
+    # An id outside the caller's CAs is absent, as an id that names nothing
     certs = issued_certificates(
-        Certificate.query.filter(Certificate.id.in_(ids))
+        Certificate.query.filter(Certificate.id.in_(ids)), scope=scope_of('read:certificates')
     ).all()
 
     if not certs:

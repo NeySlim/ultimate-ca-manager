@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - Access control: a custom role or a group can limit certificate, CSR, CA, private key, approval and key recovery permissions to chosen CAs (`scoped_permissions` and `ca_ids`), and the built-in role `none` (No access) lets an account hold only what its custom role and groups grant (#464). API keys hold their owner's CA scope, read again at each request; routes not yet adapted refuse a permission held on some CAs only.
+- Certificates and CSRs follow the CA scope (#464): lists, counters and exports keep the caller's CAs, a certificate or request of another CA answers 404 (403 when it can be read but not changed), and a related pair across two CAs is revoked, lifted, renewed or bundled only by an account holding both. A limited account sees the pending requests it created and imports only certificates issued by its CAs.
 
 ## [3.4] - 2026-12-02
 

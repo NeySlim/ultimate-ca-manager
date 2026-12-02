@@ -1,0 +1,246 @@
+"""Issuing, signing, renewing and importing within a CA scope (#464, lot B1).
+
+A holder limited to AC1 issues, signs, renews and imports there. Toward AC2 the answer is 404
+when it cannot read AC2 (as if AC2 did not exist) and 403 when it can read it but not write
+there. An issuer UCM does not hold is refused to it: the row would be one it could not see.
+An operation on a related pair that spans the two CAs is refused (403) and does nothing.
+"""
+import base64
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+
+from models import Certificate, db
+from tests.ca_scope_scene import D4, issue, new_csr, scene  # noqa: F401 (fixture)
+from tests.dashboard_pem import self_signed
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+
+@pytest.fixture(scope='module')
+def limited(scene):  # noqa: F811
+    return scene.extra['client']
+
+
+@pytest.fixture(scope='module')
+def reader(scene):  # noqa: F811
+    """Every limitable permission on AC1, and reading AC2 (CA and certificates) without writing."""
+    world = scene.world
+    role = world.role(scoped=D4, ca_ids=[scene.ca1])
+    user = world.user(custom_role=role)
+    world.group(scoped=['read:cas', 'read:certificates', 'read:csrs'], ca_ids=[scene.ca2], members=[user])
+    client, _ = world.login(user)
+    return client
+
+
+def _pem(auth_client, cert_id):
+    r = auth_client.get(f'/api/v2/certificates/{cert_id}/export?format=pem')
+    assert r.status_code == 200, r.data
+    return r.data.decode()
+
+
+def _import(client, pem, **form):
+    return client.post('/api/v2/certificates/import', data={'pem_content': pem, **form},
+                       content_type='multipart/form-data')
+
+
+def _message(r):
+    body = r.get_json() or {}
+    return body.get('message') or body.get('detail') or body.get('error')
+
+
+def test_issuance_goes_to_ac1_only(scene, limited, reader):  # noqa: F811
+    r = limited.post('/api/v2/certificates', json={'cn': 'issue-in.example.test', 'ca_id': scene.ca1,
+                                                   'validity_days': 30})
+    assert r.status_code == 201, r.data
+    r = limited.post('/api/v2/certificates', json={'cn': 'issue-out.example.test', 'ca_id': scene.ca2,
+                                                   'validity_days': 30})
+    assert (r.status_code, _message(r)) == (404, 'CA not found')
+    r = reader.post('/api/v2/certificates', json={'cn': 'issue-out.example.test', 'ca_id': scene.ca2,
+                                                  'validity_days': 30})
+    assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
+
+
+def test_a_refused_issuance_by_refid_says_no_more(app, scene, limited):  # noqa: F811
+    with app.app_context():
+        from models import CA
+        refid = db.session.get(CA, scene.ca2).refid
+    r = limited.post('/api/v2/certificates', json={'cn': 'by-refid.example.test', 'ca_id': refid,
+                                                   'validity_days': 30})
+    assert (r.status_code, _message(r)) == (404, 'CA not found')
+
+
+def test_signing_a_request_goes_to_ac1_only(scene, limited, reader):  # noqa: F811
+    own = new_csr(limited, 'sign-scope.example.test')
+    r = limited.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': scene.ca2, 'validity_days': 30})
+    assert (r.status_code, _message(r)) == (404, 'CA not found')
+    other = new_csr(reader, 'sign-scope-reader.example.test')
+    r = reader.post(f'/api/v2/csrs/{other}/sign', json={'ca_id': scene.ca2, 'validity_days': 30})
+    assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
+    r = limited.post(f'/api/v2/csrs/{own}/sign', json={'ca_id': scene.ca1, 'validity_days': 30})
+    assert r.status_code == 200, r.data
+
+
+def test_signing_a_request_of_another_account_is_not_found(scene, limited):  # noqa: F811
+    r = limited.post(f'/api/v2/csrs/{scene.pending_other}/sign', json={'ca_id': scene.ca1, 'validity_days': 30})
+    assert (r.status_code, _message(r)) == (404, 'CSR not found')
+
+
+def test_bulk_signing_toward_ac2_is_refused_whole(scene, limited, reader):  # noqa: F811
+    own = new_csr(limited, 'bulk-sign-scope.example.test')
+    r = limited.post('/api/v2/csrs/bulk/sign', json={'ids': [own], 'ca_id': scene.ca2})
+    assert (r.status_code, _message(r)) == (404, 'CA not found')
+    r = reader.post('/api/v2/csrs/bulk/sign', json={'ids': [own], 'ca_id': scene.ca2})
+    assert r.status_code == 403
+    r = limited.post('/api/v2/csrs/bulk/sign', json={'ids': [own, scene.pending_other], 'ca_id': scene.ca1})
+    assert r.status_code == 200, r.data
+    data = r.get_json()['data']
+    assert data['success'] == [own]
+    assert data['failed'] == [{'id': scene.pending_other, 'error': 'Not found'}]
+
+
+def test_renewal_within_ac1_only(scene, limited, reader):  # noqa: F811
+    assert limited.post(f'/api/v2/certificates/{scene.cert1}/renew', json={}).status_code == 200
+    r = limited.post(f'/api/v2/certificates/{scene.cert2}/renew', json={})
+    assert (r.status_code, _message(r)) == (404, 'Certificate not found')
+    r = reader.post(f'/api/v2/certificates/{scene.cert2}/renew', json={})
+    assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
+
+
+def test_import_of_a_certificate_of_ac1_is_accepted(scene, auth_client, limited):  # noqa: F811
+    r = _import(limited, _pem(auth_client, scene.cert1))
+    assert r.status_code in (200, 201), r.data
+
+
+def test_import_of_a_certificate_of_ac2_is_refused_without_naming_it(scene, auth_client, limited):  # noqa: F811
+    pem = _pem(auth_client, scene.cert2)
+    r = _import(limited, pem)
+    assert (r.status_code, _message(r)) == (400, 'The certificate was not issued by a CA in your scope')
+    assert scene.marker.encode() not in r.data
+    r = _import(limited, pem, ca_id=str(scene.ca2))
+    assert (r.status_code, _message(r)) == (404, 'CA not found')
+
+
+def test_import_naming_ac2_readable_is_forbidden(scene, auth_client, reader):  # noqa: F811
+    r = _import(reader, _pem(auth_client, scene.cert2), ca_id=str(scene.ca2))
+    assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
+
+
+def test_import_of_an_unknown_issuer_is_refused_to_a_limited_holder(app, scene, limited):  # noqa: F811
+    pem = base64.b64decode(self_signed(ec.generate_private_key(ec.SECP256R1()), cn='unknown-issuer.example.test'))
+    with app.app_context():
+        before = Certificate.query.count()
+    r = _import(limited, pem.decode())
+    assert (r.status_code, _message(r)) == (400, 'The certificate was not issued by a CA in your scope')
+    with app.app_context():
+        assert Certificate.query.count() == before
+
+
+@pytest.fixture
+def cross_pair(app, scene, auth_client):  # noqa: F811
+    """A related pair whose members are in AC1 and AC2, each naming the other."""
+    a = issue(auth_client, scene.ca1, 'pair-in.example.test')
+    b = issue(auth_client, scene.ca2, 'pair-out.example.test')
+    with app.app_context():
+        db.session.get(Certificate, a).related_certificate_id = b
+        db.session.get(Certificate, b).related_certificate_id = a
+        db.session.commit()
+    return a, b
+
+
+def _revoked(app, *ids):
+    with app.app_context():
+        return [bool(db.session.get(Certificate, i).revoked) for i in ids]
+
+
+def test_revoking_a_pair_across_two_cas_is_refused_and_does_nothing(app, scene, limited, cross_pair):  # noqa: F811
+    a, b = cross_pair
+    r = limited.post(f'/api/v2/certificates/{a}/revoke', json={'reason': 'keyCompromise'})
+    assert (r.status_code, _message(r)) == (403, 'The related certificate is outside your scope')
+    assert _revoked(app, a, b) == [False, False]
+    r = limited.post('/api/v2/certificates/bulk/revoke', json={'ids': [a], 'reason': 'keyCompromise'})
+    assert r.get_json()['data']['failed'] == [{'id': a, 'error': 'The related certificate is outside your scope'}]
+    assert _revoked(app, a, b) == [False, False]
+
+
+def test_lifting_a_hold_across_two_cas_is_refused(app, scene, auth_client, limited, cross_pair):  # noqa: F811
+    a, b = cross_pair
+    r = auth_client.post(f'/api/v2/certificates/{a}/revoke', json={'reason': 'certificateHold'})
+    assert r.status_code == 200, r.data
+    assert _revoked(app, a, b) == [True, True]
+    r = limited.post(f'/api/v2/certificates/{a}/unhold', json={})
+    assert (r.status_code, _message(r)) == (403, 'The related certificate is outside your scope')
+    assert _revoked(app, a, b) == [True, True]
+    # The detail names the partner on hold only to who may read it
+    assert limited.get(f'/api/v2/certificates/{a}').get_json()['data']['related_on_hold_id'] is None
+    assert auth_client.get(f'/api/v2/certificates/{a}').get_json()['data']['related_on_hold_id'] == b
+
+
+def test_a_hybrid_bundle_across_two_cas_is_refused(scene, limited, cross_pair):  # noqa: F811
+    a, _b = cross_pair
+    r = limited.post(f'/api/v2/certificates/{a}/export', json={'format': 'hybrid-bundle'})
+    assert (r.status_code, _message(r)) == (403, 'The related certificate is outside your scope')
+
+
+def test_the_key_of_a_certificate_goes_with_read_private_keys_on_its_ca(scene, limited, reader):  # noqa: F811
+    body = {'format': 'pem', 'include_key': True, 'password': 'Export-Pass-123!'}
+    r = limited.post(f'/api/v2/certificates/{scene.cert1}/export', json=body)
+    assert r.status_code == 200 and b'PRIVATE KEY' in r.data
+    r = limited.post(f'/api/v2/certificates/{scene.cert2}/export', json=body)
+    assert (r.status_code, _message(r)) == (404, 'Certificate not found')
+    # Reads AC2's certificate, holds read:private_keys on AC1 only
+    r = reader.post(f'/api/v2/certificates/{scene.cert2}/export', json=body)
+    assert (r.status_code, _message(r)) == (403, 'Insufficient permissions for this CA')
+    assert reader.get(f'/api/v2/certificates/{scene.cert2}/export?format=pem').status_code == 200
+
+
+def test_a_global_holder_is_unchanged(scene, auth_client):  # noqa: F811
+    for cert in (scene.cert1, scene.cert2):
+        assert auth_client.get(f'/api/v2/certificates/{cert}').status_code == 200
+    r = auth_client.post('/api/v2/certificates', json={'cn': 'global.example.test', 'ca_id': scene.ca2,
+                                                       'validity_days': 30})
+    assert r.status_code == 201, r.data
+
+
+def test_renewing_a_pair_across_two_cas_is_refused(app, scene, limited, monkeypatch):  # noqa: F811
+    """A renewal takes the pair with it: a partner outside the caller's CAs refuses it."""
+    def partner_in_ac2(_cert):
+        return db.session.get(Certificate, scene.cert2)
+    monkeypatch.setattr('services.cert.renewal.renewal_partner', partner_in_ac2)
+    monkeypatch.setattr('api.v2.certificates.bulk.renewal_partner', partner_in_ac2)
+    with app.app_context():
+        before = db.session.get(Certificate, scene.cert1).serial_number
+    r = limited.post(f'/api/v2/certificates/{scene.cert1}/renew', json={})
+    assert (r.status_code, _message(r)) == (403, 'The related certificate is outside your scope')
+    r = limited.post('/api/v2/certificates/bulk/renew', json={'ids': [scene.cert1]})
+    assert r.get_json()['data']['failed'] == [
+        {'id': scene.cert1, 'error': 'The related certificate is outside your scope'}]
+    with app.app_context():
+        assert db.session.get(Certificate, scene.cert1).serial_number == before
+
+
+def test_an_import_completes_only_a_pending_request_the_caller_may_read(app, scene, auth_client, limited,
+                                                                        monkeypatch):  # noqa: F811
+    with app.app_context():
+        other = db.session.get(Certificate, scene.pending_other)
+        before = (other.crt, other.caref, other.descr)
+    monkeypatch.setattr('api.v2.certificates.cert_import.find_pending_csr_for_certificate',
+                        lambda _cert: db.session.get(Certificate, scene.pending_other))
+    r = _import(limited, _pem(auth_client, scene.cert1))
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['id'] == scene.cert1
+    with app.app_context():
+        other = db.session.get(Certificate, scene.pending_other)
+        assert (other.crt, other.caref, other.descr) == before
+
+
+def test_an_import_updates_only_a_stored_certificate_of_the_callers_cas(app, scene, auth_client, limited,
+                                                                        monkeypatch):  # noqa: F811
+    with app.app_context():
+        before = db.session.get(Certificate, scene.cert2).crt
+    monkeypatch.setattr('api.v2.certificates.cert_import.find_existing_certificate',
+                        lambda _info, _cert: db.session.get(Certificate, scene.cert2))
+    r = _import(limited, _pem(auth_client, scene.cert1))
+    assert (r.status_code, _message(r)) == (400, 'The certificate was not issued by a CA in your scope')
+    with app.app_context():
+        assert db.session.get(Certificate, scene.cert2).crt == before

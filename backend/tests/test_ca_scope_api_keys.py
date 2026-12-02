@@ -41,7 +41,7 @@ def test_a_limited_account_mints_a_key_that_holds_its_scope(app, world, limited)
     assert permissions == ['read:templates']
     assert scopes == {'read:certificates': [limited['ca1']], 'write:certificates': [limited['ca1']]}
     # Closed where no route declares the scope
-    assert app.test_client().get('/api/v2/certificates', headers={'X-API-Key': key['key']}).status_code == 403
+    assert app.test_client().get('/api/v2/discovery', headers={'X-API-Key': key['key']}).status_code == 403
     listed = client.get('/api/v2/account/apikeys').get_json()['data']
     assert next(k for k in listed if k['id'] == key['id'])['ca_scopes'] == scopes
 

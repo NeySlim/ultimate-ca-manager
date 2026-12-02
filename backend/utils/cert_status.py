@@ -18,7 +18,7 @@ against the pending figure shown next to it.
 """
 from datetime import timedelta
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, false, func, or_, select
 
 from models import Certificate
 from utils.datetime_utils import utc_now
@@ -119,26 +119,42 @@ def holds_request(model=None):
     return and_(model.csr.isnot(None), model.csr != '')
 
 
-def pending_requests(query=None):
+def _in_scope(scope):
+    """Condition of a ``scope=`` value (auth.ca_scope: ``ALL`` or a set of CA ids) on the CA."""
+    from auth.ca_scope import scope_condition
+    return scope_condition(scope)
+
+
+def pending_requests(query=None, *, scope, owner=None):
     """Rows holding a request and still waiting for their certificate.
 
     The exact complement of :func:`issued_certificates` among the rows that
-    carry a request, so the two lists partition the records.
+    carry a request, so the two lists partition the records. ``scope`` is
+    required (``ALL`` for code acting for no user): a pending request has no
+    CA yet, so a limited scope keeps the requests ``owner`` created.
     """
+    from auth.ca_scope import ALL
     query = query if query is not None else Certificate.query
-    return query.filter(holds_request(), awaits_certificate())
+    query = query.filter(holds_request(), awaits_certificate())
+    if scope is ALL:
+        return query
+    _in_scope(scope)  # a value of any other kind is refused here too
+    if not scope or not owner:
+        return query.filter(false())
+    return query.filter(Certificate.created_by == owner)
 
 
-def signed_requests(query=None):
-    """Rows whose request has received its certificate."""
+def signed_requests(query=None, *, scope):
+    """Rows whose request has received its certificate, signed by a CA of ``scope``."""
     query = query if query is not None else Certificate.query
-    return query.filter(holds_request(), holds_certificate())
+    return query.filter(holds_request(), holds_certificate(), _in_scope(scope))
 
 
-def issued_certificates(query=None, include_archived: bool = True):
-    """Rows that hold a certificate, excluding CSR-only records."""
+def issued_certificates(query=None, include_archived: bool = True, *, scope):
+    """Rows that hold a certificate, excluding CSR-only records, issued by a CA of ``scope``
+    (required: ``ALL`` for code acting for no user, ``scope_of(permission)`` for a route)."""
     query = query if query is not None else Certificate.query
-    query = query.filter(holds_certificate())
+    query = query.filter(holds_certificate(), _in_scope(scope))
     if not include_archived:
         query = query.filter(Certificate.archived == False)  # noqa: E712
     return query

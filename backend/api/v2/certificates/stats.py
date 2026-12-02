@@ -6,6 +6,7 @@ Certificates Stats Routes
 
 from datetime import timedelta
 from flask import request
+from auth.ca_scope import scope_condition, scope_of
 from auth.unified import require_auth
 from sqlalchemy import and_, or_
 from models import Certificate, CA, db
@@ -19,7 +20,7 @@ from . import bp
 
 
 @bp.route('/api/v2/certificates/stats', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def get_certificate_stats():
     """Get certificate statistics"""
 
@@ -28,7 +29,8 @@ def get_certificate_stats():
     # The cards are filters, so they partition: see utils/cert_status. The
     # orphan card is counted over the whole set, like every other card, instead
     # of over the page on screen (#345 review). One statement for all of them.
-    cert = holds_certificate()
+    scope = scope_of('read:certificates')
+    cert = and_(holds_certificate(), scope_condition(scope))
     counts = count_rows({
         'total': cert,
         'valid': and_(cert, valid_condition(now)),
@@ -37,7 +39,7 @@ def get_certificate_stats():
         'revoked': and_(cert, revoked_condition()),
         'orphan': and_(cert, orphan_condition()),
     })
-    base_query = issued_certificates()
+    base_query = issued_certificates(scope=scope)
 
     # Distinct issuance sources actually present, so the list "source" filter
     # can offer exactly the values that exist (NULL is surfaced as 'manual').
@@ -51,9 +53,9 @@ def get_certificate_stats():
 
 
 @bp.route('/api/v2/certificates/compliance', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def get_compliance_stats():
     """Average compliance score and grade distribution over the active certificates, the
     population of ``/dashboard/compliance``, scored in SQL (services/compliance_sql.py)."""
     from services.dashboard_aggregates import compliance_score
-    return success_response(data=compliance_score(db.session))
+    return success_response(data=compliance_score(db.session, where=(scope_condition(scope_of('read:certificates')),)))

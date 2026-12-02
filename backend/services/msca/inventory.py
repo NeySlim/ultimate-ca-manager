@@ -11,6 +11,7 @@ import logging
 import re
 
 from models import db, Certificate
+from auth.ca_scope import ALL
 from utils.cert_status import issued_certificates
 from models.msca import MicrosoftCA, MSCARequest
 from utils.datetime_utils import utc_now
@@ -464,7 +465,7 @@ class MicrosoftCAInventoryMixin:
             .filter(MSCARequest.msca_id == msca.id, MSCARequest.cert_id.isnot(None))
             .all()
         }
-        query = issued_certificates()
+        query = issued_certificates(scope=ALL)
         if ids:
             return query.filter(
                 db.or_(Certificate.id.in_(ids),

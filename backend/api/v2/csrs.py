@@ -11,6 +11,8 @@ import base64
 import uuid
 from flask import Blueprint, request, jsonify, g, Response
 from sqlalchemy import func, or_
+from auth.ca_scope import (ALL, NOT_IN_SCOPE, OutOfScope, ca_filter, ca_for, certificate_for,
+                           covers_certificate, readable_request, scope_of)
 from auth.unified import has_permission, require_auth
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
@@ -54,6 +56,21 @@ from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 
 bp = Blueprint('csrs_v2', __name__)
 logger = logging.getLogger(__name__)
+
+
+def _username():
+    return getattr(getattr(g, 'current_user', None), 'username', None)
+
+
+def _pending(query=None):
+    """Pending requests the caller may read: all of them, or for a limited holder its own."""
+    return pending_requests(query, scope=scope_of('read:csrs'), owner=_username())
+
+
+def _signing_ca(ca):
+    """The CA a signature uses, reached by both rights the signing routes ask (404 or 403 else)."""
+    ca = ca_for(ca, 'write:certificates')
+    return ca_for(ca, 'write:csrs')
 
 
 def _ca_by_id_or_refid(ca_id):
@@ -126,7 +143,7 @@ def _apply_request_sort(query):
 
 
 @bp.route('/api/v2/csrs', methods=['GET'])
-@require_auth(['read:csrs'])
+@require_auth(['read:csrs'], ca_scoped=True)
 def list_csrs():
     """List all pending CSRs (Certificates with no crt)"""
     page, per_page = parse_request_pagination(default_per_page=20)
@@ -135,7 +152,7 @@ def list_csrs():
     # Requests still awaiting their certificate. The exact complement of the
     # certificates list, so a record shows up in one or the other, never in
     # both and never in neither
-    query = _apply_request_sort(_apply_request_search(pending_requests(), search))
+    query = _apply_request_sort(_apply_request_search(_pending(), search))
 
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     
@@ -303,7 +320,7 @@ def _approval_for_csr(user, ca, cert, data, validity_days, cert_type, extra_ekus
 
 
 @bp.route('/api/v2/csrs/history', methods=['GET'])
-@require_auth(['read:csrs'])
+@require_auth(['read:csrs'], ca_scoped=True)
 def list_csrs_history():
     """List all signed CSRs (Certificates that had a CSR and now have crt)"""
     
@@ -311,13 +328,15 @@ def list_csrs_history():
     search = _request_search_term()
 
     # Requests that have received their certificate
+    scope = scope_of('read:csrs')
     query = _apply_request_sort(
-        _apply_request_search(signed_requests(), search, include_signer=True))
+        _apply_request_search(signed_requests(scope=scope), search, include_signer=True))
     
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     
-    # Build CA lookup for names
-    cas = {ca.refid: ca for ca in CA.query.all()}
+    # Build CA lookup for names: a limited holder sees the name of a CA it may read
+    cas_query = CA.query if scope is ALL else CA.query.filter(CA.id.in_(sorted(scope)), ca_filter('read:cas'))
+    cas = {ca.refid: ca for ca in cas_query.all()}
     
     data = []
     for cert in pagination.items:
@@ -351,11 +370,11 @@ def list_csrs_history():
     )
 
 @bp.route('/api/v2/csrs/<int:csr_id>', methods=['GET'])
-@require_auth(['read:csrs'])
+@require_auth(['read:csrs'], ca_scoped=True)
 def get_csr(csr_id):
     """Get CSR details"""
-    cert = db.session.get(Certificate, csr_id)
-    if not cert or not cert.csr:
+    cert = readable_request(csr_id)
+    if not cert.csr:
         return error_response('CSR not found', 404)
     
     data = cert.to_dict(include_private=False)
@@ -381,7 +400,7 @@ def _csr_other_extensions(stored):
         return []
 
 @bp.route('/api/v2/csrs', methods=['POST'])
-@require_auth(['write:csrs'])
+@require_auth(['write:csrs'], ca_scoped=True)
 def create_csr():
     """Create a new CSR"""
     data = request.json
@@ -435,11 +454,15 @@ def create_csr():
                                        or related_to < 1):
             return error_response('related_to must be a certificate id', 400)
         # Signing with A's stored key is a use of that key: gated like its export
-        if related_to is not None and not has_permission(
-                'read:private_keys', getattr(g, 'permissions', []) or []):
+        if related_to is not None and not scope_of('read:private_keys'):
             return error_response(
                 "Signing with the related certificate's private key requires the "
                 'read:private_keys permission', 403)
+        # A held on some CAs: readable (else not found) and its key within reach (else 403)
+        if related_to is not None and scope_of('read:private_keys') is not ALL:
+            related = certificate_for(related_to, 'read:certificates')
+            if not covers_certificate(related, 'read:private_keys'):
+                return error_response(NOT_IN_SCOPE, 403)
 
         # Parse SANs - frontend sends ["DNS:example.com", "IP:1.2.3.4", ...]
         from utils.san_parse import parse_csr_san_entries
@@ -480,7 +503,7 @@ def create_csr():
             data=cert_dict,
             message='CSR created successfully'
         )
-    except FipsRestricted:
+    except (FipsRestricted, OutOfScope):
         raise
     except RelatedSignerError as e:
         return error_response(str(e), 400)
@@ -490,7 +513,7 @@ def create_csr():
 
 
 @bp.route('/api/v2/csrs/upload', methods=['POST'])
-@require_auth(['write:csrs'])
+@require_auth(['write:csrs'], ca_scoped=True)
 def upload_csr():
     """
     Upload CSR from JSON body with PEM content
@@ -616,7 +639,7 @@ def upload_csr():
 
 
 @bp.route('/api/v2/csrs/import', methods=['POST'])
-@require_auth(['write:csrs'])
+@require_auth(['write:csrs'], ca_scoped=True)
 def import_csr():
     """
     Import CSR from file OR pasted PEM content
@@ -740,7 +763,7 @@ def import_csr():
         return error_response('Import failed', 500)
 
 @bp.route('/api/v2/csrs/<int:csr_id>/resubmit', methods=['POST'])
-@require_auth(['write:csrs', 'read:certificates'])
+@require_auth(['write:csrs', 'read:certificates'], ca_scoped=True)
 def resubmit_csr(csr_id):
     """Put a signed request back in the pending list to be signed again (#389).
 
@@ -748,12 +771,14 @@ def resubmit_csr(csr_id):
     the request twice. The new row carries the same request, and the key when
     the server holds it; the certificate already issued is left untouched.
     """
-    signed = db.session.get(Certificate, csr_id)
-    if not signed or not signed.csr or not signed.crt:
+    # Readable both as a request and as a certificate, and within the caller's write:csrs
+    signed = readable_request(csr_id, 'write:csrs', not_found='Signed request not found')
+    certificate_for(csr_id, 'read:certificates', not_found='Signed request not found')
+    if not signed.csr or not signed.crt:
         return error_response('Signed request not found', 404)
 
     # Already waiting to be signed again: answer with that row
-    waiting = pending_requests().filter(Certificate.csr == signed.csr).first()
+    waiting = _pending().filter(Certificate.csr == signed.csr).first()
     if waiting is not None:
         return success_response(data=waiting.to_dict(), message='Request already pending')
 
@@ -806,7 +831,7 @@ EXPORT_OPTIONS = {'format': FORMAT, 'password': PASSWORD}
 
 
 @bp.route('/api/v2/csrs/<int:csr_id>/export', methods=['GET', 'POST'])
-@require_auth(['read:csrs'])
+@require_auth(['read:csrs'], ca_scoped=True)
 def export_csr(csr_id):
     """
     Export the CSR as a PEM file, or its private key with format=key.
@@ -819,8 +844,8 @@ def export_csr(csr_id):
     key as encrypted PKCS#8.
     """
     
-    cert = db.session.get(Certificate, csr_id)
-    if not cert or not cert.csr:
+    cert = readable_request(csr_id)
+    if not cert.csr:
         return error_response('CSR not found', 404)
 
     # A GET may fetch the key in clear, with no password anywhere in the request
@@ -834,10 +859,13 @@ def export_csr(csr_id):
         return error_response('A key export is a GET or a POST', 400)
 
     if export_format == 'key':
-        if not has_permission('read:private_keys', getattr(g, 'permissions', []) or []):
+        if not scope_of('read:private_keys'):
             return error_response(
                 'Private key export requires the read:private_keys permission', 403
             )
+        # Held on some CAs: the signing CA's for a signed request, the author's own pending one
+        if scope_of('read:private_keys') is not ALL:
+            readable_request(csr_id, 'read:private_keys')
         # An empty password means an unencrypted key; any other must follow the shared rule
         pw_err = validate_export_password(password, allow_empty=True)
         if pw_err:
@@ -882,6 +910,12 @@ def export_csr(csr_id):
         logger.error(f"CSR export failed: {e}")
         return error_response('Export failed', 500)
 
+def _reaches(csr_id, perm):
+    """Whether ``perm`` reaches the request ``csr_id`` (404 for one the caller cannot read)."""
+    readable_request(csr_id, perm)
+    return True
+
+
 def _is_a_request(csr_id):
     """Whether this id names a signing request rather than a certificate.
 
@@ -909,10 +943,10 @@ def _is_a_request(csr_id):
     ).scalar()
 
 @bp.route('/api/v2/csrs/<int:csr_id>', methods=['DELETE'])
-@require_auth(['delete:csrs'])
+@require_auth(['delete:csrs'], ca_scoped=True)
 def delete_csr(csr_id):
     """Delete a CSR"""
-    if not _is_a_request(csr_id):
+    if not _is_a_request(csr_id) or not _reaches(csr_id, 'delete:csrs'):
         # Not a request: either nothing holds this id, or it holds a
         # certificate, which is deleted through its own route and its own
         # permission, behind the check that it be revoked first.
@@ -936,7 +970,7 @@ def delete_csr(csr_id):
 
 
 @bp.route('/api/v2/csrs/<int:csr_id>/key', methods=['POST'])
-@require_auth(['write:csrs'])
+@require_auth(['write:csrs'], ca_scoped=True)
 def upload_csr_private_key(csr_id):
     """
     Upload/attach a private key to an existing CSR
@@ -946,9 +980,7 @@ def upload_csr_private_key(csr_id):
     - passphrase: Optional passphrase if key is encrypted
     """
     
-    csr = db.session.get(Certificate, csr_id)
-    if not csr:
-        return error_response('CSR not found', 404)
+    csr = readable_request(csr_id, 'write:csrs')
     
     # Verify it's a CSR (has csr but no crt)
     if not csr.csr or csr.crt:
@@ -1042,7 +1074,7 @@ def upload_csr_private_key(csr_id):
 
 
 @bp.route('/api/v2/csrs/preview-sans', methods=['POST'])
-@require_auth(['write:csrs', 'write:certificates'])
+@require_auth(['write:csrs', 'write:certificates'], ca_scoped=True)
 def preview_csr_sans():
     """
     The Subject Alternative Names a certificate signed from a CSR will carry, as the Sign CSR route
@@ -1084,7 +1116,7 @@ def preview_csr_sans():
 
 
 @bp.route('/api/v2/csrs/<int:csr_id>/sign', methods=['POST'])
-@require_auth(['write:csrs', 'write:certificates'])
+@require_auth(['write:csrs', 'write:certificates'], ca_scoped=True)
 def sign_csr(csr_id):
     """
     Sign a CSR with a CA to issue a certificate
@@ -1100,9 +1132,7 @@ def sign_csr(csr_id):
             that already carries the subject under a CA enforcing a unique subject (audited)
     """
     
-    cert = db.session.get(Certificate, csr_id)
-    if not cert:
-        return error_response('CSR not found', 404)
+    cert = readable_request(csr_id, 'write:csrs')
     
     if not cert.csr:
         return error_response('No CSR data found', 400)
@@ -1150,10 +1180,8 @@ def sign_csr(csr_id):
     if not ca_id:
         return error_response('CA ID required', 400)
     
-    # Get the CA from CA table (not Certificate table)
-    ca = _ca_by_id_or_refid(ca_id)
-    if not ca:
-        return error_response('CA not found', 404)
+    # Get the CA from CA table (not Certificate table), within the caller's scope
+    ca = _signing_ca(_ca_by_id_or_refid(ca_id))
     
     if not ca.crt or not ca.has_private_key:
         return error_response('CA is not valid for signing', 400)
@@ -1301,8 +1329,17 @@ def sign_csr(csr_id):
 # Bulk Operations
 # ============================================================
 
+def _request_in_batch(csr_id, perm):
+    """``(request, None)`` when ``perm`` reaches it, else ``(None, error)``: one the caller cannot
+    read fails as an absent one."""
+    try:
+        return readable_request(csr_id, perm), None
+    except OutOfScope as refused:
+        return None, ('Not found' if refused.status == 404 else refused.message)
+
+
 @bp.route('/api/v2/csrs/bulk/sign', methods=['POST'])
-@require_auth(['write:csrs', 'write:certificates'])
+@require_auth(['write:csrs', 'write:certificates'], ca_scoped=True)
 def bulk_sign_csrs():
     """Bulk sign CSRs with a CA"""
 
@@ -1325,6 +1362,7 @@ def bulk_sign_csrs():
     ca = _ca_by_id_or_refid(ca_id)
     if not ca or not ca.crt or not ca.has_private_key:
         return error_response('CA not found or not valid for signing', 404)
+    ca = _signing_ca(ca)
     from services.template_service import disabled_template_error
     disabled = disabled_template_error(data.get('template_id'))
     if disabled:
@@ -1352,9 +1390,9 @@ def bulk_sign_csrs():
 
     for csr_id in ids:
         try:
-            cert = db.session.get(Certificate, csr_id)
-            if not cert:
-                results['failed'].append({'id': csr_id, 'error': 'Not found'})
+            cert, refused = _request_in_batch(csr_id, 'write:csrs')
+            if refused:
+                results['failed'].append({'id': csr_id, 'error': refused})
                 continue
             if not cert.csr:
                 results['failed'].append({'id': csr_id, 'error': 'No CSR data'})
@@ -1437,7 +1475,7 @@ def bulk_sign_csrs():
 
 
 @bp.route('/api/v2/csrs/bulk/delete', methods=['POST'])
-@require_auth(['delete:csrs'])
+@require_auth(['delete:csrs'], ca_scoped=True)
 def bulk_delete_csrs():
     """Bulk delete CSRs"""
 
@@ -1451,6 +1489,10 @@ def bulk_delete_csrs():
         try:
             if not _is_a_request(csr_id):
                 results['failed'].append({'id': csr_id, 'error': 'Not found'})
+                continue
+            _cert, refused = _request_in_batch(csr_id, 'delete:csrs')
+            if refused:
+                results['failed'].append({'id': csr_id, 'error': refused})
                 continue
             if CertificateService.delete_certificate(csr_id, username=getattr(g.current_user, 'username', 'system')):
                 results['success'].append(csr_id)

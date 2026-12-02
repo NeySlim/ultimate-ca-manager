@@ -4,6 +4,7 @@ from datetime import timedelta
 from flask import request
 from sqlalchemy import or_, and_, case, func
 from sqlalchemy.orm import selectinload
+from auth.ca_scope import scope_of
 from auth.unified import require_auth
 from utils.response import success_response
 from utils.serial_format import serial_search_forms
@@ -87,7 +88,7 @@ def _sort_columns():
 
 
 @bp.route('/api/v2/certificates', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def list_certificates():
     """List certificates"""
 
@@ -106,8 +107,8 @@ def list_certificates():
     # Read before the query: an unknown key or direction is a 400 (InvalidSort)
     sort = parse_request_sort(_sort_columns(), ('subject', 'asc'), tiebreak=Certificate.id)
 
-    # The same set the counters above the list are computed from
-    query = issued_certificates()
+    # The same set the counters above the list are computed from, within the caller's CAs
+    query = issued_certificates(scope=scope_of('read:certificates'))
 
     # Eager-load the linked template: to_dict() resolves template_name, and
     # without this the list page would run one extra query per templated cert.

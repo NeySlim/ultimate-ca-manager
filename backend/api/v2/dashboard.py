@@ -8,6 +8,7 @@ from flask import Blueprint, request, g
 import logging
 import os
 from datetime import datetime, timedelta
+from auth.ca_scope import scope_of
 from auth.unified import require_auth
 from utils.response import error_response, success_response
 from utils.pagination import parse_request_limit
@@ -134,7 +135,7 @@ def get_public_stats():
         total_cas = db.session.execute(text("SELECT COUNT(*) FROM certificate_authorities")).scalar() or 0
         # Certificates, not signing requests: counting every row announced
         # the pending requests as certificates here too
-        total_certs = issued_certificates().count()
+        total_certs = issued_certificates(scope=scope_of('read:certificates')).count()
         
         # Try ACME accounts table
         try:

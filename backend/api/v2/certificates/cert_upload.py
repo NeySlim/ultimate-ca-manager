@@ -2,6 +2,7 @@
 import logging
 import base64
 from flask import request, g
+from auth.ca_scope import certificate_for
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/key', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def upload_private_key(cert_id):
     """
     Upload/attach a private key to an existing certificate
@@ -31,9 +32,7 @@ def upload_private_key(cert_id):
     - passphrase: Optional passphrase if key is encrypted
     """
 
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'write:certificates')
 
     if cert.has_private_key:
         return error_response('Certificate already has a private key', 400)
