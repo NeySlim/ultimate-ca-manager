@@ -184,7 +184,7 @@ export default {
           { label: 'WSTEP', text: '在发现策略后处理证书请求和续订' },
           { label: 'Kerberos/SPNEGO', text: '绑定用于静默 GPO 自动注册的 Kerberos 身份验证端点（所有配置文件共用一个 SPN，每个配置文件使用来自其领域域控制器的 keytab；表单按领域列出所选文件的条目，并标出不属于该配置文件的领域）' },
           { label: '设置清单', text: '每个配置文件的表单列出它还缺少的内容：领域、签发 CA、keytab、可访问的连接器、允许自动注册的模板、配置文件已启用' },
-          { label: '策略 URL', text: '所有配置文件相同：按领域路由，而不是按 URL' },
+          { label: '策略 URL', text: '所有配置文件相同，均以 /service.svc 结尾：ADPolicyProvider_CEP_UsernamePassword 用于手动注册（默认配置文件），ADPolicyProvider_CEP_Kerberos 用于无人值守的 GPO 自动注册（按领域路由），ADPolicyProvider_CEP_Certificate 用于无需 Kerberos 的续订（按客户端出示的证书路由）。证书 URL 需要启用 mTLS 并信任配置文件的签发 CA 或其上级 CA，或由反向代理转发已验证的证书；在组策略中以“X.509 证书”身份验证类型注册它' },
           { label: 'AD 派生主题', text: '模板可以选择通过 AD 连接器从 Active Directory 派生其主题/SAN，用于无人值守注册' },
           { label: 'ML-DSA 模板 (v2.248)', text: '通过其密钥算法 OID 配合 Microsoft Software Key Storage Provider 公布，尚未使用真实 Windows 客户端测试，当 FIPS 模块不批准 ML-DSA 时在 FIPS 模式下隐藏。基于证书的续订无法使用 ML-DSA 证书（XML-DSig 没有 ML-DSA 签名）：请注册新证书' },
           { label: 'ECDSA 模板 (v2.251)', text: '在策略模式 3 中公布，以其曲线（ECDSA_P256、ECDSA_P384、ECDSA_P521）作为签名密钥和请求哈希，取模板摘要与曲线对应摘要中较强者。FIPS 模式之外的 RSA 模板仍为模式 2，此时 Windows 用 SHA-1 签署其 CMC 请求，UCM 予以接受（用 SHA-1 签名的普通 PKCS#10 仍会被拒绝）' },
@@ -550,13 +550,16 @@ Docker 镜像自 v2.251 起包含此后端。
 
 ### 注册策略 URL
 
-所有配置文件相同：按领域路由，而不是按 URL。
-- **用户名/密码**: 需要输入凭据；用于交互式的“申请新证书”注册，不需要 Active Directory
-- **Kerberos**: 无需凭据提示；需要已加入域的客户端和 GPO 配置
+所有配置文件相同：Kerberos 按领域路由客户端，证书 URL 按其出示的证书路由。
+- **用户名/密码** (\`/ADPolicyProvider_CEP_UsernamePassword/service.svc\`): 需要输入凭据；用于交互式的“申请新证书”注册，不需要 Active Directory
+- **Kerberos** (\`/ADPolicyProvider_CEP_Kerberos/service.svc\`): 无需凭据提示；需要已加入域的客户端和 GPO 配置
+- **证书** (\`/ADPolicyProvider_CEP_Certificate/service.svc\`): 无需凭据提示，也无需 Kerberos：客户端以其当前证书作为 TLS 客户端证书进行身份验证，并读取该证书所属配置文件的策略（见下文）。需要启用 mTLS 并信任配置文件的签发 CA 或其上级 CA，或由终止 TLS 的反向代理转发已验证的证书；mTLS 关闭期间，该标签页会显示警告。在组策略中，以 **X.509 证书**身份验证类型和优先级 1 添加它，并与用于首次注册、数字更大（例如 10）的 URL 并列：Windows 优先尝试数字最小的
 
 ### 证书续订绑定
 
-除用户名/密码和 Kerberos 外，WSTEP 还支持**客户端证书续订**，与真实 ADCS CES 端点一致：续订请求 (RST) 必须使用 **UCM 自身签发**的证书的私钥进行 XML-DSig 签名。出示的证书会与所配置 CA 存储的证书进行**逐字节**比对：仅凭序列号或主题永远不够。这使 Windows 客户端可以使用其当前证书无人值守地续订，无需凭据或 Kerberos 票证。
+除用户名/密码和 Kerberos 外，WSTEP 还支持**客户端证书续订**，与真实 ADCS CES 端点一致：客户端证明其持有 **UCM 自身签发**的证书的私钥，方式是将其作为 TLS 客户端证书出示（Windows 的做法），或对续订请求 (RST) 进行 XML-DSig 签名。出示的证书会与所配置 CA 存储的证书进行**逐字节**比对：仅凭序列号或主题永远不够。这使 Windows 客户端可以使用其当前证书无人值守地续订，无需凭据或 Kerberos 票证。
+
+这样的客户端通过**证书策略 URL**（\`/ADPolicyProvider_CEP_Certificate/service.svc\`）发现策略，条件与续订相同：证书存储在此，经 Windows 注册在已启用的配置文件下签发，未吊销、未过期、未被取代，由配置文件的签发 CA 或其列出的原 CA 签发，并作为 TLS 客户端证书出示（启用 mTLS，或由代理转发）。客户端读取该配置文件的模板，这些模板按基于密钥的续订公布：Windows 沿用其所持证书的主题和 SAN，用其密钥签署请求，且不会通过此 URL 注册任何新证书。没有 Kerberos 的客户端（例如在 FIPS 模式下 Kerberos 绑定被拒绝时）因此先通过用户名/密码注册一次，之后仅凭其证书续订。
 
 XML-DSig 没有 ML-DSA 签名方法，因此 **ML-DSA** 证书无法通过此方式续订：UCM 会在拒绝信息中指明该密钥，客户端需改为注册新证书。
 
@@ -566,7 +569,7 @@ Windows 也可以用 \`certreq ... Renew\` 续期，以待续期的证书作为 
 
 通过 Kerberos 时，如果请求由请求者自己持有的、属于该配置文件的有效证书签名，且请求指定的是该证书的模板（或该证书没有模板，如 3.0 之前签发的证书），则会续期该证书：被续期的证书会被标记为已被新证书取代，与证书绑定上一致，审计条目为 \`certificate.renewed\`，Webhook 为 \`cert.renewed\`，对它再次续期在两种绑定上都会被拒绝（\`Renewed certificate superseded by a newer one\`）。指定其他模板的请求属于注册（\`certificate.issued\`），即使用于签名的证书已被续期也是如此。更换配置文件的签发 CA 后，原 CA 的证书以同样方式续期：由新 CA 签发，审计条目 \`certificate.renewed\` 会记录旧序列号和旧 CA。
 
-更换配置文件的签发 CA 后，原 CA 会列在该配置文件的**仍可续期的原 CA**下，变更审计也会注明。UCM 在该配置文件下由列表中某个 CA 签发的证书，在两种绑定上按相同规则续期（相同模板、相同主题、有效且有记录）：由当前 CA 签发新证书，旧证书被标记为已被取代，\`certificate.renewed\` 会记录旧序列号和旧 CA。被移出列表、已吊销或已删除的原 CA 自此不再续期任何证书：证书绑定会拒绝续期，通过 Kerberos 时该请求按注册处理。列表只会缩小：要停止某个 CA 的续期（例如其被攻破后），请将其移除；从未作为该配置文件签发 CA 的 CA 无法列入。启用 mTLS 时，TLS 监听器还会信任列表中每个不在 mTLS CA 之下的原 CA，使使用该 CA 证书的 \`certreq ... Renew\` 能到达 UCM；更改其信任内容的保存会重新加载 TLS 监听器（HA 中为滚动重启）。监听器仅凭原 CA 放行的客户端证书只能用于 WSTEP 续期，其他一概不可用：证书登录、EST 和所有其他路由都看不到它；而在信任某个原 CA 期间，这一点适用于其颁发者不是 UCM 中 mTLS CA 之下任一 CA 的所有客户端证书。
+更换配置文件的签发 CA 后，原 CA 会列在该配置文件的**仍可续期的原 CA**下，变更审计也会注明。UCM 在该配置文件下由列表中某个 CA 签发的证书，在两种绑定上按相同规则续期（相同模板、相同主题、有效且有记录）：由当前 CA 签发新证书，旧证书被标记为已被取代，\`certificate.renewed\` 会记录旧序列号和旧 CA。被移出列表、已吊销或已删除的原 CA 自此不再续期任何证书：证书绑定会拒绝续期，通过 Kerberos 时该请求按注册处理。列表只会缩小：要停止某个 CA 的续期（例如其被攻破后），请将其移除；从未作为该配置文件签发 CA 的 CA 无法列入。启用 mTLS 时，TLS 监听器还会信任列表中每个不在 mTLS CA 之下的原 CA，使使用该 CA 证书的 \`certreq ... Renew\` 能到达 UCM；更改其信任内容的保存会重新加载 TLS 监听器（HA 中为滚动重启）。监听器仅凭原 CA 放行的客户端证书只能用于 WSTEP 续期和按证书发现策略，其他一概不可用：证书登录、EST 和所有其他路由都看不到它；而在信任某个原 CA 期间，这一点适用于其颁发者不是 UCM 中 mTLS CA 之下任一 CA 的所有客户端证书。
 
 ### SID 安全扩展 (KB5014754)
 
