@@ -334,7 +334,8 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
-  const grown = right ? width >= 600 : height >= 360
+  // A dock the list holds at its ceiling cannot grow: its button offers to reduce it
+  const grown = right ? width >= 600 : height >= Math.min(360, heightMax(room))
 
   return (
     <aside ref={ref} className={folded ? 'inspector collapsed' : 'inspector'} id="inspector" aria-label={label}

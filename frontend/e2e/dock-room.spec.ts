@@ -85,6 +85,8 @@ test.describe('bottom dock without room to grow, at 1280x720', () => {
     // The list leaves the dock less than its saved 278 px
     await expect.poll(async () => Number(await grip.getAttribute('aria-valuemax'))).toBeLessThan(278)
     const heights = () => writes.map((w) => JSON.parse(w)?.inspector?.height ?? JSON.parse(w)?.preferences?.inspector?.height).filter((h) => h !== undefined)
+    // At its ceiling the dock cannot grow: the size button offers to reduce it
+    await expect(page.locator('#inspector [data-action="dock-size"]')).toHaveAttribute('aria-label', 'Reduce the inspector')
     await page.locator('#inspector [data-action="dock-size"]').click()
     await grip.focus()
     await page.keyboard.press('End')
