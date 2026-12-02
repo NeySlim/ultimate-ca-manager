@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- Detached windows: a smaller browser window, or a reload in one, no longer overwrites the place and size chosen for a window, which come back once the browser grows again; a window no longer slides over the masthead when it is dragged, resized or squeezed.
+
 ## [3.4] - 2026-12-02
 
 ### Added

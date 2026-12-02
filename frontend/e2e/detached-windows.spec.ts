@@ -330,3 +330,42 @@ test('no Detach button and no window at phone width', async ({ page, api }) => {
   await expect(page.locator('#inspector').getByRole('heading', { name: cert.common_name })).toBeVisible()
   await expect(page.locator('#inspector').getByRole('button', { name: 'Detach into a window' })).toHaveCount(0)
 })
+
+// The window inside the work area: under the masthead, above the status bar, within the browser's width
+async function expectInWorkArea(page, win) {
+  const view = page.viewportSize()!
+  const main = await box(page.locator('.shell-main'))
+  const bar = await box(page.locator('footer.statusbar'))
+  const r = await box(win)
+  expect(r.x).toBeGreaterThanOrEqual(0)
+  expect(r.x + r.width).toBeLessThanOrEqual(view.width)
+  expect(r.y).toBeGreaterThanOrEqual(main.y)
+  expect(r.y + r.height).toBeLessThanOrEqual(bar.y)
+}
+
+test('a window keeps the place chosen across a smaller browser, a reload and a phone width, never over the masthead', async ({ page, api }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  const cert = await issueCert(api, (await createCA(api)).id)
+  await page.goto('/certificates')
+  await openInInspector(page, cert.common_name)
+  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  const win = page.getByRole('dialog', { name: cert.common_name })
+  await win.getByRole('button', { name: 'Move or resize the window' }).focus()
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
+  for (let i = 0; i < 10; i++) await page.keyboard.press('Shift+ArrowDown')
+  const placed = await box(win)
+
+  // Smaller, then read back from the session at that size: drawn inside the work area
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expectInWorkArea(page, win)
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.reload()
+  await expect(win).toBeVisible()
+  await expectInWorkArea(page, win)
+  // A phone shows no window; the browser grown again gives the place back to the pixel
+  await page.setViewportSize({ width: 800, height: 600 })
+  await expect(page.locator('[data-detached]')).toHaveCount(0)
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await expect(win).toBeVisible()
+  expect(await box(win)).toEqual(placed)
+})
