@@ -217,6 +217,26 @@ def test_a_limited_writer_without_read_on_keys_moves_no_key(app, scene):  # noqa
         assert Certificate.query.filter(Certificate.crt.is_(None)).count() == before
 
 
+@pytest.mark.parametrize('holder', ['operator', 'global custom role'])
+def test_a_global_writer_without_read_on_keys_resubmits_with_the_key(app, auth_client, scene, holder):  # noqa: F811
+    """#389: write:csrs on every CA without read:private_keys still re-signs a request whose key is stored."""
+    from tests.ca_scope_scene import signed_csr
+    world = scene.world
+    if holder == 'operator':
+        user = world.user(role='operator')
+    else:
+        user = world.user(custom_role=world.role(permissions=['read:certificates', 'read:csrs', 'write:csrs']))
+    client, _ = world.login(user)
+    signed = signed_csr(auth_client, scene.ca1, f'scope-resubmit-{holder[:8]}.example.test')
+    r = client.post(f'/api/v2/csrs/{signed}/resubmit')
+    assert r.status_code == 201, r.data
+    with app.app_context():
+        from models import db
+        key = db.session.get(Certificate, signed).prv
+        copy = db.session.get(Certificate, r.get_json()['data']['id'])
+        assert key and copy.prv == key and copy.crt is None
+
+
 def test_a_related_certificate_outside_read_certificates_is_not_found(scene):  # noqa: F811
     """read:private_keys on every CA, certificates of AC1 only: AC2's certificate is as absent."""
     world = scene.world
