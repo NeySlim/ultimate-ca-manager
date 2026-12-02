@@ -153,6 +153,17 @@ describe('CSRsPage of an account limited to some CAs', () => {
     expect(screen.getAllByRole('button', { name: 'common.import' }).length).toBeGreaterThan(0)
   })
 
+  it('the empty pending list offers Import to an account reading and writing certificates on every CA only', async () => {
+    getAll.mockReset().mockResolvedValue({ data: [] })
+    const { unmount } = render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    expect(await screen.findByText('csrs.module.emptyTitle')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /csrs\.importCSR/ })).toBeNull()
+    unmount()
+    auth.value = { permissions: ['read:cas', 'read:csrs', 'write:csrs', 'read:certificates', 'write:certificates'], caScopes: {} }
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /csrs\.importCSR/ })).toBeInTheDocument()
+  })
+
   it('a CA list the server refuses is no error: the page loads, the dialog offers no CA', async () => {
     showError.mockReset()
     casGetAll.mockReset().mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }))
