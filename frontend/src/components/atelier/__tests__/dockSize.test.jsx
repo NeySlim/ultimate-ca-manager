@@ -17,14 +17,14 @@ import { Dock } from '../Dock'
 import { DOCK_DEFAULTS, DockPreferenceContext } from '../dockSide'
 
 const writes = []
-function Held({ children }) {
-  const [pref, setPref] = useState(DOCK_DEFAULTS)
+function Held({ children, height }) {
+  const [pref, setPref] = useState(height ? { ...DOCK_DEFAULTS, height } : DOCK_DEFAULTS)
   const [collapsed, setCollapsed] = useState(false)
   const setGeometry = (patch) => { writes.push(patch); setPref((cur) => ({ ...cur, ...patch })) }
   return <DockPreferenceContext.Provider value={{ ...pref, setGeometry, collapsed, setCollapsed }}>{children}</DockPreferenceContext.Provider>
 }
-const mount = () => render(
-  <Held><Dock label="Inspecteur" tabsLabel="Ouverts" tabs={[{ key: 1, title: 'vpn', icon: 'cert' }]} activeKey={1} onClose={() => {}}><p>corps</p></Dock></Held>,
+const mount = (height) => render(
+  <Held height={height}><Dock label="Inspecteur" tabsLabel="Ouverts" tabs={[{ key: 1, title: 'vpn', icon: 'cert' }]} activeKey={1} onClose={() => {}}><p>corps</p></Dock></Held>,
 )
 const sizeButton = () => document.querySelector('[data-action="dock-size"]')
 const now = () => Number(screen.getByRole('separator').getAttribute('aria-valuenow'))
@@ -66,6 +66,16 @@ describe('the size button of the bottom dock', () => {
       fireEvent.click(sizeButton())
       expect(Math.abs(now() - before)).toBeGreaterThanOrEqual(20)
     }
+  })
+
+  // A drag can leave the dock between its ends: the button then moves a full step or is off
+  it.each([[235, 222], [235, 223], [239, 224], [245, 227], [250, 230]])('with %i px of room and %i px saved, a press moves a full step or the button is off', (value, saved) => {
+    room.value = value
+    mount(saved)
+    if (sizeButton().disabled) return
+    const before = now()
+    fireEvent.click(sizeButton())
+    expect(Math.abs(now() - before)).toBeGreaterThanOrEqual(20)
   })
 
   it('names the 211 px case disabled', () => {

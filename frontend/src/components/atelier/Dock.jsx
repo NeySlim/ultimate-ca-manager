@@ -334,11 +334,11 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
-  // The button moves the bottom dock by at least one STEP, and is disabled under one step of play
+  // The button moves the bottom dock by at least one STEP toward an end, and is off when neither end is a step away
   const tall = Math.min(420, heightMax(room))
   const shrunk = DOCK_DEFAULTS.height <= Math.min(heightMax(room), height) - STEP ? DOCK_DEFAULTS.height : heightMin(room)
   const grown = right ? width >= 600 : height >= 360 || (tall - height < STEP && height - shrunk > tall - height)
-  const stuck = !right && heightMax(room) - heightMin(room) < STEP
+  const stuck = !right && Math.max(tall - height, height - shrunk) < STEP
 
   return (
     <aside ref={ref} className={folded ? 'inspector collapsed' : 'inspector'} id="inspector" aria-label={label}
