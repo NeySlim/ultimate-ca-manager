@@ -56,7 +56,7 @@
   :root .atl .statusbar > * { white-space: nowrap; min-width: 0; }
   :root .atl .statusbar > :is(.status-activity, .ha-link) { flex-shrink: 0; }
   :root .statusbar .status-activity { flex-wrap: nowrap; }
-  :root .atl .statusbar > .live { overflow: hidden; }
+  :root .atl .statusbar > .live { min-width: auto; overflow: visible; }
   :root .atl .statusbar .live > :not(.live-line) { flex-shrink: 0; }
   :root .atl .statusbar .live-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   :root .atl .statusbar > .shortcut { display: block; flex: 0 100 auto; overflow: hidden; text-overflow: ellipsis; }
