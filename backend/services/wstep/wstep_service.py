@@ -1685,6 +1685,10 @@ def certificate_holder(cert, native, *, renewable=False, tls_refusal=TLS_RENEWAL
             # A refusal of a stored certificate like any other: audited with its profile
             return (profile, None, None, f'The Windows enrollment profile {profile.name} has no issuing CA', 503,
                     served)
+        if ca.revoked_in_chain:
+            # Nothing is served under a revoked CA (RFC 5280 6.1.3): the CEP, which signs nothing, included
+            return (profile, ca, None, f'The issuing CA {ca.descr or ca.refid} of the Windows enrollment '
+                    f'profile {profile.name} is revoked', 503, served)
         issuer = certificate_issuer(ca, cert, profile=profile)
         # A5: the native listener anchors on the mTLS CA, and on the former CAs a profile lists;
         # a proxy terminating TLS answers for its own

@@ -444,6 +444,26 @@ def test_a_certificate_of_a_profile_without_issuing_ca_is_refused_and_audited(ap
     assert reason in details and 'profile c04-a' in details and f'old serial {old.serial_number}' in details
 
 
+def test_a_certificate_under_a_revoked_issuing_ca_is_refused_and_audited(app, client, directory):
+    """The same refusal as the CEP Certificate binding, before any signing is tried."""
+    from models import CA
+    world = directory
+    old, key = _enrolled(client, world, 'usera@C04A.TEST', 'c05-revoked-ca')
+    with app.app_context():
+        db.session.get(CA, world['cas']['A']['id']).revoked = True
+        db.session.commit()
+    try:
+        floor = _top_audit(app)
+        reason = 'The issuing CA C04 A CA of the Windows enrollment profile c04-a is revoked'
+        assert _fault(_renew_xml(client, old, key)) == (503, 's:Receiver', reason)
+        (_user, details), = _refusals(app, floor)
+        assert reason in details and 'profile c04-a' in details and f'old serial {old.serial_number}' in details
+    finally:
+        with app.app_context():
+            db.session.get(CA, world['cas']['A']['id']).revoked = False
+            db.session.commit()
+
+
 @pytest.mark.parametrize('fallback_ca', ['A', 'S'])
 def test_certificates_of_a_deleted_profile_stay_refused_under_the_default(app, client, auth_client, directory,
                                                                          fallback_ca):

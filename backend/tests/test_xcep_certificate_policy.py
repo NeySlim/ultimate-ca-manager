@@ -217,6 +217,26 @@ def test_a_certificate_issued_another_way_is_refused(app, client, held):
     assert reason in details and 'profile -' in details
 
 
+ISSUING_CA_REVOKED = 'The issuing CA C04 A CA of the Windows enrollment profile c04-a is revoked'
+
+
+def test_a_certificate_under_a_revoked_issuing_ca_is_refused_and_audited(app, client, held):
+    """The CEP signs nothing, so the revoked CA of the profile is refused here (RFC 5280 6.1.3)."""
+    world, old, _k = held
+    with app.app_context():
+        db.session.get(CA, world['cas']['A']['id']).revoked = True
+        db.session.commit()
+    try:
+        floor = _top(app)
+        assert _fault(_cep(client, old)) == (503, 's:Receiver', ISSUING_CA_REVOKED)
+        (details,) = _refusals(app, floor)
+        assert details.startswith('CEP certificate request from 127.0.0.1 refused: ' + ISSUING_CA_REVOKED), details
+    finally:
+        with app.app_context():
+            db.session.get(CA, world['cas']['A']['id']).revoked = False
+            db.session.commit()
+
+
 # --- Criterion 5: a former CA the profile lists, as on the CES ----------------------------------------
 
 @pytest.mark.parametrize('cut', [None, 'removed', 'ca-revoked'])
