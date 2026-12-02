@@ -1,0 +1,31 @@
+import type { Page } from '@playwright/test'
+import { test, expect } from './support/fixtures'
+
+// The bar and the page head in German, the longest language: nothing runs under a neighbour.
+
+const german = (page: Page) => page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'de') } catch { /* noop */ } })
+
+test.describe('loaded straight at 1024x600 in German', () => {
+  test.use({ viewport: { width: 1024, height: 600 } })
+
+  test('the Modules button and the links of the bar stay left of the search', async ({ page, api: _api }) => {
+    await german(page)
+    // The bar is drawn before the session's rights arrive: the links they add come after its first measure
+    await page.route('**/api/v2/auth/verify', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      await route.continue()
+    })
+    for (const path of ['/certificates', '/settings']) {
+      await page.goto(path)
+      await expect(page.locator('h1#main-title')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      // No resize after the load: the bar measures again when its links change
+      const overlap = () => page.evaluate(() => {
+        const search = document.querySelector('#shell-search')!.getBoundingClientRect()
+        const items = [...document.querySelectorAll('.main-nav > :is(a,button)')].filter((el) => el.getBoundingClientRect().width > 0)
+        return Math.max(...items.map((el) => el.getBoundingClientRect().right - search.left))
+      })
+      await expect.poll(overlap, { message: path }).toBeLessThanOrEqual(0)
+    }
+  })
+})
