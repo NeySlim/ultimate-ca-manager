@@ -403,6 +403,16 @@ A hybrid pair links a classical certificate (**A**, RSA or EC) and a post-quantu
 
 > ⚠ A policy that requires approval refuses to issue a hybrid pair for now: issue it under a policy without approval.
 
+## Access Limited to Some CAs
+
+A role or a group may give your account its certificate permissions on some CAs only. The page then holds only what those CAs reach:
+- The list, its counts, the CA filter and the exports hold only the certificates of the CAs you may read
+- Each certificate offers the actions your permissions give on its own CA. **Issue** and **Import** show when you may issue on at least one CA, and the issue form offers only those CAs
+- A certificate of another CA opened by a link shows *Item #N no longer exists.*, as a deleted one
+- Importing a certificate whose issuer is not one of your CAs, a CA UCM does not hold included, is refused: *The certificate was not issued by a CA in your scope*
+- Revoking a member of a hybrid pair with its partner, renewing a member and the hybrid bundle export need both members within your CAs
+- In a bulk action, a certificate outside your CAs fails as *Not found*, as one that does not exist; the others are carried out
+
 ## Favorites
 
 Star ⭐ important certificates to bookmark them. Favorites are listed in the command palette (Ctrl+K).
@@ -1736,8 +1746,10 @@ Manage user accounts, groups, and role assignments. Users authenticate to UCM vi
 2. Enter **username** (unique, cannot be changed later)
 3. Enter **email** (used for notifications and recovery)
 4. Set an **initial password**
-5. Select a **role** (Admin, Operator, Auditor, Viewer, or custom)
+5. Select a **role** (Admin, Operator, Auditor, Viewer or No access) and, optionally, a custom role that adds to it
 6. Click **Create**
+
+**No access** grants nothing of its own: the account holds what its custom role and groups give. The form warns when it is chosen without a custom role, and the profile of an account that nothing grants a permission warns an administrator.
 
 ### User Status
 - **Active**: Can log in and perform actions
@@ -1755,7 +1767,10 @@ In a user's details, administrators see that user's security keys and can disabl
 Deleting a user revokes the certificates they enrolled for mTLS (reason cessationOfOperation), then deletes them. A certificate the CA cannot revoke does not block the deletion: it stays valid, the warning and the audit log name it, and you revoke it under Certificates. If the deletion fails after some revocations, the message names the certificates already revoked: they stay revoked.
 
 ### API Keys
-Each user can have multiple API keys for programmatic access. API keys inherit the user's role permissions. See the Account page for managing your own keys.
+Each user can have multiple API keys for programmatic access. API keys inherit the user's permissions, a permission limited to some CAs on those CAs only. See the Account page for managing your own keys.
+
+### Permissions Tab
+The **Permissions** tab of an account shows what authorization applies to it, its roles and groups together. A permission it holds on some CAs only is marked **CAs**, and the **Scope: CA** section under the grid names those CAs.
 
 ## Groups Tab
 
@@ -1776,6 +1791,9 @@ A user's effective permissions are the **union** of:
 - Their custom role's permissions, if any
 - The permissions granted by every group they belong to
 
+### Scope: CA
+A group can limit the certificate, CSR, CA, approval and key recovery permissions it grants to chosen CAs. In the group form, press the **CAs** button beside a ticked permission, then tick the CAs in the **Scope: CA** field, listed by hierarchy. A CA does not cover its child CAs: **Add its child CAs** ticks those that exist under one. A permission granted on every CA by the member's role or another group stays held on every CA. The **Scope: CA** section of the group's details shows what it limits and to which CAs; with no CA ticked, the limited permissions grant nothing.
+
 ## Roles
 
 ### System Roles
@@ -1783,9 +1801,10 @@ A user's effective permissions are the **union** of:
 - **Operator**: Can manage certificates, CAs, CSRs, ACME, SSH and system settings; templates and groups read-only, no access to users or RBAC
 - **Auditor**: Read-only access to all operational data for compliance and audit
 - **Viewer**: Read-only access to certificates, CAs, and templates
+- **No access**: No permission of its own; the built-in role of an account limited to some CAs, since every other one reads every CA
 
 ### Custom Roles
-Create roles with granular permissions on the **RBAC** page.
+Create roles with granular permissions on the **RBAC** page, on every CA or on chosen CAs.
 
 > 💡 Use groups to manage team permissions rather than assigning roles to individual users.
 
@@ -1811,12 +1830,13 @@ RBAC provides fine-grained permission management. Define custom roles with speci
 
 ## System Roles
 
-Four built-in roles that cannot be modified or deleted. The RBAC page shows each with the permissions UCM applies to it:
+Five built-in roles that cannot be modified or deleted. The RBAC page shows each with the permissions UCM applies to it:
 
 - **Admin**: Full access to everything
 - **Operator**: Manage certificates, CAs, CSRs, ACME, SSH and system settings; templates and groups read-only. No access to users or RBAC
 - **Auditor**: Read-only access to all operational data (certificates, CAs, ACME, SCEP, HSM, audit logs, policies, groups) but not settings or user management
 - **Viewer**: Basic read-only access to certificates, CAs, CSRs, templates, and trust store
+- **No access**: No permission at all: the account holds what its custom role and groups give. An account whose reading is limited to some CAs takes this role, since every other one reads every CA
 
 ## Custom Roles
 
@@ -1867,7 +1887,33 @@ A user's effective permissions are computed as the union of:
 2. Their custom role's permissions, including the roles it inherits from
 3. The permissions granted by groups they belong to
 
-The most permissive rule wins (additive model, no deny rules).
+The most permissive rule wins (additive model, no deny rules). A permission granted on every CA by one source is held on every CA; one limited by every source that grants it is held on the union of their CAs.
+
+## Limiting Permissions to Some CAs
+
+A custom role, and a group, can grant these permissions on chosen CAs only: certificates (\`read\`, \`write\`, \`delete\`), private keys, CSRs, CAs (\`read:cas\`), approvals and key recovery. Every other permission applies to all CAs, even on a role that limits some.
+
+### Setting the Scope
+1. Open the custom role, section **Permissions**, and tick the permission
+2. Press the **CAs** button beside it: its title goes from **All CAs** to **Selected CAs**
+3. Open the **Scope: CA** section and tick the CAs, listed by hierarchy, each root followed by the CAs under it
+4. Click **Save Changes**
+
+A role inherited from keeps its own CAs: inheriting a role limited to some CAs gives its permissions on those CAs, not on more. With no CA ticked, the limited permissions grant nothing, and the section says so.
+
+### Child CAs
+A CA does not cover its child CAs, and a CA created later enters no scope until it is added. **Add its child CAs** ticks every CA that exists under one when it is pressed.
+
+### An Account Limited to Some CAs
+Give it the built-in role **No access** and the custom role (or groups): every other built-in role reads the certificates and CAs of every CA. Grant \`read:cas\` on the same CAs as the certificate permissions, since the CA choosers of the console list only the CAs the account reads.
+
+The account then sees only its CAs: lists, searches, counts, the overview, reports and exports hold only them, and a certificate, CSR, CA, approval or key recovery request of another CA answers as one that does not exist. An action its permissions do not give on a certificate's CA is refused with *Insufficient permissions for this CA*. Its pending CSRs, which have no CA yet, are those it created. Its API keys hold its scope, read again at each request.
+
+### What Is Not Limited
+- CA administration (creating, changing or deleting a CA, CRLs, OCSP), templates, policies and settings
+- The audit log: \`read:audit\` reads the entries of every CA
+- The protocols (ACME, SCEP, EST, Windows enrollment, OCSP, CRL, TSA), which do not sign in a UCM account
+- Certificates whose issuer is no CA of UCM, discovery, the Microsoft CA connections, the OPNsense import and the smart import: for accounts holding the permission on every CA
 
 > ⚠ System roles cannot be edited or deleted. Create custom roles for specific needs.
 `
@@ -2444,7 +2490,7 @@ X-API-Key: <your-api-key>
 Or send it as a bearer token: \`Authorization: Bearer <your-api-key>\`.
 
 ### Permissions
-Each key carries the scope chosen at creation (**Full Access**, **Read Only**, **Read & Write**, **Certificates Only**) and never more access than your account. **Certificates Only** issues X.509 and SSH certificates and reads the CAs, SSH CAs and CRLs, but cannot create or change a CA. A key can create or regenerate only a key whose permissions it holds itself, and that key expires no later than the one asking. Regenerating a key, offered by the API only (\`POST /api/v2/account/apikeys/<id>/regenerate\`), keeps its permissions and lifetime; a revoked or expired key cannot be regenerated.
+Each key carries the scope chosen at creation (**Full Access**, **Read Only**, **Read & Write**, **Certificates Only**) and never more access than your account. A permission your account holds on some CAs only (a role or a group limits it), the key holds on those CAs only, read again at each request: a CA taken out of your role or group is out of your keys at their next call. **Certificates Only** issues X.509 and SSH certificates and reads the CAs, SSH CAs and CRLs, but cannot create or change a CA. A key can create or regenerate only a key whose permissions it holds itself, and that key expires no later than the one asking. Regenerating a key, offered by the API only (\`POST /api/v2/account/apikeys/<id>/regenerate\`), keeps its permissions and lifetime; a revoked or expired key cannot be regenerated.
 
 API keys, even Full Access ones, cannot change your profile, password, 2FA, security keys, mTLS certificates or sessions, nor reach your own account through the user administration actions: these need an interactive session.
 
