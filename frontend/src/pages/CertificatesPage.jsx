@@ -96,6 +96,8 @@ export default function CertificatesPage() {
   const { canWrite, hasPermission, canAny, canOnCa } = usePermission()
   // Rights held on some CAs only (#464): the page's actions show on any of them, a row's on its own CA
   const issueAnywhere = canAny ? canAny('write:certificates') : canWrite('certificates')
+  // Smart Import is a global route: write:certificates on every CA, not on some
+  const importAnywhere = canAny ? hasPermission('write:certificates') : canWrite('certificates')
   const readLimited = !!canAny && !hasPermission('read:certificates')
   // Without read:cas, or a read limited to some CAs, the CA list is the server's ?for= answer
   const casByScope = readLimited || (!!canAny && !canAny('read:cas'))
@@ -515,8 +517,8 @@ export default function CertificatesPage() {
       intent={t('certificates.intent')}
       actions={issueAnywhere && (
         <>
-          <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setDialog('import')}>{t('common.import')}</Btn>
-          <PhoneMoreActions title={t('common.certificates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setDialog('import') }]} />
+          {importAnywhere && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setDialog('import')}>{t('common.import')}</Btn>}
+          {importAnywhere && <PhoneMoreActions title={t('common.certificates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setDialog('import') }]} />}
           <Btn tone="primary" icon="plus" data-action="issue" onClick={() => setDialog('issue')}>{t('certificates.issue')}</Btn>
         </>
       )} />

@@ -356,7 +356,7 @@ export const helpContent = {
         content: 'A role or a group may give your account its certificate permissions on some CAs only. The page then holds only what those CAs reach.',
         items: [
           { label: 'List', text: 'Only the certificates of the CAs you may read; the CA filter lists those CAs, and the counts and exports hold only them' },
-          { label: 'Actions', text: 'Each certificate offers the actions your permissions give on its own CA: one you may read but not revoke shows no Revoke. Issue and Import show when you may issue on at least one CA, and the issue form offers only those CAs' },
+          { label: 'Actions', text: 'Each certificate offers the actions your permissions give on its own CA: one you may read but not revoke shows no Revoke. Issue shows when you may issue on at least one CA, and the issue form offers only those CAs. Import shows only with write:certificates on every CA' },
           { label: 'Links', text: 'A certificate of another CA opened by a link shows Item #N no longer exists., as a deleted one' },
           { label: 'Import', text: 'A certificate whose issuer is not one of your CAs, a CA UCM does not hold included, is refused: The certificate was not issued by a CA in your scope' },
           { label: 'Hybrid pairs', text: 'Revoking a member with its partner, renewing a member and the Hybrid bundle export need both members within your CAs' },

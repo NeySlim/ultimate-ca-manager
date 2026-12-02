@@ -1,6 +1,7 @@
 /**
- * The certificates list of an account whose rights hold on some CAs only (#464): Issue and Import
- * show when it may issue on one CA, its CA filter lists the CAs it reads, and a certificate of a
+ * The certificates list of an account whose rights hold on some CAs only (#464): Issue shows when
+ * it may issue on one CA, Import (Smart Import, global) only with write:certificates on every CA,
+ * its CA filter lists the CAs it reads, and a certificate of a
  * CA its read:cas scope leaves out is not taken for an orphan.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -67,15 +68,23 @@ beforeEach(() => {
 })
 
 describe('an account limited to some CAs', () => {
-  it('sees Issue and Import, and a CA filter of the CAs it reads', async () => {
+  it('sees Issue but not Import, and a CA filter of the CAs it reads', async () => {
     m.auth = { permissions: SESSION.permissions, caScopes: SESSION.ca_scopes }
     m.casGetAll.mockResolvedValue({ data: [{ id: 3, refid: 'r3', descr: 'CA 3' }, { id: 5, refid: 'r5', descr: 'CA 5' }] })
     page()
     expect(await screen.findByRole('button', { name: 'certificates.issue' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'common.import' }).length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('button', { name: 'common.import' })).toHaveLength(0)
     await waitFor(() => expect(m.casGetAll).toHaveBeenCalledWith({ for: 'read:certificates' }))
     const filter = screen.getByRole('combobox', { name: 'certificates.filterByCa' })
     await waitFor(() => expect(within(filter).getAllByRole('option').map((o) => o.value)).toEqual(['', '3', '5']))
+  })
+
+  it('write:certificates on every CA offers Import too', async () => {
+    m.auth = { permissions: ['write:certificates'], caScopes: { 'read:certificates': [3] } }
+    m.casGetAll.mockResolvedValue({ data: [{ id: 3, refid: 'r3', descr: 'CA 3' }] })
+    page()
+    expect(await screen.findByRole('button', { name: 'certificates.issue' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'common.import' }).length).toBeGreaterThan(0)
   })
 
   it('without write:certificates on any CA, neither Issue nor Import', async () => {

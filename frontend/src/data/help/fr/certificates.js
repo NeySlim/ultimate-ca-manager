@@ -53,7 +53,7 @@ export default {
         content: 'Un rôle ou un groupe peut donner à votre compte ses permissions sur les certificats sur certaines AC seulement. La page ne contient alors que ce que ces AC atteignent.',
         items: [
           { label: 'Liste', text: 'Seulement les certificats des AC que vous pouvez lire ; le filtre d’AC liste ces AC, et les décomptes et les exports ne contiennent qu’eux' },
-          { label: 'Actions', text: 'Chaque certificat propose les actions que vos permissions donnent sur sa propre AC : un certificat que vous pouvez lire sans le révoquer n’affiche pas Révoquer. Émettre et Importer apparaissent quand vous pouvez émettre sur au moins une AC, et le formulaire d’émission ne propose que ces AC' },
+          { label: 'Actions', text: 'Chaque certificat propose les actions que vos permissions donnent sur sa propre AC : un certificat que vous pouvez lire sans le révoquer n’affiche pas Révoquer. Émettre apparaît quand vous pouvez émettre sur au moins une AC, et le formulaire d’émission ne propose que ces AC. Importer n’apparaît qu’avec write:certificates sur toutes les AC' },
           { label: 'Liens', text: 'Un certificat d’une autre AC ouvert par un lien affiche L’élément n°N n’existe plus., comme un certificat supprimé' },
           { label: 'Import', text: 'Un certificat dont l’émetteur n’est pas l’une de vos AC, y compris une AC qu’UCM ne détient pas, est refusé : `The certificate was not issued by a CA in your scope`' },
           { label: 'Paires hybrides', text: 'Révoquer un membre avec son partenaire, renouveler un membre et l’export du lot hybride exigent que les deux membres soient dans vos AC' },
@@ -235,7 +235,7 @@ Une paire hybride lie un certificat classique (**A**, RSA ou EC) et un certifica
 
 Un rôle ou un groupe peut donner à votre compte ses permissions sur les certificats sur certaines AC seulement. La page ne contient alors que ce que ces AC atteignent :
 - La liste, ses décomptes, le filtre d’AC et les exports ne contiennent que les certificats des AC que vous pouvez lire
-- Chaque certificat propose les actions que vos permissions donnent sur sa propre AC. **Émettre** et **Importer** apparaissent quand vous pouvez émettre sur au moins une AC, et le formulaire d’émission ne propose que ces AC
+- Chaque certificat propose les actions que vos permissions donnent sur sa propre AC. **Émettre** apparaît quand vous pouvez émettre sur au moins une AC, et le formulaire d’émission ne propose que ces AC. **Importer** n’apparaît qu’avec write:certificates sur toutes les AC
 - Un certificat d’une autre AC ouvert par un lien affiche *L’élément n°N n’existe plus.*, comme un certificat supprimé
 - Importer un certificat dont l’émetteur n’est pas l’une de vos AC, y compris une AC qu’UCM ne détient pas, est refusé : \`The certificate was not issued by a CA in your scope\`
 - Révoquer un membre d’une paire hybride avec son partenaire, renouveler un membre et l’export du lot hybride exigent que les deux membres soient dans vos AC
