@@ -73,6 +73,29 @@ for (const [width, height] of [[1280, 720], [1000, 700]]) {
   })
 }
 
+test.describe('bottom dock without room to grow, at 1280x720', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('Enlarge, End and the up arrow at the ceiling keep the saved height; a shrink is saved', async ({ page, api }) => {
+    const ca = await createCA(api)
+    for (let i = 0; i < 4; i++) await issueCert(api, ca.id)
+    const writes = await dockPreference(page, { position: 'bottom', height: 278, width: 460 })
+    await openFirstCertificate(page)
+    const grip = page.locator('#dock-resize')
+    // The list leaves the dock less than its saved 278 px
+    await expect.poll(async () => Number(await grip.getAttribute('aria-valuemax'))).toBeLessThan(278)
+    const heights = () => writes.map((w) => JSON.parse(w)?.inspector?.height ?? JSON.parse(w)?.preferences?.inspector?.height).filter((h) => h !== undefined)
+    await page.locator('#inspector [data-action="dock-size"]').click()
+    await grip.focus()
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowUp')
+    await page.waitForTimeout(600)
+    expect(heights().filter((h) => h < 278)).toEqual([])
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => heights().some((h) => h < 278), { message: 'a shrink is saved' }).toBe(true)
+  })
+})
+
 // ACME draws its dock through the view's slot (a portal in .dock-slot): its list keeps its three rows as well
 const ACCOUNTS = Array.from({ length: 12 }, (_, i) => ({
   id: i + 1, account_id: `acct-${i + 1}`, contact: [`mailto:ops-${i + 1}@example.com`], status: 'valid', orders_count: 0,

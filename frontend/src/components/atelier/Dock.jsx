@@ -299,9 +299,15 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // The saved height is bound by the window alone; at the list's ceiling a taller saved height stays as it is
   const setSize = (v) => {
     if (right) setStoredW(Math.round(clamp(v, WIDTH[0], WIDTH[1])))
-    else setStored(Math.round(clamp(v, heightMin(room), heightMax(room))))
+    else {
+      const saved = Number(stored) || 278
+      const want = Math.round(clamp(v, heightMin(), heightMax()))
+      const next = want >= heightMax(room) && saved >= heightMax(room) ? saved : want
+      if (next !== Number(stored)) setStored(next)
+    }
     setCollapsed(false)
   }
   const size = right ? width : height
