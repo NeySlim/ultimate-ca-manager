@@ -279,11 +279,11 @@ html {
   --kofi-coral-strong: #D63B36;
   --kofi-coral-hover: #B8312C;
 
-  /* The stacking of the shell, back to front: the page (its own menus up to 20), the detached windows, the Ko-fi card,
+  /* The stacking of the shell, back to front: the page (its own menus up to 20), the Ko-fi card, the detached windows,
      the masthead and the status bar with their menus, the notifications, the session alert, the messages. Modals
      open in the top layer, over all of them. A phone keeps the mockup's order under its full-screen inspector (30). */
   --z-detached: 30;
-  --z-kofi: 32;
+  --z-kofi: 28;
   --z-shell: 40;
   --z-shell-panel: 42;
   --z-session: 44;

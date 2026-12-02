@@ -503,4 +503,23 @@ test('the Ko-fi card stays under the notifications, the modules menu and the acc
   await expect(page.locator('#user-menu')).toBeVisible()
   expect(await coveredBy(page, '#user-menu')).toBe('panel')
   await page.locator('#user-lock').click({ trial: true })
+  // A session check still in flight when the test ends finds its response gone: the routes leave first
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('the Ko-fi card stays under a window opened after it and maximized', async ({ page, api }) => {
+  const cert = await issueCert(api, (await createCA(api)).id)
+  await showSupportCard(page)
+  await page.setViewportSize({ width: 1489, height: 900 })
+  await page.goto('/certificates')
+  await quietMessages(page)
+  await expect(page.locator('.kofi-card')).toBeVisible()
+  await openInInspector(page, cert.common_name)
+  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  const win = page.getByRole('dialog', { name: cert.common_name })
+  await win.getByRole('button', { name: 'Maximize the window' }).click()
+  await expectMaximized(page, win)
+  await expect(page.locator('.kofi-card')).toBeVisible()
+  expect(await coveredBy(page, '[data-detached]')).toBe('panel')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })

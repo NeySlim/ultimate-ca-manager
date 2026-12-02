@@ -102,7 +102,7 @@
 /* The Ko-fi card, the product's own, in the gabarit of the mockup's floating card: in the corner over the
    status bar, or in the page flow; Ko-fi's colours on its rule, its icon and its button */
 :root .session-banner.kofi-card { top: auto; bottom: 37px; left: auto; right: 32px; transform: none; width: min(460px, calc(100vw - 32px)); border-color: var(--line); border-left-color: var(--kofi-coral); }
-/* Over the page, under the shell's menus and panels; the session alert, which shares its frame, stays in front */
+/* Over the page, under the detached windows and the shell's menus and panels; the session alert, which shares its frame, stays in front */
 :root .atl .session-banner.kofi-card { z-index: var(--z-kofi); }
 :root .session-banner.kofi-card.kofi-inline { position: static; width: auto; max-width: 560px; box-shadow: none; }
 :root .session-banner.kofi-card > .icon { color: var(--kofi-coral-strong); }
