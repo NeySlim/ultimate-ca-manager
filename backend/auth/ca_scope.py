@@ -21,6 +21,8 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
   but ``perm`` does not cover it.
 * ``OutOfScope`` is answered by the application as an RFC 9457 problem with its status and
   message (same body as the route's own not-found).
+* ``scope_condition(scope)`` -> the condition of ``certificate_filter`` for a scope value
+  (``ALL`` or a set of CA ids), as ``utils/cert_status`` takes it in its ``scope=`` argument.
 
 The session payload, ``GET /api/v2/rbac/effective-permissions/<id>`` (``meta.ca_scopes``) and
 the WebSocket rooms carry the same map as ``ca_scopes``: ``{permission: [CA id, ...]}``.
@@ -76,8 +78,14 @@ def _covers(scope, ca_id) -> bool:
 
 def certificate_filter(perm):
     """Condition on Certificate: its CA is in the scope of ``perm``."""
+    return scope_condition(scope_of(perm))
+
+
+def scope_condition(scope):
+    """Condition on Certificate for a scope value: ``ALL``, or a set of CA ids its ``caref`` names."""
     from models import CA, Certificate
-    scope = scope_of(perm)
+    if scope is not ALL and not isinstance(scope, (set, frozenset)):
+        raise TypeError('scope must be ALL or a set of CA ids, as scope_of(permission) returns it')
     if scope is ALL:
         return true()
     if not scope:

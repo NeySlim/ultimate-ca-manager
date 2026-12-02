@@ -6,6 +6,7 @@ Certificates Bulk Operations Routes
 import base64
 import logging
 from flask import request, g, Response
+from auth.ca_scope import scope_of
 from auth.unified import require_auth, has_permission
 from sqlalchemy import or_
 
@@ -314,7 +315,7 @@ def bulk_export_certificates():
 
     export_format = data.get('format', 'pem').lower()
     certs = issued_certificates(
-        Certificate.query.filter(Certificate.id.in_(ids))
+        Certificate.query.filter(Certificate.id.in_(ids)), scope=scope_of('read:certificates')
     ).all()
 
     if not certs:

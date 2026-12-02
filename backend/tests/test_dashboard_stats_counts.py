@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import event, insert, text
 
+from auth.ca_scope import ALL
 from models import CA, Certificate, db
 from models.ssh import SSHCertificate, SSHCertificateAuthority
 from tests.conftest import get_json
@@ -67,7 +68,7 @@ def test_dashboard_stats_equal_one_count_per_figure(app, auth_client, varied):
     data = _get(auth_client, '/api/v2/dashboard/stats')
     with app.app_context():
         now = utc_now()
-        certs = issued_certificates()
+        certs = issued_certificates(scope=ALL)
         since = (now - timedelta(days=30)).isoformat()
         reference = {
             'total_cas': CA.query.count(), 'total_certificates': certs.count(),
@@ -75,7 +76,7 @@ def test_dashboard_stats_equal_one_count_per_figure(app, auth_client, varied):
             'expiring_soon': certs.filter(expiring_condition(now)).count(),
             'expired': certs.filter(expired_condition(now)).count(),
             'revoked': certs.filter(revoked_condition()).count(),
-            'pending_csrs': pending_requests().count(),
+            'pending_csrs': pending_requests(scope=ALL).count(),
             'acme_renewals': db.session.execute(text('SELECT COUNT(*) FROM acme_orders WHERE created_at >= :d'),
                                                 {'d': since}).scalar(),
             'ssh_cas': SSHCertificateAuthority.query.count(), 'ssh_certificates': SSHCertificate.query.count(),
@@ -92,7 +93,7 @@ def test_certificate_stats_equal_one_count_per_figure(app, auth_client, varied):
     data = _get(auth_client, '/api/v2/certificates/stats')
     with app.app_context():
         now = utc_now()
-        base = issued_certificates()
+        base = issued_certificates(scope=ALL)
         reference = {
             'total': base.count(), 'valid': base.filter(valid_condition(now)).count(),
             'expiring': base.filter(expiring_condition(now)).count(),

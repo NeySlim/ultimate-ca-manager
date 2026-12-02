@@ -45,7 +45,8 @@ def _certificates(doc):
     now = utc_now()
     # Live certificates only: a superseded copy kept for the record and a row
     # holding only a signing request are neither of them a served certificate
-    certs = issued_certificates(include_archived=False)
+    from auth.ca_scope import ALL
+    certs = issued_certificates(include_archived=False, scope=ALL)
     total = certs.count()
     revoked = certs.filter(revoked_condition()).count()
     expired = certs.filter(expired_condition(now)).count()

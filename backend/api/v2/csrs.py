@@ -11,6 +11,7 @@ import base64
 import uuid
 from flask import Blueprint, request, jsonify, g, Response
 from sqlalchemy import func, or_
+from auth.ca_scope import scope_of
 from auth.unified import has_permission, require_auth
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
@@ -54,6 +55,15 @@ from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 
 bp = Blueprint('csrs_v2', __name__)
 logger = logging.getLogger(__name__)
+
+
+def _username():
+    return getattr(getattr(g, 'current_user', None), 'username', None)
+
+
+def _pending(query=None):
+    """Pending requests the caller may read: all of them, or for a limited holder its own."""
+    return pending_requests(query, scope=scope_of('read:csrs'), owner=_username())
 
 
 def _ca_by_id_or_refid(ca_id):
@@ -135,7 +145,7 @@ def list_csrs():
     # Requests still awaiting their certificate. The exact complement of the
     # certificates list, so a record shows up in one or the other, never in
     # both and never in neither
-    query = _apply_request_sort(_apply_request_search(pending_requests(), search))
+    query = _apply_request_sort(_apply_request_search(_pending(), search))
 
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     
@@ -312,7 +322,7 @@ def list_csrs_history():
 
     # Requests that have received their certificate
     query = _apply_request_sort(
-        _apply_request_search(signed_requests(), search, include_signer=True))
+        _apply_request_search(signed_requests(scope=scope_of('read:csrs')), search, include_signer=True))
     
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     
@@ -753,7 +763,7 @@ def resubmit_csr(csr_id):
         return error_response('Signed request not found', 404)
 
     # Already waiting to be signed again: answer with that row
-    waiting = pending_requests().filter(Certificate.csr == signed.csr).first()
+    waiting = _pending().filter(Certificate.csr == signed.csr).first()
     if waiting is not None:
         return success_response(data=waiting.to_dict(), message='Request already pending')
 

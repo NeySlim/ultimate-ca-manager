@@ -9,6 +9,7 @@ import json
 import logging
 import zipfile
 from flask import Response, request, g
+from auth.ca_scope import scope_of
 from auth.unified import require_auth, has_permission
 from cryptography import x509
 from cryptography.x509.oid import NameOID
@@ -305,7 +306,7 @@ def export_all_certificates():
         password = request.args.get('password')
         legacy = False
 
-    certificates = issued_certificates().all()
+    certificates = issued_certificates(scope=scope_of('read:certificates')).all()
     if not certificates:
         return error_response('No certificates to export', 404)
 

@@ -737,8 +737,9 @@ def find_pending_csr_for_certificate(cert):
     """
     from models import Certificate
     wanted = _spki_of(cert)
+    from auth.ca_scope import ALL
     from utils.cert_status import pending_requests
-    pending = pending_requests().order_by(Certificate.id.desc()).all()
+    pending = pending_requests(scope=ALL).order_by(Certificate.id.desc()).all()
     for record in pending:
         try:
             stored = record.csr
@@ -757,9 +758,10 @@ def _issued_for_request(stored_csr, cert):
     a request put back to be signed again (#389) shares that certificate's key,
     and importing the certificate again must not complete it."""
     from models import Certificate
+    from auth.ca_scope import ALL
     from utils.cert_status import signed_requests
     der = cert.public_bytes(serialization.Encoding.DER)
-    for row in signed_requests().filter(Certificate.csr == stored_csr).all():
+    for row in signed_requests(scope=ALL).filter(Certificate.csr == stored_csr).all():
         try:
             pem = row.crt.encode('utf-8') if row.crt.startswith('-----BEGIN') else base64.b64decode(row.crt)
             issued = x509.load_pem_x509_certificate(pem, default_backend())

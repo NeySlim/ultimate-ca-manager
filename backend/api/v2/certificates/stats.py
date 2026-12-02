@@ -6,6 +6,7 @@ Certificates Stats Routes
 
 from datetime import timedelta
 from flask import request
+from auth.ca_scope import scope_of
 from auth.unified import require_auth
 from sqlalchemy import and_, or_
 from models import Certificate, CA, db
@@ -37,7 +38,7 @@ def get_certificate_stats():
         'revoked': and_(cert, revoked_condition()),
         'orphan': and_(cert, orphan_condition()),
     })
-    base_query = issued_certificates()
+    base_query = issued_certificates(scope=scope_of('read:certificates'))
 
     # Distinct issuance sources actually present, so the list "source" filter
     # can offer exactly the values that exist (NULL is surfaced as 'manual').
