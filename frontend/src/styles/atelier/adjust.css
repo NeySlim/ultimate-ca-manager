@@ -282,8 +282,8 @@
 :root .atl .kv>.row>dd.absent{color:var(--muted)}
 :root .atl .kv>.row>dd.v>.sub{display:block;margin-top:1px;color:var(--muted);font-size:12px;font-weight:400}
 :root .atl .kv>.row:has(>dd.act)>:is(dd.v,dd.absent){grid-column:2}
-/* Beside an action, a value keeps its longest word up to 8rem: the action wraps rather than squeeze it, and a longer
-   word folds inside the value rather than push the row past its panel */
+/* Beside an action, a value keeps its longest word up to 8rem, past which the word folds inside the value; the action
+   keeps its own width first, its buttons wrapping only when the value would fall under its floor */
 :root .atl .kv>.row:has(>dd.act):not(.long)>:is(dd.v,dd.absent){min-width:min-content;min-width:calc-size(min-content,min(size,8rem))}
 /* Without calc-size (Firefox, Safari): such a row takes the narrow panel's layout at every width, the action under the
    value, the value on the whole column, a word too long for it folding anywhere */
