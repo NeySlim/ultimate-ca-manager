@@ -12,6 +12,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Lists: the inspector docked at the bottom could cover the whole list on a laptop screen (1280x720, 1000x700); it now shrinks to leave the list's header and three rows in view, down to the height of its own title and tabs, without changing the height you saved.
+- Lists with views: with the inspector docked at the right, the last view tabs ran under it and could not be clicked; the row of views now wraps and scrolls inside the list's column.
+
+### Fixed
+
+- Lists: the inspector docked at the bottom could cover the whole list on a laptop screen (1280x720, 1000x700); it now shrinks to leave the list's header and three rows in view, down to the height of its own title and tabs, without changing the height you saved.
 
 ## [3.4] - 2026-12-02
 

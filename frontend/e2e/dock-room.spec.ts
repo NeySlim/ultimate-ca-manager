@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 import { test, expect, createCA, issueCert } from './support/fixtures'
 
-// The dock never takes the list's place: at the bottom it leaves three rows under the page head.
+// The dock never takes the list's place: at the bottom it leaves three rows under the page head, at
+// the right the row of views scrolls inside the list's column instead of running under it.
 
 /** The page alone reads `inspector` as the account's dock preference; a write is answered, never stored. */
 async function dockPreference(page: Page, inspector: Record<string, unknown>) {
@@ -71,3 +72,31 @@ for (const [width, height] of [[1280, 720], [1000, 700]]) {
     })
   })
 }
+
+test.describe('right dock at 1280x720, 720 px wide', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('every view of the list is reachable and clear of the dock', async ({ page, api }) => {
+    await issueCert(api, (await createCA(api)).id)
+    await dockPreference(page, { position: 'right', height: 278, width: 720 })
+    await openFirstCertificate(page)
+    await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
+    const views = page.locator('.atl .page-content .views .view-btn')
+    const last = views.last()
+    await last.scrollIntoViewIfNeeded()
+    const clear = () => last.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      const column = el.closest('.page-content')!.getBoundingClientRect()
+      return !!hit && el.contains(hit) && r.right <= column.right + 1
+    })
+    await expect.poll(clear).toBe(true)
+    await last.click()
+    await expect(last).toHaveAttribute('aria-pressed', 'true')
+    // The row stays in its column: nothing of it is drawn under the dock
+    const row = await page.locator('.atl .page-content .views').evaluate((el) => ({
+      right: el.getBoundingClientRect().right, column: el.closest('.page-content')!.getBoundingClientRect().right,
+    }))
+    expect(row.right).toBeLessThanOrEqual(row.column + 1)
+  })
+})
