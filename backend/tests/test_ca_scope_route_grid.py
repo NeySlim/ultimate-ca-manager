@@ -60,7 +60,7 @@ MODULES = frozenset({
     'api.v2.certificates.ct', 'api.v2.certificates.export', 'api.v2.certificates.stats',
     'api.v2.crl', 'api.v2.csrs', 'api.v2.dashboard', 'api.v2.deploy', 'api.v2.est',
     'api.v2.import_opnsense', 'api.v2.key_recovery', 'api.v2.msca', 'api.v2.mtls', 'api.v2.policies',
-    'api.v2.scep', 'api.v2.search', 'api.v2.settings.general', 'api.v2.sso', 'api.v2.sso.saml_routes',
+    'api.v2.rbac', 'api.v2.scep', 'api.v2.search', 'api.v2.settings.general', 'api.v2.sso', 'api.v2.sso.saml_routes',
     'api.v2.sso.saml_sp', 'api.v2.system.database', 'api.v2.system.https', 'api.v2.system.security',
     'api.v2.templates', 'api.v2.truststore', 'api.v2.tsa', 'api.v2.user_certificates',
     'api.v2.users.crud', 'api.v2.users.mtls', 'api.v2.windows_profiles',
