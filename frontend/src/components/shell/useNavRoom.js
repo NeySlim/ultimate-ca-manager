@@ -32,7 +32,7 @@ export function planNavRoom({ room, gap, links }) {
   const fold = kept.length < links.length
   const folded = fold ? fit(kept) : null
   if (folded) return { ...folded, fold, bare: false }
-  const bare = kept.map(l => (l.pinned ? l : { ...l, content: l.content - (l.icon || 0) }))
+  const bare = kept.map(l => ({ ...l, content: l.content - (l.icon || 0) }))
   return { ...(fit(bare) || { pad: FLOOR }), fold, bare: true }
 }
 
