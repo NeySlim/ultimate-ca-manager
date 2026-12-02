@@ -310,6 +310,7 @@ export default function SsoProviderForm({ provider, forcedType, onSave, onCancel
     { value: 'operator', label: t('common.operator') },
     { value: 'auditor', label: t('common.auditor') },
     { value: 'viewer', label: t('common.viewer') },
+    { value: 'none', label: t('common.noAccess') },
   ]
 
   const isLdap = formData.provider_type === 'ldap'
