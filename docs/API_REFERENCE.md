@@ -575,7 +575,7 @@ GET /api/v2/cas?page=1&per_page=20
 GET /api/v2/cas?for=write:certificates
 ```
 
-Permission `read:cas`, held on every CA or on some (see [CA scope](#what-a-limited-account-gets)): the list holds the CAs the caller reads. `for=<permission>` keeps those on which the caller also holds that permission, the CAs it may issue from with `for=write:certificates`; a value that is not a permission name answers `400`. Each CA's certificate count is that of the certificates the caller reads: 0 for a CA outside its `read:certificates` scope.
+Permission `read:cas`, held on every CA or on some (see [CA scope](#what-a-limited-account-gets)): the list holds the CAs the caller reads. With `for=<permission>` no permission is required: the list holds the CAs on which the caller holds that permission and only them (the CAs it may issue from with `for=write:certificates`, none when it holds it nowhere); a CA it does not read through `read:cas` carries only `id`, `refid`, `descr`, `name`, `common_name`, `caref`, `parent_id`, `is_root`, `type`, `status`, `revoked`, `revoked_in_chain`, `pending`, `offline`, `has_private_key`, `uses_hsm`, `issuance_hidden`, `valid_from`, `valid_to`, `issued`, `expires` and `expiry`. A `for` value that is not an action (`read`, `write`, `delete`, `admin`) followed by a resource an API key may name answers `400`, a wildcard (`read:*`) included. Each CA's certificate count is that of the certificates the caller reads: 0 for a CA outside its `read:certificates` scope.
 
 **Response:**
 ```json

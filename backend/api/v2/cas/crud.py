@@ -3,7 +3,7 @@ CAs CRUD Operations
 """
 
 from . import bp
-from flask import g, request
+from flask import g, jsonify, request
 import base64
 import ipaddress
 import re
@@ -308,33 +308,48 @@ def _normalize_name_constraints(value, field):
     return cleaned, None
 
 
-_PERMISSION_NAME = re.compile(r'[a-z_]{1,40}:[a-z_*]{1,40}')
+_PERMISSION_ACTIONS = ('read', 'write', 'delete', 'admin')
+# What a CA picker shows of a CA its caller may not read (#464): naming, state, validity, place
+_PICKER_FIELDS = ('id', 'refid', 'descr', 'name', 'common_name', 'caref', 'parent_id', 'is_root', 'type',
+                  'status', 'revoked', 'revoked_in_chain', 'pending', 'offline', 'has_private_key',
+                  'uses_hsm', 'issuance_hidden', 'valid_from', 'valid_to', 'issued', 'expires', 'expiry')
+
+
+def _is_permission(name) -> bool:
+    from auth.permissions import VALID_RESOURCES
+    action, _, resource = name.partition(':')
+    return action in _PERMISSION_ACTIONS and resource in VALID_RESOURCES
 
 
 @bp.route('/api/v2/cas', methods=['GET'])
-@require_auth(['read:cas'], ca_scoped=True)
+@require_auth(ca_scoped=True)
 def list_cas():
     """
     List CAs for current user
     Query: ?page=1&per_page=20&search=xxx&type=xxx&for=<permission>
+    Without ``for`` the caller needs read:cas; with it, any caller gets the CAs it holds that
+    permission on, those it may not read reduced to the fields of a picker (#464).
     """
     page, per_page = parse_request_pagination(default_per_page=20)
     paginated = 'page' in request.args or 'per_page' in request.args
     search = request.args.get('search', '')
     ca_type = request.args.get('type', '')
     wanted = request.args.get('for')
-    if wanted is not None and not _PERMISSION_NAME.fullmatch(wanted):
+    if wanted is not None and not _is_permission(wanted):
         return error_response('for must be a permission name, such as write:certificates', 400)
+    readable = ca_scope.scope_of('read:cas')
+    if wanted is None and not readable:
+        # The refusal require_auth gives a caller without the permission
+        return jsonify({'error': 'Forbidden', 'message': 'Insufficient permissions'}), 403
 
     # Get all CAs
     all_cas = CAService.list_cas()
 
-    # The CAs the caller reads, narrowed by ?for= to those it holds that permission on (#464)
-    readable = ca_scope.scope_of('read:cas')
-    acting = ca_scope.scope_of(wanted) if wanted else ca_scope.ALL
+    # The CAs the caller reads, or with ?for= those it holds that permission on (#464)
+    shown = ca_scope.scope_of(wanted) if wanted else readable
     filtered_cas = []
     for ca in all_cas:
-        if not (ca_scope.covers(readable, ca.id) and ca_scope.covers(acting, ca.id)):
+        if not ca_scope.covers(shown, ca.id):
             continue
         if search and search.lower() not in ca.descr.lower():
             continue
@@ -380,6 +395,8 @@ def list_cas():
                 by_issuer = list_prefetch.issuer_counts()
             cert_count = list_prefetch.count_by_issuer_cn(by_issuer, ca_dict['common_name'])
         ca_dict['certs'] = cert_count
+        if not ca_scope.covers(readable, ca.id):
+            ca_dict = {name: ca_dict[name] for name in _PICKER_FIELDS if name in ca_dict}
         result.append(ca_dict)
 
     return success_response(
