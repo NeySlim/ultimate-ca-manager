@@ -19,13 +19,13 @@ export const heightMin = (room = Infinity) => Math.min(210, heightMax(room))
 
 const LIST_ROWS = 3
 const ROW = 44
+/** The page beside the dock, also when a view draws the dock through its slot (a portal in .dock-slot). */
+export const dockPage = (dock) => dock?.closest?.('.stage')?.querySelector(':scope > .page-content') || null
+
 /**
  * The height the bottom dock may take while its page's list keeps its header and three rows in view:
  * the dock's height plus what the list's region holds beyond them. Infinity when the page has no list.
  */
-/** The page beside the dock, also when a view draws the dock through its slot (a portal in .dock-slot). */
-export const dockPage = (dock) => dock?.closest?.('.stage')?.querySelector(':scope > .page-content') || null
-
 export function listRoom(dock) {
   const content = dockPage(dock)
   if (!content) return Infinity
