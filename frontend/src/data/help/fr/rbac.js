@@ -2,7 +2,7 @@ export default {
   helpContent: {
     title: 'Contrôle d’accès basé sur les rôles',
     subtitle: 'Gestion granulaire des permissions',
-    overview: 'Définissez des rôles personnalisés avec des permissions granulaires. Les rôles système (Admin, Opérateur, Auditeur, Lecteur) sont intégrés. Les rôles personnalisés vous permettent de contrôler exactement quelles opérations chaque utilisateur peut effectuer.',
+    overview: 'Définissez des rôles personnalisés avec des permissions granulaires. Les rôles système (Admin, Opérateur, Auditeur, Lecteur, Aucun accès) sont intégrés. Les rôles personnalisés vous permettent de contrôler exactement quelles opérations chaque utilisateur peut effectuer, et sur quelles AC.',
     sections: [
       {
         title: 'Rôles système',
@@ -11,6 +11,7 @@ export default {
           { term: 'Opérateur', description: 'Peut gérer les certificats, AC, CSR, ACME, SSH et les paramètres qu’un admin ne réserve pas ; modèles et groupes en lecture seule, aucun accès aux utilisateurs ni au RBAC' },
           { term: 'Auditeur', description: 'Accès en lecture seule à toutes les données opérationnelles pour la conformité et l’audit' },
           { term: 'Lecteur', description: 'Accès de base en lecture seule aux certificats, AC et modèles' },
+          { term: 'Aucun accès', description: 'Aucune permission propre : le compte détient ce que lui donnent son rôle personnalisé et ses groupes. Rôle intégré d’un compte dont la lecture est limitée à certaines AC, puisque tous les autres lisent toutes les AC' },
         ]
       },
       {
@@ -22,6 +23,18 @@ export default {
           { label: 'Nombre d’utilisateurs', text: 'La colonne Utilisateurs donne les comptes qui portent chaque rôle ; les pastilles Système et Personnalisé au-dessus de la liste la restreignent' },
           { label: 'Permissions des rôles système', text: 'Un rôle système affiche les permissions que UCM lui applique ; Admin affiche toutes les permissions de la matrice' },
           { label: "Permissions des AC SSH (v2.248)", text: "read:ssh_cas, write:ssh_cas et delete:ssh_cas régissent les AC SSH : write:ssh ne les crée ni ne les modifie plus. Les rôles, groupes et clés d’API qui détenaient une permission SSH ont reçu la permission correspondante à la mise à jour" },
+        ]
+      },
+      {
+        title: 'Portée : AC',
+        content: 'Un rôle personnalisé peut limiter à des AC choisies les permissions sur les certificats, les CSR, les clés privées, les AC, les approbations et la récupération de clés. Toutes les autres permissions s’appliquent à toutes les AC.',
+        items: [
+          { label: 'Limiter une permission', text: 'Dans la section Permissions, cochez la permission, puis appuyez sur le bouton AC à côté : son titre passe de Toutes les AC à AC choisies. Enregistrer les modifications enregistre le rôle' },
+          { label: 'Choisir les AC', text: 'La section Portée : AC liste les AC par hiérarchie, chaque racine suivie des AC situées sous elle. Une AC ne couvre pas ses AC filles, et une AC créée plus tard n’entre dans aucune portée : Ajouter ses AC filles coche celles qui existent sous l’une d’elles. Sans AC cochée, les permissions limitées ne donnent rien' },
+          { label: 'Union', text: 'Un compte détient ce que lui donnent ensemble son rôle intégré, son rôle personnalisé (avec les rôles dont il hérite, chacun sur ses propres AC) et ses groupes. Une permission accordée sur toutes les AC par l’une de ces sources est détenue sur toutes les AC ; sinon, sur les AC de toutes les sources qui la limitent' },
+          { label: 'Lecture limitée', text: 'Donnez au compte le rôle intégré Aucun accès : tous les autres lisent les certificats et les AC de toutes les AC. Accordez read:cas sur les mêmes AC que les permissions sur les certificats, puisque les sélecteurs d’AC ne listent que les AC que le compte lit' },
+          { label: 'Ce que voit le compte', text: 'Les listes, recherches, décomptes, la vue d’ensemble, les rapports et les exports ne contiennent que ses AC ; un certificat, une CSR, une AC ou une demande d’une autre AC n’existe pas pour lui. Les clés API portent la portée de leur propriétaire, relue à chaque requête' },
+          { label: 'Non limité', text: 'L’administration des AC, les modèles, les politiques, le journal d’audit (read:audit lit toutes les AC), les protocoles (ACME, SCEP, EST, inscription Windows, OCSP, CRL, TSA) et les paramètres restent globaux. Les certificats dont l’émetteur n’est pas une AC d’UCM, la découverte, les connexions aux AC Microsoft et l’import intelligent sont réservés aux comptes qui détiennent la permission sur toutes les AC' },
         ]
       },
     ],
@@ -40,12 +53,13 @@ RBAC fournit une gestion granulaire des permissions. Définissez des rôles pers
 
 ## Rôles système
 
-Quatre rôles intégrés qui ne peuvent pas être modifiés ou supprimés. La page RBAC affiche chacun avec les permissions qu’UCM lui applique :
+Cinq rôles intégrés qui ne peuvent pas être modifiés ou supprimés. La page RBAC affiche chacun avec les permissions qu’UCM lui applique :
 
 - **Admin** : Accès complet à tout
 - **Opérateur** : Gérer les certificats, AC, CSR, ACME, SSH et les paramètres système ; modèles et groupes en lecture seule. Pas d’accès aux utilisateurs ni au RBAC
 - **Auditeur** : Accès en lecture seule à toutes les données opérationnelles (certificats, AC, ACME, SCEP, HSM, journaux d’audit, politiques, groupes) mais pas aux paramètres ou à la gestion des utilisateurs
 - **Lecteur** : Accès de base en lecture seule aux certificats, AC, CSR, modèles et magasin de confiance
+- **Aucun accès** : Aucune permission : le compte détient ce que lui donnent son rôle personnalisé et ses groupes. Un compte dont la lecture est limitée à certaines AC prend ce rôle, puisque tous les autres lisent toutes les AC
 
 ## Rôles personnalisés
 
@@ -96,7 +110,33 @@ Les permissions effectives d’un utilisateur sont calculées comme l’union de
 2. Les permissions de son rôle personnalisé, y compris celles des rôles dont il hérite
 3. Les permissions accordées par les groupes auxquels il appartient
 
-La règle la plus permissive l’emporte (modèle additif, pas de règles de refus).
+La règle la plus permissive l’emporte (modèle additif, pas de règles de refus). Une permission accordée sur toutes les AC par une source est détenue sur toutes les AC ; une permission limitée par chaque source qui l’accorde est détenue sur l’union de leurs AC.
+
+## Limiter des permissions à certaines AC
+
+Un rôle personnalisé, et un groupe, peuvent accorder ces permissions sur des AC choisies seulement : certificats (\`read\`, \`write\`, \`delete\`), clés privées, CSR, AC (\`read:cas\`), approbations et récupération de clés. Toutes les autres permissions s’appliquent à toutes les AC, même sur un rôle qui en limite certaines.
+
+### Définir la portée
+1. Ouvrez le rôle personnalisé, section **Permissions**, et cochez la permission
+2. Appuyez sur le bouton **AC** à côté : son titre passe de **Toutes les AC** à **AC choisies**
+3. Ouvrez la section **Portée : AC** et cochez les AC, listées par hiérarchie, chaque racine suivie des AC situées sous elle
+4. Cliquez sur **Enregistrer les modifications**
+
+Un rôle dont on hérite garde ses propres AC : hériter d’un rôle limité à certaines AC donne ses permissions sur ces AC, pas sur davantage. Sans AC cochée, les permissions limitées ne donnent rien, et la section le dit.
+
+### AC filles
+Une AC ne couvre pas ses AC filles, et une AC créée plus tard n’entre dans aucune portée tant qu’elle n’est pas ajoutée. **Ajouter ses AC filles** coche toutes les AC qui existent sous l’une d’elles au moment de l’appui.
+
+### Un compte limité à certaines AC
+Donnez-lui le rôle intégré **Aucun accès** et le rôle personnalisé (ou des groupes) : tous les autres rôles intégrés lisent les certificats et les AC de toutes les AC. Accordez \`read:cas\` sur les mêmes AC que les permissions sur les certificats, puisque les sélecteurs d’AC de la console ne listent que les AC que le compte lit.
+
+Le compte ne voit alors que ses AC : les listes, recherches, décomptes, la vue d’ensemble, les rapports et les exports ne contiennent qu’elles, et un certificat, une CSR, une AC, une approbation ou une demande de récupération de clé d’une autre AC répond comme s’il n’existait pas. Une action que ses permissions ne donnent pas sur l’AC d’un certificat est refusée avec \`Insufficient permissions for this CA\`. Ses CSR en attente, qui n’ont pas encore d’AC, sont celles qu’il a créées. Ses clés API portent sa portée, relue à chaque requête.
+
+### Ce qui n’est pas limité
+- L’administration des AC (création, modification ou suppression d’une AC, CRL, OCSP), les modèles, les politiques et les paramètres
+- Le journal d’audit : \`read:audit\` lit les entrées de toutes les AC
+- Les protocoles (ACME, SCEP, EST, inscription Windows, OCSP, CRL, TSA), qui n’ouvrent pas de session de compte UCM
+- Les certificats dont l’émetteur n’est pas une AC d’UCM, la découverte, les connexions aux AC Microsoft, l’import OPNsense et l’import intelligent : réservés aux comptes qui détiennent la permission sur toutes les AC
 
 > ⚠ Les rôles système ne peuvent pas être modifiés ou supprimés. Créez des rôles personnalisés pour des besoins spécifiques.
 `

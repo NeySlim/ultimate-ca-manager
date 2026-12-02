@@ -49,6 +49,18 @@ export default {
         ]
       },
       {
+        title: 'Accès limité à certaines AC',
+        content: 'Un rôle ou un groupe peut donner à votre compte ses permissions sur les certificats sur certaines AC seulement. La page ne contient alors que ce que ces AC atteignent.',
+        items: [
+          { label: 'Liste', text: 'Seulement les certificats des AC que vous pouvez lire ; le filtre d’AC liste ces AC, et les décomptes et les exports ne contiennent qu’eux' },
+          { label: 'Actions', text: 'Chaque certificat propose les actions que vos permissions donnent sur sa propre AC : un certificat que vous pouvez lire sans le révoquer n’affiche pas Révoquer. Émettre et Importer apparaissent quand vous pouvez émettre sur au moins une AC, et le formulaire d’émission ne propose que ces AC' },
+          { label: 'Liens', text: 'Un certificat d’une autre AC ouvert par un lien affiche L’élément n°N n’existe plus., comme un certificat supprimé' },
+          { label: 'Import', text: 'Un certificat dont l’émetteur n’est pas l’une de vos AC, y compris une AC qu’UCM ne détient pas, est refusé : `The certificate was not issued by a CA in your scope`' },
+          { label: 'Paires hybrides', text: 'Révoquer un membre avec son partenaire, renouveler un membre et l’export du lot hybride exigent que les deux membres soient dans vos AC' },
+          { label: 'Actions en masse', text: 'Un certificat hors de vos AC échoue comme Not found, comme un certificat qui n’existe pas ; les autres sont traités' },
+        ]
+      },
+      {
         title: 'EKU supplémentaires personnalisés (RFC 5280 §4.2.1.12)',
         content: 'Le formulaire d’émission (dans Avancé, des usages à cocher et un champ Autre OID) et la modale de signature de CSR (un sélecteur multi-valeurs « EKU supplémentaires ») ajoutent des OID Extended Key Usage en plus des EKU par défaut du type de certificat :',
         items: [
@@ -218,6 +230,16 @@ Une paire hybride lie un certificat classique (**A**, RSA ou EC) et un certifica
 - **Exporter** : le format **hybrid-bundle** est un ZIP des deux certificats, et des deux clés privées quand la clé est incluse ; il est refusé quand aucun des deux certificats ne désigne plus l’autre
 
 > ⚠ Une politique qui exige une approbation refuse pour l’instant d’émettre une paire hybride : émettez-la sous une politique sans approbation.
+
+## Accès limité à certaines AC
+
+Un rôle ou un groupe peut donner à votre compte ses permissions sur les certificats sur certaines AC seulement. La page ne contient alors que ce que ces AC atteignent :
+- La liste, ses décomptes, le filtre d’AC et les exports ne contiennent que les certificats des AC que vous pouvez lire
+- Chaque certificat propose les actions que vos permissions donnent sur sa propre AC. **Émettre** et **Importer** apparaissent quand vous pouvez émettre sur au moins une AC, et le formulaire d’émission ne propose que ces AC
+- Un certificat d’une autre AC ouvert par un lien affiche *L’élément n°N n’existe plus.*, comme un certificat supprimé
+- Importer un certificat dont l’émetteur n’est pas l’une de vos AC, y compris une AC qu’UCM ne détient pas, est refusé : \`The certificate was not issued by a CA in your scope\`
+- Révoquer un membre d’une paire hybride avec son partenaire, renouveler un membre et l’export du lot hybride exigent que les deux membres soient dans vos AC
+- Dans une action en masse, un certificat hors de vos AC échoue comme *Not found*, comme un certificat qui n’existe pas ; les autres sont traités
 
 ## Favoris
 
