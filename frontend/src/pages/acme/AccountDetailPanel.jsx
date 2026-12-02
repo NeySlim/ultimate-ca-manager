@@ -75,7 +75,8 @@ export default function AccountDock({ account, orders = [], challenges = [], sec
               <Facts items={[
                 copyRow(t('acme.identifier'), account.account_id, undefined, { copyLabel: t('acme.accountId'), long: true }),
                 {
-                  ...fact(t('acme.contact'), currentEmail && `mailto:${currentEmail}`, { absent: t('acme.noContact') }),
+                  // A free value (an address may hold no break): `long`, so it wraps rather than widen the rows past the panel
+                  ...fact(t('acme.contact'), currentEmail && `mailto:${currentEmail}`, { absent: t('acme.noContact') }), long: !!currentEmail,
                   action: canWrite && <RowAction id="acme-edit-email" onClick={() => { setEmailDraft(currentEmail); setEditing(true) }}>{t('acme.editEmail')}</RowAction>,
                 },
                 fact(t('acme.accountKey'), account.key_type),

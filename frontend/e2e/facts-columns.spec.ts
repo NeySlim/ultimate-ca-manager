@@ -2,7 +2,10 @@ import { test, expect, createCA, issueCert, uid } from './support/fixtures'
 
 // Rows of facts (dl.kv) read in the column that holds them, in a certificate's window and an authority's window,
 // across the widths where the overview has three, two and one columns: a term, its value and its action never
-// overlap, a value is never narrower than its words, a term breaks between its words, nothing scrolls sideways.
+// overlap, a value keeps its words up to 8rem beside an action, a term breaks between its words, nothing scrolls sideways.
+
+// A route still fetching when a test ends must not fail the run: every interception goes with its test
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }) })
 
 type Survey = { rows: number; overlap: string[]; overflow: string[]; broken: string[]; narrow: string[] }
 
@@ -163,7 +166,8 @@ for (const lang of ['fr', 'de']) {
   }
 }
 
-const CA_WIDTHS = [360, 430, 450, 480, 520, 580, 700, 1000]
+// 780 to 820: two columns of the window, each section folding by its own width
+const CA_WIDTHS = [360, 430, 450, 480, 520, 580, 700, 780, 800, 820, 1000]
 
 for (const lang of ['fr', 'de']) {
   test.describe(`an authority's window in ${lang}`, () => {
@@ -222,3 +226,273 @@ for (const lang of ['fr', 'de']) {
     })
   })
 }
+
+// The CA page itself between 801 and 1000 px lays its side panel on two columns: each section folds by its own width
+for (const width of [810, 840]) {
+  test.describe(`the CA page in de at ${width} px`, () => {
+    test.use({ viewport: { width, height: 1000 } })
+
+    test('reads its facts in their column', async ({ page, api }) => {
+      const root = await createCA(api, { commonName: uid('Regional Infrastructure Authority') })
+      await useLanguage(page, 'de')
+      await page.goto(`/cas/${root.id}`)
+      const side = page.getByTestId('ca-side')
+      await expect(side.locator('.kvg dl.kv').first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      expectFit(await side.evaluate(survey), `de ${width}px page`)
+    })
+  })
+}
+
+// A name with no break point (underscores) beside its Edit action: it folds in its column rather than widening the
+// panel past its edge or running under the action, on the page (one column at 1440, two at 900) and in a window
+for (const width of [1440, 900]) {
+  test.describe(`a CA named without a break at ${width} px`, () => {
+    test.use({ viewport: { width, height: 1000 } })
+
+    test('keeps its name inside the panel, clear of its action', async ({ page, api }) => {
+      const name = `Contoso_Corporate_Infrastructure_Issuing_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      const root = await createCA(api, { commonName: name })
+      await page.goto(`/cas/${root.id}`)
+      const side = page.getByTestId('ca-side')
+      await expect(side.locator('dl.kv > .row:has(> dd.act) > dd.v', { hasText: name })).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const check = async (where: string) => {
+        expect(await side.evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: sideways scroll`).toBeLessThanOrEqual(1)
+        const s = await side.evaluate(survey)
+        expect(s.overlap, `${where}: overlap`).toEqual([])
+        expect(s.overflow, `${where}: overflow`).toEqual([])
+      }
+      await check(`${width}px page`)
+      if (width !== 1440) return
+      await side.locator('[data-action=ca-detach]').click()
+      const win = page.getByRole('dialog', { name })
+      const inner = win.getByTestId('ca-side')
+      await expect(inner.locator('.kvg dl.kv').first()).toBeVisible()
+      for (const w of [430, 520, 800]) {
+        await placeAndResize(page, win, w)
+        expect(await win.locator('.float-body').evaluate((el) => el.scrollWidth - el.clientWidth), `${w}px window: sideways scroll`).toBeLessThanOrEqual(1)
+        const s = await inner.evaluate(survey)
+        expect(s.overlap, `${w}px window: overlap`).toEqual([])
+        expect(s.overflow, `${w}px window: overflow`).toEqual([])
+      }
+    })
+  })
+}
+
+// An engine without calc-size() (Firefox, Safari): the declaration is dropped, the value keeps min-content, and the
+// rules of @supports not (calc-size) apply. Replays that in Chromium on every same-origin sheet already loaded.
+async function withoutCalcSize(page) {
+  const fallbacks = await page.evaluate(() => {
+    const kept: string[] = []
+    const walk = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSSupportsRule) {
+          if (/^not\b/.test(rule.conditionText.trim()) && rule.conditionText.includes('calc-size')) kept.push(...[...rule.cssRules].map((r) => r.cssText))
+          continue
+        }
+        if (rule instanceof CSSStyleRule && rule.style.minWidth.includes('calc-size')) rule.style.setProperty('min-width', 'min-content')
+        if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules)
+      }
+    }
+    for (const sheet of document.styleSheets) {
+      try { walk(sheet.cssRules) } catch { /* a sheet from another origin */ }
+    }
+    const style = document.createElement('style')
+    style.textContent = kept.join('\n')
+    document.head.append(style)
+    return kept.length
+  })
+  expect(fallbacks, 'rules under @supports not (calc-size)').toBeGreaterThan(0)
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+}
+
+// The same name where calc-size() is unknown: the action goes under the value, the name folds in the column's width
+for (const lang of ['fr', 'de']) {
+  for (const width of [1440, 900, 430]) {
+    test.describe(`a CA named without a break, without calc-size, in ${lang} at ${width} px`, () => {
+      test.use({ viewport: { width, height: 1000 } })
+
+      test('keeps its name inside the panel, its action under it', async ({ page, api }) => {
+        const name = `Contoso_Corporate_Infrastructure_Issuing_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+        const root = await createCA(api, { commonName: name })
+        await useLanguage(page, lang)
+        await page.goto(`/cas/${root.id}`)
+        const side = page.getByTestId('ca-side')
+        const row = side.locator('dl.kv > .row:has(> dd.act)').filter({ has: page.locator('dd.v', { hasText: name }) })
+        await expect(row).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        await withoutCalcSize(page)
+        const check = async (where: string, panel) => {
+          expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: sideways scroll`).toBeLessThanOrEqual(1)
+          const s = await side.evaluate(survey)
+          expect(s.overlap, `${where}: overlap`).toEqual([])
+          expect(s.overflow, `${where}: overflow`).toEqual([])
+          const v = await box(row.locator('> dd.v')), a = await box(row.locator('> dd.act'))
+          expect(a.y, `${where}: the action under the name`).toBeGreaterThanOrEqual(v.y + v.height - 1)
+        }
+        await check(`${lang} ${width}px page`, side)
+        if (width !== 1440) return
+        await side.locator('[data-action=ca-detach]').click()
+        const win = page.getByRole('dialog', { name })
+        const inner = win.getByTestId('ca-side')
+        await expect(inner.locator('.kvg dl.kv').first()).toBeVisible()
+        await withoutCalcSize(page)
+        for (const w of [430, 520, 800]) {
+          await placeAndResize(page, win, w)
+          expect(await win.locator('.float-body').evaluate((el) => el.scrollWidth - el.clientWidth), `${w}px window: sideways scroll`).toBeLessThanOrEqual(1)
+          const s = await inner.evaluate(survey)
+          expect(s.overlap, `${lang} ${w}px window: overlap`).toEqual([])
+          expect(s.overflow, `${lang} ${w}px window: overflow`).toEqual([])
+        }
+      })
+    })
+  }
+}
+
+// A regression guard: a comment with a long unbroken run, beside Edit comment in a certificate's window. A comment's
+// row is always `long` (value under its term, min-width 0), so the 8rem floor beside an action never applies to it.
+const UNBROKEN = `https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement_manuel_${'x'.repeat(60)}`
+
+test.describe('an unbroken comment in a certificate window (regression guard)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('stays in its column at every width', async ({ page, api }) => {
+    const ca = await createCA(api)
+    const cn = `${uid('unbroken')}.example.com`
+    const cert = await issueCert(api, ca.id, { cn })
+    await api.patch(`/certificates/${cert.id}`, { comment: UNBROKEN })
+    await page.goto('/certificates')
+    await page.getByRole('main').getByRole('searchbox').fill(cn)
+    await page.getByRole('main').getByRole('button', { name: cn, exact: true }).click()
+    await expect(page.locator('#inspector [data-testid=certificate-overview]')).toBeVisible()
+    await page.locator('#inspector [data-action=dock-detach]').click()
+    const win = page.getByRole('dialog', { name: cn })
+    await expect(win.locator('.cert-comment')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of CERT_WIDTHS) {
+      await placeAndResize(page, win, width)
+      const s = await win.locator('[data-testid=certificate-overview]').evaluate(survey)
+      expect(s.overlap, `${width}px: overlap`).toEqual([])
+      expect(s.overflow, `${width}px: overflow`).toEqual([])
+      expect(await win.locator('.detail-panel').evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px: sideways scroll`).toBeLessThanOrEqual(1)
+    }
+  })
+})
+
+// A comment of several lines, with an address, beside its action: it reads on the column's width, not in a strip
+const HEAVY = 'Renouvelé à la main après la migration du pare-feu de la salle B ; ne pas révoquer avant le 15/03 (voir le ticket INFRA-20931). Contact : équipe réseau, astreinte 24/7.\nDeuxième ligne : https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement-manuel-2026 puis la fin.'
+
+test.describe('a long comment in German', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('takes the width of its column, in the bottom dock and in a window', async ({ page, api }) => {
+    const ca = await createCA(api)
+    const cn = `${uid('heavy')}.example.com`
+    const cert = await issueCert(api, ca.id, { cn })
+    await api.patch(`/certificates/${cert.id}`, { comment: HEAVY })
+    await useLanguage(page, 'de')
+    await page.goto('/certificates')
+    await page.getByRole('main').getByRole('searchbox').fill(cn)
+    await page.getByRole('main').getByRole('button', { name: cn, exact: true }).click()
+    const overview = page.locator('#inspector [data-testid=certificate-overview]')
+    await expect(overview.locator('.cert-comment')).toContainText('INFRA-20931')
+    await page.evaluate(() => document.fonts.ready)
+    expectFit(await overview.evaluate(survey), 'de bottom dock')
+    await page.locator('#inspector [data-action=dock-detach]').click()
+    const win = page.getByRole('dialog', { name: cn })
+    await expect(win.locator('.cert-comment')).toBeVisible()
+    for (const width of [820, 1000, 1300]) {
+      await placeAndResize(page, win, width)
+      expectFit(await win.locator('[data-testid=certificate-overview]').evaluate(survey), `de ${width}px window`)
+    }
+  })
+})
+
+// A free value with no break in it (an e-mail address) beside its action, in the dock anchored at the right: it wraps
+// in its panel rather than widening the rows past it
+const EMAIL = 'pkiadministrators.team@corporateinfrastructure.example.com'
+const ACCOUNT = { id: 990101, account_id: 'f1e2d3c4b5a6978877665544', contact: [`mailto:${EMAIL}`], status: 'valid', orders_count: 0, key_type: 'EC-P256', created_at: '2026-11-01T00:00:00Z', terms_of_service_agreed: true }
+
+test.describe('an ACME account in the dock at the right', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  // `api` signs the page in
+  test('wraps a long contact beside its action', async ({ page, api }) => {
+    expect(api).toBeTruthy()
+    const inspector = { position: 'right', height: 420, width: 360 }
+    await page.route('**/api/v2/**', async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.pathname === '/api/v2/account/preferences' || url.pathname === '/api/v2/auth/verify') {
+        if (request.method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":{}}' })
+        const response = await route.fetch()
+        const body = await response.json()
+        if (url.pathname.endsWith('/preferences')) body.data = { ...(body.data || {}), inspector }
+        else if (body?.data) body.data.preferences = { ...(body.data.preferences || {}), inspector }
+        return route.fulfill({ response, json: body })
+      }
+      if (request.method() !== 'GET') return route.continue()
+      const json = (data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) })
+      if (url.pathname === '/api/v2/acme/accounts') return json({ data: [ACCOUNT], meta: { total: 1, page: 1, per_page: 100 } })
+      if (/^\/api\/v2\/acme\/accounts\/[^/]+\/(orders|challenges)$/.test(url.pathname)) return json({ data: [] })
+      if (/^\/api\/v2\/acme\/accounts\/[^/]+$/.test(url.pathname)) return json({ data: ACCOUNT })
+      return route.continue()
+    })
+    await page.goto('/acme')
+    await page.locator('.atl button[data-open]:visible').first().click()
+    await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
+    const dock = page.locator('#inspector')
+    await expect(dock.locator('#acme-edit-email')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const dl of await dock.locator('dl.kv').all()) {
+      expect(await dl.evaluate((el) => el.scrollWidth - el.clientWidth), 'a row of facts wider than its panel').toBeLessThanOrEqual(1)
+    }
+    const s = await dock.evaluate(survey)
+    expect(s.overlap, 'overlap').toEqual([])
+    expect(s.overflow, 'overflow').toEqual([])
+  })
+})
+
+// A revealed SCEP challenge (a token with no break) beside Hide and Copy, in the dock at the right: it wraps in its panel
+const TOKEN = 'Q2hhbGxlbmdlVG9rZW5XaXRoTm9CcmVha0luSXQ'.repeat(3)
+
+test.describe('a SCEP challenge in the dock at the right', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('wraps the revealed challenge beside its actions', async ({ page, api }) => {
+    const ca = await createCA(api)
+    const inspector = { position: 'right', height: 420, width: 360 }
+    await page.route('**/api/v2/**', async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.pathname === '/api/v2/account/preferences' || url.pathname === '/api/v2/auth/verify') {
+        if (request.method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":{}}' })
+        const response = await route.fetch()
+        const body = await response.json()
+        if (url.pathname.endsWith('/preferences')) body.data = { ...(body.data || {}), inspector }
+        else if (body?.data) body.data.preferences = { ...(body.data.preferences || {}), inspector }
+        return route.fulfill({ response, json: body })
+      }
+      const json = (data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) })
+      if (request.method() === 'GET' && url.pathname === '/api/v2/scep/challenges') {
+        return json({ data: [{ ca_id: ca.id, configured: true, expired: false, generated_at: null, expires_at: null }] })
+      }
+      if (request.method() === 'GET' && url.pathname === `/api/v2/scep/challenge/${ca.id}`) return json({ data: { ca_id: ca.id, challenge: TOKEN } })
+      return route.continue()
+    })
+    await page.goto(`/scep-config?tab=challenges&item=${ca.id}`)
+    await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
+    const dock = page.locator('#inspector')
+    await dock.locator('#scep-ca-show').click()
+    await expect(dock.locator('#scep-ca-hide')).toBeVisible()
+    await expect(dock.locator('.code-value')).toContainText(TOKEN.slice(0, 20))
+    await page.evaluate(() => document.fonts.ready)
+    for (const dl of await dock.locator('dl.kv').all()) {
+      expect(await dl.evaluate((el) => el.scrollWidth - el.clientWidth), 'a row of facts wider than its panel').toBeLessThanOrEqual(1)
+    }
+    const s = await dock.evaluate(survey)
+    expect(s.overlap, 'overlap').toEqual([])
+    expect(s.overflow, 'overflow').toEqual([])
+  })
+})
