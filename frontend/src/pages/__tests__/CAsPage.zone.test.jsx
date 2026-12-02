@@ -29,6 +29,8 @@ vi.mock('react-i18next', () => ({
 
 let mockCanWrite = true
 let mockCanRead = true
+// Permissions held on every CA (hasPermission); Import needs read and write:certificates there
+let mockGlobal = null
 const mobile = { isMobile: false, isDesktop: true, isTablet: false, isLargeScreen: true, screenWidth: 1600 }
 vi.mock('../../contexts', () => ({
   useNotification: () => stable.notify,
@@ -44,7 +46,7 @@ vi.mock('../../components/shell/useSetup', async (actual) => ({ ...(await actual
 
 vi.mock('../../hooks', () => ({
   usePermission: () => ({
-    canWrite: () => mockCanWrite, canDelete: () => mockCanWrite, hasPermission: () => true, canRead: () => mockCanRead,
+    canWrite: () => mockCanWrite, canDelete: () => mockCanWrite, hasPermission: (p) => (mockGlobal ? mockGlobal.includes(p) : true), canRead: () => mockCanRead,
   }),
   useRecentHistory: () => ({ addToHistory: vi.fn(), history: [] }),
   useWebSocket: () => ({ muteToasts: vi.fn(), subscribe: vi.fn(() => vi.fn()), isConnected: false }),
@@ -117,6 +119,7 @@ beforeEach(() => {
   window.localStorage.clear()
   mockCanWrite = true
   mockCanRead = true
+  mockGlobal = null
   mobile.isMobile = false
   importResult = null
   for (const fn of [getAll, getChainRepairStatus, getCrossFindings, getCrossCertificates, runChainRepair, exportCA, stable.openEntity]) fn.mockReset()
@@ -435,6 +438,17 @@ describe('CAsPage: functions in reach', () => {
     expect(screen.queryByRole('button', { name: 'common.createCA' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'common.import' })).toBeNull()
     expect(getChainRepairStatus).not.toHaveBeenCalled()
+  })
+
+  it('keeps Import (Smart Import) from a CA writer without read and write:certificates on every CA', async () => {
+    mobile.isMobile = true
+    mockGlobal = ['write:cas', 'read:certificates']
+    renderAt()
+    await loaded()
+    expect(screen.getByRole('button', { name: 'common.createCA' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'common.import' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'cas.pageActions' }))
+    expect(within(screen.getByTestId('cas-page-menu')).queryByRole('button', { name: 'common.import' })).toBeNull()
   })
 
   it('keeps on a phone, under « ⋯ », what the mockup hides of the head', async () => {

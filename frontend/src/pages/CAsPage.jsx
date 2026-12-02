@@ -61,7 +61,7 @@ export default function CAsPage() {
   const openEntity = useOpenEntity()
   const detached = useDetached()
   const { showSuccess, showError, showWarning, showConfirm } = useNotification()
-  const { canWrite, canDelete, canRead } = usePermission()
+  const { canWrite, canDelete, canRead, hasPermission } = usePermission()
   const { muteToasts } = useWebSocket()
   const [searchParams, setSearchParams] = useSearchParams()
   const { addToHistory } = useRecentHistory('cas')
@@ -100,6 +100,8 @@ export default function CAsPage() {
 
   // canWrite() is a fresh function each render: depend on the boolean it computes
   const canWriteCAs = canWrite('cas')
+  // Import opens Smart Import, whose routes are global: read and write:certificates on every CA
+  const canImport = canWriteCAs && hasPermission('read:certificates') && hasPermission('write:certificates')
   const loadCAs = useCallback(async () => {
     // What the tab last read, shown while the list is read again
     const memory = remembered(() => casService.peekAll())
@@ -332,7 +334,7 @@ export default function CAsPage() {
           <AtelierDialog title={t('cas.pageActions')} size="narrow" onClose={() => setPageMenu(false)} testId="cas-page-menu">
             <div className="columns-list">
               <button type="button" className="btn" onClick={() => { setPageMenu(false); setHelpOpen(true) }}><Icon name="help" />{t('cas.help.title')}</button>
-              {canWriteCAs && (
+              {canImport && (
                 <button type="button" className="btn" data-write="" onClick={() => { setPageMenu(false); setShowImportModal(true) }}><Icon name="upload" />{t('common.import')}</button>
               )}
               {chainRepair && (
@@ -364,7 +366,7 @@ export default function CAsPage() {
             )}
             {canWriteCAs && (
               <>
-                <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>
+                {canImport && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
                 <Btn tone="primary" icon="plus" data-action="create-ca" onClick={() => setCreateOpen(true)}>{t('common.createCA')}</Btn>
               </>
             )}

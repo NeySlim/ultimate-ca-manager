@@ -11,7 +11,8 @@ vi.mock('react-i18next', async () => {
   return { useTranslation: () => enI18n, Trans: ({ children }) => children, initReactI18next: { type: '3rdParty', init: () => {} } }
 })
 
-const perms = vi.hoisted(() => ({ write: true, del: true }))
+// global: the permissions held on every CA (hasPermission), null for all of them
+const perms = vi.hoisted(() => ({ write: true, del: true, global: null }))
 const mobile = vi.hoisted(() => ({ isMobile: false }))
 const notify = vi.hoisted(() => ({
   showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock('../../hooks', async () => {
   return {
     useModals: modals.useModals,
     usePersistedState: (_key, initial) => useState(initial),
-    usePermission: () => ({ canWrite: () => perms.write, canDelete: () => perms.del, canRead: () => true, hasPermission: () => true }),
+    usePermission: () => ({ canWrite: () => perms.write, canDelete: () => perms.del, canRead: () => true, hasPermission: (p) => (perms.global ? perms.global.includes(p) : true) }),
   }
 })
 const getAll = vi.fn()
@@ -60,7 +61,7 @@ const ROWS = [
 const renderPage = () => render(<MemoryRouter><TrustStorePage /></MemoryRouter>)
 
 beforeEach(() => {
-  perms.write = true; perms.del = true
+  perms.write = true; perms.del = true; perms.global = null
   mobile.isMobile = false
   listed.rows = null
   getAll.mockReset().mockResolvedValue({ data: ROWS })
@@ -130,6 +131,19 @@ describe('Trust Store list', () => {
     await screen.findByRole('button', { name: 'Bank Root' })
     const head = container.querySelector('.page-head .actions')
     expect([...head.querySelectorAll('button')].map((b) => b.id)).toEqual(['truststore-bundle'])
+  })
+
+  it('keeps Import (Smart Import) from a writer without read and write:certificates on every CA', async () => {
+    perms.global = ['write:truststore', 'write:certificates']
+    mobile.isMobile = true
+    const { container } = renderPage()
+    await screen.findAllByText('Bank Root')
+    const head = container.querySelector('.page-head .actions')
+    expect([...head.querySelectorAll('button[id]')].map((b) => b.id)).toEqual(['truststore-bundle', 'truststore-sync', 'truststore-add'])
+    fireEvent.click(head.querySelector('[data-action="page-actions"]'))
+    // The menu opened: Sync is there twice, in the head and in the menu
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Sync/ })).toHaveLength(2))
+    expect(screen.queryByRole('button', { name: /^Import$/ })).toBeNull()
   })
 })
 
