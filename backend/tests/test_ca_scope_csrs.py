@@ -167,6 +167,22 @@ def test_a_request_names_its_related_certificate_only_to_who_may_read_it(scene, 
         == scene.cert2
 
 
+def test_a_partner_readable_on_ac1_stays_named(app, scene):  # noqa: F811
+    client = scene.extra['client']
+    with app.app_context():
+        from models import db
+        db.session.get(Certificate, scene.signed1).related_certificate_id = scene.cert1
+        db.session.commit()
+    try:
+        assert _history_related(client, scene.signed1) == scene.cert1
+        assert client.get(f'/api/v2/csrs/{scene.signed1}').get_json()['data']['related_certificate_id'] \
+            == scene.cert1
+    finally:
+        with app.app_context():
+            from models import db
+            db.session.get(Certificate, scene.signed1).related_certificate_id = None
+            db.session.commit()
+
 def test_resubmitting_never_moves_a_key_out_of_the_read_private_keys_scope(app, scene):  # noqa: F811
     """Keys readable on AC2 only, requests of AC1 writable: AC1's key never lands in an own pending row."""
     world = scene.world
