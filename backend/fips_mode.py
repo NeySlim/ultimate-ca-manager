@@ -41,12 +41,21 @@ def refuse_unless_approved(algorithm: str, what: str) -> None:
         raise FipsRestricted(f'{what} not available in FIPS mode')
 
 
+def _allowed(variable: str) -> bool:
+    return os.environ.get(variable, '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
 def refuse_softhsm() -> None:
     """SoftHSM is not a validated module; UCM_FIPS_ALLOW_SOFTHSM=1 lets a test setup use it."""
-    allowed = os.environ.get('UCM_FIPS_ALLOW_SOFTHSM', '').strip().lower() in ('1', 'true', 'yes', 'on')
-    if enabled() and not allowed:
+    if enabled() and not _allowed('UCM_FIPS_ALLOW_SOFTHSM'):
         raise FipsRestricted('SoftHSM providers not available in FIPS mode: SoftHSM is not a '
                              'validated module (UCM_FIPS_ALLOW_SOFTHSM=1 allows one for tests)')
+
+
+def krb5kdf_outside_module_allowed() -> bool:
+    """KRB5KDF served only by a provider outside the FIPS module (default, active for the whole
+    process) refuses Kerberos; UCM_FIPS_ALLOW_KRB5KDF=1 accepts it."""
+    return _allowed('UCM_FIPS_ALLOW_KRB5KDF')
 
 
 def library_version() -> str:

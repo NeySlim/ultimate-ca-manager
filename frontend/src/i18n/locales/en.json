@@ -4501,6 +4501,14 @@
           "title": "Windows enrollment profiles served over Kerberos (XCEP and WSTEP) on a Kerberos library that does its own cryptography, outside the FIPS module: the Kerberos binding answers 503 in FIPS mode",
           "remedy": "Renew certificates through the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the profile) and enroll the first time over the UsernamePassword binding. Use the Kerberos binding only where UCM accepts the Kerberos library in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the Kerberos library of the Docker image is not accepted."
         },
+        "kerberos_krb5kdf_not_approved": {
+          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active Directory derive their keys with it (RFC 3961), outside the approved functions",
+          "remedy": "Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic authentication and these clients to the UsernamePassword or Certificate binding."
+        },
+        "kerberos_krb5kdf_default_provider": {
+          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a KRB5KDF that only an OpenSSL provider outside the FIPS module serves, accepted by UCM_FIPS_ALLOW_KRB5KDF=1: that provider is active for the whole process, and a request that asks for it explicitly runs outside the module",
+          "remedy": "Move these connections to certificate or Basic authentication and these clients to the UsernamePassword or Certificate binding, then remove UCM_FIPS_ALLOW_KRB5KDF and the provider from the OpenSSL configuration; until then, have the setup accepted by your FIPS auditor."
+        },
         "backup_schedule_argon2id": {
           "title": "Scheduled backups are written with Argon2id: such archives cannot be restored in FIPS mode",
           "remedy": "Set the scheduled backup KDF to PBKDF2, and take a manual backup with kdf \"pbkdf2\" before the switch."

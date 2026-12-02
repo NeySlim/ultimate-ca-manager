@@ -16,6 +16,7 @@ from tests.test_fips_preflight import installation, session  # noqa: F401  (fixt
 from tests.windows_profile_support import restore, set_config, snapshot
 
 PROBLEM = '/usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1 does its own cryptography, outside the FIPS module'
+_original_problem = kerberos.fips_crypto_problem
 XCEP_KRB_URL = '/ADPolicyProvider_CEP_Kerberos/service.svc'
 WSTEP_KRB_URL = '/ADCertificateService_CES_Kerberos/service.svc'
 
@@ -64,6 +65,26 @@ def test_outside_fips_mode_or_on_openssl_the_binding_negotiates(client, acceptor
     r = client.post(url, headers={'Authorization': 'Negotiate dG9rZW4='})
     assert r.status_code == 401, r.data
     assert legs == ['Negotiate dG9rZW4=']
+
+
+@pytest.mark.parametrize('url', [XCEP_KRB_URL, WSTEP_KRB_URL], ids=['xcep', 'wstep'])
+@pytest.mark.parametrize('allowed', [False, True], ids=['refused', 'allowed'])
+def test_krb5kdf_outside_the_module_needs_the_variable(client, acceptor, monkeypatch, url, allowed):
+    """KRB5KDF served only by a provider outside the module: 503 unless UCM_FIPS_ALLOW_KRB5KDF=1,
+    then the acceptor is reached and challenges."""
+    legs = acceptor(True, None)
+    monkeypatch.setattr(kerberos, 'fips_crypto_problem', _original_problem)
+    monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'outside'))
+    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1' if allowed else '0')
+    r = client.post(url, headers={'Authorization': 'Negotiate dG9rZW4='})
+    if allowed:
+        assert r.status_code == 401, r.data
+        assert legs == ['Negotiate dG9rZW4=']
+    else:
+        assert r.status_code == 503, r.data
+        assert r.data == b'Kerberos binding not available in FIPS mode' and legs == []
+        assert negotiate_auth.fips_refusal() == (
+            f'Kerberos binding not available in FIPS mode: {kerberos.KRB5KDF_OUTSIDE}')
 
 
 def test_the_refusal_names_the_library(monkeypatch):
@@ -188,6 +209,17 @@ def test_a_served_file_that_cannot_be_read_serves_only_the_profiles_with_a_keyta
     monkeypatch.setattr(kerberos, 'fips_crypto_problem', lambda: PROBLEM)
     negotiate_auth.KEYTAB_PATH.write_bytes(b'not a keytab')
     assert _served_examples() == ['krb-own: OWN.TEST']
+
+
+def test_served_profiles_are_warned_of_an_unapproved_krb5kdf(profiles, monkeypatch):
+    monkeypatch.setattr(negotiate_auth, 'is_library_available', lambda: True)
+    monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'unapproved'))
+    report = fips_preflight.run()
+    assert report['errors'] == [] and _finding(report, 'kerberos.acceptor_outside_fips') is None
+    finding = _finding(report, 'kerberos.krb5kdf_not_approved')
+    assert finding['severity'] == 'warning'
+    assert [e.split(' (#')[0] + e.rpartition(')')[2] for e in finding['examples']] == [
+        'krb-own: OWN.TEST', 'krb-shared: SHARED.TEST']
 
 
 def test_a_binding_switched_off_without_spn_file_or_library_blocks_nothing(profiles, monkeypatch):

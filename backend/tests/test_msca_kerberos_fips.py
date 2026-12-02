@@ -1,9 +1,11 @@
 """Kerberos to a Microsoft CA in FIPS mode: allowed only on a Kerberos library built on OpenSSL.
 
 FIPS 140-3 keeps the security functions in the validated module: the MIT libk5crypto loaded in
-the process must hand its cryptography to the system OpenSSL (libcrypto among its DT_NEEDED,
-as RHEL builds it). Debian's does its own, so the Docker image refuses Kerberos in FIPS mode,
-on certsrv and on the WinRM channel, with a 400 naming the library. GSSAPI is faked here.
+the process must hand its cryptography to the system OpenSSL (libcrypto among its DT_NEEDED),
+that OpenSSL must be in FIPS mode, derive the AES-SHA1 keys of Active Directory, and serve
+KRB5KDF from its FIPS module (from another provider only with UCM_FIPS_ALLOW_KRB5KDF=1).
+Debian's does its own, so the Docker image refuses Kerberos in FIPS mode, on certsrv and on the
+WinRM channel, with a 400 naming the library. GSSAPI and the probes are faked here.
 """
 import os
 import struct
@@ -140,10 +142,39 @@ K5 = 'libk5crypto.so.3'
 GSS = 'libgssapi_krb5.so.2'
 
 
+CRYPTO = 'libcrypto.so.3'
+KRB5 = 'libkrb5.so.3'
+
+
+def _fetched(providers, query):
+    """EVP_KDF_fetch of KRB5KDF in FIPS mode (default properties fips=yes): whether one of
+    ``providers`` ((name, carries fips=yes)) matches ``query``."""
+    clauses = query.decode().split(',')
+    if '-fips' not in clauses:
+        clauses.append('fips=yes')
+
+    def matches(name, approved, clause):
+        if clause == '-fips':
+            return True
+        key, equal, value = (clause.partition('!=')[0], False, clause.partition('!=')[2]) if '!=' in clause \
+            else (clause.partition('=')[0], True, clause.partition('=')[2])
+        actual = name if key == 'provider' else ('yes' if approved else None)
+        return (actual == value) is equal
+    return any(all(matches(name, approved, c) for c in clauses) for name, approved in providers)
+
+
+def _answer(value):
+    if isinstance(value, BaseException):
+        raise value
+    return value
+
+
 @pytest.fixture
 def loaded(monkeypatch, tmp_path):
-    """A fake /proc/self/maps holding python-gssapi's extension, libgssapi_krb5 and libk5crypto:
-    ``loaded(needed)`` gives libk5crypto these DT_NEEDED, ``loaded(None)`` maps none."""
+    """A fake /proc/self/maps holding python-gssapi's extension, libgssapi_krb5, libkrb5, libcrypto
+    and libk5crypto: ``loaded(needed)`` gives libk5crypto these DT_NEEDED, ``loaded(None)`` maps
+    none. ``loaded.probe`` holds what the probes answer: its OpenSSL in FIPS mode, the derivation
+    of MIT's vector (None: right), and the providers of KRB5KDF ((name, fips=yes))."""
     from services.msca import kerberos
     monkeypatch.setattr(kerberos, 'gssapi_available', lambda: True)
     maps = tmp_path / 'maps'
@@ -154,6 +185,17 @@ def loaded(monkeypatch, tmp_path):
     extension.write_bytes(_elf([GSS, 'libc.so.6']))
     monkeypatch.setattr(kerberos, '_gssapi_extension', lambda: str(extension))
     state = {'lines': []}
+    probe = {'fips': True, 'derivation': None, 'providers': [('fips', True)], 'calls': []}
+    monkeypatch.setattr(fips_mode, 'provider_active', lambda: True)
+    monkeypatch.setattr(kerberos, '_openssl_fips_mode',
+                        lambda soname: probe['calls'].append(('fips', soname)) or _answer(probe['fips']))
+    monkeypatch.setattr(kerberos, '_derivation_problem',
+                        lambda k5, krb5: probe['calls'].append(('derive', k5, krb5)) or _answer(probe['derivation']))
+
+    def fetcher(soname):
+        probe['calls'].append(('fetch', soname))
+        return lambda query: _fetched(_answer(probe['providers']), query)
+    monkeypatch.setattr(kerberos, '_krb5kdf_fetch', fetcher)
 
     def mapped(path):
         state['lines'].append(f'7f{len(state["lines"]):02x}0-7f{len(state["lines"]):02x}f r-xp 00000000 08:01 '
@@ -170,14 +212,16 @@ def loaded(monkeypatch, tmp_path):
     def load(needed, name='libk5crypto.so.3.1', decoys=()):
         for decoy in decoys:
             mapped(decoy)
-        mapped('/usr/lib/x86_64-linux-gnu/libkrb5.so.3.3')
+        library('libkrb5.so.3.3', ['libk5crypto.so.3', 'libkrb5support.so.0', 'libc.so.6'], KRB5)
+        library('libcrypto.so.3', ['libc.so.6'], CRYPTO)
         mapped(extension)
-        library('libgssapi_krb5.so.2.2', ['libkrb5.so.3', K5, 'libc.so.6'], GSS)
+        library('libgssapi_krb5.so.2.2', [KRB5, K5, 'libc.so.6'], GSS)
         if needed is None:
             maps.write_text('\n'.join(state['lines']) + '\n')
             return None
         return library(name, needed, K5)
     load.library, load.mapped, load.extension, load.folder = library, mapped, str(extension), folder
+    load.probe = probe
     return load
 
 
@@ -306,7 +350,8 @@ def outside(monkeypatch):
 
 def _refusal_text(message):
     assert message.startswith('Kerberos sign-in not available in FIPS mode: '), message
-    assert PROBLEM in message and 'system OpenSSL' in message, message
+    # RHEL serves KRB5KDF outside the approved functions too: no system is named as the way out
+    assert PROBLEM in message and 'RHEL' not in message, message
 
 
 def test_fips_mode_refuses_the_credential_before_any_acquisition(monkeypatch, outside, tmp_path):
@@ -394,3 +439,169 @@ def test_an_extension_replaced_on_disk_is_judged_again(loaded):
     assert 'replaced on disk' in kerberos.fips_crypto_problem()
     open(kerberos._PROC_MAPS, 'w').write(lines)
     assert kerberos.fips_crypto_problem() is None
+
+
+# --- the probes: its OpenSSL, MIT's vector, the providers of KRB5KDF ---------------------------
+
+def test_the_probes_run_on_the_libraries_libk5crypto_and_libgssapi_krb5_need(loaded):
+    from services.msca import kerberos
+    loaded(['libkrb5support.so.0', CRYPTO, 'libc.so.6'])
+    assert kerberos.fips_verdict() == kerberos.FipsVerdict(None, 'approved')
+    assert loaded.probe['calls'] == [('fips', CRYPTO), ('derive', K5, KRB5), ('fetch', CRYPTO)]
+
+
+def test_a_libcrypto_that_is_not_mapped_is_refused(loaded):
+    from services.msca import kerberos
+    loaded(['libcrypto.so.1.1'])
+    assert kerberos.fips_crypto_problem() == 'libcrypto.so.1.1 is not loaded'
+    assert loaded.probe['calls'] == []
+
+
+def test_its_openssl_outside_fips_mode_is_refused_in_a_fips_process(loaded):
+    from services.msca import kerberos
+    loaded([CRYPTO])
+    loaded.probe['fips'] = False
+    assert kerberos.fips_crypto_problem() == (
+        f'the OpenSSL the Kerberos library uses ({loaded.folder / CRYPTO}) is not in FIPS mode')
+
+
+def test_outside_a_fips_process_krb5kdf_is_not_judged(loaded, monkeypatch):
+    """Before the switch the providers loaded are not those FIPS mode loads: no refusal, no warning."""
+    from services.msca import kerberos
+    monkeypatch.setattr(fips_mode, 'provider_active', lambda: False)
+    loaded([CRYPTO])
+    loaded.probe.update(fips=False, providers=[])
+    assert kerberos.fips_verdict() == kerberos.FipsVerdict(None, None)
+    assert kerberos.fips_crypto_problem() is None and kerberos.fips_krb5kdf_warning() is None
+    assert [c[0] for c in loaded.probe['calls']] == ['fips', 'derive']
+
+
+@pytest.mark.parametrize('process_fips', [True, False], ids=['fips', 'standard'])
+def test_a_library_that_cannot_derive_the_ad_keys_is_refused(loaded, monkeypatch, process_fips):
+    from services.msca import kerberos
+    monkeypatch.setattr(fips_mode, 'provider_active', lambda: process_fips)
+    loaded([CRYPTO])
+    loaded.probe.update(fips=process_fips, derivation='cannot derive (Cryptosystem internal error)')
+    assert kerberos.fips_crypto_problem() == 'cannot derive (Cryptosystem internal error)'
+    assert ('fetch', CRYPTO) not in loaded.probe['calls']
+
+
+
+@pytest.mark.parametrize('providers, allowed, refused, warning', [
+    ([('fips', True)], False, False, None),
+    ([('fips', True), ('default', False)], False, False, None),
+    ([('fips', False)], False, False, 'not_approved'),
+    ([('fips', False), ('default', False)], False, False, 'not_approved'),
+    ([('default', False)], False, True, None),
+    ([('default', False), ('legacy', False)], True, False, 'default_provider'),
+], ids=['approved', 'approved-and-default', 'unapproved', 'unapproved-and-default', 'outside', 'outside-allowed'])
+def test_krb5kdf_is_judged_by_the_providers_that_serve_it(loaded, monkeypatch, providers, allowed,
+                                                         refused, warning):
+    from services.msca import kerberos
+    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1') if allowed else \
+        monkeypatch.delenv('UCM_FIPS_ALLOW_KRB5KDF', raising=False)
+    loaded([CRYPTO])
+    loaded.probe['providers'] = providers
+    assert kerberos.fips_crypto_problem() == (kerberos.KRB5KDF_OUTSIDE if refused else None)
+    assert kerberos.fips_krb5kdf_warning() == warning
+
+
+def test_krb5kdf_served_by_no_provider_is_refused(loaded, monkeypatch):
+    from services.msca import kerberos
+    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1')
+    loaded([CRYPTO])
+    loaded.probe['providers'] = []
+    assert kerberos.fips_crypto_problem() == (
+        f'no provider of {loaded.folder / CRYPTO} serves KRB5KDF (RFC 3961): where the Kerberos '
+        'library derives its keys is unknown')
+    assert kerberos.fips_krb5kdf_warning() is None
+
+
+@pytest.mark.parametrize('value, allowed', [('1', True), ('true', True), (' Yes ', True), ('on', True),
+                                            ('0', False), ('', False), ('no', False), (None, False)])
+def test_the_variable_is_read_as_softhsm_s_is_and_at_each_call(loaded, monkeypatch, value, allowed):
+    """The verdict is kept, the variable is not: what the process measured and what it accepts."""
+    from services.msca import kerberos
+    loaded([CRYPTO])
+    loaded.probe['providers'] = [('default', False)]
+    monkeypatch.delenv('UCM_FIPS_ALLOW_KRB5KDF', raising=False)
+    assert kerberos.fips_crypto_problem() == kerberos.KRB5KDF_OUTSIDE
+    if value is not None:
+        monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', value)
+    assert (kerberos.fips_crypto_problem() is None) is allowed
+    assert fips_mode.krb5kdf_outside_module_allowed() is allowed
+
+
+@pytest.mark.parametrize('probe', ['fips', 'derivation', 'providers'])
+@pytest.mark.parametrize('error', [AttributeError('undefined symbol: EVP_KDF_fetch'),
+                                   OSError('libcrypto.so.3: cannot open shared object file')],
+                         ids=['symbol', 'library'])
+def test_a_probe_that_fails_is_a_refusal_kept_for_the_process(loaded, probe, error):
+    from services.msca import kerberos
+    loaded([CRYPTO])
+    loaded.probe[probe] = error
+    assert kerberos.fips_crypto_problem() == f'the Kerberos library cannot be probed ({error})'
+    loaded.probe.update(fips=True, derivation=None, providers=[('fips', True)])
+    assert kerberos.fips_crypto_problem() == f'the Kerberos library cannot be probed ({error})'
+
+
+def test_a_context_that_cannot_start_is_judged_again(loaded):
+    from services.msca import kerberos
+    loaded([CRYPTO])
+    loaded.probe['derivation'] = kerberos._Transient('the Kerberos library cannot start a context (error 1)')
+    assert kerberos.fips_crypto_problem() == 'the Kerberos library cannot start a context (error 1)'
+    loaded.probe['derivation'] = None
+    assert kerberos.fips_crypto_problem() is None
+
+
+def test_the_krb5kdf_measure_is_kept_for_the_process(loaded):
+    from services.msca import kerberos
+    loaded([CRYPTO])
+    loaded.probe['providers'] = [('fips', False)]
+    assert kerberos.fips_krb5kdf_warning() == 'not_approved'
+    loaded.probe['providers'] = [('fips', True)]
+    assert kerberos.fips_krb5kdf_warning() == 'not_approved'
+    assert [c[0] for c in loaded.probe['calls']].count('fetch') == 1
+
+
+def test_this_process_s_openssl_answers_the_krb5kdf_queries():
+    """Outside FIPS mode the default provider serves KRB5KDF: the queries parse and say 'outside'."""
+    import _hashlib
+    from services.msca import kerberos
+    from utils.elf_needed import needed_libraries
+    soname = kerberos._soname_needed(needed_libraries(_hashlib.__file__), 'libcrypto')
+    if soname is None or fips_mode.provider_active():
+        pytest.skip('this interpreter does not run on a shared libcrypto outside FIPS mode')
+    assert kerberos._openssl_fips_mode(soname) is False
+    assert kerberos._krb5kdf_served(kerberos._krb5kdf_fetch(soname)) == 'outside'
+
+
+def test_a_library_that_is_not_loaded_is_never_mapped_to_probe_it(tmp_path):
+    """A file of the same content elsewhere (a library replaced on disk) is another file: not opened."""
+    import _hashlib
+    import shutil
+    from services.msca import kerberos
+    copy = tmp_path / 'libucm-copy.so'
+    shutil.copyfile(_hashlib.__file__, copy)
+    with pytest.raises(OSError):
+        kerberos._opened(str(copy))
+    assert str(copy) not in open('/proc/self/maps').read()
+
+
+@pytest.mark.parametrize('allowed, refused', [(False, True), (True, False)], ids=['refused', 'allowed'])
+def test_krb5kdf_outside_the_module_refuses_the_sign_in_unless_allowed(monkeypatch, tmp_path, allowed, refused):
+    from services.msca import kerberos
+    gss = FakeGssapi().install(monkeypatch)
+    monkeypatch.setattr(fips_mode, 'enabled', lambda: True)
+    monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'outside'))
+    monkeypatch.setenv('UCM_FIPS_ALLOW_KRB5KDF', '1' if allowed else '0')
+    path = tmp_path / 'svc.keytab'
+    path.write_bytes(b'\x05\x02')
+    if refused:
+        with pytest.raises(kerberos.KerberosFipsRefused) as raised:
+            kerberos.initiator_credential(1, 'svc@ONE.TEST', str(path))
+        assert str(raised.value) == f'Kerberos sign-in not available in FIPS mode: {kerberos.KRB5KDF_OUTSIDE}'
+        assert gss.acquired == []
+    else:
+        kerberos.initiator_credential(1, 'svc@ONE.TEST', str(path))
+        assert gss.principals == ['svc@ONE.TEST']

@@ -564,6 +564,12 @@ def _msca_ntlm():
           'policy (/ADPolicyProvider_CEP_Certificate/service.svc).')
 def _msca_kerberos_outside_fips():
     from services.msca.kerberos import fips_crypto_problem
+    found = _msca_kerberos_sign_ins()
+    # Judged on the library loaded here, as the sign-in judges it
+    return found if found and fips_crypto_problem() else []
+
+
+def _msca_kerberos_sign_ins() -> list:
     found = []
     for m in MicrosoftCA.query.order_by(MicrosoftCA.id).all():
         uses = ['certsrv'] if (m.auth_method or '').strip().lower() == 'kerberos' else []
@@ -571,8 +577,7 @@ def _msca_kerberos_outside_fips():
             uses.append('WinRM')
         if uses:
             found.append(_named(m.name, m.id, ' and '.join(uses)))
-    # Judged on the library loaded here, as the sign-in judges it
-    return found if found and fips_crypto_problem() else []
+    return found
 
 
 @detector('kerberos.acceptor_outside_fips', BLOCKER,
@@ -586,18 +591,52 @@ def _msca_kerberos_outside_fips():
           ' the FIPS:AD-SUPPORT crypto subpolicy, which your FIPS auditor must accept); the '
           'Kerberos library of the Docker image is not accepted.')
 def _kerberos_acceptor_outside_fips():
+    from services.msca.kerberos import fips_crypto_problem
+    found = _kerberos_served_profiles()
+    return found if found and fips_crypto_problem() else []
+
+
+def _kerberos_served_profiles() -> list:
     from services import windows_profiles
     from services.kerberos import negotiate_auth
-    from services.msca.kerberos import fips_crypto_problem
     # Exactly the profiles the acceptor serves today: the binding set up, then the rule of service
     if not negotiate_auth.is_library_available() or not negotiate_auth.is_configured():
         return []
     key_realms = windows_profiles.served_key_realms()
     rows = (WindowsEnrollmentProfile.query.filter(WindowsEnrollmentProfile.enabled.is_(True))
             .order_by(WindowsEnrollmentProfile.id).all())
-    found = [_named(p.name, p.id, p.realm) for p in rows
-             if windows_profiles.kerberos_unserved_reason(p, binding_reason=None, key_realms=key_realms) is None]
-    return found if found and fips_crypto_problem() else []
+    return [_named(p.name, p.id, p.realm) for p in rows
+            if windows_profiles.kerberos_unserved_reason(p, binding_reason=None, key_realms=key_realms) is None]
+
+
+def _kerberos_uses_warned(warning: str) -> list:
+    """The Kerberos sign-ins and served profiles, when FIPS mode runs them with this KRB5KDF warning."""
+    from services.msca.kerberos import fips_krb5kdf_warning
+    found = _msca_kerberos_sign_ins() + _kerberos_served_profiles()
+    return found if found and fips_krb5kdf_warning() == warning else []
+
+
+@detector('kerberos.krb5kdf_not_approved', WARNING,
+          'Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS '
+          'module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active '
+          'Directory derive their keys with it (RFC 3961), outside the approved functions',
+          'Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, '
+          'the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic '
+          'authentication and these clients to the UsernamePassword or Certificate binding.')
+def _krb5kdf_not_approved():
+    return _kerberos_uses_warned('not_approved')
+
+
+@detector('kerberos.krb5kdf_default_provider', WARNING,
+          'Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a '
+          'KRB5KDF that only an OpenSSL provider outside the FIPS module serves, accepted by '
+          'UCM_FIPS_ALLOW_KRB5KDF=1: that provider is active for the whole process, and a request '
+          'that asks for it explicitly runs outside the module',
+          'Move these connections to certificate or Basic authentication and these clients to the '
+          'UsernamePassword or Certificate binding, then remove UCM_FIPS_ALLOW_KRB5KDF and the '
+          'provider from the OpenSSL configuration; until then, have the setup accepted by your FIPS auditor.')
+def _krb5kdf_default_provider():
+    return _kerberos_uses_warned('default_provider')
 
 
 @detector('backup.schedule_argon2id', WARNING,

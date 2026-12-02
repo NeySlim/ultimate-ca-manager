@@ -95,3 +95,48 @@ def test_fips_mode_judges_the_kerberos_library_this_process_loaded():
     assert (fips_crypto_problem() is None) is on_openssl
     if os.path.exists('/etc/debian_version'):
         assert fips_crypto_problem() == f'{path} does its own cryptography, outside the FIPS module'
+    elif on_openssl:
+        # outside FIPS mode, the MIT vector is computed and KRB5KDF is not judged
+        from services.msca.kerberos import FipsVerdict, fips_verdict
+        assert fips_verdict() == FipsVerdict(None, None)
+
+
+def _reached_sonames():
+    from services.msca.kerberos import _loaded_libraries
+    libraries, problem = _loaded_libraries()
+    assert problem is None, problem
+    return libraries['libk5crypto'][1], libraries['libkrb5'][1]
+
+
+def test_the_loaded_kerberos_library_computes_mit_s_aes256_vector():
+    """krb5_c_make_checksum of MIT's t_cksums.c vector through ctypes: the success and the value
+    prove the krb5_keyblock, krb5_data and krb5_checksum layouts and the Kc derivation (RFC 3961)."""
+    from services.msca.kerberos import _derivation_problem
+    assert _derivation_problem(*_reached_sonames()) is None
+
+
+def test_a_wrong_key_or_checksum_type_is_a_derivation_problem():
+    from services.msca.kerberos import _MIT_VECTOR, _NO_AD_KEYS, _derivation_problem
+    cksumtype, enctype, usage, key, data, expected = _MIT_VECTOR
+    wrong_key = (cksumtype, enctype, usage, bytes([key[0] ^ 1]) + key[1:], data, expected)
+    assert _derivation_problem(*_reached_sonames(), vector=wrong_key) == (
+        f'{_NO_AD_KEYS}its checksum of a known test vector is wrong')
+    # hmac-sha1-96-aes128 under an aes256 key: MIT's own error is given
+    aes128 = (15, enctype, usage, key, data, expected)
+    problem = _derivation_problem(*_reached_sonames(), vector=aes128)
+    assert problem.startswith(f'{_NO_AD_KEYS}KRB5KDF (RFC 3961) is not reachable (') and '(error' not in problem
+
+
+def test_the_fips_image_check_reads_the_verdict_of_the_library_loaded():
+    """scripts/ci/kerberos-fips-verdict.py as check-fips-image.sh runs it, outside FIPS mode here."""
+    import os
+    import subprocess
+    import sys
+    from services.msca.kerberos import fips_crypto_problem
+    backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = {k: v for k, v in os.environ.items() if k != 'UCM_FIPS'}
+    with open(os.path.join(backend, '..', 'scripts', 'ci', 'kerberos-fips-verdict.py'), 'rb') as script:
+        run = subprocess.run([sys.executable, '-'], stdin=script, cwd=backend, env=env,
+                             capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ['fips_mode: False', f'problem: {fips_crypto_problem()}']

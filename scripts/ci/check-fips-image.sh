@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Boots IMAGE with UCM_FIPS=1 and fails unless OpenSSL runs the FIPS provider of
 # the expected version (FIPS_PROVIDER_VERSION, default: the Dockerfile's) and
-# /api/v2/health reports fips_active: true. FIPS_CHECK_KEEP=1 leaves a passing
+# /api/v2/health reports fips_active: true, and FIPS mode refuses the image's
+# Kerberos library. FIPS_CHECK_KEEP=1 leaves a passing
 # container running for later steps. A copy of fips.so with one byte appended
 # must stop the start (check-fips-module-tamper.sh).
 set -euo pipefail
@@ -102,6 +103,14 @@ else
     genpkey ED25519 && fail "genpkey ED25519 works on $expected"
     [ -z "$capability" ] || fail "UCM sees $capability approved on $expected"
 fi
+
+# Kerberos: the image's libk5crypto (Debian) does its own cryptography, so FIPS mode refuses it
+krb=$(docker exec -i -e OPENSSL_CONF="$conf" -w /opt/ucm/backend "$name" python3 - \
+    < "$(dirname "$0")/kerberos-fips-verdict.py") || fail "the Kerberos verdict could not be read"
+printf '%s\n' "$krb"
+grep -qx 'fips_mode: True' <<<"$krb" || fail "the Kerberos verdict was read outside FIPS mode"
+grep -Eqx 'problem: /.*/libk5crypto\.so[.0-9]* does its own cryptography, outside the FIPS module' <<<"$krb" \
+    || fail "FIPS mode does not refuse the image's Kerberos library for its own cryptography"
 
 # The entrypoint compares the module to the build's: one appended byte stops the start
 "$(dirname "$0")/check-fips-module-tamper.sh" "$image" "$name-tamper" \
