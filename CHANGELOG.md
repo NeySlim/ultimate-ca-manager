@@ -14,6 +14,13 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Lists: the inspector docked at the bottom could cover the whole list on a laptop screen (1280x720, 1000x700); it now shrinks to leave the list's header and three rows in view, down to the height of its own title and tabs, without changing the height you saved.
 - Lists with views: with the inspector docked at the right, the last view tabs ran under it and could not be clicked; the row of views now wraps and scrolls inside the list's column.
 - Top bar: loaded straight in German at about 1024 px wide, the Modules button ran under the search field until the window was resized; the bar now fits its links again as soon as they change.
+- Phone: a page title made of one long word (such as the German "Zertifikatsanforderungen") ran under the page's buttons; it now breaks with a hyphen.
+
+### Fixed
+
+- Lists: the inspector docked at the bottom could cover the whole list on a laptop screen (1280x720, 1000x700); it now shrinks to leave the list's header and three rows in view, down to the height of its own title and tabs, without changing the height you saved.
+- Lists with views: with the inspector docked at the right, the last view tabs ran under it and could not be clicked; the row of views now wraps and scrolls inside the list's column.
+- Top bar: loaded straight in German at about 1024 px wide, the Modules button ran under the search field until the window was resized; the bar now fits its links again as soon as they change.
 
 ### Fixed
 

@@ -29,3 +29,26 @@ test.describe('loaded straight at 1024x600 in German', () => {
     }
   })
 })
+
+test.describe('a phone at 390 px in German', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('a long page title folds beside the page actions instead of running under them', async ({ page, api: _api }) => {
+    await german(page)
+    for (const path of ['/csrs', '/cas', '/truststore']) {
+      await page.goto(path)
+      const title = page.locator('h1#main-title')
+      await expect(title).toBeVisible()
+      const fit = await title.evaluate((h1) => {
+        const r = h1.getBoundingClientRect()
+        const actions = [...(h1.closest('.page-head')!.querySelectorAll('.actions > *'))]
+          .map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0)
+        return { lang: h1.closest('html')!.lang, overflow: h1.scrollWidth - h1.clientWidth, right: r.right, actions: Math.min(...actions.map((b) => b.left)) }
+      })
+      expect(fit.lang, path).toBe('de')
+      expect(fit.overflow, path).toBeLessThanOrEqual(0)
+      expect(fit.right, path).toBeLessThanOrEqual(fit.actions + 1)
+    }
+  })
+
+})

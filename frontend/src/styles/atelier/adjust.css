@@ -278,6 +278,8 @@
 :root .atl #app:not(.dock-right) .inspector:not(.collapsed){min-height:0}
 /* The bottom dock's height is bounded by script (helpers.js listRoom), down to its own floor: no fixed minimum here. */
 :root .atl #app:not(.dock-right) .inspector:not(.collapsed){min-height:0}
+/* The bottom dock's height is bounded by script (helpers.js listRoom), down to its own floor: no fixed minimum here. */
+:root .atl #app:not(.dock-right) .inspector:not(.collapsed){min-height:0}
 /* Compact in the dock under the list, short of height: 3 px above and below a row. */
 :root .atl #app:not(.dock-right) .inspector .kv>.row:not(:first-child){padding-top:3px}
 :root .atl #app:not(.dock-right) .inspector .kv>.row:not(:last-child){padding-bottom:3px}
@@ -458,6 +460,8 @@
 :root .atl .page-head .page-more{display:none}
 @media(max-width:800px){:root .atl .page-head .page-more{display:flex}:root .atl .page-head .page-more>.icon-btn{width:40px;min-height:40px}:root .atl .page-head .page-more .pop-menu{min-width:200px}}
 :root .atl .page-head .actions{display:flex;align-items:center;gap:8px}
+/* A page title of one long word (German) folds, hyphenated in the page's language, instead of running under the actions. */
+:root .atl .page-head h1{overflow-wrap:anywhere;hyphens:auto}
 /* A head's main action named in full, a short verb on a phone. */
 :root .atl .phone-label{display:none}
 @media(max-width:800px){:root .atl .wide-label{display:none}:root .atl .phone-label{display:inline}}
@@ -556,6 +560,10 @@
 :root .atl .settings-test:has(>.field){align-items:flex-end}
 /* Phone: a row of tabs wider than the screen fades at its right edge; scrolled to, the last tab stands clear of the fade. */
 @media(max-width:800px){:root .atl .views{padding-right:28px;-webkit-mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent)}}
+/* Beside the right dock the list's column is narrow: the views wrap under the filters as under 1000 px, then scroll in the column with the same fade. */
+:root .atl #app.dock-right .filters-row{flex-wrap:wrap;row-gap:0}
+:root .atl #app.dock-right .filters-row>.active-filters:empty{display:none}
+:root .atl #app.dock-right .filters-row>.views{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding-right:28px;-webkit-mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent)}
 /* Beside the right dock the list's column is narrow: the views wrap under the filters as under 1000 px, then scroll in the column with the same fade. */
 :root .atl #app.dock-right .filters-row{flex-wrap:wrap;row-gap:0}
 :root .atl #app.dock-right .filters-row>.active-filters:empty{display:none}
