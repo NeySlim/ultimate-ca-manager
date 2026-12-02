@@ -218,9 +218,10 @@ describe('the rights a role counts', () => {
 describe('the grid of a child role', () => {
   const PARENT = { id: 20, name: 'Parent desk', description: '', is_system: false, inherits_from: null, parent_name: null,
     permissions: ['write:certificates'], all_permissions: ['write:certificates'], scoped_permissions: ['read:certificates'], ca_ids: [3], user_count: 0 }
-  // The server's all_permissions holds the chain's permissions on every CA only
+  // The server names what the parent chain grants, on every CA and on some CAs only
   const CHILD = { id: 21, name: 'Child desk', description: '', is_system: false, inherits_from: 20, parent_name: 'Parent desk',
-    permissions: ['read:templates'], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: ['write:certificates'], ca_ids: [9], user_count: 0 }
+    permissions: ['read:templates'], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: ['write:certificates'], ca_ids: [9], user_count: 0,
+    inherited_permissions: ['write:certificates'], inherited_scopes: { 'read:certificates': [3] } }
 
   it('a permission the parent limits stays the child\'s to set, beside the parent\'s CAs', async () => {
     m.roles = [PARENT, CHILD, NONE_ROLE]
@@ -256,7 +257,8 @@ describe('the box of a resource the parent grants in full', () => {
   const PARENT = { id: 40, name: 'Template desk', description: '', is_system: false, inherits_from: null, parent_name: null,
     permissions: ['read:templates', 'write:certificates'], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: [], ca_ids: [], user_count: 0 }
   const CHILD = { id: 41, name: 'Template child', description: '', is_system: false, inherits_from: 40, parent_name: 'Template desk',
-    permissions: [], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: [], ca_ids: [], user_count: 0 }
+    permissions: [], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: [], ca_ids: [], user_count: 0,
+    inherited_permissions: ['read:templates', 'write:certificates'], inherited_scopes: {} }
   const all = (resource) => `rbac.allOf {"name":"rbac.categories.${resource}"}`
 
   it('is checked and disabled; a resource it grants in part stays editable', async () => {
@@ -276,8 +278,9 @@ describe('the grid of a role that inherits a built-in role', () => {
     all_permissions: ['read:certificates', 'write:certificates', 'read:templates', 'read:audit'], scoped_permissions: [], ca_ids: [], user_count: 1 }
   const AUDITOR = { id: 3, name: 'Auditor', description: '', is_system: true, inherits_from: null, parent_name: null,
     permissions: ['read:certificates', 'read:audit'], all_permissions: ['read:certificates', 'read:audit'], scoped_permissions: [], ca_ids: [], user_count: 0 }
-  const child = (parent, all) => ({ id: 30, name: 'Legacy desk', description: '', is_system: false, inherits_from: parent.id, parent_name: parent.name,
-    permissions: ['read:templates'], all_permissions: all, scoped_permissions: [], ca_ids: [], user_count: 0 })
+  const child = (parent, all, own = ['read:templates']) => ({ id: 30, name: 'Legacy desk', description: '', is_system: false, inherits_from: parent.id,
+    parent_name: parent.name, permissions: own, all_permissions: all, scoped_permissions: [], ca_ids: [], user_count: 0,
+    inherited_permissions: all.filter((p) => p !== 'read:templates'), inherited_scopes: {} })
 
   it('under the administrator, a permission the role does not hold is unchecked and editable', async () => {
     m.roles = [ADMIN, child(ADMIN, ['read:templates']), NONE_ROLE]
@@ -301,6 +304,15 @@ describe('the grid of a role that inherits a built-in role', () => {
     const audit = screen.getByRole('checkbox', { name: box('read', 'auditLogs') })
     expect(audit).not.toBeChecked()
     expect(audit).not.toBeDisabled()
+  })
+
+  it('a permission of its own that the built-in row also grants is drawn inherited', async () => {
+    m.roles = [AUDITOR, child(AUDITOR, ['read:templates', 'read:certificates'], ['read:templates', 'read:certificates']), NONE_ROLE]
+    await openRole('Legacy desk', 'common.permissions')
+    const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
+    expect(read).toBeChecked()
+    expect(read).toBeDisabled()
+    expect(read.closest('td')).toHaveTextContent('rbac.inherited {"name":"Auditor"}')
   })
 })
 

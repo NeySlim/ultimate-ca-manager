@@ -34,8 +34,11 @@ class CustomRole(db.Model):
         from auth.permissions import custom_role_permissions
         return custom_role_permissions(self)
     
-    def to_dict(self, ca_ids=None):
-        """*ca_ids*: the role's CA ids when a list read them for every role (rbac_scope.ca_ids_by)."""
+    def to_dict(self, ca_ids=None, scopes=None):
+        """*ca_ids*: the role's CA ids when a list read them for every role (rbac_scope.ca_ids_by);
+        *scopes*: that map for every role, which the inherited scope reads too."""
+        if scopes is not None and ca_ids is None:
+            ca_ids = scopes.get(self.id, [])
         from models import User
         builtin = SYSTEM_ROLE_USERS.get(self.name) if self.is_system else None
         try:
@@ -52,6 +55,8 @@ class CustomRole(db.Model):
             permissions, all_permissions = self.permissions or [], self.get_all_permissions()
         from services.rbac_scope import ca_ids_of
         from models.group import permission_list
+        from auth.permissions import inherited_role_grants
+        inherited, inherited_scopes = ([], {}) if builtin else inherited_role_grants(self, scopes)
         return {
             'id': self.id,
             'name': self.name,
@@ -62,6 +67,9 @@ class CustomRole(db.Model):
             'scoped_permissions': [] if builtin else permission_list(self.scoped_permissions),
             'ca_ids': [] if builtin else (ca_ids if ca_ids is not None else ca_ids_of('rbac_role', self.id)),
             'inherits_from': self.inherits_from,
+            # What the parent chain grants: on every CA, and on some CAs only (#464)
+            'inherited_permissions': inherited,
+            'inherited_scopes': inherited_scopes,
             'parent_name': self.parent.name if self.parent else None,
             'is_system': self.is_system,
             'user_count': user_count,

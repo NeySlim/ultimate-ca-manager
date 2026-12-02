@@ -255,3 +255,32 @@ def test_deleting_a_ca_takes_it_out_of_every_scope_with_an_audit_entry(app, auth
             entry = AuditLog.query.filter_by(resource_type=resource_type, resource_id=str(holder)).filter(
                 AuditLog.details.like(f"%(#{ca['id']}) removed from the CA scope%")).first()
             assert entry is not None
+
+
+def test_a_role_says_what_its_parents_give(app, auth_client, world):  # noqa: F811
+    """inherited_permissions and inherited_scopes: what the chain above the role grants, as authorization reads it."""
+    ca1, ca2 = world.ca(), world.ca()
+    # write:certificates limited by the grandparent, granted on every CA by the parent: global
+    top = world.role(permissions=['read:templates'], scoped=['read:certificates', 'write:certificates'], ca_ids=[ca1])
+    mid = world.role(permissions=['write:certificates'], scoped=['read:csrs', 'read:certificates'], ca_ids=[ca2],
+                     parent=top)
+    child = world.role(permissions=['read:audit', 'read:templates'], parent=mid)
+    listed = {r['id']: r for r in auth_client.get('/api/v2/rbac/roles').get_json()['data']}
+    for shown in (listed[child], auth_client.get(f'/api/v2/rbac/roles/{child}').get_json()['data']):
+        # read:templates is the child's own and its grandparent's: inherited all the same
+        assert sorted(shown['inherited_permissions']) == ['read:templates', 'write:certificates']
+        assert shown['inherited_scopes'] == {'read:certificates': sorted([ca1, ca2]), 'read:csrs': [ca2]}
+    assert listed[top]['inherited_permissions'] == [] and listed[top]['inherited_scopes'] == {}
+
+
+def test_a_role_under_a_built_in_role_inherits_its_stored_row(app, auth_client, world):  # noqa: F811
+    from auth.permissions import custom_role_permissions
+    from models.rbac import CustomRole
+    with app.app_context():
+        auditor = CustomRole.query.filter_by(name='Auditor', is_system=True).first()
+        stored = custom_role_permissions(auditor)
+        parent_id = auditor.id
+    assert stored, 'the seeded Auditor row grants something'
+    child = world.role(permissions=[stored[0]], parent=parent_id)
+    shown = auth_client.get(f'/api/v2/rbac/roles/{child}').get_json()['data']
+    assert shown['inherited_permissions'] == stored and shown['inherited_scopes'] == {}

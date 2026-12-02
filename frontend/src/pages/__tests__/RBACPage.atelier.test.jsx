@@ -137,7 +137,7 @@ describe('the role dock', () => {
     stable.list.mockResolvedValue({ data: [
       { id: 4, name: 'Base', is_system: false, user_count: 0, inherits_from: null, parent_name: null, permissions: ['read:cas'], all_permissions: ['read:cas'] },
       { id: 3, name: 'Child', is_system: false, user_count: 0, inherits_from: 4, parent_name: 'Base',
-        permissions: ['write:certificates'], all_permissions: ['write:certificates', 'read:cas'] }] })
+        permissions: ['write:certificates'], all_permissions: ['write:certificates', 'read:cas'], inherited_permissions: ['read:cas'] }] })
     page()
     fireEvent.click(await screen.findByRole('button', { name: 'Child' }))
     fireEvent.click(within(dock()).getByRole('tab', { name: 'common.permissions' }))

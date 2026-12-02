@@ -12,6 +12,8 @@
     "created_at": "2026-12-02T10:00:00.000000Z",
     "description": "",
     "id": 12,
+    "inherited_permissions": [],
+    "inherited_scopes": {},
     "inherits_from": null,
     "is_system": false,
     "name": "Scoped desk 3",

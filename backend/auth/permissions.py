@@ -246,9 +246,13 @@ def custom_role_chain(role):
 
 def custom_role_permissions(role) -> list:
     """Grantable permissions of ``role`` and the roles it inherits from."""
+    return _links_permissions(custom_role_chain(role))
+
+
+def _links_permissions(links) -> list:
     grantable = set(CUSTOM_ROLE_GRANTABLE_PERMISSIONS)
     granted = []
-    for link in custom_role_chain(role):
+    for link in links:
         for perm in (link.permissions or []):
             perm = normalize_permission(perm)
             if perm in grantable and perm not in granted:
@@ -366,6 +370,22 @@ def _scope_rows(model, holder_column, holder_ids):
     for holder_id, ca_id in rows:
         found.setdefault(holder_id, set()).add(ca_id)
     return found
+
+
+def inherited_role_grants(role, ca_ids_by=None):
+    """(permissions, {permission: sorted CA ids}) the links above ``role`` give, as get_access reads
+    them: a stored built-in row grants its rows. ``ca_ids_by``: {role id: CA ids} a list already read."""
+    from models.ca_scope import CustomRoleCAScope
+    links = custom_role_chain(role)[1:]
+    perms = _links_permissions(links)
+    cas = ca_ids_by if ca_ids_by is not None else _scope_rows(CustomRoleCAScope, 'role_id', [link.id for link in links])
+    scoped = {}
+    for link in links:
+        for perm in _scoped_list(link.scoped_permissions, ROLE_SCOPABLE_PERMISSIONS):
+            # Granted on every CA by another link: not a limited permission
+            if perm not in perms and cas.get(link.id):
+                scoped.setdefault(perm, set()).update(cas[link.id])
+    return perms, {perm: sorted(ids) for perm, ids in sorted(scoped.items())}
 
 
 def get_scoped_grants(user, group_rows=_UNREAD) -> dict:

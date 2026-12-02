@@ -211,28 +211,12 @@ export default function RBACPage() {
   const limited = role ? (role.scoped_permissions || []) : []
   const direct = role ? appliedPermissions(role.permissions, grantable) : []
   const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
-  // Granted on every CA by the parent chain: a custom parent's all_permissions; under a built-in parent, whose
-  // list is what it is shown to grant, the chain the server walked for this role (its saved all_permissions less its own)
-  const parent = role?.inherits_from ? roles.find((r) => r.id === role.inherits_from) : null
-  const above = useMemo(() => {
-    if (!parent || parent.id === role?.id) return []
-    if (!parent.is_system) return parent.all_permissions || []
-    const own = new Set(normalizePermissions(saved?.permissions || []))
-    return (saved?.all_permissions || []).filter((p) => !own.has(p))
-  }, [parent, role?.id, saved])
+  // What the parent chain grants, as the server reads it (a built-in parent by its stored row): on every CA,
+  // and {permission: CA ids} on some CAs only
+  const above = useMemo(() => saved?.inherited_permissions || [], [saved])
   const holds = (p) => (role ? scopeState(p, role) !== 'none' : false) || above.includes(p)
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
-  // Permissions an ancestor limits: {permission: CA ids}, each ancestor on its own CAs (the server's union)
-  const limitedAbove = useMemo(() => {
-    const from = new Map()
-    const seen = new Set([role?.id])
-    for (let up = roles.find((r) => r.id === role?.inherits_from); up && !seen.has(up.id); up = roles.find((r) => r.id === up.inherits_from)) {
-      seen.add(up.id)
-      if (!(up.ca_ids || []).length) continue
-      for (const p of up.scoped_permissions || []) from.set(p, new Set([...(from.get(p) || []), ...up.ca_ids]))
-    }
-    return from
-  }, [roles, role?.id, role?.inherits_from])
+  const limitedAbove = useMemo(() => new Map(Object.entries(saved?.inherited_scopes || {})), [saved])
   const caNames = (ids) => [...ids].map((id) => {
     const ca = (scopeCas.list || []).find((c) => c.id === id)
     return ca ? caLabel(ca) : `#${id}`
@@ -285,8 +269,8 @@ export default function RBACPage() {
               ) }}
               cell={({ perm, actionName, resourceName }) => {
                 const state = scopeState(perm, role)
-                // Granted on every CA up the chain: no own limit narrows it
-                const isInherited = state !== 'all' && above.includes(perm)
+                // Granted on every CA up the chain: neither an own limit nor an own grant changes it
+                const isInherited = above.includes(perm)
                 // Limited above: the child may still grant it on every CA or on its own CAs, so it stays editable
                 const limitedOn = !isInherited ? limitedAbove.get(perm) : null
                 const names = { action: actionName, resource: resourceName }
