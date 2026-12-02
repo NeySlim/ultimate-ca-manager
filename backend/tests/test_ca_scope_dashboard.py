@@ -171,6 +171,31 @@ def test_the_queue_lists_the_requests_of_its_cas(app, scoped):  # noqa: F811
             db.session.commit()
 
 
+def test_the_queue_lists_the_bindings_left_behind_on_its_cas(app, scoped):  # noqa: F811
+    """The binding kinds filter on the certificate they join under an alias."""
+    from models.deploy import DeployBinding, DeployTarget
+    with app.app_context():
+        target = DeployTarget(name=f'scope-target-{uuid.uuid4().hex[:6]}', host='192.0.2.1',
+                              username='deploy', private_key='unused')
+        db.session.add(target)
+        db.session.flush()
+        rows = [DeployBinding(target_id=target.id, certificate_id=cert, attention_reason='successor_without_key')
+                for cert in (scoped.cert1, scoped.cert2)]
+        db.session.add_all(rows)
+        db.session.commit()
+        made, target_id = [r.id for r in rows], target.id
+    try:
+        client = scoped.client(scoped=READ, permissions=('read:dashboard',))
+        queue = _data(client.get('/api/v2/dashboard/queue?kind=deploy_binding_left_behind'))
+        assert [i['id'] for i in queue['items']] == [made[0]]
+        assert queue['counts']['deploy_binding_left_behind'] == 1
+    finally:
+        with app.app_context():
+            DeployBinding.query.filter(DeployBinding.id.in_(made)).delete(synchronize_session=False)
+            db.session.delete(db.session.get(DeployTarget, target_id))
+            db.session.commit()
+
+
 def test_the_renewal_witness_counts_within_the_scope(app, monkeypatch):
     from api.v2 import dashboard
     monkeypatch.setattr(dashboard, '_legacy_detail', lambda read: 7)

@@ -207,24 +207,20 @@ def latest_full_crl():
             .subquery())
 
 
-def caref_in(column, ca_ids):
-    """*column* (a certificate's caref) names one of the CAs *ca_ids*: never a NULL or orphan caref."""
-    return column.in_(select(CA.refid).where(CA.id.in_(sorted(ca_ids))))
-
-
 def _scope_conditions(kind, ca_ids, held):
     """The rows of *kind* about the CAs *ca_ids* (#464); *held* is the aliased certificate of the
     binding kinds."""
+    from auth.ca_scope import scope_condition
     if kind == 'approval_pending':
         return [ApprovalRequest.ca_id.in_(sorted(ca_ids))]
     if kind == 'key_recovery_pending':
         return [KeyRecoveryRequest.cert_refid.in_(select(Certificate.refid).where(
-            caref_in(Certificate.caref, ca_ids)))]
+            scope_condition(frozenset(ca_ids))))]
     if kind in ('crl_due', 'crl_missing', 'ca_expiring'):
         return [CA.id.in_(sorted(ca_ids))]
     if kind in ('deploy_binding_left_behind', 'https_binding_left_behind'):
-        return [caref_in(held.caref, ca_ids)]
-    return [caref_in(Certificate.caref, ca_ids)]
+        return [scope_condition(frozenset(ca_ids), held.caref)]
+    return [scope_condition(frozenset(ca_ids))]
 
 
 def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):

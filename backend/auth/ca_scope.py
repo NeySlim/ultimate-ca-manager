@@ -23,7 +23,8 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
 * ``OutOfScope`` is answered by the application as an RFC 9457 problem with its status and
   message (same body as the route's own not-found).
 * ``scope_condition(scope)`` -> the condition of ``certificate_filter`` for a scope value
-  (``ALL`` or a set of CA ids), as ``utils/cert_status`` takes it in its ``scope=`` argument.
+  (``ALL`` or a set of CA ids), as ``utils/cert_status`` takes it in its ``scope=`` argument;
+  ``column`` names the caref of an aliased certificate instead of ``Certificate.caref``.
 * ``certificate_for(cert_id, perm)`` and ``ca_for(ca_id, perm)``: what a route holding ``perm``
   acts on. Held on every CA, the route answers as before the scope (404 only when absent);
   held on some CAs, ``readable_certificate`` and ``usable_ca`` decide.
@@ -93,8 +94,9 @@ def certificate_filter(perm):
     return scope_condition(scope_of(perm))
 
 
-def scope_condition(scope):
-    """Condition on Certificate for a scope value: ``ALL``, or a set of CA ids its ``caref`` names."""
+def scope_condition(scope, column=None):
+    """Condition for a scope value: ``ALL``, or a set of CA ids that ``column`` (a certificate's
+    caref, ``Certificate.caref`` by default, or that of an alias) names."""
     from models import CA, Certificate
     if scope is not ALL and not isinstance(scope, (set, frozenset)):
         raise TypeError('scope must be ALL or a set of CA ids, as scope_of(permission) returns it')
@@ -102,7 +104,8 @@ def scope_condition(scope):
         return true()
     if not scope:
         return false()
-    return Certificate.caref.in_(select(CA.refid).where(CA.id.in_(sorted(scope))))
+    column = Certificate.caref if column is None else column
+    return column.in_(select(CA.refid).where(CA.id.in_(sorted(scope))))
 
 
 def ca_filter(perm):
