@@ -103,7 +103,7 @@
 
 /* Above the phone a toolbar's search field stops at 540 px: the filters follow it, the tools (from their divider,
    or the first button of a toolbar without one) go to the right edge. A folded toolbar keeps the field on its line. */
-@media(min-width:801px){
+@media not all and (max-width:800px){
   :root .atl .toolbar:not(.folded)>.search{max-width:540px}
   :root .atl .toolbar:not(.folded)>.search~.tools-divider{margin-left:auto}
   :root .atl .toolbar:not(.folded,:has(>.tools-divider))>.search~:is(.btn,.icon-btn):not(:is(.btn,.icon-btn)~*){margin-left:auto}
@@ -120,7 +120,7 @@
 @media(min-width:1000px){:root .atl .main-nav>:is(a,button){font-size:13px}}
 @media(min-width:1200px){:root .atl .main-nav>:is(a,button){font-size:14px}}
 /* The bar never grows past the window and its tools never give way: the links take what is left. */
-@media(min-width:801px){:root .atl .masthead{min-width:0}:root .atl .masthead .global-tools{flex-shrink:0}:root .atl .main-nav{min-width:0}}
+@media not all and (max-width:800px){:root .atl .masthead{min-width:0}:root .atl .masthead .global-tools{flex-shrink:0}:root .atl .main-nav{min-width:0}}
 /* The shell's layers on one scale (index.css, --z-*): its bars and the menus they open, then its panels, stand over the
    detached windows; the session alert over the panels. The status bar gets a stacking of its own for its menu. */
 :root .atl .masthead{z-index:var(--z-shell)}
@@ -141,7 +141,7 @@
 
 /* On a phone the language leaves the bar for the account menu, the page picker keeping its room. */
 @media(max-width:800px){:root .atl .global-tools .language-wrap{display:none}}
-@media(min-width:801px){:root .atl .user-menu .user-lang{display:none}}
+@media not all and (max-width:800px){:root .atl .user-menu .user-lang{display:none}}
 :root .atl .user-menu .user-lang select{min-height:32px;padding:4px 8px;font-size:13px}
 
 /* The theme menu holds two radio groups (family, mode), each under a muted title, a line between them. */
@@ -387,7 +387,7 @@
   :root .atl .settings-body .settings-grid>.field.short:has(>small){grid-column:span var(--sg-short-help)}
 }
 /* No field grows with its card, above a phone: a long one stops at 640 px, an ordinary one at 452, a short one at 220. */
-@media(min-width:801px){
+@media not all and (max-width:800px){
   :root .atl .settings-body .settings-grid>.field.short:has(>small)>:is(input,select){max-width:var(--sg-short-max,var(--field-short))}
   :root .atl .settings-body .field>:is(input:not([type=checkbox],[type=radio]),select,textarea){max-width:var(--field-max)}
   :root .atl .settings-body .field:not(.full,.short)>:is(input,select){max-width:var(--field-mid)}
@@ -479,7 +479,7 @@
 @container (min-width:900px){:root .atl .settings-grid>.field.short:has(>small){grid-column:span 2}}
 /* One height for every filters row: a chip without a counter, or a setting beside the chips, moves no rule by a pixel. */
 :root .atl .filters-row>.views .view-btn{min-height:38px}
-@media(min-width:801px){:root .atl .filters-row>.active-filters>.checkbox-line{min-height:0}}
+@media not all and (max-width:800px){:root .atl .filters-row>.active-filters>.checkbox-line{min-height:0}}
 /* A dock's two or three tabs keep together on a phone instead of spreading to its edges. */
 @media(max-width:800px){:root .atl .detail-tabs:not(:has(>:nth-child(4))){justify-content:flex-start;gap:24px}}
 /* A missing name (a credential without a label) reads in the grey of a missing value. */
@@ -589,7 +589,7 @@
 /* Backup planning: the size ceiling, its long label and help, on a line of its own at a field's width. */
 @container (min-width:900px){:root .atl .settings-grid>.field:has(#set-backup_max_total_mb){grid-column:1/span 2}}
 /* A record list in columns: its states and actions line up from row to row; on a phone the actions take a line of their own. */
-@media(min-width:801px){:root .atl .record-list.rl-cols{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:16px}:root .atl .record-list.rl-cols>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}:root .atl .record-list.rl-cols>li>.rl-action{grid-column:3;justify-content:flex-end}}
+@media not all and (max-width:800px){:root .atl .record-list.rl-cols{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:16px}:root .atl .record-list.rl-cols>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}:root .atl .record-list.rl-cols>li>.rl-action{grid-column:3;justify-content:flex-end}}
 @media(max-width:800px){:root .atl .record-list.rl-cols>li>.rl-action{flex-basis:100%}}
 /* A group made of its test alone draws no rule under its legend; a test after its field lines its button up on the field. */
 :root .atl .settings-stack>.settings-test:first-child{border-top:0;padding-top:0}
@@ -637,7 +637,7 @@
    The title keeps its width up to half the window; a long state is cut to two lines, whole in its title. Short of room
    for the state (10em) beside its buttons, the two buttons pass together under it. */
 :root .atl{--toc-col:200px;--toc-gap:24px}
-@media(min-width:801px){:root .atl .settings-layout:not(.guide-layout){grid-template-columns:var(--toc-col) minmax(0,1fr);gap:var(--toc-gap)}}
+@media not all and (max-width:800px){:root .atl .settings-layout:not(.guide-layout){grid-template-columns:var(--toc-col) minmax(0,1fr);gap:var(--toc-gap)}}
 :root .atl .page-head:has(>.settings-savebar){display:grid;grid-template-columns:1fr auto 1fr;gap:0;padding-left:calc(var(--toc-col) + var(--toc-gap))}
 :root .atl .page-head:has(>.settings-savebar)>div:first-child{grid-column:1;justify-self:start;width:max-content;max-width:50vw;margin-left:calc(-1*(var(--toc-col) + var(--toc-gap)))}
 :root .atl .page-head>.settings-savebar{grid-column:2;position:static;flex-wrap:wrap;margin:0 20px;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
