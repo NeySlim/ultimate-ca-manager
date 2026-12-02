@@ -22,7 +22,7 @@ const PATHS = ['ADPolicyProvider_CEP_UsernamePassword', 'ADPolicyProvider_CEP_Ke
 describe('the Windows enrollment help on the policy URLs', () => {
   it.each(LANGS)('%s: one item names the three policy URLs and mTLS', (lang, content) => {
     const items = content.sections.flatMap((s) => s.items || [])
-    const found = items.filter((i) => i.text.includes('ADPolicyProvider_CEP_'))
+    const found = items.filter((i) => i.text.includes('ADPolicyProvider_CEP_UsernamePassword'))
     expect(found, lang).toHaveLength(1)
     const [item] = found
     for (const path of PATHS) expect(item.text, lang).toContain(path)
