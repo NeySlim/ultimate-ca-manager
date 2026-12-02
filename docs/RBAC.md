@@ -70,7 +70,7 @@ The list of CAs is flat: a CA does not cover the CAs under it, and a CA created 
 2. In **Scope: CA**, tick the issuing CA. **Save Changes**.
 3. Give the account the built-in role **No access** and this custom role.
 
-The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Without `read:cas`, the account still issues, signs and imports on the CAs of its `write:certificates` scope: the issuance and signing choosers list them by name, and only the CA pages need `read:cas`.
+The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Without `read:cas`, the account still issues and imports (and signs CSRs, with `read:csrs` and `write:csrs` on that CA) on the CAs of its `write:certificates` scope: the issuance and signing choosers list them by name, and only the CA pages need `read:cas`.
 
 ### What a limited account sees
 
