@@ -7,6 +7,7 @@ import json
 from datetime import timedelta
 from ipaddress import ip_address
 from flask import request, g
+from auth.ca_scope import ca_for
 from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from utils.encryption import SecretUnreadable
@@ -62,7 +63,7 @@ def _hybrid_labels(hybrid):
 
 
 @bp.route('/api/v2/certificates', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def create_certificate():
     """Create certificate - Real implementation"""
 
@@ -109,8 +110,8 @@ def create_certificate():
     ca_ref = data['ca_id']
     ca = (db.session.get(CA, int(ca_ref)) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
           else CA.query.filter_by(refid=str(ca_ref)).first())
-    if not ca:
-        return error_response('CA not found', 404)
+    # A CA outside the caller's scope is not found, or refused when it can read it
+    ca = ca_for(ca, 'write:certificates')
     # The stored request (approval workflow) replays the numeric id, checked by the refid
     data['ca_id'], data['ca_refid'] = ca.id, ca.refid
 

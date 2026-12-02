@@ -3,6 +3,7 @@ import logging
 from datetime import datetime, timedelta
 from flask import request, g
 from sqlalchemy import func
+from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate
 from auth.unified import require_auth
 from utils.datetime_utils import to_naive_utc, utc_now
 from utils.serial_format import serial_to_hex
@@ -27,13 +28,11 @@ logger = logging.getLogger(__name__)
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>', methods=['DELETE'])
-@require_auth(['delete:certificates'])
+@require_auth(['delete:certificates'], ca_scoped=True)
 def delete_certificate(cert_id):
     """Delete certificate"""
 
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'delete:certificates')
 
     cert_name = cert.descr or f'Certificate #{cert_id}'
 
@@ -56,7 +55,7 @@ def delete_certificate(cert_id):
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/revoke', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def revoke_certificate(cert_id):
     """Revoke certificate"""
 
@@ -85,9 +84,7 @@ def revoke_certificate(cert_id):
         if invalidity_at > utc_now() + timedelta(minutes=5):
             return error_response('invalidity_date cannot be in the future', 400)
 
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'write:certificates')
 
     if not revocable(cert, reason):
         return error_response('Certificate already revoked', 400)
@@ -102,6 +99,9 @@ def revoke_certificate(cert_id):
     refusal = _related_choice_refusal(cert, partner_id, revoke_related)
     if refusal:
         return error_response(*refusal)
+    # A pair across two CAs falls only when the caller may revoke both
+    if revoke_related and partner_id and not covers_certificate(partner, 'write:certificates'):
+        return error_response(RELATED_OUT_OF_SCOPE, 403)
 
     # A policy that requires approval for revoking either member queues the
     # request (administrators bypass); fail closed on any evaluation error
@@ -283,13 +283,11 @@ def _revoked_for_good(cert, reason):
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/unhold', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def unhold_certificate(cert_id):
     """Remove certificate hold (temporary revocation) and restore to valid status"""
 
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'write:certificates')
 
     # A hold its record alone carries (row not yet aligned) lifts too, as OCSP and the CRL say it
     from services.cert.issued_lookup import effective_revocation
@@ -321,6 +319,8 @@ def unhold_certificate(cert_id):
 
         # The other member of a related pair comes off hold with it unless the request says otherwise
         partner = unhold_partner(cert) if unhold_related else None
+        if partner is not None and not covers_certificate(partner, 'write:certificates'):
+            return error_response(RELATED_OUT_OF_SCOPE, 403)
         members = [cert] + ([partner] if partner is not None else [])
         cas = {m.id: (CA.query.filter_by(refid=m.caref).first() if m.caref else None)
                for m in members}

@@ -67,7 +67,7 @@ def test_a_declared_route_still_refuses_a_permission_held_nowhere(app, limited):
 def test_a_real_business_route_stays_closed_to_a_limited_holder(app, world, limited):  # noqa: F811
     client, login = world.login(limited['user'])
     assert 'read:certificates' not in login['permissions']
-    assert client.get('/api/v2/certificates').status_code == 403
+    assert client.get('/api/v2/discovery').status_code == 403
     assert client.get(f"/api/v2/cas/{limited['ca1']}").status_code == 403
 
 

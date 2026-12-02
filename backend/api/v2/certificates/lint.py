@@ -7,9 +7,9 @@ import logging
 
 from flask import request
 
+from auth.ca_scope import certificate_for
 from auth.unified import require_auth
 from utils.response import success_response, error_response
-from models import db, Certificate
 from services import cert_linting_service
 from . import bp
 
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 @bp.route('/api/v2/certificates/lint/status', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def lint_status():
     """Report which linters are available in this deployment."""
     status = cert_linting_service.linters_status()
@@ -29,14 +29,14 @@ def lint_status():
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/lint', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def lint_certificate(cert_id):
     """Lint a stored certificate against the requested profile.
 
     Query param ``profile``: ``rfc5280`` (default), ``cabf`` or ``etsi``.
     """
-    cert = db.session.get(Certificate, cert_id)
-    if not cert or not cert.crt:
+    cert = certificate_for(cert_id, 'read:certificates')
+    if not cert.crt:
         return error_response('Certificate not found', 404)
 
     profile = (request.args.get('profile') or cert_linting_service.PROFILE_RFC5280).lower()

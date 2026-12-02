@@ -88,7 +88,7 @@ def _sort_columns():
 
 
 @bp.route('/api/v2/certificates', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def list_certificates():
     """List certificates"""
 
@@ -107,7 +107,7 @@ def list_certificates():
     # Read before the query: an unknown key or direction is a 400 (InvalidSort)
     sort = parse_request_sort(_sort_columns(), ('subject', 'asc'), tiebreak=Certificate.id)
 
-    # The same set the counters above the list are computed from
+    # The same set the counters above the list are computed from, within the caller's CAs
     query = issued_certificates(scope=scope_of('read:certificates'))
 
     # Eager-load the linked template: to_dict() resolves template_name, and

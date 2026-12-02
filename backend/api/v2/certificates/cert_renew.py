@@ -1,6 +1,7 @@
 """Certificate renewal route"""
 import logging
 from flask import request, g
+from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from models import db, Certificate
@@ -35,13 +36,11 @@ def _approval_for_renewal(user, cert, data, validity_days=None):
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/renew', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def renew_certificate(cert_id):
     """Renew a certificate in place."""
     # Get original certificate
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'write:certificates')
 
     if not cert.crt:
         return error_response('Certificate data not available', 400)
@@ -67,6 +66,14 @@ def renew_certificate(cert_id):
         check_renewable(cert)
     except RenewalError as refusal:
         return error_response(refusal.message, refusal.status, problem_type=refusal.problem_type)
+    # A pair renews together: across two CAs, only when the caller may renew both
+    from services.cert.renewal import renewal_partner
+    try:
+        partner = renewal_partner(cert)
+    except RenewalError as refusal:  # the pair could not be read
+        return error_response(refusal.message, refusal.status, problem_type=refusal.problem_type)
+    if partner is not None and not covers_certificate(partner, 'write:certificates'):
+        return error_response(RELATED_OUT_OF_SCOPE, 403)
     try:
         policy, approval = _approval_for_renewal(g.current_user, cert, data, validity_days)
     except PairApprovalConflict as e:

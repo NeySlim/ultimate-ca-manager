@@ -15,7 +15,7 @@ from . import bp
 
 
 @bp.route('/api/v2/eku/known', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def list_known_ekus():
     """Return the catalog of well-known Extended Key Usage OIDs.
 
@@ -31,7 +31,7 @@ def list_known_ekus():
 
 
 @bp.route('/api/v2/revocation-reasons', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def list_revocation_reasons():
     """The CRLReason names the revocation APIs accept (RFC 5280 §5.3.1).
 

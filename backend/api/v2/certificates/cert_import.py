@@ -5,6 +5,7 @@ import uuid
 import json
 import traceback
 from flask import request, g
+from auth.ca_scope import ALL, OutOfScope, ca_for, covers_certificate, request_in_scope, scope_of
 from auth.unified import has_permission, require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import safe_commit
@@ -36,6 +37,19 @@ class _NotSignedByNamedCa(ValueError):
     pass
 
 
+# The refusal of a limited holder never names a CA it may not see
+NOT_ISSUED_IN_SCOPE = 'The certificate was not issued by a CA in your scope'
+
+
+def _caref_in_scope(caref) -> bool:
+    """Whether ``write:certificates`` reaches the CA ``caref`` names (None: no CA of UCM)."""
+    scope = scope_of('write:certificates')
+    if scope is ALL:
+        return True
+    ca = CA.query.filter_by(refid=caref).first() if caref else None
+    return ca is not None and ca.id in scope
+
+
 def _resolve_caref(ca_id, cert):
     """The issuing CA's refid: the CA the caller named, which must have signed
     *cert*, else the stored CA whose key verifies it; None when UCM holds no
@@ -57,7 +71,7 @@ def _resolve_caref(ca_id, cert):
 
 
 @bp.route('/api/v2/certificates/import', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def import_certificate():
     """
     Import certificate from file OR pasted PEM content
@@ -274,14 +288,24 @@ def import_certificate():
                 message += f'; pending request "{fulfilled}" fulfilled, its key is now the CA\'s'
             return created_response(data=ca.to_dict(), message=message)
 
+        # A CA named outside the caller's scope is refused before its name can appear
+        limited = scope_of('write:certificates') is not ALL
+        if ca_id and limited:
+            ca_for(db.session.get(CA, ca_id), 'write:certificates')
         try:
             caref = _resolve_caref(ca_id, cert)
         except _NotSignedByNamedCa as e:
             return error_response(str(e), 400)
+        # A limited holder stores only certificates of its CAs: one of an unknown issuer would
+        # be a row it could no longer see
+        if not _caref_in_scope(caref):
+            return error_response(NOT_ISSUED_IN_SCOPE, 400)
 
         # A certificate issued elsewhere for a CSR pending here completes
-        # that record instead of creating a keyless duplicate (#341)
+        # that record instead of creating a keyless duplicate (#341); only one the caller may read
         pending_csr = find_pending_csr_for_certificate(cert)
+        if pending_csr is not None and limited and not request_in_scope(pending_csr, 'read:csrs'):
+            pending_csr = None
         if pending_csr:
             username = getattr(getattr(g, 'current_user', None), 'username', None) or 'import'
             try:
@@ -308,6 +332,9 @@ def import_certificate():
             existing_cert = find_existing_certificate(cert_info, cert)
         except AmbiguousImportTarget as e:
             return error_response(str(e), 409, e.details)
+
+        if existing_cert and not covers_certificate(existing_cert, 'write:certificates'):
+            return error_response(NOT_ISSUED_IN_SCOPE, 400)
 
         if existing_cert:
             if not update_existing:
@@ -461,9 +488,9 @@ def import_certificate():
             message=f'Certificate "{certificate.descr}" imported successfully'
         )
 
-    except FipsRestricted:
+    except (FipsRestricted, OutOfScope):
         db.session.rollback()
-        raise  # the app handler answers 400 with the FIPS problem type
+        raise  # the app handlers answer with their own status and problem type
     except (MalformedKey, KeyPasswordError, UnreadableCertificate) as e:
         db.session.rollback()
         return error_response(str(e), 400)

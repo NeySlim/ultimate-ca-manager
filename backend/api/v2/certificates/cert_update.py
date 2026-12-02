@@ -2,10 +2,10 @@
 import logging
 import unicodedata
 from flask import request
+from auth.ca_scope import certificate_for
 from auth.unified import require_auth
 from utils.db_transaction import safe_commit
 from utils.response import success_response, error_response
-from models import Certificate, db
 from services.audit_service import AuditService
 from . import bp
 
@@ -56,12 +56,10 @@ def _comment_error(value):
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>', methods=['PATCH'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def update_certificate(cert_id):
     """Update the display name (descr), the plain-text comment, or both."""
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'write:certificates')
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not {'descr', 'comment'} & data.keys():

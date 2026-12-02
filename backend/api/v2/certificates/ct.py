@@ -8,6 +8,7 @@ import re
 import base64
 import logging
 from flask import request
+from auth.ca_scope import certificate_for
 from auth.unified import require_auth
 from models import Certificate, SystemConfig, db
 from services.audit_service import AuditService
@@ -22,12 +23,10 @@ _PEM_CERT = re.compile(r'-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/submit-ct', methods=['POST'])
-@require_auth(['write:certificates'])
+@require_auth(['write:certificates'], ca_scoped=True)
 def submit_to_ct(cert_id):
     """Submit a certificate to Certificate Transparency logs."""
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'write:certificates')
     if not cert.crt:
         return error_response('Certificate has no PEM data', 400)
 

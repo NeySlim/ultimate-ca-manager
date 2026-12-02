@@ -5,9 +5,10 @@ import json
 
 from cryptography import x509
 from flask import request
+from auth.ca_scope import certificate_for, covers_certificate
 from auth.unified import require_auth
-from utils.response import success_response, error_response
-from models import Certificate, CA, db
+from utils.response import success_response
+from models import CA
 from models.truststore import TrustedCertificate
 from services.compliance_service import calculate_compliance_score
 from utils.cert_issuer import signing_ca_for
@@ -17,13 +18,11 @@ logger = logging.getLogger(__name__)
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def get_certificate(cert_id):
     """Get certificate details with chain validation status"""
 
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    cert = certificate_for(cert_id, 'read:certificates')
     return success_response(data=certificate_detail(cert))
 
 
@@ -35,7 +34,9 @@ def certificate_detail(cert):
     # The certificate an unhold would lift with this one, so the client announces only that
     from services.cert.related_pair import unhold_partner
     partner = unhold_partner(cert)
-    data['related_on_hold_id'] = partner.id if partner is not None else None
+    # Named only when the caller may read it: the pair may span two CAs
+    data['related_on_hold_id'] = (partner.id if partner is not None
+                                  and covers_certificate(partner, 'read:certificates') else None)
     # Whether a revocation reaches relying parties, and what an administrator may lift (#450)
     from services.cert.local_revocation import issuer_publishes, local_lift_state
     data['revocation_published'] = issuer_publishes(cert)
