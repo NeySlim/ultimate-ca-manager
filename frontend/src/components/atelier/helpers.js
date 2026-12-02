@@ -32,16 +32,18 @@ export function listRoom(dock) {
   const scroll = [...content.querySelectorAll('.table-scroll')].find((el) => el.getClientRects().length > 0)
   if (!scroll) return Infinity
   // Read with the dock at its floor: a dock taller than the room would have crushed the list to nothing.
-  // The taller list may clamp its scroll (Firefox keeps it so): both scrolls are given back after.
-  const tops = [scroll.scrollTop, content.scrollTop]
+  // A taller list may clamp the scroll of the list and of every scroller up to the page (Firefox keeps it so):
+  // each one is given its scroll back after.
+  const scrollers = []
+  for (let el = scroll; el; el = el === content ? null : el.parentElement) scrollers.push(el)
+  const tops = scrollers.map((el) => el.scrollTop)
   dock.style.height = `${DOCK_FLOOR}px`
   const own = dock.offsetHeight
   const view = scroll.clientHeight
   const head = scroll.querySelector('thead')?.offsetHeight || 0
   const row = [...scroll.querySelectorAll('tbody tr')].find((tr) => tr.cells.length > 1)?.offsetHeight || ROW
   dock.style.removeProperty('height')
-  if (scroll.scrollTop !== tops[0]) scroll.scrollTop = tops[0]
-  if (content.scrollTop !== tops[1]) content.scrollTop = tops[1]
+  scrollers.forEach((el, i) => { if (el.scrollTop !== tops[i]) el.scrollTop = tops[i] })
   if (!own) return Infinity
   return own + view - head - LIST_ROWS * row
 }

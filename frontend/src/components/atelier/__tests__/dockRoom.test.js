@@ -80,6 +80,27 @@ describe('listRoom', () => {
     expect(page.scrollTop).toBe(40)
   })
 
+  it('gives every scroller between the list and the page its scroll back, as Settings\' .scroll-view', () => {
+    const dock = stage({ total: 400, fixed: 100, stored: 278 })
+    const page = dock.closest('.stage').querySelector('.page-content')
+    const view = document.createElement('div')
+    view.className = 'scroll-view'
+    page.insertBefore(view, page.querySelector('.table-container'))
+    view.appendChild(page.querySelector('.table-container'))
+    let top = 0
+    Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = v } })
+    const raw = dock.style.setProperty.bind(dock.style)
+    // The intermediate scroller grows with the dock at its floor and is moved into its range (158 px less)
+    dock.style.setProperty = (name, value, ...rest) => {
+      if (name === 'height') view.scrollTop = Math.min(view.scrollTop, 18398)
+      return raw(name, value, ...rest)
+    }
+    Object.defineProperty(dock.style, 'height', { configurable: true, get: () => dock.style.getPropertyValue('height'), set: (v) => dock.style.setProperty('height', v) })
+    view.scrollTop = 18556
+    listRoom(dock)
+    expect(view.scrollTop).toBe(18556)
+  })
+
   it('finds the page of a dock drawn in a view\'s slot (a portal in .dock-slot)', () => {
     const dock = stage({ total: 400, fixed: 100, stored: 450, slot: true })
     expect(dock.parentElement.className).toBe('dock-slot')
