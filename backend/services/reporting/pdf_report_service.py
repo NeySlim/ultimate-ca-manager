@@ -15,10 +15,11 @@ class PDFReportService:
     TEMPLATES = TEMPLATES
 
     @classmethod
-    def generate_executive_report(cls, sections=None):
-        """Generate PDF report. Optionally limit to specific sections. Returns bytes."""
+    def generate_executive_report(cls, sections=None, where=(), ca_where=()):
+        """Generate PDF report. Optionally limit to specific sections. Returns bytes.
+        *where* and *ca_where* keep the caller's scope (#464)."""
         try:
-            data = collect_report_data()
+            data = collect_report_data(where, ca_where)
             return build_pdf(data, sections=sections)
         except Exception as e:
             logger.error('Failed to generate PDF report: %s', e, exc_info=True)
