@@ -4,7 +4,7 @@
 import { useAuth } from '../contexts/AuthContext'
 
 export function usePermission() {
-  const { permissions, user } = useAuth()
+  const { permissions, user, caScopes } = useAuth()
 
   /**
    * Check if user has a specific permission
@@ -37,12 +37,31 @@ export function usePermission() {
   const canDelete = (resource) => hasPermission(`delete:${resource}`)
   const isAdmin = () => permissions.includes('*')
 
+  // CA ids where `required` is held on some CAs only (#464): never wider than the session says
+  const limitedTo = (required) => {
+    const ids = caScopes && Array.isArray(caScopes[required]) ? caScopes[required] : []
+    return ids.map(Number).filter(Number.isInteger)
+  }
+  /** Held on every CA (null), or the CA ids it covers (empty: not held). */
+  const scopeOf = (required) => (hasPermission(required) ? null : limitedTo(required))
+  /** Held on every CA or on at least one: what shows a menu, a route or a page's action. */
+  const canAny = (required) => hasPermission(required) || limitedTo(required).length > 0
+  /** Held on CA `caId`; an object of no known CA is for a holder on every CA only. */
+  const canOnCa = (required, caId) => {
+    if (hasPermission(required)) return true
+    const id = caId === null || caId === undefined || caId === '' ? NaN : Number(caId)
+    return Number.isInteger(id) && limitedTo(required).includes(id)
+  }
+
   return {
     hasPermission,
     canRead,
     canWrite,
     canDelete,
     isAdmin,
+    canAny,
+    canOnCa,
+    scopeOf,
     permissions,
     // Who is signed in: a rule tied to the requester (dual control) compares account ids
     username: user?.username,
