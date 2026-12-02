@@ -42,7 +42,9 @@ function readStored() {
     const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null')
     if (saved && Array.isArray(saved.windows) && saved.rects && typeof saved.rects === 'object') {
       const rects = Object.fromEntries(Object.entries(saved.rects).filter(([, r]) => isRect(r)))
-      return { ...saved, rects, maxed: saved.maxed && typeof saved.maxed === 'object' ? saved.maxed : {} }
+      // A window without a place could never be drawn nor opened again: it goes with its place
+      const windows = saved.windows.filter((w) => w && Object.hasOwn(rects, w.key))
+      return { ...saved, windows, rects, maxed: saved.maxed && typeof saved.maxed === 'object' ? saved.maxed : {} }
     }
   } catch { /* storage refused or garbled: start empty */ }
   return EMPTY

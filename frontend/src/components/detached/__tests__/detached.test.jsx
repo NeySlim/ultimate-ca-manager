@@ -214,6 +214,19 @@ describe('detached windows', () => {
     expect(api.rects['compare:1,2']).toMatchObject({ w: placed.w, h: placed.h })
   })
 
+  // A window whose place in the session is unreadable is dropped, not kept counted and never drawn
+  it('drops a window read from the session without a valid place, and opens it again on demand', async () => {
+    sessionStorage.setItem('ucm-detached', JSON.stringify({
+      windows: [{ key: 'certificate:7', uid: 'w1', kind: 'certificate', ids: [7], title: '', z: 1 }],
+      rects: { 'certificate:7': { x: 'a' } }, maxed: {},
+    }))
+    setup()
+    expect(api.windows).toHaveLength(0)
+    act(() => { api.open('certificate', [7]) })
+    expect(await screen.findByRole('dialog', { name: 'cert 7' })).toBeInTheDocument()
+    expect(api.windows).toHaveLength(1)
+  })
+
   // A place read back from the session, taken in a larger browser, is drawn inside this one and kept as it was
   it('draws a place read from the session inside the work area without rewriting it', async () => {
     shell()
