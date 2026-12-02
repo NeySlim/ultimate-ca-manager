@@ -96,9 +96,9 @@ def test_fips_mode_judges_the_kerberos_library_this_process_loaded():
     if os.path.exists('/etc/debian_version'):
         assert fips_crypto_problem() == f'{path} does its own cryptography, outside the FIPS module'
     elif on_openssl:
-        # outside FIPS mode, the MIT vector is computed and KRB5KDF is not judged
+        # outside FIPS mode, the MIT vector is computed and KRB5KDF is left unjudged
         from services.msca.kerberos import FipsVerdict, fips_verdict
-        assert fips_verdict() == FipsVerdict(None, None)
+        assert fips_verdict() == FipsVerdict(None, 'unjudged')
 
 
 def _reached_sonames():
