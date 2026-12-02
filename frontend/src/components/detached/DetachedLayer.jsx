@@ -60,7 +60,7 @@ export function DetachedLayer() {
           return (
             <DetachedWindow key={w.uid || w.key} wkey={w.key} icon={kind.icon} kindLabel={kind.label && t(kind.label)} title={w.title || t('common.loading')} rect={maximized ? full : clampRect(rects[w.key], area)}
               maximized={maximized} onToggleMax={() => toggleMax(w.key)}
-              z={BASE_Z + ranks.get(w.key)} front={w.key === top} onPlace={(r) => place(w.key, r)} onFront={() => front(w.key)} onClose={() => close(w.key)}
+              z={BASE_Z + ranks.get(w.key)} front={w.key === top} onPlace={(r, how) => place(w.key, r, how)} onFront={() => front(w.key)} onClose={() => close(w.key)}
               takeFocus={focusKey === w.key} onFocused={clearFocus}>
               <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
                 <Body ids={w.ids} idPrefix={prefix} onTitle={(title) => retitle(w.key, title)}

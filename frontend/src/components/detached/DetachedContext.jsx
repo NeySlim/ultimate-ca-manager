@@ -97,8 +97,13 @@ export function DetachedProvider({ children }) {
     if (focus) setFocusKey(key)
   }, [])
 
-  const place = useCallback((key, rect) => {
-    setState((s) => ({ ...s, rects: { ...s.rects, [key]: clampRect(rect, workArea()) } }))
+  // A move stores the new corner only: the size chosen stays, whatever size a smaller browser draws it at
+  const place = useCallback((key, rect, { move = false } = {}) => {
+    setState((s) => {
+      const kept = s.rects[key]
+      const next = move && kept ? { ...kept, x: Math.round(rect.x), y: Math.round(rect.y) } : clampRect(rect, workArea())
+      return { ...s, rects: { ...s.rects, [key]: next } }
+    })
   }, [])
 
   // Maximized or restored, the window comes in front; its restored place is never touched

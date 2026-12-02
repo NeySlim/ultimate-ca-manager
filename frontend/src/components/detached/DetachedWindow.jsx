@@ -44,8 +44,9 @@ export function DetachedWindow({ wkey, icon, kindLabel, title, rect, z, front, m
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       setLive(null)
-      // A press that moved nothing keeps the place chosen, which the drawing may have fitted to a smaller browser
-      if (last !== rect) onPlace(last)
+      // A press that moved nothing keeps the place chosen, which the drawing may have fitted to a smaller browser;
+      // a move keeps the size chosen, a resize stores the size drawn
+      if (last !== rect) onPlace(last, { move: step === moveBy })
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -56,7 +57,7 @@ export function DetachedWindow({ wkey, icon, kindLabel, title, rect, z, front, m
     const next = keyRect(rect, e.key, e.shiftKey, workArea())
     if (!next) return
     e.preventDefault()
-    onPlace(next)
+    onPlace(next, { move: !e.shiftKey })
   }
   // The handle sleeps while maximized: the focus it held goes to the button that restores
   const toggleMax = () => {

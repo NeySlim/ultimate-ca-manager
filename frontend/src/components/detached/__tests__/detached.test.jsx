@@ -198,6 +198,22 @@ describe('detached windows', () => {
     expect(api.rects['compare:1,2']).toEqual({ x: placed.x, y: placed.y, w: placed.w, h: placed.h })
   })
 
+  // Moved in a smaller browser, by a slip of the pointer or the arrows, the window keeps the size chosen
+  it('keeps the size chosen when moved in a smaller browser, by the pointer or the keyboard', async () => {
+    shell()
+    setup()
+    act(() => { api.open('compare', [1, 2]) })
+    const placed = box(await screen.findByRole('dialog', { name: 'compare 1,2' }))
+    act(() => { window.innerWidth = 1000; window.innerHeight = 700; window.dispatchEvent(new Event('resize')) })
+    fireEvent.pointerDown(win('compare 1,2').querySelector('.float-title'), { clientX: 300, clientY: 200, button: 0 })
+    fireEvent.pointerMove(window, { clientX: 301, clientY: 200 })
+    fireEvent.pointerUp(window)
+    fireEvent.keyDown(within(win('compare 1,2')).getByRole('button', { name: 'detached.moveHandle' }), { key: 'ArrowDown' })
+    act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
+    expect(box(win('compare 1,2'))).toMatchObject({ w: placed.w, h: placed.h })
+    expect(api.rects['compare:1,2']).toMatchObject({ w: placed.w, h: placed.h })
+  })
+
   // A place read back from the session, taken in a larger browser, is drawn inside this one and kept as it was
   it('draws a place read from the session inside the work area without rewriting it', async () => {
     shell()
