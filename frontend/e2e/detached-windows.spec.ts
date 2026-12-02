@@ -451,27 +451,35 @@ test('the status bar keeps one line from 801 to 1000 px in French beside the doc
   }
 })
 
-test('a loaded status bar at 801 px in German keeps the live connection in view', async ({ page, api }) => {
-  await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'de') } catch { /* noop */ } })
-  await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 3 } } }))
-  await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
-    ? route.fulfill({ json: { data: [{ id: 1, kind: 'backup' }, { id: 2, kind: 'discovery_dns' }] } }) : route.fallback()))
-  const cert = await issueCert(api, (await createCA(api)).id)
-  await seedWindows(page, [cert], [{ x: 400, y: 200, w: 380, h: 260 }])
-  await page.setViewportSize({ width: 801, height: 700 })
-  await page.goto('/certificates')
-  await quietMessages(page)
-  await expect(page.locator('#detached-button')).toBeVisible()
-  await expect(page.locator('footer.statusbar [data-job]')).toHaveCount(2)
-  const shown = (sel: string) => page.locator(sel).evaluate((el) => {
-    const r = el.getBoundingClientRect()
-    return r.width > 0 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+for (const lang of ['de', 'fr']) {
+  test(`a loaded status bar from 801 px in ${lang} keeps the live connection and the list of the windows in view`, async ({ page, api }) => {
+    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
+    await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 3 } } }))
+    await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: {}, items: [] } } }))
+    await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: [{ id: 1, kind: 'backup' }, { id: 2, kind: 'discovery_dns' }] } }) : route.fallback()))
+    const cert = await issueCert(api, (await createCA(api)).id)
+    await seedWindows(page, [cert], [{ x: 400, y: 200, w: 380, h: 260 }])
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await page.goto('/certificates')
+    await quietMessages(page)
+    await expect(page.locator('#detached-button')).toBeVisible()
+    await expect(page.locator('footer.statusbar [data-job]')).toHaveCount(2)
+    await expect(page.locator('footer.statusbar [data-dashboard-link="queue"]')).toBeVisible()
+    // Drawn whole and on top at its centre, inside the browser
+    const shown = (sel: string) => page.locator(sel).evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.right <= innerWidth && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    })
+    for (const width of [801, 820, 900, 1000]) {
+      await page.setViewportSize({ width, height: 700 })
+      for (const sel of ['#ws-button', 'footer.statusbar .live .dot', '#detached-button']) expect(await shown(sel), `${sel} at ${width} px`).toBe(true)
+      const bar = await page.locator('footer.statusbar').evaluate((el) => [el.getBoundingClientRect().height, el.scrollWidth - el.clientWidth])
+      expect(bar[0], `${width} px`).toBeLessThanOrEqual(26)
+      expect(bar[1], `${width} px`).toBeLessThanOrEqual(0)
+    }
   })
-  expect(await shown('#ws-button')).toBe(true)
-  expect(await shown('footer.statusbar .live .dot')).toBe(true)
-  expect(await page.locator('footer.statusbar').evaluate((bar) => bar.getBoundingClientRect().height)).toBeLessThanOrEqual(26)
-  await page.locator('#detached-button').click({ trial: true })
-})
+}
 
 // The support card shown: the account reads as not having seen this version; nothing is written to it
 async function showSupportCard(page) {

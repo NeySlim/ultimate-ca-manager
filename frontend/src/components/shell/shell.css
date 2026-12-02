@@ -50,16 +50,23 @@
 @media (max-width: 800px) { :root .statusbar .live .ha-node { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } }
 /* The live connection's error tone, beside the mockup's good and warn tones of the bar's state links */
 :root .statusbar .ha-link.bad { color: var(--bad); }
-/* Over a phone's width the bar keeps its one line in any language: the activity and the cluster keep their room, the
-   service line ends in an ellipsis, the shortcuts give way first */
+/* Over a phone's width the bar keeps its one line in any language: the shortcuts give way first, then the service
+   line to an ellipsis (its dot, node and live connection stay), the activity's words last; the cluster and the
+   list of the windows keep their room */
 @media (min-width: 801px) {
+  :root .atl .statusbar { min-width: 0; }
   :root .atl .statusbar > * { white-space: nowrap; min-width: 0; }
-  :root .atl .statusbar > :is(.status-activity, .ha-link) { flex-shrink: 0; }
-  :root .statusbar .status-activity { flex-wrap: nowrap; }
-  :root .atl .statusbar > .live { min-width: auto; overflow: visible; }
-  :root .atl .statusbar .live > :not(.live-line) { flex-shrink: 0; }
+  :root .atl .statusbar > .ha-link { flex-shrink: 0; }
+  /* Shrink factors far apart, so each part gives way only once the one before is at its least */
+  :root .atl .statusbar > .status-activity { flex-shrink: 1; }
+  :root .atl .statusbar .status-activity { flex-wrap: nowrap; }
+  :root .atl .statusbar .status-activity > :not(.detached-wrap) { min-width: 0; }
+  :root .atl .statusbar .status-activity > .detached-wrap { flex-shrink: 0; }
+  :root .atl .statusbar .status-activity .status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* The service line's column alone may reach zero: the bar's item never shrinks under the dot and its neighbours */
+  :root .atl .statusbar > .live { flex-shrink: 1000; min-width: auto; display: grid; grid-auto-flow: column; grid-template-columns: auto minmax(0, auto); grid-auto-columns: auto; column-gap: 6px; }
   :root .atl .statusbar .live-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  :root .atl .statusbar > .shortcut { display: block; flex: 0 100 auto; overflow: hidden; text-overflow: ellipsis; }
+  :root .atl .statusbar > .shortcut { display: block; flex: 0 1000000 auto; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* Aurore family, the mockup's body rules: a drifting aurora behind the console, one layer: a band along the top
