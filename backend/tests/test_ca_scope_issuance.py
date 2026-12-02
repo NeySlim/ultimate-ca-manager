@@ -6,9 +6,11 @@ there. An issuer UCM does not hold is refused to it: the row would be one it cou
 An operation on a related pair that spans the two CAs is refused (403) and does nothing.
 """
 import base64
+import threading
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from sqlalchemy import event
 
 from models import Certificate, db
 from tests.ca_scope_scene import D4, issue, new_csr, scene  # noqa: F401 (fixture)
@@ -307,3 +309,56 @@ def test_bulk_signing_on_a_keyless_ca_says_it_cannot_sign(scene, auth_client):  
     bulk = auth_client.post('/api/v2/csrs/bulk/sign', json={'ids': [own], 'ca_id': keyless})
     assert (bulk.status_code, _message(bulk)) == (single.status_code, _message(single)) \
         == (400, 'CA is not valid for signing')
+
+
+def _pair(app, a, b):
+    with app.app_context():
+        db.session.get(Certificate, a).related_certificate_id = b
+        db.session.get(Certificate, b).related_certificate_id = a
+        db.session.commit()
+
+
+def _related_in_lists(client, ca_id, ids):
+    out = []
+    for url in ('/api/v2/certificates?per_page=200', f'/api/v2/cas/{ca_id}/certificates?per_page=200'):
+        r = client.get(url)
+        assert r.status_code == 200, r.data
+        out.append({row['id']: row['related_certificate_id'] for row in r.get_json()['data'] if row['id'] in ids})
+    return out
+
+
+def test_lists_name_the_related_certificate_only_to_who_may_read_it(app, scene, auth_client, limited,  # noqa: F811
+                                                                     cross_pair):
+    a, b = cross_pair
+    c = issue(auth_client, scene.ca1, 'pair-in-c.example.test')
+    d = issue(auth_client, scene.ca1, 'pair-in-d.example.test')
+    _pair(app, c, d)
+    expected = {a: None, c: d, d: c}
+    assert _related_in_lists(limited, scene.ca1, {a, c, d}) == [expected, expected]
+    expected = {a: b, c: d, d: c}
+    assert _related_in_lists(auth_client, scene.ca1, {a, c, d}) == [expected, expected]
+
+
+def _statements(app, client, url):
+    seen, mine = [], threading.get_ident()
+
+    def hook(conn, cursor, statement, *rest):
+        if threading.get_ident() == mine:
+            seen.append(statement)
+
+    with app.app_context():
+        event.listen(db.engine, 'before_cursor_execute', hook)
+        try:
+            assert client.get(url).status_code == 200
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', hook)
+    return len(seen)
+
+
+def test_the_related_certificates_of_a_list_are_read_at_once(app, scene, auth_client, limited, cross_pair):  # noqa: F811
+    urls = ('/api/v2/certificates?per_page=200', f'/api/v2/cas/{scene.ca1}/certificates?per_page=200')
+    before = [_statements(app, limited, url) for url in urls]
+    for i in range(3):
+        _pair(app, issue(auth_client, scene.ca1, f'qc-in-{i}.example.test'),
+              issue(auth_client, scene.ca2, f'qc-out-{i}.example.test'))
+    assert [_statements(app, limited, url) for url in urls] == before

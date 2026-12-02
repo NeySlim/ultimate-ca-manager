@@ -28,6 +28,8 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
 * ``certificate_for(cert_id, perm)`` and ``ca_for(ca_id, perm)``: what a route holding ``perm``
   acts on. Held on every CA, the route answers as before the scope (404 only when absent);
   held on some CAs, ``readable_certificate`` and ``usable_ca`` decide.
+* ``hide_unreadable_related(rows, dicts)``: a list's ``related_certificate_id`` set to None where
+  the partner is outside the ``read:certificates`` scope, read in one query.
 * ``readable_request(csr_id, perm)``: a signing request, readable when signed by a CA of the
   ``read:csrs`` scope or, still pending (no CA yet), when the caller created it.
 
@@ -159,6 +161,22 @@ def covers_certificate(cert, perm) -> bool:
     """Whether ``perm`` reaches the CA of ``cert`` (a NULL or orphan ``caref``: global holders only)."""
     scope = scope_of(perm)
     return scope is ALL or (bool(scope) and _covers(scope, _ca_id_of(cert)))
+
+
+def hide_unreadable_related(rows, dicts):
+    """Clears ``related_certificate_id`` in ``dicts`` (serialized ``rows``, same order) where the
+    caller may not read the partner; one query for the whole page."""
+    from models import Certificate, db
+    if scope_of('read:certificates') is ALL:
+        return dicts
+    wanted = sorted({row.related_certificate_id for row in rows if row.related_certificate_id is not None})
+    readable = set(db.session.execute(
+        select(Certificate.id).where(Certificate.id.in_(wanted), certificate_filter('read:certificates'))
+    ).scalars()) if wanted else set()
+    for data in dicts:
+        if data.get('related_certificate_id') is not None and data['related_certificate_id'] not in readable:
+            data['related_certificate_id'] = None
+    return dicts
 
 
 def certificate_for(cert_id, perm, not_found='Certificate not found'):

@@ -4,7 +4,7 @@ from datetime import timedelta
 from flask import request
 from sqlalchemy import or_, and_, case, func
 from sqlalchemy.orm import selectinload
-from auth.ca_scope import scope_of
+from auth.ca_scope import hide_unreadable_related, scope_of
 from auth.unified import require_auth
 from utils.response import success_response
 from utils.serial_format import serial_search_forms
@@ -209,6 +209,8 @@ def list_certificates():
         d['compliance_score'] = compliance['score']
         d['compliance_grade'] = compliance['grade']
         certs.append(d)
+    # A pair may span two CAs: the partner is named only to who may read it (#464)
+    hide_unreadable_related(pagination.items, certs)
 
     return success_response(
         data=certs,
