@@ -200,6 +200,20 @@ def audit_renewal_refusal(binding, renewed_serial, profile, reason):
     safe_commit(logger, 'Windows enrollment refusal audit commit failed')
 
 
+def audit_certificate_policy_refusal(serial, profile, served, reason):
+    """The ``windows_enrollment.refused`` entry of a CEP Certificate request refused to a stored
+    certificate, naming it as *served* does, committed at once."""
+    from services.audit.staging import stage_audit_entry
+    from utils.db_transaction import safe_commit
+    from utils.trusted_proxy import client_ip
+    stage_audit_entry(
+        action='windows_enrollment.refused', resource_type='windows_profile',
+        resource_id=str(profile.id) if profile is not None else None,
+        resource_name=profile.name if profile is not None else None, username=None, success=False,
+        details=f'CEP certificate request from {client_ip()} refused: {reason} (serial {serial}, {served})')
+    safe_commit(logger, 'Windows enrollment refusal audit commit failed')
+
+
 def serve_kerberos(principal, binding):
     """The profile serving an authenticated Kerberos *principal* on *binding* (CEP, CES), or
     None once the refusal is logged and audited."""

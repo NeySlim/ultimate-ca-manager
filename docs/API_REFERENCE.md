@@ -5857,12 +5857,14 @@ These endpoints are not part of the `/api/v2` management API. Clients such as AC
 | CRL distribution | `/cdp/{ca_ref}.crl`, `/cdp/{ca_ref}-delta.crl` | [Admin guide](ADMIN_GUIDE.md#crl-distribution) |
 | CA issuers (AIA) | `/ca/{ca_ref}.cer`, `/ca/{ca_ref}.pem`, `/ca/{ca_ref}.p7c`, `/ca/{ca_ref}/cross/{xid}.cer` | [AIA CA Issuers](#aia-ca-issuers) |
 | Time stamping (RFC 3161) | `/tsa` (POST) | [Time Stamping (TSA)](#time-stamping-tsa) |
-| Windows enrollment (XCEP and WSTEP) | `/ADPolicyProvider_CEP_Kerberos/service.svc`, `/ADPolicyProvider_CEP_UsernamePassword/service.svc`, `/ADCertificateService_CES_Kerberos/service.svc`, `/ADCertificateService_CES_UsernamePassword/service.svc`, `/ADCertificateService_CES_Certificate/service.svc` | [Admin guide](ADMIN_GUIDE.md#windows-autoenrollment-xcepwstep-kerberosspnego), [Windows Enrollment Profiles](#windows-enrollment-profiles) |
+| Windows enrollment (XCEP and WSTEP) | `/ADPolicyProvider_CEP_Kerberos/service.svc`, `/ADPolicyProvider_CEP_UsernamePassword/service.svc`, `/ADPolicyProvider_CEP_Certificate/service.svc`, `/ADCertificateService_CES_Kerberos/service.svc`, `/ADCertificateService_CES_UsernamePassword/service.svc`, `/ADCertificateService_CES_Certificate/service.svc` | [Admin guide](ADMIN_GUIDE.md#windows-autoenrollment-xcepwstep-kerberosspnego), [Windows Enrollment Profiles](#windows-enrollment-profiles) |
 | SSH setup | `/ssh/setup/{refid}`, `/ssh/setup/{refid}/public-key`, `/ssh/setup/{refid}/agent` | [SSH Certificates](#ssh-certificates) |
 | SSH KRL | `/ssh/krl/{refid}` | [Public KRL](#public-krl) |
 | SSH host enrollment and renewal | `/ssh/enroll/{refid}`, `/ssh/renew/{host_refid}/challenge`, `/ssh/renew/{host_refid}` | [SSH Hosts and Enrollment Tokens](#ssh-hosts-and-enrollment-tokens) |
 
 The routes are always served; a protocol turned off in Settings refuses its requests with `503` (ACME, SCEP, EST, TSA, XCEP and WSTEP).
+
+`/ADPolicyProvider_CEP_Certificate/service.svc` authenticates by the TLS client certificate, read before the body: natively when mTLS is on (the certificate's issuer must be the mTLS trusted CA or under it, or a former CA its profile lists), or from a trusted proxy that reports `SSL_CLIENT_VERIFY=SUCCESS`. Only a valid certificate issued through Windows enrollment is served, with the policy of the profile recorded on it; every template then announces `subjectNameFlags` `0x00010009` (the subject and SAN of the certificate renewed) and `enrollmentFlags` `0x40`. A refusal is a SOAP fault `400` (`503` for a profile without issuing CA), audited as `windows_enrollment.refused` when the certificate is stored by UCM.
 
 ### Probes
 `GET /health`, `/health/ready`, `/health/live` and their `/api/health` and `/api/v2/health` forms are described under [Health](#health). `GET /metrics` and `GET /api/v2/metrics` expose Prometheus metrics, see [Metrics](#metrics). The interactive API description is served at `/api/docs`.

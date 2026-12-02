@@ -4,7 +4,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from flask import request
 
 
-# A native client certificate the listener let through on a former CA alone: WSTEP renewal reads it
+# A native client certificate the listener let through on a former CA alone: the Certificate bindings read it
 FORMER_PEERCERT = 'ucm.former_ca_peercert'
 # Explanatory text before the PEM blocks of the trust bundle (ignored by OpenSSL): its former CAs
 FORMER_CAS_HEADER = 'UCM-Former-CAs: '
@@ -80,7 +80,8 @@ def set_aside_former_ca_peercert():
     """Before any other hook: while the listener trusts former CAs, a native client certificate
     passes on as ``peercert`` only when a CA of UCM under the mTLS anchor signed it. Any other
     (a former CA's, or an issuer UCM does not hold) moves to ``FORMER_PEERCERT``, out of reach of
-    every route but WSTEP renewal: TLS trust of a former CA grants nothing else."""
+    every route but the Certificate bindings (WSTEP renewal, XCEP policy of the renewal): TLS trust
+    of a former CA grants nothing else."""
     peercert = request.environ.get('peercert')
     if not peercert or not listener_guard_armed():
         return None
@@ -116,8 +117,8 @@ def trusted_client_cert(log, label, former_ca=False):
     Native TLS (``environ['peercert']``) was verified by gunicorn against the
     mTLS CA. Proxy-forwarded SSL_CLIENT_CERT counts only from a trusted proxy
     that also reports SSL_CLIENT_VERIFY=SUCCESS: anyone else can forge it.
-    ``former_ca``: WSTEP renewal, which also reads a certificate set aside
-    by ``set_aside_former_ca_peercert``.
+    ``former_ca``: the Certificate bindings (WSTEP renewal, XCEP policy), which
+    also read a certificate set aside by ``set_aside_former_ca_peercert``.
     """
     if former_ca and request.environ.get(FORMER_PEERCERT):
         return _pem_of(request.environ[FORMER_PEERCERT])

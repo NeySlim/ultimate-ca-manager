@@ -112,7 +112,12 @@ class TestTheLimitAndTheBucketAgree:
     counted in another."""
 
     PATHS = ['/tsa', '/tsa-config', '/tsa/reply', '/ocsp', '/ocsp/x',
-             '/api/v2/certificates', '/acme/directory', '/nothing/special']
+             '/api/v2/certificates', '/acme/directory', '/nothing/special',
+             '/ADPolicyProvider_CEP_Certificate/service.svc']
+
+    def test_the_certificate_cep_shares_the_cep_bucket(self, limiter):
+        path = '/ADPolicyProvider_CEP_Certificate/service.svc'
+        assert limiter._get_key('10.0.0.1', path) == '10.0.0.1:/ADPolicyProvider_CEP_'
 
     @pytest.mark.parametrize('path', PATHS)
     def test_they_resolve_to_the_same_pattern(self, limiter, path):

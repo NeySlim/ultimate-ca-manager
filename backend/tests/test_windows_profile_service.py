@@ -164,7 +164,7 @@ def _get_policies_as_2x(app):
         uris = [(AUTH_USERNAME_PASSWORD, f'{base}{CES_USERNAME_PASSWORD_PATH}', False),
                 (AUTH_CLIENT_CERTIFICATE, f'{base}{CES_CERTIFICATE_PATH}', True)]
         return build_get_policies_response(ca, CertificateTemplate.query.filter_by(is_active=True).all(),
-                                           enrollment_uris=uris, message_id=MESSAGE_ID, ad_identity=False)
+                                           enrollment_uris=uris, message_id=MESSAGE_ID, binding='account')
 
 
 def test_get_policies_is_byte_identical_after_the_migration(app, client, clean_slate, two_cas, monkeypatch):

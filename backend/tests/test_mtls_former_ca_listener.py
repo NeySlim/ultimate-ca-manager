@@ -163,3 +163,29 @@ def test_the_fallback_keeps_the_bundle_and_the_former_cas_it_names(tmp_path, ben
     assert {k: v.split(':')[0] for k, v in json.loads(lines[-2]).items()} == {
         'N': 'accepted', 'F': 'accepted', 'X': 'refused'}
     assert json.loads(lines[-1])['pinned'] == [['ca-F'], True]
+
+
+def test_a_set_aside_certificate_is_read_by_wstep_renewal_and_certificate_policy_only():
+    """The functions that read ``trusted_client_cert(..., former_ca=True)``, by the calls in the code
+    (AST): the CES Certificate binding and the CEP Certificate binding (#465), nothing else."""
+    import ast
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    readers = set()
+    for source in root.rglob('*.py'):
+        relative = source.relative_to(root).as_posix()
+        if relative.startswith(('tests/', 'venv', '.venv')):
+            continue
+        tree = ast.parse(source.read_text(encoding='utf-8'), filename=relative)
+        for func in ast.walk(tree):
+            if not isinstance(func, ast.FunctionDef):
+                continue
+            for node in ast.walk(func):
+                if (isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', None))
+                        == 'trusted_client_cert'
+                        and any(k.arg == 'former_ca' and not (isinstance(k.value, ast.Constant)
+                                                              and k.value.value is False) for k in node.keywords)):
+                    readers.add((relative, func.name))
+    assert readers == {('api/wstep_protocol.py', '_presented_certificate'),
+                       ('api/wstep_protocol.py', '_query_certificate'),
+                       ('api/xcep_protocol.py', 'get_policies_certificate')}

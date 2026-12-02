@@ -100,6 +100,7 @@ PROTOCOL_PATHS = [
     '/ca/missing.pem',
     '/tsa',
     '/ADPolicyProvider_CEP_UsernamePassword/service.svc',
+    '/ADPolicyProvider_CEP_Certificate/service.svc',
     '/ADCertificateService_CES_Kerberos/service.svc',
     '/ssh/setup/missing',
     '/health',

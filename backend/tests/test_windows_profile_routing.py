@@ -491,7 +491,7 @@ def test_a_single_profile_install_answers_get_policies_byte_for_byte_as_before(a
                 (AUTH_KERBEROS, f'{base}{CES_KERBEROS_PATH}', False)]
         before = build_get_policies_response(
             db.session.get(CA, single_profile['id']), CertificateTemplate.query.filter_by(is_active=True).all(),
-            enrollment_uris=uris, message_id=message_id, ad_identity=True)
+            enrollment_uris=uris, message_id=message_id, binding='kerberos')
     r = client.post(CEP_KERBEROS, data=_get_policies(message_id), headers=NEGOTIATE)
     assert r.status_code == 200, r.data
     assert r.data == before

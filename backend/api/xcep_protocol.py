@@ -24,6 +24,8 @@ The Kerberos binding (``ADPolicyProvider_CEP_Kerberos``, Phase 3) is the
 opposite: it's pure HTTP-transport auth (``Authorization: Negotiate``, RFC
 4559 — see ``services/kerberos/negotiate_auth.py``), so it's rejected
 *before* the SOAP body is ever parsed, unlike UsernamePassword above.
+The Certificate binding (``ADPolicyProvider_CEP_Certificate``) authenticates
+by the TLS client certificate (MS-WSTEP 3.1.1.1.2), also before the body.
 """
 import hmac
 import logging
@@ -34,6 +36,7 @@ from models import CertificateTemplate, SystemConfig
 from services.kerberos import negotiate_auth
 from services.wstep import CES_CERTIFICATE_PATH, CES_KERBEROS_PATH, CES_USERNAME_PASSWORD_PATH
 from services.wstep.soap_envelope import build_soap_fault, extract_username_token
+from services.xcep import CEP_CERTIFICATE_PATH
 from services.xcep.request_parser import GetPoliciesParseError, parse_get_policies
 from utils.trusted_proxy import client_ip
 
@@ -133,13 +136,13 @@ def _fault_response(reason, status, relates_to=None):
                     status=status, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
 
 
-def _handle_get_policies(parsed, ad_identity, profile):
+def _handle_get_policies(parsed, binding, profile):
     """Shared GetPoliciesResponse construction for every CEP binding, once
     that binding's own auth check has already succeeded. Not itself
     binding-specific: the CAURI collection it builds advertises every
     configured WSTEP CES endpoint regardless of which CEP endpoint a client
-    happened to poll, exactly like real ADCS. ``ad_identity``: whether the
-    binding authenticates an AD principal (Kerberos), see ``subject_name_flags``.
+    happened to poll, exactly like real ADCS. ``binding``: what authenticated
+    the client (``policy_builder.BINDING_*``), see ``announced_subject_name_flags``.
     ``profile``: the Windows enrollment profile served, its CA and templates.
     """
     ca, ca_error = _resolve_xcep_ca(profile)
@@ -174,7 +177,7 @@ def _handle_get_policies(parsed, ad_identity, profile):
             enrollment_uris.append((AUTH_KERBEROS, f'{base}{CES_KERBEROS_PATH}', False))
         xml_body = build_get_policies_response(
             ca, templates, enrollment_uris=enrollment_uris, message_id=parsed.message_id,
-            ad_identity=ad_identity, profile=profile,
+            binding=binding, profile=profile,
         )
         return Response(xml_body, status=200, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
     except Exception as e:
@@ -224,7 +227,8 @@ def get_policies():
 
     # A2: the shared account serves the default profile alone
     from services.windows_profiles import serving_profile
-    return _handle_get_policies(parsed, ad_identity=False, profile=serving_profile())
+    from services.xcep.policy_builder import BINDING_ACCOUNT
+    return _handle_get_policies(parsed, binding=BINDING_ACCOUNT, profile=serving_profile())
 
 
 @bp.route('/ADPolicyProvider_CEP_Kerberos/service.svc', methods=['GET', 'POST', 'HEAD'])
@@ -288,7 +292,63 @@ def get_policies_kerberos():
         response = _fault_response(REALM_NOT_SERVED, status=400, relates_to=parsed.message_id)
     else:
         logger.info("XCEP: policy of profile %s served to %s", profile.name, result.client_principal)
-        response = _handle_get_policies(parsed, ad_identity=True, profile=profile)
+        from services.xcep.policy_builder import BINDING_KERBEROS
+        response = _handle_get_policies(parsed, binding=BINDING_KERBEROS, profile=profile)
     if result.response_token_b64:
         response.headers['WWW-Authenticate'] = f'Negotiate {result.response_token_b64}'
     return response
+
+
+TLS_POLICY_REFUSED = ('Policy discovery over TLS is served only for a certificate issued under the mTLS '
+                      'trusted CA, or by a former CA its profile lists')
+
+
+@bp.route(CEP_CERTIFICATE_PATH, methods=['GET', 'POST', 'HEAD'])
+def get_policies_certificate():
+    """MS-XCEP GetPolicies over the Certificate-authenticated CEP endpoint (#465): the holder of a
+    valid certificate issued through Windows enrollment gets the policy of the profile recorded on
+    it, under the rules of renewal on the CES Certificate binding, a former CA it lists included.
+    """
+    if request.method in ('GET', 'HEAD'):
+        return Response('', status=200, content_type='text/html; charset=utf-8')
+
+    cl = request.content_length
+    if cl is not None and cl > XCEP_MAX_BODY_BYTES:
+        return Response('Request body too large', status=413)
+
+    from cryptography import x509
+    from services.wstep import wstep_service
+    from utils.client_cert import native_client_cert, trusted_client_cert
+    # Transport authentication: an anonymous request has no XML parsed
+    cert_pem = trusted_client_cert(logger, 'XCEP', former_ca=True)
+    try:
+        cert = x509.load_pem_x509_certificate(cert_pem.encode() if isinstance(cert_pem, str) else cert_pem) \
+            if cert_pem else None
+    except Exception:
+        cert = None
+    if cert is None:
+        logger.warning("XCEP certificate request rejected: no readable TLS client certificate")
+        return _fault_response('Authentication failed', status=400)
+
+    profile, _ca, _issuer, error, status, served = wstep_service.certificate_holder(
+        cert, native=native_client_cert(), renewable=True, tls_refusal=TLS_POLICY_REFUSED)
+    if error is not None:
+        logger.warning("XCEP certificate request of serial %s rejected (%s): %s",
+                       cert.serial_number, served or 'not stored', error)
+        # Audited for a certificate stored here only: an anonymous refusal would fill the log
+        if served:
+            from services.windows_profiles import audit_certificate_policy_refusal
+            audit_certificate_policy_refusal(cert.serial_number, profile, served, error)
+        return _fault_response(error, status=status or 400)
+
+    body, err = _read_xcep_body()
+    if err is not None:
+        return err
+    try:
+        parsed = parse_get_policies(body)
+    except GetPoliciesParseError as e:
+        return _fault_response(f'Malformed request: {e}', status=400)
+
+    from services.xcep.policy_builder import BINDING_CERTIFICATE
+    logger.info("XCEP: policy of profile %s served to certificate serial %s", profile.name, cert.serial_number)
+    return _handle_get_policies(parsed, binding=BINDING_CERTIFICATE, profile=profile)

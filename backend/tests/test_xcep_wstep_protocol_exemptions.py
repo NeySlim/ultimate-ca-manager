@@ -14,6 +14,7 @@ from utils.public_endpoints import is_admin_ui_path, is_protocol_path
 _CEP_CES_PATHS = (
     '/ADPolicyProvider_CEP_UsernamePassword/service.svc',
     '/ADPolicyProvider_CEP_Kerberos/service.svc',
+    '/ADPolicyProvider_CEP_Certificate/service.svc',
     '/ADCertificateService_CES_UsernamePassword/service.svc',
     '/ADCertificateService_CES_Certificate/service.svc',
     '/ADCertificateService_CES_Kerberos/service.svc',

@@ -44,6 +44,7 @@ _PROTOCOL_PATHS = (
     '/ssh/enroll/abc',
     '/ssh/renew/abc/challenge',
     '/ADPolicyProvider_CEP_UsernamePassword/service.svc',
+    '/ADPolicyProvider_CEP_Certificate/service.svc',
     '/ADCertificateService_CES_Kerberos/service.svc',
 )
 

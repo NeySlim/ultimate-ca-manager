@@ -237,23 +237,31 @@ def test_windows_certenroll_requests_are_unchanged(app, subject_ca, directory, p
     assert cert.subject.rfc4514_string() == 'CN=rc-xcep-ec256-ce1'
 
 
-def _announced_flags(ca, ad_identity):
+def _announced_flags(ca, binding):
     templates = CertificateTemplate.query.filter_by(is_active=True).all()
-    root = etree.fromstring(policy_builder.build_get_policies_response(ca, templates, ad_identity=ad_identity))
+    root = etree.fromstring(policy_builder.build_get_policies_response(ca, templates, binding=binding))
     ns = {'x': policy_builder.XCEP_NS}
-    return {p.find('x:attributes/x:commonName', ns).text: int(p.find('x:attributes/x:subjectNameFlags', ns).text)
+    return {p.find('x:attributes/x:commonName', ns).text: (int(p.find('x:attributes/x:subjectNameFlags', ns).text),
+                                                           int(p.find('x:attributes/x:enrollmentFlags', ns).text))
             for p in root.iterfind('.//x:policy', ns)}
 
 
 def test_each_policy_binding_announces_what_its_issuance_does(app, subject_ca):
+    """The Certificate binding (#465) announces the subject of the certificate renewed, whatever the
+    template (MS-XCEP 3.1.4.1.3.1), and asks for the renewal to be signed by its key."""
     ca_id = subject_ca('Subject source flags CA', MIXED)
     with app.app_context():
         ca = db.session.get(CA, ca_id)
-        kerberos = _announced_flags(ca, ad_identity=True)
-        password = _announced_flags(ca, ad_identity=False)
+        kerberos = _announced_flags(ca, 'kerberos')
+        password = _announced_flags(ca, 'account')
+        certificate = _announced_flags(ca, 'certificate')
     name = 'Subject source flags CA'
-    assert kerberos == {f'{name} Web': 0x18000000, f'{name} User': 0x00010001, f'{name} Mail': 0x82000000}
-    assert password == {f'{name} Web': 0x00010001, f'{name} User': 0x00010001, f'{name} Mail': 0x00010001}
+    assert kerberos == {f'{name} Web': (0x18000000, 0), f'{name} User': (0x00010001, 0),
+                        f'{name} Mail': (0x82000000, 0)}
+    assert password == {f'{name} Web': (0x00010001, 0), f'{name} User': (0x00010001, 0),
+                        f'{name} Mail': (0x00010001, 0)}
+    assert certificate == {f'{name} Web': (0x00010009, 0x40), f'{name} User': (0x00010009, 0x40),
+                           f'{name} Mail': (0x00010009, 0x40)}
 
 
 CODE_SIGNING = ExtendedKeyUsageOID.CODE_SIGNING

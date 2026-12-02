@@ -171,6 +171,18 @@ _USER_AD_DERIVED_SUBJECT_NAME_FLAGS = 0x80000000 | 0x02000000
 # enrollmentFlags: none of the AD-attribute-writeback / S/MIME bits apply.
 _ENROLLMENT_FLAGS = 0
 
+# Certificate binding (#465), Microsoft's key-based renewal template: the client supplies subject and SAN
+# (0x1 | 0x10000) by reusing those of its existing certificate (0x8, MS-XCEP 3.1.4.1.3.1), and signs
+# the renewal with that certificate's key (enrollmentFlags 0x40)
+CT_FLAG_OLD_CERT_SUPPLIES_SUBJECT_AND_ALT_NAME = 0x00000008
+_CERTIFICATE_SUBJECT_NAME_FLAGS = _SUBJECT_NAME_FLAGS | CT_FLAG_OLD_CERT_SUPPLIES_SUBJECT_AND_ALT_NAME
+CT_FLAG_PREVIOUS_APPROVAL_VALIDATE_REENROLLMENT = 0x00000040
+
+# The CEP bindings: what authenticates the client, and so what the policy may promise it
+BINDING_ACCOUNT = 'account'
+BINDING_KERBEROS = 'kerberos'
+BINDING_CERTIFICATE = 'certificate'
+
 # generalFlags bit 0x00000040 = GeneralMachineType: "this template is for
 # an end entity that represents a machine." Load-bearing: leaving it nil
 # made a real client default a server-type template like "Web Server" to
@@ -208,6 +220,24 @@ def subject_name_flags(template, ad_identity=True):
         return _USER_AD_DERIVED_SUBJECT_NAME_FLAGS & ~CT_FLAG_SUBJECT_REQUIRE_DIRECTORY_PATH if patterned \
             else _USER_AD_DERIVED_SUBJECT_NAME_FLAGS
     return _SUBJECT_NAME_FLAGS
+
+
+def announced_subject_name_flags(template, binding):
+    """The subjectNameFlags the CEP of *binding* announces for ``template``. The Kerberos issuance
+    reads ``subject_name_flags`` alone: the Certificate binding's value never reaches it."""
+    if binding == BINDING_CERTIFICATE:
+        return _CERTIFICATE_SUBJECT_NAME_FLAGS
+    if binding == BINDING_ACCOUNT:
+        return subject_name_flags(template, ad_identity=False)
+    if binding == BINDING_KERBEROS:
+        return subject_name_flags(template)
+    raise ValueError(f'unknown CEP binding {binding!r}')
+
+
+def announced_enrollment_flags(binding):
+    """The enrollmentFlags of every template on the CEP of *binding*."""
+    return CT_FLAG_PREVIOUS_APPROVAL_VALIDATE_REENROLLMENT if binding == BINDING_CERTIFICATE \
+        else _ENROLLMENT_FLAGS
 
 
 
@@ -376,7 +406,7 @@ def _build_extensions_element(attributes, extensions, oids, template_extension):
         )
 
 
-def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=None, ad_identity=True,
+def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=None, binding=BINDING_KERBEROS,
                                 profile=None):
     """Build an MS-XCEP ``GetPoliciesResponse`` SOAP envelope.
 
@@ -392,8 +422,8 @@ def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=No
             ``a:RelatesTo`` in the response header (see
             ``ACTION_GET_POLICIES_RESPONSE``'s comment for why this
             matters to a real client).
-        ad_identity: False on the UsernamePassword binding, whose requests
-            carry no AD identity to build a subject from (``subject_name_flags``).
+        binding: the CEP binding that authenticated the client, ``BINDING_ACCOUNT``,
+            ``BINDING_KERBEROS`` or ``BINDING_CERTIFICATE`` (``announced_subject_name_flags``).
         profile: the Windows enrollment profile served: its policyID and template OID root,
             and its template list, which narrows the CA's.
 
@@ -544,8 +574,9 @@ def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=No
         _nil_element(attributes, 'supersededPolicies')
         _nil_element(attributes, 'privateKeyFlags')
         etree.SubElement(attributes, '{%s}subjectNameFlags' % XCEP_NS).text = str(
-            subject_name_flags(template, ad_identity))
-        etree.SubElement(attributes, '{%s}enrollmentFlags' % XCEP_NS).text = str(_ENROLLMENT_FLAGS)
+            announced_subject_name_flags(template, binding))
+        etree.SubElement(attributes, '{%s}enrollmentFlags' % XCEP_NS).text = str(
+            announced_enrollment_flags(binding))
         if is_machine_template(template):
             etree.SubElement(attributes, '{%s}generalFlags' % XCEP_NS).text = str(_GENERAL_MACHINE_TYPE)
         else:

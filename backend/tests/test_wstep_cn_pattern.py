@@ -229,7 +229,7 @@ def test_an_unreachable_directory_stays_the_server_s_failure(app, pattern_ca, di
 
 def _announced_flags(ca):
     templates = CertificateTemplate.query.filter_by(is_active=True).all()
-    root = etree.fromstring(policy_builder.build_get_policies_response(ca, templates, ad_identity=True))
+    root = etree.fromstring(policy_builder.build_get_policies_response(ca, templates, binding='kerberos'))
     ns = {'x': policy_builder.XCEP_NS}
     return {p.find('x:attributes/x:commonName', ns).text: int(p.find('x:attributes/x:subjectNameFlags', ns).text)
             for p in root.iterfind('.//x:policy', ns)}
