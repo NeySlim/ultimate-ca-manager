@@ -15,6 +15,15 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - CA panel and window: the two actions of the missing key notice (Import private key, Use a key from the HSM) sit on their own line, apart from each other, and no longer read as one link.
 - Certificate details: a UUID reference in Metadata (Reference ID, CA reference) wraps inside its chip instead of running under its Copy button and scrolling the panel sideways.
 - CA panel and window: a sub-CA name on two lines starts at the left like the others, and the counts of Still chaining to this CA no longer touch the list under them.
+- Detached windows: an authority's window scrolls again, so what lies below its height (revocation, actions, cross certificates, folded sections) can be reached.
+- Detached windows: the heading of a certificate or request wraps in a narrow window, the name on its own line with its badges and actions under it, instead of squeezing the name to one letter per line over the badges.
+- Detached windows: a low window keeps its section tabs in view and scrolls only the section's content; its heading tightens and More details no longer covers the panel.
+- Detached windows: an authority's window follows its own width rather than the browser's, in one column when narrow and in two from 760 px, its action buttons at their width.
+- Comparison window: in a low window the table keeps a useful height (240 px, or the window's height when lower) and the summary scrolls away above it.
+- Comparison window: two certificates fit side by side without a sideways scroll as long as each column keeps 130 px.
+- Comparison: a long property name breaks at a syllable with a hyphen, in the interface's language, instead of anywhere in a word.
+- Export dialog: the radio button of a format with a long description keeps its size instead of shrinking to a dot.
+- French interface: guillemets stay with the text they quote at a line break.
 
 ## [3.4] - 2026-12-02
 
