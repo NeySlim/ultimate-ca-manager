@@ -5,6 +5,7 @@
     "auth_method": "password",
     "auth_provider": null,
     "authenticated": true,
+    "ca_scopes": {},
     "csrf_token": "1796155162:873ed40de56c9a533f5ce266575ae031:d503f28131e5bd373d5570244a0a911198ec3c6d126dabcf7ebf0d5c41adc5a1",
     "date_format": "short",
     "force_password_change": false,

@@ -1,0 +1,47 @@
+{
+  "_comment": "The session of a none account holding read:templates on every CA and read:certificates, write:certificates on some CAs only (#464). Checked by backend/tests/test_ca_scope_session_payload.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/auth/verify",
+  "response": {
+    "auth_method": "password",
+    "auth_provider": null,
+    "authenticated": true,
+    "ca_scopes": {
+      "read:certificates": [
+        3,
+        5
+      ],
+      "write:certificates": [
+        3
+      ]
+    },
+    "csrf_token": "1796155162:873ed40de56c9a533f5ce266575ae031:d503f28131e5bd373d5570244a0a911198ec3c6d126dabcf7ebf0d5c41adc5a1",
+    "date_format": "short",
+    "force_password_change": false,
+    "mfa": {
+      "enabled": false,
+      "methods": []
+    },
+    "must_enroll_2fa": false,
+    "permissions": [
+      "read:templates"
+    ],
+    "preferences": {},
+    "role": "none",
+    "session": {
+      "expires_at": "2026-12-02T19:59:22.276933Z",
+      "idle_timeout_s": 28800
+    },
+    "session_timeout": 28800,
+    "show_time": true,
+    "timezone": "UTC",
+    "user": {
+      "custom_role_name": "scope-role-1f2e3d4c",
+      "email": "scope-user-5a6b7c8d@example.test",
+      "full_name": null,
+      "id": 2,
+      "role": "none",
+      "username": "scope-user-5a6b7c8d"
+    },
+    "user_id": 2
+  }
+}

@@ -21,7 +21,7 @@ from models import User, UserSSOIdentity, db
 # The session fields that belong to every authenticated-session response.
 SESSION_FIELDS = frozenset({
     'user', 'role', 'permissions', 'auth_method', 'csrf_token',
-    'force_password_change', 'timezone', 'date_format', 'show_time',
+    'force_password_change', 'timezone', 'date_format', 'show_time', 'ca_scopes',
 })
 
 

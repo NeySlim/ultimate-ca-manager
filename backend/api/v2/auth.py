@@ -192,6 +192,7 @@ def verify():
         data=auth_session_payload(
             g.current_user,
             permissions=g.permissions,
+            ca_scope=auth_result.get('ca_scope') or {},
             auth_method=auth_method,
             csrf_token=csrf_token,
             user_block={

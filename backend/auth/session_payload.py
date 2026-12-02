@@ -55,18 +55,24 @@ def user_summary(user) -> dict:
 
 
 def auth_session_payload(user, *, permissions, auth_method, csrf_token,
-                         user_block=None, **extra) -> dict:
+                         user_block=None, ca_scope=None, **extra) -> dict:
     """Body shared by every authenticated-session response.
 
     ``user_block`` overrides the user summary for ``/auth/verify``, which has
     always returned a narrower one. ``extra`` carries the fields that belong
     to a single endpoint (the mTLS certificate, the LDAP enrolment flag, the
-    session bookkeeping ``/verify`` adds).
+    session bookkeeping ``/verify`` adds). ``permissions`` are those held on
+    every CA; ``ca_scopes`` lists those held on some CAs only (#464), the
+    account's own unless ``ca_scope`` is the credential's (an API key).
     """
+    from auth.permissions import ca_scopes_payload, get_access
+    if ca_scope is None:
+        ca_scope = {} if '*' in (permissions or []) else get_access(user).scoped
     payload = {
         'user': user_summary(user) if user_block is None else user_block,
         'role': user.role,
         'permissions': permissions,
+        'ca_scopes': ca_scopes_payload(ca_scope),
         'auth_method': auth_method,
         'csrf_token': csrf_token,
         'force_password_change': user.force_password_change or False,
