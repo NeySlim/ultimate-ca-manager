@@ -26,13 +26,14 @@ from lxml import etree
 import logging
 import os
 import tempfile
+from auth.permissions import BUILTIN_ROLES
 from utils.datetime_utils import utc_now, utc_isoformat
 
 logger = logging.getLogger(__name__)
 
 # Blueprint and constants
 bp = Blueprint('sso_pro', __name__)
-VALID_ROLES = {'admin', 'operator', 'auditor', 'viewer'}
+VALID_ROLES = frozenset(BUILTIN_ROLES)
 
 # Import all modules to register their routes
 from . import helpers

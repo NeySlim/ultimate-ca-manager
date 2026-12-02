@@ -433,7 +433,7 @@ def saml_groups(attrs, attr_mapping=None, friendly_names=None):
 
 
 # Highest privilege first — multi-match resolution picks the greatest (#221).
-_ROLE_PRIVILEGE = {'admin': 3, 'operator': 2, 'auditor': 1, 'viewer': 0}
+_ROLE_PRIVILEGE = {'admin': 3, 'operator': 2, 'auditor': 1, 'viewer': 0, 'none': -1}
 
 
 def _find_custom_role(name):

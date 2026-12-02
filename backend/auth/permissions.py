@@ -64,7 +64,10 @@ ROLE_PERMISSIONS = {
         'read:templates',
         'read:truststore',
         'read:ssh', 'read:ssh_cas',
-    ]
+    ],
+    # No access: what an account holds comes from its custom role and groups alone, so a
+    # permission limited to some CAs is not widened by its built-in role (#464)
+    'none': [],
 }
 
 

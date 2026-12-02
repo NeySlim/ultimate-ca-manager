@@ -327,7 +327,7 @@ def create_user():
     role = data.get('role', 'viewer')
     if role not in valid_roles:
         return error_response(f'Invalid role. Must be one of: {", ".join(valid_roles)}', 400)
-    if role != 'viewer' and g.current_user.role != 'admin':
+    if role not in ('viewer', 'none') and g.current_user.role != 'admin':
         return error_response('Only admins can assign elevated roles', 403)
 
     # Validate custom_role_id if provided — admin only

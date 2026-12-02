@@ -8,7 +8,7 @@ from utils.datetime_utils import utc_now, utc_isoformat
 
 # System roles mirror the built-in roles, which users hold in ``User.role``.
 SYSTEM_ROLE_USERS = {'Administrator': 'admin', 'Operator': 'operator',
-                     'Auditor': 'auditor', 'Viewer': 'viewer'}
+                     'Auditor': 'auditor', 'Viewer': 'viewer', 'No access': 'none'}
 
 
 class CustomRole(db.Model):
@@ -63,7 +63,7 @@ class CustomRole(db.Model):
 
 
 class RolePermission(db.Model):
-    """Permission assignment to role (for complex scenarios)"""
+    """Never read nor written: CA scopes live in custom_role_ca_scopes. Kept for older backups."""
     __tablename__ = 'pro_role_permissions'
     
     id = db.Column(db.Integer, primary_key=True)

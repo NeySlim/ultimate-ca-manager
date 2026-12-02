@@ -1820,6 +1820,12 @@ def init_database(app):
                         "read:dashboard", "read:certificates", "read:cas", "read:csrs",
                         "read:templates", "read:truststore"
                     ]
+                },
+                {
+                    "name": "No access",
+                    "description": "No permission of its own: a custom role or groups grant them",
+                    "is_system": True,
+                    "permissions": []
                 }
             ]
             
