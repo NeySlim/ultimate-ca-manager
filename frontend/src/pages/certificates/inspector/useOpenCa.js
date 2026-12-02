@@ -8,7 +8,7 @@ import { usePermission } from '../../../hooks'
 import { casService } from '../../../services'
 
 export function useOpenCa(cert, onOpenCa) {
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny } = usePermission()
   const list = useRef(null)
   const open = useCallback(async (name, { issuing = false } = {}) => {
     if (!list.current) {
@@ -20,5 +20,6 @@ export function useOpenCa(cert, onOpenCa) {
       || list.current.find((c) => (c.common_name || c.descr) === name)
     if (ca) onOpenCa?.(ca.id)
   }, [cert?.caref, onOpenCa])
-  return onOpenCa && hasPermission('read:cas') ? open : null
+  // read:cas held on some CAs only (#464) still opens those; another CA is found nowhere and stays a name
+  return onOpenCa && (canAny ? canAny('read:cas') : hasPermission('read:cas')) ? open : null
 }

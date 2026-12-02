@@ -3,7 +3,7 @@
  * the rights held on ITS CA, found from its caref when the API names no ca_id; a link to a
  * certificate the server does not show (404) says it no longer exists.
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiContract } from '../../../test/apiContract'
 
@@ -32,6 +32,7 @@ vi.mock('../../../services', () => ({
 
 import { renderCertificateBody } from '../../../test/certificateBody'
 import { ActionsHarness } from '../../../test/ActionsHarness'
+import { useOpenCa } from '../inspector/useOpenCa'
 
 const SESSION = apiContract('auth_verify_scoped')
 // read:certificates on CAs 3 and 5, write:certificates on CA 3 only
@@ -86,5 +87,14 @@ describe('a link to a certificate the server does not show', () => {
     certs.getById.mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }))
     renderCertificateBody(42)
     expect(await screen.findByText('inspector.loadFailed')).toBeInTheDocument()
+  })
+})
+
+describe('a CA of the chain', () => {
+  it('opens on read:cas held on some CAs, and not without it', () => {
+    authState.value = { permissions: [], caScopes: { 'read:cas': [3] } }
+    expect(renderHook(() => useOpenCa(CERT, () => {})).result.current).toBeTypeOf('function')
+    authState.value = { permissions: [], caScopes: { 'read:certificates': [3] } }
+    expect(renderHook(() => useOpenCa(CERT, () => {})).result.current).toBeNull()
   })
 })
