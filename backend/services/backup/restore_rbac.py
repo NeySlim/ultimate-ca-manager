@@ -107,6 +107,13 @@ def restore_nested_webauthn(backup_data: Dict[str, Any], plan) -> int:
     return applied
 
 
+def _drop_target_scope(holder, scope_model, column, archived) -> None:
+    """The archive's scope replaces the one a merged role or group holds here, never joins it
+    (#464): its CA rows go, and its limited permissions are the archive's (none before 3.5)."""
+    scope_model.query.filter(getattr(scope_model, column) == holder.id).delete(synchronize_session=False)
+    holder.scoped_permissions = archived.get('scoped_permissions')
+
+
 class RestoreRbacMixin:
     def _restore_groups(self, backup_data: Dict, results: Dict,
                         plan: Optional[RestorePlan] = None) -> None:
@@ -122,6 +129,7 @@ class RestoreRbacMixin:
         number alone is left out with a warning: that number is another
         account's here.
         """
+        from models.ca_scope import GroupCAScope
         from models.group import Group
         plan = plan if plan is not None else RestorePlan()
         nested = 'group_members' not in backup_data
@@ -131,6 +139,8 @@ class RestoreRbacMixin:
             if created:
                 group = Group(name=grp_data['name'])
                 db.session.add(group)
+            else:
+                _drop_target_scope(group, GroupCAScope, 'group_id', grp_data)
             apply_columns(group, 'groups', grp_data, plan)
             if created:
                 db.session.flush()   # the members below need the group's id
@@ -150,6 +160,7 @@ class RestoreRbacMixin:
         before the first one is written, since a role may inherit from one
         the restore is creating a few rows earlier.
         """
+        from models.ca_scope import CustomRoleCAScope
         from models.rbac import CustomRole
         from .restore_extended import reindex_reference_targets
 
@@ -159,6 +170,8 @@ class RestoreRbacMixin:
             if role is None:
                 role = CustomRole(name=role_data['name'])   # NOT NULL
                 db.session.add(role)
+            else:
+                _drop_target_scope(role, CustomRoleCAScope, 'role_id', role_data)
             apply_columns(role, 'custom_roles', role_data, plan)
             results['custom_roles'] += 1
         # The roles now exist, so a role built on one of them can be placed.

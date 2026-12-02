@@ -105,7 +105,7 @@ An API key holds the CA scope of its owner, read again at each request: a permis
 ### CAs deleted, backups and upgrades
 
 - Deleting a CA removes it from every scope, with an audit entry on each role and group concerned. A role whose limited permissions no longer name any CA grants none of them; it never becomes global.
-- A backup carries the scopes by CA. Restored on an instance where a CA is missing, the scope loses that CA, never gains one.
+- A backup carries the scopes by CA. Restored on an instance where a CA is missing, the scope loses that CA, never gains one. A merging restore gives each role and group of the archive the archive's limited permissions and CAs, in place of those it held here.
 - Going back to 3.4, or a 3.4 node during a rolling update, ignores the limited permissions: such an account holds less there, never more. See [UPGRADE.md](../UPGRADE.md).
 
 The API of roles, groups and effective permissions is in the [API reference](API_REFERENCE.md#roles--permissions-rbac).

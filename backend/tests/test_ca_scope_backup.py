@@ -146,3 +146,25 @@ def test_a_restored_ca_revocation_names_no_ca(target):
     kept = CA.query.filter_by(refid='scope-backup-ca1').one().id
     assert sorted((r.request_type, r.ca_id) for r in ApprovalRequest.query) == [
         ('ca_revocation', None), ('certificate', kept), ('cross_revocation', None)]
+
+
+def test_a_merge_puts_back_the_archived_scope_never_a_union(target):
+    """A role or group of the archive gets the archive's scope, column and CAs together: never
+    delete:certificates on CA1, which neither the archive nor the target gave."""
+    _user('scope-backup-admin')
+    ca1, _k, _c = _authority_row('scope-backup-ca1')
+    ca2, _k, _c = _authority_row('scope-backup-ca2')
+    role, group = _holders([ca2.id], [ca2.id])
+    role.scoped_permissions = ['read:certificates', 'delete:certificates']
+    group.scoped_permissions = ['read:cas', 'write:approvals']
+    blob = _snapshot()
+
+    role.scoped_permissions, group.scoped_permissions = ['read:certificates'], ['read:cas']
+    CustomRoleCAScope.query.update({'ca_id': ca1.id})
+    GroupCAScope.query.update({'ca_id': ca1.id})
+    db.session.commit()
+
+    _restore(blob, mode='merge')
+
+    assert _scope() == (['read:certificates', 'delete:certificates'], {'scope-backup-ca2'},
+                        ['read:cas', 'write:approvals'], {'scope-backup-ca2'})
