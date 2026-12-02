@@ -1,6 +1,6 @@
 /**
  * The CAs of a scope named alike (#464): a renewed CA keeps its name, so homonyms are told apart by
- * their expiry, and by a fragment of their serial number when that is the same too.
+ * their expiry, and by their id when that is the same too (the CA list sends no serial number).
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
@@ -24,12 +24,16 @@ describe('CaScopePicker', () => {
     expect(b).toMatch(/^Prod Root .*2034/)
   })
 
-  it('adds a fragment of the serial number when the expiry is the same too', () => {
+  it('adds the id when the expiry is the same too', () => {
     const at = '2030-06-01T00:00:00Z'
-    render(<CaScopePicker label="CAs" cas={[{ id: 1, descr: 'Twin', valid_to: at, serial_number: '0A1B2C3D4E5F' }, { id: 2, descr: 'Twin', valid_to: at, serial_number: '99887766' }]} />)
+    render(<CaScopePicker label="CAs" cas={[{ id: 4, descr: 'Twin', valid_to: at }, { id: 7, descr: 'Twin', valid_to: at }]} />)
     const [a, b] = names()
-    expect(a).toContain('2C3D4E5F')
-    expect(b).toContain('99887766')
-    expect(a).not.toEqual(b)
+    expect(a).toMatch(/^Twin .*2030.* · #4$/)
+    expect(b).toMatch(/^Twin .*2030.* · #7$/)
+  })
+
+  it('adds the id to a homonym without expiry', () => {
+    render(<CaScopePicker label="CAs" cas={[{ id: 4, descr: 'Twin' }, { id: 7, descr: 'Twin' }]} />)
+    expect(names()).toEqual(['Twin · #4', 'Twin · #7'])
   })
 })

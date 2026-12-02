@@ -8,14 +8,13 @@ import { useTranslation } from 'react-i18next'
 import { caForest, caLabel } from '../../lib/caScope'
 import { formatDate } from '../../lib/utils'
 
-// Homonyms (a renewed CA keeps its name) get their expiry, then the end of their serial number
+// Homonyms (a renewed CA keeps its name) get their expiry, then their id: the CA list sends no serial number
 function distinctLabels(cas) {
   const count = (keyOf) => cas.reduce((m, c) => m.set(keyOf(c), (m.get(keyOf(c)) || 0) + 1), new Map())
   const names = count(caLabel)
   const dated = (c) => (c.valid_to ? `${caLabel(c)} · ${formatDate(c.valid_to, { time: false })}` : caLabel(c))
   const dates = count(dated)
-  const serial = (c) => (c.serial_number ? `…${String(c.serial_number).replace(/:/g, '').slice(-8)}` : `#${c.id}`)
-  return new Map(cas.map((c) => [c.id, names.get(caLabel(c)) < 2 ? caLabel(c) : dates.get(dated(c)) < 2 ? dated(c) : `${dated(c)} · ${serial(c)}`]))
+  return new Map(cas.map((c) => [c.id, names.get(caLabel(c)) < 2 ? caLabel(c) : dates.get(dated(c)) < 2 ? dated(c) : `${dated(c)} · #${c.id}`]))
 }
 
 // The hierarchies holding a CA of the scope as it opened come first; a click never reorders them
