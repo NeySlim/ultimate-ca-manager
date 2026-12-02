@@ -15,6 +15,18 @@
 :root .atl .float-window>.float-body{container:float-body/size}
 /* An authority keeps its whole height (a panel clips, so it would shrink to the window): the body scrolls it. */
 .atl .float-body>.ca-side{border:0;border-radius:0;max-height:none;flex-shrink:0}
+/* One column; in a wide window the two of the Authorities page under 1000 px. The browser's width plays no part. */
+.atl .float-body>.ca-side{display:block}
+.atl .float-body>.ca-side .ca-actions{grid-template-columns:none;align-items:stretch}
+.atl .float-body>.ca-side .ca-actions .btn{width:100%}
+.atl .float-body>.ca-side .ca-actions .notice{grid-column:auto;grid-row:auto}
+@container float-body (min-width:760px){
+  .atl .float-body>.ca-side{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-content:start}
+  .atl .float-body>.ca-side>:is(.ca-side-head,.notice,.ca-actions){grid-column:1/-1}
+  .atl .float-body>.ca-side .ca-actions{grid-template-columns:repeat(3,max-content);align-items:start}
+  .atl .float-body>.ca-side .ca-actions .btn{width:auto}
+  .atl .float-body>.ca-side .ca-actions .notice{grid-column:1/-1;grid-row:2}
+}
 /* A dock body's heading wraps: the name on its line, its badges after it, the actions under them; the name is never
    squeezed to a letter a line beside them. */
 .atl .float-body .dock-heading{flex-wrap:wrap;gap:8px 16px}

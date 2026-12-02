@@ -14,6 +14,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Detached windows: an authority's window scrolls again, so what lies below its height (revocation, actions, cross certificates, folded sections) can be reached.
 - Detached windows: the heading of a certificate or request wraps in a narrow window, the name on its own line with its badges and actions under it, instead of squeezing the name to one letter per line over the badges.
 - Detached windows: a low window keeps its section tabs in view and scrolls only the section's content; its heading tightens and More details no longer covers the panel.
+- Detached windows: an authority's window follows its own width rather than the browser's, in one column when narrow and in two from 760 px, its action buttons at their width.
 
 ## [3.4] - 2026-12-02
 

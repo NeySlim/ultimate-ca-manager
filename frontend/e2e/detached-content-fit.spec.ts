@@ -140,3 +140,33 @@ for (const lng of ['fr', 'de']) {
     }
   })
 }
+
+test.describe('an authority window in a browser of 1000 px', () => {
+  test.use({ viewport: { width: 1000, height: 800 } })
+
+  test('stays in one column while the window is narrow, whatever the browser', async ({ page, api }) => {
+    const ca = await createCA(api)
+    const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 520, h: 600 })
+    const side = win.getByTestId('ca-side')
+    await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    expect(await side.evaluate((el) => getComputedStyle(el).display)).toBe('block')
+  })
+})
+
+test('an authority window goes to two columns past 760 px, its actions at their width', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const columns = (side) => side.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return cs.display === 'grid' ? cs.gridTemplateColumns.split(' ').length : 1
+  })
+  let win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 740, h: 600 })
+  let side = win.getByTestId('ca-side')
+  await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+  expect(await columns(side)).toBe(1)
+  win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 1100, h: 600 })
+  side = win.getByTestId('ca-side')
+  await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+  expect(await columns(side)).toBe(2)
+  const widths = await side.locator('.ca-actions .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+  for (const width of widths) expect(width).toBeLessThan(400)
+})
