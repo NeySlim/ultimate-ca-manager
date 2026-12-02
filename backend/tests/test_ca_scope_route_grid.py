@@ -1,12 +1,13 @@
 """Every route that reaches certificates, CAs, approvals or key recovery, classed for the CA scope (#464).
 
-A route is in the grid when its ``require_auth`` names a limitable permission (D4), or when its
-module imports ``Certificate``, ``CA``, ``ApprovalRequest`` or ``KeyRecoveryRequest`` (MODULES,
-checked against the imports themselves). Each one has a class:
+A route is in the grid when its ``require_auth`` names a limitable permission (D4) or is declared
+``ca_scoped``, or when its module imports ``Certificate``, ``CA``, ``ApprovalRequest`` or
+``KeyRecoveryRequest`` (MODULES, checked against the imports themselves). Each one has a class:
 
 * SCOPED: declared ``ca_scoped``; a holder limited to AC1 reaches it, and the route filters.
 * GLOBAL_ONLY: a holder limited to some CAs is refused (403) before the view runs.
-* REFERENCE: fixed data, no certificate: the limited holder reaches it, nothing to filter.
+* REFERENCE: fixed data, no certificate: the limited holder reaches it, nothing to filter; a
+  probe calls each GET one and looks for AC2's marker.
 * NOT_LIMITABLE: names no limitable permission (another resource, the audit log): out of #464.
 * PROTOCOL: no ``require_auth``, its own authentication (D10: ACME, SCEP, EST, OCSP, ...).
 
@@ -258,6 +259,13 @@ UNPROBED_SCOPED = {'POST /api/v2/csrs/upload', 'POST /api/v2/csrs/import', 'POST
 B1_ROWS = frozenset(ROWS)
 for (_method, _rule), _cls in B2_GRID.items():
     ROWS.setdefault(f'{_method} {_rule}', _cls)
+# A key minted, edited or renewed carries the owner's limited permissions on their own CAs only
+ROWS.update({
+    'POST /api/v2/account/apikeys': SCOPED,
+    'PATCH /api/v2/account/apikeys/<int:key_id>': SCOPED,
+    'DELETE /api/v2/account/apikeys/<int:key_id>': SCOPED,
+    'POST /api/v2/account/apikeys/<int:key_id>/regenerate': SCOPED,
+})
 
 
 def _class(label):
@@ -283,6 +291,10 @@ def _cell(gate, name):
     return gate.__closure__[gate.__code__.co_freevars.index(name)].cell_contents
 
 
+def _declared_scoped(gate) -> bool:
+    return gate is not None and bool(_cell(gate, 'ca_scoped'))
+
+
 def _covered(app):
     """label -> (endpoint, module, gate) for every route of the grid."""
     found = {}
@@ -291,7 +303,8 @@ def _covered(app):
         gate = _gate(view)
         perms = set(_cell(gate, 'permissions') or ()) if gate else set()
         module = getattr(view, '__module__', '')
-        if not (perms & CA_SCOPABLE_PERMISSIONS or module in MODULES or module in B2_MODULES):
+        if not (perms & CA_SCOPABLE_PERMISSIONS or module in MODULES or module in B2_MODULES
+                or _declared_scoped(gate)):
             continue
         for method in rule.methods - {'HEAD', 'OPTIONS'}:
             found[f'{method} {rule.rule}'] = (rule.endpoint, module, gate)
@@ -313,6 +326,16 @@ def test_every_route_of_the_grid_has_a_class(app):
     assert not missing, f'routes without a row in the CA scope grid: {missing}'
     stale = sorted(set(ROWS) - set(covered))
     assert not stale, f'rows naming no route: {stale}'
+
+
+def test_every_view_declared_ca_scoped_has_a_row(app):
+    """A view that lets a limited holder through is classed, whatever its module imports."""
+    declared = set()
+    for rule in app.url_map.iter_rules():
+        if _declared_scoped(_gate(app.view_functions.get(rule.endpoint))):
+            declared.update(f'{method} {rule.rule}' for method in rule.methods - {'HEAD', 'OPTIONS'})
+    assert declared, 'no view declared ca_scoped: the walk finds nothing'
+    assert not declared - set(ROWS), f'ca_scoped views without a row: {sorted(declared - set(ROWS))}'
 
 
 def _imports_of(path):
@@ -486,6 +509,20 @@ def test_each_probe(app, probed, label, at):
             assert r_in.status_code in probe.in_status, (label, r_in.status_code, r_in.data[:300])
         answers.append(r.status_code)
     assert answers[0] == answers[1], f'{label}: the session and the API key answer differently {answers}'
+
+
+REFERENCE_READS = sorted(label for label, cls in ROWS.items() if cls == REFERENCE and label.startswith('GET '))
+
+
+@pytest.mark.parametrize('label', REFERENCE_READS)
+def test_a_reference_route_carries_nothing_of_ac2(app, scene, label):  # noqa: F811
+    """REFERENCE means fixed data: the real view, called by the limited holder, never names AC2."""
+    _endpoint, _module, gate = _covered(app)[label]
+    extra = frozenset(set(_cell(gate, 'permissions') or ()) - CA_SCOPABLE_PERMISSIONS)
+    for client in _clients(app, scene, extra):
+        r = client.get(_url(label.split(' ', 1)[1]))
+        assert r.status_code == 200, (label, r.status_code, r.data[:200])
+        assert scene.marker.encode() not in _all_bytes(r), (label, r.data[:300])
 
 
 def test_every_scoped_row_of_b1_has_its_probes():
