@@ -569,6 +569,8 @@ Through the API, \`related_to\` names an existing certificate **A** whose privat
 3. UCM validates the CSR signature and displays the details
 4. The CSR appears in the Pending tab
 
+**Import** opens Smart Import: it shows only with \`read:certificates\` and \`write:certificates\` on every CA. An account whose rights hold on some CAs only uploads a CSR through the API, \`POST /api/v2/csrs/upload\` (PEM in JSON) or \`POST /api/v2/csrs/import\` (file or pasted PEM), which its \`write:csrs\` on some CAs allows; the request waits among its own pending requests.
+
 ## Reviewing a CSR
 
 Click a request's name: its detail opens under the list, with:

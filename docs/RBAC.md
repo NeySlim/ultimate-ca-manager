@@ -70,7 +70,7 @@ The list of CAs is flat: a CA does not cover the CAs under it, and a CA created 
 2. In **Scope: CA**, tick the issuing CA. **Save Changes**.
 3. Give the account the built-in role **No access** and this custom role.
 
-The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Without `read:cas`, the account still issues and imports (and signs CSRs, with `read:csrs` and `write:csrs` on that CA) on the CAs of its `write:certificates` scope: the issuance and signing choosers list them by name, and only the CA pages need `read:cas`. The **Import** button of the certificates page opens Smart Import, which needs `read:certificates` and `write:certificates` on every CA: a limited account does not see it and imports a certificate through `POST /api/v2/certificates/import`, checked against its CA.
+The account lists, opens, issues, imports, renews, revokes, exports and deletes the certificates of that CA, and sees none other. Without `read:cas`, the account still issues and imports (and signs CSRs, with `read:csrs` and `write:csrs` on that CA) on the CAs of its `write:certificates` scope: the issuance and signing choosers list them by name, and only the CA pages need `read:cas`. The **Import** button of the Certificates, CSRs, CAs and Trust Store pages opens Smart Import, which needs `read:certificates` and `write:certificates` on every CA: a limited account does not see it. It imports a certificate through `POST /api/v2/certificates/import`, checked against its CA, and a CSR through `POST /api/v2/csrs/upload` or `POST /api/v2/csrs/import`, which its `write:csrs` on some CAs allows; the request waits among its own pending requests.
 
 ### What a limited account sees
 

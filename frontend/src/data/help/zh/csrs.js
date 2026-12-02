@@ -8,7 +8,7 @@ export default {
         title: '工作流',
         items: [
           { label: '生成 CSR', text: '直接在 UCM 中创建包含密钥对的新 CSR：RSA、EC、Brainpool 或 ML-DSA-44/65/87' },
-          { label: '上传 CSR', text: '接受 PEM 编码的 CSR 文件或粘贴 PEM 文本' },
+          { label: '上传 CSR', text: '接受 PEM 编码的 CSR 文件或粘贴 PEM 文本。导入会打开智能导入，仅在所有 CA 上拥有 read:certificates 和 write:certificates 时显示；仅限部分 CA 的账户通过 API 上传 CSR：POST /api/v2/csrs/upload 或 /api/v2/csrs/import' },
           { label: '审查', text: '签名前检查主题、SAN、密钥类型和签名' },
           { label: '签署', text: '选择 CA、证书类型、设置有效期并签发证书' },
           { label: '请求检查', text: '请求的主题和名称须符合签发表单的规则：CN 最多 64 个字符，C 为两个字母，DNS 名称采用 RFC 5280 语法（不得含空格、下划线、末尾点、IP 地址、全数字的最后一级标签，也不得在第一级之后使用通配符）。符合 DNS 名称语法的 CN 会生成 DNS 名称（服务器或设备证书仅限单级标签，S/MIME 不生成）；其他 CN 不生成，若服务器 CN 看起来像主机名则给出提示。子 CA 不生成，主题中有效的 emailAddress 会加入 SAN。每次拒绝都会说明原因' },
@@ -81,6 +81,8 @@ CSR 和私钥将在 UCM 中创建和存储。CSR 出现在待处理选项卡中�
 2. 粘贴 PEM 文本或上传 PEM 文件
 3. UCM 验证 CSR 签名并显示详情
 4. CSR 出现在待处理选项卡中
+
+**导入**会打开智能导入：仅在所有 CA 上拥有 \`read:certificates\` 和 \`write:certificates\` 时显示。权限仅适用于部分 CA 的账户通过 API 上传 CSR：\`POST /api/v2/csrs/upload\`（JSON 中的 PEM）或 \`POST /api/v2/csrs/import\`（文件或粘贴的 PEM），其在部分 CA 上的 \`write:csrs\` 即可；请求在其自己的待处理请求中等待。
 
 ## 审查 CSR
 

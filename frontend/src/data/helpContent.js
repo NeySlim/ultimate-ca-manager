@@ -495,7 +495,7 @@ export const helpContent = {
         icon: FileText,
         items: [
           { label: 'Generate CSR', text: 'Create a new CSR with key pair directly in UCM: RSA, EC, Brainpool or ML-DSA-44/65/87' },
-          { label: 'Upload CSR', text: 'Accept PEM-encoded CSR files or paste PEM text' },
+          { label: 'Upload CSR', text: 'Accept PEM-encoded CSR files or paste PEM text. Import opens Smart Import and shows only with read:certificates and write:certificates on every CA; an account limited to some CAs uploads a CSR through the API, POST /api/v2/csrs/upload or /api/v2/csrs/import' },
           { label: 'Review', text: 'Inspect subject, SANs, key type, and signature before signing' },
           { label: 'Sign', text: 'Select a CA, certificate type, set validity period, and issue the certificate' },
           { label: 'Request checks', text: 'The subject and names of the request are held to the issue form\'s rules: CN at most 64 characters, C two letters, DNS names in RFC 5280 syntax (no space, underscore, trailing dot, IP address, all-digit last label, or wildcard past the first label). A CN in DNS name syntax gives a DNS name (a single label only for a server or device certificate, none for S/MIME); another gives none, with a notice when a server CN looks like a host. A sub-CA gets none, and a valid emailAddress in the subject is added to the SAN. Each refusal names its reason' },

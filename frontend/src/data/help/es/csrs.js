@@ -8,7 +8,7 @@ export default {
         title: 'Flujo de trabajo',
         items: [
           { label: 'Generar CSR', text: 'Crear una CSR nueva con su par de claves directamente en UCM: RSA, EC, Brainpool o ML-DSA-44/65/87' },
-          { label: 'Subir CSR', text: 'Aceptar archivos de CSR codificados en PEM o pegar el texto PEM' },
+          { label: 'Subir CSR', text: 'Aceptar archivos de CSR codificados en PEM o pegar el texto PEM. Importar abre la importación inteligente y solo aparece con read:certificates y write:certificates en todas las CA; una cuenta limitada a algunas CA sube una CSR por la API, POST /api/v2/csrs/upload o /api/v2/csrs/import' },
           { label: 'Revisar', text: 'Inspeccionar el sujeto, los SAN, el tipo de clave y la firma antes de firmar' },
           { label: 'Firmar', text: 'Seleccionar una CA y un tipo de certificado, fijar el período de validez y emitir el certificado' },
           { label: 'Comprobaciones de la solicitud', text: 'El sujeto y los nombres de la solicitud se someten a las reglas del formulario de emisión: CN de 64 caracteres como máximo, C de dos letras, nombres DNS con la sintaxis de la RFC 5280 (sin espacio, guion bajo, punto final, dirección IP, última etiqueta solo numérica ni comodín más allá de la primera etiqueta). Un CN con sintaxis de nombre DNS da un nombre DNS (una sola etiqueta solo para un certificado de servidor o de dispositivo, ninguno para S/MIME); otro no da ninguno, con un aviso cuando el CN de un servidor parece un host. Una sub-CA no recibe ninguno, y un emailAddress válido en el sujeto se añade al SAN. Cada rechazo indica su motivo' },
@@ -81,6 +81,8 @@ Mediante la API, \`related_to\` nombra un certificado existente **A** cuya clave
 2. Pegue el texto PEM o suba un archivo PEM
 3. UCM valida la firma de la CSR y muestra los detalles
 4. La CSR aparece en la pestaña Pendiente
+
+**Importar** abre la importación inteligente: solo aparece con \`read:certificates\` y \`write:certificates\` en todas las CA. Una cuenta cuyos derechos valen solo en algunas CA sube una CSR por la API, \`POST /api/v2/csrs/upload\` (PEM en JSON) o \`POST /api/v2/csrs/import\` (archivo o PEM pegado), que su \`write:csrs\` en algunas CA permite; la solicitud espera entre sus propias solicitudes pendientes.
 
 ## Revisar una CSR
 

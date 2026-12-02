@@ -8,7 +8,7 @@ export default {
         title: 'Flux de travail',
         items: [
           { label: 'Générer une CSR', text: 'Créer une nouvelle CSR avec paire de clés directement dans UCM : RSA, EC, Brainpool ou ML-DSA-44/65/87' },
-          { label: 'Téléverser une CSR', text: 'Accepter des fichiers CSR encodés en PEM ou coller du texte PEM' },
+          { label: 'Téléverser une CSR', text: 'Accepter des fichiers CSR encodés en PEM ou coller du texte PEM. Importer ouvre l’Import intelligent et n’apparaît qu’avec read:certificates et write:certificates sur toutes les AC ; un compte limité à certaines AC téléverse une CSR par l’API, POST /api/v2/csrs/upload ou /api/v2/csrs/import' },
           { label: 'Examiner', text: 'Inspecter le sujet, les SAN, le type de clé et la signature avant de signer' },
           { label: 'Signer', text: 'Sélectionner une AC, le type de certificat, définir la période de validité et émettre le certificat' },
           { label: 'Contrôles de la demande', text: 'Le sujet et les noms de la demande sont soumis aux règles du formulaire d’émission : CN de 64 caractères au plus, C sur deux lettres, noms DNS en syntaxe RFC 5280 (ni espace, ni tiret bas, ni point final, ni adresse IP, ni dernier label entièrement numérique, ni joker au-delà du premier label). Un CN en syntaxe de nom DNS donne un nom DNS (un seul label pour un certificat de serveur ou d’appareil, aucun pour S/MIME) ; un autre n’en donne aucun, avec un avis quand un CN de serveur ressemble à un hôte. Une sous-AC n’en reçoit aucun, et une emailAddress valide dans le sujet est ajoutée au SAN. Chaque refus indique sa raison' },
@@ -81,6 +81,8 @@ Via l’API, \`related_to\` désigne un certificat existant **A** dont UCM déti
 2. Collez du texte PEM ou téléversez un fichier PEM
 3. UCM valide la signature de la CSR et affiche les détails
 4. La CSR apparaît dans l’onglet En attente
+
+**Importer** ouvre l’Import intelligent : il n’apparaît qu’avec \`read:certificates\` et \`write:certificates\` sur toutes les AC. Un compte dont les droits ne valent que sur certaines AC téléverse une CSR par l’API, \`POST /api/v2/csrs/upload\` (PEM en JSON) ou \`POST /api/v2/csrs/import\` (fichier ou PEM collé), que son \`write:csrs\` sur certaines AC permet ; la demande attend parmi ses propres demandes en attente.
 
 ## Examiner une CSR
 
