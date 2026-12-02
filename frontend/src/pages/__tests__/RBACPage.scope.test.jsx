@@ -252,6 +252,23 @@ describe('the grid of a child role', () => {
   })
 })
 
+describe('the box of a resource the parent grants in full', () => {
+  const PARENT = { id: 40, name: 'Template desk', description: '', is_system: false, inherits_from: null, parent_name: null,
+    permissions: ['read:templates', 'write:certificates'], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: [], ca_ids: [], user_count: 0 }
+  const CHILD = { id: 41, name: 'Template child', description: '', is_system: false, inherits_from: 40, parent_name: 'Template desk',
+    permissions: [], all_permissions: ['read:templates', 'write:certificates'], scoped_permissions: [], ca_ids: [], user_count: 0 }
+  const all = (resource) => `rbac.allOf {"name":"rbac.categories.${resource}"}`
+
+  it('is checked and disabled; a resource it grants in part stays editable', async () => {
+    m.roles = [PARENT, CHILD, NONE_ROLE]
+    await openRole(CHILD.name, 'common.permissions')
+    const templates = screen.getByRole('checkbox', { name: all('templates') })
+    expect(templates).toBeChecked()
+    expect(templates).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: all('certificates') })).not.toBeDisabled()
+  })
+})
+
 describe('the grid of a role that inherits a built-in role', () => {
   // A built-in role lists what it is shown to grant; the server gives the child only its stored rows (none for the administrator's '*')
   const ADMIN = { id: 1, name: 'Administrator', description: '', is_system: true, inherits_from: null, parent_name: null,

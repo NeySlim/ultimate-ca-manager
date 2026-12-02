@@ -278,8 +278,10 @@ export default function RBACPage() {
           <div className="module-detail rbac-perms">
             <PermissionGrid label={t('common.permissions')} permissions={grantable}
               lead={{ label: t('common.all'), cell: ({ resource, name }) => (
+                // Every action granted on every CA above: a click would change nothing
                 <CategoryBox label={t('rbac.allOf', { name })} all={resource.permissions.every(holds)}
-                  some={resource.permissions.some(holds)} disabled={role.is_system} onChange={() => toggleCategoryPermissions(resource.key)} />
+                  disabled={role.is_system || resource.permissions.every((p) => above.includes(p))}
+                  some={resource.permissions.some(holds)} onChange={() => toggleCategoryPermissions(resource.key)} />
               ) }}
               cell={({ perm, actionName, resourceName }) => {
                 const state = scopeState(perm, role)
