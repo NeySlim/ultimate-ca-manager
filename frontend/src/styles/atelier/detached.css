@@ -70,7 +70,8 @@
 .atl .compare-view .compare-table :is(th,td){padding:9px 12px;border-bottom:1px solid var(--cmp-rule);vertical-align:top;text-align:left;height:auto}
 .atl .compare-view .compare-table thead th{border-bottom-color:var(--line);font-size:13px;font-weight:600;color:var(--text);overflow-wrap:break-word}
 .atl .compare-view .compare-table thead th:first-child{width:var(--cmp-label);font-size:12px;font-weight:500;color:var(--muted)}
-.atl .compare-view .compare-table tbody th{position:sticky;left:0;z-index:1;background:var(--panel);font-size:12px;font-weight:400;color:var(--muted);overflow-wrap:break-word}
+/* A property's name breaks at a syllable of the page's language, not anywhere in a word. */
+.atl .compare-view .compare-table tbody th{position:sticky;left:0;z-index:1;background:var(--panel);font-size:12px;font-weight:400;color:var(--muted);overflow-wrap:break-word;hyphens:auto}
 .atl .compare-view .compare-table thead th:first-child{position:sticky;left:0;z-index:3}
 .atl .compare-view .compare-table td{font-size:13px;font-weight:500;color:var(--text);line-height:1.4;overflow-wrap:break-word}
 .atl .compare-view .compare-table td.mono{font-size:12px;font-weight:400;overflow-wrap:anywhere}

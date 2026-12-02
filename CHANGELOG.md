@@ -17,6 +17,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Detached windows: an authority's window follows its own width rather than the browser's, in one column when narrow and in two from 760 px, its action buttons at their width.
 - Comparison window: in a low window the table keeps a useful height (240 px, or the window's height when lower) and the summary scrolls away above it.
 - Comparison window: two certificates fit side by side without a sideways scroll as long as each column keeps 130 px.
+- Comparison: a long property name breaks at a syllable with a hyphen, in the interface's language, instead of anywhere in a word.
 
 ## [3.4] - 2026-12-02
 

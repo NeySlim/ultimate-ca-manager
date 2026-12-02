@@ -197,7 +197,7 @@ test('a comparison 220 px high keeps a useful table, the summary scrolling away 
   }
 })
 
-test('a comparison of two certificates 420 px wide fits without a sideways scroll (de)', async ({ page, api }) => {
+test('a comparison of two certificates 420 px wide fits without a sideways scroll, its labels broken at syllables (de)', async ({ page, api }) => {
   await language(page, 'de')
   const ids = await comparison(api, page)
   const win = await openWindow(page, '/certificates', 'compare', ids, { x: 40, y: 40, w: 420, h: 600 })
@@ -205,4 +205,7 @@ test('a comparison of two certificates 420 px wide fits without a sideways scrol
   await expect(scroll.locator('tr[data-row="subject"]')).toBeAttached()
   const [client, full] = await scroll.evaluate((el) => [el.clientWidth, el.scrollWidth])
   expect(full).toBeLessThanOrEqual(client + 1)
+  // A long German label is hyphenated in the page's language rather than cut anywhere
+  const label = scroll.locator('tbody th').first()
+  expect(await label.evaluate((el) => [getComputedStyle(el).hyphens, el.closest('[lang]')?.getAttribute('lang')])).toEqual(['auto', 'de'])
 })
