@@ -12,7 +12,8 @@ import uuid
 from flask import Blueprint, request, jsonify, g, Response
 from sqlalchemy import func, or_
 from auth.ca_scope import (ALL, NOT_IN_SCOPE, OutOfScope, ca_filter, ca_for, certificate_for,
-                           covers_certificate, hide_unreadable_related, readable_request, scope_of)
+                           covers_certificate, hide_unreadable_related, readable_request, scope_of,
+                           with_readable_related)
 from auth.unified import has_permission, require_auth
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
@@ -171,7 +172,8 @@ def list_csrs():
         item['key_type'] = cert.key_type
         item['requester'] = cert.created_by
         data.append(item)
-    
+    hide_unreadable_related(pagination.items, data)
+
     return success_response(
         data=data,
         meta={
@@ -1074,7 +1076,7 @@ def upload_csr_private_key(csr_id):
         )
 
         return success_response(
-            data=csr.to_dict(),
+            data=with_readable_related(csr, csr.to_dict()),
             message='Private key uploaded successfully'
         )
 
@@ -1308,7 +1310,7 @@ def sign_csr(csr_id):
             # The request came from elsewhere: the key stayed there (#348)
             msg += '; the CA holds no private key (certificate only), import its key to let it sign'
         return success_response(
-            data=signed_result.to_dict(),
+            data=with_readable_related(signed_result, signed_result.to_dict()),
             message=msg,
             meta=notices_mod.meta_with_notices(
                 notices_mod.collect(validity_notice, ca_clamp_notice, sign_notices)),

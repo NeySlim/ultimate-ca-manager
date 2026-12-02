@@ -2,7 +2,7 @@
 import logging
 import base64
 from flask import request, g
-from auth.ca_scope import certificate_for
+from auth.ca_scope import certificate_for, with_readable_related
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -129,7 +129,7 @@ def upload_private_key(cert_id):
         )
 
         return success_response(
-            data=cert.to_dict(),
+            data=with_readable_related(cert, cert.to_dict()),
             message='Private key uploaded successfully'
         )
 

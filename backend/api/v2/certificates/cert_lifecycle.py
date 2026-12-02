@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 from flask import request, g
 from sqlalchemy import func
-from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate
+from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate, with_readable_related
 from auth.unified import require_auth
 from utils.datetime_utils import to_naive_utc, utc_now
 from utils.serial_format import serial_to_hex
@@ -143,7 +143,7 @@ def revoke_certificate(cert_id):
 
         # Obtained over ACME: only the issuing CA's answer reaches relying parties
         acme_outcome, acme_detail = propagate_acme_revocation(cert, reason)
-        cert_dict = cert.to_dict()
+        cert_dict = with_readable_related(cert, cert.to_dict())
         partner = db.session.get(Certificate, partner_id) if revoke_related and partner_id else None
         message = REVOKED_MESSAGE
         if partner is not None and not revocable(partner, reason):
@@ -194,7 +194,7 @@ def _revoke_msca_on_ca(cert, reason):
 
     # Snapshotted before the propagation audits: that call commits the
     # session, which expires this instance (the bus/audit rule).
-    cert_dict = cert.to_dict()
+    cert_dict = with_readable_related(cert, cert.to_dict())
     outcome, detail = propagate_revocation(cert, reason)
 
     if outcome == CHANNEL_FAILED:
@@ -516,7 +516,7 @@ def lift_local_revocation(cert_id):
 
 
 def _unhold_data(cert, partner):
-    data = cert.to_dict()
+    data = with_readable_related(cert, cert.to_dict())
     if partner is not None:
         data['related_unheld'] = partner.id
     return data

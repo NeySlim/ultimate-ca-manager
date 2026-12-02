@@ -5,7 +5,8 @@ import uuid
 import json
 import traceback
 from flask import request, g
-from auth.ca_scope import ALL, OutOfScope, ca_for, covers_certificate, request_in_scope, scope_of
+from auth.ca_scope import (ALL, OutOfScope, ca_for, covers_certificate, request_in_scope, scope_of,
+                           with_readable_related)
 from auth.unified import has_permission, require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import safe_commit
@@ -320,7 +321,7 @@ def import_certificate():
                 db.session.rollback()
                 return error_response(str(e), 400)
             return success_response(
-                data=pending_csr.to_dict(),
+                data=with_readable_related(pending_csr, pending_csr.to_dict()),
                 message=(
                     f'Certificate "{pending_csr.descr}" imported and attached to its '
                     f'pending CSR' + (' (private key kept)' if pending_csr.prv else '')
@@ -439,7 +440,7 @@ def import_certificate():
             message = f'Certificate "{existing_cert.descr}" updated (already existed)'
             if key_dropped:
                 message += '; the stored key did not match the new certificate and was unbound'
-            return success_response(data=cert_dict, message=message)
+            return success_response(data=with_readable_related(existing_cert, dict(cert_dict)), message=message)
 
         # Create certificate record
         refid = str(uuid.uuid4())

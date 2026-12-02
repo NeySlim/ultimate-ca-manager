@@ -1,7 +1,7 @@
 """Certificate renewal route"""
 import logging
 from flask import request, g
-from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate
+from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate, with_readable_related
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from models import db, Certificate
@@ -101,7 +101,8 @@ def renew_certificate(cert_id):
         logger.error(f"Failed to renew certificate {cert_id}: {e}", exc_info=True)
         return error_response('Failed to renew certificate', 500)
 
-    renewed = db.session.get(Certificate, outcome['cert_id']).to_dict()
+    renewed_row = db.session.get(Certificate, outcome['cert_id'])
+    renewed = with_readable_related(renewed_row, renewed_row.to_dict())
     if outcome.get('related'):
         renewed['related_renewed'] = [r['cert_id'] for r in outcome['related']]
     return success_response(data=renewed, message='Certificate renewed successfully',
@@ -141,7 +142,7 @@ def _renew_msca_certificate(cert):
 
     if result.get('status') == 'pending':
         return success_response(
-            data=cert.to_dict(),
+            data=with_readable_related(cert, cert.to_dict()),
             message='Renewal submitted to Microsoft CA: pending CA manager approval',
             meta={'msca_status': 'pending'}
         )
@@ -161,7 +162,7 @@ def _renew_msca_certificate(cert):
 
     # certificate.renewed was fired by the import, after its commit
     return success_response(
-        data=cert.to_dict(),
+        data=with_readable_related(cert, cert.to_dict()),
         message='Certificate renewed by Microsoft CA',
         meta={'msca_status': 'issued'}
     )

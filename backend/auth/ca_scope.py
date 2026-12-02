@@ -30,6 +30,7 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
   held on some CAs, ``readable_certificate`` and ``usable_ca`` decide.
 * ``hide_unreadable_related(rows, dicts)``: a list's ``related_certificate_id`` set to None where
   the partner is outside the ``read:certificates`` scope, read in one query.
+* ``with_readable_related(row, data)``: the same for one serialized certificate, returned.
 * ``readable_request(csr_id, perm)``: a signing request, readable when signed by a CA of the
   ``read:csrs`` scope or, still pending (no CA yet), when the caller created it.
 
@@ -177,6 +178,11 @@ def hide_unreadable_related(rows, dicts):
         if data.get('related_certificate_id') is not None and data['related_certificate_id'] not in readable:
             data['related_certificate_id'] = None
     return dicts
+
+
+def with_readable_related(row, data):
+    """``data`` (``row`` serialized) with its related certificate named only when readable."""
+    return hide_unreadable_related([row], [data])[0]
 
 
 def certificate_for(cert_id, perm, not_found='Certificate not found'):
