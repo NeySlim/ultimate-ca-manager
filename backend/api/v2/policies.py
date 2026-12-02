@@ -1352,7 +1352,11 @@ def _scope_refusal(approval):
 
 def _decision_rights(user, approval, member_of=None):
     """What approve and reject would refuse the current user, in their order: None when allowed."""
-    if not _covers_approval(approval, 'write:approvals'):
+    deciding = ca_scope.scope_of('write:approvals')
+    if not deciding:
+        # Not held on any CA: a lack of the right, not of scope
+        return {'approve': 'no_permission', 'reject': 'no_permission'}
+    if not ca_scope.covers(deciding, approval.ca_id):
         return {'approve': 'not_in_scope', 'reject': 'not_in_scope'}
     allowed, _ = _user_can_act_on_approval(user, approval, member_of)
     if not allowed:

@@ -68,6 +68,13 @@ def test_a_request_read_but_not_decided_is_refused_with_403(scoped, requests_of)
     assert client.post(f'/api/v2/approvals/{other}/reject', json={'comment': 'no'}).status_code == 403
 
 
+def test_a_reader_without_write_on_approvals_is_told_so_not_out_of_scope(scoped, requests_of):  # noqa: F811
+    pending = requests_of(scoped.ca1)
+    client = scoped.client(permissions=('read:approvals',), scoped=())
+    rights = client.get(f'/api/v2/approvals/{pending}').get_json()['data']['decision_rights']
+    assert rights == {'approve': 'no_permission', 'reject': 'no_permission'}
+
+
 def test_the_notification_of_another_ca_does_not_reach_a_limited_approver(app, scoped):  # noqa: F811
     from services import policy_notifications
     user, _role = scoped.account(scoped=APPROVER)
