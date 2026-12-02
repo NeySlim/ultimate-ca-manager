@@ -573,7 +573,8 @@ class TestEmission:
         (lambda: emitters.on_ssh_certificate_deleted(1, 'k', 'admin'), emitters.ROOM_SSH),
         (lambda: emitters.on_discovery_new_cert('h', 443, 'CN=h'), emitters.ROOM_CERTIFICATES),
         (lambda: emitters.on_ca_created(1, 'n', 'cn', 'admin'), emitters.ROOM_CAS),
-        (lambda: emitters.on_crl_regenerated(1, 'n', '2030', 0), emitters.ROOM_CAS),
+        # A CA's event reaches its own room too, for the sockets limited to it (#464)
+        (lambda: emitters.on_crl_regenerated(1, 'n', '2030', 0), (emitters.ROOM_CAS, 'scope:cas:ca:1')),
         (lambda: emitters.on_ssh_ca_created(1, 'n', 'user', 'admin'), emitters.ROOM_SSH_CAS),
         (lambda: emitters.on_ssh_ca_updated(1, 'n', 'admin'), emitters.ROOM_SSH_CAS),
         (lambda: emitters.on_ssh_ca_deleted(1, 'n', 'admin'), emitters.ROOM_SSH_CAS),
@@ -587,9 +588,8 @@ class TestEmission:
         seen = []
         monkeypatch.setattr(socketio, 'emit', lambda *a, **kw: seen.append((a, kw)))
         fn()
-        ((args, kw),) = seen
-        assert args[0] == 'event'
-        assert kw['to'] == room
+        assert [args[0] for args, _kw in seen] == ['event'] * len(seen)
+        assert [kw['to'] for _args, kw in seen] == ([room] if isinstance(room, str) else list(room))
 
     def test_logout_by_keyword(self, monkeypatch):
         seen = []
