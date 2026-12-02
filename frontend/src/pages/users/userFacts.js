@@ -1,5 +1,5 @@
 /** Facts of an account the users page and its dock read: role words, sign-on source, name, granted permissions. */
-export const ROLE_KEYS = { admin: 'users.admin', operator: 'common.operator', auditor: 'common.auditor', viewer: 'common.viewer' }
+export const ROLE_KEYS = { admin: 'users.admin', operator: 'common.operator', auditor: 'common.auditor', viewer: 'common.viewer', none: 'common.noAccess' }
 export const ssoRowsOf = (u) => (u && u.sso_identities) || []
 export const isSso = (u) => ssoRowsOf(u).length > 0
 export const userName = (u) => u.full_name || u.username

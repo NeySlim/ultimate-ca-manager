@@ -473,7 +473,7 @@ describe('the account and group dialogs', () => {
     fireEvent.change(within(dialog).getByLabelText('groups.groupName'), { target: { value: 'ops' } })
     fireEvent.click(within(certs).getAllByRole('checkbox')[1])
     fireEvent.click(within(dialog).getByRole('button', { name: 'common.create' }))
-    await waitFor(() => expect(m.create).toHaveBeenCalledWith({ name: 'ops', description: '', permissions: ['write:certificates'] }))
+    await waitFor(() => expect(m.create).toHaveBeenCalledWith({ name: 'ops', description: '', permissions: ['write:certificates'], scoped_permissions: [], ca_ids: [] }))
   })
 })
 

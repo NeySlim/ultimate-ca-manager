@@ -13,8 +13,9 @@ import { MemberTransferModal } from '../components'
 import {
   Modal as AtelierModal, Input as FieldInput, Select as FieldSelect, ToggleSwitch as FieldToggle, Textarea as FieldTextarea,
   Zone, Icon, Btn, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody, Section, RecordList, RecordRow,
-  Facts, EmptyBlock, NoMatch, AtelierDialog, PermissionGrid, useClientList, useSortParam,
+  Facts, EmptyBlock, NoMatch, AtelierDialog, PermissionGrid, ScopeCell, CaScopePicker, useClientList, useSortParam,
 } from '../components/atelier'
+import { scopeState, withScopeState } from '../lib/caScope'
 import { MtlsCertificateDialog } from '../components/mtls/MtlsCertificateDialog'
 import { validityDays } from '../components/mtls/validity'
 import { usersService, groupsService, rolesService, casService, accountService, ssoService } from '../services'
@@ -28,7 +29,7 @@ import { downloadBlob } from '../lib/utils'
 import { reportSilentFailure } from '../lib/silentFailure'
 import { deletedUserWarning, localOnlyRevocationWarning } from '../lib/revocationOutcome'
 import UserSecuritySection from './users/UserSecuritySection'
-import { UserState, UserProfile, UserPermissions, GroupPermissions, UserMtls } from './users/UserPanels'
+import { UserState, UserProfile, UserPermissions, GroupPermissions, GroupScope, UserMtls } from './users/UserPanels'
 import { ROLE_KEYS, isSso, userName, sourceText } from './users/userFacts'
 import { usersCsv } from './users/usersExport'
 import { dateOf, dateTimeOf } from './admin/adminDates'
@@ -37,7 +38,7 @@ import { useAccountProof } from '../hooks/useAccountProof'
 
 const NONE = []
 const USER_SECTIONS = ['profile', 'permissions', 'keys', 'security', 'mtls']
-const GROUP_SECTIONS = ['overview', 'members', 'permissions']
+const GROUP_SECTIONS = ['overview', 'members', 'permissions', 'scope']
 
 // Accounts and groups by name, each tab's sort in the address (a tab change drops it)
 const BY_NAME = { key: 'name', asc: true }
@@ -728,7 +729,7 @@ export default function UsersGroupsPage() {
         sections={userSections} section={userSections.some(([id]) => id === section) ? section : 'profile'} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: userName(selectedUser) })}>
         {(section === 'profile' || !userSections.some(([id]) => id === section)) && (
-          <UserProfile user={selectedUser} self={self(selectedUser)} canWrite={canWrite('users')} sso={sso} />
+          <UserProfile user={selectedUser} self={self(selectedUser)} canWrite={canWrite('users')} sso={sso} checkAccess={hasPermission('admin:users')} />
         )}
         {section === 'permissions' && userSections.some(([id]) => id === 'permissions') && <UserPermissions user={selectedUser} />}
         {section === 'keys' && <UserApiKeys user={selectedUser} canRevoke={canWrite('users')} />}
@@ -750,7 +751,7 @@ export default function UsersGroupsPage() {
     </Dock>
   )
 
-  const groupSections = [['overview', t('atelier.overview')], ['members', t('groups.members')], ['permissions', t('groups.permissions')]]
+  const groupSections = [['overview', t('atelier.overview')], ['members', t('groups.members')], ['permissions', t('groups.permissions')], ['scope', t('rbac.scope.title')]]
   const groupDock = selectedGroup && groupsTab && (
     <Dock label={t('atelier.detailOf', { name: t('common.groups') })} tabsLabel={t('atelier.openItem')} activeKey={selectedGroup.id}
       tabs={[{ key: selectedGroup.id, title: selectedGroup.name, icon: 'users' }]} onClose={() => setSelectedGroup(null)}>
@@ -789,6 +790,7 @@ export default function UsersGroupsPage() {
           </div>
         )}
         {section === 'permissions' && <GroupPermissions group={selectedGroup} />}
+        {section === 'scope' && <GroupScope group={selectedGroup} />}
       </DockBody>
     </Dock>
   )
@@ -1086,10 +1088,15 @@ function UserForm({ user, isSelf = false, onSubmit, onCancel }) {
             { value: 'operator', label: t('common.operator') },
             { value: 'auditor', label: t('common.auditor') },
             { value: 'viewer', label: t('common.viewer') },
+            { value: 'none', label: t('common.noAccess') },
           ]} />
         {customRoles.length > 0 && (
           <FieldSelect label={t('rbac.customRole')} value={formData.custom_role_id} onChange={(val) => setFormData(p => ({ ...p, custom_role_id: val }))}
             options={[{ value: '', label: t('rbac.noCustomRole') }, ...customRoles.map(r => ({ value: String(r.id), label: r.name }))]} />
+        )}
+        {/* No access holds nothing of its own (#464): only a custom role or a group gives it a permission */}
+        {formData.role === 'none' && !formData.custom_role_id && (
+          <p className="notice warn full" id="user-no-access-hint"><Icon name="warning" /><span>{t('users.noAccessHint')}</span></p>
         )}
         {user && (
           <FieldToggle checked={!!formData.active} onChange={(val) => setFormData(p => ({ ...p, active: val }))}
@@ -1111,14 +1118,19 @@ function GroupForm({ group, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    permissions: []
+    permissions: [],
+    scoped_permissions: [],
+    ca_ids: [],
   })
   const [availablePerms, setAvailablePerms] = useState([])
+  // What a group may limit to some CAs (#464), and the CAs it may name
+  const [scopable, setScopable] = useState([])
+  const [scopeCas, setScopeCas] = useState(null)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     groupsService.getAvailablePermissions()
-      .then(res => setAvailablePerms(res.data || res || []))
+      .then(res => { setAvailablePerms(res.data || res || []); setScopable(res?.meta?.scopable || []) })
       .catch(() => setAvailablePerms([]))
   }, [])
 
@@ -1127,24 +1139,33 @@ function GroupForm({ group, onSubmit, onCancel }) {
       setFormData({
         name: group.name || '',
         description: group.description || '',
-        permissions: Array.isArray(group.permissions) ? group.permissions : []
+        permissions: Array.isArray(group.permissions) ? group.permissions : [],
+        scoped_permissions: Array.isArray(group.scoped_permissions) ? group.scoped_permissions : [],
+        ca_ids: Array.isArray(group.ca_ids) ? group.ca_ids : [],
       })
     } else {
       setFormData({
         name: '',
         description: '',
-        permissions: []
+        permissions: [],
+        scoped_permissions: [],
+        ca_ids: [],
       })
     }
   }, [group])
 
-  const togglePermission = (perm) => {
-    setFormData(p => ({
-      ...p,
-      permissions: p.permissions.includes(perm)
-        ? p.permissions.filter(x => x !== perm)
-        : [...p.permissions, perm]
-    }))
+  const limited = formData.scoped_permissions.length > 0
+  // The CAs are read once a permission is limited, or when the group already names some
+  useEffect(() => {
+    if (scopeCas || (!limited && !formData.ca_ids.length)) return
+    setScopeCas({ list: null })
+    casService.getAll()
+      .then((res) => setScopeCas({ list: res?.data || [] }))
+      .catch(() => setScopeCas({ list: null, error: true }))
+  }, [limited, formData.ca_ids.length, scopeCas])
+
+  const setPermissionState = (perm, state) => {
+    setFormData(p => ({ ...p, ...withScopeState(p, perm, state) }))
   }
 
   const handleSubmit = async (e) => {
@@ -1172,12 +1193,27 @@ function GroupForm({ group, onSubmit, onCancel }) {
           ) : (
             // One row per resource, named as the RBAC page names it; read, write, delete, then any other action
             <PermissionGrid labelledBy="group-perms-label" permissions={availablePerms}
-              cell={({ perm, actionName, resourceName }) => (
-                <input type="checkbox" checked={formData.permissions.includes(perm)} onChange={() => togglePermission(perm)}
-                  aria-label={t('groups.grant', { action: actionName, resource: resourceName })} />
-              )} />
+              cell={({ perm, actionName, resourceName }) => {
+                const names = { action: actionName, resource: resourceName }
+                return (
+                  <ScopeCell state={scopeState(perm, formData)} scopable={scopable.includes(perm)} onChange={(next) => setPermissionState(perm, next)}
+                    label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)} />
+                )
+              }} />
           )}
         </div>
+        {(limited || formData.ca_ids.length > 0) && (
+          <div className="field full">
+            <span id="group-scope-label">{t('rbac.scope.title')}</span>
+            <small>{t('rbac.scope.intro')}</small>
+            {!limited && <small>{t('rbac.scope.noneLimited')}</small>}
+            {limited && !formData.ca_ids.length && <small className="warn">{t('rbac.scope.noCa')}</small>}
+            {scopeCas?.error ? <small className="field-error" role="alert">{t('rbac.scope.loadFailed')}</small>
+              : !scopeCas?.list ? <small aria-busy="true">{t('common.loading')}</small>
+                : <CaScopePicker cas={scopeCas.list} value={formData.ca_ids} onChange={(ids) => setFormData(p => ({ ...p, ca_ids: ids }))}
+                  label={t('rbac.scope.casLabel')} id="group-scope-cas" />}
+          </div>
+        )}
       </div>
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" onClick={onCancel}>{t('common.cancel')}</button>
