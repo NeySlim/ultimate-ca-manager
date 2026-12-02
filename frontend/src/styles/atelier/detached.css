@@ -11,7 +11,8 @@
 .atl .float-window.maximized .float-handle{visibility:hidden}
 /* The body: a dock body inside scrolls in its panel, anything else in the window. */
 .atl .float-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;scrollbar-width:thin}
-.atl .float-body>.ca-side{border:0;border-radius:0;max-height:none}
+/* An authority keeps its whole height (a panel clips, so it would shrink to the window): the body scrolls it. */
+.atl .float-body>.ca-side{border:0;border-radius:0;max-height:none;flex-shrink:0}
 .atl .float-body>.compare-view{padding:16px 18px 18px}
 /* The edges and corners that resize the window. */
 .atl .float-edge{position:absolute;z-index:2;touch-action:none}

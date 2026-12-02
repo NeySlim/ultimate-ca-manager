@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- Detached windows: an authority's window scrolls again, so what lies below its height (revocation, actions, cross certificates, folded sections) can be reached.
+
 ## [3.4] - 2026-12-02
 
 ### Added
