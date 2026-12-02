@@ -572,7 +572,10 @@ GET /api/v2/account/activity?limit=50
 ```http
 GET /api/v2/cas
 GET /api/v2/cas?page=1&per_page=20
+GET /api/v2/cas?for=write:certificates
 ```
+
+Permission `read:cas`, held on every CA or on some (see [CA scope](#what-a-limited-account-gets)): the list holds the CAs the caller reads. `for=<permission>` keeps those on which the caller also holds that permission, the CAs it may issue from with `for=write:certificates`; a value that is not a permission name answers `400`. Each CA's certificate count is that of the certificates the caller reads: 0 for a CA outside its `read:certificates` scope.
 
 **Response:**
 ```json
@@ -2870,7 +2873,20 @@ The built-in roles are `admin`, `operator`, `auditor`, `viewer` and `none`. `non
 - `scoped_permissions`: permissions granted on the CAs of `ca_ids` only. Allowed: `meta.scopable` of `GET /api/v2/rbac/permissions` for a role (`read:certificates`, `write:certificates`, `delete:certificates`, `read:private_keys`, `read:csrs`, `write:csrs`, `delete:csrs`, `read:cas`, `read:approvals`, `write:approvals`, `read:key_recovery`, `write:key_recovery`), `meta.scopable` of `GET /api/v2/groups/available-permissions` for a group (the same, less `delete:certificates` and `read:private_keys`). Another permission answers `400` `Permission cannot be limited to CAs: <name>`; one also in `permissions` answers `400` `Permission both global and limited to CAs: <name>`.
 - `ca_ids`: the ids of the CAs, a flat list (a CA does not cover its sub-CAs). An unknown id answers `400` `CA not found: <id>`. A deleted CA leaves every list, with an audit entry on each role and group concerned; a list left empty grants nothing.
 
-The permissions of every source are united: a permission granted on every CA by the built-in role, a link of the custom role or a group is global; otherwise it covers the union of the CAs of the sources that limit it. `GET /api/v2/rbac/effective-permissions/{user_id}` lists the global ones in `data` and the limited ones in `meta.ca_scopes`, `{"read:certificates": [3, 5]}` (empty for an administrator). A route that has not been adapted to the CA scope refuses a permission held on some CAs only with `403`.
+The permissions of every source are united: a permission granted on every CA by the built-in role, a link of the custom role or a group is global; otherwise it covers the union of the CAs of the sources that limit it. `GET /api/v2/rbac/effective-permissions/{user_id}` lists the global ones in `data` and the limited ones in `meta.ca_scopes`, `{"read:certificates": [3, 5]}` (empty for an administrator). A route that does not apply the CA scope refuses a permission held on some CAs only with `403`: certificate discovery, the Microsoft CA connections, the OPNsense import, the smart import (`/api/v2/import/analyze`, `/execute`) and the TSA signer certificate, whose certificates have no CA of UCM or span every CA. The guide is [Access Control](RBAC.md).
+
+#### What a limited account gets
+
+- **Lists, searches and counts** (certificates, CSRs, CAs, global search, exports, bulk export, statistics, dashboard, template usage counts, approvals, key recovery requests) hold only the rows of the caller's CAs, and `meta.total` counts them. A `ca_id` filter outside the scope gives an empty list.
+- **One object outside the read scope** (certificate, CSR, CA, approval or recovery request) answers `404` with the message of an absent one (`Certificate not found`, `CA not found`...). **Readable, but the action's permission does not cover its CA**: `403` `Insufficient permissions for this CA`.
+- **Bulk routes** report an id outside the scope in `failed` with `Not found`, as an absent id, and one readable but not covered with `Insufficient permissions for this CA`; the others are carried out.
+- **Issuing** (`POST /api/v2/certificates`, CSR signing) to a CA the caller does not read answers `404` `CA not found`, to a CA it reads without `write:certificates` on it `403`.
+- **Importing** a certificate whose issuer is not a CA of the caller's `write:certificates` scope, a CA UCM does not hold included, answers `400` `The certificate was not issued by a CA in your scope`.
+- **Hybrid pairs (RFC 9763)**: revoking a member with its partner, lifting their hold together, renewing a member and the `hybrid-bundle` export need the scope on both members, else `403` `The related certificate is outside your scope`.
+- **Pending CSRs** have no CA: a holder of `read:csrs` on some CAs lists the pending requests it created (`created_by`) and the signed requests of its CAs.
+- **Approvals**: a request is in a scope by its `ca_id`; one with no `ca_id` is for holders on every CA. An approve vote on a certificate, CSR, renewal or revocation request whose requester no longer holds `write:certificates` on its CA closes it as rejected, with the comment `The requester no longer holds write:certificates on this CA`.
+- **Certificates without a CA of UCM** (unknown issuer, Microsoft CA, ACME client toward an outside CA, orphan) are for holders on every CA only.
+- **WebSocket**: `read:certificates` held on some CAs opens a socket, which receives the certificate and CA events of the CAs its `read:certificates` and `read:cas` scopes cover.
 
 ---
 
@@ -4752,6 +4768,10 @@ this instance cannot generate answers `400` and is never replaced by another typ
 refuses Brainpool, and ML-DSA unless the loaded FIPS module approves it, with `400`, both as `key_type` and as the key of
 `source_certificate_id` (`key_source: "reuse"`).
 
+Reusing the key of `source_certificate_id` needs, besides `write:acme`, `read:certificates` and `read:private_keys` on
+that certificate's CA: a certificate the caller cannot read answers `400` as one without a stored key, one it reads
+without `read:private_keys` on its CA answers `403`.
+
 ### Verify Challenge
 ```http
 POST /api/v2/acme/client/orders/{order_id}/verify
@@ -5497,6 +5517,8 @@ GET /api/v2/approvals/stats
 ## Reports
 
 UCM provides 6 built-in report types, an executive PDF report, and a full report scheduler with email delivery.
+
+Generating or downloading a report needs `read:audit` and `export:audit`. The reports that list or count certificates (every type but `audit_summary`, and the executive PDF) also need `read:certificates`, on every CA or on some: `403` `This report lists certificates: it also requires the read:certificates permission` otherwise. They hold only the certificates the caller reads under `read:certificates` and the CAs it reads under `read:cas`. Scheduled reports are not limited.
 
 **Available Report Types:**
 
