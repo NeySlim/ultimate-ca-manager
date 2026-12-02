@@ -279,6 +279,9 @@
 :root .atl #app:not(.dock-right) .inspector .kv>.row:not(:last-child){padding-bottom:3px}
 :root .atl .kv>.row.wide>dt{grid-column:1/3}
 :root .atl .kv>.row.wide>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
+/* A link of a value starts at its left, on two lines too; a count stands apart from the list under it */
+:root .atl .kv>.row>dd.v .text-link{text-align:left}
+:root .atl .kv .counter+.link-list{margin-top:6px}
 @container (max-width:380px){
   :root .atl .kv>.row.long>dt{grid-column:1/-1}
   :root .atl .kv>.row.long>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
