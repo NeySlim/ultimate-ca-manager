@@ -32,10 +32,11 @@ test('a compliance rule opens the certificate list filtered on its gap', async (
   await defaultLayout(page)
   await page.goto('/')
   const card = page.getByRole('region', { name: 'Compliance' })
-  await expect(card.locator('.sk-body')).toHaveCount(0)
   // The test's RSA 2048 certificate is a gap of the 3072-bit rule
   const rule = card.locator('a.meter[data-check="rsa_below_3072"]')
   await expect(rule).toBeVisible()
+  // A card loading above moves the others between press and release: every card has loaded first
+  await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
   await expect(rule.locator('.track')).toHaveAttribute('role', 'img')
   const href = new URL(await rule.getAttribute('href') as string, 'https://ucm.test')
   const filter = { live: 'true', key_algo_prefix: 'RSA', key_bits_below: '3072' }
@@ -52,8 +53,10 @@ test('a chart reads day by day from the keyboard, its tooltip following, Escape 
   await defaultLayout(page)
   await page.goto('/')
   const card = page.getByRole('region', { name: 'Automation health' })
-  await expect(card.locator('.sk-body')).toHaveCount(0)
   const chart = card.locator('[data-protocol="acme"] .mirror')
+  await expect(chart).toBeAttached()
+  // A card loading above moves the chart and its tooltip: every card has loaded first
+  await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
   await chart.focus()
   const tip = page.getByRole('tooltip')
   await expect(tip).toBeVisible()
