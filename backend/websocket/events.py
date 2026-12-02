@@ -170,6 +170,10 @@ SCOPE_ROOMS = {
 SCOPE_ROOM_NAMES = frozenset(SCOPE_ROOMS.values())
 # Resource rooms other than one's own user room require both of these.
 PRIVILEGED_PERMISSIONS = ('read:certificates', 'read:cas')
+# A permission held on some CAs only (#464) joins one room per CA instead of the scope room
+CA_SCOPE_ROOMS = {'read:certificates': ROOM_CERTIFICATES, 'read:cas': ROOM_CAS}
+_CA_ROOM_RE = re.compile(r'scope:(?:certificates|cas):ca:[1-9][0-9]{0,9}')
+_NUMBERED_ROOM_RE = re.compile(r'(cert|ca):([1-9][0-9]{0,9})')
 
 ROOM_NAME_MAX_LENGTH = 128
 _RESOURCE_ROOM_RE = re.compile(r'(?:ca|cert|user|group):[A-Za-z0-9][A-Za-z0-9_.:-]*')
@@ -315,8 +319,9 @@ def _unavailable_or_refused(exc, what):
 
 
 def _session_identity():
-    """(user_id, permissions) for a full, valid session cookie holding the minimum permission,
-    None for a refusal; SessionCheckUnavailable when the session could not be read."""
+    """(user_id, permissions, scope) for a full, valid session cookie holding the minimum
+    permission, None for a refusal; SessionCheckUnavailable when the session could not be read.
+    ``scope``: the (permission, CA id) pairs held on some CAs only."""
     try:
         info = AuthManager().verify_session()
     except Exception as exc:  # noqa: BLE001
@@ -327,9 +332,11 @@ def _session_identity():
     if _enrollment_pending() or password_change_pending(info):
         return None
     permissions = frozenset(p for p in (info.get('permissions') or []) if isinstance(p, str))
-    if not has_permission(MIN_PERMISSION, permissions):
+    scope = frozenset((perm, ca_id) for perm, ca_ids in (info.get('ca_scope') or {}).items()
+                      for ca_id in ca_ids)
+    if not (has_permission(MIN_PERMISSION, permissions) or any(p == MIN_PERMISSION for p, _ in scope)):
         return None
-    return info['user_id'], permissions
+    return info['user_id'], permissions, scope
 
 
 def session_key(session_id) -> Optional[str]:
@@ -343,8 +350,44 @@ def _handshake_session_key() -> Optional[str]:
     return session_key(getattr(session, 'sid', None))
 
 
-def _scope_rooms(permissions) -> set:
-    return {room for perm, room in SCOPE_ROOMS.items() if has_permission(perm, permissions)}
+def ca_room(room, ca_id) -> str:
+    """The room of one CA beside the scope room ``room`` (ROOM_CERTIFICATES or ROOM_CAS)."""
+    return f'{room}:ca:{int(ca_id)}'
+
+
+def _scope_rooms(permissions, scope=frozenset()) -> set:
+    rooms = {room for perm, room in SCOPE_ROOMS.items() if has_permission(perm, permissions)}
+    rooms |= {ca_room(CA_SCOPE_ROOMS[perm], ca_id) for perm, ca_id in scope
+              if perm in CA_SCOPE_ROOMS and not has_permission(perm, permissions)}
+    return rooms
+
+
+def _covers(state, perm, ca_id) -> bool:
+    return has_permission(perm, state['permissions']) or (perm, ca_id) in state.get('scope', ())
+
+
+def _numbered_room_ca(room):
+    """The CA id a ``cert:<id>`` or ``ca:<id>`` room is about, None when there is none."""
+    match = _NUMBERED_ROOM_RE.fullmatch(room)
+    if match is None:
+        return None
+    from models import CA, Certificate, db
+    number = int(match.group(2))
+    if match.group(1) == 'ca':
+        return number if db.session.get(CA, number) is not None else None
+    caref = db.session.execute(db.select(Certificate.caref).where(Certificate.id == number)).scalar()
+    return db.session.execute(db.select(CA.id).where(CA.refid == caref)).scalar() if caref else None
+
+
+def _may_join(state, room) -> bool:
+    """A resource room: any for a holder of both privileged permissions on every CA; one about
+    a certificate or a CA both cover, for a holder limited to some CAs."""
+    if _is_privileged(state['permissions']):
+        return True
+    if not state.get('scope'):
+        return False
+    ca_id = _numbered_room_ca(room)
+    return ca_id is not None and all(_covers(state, perm, ca_id) for perm in PRIVILEGED_PERMISSIONS)
 
 
 def _is_privileged(permissions) -> bool:
@@ -385,12 +428,15 @@ def _check_unavailable(state, exc, log=True) -> Optional[str]:
 def _revalidation_failure(state, identity) -> Optional[str]:
     if identity is None:
         return 'session no longer valid'
-    user_id, permissions = identity
+    user_id, permissions, scope = identity
     if user_id != state['user_id']:
         return 'session identity changed'
     # Literal set difference: losing any permission, related to rooms or not, ends the socket.
     if state['permissions'] - permissions:
         return 'permission withdrawn'
+    # A CA leaving a limited permission ends it too, unless that permission is now global
+    if any(not has_permission(perm, permissions) for perm, _ca in state.get('scope', frozenset()) - scope):
+        return 'CA scope withdrawn'
     return None
 
 
@@ -410,12 +456,19 @@ def _refresh(sid, state, identity) -> Optional[str]:
     reason = _revalidation_failure(state, identity)
     if reason:
         return reason
-    permissions = identity[1]
-    for room in _scope_rooms(permissions) - state['managed_rooms']:
+    permissions, scope = identity[1], identity[2]
+    wanted = _scope_rooms(permissions, scope) | {_user_room(state['user_id'])}
+    for room in wanted - state['managed_rooms']:
         join_room(room, sid=sid, namespace='/')
         state['managed_rooms'].add(room)
         state['rooms'].add(room)
+    # A CA room left once its permission is global: the scope room carries the same events
+    for room in {r for r in state['managed_rooms'] - wanted if _CA_ROOM_RE.fullmatch(r)}:
+        leave_room(room, sid=sid, namespace='/')
+        state['managed_rooms'].discard(room)
+        state['rooms'].discard(room)
     state['permissions'] = permissions
+    state['scope'] = scope
     state['validated_at'] = _monotonic()
     state['unverified_since'] = None
     return None
@@ -594,11 +647,12 @@ def handle_connect(auth=None):
     if identity is None:
         logger.debug("WebSocket connection refused: no valid session")
         return False
-    user_id, permissions = identity
-    managed = {_user_room(user_id)} | _scope_rooms(permissions)
+    user_id, permissions, scope = identity
+    managed = {_user_room(user_id)} | _scope_rooms(permissions, scope)
     state = {
         'user_id': user_id,
         'permissions': permissions,
+        'scope': scope,
         'managed_rooms': set(managed),
         'rooms': set(managed),
         'connected_at': utc_now(),
@@ -770,7 +824,7 @@ def handle_subscribe(data=None):
     joined = []
     own_room = _user_room(state['user_id'])
     for room in rooms:
-        if room != own_room and not _is_privileged(state['permissions']):
+        if room != own_room and not _may_join(state, room):
             continue
         if room not in state['rooms']:
             if len(state['rooms']) >= MAX_ROOMS_PER_SOCKET:
@@ -818,7 +872,7 @@ def _event_name(event_type) -> str:
 def _checked_room(room) -> str:
     if not isinstance(room, str) or not room:
         raise WebSocketValidationError('room must be a non-empty string')
-    if room not in SCOPE_ROOM_NAMES and not _valid_room_name(room):
+    if room not in SCOPE_ROOM_NAMES and not _valid_room_name(room) and not _CA_ROOM_RE.fullmatch(room):
         raise WebSocketValidationError(f'unknown room {room!r}')
     return room
 

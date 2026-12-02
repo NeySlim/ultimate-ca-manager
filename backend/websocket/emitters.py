@@ -41,18 +41,44 @@ def emit_ws_event(event_type, data: Dict[str, Any], room: Optional[str] = None):
                        getattr(event_type, 'value', event_type), e)
 
 
+def _ca_number(value):
+    """The id of the CA ``value`` names: an id, or a refid (the event bus passes the caref)."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value:
+        try:
+            from models import CA
+            row = CA.query.filter_by(refid=value).first()
+        except Exception:  # noqa: BLE001  # the scope room still gets it
+            return None
+        return row.id if row is not None else None
+    return None
+
+
+def emit_ws_ca_event(event_type, data: Dict[str, Any], room: str, ca) -> None:
+    """emit_ws_event to the scope room, and to its room for the CA ``ca`` names (#464): the
+    sockets limited to that CA. An event without a CA reaches the global holders only."""
+    emit_ws_event(event_type, data, room)
+    ca_id = _ca_number(ca)
+    if ca_id is not None:
+        from .events import ca_room
+        emit_ws_event(event_type, data, ca_room(room, ca_id))
+
+
 # ==================== Certificate Events ====================
 
 def on_certificate_issued(cert_id: int, cn: str, ca_id: int, issuer: str, valid_to: str):
     """Emit event when a certificate is issued."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CERTIFICATE_ISSUED, {
+    emit_ws_ca_event(EventType.CERTIFICATE_ISSUED, {
         'id': cert_id,
         'cn': cn,
         'ca_id': ca_id,
         'issuer': issuer,
         'valid_to': valid_to
-    }, ROOM_CERTIFICATES)
+    }, ROOM_CERTIFICATES, ca_id)
 
 
 def on_certificate_revoked(cert_id: int, cn: str, reason: str, revoked_by: str):
