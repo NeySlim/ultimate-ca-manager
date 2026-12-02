@@ -283,10 +283,11 @@ In an account's **Profile**, what its role allows folds behind the help button a
 | **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates and groups read-only; no access to users or access control |
 | **Auditor** | Read-only access to operational data, for compliance and audit |
 | **Viewer** | Read-only access to certificates, user certificates, CAs, CSRs, templates, the trust store, SSH CAs and SSH certificates |
+| **No access** | No permission of its own: the account holds what its custom role and groups give |
 
 ### Access Control
 
-Open **Modules** > **Administration** > **Access Control** (administrators). Custom roles are built from a permission matrix by category; the four system roles are built in.
+Open **Modules** > **Administration** > **Access Control** (administrators). Custom roles are built from a permission matrix by category; the five system roles are built in. A custom role or a group can limit the certificate, CSR, CA, private key, approval and key recovery permissions it grants to chosen CAs, in its **Scope: CA** section; an account limited in what it reads takes the built-in role **No access**. See [Access Control](RBAC.md).
 
 ### HSM Management
 

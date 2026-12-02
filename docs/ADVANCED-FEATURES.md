@@ -65,6 +65,7 @@ Define granular permissions beyond the built-in roles.
 - Inherit from base roles (admin, operator, auditor, viewer)
 - Granular permission control per resource type
 - Role hierarchy with permission inheritance
+- Certificate, CSR, CA, private key, approval and key recovery permissions limited to chosen CAs, for roles and groups ([Access Control](RBAC.md))
 
 ### Permission Categories
 - Certificates: read, write, delete, revoke, renew

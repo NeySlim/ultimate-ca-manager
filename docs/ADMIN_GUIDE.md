@@ -1097,6 +1097,9 @@ Nobody can log in to use the database reset or another administrator's password 
 | Operator | Full | Full | Read | Read |
 | Auditor | Read | Read | None | None |
 | Viewer | Read (limited) | Read | None | None |
+| No access | None | None | None | None |
+
+No access holds nothing of its own: its accounts hold what their custom role and groups give. Custom roles and groups can limit the certificate permissions they give to chosen CAs: see [Access Control](RBAC.md).
 
 ### API Keys
 

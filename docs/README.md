@@ -8,6 +8,7 @@ Technical documentation for Ultimate Certificate Manager.
 - **[ADMIN_GUIDE.md](./ADMIN_GUIDE.md)**: Server configuration & administration
 - **[ADVANCED-FEATURES.md](./ADVANCED-FEATURES.md)**: Advanced features overview
 - **[SECURITY.md](./SECURITY.md)**: Security documentation
+- **[RBAC.md](./RBAC.md)**: Access control: built-in roles, custom roles, groups and permissions limited to some CAs
 
 ## Installation
 
