@@ -51,6 +51,11 @@
 .atl .ca-side .notice .text-link{min-height:24px;padding:2px 0}
 /* The key notice's actions: under its sentence, a gap between them, the second under the first when the line is short */
 .atl .ca-side .notice .notice-actions{display:flex;flex-wrap:wrap;column-gap:18px}
+/* The Authorities page in two columns (801 to 1000 px): each column of the facts carries its sections, folded on its width */
+@media(min-width:801px) and (max-width:1000px){
+  .atl .ca-layout>.ca-side>.kvg{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;align-items:start}
+  .atl .ca-layout>.ca-side>.kvg>.kvg-col{display:grid;grid-column:auto;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px;align-content:start;container-type:inline-size}
+}
 .atl .ca-fold>div:not([hidden]){margin-top:10px}
 .atl .ca-fold .code-preview{margin:0;max-height:240px;overflow:auto}
 /* The chain repair strip under the page head: a notice holding the counts, the progress bar and the findings. */

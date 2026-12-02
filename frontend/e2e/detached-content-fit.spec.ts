@@ -153,22 +153,86 @@ test.describe('an authority window in a browser of 1000 px', () => {
   })
 })
 
-test('an authority window goes to two columns past 760 px, its actions at their width', async ({ page, api }) => {
+// Where the authority's sections stand: how many in each half of the panel, and the top of the first one of each half
+const sectionHalves = (side) => side.evaluate((el) => {
+  const s = el.getBoundingClientRect()
+  const mid = s.left + s.width / 2
+  const rects = [...el.querySelectorAll('.kvg section.ca-side-section')].map((x) => x.getBoundingClientRect())
+  const left = rects.filter((r) => r.right <= mid + 1), right = rects.filter((r) => r.left >= mid - 1)
+  return {
+    total: rects.length, left: left.length, right: right.length,
+    tops: [left, right].map((half) => (half.length ? Math.round(Math.min(...half.map((r) => r.top))) : null)),
+  }
+})
+
+// The words of the facts' terms and values drawn on two lines (technical values in their chip left out)
+const brokenWords = (side) => side.evaluate((el) => {
+  const out: string[] = []
+  for (const cell of el.querySelectorAll('.kvg dl.kv > .row > :is(dt, dd.v)')) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      if (node.parentElement?.closest('.code-value, .mono, code')) continue
+      for (const m of node.data.matchAll(/[\p{L}\p{N}]+/gu)) {
+        const range = document.createRange()
+        range.setStart(node, m.index!)
+        range.setEnd(node, m.index! + m[0].length)
+        if (new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1) out.push(m[0])
+      }
+    }
+  }
+  return out
+})
+
+test('an authority window goes to two columns past 760 px, its sections shared between them', async ({ page, api }) => {
   const ca = await createCA(api)
-  const columns = (side) => side.evaluate((el) => {
-    const cs = getComputedStyle(el)
-    return cs.display === 'grid' ? cs.gridTemplateColumns.split(' ').length : 1
-  })
   let win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 740, h: 600 })
   let side = win.getByTestId('ca-side')
   await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
-  expect(await columns(side)).toBe(1)
-  win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 1100, h: 600 })
-  side = win.getByTestId('ca-side')
-  await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
-  expect(await columns(side)).toBe(2)
-  const widths = await side.locator('.ca-actions .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
-  for (const width of widths) expect(width).toBeLessThan(400)
+  // One column: every section on the panel's whole width
+  expect(await sectionHalves(side)).toMatchObject({ total: 4, left: 0, right: 0 })
+  for (const w of [770, 1100]) {
+    win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w, h: 600 })
+    side = win.getByTestId('ca-side')
+    await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    // Two columns that both carry facts from their top: identity and key, then issuance and revocation
+    const halves = await sectionHalves(side)
+    expect(halves, `sections at ${w}`).toMatchObject({ total: 4, left: 2, right: 2 })
+    expect(Math.abs(halves.tops[0]! - halves.tops[1]!), `tops at ${w}`).toBeLessThanOrEqual(1)
+    const widths = await side.locator('.ca-actions .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+    for (const width of widths) expect(width).toBeLessThan(400)
+  }
+})
+
+test('an authority window of 770 px folds its facts on their column, no word cut (de)', async ({ page, api }) => {
+  await language(page, 'de')
+  const ca = await createCA(api)
+  const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w: 770, h: 700 })
+  const side = win.getByTestId('ca-side')
+  await expect(side.locator('.kvg dl.kv').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  expect(await brokenWords(side)).toEqual([])
+  // A column under 380 px puts a row's action under its value, as a narrow panel does
+  const rows = await side.locator('.kvg dl.kv > .row:has(> dd.act)').evaluateAll((els) => els.map((row) => {
+    const v = row.querySelector(':scope > :is(dd.v, dd.absent)')!.getBoundingClientRect()
+    const a = row.querySelector(':scope > dd.act')!.getBoundingClientRect()
+    return [row.querySelector('dt')!.textContent, Math.round(a.top - v.bottom)]
+  }))
+  expect(rows.length).toBeGreaterThan(0)
+  for (const [term, gap] of rows) expect(gap, `${term}: its action under its value`).toBeGreaterThanOrEqual(0)
+})
+
+test.describe('the Authorities page in a browser of 900 px', () => {
+  test.use({ viewport: { width: 900, height: 900 } })
+
+  test("shares the authority's sections between its two columns", async ({ page, api }) => {
+    const ca = await createCA(api)
+    await page.goto(`/cas?authority=${ca.id}`)
+    const side = page.getByRole('main').locator('aside.ca-side')
+    await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    const halves = await sectionHalves(side)
+    expect(halves).toMatchObject({ total: 4, left: 2, right: 2 })
+    expect(Math.abs(halves.tops[0]! - halves.tops[1]!)).toBeLessThanOrEqual(1)
+  })
 })
 
 async function comparison(api, page) {

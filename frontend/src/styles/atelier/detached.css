@@ -25,6 +25,9 @@
 @container float-body (min-width:760px){
   .atl .float-body>.ca-side{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-content:start}
   .atl .float-body>.ca-side>:is(.ca-side-head,.notice,.ca-actions){grid-column:1/-1}
+  /* Both columns carry facts: identity and key, then issuance and revocation, each folded on its own width */
+  .atl .float-body>.ca-side>.kvg{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;align-items:start}
+  .atl .float-body>.ca-side>.kvg>.kvg-col{display:grid;grid-column:auto;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px;align-content:start;container-type:inline-size}
   .atl .float-body>.ca-side .ca-actions{grid-template-columns:repeat(3,max-content);align-items:start}
   .atl .float-body>.ca-side .ca-actions .btn{width:auto}
   .atl .float-body>.ca-side .ca-actions .notice{grid-column:1/-1;grid-row:2}
