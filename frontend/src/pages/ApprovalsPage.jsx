@@ -20,6 +20,7 @@ import {
 } from './approvals/approvalModel'
 import { ApprovalDock, DecisionButtons } from './approvals/ApprovalDetail'
 import { useApprovalDecision } from './approvals/useApprovalDecision'
+import { requestCaId } from '../lib/caScope'
 
 // The decided requests the history shows, newest first
 const HISTORY_SIZE = 100
@@ -29,7 +30,9 @@ const APPROVAL_SECTIONS = ['request', 'log']
 export default function ApprovalsPage() {
   const { t } = useTranslation()
   const { showError, showInfo } = useNotification()
-  const { canWrite, canRead, hasPermission } = usePermission()
+  const { canWrite, canRead, hasPermission, canAny, canOnCa } = usePermission()
+  // write:approvals held on some CAs only (#464): a request is decided on its own CA
+  const mayDecideOn = (req) => (canOnCa ? canOnCa('write:approvals', requestCaId(req)) : canWrite('approvals'))
 
   const [requests, setRequests] = useState([])
   const [state, setState] = useState('loading')
@@ -65,7 +68,7 @@ export default function ApprovalsPage() {
   }, [load])
 
   // Authority names of the facts line, for a reader of the CAs
-  const needCas = canRead('cas') && requests.some((r) => r.status === 'pending' && r.request_summary?.ca_id)
+  const needCas = (canAny ? canAny('read:cas') : canRead('cas')) && requests.some((r) => r.status === 'pending' && r.request_summary?.ca_id)
   useEffect(() => {
     if (!needCas) return undefined
     let cancelled = false
@@ -115,7 +118,7 @@ export default function ApprovalsPage() {
     spot.current = workSpot(reqs.map((r) => r.id))
     decision.open(kind, reqs)
   }
-  const mayDecide = canWrite('approvals')
+  const mayDecide = canAny ? canAny('write:approvals') : canWrite('approvals')
   const open = (req) => reqDock.open(req.id)
   // An open request the list does not hold (a reload) is read by id; one that no longer exists leaves the URL
   useEffect(() => {
@@ -139,12 +142,12 @@ export default function ApprovalsPage() {
       due: requestDeadline(req),
       dueDate: formatDate(requestDeadline(req), { time: true }),
       onOpen: () => open(req),
-      actions: mayDecide ? (disabled) => <DecisionButtons onDecide={(kind) => ask(kind, [req])} disabled={disabled} name={requestTitle(req, t)} refused={req.decision_rights} /> : undefined,
+      actions: mayDecideOn(req) ? (disabled) => <DecisionButtons onDecide={(kind) => ask(kind, [req])} disabled={disabled} name={requestTitle(req, t)} refused={req.decision_rights} /> : undefined,
     })),
   }))
 
   const byId = new Map(pending.map((r) => [r.id, r]))
-  const bulk = mayDecide ? (ids) => <DecisionButtons onDecide={(kind) => ask(kind, ids.map((id) => byId.get(id)).filter(Boolean))} /> : undefined
+  const bulk = mayDecide ? (ids) => <DecisionButtons onDecide={(kind) => ask(kind, ids.map((id) => byId.get(id)).filter((r) => r && mayDecideOn(r)))} /> : undefined
 
   const dock = opened && (
     <ApprovalDock req={opened} section={section} onSection={setSection} onClose={reqDock.close}

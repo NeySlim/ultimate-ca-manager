@@ -12,14 +12,15 @@ import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { formatDate } from '../../lib/utils'
 import { serialHex } from '../../lib/certificateDetail'
 import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed } from './approvalModel'
+import { requestCaId } from '../../lib/caScope'
 
 const when = (d) => formatDate(d, { time: true })
 
 // Name and level of an authority ("Services CA G2 · niveau 2"), for a reader of the CAs; null until known
 function useCaLabel(id) {
-  const { canRead } = usePermission()
+  const { canRead, canOnCa } = usePermission()
   const [label, setLabel] = useState(null)
-  const allowed = !!id && canRead('cas')
+  const allowed = !!id && (canOnCa ? canOnCa('read:cas', id) : canRead('cas'))
   useEffect(() => {
     if (!allowed) return undefined
     let live = true
@@ -143,10 +144,12 @@ export function DecisionButtons({ onDecide, disabled, name, refused }) {
 /** The dock of the open request; onDecide(kind) asks for a decision on it. */
 export function ApprovalDock({ req, section, onSection, onClose, onDecide }) {
   const { t } = useTranslation()
-  const { canWrite } = usePermission()
+  const { canWrite, canOnCa } = usePermission()
   const title = requestTitle(req, t)
   const state = stateOf(req, t)
-  const decidable = req.status === 'pending' && !isLapsed(req) && canWrite('approvals')
+  // Decided on the request's own CA when write:approvals holds on some CAs only (#464)
+  const mayDecide = canOnCa ? canOnCa('write:approvals', requestCaId(req)) : canWrite('approvals')
+  const decidable = req.status === 'pending' && !isLapsed(req) && mayDecide
   return (
     <Dock label={t('atelier.detailOf', { name: t('common.approvals') })} tabsLabel={t('atelier.openItem')} activeKey={req.id}
       tabs={[{ key: req.id, title, icon: 'approve' }]} onClose={onClose}>

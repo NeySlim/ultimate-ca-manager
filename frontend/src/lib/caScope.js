@@ -53,6 +53,9 @@ export function caForest(cas) {
   return rows
 }
 
+/** The CA of an approval request: its own column, else the one its request names. */
+export const requestCaId = (req) => req?.ca_id ?? req?.request_summary?.ca_id ?? null
+
 /**
  * The id of the CA that issued `entity` (a certificate): its `ca_id` when the API gives one, else
  * the CA of `cas` whose refid is its `caref`; null when neither names one.
