@@ -169,3 +169,4 @@ tests/test_api_times_have_a_zone.py
 tests/test_approval_vote_times.py
 tests/test_csr_preview_sans.py
 tests/test_approval_names_its_ca.py
+tests/test_acme_client_reuse_key_rights.py
