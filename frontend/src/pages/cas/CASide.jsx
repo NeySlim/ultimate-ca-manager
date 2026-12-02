@@ -168,8 +168,13 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
           <Icon name="key" />
           <span>
             {t(needsKeyImport(ca) ? 'cas.certificateOnlyBanner' : 'cas.noPrivateKeyBanner')}
-            {importKey && <SideAction onClick={importKey}>{t('cas.importPrivateKey')}</SideAction>}
-            {attachHsmKey && <SideAction onClick={attachHsmKey} data-action="ca-attach-hsm-key">{t('cas.useHsmKey')}</SideAction>}
+            {/* The actions on a line of their own, apart from each other, so two links never read as one */}
+            {(importKey || attachHsmKey) && (
+              <span className="notice-actions">
+                {importKey && <SideAction onClick={importKey}>{t('cas.importPrivateKey')}</SideAction>}
+                {attachHsmKey && <SideAction onClick={attachHsmKey} data-action="ca-attach-hsm-key">{t('cas.useHsmKey')}</SideAction>}
+              </span>
+            )}
           </span>
         </p>
       )}

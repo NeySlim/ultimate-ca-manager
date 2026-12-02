@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- CA panel and window: the two actions of the missing key notice (Import private key, Use a key from the HSM) sit on their own line, apart from each other, and no longer read as one link.
+
 ## [3.4] - 2026-12-02
 
 ### Added
