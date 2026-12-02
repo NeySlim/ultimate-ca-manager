@@ -502,10 +502,6 @@ def _query_certificate(parsed):
     return cert, None
 
 
-TLS_RENEWAL_REFUSED = ('Certificate renewal over TLS is served only for a certificate issued under the mTLS '
-                       'trusted CA, or by a former CA its profile lists; renew over the Kerberos binding')
-
-
 def _query_token_status_by_certificate(parsed, cert):
     """QueryTokenStatus on the Certificate binding: the certificate names the requester,
     the request names its CA."""
@@ -556,25 +552,10 @@ def renew_certificate_bound():
         logger.warning("WSTEP renewal rejected: %s", error)
         return _fault_response(error, status=400, relates_to=parsed.message_id)
 
-    from services.windows_profiles import presented_certificate_profile
-    from utils.client_cert import listener_former_refids, native_client_cert, native_tls_admits
-    from services.windows_profiles import issuing_ca
-    profile, error, served = presented_certificate_profile(cert)
-    ca, status, issuer = None, None, None
-    if error is None and profile is not None:
-        ca = issuing_ca(profile)
-        if ca is not None:
-            issuer = wstep_service.certificate_issuer(ca, cert, profile=profile)
-        if ca is None:
-            # A refusal of a stored certificate like any other: audited below with its profile
-            error, status = f'The Windows enrollment profile {profile.name} has no issuing CA', 503
-        # A5: the native listener anchors on the mTLS CA, and on the former CAs a profile lists;
-        # a proxy terminating TLS answers for its own
-        elif username == 'wstep-client-cert' and native_client_cert() and not (
-                native_tls_admits(issuer) or (issuer.id != ca.id and issuer.refid in listener_former_refids())):
-            error = TLS_RENEWAL_REFUSED
-    elif error is None:
-        error = 'Signing certificate is not recognized'
+    from utils.client_cert import native_client_cert
+    # One rule with the CEP Certificate binding; validity is judged by the renewal itself
+    profile, ca, issuer, error, status, served = wstep_service.certificate_holder(
+        cert, native=username == 'wstep-client-cert' and native_client_cert())
     if error is None:
         from services.wstep.approval import make_gate
         signed = username == 'wstep-ws-security'

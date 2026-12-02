@@ -1428,7 +1428,7 @@ def renew(ca, signing_cert, csr_der, validity_days, source='wstep', require_pop=
     wrapped too. The WS-Security signature proves the current key; a new key
     in a wrapped request proves itself through ``outer_signed_data``.
     """
-    db_cert, err = _profile_renewable_certificate(ca, signing_cert, profile=profile)
+    db_cert, err = profile_renewable_certificate(ca, signing_cert, profile=profile)
     if err:
         return None, err
 
@@ -1470,7 +1470,7 @@ def renew_with_client_certificate(ca, client_cert, csr_der, outer_signed_data, v
     """Renewal on the Certificate binding as Windows sends it: authenticated by the TLS
     client certificate (``tls_client_certificate``), which must also sign the CMS request
     (MS-WSTEP, RFC 5272). Returns (cert_pem, error)."""
-    db_cert, err = _profile_renewable_certificate(ca, client_cert, profile=profile)
+    db_cert, err = profile_renewable_certificate(ca, client_cert, profile=profile)
     if err:
         return None, err
 
@@ -1665,7 +1665,40 @@ def _requester_holds(cert, principal, sam_account_name, connector, requester_sid
     return isinstance(subject, x509.Name) and same_name(cert.subject, subject)
 
 
-def _profile_renewable_certificate(ca, cert, *, profile):
+TLS_RENEWAL_REFUSED = ('Certificate renewal over TLS is served only for a certificate issued under the mTLS '
+                       'trusted CA, or by a former CA its profile lists; renew over the Kerberos binding')
+
+
+def certificate_holder(cert, native, *, renewable=False, tls_refusal=TLS_RENEWAL_REFUSED):
+    """``(profile, ca, issuer, error, status, served)`` of *cert* presented on a Certificate binding
+    (CES renewal, CEP policy): the profile recorded on it (``presented_certificate_profile``), that
+    profile's issuing CA and the CA *cert* is judged under. *native*: the native TLS listener
+    presented it, rule A5 applies; *renewable*: also refuse what ``profile_renewable_certificate``
+    refuses. ``status`` 503 for a profile without issuing CA, else None; ``served`` as audited."""
+    from services.windows_profiles import issuing_ca, presented_certificate_profile
+    from utils.client_cert import listener_former_refids, native_tls_admits
+    profile, error, served = presented_certificate_profile(cert)
+    ca, issuer = None, None
+    if error is None and profile is not None:
+        ca = issuing_ca(profile)
+        if ca is None:
+            # A refusal of a stored certificate like any other: audited with its profile
+            return (profile, None, None, f'The Windows enrollment profile {profile.name} has no issuing CA', 503,
+                    served)
+        issuer = certificate_issuer(ca, cert, profile=profile)
+        # A5: the native listener anchors on the mTLS CA, and on the former CAs a profile lists;
+        # a proxy terminating TLS answers for its own
+        if native and not (native_tls_admits(issuer)
+                           or (issuer.id != ca.id and issuer.refid in listener_former_refids())):
+            error = tls_refusal
+        elif renewable:
+            error = profile_renewable_certificate(ca, cert, profile=profile)[1]
+    elif error is None:
+        error = 'Signing certificate is not recognized'
+    return profile, ca, issuer, error, None, served
+
+
+def profile_renewable_certificate(ca, cert, *, profile):
     """``_renewable_certificate`` under the CA that issued *cert*: *ca*, or a former CA *profile*
     lists, which a revocation of its own or up its chain closes."""
     from services.windows_profiles import former_ca_refusal
