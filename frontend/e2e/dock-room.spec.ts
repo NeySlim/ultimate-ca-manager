@@ -58,9 +58,18 @@ for (const [width, height] of [[1280, 720], [1000, 700]]) {
       await dockPreference(page, { position: 'bottom', height: 278, width: 460 })
       await openFirstCertificate(page)
       await expect.poll(() => shownRows(page), { message: 'default height' }).toBeGreaterThanOrEqual(3)
-      // Where the list leaves the dock no room between its floor and its ceiling, the size button is off
+      // The size button is off under one 20 px step between the floor and the ceiling the list leaves, else moves a step
       const size = page.locator('#inspector [data-action="dock-size"]')
-      if (await size.isEnabled()) await size.click()
+      const grip = page.locator('#dock-resize')
+      const bound = async (name: string) => Number(await grip.getAttribute(name))
+      const play = (await bound('aria-valuemax')) - (await bound('aria-valuemin'))
+      if (play < 20) await expect(size).toBeDisabled()
+      else {
+        await expect(size).toBeEnabled()
+        const before = await bound('aria-valuenow')
+        await size.click()
+        await expect.poll(async () => Math.abs((await bound('aria-valuenow')) - before)).toBeGreaterThanOrEqual(20)
+      }
       await expect.poll(() => shownRows(page), { message: 'grown' }).toBeGreaterThanOrEqual(3)
     })
 
@@ -78,7 +87,7 @@ for (const [width, height] of [[1280, 720], [1000, 700]]) {
 test.describe('bottom dock without room to grow, at 1280x720', () => {
   test.use({ viewport: { width: 1280, height: 720 } })
 
-  test('End and the up arrow at the ceiling keep the saved height; a shrink is saved, Reduce goes to the floor', async ({ page, api }) => {
+  test('End and the up arrow at the ceiling keep the saved height; a shrink is saved, Reduce goes to the floor or is off', async ({ page, api }) => {
     const ca = await createCA(api)
     for (let i = 0; i < 4; i++) await issueCert(api, ca.id)
     const writes = await dockPreference(page, { position: 'bottom', height: 278, width: 460 })
@@ -94,13 +103,18 @@ test.describe('bottom dock without room to grow, at 1280x720', () => {
     expect(heights().filter((h) => h < 278)).toEqual([])
     await page.keyboard.press('ArrowDown')
     await expect.poll(() => heights().some((h) => h < 278), { message: 'a shrink is saved' }).toBe(true)
-    // Back at the ceiling the dock cannot grow: the size button offers to reduce it, and reducing lowers it to its floor
+    // Back at the ceiling the dock cannot grow: the size button reduces it to its floor, or is off under one 20 px step of play
     await page.keyboard.press('End')
     const size = page.locator('#inspector [data-action="dock-size"]')
     await expect(size).toHaveAttribute('aria-label', 'Reduce the inspector')
     const ceiling = Number(await grip.getAttribute('aria-valuenow'))
+    const floor = Number(await grip.getAttribute('aria-valuemin'))
+    if (ceiling - floor < 20) {
+      await expect(size).toBeDisabled()
+      return
+    }
     await size.click()
-    await expect.poll(async () => Number(await grip.getAttribute('aria-valuenow'))).toBeLessThan(ceiling)
+    await expect.poll(async () => Number(await grip.getAttribute('aria-valuenow'))).toBe(floor)
     await expect(size).toHaveAttribute('aria-label', 'Enlarge the inspector')
   })
 })
