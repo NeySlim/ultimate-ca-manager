@@ -49,6 +49,9 @@ export function focusWork(index) {
 
 const COLON_HEX = /^[0-9A-F]{2}(:[0-9A-F]{2})+$/i
 
+/** Bytes written as colon hex (a digest, a serial), the only text drawn in equal lines. */
+export const isColonHex = (text) => COLON_HEX.test(String(text ?? ''))
+
 // Bytes a line when the room is unknown or wide: 29 characters, a SHA-1 in two lines, a SHA-256 in four
 export const HEX_PER_LINE = 10
 

@@ -347,4 +347,15 @@ describe('CASide: switches of the product, as rows of the mockup', () => {
     expect(within(notice(container)).getByRole('button', { name: 'cas.importPrivateKey' })).toBeInTheDocument()
     expect(within(notice(container)).queryByRole('button', { name: 'cas.useHsmKey' })).toBeNull()
   })
+
+  it('sets the actions of the key notice apart from its sentence and from each other', () => {
+    const cas = family().map((c) => (c.id === 2 ? { ...c, has_private_key: false, certificate_only: true } : c))
+    api.getById.mockImplementation((id) => Promise.resolve({ data: cas.find((c) => c.id === id) }))
+    granted = new Set(['read:cas', 'write:cas', 'read:hsm'])
+    const { container } = renderSide(2, { cas })
+    const notice = [...container.querySelectorAll('.ca-side > p.notice')].find((p) => p.textContent.includes('cas.certificateOnlyBanner'))
+    const actions = notice.querySelector('.notice-actions')
+    expect([...actions.children].map((b) => b.textContent)).toEqual(['cas.importPrivateKey', 'cas.useHsmKey'])
+    expect(actions.parentElement.firstChild.textContent).toBe('cas.certificateOnlyBanner')
+  })
 })
