@@ -484,6 +484,49 @@ for (const lang of ['de', 'fr']) {
   })
 }
 
+// In HA with a long node name, the node gives way to an ellipsis: the activity keeps its icons, no part covers another
+test('a loaded status bar in HA with a long node name keeps the activity\'s icons and no part over another', async ({ page, api }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'de') } catch { /* noop */ } })
+  await page.route('**/api/v2/health', async (route) => {
+    const real = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...real, ha: true, node_id: 'ucm-production-node-01.pki.example.internal', leader: true,
+      cluster: { nodes: 3, stale: 0, leader_node_id: 'ucm-production-node-01.pki.example.internal' } } })
+  })
+  await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 3 } } }))
+  await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: {}, items: [] } } }))
+  await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: ['backup', 'restore', 'audit_verify', 'discovery_dns'].map((kind, id) => ({ id, kind })) } }) : route.fallback()))
+  const cert = await issueCert(api, (await createCA(api)).id)
+  await seedWindows(page, [cert], [{ x: 400, y: 200, w: 380, h: 260 }])
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.goto('/certificates')
+  await quietMessages(page)
+  await expect(page.locator('#ha-button')).toBeVisible()
+  await expect(page.locator('footer.statusbar .ha-node')).toBeAttached()
+  await expect(page.locator('footer.statusbar [data-job]')).toHaveCount(4)
+  for (const width of [801, 820, 900, 1000, 1280]) {
+    await page.setViewportSize({ width, height: 700 })
+    const m = await page.locator('footer.statusbar').evaluate((bar) => {
+      const box = (el: Element) => el.getBoundingClientRect()
+      const links = [...bar.querySelectorAll('.status-activity > :not(.detached-wrap), #detached-button')]
+      const parts = [...bar.querySelectorAll('.live, .status-activity > *, #ha-button, .shortcut')]
+        .map(box).filter((r) => r.width > 0).sort((a, b) => a.left - b.left)
+      return {
+        height: box(bar).height,
+        scroll: bar.scrollWidth - bar.clientWidth,
+        icons: links.map((a) => { const l = box(a); const i = box(a.querySelector('.icon')!); return i.width > 0 && i.left >= l.left && i.right <= l.right + 0.5 }),
+        overlaps: parts.slice(1).map((r, i) => parts[i].right - r.left).filter((d) => d > 0.5),
+        ws: box(document.querySelector('#ws-button')!).right <= innerWidth,
+      }
+    })
+    expect(m.height, `${width} px`).toBeLessThanOrEqual(26)
+    expect(m.scroll, `${width} px`).toBeLessThanOrEqual(0)
+    expect(m.icons, `${width} px`).not.toContain(false)
+    expect(m.overlaps, `${width} px`).toEqual([])
+    expect(m.ws, `${width} px`).toBe(true)
+  }
+})
+
 // The support card shown: the account reads as not having seen this version; nothing is written to it
 async function showSupportCard(page) {
   const unseen = (prefs) => ({ ...(prefs || {}), kofi_seen_version: '0' })
