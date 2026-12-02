@@ -49,7 +49,7 @@ export default {
     content: `
 ## Vue d’ensemble
 
-La page des approbations affiche toutes les demandes de certificats qui nécessitent une approbation manuelle avant l’émission. Les flux d’approbation sont configurés dans les **politiques** : lorsqu’une politique a « Approbation requise » activé, toute demande de certificat correspondante crée une demande d’approbation ici.
+La page des approbations affiche toutes les demandes de certificats qui nécessitent une approbation manuelle avant l’émission. Les flux d’approbation sont configurés dans les **politiques** : lorsqu’une politique a « Approbation requise » activé, toute demande de certificat correspondante crée une demande d’approbation ici.
 
 ## Cycle de vie des demandes
 

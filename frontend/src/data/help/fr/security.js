@@ -119,7 +119,7 @@ Sous **Paramètres › Général** : le nombre de connexions échouées après l
 
 ### Durée de verrouillage
 Durée pendant laquelle le compte reste verrouillé, en minutes.
-Un compte verrouillé répond à une connexion par mot de passe ou LDAP par le même « Invalid credentials » qu’un nom inconnu jusqu’à la fin du verrouillage, la réponse ne révèle donc pas que le compte existe ; le verrouillage est consigné dans le journal d’audit.
+Un compte verrouillé répond à une connexion par mot de passe ou LDAP par le même « Invalid credentials » qu’un nom inconnu jusqu’à la fin du verrouillage, la réponse ne révèle donc pas que le compte existe ; le verrouillage est consigné dans le journal d’audit.
 
 ### Limites de requêtes
 Les requêtes sont aussi limitées par adresse IP du client, par les variables d’environnement \`RATE_LIMIT_*\` (seaux authentification, lourd, standard et protocole ; clients de réseau privé exemptés avec \`RATE_LIMIT_TRUST_LAN\`). Les routes de connexion ont leur propre limite, 5 tentatives par minute, signalée par \`Retry-After\` dans la réponse 429.

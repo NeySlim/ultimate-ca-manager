@@ -9,7 +9,7 @@ export default {
         definitions: [
           { term: 'Valide', description: 'Dans sa période de validité et non révoqué' },
           { term: 'Expire bientôt', description: 'Expirera dans les 30 jours' },
-          { term: 'Expiré', description: 'Au-delà de la date « Not After »' },
+          { term: 'Expiré', description: 'Au-delà de la date « Not After »' },
           { term: 'Révoqué', description: 'Explicitement révoqué par un opérateur ou un administrateur' },
         ]
       },
@@ -63,7 +63,7 @@ Les certificats présents ici sont entièrement gérés par UCM : ils sont stock
 
 - **Valide** : Dans sa période de validité et non révoqué
 - **Expire bientôt** : Expirera dans les 30 jours
-- **Expiré** : Au-delà de la date « Not After »
+- **Expiré** : Au-delà de la date « Not After »
 - **Révoqué** : Explicitement révoqué, publié dans la CRL
 
 ## Exporter un certificat

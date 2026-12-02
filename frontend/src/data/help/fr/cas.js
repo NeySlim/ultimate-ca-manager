@@ -32,7 +32,7 @@ export default {
           { label: "Condensat par défaut (v2.251)", text: "Sous une AC P-384 ou P-521, ce qui est signé sans condensat choisi (EST, SCEP, WSTEP, Sign CSR, formulaire d’émission, orders ACME sans condensat, CRL) utilise SHA-384 ou SHA-512 ; les politiques bornent les certificats, pas les CRL. Les CRL déjà émises ne changent pas : la suivante applique la règle" },
           { label: "Pas de clé privée (v2.247)", text: "Une AC détenue sans sa clé privée est marquée Pas de clé privée, avec une action Importer la clé privée. Les sélecteurs d’AC indiquent combien d’AC ils écartent faute de pouvoir signer" },
           { label: 'Contraintes de noms', text: 'Contraintes avancées (RFC 5280) : les sous-arbres permis et exclus (DNS, plage IP, e-mail) limitent les noms que l’AC peut certifier. Pour une AC signée en externe, ils sont fixés par l’AC signataire' },
-          { label: 'Schéma de signature RSA', text: "PKCS#1 v1.5 par défaut, ou RSA-PSS (sel aussi long que le hachage) pour une AC RSA avec une clé locale, PKCS#11 ou OpenBao. Il s’applique aux certificats, CRL, réponses OCSP et réponses SCEP signés par l’AC ; les horodatages restent en PKCS#1 v1.5, le schéma que vérifie openssl ts -verify. « Signer avec RSA-PSS » dans les détails de l’AC fait basculer une AC existante dans un sens ou dans l’autre : les certificats déjà émis conservent leur signature" },
+          { label: 'Schéma de signature RSA', text: "PKCS#1 v1.5 par défaut, ou RSA-PSS (sel aussi long que le hachage) pour une AC RSA avec une clé locale, PKCS#11 ou OpenBao. Il s’applique aux certificats, CRL, réponses OCSP et réponses SCEP signés par l’AC ; les horodatages restent en PKCS#1 v1.5, le schéma que vérifie openssl ts -verify. « Signer avec RSA-PSS » dans les détails de l’AC fait basculer une AC existante dans un sens ou dans l’autre : les certificats déjà émis conservent leur signature" },
           { label: 'Profil de conformité', text: "ANSSI, BSI ou EU ACM : des règles alignées sur un texte de référence encadrent ce que l’AC émet (types de clé, hachages, schéma RSA, horizons de dates et, pour EU ACM, une clé d’AC conservée sur HSM). À choisir à la création (une AC intermédiaire se voit proposer le profil de sa parente, sinon le profil par défaut défini dans Réglages, À propos). Sur une AC existante, le champ des détails permet de rattacher, changer ou retirer le profil : la vérification du profil s’exécute d’abord sur cette AC, ses constats sont listés, puis vous confirmez que les règles ne valent que pour les émissions futures, rien de ce qui est déjà émis n’est re-signé. Nécessite write:cas, et admin:system pour rattacher ou changer" },
           { label: "Listes d’émission", text: "Masquer à l’émission, dans les détails de l’AC, retire une AC (une racine, en général) des listes d’AC d’Émettre un certificat, de Signer un CSR, de la signature en masse de CSR, des certificats mTLS utilisateur (Mon compte, Utilisateurs et groupes) et du certificat de signature TSA. Un lien sous ces listes, Afficher les AC masquées, la rétablit au besoin, et une AC déjà choisie reste listée. Les réglages de protocoles (ACME, EST, SCEP, XCEP/WSTEP), la parente d’une nouvelle AC et la signature croisée la listent toujours. Nécessite write:cas" },
           { label: 'Nom et description', text: "Modifier, à côté du Nom affiché dans les détails de l’AC, change le nom sous lequel UCM présente l’AC partout (arbre, listes, sélecteurs, réglages des protocoles, entrées du journal d’audit à venir) et une description libre de 1000 caractères au plus. Le certificat n’est pas touché : son sujet garde son nom commun. L’import d’AC, l’import d’un certificat d’AC et l’import intelligent acceptent aussi les deux, le CN étant le nom par défaut, et un nouvel import garde le nom donné depuis. Les deux reviennent d’une sauvegarde, et chaque changement est audité avec l’ancienne et la nouvelle valeur. Droit requis : write:cas" },
@@ -42,7 +42,7 @@ export default {
       },
       {
         title: 'AC signées en externe (mode CSR, v2.214)',
-        content: 'Le type de création « Signée par une AC externe (CSR) » couvre le schéma de racine hors ligne : la paire de clés vit dans UCM, le certificat est signé ailleurs. La clé privée ne quitte jamais UCM.',
+        content: 'Le type de création « Signée par une AC externe (CSR) » couvre le schéma de racine hors ligne : la paire de clés vit dans UCM, le certificat est signé ailleurs. La clé privée ne quitte jamais UCM.',
         items: [
           { label: 'Créer', text: 'UCM génère la paire de clés (locale ou HSM) et un CSR de type AC, le CSR est téléchargé automatiquement' },
           { label: 'En attente de certificat', text: "L’AC en attente ne peut ni signer, ni être exportée, ni être parente, ni passer hors ligne tant que son certificat n’est pas installé" },
@@ -108,7 +108,7 @@ export default {
           { label: 'Où', text: "Panneau de détails de l’AC › Liste de révocation (CRL) : affiche le numéro de la CRL servie, le nombre d’entrées, thisUpdate/nextUpdate, et un avertissement dès que nextUpdate est dépassé" },
           { label: 'Téléversement', text: "CRL complètes (non delta) uniquement, au format PEM ou DER. La signature doit se vérifier avec le certificat de l’AC et l’émetteur doit correspondre à son sujet" },
           { label: 'Monotonie', text: 'Un téléversement plus ancien que la CRL actuellement servie (numéro de CRL ou thisUpdate) est refusé, émettez-la avec un numéro de CRL supérieur' },
-          { label: 'Publication', text: "La CRL téléversée est servie au chemin CDP existant de l’AC, et l’OCSP répond « révoqué » pour les numéros de série qu’elle liste" },
+          { label: 'Publication', text: "La CRL téléversée est servie au chemin CDP existant de l’AC, et l’OCSP répond « révoqué » pour les numéros de série qu’elle liste" },
           { label: 'Flux de travail', text: "Révoquez auprès de la racine hors ligne, générez la CRL de la racine dans l’environnement isolé (air-gap), puis téléversez-la ici, la clé de la racine ne passe jamais en ligne" },
         ]
       },
@@ -116,7 +116,7 @@ export default {
     tips: [
       'Les AC avec une icône de clé (🔑) possèdent une clé privée et peuvent signer des certificats',
       'Mettez l’AC racine hors ligne dès que vos intermédiaires sont opérationnelles',
-      'Utilisez « Exportée en fichier » pour le meilleur isolement air-gap ; « Protégée par mot de passe » pour une restauration rapide en place',
+      'Utilisez « Exportée en fichier » pour le meilleur isolement air-gap ; « Protégée par mot de passe » pour une restauration rapide en place',
       'L’exportation PKCS#12 inclut la chaîne complète et est idéale pour la sauvegarde',
     ],
     warnings: [
@@ -303,7 +303,7 @@ UCM peut stocker la clé de signature d’une AC sur un module matériel de séc
 
 ### Limitations
 - Les clés privées adossées HSM **ne peuvent pas être exportées**. Les options d’export PKCS#12, JKS et clé seule sont masquées pour les AC HSM. Seul le certificat (PEM/DER/P7B) peut être exporté.
-- Il n’y a **pas de migration en place** entre Local et HSM. Pour « déplacer » une AC locale existante sur un HSM, créez une nouvelle AC sur le HSM et réémettez les certificats.
+- Il n’y a **pas de migration en place** entre Local et HSM. Pour « déplacer » une AC locale existante sur un HSM, créez une nouvelle AC sur le HSM et réémettez les certificats.
 - Les clés existantes proposées dans *Utiliser une clé existante* sont filtrées sur les clés asymétriques de signature non encore liées à une autorité, X.509 ou SSH : une clé HSM sert une seule autorité.
 - Créer une AC sur une clé HSM exige la permission \`read:hsm\` en plus de \`write:cas\` ; sans elle, le choix **HSM** est désactivé.
 

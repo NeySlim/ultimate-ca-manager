@@ -53,7 +53,7 @@ export default {
           { label: "Noms longs (v2.249)", text: "Un premier nom de plus de 64 caractères est placé seul dans le nom alternatif du sujet, marqué critique, au lieu de faire échouer la finalisation" },
           { label: "Domaine et wildcard (v2.252)", text: "Un order pour un domaine et son wildcard reçoit une valeur TXT par autorisation sous le nom partagé, et les fournisseurs DNS ajoutent chaque valeur à côté des autres. DuckDNS, Hurricane Electric et FreeDNS gardent une seule valeur par nom : un tel order est donc refusé avant d’interroger l’AC, tout comme un order DuckDNS qui nomme deux hôtes sous un même sous-domaine ; demandez-les dans des orders séparés, l’un après l’autre" },
           { label: "Nettoyage TXT (v2.252)", text: "Le nettoyage ne supprime que la valeur TXT de son order : un autre order, ou le wildcard et l’apex qui partagent le nom, gardent la leur. DuckDNS, Hurricane Electric et FreeDNS ne tiennent qu’une valeur par nom : ils l’effacent seulement si aucun autre order en cours n’utilise le nom" },
-          { label: "Noms uniques (v2.251)", text: "Un nom de fournisseur DNS ou de compte AC externe déjà utilisé est refusé (409), à la création comme au renommage. La mise à jour a renommé les doublons existants « nom (2) », « nom (3) », du plus ancien au plus récent" },
+          { label: "Noms uniques (v2.251)", text: "Un nom de fournisseur DNS ou de compte AC externe déjà utilisé est refusé (409), à la création comme au renommage. La mise à jour a renommé les doublons existants « nom (2) », « nom (3) », du plus ancien au plus récent" },
           { label: "Équipe Vercel (v2.251)", text: "Le fournisseur Vercel accepte un Team ID facultatif pour les domaines appartenant à une équipe" },
           { label: 'Fournisseur RFC 2136 (v2.252)', text: 'Le serveur DNS peut être un nom d’hôte. Une Zone renseignée est utilisée pour les noms qu’elle contient ; pour les autres noms, ou quand elle est vide, la zone est lue dans le SOA que renvoie le serveur configuré, puis auprès du résolveur système' },
           { label: 'Moment de renouvellement ARI (v2.252)', text: 'Quand l’AC suggère une fenêtre de renouvellement, chaque certificat se renouvelle lors de la dernière passe de 6 heures précédant un instant aléatoire tiré une fois dans cette fenêtre. La fenêtre est revérifiée après le Retry-After de l’AC, borné entre une minute et un jour, et jamais une fois le certificat expiré (RFC 9773)' },
@@ -158,7 +158,7 @@ export default {
       },
       {
         title: 'Certificats d’adresse IP (RFC 8738)',
-        content: 'Le serveur ACME local peut émettre des certificats pour des adresses IPv4 et IPv6, pas seulement des noms DNS. Utilisez le type d’identifiant « ip » dans la commande.',
+        content: 'Le serveur ACME local peut émettre des certificats pour des adresses IPv4 et IPv6, pas seulement des noms DNS. Utilisez le type d’identifiant « ip » dans la commande.',
         items: [
           { label: 'Identifiant', text: 'Commande avec { "type": "ip", "value": "192.0.2.10" } (IPv4) ou un littéral IPv6 comme 2001:db8::1' },
           { label: 'Défis', text: 'Seuls HTTP-01 et TLS-ALPN-01 sont proposés, DNS-01 est interdit pour les identifiants IP selon RFC 8738' },
