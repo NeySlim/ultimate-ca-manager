@@ -13,6 +13,7 @@ import { compactAgo } from '../../../lib/relativeTime'
 import { signatureHashName } from '../../../lib/signatureName'
 import { sourceLabel, sourceOf, SOURCE_LABEL_KEYS } from '../certificateSources'
 import { usePermission } from '../../../hooks'
+import { useCertificateCaId } from '../../../hooks/useCertificateCa'
 import { acmeService } from '../../../services/acme.service'
 import { CertDeploySection } from '../../../components/deploy/CertDeploySection'
 import { CertBadge } from '../CertBadge'
@@ -128,9 +129,12 @@ function Validity({ cert }) {
 
 function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
   const { t } = useTranslation()
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny, canOnCa } = usePermission()
   const [editing, setEditing] = useState(false)
-  const canComment = hasPermission('write:certificates')
+  // write:certificates on some CAs: the comment is edited on a certificate of those CAs (#464)
+  const scoped = typeof canOnCa === 'function' && !hasPermission('write:certificates') && canAny('write:certificates')
+  const caId = useCertificateCaId(cert, scoped)
+  const canComment = scoped ? canOnCa('write:certificates', caId) : hasPermission('write:certificates')
   // A detached window shows the same certificate as the dock: its ids carry the window's prefix
   const editId = `${idPrefix}cert-comment-edit-${cert.id}`
   const sans = sanLines(cert)

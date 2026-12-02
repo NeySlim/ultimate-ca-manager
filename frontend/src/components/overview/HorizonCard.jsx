@@ -34,8 +34,9 @@ function busiest(weeks) {
 
 /** The certificates of the chosen interval, the soonest first, and the link to all of them. */
 function SideList({ query, count, automatic, t }) {
-  const { hasPermission } = usePermission()
-  const allowed = hasPermission('read:certificates')
+  const { hasPermission, canAny } = usePermission()
+  // Read on some CAs lists theirs: the server answers within the scope (#464)
+  const allowed = canAny ? canAny('read:certificates') : hasPermission('read:certificates')
   const [rows, setRows] = useState(null)
   const key = JSON.stringify(query)
   useEffect(() => {

@@ -20,7 +20,7 @@ import {
 } from './approvals/approvalModel'
 import { ApprovalDock, DecisionButtons } from './approvals/ApprovalDetail'
 import { useApprovalDecision } from './approvals/useApprovalDecision'
-import { requestCaId } from '../lib/caScope'
+import { decidesOn } from '../lib/caScope'
 
 // The decided requests the history shows, newest first
 const HISTORY_SIZE = 100
@@ -32,7 +32,7 @@ export default function ApprovalsPage() {
   const { showError, showInfo } = useNotification()
   const { canWrite, canRead, hasPermission, canAny, canOnCa } = usePermission()
   // write:approvals held on some CAs only (#464): a request is decided on its own CA
-  const mayDecideOn = (req) => (canOnCa ? canOnCa('write:approvals', requestCaId(req)) : canWrite('approvals'))
+  const mayDecideOn = (req) => (canOnCa ? decidesOn(req, { canAny, canOnCa }) : canWrite('approvals'))
 
   const [requests, setRequests] = useState([])
   const [state, setState] = useState('loading')

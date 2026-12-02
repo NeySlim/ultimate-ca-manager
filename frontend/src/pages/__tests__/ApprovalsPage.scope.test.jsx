@@ -65,4 +65,19 @@ describe('the approvals of an approver limited to some CAs', () => {
     dock = await screen.findByRole('complementary', { name: 'Détail : Approbations' })
     expect(await within(dock).findByRole('button', { name: 'Approuver CSR à signer : mine.example.com' })).toBeInTheDocument()
   })
+
+  it('the server\'s decision_rights win over the CA the request\'s summary names', async () => {
+    const allowed = { approve: null, reject: null }
+    const outside = { approve: 'not_in_scope', reject: 'not_in_scope' }
+    // The summary's raw ids disagree with the request's own CA, which the server judged
+    api.list.mockImplementation(async () => ({ data: [
+      { ...req(118, 'mine.example.com', 7), decision_rights: allowed },
+      { ...req(121, 'theirs.example.com', 4), decision_rights: outside },
+    ] }))
+    render(<MemoryRouter><ApprovalsPage /></MemoryRouter>)
+    await screen.findByText('CSR à signer : theirs.example.com')
+    expect(screen.getByRole('button', { name: 'Approuver CSR à signer : mine.example.com' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approuver CSR à signer : theirs.example.com' })).toBeNull()
+    expect(screen.queryByText('approvals.work.cannot.not_in_scope')).toBeNull()
+  })
 })

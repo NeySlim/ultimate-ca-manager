@@ -15,9 +15,10 @@ import { CertBadge } from '../CertBadge'
 
 // The chain links carry names only: the key of each CA comes from the CA list, when it may be read
 function useCaKeys(names, t) {
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny } = usePermission()
   const [keys, setKeys] = useState({})
-  const wanted = names.length > 0 && hasPermission('read:cas')
+  // read:cas on some CAs lists those: the server answers within the scope (#464)
+  const wanted = names.length > 0 && (canAny ? canAny('read:cas') : hasPermission('read:cas'))
   const key = names.join('|')
   useEffect(() => {
     if (!wanted) return undefined

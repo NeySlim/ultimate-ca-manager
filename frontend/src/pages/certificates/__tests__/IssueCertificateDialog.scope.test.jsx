@@ -65,4 +65,11 @@ describe('the issue form of an account limited to some CAs', () => {
     await waitFor(() => expect(mocks.casGetAll).toHaveBeenCalled())
     expect(optionsOfCa()).toEqual([])
   })
+
+  it('offers the CSR path on write:csrs held on some CAs', async () => {
+    mocks.auth = { permissions: SESSION.permissions, caScopes: { ...SESSION.ca_scopes, 'write:csrs': [3] } }
+    const { container } = render(<MemoryRouter><IssueCertificateDialog open onOpenChange={vi.fn()} cas={ALL_CAS} /></MemoryRouter>)
+    await waitFor(() => expect(optionsOfCa()).toEqual(['3']))
+    expect(container.ownerDocument.querySelector('input[type=radio][value="csr"]')).not.toBeNull()
+  })
 })

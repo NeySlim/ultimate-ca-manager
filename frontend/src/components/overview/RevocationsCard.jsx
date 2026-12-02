@@ -31,7 +31,7 @@ function revocationDays(data) {
 export function RevocationsCard() {
   const { t } = useTranslation()
   const lang = useLang()
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny } = usePermission()
   const [days, setDays] = useState(DEFAULT_DAYS)
   const state = useCardData(() => dashboardService.getCertificateTrend(days), ['certificate'], null,
     () => dashboardService.peekCertificateTrend(days))
@@ -57,7 +57,7 @@ export function RevocationsCard() {
   const bw = Math.max(2, Math.min(14, slot - 3))
   const y = (v) => PAD.top + innerH - (v / top) * innerH
   const tickEvery = n <= 7 ? 1 : 7
-  const listable = hasPermission('read:certificates')
+  const listable = canAny ? canAny('read:certificates') : hasPermission('read:certificates')
 
   const table = () => [{
     caption: t('overview.revocations.tableCaption', { count: n }),

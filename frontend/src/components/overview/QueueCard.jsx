@@ -31,7 +31,7 @@ const REVIEW_KINDS = ['approval_pending', 'scep_request_pending', 'key_recovery_
 function useRowActions(reload) {
   const { t } = useTranslation()
   const notify = useContext(OverviewContext)?.notify
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny } = usePermission()
   const [busy, setBusy] = useState(null)
   const done = (message, type) => {
     notify.showSuccess(message)
@@ -56,7 +56,8 @@ function useRowActions(reload) {
   }
   const actionOf = (item) => {
     if (!notify) return null
-    if (item.kind === 'manual_renewal_due' && hasPermission('write:certificates')) {
+    // The row names no CA: a renewal held on some CAs is offered, the server judges this one (#464)
+    if (item.kind === 'manual_renewal_due' && (canAny ? canAny('write:certificates') : hasPermission('write:certificates'))) {
       return { icon: 'refresh', label: t('common.renew'), run: run(item, async () => {
         const cert = (await certificatesService.getById(item.id))?.data
         const body = await askRenewal(cert, { ...notify, t })

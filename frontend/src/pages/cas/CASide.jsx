@@ -84,9 +84,12 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useNotification()
-  const { canRead, canWrite, hasPermission } = usePermission()
+  const { canRead, canWrite, hasPermission, canOnCa } = usePermission()
   const readCrl = canRead('crl')
-  const readCerts = canRead('certificates')
+  // Its certificates are read, and issued, on this CA's own scope (#464)
+  const onThis = (p) => (canOnCa ? canOnCa(p, listed?.id) : hasPermission(p))
+  const readCerts = onThis('read:certificates')
+  const issues = onThis('write:certificates')
   const { detail, setDetail, crl, revoked } = useSideData(listed, { readCrl, readCerts })
   const ca = useMemo(() => ({ ...listed, ...(detail || {}) }), [listed, detail])
   const [menuOpen, setMenuOpen] = useState(false)
@@ -277,13 +280,13 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
             <Icon name="cert" />{t('cas.side.viewCertificates')}
           </button>
         )}
-        {canWrite('certificates') && (
+        {issues && (
           <button type="button" className="btn" data-issue-ca={ca.id} data-write="" disabled={!!reason}
             aria-describedby={reason ? `${idPrefix}issue-blocked` : undefined} onClick={() => onIssue?.(ca)}>
             <Icon name="plus" />{t('cas.side.issueWith')}
           </button>
         )}
-        {canWrite('certificates') && reason && <p className="notice" id={`${idPrefix}issue-blocked`}><Icon name="help" />{reason}</p>}
+        {issues && reason && <p className="notice" id={`${idPrefix}issue-blocked`}><Icon name="help" />{reason}</p>}
         {!ca.pending && (
           <button type="button" className="btn" data-chain-download={ca.id} onClick={downloadChain}>
             <Icon name="download" />{t('cas.side.downloadChain')}

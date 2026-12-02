@@ -35,7 +35,7 @@ export function IssuanceCard() {
   const lang = useLang()
   const navigate = useNavigate()
   const page = useContext(OverviewContext)
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny } = usePermission()
   const [days, setDays] = useState(ISSUANCE_DAYS)
   // The strip and the hierarchy read the same 30 days: one request for the three
   const fetcher = () => (days === ISSUANCE_DAYS && page?.share
@@ -64,7 +64,7 @@ export function IssuanceCard() {
   const y = (v) => PAD.top + innerH - (v / top) * innerH
   const peak = f.max > 0 ? f.days.findIndex((d) => d.total === f.max) : -1
   const name = (key) => t(`overview.flow.series.${key}`)
-  const listable = hasPermission('read:certificates')
+  const listable = canAny ? canAny('read:certificates') : hasPermission('read:certificates')
   const open = (i) => {
     const d = f.days[i]
     if (!d || !listable) return

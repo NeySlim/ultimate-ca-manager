@@ -70,7 +70,9 @@ export function MetricStrip({ showQueue }) {
   const { t } = useTranslation()
   const lang = useLang()
   const tip = useChartTip()
-  const { hasPermission } = usePermission()
+  const { hasPermission, canAny } = usePermission()
+  // A link shows on a right held on any CA; the page it opens lists within the scope (#464)
+  const reads = (p) => (canAny ? canAny(p) : hasPermission(p))
   const statsState = useCardData(() => dashboardService.getStats(), ['certificate', 'ca'], 'stats', () => dashboardService.peekStats())
   const queueState = useCardData((o) => overviewService.getQueue(100, { reuse: o?.mount }), ['certificate', 'ca', 'truststore'], 'queue',
     () => overviewService.peekQueue(100))
@@ -162,8 +164,8 @@ export function MetricStrip({ showQueue }) {
   // Under the figures: the counts of /dashboard/stats without a card of their own, each leading to
   // its list for an account that may read it
   const more = [
-    { id: 'pending_csrs', to: hasPermission('read:csrs') ? '/csrs?tab=pending' : null },
-    { id: 'revoked', to: hasPermission('read:certificates') ? '/certificates?status=revoked' : null },
+    { id: 'pending_csrs', to: reads('read:csrs') ? '/csrs?tab=pending' : null },
+    { id: 'revoked', to: reads('read:certificates') ? '/certificates?status=revoked' : null },
     { id: 'ssh_certificates', to: hasPermission('read:ssh') ? '/ssh/certificates' : null },
   ].map((m) => ({ ...m, value: count(stats[m.id]) })).filter((m) => m.value !== null)
 

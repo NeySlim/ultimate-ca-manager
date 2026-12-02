@@ -78,7 +78,7 @@ export function IssueCertificateDialog({
 }) {
   const { t } = useTranslation()
   const { showConfirm } = useNotification()
-  const { hasPermission, scopeOf, canOnCa } = usePermission()
+  const { hasPermission, scopeOf, canOnCa, canAny } = usePermission()
   // write:certificates held on some CAs only (#464): the CAs offered are those of the scope
   const issueScope = typeof scopeOf === 'function' ? scopeOf('write:certificates') : null
   // Limited, or without read:cas: the CAs offered are those the server lists for write:certificates
@@ -197,7 +197,7 @@ export function IssueCertificateDialog({
             certificate={certificate}
             cas={offeredCas}
             initialData={initialData}
-            canUseCsr={!renew && hasPermission('write:csrs')}
+            canUseCsr={!renew && (canAny ? canAny('write:csrs') : hasPermission('write:csrs'))}
             onSubmit={async (...args) => { busy(true); try { return await submit(...args) } finally { busy(false) } }}
             onSent={sent}
             onCancel={close}
