@@ -9,9 +9,35 @@ export const barOf = (sk, i) => (sk?.base !== undefined ? skWidth(i, sk.base, sk
 
 export const TONE_ICONS = { good: 'check', warn: 'clock', bad: 'warning', muted: 'block' }
 
-/** The bottom dock keeps 210 to 450 px, and never more than 60 % of the window height. */
-export const heightMax = () => Math.min(450, Math.floor(window.innerHeight * 0.6))
-export const heightMin = () => Math.min(210, heightMax())
+/**
+ * The bottom dock keeps 210 to 450 px, never more than 60 % of the window height nor than `room`
+ * (listRoom), and never less than its floor: its tab bar, heading and section tabs.
+ */
+export const DOCK_FLOOR = 120
+export const heightMax = (room = Infinity) => Math.max(DOCK_FLOOR, Math.min(450, Math.floor(window.innerHeight * 0.6), Math.floor(room)))
+export const heightMin = (room = Infinity) => Math.min(210, heightMax(room))
+
+const LIST_ROWS = 3
+const ROW = 44
+/**
+ * The height the bottom dock may take while its page's list keeps its header and three rows in view:
+ * the dock's height plus what the list's region holds beyond them. Infinity when the page has no list.
+ */
+export function listRoom(dock) {
+  const content = dock?.previousElementSibling
+  if (!content?.classList.contains('page-content')) return Infinity
+  const scroll = [...content.querySelectorAll('.table-scroll')].find((el) => el.getClientRects().length > 0)
+  if (!scroll) return Infinity
+  // Read with the dock at its floor: a dock taller than the room would have crushed the list to nothing
+  dock.style.height = `${DOCK_FLOOR}px`
+  const own = dock.offsetHeight
+  const view = scroll.clientHeight
+  const head = scroll.querySelector('thead')?.offsetHeight || 0
+  const row = [...scroll.querySelectorAll('tbody tr')].find((tr) => tr.cells.length > 1)?.offsetHeight || ROW
+  dock.style.removeProperty('height')
+  if (!own) return Infinity
+  return own + view - head - LIST_ROWS * row
+}
 
 export const focusMainTitle = () => requestAnimationFrame(() => document.getElementById('main-title')?.focus())
 

@@ -274,6 +274,8 @@
 :root .atl .kv>.row:has(>dd.act)>:is(dd.v,dd.absent){grid-column:2}
 :root .atl .kv>.row>dd.act{grid-column:3;justify-self:end;display:flex;flex-wrap:wrap;gap:6px}
 :root .atl .kv>.row>dd.help{grid-column:1/-1;margin-top:6px;max-width:62ch;color:var(--muted);font-size:12px;line-height:1.55}
+/* The bottom dock's height is bounded by script (helpers.js listRoom), down to its own floor: no fixed minimum here. */
+:root .atl #app:not(.dock-right) .inspector:not(.collapsed){min-height:0}
 /* Compact in the dock under the list, short of height: 3 px above and below a row. */
 :root .atl #app:not(.dock-right) .inspector .kv>.row:not(:first-child){padding-top:3px}
 :root .atl #app:not(.dock-right) .inspector .kv>.row:not(:last-child){padding-bottom:3px}
