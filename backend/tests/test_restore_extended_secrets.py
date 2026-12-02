@@ -238,7 +238,7 @@ def _seed():
     policy = CertificatePolicy.query.filter_by(
         name=IDENTITIES['certificate_policies']['name']).one()
     db.session.add(ApprovalRequest(
-        request_type='certificate', certificate_id=certificates[1].id,
+        request_type='certificate', certificate_id=certificates[1].id, ca_id=authorities[1].id,
         policy_id=policy.id, requester_id=users[1].id,
         requester_comment=f'{MARK} please', status='pending',
         required_approvals=2, created_at=SEEDED_AT))
