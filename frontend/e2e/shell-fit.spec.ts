@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect } from './support/fixtures'
+import { test, expect, createCA } from './support/fixtures'
 
 // The bar and the page head in German, the longest language: nothing runs under a neighbour.
 
@@ -26,6 +26,46 @@ test.describe('loaded straight at 1024x600 in German', () => {
         return Math.max(...items.map((el) => el.getBoundingClientRect().right - search.left))
       })
       await expect.poll(overlap, { message: path }).toBeLessThanOrEqual(0)
+    }
+  })
+})
+
+for (const width of [1001, 1009, 1017]) {
+  test.describe(`loaded at ${width}x700 in German`, () => {
+    test.use({ viewport: { width, height: 700 } })
+
+    test('the links of the bar fit left of the search, their icons dropped last', async ({ page, api: _api }) => {
+      await german(page)
+      await page.goto('/certificates')
+      await expect(page.locator('h1#main-title')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const overlap = () => page.evaluate(() => {
+        const search = document.querySelector('#shell-search')!.getBoundingClientRect()
+        const items = [...document.querySelectorAll('.main-nav > :is(a,button)')].filter((el) => el.getBoundingClientRect().width > 0)
+        return Math.max(...items.map((el) => el.getBoundingClientRect().right - search.left))
+      })
+      await expect.poll(overlap).toBeLessThanOrEqual(0)
+    })
+  })
+}
+
+test.describe('above phone width in German', () => {
+  test('a long page title keeps one line, unbroken, while it has the room', async ({ page, api }) => {
+    await createCA(api)
+    await german(page)
+    await page.setViewportSize({ width: 900, height: 800 })
+    await page.goto('/cas')
+    const title = page.locator('h1#main-title')
+    await expect(title).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [810, 850, 900, 950, 990]) {
+      await page.setViewportSize({ width, height: 800 })
+      const lines = await title.evaluate((h1) => {
+        const range = document.createRange()
+        range.selectNodeContents(h1)
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+      })
+      expect(lines, `${width} px`).toBe(1)
     }
   })
 })

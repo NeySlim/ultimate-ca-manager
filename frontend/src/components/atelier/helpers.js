@@ -19,22 +19,31 @@ export const heightMin = (room = Infinity) => Math.min(210, heightMax(room))
 
 const LIST_ROWS = 3
 const ROW = 44
+/** The page beside the dock, also when a view draws the dock through its slot (a portal in .dock-slot). */
+export const dockPage = (dock) => dock?.closest?.('.stage')?.querySelector(':scope > .page-content') || null
+
 /**
  * The height the bottom dock may take while its page's list keeps its header and three rows in view:
  * the dock's height plus what the list's region holds beyond them. Infinity when the page has no list.
  */
 export function listRoom(dock) {
-  const content = dock?.previousElementSibling
-  if (!content?.classList.contains('page-content')) return Infinity
+  const content = dockPage(dock)
+  if (!content) return Infinity
   const scroll = [...content.querySelectorAll('.table-scroll')].find((el) => el.getClientRects().length > 0)
   if (!scroll) return Infinity
-  // Read with the dock at its floor: a dock taller than the room would have crushed the list to nothing
+  // Read with the dock at its floor: a dock taller than the room would have crushed the list to nothing.
+  // A taller list may clamp the scroll of the list and of every scroller up to the page (Firefox keeps it so):
+  // each one is given its scroll back after.
+  const scrollers = []
+  for (let el = scroll; el; el = el === content ? null : el.parentElement) scrollers.push(el)
+  const tops = scrollers.map((el) => el.scrollTop)
   dock.style.height = `${DOCK_FLOOR}px`
   const own = dock.offsetHeight
   const view = scroll.clientHeight
   const head = scroll.querySelector('thead')?.offsetHeight || 0
   const row = [...scroll.querySelectorAll('tbody tr')].find((tr) => tr.cells.length > 1)?.offsetHeight || ROW
   dock.style.removeProperty('height')
+  scrollers.forEach((el, i) => { if (el.scrollTop !== tops[i]) el.scrollTop = tops[i] })
   if (!own) return Infinity
   return own + view - head - LIST_ROWS * row
 }

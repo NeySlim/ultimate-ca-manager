@@ -1,7 +1,8 @@
 /**
  * Room of the bar's links. Short of room, their side padding tightens (no less than FLOOR); then the
- * pinned labels end in an ellipsis; then the pinned links fold away, as the mockup's narrow bar does.
- * The font and the bar's height never change. Sets `--nav-pad` and `data-room` on the nav.
+ * pinned labels end in an ellipsis; then the pinned links fold away, as the mockup's narrow bar does;
+ * last the other links drop their icons, as the bar does under 1000 px. The font and the bar's height
+ * never change. Sets `--nav-pad` and `data-room` (`fold`, `bare`) on the nav.
  */
 import { useLayoutEffect } from 'react'
 
@@ -9,8 +10,9 @@ export const FLOOR = 6
 
 /**
  * `room`: width the nav may take; `gap`: between links; `links`: per link its width without padding
- * (`content`), the stylesheet's padding of one side (`mock`), whether it is pinned and its label's
- * natural width when shown (`label`). Returns `{ pad, fold }`; pad null keeps the stylesheet's.
+ * (`content`), the stylesheet's padding of one side (`mock`), whether it is pinned, its label's natural
+ * width when shown (`label`) and what its icon takes with its gap (`icon`, never counted for a pin).
+ * Returns `{ pad, fold, bare }`; pad null keeps the stylesheet's.
  */
 export function planNavRoom({ room, gap, links }) {
   const fit = (list) => {
@@ -25,10 +27,13 @@ export function planNavRoom({ room, gap, links }) {
     return null
   }
   const all = fit(links)
-  if (all) return { ...all, fold: false }
+  if (all) return { ...all, fold: false, bare: false }
   const kept = links.filter(l => !l.pinned)
-  if (kept.length === links.length) return { pad: FLOOR, fold: false }
-  return { ...(fit(kept) || { pad: FLOOR }), fold: true }
+  const fold = kept.length < links.length
+  const folded = fold ? fit(kept) : null
+  if (folded) return { ...folded, fold, bare: false }
+  const bare = kept.map(l => ({ ...l, content: l.content - (l.icon || 0) }))
+  return { ...(fit(bare) || { pad: FLOOR }), fold, bare: true }
 }
 
 function measure(nav) {
@@ -53,11 +58,13 @@ function measure(nav) {
       const pinned = el.classList.contains('pinned-link')
       const lab = pinned ? el.querySelector('.pin-label') : null
       const shown = lab && getComputedStyle(lab).position !== 'absolute'
+      const glyph = pinned ? 0 : el.querySelector(':scope > .icon')?.getBoundingClientRect().width || 0
       return {
         content: el.getBoundingClientRect().width - mock - (parseFloat(s.paddingRight) || 0),
         mock,
         pinned,
         label: shown ? lab.getBoundingClientRect().width : 0,
+        icon: glyph ? glyph + (parseFloat(s.columnGap) || 0) : 0,
       }
     }),
   }
@@ -75,9 +82,10 @@ export function useNavRoom(navRef, deps = []) {
       frame = 0
       const m = measure(nav)
       if (!m) return
-      const { pad, fold } = planNavRoom(m)
+      const { pad, fold, bare } = planNavRoom(m)
       if (pad != null) nav.style.setProperty('--nav-pad', `${pad}px`)
-      if (fold) nav.dataset.room = 'fold'
+      const room = [fold && 'fold', bare && 'bare'].filter(Boolean).join(' ')
+      if (room) nav.dataset.room = room
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(apply) }
     apply()

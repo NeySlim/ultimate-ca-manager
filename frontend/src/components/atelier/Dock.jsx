@@ -13,8 +13,8 @@ import { useMobile } from '../../contexts/MobileContext'
 import { splitTabs, tabsThatFit } from '../inspector/tabFit'
 import { useToolbarMenu } from '../list/useToolbarMenu'
 import { Icon } from './Icon'
-import { heightMax, heightMin, listRoom } from './helpers'
-import { DOCK_RIGHT_MIN, DockSideContext, useDockPreference } from './dockSide'
+import { dockPage, heightMax, heightMin, listRoom } from './helpers'
+import { DOCK_DEFAULTS, DOCK_RIGHT_MIN, DockSideContext, useDockPreference } from './dockSide'
 import { useDockMounted } from './openDocks'
 
 const STEP = 20
@@ -218,8 +218,9 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
       const next = listRoom(dock)
       setRoom((cur) => (cur === next ? cur : next))
     })
-    if (dock.parentElement) observer.observe(dock.parentElement)
-    for (const el of dock.previousElementSibling?.children || []) observer.observe(el)
+    const stage = dock.closest('.stage')
+    if (stage) observer.observe(stage)
+    for (const el of dockPage(dock)?.children || []) observer.observe(el)
     return () => observer.disconnect()
   }, [bottom])
   useEffect(() => {
@@ -299,9 +300,15 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // The saved height is bound by the window alone; at the list's ceiling a taller saved height stays as it is
   const setSize = (v) => {
     if (right) setStoredW(Math.round(clamp(v, WIDTH[0], WIDTH[1])))
-    else setStored(Math.round(clamp(v, heightMin(room), heightMax(room))))
+    else {
+      const saved = Number(stored) || DOCK_DEFAULTS.height
+      const want = Math.round(clamp(v, heightMin(), heightMax()))
+      const next = want >= heightMax(room) && saved >= heightMax(room) ? saved : want
+      if (next !== Number(stored)) setStored(next)
+    }
     setCollapsed(false)
   }
   const size = right ? width : height

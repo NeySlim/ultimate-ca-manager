@@ -131,9 +131,11 @@
 /* Short of room (shell/useNavRoom.js) the links' side padding tightens, the underline with it; */
 :root .atl .main-nav[style*="--nav-pad"]>:is(a,button){padding-left:var(--nav-pad,12px);padding-right:var(--nav-pad,12px)}
 :root .atl .main-nav[style*="--nav-pad"] .active:after{left:var(--nav-pad,12px);right:var(--nav-pad,12px)}
-/* then the pinned labels end in an ellipsis, then the pinned links fold away into the Modules menu. */
+/* then the pinned labels end in an ellipsis, then the pinned links fold away into the Modules menu, */
 :root .atl .main-nav>.pinned-link,:root .atl .main-nav .pin-label{min-width:0}
-:root .atl .main-nav[data-room=fold]>.pinned-link{display:none}
+:root .atl .main-nav[data-room~=fold]>.pinned-link{display:none}
+/* last the other links drop their icons, as they do under 1000 px. */
+:root .atl .main-nav[data-room~=bare]>:not(.pinned-link)>.icon{display:none}
 /* While useNavRoom measures, every link takes its natural width. */
 :root .atl .main-nav[data-room=measure]>*{flex-shrink:0}
 
@@ -473,8 +475,9 @@
 :root .atl .page-head .page-more{display:none}
 @media(max-width:800px){:root .atl .page-head .page-more{display:flex}:root .atl .page-head .page-more>.icon-btn{width:40px;min-height:40px}:root .atl .page-head .page-more .pop-menu{min-width:200px}}
 :root .atl .page-head .actions{display:flex;align-items:center;gap:8px}
-/* A page title of one long word (German) folds, hyphenated in the page's language, instead of running under the actions. */
-:root .atl .page-head h1{overflow-wrap:anywhere;hyphens:auto}
+/* On a phone a page title of one long word (German) folds, hyphenated in the page's language, instead of running under
+   the actions; wider, it keeps its min-content so that the actions wrap first. */
+@media(max-width:800px){:root .atl .page-head h1{overflow-wrap:anywhere;hyphens:auto}}
 /* The phone's module picker: a label longer than the select ends in an ellipsis; its title names it whole. */
 :root .atl .mobile-nav{text-overflow:ellipsis}
 /* A head's main action named in full, a short verb on a phone. */

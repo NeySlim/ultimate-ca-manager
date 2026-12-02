@@ -10,11 +10,12 @@ const set = (el, props) => {
 }
 
 /** A stage of `total` px: the page head takes `fixed`, the list's region the rest beside the dock (never less than 0). */
-function stage({ total = 400, fixed = 100, stored = 450, rows = [36, 36, 36, 36], head = 34 } = {}) {
+function stage({ total = 400, fixed = 100, stored = 450, rows = [36, 36, 36, 36], head = 34, slot = false } = {}) {
   const main = document.createElement('main')
   main.className = 'stage'
+  const aside = '<aside id="inspector"></aside>'
   main.innerHTML = `<div class="page-content"><header class="page-head"></header><div class="table-container"><div class="table-scroll">
-    <table><thead><tr><th></th><th></th></tr></thead><tbody></tbody></table></div></div></div><aside id="inspector"></aside>`
+    <table><thead><tr><th></th><th></th></tr></thead><tbody></tbody></table></div></div></div>${slot ? `<div class="dock-slot">${aside}</div>` : aside}`
   const dock = main.querySelector('#inspector')
   const scroll = main.querySelector('.table-scroll')
   const body = main.querySelector('tbody')
@@ -55,6 +56,55 @@ describe('listRoom', () => {
     const dock = stage()
     dock.previousElementSibling.querySelector('.table-container').remove()
     expect(listRoom(dock)).toBe(Infinity)
+  })
+
+  it('gives the list and the page back their scroll, which a browser clamps while the dock sits at its floor', () => {
+    const dock = stage({ total: 400, fixed: 100, stored: 278 })
+    const scroll = dock.closest('.stage').querySelector('.table-scroll')
+    const page = dock.closest('.stage').querySelector('.page-content')
+    // Firefox moves scrollTop into the range of the taller list and keeps it there when the height comes back
+    for (const el of [scroll, page]) {
+      let top = 0
+      Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = v } })
+    }
+    const clamp = dock.style.setProperty.bind(dock.style)
+    dock.style.setProperty = (name, value, ...rest) => {
+      if (name === 'height') { scroll.scrollTop = Math.min(scroll.scrollTop, 226); page.scrollTop = 0 }
+      return clamp(name, value, ...rest)
+    }
+    Object.defineProperty(dock.style, 'height', { configurable: true, get: () => dock.style.getPropertyValue('height'), set: (v) => dock.style.setProperty('height', v) })
+    scroll.scrollTop = 324
+    page.scrollTop = 40
+    listRoom(dock)
+    expect(scroll.scrollTop).toBe(324)
+    expect(page.scrollTop).toBe(40)
+  })
+
+  it('gives every scroller between the list and the page its scroll back, as Settings\' .scroll-view', () => {
+    const dock = stage({ total: 400, fixed: 100, stored: 278 })
+    const page = dock.closest('.stage').querySelector('.page-content')
+    const view = document.createElement('div')
+    view.className = 'scroll-view'
+    page.insertBefore(view, page.querySelector('.table-container'))
+    view.appendChild(page.querySelector('.table-container'))
+    let top = 0
+    Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = v } })
+    const raw = dock.style.setProperty.bind(dock.style)
+    // The intermediate scroller grows with the dock at its floor and is moved into its range (158 px less)
+    dock.style.setProperty = (name, value, ...rest) => {
+      if (name === 'height') view.scrollTop = Math.min(view.scrollTop, 18398)
+      return raw(name, value, ...rest)
+    }
+    Object.defineProperty(dock.style, 'height', { configurable: true, get: () => dock.style.getPropertyValue('height'), set: (v) => dock.style.setProperty('height', v) })
+    view.scrollTop = 18556
+    listRoom(dock)
+    expect(view.scrollTop).toBe(18556)
+  })
+
+  it('finds the page of a dock drawn in a view\'s slot (a portal in .dock-slot)', () => {
+    const dock = stage({ total: 400, fixed: 100, stored: 450, slot: true })
+    expect(dock.parentElement.className).toBe('dock-slot')
+    expect(listRoom(dock)).toBe(300 - 34 - 3 * 36)
   })
 })
 

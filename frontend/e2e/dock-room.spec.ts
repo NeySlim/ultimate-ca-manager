@@ -37,7 +37,7 @@ async function openFirstCertificate(page: Page) {
 
 /** Rows of the list wholly shown between its sticky header and the dock. */
 const shownRows = (page: Page) => page.evaluate(() => {
-  const scroll = document.querySelector('.atl .page-content .table-scroll') as HTMLElement
+  const scroll = [...document.querySelectorAll('.atl .page-content .table-scroll')].find((el) => el.getClientRects().length > 0) as HTMLElement
   const head = scroll.querySelector('thead')!.getBoundingClientRect()
   const view = scroll.getBoundingClientRect()
   const dock = document.getElementById('inspector')!.getBoundingClientRect()
@@ -69,6 +69,55 @@ for (const [width, height] of [[1280, 720], [1000, 700]]) {
       await openFirstCertificate(page)
       await expect.poll(() => shownRows(page)).toBeGreaterThanOrEqual(3)
       expect(writes.filter((w) => w.includes('"height"'))).toEqual([])
+    })
+  })
+}
+
+test.describe('bottom dock without room to grow, at 1280x720', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('Enlarge, End and the up arrow at the ceiling keep the saved height; a shrink is saved', async ({ page, api }) => {
+    const ca = await createCA(api)
+    for (let i = 0; i < 4; i++) await issueCert(api, ca.id)
+    const writes = await dockPreference(page, { position: 'bottom', height: 278, width: 460 })
+    await openFirstCertificate(page)
+    const grip = page.locator('#dock-resize')
+    // The list leaves the dock less than its saved 278 px
+    await expect.poll(async () => Number(await grip.getAttribute('aria-valuemax'))).toBeLessThan(278)
+    const heights = () => writes.map((w) => JSON.parse(w)?.inspector?.height ?? JSON.parse(w)?.preferences?.inspector?.height).filter((h) => h !== undefined)
+    await page.locator('#inspector [data-action="dock-size"]').click()
+    await grip.focus()
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowUp')
+    await page.waitForTimeout(600)
+    expect(heights().filter((h) => h < 278)).toEqual([])
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => heights().some((h) => h < 278), { message: 'a shrink is saved' }).toBe(true)
+  })
+})
+
+// ACME draws its dock through the view's slot (a portal in .dock-slot): its list keeps its three rows as well
+const ACCOUNTS = Array.from({ length: 12 }, (_, i) => ({
+  id: i + 1, account_id: `acct-${i + 1}`, contact: [`mailto:ops-${i + 1}@example.com`], status: 'valid', orders_count: 0,
+  key_type: 'EC-P256', created_at: new Date(Date.UTC(2026, 10, 1 - i)).toISOString(),
+}))
+for (const [width, height, stored] of [[1280, 720, 278], [1000, 700, 450]]) {
+  test.describe(`ACME bottom dock at ${width}x${height}, ${stored} px remembered`, () => {
+    test.use({ viewport: { width, height } })
+
+    test('the accounts list keeps three rows in view', async ({ page, api: _api }) => {
+      await dockPreference(page, { position: 'bottom', height: stored, width: 460 })
+      await page.route((url) => url.pathname === '/api/v2/acme/accounts', (route) => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: ACCOUNTS, meta: { total: ACCOUNTS.length, page: 1, per_page: 100 } }),
+      }))
+      await page.goto('/acme')
+      await expect(page.locator('h1#main-title')).toBeVisible()
+      const row = page.locator('.atl .table-scroll tbody button[data-open]:visible').first()
+      await expect(row).toBeVisible()
+      await row.click()
+      await expect(page.locator('.dock-slot #inspector')).toBeVisible()
+      await expect.poll(() => shownRows(page)).toBeGreaterThanOrEqual(3)
     })
   })
 }
