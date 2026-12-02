@@ -308,7 +308,6 @@ def _normalize_name_constraints(value, field):
     return cleaned, None
 
 
-_PERMISSION_ACTIONS = ('read', 'write', 'delete', 'admin')
 # What a CA picker shows of a CA its caller may not read (#464): naming, state, validity, place
 _PICKER_FIELDS = ('id', 'refid', 'descr', 'name', 'common_name', 'caref', 'parent_id', 'is_root', 'type',
                   'status', 'revoked', 'revoked_in_chain', 'pending', 'offline', 'has_private_key',
@@ -316,9 +315,9 @@ _PICKER_FIELDS = ('id', 'refid', 'descr', 'name', 'common_name', 'caref', 'paren
 
 
 def _is_permission(name) -> bool:
-    from auth.permissions import VALID_RESOURCES
-    action, _, resource = name.partition(':')
-    return action in _PERMISSION_ACTIONS and resource in VALID_RESOURCES
+    """Only a permission a role may limit to CAs names a set of CAs; any other is global."""
+    from auth.permissions import CA_SCOPABLE_PERMISSIONS
+    return name in CA_SCOPABLE_PERMISSIONS
 
 
 @bp.route('/api/v2/cas', methods=['GET'])
@@ -336,7 +335,7 @@ def list_cas():
     ca_type = request.args.get('type', '')
     wanted = request.args.get('for')
     if wanted is not None and not _is_permission(wanted):
-        return error_response('for must be a permission name, such as write:certificates', 400)
+        return error_response('for must be a permission limitable to CAs, such as write:certificates', 400)
     readable = ca_scope.scope_of('read:cas')
     if wanted is None and not readable:
         # The refusal require_auth gives a caller without the permission
