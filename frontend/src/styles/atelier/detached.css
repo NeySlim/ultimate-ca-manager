@@ -65,13 +65,14 @@
 .atl .compare-options{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 /* Ruled lines (KV direction 1): an identical line merged and muted, one that differs drawn by a 3 px stroke on its
    label over a light ground, never the full selection; a list marks with "+" what not every certificate has. */
-.atl .compare-view{container-type:inline-size;--cmp-rule:color-mix(in srgb,var(--line) 70%,var(--panel));--cmp-label:168px;--cmp-col:180px}
+.atl .compare-view{container-type:inline-size;--cmp-rule:color-mix(in srgb,var(--line) 70%,var(--panel));--cmp-label:168px;--cmp-col:180px;--cmp-floor:130px}
 :root[data-theme|=aurore] .atl .compare-view{--cmp-rule:color-mix(in srgb,var(--grad-a) 24%,var(--panel))}
 @container (max-width:560px){.atl .compare-view .compare-table{--cmp-label:112px;--cmp-col:150px}}
+@container (max-width:400px){.atl .compare-view .compare-table{--cmp-floor:100px}}
 .atl .compare-sum{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0;font-size:12px}
-.atl .compare-view .compare-table{table-layout:fixed;width:100%;min-width:calc(var(--cmp-label) + var(--compare-cols,2) * var(--cmp-col))}
-/* In a window the columns take the width there is, down to 130 px each (a long word whole), before the table scrolls sideways. */
-.atl .float-body .compare-view .compare-table{min-width:min(calc(var(--cmp-label) + var(--compare-cols,2) * var(--cmp-col)),max(100%,calc(var(--cmp-label) + var(--compare-cols,2) * 130px)))}
+/* The columns take the width there is while each keeps its floor (130 px, 100 under 400); past that the table scrolls
+   sideways at their comfortable width: the clamp is 0 when the floors fit the width, the full width when they do not. */
+.atl .compare-view .compare-table{table-layout:fixed;width:100%;min-width:clamp(0px,calc((var(--cmp-label) + var(--compare-cols,2) * var(--cmp-floor) - 100%) * 1000),calc(var(--cmp-label) + var(--compare-cols,2) * var(--cmp-col)))}
 .atl .compare-view .compare-table :is(th,td){padding:9px 12px;border-bottom:1px solid var(--cmp-rule);vertical-align:top;text-align:left;height:auto}
 .atl .compare-view .compare-table thead th{border-bottom-color:var(--line);font-size:13px;font-weight:600;color:var(--text);overflow-wrap:break-word}
 .atl .compare-view .compare-table thead th:first-child{width:var(--cmp-label);font-size:12px;font-weight:500;color:var(--muted)}

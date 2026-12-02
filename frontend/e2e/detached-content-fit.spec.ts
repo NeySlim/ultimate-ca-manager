@@ -261,17 +261,37 @@ test('a comparison 220 px high keeps a useful table, the summary scrolling away 
   }
 })
 
-test('a comparison of two certificates 420 px wide fits without a sideways scroll, its labels broken at syllables (de)', async ({ page, api }) => {
+for (const w of [360, 420]) {
+  test(`a comparison of two certificates ${w} px wide fits without a sideways scroll, its labels broken at syllables (de)`, async ({ page, api }) => {
+    await language(page, 'de')
+    const ids = await comparison(api, page)
+    const win = await openWindow(page, '/certificates', 'compare', ids, { x: 40, y: 40, w, h: 600 })
+    const scroll = win.locator('.compare-scroll')
+    await expect(scroll.locator('tr[data-row="subject"]')).toBeAttached()
+    await page.evaluate(() => document.fonts.ready)
+    const [client, full] = await scroll.evaluate((el) => [el.clientWidth, el.scrollWidth])
+    expect(full).toBeLessThanOrEqual(client + 1)
+    // A long German label is hyphenated in the page's language rather than cut anywhere
+    const label = scroll.locator('tbody th').first()
+    expect(await label.evaluate((el) => [getComputedStyle(el).hyphens, el.closest('[lang]')?.getAttribute('lang')])).toEqual(['auto', 'de'])
+  })
+}
+
+test('a comparison of two certificates fits a phone without a sideways scroll (de)', async ({ page, api }) => {
   await language(page, 'de')
-  const ids = await comparison(api, page)
-  const win = await openWindow(page, '/certificates', 'compare', ids, { x: 40, y: 40, w: 420, h: 600 })
-  const scroll = win.locator('.compare-scroll')
+  const ca = await createCA(api)
+  const tag = uid('phcmp')
+  const certs = [await issueCert(api, ca.id, { cn: `${tag}-a.example.com` }), await issueCert(api, ca.id, { cn: `${tag}-b.example.com` })]
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/certificates')
+  await page.getByRole('main').getByRole('searchbox').fill(tag)
+  for (const c of certs) await page.getByRole('checkbox', { name: new RegExp(c.common_name.replace(/\./g, '\\.')) }).check()
+  await page.locator('.batchbar').getByRole('button', { name: /^Vergleich/ }).click()
+  const scroll = page.getByTestId('compare-dialog').locator('.compare-scroll')
   await expect(scroll.locator('tr[data-row="subject"]')).toBeAttached()
+  await page.evaluate(() => document.fonts.ready)
   const [client, full] = await scroll.evaluate((el) => [el.clientWidth, el.scrollWidth])
-  expect(full).toBeLessThanOrEqual(client + 1)
-  // A long German label is hyphenated in the page's language rather than cut anywhere
-  const label = scroll.locator('tbody th').first()
-  expect(await label.evaluate((el) => [getComputedStyle(el).hyphens, el.closest('[lang]')?.getAttribute('lang')])).toEqual(['auto', 'de'])
+  expect(full, `scroll ${full} for ${client}`).toBeLessThanOrEqual(client + 1)
 })
 
 test('the radio of an export format keeps its size beside a long description', async ({ page, api }) => {
