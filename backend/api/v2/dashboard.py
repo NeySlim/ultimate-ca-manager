@@ -21,8 +21,8 @@ from utils.pagination import parse_request_limit
 DASHBOARD_MAX_ROWS = 100
 from models import db, CA, Certificate, SystemConfig
 from utils.cert_status import (
-    awaits_certificate, count_rows, expired_condition, expiring_condition, holds_certificate,
-    holds_request, issued_certificates, revoked_condition, valid_condition,
+    count_rows, expired_condition, expiring_condition, issued_certificates, issued_condition,
+    pending_condition, revoked_condition, valid_condition,
 )
 from models.ssh import SSHCertificateAuthority, SSHCertificate
 from sqlalchemy import and_, func, select, text, true
@@ -170,18 +170,6 @@ def get_public_stats():
         })
 
 
-def _pending_requests_seen():
-    """The pending requests the caller's read:csrs covers: all of them on every CA, its own on
-    some CAs only (a pending request names no CA yet), none without it (#464)."""
-    from sqlalchemy import false
-    scope = ca_scope.scope_of('read:csrs')
-    if scope is ca_scope.ALL:
-        return true()
-    if not scope:
-        return false()
-    return Certificate.created_by == getattr(getattr(g, 'current_user', None), 'username', None)
-
-
 @bp.route('/api/v2/dashboard/stats', methods=['GET'])
 @require_auth(ca_scoped=True)
 def get_dashboard_stats():
@@ -196,14 +184,15 @@ def get_dashboard_stats():
     # status pie slices add up to the total (the Prometheus metrics answer
     # the other way round). One statement for all of them.
     now = utc_now()
-    cert = and_(holds_certificate(), ca_scope.certificate_filter('read:certificates'))
+    cert = issued_condition(scope=scope_of('read:certificates'))
     counts = count_rows({
         'total': cert,
         'expired': and_(cert, expired_condition(now)),
         'expiring': and_(cert, expiring_condition(now)),
         'revoked': and_(cert, revoked_condition()),
         'valid': and_(cert, valid_condition(now)),
-        'pending': and_(holds_request(), awaits_certificate(), _pending_requests_seen()),
+        'pending': pending_condition(scope=scope_of('read:csrs'),
+                                     owner=getattr(getattr(g, 'current_user', None), 'username', None)),
     })
 
     # Count ACME renewals (last 30 days)

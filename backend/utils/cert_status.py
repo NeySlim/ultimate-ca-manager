@@ -125,6 +125,18 @@ def _in_scope(scope):
     return scope_condition(scope)
 
 
+def pending_condition(*, scope, owner=None):
+    """Condition of :func:`pending_requests`: a limited ``scope`` keeps the requests ``owner`` created."""
+    from auth.ca_scope import ALL
+    pending = and_(holds_request(), awaits_certificate())
+    if scope is ALL:
+        return pending
+    _in_scope(scope)  # a value of any other kind is refused here too
+    if not scope or not owner:
+        return false()
+    return and_(pending, Certificate.created_by == owner)
+
+
 def pending_requests(query=None, *, scope, owner=None):
     """Rows holding a request and still waiting for their certificate.
 
@@ -133,28 +145,26 @@ def pending_requests(query=None, *, scope, owner=None):
     required (``ALL`` for code acting for no user): a pending request has no
     CA yet, so a limited scope keeps the requests ``owner`` created.
     """
-    from auth.ca_scope import ALL
     query = query if query is not None else Certificate.query
-    query = query.filter(holds_request(), awaits_certificate())
-    if scope is ALL:
-        return query
-    _in_scope(scope)  # a value of any other kind is refused here too
-    if not scope or not owner:
-        return query.filter(false())
-    return query.filter(Certificate.created_by == owner)
+    return query.filter(pending_condition(scope=scope, owner=owner))
 
 
 def signed_requests(query=None, *, scope):
     """Rows whose request has received its certificate, signed by a CA of ``scope``."""
     query = query if query is not None else Certificate.query
-    return query.filter(holds_request(), holds_certificate(), _in_scope(scope))
+    return query.filter(holds_request(), issued_condition(scope=scope))
+
+
+def issued_condition(*, scope):
+    """Condition of :func:`issued_certificates` (archived ones included)."""
+    return and_(holds_certificate(), _in_scope(scope))
 
 
 def issued_certificates(query=None, include_archived: bool = True, *, scope):
     """Rows that hold a certificate, excluding CSR-only records, issued by a CA of ``scope``
     (required: ``ALL`` for code acting for no user, ``scope_of(permission)`` for a route)."""
     query = query if query is not None else Certificate.query
-    query = query.filter(holds_certificate(), _in_scope(scope))
+    query = query.filter(issued_condition(scope=scope))
     if not include_archived:
         query = query.filter(Certificate.archived == False)  # noqa: E712
     return query
