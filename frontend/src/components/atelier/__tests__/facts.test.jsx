@@ -155,6 +155,18 @@ describe('Facts', () => {
     expect(hexLines('not hex at all')).toBe('not hex at all')
   })
 
+  it('wraps a reference that is not colon hex after its separators, as any technical value', async () => {
+    const uuid = '77c51d59-4216-42a5-904a-d31780a06376'
+    const { container } = render(<Facts items={[{ label: 'CA reference', value: uuid, kind: 'hex' }]} />)
+    const val = container.querySelector('.code-value > .val')
+    expect(val).not.toHaveClass('hex')
+    expect(val.querySelector('.line')).toBeNull()
+    expect(val.querySelectorAll('wbr').length).toBeGreaterThan(0)
+    expect(val.textContent).toBe(uuid)
+    fireEvent.click(screen.getByRole('button', { name: 'protocols.copyValue {"name":"CA reference"}' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(uuid))
+  })
+
   it('marks the rows the mockup does not have, and takes rows as children', () => {
     render(<Facts items={[{ label: 'Signature', value: 'SHA-256', product: true }]}><FactRow label="Scheme" value="PSS" /></Facts>)
     const [a, b] = rows()
