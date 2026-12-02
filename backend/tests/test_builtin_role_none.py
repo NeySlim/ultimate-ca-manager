@@ -104,6 +104,35 @@ def test_the_sso_role_mapping_resolves_none_and_ranks_it_lowest(app, provider):
         assert _resolve_role(p, {'groups': []}) == 'none'
 
 
+def test_what_the_empty_role_choices_of_a_provider_do(app, provider):
+    """The labels of the SSO form: a rule without base role gives the default role (Viewer when
+    there is none) to a new account; no default role refuses whoever no rule admits."""
+    from api.v2.sso.helpers import _resolve_mapped_roles, _resolve_role, sso_admission
+    from models.rbac import CustomRole
+    with app.app_context():
+        custom = CustomRole(name=f'sso-scope-{_tag()}', permissions=['read:templates'])
+        db.session.add(custom)
+        db.session.commit()
+        try:
+            rule = json.dumps({'ops': {'role': None, 'custom_role': custom.name}})
+            p = db.session.get(SSOProvider, provider(role_mapping=rule, default_role='auditor'))
+            assert sso_admission(p, {'groups': ['ops']})
+            assert _resolve_mapped_roles(p, {'groups': ['ops']})[0] is None
+            assert _resolve_role(p, {'groups': ['ops']}) == 'auditor'
+            p.default_role = ''
+            assert sso_admission(p, {'groups': ['ops']})
+            assert _resolve_role(p, {'groups': ['ops']}) == 'viewer'
+            assert not sso_admission(p, {'groups': ['other']})
+            p.role_mapping = None
+            assert not sso_admission(p, {'groups': ['ops']})
+            p.default_role = 'none'
+            assert sso_admission(p, {'groups': []})
+            db.session.rollback()
+        finally:
+            db.session.delete(db.session.get(CustomRole, custom.id))
+            db.session.commit()
+
+
 def test_a_provider_takes_none_as_its_default_role(auth_client):
     r = auth_client.post('/api/v2/sso/providers', json={
         'name': f'none-sso-{_tag()}', 'provider_type': 'oauth2', 'enabled': False,

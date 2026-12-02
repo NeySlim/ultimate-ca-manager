@@ -49,6 +49,14 @@ describe('English help of the CA scope', () => {
     }
   })
 
+  it('tells the SSO help that a limited account\'s base role is No access, in every help language', async () => {
+    for (const lang of ['en', 'fr', 'ru', 'zh', 'es']) {
+      const text = lang === 'en' ? helpOf('sso') : strings((await import(`../help/${lang}/sso.js`)).default).join('\n')
+      const locale = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../i18n/locales/${lang}.json`), 'utf8'))
+      expect(text, lang).toContain(`**${locale.common.noAccess}**`)
+    }
+  })
+
   it('defines the No access role among the system roles', () => {
     const terms = helpContent.rbac.sections.flatMap((sec) => (sec.definitions || []).map((d) => d.term))
     expect(terms).toContain(en.common.noAccess)

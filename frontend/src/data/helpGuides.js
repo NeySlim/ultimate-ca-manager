@@ -2924,6 +2924,7 @@ When a provider is deleted, its attachments are kept as orphans and the other pr
 - **No rule**: every user the provider authenticates can sign in; new accounts get the **Default Role**
 - A rule that gives only a custom role: a new account gets the **Default Role** as its base role (viewer when None)
 - **Default Role: None** with no rule: nobody can sign in through the provider
+- For an SSO account to hold only the scope of a limited role, its base role must be **No access**: every other base role reads the certificates and CAs of every CA
 
 The **User Provisioning** section opens by itself and shows a warning when the provider has no rule.
 
