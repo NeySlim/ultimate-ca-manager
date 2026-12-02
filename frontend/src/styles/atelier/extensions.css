@@ -268,6 +268,8 @@
 .atl .scope-toggle-slot{display:inline-block;min-width:34px}
 .atl .scope-toggle[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--accent);font-weight:500}
 .atl .flag.scoped{color:var(--accent);font-size:11px}
+/* The role's permissions: the grid, its scope note and the ignored list each take the dock's whole width */
+.atl .module-detail.rbac-perms>*{grid-column:1/-1}
 /* The CAs of a scope: a box per CA, the CAs under a root indented by their depth */
 .atl .scope-ca-list{list-style:none;margin:6px 0 0;padding:4px 10px;display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:4px}
 .atl .scope-ca-list>li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding-left:calc(var(--depth,0)*18px);min-height:30px}
