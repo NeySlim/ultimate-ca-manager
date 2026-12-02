@@ -458,6 +458,8 @@
 :root .atl .page-head .actions{display:flex;align-items:center;gap:8px}
 /* A page title of one long word (German) folds, hyphenated in the page's language, instead of running under the actions. */
 :root .atl .page-head h1{overflow-wrap:anywhere;hyphens:auto}
+/* The phone's module picker: a label longer than the select ends in an ellipsis; its title names it whole. */
+:root .atl .mobile-nav{text-overflow:ellipsis}
 /* A head's main action named in full, a short verb on a phone. */
 :root .atl .phone-label{display:none}
 @media(max-width:800px){:root .atl .wide-label{display:none}:root .atl .phone-label{display:inline}}

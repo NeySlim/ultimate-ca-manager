@@ -15,6 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Lists with views: with the inspector docked at the right, the last view tabs ran under it and could not be clicked; the row of views now wraps and scrolls inside the list's column.
 - Top bar: loaded straight in German at about 1024 px wide, the Modules button ran under the search field until the window was resized; the bar now fits its links again as soon as they change.
 - Phone: a page title made of one long word (such as the German "Zertifikatsanforderungen") ran under the page's buttons; it now breaks with a hyphen.
+- Phone: the module picker cut a long module name short without any mark; it now ends it with an ellipsis and names it in full in its tooltip.
 
 ## [3.4] - 2026-12-02
 

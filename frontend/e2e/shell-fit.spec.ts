@@ -51,4 +51,15 @@ test.describe('a phone at 390 px in German', () => {
     }
   })
 
+  test('the module picker ends a label too long for it with an ellipsis and names it whole', async ({ page, api: _api }) => {
+    await german(page)
+    await page.goto('/csrs')
+    const picker = page.locator('select.mobile-nav')
+    await expect(picker).toBeVisible()
+    const shown = await picker.evaluate((s: HTMLSelectElement) => ({
+      ellipsis: getComputedStyle(s).textOverflow, title: s.title, text: s.options[s.selectedIndex].text,
+    }))
+    expect(shown.ellipsis).toBe('ellipsis')
+    expect(shown.title).toBe(shown.text)
+  })
 })
