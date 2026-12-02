@@ -402,6 +402,11 @@ def get_access(user) -> Access:
     return Access(perms, scoped)
 
 
+def held_permissions(access) -> list:
+    """What ``access`` holds on at least one CA: what an API key of its owner may name."""
+    return list(access.global_perms) + sorted(p for p in access.scoped if p not in access.global_perms)
+
+
 def ca_scopes_payload(scoped) -> dict:
     """``scoped`` as JSON: {permission: [CA id, ...]} sorted."""
     return {perm: sorted(ids) for perm, ids in sorted((scoped or {}).items())}

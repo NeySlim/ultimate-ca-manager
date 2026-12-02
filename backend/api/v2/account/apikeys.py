@@ -5,7 +5,7 @@ from flask import request, g, current_app
 from models import db
 from models.api_key import APIKey
 from auth.unified import AuthManager, require_auth, has_permission
-from auth.permissions import get_effective_permissions, VALID_RESOURCES
+from auth.permissions import VALID_RESOURCES, get_access, held_permissions
 from services.audit_service import AuditService
 from utils.response import success_response, error_response, created_response
 from utils.db_transaction import safe_commit
@@ -20,9 +20,15 @@ logger = logging.getLogger(__name__)
 _NARROW_CALLER = 'An API key can only grant the permissions it holds itself'
 
 
+def _owner_permissions():
+    """What the account holds on at least one CA (#464): a key may name a permission its owner
+    holds on some CAs only, and holds it on those CAs alone (auth.unified.key_ca_scope)."""
+    return held_permissions(get_access(g.current_user))
+
+
 def _caller_can_grant(perm, owner_perms):
     """A scope is grantable only if both the owner and the requesting credential hold it."""
-    caller_perms = g.permissions or []
+    caller_perms = list(g.permissions or []) + list(getattr(g, 'ca_scope', None) or {})
     if perm == '*':
         return '*' in owner_perms and '*' in caller_perms
     return has_permission(perm, owner_perms) and has_permission(perm, caller_perms)
@@ -46,7 +52,7 @@ def _caller_covers(api_key):
         perms = json.loads(api_key.permissions or '[]')
     except (TypeError, ValueError):
         return False
-    owner_perms = get_effective_permissions(g.current_user)
+    owner_perms = _owner_permissions()
     return all(_caller_can_grant(p, owner_perms) for p in perms)
 
 
@@ -85,14 +91,24 @@ def list_api_keys():
         user_id=g.user_id
     ).order_by(APIKey.created_at.desc()).all()
 
+    scoped = get_access(g.current_user).scoped
     return success_response(
-        data=[key.to_dict() for key in api_keys],
+        data=[_with_scope(key, scoped) for key in api_keys],
         meta={'total': len(api_keys)}
     )
 
 
+def _with_scope(api_key, scoped):
+    """The key, with ``ca_scopes``: its permissions the owner holds on some CAs only, and those CAs."""
+    from auth.permissions import ca_scopes_payload
+    from auth.unified import key_ca_scope
+    data = api_key.to_dict()
+    data['ca_scopes'] = ca_scopes_payload(key_ca_scope(data['permissions'], scoped))
+    return data
+
+
 @bp.route('/api/v2/account/apikeys', methods=['POST'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def create_api_key():
     """
     Create new API key
@@ -120,7 +136,7 @@ def create_api_key():
         return error_response('Permissions must be a list', 400)
 
     # Validate permissions format — users cannot grant permissions they don't have
-    user_perms = get_effective_permissions(g.current_user)
+    user_perms = _owner_permissions()
     valid_categories = ['read', 'write', 'delete', 'admin']
     # Canonical resource set (ROLE_PERMISSIONS + admin-only resources) — see auth/permissions.py
     valid_resources = VALID_RESOURCES
@@ -253,11 +269,11 @@ def get_api_key(key_id):
     if not api_key:
         return error_response('API key not found', 404)
 
-    return success_response(data=api_key.to_dict())
+    return success_response(data=_with_scope(api_key, get_access(g.current_user).scoped))
 
 
 @bp.route('/api/v2/account/apikeys/<int:key_id>', methods=['PATCH'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def update_api_key(key_id):
     """
     Update API key (name only, can't change permissions)
@@ -291,7 +307,7 @@ def update_api_key(key_id):
 
 
 @bp.route('/api/v2/account/apikeys/<int:key_id>', methods=['DELETE'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def delete_api_key(key_id):
     """
     Revoke/delete API key
@@ -321,7 +337,7 @@ def delete_api_key(key_id):
 
 
 @bp.route('/api/v2/account/apikeys/<int:key_id>/regenerate', methods=['POST'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def regenerate_api_key(key_id):
     """
     Regenerate API key (creates new key, revokes old one)
@@ -344,7 +360,7 @@ def regenerate_api_key(key_id):
         old_perms = json.loads(old_key.permissions)
     except (TypeError, ValueError):
         return error_response('Failed to regenerate API key', 500)
-    owner_perms = get_effective_permissions(g.current_user)
+    owner_perms = _owner_permissions()
     if not all(has_permission(p, owner_perms) for p in old_perms):
         return error_response('This key holds permissions you no longer have; delete it and create a new one', 403)
     if not all(_caller_can_grant(p, owner_perms) for p in old_perms):
