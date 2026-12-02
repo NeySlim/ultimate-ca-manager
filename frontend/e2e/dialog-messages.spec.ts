@@ -56,8 +56,11 @@ test('a toast raised before a dialog opens stays above it and its button answers
   })
   await page.goto('/')
   const queue = page.getByRole('region', { name: 'To handle' })
-  await expect(queue.locator('.sk-body')).toHaveCount(0)
-  await queue.getByRole('button', { name: `Publish now ${ca.common_name}`, exact: true }).first().click()
+  const publish = queue.getByRole('button', { name: `Publish now ${ca.common_name}`, exact: true }).first()
+  await expect(publish).toBeVisible()
+  // A card loading above moves the others between press and release: every card has loaded first
+  await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
+  await publish.click()
   const toast = page.locator('#toast')
   await expect(toast).toHaveText(/E2E: publication failed/)
   await expect.poll(() => publishes).toBe(1)

@@ -42,6 +42,11 @@
 .atl .ca-line>.icon{width:16px;height:16px;color:var(--accent);flex-shrink:0}
 .atl .ca-line strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}
 .atl .ca-line-count,.atl .ca-line-date{font-size:12px;color:var(--muted);white-space:nowrap}
+/* The mockup's wide rules (maquette.css, from 801 px) again for a width between 800 and 801 px: a wide dialog's
+   form beside its aside, the CA tree's branches, the overview's loading cards. */
+@media not all and (max-width:800px){.atl dialog.wide .form-layout{grid-template-columns:minmax(0,1fr) 250px}}
+@media not all and (max-width:800px){.atl .ca-group{display:flex;flex-direction:column;gap:12px;padding-left:44px;position:relative}.atl .ca-group:before{content:'';position:absolute;left:0;top:var(--mid);width:22px;border-top:1px solid var(--control)}.atl .ca-group>.ca-node:before{content:'';position:absolute;left:-22px;top:var(--mid);width:22px;border-top:1px solid var(--control)}.atl .ca-group>.ca-node:after{content:'';position:absolute;left:-22px;top:-12px;bottom:0;border-left:1px solid var(--control)}.atl .ca-group>.ca-node:first-child:after{top:var(--mid)}.atl .ca-group>.ca-node:last-child:after{bottom:auto;height:calc(var(--mid) + 12px)}.atl .ca-group>.ca-node:first-child:last-child:after{display:none}}
+@media not all and (max-width:800px){.atl .sk-card.card-queue{min-height:569px}.atl .sk-card:is(.card-health,.card-hierarchy){min-height:528px}.atl .sk-card:is(.card-horizon,.card-compliance){min-height:352px}.atl .sk-card.card-activity{min-height:496px}}
 .atl .ca-node:focus-visible>.ca-line,.atl .ca-node:focus-visible>.ca-bundle-head{outline:2px solid var(--accent);outline-offset:3px}
 .atl .ca-node.ca-bundle{flex-direction:column;gap:10px}
 .atl .ca-bundle-head{display:flex;align-items:center;gap:6px;min-height:26px;font-size:12px;color:var(--muted);cursor:pointer}

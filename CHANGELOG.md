@@ -53,6 +53,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Lists: the inspector docked at the bottom could cover the whole list on a laptop screen (1280x720, 1000x700); it now shrinks to leave the list's header and three rows in view, down to the height of its own title and tabs, without changing the height you saved or moving the page under it.
 - Lists with views: with the inspector docked at the right, the last view tabs ran under it and could not be clicked; the row of views now wraps and scrolls inside the list's column.
 - Top bar: in German from 1000 to about 1024 px wide, the Modules button ran under the search field; the bar now fits its links again as soon as they change, and drops their icons when tighter spacing is not enough.
+- Interface: at a width between 800 and 801 px, as a browser zoom can give, the language choice showed in both the top bar and the account menu and the bar, the CA tree and wide dialogs lost their desktop layout; that width now gets the desktop layout throughout.
 - Phone: a page title made of one long word (such as the German "Zertifikatsanforderungen") ran under the page's buttons; it now breaks with a hyphen.
 - Phone: the module picker cut a long module name short without any mark; it now ends it with an ellipsis and names it in full in its tooltip.
 - Smart Import, Conformance lint and Trust store > Add from managed CAs: the dialog could scroll sideways (hidden file field, profile buttons, CA type badges); it now keeps to its width.
