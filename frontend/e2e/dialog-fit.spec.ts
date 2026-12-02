@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, createCA, issueCert } from './support/fixtures'
 
-// A dialog never scrolls sideways, at any width and in any language.
+// A dialog never scrolls sideways, at any width and in any language; the search palette keeps its
+// field in view at a low window height, only its results scroll.
 
 const language = (page: Page, lang: string) => page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
 
@@ -65,3 +66,21 @@ test.describe('a phone at 360x640', () => {
     })
   }
 })
+
+for (const [width, height] of [[1024, 600], [1280, 400]]) {
+  test(`the search palette keeps its field in view at ${width}x${height}, its results scroll alone`, async ({ page, api: _api }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/certificates')
+    await expect(page.locator('h1#main-title')).toBeVisible()
+    await page.locator('#shell-search').click()
+    const dialog = page.getByTestId('command-palette')
+    await expect(dialog.locator('.command-result').first()).toBeVisible()
+    const fit = await dialog.evaluate((d) => {
+      const field = d.querySelector('#command-search')!.getBoundingClientRect()
+      return { scroll: d.scrollHeight - d.clientHeight, fieldTop: field.top, fieldBottom: field.bottom, view: window.innerHeight }
+    })
+    expect(fit.scroll).toBeLessThanOrEqual(0)
+    expect(fit.fieldTop).toBeGreaterThanOrEqual(0)
+    expect(fit.fieldBottom).toBeLessThanOrEqual(fit.view)
+  })
+}
