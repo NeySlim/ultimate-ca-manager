@@ -13,7 +13,7 @@ import { useMobile } from '../../contexts/MobileContext'
 import { splitTabs, tabsThatFit } from '../inspector/tabFit'
 import { useToolbarMenu } from '../list/useToolbarMenu'
 import { Icon } from './Icon'
-import { heightMax, heightMin, listRoom } from './helpers'
+import { dockPage, heightMax, heightMin, listRoom } from './helpers'
 import { DOCK_RIGHT_MIN, DockSideContext, useDockPreference } from './dockSide'
 import { useDockMounted } from './openDocks'
 
@@ -217,8 +217,9 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
       const next = listRoom(dock)
       setRoom((cur) => (cur === next ? cur : next))
     })
-    if (dock.parentElement) observer.observe(dock.parentElement)
-    for (const el of dock.previousElementSibling?.children || []) observer.observe(el)
+    const stage = dock.closest('.stage')
+    if (stage) observer.observe(stage)
+    for (const el of dockPage(dock)?.children || []) observer.observe(el)
     return () => observer.disconnect()
   }, [bottom])
   useEffect(() => {

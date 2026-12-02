@@ -10,11 +10,12 @@ const set = (el, props) => {
 }
 
 /** A stage of `total` px: the page head takes `fixed`, the list's region the rest beside the dock (never less than 0). */
-function stage({ total = 400, fixed = 100, stored = 450, rows = [36, 36, 36, 36], head = 34 } = {}) {
+function stage({ total = 400, fixed = 100, stored = 450, rows = [36, 36, 36, 36], head = 34, slot = false } = {}) {
   const main = document.createElement('main')
   main.className = 'stage'
+  const aside = '<aside id="inspector"></aside>'
   main.innerHTML = `<div class="page-content"><header class="page-head"></header><div class="table-container"><div class="table-scroll">
-    <table><thead><tr><th></th><th></th></tr></thead><tbody></tbody></table></div></div></div><aside id="inspector"></aside>`
+    <table><thead><tr><th></th><th></th></tr></thead><tbody></tbody></table></div></div></div>${slot ? `<div class="dock-slot">${aside}</div>` : aside}`
   const dock = main.querySelector('#inspector')
   const scroll = main.querySelector('.table-scroll')
   const body = main.querySelector('tbody')
@@ -55,6 +56,12 @@ describe('listRoom', () => {
     const dock = stage()
     dock.previousElementSibling.querySelector('.table-container').remove()
     expect(listRoom(dock)).toBe(Infinity)
+  })
+
+  it('finds the page of a dock drawn in a view\'s slot (a portal in .dock-slot)', () => {
+    const dock = stage({ total: 400, fixed: 100, stored: 450, slot: true })
+    expect(dock.parentElement.className).toBe('dock-slot')
+    expect(listRoom(dock)).toBe(300 - 34 - 3 * 36)
   })
 })
 
