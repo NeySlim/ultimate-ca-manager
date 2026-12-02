@@ -121,6 +121,13 @@
 @media(min-width:1200px){:root .atl .main-nav>:is(a,button){font-size:14px}}
 /* The bar never grows past the window and its tools never give way: the links take what is left. */
 @media(min-width:801px){:root .atl .masthead{min-width:0}:root .atl .masthead .global-tools{flex-shrink:0}:root .atl .main-nav{min-width:0}}
+/* The shell's layers on one scale (index.css, --z-*): its bars and the menus they open, then its panels, stand over the
+   detached windows; the session alert over the panels. The status bar gets a stacking of its own for its menu. */
+:root .atl .masthead{z-index:var(--z-shell)}
+:root .atl .statusbar{position:relative;z-index:var(--z-shell)}
+:root .atl .notif-panel{z-index:var(--z-shell-panel)}
+:root .atl .session-banner{z-index:var(--z-session)}
+:root .atl #toast{z-index:var(--z-toast)}
 /* Short of room (shell/useNavRoom.js) the links' side padding tightens, the underline with it; */
 :root .atl .main-nav[style*="--nav-pad"]>:is(a,button){padding-left:var(--nav-pad,12px);padding-right:var(--nav-pad,12px)}
 :root .atl .main-nav[style*="--nav-pad"] .active:after{left:var(--nav-pad,12px);right:var(--nav-pad,12px)}

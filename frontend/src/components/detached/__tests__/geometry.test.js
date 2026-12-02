@@ -1,4 +1,4 @@
-/** The detached windows stay inside the visible area, never under their minimum size. */
+/** The detached windows stay inside the work area (under the masthead, above the status bar), never under their minimum size. */
 import { describe, it, expect } from 'vitest'
 import { MIN_H, MIN_W, STEP, cascadeRect, clampRect, keyRect, maxRect, resizeRect } from '../geometry'
 
@@ -37,6 +37,28 @@ describe('detached window geometry', () => {
     expect(keyRect(r, 'ArrowUp', true, view)).toEqual({ ...r, h: 400 - STEP })
     expect(keyRect({ ...r, x: 0 }, 'ArrowLeft', false, view).x).toBe(0)
     expect(keyRect(r, 'Enter', false, view)).toBeNull()
+  })
+
+  // The work area of a 1400 x 900 browser: under the masthead's 62 px, above the status bar's 25 px
+  const area = { x: 0, y: 62, w: 1400, h: 813 }
+
+  it('keeps a window inside the work area, never over the masthead', () => {
+    expect(clampRect({ x: 100, y: 0, w: 600, h: 400 }, area)).toEqual({ x: 100, y: 62, w: 600, h: 400 })
+    expect(clampRect({ x: 100, y: 700, w: 600, h: 400 }, area)).toEqual({ x: 100, y: 475, w: 600, h: 400 })
+    // Taller than the area: as tall as it, its top on the area's
+    expect(clampRect({ x: 124, y: 100, w: 1120, h: 1200 }, area)).toEqual({ x: 124, y: 62, w: 1120, h: 813 })
+  })
+
+  it('stops the top edges and the arrow up at the top of the work area', () => {
+    const r = { x: 100, y: 100, w: 500, h: 400 }
+    expect(resizeRect(r, 'n', 0, -2000, area)).toEqual({ x: 100, y: 62, w: 500, h: 438 })
+    expect(resizeRect(r, 'nw', -40, -2000, area)).toEqual({ x: 60, y: 62, w: 540, h: 438 })
+    expect(resizeRect(r, 'ne', 40, -2000, area)).toEqual({ x: 100, y: 62, w: 540, h: 438 })
+    expect(resizeRect({ ...r, y: 475 }, 's', 0, 2000, area)).toEqual({ ...r, y: 475, h: 400 })
+    let at = r
+    for (let i = 0; i < 40; i++) at = keyRect(at, 'ArrowUp', false, area)
+    expect(at.y).toBe(62)
+    expect(cascadeRect(0, { w: 600, h: 500 }, area).y).toBeGreaterThanOrEqual(62)
   })
 
   it('maximizes into the work area, inside the margins of the stage at that width', () => {

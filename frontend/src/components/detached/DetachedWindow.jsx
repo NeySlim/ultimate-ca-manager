@@ -8,7 +8,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../atelier/Icon'
-import { keyRect, resizeRect, clampRect, viewport } from './geometry'
+import { keyRect, resizeRect, clampRect, workArea } from './geometry'
 
 const EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
 // A layer of its own inside the window (a menu, a dialog) answers Escape before the window does
@@ -37,14 +37,15 @@ export function DetachedWindow({ wkey, icon, kindLabel, title, rect, z, front, m
     let last = rect
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const move = (ev) => {
-      last = step(rect, ev.clientX - start.x, ev.clientY - start.y, viewport())
+      last = step(rect, ev.clientX - start.x, ev.clientY - start.y, workArea())
       setLive(last)
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       setLive(null)
-      onPlace(last)
+      // A press that moved nothing keeps the place chosen, which the drawing may have fitted to a smaller browser
+      if (last !== rect) onPlace(last)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -52,7 +53,7 @@ export function DetachedWindow({ wkey, icon, kindLabel, title, rect, z, front, m
   const moveBy = (r, dx, dy, view) => clampRect({ ...r, x: r.x + dx, y: r.y + dy }, view)
 
   const onHandleKey = (e) => {
-    const next = keyRect(rect, e.key, e.shiftKey, viewport())
+    const next = keyRect(rect, e.key, e.shiftKey, workArea())
     if (!next) return
     e.preventDefault()
     onPlace(next)

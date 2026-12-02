@@ -130,7 +130,7 @@ export function StatusBar({ onShowNodes, can }) {
     <footer className="statusbar">
       <span className="live" role="status">
         <i className={`dot ${tone}`} aria-hidden="true" />
-        {line}
+        <span className="live-line">{line}</span>
         {node.length > 0 && <span className="ha-node">{node.map((n) => <span key={n}> · {n}</span>)}</span>}
         {/* The live connection, the product's addition, after the service state */}
         <WebSocketIndicator />

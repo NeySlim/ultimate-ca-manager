@@ -24,6 +24,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Comparison: a long property name breaks at a syllable with a hyphen, in the interface's language, instead of anywhere in a word.
 - Export dialog: the radio button of a format with a long description keeps its size instead of shrinking to a dot.
 - French interface: guillemets stay with the text they quote at a line break.
+- Detached windows: a smaller browser window, or a reload in one, no longer overwrites the place and size chosen for a window, which come back once the browser grows again; a window no longer slides over the masthead when it is dragged, resized or squeezed.
+- Interface: the list of windows in the status bar, the notifications, the account menu and the modules menu opened behind the detached windows, and the Ko-fi card covered them; they now open in front of both.
+- Interface: just above phone width, the status bar could wrap inside its single line and push the list of windows out of reach; it now keeps one line and shortens the service state and the shortcuts instead.
 
 ## [3.4] - 2026-12-02
 
