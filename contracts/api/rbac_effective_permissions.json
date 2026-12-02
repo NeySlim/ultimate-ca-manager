@@ -1,0 +1,17 @@
+{
+  "_comment": "A none account whose custom role grants read:templates on every CA and read:certificates on two CAs (#464): data lists what is held on every CA, meta.ca_scopes what is held on some CAs only. Checked by backend/tests/test_ca_scope_access.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/rbac/effective-permissions/<user_id>",
+  "response": {
+    "data": [
+      "read:templates"
+    ],
+    "meta": {
+      "ca_scopes": {
+        "read:certificates": [
+          3,
+          5
+        ]
+      }
+    }
+  }
+}

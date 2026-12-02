@@ -254,6 +254,8 @@ SOFT_LINKS = (
     ('pro_sso_sign_in_tests', 'user_id', 'users', 'id'),
     ('revoked_serials', 'certificate_id', 'certificates', 'id'),
     ('key_recovery_requests', 'cert_id', 'certificates', 'id'),
+    # The CA a request is filtered by (#464): a removed CA leaves it to global holders only
+    ('approval_requests', 'ca_id', 'certificate_authorities', 'id'),
     ('webhook_deliveries', 'endpoint_id', 'webhook_endpoints', 'id'),
     ('deploy_deliveries', 'binding_id', 'deploy_bindings', 'id'),
     ('deploy_deliveries', 'binding_id', 'crl_deploy_bindings', 'id'),

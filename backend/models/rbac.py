@@ -49,12 +49,17 @@ class CustomRole(db.Model):
             permissions = all_permissions = builtin_role_shown_permissions(builtin)
         else:
             permissions, all_permissions = self.permissions or [], self.get_all_permissions()
+        from services.rbac_scope import ca_ids_of
+        from models.group import permission_list
         return {
             'id': self.id,
             'name': self.name,
             'description': self.description,
             'permissions': permissions,
             'all_permissions': all_permissions,
+            # Granted on ca_ids only (#464); a built-in role has none
+            'scoped_permissions': [] if builtin else permission_list(self.scoped_permissions),
+            'ca_ids': [] if builtin else ca_ids_of('rbac_role', self.id),
             'inherits_from': self.inherits_from,
             'parent_name': self.parent.name if self.parent else None,
             'is_system': self.is_system,

@@ -134,3 +134,124 @@ def test_a_new_approval_request_records_the_ca_its_data_names(app, world):  # no
             ApprovalRequest.query.filter_by(policy_id=policy.id).delete()
             db.session.delete(policy)
             db.session.commit()
+
+
+# ---------------------------------------------------------------- the API of roles and groups
+
+from tests.api_contract import assert_contract  # noqa: E402
+
+
+def _made(world, kind, response):  # noqa: F811
+    data = (response.get_json() or {}).get('data') or {}
+    if data.get('id'):
+        world.made[kind].append(data['id'])
+    return data
+
+
+def test_a_role_stores_its_limited_permissions_and_cas(app, auth_client, world):  # noqa: F811
+    ca1, ca2 = world.ca(), world.ca()
+    r = auth_client.post('/api/v2/rbac/roles', json={
+        'name': f'Scoped desk {ca1}', 'permissions': ['read:templates'],
+        'scoped_permissions': ['read:certs', 'write:certificates'], 'ca_ids': [ca2, ca1, ca1]})
+    role = _made(world, 'roles', r)
+    assert r.status_code == 200, r.data
+    assert role['scoped_permissions'] == ['read:certificates', 'write:certificates']
+    assert role['ca_ids'] == sorted([ca1, ca2])
+    shown = auth_client.get(f"/api/v2/rbac/roles/{role['id']}").get_json()['data']
+    assert_contract('rbac_roles_detail', shown)
+
+    r = auth_client.put(f"/api/v2/rbac/roles/{role['id']}", json={'ca_ids': [ca2]})
+    assert r.status_code == 200 and r.get_json()['data']['ca_ids'] == [ca2]
+    from models import AuditLog
+    with app.app_context():
+        entry = (AuditLog.query.filter_by(resource_type='rbac_role', resource_id=str(role['id']), action='update')
+                 .order_by(AuditLog.id.desc()).first())
+        assert f'limited to CA(s) {ca2}' in entry.details
+
+    assert auth_client.delete(f"/api/v2/rbac/roles/{role['id']}").status_code == 200
+    with app.app_context():
+        from models.ca_scope import CustomRoleCAScope
+        assert CustomRoleCAScope.query.filter_by(role_id=role['id']).count() == 0
+
+
+@pytest.mark.parametrize('body, message', [
+    ({'scoped_permissions': ['write:cas'], 'ca_ids': []}, 'Permission cannot be limited to CAs: write:cas'),
+    ({'scoped_permissions': ['*']}, 'Permission cannot be limited to CAs: *'),
+    ({'permissions': ['read:certificates'], 'scoped_permissions': ['read:certificates']},
+     'Permission both global and limited to CAs: read:certificates'),
+    ({'scoped_permissions': 'read:certificates'}, 'scoped_permissions must be a list'),
+    ({'ca_ids': [True]}, 'ca_ids must be integers'),
+    ({'ca_ids': [2 ** 31 - 2]}, f'CA not found: {2 ** 31 - 2}'),
+])
+def test_a_role_scope_the_api_refuses(auth_client, world, body, message):  # noqa: F811
+    r = auth_client.post('/api/v2/rbac/roles', json={'name': f'Refused {abs(hash(message)) % 10**8}', **body})
+    _made(world, 'roles', r)
+    assert r.status_code == 400, r.data
+    assert message in r.get_data(as_text=True)
+
+
+def test_an_update_cannot_make_a_permission_both_global_and_limited(auth_client, world):  # noqa: F811
+    role = world.role(permissions=['read:certificates'])
+    r = auth_client.put(f'/api/v2/rbac/roles/{role}', json={'scoped_permissions': ['read:certificates']})
+    assert r.status_code == 400
+    group = world.group(scoped=['read:cas'], ca_ids=[world.ca()])
+    r = auth_client.put(f'/api/v2/groups/{group}', json={'permissions': ['read:cas']})
+    assert r.status_code == 400
+
+
+def test_a_group_stores_its_limited_permissions_and_cas(app, auth_client, world):  # noqa: F811
+    ca1 = world.ca()
+    r = auth_client.post('/api/v2/groups', json={'name': f'scope-group-api-{ca1}', 'permissions': ['read:templates'],
+                                                 'scoped_permissions': ['read:certificates'], 'ca_ids': [ca1]})
+    group = _made(world, 'groups', r)
+    assert r.status_code == 201, r.data
+    assert (group['scoped_permissions'], group['ca_ids']) == (['read:certificates'], [ca1])
+    assert_contract('groups_detail_scoped', auth_client.get(f"/api/v2/groups/{group['id']}").get_json()['data'])
+    # A group never grants read:private_keys nor delete:certificates, limited or not
+    r = auth_client.put(f"/api/v2/groups/{group['id']}", json={'scoped_permissions': ['read:private_keys']})
+    assert r.status_code == 400 and 'read:private_keys' in r.get_data(as_text=True)
+    assert auth_client.delete(f"/api/v2/groups/{group['id']}").status_code == 204
+    with app.app_context():
+        from models.ca_scope import GroupCAScope
+        assert GroupCAScope.query.filter_by(group_id=group['id']).count() == 0
+
+
+def test_the_permission_lists_name_what_can_be_limited(auth_client):
+    from auth.permissions import GROUP_SCOPABLE_PERMISSIONS, ROLE_SCOPABLE_PERMISSIONS
+    assert auth_client.get('/api/v2/rbac/permissions').get_json()['meta']['scopable'] == ROLE_SCOPABLE_PERMISSIONS
+    groups = auth_client.get('/api/v2/groups/available-permissions').get_json()
+    assert groups['meta']['scopable'] == GROUP_SCOPABLE_PERMISSIONS
+    assert 'read:private_keys' in ROLE_SCOPABLE_PERMISSIONS and 'read:private_keys' not in GROUP_SCOPABLE_PERMISSIONS
+
+
+def test_effective_permissions_name_the_limited_ones_and_their_cas(auth_client, world):  # noqa: F811
+    ca1, ca2 = world.ca(), world.ca()
+    role = world.role(permissions=['read:templates'], scoped=['read:certificates'], ca_ids=[ca2, ca1])
+    user = world.user(custom_role=role)
+    body = auth_client.get(f'/api/v2/rbac/effective-permissions/{user}').get_json()
+    assert_contract('rbac_effective_permissions', body)
+    assert body['data'] == ['read:templates']
+    assert body['meta']['ca_scopes'] == {'read:certificates': sorted([ca1, ca2])}
+    with auth_client.application.app_context():
+        admin_id = User.query.filter_by(username='admin').one().id
+    admin = auth_client.get(f'/api/v2/rbac/effective-permissions/{admin_id}').get_json()
+    assert admin['meta']['ca_scopes'] == {}
+
+
+def test_deleting_a_ca_takes_it_out_of_every_scope_with_an_audit_entry(app, auth_client, world, create_ca):  # noqa: F811
+    ca = create_ca(cn=f'Scope gone {world.ca()}')
+    kept = world.ca()
+    role = world.role(scoped=['read:certificates'], ca_ids=[ca['id'], kept])
+    group = world.group(scoped=['read:certificates'], ca_ids=[ca['id']])
+    assert auth_client.delete(f"/api/v2/cas/{ca['id']}").status_code in (200, 204)
+    from models import AuditLog
+    from models.ca_scope import CustomRoleCAScope, GroupCAScope
+    from models.rbac import CustomRole
+    with app.app_context():
+        assert [r.ca_id for r in CustomRoleCAScope.query.filter_by(role_id=role)] == [kept]
+        assert GroupCAScope.query.filter_by(group_id=group).count() == 0
+        assert db.session.get(CustomRole, role).scoped_permissions == ['read:certificates']
+        for resource_type, holder in (('rbac_role', role), ('group', group)):
+            entry = AuditLog.query.filter_by(resource_type=resource_type, resource_id=str(holder)).filter(
+                AuditLog.details.like(f"%(#{ca['id']}) removed from the CA scope%")).first()
+            assert entry is not None

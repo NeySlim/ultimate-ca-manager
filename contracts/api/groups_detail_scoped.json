@@ -1,0 +1,22 @@
+{
+  "_comment": "A group granting read:templates on every CA and read:certificates on one CA only (#464). Checked by backend/tests/test_ca_scope_access.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/groups/<id>",
+  "response": {
+    "ca_ids": [
+      3
+    ],
+    "created_at": "2026-12-02T10:00:00.000000Z",
+    "description": "",
+    "id": 7,
+    "member_count": 0,
+    "members": [],
+    "name": "scope-group-api-3",
+    "permissions": [
+      "read:templates"
+    ],
+    "scoped_permissions": [
+      "read:certificates"
+    ],
+    "updated_at": "2026-12-02T10:00:00.000000Z"
+  }
+}

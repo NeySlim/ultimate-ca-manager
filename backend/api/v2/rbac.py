@@ -7,9 +7,10 @@ from flask import Blueprint, request
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from auth.permissions import (
-    BUILTIN_ROLES, CUSTOM_ROLE_GRANTABLE_PERMISSIONS, custom_role_chain,
-    get_effective_permissions as effective_permissions_of, normalize_permission,
+    BUILTIN_ROLES, CUSTOM_ROLE_GRANTABLE_PERMISSIONS, ROLE_SCOPABLE_PERMISSIONS, ca_scopes_payload,
+    custom_role_chain, get_access, normalize_permission,
 )
+from services import rbac_scope
 from models import db
 from models.rbac import CustomRole, RolePermission
 from services.audit_service import AuditService
@@ -25,8 +26,8 @@ AVAILABLE_PERMISSIONS = CUSTOM_ROLE_GRANTABLE_PERMISSIONS
 @bp.route('/api/v2/rbac/permissions', methods=['GET'])
 @require_auth(['admin:users'])
 def list_permissions():
-    """List all available permissions"""
-    return success_response(data=AVAILABLE_PERMISSIONS)
+    """List all available permissions; ``meta.scopable`` those a role may limit to CAs."""
+    return success_response(data=AVAILABLE_PERMISSIONS, meta={'scopable': ROLE_SCOPABLE_PERMISSIONS})
 
 @bp.route('/api/v2/rbac/roles', methods=['GET'])
 @require_auth(['read:users'])
@@ -42,6 +43,27 @@ RESERVED_ROLE_NAMES = frozenset(BUILTIN_ROLES)
 MAX_ROLE_NAME_LEN = 64
 MAX_ROLE_DESC_LEN = 500
 MAX_ROLE_PERMS = 200
+
+
+def _validate_scope(data, cleaned, role=None):
+    """scoped_permissions and ca_ids of the request into ``cleaned``; an error response or None."""
+    try:
+        if 'scoped_permissions' in data:
+            cleaned['scoped_permissions'] = rbac_scope.clean_scoped(
+                data.get('scoped_permissions'), ROLE_SCOPABLE_PERMISSIONS, normalize_permission)
+        if 'ca_ids' in data:
+            cleaned['ca_ids'] = rbac_scope.clean_ca_ids(data.get('ca_ids'))
+        permissions = cleaned.get('permissions', (role.permissions if role else None) or [])
+        scoped = cleaned.get('scoped_permissions', (role.scoped_permissions if role else None) or [])
+        rbac_scope.check_overlap([normalize_permission(p) for p in permissions if isinstance(p, str)], scoped)
+    except rbac_scope.ScopeError as e:
+        return error_response(str(e), 400)
+    return None
+
+
+def _scope_details(role, before=None) -> str:
+    now = rbac_scope.describe(role.scoped_permissions or [], rbac_scope.ca_ids_of('rbac_role', role.id))
+    return now if before is None or before == now else f'{before} -> {now}'
 
 
 def _validate_role_payload(data, *, partial=False, role_id=None, stored=()):
@@ -126,6 +148,9 @@ def create_custom_role():
     cleaned, err = _validate_role_payload(data, partial=False)
     if err:
         return err
+    err = _validate_scope(data, cleaned)
+    if err:
+        return err
 
     if CustomRole.query.filter(db.func.lower(CustomRole.name) == cleaned['name'].lower()).first():
         return error_response("Role already exists", 409)
@@ -134,10 +159,13 @@ def create_custom_role():
         name=cleaned['name'],
         description=cleaned.get('description', ''),
         permissions=cleaned.get('permissions', []),
+        scoped_permissions=cleaned.get('scoped_permissions') or None,
         inherits_from=cleaned.get('inherits_from')
     )
     db.session.add(role)
     try:
+        db.session.flush()
+        rbac_scope.write_ca_ids('rbac_role', role.id, cleaned.get('ca_ids', []))
         db.session.commit()
     except Exception as e:
         db.session.rollback()
@@ -149,7 +177,7 @@ def create_custom_role():
         resource_type='rbac_role',
         resource_id=role.id,
         resource_name=role.name,
-        details=f'Created custom role: {role.name}',
+        details=f'Created custom role: {role.name}; {_scope_details(role)}',
         success=True
     )
     
@@ -176,6 +204,10 @@ def update_custom_role(role_id):
                                           stored=role.permissions or [])
     if err:
         return err
+    err = _validate_scope(data, cleaned, role)
+    if err:
+        return err
+    scope_before = _scope_details(role)
 
     if 'name' in cleaned and cleaned['name'].lower() != role.name.lower():
         clash = CustomRole.query.filter(
@@ -201,7 +233,11 @@ def update_custom_role(role_id):
         role.permissions = cleaned['permissions']
     if 'inherits_from' in cleaned:
         role.inherits_from = cleaned['inherits_from']
-    
+    if 'scoped_permissions' in cleaned:
+        role.scoped_permissions = cleaned['scoped_permissions'] or None
+    if 'ca_ids' in cleaned:
+        rbac_scope.write_ca_ids('rbac_role', role.id, cleaned['ca_ids'])
+
     try:
         db.session.commit()
     except Exception as e:
@@ -214,7 +250,7 @@ def update_custom_role(role_id):
         resource_type='rbac_role',
         resource_id=role.id,
         resource_name=role.name,
-        details=f'Updated custom role: {role.name}',
+        details=f'Updated custom role: {role.name}; {_scope_details(role, scope_before)}',
         success=True
     )
     
@@ -244,6 +280,7 @@ def delete_custom_role(role_id):
             "Update the mapping first.", 409, details={'providers': cited})
     
     role_name = role.name
+    rbac_scope.drop_holder('rbac_role', role_id)
     db.session.delete(role)
     try:
         db.session.commit()
@@ -266,7 +303,10 @@ def delete_custom_role(role_id):
 @bp.route('/api/v2/rbac/effective-permissions/<int:user_id>', methods=['GET'])
 @require_auth(['admin:users'])
 def get_effective_permissions(user_id):
-    """Effective permissions of a user: exactly what authorisation applies."""
+    """Effective permissions of a user: exactly what authorisation applies. ``data`` lists
+    those held on every CA, ``meta.ca_scopes`` those held on some CAs only (#464)."""
     from models import User
     user = db.get_or_404(User, user_id)
-    return success_response(data=effective_permissions_of(user))
+    access = get_access(user)
+    return success_response(data=access.global_perms,
+                            meta={'ca_scopes': ca_scopes_payload(access.scoped)})

@@ -1,0 +1,29 @@
+{
+  "_comment": "A custom role granting read:templates on every CA and two permissions on two CAs only (#464). Checked by backend/tests/test_ca_scope_access.py. Read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "GET /api/v2/rbac/roles/<id>",
+  "response": {
+    "all_permissions": [
+      "read:templates"
+    ],
+    "ca_ids": [
+      3,
+      5
+    ],
+    "created_at": "2026-12-02T10:00:00.000000Z",
+    "description": "",
+    "id": 12,
+    "inherits_from": null,
+    "is_system": false,
+    "name": "Scoped desk 3",
+    "parent_name": null,
+    "permissions": [
+      "read:templates"
+    ],
+    "scoped_permissions": [
+      "read:certificates",
+      "write:certificates"
+    ],
+    "updated_at": "2026-12-02T10:00:00.000000Z",
+    "user_count": 0
+  }
+}

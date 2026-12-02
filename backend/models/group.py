@@ -57,11 +57,15 @@ class Group(db.Model):
     members = db.relationship('GroupMember', backref='group', lazy='dynamic', cascade='all, delete-orphan')
     
     def to_dict(self, include_members=False):
+        from services.rbac_scope import ca_ids_of
         result = {
             'id': self.id,
             'name': self.name,
             'description': self.description,
             'permissions': permission_list(self.permissions),
+            # Granted on ca_ids only (#464)
+            'scoped_permissions': permission_list(self.scoped_permissions),
+            'ca_ids': ca_ids_of('group', self.id),
             'member_count': self.members.count(),
             'created_at': utc_isoformat(self.created_at),
             'updated_at': utc_isoformat(self.updated_at)

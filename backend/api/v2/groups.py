@@ -19,6 +19,8 @@ bp = Blueprint('groups_v2', __name__)
 # `write:users`/`export:audit` which no role grants), which was invisible while
 # group permissions were never evaluated.
 from auth.permissions import GROUP_GRANTABLE_PERMISSIONS as VALID_GROUP_PERMISSIONS
+from auth.permissions import GROUP_SCOPABLE_PERMISSIONS
+from services import rbac_scope
 
 
 def validate_permissions(permissions):
@@ -31,6 +33,27 @@ def validate_permissions(permissions):
     if invalid:
         return False, f"Invalid permissions: {invalid}"
     return True, None
+
+
+def _validated_scope(data, group=None):
+    """(scoped_permissions or None, ca_ids or None) of the request, None where absent; or ScopeError."""
+    scoped = ca_ids = None
+    if 'scoped_permissions' in data:
+        scoped = rbac_scope.clean_scoped(data.get('scoped_permissions'), GROUP_SCOPABLE_PERMISSIONS)
+    if 'ca_ids' in data:
+        ca_ids = rbac_scope.clean_ca_ids(data.get('ca_ids'))
+    from models.group import permission_list
+    permissions = data.get('permissions') if 'permissions' in data else (
+        permission_list(group.permissions) if group else [])
+    rbac_scope.check_overlap(permissions or [], scoped if scoped is not None else (
+        permission_list(group.scoped_permissions) if group else []))
+    return scoped, ca_ids
+
+
+def _scope_details(group, before=None) -> str:
+    from models.group import permission_list
+    now = rbac_scope.describe(permission_list(group.scoped_permissions), rbac_scope.ca_ids_of('group', group.id))
+    return now if before is None or before == now else f'{before} -> {now}'
 
 
 @bp.route('/api/v2/groups', methods=['GET'])
@@ -71,7 +94,8 @@ def list_group_permissions():
     never be a path to administrator), so the picker can never offer a scope
     the backend would reject or that is silently inert.
     """
-    return success_response(data=sorted(VALID_GROUP_PERMISSIONS))
+    return success_response(data=sorted(VALID_GROUP_PERMISSIONS),
+                            meta={'scopable': GROUP_SCOPABLE_PERMISSIONS})
 
 
 @bp.route('/api/v2/groups', methods=['POST'])
@@ -109,21 +133,29 @@ def create_group():
         if not valid:
             return error_response(error, 400)
     
+    try:
+        scoped, ca_ids = _validated_scope(data)
+    except rbac_scope.ScopeError as e:
+        return error_response(str(e), 400)
+
     group = Group(
         name=data['name'],
         description=data.get('description', '')[:500],
-        permissions=permissions
+        permissions=permissions,
+        scoped_permissions=scoped or None,
     )
     
     try:
         db.session.add(group)
+        db.session.flush()
+        rbac_scope.write_ca_ids('group', group.id, ca_ids or [])
         db.session.commit()
         AuditService.log_action(
             action='group_create',
             resource_type='group',
             resource_id=str(group.id),
             resource_name=group.name,
-            details=f'Created group: {group.name}',
+            details=f'Created group: {group.name}; {_scope_details(group)}',
             success=True
         )
         
@@ -177,7 +209,18 @@ def update_group(group_id):
         valid, error = validate_permissions(data['permissions'])
         if not valid:
             return error_response(error, 400)
+    try:
+        scoped, ca_ids = _validated_scope(data, group)
+    except rbac_scope.ScopeError as e:
+        db.session.rollback()
+        return error_response(str(e), 400)
+    scope_before = _scope_details(group)
+    if 'permissions' in data:
         group.permissions = data['permissions']
+    if scoped is not None:
+        group.scoped_permissions = scoped or None
+    if ca_ids is not None:
+        rbac_scope.write_ca_ids('group', group.id, ca_ids)
     
     try:
         db.session.commit()
@@ -186,7 +229,7 @@ def update_group(group_id):
             resource_type='group',
             resource_id=str(group_id),
             resource_name=group.name,
-            details=f'Updated group: {group.name}',
+            details=f'Updated group: {group.name}; {_scope_details(group, scope_before)}',
             success=True
         )
         return success_response(data=group.to_dict(), message="Group updated")
@@ -208,6 +251,7 @@ def delete_group(group_id):
     
     group_name = group.name
     try:
+        rbac_scope.drop_holder('group', group_id)
         db.session.delete(group)
         db.session.commit()
         AuditService.log_action(

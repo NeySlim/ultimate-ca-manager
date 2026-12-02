@@ -78,6 +78,9 @@ class CAcrudMixin:
         purged = purge_ca_dependents(ca)
         if purged:
             logger.info(f"{purged} for CA {_ca_name}")
+        # Its scope rows go too: a limited permission covers the CAs left, never every CA
+        from services import rbac_scope
+        scope_holders = rbac_scope.drop_ca(ca.id)
         # Its pending requests could only be issued by a CA given its number or reference later
         from services.approval_gate import close_requests_of_deleted_ca, notify_rejected, request_snapshots
         from services.cert.mixins.lifecycle import _request_user_id
@@ -132,6 +135,12 @@ class CAcrudMixin:
             resource_name=_ca_name,
             details=f'Deleted CA: {_ca_descr}',
         )
+
+        for resource_type, holder_id, holder_name in scope_holders:
+            AuditService.log_action(
+                action='update', resource_type=resource_type, resource_id=holder_id,
+                resource_name=holder_name,
+                details=f'CA {_ca_name} (#{_ca_id}) removed from the CA scope: the CA was deleted')
 
         from services.webhook_service import emit_ca_deleted
         emit_ca_deleted(_ca_snapshot, actor=username)
