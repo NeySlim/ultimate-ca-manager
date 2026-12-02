@@ -336,6 +336,8 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   }
   // A dock the list holds at its ceiling cannot grow: its button offers to reduce it
   const grown = right ? width >= 600 : height >= Math.min(360, heightMax(room))
+  // Reduced: the default height, or the floor when the list already holds the dock at or under it
+  const shrunk = DOCK_DEFAULTS.height < heightMax(room) ? DOCK_DEFAULTS.height : heightMin(room)
 
   return (
     <aside ref={ref} className={folded ? 'inspector collapsed' : 'inspector'} id="inspector" aria-label={label}
@@ -366,7 +368,8 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
           )}
           <button type="button" className="icon-btn size-button" data-action="dock-size" aria-label={t(grown ? 'inspector.shrink' : 'inspector.grow')}
             title={t(right ? 'inspector.changeWidth' : 'inspector.changeHeight')}
-            onClick={() => setSize(right ? (grown ? DOCK_DEFAULTS.width : 640) : (grown ? DOCK_DEFAULTS.height : Math.min(420, heightMax(room))))}>
+            disabled={!right && heightMin(room) >= heightMax(room)}
+            onClick={() => setSize(right ? (grown ? DOCK_DEFAULTS.width : 640) : (grown ? shrunk : Math.min(420, heightMax(room))))}>
             <Icon name="expand" />
           </button>
           {!right && (
