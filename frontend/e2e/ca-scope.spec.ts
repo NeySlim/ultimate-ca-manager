@@ -1,9 +1,7 @@
 import { test, expect, createCA, issueCert, uid, strongPassword, type Api } from './support/fixtures'
-import type { Page } from '@playwright/test'
 
-// A permission limited to some CAs (#464). The role editor, the session and the CA list (?for=,
-// without read:cas) are the server's own; the certificate routes answer as their CA-scoped
-// versions do (only the scope's objects, 404 outside it), from the administrator's real records.
+// A permission limited to some CAs (#464): two CAs made through the API, a role limited to one,
+// and the limited account signed in; every answer is the server's own.
 
 async function scopedRole(api: Api, caId: number) {
   return api.post('/rbac/roles', {
@@ -17,18 +15,6 @@ async function limitedAccount(api: Api, roleId: number) {
   const password = strongPassword()
   await api.post('/users', { username, password, email: `${username}@example.test`, role: 'none', custom_role_id: roleId })
   return { username, password }
-}
-
-/** The certificate reads of a limited account, as the scoped routes answer them. */
-async function answerAsScoped(page: Page, api: Api, mine: { cert: Record<string, unknown> }, other: { cert: { id: number } }) {
-  const cert = await api.get(`/certificates/${mine.cert.id}`)
-  await page.route(/\/api\/v2\/certificates\/stats/, route => route.fulfill({ json: { data: { valid: 1, expiring: 0, expired: 0, revoked: 0, total: 1 } } }))
-  await page.route(/\/api\/v2\/certificates(\?.*)?$/, route => route.fulfill({ json: { data: [cert], meta: { total: 1, page: 1, per_page: 25 } } }))
-  await page.route(new RegExp(`/api/v2/certificates/${other.cert.id}$`), route => route.fulfill({
-    status: 404, contentType: 'application/problem+json',
-    json: { type: 'about:blank', title: 'Not Found', status: 404, detail: 'Certificate not found' },
-  }))
-  return cert
 }
 
 test('the role editor limits a permission to the CAs it checks', async ({ page, api }) => {
@@ -72,13 +58,14 @@ test('an account limited to one CA: its certificates, its CA to issue from, and 
   expect(session.ca_scopes).toEqual({ 'read:certificates': [caMine.id], 'write:certificates': [caMine.id] })
 
   // The role has no read:cas: the CA lists come from /cas?for=, which needs none
-  await answerAsScoped(page, api, { cert: certMine }, { cert: certOther })
   await page.goto('/certificates')
   const main = page.getByRole('main')
   await expect(main.getByText(certMine.common_name).first()).toBeVisible()
   await expect(main.getByText(certOther.common_name)).toHaveCount(0)
 
-  // Issue shows on a write held on one CA; the form offers that CA only
+  // Issue shows on a write held on one CA, and its form offers that CA only; Import (Smart
+  // Import) needs the write on every CA
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Issue', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
   const authority = dialog.getByLabel('Authority')
