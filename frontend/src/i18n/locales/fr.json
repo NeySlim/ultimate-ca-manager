@@ -5538,7 +5538,7 @@
     },
     "customRoleOf": "Rôle personnalisé : {{name}}",
     "noUsersDescription": "Créez un compte local, ou laissez les utilisateurs se connecter par un fournisseur SSO configuré.",
-    "noAccessHint": "Aucun accès ne donne rien : choisissez un rôle personnalisé ici, ou ajoutez le compte à un groupe.",
+    "noAccessHint": "Le rôle Aucun accès ne donne aucune permission : choisissez un rôle personnalisé ici, ou ajoutez le compte à un groupe.",
     "noAccessWarning": "Ce compte n’a aucun accès : aucun rôle personnalisé ni aucun groupe ne lui donne de permission."
   },
   "validation": {

@@ -31,6 +31,16 @@ describe('English help of the CA scope', () => {
     for (const label of labels) expect(text, label).toContain(label)
   })
 
+  it('names the role editor\'s save button as the console labels it, in every help language', async () => {
+    expect(helpOf('rbac')).toContain(en.common.saveChanges)
+    expect(helpOf('rbac')).not.toMatch(/Save changes/)
+    for (const lang of ['fr', 'ru', 'zh', 'es']) {
+      const help = (await import(`../help/${lang}/rbac.js`)).default
+      const locale = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../i18n/locales/${lang}.json`), 'utf8'))
+      expect(strings(help).join('\n'), lang).toContain(locale.common.saveChanges)
+    }
+  })
+
   it('defines the No access role among the system roles', () => {
     const terms = helpContent.rbac.sections.flatMap((sec) => (sec.definitions || []).map((d) => d.term))
     expect(terms).toContain(en.common.noAccess)

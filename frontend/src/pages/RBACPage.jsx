@@ -175,7 +175,7 @@ export default function RBACPage() {
       .catch((error) => setScopeCas({ loading: false, list: null, error }))
   }, [section]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The four roles the server seeds are named and described in the language, as the account list names them
+  // The five roles the server seeds are named and described in the language, as the account list names them
   const seeded = (r) => (r?.is_system ? SYSTEM_ROLES[r.name] : null)
   const nameOf = (r) => (seeded(r) ? t(SYSTEM_ROLE_NAMES[seeded(r)]) : r?.name)
   const describe = (r) => (seeded(r) ? t(`rbac.systemRoles.${seeded(r)}`) : r?.description)
