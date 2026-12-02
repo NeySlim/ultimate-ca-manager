@@ -407,7 +407,7 @@ A hybrid pair links a classical certificate (**A**, RSA or EC) and a post-quantu
 
 A role or a group may give your account its certificate permissions on some CAs only. The page then holds only what those CAs reach:
 - The list, its counts, the CA filter and the exports hold only the certificates of the CAs you may read
-- Each certificate offers the actions your permissions give on its own CA. **Issue** shows when you may issue on at least one CA, and the issue form offers only those CAs. **Import** shows only with write:certificates on every CA
+- Each certificate offers the actions your permissions give on its own CA. **Issue** shows when you may issue on at least one CA, and the issue form offers only those CAs. **Import** shows only with read:certificates and write:certificates on every CA
 - A certificate of another CA opened by a link shows *Item #N no longer exists.*, as a deleted one
 - Importing a certificate whose issuer is not one of your CAs, a CA UCM does not hold included, is refused: *The certificate was not issued by a CA in your scope*
 - Revoking a member of a hybrid pair with its partner, renewing a member and the hybrid bundle export need both members within your CAs

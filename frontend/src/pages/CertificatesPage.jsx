@@ -96,8 +96,8 @@ export default function CertificatesPage() {
   const { canWrite, hasPermission, canAny, canOnCa } = usePermission()
   // Rights held on some CAs only (#464): the page's actions show on any of them, a row's on its own CA
   const issueAnywhere = canAny ? canAny('write:certificates') : canWrite('certificates')
-  // Smart Import is a global route: write:certificates on every CA, not on some
-  const importAnywhere = canAny ? hasPermission('write:certificates') : canWrite('certificates')
+  // Smart Import's routes are global: read:certificates and write:certificates on every CA
+  const importAnywhere = canAny ? hasPermission('write:certificates') && hasPermission('read:certificates') : canWrite('certificates')
   const readLimited = !!canAny && !hasPermission('read:certificates')
   // Without read:cas, or a read limited to some CAs, the CA list is the server's ?for= answer
   const casByScope = readLimited || (!!canAny && !canAny('read:cas'))

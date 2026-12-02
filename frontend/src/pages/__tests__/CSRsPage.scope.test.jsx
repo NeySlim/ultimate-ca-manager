@@ -114,7 +114,8 @@ describe('CSRsPage of an account limited to some CAs', () => {
   it('signs on the CAs of its write:certificates scope only', async () => {
     render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
     await waitFor(() => expect(getAll).toHaveBeenCalled())
-    expect(screen.getByRole('button', { name: 'common.import' })).toBeInTheDocument()
+    // Import opens Smart Import, whose routes are global: none for a limited account
+    expect(screen.queryByRole('button', { name: 'common.import' })).toBeNull()
     await openRow('pending.example.com')
     fireEvent.click(await screen.findByText('csrs.sign'))
     const field = (await screen.findByLabelText('common.certificateAuthority')).closest('.field')
@@ -149,6 +150,7 @@ describe('CSRsPage of an account limited to some CAs', () => {
     auth.value = { permissions: ['read:cas', 'read:csrs', 'write:csrs', 'read:certificates', 'write:certificates'], caScopes: {} }
     render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
     await waitFor(() => expect(casGetAll).toHaveBeenCalledWith())
+    expect(screen.getAllByRole('button', { name: 'common.import' }).length).toBeGreaterThan(0)
   })
 
   it('a CA list the server refuses is no error: the page loads, the dialog offers no CA', async () => {

@@ -929,6 +929,8 @@ export default function CSRsPage() {
   const last = Math.min(listTotal, page * perPage)
   const narrowed = Boolean(searchValue)
   const write = any('write:csrs')
+  // Import opens Smart Import, whose routes are global: read and write:certificates on every CA
+  const importAnywhere = write && (canAny ? hasPermission('read:certificates') && hasPermission('write:certificates') : true)
 
   const open = selectedCSR
   const openSigned = open && (open.status === 'Signed' || signed)
@@ -974,7 +976,7 @@ export default function CSRsPage() {
   ) : (
     <EmptyBlock id="csrs" icon="file" title={pendingEmpty ? t('csrs.module.emptyTitle') : t('csrs.noSignedCertificates')}
       text={pendingEmpty ? t('csrs.module.emptyText') : t('csrs.signToSee')}
-      action={pendingEmpty && write ? { label: t('csrs.importCSR'), icon: 'upload', onClick: () => setShowImportModal(true), write: true, primary: true } : undefined} />
+      action={pendingEmpty && importAnywhere ? { label: t('csrs.importCSR'), icon: 'upload', onClick: () => setShowImportModal(true), write: true, primary: true } : undefined} />
   )
 
   return (
@@ -984,8 +986,8 @@ export default function CSRsPage() {
     </>}>
       <PageHead title={t('common.csrs')} total={t('csrs.module.unit', { count: pendingTotal + historyTotal })} intent={t('shell.moduleDesc.csrs')}
         actions={write && <>
-          <Btn tone="quiet" icon="upload" id="csr-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>
-          <PhoneMoreActions title={t('common.csrs')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) }]} />
+          {importAnywhere && <Btn tone="quiet" icon="upload" id="csr-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
+          {importAnywhere && <PhoneMoreActions title={t('common.csrs')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) }]} />}
           <Btn tone="primary" icon="plus" id="csr-generate" onClick={() => openModal('generate')}>{t('csrs.generateCSR')}</Btn>
         </>} />
       <ListView label={t('common.csrs')} caption={t('csrs.module.caption')} icon="file" rows={rows} loading={loading}

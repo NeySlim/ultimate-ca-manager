@@ -53,7 +53,7 @@ export default {
         content: '角色或组可以让您的账户仅对部分 CA 拥有证书权限。此时页面只包含这些 CA 涉及的内容。',
         items: [
           { label: '列表', text: '仅显示您可读取的 CA 的证书；CA 筛选器只列出这些 CA，计数和导出也只包含它们' },
-          { label: '操作', text: '每个证书只提供您的权限在其所属 CA 上赋予的操作：可读取但无权吊销的证书不显示“吊销”。只要您至少在一个 CA 上可以签发，就会显示“签发”，且签发表单只提供这些 CA。只有在所有 CA 上持有 write:certificates 时才显示“导入”' },
+          { label: '操作', text: '每个证书只提供您的权限在其所属 CA 上赋予的操作：可读取但无权吊销的证书不显示“吊销”。只要您至少在一个 CA 上可以签发，就会显示“签发”，且签发表单只提供这些 CA。只有在所有 CA 上同时持有 read:certificates 和 write:certificates 时才显示“导入”' },
           { label: '链接', text: '通过链接打开其他 CA 的证书时，显示“Item #N no longer exists.”，与已删除的证书相同' },
           { label: '导入', text: '颁发者不属于您的 CA 的证书（包括 UCM 未持有的 CA）会被拒绝：The certificate was not issued by a CA in your scope' },
           { label: '混合证书对', text: '连同其配对证书一起吊销其中一个成员、续期成员以及“混合证书包”导出，都要求两个成员均在您的 CA 范围内' },
@@ -236,7 +236,7 @@ export default {
 
 角色或组可以让您的账户仅对部分 CA 拥有证书权限。此时页面只包含这些 CA 涉及的内容：
 - 列表、其计数、CA 筛选器和导出只包含您可读取的 CA 的证书
-- 每个证书只提供您的权限在其所属 CA 上赋予的操作。只要您至少在一个 CA 上可以签发，就会显示**签发**，且签发表单只提供这些 CA。只有在所有 CA 上持有 write:certificates 时才显示**导入**
+- 每个证书只提供您的权限在其所属 CA 上赋予的操作。只要您至少在一个 CA 上可以签发，就会显示**签发**，且签发表单只提供这些 CA。只有在所有 CA 上同时持有 read:certificates 和 write:certificates 时才显示**导入**
 - 通过链接打开其他 CA 的证书时，显示 *Item #N no longer exists.*，与已删除的证书相同
 - 导入颁发者不属于您的 CA 的证书（包括 UCM 未持有的 CA）会被拒绝：*The certificate was not issued by a CA in your scope*
 - 连同其配对证书一起吊销混合证书对的成员、续期成员以及混合证书包导出，都要求两个成员均在您的 CA 范围内

@@ -65,8 +65,10 @@ test('an account limited to one CA: its certificates, its CA to issue from, and 
 
   // Issue shows on a write held on one CA, and its form offers that CA only; Import (Smart
   // Import) needs the write on every CA
+  const issue = page.getByRole('button', { name: 'Issue', exact: true })
+  await expect(issue).toBeVisible()
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Issue', exact: true }).click()
+  await issue.click()
   const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
   const authority = dialog.getByLabel('Authority')
   await expect(authority.locator('option:not([value=""])')).toHaveCount(1)
