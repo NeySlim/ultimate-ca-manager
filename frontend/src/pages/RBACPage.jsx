@@ -194,6 +194,8 @@ export default function RBACPage() {
   ]
   const narrowed = Boolean(query.trim() || kind)
   const create = { label: t('rbac.createRole'), icon: 'plus', onClick: () => openModal('create'), primary: true }
+  // The rights of a role: those on every CA and those limited to its CAs (#464)
+  const rightsOf = (r) => new Set([...(r.all_permissions || []), ...(r.scoped_permissions || [])]).size
   const parentOf = (r) => (r.inherits_from ? (nameOf(roles.find((x) => x.id === r.inherits_from)) || r.parent_name || `#${r.inherits_from}`) : '—')
   const sortParam = useSortParam(BY_NAME, SORT_KEYS)
   const list = useClientList(rows, {
@@ -201,7 +203,7 @@ export default function RBACPage() {
     resetKey: `${query}|${kind}`,
     sorts: {
       name: nameOf, description: describe, inherits: (r) => (r.inherits_from ? parentOf(r) : null),
-      permissions: (r) => r.all_permissions?.length ?? 0, users: (r) => r.user_count || 0, state: (r) => (r.is_system ? 0 : 1),
+      permissions: rightsOf, users: (r) => r.user_count || 0, state: (r) => (r.is_system ? 0 : 1),
     },
   })
 
@@ -212,6 +214,7 @@ export default function RBACPage() {
     || !sameSet(role.scoped_permissions, saved.scoped_permissions) || !sameSet(role.ca_ids, saved.ca_ids))
   const limited = role ? (role.scoped_permissions || []) : []
   const direct = role ? appliedPermissions(role.permissions, grantable) : []
+  const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
   const all = role ? (role.all_permissions || direct) : []
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
 
@@ -233,7 +236,7 @@ export default function RBACPage() {
                 { label: t('common.type'), value: pill(role) },
                 role.inherits_from ? [t('rbac.inheritsFrom'), parentOf(role)] : { label: t('rbac.inheritsFrom'), absent: '—' },
                 [t('rbac.columns.users'), t('users.unit', { count: role.user_count || 0 })],
-                [t('rbac.columns.permissions'), `${direct.length}/${grantable.length}`],
+                [t('rbac.columns.permissions'), `${granted}/${grantable.length}`],
               ]} />
             </Section>
             <Section title={t('atelier.summary')}>
@@ -347,7 +350,7 @@ export default function RBACPage() {
         columns={[
           { id: 'description', label: t('common.description'), cell: (r) => describe(r) || '—', kind: 'text', priority: 4, grow: true, muted: true, sort: 'description' },
           { id: 'inherits', label: t('rbac.inheritsFrom'), cell: parentOf, kind: 'text', priority: 3, sort: 'inherits' },
-          { id: 'permissions', label: t('rbac.columns.permissions'), labelFull: t('common.permissions'), cell: (r) => r.all_permissions?.length ?? 0, kind: 'number', priority: 3, sort: 'permissions' },
+          { id: 'permissions', label: t('rbac.columns.permissions'), labelFull: t('common.permissions'), cell: rightsOf, kind: 'number', priority: 3, sort: 'permissions' },
           { id: 'users', label: t('rbac.columns.users'), labelFull: t('common.users'), cell: (r) => r.user_count || 0, kind: 'number', priority: 3, sort: 'users' },
           { status: true, label: t('common.type'), sort: 'state' },
         ]}

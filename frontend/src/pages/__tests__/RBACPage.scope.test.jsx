@@ -170,6 +170,19 @@ describe('the CA scope of a custom role', () => {
   })
 })
 
+describe('the rights a role counts', () => {
+  it('the list and the overview count the permissions limited to CAs too', async () => {
+    render(<MemoryRouter><RBACPage /></MemoryRouter>)
+    const name = (await screen.findAllByText(ROLE.name))[0]
+    // read:templates on every CA, read:certificates and write:certificates on the role's CAs
+    expect(within(name.closest('tr')).getAllByRole('cell').map((c) => c.textContent)).toContain('3')
+    fireEvent.click(name)
+    const kv = await waitFor(() => { const d = document.querySelector('dl.kv'); expect(d).not.toBeNull(); return d })
+    const row = within(kv).getByText('rbac.columns.permissions', { selector: 'dt' }).closest('div.row')
+    expect(row.querySelector('dd.v')).toHaveTextContent(/^3\/4$/)
+  })
+})
+
 describe('the No access role', () => {
   it('is named and described as a system role', async () => {
     render(<MemoryRouter><RBACPage /></MemoryRouter>)
