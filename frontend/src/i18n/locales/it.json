@@ -483,7 +483,8 @@
     "notFound": "Non trovato",
     "popular": "Popolari",
     "other": "Altri",
-    "sshHosts": "Host SSH"
+    "sshHosts": "Host SSH",
+    "noAccess": "Nessun accesso"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificato, pagina o azione…",
@@ -2100,10 +2101,13 @@
       "admin": "Ogni operazione, impostazioni e account inclusi.",
       "operator": "Emettere, rinnovare e revocare; né account né controllo degli accessi.",
       "auditor": "Accesso in sola lettura a tutti i dati operativi, registro incluso.",
-      "viewer": "Accesso in sola lettura a certificati, CA e modelli."
+      "viewer": "Accesso in sola lettura a certificati, CA e modelli.",
+      "none": "Nessun permesso proprio: li concedono un ruolo personalizzato o i gruppi."
     },
     "customRoleOf": "Ruolo personalizzato: {{name}}",
-    "noUsersDescription": "Crea un account locale, oppure consenti l'accesso tramite un provider SSO configurato."
+    "noUsersDescription": "Crea un account locale, oppure consenti l'accesso tramite un provider SSO configurato.",
+    "noAccessHint": "Nessun accesso non concede nulla: scegli qui un ruolo personalizzato oppure aggiungi l'account a un gruppo.",
+    "noAccessWarning": "Questo account non ha accesso: nessun ruolo personalizzato né gruppo gli concede un permesso."
   },
   "groups": {
     "group": "Gruppo",
@@ -4860,7 +4864,27 @@
       "admin": "Accesso completo al sistema con tutti i permessi",
       "operator": "Operazioni quotidiane sui certificati",
       "auditor": "Accesso in sola lettura a tutti i dati operativi per conformità e audit",
-      "viewer": "Accesso base in lettura a certificati e CA"
+      "viewer": "Accesso base in lettura a certificati e CA",
+      "none": "Nessun permesso proprio: ciò che l'account possiede proviene dal suo ruolo personalizzato e dai gruppi"
+    },
+    "scope": {
+      "title": "Ambito: CA",
+      "cell": "CA",
+      "limit": "{{action}}: {{resource}}: solo le CA selezionate",
+      "allCas": "Tutte le CA",
+      "selectedCas": "CA selezionate",
+      "intro": "I permessi contrassegnati con CA valgono solo per le CA spuntate qui. Una CA non copre le sue CA figlie.",
+      "noneLimited": "Nessun permesso è limitato alle CA selezionate: questo elenco non si applica a nessuno. Contrassegna un permesso con CA per limitarlo.",
+      "limitedList": "Limitati alle CA seguenti: {{permissions}}.",
+      "noCa": "Nessuna CA selezionata: i permessi limitati alle CA selezionate non concedono nulla.",
+      "addChildren": "Aggiungi le sue CA figlie",
+      "addChildrenOf": "Aggiungi le CA figlie di {{name}}",
+      "casLabel": "CA dell'ambito",
+      "globalNote": "I permessi senza CA contrassegnate valgono per tutte le CA.",
+      "loadFailed": "Impossibile caricare le CA.",
+      "unknownCa": "CA n. {{id}}",
+      "chosen_one": "{{count}} CA selezionata",
+      "chosen_other": "{{count}} CA selezionate"
     }
   },
   "hsm": {

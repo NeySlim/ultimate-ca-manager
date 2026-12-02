@@ -483,7 +483,8 @@
     "notFound": "未找到",
     "popular": "热门",
     "other": "其他",
-    "sshHosts": "SSH 主机"
+    "sshHosts": "SSH 主机",
+    "noAccess": "无访问权限"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -2100,10 +2101,13 @@
       "admin": "所有操作，包括设置和账户。",
       "operator": "签发、续期和吊销；不含账户和访问控制。",
       "auditor": "只读访问所有运营数据，包括日志。",
-      "viewer": "只读访问证书、CA 和模板。"
+      "viewer": "只读访问证书、CA 和模板。",
+      "none": "自身不含任何权限：由自定义角色或组授予。"
     },
     "customRoleOf": "自定义角色：{{name}}",
-    "noUsersDescription": "创建本地账户，或允许用户通过已配置的 SSO 提供商登录。"
+    "noUsersDescription": "创建本地账户，或允许用户通过已配置的 SSO 提供商登录。",
+    "noAccessHint": "“无访问权限”不授予任何权限：请在此选择自定义角色，或将账户加入组。",
+    "noAccessWarning": "此账户没有任何访问权限：没有自定义角色或组授予它权限。"
   },
   "groups": {
     "group": "组",
@@ -4860,7 +4864,27 @@
       "admin": "拥有全部权限的完整系统访问",
       "operator": "日常证书操作",
       "auditor": "为合规与审计只读访问全部运营数据",
-      "viewer": "对证书和 CA 的基本读取访问"
+      "viewer": "对证书和 CA 的基本读取访问",
+      "none": "自身不含任何权限：账户的权限来自其自定义角色和组"
+    },
+    "scope": {
+      "title": "范围：CA",
+      "cell": "CA",
+      "limit": "{{action}}：{{resource}}：仅限所选 CA",
+      "allCas": "所有 CA",
+      "selectedCas": "所选 CA",
+      "intro": "标有 CA 的权限仅适用于此处勾选的 CA。CA 不涵盖其下级 CA。",
+      "noneLimited": "没有权限被限制在所选 CA：此列表不适用于任何权限。为权限标记 CA 即可限制。",
+      "limitedList": "限制在下列 CA：{{permissions}}。",
+      "noCa": "未选择任何 CA：限制在所选 CA 的权限不授予任何内容。",
+      "addChildren": "添加其下级 CA",
+      "addChildrenOf": "添加 {{name}} 的下级 CA",
+      "casLabel": "范围内的 CA",
+      "globalNote": "未标记 CA 的权限适用于所有 CA。",
+      "loadFailed": "无法加载 CA。",
+      "unknownCa": "CA #{{id}}",
+      "chosen_one": "已选择 {{count}} 个 CA",
+      "chosen_other": "已选择 {{count}} 个 CA"
     }
   },
   "hsm": {

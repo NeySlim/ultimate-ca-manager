@@ -31,7 +31,7 @@ const METHOD_KEYS = {
 }
 
 const initialsOf = (name) => (name || '?').slice(0, 2).toUpperCase()
-const roleKey = (role) => (role === 'admin' ? 'users.admin' : `common.${role}`)
+const roleKey = (role) => ({ admin: 'users.admin', none: 'common.noAccess' }[role] || `common.${role}`)
 
 const FACTOR_KEYS = { totp: 'shell.mfaMethod.totp', webauthn: 'shell.method.webauthn' }
 

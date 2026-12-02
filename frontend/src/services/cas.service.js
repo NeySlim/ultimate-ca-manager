@@ -6,13 +6,15 @@ import { runInBatches } from '../lib/bulkChunks'
 import { OPENING_REUSE_MS, peekRead, sharedRequest } from '../lib/sharedRequest'
 
 export const casService = {
-  // `reuse`: a screen opening may take the list another one just read
-  async getAll({ reuse = false } = {}) {
-    return sharedRequest('cas', () => apiClient.get('/cas'), { reuseMs: reuse ? OPENING_REUSE_MS : 0 })
+  // `reuse`: a screen opening may take the list another one just read. `for`: the CAs where the
+  // caller holds that permission (#464), for a selector of an action limited to some CAs
+  async getAll({ reuse = false, for: perm } = {}) {
+    const path = perm ? `/cas?for=${encodeURIComponent(perm)}` : '/cas'
+    return sharedRequest(perm ? `cas:${perm}` : 'cas', () => apiClient.get(path), { reuseMs: reuse ? OPENING_REUSE_MS : 0 })
   },
 
-  peekAll() {
-    return peekRead('/cas')
+  peekAll({ for: perm } = {}) {
+    return peekRead(perm ? `/cas?for=${encodeURIComponent(perm)}` : '/cas')
   },
 
   async getById(id) {

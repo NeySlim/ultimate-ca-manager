@@ -1,0 +1,129 @@
+/**
+ * An account holding write:certificates on some CAs only (#464): the CSR signing dialog asks for
+ * the CAs where it may issue and lists those of its scope; Import shows on a write:csrs held on
+ * some CAs.
+ */
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+
+beforeAll(() => {
+  global.ResizeObserver = global.ResizeObserver || class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture || (() => false)
+  Element.prototype.setPointerCapture = Element.prototype.setPointerCapture || (() => {})
+  Element.prototype.releasePointerCapture = Element.prototype.releasePointerCapture || (() => {})
+  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || (() => {})
+})
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key, opts) => (opts && typeof opts.count === 'number' ? `${key}:${opts.count}` : key),
+    i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() },
+  }),
+  Trans: ({ children }) => children,
+  initReactI18next: { type: '3rdParty', init: vi.fn() },
+}))
+
+let mockIsMobile = false
+const openEntity = vi.fn()
+const showWarning = vi.fn()
+const navigate = vi.fn()
+
+vi.mock('react-router', async () => {
+  const actual = await vi.importActual('react-router')
+  // The page's own moves are observed; the dock's URL writes (a location object, a step back) go through
+  return { ...actual, useNavigate: () => { const real = actual.useNavigate(); return (to, o) => (typeof to === 'string' ? navigate(to, o) : real(to, o)) } }
+})
+
+vi.mock('../../contexts', () => ({
+  useNotification: () => ({
+    showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning,
+    showConfirm: vi.fn().mockResolvedValue(false), showPrompt: vi.fn().mockResolvedValue(null),
+  }),
+  useMobile: () => ({
+    isMobile: mockIsMobile, isTablet: false, isDesktop: !mockIsMobile, isTouch: false,
+    isLargeScreen: !mockIsMobile, screenWidth: mockIsMobile ? 375 : 1440,
+    sidebarOpen: true, setSidebarOpen: vi.fn(),
+  }),
+  useInspector: () => ({
+    openEntity, closeWindow: vi.fn(), windows: [],
+    prefs: { sameWindow: true, closeOnNav: true }, updatePrefs: vi.fn(),
+  }),
+}))
+
+vi.mock('../../contexts/MobileContext', () => ({
+  useMobile: () => ({
+    isMobile: mockIsMobile, isTablet: false, isDesktop: !mockIsMobile, isTouch: false,
+    isLargeScreen: !mockIsMobile, screenWidth: mockIsMobile ? 375 : 1440,
+    sidebarOpen: true, setSidebarOpen: vi.fn(),
+  }),
+}))
+
+const auth = vi.hoisted(() => ({ value: {} }))
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth.value }))
+vi.mock('../../hooks', async () => {
+  const common = await vi.importActual('../../hooks/useCommon')
+  const permission = await vi.importActual('../../hooks/usePermission')
+  return { useModals: common.useModals, usePermission: permission.usePermission }
+})
+
+const getAll = vi.fn()
+const getById = vi.fn()
+const casGetAll = vi.fn()
+
+vi.mock('../../services', () => ({
+  csrsService: {
+    getAll: (...a) => getAll(...a),
+    getHistory: vi.fn().mockResolvedValue({ data: [] }),
+    getById: (...a) => getById(...a),
+    upload: vi.fn(), create: vi.fn(), sign: vi.fn(), delete: vi.fn(), download: vi.fn(), downloadKey: vi.fn(), uploadKey: vi.fn(),
+  },
+  casService: { getAll: (...a) => casGetAll(...a) },
+  templatesService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
+  mscaService: {
+    getEnabled: vi.fn().mockResolvedValue({ data: [] }),
+    getTemplates: vi.fn().mockResolvedValue({ data: [] }),
+    signCSR: vi.fn(),
+    getPendingRequests: vi.fn().mockResolvedValue({ data: [] }),
+  },
+  ekuService: { getKnown: vi.fn().mockResolvedValue({ data: { ekus: [] } }) },
+}))
+
+import CSRsPage from '../CSRsPage'
+import { openRow } from '../../test/atelierRows'
+import { apiContract } from '../../test/apiContract'
+
+const SESSION = apiContract('auth_verify_scoped')
+const PENDING_CSR = { id: 11, common_name: 'pending.example.com', cn: 'pending.example.com', has_private_key: false }
+const CAS = [3, 5, 9].map((id) => ({ id, refid: `r${id}`, descr: `CA ${id}`, has_private_key: true }))
+
+describe('CSRsPage of an account limited to some CAs', () => {
+  beforeEach(() => {
+    getAll.mockReset().mockResolvedValue({ data: [PENDING_CSR] })
+    getById.mockReset().mockResolvedValue({ data: { ...PENDING_CSR } })
+    // A server that would not filter: the dialog still lists the scope's CAs only
+    casGetAll.mockReset().mockResolvedValue({ data: CAS })
+    auth.value = { permissions: SESSION.permissions, caScopes: { ...SESSION.ca_scopes, 'write:csrs': [3] } }
+  })
+
+  it('signs on the CAs of its write:certificates scope only', async () => {
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    await waitFor(() => expect(getAll).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'common.import' })).toBeInTheDocument()
+    await openRow('pending.example.com')
+    fireEvent.click(await screen.findByText('csrs.sign'))
+    const field = (await screen.findByLabelText('common.certificateAuthority')).closest('.field')
+    await waitFor(() => expect(within(field).getAllByRole('option').filter((o) => o.value !== '').map((o) => o.textContent)).toEqual(['CA 3']))
+    expect(casGetAll).toHaveBeenCalledWith({ for: 'write:certificates' })
+  })
+
+  it('an account signing on every CA reads the whole list', async () => {
+    auth.value = { permissions: ['read:csrs', 'write:csrs', 'read:certificates', 'write:certificates'], caScopes: {} }
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    await waitFor(() => expect(casGetAll).toHaveBeenCalledWith())
+  })
+})

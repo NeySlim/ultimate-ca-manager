@@ -1,0 +1,58 @@
+/**
+ * The English help and the guides explain the CA scope (#464) with the words the console shows:
+ * the No access role, the Scope: CA section and its controls, and what a link outside the scope
+ * opens.
+ */
+import { describe, it, expect } from 'vitest'
+import fs from 'fs'
+import path from 'path'
+import { helpContent } from '../helpContent'
+import { helpGuides } from '../helpGuides'
+import en from '../../i18n/locales/en.json'
+
+const strings = (node, out = []) => {
+  if (typeof node === 'string') out.push(node)
+  else if (Array.isArray(node)) node.forEach((n) => strings(n, out))
+  else if (node && typeof node === 'object' && Object.getPrototypeOf(node) === Object.prototype) {
+    Object.entries(node).forEach(([k, v]) => { if (k !== 'icon') strings(v, out) })
+  }
+  return out
+}
+const helpOf = (key) => strings([helpContent[key], helpGuides[key]]).join('\n')
+const docsDir = path.resolve(__dirname, '../../../../docs')
+
+describe('English help of the CA scope', () => {
+  it.each([
+    ['rbac', [en.rbac.scope.title, en.rbac.scope.allCas, en.rbac.scope.selectedCas, en.rbac.scope.addChildren]],
+    ['usersGroups', [en.rbac.scope.title, en.rbac.scope.addChildren]],
+    ['certificates', [en.overview.link.gone.replace('{{id}}', 'N')]],
+  ])('%s names what the console shows', (key, labels) => {
+    const text = helpOf(key)
+    for (const label of labels) expect(text, label).toContain(label)
+  })
+
+  it('defines the No access role among the system roles', () => {
+    const terms = helpContent.rbac.sections.flatMap((sec) => (sec.definitions || []).map((d) => d.term))
+    expect(terms).toContain(en.common.noAccess)
+    for (const key of ['rbac', 'usersGroups']) expect(helpGuides[key].content, key).toContain(`- **${en.common.noAccess}**: `)
+  })
+
+  it('tells the account page that a key holds the CA scope of its owner', () => {
+    expect(helpOf('account')).toMatch(/some CAs only[^.]*on those CAs/)
+  })
+})
+
+describe('guides of the CA scope', () => {
+  const guide = (file) => fs.readFileSync(path.join(docsDir, file), 'utf8')
+
+  it('lists No access among the roles of the user guide', () => {
+    expect(guide('USER_GUIDE.md').split('\n').some((l) => l.startsWith(`| **${en.common.noAccess}** |`))).toBe(true)
+  })
+
+  it('has an access control guide, linked from the index and the user guide', () => {
+    const rbac = guide('RBAC.md')
+    for (const label of [en.common.noAccess, en.rbac.scope.title, en.rbac.scope.addChildren]) expect(rbac, label).toContain(label)
+    expect(guide('README.md')).toContain('(./RBAC.md)')
+    expect(guide('USER_GUIDE.md')).toContain('(RBAC.md)')
+  })
+})

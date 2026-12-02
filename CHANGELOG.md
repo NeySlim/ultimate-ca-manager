@@ -11,13 +11,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
-- Access control: a custom role or a group can limit certificate, CSR, CA, private key, approval and key recovery permissions to chosen CAs (`scoped_permissions` and `ca_ids`), and the built-in role `none` (No access) lets an account hold only what its custom role and groups grant (#464). API keys hold their owner's CA scope, read again at each request; routes not yet adapted refuse a permission held on some CAs only.
-- Certificates and CSRs follow the CA scope (#464): lists, counters and exports keep the caller's CAs, a certificate or request of another CA answers 404 (403 when it can be read but not changed), and a related pair across two CAs is revoked, lifted, renewed or bundled only by an account holding both. A limited account sees the pending requests it created and imports only certificates issued by its CAs.
-- Access control: the CA pages, global search, overview, reports, approvals and key recovery answer an account limited to some CAs with the rows of those CAs only, `GET /api/v2/cas?for=<permission>` lists the CAs the caller holds that permission on, and live updates reach the sockets limited to the CA of each event (#464).
+- Access control: a custom role or a group can limit the certificate, CSR, CA, private key, approval and key recovery permissions it grants to chosen CAs (Scope: CA), and the built-in role No access (`none`) lets an account hold only what its custom role and groups grant (#464). Lists, counts, searches, exports, the overview, reports, approvals, key recovery, API keys and live updates then hold only that account's CAs, and the console offers each certificate the actions its CA allows.
 
 ### Changed
 
-- Reports that list or count certificates require `read:certificates` besides the audit permissions, and the overview counts only what the account may read; the ACME and SCEP items of the work queue and the ACME, SCEP and EST health series need their protocol's read permission (see UPGRADE.md) (#464).
+- Reports that list or count certificates require `read:certificates` besides the audit permissions, the overview counts only what the account may read, and the ACME and SCEP items of the work queue and the ACME, SCEP and EST health series need their protocol's read permission (see UPGRADE.md) (#464).
 
 ### Security
 

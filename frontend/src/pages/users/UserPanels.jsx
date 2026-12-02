@@ -8,7 +8,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon, Btn, Pill, Section, Facts, RecordList, RecordRow, PermissionGrid } from '../../components/atelier'
-import { rolesService, groupsService } from '../../services'
+import { rolesService, groupsService, casService } from '../../services'
+import { describePermissions } from '../../lib/rbacPermissions'
+import { caLabel } from '../../lib/caScope'
 import { dateOf, dateTimeOf } from '../admin/adminDates'
 import { ROLE_KEYS, ssoRowsOf, sourceText, grants } from './userFacts'
 
@@ -20,11 +22,12 @@ export function UserState({ user }) {
   return user.active ? <Pill label={t('common.active')} tone="good" /> : <Pill label={t('common.disabled')} tone="muted" />
 }
 
-export function UserProfile({ user: u, self, canWrite, sso }) {
+export function UserProfile({ user: u, self, canWrite, sso, checkAccess }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const role = t(ROLE_KEYS[u.role] || 'common.viewer')
   const created = dateOf(u.created_at, locale)
+  const noAccess = useNoAccess(u, checkAccess)
   return (
     <div className="module-detail">
       <Section title={t('users.identity')}>
@@ -46,6 +49,7 @@ export function UserProfile({ user: u, self, canWrite, sso }) {
           { label: t('users.twoFactor'), state: u.two_factor_enabled ? ['good', t('common.enabled')] : ['muted', t('common.disabled')] },
           u.last_login ? [t('users.lastSeen'), dateTimeOf(u.last_login, locale)] : { label: t('users.lastSeen'), absent: t('common.never') },
         ]} />
+        {noAccess && <p className="notice warn" id="user-no-access"><Icon name="warning" /><span>{t('users.noAccessWarning')}</span></p>}
         {self && <p className="notice"><Icon name="help" /><span>{t('users.selfNotice')}</span></p>}
       </Section>
       <Section title={t('users.sso.providers')}>
@@ -69,6 +73,59 @@ export function UserProfile({ user: u, self, canWrite, sso }) {
   )
 }
 
+/**
+ * A « No access » account without a custom role whose groups grant nothing either (#464): read from
+ * the permissions the server applies, as only it knows the groups. False until it answers.
+ */
+function useNoAccess(user, check) {
+  const [none, setNone] = useState(false)
+  const candidate = !!check && user.role === 'none' && !user.custom_role_id
+  useEffect(() => {
+    setNone(false)
+    if (!candidate) return undefined
+    let live = true
+    rolesService.getEffectivePermissions(user.id).then((eff) => {
+      const scopes = Object.values(eff?.meta?.ca_scopes || {}).filter((ids) => (ids || []).length)
+      if (live) setNone(!(eff?.data || []).length && !scopes.length)
+    }).catch(() => {})
+    return () => { live = false }
+  }, [user.id, candidate])
+  return none
+}
+
+/** The CAs of a scope by name, read once; a CA the list does not hold keeps its number. */
+function useCaNames(wanted) {
+  const [names, setNames] = useState(null)
+  useEffect(() => {
+    if (!wanted) return undefined
+    let live = true
+    casService.getAll().then((res) => {
+      if (live) setNames(new Map((res?.data || []).map((ca) => [ca.id, caLabel(ca)])))
+    }).catch(() => { if (live) setNames(new Map()) })
+    return () => { live = false }
+  }, [wanted])
+  return names
+}
+
+/** Each permission held on some CAs only, and those CAs (#464). */
+function ScopeList({ scopes, testId }) {
+  const { t } = useTranslation()
+  const entries = Object.entries(scopes).filter(([, ids]) => (ids || []).length)
+  const names = useCaNames(entries.length > 0)
+  if (!entries.length) return null
+  const nameOf = (id) => names?.get(id) || t('rbac.scope.unknownCa', { id })
+  return (
+    <Section title={t('rbac.scope.title')}>
+      <ul className="perm-list" data-testid={testId}>
+        {entries.map(([perm, ids]) => (
+          <li key={perm}><span className="flag scoped"><Icon name="shield" />{describePermissions(t, [perm])}</span>
+            <span>{names ? ids.map(nameOf).join(', ') : t('common.loading')}</span></li>
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
 export function UserPermissions({ user }) {
   const { t } = useTranslation()
   const [state, setState] = useState({ loading: true })
@@ -76,7 +133,7 @@ export function UserPermissions({ user }) {
     let live = true
     setState({ loading: true })
     Promise.all([rolesService.getEffectivePermissions(user.id), rolesService.listPermissions().catch(() => ({ data: [] }))])
-      .then(([eff, all]) => { if (live) setState({ effective: eff.data || [], catalog: all.data || [] }) })
+      .then(([eff, all]) => { if (live) setState({ effective: eff.data || [], scopes: eff.meta?.ca_scopes || {}, catalog: all.data || [] }) })
       .catch((error) => { if (live) setState({ error }) })
     return () => { live = false }
   }, [user.id])
@@ -86,8 +143,9 @@ export function UserPermissions({ user }) {
   return (
     <>
       <p className="small muted perm-intro">{t('users.permsIntro', { role: user.custom_role_name ? `${role}, ${user.custom_role_name}` : role })}</p>
-      <PermissionGrid label={t('users.tabs.permissions')} permissions={[...new Set([...state.catalog, ...state.effective])]}
-        granted={(p) => grants(state.effective, p)} />
+      <PermissionGrid label={t('users.tabs.permissions')} permissions={[...new Set([...state.catalog, ...state.effective, ...Object.keys(state.scopes)])]}
+        granted={(p) => (grants(state.effective, p) || ((state.scopes[p] || []).length ? 'scoped' : false))} />
+      <ScopeList scopes={state.scopes} testId="user-ca-scope" />
     </>
   )
 }
@@ -104,8 +162,25 @@ export function GroupPermissions({ group }) {
     return () => { live = false }
   }, [])
   const held = Array.isArray(group.permissions) ? group.permissions : []
-  if (held.length === 0) return <p className="muted small">{t('groups.noPermissions')}</p>
-  return <PermissionGrid label={t('groups.permissions')} permissions={[...new Set([...catalog, ...held])]} granted={(p) => held.includes(p)} />
+  const limited = Array.isArray(group.scoped_permissions) ? group.scoped_permissions : []
+  if (held.length === 0 && limited.length === 0) return <p className="muted small">{t('groups.noPermissions')}</p>
+  return <PermissionGrid label={t('groups.permissions')} permissions={[...new Set([...catalog, ...held, ...limited])]}
+    granted={(p) => (limited.includes(p) ? 'scoped' : held.includes(p))} />
+}
+
+/** The group's CA scope (#464): the permissions it limits and the CAs they apply to. */
+export function GroupScope({ group }) {
+  const { t } = useTranslation()
+  const limited = Array.isArray(group.scoped_permissions) ? group.scoped_permissions : []
+  const ids = Array.isArray(group.ca_ids) ? group.ca_ids : []
+  return (
+    <div className="module-detail">
+      <p className="small muted perm-intro">{t('rbac.scope.intro')}</p>
+      {!limited.length && <p className="notice"><Icon name="help" /><span>{t('rbac.scope.noneLimited')}</span></p>}
+      {limited.length > 0 && !ids.length && <p className="notice warn"><Icon name="warning" /><span>{t('rbac.scope.noCa')}</span></p>}
+      <ScopeList scopes={Object.fromEntries(limited.map((p) => [p, ids]))} testId="group-ca-scope" />
+    </div>
+  )
 }
 
 export function UserMtls({ certs, onAdd, onDelete }) {

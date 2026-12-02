@@ -49,6 +49,18 @@ export default {
         ]
       },
       {
+        title: "Acceso limitado a algunas CA",
+        content: "Un rol o un grupo puede dar a su cuenta sus permisos de certificados solo sobre algunas CA. La página contiene entonces solo lo que esas CA alcanzan.",
+        items: [
+          { label: "Lista", text: "Solo los certificados de las CA que puede leer; el filtro de CA lista esas CA, y los recuentos y las exportaciones contienen solo esos" },
+          { label: "Acciones", text: "Cada certificado ofrece las acciones que sus permisos dan sobre su propia CA: uno que puede leer pero no revocar no muestra Revocar. Emitir e Importar se muestran cuando puede emitir en al menos una CA, y el formulario de emisión ofrece solo esas CA" },
+          { label: "Enlaces", text: "Un certificado de otra CA abierto por un enlace muestra El elemento n.º N ya no existe., como uno eliminado" },
+          { label: "Importación", text: "Se rechaza un certificado cuyo emisor no es una de sus CA, incluida una CA que UCM no posee: The certificate was not issued by a CA in your scope" },
+          { label: "Pares híbridos", text: "Revocar un miembro con su pareja, renovar un miembro y la exportación del paquete híbrido requieren que ambos miembros estén dentro de sus CA" },
+          { label: "Acciones en lote", text: "Un certificado fuera de sus CA falla como No encontrado, igual que uno que no existe; los demás se llevan a cabo" },
+        ]
+      },
+      {
         title: "EKU adicionales personalizados (RFC 5280 §4.2.1.12)",
         content: "El formulario Emitir certificado (Avanzado, como usos marcados y un campo Otro OID) y el diálogo Firmar CSR (un selector múltiple «EKU adicionales») añaden OID de Extended Key Usage además de los valores por defecto del tipo de certificado:",
         items: [
@@ -219,6 +231,16 @@ Un par híbrido vincula un certificado clásico (**A**, RSA o EC) y uno poscuán
 - **Exportar**: el formato **Paquete híbrido** (hybrid-bundle) es un ZIP con ambos certificados y, si se incluye la clave, ambas claves privadas; se rechaza cuando ya ninguno de los certificados nombra al otro
 
 > ⚠ Una política que exige aprobación rechaza por ahora emitir un par híbrido: emítalo bajo una política sin aprobación.
+
+## Acceso limitado a algunas CA
+
+Un rol o un grupo puede dar a su cuenta sus permisos de certificados solo sobre algunas CA. La página contiene entonces solo lo que esas CA alcanzan:
+- La lista, sus recuentos, el filtro de CA y las exportaciones contienen solo los certificados de las CA que puede leer
+- Cada certificado ofrece las acciones que sus permisos dan sobre su propia CA. **Emitir** e **Importar** se muestran cuando puede emitir en al menos una CA, y el formulario de emisión ofrece solo esas CA
+- Un certificado de otra CA abierto por un enlace muestra *El elemento n.º N ya no existe.*, como uno eliminado
+- Se rechaza importar un certificado cuyo emisor no es una de sus CA, incluida una CA que UCM no posee: *The certificate was not issued by a CA in your scope*
+- Revocar un miembro de un par híbrido con su pareja, renovar un miembro y la exportación del paquete híbrido requieren que ambos miembros estén dentro de sus CA
+- En una acción en lote, un certificado fuera de sus CA falla como *No encontrado*, igual que uno que no existe; los demás se llevan a cabo
 
 ## Favoritos
 

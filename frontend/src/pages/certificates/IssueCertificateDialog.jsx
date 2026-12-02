@@ -78,7 +78,11 @@ export function IssueCertificateDialog({
 }) {
   const { t } = useTranslation()
   const { showConfirm } = useNotification()
-  const { hasPermission } = usePermission()
+  const { hasPermission, scopeOf, canOnCa } = usePermission()
+  // write:certificates held on some CAs only (#464): the CAs offered are those of the scope
+  const issueScope = typeof scopeOf === 'function' ? scopeOf('write:certificates') : null
+  const limited = mode !== 'renew' && Array.isArray(issueScope) && issueScope.length > 0
+  const [scopedCas, setScopedCas] = useState(null)
   const inRouter = useInRouterContext()
   const [step, setStep] = useState(1)
   const [result, setResult] = useState(null)
@@ -92,13 +96,21 @@ export function IssueCertificateDialog({
   const closeButton = () => document.querySelector('[data-testid="issue-dialog"] .modal-head [data-action="close-modal"]')
 
   useEffect(() => {
-    if (!open || cas) return undefined
+    if (!open || !limited) return undefined
+    let cancelled = false
+    casService.getAll({ for: 'write:certificates' })
+      .then((res) => { if (!cancelled) setScopedCas(res?.data || []) }, () => { if (!cancelled) setScopedCas([]) })
+    return () => { cancelled = true }
+  }, [open, limited])
+  const offeredCas = limited ? (scopedCas || []).filter((ca) => canOnCa('write:certificates', ca.id)) : (cas || loadedCas)
+  useEffect(() => {
+    if (!open || cas || limited) return undefined
     let cancelled = false
     // A renewal reads them only to name the issuer's level: a failure leaves its name alone
     Promise.resolve().then(() => casService.getAll())
       .then((res) => { if (!cancelled) setLoadedCas(res?.data || []) }).catch(() => {})
     return () => { cancelled = true }
-  }, [open, cas])
+  }, [open, cas, limited])
   useEffect(() => { if (!open) { setStep(1); setResult(null) } }, [open])
 
   const close = () => onOpenChange(false)
@@ -181,7 +193,7 @@ export function IssueCertificateDialog({
           <IssueCertificateForm
             mode={mode}
             certificate={certificate}
-            cas={cas || loadedCas}
+            cas={offeredCas}
             initialData={initialData}
             canUseCsr={!renew && hasPermission('write:csrs')}
             onSubmit={async (...args) => { busy(true); try { return await submit(...args) } finally { busy(false) } }}

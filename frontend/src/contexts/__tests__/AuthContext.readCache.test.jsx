@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from '../AuthContext'
 import { authService } from '../../services/auth.service'
 import { beginRead, keepRead, peekRead, setLiveEvents } from '../../lib/sharedRequest'
 import { clearSharedLock, clearUnconfirmedLock, takeJustLocked, takeSignedOut } from '../../lib/sessionLock'
+import { apiContract } from '../../test/apiContract'
 
 vi.mock('../../services/auth.service', () => ({
   authService: { getCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn(), lock: vi.fn() },
@@ -103,5 +104,32 @@ describe('AuthContext and the read memory', () => {
     authService.getCurrentUser.mockResolvedValue({ data: { authenticated: false } })
     await act(async () => { await auth.checkSession() })
     expect(peekRead('/cas')).toBeUndefined()
+  })
+
+  it('the CA scope of /auth/verify is the context\'s; another scope forgets, the same keeps', async () => {
+    const scoped = apiContract('auth_verify_scoped')
+    authService.getCurrentUser.mockResolvedValue({ data: scoped })
+    render(<AuthProvider><Probe /></AuthProvider>)
+    await waitFor(() => expect(screen.getByTestId('who').textContent).toBe(scoped.user.username))
+    expect(auth.caScopes).toEqual(scoped.ca_scopes)
+    remember('scoped')
+    await act(async () => { await auth.checkSession() })
+    expect(peekRead('/cas')).toEqual({ data: ['scoped'] })
+    // Same permissions, one CA more for write:certificates: what the tab kept was read under the old scope
+    authService.getCurrentUser.mockResolvedValue({ data: { ...scoped, ca_scopes: { ...scoped.ca_scopes, 'write:certificates': [3, 5] } } })
+    await act(async () => { await auth.checkSession() })
+    expect(auth.caScopes['write:certificates']).toEqual([3, 5])
+    expect(peekRead('/cas')).toBeUndefined()
+  })
+
+  it('a login reads the CA scope; a sign-out drops it', async () => {
+    await signedIn('alice')
+    expect(auth.caScopes).toEqual({})
+    const login = apiContract('auth_login_password_scoped')
+    authService.login.mockResolvedValue({ data: login })
+    await act(async () => { await auth.login(login.user.username, 'pw') })
+    expect(auth.caScopes).toEqual(login.ca_scopes)
+    await act(async () => { await auth.logout() })
+    expect(auth.caScopes).toEqual({})
   })
 })

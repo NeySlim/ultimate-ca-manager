@@ -21,10 +21,19 @@ const AuthContext = createContext()
 
 const debug = import.meta.env.DEV ? console.log : () => {}
 
+// The CA scope of the session (#464), {permission: [CA id]}: anything else reads as none
+function scopesOf(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value)
+    .filter(([, ids]) => Array.isArray(ids))
+    .map(([perm, ids]) => [perm, [...new Set(ids.map(Number).filter(Number.isInteger))].sort((a, b) => a - b)]))
+}
+const scopeKey = (caScopes) => Object.entries(scopesOf(caScopes)).filter(([, ids]) => ids.length).sort(([a], [b]) => (a < b ? -1 : 1))
+
 // The reads the tab keeps belong to one account and its rights: set before any page of it renders
-function readsFor(who, permissions, role) {
+function readsFor(who, permissions, role, caScopes) {
   if (!who?.username) return setReadAccount(null)
-  const grant = JSON.stringify([role ?? null, who.role ?? null, who.custom_role_name ?? null, [...(permissions || [])].sort()])
+  const grant = JSON.stringify([role ?? null, who.role ?? null, who.custom_role_name ?? null, [...(permissions || [])].sort(), scopeKey(caScopes)])
   return setReadAccount({ key: JSON.stringify([who.id ?? null, String(who.username)]), grant })
 }
 
@@ -43,6 +52,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [sessionChecked, setSessionChecked] = useState(false)
   const [permissions, setPermissions] = useState([])
+  const [caScopes, setCaScopes] = useState({})
   const [role, setRole] = useState(null)
   // How this session was opened; a restore only knows it is a session
   const [authMethod, setAuthMethod] = useState(null)
@@ -72,6 +82,7 @@ export function AuthProvider({ children }) {
     setUser(null)
     setIsAuthenticated(false)
     setPermissions([])
+    setCaScopes({})
     setRole(null)
     setAuthMethod(null)
     setForcePasswordChange(false)
@@ -122,6 +133,7 @@ export function AuthProvider({ children }) {
         setUser(null)
         setIsAuthenticated(false)
         setPermissions([])
+        setCaScopes({})
         setRole(null)
         setAuthMethod(null)
         setMustEnroll2fa(false)
@@ -153,10 +165,11 @@ export function AuthProvider({ children }) {
         lockNow(marked.reason)
         return false
       }
-      readsFor(who, userData.permissions, userData.role)
+      readsFor(who, userData.permissions, userData.role, userData.ca_scopes)
       setUser(who)
       setIsAuthenticated(true)
       setPermissions(userData.permissions || [])
+      setCaScopes(scopesOf(userData.ca_scopes))
       setRole(userData.role || null)
       setAuthMethod(prev => prev || userData.auth_method || null)
       setMustEnroll2fa(userData.must_enroll_2fa || false)
@@ -187,6 +200,7 @@ export function AuthProvider({ children }) {
       setUser(null)
       setIsAuthenticated(false)
       setPermissions([])
+      setCaScopes({})
       setRole(null)
       setAuthMethod(null)
       setMustEnroll2fa(false)
@@ -233,10 +247,12 @@ export function AuthProvider({ children }) {
       clearSharedLock()
       clearUnconfirmedLock()
       current.current = { user: userData, authMethod: response.data?.auth_method || response.auth_method || null }
-      readsFor(userData, response.data?.permissions || response.permissions, response.data?.role || response.role)
+      readsFor(userData, response.data?.permissions || response.permissions, response.data?.role || response.role,
+        response.data?.ca_scopes || response.ca_scopes)
       setUser(userData)
       setIsAuthenticated(true)
       setPermissions(response.data?.permissions || response.permissions || [])
+      setCaScopes(scopesOf(response.data?.ca_scopes || response.ca_scopes))
       setRole(response.data?.role || response.role || null)
       setAuthMethod(response.data?.auth_method || response.auth_method || null)
       setForcePasswordChange(response.data?.force_password_change || false)
@@ -268,6 +284,7 @@ export function AuthProvider({ children }) {
       setUser(null)
       setIsAuthenticated(false)
       setPermissions([])
+      setCaScopes({})
       setRole(null)
       throw error
     } finally {
@@ -293,6 +310,7 @@ export function AuthProvider({ children }) {
       setUser(null)
       setIsAuthenticated(false)
       setPermissions([])
+      setCaScopes({})
       setRole(null)
       setAuthMethod(null)
       setForcePasswordChange(false)
@@ -359,6 +377,7 @@ export function AuthProvider({ children }) {
     loading,
     sessionChecked,
     permissions,
+    caScopes,
     role,
     authMethod,
     forcePasswordChange,

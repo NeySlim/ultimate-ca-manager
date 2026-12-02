@@ -351,6 +351,19 @@ export const helpContent = {
         ]
       },
       {
+        title: 'Access limited to some CAs',
+        icon: ShieldWarning,
+        content: 'A role or a group may give your account its certificate permissions on some CAs only. The page then holds only what those CAs reach.',
+        items: [
+          { label: 'List', text: 'Only the certificates of the CAs you may read; the CA filter lists those CAs, and the counts and exports hold only them' },
+          { label: 'Actions', text: 'Each certificate offers the actions your permissions give on its own CA: one you may read but not revoke shows no Revoke. Issue and Import show when you may issue on at least one CA, and the issue form offers only those CAs' },
+          { label: 'Links', text: 'A certificate of another CA opened by a link shows Item #N no longer exists., as a deleted one' },
+          { label: 'Import', text: 'A certificate whose issuer is not one of your CAs, a CA UCM does not hold included, is refused: The certificate was not issued by a CA in your scope' },
+          { label: 'Hybrid pairs', text: 'Revoking a member with its partner, renewing a member and the Hybrid bundle export need both members within your CAs' },
+          { label: 'Bulk actions', text: 'A certificate outside your CAs fails as Not found, as one that does not exist; the others are carried out' },
+        ]
+      },
+      {
         title: 'Custom Extra EKUs (RFC 5280 §4.2.1.12)',
         icon: ShieldCheck,
         content: 'The Issue Certificate form (Advanced, as ticked usages and an Other OID field) and the Sign CSR modal (an "Extra EKUs" multi-select) add Extended Key Usage OIDs on top of the cert type defaults:',
@@ -1036,13 +1049,13 @@ export const helpContent = {
         icon: Users,
         items: [
           { label: 'Create User', text: 'Add a new user with username, email, and initial password' },
-          { label: 'Roles', text: 'Assign system or custom roles to control permissions' },
+          { label: 'Roles', text: 'Assign a system role and, optionally, a custom role that adds to it. No access grants nothing of its own: the account holds what its custom role and groups give. The form warns when No access is chosen without a custom role, and the profile of an account that nothing grants a permission warns an administrator' },
           { label: 'Status', text: 'The chips above the list count All, Active, Disabled and SSO accounts. Disable… asks for a confirmation; your own account cannot be disabled or deleted from this page' },
           { label: 'Password Reset', text: 'Reset a user\'s password (admin action). The user\'s open sessions are signed out, as they are by a 2FA reset' },
           { label: 'Delete User', text: 'Deleting a user revokes the certificates they enrolled for mTLS (cessationOfOperation), then deletes them. A certificate the CA cannot revoke does not block the deletion: it stays valid, is named in the warning and the audit log, and must be revoked under Certificates. A failure after some revocations keeps the user and names the certificates already revoked. Removing a user or one of its mTLS certificates warns when the ACME CA that issued a certificate was not told of its revocation' },
           { label: 'API Keys', text: 'In a user\'s details, list their API keys and revoke a leaked or unused one: it stops working at once, and a revoked or expired key can then be deleted. Owners create their keys on their Account page' },
           { label: 'Source', text: 'Shows what opens each account: Local (its UCM password), or each provider attached to it, by type and name (for example OAuth2 · Okta, SAML · AD FS). An account may be attached to several providers.' },
-          { label: 'Permissions', text: 'The Permissions tab of an account shows each resource by Read, Write and Delete, Allowed or Not allowed, as authorisation applies it: its role, custom role and groups together; the Permissions tab of a group reads the same grid' },
+          { label: 'Permissions', text: 'The Permissions tab of an account shows each resource by Read, Write and Delete, Allowed or Not allowed, as authorisation applies it: its role, custom role and groups together; the Permissions tab of a group reads the same grid. A permission held on some CAs only is marked CAs, and the Scope: CA section under the grid names its CAs' },
           { label: 'Export the list', text: 'Downloads every account as a CSV file: name, username, email, source, role, state and last access' },
           { label: 'Groups', text: 'The Groups button of the page head shows the groups, Accounts goes back to the accounts' },
         ]
@@ -1054,6 +1067,7 @@ export const helpContent = {
           { label: 'Create Group', text: 'Define a group and assign members' },
           { label: 'Group Permissions', text: 'A group grants a set of permissions, ticked in a grid of resources by Read, Write and Delete; every member receives them on top of their own role' },
           { label: 'Member Management', text: 'Add or remove users from groups' },
+          { label: 'Scope: CA', text: 'In the group form, the CAs button beside a certificate, CSR, CA, approval or key recovery permission limits it to the CAs ticked in the Scope: CA field, listed by hierarchy; Add its child CAs ticks the CAs under one. A CA does not cover its child CAs. The Scope: CA section of the group\'s details shows what it limits and to which CAs; with no CA ticked, the limited permissions grant nothing' },
         ]
       },
     ],
@@ -1071,7 +1085,7 @@ export const helpContent = {
   rbac: {
     title: 'Role-Based Access Control',
     subtitle: 'Fine-grained permission management',
-    overview: 'Define custom roles with granular permissions. System roles (Admin, Operator, Auditor, Viewer) are built-in. Custom roles let you control exactly which operations each user can perform.',
+    overview: 'Define custom roles with granular permissions. System roles (Admin, Operator, Auditor, Viewer, No access) are built-in. Custom roles let you control exactly which operations each user can perform, and on which CAs.',
     sections: [
       {
         title: 'System Roles',
@@ -1081,6 +1095,7 @@ export const helpContent = {
           { term: 'Operator', description: 'Can manage certificates, CAs, CSRs, ACME, SSH and the settings an admin does not reserve; templates and groups read-only, no access to users or RBAC' },
           { term: 'Auditor', description: 'Read-only access to all operational data for compliance and audit' },
           { term: 'Viewer', description: 'Basic read-only access to certificates, CAs, and templates' },
+          { term: 'No access', description: 'No permission of its own: the account holds what its custom role and groups give. The built-in role of an account whose reading is limited to some CAs, since every other one reads every CA' },
         ]
       },
       {
@@ -1093,6 +1108,19 @@ export const helpContent = {
           { label: 'User Count', text: 'The Users column gives the accounts holding each role; the System and Custom chips above the list narrow it' },
           { label: 'System role permissions', text: 'A system role shows the permissions UCM applies to it; Admin shows every permission of the matrix' },
           { label: 'SSH CA permissions (v2.248)', text: 'read:ssh_cas, write:ssh_cas and delete:ssh_cas govern SSH CAs, so write:ssh no longer creates or edits them. Roles, groups and API keys holding an SSH permission received the matching one on upgrade' },
+        ]
+      },
+      {
+        title: 'Scope: CA',
+        icon: ShieldWarning,
+        content: 'A custom role can limit the permissions on certificates, CSRs, private keys, CAs, approvals and key recovery to chosen CAs. Every other permission applies to all CAs.',
+        items: [
+          { label: 'Limit a permission', text: 'In the Permissions section, tick the permission, then press the CAs button beside it: its title goes from All CAs to Selected CAs. Save changes records the role' },
+          { label: 'Choose the CAs', text: 'The Scope: CA section lists the CAs by hierarchy, each root followed by the CAs under it. A CA does not cover its child CAs, and a CA created later enters no scope: Add its child CAs ticks those that exist under one. With no CA ticked, the limited permissions grant nothing' },
+          { label: 'Union', text: 'An account holds what its built-in role, its custom role (with the roles it inherits from, each on its own CAs) and its groups give together. A permission granted on every CA by one of them is held on every CA; otherwise on the CAs of all the sources that limit it' },
+          { label: 'Limited reading', text: 'Give the account the built-in role No access: every other one reads the certificates and CAs of every CA. Grant read:cas on the same CAs as the certificate permissions, since the CA choosers list only the CAs the account reads' },
+          { label: 'What the account sees', text: 'Lists, searches, counts, the overview, reports and exports hold only its CAs; a certificate, CSR, CA or request of another CA does not exist for it. API keys hold their owner\'s scope, read again at each request' },
+          { label: 'Not limited', text: 'CA administration, templates, policies, the audit log (read:audit reads every CA), the protocols (ACME, SCEP, EST, Windows enrollment, OCSP, CRL, TSA) and the settings stay global. Certificates whose issuer is no CA of UCM, discovery, the Microsoft CA connections and the smart import are for accounts holding the permission on every CA' },
         ]
       },
     ],
@@ -1465,7 +1493,7 @@ export const helpContent = {
         icon: Key,
         items: [
           { label: 'Create Key', text: 'Generate a new API key, optionally expiring after a number of days' },
-          { label: 'Permissions', text: 'A key carries the scope chosen at creation, never more than your own permissions. A key can create or regenerate only a key whose permissions it holds itself, expiring no later than itself. Regenerating, offered by the API only, keeps the key\'s lifetime; a revoked or expired key cannot be regenerated' },
+          { label: 'Permissions', text: 'A key carries the scope chosen at creation, never more than your own permissions. A permission your account holds on some CAs only, the key holds on those CAs only, read again at each request: a CA taken out of your role or group is out of your keys at their next call. A key can create or regenerate only a key whose permissions it holds itself, expiring no later than itself. Regenerating, offered by the API only, keeps the key\'s lifetime; a revoked or expired key cannot be regenerated' },
           { label: 'Revoke', text: 'Immediately invalidate an API key' },
           { label: 'Instance management', text: 'Preset for a console that watches several instances: reads the instance state and the settings, starts a backup or an update, nothing else. Offered to administrators only' },
           { label: 'Allowed source addresses', text: 'IP addresses or CIDR networks the key may be used from; from any other address the key is refused (403) and its last use is not updated. A key created or regenerated by a limited key stays inside its networks. Empty: any address' },

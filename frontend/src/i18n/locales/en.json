@@ -483,7 +483,8 @@
     "notFound": "Not found",
     "popular": "Popular",
     "other": "Other",
-    "sshHosts": "SSH Hosts"
+    "sshHosts": "SSH Hosts",
+    "noAccess": "No access"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificate, page or action…",
@@ -2100,10 +2101,13 @@
       "admin": "Every operation, settings and accounts included.",
       "operator": "Issue, renew and revoke; neither accounts nor access control.",
       "auditor": "Read-only access to all operational data, the journal included.",
-      "viewer": "Read-only access to certificates, CAs and templates."
+      "viewer": "Read-only access to certificates, CAs and templates.",
+      "none": "No permission of its own: a custom role or groups grant them."
     },
     "customRoleOf": "Custom role: {{name}}",
-    "noUsersDescription": "Create a local account, or let people sign in through a configured SSO provider."
+    "noUsersDescription": "Create a local account, or let people sign in through a configured SSO provider.",
+    "noAccessHint": "No access grants nothing: choose a custom role here, or add the account to a group.",
+    "noAccessWarning": "This account has no access: no custom role and no group grants it a permission."
   },
   "groups": {
     "group": "Group",
@@ -4860,7 +4864,27 @@
       "admin": "Full system access with all permissions",
       "operator": "Day-to-day certificate operations",
       "auditor": "Read-only access to all operational data for compliance and audit",
-      "viewer": "Basic read access to certificates and CAs"
+      "viewer": "Basic read access to certificates and CAs",
+      "none": "No permission of its own: what the account holds comes from its custom role and groups"
+    },
+    "scope": {
+      "title": "Scope: CA",
+      "cell": "CAs",
+      "limit": "{{action}}: {{resource}}: selected CAs only",
+      "allCas": "All CAs",
+      "selectedCas": "Selected CAs",
+      "intro": "The permissions marked CAs apply to the CAs checked here only. A CA does not cover its child CAs.",
+      "noneLimited": "No permission is limited to selected CAs: this list applies to none. Mark a permission with CAs to limit it.",
+      "limitedList": "Limited to the CAs below: {{permissions}}.",
+      "noCa": "No CA is selected: the permissions limited to selected CAs grant nothing.",
+      "addChildren": "Add its child CAs",
+      "addChildrenOf": "Add the child CAs of {{name}}",
+      "casLabel": "CAs of the scope",
+      "globalNote": "Permissions without CAs marked apply to all CAs.",
+      "loadFailed": "The CAs could not be loaded.",
+      "unknownCa": "CA #{{id}}",
+      "chosen_one": "{{count}} CA selected",
+      "chosen_other": "{{count}} CAs selected"
     }
   },
   "hsm": {

@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react'
 import { useNotification } from '../contexts'
 import { usePermission } from './index'
+import { useCertificateCaId } from './useCertificateCa'
 import { CertificateLintModal } from '../components/CertificateLintModal'
 import { KeyRecoveryRequestModal } from '../components/KeyRecoveryRequestModal'
 import { ExportDialog as AtelierExport } from '../pages/certificates/dialogs/ExportDialog'
@@ -39,6 +40,9 @@ import { showNotices } from '../lib/notices'
 
 // Entity type -> messages.confirm.delete.* key; every locale defines these
 const CONFIRM_DELETE_KEY = { certificate: 'certificate', user_certificate: 'certificate', ca: 'ca', truststore: 'truststore' }
+
+// The rights of a certificate that may hold on some CAs only (#464): judged on its own CA
+const CERT_SCOPED = ['write:certificates', 'delete:certificates', 'read:private_keys', 'write:key_recovery']
 
 // A caller passing `undefined` for a right must not shadow the ambient one
 const definedOnly = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([, v]) => v !== undefined))
@@ -66,7 +70,16 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const t = tOverride || hookT
   const { showSuccess, showError, showConfirm, showPrompt, showWarning } = useNotification()
   const ambient = usePermission()
-  const { canWrite, canDelete, hasPermission } = { ...ambient, ...definedOnly(permissions) }
+  const certificate = type === 'certificate'
+  const onItsCa = certificate && !permissions && typeof ambient.canOnCa === 'function'
+  const scopedSomewhere = onItsCa && CERT_SCOPED.some((p) => !ambient.hasPermission(p) && ambient.canAny(p))
+  const caId = useCertificateCaId(certificate ? entity : null, scopedSomewhere)
+  const ofCa = onItsCa ? {
+    hasPermission: (p) => ambient.canOnCa(p, caId),
+    canWrite: (r) => ambient.canOnCa(`write:${r}`, caId),
+    canDelete: (r) => ambient.canOnCa(`delete:${r}`, caId),
+  } : {}
+  const { canWrite, canDelete, hasPermission } = { ...ambient, ...ofCa, ...definedOnly(permissions) }
 
   const [exportOpen, setExportOpen] = useState(false)
   const [lintOpen, setLintOpen] = useState(false)

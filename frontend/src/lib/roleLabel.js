@@ -1,5 +1,5 @@
 /** The name of a built-in role in the interface language; any other role keeps its own name. */
-const BUILT_IN = { admin: 'users.admin', operator: 'common.operator', auditor: 'common.auditor', viewer: 'common.viewer' }
+const BUILT_IN = { admin: 'users.admin', operator: 'common.operator', auditor: 'common.auditor', viewer: 'common.viewer', none: 'common.noAccess' }
 // Languages whose nouns keep their capital inside a sentence
 const CAPITALISED_NOUNS = ['de']
 

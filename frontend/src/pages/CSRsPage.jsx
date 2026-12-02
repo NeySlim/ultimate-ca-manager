@@ -59,11 +59,15 @@ export default function CSRsPage() {
   const openEntity = useOpenEntity()
   const detached = useDetached()
   const { showSuccess, showError, showInfo, showConfirm, showWarning } = useNotification()
-  const { canWrite, canDelete, hasPermission } = usePermission()
+  const { canWrite, canDelete, hasPermission, canAny, canOnCa } = usePermission()
+  // A permission held on some CAs only (#464) shows its action; the server judges the request's CA
+  const held = (p) => ({ write: canWrite, delete: canDelete }[p.split(':')[0]] || ((r) => hasPermission(`read:${r}`)))(p.split(':')[1])
+  const any = (p) => (canAny ? canAny(p) : held(p))
+  const signLimited = !!canAny && !hasPermission('write:certificates') && canAny('write:certificates')
   // Direct private-key export is the admin-only read:private_keys scope,
   // as on the certificates page
   const canExportKey = hasPermission('read:private_keys')
-  const canReadCertificates = hasPermission('read:certificates')
+  const canReadCertificates = any('read:certificates')
   const [searchParams, setSearchParams] = useSearchParams()
   const { modals, open: openModal, close: closeModal } = useModals(['upload', 'sign', 'generate'])
   
@@ -197,7 +201,7 @@ export default function CSRsPage() {
   const askedAction = searchParams.get('action')
   useEffect(() => {
     if (askedAction !== 'upload') return
-    if (canWrite('csrs')) openModal('upload')
+    if (any('write:csrs')) openModal('upload')
     const next = new URLSearchParams(searchParams)
     next.delete('action')
     setSearchParams(next, { replace: true })
@@ -274,10 +278,12 @@ export default function CSRsPage() {
   const loadAux = async () => {
     try {
       const [casRes, mscaRes] = await Promise.all([
-        casService.getAll(),
+        // Signing on some CAs only: the CAs of that scope, whatever else the server lists
+        signLimited ? casService.getAll({ for: 'write:certificates' }) : casService.getAll(),
         mscaService.getEnabled().catch(() => ({ data: [] }))
       ])
-      setCAs(casRes.data || casRes.cas || [])
+      const listed = casRes.data || casRes.cas || []
+      setCAs(signLimited ? listed.filter((ca) => canOnCa('write:certificates', ca.id)) : listed)
       setMscaConnections(mscaRes.data || [])
     } catch (error) {
       showError(error.message || t('messages.errors.loadFailed.csrs'))
@@ -894,7 +900,7 @@ export default function CSRsPage() {
               <Icon name="file" /><span>{t('csrs.rekeyAsCSR')}<small>{t('csrs.rekeyAsCSRDescription')}</small></span>
             </button>
             {/* Issuing lands on the certificates page, which needs write:certificates */}
-            {canWrite('certificates') && (
+            {any('write:certificates') && (
               <button type="button" className="format-option" style={{ textAlign: 'left' }} onClick={() => handleRekeyAsCert(rekeyCSR)}>
                 <Icon name="cert" /><span>{t('csrs.rekeyAsCert')}<small>{t('csrs.rekeyAsCertDescription')}</small></span>
               </button>
@@ -921,7 +927,7 @@ export default function CSRsPage() {
   const first = listTotal ? (page - 1) * perPage + 1 : 0
   const last = Math.min(listTotal, page * perPage)
   const narrowed = Boolean(searchValue)
-  const write = canWrite('csrs')
+  const write = any('write:csrs')
 
   const open = selectedCSR
   const openSigned = open && (open.status === 'Signed' || signed)
@@ -933,7 +939,7 @@ export default function CSRsPage() {
     openSigned && canReadCertificates && { id: 'view', icon: 'cert', label: t('common.viewCertificate'), onClick: () => navigate(`/certificates?item=${open.id}`) },
     openSigned && write && canReadCertificates && { id: 'sign-again', icon: 'stamp', label: t('csrs.signAgain'), write: true, onClick: () => handleSignAgain(open) },
     write && { id: 'rekey', icon: 'refresh', label: t('csrs.rekey'), write: true, onClick: () => handleRekey(open) },
-    !openSigned && canDelete('csrs') && { id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open.id) },
+    !openSigned && any('delete:csrs') && { id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open.id) },
   ].filter(Boolean) : []
 
   const dock = open && (

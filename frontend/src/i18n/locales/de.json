@@ -483,7 +483,8 @@
     "notFound": "Nicht gefunden",
     "popular": "Beliebt",
     "other": "Andere",
-    "sshHosts": "SSH-Hosts"
+    "sshHosts": "SSH-Hosts",
+    "noAccess": "Kein Zugriff"
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -2100,10 +2101,13 @@
       "admin": "Jeder Vorgang, einschließlich Einstellungen und Konten.",
       "operator": "Ausstellen, erneuern und widerrufen; weder Konten noch Zugriffskontrolle.",
       "auditor": "Lesezugriff auf alle Betriebsdaten, einschließlich des Protokolls.",
-      "viewer": "Lesezugriff auf Zertifikate, CAs und Vorlagen."
+      "viewer": "Lesezugriff auf Zertifikate, CAs und Vorlagen.",
+      "none": "Keine eigenen Berechtigungen: eine benutzerdefinierte Rolle oder Gruppen erteilen sie."
     },
     "customRoleOf": "Benutzerdefinierte Rolle: {{name}}",
-    "noUsersDescription": "Legen Sie ein lokales Konto an oder lassen Sie die Anmeldung über einen eingerichteten SSO-Anbieter zu."
+    "noUsersDescription": "Legen Sie ein lokales Konto an oder lassen Sie die Anmeldung über einen eingerichteten SSO-Anbieter zu.",
+    "noAccessHint": "Kein Zugriff erteilt nichts: Wählen Sie hier eine benutzerdefinierte Rolle oder fügen Sie das Konto einer Gruppe hinzu.",
+    "noAccessWarning": "Dieses Konto hat keinen Zugriff: Weder eine benutzerdefinierte Rolle noch eine Gruppe erteilt ihm eine Berechtigung."
   },
   "groups": {
     "group": "Gruppe",
@@ -4860,7 +4864,27 @@
       "admin": "Vollständiger Systemzugriff mit allen Berechtigungen",
       "operator": "Tägliche Zertifikatsvorgänge",
       "auditor": "Lesezugriff auf alle Betriebsdaten für Compliance und Audit",
-      "viewer": "Einfacher Lesezugriff auf Zertifikate und CAs"
+      "viewer": "Einfacher Lesezugriff auf Zertifikate und CAs",
+      "none": "Keine eigenen Berechtigungen: Was das Konto besitzt, stammt aus seiner benutzerdefinierten Rolle und seinen Gruppen"
+    },
+    "scope": {
+      "title": "Geltungsbereich: CA",
+      "cell": "CAs",
+      "limit": "{{action}}: {{resource}}: nur ausgewählte CAs",
+      "allCas": "Alle CAs",
+      "selectedCas": "Ausgewählte CAs",
+      "intro": "Die mit CAs markierten Berechtigungen gelten nur für die hier angehakten CAs. Eine CA umfasst ihre untergeordneten CAs nicht.",
+      "noneLimited": "Keine Berechtigung ist auf ausgewählte CAs beschränkt: Diese Liste gilt für keine. Markieren Sie eine Berechtigung mit CAs, um sie zu beschränken.",
+      "limitedList": "Auf die folgenden CAs beschränkt: {{permissions}}.",
+      "noCa": "Keine CA ausgewählt: Die auf ausgewählte CAs beschränkten Berechtigungen erteilen nichts.",
+      "addChildren": "Untergeordnete CAs hinzufügen",
+      "addChildrenOf": "Untergeordnete CAs von {{name}} hinzufügen",
+      "casLabel": "CAs des Geltungsbereichs",
+      "globalNote": "Berechtigungen ohne markierte CAs gelten für alle CAs.",
+      "loadFailed": "Die CAs konnten nicht geladen werden.",
+      "unknownCa": "CA #{{id}}",
+      "chosen_one": "{{count}} CA ausgewählt",
+      "chosen_other": "{{count}} CAs ausgewählt"
     }
   },
   "hsm": {
