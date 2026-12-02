@@ -28,6 +28,8 @@ test('a queue entry opens the object it names', async ({ page, api }) => {
   const queue = page.getByRole('region', { name: 'To handle' })
   await expect(queue.getByRole('heading', { name: /^To handle/ })).toBeVisible()
   await expect(queue.locator('.sk-body')).toHaveCount(0)
+  // Every card loaded: a skeleton replaced by its card would move the toggle under the pointer
+  await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
   // A CA still far from expiry is only to watch: those rows are folded apart from the interventions,
   // where the same CA may also stand for its missing CRL
   await queue.locator('#queue-watch-toggle').click()

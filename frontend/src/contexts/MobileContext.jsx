@@ -4,7 +4,7 @@
  * Breakpoints:
  * - Mobile: < 640px (phones)
  * - Tablet: 640px - 800px (tablets, small windows)
- * - Desktop: >= 801px (laptops, desktops)
+ * - Desktop: wider than 800px, `not all and (max-width: 800px)` (laptops, desktops)
  * - Large: >= 1280px (large monitors)
  * 
  * Touch detection for input method
@@ -130,7 +130,7 @@ export function MobileProvider({ children }) {
     // Device type flags
     isMobile,       // <= 800px (phones + tablets) - unless forceDesktop
     isTablet,       // 640px - 800px - unless forceDesktop
-    isDesktop,      // >= 801px OR forceDesktop
+    isDesktop,      // wider than 800px OR forceDesktop
     isLargeScreen,  // >= 1280px
     isExtraLarge,   // >= 1536px
     isTouch,        // Touch-capable device
