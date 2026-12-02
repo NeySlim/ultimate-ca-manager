@@ -43,4 +43,9 @@ describe('Detach in the dock', () => {
     expect(screen.getByRole('tab', { name: 'Aperçu' })).toHaveAttribute('id', 'w1-tab-overview')
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'w1-detail-panel')
   })
+
+  it('names the object in a tooltip of its heading, which a low window cuts short', () => {
+    dock(vi.fn())
+    expect(screen.getByRole('heading', { name: 'vpn' })).toHaveAttribute('title', 'vpn')
+  })
 })
