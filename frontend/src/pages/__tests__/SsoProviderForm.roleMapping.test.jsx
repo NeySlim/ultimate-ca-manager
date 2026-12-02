@@ -62,4 +62,14 @@ describe('SsoProviderForm role mapping', () => {
     expect(offered.length).toBeGreaterThanOrEqual(4)
     expect(offered.every((o) => o.value === 'none')).toBe(true)
   })
+
+  it('names the empty choices apart from No access: deny sign-in by default, no base role in a rule', () => {
+    render(<SsoProviderForm provider={PROVIDER} onSave={vi.fn()} onCancel={vi.fn()} />)
+    const deny = screen.getAllByRole('option', { name: 'sso.denySignIn', hidden: true })
+    expect(deny.map((o) => o.value)).toEqual([''])
+    // a rule's empty base role keeps the custom role alone, or drops the rule: it never refuses
+    const noBase = screen.getAllByRole('option', { name: 'sso.noBaseRole', hidden: true })
+    expect(noBase).toHaveLength(3)
+    expect(noBase.every((o) => o.value === '')).toBe(true)
+  })
 })

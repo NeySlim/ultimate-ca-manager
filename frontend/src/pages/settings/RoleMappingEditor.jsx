@@ -66,7 +66,8 @@ export default function RoleMappingEditor({ value, onChange, legend, hint, keyLa
   const repeated = repeatedRows(rows)
 
   const none = { value: '', label: t('common.none') }
-  const baseOptions = [none, ...roleOptions]
+  // A rule without a base role gives its custom role alone; it never refuses a sign-in
+  const baseOptions = [{ value: '', label: t('sso.noBaseRole') }, ...roleOptions]
   // A custom role already in the mapping stays visible even if the list lacks it
   const customOptionsFor = (current) => {
     const names = current && !customRoles.includes(current) ? [...customRoles, current] : customRoles

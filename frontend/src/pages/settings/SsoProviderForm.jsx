@@ -317,7 +317,8 @@ export default function SsoProviderForm({ provider, forcedType, onSave, onCancel
   const isOauth2 = formData.provider_type === 'oauth2'
   const isSaml = formData.provider_type === 'saml'
 
-  const defaultRoleOptions = [{ value: '', label: t('sso.defaultRoleNone') }, ...roleOptions]
+  // '' refuses whom no rule matches: named apart from No access, which signs in without rights
+  const defaultRoleOptions = [{ value: '', label: t('sso.denySignIn') }, ...roleOptions]
 
   // A sign-in test runs on the saved provider: the screen says so when the form differs
   const dirty = JSON.stringify(formData) !== JSON.stringify(savedForm)
