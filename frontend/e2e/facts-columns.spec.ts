@@ -241,6 +241,71 @@ for (const width of [810, 840]) {
   })
 }
 
+// A name with no break point (underscores) beside its Edit action: it folds in its column rather than widening the
+// panel past its edge or running under the action, on the page (one column at 1440, two at 900) and in a window
+for (const width of [1440, 900]) {
+  test.describe(`a CA named without a break at ${width} px`, () => {
+    test.use({ viewport: { width, height: 1000 } })
+
+    test('keeps its name inside the panel, clear of its action', async ({ page, api }) => {
+      const name = `Contoso_Corporate_Infrastructure_Issuing_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      const root = await createCA(api, { commonName: name })
+      await page.goto(`/cas/${root.id}`)
+      const side = page.getByTestId('ca-side')
+      await expect(side.locator('dl.kv > .row:has(> dd.act) > dd.v', { hasText: name })).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const check = async (where: string) => {
+        expect(await side.evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: sideways scroll`).toBeLessThanOrEqual(1)
+        const s = await side.evaluate(survey)
+        expect(s.overlap, `${where}: overlap`).toEqual([])
+        expect(s.overflow, `${where}: overflow`).toEqual([])
+      }
+      await check(`${width}px page`)
+      if (width !== 1440) return
+      await side.locator('[data-action=ca-detach]').click()
+      const win = page.getByRole('dialog', { name })
+      const inner = win.getByTestId('ca-side')
+      await expect(inner.locator('.kvg dl.kv').first()).toBeVisible()
+      for (const w of [430, 520, 800]) {
+        await placeAndResize(page, win, w)
+        expect(await win.locator('.float-body').evaluate((el) => el.scrollWidth - el.clientWidth), `${w}px window: sideways scroll`).toBeLessThanOrEqual(1)
+        const s = await inner.evaluate(survey)
+        expect(s.overlap, `${w}px window: overlap`).toEqual([])
+        expect(s.overflow, `${w}px window: overflow`).toEqual([])
+      }
+    })
+  })
+}
+
+// A comment with no space in it, beside Edit comment in a certificate's window: it folds inside its column
+const UNBROKEN = `https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement_manuel_${'x'.repeat(60)}`
+
+test.describe('an unbroken comment in a certificate window', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('stays in its column at every width', async ({ page, api }) => {
+    const ca = await createCA(api)
+    const cn = `${uid('unbroken')}.example.com`
+    const cert = await issueCert(api, ca.id, { cn })
+    await api.patch(`/certificates/${cert.id}`, { comment: UNBROKEN })
+    await page.goto('/certificates')
+    await page.getByRole('main').getByRole('searchbox').fill(cn)
+    await page.getByRole('main').getByRole('button', { name: cn, exact: true }).click()
+    await expect(page.locator('#inspector [data-testid=certificate-overview]')).toBeVisible()
+    await page.locator('#inspector [data-action=dock-detach]').click()
+    const win = page.getByRole('dialog', { name: cn })
+    await expect(win.locator('.cert-comment')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of CERT_WIDTHS) {
+      await placeAndResize(page, win, width)
+      const s = await win.locator('[data-testid=certificate-overview]').evaluate(survey)
+      expect(s.overlap, `${width}px: overlap`).toEqual([])
+      expect(s.overflow, `${width}px: overflow`).toEqual([])
+      expect(await win.locator('.detail-panel').evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px: sideways scroll`).toBeLessThanOrEqual(1)
+    }
+  })
+})
+
 // A comment of several lines, with an address, beside its action: it reads on the column's width, not in a strip
 const HEAVY = 'Renouvelé à la main après la migration du pare-feu de la salle B ; ne pas révoquer avant le 15/03 (voir le ticket INFRA-20931). Contact : équipe réseau, astreinte 24/7.\nDeuxième ligne : https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement-manuel-2026 puis la fin.'
 
