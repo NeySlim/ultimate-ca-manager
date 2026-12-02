@@ -30,7 +30,7 @@
  * The product has no study bar: what the mockup places under it (26 px) moves up by as much
  * (above 800 px only: a phone's panel covers the screen, its session banner sits at the bottom).
  */
-@media (min-width: 801px) {
+@media not all and (max-width: 800px) {
   :root .shell-app .modules-menu, :root .shell-app .notif-panel { top: 62px; }
   :root .shell-app .session-banner { top: 74px; }
 }
@@ -53,7 +53,7 @@
 /* Over a phone's width the bar keeps its one line in any language: the shortcuts give way first, then the service
    line and the HA node to an ellipsis (its dot and live connection stay), the activity's words last; the cluster and the
    list of the windows keep their room */
-@media (min-width: 801px) {
+@media not all and (max-width: 800px) {
   :root .atl .statusbar { min-width: 0; }
   :root .atl .statusbar > * { white-space: nowrap; min-width: 0; }
   :root .atl .statusbar > .ha-link { flex-shrink: 0; }
