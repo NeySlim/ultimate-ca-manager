@@ -17,10 +17,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Global search: a pending signing request is found only by a reader of the CSR list, an account limited to some CAs finding its own requests only, as the CSR list shows them (#464).
 - Reports that list or count certificates require `read:certificates` besides the audit permissions, the overview counts only what the account may read, and the ACME and SCEP items of the work queue and the ACME, SCEP and EST health series need their protocol's read permission (see UPGRADE.md) (#464).
+- Approvals and counts: a request whose requester lost `write:certificates` on its CA is closed as rejected at the first approve vote, and the certificate counts of CAs and templates count only what the caller reads. `GET /api/v2/cas?for=` lists the CAs of that permission without `read:cas`, and `decision_rights` reads `no_permission` without `write:approvals` (see UPGRADE.md) (#464).
 
 ### Security
 
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
+
 ### Fixed
 
 - Certificate and CA panels and windows, and the Authorities page: a row's action (Add a comment, Edit, Enforce) no longer covers its value, on one column or two, a comment no longer shows one letter per line, and a label no longer breaks inside a word.

@@ -280,7 +280,7 @@ In an account's **Profile**, what its role allows folds behind the help button a
 | Role | Permissions |
 |------|-------------|
 | **Admin** | Full access |
-| **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates and groups read-only; no access to users or access control |
+| **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates read-only; creates and edits groups; no access to users or access control |
 | **Auditor** | Read-only access to operational data, for compliance and audit |
 | **Viewer** | Read-only access to certificates, user certificates, CAs, CSRs, templates, the trust store, SSH CAs and SSH certificates |
 | **No access** | No permission of its own: the account holds what its custom role and groups give |
