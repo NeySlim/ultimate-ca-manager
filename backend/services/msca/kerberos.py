@@ -241,9 +241,10 @@ class _Checksum(ctypes.Structure):
                 ('contents', ctypes.c_void_p)]
 
 
-def _derivation_problem(k5crypto, krb5, vector=_MIT_VECTOR):
+def _derivation_problem(k5crypto, krb5, crypto=None, vector=_MIT_VECTOR):
     """None when the loaded krb5 computes ``vector`` (cksumtype, enctype, usage, key, data, checksum)
-    with krb5_c_make_checksum, in this process's OpenSSL and configuration; else why not."""
+    with krb5_c_make_checksum, in this process's OpenSSL and configuration; else why not.
+    ``crypto``: the libcrypto soname libk5crypto runs on, whose error queue a failure leaves clean."""
     cksumtype, enctype, usage, key, data, expected = vector
     k5, kr = _opened(k5crypto), _opened(krb5)
     kr.krb5_init_context.argtypes = [ctypes.c_void_p]
@@ -266,6 +267,8 @@ def _derivation_problem(k5crypto, krb5, vector=_MIT_VECTOR):
         code = k5.krb5_c_make_checksum(context, cksumtype, ctypes.byref(keyblock), usage,
                                        ctypes.byref(text), ctypes.byref(checksum))
         if code:
+            if crypto:
+                _opened(crypto).ERR_clear_error()  # a failed fetch leaves its error on the thread's queue
             message = kr.krb5_get_error_message(context, code)
             try:
                 why = ctypes.string_at(message).decode('utf-8', 'replace') if message else f'error {code}'
@@ -333,7 +336,7 @@ def _judge():
         in_fips_mode = _openssl_fips_mode(crypto[1])
         if not in_fips_mode and fips_mode.provider_active():
             return FipsVerdict(f'the OpenSSL the Kerberos library uses ({crypto[0]}) is not in FIPS mode')
-        problem = _derivation_problem(k5crypto[1], libraries['libkrb5'][1])
+        problem = _derivation_problem(k5crypto[1], libraries['libkrb5'][1], crypto=crypto[1])
         if problem:
             return FipsVerdict(problem)
         if not in_fips_mode:

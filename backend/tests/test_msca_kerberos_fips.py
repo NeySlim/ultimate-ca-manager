@@ -190,7 +190,7 @@ def loaded(monkeypatch, tmp_path):
     monkeypatch.setattr(kerberos, '_openssl_fips_mode',
                         lambda soname: probe['calls'].append(('fips', soname)) or _answer(probe['fips']))
     monkeypatch.setattr(kerberos, '_derivation_problem',
-                        lambda k5, krb5: probe['calls'].append(('derive', k5, krb5)) or _answer(probe['derivation']))
+                        lambda k5, krb5, crypto=None: probe['calls'].append(('derive', k5, krb5)) or _answer(probe['derivation']))
 
     def fetcher(soname):
         probe['calls'].append(('fetch', soname))
@@ -539,6 +539,44 @@ def test_a_probe_that_fails_is_a_refusal_kept_for_the_process(loaded, probe, err
     assert kerberos.fips_crypto_problem() == f'the Kerberos library cannot be probed ({error})'
     loaded.probe.update(fips=True, derivation=None, providers=[('fips', True)])
     assert kerberos.fips_crypto_problem() == f'the Kerberos library cannot be probed ({error})'
+
+
+class _FakeLibraries:
+    """What _opened gives _derivation_problem: krb5 starts a context, the checksum fails with
+    ``code``, and the OpenSSL error queue of ``crypto`` is cleared or not."""
+
+    def __init__(self, code):
+        self.cleared = []
+        self.libs = {
+            K5: type('K5', (), {'krb5_c_make_checksum': staticmethod(lambda *a: code)})(),
+            KRB5: type('KRB5', (), {
+                'krb5_init_context': staticmethod(lambda ref: 0),
+                'krb5_free_context': staticmethod(lambda ctx: None),
+                'krb5_get_error_message': staticmethod(lambda ctx, c: None),
+                'krb5_free_error_message': staticmethod(lambda ctx, m: None),
+                'krb5_free_checksum_contents': staticmethod(lambda ctx, ref: None)})(),
+            CRYPTO: type('CRYPTO', (), {'ERR_clear_error': staticmethod(lambda: self.cleared.append(CRYPTO))})(),
+        }
+
+
+def test_a_failed_derivation_clears_the_openssl_error_queue(monkeypatch):
+    """Its failed fetch leaves an error on the thread's queue, which a later TLS call would read."""
+    from services.msca import kerberos
+    fake = _FakeLibraries(code=-1765328194)
+    monkeypatch.setattr(kerberos, '_opened', lambda soname: fake.libs[soname])
+    problem = kerberos._derivation_problem(K5, KRB5, crypto=CRYPTO)
+    assert problem == f'{kerberos._NO_AD_KEYS}KRB5KDF (RFC 3961) is not reachable (error -1765328194)'
+    assert fake.cleared == [CRYPTO]
+
+
+def test_the_derivation_is_probed_with_the_libcrypto_of_libk5crypto(loaded, monkeypatch):
+    from services.msca import kerberos
+    seen = []
+    monkeypatch.setattr(kerberos, '_derivation_problem',
+                        lambda k5, krb5, crypto=None: seen.append((k5, krb5, crypto)))
+    loaded([CRYPTO])
+    kerberos.fips_verdict()
+    assert seen == [(K5, KRB5, CRYPTO)]
 
 
 def test_a_context_that_cannot_start_is_judged_again(loaded):
