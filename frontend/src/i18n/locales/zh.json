@@ -6058,7 +6058,9 @@
       "cannot": {
         "own_request": "您不能批准自己的请求；但可以拒绝它以撤回该请求。",
         "not_in_group": "只有该策略审批组的成员才能对此请求作出决定。",
-        "already_voted": "您已对此请求投过票。"
+        "already_voted": "您已对此请求投过票。",
+        "no_permission": "您无权对审批请求作出决定。",
+        "not_in_scope": "此请求针对的 CA 不在您的范围内。"
       }
     }
   },

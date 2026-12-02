@@ -129,7 +129,9 @@ describe('ApprovalDetail', () => {
     expect(screen.getByRole('button', { name: /^Refuser/ })).toBeInTheDocument()
     expect(screen.getByText(/ne pouvez pas approuver votre propre demande/)).toBeInTheDocument()
     unmount()
-    for (const code of ['not_in_group', 'already_voted']) {
+    for (const code of ['not_in_group', 'already_voted', 'no_permission', 'not_in_scope']) {
+      // every refusal the server may give has its sentence, never the bare key
+      expect(frI18n.t(`approvals.work.cannot.${code}`), code).not.toBe(`approvals.work.cannot.${code}`)
       const view = show({ ...PROTOCOL, decision_rights: { approve: code, reject: code } })
       expect(screen.queryByRole('button', { name: /^Approuver/ })).toBeNull()
       expect(screen.queryByRole('button', { name: /^Refuser/ })).toBeNull()

@@ -6058,7 +6058,9 @@
       "cannot": {
         "own_request": "No puede aprobar su propia solicitud; aún puede rechazarla para retirarla.",
         "not_in_group": "Solo los miembros del grupo de aprobación de la política pueden decidir sobre esta solicitud.",
-        "already_voted": "Ya ha votado sobre esta solicitud."
+        "already_voted": "Ya ha votado sobre esta solicitud.",
+        "no_permission": "No tiene permiso para decidir sobre las solicitudes de aprobación.",
+        "not_in_scope": "Esta solicitud es para una CA fuera de su ámbito."
       }
     }
   },

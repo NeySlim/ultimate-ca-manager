@@ -6058,7 +6058,9 @@
       "cannot": {
         "own_request": "Non puoi approvare la tua richiesta; puoi comunque rifiutarla per ritirarla.",
         "not_in_group": "Solo i membri del gruppo di approvazione della policy possono decidere su questa richiesta.",
-        "already_voted": "Hai già votato su questa richiesta."
+        "already_voted": "Hai già votato su questa richiesta.",
+        "no_permission": "Non hai il permesso di decidere sulle richieste di approvazione.",
+        "not_in_scope": "Questa richiesta riguarda una CA fuori dal tuo ambito."
       }
     }
   },

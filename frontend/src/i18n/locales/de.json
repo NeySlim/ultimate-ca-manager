@@ -6058,7 +6058,9 @@
       "cannot": {
         "own_request": "Sie können Ihre eigene Anfrage nicht genehmigen; Sie können sie jedoch ablehnen, um sie zurückzuziehen.",
         "not_in_group": "Nur Mitglieder der Genehmigungsgruppe der Richtlinie können über diese Anfrage entscheiden.",
-        "already_voted": "Sie haben über diese Anfrage bereits abgestimmt."
+        "already_voted": "Sie haben über diese Anfrage bereits abgestimmt.",
+        "no_permission": "Sie haben keine Berechtigung, über Genehmigungsanfragen zu entscheiden.",
+        "not_in_scope": "Diese Anfrage betrifft eine CA außerhalb Ihres Bereichs."
       }
     }
   },
