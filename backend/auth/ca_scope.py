@@ -23,6 +23,11 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
   message (same body as the route's own not-found).
 * ``scope_condition(scope)`` -> the condition of ``certificate_filter`` for a scope value
   (``ALL`` or a set of CA ids), as ``utils/cert_status`` takes it in its ``scope=`` argument.
+* ``certificate_for(cert_id, perm)`` and ``ca_for(ca_id, perm)``: what a route holding ``perm``
+  acts on. Held on every CA, the route answers as before the scope (404 only when absent);
+  held on some CAs, ``readable_certificate`` and ``usable_ca`` decide.
+* ``readable_request(csr_id, perm)``: a signing request, readable when signed by a CA of the
+  ``read:csrs`` scope or, still pending (no CA yet), when the caller created it.
 
 The session payload, ``GET /api/v2/rbac/effective-permissions/<id>`` (``meta.ca_scopes``) and
 the WebSocket rooms carry the same map as ``ca_scopes``: ``{permission: [CA id, ...]}``.
@@ -44,6 +49,7 @@ class _All:
 ALL = _All()
 
 NOT_IN_SCOPE = 'Insufficient permissions for this CA'
+RELATED_OUT_OF_SCOPE = 'The related certificate is outside your scope'
 
 
 class OutOfScope(Exception):
@@ -135,3 +141,71 @@ def usable_ca(ca_id, perm):
     if perm != 'read:cas' and not _covers(scope_of(perm), ca.id):
         raise OutOfScope(403, NOT_IN_SCOPE)
     return ca
+
+
+def covers_certificate(cert, perm) -> bool:
+    """Whether ``perm`` reaches the CA of ``cert`` (a NULL or orphan ``caref``: global holders only)."""
+    scope = scope_of(perm)
+    return scope is ALL or (bool(scope) and _covers(scope, _ca_id_of(cert)))
+
+
+def certificate_for(cert_id, perm, not_found='Certificate not found'):
+    """The certificate a route holding ``perm`` acts on; held on every CA, found as before the scope."""
+    from models import Certificate, db
+    if scope_of(perm) is ALL:
+        cert = (db.session.get(Certificate, cert_id)
+                if isinstance(cert_id, int) and not isinstance(cert_id, bool) else None)
+        if cert is None:
+            raise OutOfScope(404, not_found)
+        return cert
+    try:
+        return readable_certificate(cert_id, perm)
+    except OutOfScope as refused:
+        if refused.status == 404 and not_found != refused.message:
+            raise OutOfScope(404, not_found) from None
+        raise
+
+
+def ca_for(ca, perm):
+    """The CA ``ca`` (a row, or None when absent) a route holding ``perm`` acts on; held on every
+    CA, found as before the scope."""
+    if ca is None:
+        raise OutOfScope(404, 'CA not found')
+    if scope_of(perm) is ALL:
+        return ca
+    return usable_ca(ca.id, perm)
+
+
+def _current_username():
+    user = getattr(g, 'current_user', None) if has_request_context() else None
+    return getattr(user, 'username', None)
+
+
+def request_in_scope(row, perm) -> bool:
+    """Whether ``perm`` reaches a signing request: by its CA once signed; still pending, it has
+    no CA, so a limited holder reaches only the requests it created."""
+    scope = scope_of(perm)
+    if scope is ALL:
+        return True
+    if not scope:
+        return False
+    if not row.crt:
+        username = _current_username()
+        return username is not None and row.created_by == username
+    return _covers(scope, _ca_id_of(row))
+
+
+def readable_request(csr_id, perm='read:csrs', not_found='CSR not found'):
+    """The request ``csr_id`` when the caller may read it and ``perm`` reaches it; held on every
+    CA, ``perm`` finds it as before the scope."""
+    from models import Certificate, db
+    row = db.session.get(Certificate, csr_id) if isinstance(csr_id, int) and not isinstance(csr_id, bool) else None
+    if row is None:
+        raise OutOfScope(404, not_found)
+    if scope_of(perm) is ALL:
+        return row
+    if not request_in_scope(row, 'read:csrs'):
+        raise OutOfScope(404, not_found)
+    if perm != 'read:csrs' and not request_in_scope(row, perm):
+        raise OutOfScope(403, NOT_IN_SCOPE)
+    return row
