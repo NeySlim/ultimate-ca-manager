@@ -23,7 +23,8 @@ describe('the Windows enrollment help on Kerberos in Docker', () => {
     expect(found, lang).toHaveLength(1)
     const [item] = found
     expect(item.label, lang).not.toMatch(/v2\.\d+/)
-    for (const word of ['Docker', 'FIPS', 'RHEL']) expect(item.text, lang).toContain(word)
+    for (const word of ['Docker', 'FIPS', 'RHEL', 'FIPS:AD-SUPPORT']) expect(item.text, lang).toContain(word)
+    expect(item.text, lang).toContain('/ADPolicyProvider_CEP_Certificate/service.svc')
     expect(item.text, lang).not.toContain('—')
   })
 })

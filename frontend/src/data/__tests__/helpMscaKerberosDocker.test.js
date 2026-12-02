@@ -24,7 +24,7 @@ describe('the Microsoft CA help on Kerberos in Docker', () => {
     const warning = content.warnings.find((w) => w.startsWith('Kerberos'))
     expect(warning, lang).toBeTruthy()
     for (const wrong of NOT_IN_DOCKER) expect(warning, lang).not.toMatch(wrong)
-    for (const word of ['Docker', 'FIPS', 'RHEL']) expect(warning, lang).toContain(word)
+    for (const word of ['Docker', 'FIPS', 'RHEL', 'FIPS:AD-SUPPORT']) expect(warning, lang).toContain(word)
     expect(warning, lang).not.toContain('—')
   })
 })
