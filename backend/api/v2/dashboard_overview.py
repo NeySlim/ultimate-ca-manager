@@ -6,6 +6,7 @@ Parameter parsing and the response only; the figures come from
 from flask import Blueprint, g, request
 
 from api.v2.dashboard import DASHBOARD_MAX_ROWS
+from auth import ca_scope
 from auth.unified import require_auth
 from models import db
 from services import dashboard_aggregates
@@ -24,6 +25,20 @@ def _permissions():
     return list(getattr(g, 'permissions', None) or [])
 
 
+def _certificates_seen():
+    """Conditions on Certificate for the caller's read:certificates scope: none on every CA (#464)."""
+    if ca_scope.scope_of('read:certificates') is ca_scope.ALL:
+        return ()
+    return (ca_scope.certificate_filter('read:certificates'),)
+
+
+def _cas_seen():
+    """Conditions on CA for the caller's read:cas scope: none on every CA (#464)."""
+    if ca_scope.scope_of('read:cas') is ca_scope.ALL:
+        return ()
+    return (ca_scope.ca_filter('read:cas'),)
+
+
 def _days(maximum, default='7'):
     """``?days=`` as an int in [1, maximum], or None when it is anything else."""
     raw = request.args.get('days', default)
@@ -39,7 +54,7 @@ def _days_error(maximum):
 
 
 @bp.route('/api/v2/dashboard/queue', methods=['GET'])
-@require_auth(['read:dashboard'])
+@require_auth(['read:dashboard'], ca_scoped=True)
 def get_queue():
     """Items to act on, ``{kind, tier, id, label, due_at, href_hint}``, critical first then
     by ``due_at``, at most ``limit``; ``counts`` holds the full total per kind. A repeated
@@ -64,7 +79,7 @@ def get_queue():
     if unknown:
         return error_response(f"unknown kind: {', '.join(unknown)}", 400)
     return success_response(data=dashboard_aggregates.work_queue(
-        db.session, limit, kinds=kinds, permissions=_permissions()))
+        db.session, limit, kinds=kinds, scope=ca_scope.scope_of))
 
 
 @bp.route('/api/v2/dashboard/health', methods=['GET'])
@@ -81,18 +96,18 @@ def get_health():
 
 
 @bp.route('/api/v2/dashboard/compliance', methods=['GET'])
-@require_auth(['read:dashboard'])
+@require_auth(['read:dashboard'], ca_scoped=True)
 def get_compliance():
     """Counters over the live issued certificates (not revoked, archived or expired),
     read from columns. ``filter_hint`` is a certificate list query that reproduces the
     counter, given only when ``filter_available`` is true. ``population`` names that set,
     ``compliant`` counts its certificates under no counter, ``score`` is the average
     compliance score and grade distribution over it, as ``/certificates/compliance``."""
-    return success_response(data=dashboard_aggregates.compliance_summary(db.session))
+    return success_response(data=dashboard_aggregates.compliance_summary(db.session, where=_certificates_seen()))
 
 
 @bp.route('/api/v2/dashboard/expirations', methods=['GET'])
-@require_auth(['read:dashboard'])
+@require_auth(['read:dashboard'], ca_scoped=True)
 def get_expirations():
     """Per UTC day from today over ``days`` (1-365, 90 by default): certificates expiring,
     split manual and automatic by source, the signers and active CAs expiring that day."""
@@ -100,20 +115,20 @@ def get_expirations():
     days = _days(EXPIRATIONS_MAX_DAYS, '90')
     if days is None:
         return _days_error(EXPIRATIONS_MAX_DAYS)
-    return success_response(data=expirations(db.session, days))
+    return success_response(data=expirations(db.session, days, where=_certificates_seen(), ca_where=_cas_seen()))
 
 
 @bp.route('/api/v2/dashboard/revocation', methods=['GET'])
-@require_auth(['read:dashboard'])
+@require_auth(['read:dashboard'], ca_scoped=True)
 def get_revocation():
     """The active CAs by CRL state (current, stale, missing, no distribution point) and at
     most ``limit`` CAs with a distribution point, the ones to publish first."""
     limit = parse_request_limit(REVOCATION_DEFAULT_ROWS, DASHBOARD_MAX_ROWS)
-    return success_response(data=dashboard_aggregates.revocation_coverage(db.session, limit))
+    return success_response(data=dashboard_aggregates.revocation_coverage(db.session, limit, where=_cas_seen()))
 
 
 @bp.route('/api/v2/dashboard/issuance', methods=['GET'])
-@require_auth(['read:dashboard'])
+@require_auth(['read:dashboard'], ca_scoped=True)
 def get_issuance():
     """Per CA and per UTC day over ``days`` (1-90): ``issued`` by ``created_at`` and
     ``renewed`` in place by ``renewed_at`` (the last renewal of each certificate, counted
@@ -122,4 +137,4 @@ def get_issuance():
     days = _days(ISSUANCE_MAX_DAYS)
     if days is None:
         return _days_error(ISSUANCE_MAX_DAYS)
-    return success_response(data=dashboard_aggregates.issuance(db.session, days))
+    return success_response(data=dashboard_aggregates.issuance(db.session, days, where=_certificates_seen()))

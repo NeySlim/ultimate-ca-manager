@@ -8,6 +8,7 @@ from flask import Blueprint, request, g
 import logging
 import os
 from datetime import datetime, timedelta
+from auth import ca_scope
 from auth.unified import require_auth
 from utils.response import error_response, success_response
 from utils.pagination import parse_request_limit
@@ -105,9 +106,11 @@ def _legacy_witness(name, witness):
         return {'status': 'warning', 'message': f'{count} endpoint(s), none active'}
     if name == 'auto_renewal' and state == 'enabled':
         now_dt = utc_now()
+        # A count over every CA: for who reads the certificates of every CA (#464)
         pending = _legacy_detail(lambda: Certificate.query.filter(
             Certificate.revoked.isnot(True), Certificate.valid_to >= now_dt,
-            Certificate.valid_to <= now_dt + timedelta(days=30)).count())
+            Certificate.valid_to <= now_dt + timedelta(days=30)).count()) if (
+            ca_scope.scope_of('read:certificates') is ca_scope.ALL) else None
         return {'status': 'online', 'message': f'Scheduled ({pending} pending)' if pending else 'Scheduled'}
     status, message = _LEGACY_WITNESS[(name, state)]
     return {'status': status, 'message': message}
@@ -126,15 +129,15 @@ _TSA_SIGNER_UNUSABLE_MSG = {
 
 
 @bp.route('/api/v2/stats/overview', methods=['GET'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def get_public_stats():
-    """Get public overview statistics (no auth required - for login page)"""
+    """Overview counters; the CAs and certificates are those the caller reads (#464)"""
     try:
         
-        total_cas = db.session.execute(text("SELECT COUNT(*) FROM certificate_authorities")).scalar() or 0
+        total_cas = CA.query.filter(ca_scope.ca_filter('read:cas')).count()
         # Certificates, not signing requests: counting every row announced
         # the pending requests as certificates here too
-        total_certs = issued_certificates().count()
+        total_certs = issued_certificates().filter(ca_scope.certificate_filter('read:certificates')).count()
         
         # Try ACME accounts table
         try:
@@ -166,12 +169,24 @@ def get_public_stats():
         })
 
 
+def _pending_requests_seen():
+    """The pending requests the caller's read:csrs covers: all of them on every CA, its own on
+    some CAs only (a pending request names no CA yet), none without it (#464)."""
+    from sqlalchemy import false
+    scope = ca_scope.scope_of('read:csrs')
+    if scope is ca_scope.ALL:
+        return true()
+    if not scope:
+        return false()
+    return Certificate.created_by == getattr(getattr(g, 'current_user', None), 'username', None)
+
+
 @bp.route('/api/v2/dashboard/stats', methods=['GET'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def get_dashboard_stats():
-    """Get dashboard statistics"""
+    """Dashboard statistics; certificate and CA figures within the caller's scope (#464)"""
     
-    total_cas = CA.query.count()
+    total_cas = CA.query.filter(ca_scope.ca_filter('read:cas')).count()
 
     # Rows holding a certificate. A row holding only a signing request is a
     # pending request, read through the same definition as the list that
@@ -180,14 +195,14 @@ def get_dashboard_stats():
     # status pie slices add up to the total (the Prometheus metrics answer
     # the other way round). One statement for all of them.
     now = utc_now()
-    cert = holds_certificate()
+    cert = and_(holds_certificate(), ca_scope.certificate_filter('read:certificates'))
     counts = count_rows({
         'total': cert,
         'expired': and_(cert, expired_condition(now)),
         'expiring': and_(cert, expiring_condition(now)),
         'revoked': and_(cert, revoked_condition()),
         'valid': and_(cert, valid_condition(now)),
-        'pending': and_(holds_request(), awaits_certificate()),
+        'pending': and_(holds_request(), awaits_certificate(), _pending_requests_seen()),
     })
 
     # Count ACME renewals (last 30 days)
@@ -228,13 +243,13 @@ def get_dashboard_stats():
 
 
 @bp.route('/api/v2/dashboard/recent-cas', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def get_recent_cas():
     """Get recently created CAs"""
     
     limit = parse_request_limit(5, DASHBOARD_MAX_ROWS)
     
-    recent = CA.query.order_by(CA.created_at.desc()).limit(limit).all()
+    recent = CA.query.filter(ca_scope.ca_filter('read:cas')).order_by(CA.created_at.desc()).limit(limit).all()
     
     return success_response(data=[{
         'id': ca.id,
@@ -248,7 +263,7 @@ def get_recent_cas():
 
 
 @bp.route('/api/v2/dashboard/expiring-certs', methods=['GET'])
-@require_auth(['read:certificates'])
+@require_auth(['read:certificates'], ca_scoped=True)
 def get_expiring_certificates():
     """Get next certificates to expire (soonest first, not yet expired)"""
     
@@ -258,7 +273,8 @@ def get_expiring_certificates():
     certs = Certificate.query.filter(
         Certificate.valid_to != None,
         Certificate.valid_to > utc_now(),
-        Certificate.revoked == False
+        Certificate.revoked == False,
+        ca_scope.certificate_filter('read:certificates'),
     ).order_by(Certificate.valid_to.asc()).limit(limit).all()
 
     # Flag the configured dedicated TSA signer so the widget can mark it as
@@ -362,7 +378,7 @@ def get_activity_log():
 
 
 @bp.route('/api/v2/dashboard/certificate-trend', methods=['GET'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def get_certificate_trend():
     """Get certificate activity trend (issued/revoked/expired per day)"""
     
@@ -375,12 +391,15 @@ def get_certificate_trend():
         start_dt = datetime.combine(start_date, datetime.min.time())
         end_dt = datetime.combine(today, datetime.max.time())
         
-        # 3 grouped queries instead of 3×N, by whole UTC days on both engines
+        # 3 grouped queries instead of 3×N, by whole UTC days on both engines, over the
+        # certificates the caller reads (#464)
+        seen = ca_scope.certificate_filter('read:certificates')
+
         def per_day(column, *where):
             day = utc_day(column)
             return db.session.execute(
                 select(day, func.count()).select_from(Certificate)
-                .where(column >= start_dt, column <= end_dt, *where).group_by(day)
+                .where(column >= start_dt, column <= end_dt, seen, *where).group_by(day)
             ).fetchall()
 
         issued_rows = per_day(Certificate.created_at)

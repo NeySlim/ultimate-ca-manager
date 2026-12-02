@@ -3,6 +3,7 @@ Global Search API - Search across all entities
 """
 from flask import Blueprint, request, g
 from sqlalchemy import or_
+from auth import ca_scope
 from auth.unified import require_auth, has_permission
 from models import Certificate, CA, User, CertificateTemplate, AcmeAccount
 from models.scep import ScepProfile
@@ -15,7 +16,7 @@ bp = Blueprint('search', __name__)
 
 
 @bp.route('/api/v2/search', methods=['GET'])
-@require_auth()
+@require_auth(ca_scoped=True)
 def global_search():
     """
     Search across certificates, CAs, users, templates, ACME accounts and SCEP profiles.
@@ -53,7 +54,7 @@ def global_search():
     results = {}
     
     # Each category to the readers of its own list only, as /api/v2/certificates, /cas
-    # and /templates answer them
+    # and /templates answer them: certificates and CAs within the caller's scope (#464)
     cert_terms = [
         Certificate.subject.ilike(search_pattern, escape='\\'),
         Certificate.issuer.ilike(search_pattern, escape='\\'),
@@ -62,8 +63,8 @@ def global_search():
         Certificate.serial_number.in_(serial_search_forms(query)),
         Certificate.comment.ilike(search_pattern, escape='\\'),
     ]
-    certs = (Certificate.query.filter(or_(*cert_terms)).limit(limit).all()
-             if has_permission('read:certificates', g.permissions) else [])
+    certs = (Certificate.query.filter(or_(*cert_terms), ca_scope.certificate_filter('read:certificates'))
+             .limit(limit).all() if ca_scope.scope_of('read:certificates') else [])
     
     from datetime import datetime
     
@@ -89,8 +90,9 @@ def global_search():
             CA.descr.ilike(search_pattern, escape='\\'),
             CA.subject.ilike(search_pattern, escape='\\'),
             CA.issuer.ilike(search_pattern, escape='\\')
-        )
-    ).limit(limit).all() if has_permission('read:cas', g.permissions) else []
+        ),
+        ca_scope.ca_filter('read:cas'),
+    ).limit(limit).all() if ca_scope.scope_of('read:cas') else []
     
     results['cas'] = [{
         'id': ca.id,

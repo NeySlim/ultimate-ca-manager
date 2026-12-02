@@ -1,0 +1,142 @@
+"""The global search and the dashboard under the CA scope (#464).
+
+Every certificate or CA figure is computed under the caller's scope of the permission that
+governs it: an account limited to CA1 finds, counts and charts CA1's rows only, and each counter
+equals the total of the matching scoped list. The four dashboard routes that took no permission
+answer 0 to an account without the right, instead of the whole park.
+"""
+import json
+import uuid
+
+import pytest
+from flask import g
+
+from models import db
+from models.policy import ApprovalRequest
+from tests.ca_scope_b2_support import MARK, scoped  # noqa: F401 (fixture)
+
+pytestmark = pytest.mark.usefixtures('drop_new_users')
+
+READ = ('read:certificates', 'read:cas')
+
+
+def _data(r):
+    assert r.status_code == 200, r.data
+    return r.get_json()['data']
+
+
+def test_the_search_finds_nothing_of_the_other_ca(scoped):  # noqa: F811
+    client = scoped.client(scoped=READ)
+    found = _data(client.get(f'/api/v2/search?q={MARK}&limit=20'))
+    assert found['certificates'] == [] and found['cas'] == []
+    mine = _data(client.get('/api/v2/search?q=scope-b2-in&limit=20'))
+    assert {c['id'] for c in mine['cas']} == {scoped.ca1}
+    assert {c['id'] for c in _data(client.get('/api/v2/search?q=example.com&limit=20'))['certificates']} \
+        <= {scoped.cert1}
+
+
+def test_the_search_of_a_global_reader_finds_both(auth_client, scoped):  # noqa: F811
+    found = _data(auth_client.get(f'/api/v2/search?q={MARK}&limit=20'))
+    assert {c['id'] for c in found['certificates']} == {scoped.cert2}
+    assert {c['id'] for c in found['cas']} == {scoped.ca2}
+
+
+def test_the_counters_equal_the_scoped_lists(scoped):  # noqa: F811
+    client = scoped.client(scoped=READ, permissions=('read:dashboard',))
+    listed_cas = client.get('/api/v2/cas').get_json()['meta']['total']
+    listed_certs = client.get(f'/api/v2/cas/{scoped.ca1}/certificates').get_json()['meta']['total']
+    stats = _data(client.get('/api/v2/dashboard/stats'))
+    overview = _data(client.get('/api/v2/stats/overview'))
+    assert listed_cas == 1 and listed_certs == 1
+    assert stats['total_cas'] == overview['total_cas'] == listed_cas
+    assert stats['total_certificates'] == overview['total_certs'] == listed_certs
+    trend = _data(client.get('/api/v2/dashboard/certificate-trend?days=1'))['trend']
+    assert sum(day['issued'] for day in trend) == listed_certs
+    expiring = _data(client.get('/api/v2/dashboard/expiring-certs?limit=100'))
+    assert {c['id'] for c in expiring} == {scoped.cert1}
+    assert {c['id'] for c in _data(client.get('/api/v2/dashboard/recent-cas?limit=100'))} == {scoped.ca1}
+
+
+def test_an_account_without_the_rights_counts_nothing(scoped):  # noqa: F811
+    client = scoped.client(scoped=(), permissions=('read:dashboard',))
+    stats = _data(client.get('/api/v2/dashboard/stats'))
+    assert (stats['total_cas'], stats['total_certificates'], stats['pending_csrs']) == (0, 0, 0)
+    overview = _data(client.get('/api/v2/stats/overview'))
+    assert (overview['total_cas'], overview['total_certs']) == (0, 0)
+    trend = _data(client.get('/api/v2/dashboard/certificate-trend?days=1'))['trend']
+    assert sum(day['issued'] for day in trend) == 0
+
+
+def test_a_limited_reader_of_requests_counts_its_own_pending_ones(app, auth_client, scoped):  # noqa: F811
+    from models import Certificate, User
+    user, _role = scoped.account(scoped=READ + ('read:csrs',), permissions=('read:dashboard',))
+    with app.app_context():
+        name = db.session.get(User, user).username
+        rows = [Certificate(refid=str(uuid.uuid4()), descr=f'pending-{who}', csr='pending', created_by=who)
+                for who in (name, f'someone-else-{uuid.uuid4().hex[:6]}')]
+        db.session.add_all(rows)
+        db.session.commit()
+        made = [r.id for r in rows]
+    try:
+        client, _ = scoped.world.login(user)
+        assert _data(client.get('/api/v2/dashboard/stats'))['pending_csrs'] == 1
+        blind = scoped.client(scoped=READ, permissions=('read:dashboard',))
+        assert _data(blind.get('/api/v2/dashboard/stats'))['pending_csrs'] == 0
+        assert _data(auth_client.get('/api/v2/dashboard/stats'))['pending_csrs'] >= 2
+    finally:
+        with app.app_context():
+            Certificate.query.filter(Certificate.id.in_(made)).delete(synchronize_session=False)
+            db.session.commit()
+
+
+def test_the_overview_cards_keep_to_the_scope(scoped):  # noqa: F811
+    client = scoped.client(scoped=READ, permissions=('read:dashboard',))
+    compliance = _data(client.get('/api/v2/dashboard/compliance'))
+    assert compliance['total'] == 1
+    issuance = _data(client.get('/api/v2/dashboard/issuance?days=1'))
+    assert [row['ca_id'] for row in issuance['by_ca']] == [scoped.ca1] and issuance['total'] == 1
+    expirations = _data(client.get('/api/v2/dashboard/expirations?days=60'))
+    assert expirations['total'] == 1
+    revocation = _data(client.get('/api/v2/dashboard/revocation?limit=100'))
+    assert {row['ca_id'] for row in revocation['items']} <= {scoped.ca1}
+    assert revocation['total'] == 1
+    for path in ('compliance', 'issuance?days=1', 'expirations?days=60', 'revocation', 'queue'):
+        assert MARK.encode() not in client.get(f'/api/v2/dashboard/{path}').data, path
+
+
+def test_the_queue_lists_the_requests_of_its_cas(app, scoped):  # noqa: F811
+    made = []
+    with app.app_context():
+        for ca in (scoped.ca1, scoped.ca2):
+            row = ApprovalRequest(request_type='certificate', status='pending', ca_id=ca,
+                                  request_data=json.dumps({'ca_id': ca, 'cn': f'queue-{uuid.uuid4().hex[:6]}'}))
+            db.session.add(row)
+            db.session.flush()
+            made.append(row.id)
+        db.session.commit()
+    try:
+        client = scoped.client(scoped=READ + ('read:approvals',), permissions=('read:dashboard',))
+        queue = _data(client.get('/api/v2/dashboard/queue'))
+        approvals = {i['id'] for i in queue['items'] if i['kind'] == 'approval_pending'}
+        assert made[0] in approvals and made[1] not in approvals
+        assert queue['counts']['approval_pending'] == len(approvals)
+        assert not any(i['id'] == scoped.ca2 for i in queue['items']
+                       if i['kind'] in ('crl_due', 'crl_missing', 'ca_expiring'))
+        # Without read:approvals the kind is neither listed nor counted
+        blind = _data(scoped.client(scoped=READ, permissions=('read:dashboard',)).get('/api/v2/dashboard/queue'))
+        assert blind['counts']['approval_pending'] == 0
+    finally:
+        with app.app_context():
+            ApprovalRequest.query.filter(ApprovalRequest.id.in_(made)).delete(synchronize_session=False)
+            db.session.commit()
+
+
+def test_the_renewal_witness_counts_for_a_global_reader_only(app, monkeypatch):
+    from api.v2 import dashboard
+    monkeypatch.setattr(dashboard, '_legacy_detail', lambda read: 7)
+    witness = {'state': 'enabled', 'count': None}
+    with app.test_request_context('/'):
+        g.permissions, g.ca_scope = ['read:certificates'], {}
+        assert dashboard._legacy_witness('auto_renewal', witness)['message'] == 'Scheduled (7 pending)'
+        g.permissions, g.ca_scope = [], {'read:certificates': frozenset({1})}
+        assert dashboard._legacy_witness('auto_renewal', witness)['message'] == 'Scheduled'

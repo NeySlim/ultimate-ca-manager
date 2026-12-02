@@ -106,7 +106,17 @@ def test_the_route_serves_admin_and_withholds_from_a_scoped_key(app, auth_client
         assert r.status_code == 200, r.data
         protocols = get_json(r)['data']['protocols']
         assert not {'smtp', 'webhooks', 'auto_renewal'} & set(protocols)
-        assert 'acme' in protocols
+        # A protocol series counts over every CA: for who reads that protocol (#464)
+        assert not {'acme', 'scep', 'est'} & set(protocols) and 'scheduler' in protocols
+    finally:
+        auth_client.delete(f"/api/v2/account/apikeys/{key['id']}")
+    r = auth_client.post('/api/v2/account/apikeys', json={'password': 'changeme123', 'name': 'health-acme',
+                                                          'permissions': ['read:dashboard', 'read:acme']})
+    assert r.status_code == 201, r.data
+    key = get_json(r)['data']
+    try:
+        protocols = get_json(app.test_client().get(URL, headers={'X-API-Key': key['key']}))['data']['protocols']
+        assert 'acme' in protocols and not {'scep', 'est'} & set(protocols)
     finally:
         auth_client.delete(f"/api/v2/account/apikeys/{key['id']}")
 
