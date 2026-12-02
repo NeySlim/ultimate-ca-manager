@@ -350,10 +350,11 @@ for (const lang of ['fr', 'de']) {
   }
 }
 
-// A comment with no space in it, beside Edit comment in a certificate's window: it folds inside its column
+// A regression guard: a comment with a long unbroken run, beside Edit comment in a certificate's window. A comment's
+// row is always `long` (value under its term, min-width 0), so the 8rem floor beside an action never applies to it.
 const UNBROKEN = `https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement_manuel_${'x'.repeat(60)}`
 
-test.describe('an unbroken comment in a certificate window', () => {
+test.describe('an unbroken comment in a certificate window (regression guard)', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('stays in its column at every width', async ({ page, api }) => {
