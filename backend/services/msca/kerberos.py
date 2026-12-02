@@ -6,11 +6,13 @@ process-wide ticket cache, environment variable or lock. GSSAPI comes from pytho
 which ``pyspnego[kerberos]`` installs.
 """
 import base64
+import ctypes
 import itertools
 import logging
 import os
 import re
 import threading
+from typing import NamedTuple, Optional
 from urllib.parse import urlparse
 
 from requests.auth import AuthBase
@@ -62,7 +64,29 @@ class _Transient(str):
     """A verdict met on a file that could not be read, or before the extension loads: not kept."""
 
 
-_kept_verdict = ()  # (problem,) once judged on the mapped files: the code they hold no longer changes
+class FipsVerdict(NamedTuple):
+    """What the Kerberos library this process loaded gives FIPS mode. ``problem`` refuses it in
+    any environment; ``krb5kdf`` is how its OpenSSL serves KRB5KDF: 'approved', 'unapproved' (by
+    the fips provider, without fips=yes), 'outside' (only by another provider), None unmeasured."""
+    problem: Optional[str] = None
+    krb5kdf: Optional[str] = None
+
+
+_kept_verdict = ()  # (FipsVerdict,) once judged on the mapped files: the code they hold no longer changes
+
+# MIT krb5 t_cksums.c: hmac-sha1-96-aes256 (cksumtype 16) of "fourteen" under an aes256-cts-hmac-sha1-96
+# key (enctype 18), key usage 4; its key Kc is derived as RFC 3961 says, through KRB5KDF
+_MIT_VECTOR = (16, 18, 4,
+               bytes.fromhex('B1AE4CD8462AFF1677053CC9279AAC30B796FB81CE21474DD3DDBCFEA4EC76D7'),
+               b'fourteen', bytes.fromhex('E08739E3279E2903EC8E3836'))
+_NO_AD_KEYS = ('the Kerberos library cannot derive the keys of the AES-SHA1 encryption types '
+               'Active Directory uses: ')
+KRB5KDF_OUTSIDE = ('KRB5KDF (RFC 3961), which the AES-SHA1 encryption types of Active Directory need, '
+                   'is served only by an OpenSSL provider outside the FIPS module '
+                   '(UCM_FIPS_ALLOW_KRB5KDF=1 accepts it)')
+# fetch queries under the global default properties (fips=yes in FIPS mode); -fips drops that clause
+_KRB5KDF_QUERIES = (('approved', b'provider=fips,fips=yes'), ('unapproved', b'provider=fips,-fips'),
+                    ('outside', b'provider!=fips,-fips'))
 
 
 def forget_fips_verdict():
@@ -119,9 +143,28 @@ def _needed(path):
         return None, _Transient(f'{path} cannot be read ({e})')
 
 
-def _loaded_k5crypto():
-    """(path, None) of the libk5crypto that python-gssapi's extension reaches through its
-    libgssapi_krb5, each resolved by soname among the mapped files; else (None, why not)."""
+def _soname_needed(needed, stem):
+    # a wheel's bundled copy is renamed <stem>-<hash>.so.N by auditwheel
+    return next((n for n in needed if n.startswith((stem + '.so', stem + '-'))), None)
+
+
+def _reached(path, stem, mapped):
+    """((file, soname), None) of the library ``path`` needs whose name starts with ``stem``,
+    resolved by soname among the mapped files; else (None, why not)."""
+    needed, problem = _needed(path)
+    if problem:
+        return None, problem
+    soname = _soname_needed(needed, stem)
+    if soname is None:
+        return None, f'{path} needs no {stem}'
+    found, problem = _resolve(soname, mapped)
+    return (None, problem) if problem else ((found, soname), None)
+
+
+def _loaded_libraries():
+    """({'libgssapi_krb5', 'libk5crypto', 'libkrb5': (file, soname), 'mapped': files}, None) that
+    python-gssapi's extension reaches through its libgssapi_krb5, each resolved by soname among
+    the mapped files; else (None, why not)."""
     extension = _gssapi_extension()
     if not extension:
         return None, _Transient('the gssapi extension module is not found')
@@ -135,59 +178,188 @@ def _loaded_k5crypto():
                for p in mapped):
             return None, _Transient(f'the gssapi extension {extension} was replaced on disk')
         return None, f'the gssapi extension {extension} is not loaded'
-    path = real[os.path.realpath(extension)]
-    for stem in ('libgssapi_krb5', 'libk5crypto'):
-        needed, problem = _needed(path)
+    gssapi_krb5, problem = _reached(real[os.path.realpath(extension)], 'libgssapi_krb5', mapped)
+    if problem:
+        return None, problem
+    libraries = {'mapped': mapped, 'libgssapi_krb5': gssapi_krb5}
+    for stem in ('libk5crypto', 'libkrb5'):
+        libraries[stem], problem = _reached(gssapi_krb5[0], stem, mapped)
         if problem:
             return None, problem
-        # a wheel's bundled copy is renamed libgssapi_krb5-<hash>.so.2 by auditwheel
-        soname = next((n for n in needed if n.startswith((stem + '.so', stem + '-'))), None)
-        if soname is None:
-            return None, f'{path} needs no {stem}'
-        path, problem = _resolve(soname, mapped)
-        if problem:
-            return None, problem
-    return path, None
+    return libraries, None
 
 
-def fips_crypto_problem():
-    """None when the libk5crypto python-gssapi runs on hands its cryptography to the system
-    OpenSSL (libcrypto among its DT_NEEDED, as RHEL builds it), else why FIPS mode refuses it.
-    Mapped files, not a search path: what this process actually runs; unknown is a refusal.
-    The first verdict judged on them is kept, so an update deleting them changes nothing."""
+def _loaded_k5crypto():
+    """(path, None) of the libk5crypto python-gssapi's extension reaches, else (None, why not)."""
+    libraries, problem = _loaded_libraries()
+    return (None, problem) if problem else (libraries['libk5crypto'][0], None)
+
+
+def _opened(soname):
+    """The library of ``soname`` this process has loaded: RTLD_NOLOAD never maps another file."""
+    return ctypes.CDLL(soname, mode=os.RTLD_NOLOAD)
+
+
+def _openssl_fips_mode(soname):
+    """Whether the libcrypto of ``soname`` fetches with fips=yes by default (FIPS mode)."""
+    lib = _opened(soname)
+    lib.EVP_default_properties_is_fips_enabled.restype = ctypes.c_int
+    lib.EVP_default_properties_is_fips_enabled.argtypes = [ctypes.c_void_p]
+    return bool(lib.EVP_default_properties_is_fips_enabled(None))
+
+
+def _krb5kdf_fetch(soname):
+    """fetch(query): whether the libcrypto of ``soname`` fetches KRB5KDF under ``query``."""
+    lib = _opened(soname)
+    lib.EVP_KDF_fetch.restype = ctypes.c_void_p
+    lib.EVP_KDF_fetch.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]
+    lib.EVP_KDF_free.argtypes = [ctypes.c_void_p]
+
+    def fetch(query):
+        kdf = lib.EVP_KDF_fetch(None, b'KRB5KDF', query)
+        if kdf:
+            lib.EVP_KDF_free(kdf)
+        lib.ERR_clear_error()  # a failed fetch leaves its error on the thread's queue
+        return bool(kdf)
+    return fetch
+
+
+def _krb5kdf_served(fetch):
+    """'approved', 'unapproved' or 'outside' (FipsVerdict.krb5kdf), None when no provider serves it."""
+    return next((state for state, query in _KRB5KDF_QUERIES if fetch(query)), None)
+
+
+class _Data(ctypes.Structure):
+    _fields_ = [('magic', ctypes.c_int32), ('length', ctypes.c_uint), ('data', ctypes.c_char_p)]
+
+
+class _KeyBlock(ctypes.Structure):
+    _fields_ = [('magic', ctypes.c_int32), ('enctype', ctypes.c_int32), ('length', ctypes.c_uint),
+                ('contents', ctypes.c_char_p)]
+
+
+class _Checksum(ctypes.Structure):
+    _fields_ = [('magic', ctypes.c_int32), ('checksum_type', ctypes.c_int32), ('length', ctypes.c_uint),
+                ('contents', ctypes.c_void_p)]
+
+
+def _derivation_problem(k5crypto, krb5, vector=_MIT_VECTOR):
+    """None when the loaded krb5 computes ``vector`` (cksumtype, enctype, usage, key, data, checksum)
+    with krb5_c_make_checksum, in this process's OpenSSL and configuration; else why not."""
+    cksumtype, enctype, usage, key, data, expected = vector
+    k5, kr = _opened(k5crypto), _opened(krb5)
+    kr.krb5_init_context.argtypes = [ctypes.c_void_p]
+    kr.krb5_free_context.argtypes = [ctypes.c_void_p]
+    kr.krb5_get_error_message.restype = ctypes.c_void_p
+    kr.krb5_get_error_message.argtypes = [ctypes.c_void_p, ctypes.c_int32]
+    kr.krb5_free_error_message.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    kr.krb5_free_checksum_contents.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    k5.krb5_c_make_checksum.restype = ctypes.c_int32
+    k5.krb5_c_make_checksum.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_void_p, ctypes.c_int32,
+                                        ctypes.c_void_p, ctypes.c_void_p]
+    context = ctypes.c_void_p()
+    code = kr.krb5_init_context(ctypes.byref(context))
+    if code:
+        return _Transient(f'the Kerberos library cannot start a context (error {code})')
+    try:
+        keyblock = _KeyBlock(0, enctype, len(key), key)
+        text = _Data(0, len(data), data)
+        checksum = _Checksum()
+        code = k5.krb5_c_make_checksum(context, cksumtype, ctypes.byref(keyblock), usage,
+                                       ctypes.byref(text), ctypes.byref(checksum))
+        if code:
+            message = kr.krb5_get_error_message(context, code)
+            try:
+                why = ctypes.string_at(message).decode('utf-8', 'replace') if message else f'error {code}'
+            finally:
+                if message:
+                    kr.krb5_free_error_message(context, message)
+            return f'{_NO_AD_KEYS}KRB5KDF (RFC 3961) is not reachable ({why})'
+        try:
+            value = ctypes.string_at(checksum.contents, checksum.length)
+        finally:
+            kr.krb5_free_checksum_contents(context, ctypes.byref(checksum))
+        return None if value == expected else f'{_NO_AD_KEYS}its checksum of a known test vector is wrong'
+    finally:
+        kr.krb5_free_context(context)
+
+
+def fips_verdict():
+    """The FipsVerdict of the Kerberos library python-gssapi runs on, judged on the files mapped
+    in this process, not a search path; unknown is a refusal. The first verdict judged on them is
+    kept, so an update deleting them changes nothing."""
     global _kept_verdict
     if _kept_verdict:
         return _kept_verdict[0]
     if not gssapi_available():
-        return MISSING_LIBRARY
-    problem = _judge_k5crypto()
-    if isinstance(problem, _Transient):
-        return str(problem)
-    _kept_verdict = (problem,)
-    return problem
+        return FipsVerdict(MISSING_LIBRARY)
+    verdict = _judge()
+    if isinstance(verdict.problem, _Transient):
+        return FipsVerdict(str(verdict.problem))
+    _kept_verdict = (verdict,)
+    return verdict
 
 
-def _judge_k5crypto():
-    path, problem = _loaded_k5crypto()
-    if problem:
-        return problem
-    needed, problem = _needed(path)
-    if problem:
-        return problem
-    if any(name.startswith('libcrypto.so') for name in needed):
+def fips_crypto_problem():
+    """None when FIPS mode may run Kerberos on the library this process loaded, else why not."""
+    import fips_mode
+    verdict = fips_verdict()
+    if verdict.problem:
+        return verdict.problem
+    if verdict.krb5kdf == 'outside' and not fips_mode.krb5kdf_outside_module_allowed():
+        return KRB5KDF_OUTSIDE
+    return None
+
+
+def fips_krb5kdf_warning():
+    """'not_approved' (the module serves KRB5KDF, unapproved) or 'default_provider' (another
+    provider serves it, accepted by UCM_FIPS_ALLOW_KRB5KDF) where FIPS mode runs Kerberos; else None."""
+    if fips_crypto_problem():
         return None
-    return f'{path} does its own cryptography, outside the FIPS module'
+    return {'unapproved': 'not_approved', 'outside': 'default_provider'}.get(fips_verdict().krb5kdf)
+
+
+def _judge():
+    """Its libk5crypto on a libcrypto in FIPS mode, deriving the AES-SHA1 keys of Active Directory,
+    with KRB5KDF served by the module; outside a FIPS process only the first two are judged."""
+    import fips_mode
+    libraries, problem = _loaded_libraries()
+    if problem:
+        return FipsVerdict(problem)
+    k5crypto = libraries['libk5crypto']
+    needed, problem = _needed(k5crypto[0])
+    if problem:
+        return FipsVerdict(problem)
+    if _soname_needed(needed, 'libcrypto') is None:
+        return FipsVerdict(f'{k5crypto[0]} does its own cryptography, outside the FIPS module')
+    crypto, problem = _reached(k5crypto[0], 'libcrypto', libraries['mapped'])
+    if problem:
+        return FipsVerdict(problem)
+    try:
+        in_fips_mode = _openssl_fips_mode(crypto[1])
+        if not in_fips_mode and fips_mode.provider_active():
+            return FipsVerdict(f'the OpenSSL the Kerberos library uses ({crypto[0]}) is not in FIPS mode')
+        problem = _derivation_problem(k5crypto[1], libraries['libkrb5'][1])
+        if problem or not in_fips_mode:
+            # outside FIPS mode, the providers are not those FIPS mode loads
+            return FipsVerdict(problem)
+        served = _krb5kdf_served(_krb5kdf_fetch(crypto[1]))
+    except (OSError, AttributeError) as e:
+        return FipsVerdict(f'the Kerberos library cannot be probed ({e})')
+    if served is None:
+        return FipsVerdict(f'no provider of {crypto[0]} serves KRB5KDF (RFC 3961): where the Kerberos '
+                           'library derives its keys is unknown')
+    return FipsVerdict(krb5kdf=served)
 
 
 def refuse_outside_fips_module():
-    """In FIPS mode, KerberosFipsRefused unless the Kerberos library runs on the system OpenSSL."""
+    """In FIPS mode, KerberosFipsRefused unless fips_crypto_problem() lets Kerberos run here."""
     import fips_mode
     if not fips_mode.enabled():
         return
     problem = fips_crypto_problem()
     if problem:
-        raise KerberosFipsRefused(f'Kerberos sign-in not available in FIPS mode: {problem} (FIPS mode '
-                                  'needs a Kerberos library built on the system OpenSSL, as on RHEL)')
+        raise KerberosFipsRefused(f'Kerberos sign-in not available in FIPS mode: {problem}')
 
 
 def gss_cause(err):
