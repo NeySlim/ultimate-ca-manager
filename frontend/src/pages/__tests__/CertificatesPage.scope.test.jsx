@@ -103,4 +103,29 @@ describe('an account limited to some CAs', () => {
     await screen.findByText('c2.example.com')
     expect(screen.getAllByRole('img', { name: 'certificates.orphanDescription' }).length).toBeGreaterThan(0)
   })
+
+  it('a CA list the server refuses leaves the certificates and their CA alone', async () => {
+    m.auth = { permissions: [], caScopes: { 'read:certificates': [3] } }
+    m.casGetAll.mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }))
+    page()
+    expect(await screen.findByText('c1.example.com')).toBeInTheDocument()
+    expect(screen.queryByText('messages.errors.loadFailed.certificates')).toBeNull()
+  })
+
+  it('read:certificates on every CA without read:cas asks for the CAs it reads certificates of', async () => {
+    m.auth = { permissions: ['read:certificates'], caScopes: {} }
+    m.casGetAll.mockResolvedValue({ data: [{ id: 3, refid: 'r3', descr: 'CA 3' }] })
+    page()
+    await screen.findByText('c1.example.com')
+    expect(m.casGetAll).toHaveBeenCalledWith({ for: 'read:certificates' })
+    expect(m.casGetAll).not.toHaveBeenCalledWith()
+  })
+
+  it('a CA list that failed marks no certificate an orphan', async () => {
+    m.auth = { permissions: ['read:certificates', 'read:cas'], caScopes: {} }
+    m.casGetAll.mockRejectedValue(new Error('boom'))
+    page()
+    await screen.findByText('c2.example.com')
+    expect(screen.queryByRole('img', { name: 'certificates.orphanDescription' })).toBeNull()
+  })
 })

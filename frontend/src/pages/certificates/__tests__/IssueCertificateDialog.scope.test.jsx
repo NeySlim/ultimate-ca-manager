@@ -45,9 +45,24 @@ describe('the issue form of an account limited to some CAs', () => {
   })
 
   it('an account issuing on every CA keeps the list it was given', async () => {
-    mocks.auth = { permissions: ['read:certificates', 'write:certificates'], caScopes: {} }
+    mocks.auth = { permissions: ['read:cas', 'read:certificates', 'write:certificates'], caScopes: {} }
     render(<MemoryRouter><IssueCertificateDialog open onOpenChange={vi.fn()} cas={ALL_CAS} /></MemoryRouter>)
     await waitFor(() => expect(optionsOfCa()).toEqual(['3', '5', '9']))
     expect(mocks.casGetAll).not.toHaveBeenCalled()
+  })
+
+  it('an account issuing on every CA without read:cas asks for the CAs it may issue from', async () => {
+    mocks.auth = { permissions: ['read:certificates', 'write:certificates'], caScopes: {} }
+    render(<MemoryRouter><IssueCertificateDialog open onOpenChange={vi.fn()} cas={[]} /></MemoryRouter>)
+    await waitFor(() => expect(mocks.casGetAll).toHaveBeenCalledWith({ for: 'write:certificates' }))
+    await waitFor(() => expect(optionsOfCa()).toEqual(['3', '5', '9']))
+  })
+
+  it('a CA list the server refuses offers no CA and no error', async () => {
+    mocks.auth = { permissions: SESSION.permissions, caScopes: SESSION.ca_scopes }
+    mocks.casGetAll.mockRejectedValue(new Error('Forbidden'))
+    render(<MemoryRouter><IssueCertificateDialog open onOpenChange={vi.fn()} cas={ALL_CAS} /></MemoryRouter>)
+    await waitFor(() => expect(mocks.casGetAll).toHaveBeenCalled())
+    expect(optionsOfCa()).toEqual([])
   })
 })

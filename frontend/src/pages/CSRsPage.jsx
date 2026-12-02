@@ -279,7 +279,8 @@ export default function CSRsPage() {
     try {
       const [casRes, mscaRes] = await Promise.all([
         // Signing on some CAs only: the CAs of that scope, whatever else the server lists
-        signLimited ? casService.getAll({ for: 'write:certificates' }) : casService.getAll(),
+        // Without read:cas too; a list the server refuses leaves no CA to sign on, and no error
+        (signLimited || !hasPermission('read:cas') ? casService.getAll({ for: 'write:certificates' }) : casService.getAll()).catch(() => ({ data: [] })),
         mscaService.getEnabled().catch(() => ({ data: [] }))
       ])
       const listed = casRes.data || casRes.cas || []

@@ -81,7 +81,9 @@ export function IssueCertificateDialog({
   const { hasPermission, scopeOf, canOnCa } = usePermission()
   // write:certificates held on some CAs only (#464): the CAs offered are those of the scope
   const issueScope = typeof scopeOf === 'function' ? scopeOf('write:certificates') : null
-  const limited = mode !== 'renew' && Array.isArray(issueScope) && issueScope.length > 0
+  // Limited, or without read:cas: the CAs offered are those the server lists for write:certificates
+  const limited = mode !== 'renew' && typeof scopeOf === 'function'
+    && ((Array.isArray(issueScope) && issueScope.length > 0) || (issueScope === null && !hasPermission('read:cas')))
   const [scopedCas, setScopedCas] = useState(null)
   const inRouter = useInRouterContext()
   const [step, setStep] = useState(1)
