@@ -912,3 +912,19 @@ def test_kerberos_remedies_name_the_certificate_policy_and_match_the_locale(chec
     assert remedy == en
     assert '/ADPolicyProvider_CEP_Certificate/service.svc' in remedy
     assert 'FIPS:AD-SUPPORT' in remedy
+
+
+@pytest.mark.parametrize('check_id, key', [
+    ('kerberos.krb5kdf_not_approved', 'kerberos_krb5kdf_not_approved'),
+    ('kerberos.krb5kdf_default_provider', 'kerberos_krb5kdf_default_provider'),
+])
+def test_krb5kdf_remedies_name_the_certificate_policy_and_match_the_locale(check_id, key):
+    import json, os
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'frontend', 'src', 'i18n',
+                        'locales', 'en.json')
+    with open(path, encoding='utf-8') as fh:
+        en = json.load(fh)['settings']['fipsPreflight']['checks'][key]['remedy']
+    remedy = next(d for d in fips_preflight.DETECTORS if d.id == check_id).remedy
+    assert remedy == en
+    assert '/ADPolicyProvider_CEP_Certificate/service.svc' in remedy
+    assert 'Certificate binding' not in remedy

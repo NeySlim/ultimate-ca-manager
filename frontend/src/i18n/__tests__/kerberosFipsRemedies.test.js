@@ -22,3 +22,13 @@ describe('Kerberos FIPS remedies', () => {
     }
   })
 })
+
+describe('KRB5KDF warnings', () => {
+  it.each(files)('%s: send clients to the Certificate policy URL', (file) => {
+    const checks = JSON.parse(readFileSync(join(dir, file), 'utf8')).settings.fipsPreflight.checks
+    for (const key of ['kerberos_krb5kdf_not_approved', 'kerberos_krb5kdf_default_provider']) {
+      expect(checks[key].remedy, `${file} ${key}`).toContain(URL_PATH)
+      expect(checks[key].remedy, `${file} ${key}`).not.toContain('Certificate binding')
+    }
+  })
+})

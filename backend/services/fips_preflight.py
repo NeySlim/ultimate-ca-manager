@@ -622,7 +622,9 @@ def _kerberos_uses_warned(warning: str) -> list:
           'Directory derive their keys with it (RFC 3961), outside the approved functions',
           'Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, '
           'the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic '
-          'authentication and these clients to the UsernamePassword or Certificate binding.')
+          'authentication and these clients to the Certificate policy '
+          '(/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword '
+          'binding for a first enrollment.')
 def _krb5kdf_not_approved():
     return _kerberos_uses_warned('not_approved')
 
@@ -633,7 +635,8 @@ def _krb5kdf_not_approved():
           'UCM_FIPS_ALLOW_KRB5KDF=1: that provider is active for the whole process, and a request '
           'that asks for it explicitly runs outside the module',
           'Move these connections to certificate or Basic authentication and these clients to the '
-          'UsernamePassword or Certificate binding, then remove UCM_FIPS_ALLOW_KRB5KDF and the '
+          'Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the '
+          'UsernamePassword binding for a first enrollment, then remove UCM_FIPS_ALLOW_KRB5KDF and the '
           'provider from the OpenSSL configuration; until then, have the setup accepted by your FIPS auditor.')
 def _krb5kdf_default_provider():
     return _kerberos_uses_warned('default_provider')
