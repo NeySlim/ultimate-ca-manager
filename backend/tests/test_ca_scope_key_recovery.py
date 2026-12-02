@@ -47,6 +47,13 @@ def test_a_request_is_opened_on_a_certificate_of_the_scope_only(scoped, recovery
                        json={'reason': 'lost'}).status_code == 201
 
 
+def test_a_global_recoverer_needs_no_read_on_certificates(scoped, recovery_of):  # noqa: F811
+    """write:key_recovery on every CA opens a request as in 3.4, without read:certificates."""
+    client = scoped.client(permissions=('read:key_recovery', 'write:key_recovery'), scoped=())
+    assert client.post(f'/api/v2/certificates/{scoped.cert2}/key-recovery',
+                       json={'reason': 'lost'}).status_code == 201
+
+
 def test_the_requests_of_another_ca_are_not_listed_nor_read(scoped, recovery_of):  # noqa: F811
     mine, other = recovery_of(scoped.cert1), recovery_of(scoped.cert2)
     client = scoped.client(scoped=RECOVERER)

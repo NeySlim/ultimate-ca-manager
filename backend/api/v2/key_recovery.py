@@ -131,8 +131,8 @@ def _requested_certificate(req):
 @require_auth(['write:key_recovery'], ca_scoped=True)
 def request_key_recovery(cert_id):
     """Open a recovery request for a certificate's archived private key."""
-    # A certificate the caller reads, on a CA its write:key_recovery covers (#464)
-    cert = ca_scope.readable_certificate(cert_id, 'write:key_recovery')
+    # Held on every CA: any certificate, as before; limited: one it reads on a covered CA (#464)
+    cert = ca_scope.certificate_for(cert_id, 'write:key_recovery')
     if not cert.prv:
         return error_response('Certificate has no archived private key to recover', 400)
 
