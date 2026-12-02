@@ -176,6 +176,12 @@ def test_lifting_a_hold_across_two_cas_is_refused(app, scene, auth_client, limit
     assert auth_client.get(f'/api/v2/certificates/{a}').get_json()['data']['related_on_hold_id'] == b
 
 
+def test_the_detail_names_the_related_certificate_only_to_who_may_read_it(auth_client, limited, cross_pair):  # noqa: F811
+    a, b = cross_pair
+    assert limited.get(f'/api/v2/certificates/{a}').get_json()['data']['related_certificate_id'] is None
+    assert auth_client.get(f'/api/v2/certificates/{a}').get_json()['data']['related_certificate_id'] == b
+
+
 def test_a_hybrid_bundle_across_two_cas_is_refused(scene, limited, cross_pair):  # noqa: F811
     a, _b = cross_pair
     r = limited.post(f'/api/v2/certificates/{a}/export', json={'format': 'hybrid-bundle'})

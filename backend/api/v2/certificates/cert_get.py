@@ -5,10 +5,10 @@ import json
 
 from cryptography import x509
 from flask import request
-from auth.ca_scope import certificate_for, covers_certificate
+from auth.ca_scope import ALL, certificate_for, covers_certificate, scope_of
 from auth.unified import require_auth
 from utils.response import success_response
-from models import CA
+from models import CA, Certificate, db
 from models.truststore import TrustedCertificate
 from services.compliance_service import calculate_compliance_score
 from utils.cert_issuer import signing_ca_for
@@ -37,6 +37,11 @@ def certificate_detail(cert):
     # Named only when the caller may read it: the pair may span two CAs
     data['related_on_hold_id'] = (partner.id if partner is not None
                                   and covers_certificate(partner, 'read:certificates') else None)
+    # The pair's other member likewise; a holder on every CA sees the number as before
+    if cert.related_certificate_id is not None and scope_of('read:certificates') is not ALL:
+        related = db.session.get(Certificate, cert.related_certificate_id)
+        if related is None or not covers_certificate(related, 'read:certificates'):
+            data['related_certificate_id'] = None
     # Whether a revocation reaches relying parties, and what an administrator may lift (#450)
     from services.cert.local_revocation import issuer_publishes, local_lift_state
     data['revocation_published'] = issuer_publishes(cert)
