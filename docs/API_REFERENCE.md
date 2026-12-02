@@ -4120,7 +4120,7 @@ Check ids: `users.password_scrypt`, `protocols.secret_scrypt`, `ca.eddsa_key`, `
 `database.postgres_gssenc`, `https.unapproved_key` (blockers);
 `users.backup_codes_scrypt`, `ocsp.responder_unapproved_key`, `templates.unapproved_key_type`,
 `policies.unapproved_key_type`, `acme_client.unapproved_key_type`, `hsm.softhsm`, `hsm.gcp_grpc`,
-`hsm.unapproved_keys`, `hmac.short_secret`, `kerberos.krb5kdf_not_approved`, `kerberos.krb5kdf_default_provider`,
+`hsm.unapproved_keys`, `hmac.short_secret`, `kerberos.krb5kdf_not_approved`, `kerberos.krb5kdf_default_provider`, `kerberos.krb5kdf_unjudged`,
 `backup.schedule_argon2id`, `backup.archives_argon2id` (warnings);
 `certificates.unapproved_key`, `ssh_certificates.eddsa_key` (information).
 

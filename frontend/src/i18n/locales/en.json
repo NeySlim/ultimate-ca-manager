@@ -4509,6 +4509,10 @@
           "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) with KRB5KDF served only by an OpenSSL provider outside the FIPS module, as on RHEL with the FIPS:AD-SUPPORT subpolicy or with a krb5 rebuilt on OpenSSL: the default provider is active for the whole process, so KRB5KDF and any request that asks for a non-FIPS implementation explicitly run outside the module",
           "remedy": "Have this setup accepted by your FIPS auditor, or move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
         },
+        "kerberos_krb5kdf_unjudged": {
+          "title": "Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a Kerberos library built on OpenSSL, checked outside FIPS mode: the OpenSSL providers FIPS mode loads are not those loaded now, so where KRB5KDF (RFC 3961) comes from, and whether the AES-SHA1 keys of Active Directory can be derived, is judged only in FIPS mode",
+          "remedy": "After the switch to FIPS mode, run this check again: Kerberos is refused if the library cannot derive these keys there, and warned of if KRB5KDF runs outside the module. To do without it, move these connections to certificate or Basic authentication and these clients to the Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword binding for a first enrollment."
+        },
         "backup_schedule_argon2id": {
           "title": "Scheduled backups are written with Argon2id: such archives cannot be restored in FIPS mode",
           "remedy": "Set the scheduled backup KDF to PBKDF2, and take a manual backup with kdf \"pbkdf2\" before the switch."

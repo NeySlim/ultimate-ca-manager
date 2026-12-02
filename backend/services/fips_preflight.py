@@ -643,6 +643,20 @@ def _krb5kdf_default_provider():
     return _kerberos_uses_warned('default_provider')
 
 
+@detector('kerberos.krb5kdf_unjudged', WARNING,
+          'Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a Kerberos '
+          'library built on OpenSSL, checked outside FIPS mode: the OpenSSL providers FIPS mode loads are '
+          'not those loaded now, so where KRB5KDF (RFC 3961) comes from, and whether the AES-SHA1 keys of '
+          'Active Directory can be derived, is judged only in FIPS mode',
+          'After the switch to FIPS mode, run this check again: Kerberos is refused if the library cannot '
+          'derive these keys there, and warned of if KRB5KDF runs outside the module. To do without it, '
+          'move these connections to certificate or Basic authentication and these clients to the '
+          'Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the '
+          'UsernamePassword binding for a first enrollment.')
+def _krb5kdf_unjudged():
+    return _kerberos_uses_warned('unjudged')
+
+
 @detector('backup.schedule_argon2id', WARNING,
           'Scheduled backups are written with Argon2id: such archives cannot be restored in FIPS mode',
           'Set the scheduled backup KDF to PBKDF2, and take a manual backup with kdf "pbkdf2" '

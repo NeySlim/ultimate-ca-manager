@@ -67,7 +67,8 @@ class _Transient(str):
 class FipsVerdict(NamedTuple):
     """What the Kerberos library this process loaded gives FIPS mode. ``problem`` refuses it in
     any environment; ``krb5kdf`` is how its OpenSSL serves KRB5KDF: 'approved', 'unapproved' (by
-    the fips provider, without fips=yes), 'outside' (only by another provider), None unmeasured."""
+    the fips provider, without fips=yes), 'outside' (only by another provider), 'unjudged' (its
+    OpenSSL is not in FIPS mode, so FIPS mode's providers are not measured), None unmeasured."""
     problem: Optional[str] = None
     krb5kdf: Optional[str] = None
 
@@ -303,11 +304,13 @@ def fips_crypto_problem():
 
 
 def fips_krb5kdf_warning():
-    """'not_approved' (the module serves KRB5KDF, unapproved) or 'default_provider' (only another
-    provider serves it, as on RHEL in FIPS mode) where FIPS mode runs Kerberos; else None."""
+    """'not_approved' (the module serves KRB5KDF, unapproved), 'default_provider' (only another
+    provider serves it, as on RHEL in FIPS mode) or 'unjudged' (not judged outside FIPS mode)
+    where Kerberos runs; else None."""
     if fips_crypto_problem():
         return None
-    return {'unapproved': 'not_approved', 'outside': 'default_provider'}.get(fips_verdict().krb5kdf)
+    return {'unapproved': 'not_approved', 'outside': 'default_provider',
+            'unjudged': 'unjudged'}.get(fips_verdict().krb5kdf)
 
 
 def _judge():
@@ -331,9 +334,11 @@ def _judge():
         if not in_fips_mode and fips_mode.provider_active():
             return FipsVerdict(f'the OpenSSL the Kerberos library uses ({crypto[0]}) is not in FIPS mode')
         problem = _derivation_problem(k5crypto[1], libraries['libkrb5'][1])
-        if problem or not in_fips_mode:
-            # outside FIPS mode, the providers are not those FIPS mode loads
+        if problem:
             return FipsVerdict(problem)
+        if not in_fips_mode:
+            # outside FIPS mode, the providers are not those FIPS mode loads: said, not judged
+            return FipsVerdict(krb5kdf='unjudged')
         served = _krb5kdf_served(_krb5kdf_fetch(crypto[1]))
     except (OSError, AttributeError) as e:
         return FipsVerdict(f'the Kerberos library cannot be probed ({e})')

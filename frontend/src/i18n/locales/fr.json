@@ -4567,6 +4567,10 @@
           "title": "Kerberos utilisé (authentification à une AC Microsoft, ou liaison Kerberos de XCEP et WSTEP) avec un KRB5KDF que seul un fournisseur OpenSSL extérieur au module FIPS fournit, comme sur RHEL avec la sous-politique FIPS:AD-SUPPORT ou avec un krb5 recompilé sur OpenSSL : le fournisseur default est actif pour tout le processus, donc KRB5KDF et toute requête qui demande explicitement une implémentation non FIPS s’exécutent hors du module",
           "remedy": "Faites accepter cette configuration par votre auditeur FIPS, ou passez ces connexions à l’authentification par certificat ou Basic, et ces clients à la stratégie d’inscription Certificat (/ADPolicyProvider_CEP_Certificate/service.svc) pour le renouvellement et à la liaison UsernamePassword pour une première inscription."
         },
+        "kerberos_krb5kdf_unjudged": {
+          "title": "Kerberos utilisé (authentification à une AC Microsoft, ou liaison Kerberos de XCEP et WSTEP) sur une bibliothèque Kerberos bâtie sur OpenSSL, contrôlée hors du mode FIPS : les fournisseurs OpenSSL que charge le mode FIPS ne sont pas ceux chargés maintenant, donc la provenance de KRB5KDF (RFC 3961) et la dérivation des clés AES-SHA1 d’Active Directory ne se jugent qu’en mode FIPS",
+          "remedy": "Après la bascule en mode FIPS, relancez ce contrôle : Kerberos est refusé si la bibliothèque ne peut pas y dériver ces clés, et signalé si KRB5KDF s’exécute hors du module. Pour vous en passer, passez ces connexions à l’authentification par certificat ou Basic, et ces clients à la stratégie d’inscription Certificat (/ADPolicyProvider_CEP_Certificate/service.svc) pour le renouvellement et à la liaison UsernamePassword pour une première inscription."
+        },
         "backup_schedule_argon2id": {
           "title": "Les sauvegardes planifiées sont écrites avec Argon2id : ces archives ne peuvent pas être restaurées en mode FIPS",
           "remedy": "Réglez la KDF des sauvegardes planifiées sur PBKDF2, et faites une sauvegarde manuelle avec kdf \"pbkdf2\" avant la bascule."

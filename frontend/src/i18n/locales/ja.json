@@ -4509,6 +4509,10 @@
           "title": "Kerberos を使用中 (Microsoft CA のサインイン、または XCEP と WSTEP の Kerberos バインディング) で、KRB5KDF を FIPS モジュール外の OpenSSL プロバイダーだけが提供している場合 (FIPS:AD-SUPPORT サブポリシーを有効にした RHEL や、OpenSSL 上で再ビルドした krb5 など)：default プロバイダーがプロセス全体で有効になるため、KRB5KDF と、FIPS 以外の実装を明示的に指定した要求はモジュール外で実行されます",
           "remedy": "この構成を FIPS 監査人に承認してもらうか、これらの接続を証明書認証または Basic 認証に、これらのクライアントを更新用の証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) と初回登録用の UsernamePassword バインディングに移行してください。"
         },
+        "kerberos_krb5kdf_unjudged": {
+          "title": "Kerberos を使用中 (Microsoft CA のサインイン、または XCEP と WSTEP の Kerberos バインディング) で、OpenSSL 上に構築された Kerberos ライブラリを FIPS モード外で確認した場合：FIPS モードが読み込む OpenSSL プロバイダーは現在読み込まれているものとは異なるため、KRB5KDF (RFC 3961) の提供元と Active Directory の AES-SHA1 鍵を導出できるかどうかは FIPS モードでのみ判定されます",
+          "remedy": "FIPS モードへの切り替え後、このチェックを再実行してください。ライブラリがそこでこれらの鍵を導出できない場合 Kerberos は拒否され、KRB5KDF がモジュール外で実行される場合は警告されます。Kerberos を使わない場合は、これらの接続を証明書認証または Basic 認証に、これらのクライアントを更新用の証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) と初回登録用の UsernamePassword バインディングに移行してください。"
+        },
         "backup_schedule_argon2id": {
           "title": "スケジュールバックアップが Argon2id で書き込まれています：FIPS モードではこのアーカイブを復元できません",
           "remedy": "スケジュールバックアップの KDF を PBKDF2 に設定し、切り替え前に kdf \"pbkdf2\" で手動バックアップを取得してください。"

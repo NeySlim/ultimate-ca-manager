@@ -4509,6 +4509,10 @@
           "title": "使用 Kerberos（Microsoft CA 登录，或 XCEP 和 WSTEP 的 Kerberos 绑定）时，KRB5KDF 仅由 FIPS 模块之外的 OpenSSL 提供程序提供，例如启用 FIPS:AD-SUPPORT 子策略的 RHEL，或基于 OpenSSL 重新编译的 krb5：default 提供程序对整个进程生效，因此 KRB5KDF 以及任何显式请求非 FIPS 实现的请求都会在模块之外运行",
           "remedy": "请让您的 FIPS 审核方接受此配置，或将这些连接改为证书或 Basic 身份验证，并让这些客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期，首次注册使用 UsernamePassword 绑定。"
         },
+        "kerberos_krb5kdf_unjudged": {
+          "title": "使用 Kerberos（Microsoft CA 登录，或 XCEP 和 WSTEP 的 Kerberos 绑定）时，基于 OpenSSL 的 Kerberos 库是在 FIPS 模式之外检查的：FIPS 模式加载的 OpenSSL 提供程序与当前加载的不同，因此 KRB5KDF（RFC 3961）的来源以及能否派生 Active Directory 的 AES-SHA1 密钥只能在 FIPS 模式下判断",
+          "remedy": "切换到 FIPS 模式后，请重新运行此检查：如果该库无法在其中派生这些密钥，Kerberos 将被拒绝；如果 KRB5KDF 在模块之外运行，则会给出警告。若不使用 Kerberos，请将这些连接改为证书或 Basic 身份验证，并让这些客户端通过证书策略（/ADPolicyProvider_CEP_Certificate/service.svc）续期，首次注册使用 UsernamePassword 绑定。"
+        },
         "backup_schedule_argon2id": {
           "title": "计划备份使用 Argon2id 写入：此类归档在 FIPS 模式下无法恢复",
           "remedy": "请将计划备份的 KDF 设为 PBKDF2，并在切换前使用 kdf \"pbkdf2\" 手动备份一次。"

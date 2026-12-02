@@ -4509,6 +4509,10 @@
           "title": "Kerberos wird verwendet (Microsoft-CA-Anmeldung oder Kerberos-Bindung von XCEP und WSTEP) mit einem KRB5KDF, den nur ein OpenSSL-Provider außerhalb des FIPS-Moduls bereitstellt, wie unter RHEL mit der Subpolicy FIPS:AD-SUPPORT oder mit einem auf OpenSSL neu gebauten krb5: Der Provider default ist für den gesamten Prozess aktiv, daher laufen KRB5KDF und jede Anfrage, die ausdrücklich eine Nicht-FIPS-Implementierung verlangt, außerhalb des Moduls",
           "remedy": "Diese Konfiguration von Ihrem FIPS-Auditor akzeptieren lassen, oder diese Verbindungen auf Zertifikats- oder Basic-Authentifizierung und diese Clients für die Erneuerung auf die Zertifikatrichtlinie (/ADPolicyProvider_CEP_Certificate/service.svc) und für eine erste Registrierung auf die UsernamePassword-Bindung umstellen."
         },
+        "kerberos_krb5kdf_unjudged": {
+          "title": "Kerberos wird verwendet (Microsoft-CA-Anmeldung oder Kerberos-Bindung von XCEP und WSTEP) mit einer auf OpenSSL aufbauenden Kerberos-Bibliothek, geprüft außerhalb des FIPS-Modus: Die OpenSSL-Provider, die der FIPS-Modus lädt, sind nicht die jetzt geladenen, daher werden die Herkunft von KRB5KDF (RFC 3961) und die Ableitung der AES-SHA1-Schlüssel von Active Directory erst im FIPS-Modus beurteilt",
+          "remedy": "Nach der Umstellung auf den FIPS-Modus diese Prüfung erneut ausführen: Kerberos wird abgelehnt, wenn die Bibliothek diese Schlüssel dort nicht ableiten kann, und gemeldet, wenn KRB5KDF außerhalb des Moduls läuft. Um darauf zu verzichten, diese Verbindungen auf Zertifikats- oder Basic-Authentifizierung und diese Clients für die Erneuerung auf die Zertifikatrichtlinie (/ADPolicyProvider_CEP_Certificate/service.svc) und für eine erste Registrierung auf die UsernamePassword-Bindung umstellen."
+        },
         "backup_schedule_argon2id": {
           "title": "Geplante Sicherungen werden mit Argon2id geschrieben: Solche Archive lassen sich im FIPS-Modus nicht wiederherstellen",
           "remedy": "Das KDF der geplanten Sicherung auf PBKDF2 setzen und vor dem Umschalten eine manuelle Sicherung mit kdf \"pbkdf2\" erstellen."

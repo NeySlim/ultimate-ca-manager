@@ -465,15 +465,24 @@ def test_its_openssl_outside_fips_mode_is_refused_in_a_fips_process(loaded):
         f'the OpenSSL the Kerberos library uses ({loaded.folder / CRYPTO}) is not in FIPS mode')
 
 
-def test_outside_a_fips_process_krb5kdf_is_not_judged(loaded, monkeypatch):
-    """Before the switch the providers loaded are not those FIPS mode loads: no refusal, no warning."""
+def test_outside_a_fips_process_krb5kdf_is_left_unjudged_with_a_warning(loaded, monkeypatch):
+    """Before the switch the providers loaded are not those FIPS mode loads: no refusal, but a
+    warning that KRB5KDF is judged only in FIPS mode."""
     from services.msca import kerberos
     monkeypatch.setattr(fips_mode, 'provider_active', lambda: False)
     loaded([CRYPTO])
     loaded.probe.update(fips=False, providers=[])
-    assert kerberos.fips_verdict() == kerberos.FipsVerdict(None, None)
-    assert kerberos.fips_crypto_problem() is None and kerberos.fips_krb5kdf_warning() is None
+    assert kerberos.fips_verdict() == kerberos.FipsVerdict(None, 'unjudged')
+    assert kerberos.fips_crypto_problem() is None and kerberos.fips_krb5kdf_warning() == 'unjudged'
     assert [c[0] for c in loaded.probe['calls']] == ['fips', 'derive']
+
+
+def test_outside_a_fips_process_a_library_with_its_own_cryptography_is_not_unjudged(loaded, monkeypatch):
+    from services.msca import kerberos
+    monkeypatch.setattr(fips_mode, 'provider_active', lambda: False)
+    loaded(['libkrb5support.so.0'])
+    loaded.probe['fips'] = False
+    assert kerberos.fips_crypto_problem() and kerberos.fips_krb5kdf_warning() is None
 
 
 @pytest.mark.parametrize('process_fips', [True, False], ids=['fips', 'standard'])

@@ -573,7 +573,7 @@ def test_msca_kerberos_outside_fips(session, monkeypatch, problem):
         'krb-both:certsrv and WinRM', 'krb-certsrv:certsrv', 'krb-winrm:WinRM']
 
 
-@pytest.mark.parametrize('warning', ['not_approved', 'default_provider', None])
+@pytest.mark.parametrize('warning', ['not_approved', 'default_provider', 'unjudged', None])
 def test_kerberos_krb5kdf_warnings(session, monkeypatch, warning):
     from services.msca import kerberos
     monkeypatch.setattr(kerberos, 'fips_krb5kdf_warning', lambda: warning)
@@ -586,7 +586,7 @@ def test_kerberos_krb5kdf_warnings(session, monkeypatch, warning):
     session.flush()
     report = fips_preflight.run()
     assert report['errors'] == []
-    for kind in ('not_approved', 'default_provider'):
+    for kind in ('not_approved', 'default_provider', 'unjudged'):
         finding = _finding(report, f'kerberos.krb5kdf_{kind}')
         if kind != warning:
             assert finding is None
@@ -620,6 +620,19 @@ def test_krb5kdf_outside_the_module_warns_and_blocks_nothing(session, monkeypatc
     assert warning['severity'] == 'warning' and warning['count'] == 1
     assert 'FIPS:AD-SUPPORT' in warning['title'] and 'UCM_FIPS_ALLOW_KRB5KDF' not in warning['title']
     assert _finding(report, 'kerberos.krb5kdf_not_approved') is None
+
+
+def test_kerberos_on_openssl_outside_fips_mode_warns_before_the_switch(session, monkeypatch):
+    """Not yet in FIPS mode: what FIPS mode will make of KRB5KDF is said, not kept silent."""
+    from services.msca import kerberos
+    monkeypatch.setattr(kerberos, 'fips_verdict', lambda: kerberos.FipsVerdict(None, 'unjudged'))
+    session.add(MicrosoftCA(name='kdf-before', server='adcs', auth_method='kerberos', winrm_enabled=False))
+    session.flush()
+    report = fips_preflight.run()
+    assert report['errors'] == [] and _finding(report, 'msca.kerberos_outside_fips') is None
+    warning = _finding(report, 'kerberos.krb5kdf_unjudged')
+    assert warning['severity'] == 'warning' and warning['count'] == 1
+    assert 'only in FIPS mode' in warning['title']
 
 
 @pytest.mark.parametrize('kdf, flagged', [('argon2id', True), ('pbkdf2', False)])
@@ -916,6 +929,7 @@ def test_kerberos_remedies_name_the_certificate_policy_and_match_the_locale(chec
 @pytest.mark.parametrize('check_id, key', [
     ('kerberos.krb5kdf_not_approved', 'kerberos_krb5kdf_not_approved'),
     ('kerberos.krb5kdf_default_provider', 'kerberos_krb5kdf_default_provider'),
+    ('kerberos.krb5kdf_unjudged', 'kerberos_krb5kdf_unjudged'),
 ])
 def test_krb5kdf_remedies_name_the_certificate_policy_and_match_the_locale(check_id, key):
     import json, os

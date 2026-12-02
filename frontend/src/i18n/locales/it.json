@@ -4509,6 +4509,10 @@
           "title": "Kerberos in uso (accesso alla CA Microsoft, o binding Kerberos di XCEP e WSTEP) con un KRB5KDF fornito solo da un provider OpenSSL esterno al modulo FIPS, come su RHEL con la subpolicy FIPS:AD-SUPPORT o con un krb5 ricompilato su OpenSSL: il provider default è attivo per l'intero processo, quindi KRB5KDF e ogni richiesta che chiede esplicitamente un'implementazione non FIPS vengono eseguiti fuori dal modulo",
           "remedy": "Fai accettare questa configurazione al tuo auditor FIPS, oppure passa queste connessioni all'autenticazione con certificato o Basic e questi client alla Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) per il rinnovo e al binding UsernamePassword per la prima registrazione."
         },
+        "kerberos_krb5kdf_unjudged": {
+          "title": "Kerberos in uso (accesso alla CA Microsoft, o binding Kerberos di XCEP e WSTEP) su una libreria Kerberos basata su OpenSSL, verificata fuori dalla modalità FIPS: i provider OpenSSL caricati dalla modalità FIPS non sono quelli caricati ora, quindi la provenienza di KRB5KDF (RFC 3961) e la derivazione delle chiavi AES-SHA1 di Active Directory si valutano solo in modalità FIPS",
+          "remedy": "Dopo il passaggio alla modalità FIPS, esegui di nuovo questo controllo: Kerberos viene rifiutato se la libreria non può derivare lì queste chiavi, e segnalato se KRB5KDF viene eseguito fuori dal modulo. Per farne a meno, passa queste connessioni all'autenticazione con certificato o Basic e questi client alla Certificate policy (/ADPolicyProvider_CEP_Certificate/service.svc) per il rinnovo e al binding UsernamePassword per la prima registrazione."
+        },
         "backup_schedule_argon2id": {
           "title": "I backup pianificati sono scritti con Argon2id: tali archivi non possono essere ripristinati in modalità FIPS",
           "remedy": "Imposta il KDF dei backup pianificati su PBKDF2 ed esegui un backup manuale con kdf \"pbkdf2\" prima del passaggio."

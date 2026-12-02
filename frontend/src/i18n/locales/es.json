@@ -4509,6 +4509,10 @@
           "title": "Kerberos en uso (inicio de sesión en una CA de Microsoft, o la vinculación Kerberos de XCEP y WSTEP) con un KRB5KDF que solo ofrece un proveedor de OpenSSL fuera del módulo FIPS, como en RHEL con la subpolítica FIPS:AD-SUPPORT o con un krb5 recompilado sobre OpenSSL: el proveedor default está activo para todo el proceso, así que KRB5KDF y cualquier solicitud que pida explícitamente una implementación no FIPS se ejecutan fuera del módulo",
           "remedy": "Haga que su auditor FIPS acepte esta configuración, o cambie estas conexiones a autenticación por certificado o Basic, y estos clientes a la política de certificados (/ADPolicyProvider_CEP_Certificate/service.svc) para la renovación y a la vinculación UsernamePassword para una primera inscripción."
         },
+        "kerberos_krb5kdf_unjudged": {
+          "title": "Kerberos en uso (inicio de sesión en una CA de Microsoft, o la vinculación Kerberos de XCEP y WSTEP) sobre una biblioteca Kerberos basada en OpenSSL, comprobada fuera del modo FIPS: los proveedores de OpenSSL que carga el modo FIPS no son los cargados ahora, así que el origen de KRB5KDF (RFC 3961) y la derivación de las claves AES-SHA1 de Active Directory solo se juzgan en modo FIPS",
+          "remedy": "Tras el cambio al modo FIPS, vuelva a ejecutar esta comprobación: Kerberos se rechaza si la biblioteca no puede derivar allí estas claves, y se señala si KRB5KDF se ejecuta fuera del módulo. Para prescindir de él, cambie estas conexiones a autenticación por certificado o Basic, y estos clientes a la política de certificados (/ADPolicyProvider_CEP_Certificate/service.svc) para la renovación y a la vinculación UsernamePassword para una primera inscripción."
+        },
         "backup_schedule_argon2id": {
           "title": "Las copias de seguridad programadas se escriben con Argon2id: esos archivos no se pueden restaurar en modo FIPS",
           "remedy": "Establezca la KDF de la copia programada en PBKDF2 y haga una copia manual con kdf \"pbkdf2\" antes del cambio."
