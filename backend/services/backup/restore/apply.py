@@ -68,6 +68,10 @@ class UnplaceableLegacyRow(RestoreValidationError):
     """A required link an older archive names by its source number alone."""
 
 
+# A CA scope row whose CA (or holder) the target lacks only narrows a permission: left out, named
+NARROWED_WHEN_UNPLACED = frozenset({'custom_role_ca_scopes', 'group_ca_scopes'})
+
+
 def apply_columns(instance, section_name: str, row: Dict[str, Any],
                   plan: RestorePlan, archived: Optional[Dict[str, Any]] = None) -> bool:
     """Put every column the archive carries for this row onto `instance`.
@@ -344,6 +348,11 @@ def _unplaceable_reference(section_name, section, name, row, column,
     """
     if column.nullable:
         return False
+    if section_name in NARROWED_WHEN_UNPLACED:
+        raise UnplaceableLegacyRow(
+            f"{_row_label(section_name, section, row)} was left out: the "
+            f"{section.references[name]} row it names is not on this installation, "
+            "so the scope it gave is narrower")
     identity = row.get(f'{name}{REFERENCE_SUFFIX}')
     if not identity:
         state = sa_inspect(instance) if instance is not None else None

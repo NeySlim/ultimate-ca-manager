@@ -234,6 +234,9 @@ DEPENDENT_TABLES: Dict[str, str] = {
     'user_sso_identities': 'not in a 2.254 archive; removed with its account, orphaned with its provider',
     'ssh_krls': 'the published KRL of an SSH CA, rebuilt from its revoked certificates',
     'ssh_host_enrollment_tokens': 'single-use tokens valid for hours, removed with their CA as deleting it does',
+    # Not in an archive before 3.5: removed with their role, group or CA, a narrower scope
+    'custom_role_ca_scopes': 'not in an archive before 3.5; removed with the role or CA it names',
+    'group_ca_scopes': 'not in an archive before 3.5; removed with the group or CA it names',
 }
 
 # Links the schema holds without a foreign key, handled as if it had one: SQLite

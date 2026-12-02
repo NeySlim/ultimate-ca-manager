@@ -143,6 +143,9 @@ GENERIC_SECTIONS = (
     'windows_enrollment_profiles',
     'windows_profile_templates',
     'ca_template_pins',
+    # After the roles, groups and CAs they name (#464)
+    'custom_role_ca_scopes',
+    'group_ca_scopes',
     'acme_client_accounts',
     # After its proxy account, EAB credential and creator (users and
     # acme_eab_credentials have their own restorers, run before these).

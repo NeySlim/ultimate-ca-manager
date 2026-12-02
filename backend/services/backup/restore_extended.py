@@ -213,6 +213,16 @@ def _existing_row(section_name: str, identity: Dict[str, Any], plan: Optional[Re
     return next((row for row in rows if sa_inspect(row).identity[0] == taken), None)
 
 
+def _request_data(row) -> dict:
+    """The stored data of an archived approval request, {} when unreadable."""
+    import json
+    try:
+        data = json.loads(row.get('request_data') or '{}')
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _authority_name(authority):
     from models import CA
     if isinstance(authority, CA):
@@ -667,6 +677,11 @@ class RestoreExtendedMixin:
             if apply_columns(request, 'approval_requests',
                              dict(ar_data, created_at=created_at), plan, archived=ar_data):
                 results['approval_requests'] += 1
+                if 'ca_id' not in ar_data:
+                    # An archive before #464: the CA its data names, as step 184 records it
+                    from services.approval_gate import stored_ca
+                    ca = stored_ca(_request_data(ar_data))
+                    request.ca_id = ca.id if ca is not None else None
 
         db.session.flush()
 

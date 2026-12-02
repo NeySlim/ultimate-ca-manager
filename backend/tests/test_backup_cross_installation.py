@@ -491,6 +491,8 @@ def _seed_source():
     # -- the rows that point at them ---------------------------------------
     add('role_permissions', role_id=roles[1].id, permission='read:certificates')
     add('ca_template_pins', ca_id=authorities[1].id, template_id=templates[1].id)
+    add('custom_role_ca_scopes', role_id=roles[1].id, ca_id=authorities[1].id)
+    add('group_ca_scopes', group_id=groups[1].id, ca_id=authorities[1].id)
     cross = add('ca_cross_certificates', ca_id=authorities[1].id, crt='xinst-cross-crt',
         fingerprint_sha256='xinst-cross-fingerprint', issuer_caref='xinst-ca-a')
     add('ca_previous_certificates', ca_id=authorities[1].id, crt='xinst-previous-crt',
@@ -524,7 +526,7 @@ def _seed_source():
     # its required columns were set. The restorer builds the row whole now.
     add('approval_requests', certificate_id=leaves[1].id,
         requester_id=users[1].id, request_type='issue', status='pending',
-        policy_id=policies[1].id, created_at=now)
+        policy_id=policies[1].id, created_at=now, ca_id=authorities[1].id)
 
     dns_providers = [add('dns_providers', name=f'xinst-dns-{suffix}',
                          provider_type='cloudflare') for suffix in 'ab']
@@ -787,7 +789,7 @@ RESTORABLE_SECTIONS = tuple(
         'role_permissions', 'group_members', 'user_sso_identities', 'webauthn_credentials',
         'deploy_bindings', 'crl_deploy_bindings', 'ca_template_pins',
         'ca_cross_certificates', 'ca_previous_certificates',
-        'key_recovery_requests',
+        'key_recovery_requests', 'custom_role_ca_scopes', 'group_ca_scopes',
     ) if name not in ABORTS_THE_RESTORE
 )
 
