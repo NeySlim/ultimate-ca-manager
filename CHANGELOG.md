@@ -12,6 +12,15 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - Access control: a custom role or a group can limit certificate, CSR, CA, private key, approval and key recovery permissions to chosen CAs (`scoped_permissions` and `ca_ids`), and the built-in role `none` (No access) lets an account hold only what its custom role and groups grant (#464). API keys hold their owner's CA scope, read again at each request; routes not yet adapted refuse a permission held on some CAs only.
+- Access control: the CA pages, global search, overview, reports, approvals and key recovery answer an account limited to some CAs with the rows of those CAs only, `GET /api/v2/cas?for=<permission>` lists the CAs the caller holds that permission on, and live updates reach the sockets limited to the CA of each event (#464).
+
+### Changed
+
+- Reports that list or count certificates require `read:certificates` besides the audit permissions, and the overview counts only what the account may read; the ACME and SCEP items of the work queue and the ACME, SCEP and EST health series need their protocol's read permission (see UPGRADE.md) (#464).
+
+### Security
+
+- ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ## [3.4] - 2026-12-02
 
