@@ -50,6 +50,10 @@ class ReportService:
         },
     }
 
+    # The reports that list or count certificates: they need read:certificates too (#464)
+    CERTIFICATE_REPORTS = ('certificate_inventory', 'expiring_certificates', 'ca_hierarchy',
+                           'compliance_status', 'revoked_certificates')
+
     # Email attachment per data format; PDF schedules are 'pdf_<template>'.
     ATTACHMENT_TYPES = {'csv': 'text/csv', 'json': 'application/json'}
 
@@ -59,13 +63,14 @@ class ReportService:
         return value if isinstance(value, str) and value in cls.ATTACHMENT_TYPES else 'csv'
     
     @classmethod
-    def generate_report(cls, report_type: str, params: dict = None) -> dict:
+    def generate_report(cls, report_type: str, params: dict = None, where=(), ca_where=()) -> dict:
         """
         Generate a report of specified type.
         
         Args:
             report_type: One of REPORT_TYPES keys
             params: Optional parameters (days, format, etc.)
+            where, ca_where: conditions on Certificate and on CA, the caller's scope (#464)
             
         Returns:
             Report data with metadata and content
@@ -86,7 +91,10 @@ class ReportService:
             raise ValueError(f"Unknown report type: {report_type}")
         
         # Generate report data
-        data = generators[report_type](params)
+        if report_type in cls.CERTIFICATE_REPORTS:
+            data = generators[report_type](params, where=tuple(where), ca_where=tuple(ca_where))
+        else:
+            data = generators[report_type](params)
         
         # Format output
         if format_type == 'csv':
@@ -120,9 +128,9 @@ class ReportService:
         return 'valid'
 
     @classmethod
-    def _generate_certificate_inventory(cls, params: dict) -> dict:
+    def _generate_certificate_inventory(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate certificate inventory report"""
-        certs = Certificate.query.all()
+        certs = Certificate.query.filter(*where).all()
         
         items = []
         stats = {'total': 0, 'valid': 0, 'expired': 0, 'revoked': 0, 'expiring': 0}
@@ -154,7 +162,7 @@ class ReportService:
         }
     
     @classmethod
-    def _generate_expiring_certificates(cls, params: dict) -> dict:
+    def _generate_expiring_certificates(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate expiring certificates report"""
         days = params.get('days', 30)
         now = utc_now()
@@ -164,7 +172,8 @@ class ReportService:
             Certificate.valid_to != None,
             Certificate.valid_to <= threshold,
             Certificate.valid_to > now,
-            Certificate.revoked == False
+            Certificate.revoked == False,
+            *where,
         ).order_by(Certificate.valid_to).all()
         
         items = []
@@ -191,7 +200,7 @@ class ReportService:
         }
     
     @classmethod
-    def _generate_revoked_certificates(cls, params: dict) -> dict:
+    def _generate_revoked_certificates(cls, params: dict, where=(), ca_where=()) -> dict:
         """Certificates revoked in the last ``days`` days, optionally for one ``reason``."""
         try:
             days = min(max(int(params.get('days', 30)), 1), 3650)
@@ -202,6 +211,7 @@ class ReportService:
             Certificate.revoked == True,  # noqa: E712
             Certificate.revoked_at != None,  # noqa: E711
             Certificate.revoked_at >= since,
+            *where,
         )
         reason = params.get('reason')
         if reason:
@@ -234,9 +244,9 @@ class ReportService:
         }
 
     @classmethod
-    def _generate_ca_hierarchy(cls, params: dict) -> dict:
+    def _generate_ca_hierarchy(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate CA hierarchy report"""
-        cas = CA.query.all()
+        cas = CA.query.filter(*ca_where).all()
         
         items = []
         stats = {'total': 0, 'root': 0, 'intermediate': 0}
@@ -245,6 +255,7 @@ class ReportService:
         from sqlalchemy import func
         cert_counts = dict(
             db.session.query(Certificate.caref, func.count(Certificate.id))
+            .filter(*where)
             .group_by(Certificate.caref)
             .all()
         )
@@ -331,7 +342,7 @@ class ReportService:
         }
     
     @classmethod
-    def _generate_compliance_status(cls, params: dict) -> dict:
+    def _generate_compliance_status(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate compliance status report"""
         # Check for policy violations
         items = []
@@ -339,12 +350,14 @@ class ReportService:
         # Check certificates without proper extensions
         total_active = Certificate.query.filter(
             Certificate.revoked == False,
-            Certificate.valid_to > utc_now()
+            Certificate.valid_to > utc_now(),
+            *where,
         ).count()
         
         # Check expired CAs
         expired_cas = CA.query.filter(
-            CA.valid_to < utc_now()
+            CA.valid_to < utc_now(),
+            *ca_where,
         ).count()
         
         # Check weak keys (RSA < 2048)
@@ -372,7 +385,8 @@ class ReportService:
             Certificate.valid_to != None,
             Certificate.valid_to <= threshold,
             Certificate.valid_to > now,
-            Certificate.revoked == False
+            Certificate.revoked == False,
+            *where,
         ).count()
         
         items.append({

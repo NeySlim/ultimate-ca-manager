@@ -81,55 +81,55 @@ def on_certificate_issued(cert_id: int, cn: str, ca_id: int, issuer: str, valid_
     }, ROOM_CERTIFICATES, ca_id)
 
 
-def on_certificate_revoked(cert_id: int, cn: str, reason: str, revoked_by: str):
-    """Emit event when a certificate is revoked."""
+def on_certificate_revoked(cert_id: int, cn: str, reason: str, revoked_by: str, ca=None):
+    """Emit event when a certificate is revoked; *ca* (id or refid) adds the room of its CA."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CERTIFICATE_REVOKED, {
+    emit_ws_ca_event(EventType.CERTIFICATE_REVOKED, {
         'id': cert_id,
         'cn': cn,
         'reason': reason,
         'revoked_by': revoked_by
-    }, ROOM_CERTIFICATES)
+    }, ROOM_CERTIFICATES, ca)
 
 
-def on_certificate_unheld(cert_id: int, cn: str, unheld_by: str):
+def on_certificate_unheld(cert_id: int, cn: str, unheld_by: str, ca=None):
     """Emit event when a certificate hold is lifted."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CERTIFICATE_UNHELD, {
+    emit_ws_ca_event(EventType.CERTIFICATE_UNHELD, {
         'id': cert_id,
         'cn': cn,
         'unheld_by': unheld_by
-    }, ROOM_CERTIFICATES)
+    }, ROOM_CERTIFICATES, ca)
 
 
-def on_certificate_renewed(cert_id: int, old_cert_id: int, cn: str):
+def on_certificate_renewed(cert_id: int, old_cert_id: int, cn: str, ca=None):
     """Emit event when a certificate is renewed."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CERTIFICATE_RENEWED, {
+    emit_ws_ca_event(EventType.CERTIFICATE_RENEWED, {
         'id': cert_id,
         'old_id': old_cert_id,
         'cn': cn
-    }, ROOM_CERTIFICATES)
+    }, ROOM_CERTIFICATES, ca)
 
 
-def on_certificate_binding_left_behind(cert_id: int, previous_id, binding: dict):
+def on_certificate_binding_left_behind(cert_id: int, previous_id, binding: dict, ca=None):
     """Emit event when a renewal leaves a binding on the previous certificate."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CERTIFICATE_BINDING_LEFT_BEHIND, {
+    emit_ws_ca_event(EventType.CERTIFICATE_BINDING_LEFT_BEHIND, {
         'id': cert_id,
         'previous_id': previous_id,
         'binding': binding,
-    }, ROOM_CERTIFICATES)
+    }, ROOM_CERTIFICATES, ca)
 
 
-def on_certificate_deleted(cert_id: int, cn: str, deleted_by: str):
+def on_certificate_deleted(cert_id: int, cn: str, deleted_by: str, ca=None):
     """Emit event when a certificate is deleted."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CERTIFICATE_DELETED, {
+    emit_ws_ca_event(EventType.CERTIFICATE_DELETED, {
         'id': cert_id,
         'cn': cn,
         'deleted_by': deleted_by
-    }, ROOM_CERTIFICATES)
+    }, ROOM_CERTIFICATES, ca)
 
 
 # ==================== CA Events ====================
@@ -137,6 +137,7 @@ def on_certificate_deleted(cert_id: int, cn: str, deleted_by: str):
 def on_ca_created(ca_id: int, name: str, common_name: str, created_by: str):
     """Emit event when a CA is created."""
     from websocket.event_types import EventType
+    # A CA just created is in no scope yet: its room has nobody to hear it
     emit_ws_event(EventType.CA_CREATED, {
         'id': ca_id,
         'name': name,
@@ -148,32 +149,32 @@ def on_ca_created(ca_id: int, name: str, common_name: str, created_by: str):
 def on_ca_updated(ca_id: int, name: str, changes: Dict[str, Any]):
     """Emit event when a CA is updated."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CA_UPDATED, {
+    emit_ws_ca_event(EventType.CA_UPDATED, {
         'id': ca_id,
         'name': name,
         'changes': changes
-    }, ROOM_CAS)
+    }, ROOM_CAS, ca_id)
 
 
 def on_ca_deleted(ca_id: int, name: str, deleted_by: str):
     """Emit event when a CA is deleted."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CA_DELETED, {
+    emit_ws_ca_event(EventType.CA_DELETED, {
         'id': ca_id,
         'name': name,
         'deleted_by': deleted_by
-    }, ROOM_CAS)
+    }, ROOM_CAS, ca_id)
 
 
 def on_ca_revoked(ca_id: int, name: str, reason: str, revoked_by: str):
     """Emit event when a CA is revoked."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CA_REVOKED, {
+    emit_ws_ca_event(EventType.CA_REVOKED, {
         'id': ca_id,
         'name': name,
         'reason': reason,
         'revoked_by': revoked_by
-    }, ROOM_CAS)
+    }, ROOM_CAS, ca_id)
 
 
 # ==================== CRL Events ====================
@@ -181,12 +182,12 @@ def on_ca_revoked(ca_id: int, name: str, reason: str, revoked_by: str):
 def on_crl_regenerated(ca_id: int, ca_name: str, next_update: str, entries_count: int):
     """Emit event when a CRL is regenerated."""
     from websocket.event_types import EventType
-    emit_ws_event(EventType.CRL_REGENERATED, {
+    emit_ws_ca_event(EventType.CRL_REGENERATED, {
         'ca_id': ca_id,
         'ca_name': ca_name,
         'next_update': next_update,
         'entries_count': entries_count
-    }, ROOM_CAS)
+    }, ROOM_CAS, ca_id)
 
 
 # ==================== User Events ====================

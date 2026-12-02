@@ -48,7 +48,21 @@ CA_EXPIRY_CRITICAL_DAYS = 90
 TRUSTSTORE_EXPIRY_DAYS = 90
 # What a caller must hold to see a kind or a witness; absent here means ``read:dashboard`` is enough
 KIND_PERMISSION = {'truststore_expiring': 'read:truststore'}
+# The permission each kind's rows belong to (#464): without it a kind is neither listed nor
+# counted, and held on some CAs only it lists the rows of those CAs (scope_of answers)
+KIND_SCOPE = {
+    'acme_order_failed': 'read:acme', 'acme_client_renewal_failed': 'read:acme',
+    'approval_pending': 'read:approvals', 'scep_request_pending': 'read:scep',
+    'key_recovery_pending': 'read:key_recovery',
+    'crl_due': 'read:cas', 'crl_missing': 'read:cas', 'ca_expiring': 'read:cas',
+    'manual_renewal_due': 'read:certificates', 'client_renewal_overdue': 'read:certificates',
+    'auto_renewal_blocked': 'read:certificates', 'renewal_declined': 'read:certificates',
+    'deploy_binding_left_behind': 'read:certificates', 'https_binding_left_behind': 'read:certificates',
+    'truststore_expiring': 'read:truststore',
+}
 WITNESS_PERMISSION = {'smtp': 'read:settings', 'webhooks': 'read:settings', 'auto_renewal': 'read:settings'}
+# A protocol series counts over every CA: for who reads that protocol everywhere (#464)
+PROTOCOL_PERMISSION = {'acme': 'read:acme', 'scep': 'read:scep', 'est': 'read:est'}
 # Python's compliance grade calls a lifetime long from 399 whole days on
 SERVER_LIFETIME_MAX_DAYS = 398
 RSA_MIN_BITS = 3072
@@ -193,30 +207,59 @@ def latest_full_crl():
             .subquery())
 
 
-def _queue_union(now, dialect, kinds=QUEUE_KINDS):
-    """One SELECT per kind, all shaped (kind, rank, id, label, due_at); rank 0 is critical."""
+def caref_in(column, ca_ids):
+    """*column* (a certificate's caref) names one of the CAs *ca_ids*: never a NULL or orphan caref."""
+    return column.in_(select(CA.refid).where(CA.id.in_(sorted(ca_ids))))
+
+
+def _scope_conditions(kind, ca_ids, held):
+    """The rows of *kind* about the CAs *ca_ids* (#464); *held* is the aliased certificate of the
+    binding kinds."""
+    if kind == 'approval_pending':
+        return [ApprovalRequest.ca_id.in_(sorted(ca_ids))]
+    if kind == 'key_recovery_pending':
+        return [KeyRecoveryRequest.cert_refid.in_(select(Certificate.refid).where(
+            caref_in(Certificate.caref, ca_ids)))]
+    if kind in ('crl_due', 'crl_missing', 'ca_expiring'):
+        return [CA.id.in_(sorted(ca_ids))]
+    if kind in ('deploy_binding_left_behind', 'https_binding_left_behind'):
+        return [caref_in(held.caref, ca_ids)]
+    return [caref_in(Certificate.caref, ca_ids)]
+
+
+def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
+    """One SELECT per kind, all shaped (kind, rank, id, label, due_at); rank 0 is critical.
+    Only the *kinds* given; *scoped* maps a kind to the CA ids its rows are kept to."""
     soon = now + CRITICAL_WITHIN
     config = renewal_inputs(now)  # read once: four kinds depend on it
     # type_coerce, not CAST: SQLite would turn CAST(... AS DATETIME) into a number
     text_label = lambda col: type_coerce(col, String)  # noqa: E731
     due = lambda col: type_coerce(col, DateTime)  # noqa: E731
+    scoped = scoped or {}
+    held = aliased(Certificate)
     parts = []
 
-    parts.append(select(
+    def add(kind, statement):
+        if kind in kinds:
+            if kind in scoped:
+                statement = statement.where(*_scope_conditions(kind, scoped[kind], held))
+            parts.append(statement)
+
+    add('acme_order_failed', select(
         _const('acme_order_failed').label('kind'), _CRITICAL.label('rank'),
         AcmeOrder.id.label('id'), text_label(AcmeOrder.identifiers).label('label'),
         due(AcmeOrder.created_at).label('due_at'),
     ).where(AcmeOrder.status == 'invalid',
             AcmeOrder.created_at >= now - timedelta(days=ACME_FAILURE_LOOKBACK_DAYS)))
 
-    parts.append(select(
+    add('acme_client_renewal_failed', select(
         _const('acme_client_renewal_failed').label('kind'), _CRITICAL.label('rank'),
         AcmeClientOrder.id.label('id'), text_label(AcmeClientOrder.domains).label('label'),
         due(func.coalesce(AcmeClientOrder.last_error_at, AcmeClientOrder.created_at)).label('due_at'),
     ).where(AcmeClientOrder.renewal_failures > 0))
 
     approval_due = func.coalesce(ApprovalRequest.expires_at, ApprovalRequest.created_at)
-    parts.append(select(
+    add('approval_pending', select(
         _const('approval_pending').label('kind'),
         case((and_(ApprovalRequest.expires_at.isnot(None), ApprovalRequest.expires_at < soon), _CRITICAL),
              else_=_WARNING).label('rank'),
@@ -224,13 +267,13 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS):
         due(approval_due).label('due_at'),
     ).where(ApprovalRequest.status == 'pending'))
 
-    parts.append(select(
+    add('scep_request_pending', select(
         _const('scep_request_pending').label('kind'), _WARNING.label('rank'),
         SCEPRequest.id.label('id'), text_label(SCEPRequest.subject).label('label'),
         due(SCEPRequest.created_at).label('due_at'),
     ).where(SCEPRequest.status == 'pending'))
 
-    parts.append(select(
+    add('key_recovery_pending', select(
         _const('key_recovery_pending').label('kind'), _WARNING.label('rank'),
         KeyRecoveryRequest.id.label('id'), text_label(KeyRecoveryRequest.cert_cn).label('label'),
         due(KeyRecoveryRequest.requested_at).label('due_at'),
@@ -239,7 +282,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS):
     latest = latest_full_crl()
     # Critical once stale or missing; a warning within min(24 h, half the CA's CRL validity)
     stale = or_(latest.c.next_update.is_(None), latest.c.next_update < now)
-    parts.append(select(
+    add('crl_due' if 'crl_due' in kinds else 'crl_missing', select(
         case((latest.c.next_update.is_(None), _const('crl_missing')),
              else_=_const('crl_due')).label('kind'),
         case((stale, _CRITICAL), else_=_WARNING).label('rank'),
@@ -250,7 +293,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS):
             or_(stale, and_(latest.c.next_update < soon,
                             _within_half_validity(latest.c.next_update, now, dialect)))))
 
-    parts.append(select(
+    add('manual_renewal_due', select(
         _const('manual_renewal_due').label('kind'),
         case((Certificate.valid_to < soon, _CRITICAL), else_=_WARNING).label('rank'),
         Certificate.id.label('id'), text_label(func.coalesce(func.nullif(Certificate.subject_cn, ''), Certificate.descr)).label('label'),
@@ -261,12 +304,12 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS):
     for kind, rank in (('client_renewal_overdue', _WARNING), ('auto_renewal_blocked', _CRITICAL),
                        ('renewal_declined', _WARNING)):
         conditions = renewal_conditions(kind, now, config, dialect)
-        parts.append(select(
+        add(kind, select(
             _const(kind).label('kind'), rank.label('rank'), Certificate.id.label('id'),
             cert_label.label('label'), due(Certificate.valid_to).label('due_at'),
         ).where(*conditions))
 
-    parts.append(select(
+    add('ca_expiring', select(
         _const('ca_expiring').label('kind'),
         case((CA.valid_to < now + timedelta(days=CA_EXPIRY_CRITICAL_DAYS), _CRITICAL), else_=_WARNING).label('rank'),
         CA.id.label('id'), text_label(CA.descr).label('label'), due(CA.valid_to).label('due_at'),
@@ -274,18 +317,16 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS):
             CA.valid_to < now + timedelta(days=CA_EXPIRY_WARNING_DAYS)))
 
     # No lower bound, as in 2.x: an anchor expired long ago is still listed, critical
-    if 'truststore_expiring' in kinds:
-        parts.append(select(
-            _const('truststore_expiring').label('kind'),
-            case((TrustedCertificate.not_after <= now, _CRITICAL), else_=_WARNING).label('rank'),
-            TrustedCertificate.id.label('id'), text_label(TrustedCertificate.name).label('label'),
-            due(TrustedCertificate.not_after).label('due_at'),
-        ).where(TrustedCertificate.not_after.isnot(None),
-                TrustedCertificate.not_after <= now + timedelta(days=TRUSTSTORE_EXPIRY_DAYS)))
+    add('truststore_expiring', select(
+        _const('truststore_expiring').label('kind'),
+        case((TrustedCertificate.not_after <= now, _CRITICAL), else_=_WARNING).label('rank'),
+        TrustedCertificate.id.label('id'), text_label(TrustedCertificate.name).label('label'),
+        due(TrustedCertificate.not_after).label('due_at'),
+    ).where(TrustedCertificate.not_after.isnot(None),
+            TrustedCertificate.not_after <= now + timedelta(days=TRUSTSTORE_EXPIRY_DAYS)))
 
     # Bindings a renewal left on the previous certificate: due when that one expires
-    held = aliased(Certificate)
-    parts.append(select(
+    add('deploy_binding_left_behind', select(
         _const('deploy_binding_left_behind').label('kind'), _CRITICAL.label('rank'),
         DeployBinding.id.label('id'), text_label(DeployTarget.name).label('label'),
         due(held.valid_to).label('due_at'),
@@ -297,7 +338,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS):
     from services.binding_attention import HTTPS_LEFT_BEHIND_KEY
     from services.https_binding import BOUND_REFID_KEY
     bound = aliased(SystemConfig)
-    parts.append(select(
+    add('https_binding_left_behind', select(
         _const('https_binding_left_behind').label('kind'), _CRITICAL.label('rank'),
         SystemConfig.id.label('id'), text_label(held.descr).label('label'),
         due(held.valid_to).label('due_at'),
@@ -307,7 +348,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS):
      .where(SystemConfig.key == HTTPS_LEFT_BEHIND_KEY, SystemConfig.value.isnot(None),
             SystemConfig.value != ''))
 
-    return union_all(*parts).subquery('queue')
+    return union_all(*parts).subquery('queue') if parts else None
 
 
 def _renewed_by_acme_client():
@@ -458,16 +499,39 @@ def allowed(table, permissions):
     return {name for name in table if permissions is None or has_permission(table[name], permissions)}
 
 
-def work_queue(session, limit, now=None, kinds=None, permissions=None):
+def _queue_scope(scope):
+    """``(visible kinds, {kind: CA ids})`` for a caller whose ``scope(permission)`` answers as
+    ``auth.ca_scope.scope_of`` does: ALL, or the frozenset of CA ids (empty: not held)."""
+    from auth.ca_scope import ALL
+    visible, scoped = [], {}
+    for kind in QUEUE_KINDS:
+        held = scope(KIND_SCOPE[kind])
+        if held is ALL:
+            visible.append(kind)
+        elif held:
+            visible.append(kind)
+            scoped[kind] = held
+    return tuple(visible), scoped
+
+
+def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=None):
     """Items to act on, critical first then by due date (expired trust anchors after the
     other critical items, latest expiry first), and the total per kind.
     *kinds* restricts the items (not the counts) to those kinds; a kind that needs a
-    permission *permissions* lacks is neither listed nor counted."""
+    permission *permissions* lacks is neither listed nor counted. *scope* (a request's
+    ``scope_of``) decides instead, kind by kind after KIND_SCOPE (#464)."""
     now = now or utc_now()
-    hidden = set(KIND_PERMISSION) - allowed(KIND_PERMISSION, permissions)
-    visible = tuple(k for k in QUEUE_KINDS if k not in hidden)
-    queue = _queue_union(now, session.get_bind().dialect.name, visible)
+    scoped = None
+    if scope is not None:
+        visible, scoped = _queue_scope(scope)
+    else:
+        hidden = set(KIND_PERMISSION) - allowed(KIND_PERMISSION, permissions)
+        visible = tuple(k for k in QUEUE_KINDS if k not in hidden)
+    queue = _queue_union(now, session.get_bind().dialect.name, visible, scoped)
     counts = {kind: 0 for kind in QUEUE_KINDS}
+    if queue is None:
+        return {'items': [], 'counts': counts, 'total': 0,
+                'filter_hints': {kind: {'renewal': kind} for kind in RENEWAL_KINDS}}
     for kind, n in session.execute(select(queue.c.kind, func.count()).group_by(queue.c.kind)):
         counts[kind] = n
     listing = select(queue)
@@ -498,10 +562,11 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None):
 REVOCATION_STATES = ('missing', 'stale', 'current', 'no_cdp')
 
 
-def revocation_coverage(session, limit, now=None):
+def revocation_coverage(session, limit, now=None, where=()):
     """The active CAs by what they publish: a current CRL, a stale or missing one (the queue's
     ``crl_due`` critical and ``crl_missing``), or no distribution point; then the CAs with a
-    distribution point, missing first, stale by oldest ``next_update``, then the next due."""
+    distribution point, missing first, stale by oldest ``next_update``, then the next due.
+    *where*: conditions on CA, the caller's scope (#464)."""
     now = now or utc_now()
     latest = latest_full_crl()
     cdp = CA.cdp_enabled.is_(True)
@@ -510,7 +575,7 @@ def revocation_coverage(session, limit, now=None):
     current = and_(cdp, latest.c.next_update >= now)
     count_if = lambda cond: func.coalesce(func.sum(case((cond, 1), else_=0)), 0)  # noqa: E731
     base = lambda *cols: (select(*cols).select_from(CA)  # noqa: E731
-                          .outerjoin(latest, latest.c.ca_id == CA.id).where(_active_ca(now)))
+                          .outerjoin(latest, latest.c.ca_id == CA.id).where(_active_ca(now), *where))
     row = session.execute(base(func.count(), count_if(current), count_if(stale), count_if(missing),
                                count_if(~cdp), count_if(CA.ocsp_enabled.is_(True)))).one()
     total, n_current, n_stale, n_missing, n_no_cdp, n_ocsp = (int(n) for n in row)
@@ -714,12 +779,10 @@ def protocol_health(session, days, now=None, permissions=None):
     webhook and auto-renewal witnesses go only to a caller holding the setting's read right."""
     now = now or utc_now()
     start, dates = _window(days, now)
-    protocols = {
-        'acme': _acme_health(session, start, dates),
-        'scep': _scep_health(session, start, dates),
-        'est': _est_health(session, start, dates),
-        'scheduler': _scheduler_health(),
-    }
+    series = {'acme': _acme_health, 'scep': _scep_health, 'est': _est_health}
+    shown = allowed(PROTOCOL_PERMISSION, permissions)
+    protocols = {name: read(session, start, dates) for name, read in series.items() if name in shown}
+    protocols['scheduler'] = _scheduler_health()
     tsa = _tsa_health()
     if tsa is not None:
         protocols['tsa'] = tsa
@@ -936,13 +999,14 @@ def compliance_score(session, now=None, where=()):
             'population': {**POPULATION, 'count': count}}
 
 
-def compliance_summary(session, now=None):
+def compliance_summary(session, now=None, where=()):
     """Counters over the live issued certificates, each with the list filter it stands for,
-    the certificates under no counter (``compliant``) and the score over the same set."""
+    the certificates under no counter (``compliant``) and the score over the same set.
+    *where*: conditions on Certificate, the caller's scope (#464)."""
     from services.compliance_sql import grade_of
     now = now or utc_now()
-    count, average, distribution, counters, compliant = _scored(session, now)
-    algos = session.execute(select(Certificate.key_algo, func.count()).where(*live_conditions(now))
+    count, average, distribution, counters, compliant = _scored(session, now, where)
+    algos = session.execute(select(Certificate.key_algo, func.count()).where(*live_conditions(now), *where)
                             .group_by(Certificate.key_algo).order_by(func.count().desc())).all()
     return {
         'total': count,
@@ -959,13 +1023,13 @@ def compliance_summary(session, now=None):
 
 # --------------------------------------------------------------- issuance
 
-def _per_ca_day(session, column, start):
+def _per_ca_day(session, column, start, where=()):
     """``(caref, ca id, ca name, day, count)`` of the rows whose ``column`` falls in the window."""
     day = utc_day(column)
     return session.execute(
         select(Certificate.caref, CA.id, CA.descr, day, func.count())
         .select_from(Certificate).outerjoin(CA, CA.refid == Certificate.caref)
-        .where(holds_certificate(), column >= start)
+        .where(holds_certificate(), column >= start, *where)
         .group_by(Certificate.caref, CA.id, CA.descr, day)).all()
 
 
@@ -976,7 +1040,7 @@ FLOW_ORDER = (*FLOW_GROUPS, 'manual')
 _FLOW_GROUP_OF = {source: group for group, sources in FLOW_GROUPS.items() for source in sources}
 
 
-def _flow_counts(session, start, end=None, by_day=True):
+def _flow_counts(session, start, end=None, by_day=True, where=()):
     """``(day or None, source, n)`` of the issuances (``created_at``) and in-place renewals
     (``renewed_at``) in [start, end), one statement."""
     source = func.coalesce(Certificate.source, 'manual')
@@ -985,23 +1049,23 @@ def _flow_counts(session, start, end=None, by_day=True):
         bounds = [column >= start] + ([column < end] if end is not None else [])
         day = utc_day(column) if by_day else literal_column('NULL')
         parts.append(select(day.label('day'), source.label('source'))
-                     .where(holds_certificate(), *bounds))
+                     .where(holds_certificate(), *bounds, *where))
     events = union_all(*parts).subquery()
     return session.execute(select(events.c.day, events.c.source, func.count())
                            .group_by(events.c.day, events.c.source)).all()
 
 
-def _flow(session, days, start, dates):
+def _flow(session, days, start, dates, where=()):
     """Issuances and in-place renewals per UTC day and source group, and the same totals over the
     ``days`` before the window (a certificate renewed in both counts in the later one only)."""
     zero = lambda: dict.fromkeys(FLOW_ORDER, 0)  # noqa: E731
     per_day = {d: zero() for d in dates}
-    for d, source, n in _flow_counts(session, start):
+    for d, source, n in _flow_counts(session, start, where=where):
         if _day(d) in per_day:
             per_day[_day(d)][_FLOW_GROUP_OF.get(source, 'manual')] += n
     previous_start = start - timedelta(days=days)
     previous = zero()
-    for _, source, n in _flow_counts(session, previous_start, start, by_day=False):
+    for _, source, n in _flow_counts(session, previous_start, start, by_day=False, where=where):
         previous[_FLOW_GROUP_OF.get(source, 'manual')] += n
     by_group = zero()
     for counts in per_day.values():
@@ -1017,19 +1081,20 @@ def _flow(session, days, start, dates):
     }
 
 
-def issuance(session, days, now=None):
+def issuance(session, days, now=None, where=()):
     """Per CA and per UTC day, certificates issued (``created_at``) and renewed in place
     (``renewed_at``: the last renewal of each certificate, so one renewed several times in
-    the window counts once); the total per source counts issuances only."""
+    the window counts once); the total per source counts issuances only. *where*: conditions
+    on Certificate, the caller's scope (#464)."""
     now = now or utc_now()
     start, dates = _window(days, now)
     source = func.coalesce(Certificate.source, 'manual')
     by_source = {s: n for s, n in session.execute(
-        select(source, func.count()).where(holds_certificate(), Certificate.created_at >= start)
+        select(source, func.count()).where(holds_certificate(), Certificate.created_at >= start, *where)
         .group_by(source))}
     per_ca = {}
     for counter, column in (('issued', Certificate.created_at), ('renewed', Certificate.renewed_at)):
-        for caref, ca_id, name, d, n in _per_ca_day(session, column, start):
+        for caref, ca_id, name, d, n in _per_ca_day(session, column, start, where):
             entry = per_ca.setdefault(caref, {'caref': caref, 'ca_id': ca_id, 'ca_name': name,
                                               'issued': {}, 'renewed': {}})
             entry[counter][_day(d)] = n
@@ -1044,4 +1109,4 @@ def issuance(session, days, now=None):
     by_ca.sort(key=lambda e: (-e['total'], e['ca_name'] or ''))
     return {'days': days, 'from': dates[0], 'to': dates[-1], 'by_ca': by_ca,
             'by_source': by_source, 'total': sum(by_source.values()),
-            'renewed': sum(e['renewed'] for e in by_ca), 'flow': _flow(session, days, start, dates)}
+            'renewed': sum(e['renewed'] for e in by_ca), 'flow': _flow(session, days, start, dates, where)}

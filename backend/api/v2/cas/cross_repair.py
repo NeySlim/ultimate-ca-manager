@@ -3,6 +3,7 @@ import logging
 
 from flask import g, request
 
+from auth import ca_scope
 from auth.unified import require_auth
 from models import db
 from services.ca import cross_repair
@@ -19,9 +20,14 @@ def _username():
 
 
 @bp.route('/api/v2/cas/cross-findings', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def cross_findings():
-    return success_response(data={'findings': cross_repair.findings(), 'note': cross_repair.NOTE})
+    # A finding names its CAs: listed only when the caller reads every one of them (#464)
+    readable = ca_scope.scope_of('read:cas')
+    findings = [f for f in cross_repair.findings()
+                if all(ca_scope.covers(readable, i) for i in
+                       (f.get('ca_ids') or [f.get('ca_id'), *([f['root_id']] if 'root_id' in f else [])]))]
+    return success_response(data={'findings': findings, 'note': cross_repair.NOTE})
 
 
 def _run(action, message, ca_id, *args):

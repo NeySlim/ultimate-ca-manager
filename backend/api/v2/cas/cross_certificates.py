@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from cryptography.hazmat.primitives import serialization
 from flask import Response, g, request
 
+from auth import ca_scope
 from auth.unified import has_permission, require_auth
 from models import CA, db
 from models.ca_cross_certificate import CACrossCertificate
@@ -24,9 +25,10 @@ def _username():
     return getattr(getattr(g, 'current_user', None), 'username', None) or 'system'
 
 
-def _ca_and_row(ca_id, xid=None):
+def _ca_and_row(ca_id, xid=None, readable=False):
+    """``readable``: a read route, where a CA outside the caller's ``read:cas`` scope is not found (#464)."""
     ca = db.session.get(CA, ca_id)
-    if not ca:
+    if not ca or (readable and not ca_scope.covers(ca_scope.scope_of('read:cas'), ca.id)):
         return None, None, error_response('CA not found', 404)
     if xid is None:
         return ca, None, None
@@ -37,33 +39,40 @@ def _ca_and_row(ca_id, xid=None):
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/cross-certificates', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def list_cross_certificates(ca_id):
-    ca, _, err = _ca_and_row(ca_id)
+    ca, _, err = _ca_and_row(ca_id, readable=True)
     if err:
         return err
     return success_response(data=[row.to_dict() for row in cross_certs.list_for(ca)])
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/chain-variants', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def chain_variants_of_ca(ca_id):
     """The chains this CA can present on export (``default`` is what a plain export returns): ``primary`` and one per cross-certificate on its path."""
     from utils.ca_chain import chain_variants
-    ca, _, err = _ca_and_row(ca_id)
+    ca, _, err = _ca_and_row(ca_id, readable=True)
     if err:
         return err
     return success_response(data=chain_variants(ca, substitute_start=False))
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/chain-usage', methods=['GET'])
-@require_auth(['read:cas', 'read:certificates'])
+@require_auth(['read:cas', 'read:certificates'], ca_scoped=True)
 def chain_usage_of_ca(ca_id):
     """Certificates and deploy bindings that still chain to this CA; bindings are only named with ``read:deploy``."""
-    ca, _, err = _ca_and_row(ca_id)
+    ca, _, err = _ca_and_row(ca_id, readable=True)
     if err:
         return err
-    return success_response(data=chain_usage(ca, with_targets=has_permission('read:deploy', g.permissions)))
+    if not ca_scope.covers(ca_scope.scope_of('read:certificates'), ca.id):
+        return error_response(ca_scope.NOT_IN_SCOPE, 403)
+    # Counted over what the caller reads: its certificates and its CAs (#464)
+    certificates, cas = ca_scope.scope_of('read:certificates'), ca_scope.scope_of('read:cas')
+    return success_response(data=chain_usage(
+        ca, with_targets=has_permission('read:deploy', g.permissions),
+        certificates=None if certificates is ca_scope.ALL else ca_scope.certificate_filter('read:certificates'),
+        cas=None if cas is ca_scope.ALL else cas))
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/cross-certificates', methods=['POST'])
@@ -90,9 +99,9 @@ def attach_cross_certificate(ca_id):
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/cross-certificates/<int:xid>', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def get_cross_certificate(ca_id, xid):
-    _, row, err = _ca_and_row(ca_id, xid)
+    _, row, err = _ca_and_row(ca_id, xid, readable=True)
     if err:
         return err
     return success_response(data=row.to_dict())
@@ -192,11 +201,11 @@ def revoke_cross_certificate(ca_id, xid):
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/cross-certificates/<int:xid>/export', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def export_cross_certificate(ca_id, xid):
     """The certificate alone, whatever its state: ``?format=pem|der``."""
     from cryptography.hazmat.primitives import serialization
-    ca, row, err = _ca_and_row(ca_id, xid)
+    ca, row, err = _ca_and_row(ca_id, xid, readable=True)
     if err:
         return err
     fmt = (request.args.get('format') or 'pem').lower()

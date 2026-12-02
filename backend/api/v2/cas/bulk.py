@@ -7,6 +7,7 @@ from flask import request, g, Response
 import base64
 import logging
 
+from auth import ca_scope
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from services.audit_service import AuditService
@@ -71,7 +72,7 @@ def bulk_delete_cas():
 
 
 @bp.route('/api/v2/cas/bulk/export', methods=['POST'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def bulk_export_cas():
     """Export selected CAs"""
 
@@ -83,7 +84,7 @@ def bulk_export_cas():
     export_format = data.get('format', 'pem').lower()
     # A CA awaiting its external certificate holds the empty sentinel,
     # which is not a certificate to export (#298)
-    cas = CA.query.filter(CA.id.in_(ids), holds_certificate(CA)).all()
+    cas = CA.query.filter(CA.id.in_(ids), holds_certificate(CA), ca_scope.ca_filter('read:cas')).all()
 
     if not cas:
         return error_response('No CAs found', 404)

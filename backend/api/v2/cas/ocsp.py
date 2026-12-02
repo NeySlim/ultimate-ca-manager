@@ -8,6 +8,7 @@ import base64
 import logging
 from datetime import datetime
 
+from auth import ca_scope
 from auth.unified import require_auth
 from utils.response import success_response, error_response, no_content_response
 from utils.datetime_utils import utc_isoformat
@@ -23,12 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/ocsp-responder', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def get_ocsp_responder(ca_id):
     """Get the delegated OCSP responder certificate for a CA."""
-    ca = db.session.get(CA, ca_id)
-    if not ca:
-        return error_response('CA not found', 404)
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
 
     config = SystemConfig.query.filter_by(key=f'ocsp_responder_cert_{ca_id}').first()
     if not config or not config.value:
@@ -140,7 +139,7 @@ def delete_ocsp_responder(ca_id):
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/eligible-ocsp-responders', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def list_eligible_ocsp_responders(ca_id):
     """List certificates eligible as OCSP delegated responder for a CA.
 
@@ -149,9 +148,7 @@ def list_eligible_ocsp_responders(ca_id):
     Usage permitting digitalSignature, id-pkix-ocsp-nocheck, and a readable
     private key that is the certificate's own.
     """
-    ca = db.session.get(CA, ca_id)
-    if not ca:
-        return error_response('CA not found', 404)
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
 
     now = datetime.utcnow()
     certs = Certificate.query.filter(

@@ -25,6 +25,7 @@ from utils.algorithm_refusal import refuse_unexportable_key
 import fips_mode
 from fips_mode import FipsRestricted
 
+from auth import ca_scope
 from auth.unified import require_auth, has_permission
 # `auth.permissions` exports a function of the same name whose arguments
 # are in the opposite order, by role rather than by permission list.
@@ -103,6 +104,21 @@ def _audit(action, req, *, success=True, extra=None):
         details=details, user_id=_user_id(), success=success)
 
 
+def _requests_seen(perm):
+    """Condition on KeyRecoveryRequest: its certificate's CA is in the caller's scope of *perm*
+    (a request whose certificate is gone is for the holders on every CA only, #464)."""
+    from sqlalchemy import select, true
+    if ca_scope.scope_of(perm) is ca_scope.ALL:
+        return true()
+    return KeyRecoveryRequest.cert_refid.in_(
+        select(Certificate.refid).where(ca_scope.certificate_filter(perm)))
+
+
+def _seen(req, perm) -> bool:
+    return db.session.query(KeyRecoveryRequest.id).filter(
+        KeyRecoveryRequest.id == req.id, _requests_seen(perm)).first() is not None
+
+
 def _requested_certificate(req):
     """The certificate a request names, or None once its number belongs to another one."""
     cert = db.session.get(Certificate, req.cert_id)
@@ -112,12 +128,11 @@ def _requested_certificate(req):
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/key-recovery', methods=['POST'])
-@require_auth(['write:key_recovery'])
+@require_auth(['write:key_recovery'], ca_scoped=True)
 def request_key_recovery(cert_id):
     """Open a recovery request for a certificate's archived private key."""
-    cert = db.session.get(Certificate, cert_id)
-    if not cert:
-        return error_response('Certificate not found', 404)
+    # A certificate the caller reads, on a CA its write:key_recovery covers (#464)
+    cert = ca_scope.readable_certificate(cert_id, 'write:key_recovery')
     if not cert.prv:
         return error_response('Certificate has no archived private key to recover', 400)
 
@@ -159,13 +174,13 @@ _SORT = {
 
 
 @bp.route('/api/v2/key-recovery', methods=['GET'])
-@require_auth(['read:key_recovery'])
+@require_auth(['read:key_recovery'], ca_scoped=True)
 def list_key_recovery():
     """Recovery requests, newest first, a page at a time (500 by default, the former
     ceiling) with their total in meta; optional ?status= filter."""
     page, per_page = parse_request_pagination(default_per_page=500, max_per_page=500)
     sort = parse_request_sort(_SORT, ('id', 'desc'), tiebreak=KeyRecoveryRequest.id)
-    q = KeyRecoveryRequest.query
+    q = KeyRecoveryRequest.query.filter(_requests_seen('read:key_recovery'))
     status = request.args.get('status')
     if status:
         q = q.filter_by(status=status)
@@ -178,11 +193,11 @@ def list_key_recovery():
 
 
 @bp.route('/api/v2/key-recovery/<int:rid>', methods=['GET'])
-@require_auth(['read:key_recovery'])
+@require_auth(['read:key_recovery'], ca_scoped=True)
 def get_key_recovery(rid):
     """One recovery request, whatever its age (the list is paged)."""
     req = db.session.get(KeyRecoveryRequest, rid)
-    if not req:
+    if not req or not _seen(req, 'read:key_recovery'):
         return error_response('Recovery request not found', 404)
     return success_response(data=req.to_dict())
 
@@ -269,12 +284,15 @@ RECOVER_OPTIONS = {'password': PASSWORD, 'legacy': BOOL}
 
 
 @bp.route('/api/v2/key-recovery/<int:rid>/recover', methods=['POST'])
-@require_auth(['write:key_recovery'])
+@require_auth(['write:key_recovery'], ca_scoped=True)
 def recover_key(rid):
     """Download the recovered key as PKCS#12 (once, after approval)."""
     req = db.session.get(KeyRecoveryRequest, rid)
-    if not req:
+    # The key leaves only while write:key_recovery covers the certificate's CA, read now (#464)
+    if not req or not (_seen(req, 'read:key_recovery') or _seen(req, 'write:key_recovery')):
         return error_response('Recovery request not found', 404)
+    if not _seen(req, 'write:key_recovery'):
+        return error_response(ca_scope.NOT_IN_SCOPE, 403)
     if req.status != STATUS_APPROVED:
         return error_response(f'Request is not approved (status: {req.status})', 409)
     # Only the original requester or an admin may collect the key.

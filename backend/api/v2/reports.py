@@ -3,6 +3,7 @@ Report API - UCM
 Endpoints for generating and scheduling reports.
 """
 from flask import Blueprint, request, Response
+from auth import ca_scope
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -32,6 +33,26 @@ DEFAULT_SCHEDULE = {
 }
 
 
+CERTIFICATES_REQUIRED = 'This report lists certificates: it also requires the read:certificates permission'
+
+
+def _scope_where():
+    """``(where, ca_where)``: the conditions keeping a report to what the caller reads (#464)."""
+    where = () if ca_scope.scope_of('read:certificates') is ca_scope.ALL else (
+        ca_scope.certificate_filter('read:certificates'),)
+    ca_where = () if ca_scope.scope_of('read:cas') is ca_scope.ALL else (ca_scope.ca_filter('read:cas'),)
+    return where, ca_where
+
+
+def _certificates_refused(report_type=None):
+    """403 when a report of certificates is asked without read:certificates on any CA, else None."""
+    if report_type is not None and report_type not in ReportService.CERTIFICATE_REPORTS:
+        return None
+    if ca_scope.scope_of('read:certificates'):
+        return None
+    return error_response(CERTIFICATES_REQUIRED, 403)
+
+
 @bp.route('/api/v2/reports/types', methods=['GET'])
 @require_auth(['read:audit'])
 def list_report_types():
@@ -40,7 +61,7 @@ def list_report_types():
 
 
 @bp.route('/api/v2/reports/generate', methods=['POST'])
-@require_auth(['read:audit', 'export:audit'])
+@require_auth(['read:audit', 'export:audit'], ca_scoped=True)
 def generate_report():
     """Generate a report on-demand"""
     data = request.get_json() or {}
@@ -51,6 +72,9 @@ def generate_report():
     
     if report_type not in ReportService.REPORT_TYPES:
         return error_response("Unknown report type", 400)
+    refused = _certificates_refused(report_type)
+    if refused:
+        return refused
     
     params = data.get('params', {})
     if params and not isinstance(params, dict):
@@ -59,7 +83,8 @@ def generate_report():
         return error_response('Too many parameters (max 50)', 400)
     
     try:
-        report = ReportService.generate_report(report_type, params)
+        where, ca_where = _scope_where()
+        report = ReportService.generate_report(report_type, params, where=where, ca_where=ca_where)
         return success_response(data=report)
     except Exception as e:
         logger.error(f'Report generation failed: {e}')
@@ -67,11 +92,14 @@ def generate_report():
 
 
 @bp.route('/api/v2/reports/download/<report_type>', methods=['GET'])
-@require_auth(['read:audit', 'export:audit'])
+@require_auth(['read:audit', 'export:audit'], ca_scoped=True)
 def download_report(report_type):
     """Download a report as CSV"""
     if report_type not in ReportService.REPORT_TYPES:
         return error_response("Unknown report type", 400)
+    refused = _certificates_refused(report_type)
+    if refused:
+        return refused
     
     format_val = request.args.get('format', 'csv')
     if format_val not in ('csv', 'json'):
@@ -87,7 +115,8 @@ def download_report(report_type):
     params = {'format': format_val, 'days': days}
     
     try:
-        report = ReportService.generate_report(report_type, params)
+        where, ca_where = _scope_where()
+        report = ReportService.generate_report(report_type, params, where=where, ca_where=ca_where)
         
         if params['format'] == 'csv':
             return Response(
@@ -111,12 +140,16 @@ def download_report(report_type):
 
 
 @bp.route('/api/v2/reports/executive-pdf', methods=['GET'])
-@require_auth(['read:audit', 'export:audit'])
+@require_auth(['read:audit', 'export:audit'], ca_scoped=True)
 def download_executive_pdf():
     """Generate and download executive PDF report with charts."""
+    refused = _certificates_refused()
+    if refused:
+        return refused
     try:
         from services.pdf_report_service import PDFReportService
-        pdf_bytes = PDFReportService.generate_executive_report()
+        where, ca_where = _scope_where()
+        pdf_bytes = PDFReportService.generate_executive_report(where=where, ca_where=ca_where)
         return Response(
             pdf_bytes,
             mimetype='application/pdf',
@@ -144,9 +177,12 @@ def get_pdf_templates():
 
 
 @bp.route('/api/v2/reports/pdf/generate', methods=['POST'])
-@require_auth(['read:audit', 'export:audit'])
+@require_auth(['read:audit', 'export:audit'], ca_scoped=True)
 def generate_custom_pdf():
     """Generate a custom PDF report with selected sections."""
+    refused = _certificates_refused()
+    if refused:
+        return refused
     try:
         from services.pdf_report_service import PDFReportService
 
@@ -167,7 +203,8 @@ def generate_custom_pdf():
             # Default to all sections
             sections = None
 
-        pdf_bytes = PDFReportService.generate_executive_report(sections=sections)
+        where, ca_where = _scope_where()
+        pdf_bytes = PDFReportService.generate_executive_report(sections=sections, where=where, ca_where=ca_where)
         filename = f'ucm-report-{template or "custom"}-{__import__("datetime").date.today().isoformat()}.pdf'
         return Response(
             pdf_bytes,

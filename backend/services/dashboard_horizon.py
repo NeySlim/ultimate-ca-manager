@@ -41,9 +41,10 @@ def _signer_condition(tsa_refid, responder_ids):
     return or_(*parts) if parts else false()
 
 
-def expirations(session, days, now=None):
+def expirations(session, days, now=None, where=(), ca_where=()):
     """Per UTC day from today, ``days`` days: total, manual and automatic expirations, signers
-    (TSA, OCSP responder) and active CAs expiring that day; today counts from now on."""
+    (TSA, OCSP responder) and active CAs expiring that day; today counts from now on.
+    *where* and *ca_where*: conditions on Certificate and on CA, the caller's scope (#464)."""
     now = now or utc_now()
     start = datetime.combine(now.date(), datetime.min.time())
     end = start + timedelta(days=days)
@@ -54,12 +55,12 @@ def expirations(session, days, now=None):
     rows = session.execute(
         select(day, func.count(), count_if(automatic), count_if(_signer_condition(*_signers(session))))
         .where(holds_certificate(), Certificate.revoked.is_(False), Certificate.valid_to.isnot(None),
-               Certificate.valid_to > now, Certificate.valid_to < end)
+               Certificate.valid_to > now, Certificate.valid_to < end, *where)
         .group_by(day)).all()
     per_day = {_day(d): (int(n), int(auto), int(signers)) for d, n, auto, signers in rows}
     ca_day = utc_day(CA.valid_to)
     cas = {_day(d): int(n) for d, n in session.execute(
-        select(ca_day, func.count()).where(_active_ca(now), CA.valid_to.isnot(None), CA.valid_to < end)
+        select(ca_day, func.count()).where(_active_ca(now), CA.valid_to.isnot(None), CA.valid_to < end, *ca_where)
         .group_by(ca_day)).all()}
     periods = []
     for d in dates:

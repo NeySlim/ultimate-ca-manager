@@ -160,7 +160,8 @@ class TestViolation:
     def test_nobody_to_notify_is_not_looked_up_at_every_refusal(
             self, app, create_ca, policies, sent, clock, monkeypatch):
         lookups = []
-        monkeypatch.setattr(policy_notifications, 'recipients', lambda pol: lookups.append(pol.id) or [])
+        monkeypatch.setattr(policy_notifications, 'recipients',
+                            lambda pol, ca_ids=None: lookups.append(pol.id) or [])
         ca = create_ca(cn='notify nobody CA')
         pid, _name = policies(ca['id'])
         for _ in range(3):
@@ -411,7 +412,8 @@ class TestOwnSession:
             self, app, create_ca, policies, smtp_on, threaded, clock, monkeypatch):
         from models.email_notification import SMTPConfig
         lookups, exchanges = [], []
-        monkeypatch.setattr(policy_notifications, 'recipients', lambda pol: lookups.append(pol.id) or [])
+        monkeypatch.setattr(policy_notifications, 'recipients',
+                            lambda pol, ca_ids=None: lookups.append(pol.id) or [])
         monkeypatch.setattr('services.email_service._smtp_connect', lambda *a, **k: exchanges.append(a))
         with app.app_context():
             SMTPConfig.query.first().enabled = False

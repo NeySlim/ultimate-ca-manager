@@ -19,6 +19,7 @@ import time
 from flask import request, current_app
 
 from api.v2.acme_client import bp
+from auth import ca_scope
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -159,7 +160,7 @@ def update_order(order_id):
 
 
 @bp.route('/api/v2/acme/client/request', methods=['POST'])
-@require_auth(['write:acme'])
+@require_auth(['write:acme'], ca_scoped=True)
 def request_certificate():
     """
     Request a new certificate from Let's Encrypt.
@@ -308,9 +309,15 @@ def request_certificate():
             src_id = int(data['source_certificate_id'])
         except (TypeError, ValueError):
             return error_response('source_certificate_id must be an integer', 400)
-        src_cert = db.session.get(Certificate, src_id)
-        if not src_cert or not src_cert.prv:
-            return error_response('source_certificate_id must reference a certificate with a stored private key', 400)
+        no_key = 'source_certificate_id must reference a certificate with a stored private key'
+        # Its key goes into a new certificate: the caller must read it, as an export with the key
+        # demands (read:certificates and read:private_keys on its CA); unreadable reads as absent
+        try:
+            src_cert = ca_scope.readable_certificate(src_id, 'read:private_keys')
+        except ca_scope.OutOfScope as refusal:
+            return error_response(no_key, 400) if refusal.status == 404 else refusal.response()
+        if not src_cert.prv:
+            return error_response(no_key, 400)
         from cryptography.exceptions import UnsupportedAlgorithm
         from utils.acme_csr import load_private_key_from_certificate
         try:

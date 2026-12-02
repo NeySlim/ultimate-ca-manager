@@ -45,28 +45,30 @@ def email_subscriber(event_type, payload, ca_refid, meta):
 
 
 def ws_subscriber(event_type, payload, ca_refid, meta):
-    """Push live WebSocket updates for cert/CA lifecycle events."""
+    """Push live WebSocket updates for cert/CA lifecycle events; a certificate event goes to
+    its CA's room too, for the sockets limited to that CA (#464)."""
     from websocket import emitters as ws
     actor = (meta or {}).get('actor')
     c = _cert(payload)
     a = _ca(payload)
+    ca = ca_refid or c.get('caref')
 
     if event_type == 'certificate.issued':
         ws.on_certificate_issued(c.get('id'), c.get('subject') or c.get('descr'),
                                  c.get('caref'), c.get('issuer'), c.get('valid_to'))
     elif event_type == 'certificate.revoked':
         ws.on_certificate_revoked(c.get('id'), c.get('subject') or c.get('descr'),
-                                  (meta or {}).get('reason'), actor)
+                                  (meta or {}).get('reason'), actor, ca=ca)
     elif event_type == 'certificate.unheld':
-        ws.on_certificate_unheld(c.get('id'), c.get('subject') or c.get('descr'), actor)
+        ws.on_certificate_unheld(c.get('id'), c.get('subject') or c.get('descr'), actor, ca=ca)
     elif event_type == 'certificate.renewed':
-        ws.on_certificate_renewed(c.get('id'), c.get('id'), c.get('subject') or c.get('descr'))
+        ws.on_certificate_renewed(c.get('id'), c.get('id'), c.get('subject') or c.get('descr'), ca=ca)
     elif event_type == 'certificate.binding_left_behind':
         ws.on_certificate_binding_left_behind(
             c.get('id'), ((payload or {}).get('previous_certificate') or {}).get('id'),
-            (payload or {}).get('binding') or {})
+            (payload or {}).get('binding') or {}, ca=ca)
     elif event_type == 'certificate.deleted':
-        ws.on_certificate_deleted(c.get('id'), c.get('subject') or c.get('descr'), actor)
+        ws.on_certificate_deleted(c.get('id'), c.get('subject') or c.get('descr'), actor, ca=ca)
     elif event_type == 'ca.created':
         ws.on_ca_created(a.get('id'), a.get('descr'), a.get('descr'), actor)
     elif event_type == 'ca.updated':

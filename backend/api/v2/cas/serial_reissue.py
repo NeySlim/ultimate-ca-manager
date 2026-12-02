@@ -4,6 +4,7 @@ import logging
 
 from flask import Response, g, request
 
+from auth import ca_scope
 from auth.unified import require_auth
 from models import CA, db
 from models.ca_previous_certificate import CAPreviousCertificate
@@ -74,11 +75,12 @@ def reissue_same_key(ca_id):
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/previous-certificates/<int:row_id>', methods=['GET'])
-@require_auth(['read:cas'])
+@require_auth(['read:cas'], ca_scoped=True)
 def download_previous_certificate(ca_id, row_id):
     """A certificate the CA carried before a same-key reissue, PEM."""
     row = db.session.get(CAPreviousCertificate, row_id)
-    if row is None or row.ca_id != ca_id:
+    # A CA outside the caller's read:cas scope keeps its rows unseen (#464)
+    if row is None or row.ca_id != ca_id or not ca_scope.covers(ca_scope.scope_of('read:cas'), ca_id):
         return error_response('Previous certificate not found', 404)
     name = f'{row.ca.descr or row.ca.refid}-serial-{row.serial_number}'
     return Response(base64.b64decode(row.crt), mimetype='application/x-pem-file',
