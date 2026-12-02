@@ -148,6 +148,8 @@ class ApprovalRequest(db.Model):
     
     # Stored request data for deferred issuance (JSON)
     request_data = db.Column(db.Text)
+    # The CA stored_ca reads from request_data, kept for filtering by CA scope (step 184)
+    ca_id = db.Column(db.Integer, nullable=True, index=True)
     
     # Policy that triggered this
     policy_id = db.Column(db.Integer, db.ForeignKey('certificate_policies.id'), nullable=True)

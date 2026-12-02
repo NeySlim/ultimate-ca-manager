@@ -151,6 +151,19 @@ SECTIONS: Dict[str, Section] = {
         # restored role inherited from whichever role happened to hold it.
         references={'inherits_from': 'custom_roles'},
     ),
+    # The CAs a limited permission covers; the CA number follows its refid (#464)
+    'custom_role_ca_scopes': Section(
+        model='models.ca_scope:CustomRoleCAScope',
+        identity=('role_id', 'ca_id'),
+        exclude={**_SURROGATE},
+        references={'role_id': 'custom_roles', 'ca_id': 'certificate_authorities'},
+    ),
+    'group_ca_scopes': Section(
+        model='models.ca_scope:GroupCAScope',
+        identity=('group_id', 'ca_id'),
+        exclude={**_SURROGATE},
+        references={'group_id': 'groups', 'ca_id': 'certificate_authorities'},
+    ),
     'role_permissions': Section(
         model='models.rbac:RolePermission',
         identity=('role_id', 'permission'),
@@ -255,7 +268,7 @@ SECTIONS: Dict[str, Section] = {
         identity=('certificate_id', 'created_at'),
         exclude={**_SURROGATE},
         references={'certificate_id': 'certificates', 'policy_id': 'certificate_policies',
-                    'requester_id': 'users'},
+                    'requester_id': 'users', 'ca_id': 'certificate_authorities'},
     ),
     'dns_providers': Section(
         model='models.acme_models:DnsProvider',

@@ -19,6 +19,8 @@ class CustomRole(db.Model):
     name = db.Column(db.String(100), unique=True, nullable=False)
     description = db.Column(db.Text, default='')
     permissions = db.Column(db.JSON, default=list)  # List of permission strings
+    # Held only on the CAs of custom_role_ca_scopes (step 184); NULL = none
+    scoped_permissions = db.Column(db.JSON, nullable=True)
     inherits_from = db.Column(db.Integer, db.ForeignKey('pro_custom_roles.id'), nullable=True)
     is_system = db.Column(db.Boolean, default=False)  # Built-in roles can't be deleted
     created_at = db.Column(db.DateTime, default=utc_now)

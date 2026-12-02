@@ -27,6 +27,7 @@ from models.ocsp import OCSPResponse
 from models.webauthn import WebAuthnCredential, WebAuthnChallenge
 from models.hsm import HsmProvider, HsmKey
 from models.rbac import CustomRole, RolePermission
+from models.ca_scope import CustomRoleCAScope, GroupCAScope
 from models.sso import SSOProvider, SSOSession, SAMLMessageId, SSOSignInTest
 from models.policy import CertificatePolicy, ApprovalRequest
 from models.ssh import SSHCertificateAuthority, SSHCertificate, SSHKRL, SSHHost, SSHHostEnrollmentToken
@@ -70,7 +71,7 @@ __all__ = [
     "HsmProvider", "HsmKey",
     "ScanProfile", "ScanRun", "DiscoveredCertificate",
     "SSHCertificateAuthority", "SSHCertificate", "SSHKRL", "SSHHost", "SSHHostEnrollmentToken",
-    "CATemplatePin", "CAPreviousCertificate",
+    "CATemplatePin", "CAPreviousCertificate", "CustomRoleCAScope", "GroupCAScope",
     "WebhookDelivery",
     "KeyRecoveryRequest",
     "ADConnectorConfig", "WindowsEnrollmentProfile", "WindowsProfileTemplate",
