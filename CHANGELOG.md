@@ -11,8 +11,15 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
-- Access control: a custom role or a group can limit certificate, CSR, CA, private key, approval and key recovery permissions to chosen CAs (`scoped_permissions` and `ca_ids`), and the built-in role `none` (No access) lets an account hold only what its custom role and groups grant (#464). API keys hold their owner's CA scope, read again at each request; routes not yet adapted refuse a permission held on some CAs only.
-- Roles and groups: the permission grid marks a limitable permission as granted on every CA or on the CAs of a new Scope: CA section, which lists the CAs by root and adds a CA's child CAs on demand; the console's menus, actions and CA pickers follow the rights each CA gives, and an account set to No access with nothing else granting it a permission is flagged (#464).
+- Access control: a custom role or a group can limit the certificate, CSR, CA, private key, approval and key recovery permissions it grants to chosen CAs (Scope: CA), and the built-in role No access (`none`) lets an account hold only what its custom role and groups grant (#464). Lists, counts, searches, exports, the overview, reports, approvals, key recovery, API keys and live updates then hold only that account's CAs, and the console offers each certificate the actions its CA allows.
+
+### Changed
+
+- Reports that list or count certificates require `read:certificates` besides the audit permissions, the overview counts only what the account may read, and the ACME and SCEP items of the work queue and the ACME, SCEP and EST health series need their protocol's read permission (see UPGRADE.md) (#464).
+
+### Security
+
+- ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ## [3.4] - 2026-12-02
 
