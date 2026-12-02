@@ -454,7 +454,6 @@ test.describe('an ACME account in the dock at the right', () => {
   })
 })
 
-
 // A revealed SCEP challenge (a token with no break) beside Hide and Copy, in the dock at the right: it wraps in its panel
 const TOKEN = 'Q2hhbGxlbmdlVG9rZW5XaXRoTm9CcmVha0luSXQ'.repeat(3)
 
