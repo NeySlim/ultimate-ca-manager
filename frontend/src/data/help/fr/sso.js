@@ -160,6 +160,7 @@ Quand un fournisseur est supprimé, ses rattachements sont conservés comme orph
 - **Aucune règle** : tout utilisateur que le fournisseur authentifie peut se connecter ; les nouveaux comptes reçoivent le **Rôle par défaut**
 - Une règle qui ne donne qu’un rôle personnalisé : un nouveau compte reçoit le **Rôle par défaut** comme rôle de base (viewer si Aucun)
 - **Rôle par défaut : Aucun** sans règle : personne ne peut se connecter via le fournisseur
+- Pour qu’un compte SSO n’ait que la portée d’un rôle limité, son rôle de base doit être **Aucun accès** : tout autre rôle de base lit les certificats et les AC de toutes les AC
 
 La section **Provisionnement des utilisateurs** s’ouvre d’elle-même et affiche un avertissement quand le fournisseur n’a aucune règle.
 

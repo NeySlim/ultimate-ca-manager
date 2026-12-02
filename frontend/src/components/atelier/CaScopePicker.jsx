@@ -6,6 +6,16 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { caForest, caLabel } from '../../lib/caScope'
+import { formatDate } from '../../lib/utils'
+
+// Homonyms (a renewed CA keeps its name) get their expiry, then their id: the CA list sends no serial number
+function distinctLabels(cas) {
+  const count = (keyOf) => cas.reduce((m, c) => m.set(keyOf(c), (m.get(keyOf(c)) || 0) + 1), new Map())
+  const names = count(caLabel)
+  const dated = (c) => (c.valid_to ? `${caLabel(c)} · ${formatDate(c.valid_to, { time: false })}` : caLabel(c))
+  const dates = count(dated)
+  return new Map(cas.map((c) => [c.id, names.get(caLabel(c)) < 2 ? caLabel(c) : dates.get(dated(c)) < 2 ? dated(c) : `${dated(c)} · #${c.id}`]))
+}
 
 // The hierarchies holding a CA of the scope as it opened come first; a click never reorders them
 function heldFirst(rows, held) {
@@ -24,6 +34,7 @@ export function CaScopePicker({ cas = [], value = [], onChange, disabled, label,
   const rows = heldFirst(caForest(cas), opened.current)
   const chosen = new Set(value)
   const known = new Set(cas.map((c) => c.id))
+  const labels = distinctLabels(cas)
   const unknown = value.filter((caId) => !known.has(caId))
   const set = (ids) => onChange?.([...new Set(ids)].sort((a, b) => a - b))
   const toggle = (caId) => set(chosen.has(caId) ? value.filter((x) => x !== caId) : [...value, caId])
@@ -32,7 +43,7 @@ export function CaScopePicker({ cas = [], value = [], onChange, disabled, label,
       <p className="small muted" aria-live="polite">{t('rbac.scope.chosen', { count: value.length })}</p>
       <ul className="scope-ca-list">
         {rows.map(({ ca, depth, below }) => {
-          const name = caLabel(ca)
+          const name = labels.get(ca.id)
           const missing = below.filter((x) => !chosen.has(x))
           return (
             <li key={ca.id} style={{ '--depth': depth }}>

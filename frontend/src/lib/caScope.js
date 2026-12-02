@@ -53,8 +53,28 @@ export function caForest(cas) {
   return rows
 }
 
-/** The CA of an approval request: its own column, else the one its request names. */
+/** The CA an approval request names: its column when sent, else its summary's raw id, which may differ. */
 export const requestCaId = (req) => req?.ca_id ?? req?.request_summary?.ca_id ?? null
+
+/**
+ * Whether write:approvals covers the request: the server's decision_rights when it sent them (it
+ * judged the request's own CA), else the CA the request names.
+ */
+export function decidesOn(req, { canAny, canOnCa }) {
+  const rights = req?.decision_rights
+  if (rights && typeof rights === 'object') return canAny('write:approvals') && rights.approve !== 'not_in_scope'
+  return canOnCa('write:approvals', requestCaId(req))
+}
+
+/**
+ * The server's reason this user may not decide on `req` (decision_rights), shown even without the
+ * buttons; none for an account without write:approvals anywhere, which the page already tells.
+ */
+export const refusalOf = (req) => {
+  const rights = req?.decision_rights
+  const reason = (rights && typeof rights === 'object' && (rights.approve || rights.reject)) || null
+  return reason === 'no_permission' ? null : reason
+}
 
 /**
  * The id of the CA that issued `entity` (a certificate): its `ca_id` when the API gives one, else

@@ -160,6 +160,7 @@ Cuando se elimina un proveedor, sus asociaciones se conservan como huérfanas y 
 - **Ninguna regla**: todo usuario que el proveedor autentica puede iniciar sesión; las cuentas nuevas reciben el **Rol predeterminado**
 - Una regla que da solo un rol personalizado: una cuenta nueva recibe el **Rol predeterminado** como rol base (viewer si es Ninguno)
 - **Rol predeterminado: Ninguno** sin ninguna regla: nadie puede iniciar sesión con el proveedor
+- Para que una cuenta SSO tenga solo el ámbito de un rol limitado, su rol base debe ser **Sin acceso**: cualquier otro rol base lee los certificados y las CA de todas las CA
 
 La sección **Aprovisionamiento de usuarios** se abre sola y muestra una advertencia cuando el proveedor no tiene ninguna regla.
 

@@ -20,7 +20,8 @@ const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), sho
 vi.mock('../../../contexts', () => ({ useNotification: () => notify, useMobile: () => ({ isMobile: false }) }))
 vi.mock('../../../contexts/NotificationContext', () => ({ useNotification: () => notify }))
 let granted = new Set()
-vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ permissions: [...granted], user: { id: 1 } }) }))
+let scopes = {}
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ permissions: [...granted], caScopes: scopes, user: { id: 1 } }) }))
 
 const api = vi.hoisted(() => ({
   getById: vi.fn(), update: vi.fn(), exportCA: vi.fn(), getForCA: vi.fn(), certs: vi.fn(),
@@ -67,6 +68,7 @@ const row = (label) => { const dt = screen.getByText(label, { selector: 'dt' });
 
 beforeEach(() => {
   granted = new Set(['*'])
+  scopes = {}
   for (const fn of Object.values(api)) fn.mockReset()
   for (const fn of Object.values(notify)) fn.mockReset()
   api.getById.mockImplementation((id) => Promise.resolve({ data: family().find((c) => c.id === id) }))
@@ -357,5 +359,21 @@ describe('CASide: switches of the product, as rows of the mockup', () => {
     const actions = notice.querySelector('.notice-actions')
     expect([...actions.children].map((b) => b.textContent)).toEqual(['cas.importPrivateKey', 'cas.useHsmKey'])
     expect(actions.parentElement.firstChild.textContent).toBe('cas.certificateOnlyBanner')
+  })
+})
+
+describe('CASide of an account limited to some CAs (#464)', () => {
+  it('issues and lists certificates on the CAs of its scope only', async () => {
+    granted = new Set(['read:cas'])
+    scopes = { 'read:certificates': [2], 'write:certificates': [2] }
+    const mine = renderSide(2)
+    expect(await screen.findByText('cas.side.issueWith')).toBeInTheDocument()
+    expect(screen.getByText('cas.side.viewCertificates')).toBeInTheDocument()
+    await waitFor(() => expect(api.certs).toHaveBeenCalledWith(expect.objectContaining({ ca_id: 2 })))
+    mine.unmount()
+    renderSide(3)
+    await waitFor(() => expect(api.getById).toHaveBeenCalledWith(3))
+    expect(screen.queryByText('cas.side.issueWith')).toBeNull()
+    expect(screen.queryByText('cas.side.viewCertificates')).toBeNull()
   })
 })

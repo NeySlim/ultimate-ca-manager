@@ -1103,7 +1103,7 @@ export const helpContent = {
         icon: Key,
         items: [
           { label: 'Create Role', text: 'Define a new role with a name and description' },
-          { label: 'Permission Matrix', text: 'The Permissions tab of a custom role shows each resource with check boxes under Read, Write and Delete; the box in the All column grants or removes all of them, and Save changes records the role' },
+          { label: 'Permission Matrix', text: 'The Permissions tab of a custom role shows each resource with check boxes under Read, Write and Delete; the box in the All column grants or removes all of them, and Save Changes records the role' },
           { label: 'Coverage', text: 'The Overview tab gives the n/N count of the permissions granted to the role' },
           { label: 'User Count', text: 'The Users column gives the accounts holding each role; the System and Custom chips above the list narrow it' },
           { label: 'System role permissions', text: 'A system role shows the permissions UCM applies to it; Admin shows every permission of the matrix' },
@@ -1115,7 +1115,7 @@ export const helpContent = {
         icon: ShieldWarning,
         content: 'A custom role can limit the permissions on certificates, CSRs, private keys, CAs, approvals and key recovery to chosen CAs. Every other permission applies to all CAs.',
         items: [
-          { label: 'Limit a permission', text: 'In the Permissions section, tick the permission, then press the CAs button beside it: its title goes from All CAs to Selected CAs. Save changes records the role' },
+          { label: 'Limit a permission', text: 'In the Permissions section, tick the permission, then press the CAs button beside it: its title goes from All CAs to Selected CAs. Save Changes records the role' },
           { label: 'Choose the CAs', text: 'The Scope: CA section lists the CAs by hierarchy, each root followed by the CAs under it. A CA does not cover its child CAs, and a CA created later enters no scope: Add its child CAs ticks those that exist under one. With no CA ticked, the limited permissions grant nothing' },
           { label: 'Union', text: 'An account holds what its built-in role, its custom role (with the roles it inherits from, each on its own CAs) and its groups give together. A permission granted on every CA by one of them is held on every CA; otherwise on the CAs of all the sources that limit it' },
           { label: 'Limited reading', text: 'Give the account the built-in role No access: every other one reads the certificates and CAs of every CA. Grant read:cas on the same CAs as the certificate permissions, since the CA choosers list only the CAs the account reads' },

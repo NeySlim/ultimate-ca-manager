@@ -4805,6 +4805,7 @@
     "inheritNone": "なし (スタンドアロンロール)",
     "inheritHint": "別のロールから権限を継承する",
     "inherited": "{{name}} から継承",
+    "inheritedCas": "継承: {{cas}}",
     "helpSystemRoles": "組み込みロール（管理者、オペレーター、監査者、閲覧者）は変更できません。",
     "categories": {
       "csrs": "証明書リクエスト",
@@ -5188,7 +5189,8 @@
     "oidcRoleTenantsNoneWarning": "ロールマッピングにルールがあるのに、ロールを信頼するテナントがありません。このプロバイダー経由のサインインはすべて拒否されます。",
     "githubNotOidc": "GitHubはOpenID Connectプロバイダーではありません。IDトークンを発行しないため、署名を検証できません。アカウントはGitHubの数値IDで識別されます。",
     "tenantPlaceholderHint": "URLと発行者内の {tenant} を、ディレクトリ（テナント）IDに置き換えてください。",
-    "defaultRoleNone": "なし: どのルールにも一致しないユーザーを拒否",
+    "defaultRoleNone": "なし: サインインを拒否、基本ロールのないルールでは新規アカウントのみ閲覧者",
+    "ruleDefaultRole": "デフォルトロール",
     "provisioningRulesNotice": "ロールマッピングルールが設定されています。どのルールにも一致しないユーザーはサインイン時に拒否されます。",
     "provisioningNoRulesNotice": "ロールマッピングルールがありません。このプロバイダーで認証されたすべてのユーザーがサインインでき、新しいアカウントには {{role}} ロールが付与されます。",
     "provisioningNobodyNotice": "ロールマッピングルールもデフォルトロールもありません。このプロバイダーでは誰もサインインできません。",
@@ -6056,7 +6058,9 @@
       "cannot": {
         "own_request": "自分のリクエストは承認できません。取り下げるには却下できます。",
         "not_in_group": "このリクエストを決定できるのは、ポリシーの承認グループのメンバーのみです。",
-        "already_voted": "このリクエストには既に投票済みです。"
+        "already_voted": "このリクエストには既に投票済みです。",
+        "no_permission": "承認リクエストを決定する権限がありません。",
+        "not_in_scope": "このリクエストは範囲外の CA に対するものです。"
       }
     }
   },

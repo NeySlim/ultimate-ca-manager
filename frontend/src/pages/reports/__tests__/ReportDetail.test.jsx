@@ -24,6 +24,7 @@ vi.mock('../../../hooks', () => ({
   usePermission: () => ({
     hasPermission: (p) => stable.perms.includes(p), canWrite: (r) => stable.perms.includes(`write:${r}`),
     canRead: (r) => stable.perms.includes(`read:${r}`), canDelete: () => false,
+    canAny: (p) => stable.perms.includes(p) || (stable.scoped?.[p] || []).length > 0,
   }),
 }))
 const api = vi.hoisted(() => ({ generate: vi.fn(), getSchedule: vi.fn(), download: vi.fn(), updateSchedule: vi.fn() }))
@@ -83,6 +84,14 @@ describe('ReportDock', () => {
     expect(screen.getByText('Même fenêtre que l’horizon à 30 jours de la vue d’ensemble, hors certificats révoqués.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Calculer' })).toBeNull()
     expect(api.generate).not.toHaveBeenCalled()
+  })
+
+  it('gives the figure to a reader of some CAs\' certificates (#464)', async () => {
+    stable.scoped = { 'read:certificates': [3] }
+    certs.getStats.mockResolvedValue({ data: { expiring: 2 } })
+    show(entry('expiring_certificates', WEEKLY))
+    expect(await screen.findByText('2 certificats à J+30')).toBeInTheDocument()
+    stable.scoped = {}
   })
 
   it('titles its « ⋯ » dialog and names the report in it', async () => {

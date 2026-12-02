@@ -122,7 +122,7 @@ Un rôle personnalisé, et un groupe, peuvent accorder ces permissions sur des A
 3. Ouvrez la section **Portée : AC** et cochez les AC, listées par hiérarchie, chaque racine suivie des AC situées sous elle
 4. Cliquez sur **Enregistrer les modifications**
 
-Un rôle dont on hérite garde ses propres AC : hériter d’un rôle limité à certaines AC donne ses permissions sur ces AC, pas sur davantage. Sans AC cochée, les permissions limitées ne donnent rien, et la section le dit.
+Un rôle dont on hérite garde ses propres AC : hériter d’un rôle limité à certaines AC donne ses permissions sur ces AC, pas sur davantage. Sans AC cochée, les permissions limitées ne donnent rien, et la section le dit. Dans la grille d’un rôle enfant, une permission que le parent donne sur toutes les AC est cochée et en lecture seule ; une permission que le parent limite garde l’état propre de l’enfant, modifiable, avec **Héritée :** et les AC des rôles au-dessus de lui à côté, puisque l’enfant peut encore la donner sur toutes les AC ou sur ses propres AC.
 
 ### AC filles
 Une AC ne couvre pas ses AC filles, et une AC créée plus tard n’entre dans aucune portée tant qu’elle n’est pas ajoutée. **Ajouter ses AC filles** coche toutes les AC qui existent sous l’une d’elles au moment de l’appui.

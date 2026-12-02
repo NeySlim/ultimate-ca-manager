@@ -64,7 +64,7 @@ describe('RoleMappingEditor', () => {
 
   it('keeps showing a custom role that is no longer in the list', () => {
     render(<Harness initial={{ a: { role: null, custom_role: 'Gone' } }} />)
-    expect(triggers()).toEqual(['common.none', 'Gone'])
+    expect(triggers()).toEqual(['sso.ruleDefaultRole', 'Gone'])
   })
 
   it('keeps the string form when only the base role changes', () => {

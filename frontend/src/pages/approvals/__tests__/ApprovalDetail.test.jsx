@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-const stable = vi.hoisted(() => ({ i18n: null, canWrite: true }))
+const stable = vi.hoisted(() => ({ i18n: null, canWrite: true, scoped: false, approvesSomewhere: true }))
 vi.mock('react-i18next', () => ({ useTranslation: () => stable.i18n, Trans: ({ children }) => children, initReactI18next: { type: '3rdParty', init: () => {} } }))
 import { frI18n } from '../../../components/work/__tests__/frI18n'
 stable.i18n = frI18n
@@ -16,7 +16,11 @@ const notify = { showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), sh
 const openEntity = vi.fn()
 vi.mock('../../../contexts', () => ({ useNotification: () => notify, useInspector: () => ({ openEntity }) }))
 vi.mock('../../../hooks', () => ({
-  usePermission: () => ({ canWrite: () => stable.canWrite, canRead: () => true, hasPermission: () => stable.canWrite }),
+  usePermission: () => ({
+    canWrite: () => stable.canWrite, canRead: () => true, hasPermission: () => stable.canWrite,
+    // The real hook's shape for an approver limited to CA 1 (#464)
+    ...(stable.scoped ? { canAny: (perm) => perm !== 'write:approvals' || stable.approvesSomewhere, canOnCa: (_perm, caId) => caId === 1 } : {}),
+  }),
 }))
 const api = vi.hoisted(() => ({ approve: vi.fn(), reject: vi.fn(), getById: vi.fn() }))
 const cas = vi.hoisted(() => ({ getAll: vi.fn(async () => ({ data: [{ id: 1, common_name: 'Root CA' }, { id: 4, common_name: 'Services CA G2', parent_id: 1 }] })) }))
@@ -43,7 +47,7 @@ const show = (req, section = 'request', props = {}) => render(
   </MemoryRouter>,
 )
 
-beforeEach(() => { vi.clearAllMocks(); stable.canWrite = true })
+beforeEach(() => { vi.clearAllMocks(); stable.canWrite = true; stable.scoped = false; stable.approvesSomewhere = true })
 
 describe('ApprovalDetail', () => {
   it('shows the protocol, its identity and the CSR of a held enrolment', () => {
@@ -129,7 +133,9 @@ describe('ApprovalDetail', () => {
     expect(screen.getByRole('button', { name: /^Refuser/ })).toBeInTheDocument()
     expect(screen.getByText(/ne pouvez pas approuver votre propre demande/)).toBeInTheDocument()
     unmount()
-    for (const code of ['not_in_group', 'already_voted']) {
+    for (const code of ['not_in_group', 'already_voted', 'no_permission', 'not_in_scope']) {
+      // every refusal the server may give has its sentence, never the bare key
+      expect(frI18n.t(`approvals.work.cannot.${code}`), code).not.toBe(`approvals.work.cannot.${code}`)
       const view = show({ ...PROTOCOL, decision_rights: { approve: code, reject: code } })
       expect(screen.queryByRole('button', { name: /^Approuver/ })).toBeNull()
       expect(screen.queryByRole('button', { name: /^Refuser/ })).toBeNull()
@@ -152,5 +158,21 @@ describe('ApprovalDetail', () => {
     expect(screen.getAllByText('Expirée').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /^Approuver/ })).toBeNull()
     expect(screen.queryByText('À traiter avant', { selector: 'dt' })).toBeNull()
+  })
+
+  it('tells an approver limited to other CAs why, without the buttons', () => {
+    stable.canWrite = false
+    stable.scoped = true
+    show({ ...PROTOCOL, request_summary: { ...PROTOCOL.request_summary, ca_id: 4 }, decision_rights: { approve: 'not_in_scope', reject: 'not_in_scope' } })
+    expect(document.querySelector('[data-refusal="not_in_scope"]')).toBeInTheDocument()
+    expect(document.querySelector('[data-decision]')).toBeNull()
+  })
+
+  it('adds no reason for an account without write:approvals anywhere', () => {
+    stable.canWrite = false
+    stable.scoped = true
+    stable.approvesSomewhere = false
+    show({ ...PROTOCOL, decision_rights: { approve: 'no_permission', reject: 'no_permission' } })
+    expect(document.querySelector('[data-refusal]')).toBeNull()
   })
 })

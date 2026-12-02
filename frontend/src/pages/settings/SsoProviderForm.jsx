@@ -317,6 +317,8 @@ export default function SsoProviderForm({ provider, forcedType, onSave, onCancel
   const isOauth2 = formData.provider_type === 'oauth2'
   const isSaml = formData.provider_type === 'saml'
 
+  // '' refuses whom no rule matches: named apart from No access, which signs in without rights
+  // No default role: refused unless a rule matches; a new account under a rule without base role gets Viewer
   const defaultRoleOptions = [{ value: '', label: t('sso.defaultRoleNone') }, ...roleOptions]
 
   // A sign-in test runs on the saved provider: the screen says so when the form differs

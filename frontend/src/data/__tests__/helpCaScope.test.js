@@ -31,6 +31,41 @@ describe('English help of the CA scope', () => {
     for (const label of labels) expect(text, label).toContain(label)
   })
 
+  it('names the role editor\'s save button as the console labels it, in every help language', async () => {
+    expect(helpOf('rbac')).toContain(en.common.saveChanges)
+    expect(helpOf('rbac')).not.toMatch(/Save changes/)
+    for (const lang of ['fr', 'ru', 'zh', 'es']) {
+      const help = (await import(`../help/${lang}/rbac.js`)).default
+      const locale = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../i18n/locales/${lang}.json`), 'utf8'))
+      expect(strings(help).join('\n'), lang).toContain(locale.common.saveChanges)
+    }
+  })
+
+  it('says a child role\'s grid names the parent\'s CAs, with the console\'s label, in every help language', async () => {
+    for (const lang of ['en', 'fr', 'ru', 'zh', 'es']) {
+      const text = lang === 'en' ? helpOf('rbac') : strings((await import(`../help/${lang}/rbac.js`)).default).join('\n')
+      const locale = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../i18n/locales/${lang}.json`), 'utf8'))
+      expect(text, lang).toContain(`**${locale.rbac.inheritedCas.replace('{{cas}}', '').trim()}**`)
+    }
+  })
+
+  // The grid names the CAs of every ancestor that limits a permission, not the parent's only
+  it.each([
+    ['en', 'the CAs of the roles above it'], ['fr', 'les AC des rôles au-dessus de lui'], ['ru', 'ЦС ролей над ней'],
+    ['zh', '其上各角色的 CA'], ['es', 'las CA de los roles por encima de él'],
+  ])('%s: the inherited CAs are those of the roles above the child', async (lang, phrase) => {
+    const text = lang === 'en' ? helpOf('rbac') : strings((await import(`../help/${lang}/rbac.js`)).default).join('\n')
+    expect(text).toContain(phrase)
+  })
+
+  it('tells the SSO help that a limited account\'s base role is No access, in every help language', async () => {
+    for (const lang of ['en', 'fr', 'ru', 'zh', 'es']) {
+      const text = lang === 'en' ? helpOf('sso') : strings((await import(`../help/${lang}/sso.js`)).default).join('\n')
+      const locale = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../i18n/locales/${lang}.json`), 'utf8'))
+      expect(text, lang).toContain(`**${locale.common.noAccess}**`)
+    }
+  })
+
   it('defines the No access role among the system roles', () => {
     const terms = helpContent.rbac.sections.flatMap((sec) => (sec.definitions || []).map((d) => d.term))
     expect(terms).toContain(en.common.noAccess)

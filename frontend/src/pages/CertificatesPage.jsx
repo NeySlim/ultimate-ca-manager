@@ -97,6 +97,8 @@ export default function CertificatesPage() {
   // Rights held on some CAs only (#464): the page's actions show on any of them, a row's on its own CA
   const issueAnywhere = canAny ? canAny('write:certificates') : canWrite('certificates')
   const readLimited = !!canAny && !hasPermission('read:certificates')
+  // Without read:cas, or a read limited to some CAs, the CA list is the server's ?for= answer
+  const casByScope = readLimited || (!!canAny && !canAny('read:cas'))
   const { muteToasts } = useWebSocket()
   const number = useMemo(() => new Intl.NumberFormat(i18n.language || undefined), [i18n.language])
   // The first-run assistant, read once: drawn above the list and followed by the empty state's action
@@ -104,6 +106,8 @@ export default function CertificatesPage() {
 
   const [certificates, setCertificates] = useState([])
   const [cas, setCas] = useState([])
+  // The CA list answered: orphans are told from it only then
+  const [casListed, setCasListed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [counted, setCounted] = useState(false)
@@ -219,27 +223,29 @@ export default function CertificatesPage() {
       setTotal(totalCount)
       const lastPage = Math.max(1, Math.ceil(totalCount / perPage))
       if (page > lastPage) setPage(lastPage)
-      setCas(casRes.data || [])
+      setCas(casRes?.data || [])
+      setCasListed(!!casRes)
       setCertStats(statsRes.data || NO_STATS)
       setCounted(true)
     }
     // What the tab last read for this query, shown while it is read again
     const memory = remembered(() => {
-      const parts = [certificatesService.peekAll(params), readLimited ? casService.peekAll(READ_SCOPE) : casService.peekAll(), certificatesService.peekStats()]
+      const parts = [certificatesService.peekAll(params), casByScope ? casService.peekAll(READ_SCOPE) : casService.peekAll(), certificatesService.peekStats()]
       return parts.every(Boolean) ? parts : undefined
     })
     try {
       if (memory) { show(memory); setLoading(false) } else setLoading(true)
       const answers = await Promise.all([
         // The CA filter of an account reading some CAs only lists those CAs
-        certificatesService.getAll(params), readLimited ? casService.getAll(READ_SCOPE) : casService.getAll(), certificatesService.getStats(),
+        // A CA list the server refuses leaves the certificates shown, with no CA named
+        certificatesService.getAll(params), (casByScope ? casService.getAll(READ_SCOPE) : casService.getAll()).catch(() => null), certificatesService.getStats(),
       ])
       if (seq !== requestSeq.current) return
       show(answers)
     } catch (error) {
       if (seq !== requestSeq.current) return
       // Rows shown from memory are not the server's: they go with the failed read
-      if (memory) { setCertificates([]); setTotal(0); setCounted(false); setCas([]); setCertStats(NO_STATS) }
+      if (memory) { setCertificates([]); setTotal(0); setCounted(false); setCas([]); setCasListed(false); setCertStats(NO_STATS) }
       const next = { status: error?.status, request: error?.request, message: error?.message || t('messages.errors.loadFailed.certificates') }
       setLoadError((prev) => (prev && prev.status === next.status && prev.request === next.request && prev.message === next.message ? prev : next))
       showError(error.message || t('messages.errors.loadFailed.certificates'))
@@ -247,7 +253,7 @@ export default function CertificatesPage() {
       if (seq === requestSeq.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, readLimited])
+  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, casByScope])
 
   useEffect(() => { loadData() }, [loadData])
   // A new query drops the « every result » selection
@@ -300,8 +306,8 @@ export default function CertificatesPage() {
   const allCas = hasPermission('read:cas')
   const rows = useMemo(() => {
     const refs = new Set(cas.map((ca) => ca.refid))
-    return certificates.map((cert) => ({ ...normalizeCertificate(cert), isOrphan: allCas && !!cert.caref && !refs.has(cert.caref) }))
-  }, [certificates, cas, allCas])
+    return certificates.map((cert) => ({ ...normalizeCertificate(cert), isOrphan: allCas && casListed && !!cert.caref && !refs.has(cert.caref) }))
+  }, [certificates, cas, allCas, casListed])
 
   const setStatus = useCallback((next) => {
     patchList(linkView ? { status: next, view: '', page: '' } : { view: next, page: '' })

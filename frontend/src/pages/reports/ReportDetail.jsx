@@ -18,7 +18,7 @@ import { ReportPreview } from './ReportPreview'
 /** The dock of the open report. `actions` is the page's useReportActions(). */
 export function ReportDock({ entry, section, onSection, onClose, actions }) {
   const { t } = useTranslation()
-  const { hasPermission, canWrite, canRead } = usePermission()
+  const { hasPermission, canWrite, canRead, canAny } = usePermission()
   const { key } = entry
   const schedule = scheduleOf({ [key]: entry.schedule }, key)
   const canExport = hasPermission('export:audit')
@@ -30,7 +30,7 @@ export function ReportDock({ entry, section, onSection, onClose, actions }) {
   const [failed, setFailed] = useState(false)
   const [figure, setFigure] = useState(null)
   // A figure the certificate counters already hold is shown as it is, without computing the report
-  const counted = key === 'expiring_certificates' && canRead('certificates')
+  const counted = key === 'expiring_certificates' && (canAny ? canAny('read:certificates') : canRead('certificates'))
   useEffect(() => {
     setReport(null); setFailed(false); setFigure(null)
     if (!counted) return undefined

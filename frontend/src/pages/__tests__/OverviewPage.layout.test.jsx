@@ -40,11 +40,12 @@ vi.mock('../../components/overview/KeyEncryptionBanner', () => ({ KeyEncryptionB
 vi.mock('../../components/KofiSupportCard', () => ({ KofiSupportCard: ({ inline }) => <div data-testid="kofi" data-inline={String(inline)} /> }))
 const notify = vi.hoisted(() => ({ showInfo: vi.fn(), showError: vi.fn(), showSuccess: vi.fn() }))
 vi.mock('../../contexts/NotificationContext', () => ({ useNotification: () => notify }))
-const perms = vi.hoisted(() => ({ list: ['*'] }))
+const perms = vi.hoisted(() => ({ list: ['*'], scoped: {} }))
 vi.mock('../../hooks/usePermission', () => ({
   usePermission: () => {
     const hasPermission = (p) => perms.list.includes('*') || perms.list.includes(p)
-    return { isAdmin: () => perms.list.includes('*'), hasPermission, canWrite: (r) => hasPermission(`write:${r}`) }
+    const canAny = (p) => hasPermission(p) || (perms.scoped[p] || []).length > 0
+    return { isAdmin: () => perms.list.includes('*'), hasPermission, canAny, canWrite: (r) => hasPermission(`write:${r}`) }
   },
 }))
 const store = vi.hoisted(() => ({ prefs: {}, persist: vi.fn(), listeners: new Set() }))
@@ -250,6 +251,14 @@ describe('header', () => {
     perms.list = ['read:dashboard', 'read:certificates']
     show()
     expect(screen.queryByText('overview.actions.issue')).toBeNull()
+  })
+
+  it('offers Issue to who may issue on some CAs only (#464)', () => {
+    perms.list = ['read:dashboard']
+    perms.scoped = { 'write:certificates': [3] }
+    show()
+    expect(screen.getByRole('button', { name: /overview.actions.issue/ })).toBeInTheDocument()
+    perms.scoped = {}
   })
 
   it('keeps the support message in the page flow, after the cards', () => {

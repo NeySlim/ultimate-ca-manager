@@ -12,7 +12,7 @@ import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { formatDate } from '../../lib/utils'
 import { serialHex } from '../../lib/certificateDetail'
 import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed } from './approvalModel'
-import { requestCaId } from '../../lib/caScope'
+import { decidesOn, refusalOf } from '../../lib/caScope'
 
 const when = (d) => formatDate(d, { time: true })
 
@@ -144,12 +144,12 @@ export function DecisionButtons({ onDecide, disabled, name, refused }) {
 /** The dock of the open request; onDecide(kind) asks for a decision on it. */
 export function ApprovalDock({ req, section, onSection, onClose, onDecide }) {
   const { t } = useTranslation()
-  const { canWrite, canOnCa } = usePermission()
+  const { canWrite, canOnCa, canAny } = usePermission()
   const title = requestTitle(req, t)
   const state = stateOf(req, t)
   // Decided on the request's own CA when write:approvals holds on some CAs only (#464)
-  const mayDecide = canOnCa ? canOnCa('write:approvals', requestCaId(req)) : canWrite('approvals')
-  const decidable = req.status === 'pending' && !isLapsed(req) && mayDecide
+  const mayDecide = canOnCa ? decidesOn(req, { canAny, canOnCa }) : canWrite('approvals')
+  const decidable = req.status === 'pending' && !isLapsed(req) && (mayDecide || !!refusalOf(req))
   return (
     <Dock label={t('atelier.detailOf', { name: t('common.approvals') })} tabsLabel={t('atelier.openItem')} activeKey={req.id}
       tabs={[{ key: req.id, title, icon: 'approve' }]} onClose={onClose}>

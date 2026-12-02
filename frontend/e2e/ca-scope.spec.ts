@@ -1,9 +1,9 @@
 import { test, expect, createCA, issueCert, uid, strongPassword, type Api } from './support/fixtures'
 import type { Page } from '@playwright/test'
 
-// A permission limited to some CAs (#464). The role editor and the session are the server's own;
-// the certificate and CA routes answer as their CA-scoped versions do (only the scope's objects,
-// 404 outside it), from the administrator's real records.
+// A permission limited to some CAs (#464). The role editor, the session and the CA list (?for=,
+// without read:cas) are the server's own; the certificate routes answer as their CA-scoped
+// versions do (only the scope's objects, 404 outside it), from the administrator's real records.
 
 async function scopedRole(api: Api, caId: number) {
   return api.post('/rbac/roles', {
@@ -19,10 +19,9 @@ async function limitedAccount(api: Api, roleId: number) {
   return { username, password }
 }
 
-/** The certificate and CA reads of a limited account, as the scoped routes answer them. */
-async function answerAsScoped(page: Page, api: Api, mine: { ca: Record<string, unknown>, cert: Record<string, unknown> }, other: { cert: { id: number } }) {
+/** The certificate reads of a limited account, as the scoped routes answer them. */
+async function answerAsScoped(page: Page, api: Api, mine: { cert: Record<string, unknown> }, other: { cert: { id: number } }) {
   const cert = await api.get(`/certificates/${mine.cert.id}`)
-  await page.route(/\/api\/v2\/cas\?for=/, route => route.fulfill({ json: { data: [mine.ca] } }))
   await page.route(/\/api\/v2\/certificates\/stats/, route => route.fulfill({ json: { data: { valid: 1, expiring: 0, expired: 0, revoked: 0, total: 1 } } }))
   await page.route(/\/api\/v2\/certificates(\?.*)?$/, route => route.fulfill({ json: { data: [cert], meta: { total: 1, page: 1, per_page: 25 } } }))
   await page.route(new RegExp(`/api/v2/certificates/${other.cert.id}$`), route => route.fulfill({
@@ -72,7 +71,8 @@ test('an account limited to one CA: its certificates, its CA to issue from, and 
   expect(session.role).toBe('none')
   expect(session.ca_scopes).toEqual({ 'read:certificates': [caMine.id], 'write:certificates': [caMine.id] })
 
-  await answerAsScoped(page, api, { ca: caMine, cert: certMine }, { cert: certOther })
+  // The role has no read:cas: the CA lists come from /cas?for=, which needs none
+  await answerAsScoped(page, api, { cert: certMine }, { cert: certOther })
   await page.goto('/certificates')
   const main = page.getByRole('main')
   await expect(main.getByText(certMine.common_name).first()).toBeVisible()

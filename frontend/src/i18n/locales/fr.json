@@ -3429,6 +3429,7 @@
     "inheritNone": "Aucun (rôle autonome)",
     "inheritHint": "Hériter des permissions d’un autre rôle",
     "inherited": "Hérité de {{name}}",
+    "inheritedCas": "Héritée : {{cas}}",
     "helpSystemRoles": "Les rôles intégrés (admin, opérateur, auditeur, lecteur) ne peuvent pas être modifiés.",
     "categories": {
       "csrs": "Demandes de certificat",
@@ -4879,7 +4880,8 @@
     "oidcRoleTenantsNoneWarning": "L’association des rôles a des règles et aucun locataire n’a ses rôles honorés : toute connexion par ce fournisseur sera refusée.",
     "githubNotOidc": "GitHub n’est pas un fournisseur OpenID Connect : il n’émet pas de jeton d’ID, sa signature ne peut donc pas être vérifiée. Le compte est reconnu par son identifiant GitHub numérique.",
     "tenantPlaceholderHint": "Remplacez {tenant} dans les URL et l’émetteur par l’ID de votre annuaire (tenant).",
-    "defaultRoleNone": "Aucun : refuser les utilisateurs qu’aucune règle ne reconnaît",
+    "defaultRoleNone": "Aucun : connexion refusée, ou Lecteur pour un nouveau compte sous une règle sans rôle de base",
+    "ruleDefaultRole": "Rôle par défaut",
     "provisioningRulesNotice": "Des règles de correspondance des rôles existent : un utilisateur qu’aucune règle ne reconnaît est refusé à la connexion.",
     "provisioningNoRulesNotice": "Aucune règle de correspondance des rôles : tout utilisateur authentifié par ce fournisseur peut se connecter, et les nouveaux comptes reçoivent le rôle {{role}}.",
     "provisioningNobodyNotice": "Aucune règle de correspondance des rôles et aucun rôle par défaut : personne ne peut se connecter par ce fournisseur.",
@@ -5537,7 +5539,7 @@
     },
     "customRoleOf": "Rôle personnalisé : {{name}}",
     "noUsersDescription": "Créez un compte local, ou laissez les utilisateurs se connecter par un fournisseur SSO configuré.",
-    "noAccessHint": "Aucun accès ne donne rien : choisissez un rôle personnalisé ici, ou ajoutez le compte à un groupe.",
+    "noAccessHint": "Le rôle Aucun accès ne donne aucune permission : choisissez un rôle personnalisé ici, ou ajoutez le compte à un groupe.",
     "noAccessWarning": "Ce compte n’a aucun accès : aucun rôle personnalisé ni aucun groupe ne lui donne de permission."
   },
   "validation": {
@@ -6138,7 +6140,9 @@
       "cannot": {
         "own_request": "Vous ne pouvez pas approuver votre propre demande ; vous pouvez la refuser pour la retirer.",
         "not_in_group": "Seuls les membres du groupe d’approbateurs de la politique peuvent décider de cette demande.",
-        "already_voted": "Vous avez déjà voté sur cette demande."
+        "already_voted": "Vous avez déjà voté sur cette demande.",
+        "no_permission": "Vous n’avez pas la permission de décider des demandes d’approbation.",
+        "not_in_scope": "Cette demande porte sur une AC hors de votre périmètre."
       }
     }
   },

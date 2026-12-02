@@ -31,6 +31,7 @@ vi.mock('react-i18next', () => ({
 let mockIsMobile = false
 const openEntity = vi.fn()
 const showWarning = vi.fn()
+const showError = vi.fn()
 const navigate = vi.fn()
 
 vi.mock('react-router', async () => {
@@ -41,7 +42,7 @@ vi.mock('react-router', async () => {
 
 vi.mock('../../contexts', () => ({
   useNotification: () => ({
-    showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning,
+    showSuccess: vi.fn(), showError, showInfo: vi.fn(), showWarning,
     showConfirm: vi.fn().mockResolvedValue(false), showPrompt: vi.fn().mockResolvedValue(null),
   }),
   useMobile: () => ({
@@ -122,8 +123,23 @@ describe('CSRsPage of an account limited to some CAs', () => {
   })
 
   it('an account signing on every CA reads the whole list', async () => {
-    auth.value = { permissions: ['read:csrs', 'write:csrs', 'read:certificates', 'write:certificates'], caScopes: {} }
+    auth.value = { permissions: ['read:cas', 'read:csrs', 'write:csrs', 'read:certificates', 'write:certificates'], caScopes: {} }
     render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
     await waitFor(() => expect(casGetAll).toHaveBeenCalledWith())
+  })
+
+  it('a CA list the server refuses is no error: the page loads, the dialog offers no CA', async () => {
+    showError.mockReset()
+    casGetAll.mockReset().mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }))
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    await waitFor(() => expect(casGetAll).toHaveBeenCalled())
+    await openRow('pending.example.com')
+    expect(showError).not.toHaveBeenCalled()
+  })
+
+  it('write:certificates on every CA without read:cas asks for the CAs it may sign on', async () => {
+    auth.value = { permissions: ['read:csrs', 'write:csrs', 'read:certificates', 'write:certificates'], caScopes: { 'read:cas': [] } }
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    await waitFor(() => expect(casGetAll).toHaveBeenCalledWith({ for: 'write:certificates' }))
   })
 })

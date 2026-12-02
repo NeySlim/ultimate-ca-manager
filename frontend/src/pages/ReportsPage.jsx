@@ -23,7 +23,7 @@ const REPORT_SECTIONS = ['report', 'runs', 'preview']
 
 export default function ReportsPage() {
   const { t } = useTranslation()
-  const { hasPermission, canWrite, canRead } = usePermission()
+  const { hasPermission, canWrite, canRead, canAny } = usePermission()
 
   const [schedules, setSchedules] = useState({})
   const [pdfSections, setPdfSections] = useState([])
@@ -34,7 +34,8 @@ export default function ReportsPage() {
   const reportDock = useDockParam({ sections: REPORT_SECTIONS, fallback: 'report' })
   const openKey = reportDock.item
   const { section, setSection } = reportDock
-  const readsCertificates = canRead('certificates')
+  // The certificate counters answer within the reader's CAs (#464)
+  const readsCertificates = canAny ? canAny('read:certificates') : canRead('certificates')
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setState((s) => (s === 'ready' ? s : 'loading'))

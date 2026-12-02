@@ -16,8 +16,12 @@ vi.mock('react-i18next', () => ({
     },
   }),
 }))
-const perms = vi.hoisted(() => ({ granted: [] }))
-vi.mock('../../../hooks', () => ({ usePermission: () => ({ hasPermission: (p) => perms.granted.includes(p) }) }))
+const perms = vi.hoisted(() => ({ granted: [], scoped: {} }))
+vi.mock('../../../hooks', () => ({ usePermission: () => ({
+  hasPermission: (p) => perms.granted.includes(p),
+  canAny: (p) => perms.granted.includes(p) || (perms.scoped[p] || []).length > 0,
+  canOnCa: (p, ca) => perms.granted.includes(p) || (perms.scoped[p] || []).includes(Number(ca)),
+}) }))
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }))
 vi.mock('../../../contexts/NotificationContext', () => ({ useNotification: () => notify }))
 const svc = vi.hoisted(() => ({ updateComment: vi.fn() }))
@@ -39,6 +43,7 @@ const field = () => within(dialog()).getByRole('textbox', { name: C.comment })
 
 beforeEach(() => {
   perms.granted = []
+  perms.scoped = {}
   vi.clearAllMocks()
 })
 
@@ -135,5 +140,17 @@ describe('the comment of a certificate in Aperçu', () => {
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent('comment must be 4000 characters or fewer')
     expect(field()).toHaveValue('New text')
     expect(onChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe('the comment of an account writing on some CAs (#464)', () => {
+  it('is edited on a certificate of its CAs only', () => {
+    perms.granted = ['read:certificates']
+    perms.scoped = { 'write:certificates': [4] }
+    const view = render(<OverviewPanel cert={{ ...base, ca_id: 4, comment: '' }} title="pc" />)
+    expect(screen.getByRole('button', { name: C.addComment })).toBeInTheDocument()
+    view.unmount()
+    render(<OverviewPanel cert={{ ...base, ca_id: 9, comment: '' }} title="pc" />)
+    expect(screen.queryByRole('button', { name: C.addComment })).toBeNull()
   })
 })

@@ -4805,6 +4805,7 @@
     "inheritNone": "无（独立角色）",
     "inheritHint": "从另一个角色继承权限",
     "inherited": "继承自 {{name}}",
+    "inheritedCas": "继承：{{cas}}",
     "helpSystemRoles": "内置角色（admin、operator、auditor、viewer）无法修改。",
     "categories": {
       "csrs": "证书请求",
@@ -5188,7 +5189,8 @@
     "oidcRoleTenantsNoneWarning": "角色映射有规则，但没有任何租户的角色受认可：通过此提供商的所有登录都将被拒绝。",
     "githubNotOidc": "GitHub 不是 OpenID Connect 提供商：它不签发 ID 令牌，因此无法验证其签名。账户通过其数字 GitHub id 识别。",
     "tenantPlaceholderHint": "请将 URL 和颁发者中的 {tenant} 替换为您的目录（租户）ID。",
-    "defaultRoleNone": "无：拒绝没有匹配规则的用户",
+    "defaultRoleNone": "无：拒绝登录；若规则无基础角色，新账户为查看者",
+    "ruleDefaultRole": "默认角色",
     "provisioningRulesNotice": "已设置角色映射规则：没有任何规则匹配的用户在登录时会被拒绝。",
     "provisioningNoRulesNotice": "没有角色映射规则：此提供商认证的所有用户都可以登录，新账户获得 {{role}} 角色。",
     "provisioningNobodyNotice": "没有角色映射规则，也没有默认角色：任何人都无法通过此提供商登录。",
@@ -6056,7 +6058,9 @@
       "cannot": {
         "own_request": "您不能批准自己的请求；但可以拒绝它以撤回该请求。",
         "not_in_group": "只有该策略审批组的成员才能对此请求作出决定。",
-        "already_voted": "您已对此请求投过票。"
+        "already_voted": "您已对此请求投过票。",
+        "no_permission": "您无权对审批请求作出决定。",
+        "not_in_scope": "此请求针对的 CA 不在您的范围内。"
       }
     }
   },

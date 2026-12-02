@@ -1899,7 +1899,7 @@ A custom role, and a group, can grant these permissions on chosen CAs only: cert
 3. Open the **Scope: CA** section and tick the CAs, listed by hierarchy, each root followed by the CAs under it
 4. Click **Save Changes**
 
-A role inherited from keeps its own CAs: inheriting a role limited to some CAs gives its permissions on those CAs, not on more. With no CA ticked, the limited permissions grant nothing, and the section says so.
+A role inherited from keeps its own CAs: inheriting a role limited to some CAs gives its permissions on those CAs, not on more. With no CA ticked, the limited permissions grant nothing, and the section says so. In a child role's grid, a permission the parent grants on every CA is shown checked and read-only; one the parent limits keeps the child's own state, editable, with **Inherited:** and the CAs of the roles above it beside it, since the child may still grant it on every CA or on its own CAs.
 
 ### Child CAs
 A CA does not cover its child CAs, and a CA created later enters no scope until it is added. **Add its child CAs** ticks every CA that exists under one when it is pressed.
@@ -2924,6 +2924,7 @@ When a provider is deleted, its attachments are kept as orphans and the other pr
 - **No rule**: every user the provider authenticates can sign in; new accounts get the **Default Role**
 - A rule that gives only a custom role: a new account gets the **Default Role** as its base role (viewer when None)
 - **Default Role: None** with no rule: nobody can sign in through the provider
+- For an SSO account to hold only the scope of a limited role, its base role must be **No access**: every other base role reads the certificates and CAs of every CA
 
 The **User Provisioning** section opens by itself and shows a warning when the provider has no rule.
 

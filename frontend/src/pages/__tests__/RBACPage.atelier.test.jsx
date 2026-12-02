@@ -134,15 +134,17 @@ describe('the role dock', () => {
   })
 
   it('marks a permission inherited from the parent role, checked and locked', async () => {
-    stable.list.mockResolvedValue({ data: [{ id: 3, name: 'Child', is_system: false, user_count: 0, inherits_from: 1, parent_name: 'Viewer',
-      permissions: ['write:certificates'], all_permissions: ['write:certificates', 'read:cas'] }] })
+    stable.list.mockResolvedValue({ data: [
+      { id: 4, name: 'Base', is_system: false, user_count: 0, inherits_from: null, parent_name: null, permissions: ['read:cas'], all_permissions: ['read:cas'] },
+      { id: 3, name: 'Child', is_system: false, user_count: 0, inherits_from: 4, parent_name: 'Base',
+        permissions: ['write:certificates'], all_permissions: ['write:certificates', 'read:cas'] }] })
     page()
     fireEvent.click(await screen.findByRole('button', { name: 'Child' }))
     fireEvent.click(within(dock()).getByRole('tab', { name: 'common.permissions' }))
     const box = within(dock()).getByRole('checkbox', { name: 'groups.grant {"action":"groups.actions.read","resource":"rbac.categories.certificateAuthorities"}' })
     expect(box).toBeChecked()
     expect(box).toBeDisabled()
-    expect(box.closest('td')).toHaveTextContent('rbac.inherited {"name":"Viewer"}')
+    expect(box.closest('td')).toHaveTextContent('rbac.inherited {"name":"Base"}')
     expect(within(dock()).getByRole('checkbox', { name: /groups\.actions\.write.*certificates/ })).not.toBeDisabled()
   })
 

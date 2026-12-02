@@ -4805,6 +4805,7 @@
     "inheritNone": "Nessuno (ruolo autonomo)",
     "inheritHint": "Eredita permessi da un altro ruolo",
     "inherited": "Ereditato da {{name}}",
+    "inheritedCas": "Ereditato: {{cas}}",
     "helpSystemRoles": "I ruoli integrati (admin, operator, auditor, viewer) non possono essere modificati.",
     "categories": {
       "csrs": "Richieste certificato",
@@ -5188,7 +5189,8 @@
     "oidcRoleTenantsNoneWarning": "La mappatura dei ruoli ha regole e nessun tenant ha i propri ruoli rispettati: ogni accesso tramite questo provider sarà rifiutato.",
     "githubNotOidc": "GitHub non è un provider OpenID Connect: non emette alcun token ID, quindi la sua firma non può essere verificata. L'account è riconosciuto dal suo ID numerico GitHub.",
     "tenantPlaceholderHint": "Sostituisci {tenant} negli URL e nell'emittente con l'ID della tua directory (tenant).",
-    "defaultRoleNone": "Nessuno: rifiuta gli utenti che nessuna regola riconosce",
+    "defaultRoleNone": "Nessuno: accesso negato, o Visualizzatore per un nuovo account con una regola senza ruolo base",
+    "ruleDefaultRole": "Ruolo predefinito",
     "provisioningRulesNotice": "Sono definite regole di mappatura dei ruoli: un utente che nessuna regola riconosce viene rifiutato all'accesso.",
     "provisioningNoRulesNotice": "Nessuna regola di mappatura dei ruoli: ogni utente autenticato da questo provider può accedere, e i nuovi account ricevono il ruolo {{role}}.",
     "provisioningNobodyNotice": "Nessuna regola di mappatura dei ruoli e nessun ruolo predefinito: nessuno può accedere tramite questo provider.",
@@ -6056,7 +6058,9 @@
       "cannot": {
         "own_request": "Non puoi approvare la tua richiesta; puoi comunque rifiutarla per ritirarla.",
         "not_in_group": "Solo i membri del gruppo di approvazione della policy possono decidere su questa richiesta.",
-        "already_voted": "Hai già votato su questa richiesta."
+        "already_voted": "Hai già votato su questa richiesta.",
+        "no_permission": "Non hai il permesso di decidere sulle richieste di approvazione.",
+        "not_in_scope": "Questa richiesta riguarda una CA fuori dal tuo ambito."
       }
     }
   },

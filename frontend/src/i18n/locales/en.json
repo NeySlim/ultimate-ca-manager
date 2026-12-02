@@ -4805,6 +4805,7 @@
     "inheritNone": "None (standalone role)",
     "inheritHint": "Inherit permissions from another role",
     "inherited": "Inherited from {{name}}",
+    "inheritedCas": "Inherited: {{cas}}",
     "helpSystemRoles": "Built-in roles (admin, operator, auditor, viewer) cannot be modified.",
     "categories": {
       "csrs": "Certificate Requests",
@@ -5188,7 +5189,8 @@
     "oidcRoleTenantsNoneWarning": "The role mapping has rules and no tenant's roles are honoured: every sign-in through this provider will be refused.",
     "githubNotOidc": "GitHub is not an OpenID Connect provider: it issues no ID token, so its signature cannot be verified. The account is recognised by its numeric GitHub id.",
     "tenantPlaceholderHint": "Replace {tenant} in the URLs and the issuer with your directory (tenant) ID.",
-    "defaultRoleNone": "None: refuse users no rule matches",
+    "defaultRoleNone": "None: refused, or Viewer for a new account under a rule without base role",
+    "ruleDefaultRole": "Default role",
     "provisioningRulesNotice": "Role mapping rules are set: a user no rule matches is refused at sign-in.",
     "provisioningNoRulesNotice": "No role mapping rule: every user this provider authenticates can sign in, and new accounts get the {{role}} role.",
     "provisioningNobodyNotice": "No role mapping rule and no default role: nobody can sign in through this provider.",
@@ -6125,7 +6127,9 @@
       "cannot": {
         "own_request": "You cannot approve your own request; you may still reject it to withdraw it.",
         "not_in_group": "Only members of the policy's approver group can decide on this request.",
-        "already_voted": "You have already voted on this request."
+        "already_voted": "You have already voted on this request.",
+        "no_permission": "You do not have the permission to decide on approval requests.",
+        "not_in_scope": "This request is for a CA outside your scope."
       }
     }
   },

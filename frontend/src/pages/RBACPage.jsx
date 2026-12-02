@@ -15,7 +15,7 @@ import { useNotification } from '../contexts'
 import { useModals, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { rolesService, casService } from '../services'
-import { scopeState, withScopeState, sameSet } from '../lib/caScope'
+import { scopeState, withScopeState, sameSet, caLabel } from '../lib/caScope'
 import {
   groupPermissions, normalizePermissions, ignoredPermissions, appliedPermissions, describePermissions,
 } from '../lib/rbacPermissions'
@@ -151,14 +151,17 @@ export default function RBACPage() {
     setSelectedRole({ ...selectedRole, ...withScopeState(selectedRole, permission, state) })
   }
 
-  // The resource's box grants all its actions on every CA, or takes them all away
+  // The resource's box, as it is drawn (own and inherited), grants all its actions on every CA or takes the role's own away
   const toggleCategoryPermissions = (category) => {
     if (!selectedRole || selectedRole.is_system) return
     const categoryPerms = categories.find(c => c.key === category)?.permissions || []
-    const held = (p) => scopeState(p, selectedRole) !== 'none'
-    const allSelected = categoryPerms.every(held)
+    const allSelected = categoryPerms.every(holds)
     let next = selectedRole
-    for (const p of categoryPerms) next = { ...next, ...withScopeState(next, p, allSelected ? 'none' : (held(p) ? scopeState(p, next) : 'all')) }
+    for (const p of categoryPerms) {
+      if (above.includes(p)) continue
+      const own = scopeState(p, next)
+      next = { ...next, ...withScopeState(next, p, allSelected ? 'none' : (own !== 'none' ? own : 'all')) }
+    }
     setSelectedRole(next)
   }
 
@@ -167,15 +170,8 @@ export default function RBACPage() {
     setSelectedRole({ ...selectedRole, ca_ids: ids })
   }
 
-  useEffect(() => {
-    if (section !== 'scope' || scopeCas.list || scopeCas.loading) return
-    setScopeCas({ loading: true, list: null, error: null })
-    casService.getAll()
-      .then((res) => setScopeCas({ loading: false, list: res?.data || [], error: null }))
-      .catch((error) => setScopeCas({ loading: false, list: null, error }))
-  }, [section]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The four roles the server seeds are named and described in the language, as the account list names them
+  // The five roles the server seeds are named and described in the language, as the account list names them
   const seeded = (r) => (r?.is_system ? SYSTEM_ROLES[r.name] : null)
   const nameOf = (r) => (seeded(r) ? t(SYSTEM_ROLE_NAMES[seeded(r)]) : r?.name)
   const describe = (r) => (seeded(r) ? t(`rbac.systemRoles.${seeded(r)}`) : r?.description)
@@ -194,6 +190,8 @@ export default function RBACPage() {
   ]
   const narrowed = Boolean(query.trim() || kind)
   const create = { label: t('rbac.createRole'), icon: 'plus', onClick: () => openModal('create'), primary: true }
+  // The rights of a role: those on every CA and those limited to its CAs (#464)
+  const rightsOf = (r) => new Set([...(r.all_permissions || []), ...(r.scoped_permissions || [])]).size
   const parentOf = (r) => (r.inherits_from ? (nameOf(roles.find((x) => x.id === r.inherits_from)) || r.parent_name || `#${r.inherits_from}`) : '—')
   const sortParam = useSortParam(BY_NAME, SORT_KEYS)
   const list = useClientList(rows, {
@@ -201,7 +199,7 @@ export default function RBACPage() {
     resetKey: `${query}|${kind}`,
     sorts: {
       name: nameOf, description: describe, inherits: (r) => (r.inherits_from ? parentOf(r) : null),
-      permissions: (r) => r.all_permissions?.length ?? 0, users: (r) => r.user_count || 0, state: (r) => (r.is_system ? 0 : 1),
+      permissions: rightsOf, users: (r) => r.user_count || 0, state: (r) => (r.is_system ? 0 : 1),
     },
   })
 
@@ -212,8 +210,43 @@ export default function RBACPage() {
     || !sameSet(role.scoped_permissions, saved.scoped_permissions) || !sameSet(role.ca_ids, saved.ca_ids))
   const limited = role ? (role.scoped_permissions || []) : []
   const direct = role ? appliedPermissions(role.permissions, grantable) : []
-  const all = role ? (role.all_permissions || direct) : []
+  const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
+  // Granted on every CA by the parent chain: a custom parent's all_permissions; under a built-in parent, whose
+  // list is what it is shown to grant, the chain the server walked for this role (its saved all_permissions less its own)
+  const parent = role?.inherits_from ? roles.find((r) => r.id === role.inherits_from) : null
+  const above = useMemo(() => {
+    if (!parent || parent.id === role?.id) return []
+    if (!parent.is_system) return parent.all_permissions || []
+    const own = new Set(normalizePermissions(saved?.permissions || []))
+    return (saved?.all_permissions || []).filter((p) => !own.has(p))
+  }, [parent, role?.id, saved])
+  const holds = (p) => (role ? scopeState(p, role) !== 'none' : false) || above.includes(p)
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
+  // Permissions an ancestor limits: {permission: CA ids}, each ancestor on its own CAs (the server's union)
+  const limitedAbove = useMemo(() => {
+    const from = new Map()
+    const seen = new Set([role?.id])
+    for (let up = roles.find((r) => r.id === role?.inherits_from); up && !seen.has(up.id); up = roles.find((r) => r.id === up.inherits_from)) {
+      seen.add(up.id)
+      if (!(up.ca_ids || []).length) continue
+      for (const p of up.scoped_permissions || []) from.set(p, new Set([...(from.get(p) || []), ...up.ca_ids]))
+    }
+    return from
+  }, [roles, role?.id, role?.inherits_from])
+  const caNames = (ids) => [...ids].map((id) => {
+    const ca = (scopeCas.list || []).find((c) => c.id === id)
+    return ca ? caLabel(ca) : `#${id}`
+  }).join(', ')
+
+  // The CAs, read when the scope section opens or the grid names the CAs a parent limits a permission to
+  const needCas = section === 'scope' || (section === 'permissions' && limitedAbove.size > 0)
+  useEffect(() => {
+    if (!needCas || scopeCas.list || scopeCas.loading) return
+    setScopeCas({ loading: true, list: null, error: null })
+    casService.getAll()
+      .then((res) => setScopeCas({ loading: false, list: res?.data || [], error: null }))
+      .catch((error) => setScopeCas({ loading: false, list: null, error }))
+  }, [needCas]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const dock = role && (
     <Dock label={t('atelier.detailOf', { name: t('common.rbac') })} tabsLabel={t('atelier.openItem')} activeKey={role.id}
@@ -233,7 +266,7 @@ export default function RBACPage() {
                 { label: t('common.type'), value: pill(role) },
                 role.inherits_from ? [t('rbac.inheritsFrom'), parentOf(role)] : { label: t('rbac.inheritsFrom'), absent: '—' },
                 [t('rbac.columns.users'), t('users.unit', { count: role.user_count || 0 })],
-                [t('rbac.columns.permissions'), `${direct.length}/${grantable.length}`],
+                [t('rbac.columns.permissions'), `${granted}/${grantable.length}`],
               ]} />
             </Section>
             <Section title={t('atelier.summary')}>
@@ -245,12 +278,17 @@ export default function RBACPage() {
           <div className="module-detail rbac-perms">
             <PermissionGrid label={t('common.permissions')} permissions={grantable}
               lead={{ label: t('common.all'), cell: ({ resource, name }) => (
-                <CategoryBox label={t('rbac.allOf', { name })} all={resource.permissions.every((p) => all.includes(p) || limited.includes(p))}
-                  some={resource.permissions.some((p) => all.includes(p) || limited.includes(p))} disabled={role.is_system} onChange={() => toggleCategoryPermissions(resource.key)} />
+                // Every action granted on every CA above: a click would change nothing
+                <CategoryBox label={t('rbac.allOf', { name })} all={resource.permissions.every(holds)}
+                  disabled={role.is_system || resource.permissions.every((p) => above.includes(p))}
+                  some={resource.permissions.some(holds)} onChange={() => toggleCategoryPermissions(resource.key)} />
               ) }}
               cell={({ perm, actionName, resourceName }) => {
                 const state = scopeState(perm, role)
-                const isInherited = state === 'none' && all.includes(perm)
+                // Granted on every CA up the chain: no own limit narrows it
+                const isInherited = state !== 'all' && above.includes(perm)
+                // Limited above: the child may still grant it on every CA or on its own CAs, so it stays editable
+                const limitedOn = !isInherited ? limitedAbove.get(perm) : null
                 const names = { action: actionName, resource: resourceName }
                 // A permission no CA limits applies to all of them, which a role with a scope says
                 const everyCa = limited.length > 0 && state === 'all' && !scopable.includes(perm)
@@ -260,6 +298,7 @@ export default function RBACPage() {
                       onChange={(next) => setPermissionState(perm, next)} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)}
                       title={isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined} />
                     {isInherited && <span className="sr-only">{t('rbac.inherited', { name: role.parent_name })}</span>}
+                    {limitedOn && <span className="small muted rbac-inherited-cas">{t('rbac.inheritedCas', { cas: caNames(limitedOn) })}</span>}
                   </>
                 )
               }} />
@@ -347,7 +386,7 @@ export default function RBACPage() {
         columns={[
           { id: 'description', label: t('common.description'), cell: (r) => describe(r) || '—', kind: 'text', priority: 4, grow: true, muted: true, sort: 'description' },
           { id: 'inherits', label: t('rbac.inheritsFrom'), cell: parentOf, kind: 'text', priority: 3, sort: 'inherits' },
-          { id: 'permissions', label: t('rbac.columns.permissions'), labelFull: t('common.permissions'), cell: (r) => r.all_permissions?.length ?? 0, kind: 'number', priority: 3, sort: 'permissions' },
+          { id: 'permissions', label: t('rbac.columns.permissions'), labelFull: t('common.permissions'), cell: rightsOf, kind: 'number', priority: 3, sort: 'permissions' },
           { id: 'users', label: t('rbac.columns.users'), labelFull: t('common.users'), cell: (r) => r.user_count || 0, kind: 'number', priority: 3, sort: 'users' },
           { status: true, label: t('common.type'), sort: 'state' },
         ]}

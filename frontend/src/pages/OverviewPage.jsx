@@ -31,7 +31,9 @@ const HEAD_PRESETS = ['operator', 'manager']
 export default function OverviewPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { isAdmin, canWrite } = usePermission()
+  const { isAdmin, canWrite, canAny } = usePermission()
+  // Issue shows on write:certificates held on any CA (#464)
+  const issues = canAny ? canAny('write:certificates') : canWrite('certificates')
   const notify = useNotification()
   const [layout, setLayout] = useState(() => normalizeLayout(getPreferences().dashboard))
   useEffect(() => subscribePreferences((prefs) => setLayout(normalizeLayout(prefs.dashboard))), [])
@@ -97,7 +99,7 @@ export default function OverviewPage() {
                 aria-label={t('overview.layout.cardsLabel')} onClick={() => page.customize()}>
                 <Icon name="cards" /><span className="btn-label">{t('overview.layout.cards')}</span>
               </button>
-              {canWrite('certificates') && (
+              {issues && (
                 <Btn tone="primary" icon="plus" data-action="issue" onClick={() => navigate('/certificates?action=create')}>{t('overview.actions.issue')}</Btn>
               )}
             </>

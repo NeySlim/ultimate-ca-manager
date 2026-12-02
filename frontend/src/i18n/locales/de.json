@@ -4805,6 +4805,7 @@
     "inheritNone": "Keine (eigenständige Rolle)",
     "inheritHint": "Berechtigungen von einer anderen Rolle erben",
     "inherited": "Geerbt von {{name}}",
+    "inheritedCas": "Geerbt: {{cas}}",
     "helpSystemRoles": "Integrierte Rollen (admin, operator, auditor, viewer) können nicht geändert werden.",
     "categories": {
       "csrs": "Zertifikatsanfragen",
@@ -5188,7 +5189,8 @@
     "oidcRoleTenantsNoneWarning": "Die Rollenzuordnung hat Regeln, aber die Rollen keines Mandanten werden berücksichtigt: Jede Anmeldung über diesen Anbieter wird abgelehnt.",
     "githubNotOidc": "GitHub ist kein OpenID-Connect-Anbieter: Es stellt kein ID-Token aus, daher kann seine Signatur nicht überprüft werden. Das Konto wird an seiner numerischen GitHub-ID erkannt.",
     "tenantPlaceholderHint": "Ersetzen Sie {tenant} in den URLs und im Aussteller durch die ID Ihres Verzeichnisses (Mandanten-ID).",
-    "defaultRoleNone": "Keine: Benutzer ohne passende Regel ablehnen",
+    "defaultRoleNone": "Keine: Anmeldung verweigert, oder Betrachter für ein neues Konto bei einer Regel ohne Basisrolle",
+    "ruleDefaultRole": "Standardrolle",
     "provisioningRulesNotice": "Rollenzuordnungsregeln sind festgelegt: Ein Benutzer, den keine Regel erkennt, wird bei der Anmeldung abgelehnt.",
     "provisioningNoRulesNotice": "Keine Rollenzuordnungsregel: Jeder von diesem Anbieter authentifizierte Benutzer kann sich anmelden, und neue Konten erhalten die Rolle {{role}}.",
     "provisioningNobodyNotice": "Keine Rollenzuordnungsregel und keine Standardrolle: Niemand kann sich über diesen Anbieter anmelden.",
@@ -6056,7 +6058,9 @@
       "cannot": {
         "own_request": "Sie können Ihre eigene Anfrage nicht genehmigen; Sie können sie jedoch ablehnen, um sie zurückzuziehen.",
         "not_in_group": "Nur Mitglieder der Genehmigungsgruppe der Richtlinie können über diese Anfrage entscheiden.",
-        "already_voted": "Sie haben über diese Anfrage bereits abgestimmt."
+        "already_voted": "Sie haben über diese Anfrage bereits abgestimmt.",
+        "no_permission": "Sie haben keine Berechtigung, über Genehmigungsanfragen zu entscheiden.",
+        "not_in_scope": "Diese Anfrage betrifft eine CA außerhalb Ihres Bereichs."
       }
     }
   },
