@@ -148,12 +148,14 @@ def test_the_global_search_finds_a_comment(auth_client, commented_cert):
 
 def test_the_global_search_reads_no_comment_without_the_read_permission(app, auth_client, commented_cert,
                                                                        monkeypatch):
-    import api.v2.search as search
+    from auth import ca_scope
     token = f'owner-454-{commented_cert}x'
     auth_client.patch(f'{BASE}/{commented_cert}', json={'comment': f'rack B12 {token}'})
-    real = search.has_permission
-    monkeypatch.setattr(search, 'has_permission',
-                        lambda permission, granted: permission != 'read:certificates' and real(permission, granted))
+    assert auth_client.get('/api/v2/search', query_string={'q': token}).get_json()['data']['certificates']
+    real = ca_scope.scope_of
+    # read:certificates held on no CA, as auth.ca_scope answers it to the routes (#464)
+    monkeypatch.setattr(ca_scope, 'scope_of',
+                        lambda permission: frozenset() if permission == 'read:certificates' else real(permission))
     found = auth_client.get('/api/v2/search', query_string={'q': token}).get_json()['data']
     assert found['certificates'] == []
 
