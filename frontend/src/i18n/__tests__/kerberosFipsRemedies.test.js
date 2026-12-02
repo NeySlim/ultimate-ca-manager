@@ -37,5 +37,8 @@ describe('KRB5KDF warnings', () => {
       .settings.fipsPreflight.checks.kerberos_krb5kdf_default_provider
     expect(title, file).toContain('FIPS:AD-SUPPORT')
     expect(title + remedy, file).not.toContain('UCM_FIPS_ALLOW_KRB5KDF')
+    const notApproved = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+      .settings.fipsPreflight.checks.kerberos_krb5kdf_not_approved.remedy
+    expect(notApproved, file).not.toContain('FIPS:AD-SUPPORT')
   })
 })

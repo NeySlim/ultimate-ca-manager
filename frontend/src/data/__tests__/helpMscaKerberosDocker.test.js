@@ -26,5 +26,8 @@ describe('the Microsoft CA help on Kerberos in Docker', () => {
     for (const wrong of NOT_IN_DOCKER) expect(warning, lang).not.toMatch(wrong)
     for (const word of ['Docker', 'FIPS', 'RHEL', 'FIPS:AD-SUPPORT']) expect(warning, lang).toContain(word)
     expect(warning, lang).not.toContain('—')
+    // RHEL runs KRB5KDF outside the module: said, and no variable is needed for it
+    expect(warning, lang).toContain('KRB5KDF')
+    expect(warning, lang).not.toContain('UCM_FIPS_ALLOW_KRB5KDF')
   })
 })

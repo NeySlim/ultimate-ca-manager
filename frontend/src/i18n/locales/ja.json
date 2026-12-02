@@ -4494,16 +4494,16 @@
           "remedy": "これらの接続の WinRM チャネルをオフにしてください。NTLM の代わりに Kerberos を使えるのは、UCM が FIPS モードで受け入れる Kerberos ライブラリを持つシステムだけです。RHEL では、さらに FIPS:AD-SUPPORT 暗号サブポリシーが必要で、FIPS 監査人の承認が要ります。Docker イメージの Kerberos ライブラリは独自に暗号処理を行うため、そこでは FIPS モードが Kerberos も拒否します。Windows クライアントは証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) で証明書を更新します。"
         },
         "msca_kerberos_outside_fips": {
-          "title": "独自の暗号処理を FIPS モジュール外で行う Kerberos ライブラリ上で Kerberos サインイン (certsrv または WinRM チャネル) を行う Microsoft CA 接続：FIPS モードではサインインが拒否されます",
+          "title": "FIPS モードが拒否する Kerberos ライブラリ (独自の暗号処理、FIPS モードでない OpenSSL、Active Directory の AES-SHA1 鍵を導出できない、KRB5KDF を提供するプロバイダーがない、または UCM が検査できないライブラリ) 上で Kerberos サインイン (certsrv または WinRM チャネル) を行う Microsoft CA 接続：FIPS モードではサインインが拒否されます",
           "remedy": "これらの接続を証明書認証または Basic 認証に切り替えて Kerberos の WinRM チャネルをオフにするか、UCM が FIPS モードで受け入れる Kerberos ライブラリを持つシステム (FIPS:AD-SUPPORT 暗号サブポリシーを有効にした RHEL。FIPS 監査人の承認が必要) でパッケージ版の UCM を実行してください。Docker イメージの Kerberos ライブラリは受け入れられません。Windows クライアントは証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) で証明書を更新します。"
         },
         "kerberos_acceptor_outside_fips": {
-          "title": "FIPS モジュール外で独自の暗号処理を行う Kerberos ライブラリ上で Kerberos (XCEP および WSTEP) により提供される Windows 登録プロファイル：FIPS モードでは Kerberos バインディングが 503 を返します",
+          "title": "FIPS モードが拒否する Kerberos ライブラリ (独自の暗号処理、FIPS モードでない OpenSSL、Active Directory の AES-SHA1 鍵を導出できない、KRB5KDF を提供するプロバイダーがない、または UCM が検査できないライブラリ) 上で Kerberos (XCEP および WSTEP) により提供される Windows 登録プロファイル：FIPS モードでは Kerberos バインディングが 503 を返します",
           "remedy": "証明書の更新には証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc、プロファイルの AC に対する相互 TLS) を使い、初回の登録は UsernamePassword バインディングで行ってください。Kerberos バインディングは、UCM が FIPS モードで Kerberos ライブラリを受け入れる環境 (FIPS:AD-SUPPORT 暗号サブポリシーを有効にした RHEL。FIPS 監査人の承認が必要) でのみ使用してください。Docker イメージの Kerberos ライブラリは受け入れられません。"
         },
         "kerberos_krb5kdf_not_approved": {
           "title": "Kerberos を使用中 (Microsoft CA のサインイン、または XCEP と WSTEP の Kerberos バインディング) で、FIPS モジュールが KRB5KDF を提供するものの承認していない場合：Active Directory の AES-SHA1 暗号化タイプはこれで鍵を導出する (RFC 3961) ため、承認された機能の範囲外になります",
-          "remedy": "KRB5KDF をモジュールが承認していない機能として FIPS 監査人に受け入れてもらう (RHEL では FIPS:AD-SUPPORT サブポリシー) か、これらの接続を証明書認証または Basic 認証に、これらのクライアントを更新用の証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) と初回登録用の UsernamePassword バインディングに移行してください。"
+          "remedy": "KRB5KDF をモジュールが承認していない機能として FIPS 監査人に受け入れてもらう か、これらの接続を証明書認証または Basic 認証に、これらのクライアントを更新用の証明書ポリシー (/ADPolicyProvider_CEP_Certificate/service.svc) と初回登録用の UsernamePassword バインディングに移行してください。"
         },
         "kerberos_krb5kdf_default_provider": {
           "title": "Kerberos を使用中 (Microsoft CA のサインイン、または XCEP と WSTEP の Kerberos バインディング) で、KRB5KDF を FIPS モジュール外の OpenSSL プロバイダーだけが提供している場合 (FIPS:AD-SUPPORT サブポリシーを有効にした RHEL や、OpenSSL 上で再ビルドした krb5 など)：default プロバイダーがプロセス全体で有効になるため、KRB5KDF と、FIPS 以外の実装を明示的に指定した要求はモジュール外で実行されます",

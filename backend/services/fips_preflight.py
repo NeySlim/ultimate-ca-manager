@@ -554,8 +554,9 @@ def _msca_ntlm():
 
 @detector('msca.kerberos_outside_fips', BLOCKER,
           'Microsoft CA connections that sign in with Kerberos (certsrv or the WinRM channel) on a '
-          'Kerberos library that does its own cryptography, outside the FIPS module: their '
-          'sign-in is refused in FIPS mode',
+          'Kerberos library FIPS mode refuses (its own cryptography, its OpenSSL not in FIPS mode, '
+          'AES-SHA1 keys of Active Directory it cannot derive, KRB5KDF served by no provider, or a '
+          'library UCM cannot probe): their sign-in is refused in FIPS mode',
           'Switch these connections to certificate or Basic authentication and turn off their '
           'Kerberos WinRM channel, or run UCM from the package on a system whose Kerberos '
           'library UCM accepts in FIPS mode (RHEL with the FIPS:AD-SUPPORT crypto subpolicy, '
@@ -582,8 +583,9 @@ def _msca_kerberos_sign_ins() -> list:
 
 @detector('kerberos.acceptor_outside_fips', BLOCKER,
           'Windows enrollment profiles served over Kerberos (XCEP and WSTEP) on a Kerberos library '
-          'that does its own cryptography, outside the FIPS module: the Kerberos binding answers '
-          '503 in FIPS mode',
+          'FIPS mode refuses (its own cryptography, its OpenSSL not in FIPS mode, AES-SHA1 keys of '
+          'Active Directory it cannot derive, KRB5KDF served by no provider, or a library UCM cannot '
+          'probe): the Kerberos binding answers 503 in FIPS mode',
           'Renew certificates through the Certificate policy '
           '(/ADPolicyProvider_CEP_Certificate/service.svc, mutual TLS against the CA of the '
           'profile) and enroll the first time over the UsernamePassword binding. Use the '
@@ -620,8 +622,8 @@ def _kerberos_uses_warned(warning: str) -> list:
           'Kerberos in use (Microsoft CA sign-in, or the Kerberos binding of XCEP and WSTEP) on a FIPS '
           'module that serves KRB5KDF without approving it: the AES-SHA1 encryption types of Active '
           'Directory derive their keys with it (RFC 3961), outside the approved functions',
-          'Have your FIPS auditor accept KRB5KDF as a function the module does not approve (on RHEL, '
-          'the FIPS:AD-SUPPORT subpolicy), or move these connections to certificate or Basic '
+          'Have your FIPS auditor accept KRB5KDF as a function the module does not approve, or move '
+          'these connections to certificate or Basic '
           'authentication and these clients to the Certificate policy '
           '(/ADPolicyProvider_CEP_Certificate/service.svc) for renewal and the UsernamePassword '
           'binding for a first enrollment.')

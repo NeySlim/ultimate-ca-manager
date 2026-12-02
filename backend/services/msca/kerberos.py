@@ -38,7 +38,7 @@ class MSCAKerberosUnverifiedAnswer(MSCAKerberosError):
 
 
 class KerberosFipsRefused(MSCAKerberosError):
-    """FIPS mode refuses Kerberos here: the Kerberos library does its own cryptography."""
+    """FIPS mode refuses Kerberos on the Kerberos library this process loaded (fips_crypto_problem)."""
 
 
 def gssapi_available():

@@ -926,6 +926,22 @@ def test_kerberos_remedies_name_the_certificate_policy_and_match_the_locale(chec
     assert 'FIPS:AD-SUPPORT' in remedy
 
 
+@pytest.mark.parametrize('check_id', ['msca.kerberos_outside_fips', 'kerberos.acceptor_outside_fips'])
+def test_kerberos_blocker_titles_name_every_refusal(check_id):
+    """The predicate is fips_crypto_problem(): own cryptography, OpenSSL outside FIPS mode, keys
+    that cannot be derived, a library that cannot be probed; the title names them all."""
+    title = next(d for d in fips_preflight.DETECTORS if d.id == check_id).title
+    for cause in ('its own cryptography', 'not in FIPS mode', 'AES-SHA1', 'cannot probe'):
+        assert cause in title, (check_id, cause)
+    assert 'does its own cryptography, outside the FIPS module:' not in title
+
+
+def test_the_unapproved_krb5kdf_remedy_does_not_send_rhel_there():
+    """RHEL in FIPS mode serves KRB5KDF from the default provider: its warning is the other one."""
+    remedy = next(d for d in fips_preflight.DETECTORS if d.id == 'kerberos.krb5kdf_not_approved').remedy
+    assert 'RHEL' not in remedy and 'FIPS:AD-SUPPORT' not in remedy
+
+
 @pytest.mark.parametrize('check_id, key', [
     ('kerberos.krb5kdf_not_approved', 'kerberos_krb5kdf_not_approved'),
     ('kerberos.krb5kdf_default_provider', 'kerberos_krb5kdf_default_provider'),
