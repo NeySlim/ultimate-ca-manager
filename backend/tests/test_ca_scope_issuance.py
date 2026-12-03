@@ -356,7 +356,9 @@ def _statements(app, client, url):
         if threading.get_ident() == mine:
             seen.append(statement)
 
+    from utils.admin_allowlist import invalidate_cache
     with app.app_context():
+        invalidate_cache()  # the allowlist's 5 s cache would add a read to one measure only
         event.listen(db.engine, 'before_cursor_execute', hook)
         try:
             assert client.get(url).status_code == 200
