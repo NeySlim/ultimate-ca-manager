@@ -49,7 +49,8 @@ def _caller_can_grant(perm, owner_perms):
     return has_permission(perm, owner_perms) and has_permission(perm, caller_perms)
 
 
-_NOT_COVERED = 'An API key can only manage a key whose permissions it holds itself'
+_NOT_COVERED = ('An API key can only manage a key whose every permission it and its owner both '
+                'still hold; a signed-in session manages it')
 
 
 def _caller_covers(api_key):

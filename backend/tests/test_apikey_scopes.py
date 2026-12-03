@@ -251,9 +251,9 @@ def test_a_key_cannot_rename_or_revoke_a_wider_sibling(app, account):
     narrow = make(['write:apikeys'], 'narrow')
     wide = make(['write:apikeys', 'write:certificates'], 'wide')
     r = _as(app, narrow, 'patch', f'{BASE}/{wide["id"]}', {'name': 'taken'})
-    assert r.status_code == 403 and 'permissions it holds' in _message(r), r.data
+    assert r.status_code == 403 and 'it and its owner both' in _message(r), r.data
     r = _as(app, narrow, 'delete', f'{BASE}/{wide["id"]}')
-    assert r.status_code == 403 and 'permissions it holds' in _message(r), r.data
+    assert r.status_code == 403 and 'it and its owner both' in _message(r), r.data
     assert _state(app, wide['id']) == ('wide', True)
 
 

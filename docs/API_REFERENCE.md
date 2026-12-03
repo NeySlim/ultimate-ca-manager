@@ -334,7 +334,7 @@ DELETE /api/v2/account/apikeys/{key_id}
 
 The first `DELETE` revokes a key that still works (kept for the audit history); a second one, or one on an expired key, deletes it. Only a signed-in session deletes: a call made with an API key, here or on `DELETE /api/v2/users/{id}/apikeys/{key_id}`, answers `403` on a revoked or expired key.
 
-A call made with an API key reads, renames, regenerates and revokes the key itself. It never creates a key nor regenerates another one, whatever its scopes (`403`): only a signed-in session does. Renaming or revoking another key of the account needs `write:apikeys` and every scope of that key; listing the keys or reading another one needs `read:apikeys` (`403` naming the scope). A session needs neither.
+A call made with an API key reads, renames, regenerates and revokes the key itself. It never creates a key nor regenerates another one, whatever its scopes (`403`): only a signed-in session does. Renaming or revoking another key of the account needs `write:apikeys` and every scope of that key, which its owner must still hold too (otherwise a signed-in session manages it); listing the keys or reading another one needs `read:apikeys` (`403` naming the scope). A session needs neither.
 
 Regenerating from a session creates a new key with the same permissions and lifetime and revokes the old one. A key regenerating itself keeps its row: same `id`, name, permissions and expiry, a new secret in `key`, and the old secret is refused at once.
 
@@ -2925,11 +2925,13 @@ GET /api/v2/search?q=example.com&limit=20
   "data": {
     "certificates": [...],
     "cas": [...],
-    "csrs": [...],
-    "users": [...]
+    "users": [...],
+    "templates": [...]
   }
 }
 ```
+
+A signed-in session gets every category. An API key gets a category only with the scope of its list, and an empty list otherwise: `certificates` with `read:certificates` (pending requests only with `read:csrs` too), `cas` with `read:cas`, `templates` with `read:templates`, `users` with `read:users`.
 
 ---
 

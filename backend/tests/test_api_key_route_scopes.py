@@ -265,7 +265,7 @@ SEARCH_SCOPES = {'certificates': 'read:certificates', 'cas': 'read:cas',
 
 @pytest.fixture(scope='module')
 def searchable(app):
-    """A certificate, a CA and a template whose names hold one search term."""
+    """A certificate, a pending request, a CA and a template whose names hold one search term."""
     from models import db, CA, Certificate, CertificateTemplate
     term = 'srchscope'
     with app.app_context():
@@ -273,11 +273,27 @@ def searchable(app):
         db.session.add(ca)
         db.session.flush()
         db.session.add(Certificate(refid='srchscope-cert', descr=f'{term} cert', subject=f'CN={term}.test',
-                                   issuer=f'CN={term} CA', caref=ca.refid))
+                                   issuer=f'CN={term} CA', caref=ca.refid, crt='-'))
+        db.session.add(Certificate(refid='srchscope-csr', descr=f'{term} csr', subject=f'CN={term}-csr.test',
+                                   caref=ca.refid, csr='-'))
         db.session.add(CertificateTemplate(name=f'{term} template', description=term,
                                            template_type='custom', extensions_template='{}'))
         db.session.commit()
-    return term
+    yield term
+    with app.app_context():
+        Certificate.query.filter(Certificate.refid.in_(['srchscope-cert', 'srchscope-csr'])).delete(
+            synchronize_session=False)
+        CertificateTemplate.query.filter_by(name=f'{term} template').delete()
+        CA.query.filter_by(refid='srchscope-ca').delete()
+        db.session.commit()
+
+
+def test_search_gives_a_key_a_pending_request_only_with_read_csrs(keys, searchable):
+    def names(*scopes):
+        rows = keys(*scopes).get(f'/api/v2/search?q={searchable}').get_json()['data']['certificates']
+        return sorted(r['name'] for r in rows)
+    assert names('read:certificates') == [f'{searchable}.test']
+    assert names('read:certificates', 'read:csrs') == [f'{searchable}-csr.test', f'{searchable}.test']
 
 
 @pytest.mark.parametrize('category', sorted(SEARCH_SCOPES))
