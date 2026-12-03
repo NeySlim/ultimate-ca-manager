@@ -45,6 +45,15 @@ ROWS = {
 
 # Behind a bare require_auth, open to any key: constants, or routes that filter by scope themselves
 KEY_OPEN = {
+    # A key acts on itself; another key needs read:apikeys or write:apikeys, checked in the view (lot A)
+    'GET /api/v2/account/apikeys': 'lists the key itself; the others with read:apikeys',
+    'POST /api/v2/account/apikeys': 'needs write:apikeys, checked in the view',
+    'GET /api/v2/account/apikeys/<int:key_id>': 'the key itself; another with read:apikeys',
+    'PATCH /api/v2/account/apikeys/<int:key_id>': 'the key itself; another with write:apikeys',
+    'DELETE /api/v2/account/apikeys/<int:key_id>': 'the key itself; another with write:apikeys',
+    'POST /api/v2/account/apikeys/<int:key_id>/regenerate': 'the key itself; another with write:apikeys',
+    # The job's own read permission, then its type's permission, checked in the view (lot D)
+    'POST /api/v2/system/jobs/<job_id>/cancel': 'read and type permission of the job, in the view',
     'GET /api/v2/export/password-policy': 'reference: the export password rule',
     'GET /api/v2/import/formats': 'reference: the import formats',
     'GET /api/v2/system/compliance-profiles': 'reference: the compliance profiles',
@@ -54,12 +63,6 @@ KEY_OPEN = {
     'GET /api/v2/system/jobs/<job_id>': 'filters by the job types the caller may read',
 }
 # Owned by the other lots of the series: open today, may close when those lots land
-OTHER_LOTS = {
-    'GET /api/v2/account/apikeys', 'POST /api/v2/account/apikeys',
-    'GET /api/v2/account/apikeys/<int:key_id>', 'PATCH /api/v2/account/apikeys/<int:key_id>',
-    'DELETE /api/v2/account/apikeys/<int:key_id>', 'POST /api/v2/account/apikeys/<int:key_id>/regenerate',
-    'POST /api/v2/system/jobs/<job_id>/cancel', 'GET /api/v2/system/updates/whatsnew',
-}
 
 # Every route without require_auth: public, or authenticating by its protocol or by hand
 UNGATED = {
@@ -275,7 +278,7 @@ def test_verify_by_session_is_unchanged(auth_client, owner):
 def test_every_route_that_opens_to_any_key_is_named(app):
     labels = _labels(app)
     opened = {label for label, gate in labels.items() if gate is not None and _open_to_any_key(gate)}
-    assert not opened - set(KEY_OPEN) - OTHER_LOTS, f'routes open to any key: {sorted(opened - set(KEY_OPEN) - OTHER_LOTS)}'
+    assert not opened - set(KEY_OPEN), f'routes open to any key: {sorted(opened - set(KEY_OPEN))}'
     stale = sorted(set(KEY_OPEN) - opened)
     assert not stale, f'KEY_OPEN names routes that are not open to any key: {stale}'
 
@@ -325,7 +328,7 @@ def test_a_read_instance_key_sweeps_every_get_route(app, keys, owner):
             anonymous = app.test_client().get(rule.rule)
             # Public: the key gets what anyone gets
             assert anonymous.status_code == r.status_code, (label, r.status_code, anonymous.status_code)
-        elif label not in KEY_OPEN and label not in OTHER_LOTS:
+        elif label not in KEY_OPEN:
             assert not gate.session_only, label
             declared = _holds(['read:instance'], gate.permissions, gate.any_of) if gate.permissions else False
             assert declared or (gate.key_scopes and _holds(['read:instance'], gate.key_scopes, True)), \
