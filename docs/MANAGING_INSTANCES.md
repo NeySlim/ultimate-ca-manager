@@ -43,6 +43,11 @@ Account > API Keys**, with the **Instance management** scope. It holds exactly:
 | `write:backups` | starting a backup (`POST /api/v2/system/backup/create`) and following its job |
 | `write:updates` | installing an update (`POST /api/v2/system/updates/install`) and following an HA rolling update |
 
+Besides these, any key reads three routes of reference data (`GET /api/v2/export/password-policy`,
+`GET /api/v2/import/formats`, `GET /api/v2/system/compliance-profiles`) and `GET /api/v2/auth/verify`,
+which tells it what it is and holds. The routes of the owner's account (profile, preferences,
+sessions, activity, security keys) answer only a signed-in session.
+
 None of them reads, downloads or restores a backup archive, changes a setting, or reaches the rest
 of `admin:system`. The three new scopes are reserved for administrators: a custom role cannot
 grant them, and only an administrator can put them on a key. A console that only watches needs
