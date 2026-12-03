@@ -47,7 +47,14 @@ class APIKey(db.Model if db else object):
 
     # JSON list of canonical networks the key is used from (upgrade step 178); NULL admits any
     allowed_networks = db.Column(db.Text, nullable=True)
-    
+
+    # Hash of the key that created or regenerated it (upgrade step 185); NULL: made by a session.
+    # The key works only while every ancestor is present, active and unexpired.
+    parent_key_hash = db.Column(db.String(255), nullable=True, index=True)
+
+    # Ancestors read at each request; a longer chain is refused
+    MAX_LINEAGE_DEPTH = 16
+
     # Relationship to User
     user = db.relationship('User', backref='api_keys')
 
@@ -67,6 +74,25 @@ class APIKey(db.Model if db else object):
         except (TypeError, ValueError):
             return ['invalid']
         return value if isinstance(value, list) else ['invalid']
+
+    def ancestors(self):
+        """Its ancestors, nearest first; None when one is missing, the chain loops or is too long."""
+        chain, seen, parent = [], {self.key_hash}, self.parent_key_hash
+        while parent:
+            if parent in seen or len(chain) >= self.MAX_LINEAGE_DEPTH:
+                return None
+            row = APIKey.query.filter_by(key_hash=parent).first()
+            if row is None:
+                return None
+            chain.append(row)
+            seen.add(parent)
+            parent = row.parent_key_hash
+        return chain
+
+    def lineage_alive(self):
+        """Every ancestor present, active and unexpired: a key stops with the key it came from."""
+        chain = self.ancestors()
+        return chain is not None and all(a.is_active and not a.is_expired for a in chain)
 
     def to_dict(self):
         """
