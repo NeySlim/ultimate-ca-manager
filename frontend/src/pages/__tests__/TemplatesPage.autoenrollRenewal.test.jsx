@@ -48,9 +48,7 @@ describe('renewal period announced by the XCEP policy', () => {
     expect(xcepRenewalPeriodSeconds(days === 'null' ? null : Number(days))).toBe(seconds)
   })
 
-  it('is 20% of the validity, 397 days when none is set, as policy_builder computes it', () => {
-    expect(xcepRenewalPeriodSeconds(1)).toBe(17280)
-    expect(xcepRenewalPeriodSeconds(2)).toBe(34560)
+  it('falls back to 397 days for a validity of 0, as for none', () => {
     expect(xcepRenewalPeriodSeconds(0)).toBe(Math.trunc(397 * 86400 * 0.2))
     expect(xcepRenewalPeriodSeconds(null)).toBe(Math.trunc(397 * 86400 * 0.2))
   })
