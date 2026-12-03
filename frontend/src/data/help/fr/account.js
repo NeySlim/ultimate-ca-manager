@@ -128,7 +128,7 @@ Chaque clé porte le périmètre choisi à sa création (**Accès complet**, **L
 
 Les clés API, même à accès complet, ne peuvent pas modifier votre profil, mot de passe, 2FA, clés de sécurité, certificats mTLS ou sessions, ni atteindre votre propre compte via les actions d'administration des utilisateurs : celles-ci exigent une session interactive.
 
-Une clé ne lit ni ne modifie une autre clé de votre compte sans **write:apikeys** (**read:apikeys** pour les lister ou en lire une), et se lit, se renomme, se régénère et se révoque toujours elle-même. Une clé ne supprime jamais une clé, elle la révoque seulement : le second Supprimer exige une session interactive. Votre profil, vos préférences, vos sessions, vos clés de sécurité et vos certificats mTLS ne se lisent qu'en session interactive.
+Aucune clé API ne crée une clé ni n'en régénère une autre, quel que soit son périmètre : une session interactive le fait. Une clé ne renomme ni ne révoque une autre clé de votre compte sans **write:apikeys** (**read:apikeys** pour les lister ou en lire une), et se lit, se renomme, se régénère et se révoque toujours elle-même ; régénérée par elle-même, une clé garde son nom, son périmètre et son échéance, et son ancien secret cesse aussitôt de fonctionner. Une clé ne supprime jamais une clé, elle la révoque seulement : le second Supprimer exige une session interactive. Votre profil, vos préférences, vos sessions, vos clés de sécurité et vos certificats mTLS ne se lisent qu'en session interactive.
 
 ### Révoquer des clés
 Le premier **Supprimer** révoque une clé API immédiatement : les requêtes qui l'utilisent sont refusées dès lors. Un second Supprimer sur la clé révoquée la retire.

@@ -334,7 +334,9 @@ DELETE /api/v2/account/apikeys/{key_id}
 
 The first `DELETE` revokes a key that still works (kept for the audit history); a second one, or one on an expired key, deletes it. Only a signed-in session deletes: a call made with an API key, here or on `DELETE /api/v2/users/{id}/apikeys/{key_id}`, answers `403` on a revoked or expired key.
 
-A call made with an API key reads, renames, regenerates and revokes the key itself. Creating a key, or renaming, regenerating or revoking another key of the account, needs `write:apikeys`; listing the keys or reading another one needs `read:apikeys` (`403` naming the scope). A session needs neither.
+A call made with an API key reads, renames, regenerates and revokes the key itself. It never creates a key nor regenerates another one, whatever its scopes (`403`): only a signed-in session does. Renaming or revoking another key of the account needs `write:apikeys`; listing the keys or reading another one needs `read:apikeys` (`403` naming the scope). A session needs neither.
+
+Regenerating from a session creates a new key with the same permissions and lifetime and revokes the old one. A key regenerating itself keeps its row: same `id`, name, permissions and expiry, a new secret in `key`, and the old secret is refused at once.
 
 An administrator (`write:users`) lists another user's keys and revokes a leaked or unused one, with the same revoke-then-delete rule. The secret is never returned. Each change is audited with the administrator, the account and the key. An API key cannot revoke or delete through them a key of its own account.
 ```http
