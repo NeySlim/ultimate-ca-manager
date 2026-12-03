@@ -367,5 +367,7 @@ def get_policies_certificate():
         return _fault_response(f'Malformed request: {e}', status=400)
 
     from services.xcep.policy_builder import BINDING_CERTIFICATE
-    logger.info("XCEP: policy of profile %s served to certificate serial %s", profile.name, cert.serial_number)
-    return _handle_get_policies(parsed, binding=BINDING_CERTIFICATE, profile=profile)
+    response = _handle_get_policies(parsed, binding=BINDING_CERTIFICATE, profile=profile)
+    if response.status_code == 200:
+        logger.info("XCEP: policy of profile %s served to certificate serial %s", profile.name, cert.serial_number)
+    return response

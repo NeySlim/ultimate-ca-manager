@@ -85,6 +85,24 @@ def held(app, client, directory):
 
 # --- Criteria 1 and 2: the policy of the certificate's own profile, natively or by a trusted proxy ---
 
+def _served(caplog):
+    return [r.getMessage() for r in caplog.records if r.name == 'api.xcep_protocol' and 'served to' in r.getMessage()]
+
+
+def test_the_policy_is_logged_as_served_only_when_it_is(client, held, monkeypatch, caplog):
+    import api.xcep_protocol as xcep
+    _world, old, _key = held
+    with caplog.at_level(logging.INFO, logger='api.xcep_protocol'):
+        assert _cep(client, old).status_code == 200
+    assert len(_served(caplog)) == 1
+    caplog.clear()
+    monkeypatch.setattr(xcep, '_handle_get_policies', lambda *a, **k: xcep._fault_response('no CA', status=503))
+    with caplog.at_level(logging.INFO, logger='api.xcep_protocol'):
+        assert _cep(client, old).status_code == 503
+    assert _served(caplog) == []
+
+
+
 def test_the_holder_gets_the_policy_of_its_own_profile(app, client, held):
     world, old, _key_old = held
     r = _cep(client, old)
