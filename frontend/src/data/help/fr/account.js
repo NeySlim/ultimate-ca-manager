@@ -26,7 +26,7 @@ export default {
         title: 'Clés API',
         items: [
           { label: 'Créer une clé', text: 'Générer une nouvelle clé API, expirant éventuellement après un nombre de jours' },
-          { label: 'Permissions', text: 'Une clé porte le périmètre choisi à sa création, jamais plus que vos propres permissions. Une clé ne peut créer ou régénérer qu\'une clé dont elle détient elle-même les permissions' },
+          { label: 'Permissions', text: 'Une clé porte le périmètre choisi à sa création, jamais plus que vos propres permissions. Une clé ne crée jamais de clé et n\'en régénère pas une autre : une session interactive le fait' },
           { label: 'Révoquer', text: 'Invalider immédiatement une clé API' },
           { label: 'Utilisateurs désactivés', text: 'Les clés API appartenant à un utilisateur désactivé sont rejetées même si la clé elle-même est encore valide' },
           { label: 'Session interactive uniquement', text: 'Les clés API, même à accès complet, ne peuvent pas modifier votre profil, mot de passe, 2FA, clés de sécurité, certificats mTLS ou sessions, ni atteindre votre propre compte via les actions d\'administration des utilisateurs : connectez-vous de façon interactive' },
@@ -124,9 +124,11 @@ X-API-Key: <votre-cle-api>
 Ou envoyez-la comme jeton bearer : \`Authorization: Bearer <votre-cle-api>\`.
 
 ### Permissions
-Chaque clé porte le périmètre choisi à sa création (**Accès complet**, **Lecture seule**, **Lecture et écriture**, **Certificats uniquement**) et jamais plus d'accès que votre compte. **Certificats uniquement** émet des certificats X.509 et SSH et lit les CA, les CA SSH et les CRL, mais ne peut ni créer ni modifier une CA. Une clé ne peut créer ou régénérer qu'une clé dont elle détient elle-même les permissions.
+Chaque clé porte le périmètre choisi à sa création (**Accès complet**, **Lecture seule**, **Lecture et écriture**, **Certificats uniquement**) et jamais plus d'accès que votre compte. **Certificats uniquement** émet des certificats X.509 et SSH et lit les CA, les CA SSH et les CRL, mais ne peut ni créer ni modifier une CA.
 
 Les clés API, même à accès complet, ne peuvent pas modifier votre profil, mot de passe, 2FA, clés de sécurité, certificats mTLS ou sessions, ni atteindre votre propre compte via les actions d'administration des utilisateurs : celles-ci exigent une session interactive.
+
+Aucune clé API ne crée une clé ni n'en régénère une autre, quel que soit son périmètre : une session interactive le fait. Une clé ne renomme ni ne révoque une autre clé de votre compte sans **write:apikeys** (**read:apikeys** pour les lister ou en lire une), et se lit, se renomme, se régénère et se révoque toujours elle-même ; régénérée par elle-même, une clé garde son nom, son périmètre et son échéance, et son ancien secret cesse aussitôt de fonctionner. Une clé ne supprime jamais une clé, elle la révoque seulement : le second Supprimer exige une session interactive. Votre profil, vos préférences, vos sessions, vos clés de sécurité et vos certificats mTLS ne se lisent qu'en session interactive.
 
 ### Révoquer des clés
 Le premier **Supprimer** révoque une clé API immédiatement : les requêtes qui l'utilisent sont refusées dès lors. Un second Supprimer sur la clé révoquée la retire.

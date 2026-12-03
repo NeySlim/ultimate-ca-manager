@@ -332,6 +332,8 @@ Validieren Sie eine \`DATABASE_URL\` (z. B. \`postgresql://user:pass@host:5432/u
 ### Backend wechseln
 Speichert \`DATABASE_URL\` in \`/etc/ucm/ucm.env\` (DEB/RPM) und startet UCM neu. Nur die Tabellen für Konten, Rollen, SSO und MFA werden ins neue Backend kopiert, sodass Sie sich weiterhin anmelden können; verwenden Sie zuerst **Migrieren**, wenn Sie Ihre übrigen Daten behalten möchten.
 
+Wechseln und Migrieren fragen erneut nach Ihrem Passwort, oder nach dem Code Ihrer Authenticator-App bei einem Konto, das sich nur über seinen Identitätsanbieter anmeldet; ein solches Konto ohne Authenticator-App richtet zuerst eine ein. Testen, Wechseln und Migrieren erfordern eine angemeldete Sitzung: ein API-Schlüssel kann sie nicht aufrufen.
+
 ### Daten migrieren
 Kopiert alle Zeilen vom aktuellen zum Ziel-Backend. Funktioniert in beide Richtungen (SQLite ↔ PostgreSQL):
 

@@ -233,7 +233,7 @@ class TestApiKeyIsNeverAccepted:
         auth_client.delete(f"/api/v2/account/apikeys/{data['id']}")
 
     def test_the_key_is_valid_over_http(self, app, api_key):
-        r = app.test_client().get('/api/v2/websocket/status', headers={'X-API-Key': api_key})
+        r = app.test_client().get('/api/v2/certificates', headers={'X-API-Key': api_key})
         assert r.status_code == 200, r.data
 
     @pytest.mark.parametrize('form', ['auth', 'query', 'x-api-key', 'bearer'])

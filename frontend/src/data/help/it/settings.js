@@ -332,6 +332,8 @@ Convalida una \`DATABASE_URL\` (es. \`postgresql://user:pass@host:5432/ucm\`) pr
 ### Cambiare backend
 Salva \`DATABASE_URL\` in \`/etc/ucm/ucm.env\` (DEB/RPM) e riavvia UCM. Solo le tabelle di account, ruoli, SSO e MFA vengono copiate sul nuovo backend, così puoi ancora accedere; usa prima **Migra** se vuoi conservare gli altri dati.
 
+Cambiare backend e migrare chiedono di nuovo la tua password, oppure il codice della tua app di autenticazione per un account che accede solo tramite il proprio provider di identità; un account di questo tipo senza app di autenticazione deve prima configurarne una. Testare, cambiare e migrare richiedono una sessione con accesso effettuato: una chiave API non può chiamarli.
+
 ### Migrare i dati
 Copia tutte le righe dal backend corrente al backend di destinazione. Funziona in entrambe le direzioni (SQLite ↔ PostgreSQL):
 

@@ -31,6 +31,7 @@ ROLE_PERMISSIONS = {
         'read:audit',
         'read:settings', 'write:settings',
         'read:groups', 'write:groups',
+        'read:apikeys', 'write:apikeys',
     ],
     'auditor': [
         'read:certificates',
@@ -52,6 +53,7 @@ ROLE_PERMISSIONS = {
         'read:policies', 'read:approvals',
         'read:audit',
         'read:groups',
+        'read:apikeys', 'write:apikeys',
     ],
     'viewer': [
         'read:certificates',
@@ -61,6 +63,7 @@ ROLE_PERMISSIONS = {
         'read:templates',
         'read:truststore',
         'read:ssh', 'read:ssh_cas',
+        'read:apikeys', 'write:apikeys',
     ]
 }
 
@@ -120,9 +123,9 @@ ENFORCED_PERMISSIONS = set()
 
 # Scopes checked inline with has_permission() rather than by the decorator.
 INLINE_CHECKED_PERMISSIONS = frozenset({
-    'admin:key_recovery', 'admin:settings', 'admin:system', 'read:audit',
+    'admin:key_recovery', 'admin:settings', 'admin:system', 'read:apikeys', 'read:audit',
     'read:cas', 'read:certificates', 'read:deploy', 'read:private_keys', 'read:system',
-    'read:users', 'write:approvals', 'write:cas', 'write:deploy',
+    'read:users', 'write:apikeys', 'write:approvals', 'write:cas', 'write:deploy',
 })
 
 # Kept for administrators, beyond `*`, wildcards and every `admin:*` action.
@@ -153,6 +156,7 @@ def is_reserved_permission(perm) -> bool:
 CUSTOM_ROLE_GRANTABLE_PERMISSIONS = sorted({
     'read:acme', 'write:acme', 'delete:acme',
     'read:ad_connector',
+    'read:apikeys', 'write:apikeys',
     'read:approvals', 'write:approvals',
     'read:audit', 'export:audit',
     'read:cas', 'write:cas', 'delete:cas',

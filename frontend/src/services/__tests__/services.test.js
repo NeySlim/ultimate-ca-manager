@@ -1244,3 +1244,23 @@ describe('reportsService', () => {
     })
   })
 })
+
+describe('databaseService', () => {
+  let databaseService
+
+  beforeEach(async () => {
+    databaseService = (await import('../database.service')).databaseService
+  })
+
+  it('testConnection → POST /database/test with the URL alone', async () => {
+    await databaseService.testConnection('postgresql://db/ucm')
+    expect(mockApiClient.post).toHaveBeenCalledWith('/database/test', { database_url: 'postgresql://db/ucm' })
+  })
+
+  it('switchBackend and migrateData send the proof of the account holder', async () => {
+    await databaseService.switchBackend('postgresql://db/ucm', { password: 'pw' })
+    expect(mockApiClient.post).toHaveBeenCalledWith('/database/switch', { database_url: 'postgresql://db/ucm', password: 'pw' })
+    await databaseService.migrateData('postgresql://db/ucm', { code: '123456' })
+    expect(mockApiClient.post).toHaveBeenCalledWith('/database/migrate', { database_url: 'postgresql://db/ucm', code: '123456' })
+  })
+})

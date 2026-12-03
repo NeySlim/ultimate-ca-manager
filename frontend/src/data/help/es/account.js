@@ -26,7 +26,7 @@ export default {
         title: 'Claves API',
         items: [
           { label: 'Crear clave', text: 'Genera una nueva clave API, con expiración opcional tras un número de días' },
-          { label: 'Permisos', text: 'Una clave lleva el alcance elegido al crearla, nunca más que tus propios permisos. Una clave solo puede crear o regenerar una clave cuyos permisos ella misma posee' },
+          { label: 'Permisos', text: 'Una clave lleva el alcance elegido al crearla, nunca más que tus propios permisos. Una clave nunca crea una clave ni regenera otra: lo hace una sesión interactiva' },
           { label: 'Revocar', text: 'Invalida inmediatamente una clave API' },
           { label: 'Usuarios desactivados', text: 'Las claves API de un usuario desactivado se rechazan aunque la clave en sí siga siendo válida' },
           { label: 'Solo sesión interactiva', text: 'Las claves API, incluso las de acceso completo, no pueden cambiar tu perfil, contraseña, 2FA, claves de seguridad, certificados mTLS ni sesiones, ni alcanzar tu propia cuenta mediante las acciones de administración de usuarios: inicia sesión de forma interactiva' },
@@ -124,9 +124,11 @@ X-API-Key: <tu-clave-api>
 O envíala como token bearer: \`Authorization: Bearer <tu-clave-api>\`.
 
 ### Permisos
-Cada clave lleva el alcance elegido al crearla (**Acceso completo**, **Solo lectura**, **Lectura y escritura**, **Solo certificados**) y nunca más acceso que tu cuenta. **Solo certificados** emite certificados X.509 y SSH y lee las CAs, las CAs SSH y las CRL, pero no puede crear ni modificar una CA. Una clave solo puede crear o regenerar una clave cuyos permisos ella misma posee.
+Cada clave lleva el alcance elegido al crearla (**Acceso completo**, **Solo lectura**, **Lectura y escritura**, **Solo certificados**) y nunca más acceso que tu cuenta. **Solo certificados** emite certificados X.509 y SSH y lee las CAs, las CAs SSH y las CRL, pero no puede crear ni modificar una CA.
 
 Las claves API, incluso las de acceso completo, no pueden cambiar tu perfil, contraseña, 2FA, claves de seguridad, certificados mTLS ni sesiones, ni alcanzar tu propia cuenta mediante las acciones de administración de usuarios: esto requiere una sesión interactiva.
+
+Ninguna clave API crea una clave ni regenera otra, sea cual sea su alcance: lo hace una sesión interactiva. Una clave solo renombra o revoca otra clave de tu cuenta con **write:apikeys** (**read:apikeys** para listarlas o leer una), y siempre se lee, se renombra, se regenera y se revoca a sí misma; una clave regenerada por sí misma conserva su nombre, su alcance y su caducidad, y su secreto anterior deja de funcionar al instante. Una clave nunca elimina una clave, solo la revoca: el segundo Eliminar requiere una sesión interactiva. Tu perfil, tus preferencias, tus sesiones, tus claves de seguridad y tus certificados mTLS solo se leen en una sesión interactiva.
 
 ### Revocar claves
 El primer **Eliminar** revoca una clave API al instante: las solicitudes con ella se rechazan desde ese momento. Un segundo Eliminar sobre la clave revocada la borra.

@@ -56,7 +56,7 @@ def login():
 
 
 @bp.route('/api/v2/auth/logout', methods=['POST'])
-@require_auth()
+@require_auth(session_only=True)
 def logout():
     """
     Logout endpoint
@@ -109,6 +109,11 @@ def verify():
                 'cert_error': cert_error
             })
     
+    # A key learns what it is and holds; the account's e-mail, factors and preferences stay out
+    if auth_result['auth_method'] == 'api_key':
+        from auth.key_scopes import api_key_identity
+        return success_response(data=api_key_identity(auth_result))
+
     # Generate fresh CSRF token on verify
     csrf_token = None
     if HAS_CSRF:

@@ -11,7 +11,7 @@ from services.smart_import.parser import PasswordNotTried, open_pkcs12
 from utils.pkcs12_import import refuse_pkcs12_import
 from utils.response import success_response, error_response
 
-from . import tools_bp, csr_to_dict, cert_to_dict, logger
+from . import tools_bp, csr_to_dict, cert_to_dict, logger, TOOL_KEY_SCOPES
 
 # 256 KiB is plenty for any single cert, CSR, or short chain.
 # Caps DoS via large base64-inflated payloads on parser-heavy endpoints.
@@ -27,7 +27,7 @@ def _check_size(pem_data):
 
 
 @tools_bp.route('/decode-csr', methods=['POST'])
-@require_auth()
+@require_auth(key_scopes=TOOL_KEY_SCOPES)
 def decode_csr():
     """Decode a CSR and return its contents"""
     data = request.get_json() or {}
@@ -61,7 +61,7 @@ def decode_csr():
 
 
 @tools_bp.route('/decode-cert', methods=['POST'])
-@require_auth()
+@require_auth(key_scopes=TOOL_KEY_SCOPES)
 def decode_cert():
     """Decode a certificate and return its contents"""
     data = request.get_json() or {}

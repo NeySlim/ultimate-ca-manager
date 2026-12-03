@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 
 tools_bp = Blueprint('tools', __name__, url_prefix='/api/v2/tools')
 
+# An API key reaches the tools with a certificate or CSR scope; sessions need none
+TOOL_KEY_SCOPES = ['read:certificates', 'write:certificates', 'read:csrs', 'write:csrs']
+
 
 def get_extension_value(cert, oid):
     """Get extension value safely"""

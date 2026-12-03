@@ -8,6 +8,7 @@ from models import Certificate, CA, User, CertificateTemplate
 from utils.response import success_response
 from utils.pagination import parse_request_limit
 from utils.datetime_utils import utc_now
+from utils.cert_status import holds_certificate
 
 bp = Blueprint('search', __name__)
 
@@ -45,9 +46,17 @@ def global_search():
     safe_query = query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
     search_pattern = f'%{safe_query}%'
     results = {}
-    
+
+    # An API key finds a category only with the scope of its list; a session is unchanged
+    def key_reads(scope):
+        return getattr(g, 'auth_method', None) != 'api_key' or has_permission(scope, g.permissions or [])
+
     # Search certificates
-    certs = Certificate.query.filter(
+    cert_query = Certificate.query
+    if not key_reads('read:csrs'):
+        # A pending request is a CSR: a key finds it only with read:csrs
+        cert_query = cert_query.filter(holds_certificate())
+    certs = [] if not key_reads('read:certificates') else cert_query.filter(
         or_(
             Certificate.subject.ilike(search_pattern),
             Certificate.issuer.ilike(search_pattern),
@@ -75,7 +84,7 @@ def global_search():
     } for c in certs]
     
     # Search CAs
-    cas = CA.query.filter(
+    cas = [] if not key_reads('read:cas') else CA.query.filter(
         or_(
             CA.descr.ilike(search_pattern),
             CA.subject.ilike(search_pattern),
@@ -114,7 +123,7 @@ def global_search():
         results['users'] = []
     
     # Search templates
-    templates = CertificateTemplate.query.filter(
+    templates = [] if not key_reads('read:templates') else CertificateTemplate.query.filter(
         or_(
             CertificateTemplate.name.ilike(search_pattern),
             CertificateTemplate.description.ilike(search_pattern)

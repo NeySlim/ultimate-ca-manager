@@ -26,7 +26,7 @@ export default {
         title: 'API-Schlüssel',
         items: [
           { label: 'Schlüssel erstellen', text: 'Generieren Sie einen neuen API-Schlüssel, optional mit Ablauf nach einer Anzahl Tagen' },
-          { label: 'Berechtigungen', text: 'Ein Schlüssel trägt den bei der Erstellung gewählten Geltungsbereich, nie mehr als Ihre eigenen Berechtigungen. Ein Schlüssel kann nur einen Schlüssel erstellen oder neu erzeugen, dessen Berechtigungen er selbst besitzt' },
+          { label: 'Berechtigungen', text: 'Ein Schlüssel trägt den bei der Erstellung gewählten Geltungsbereich, nie mehr als Ihre eigenen Berechtigungen. Ein Schlüssel erstellt nie einen Schlüssel und erzeugt keinen anderen neu: das tut eine interaktive Sitzung' },
           { label: 'Widerrufen', text: 'Einen API-Schlüssel sofort ungültig machen' },
           { label: 'Deaktivierte Benutzer', text: 'API-Schlüssel eines deaktivierten Benutzers werden abgelehnt, selbst wenn der Schlüssel selbst noch gültig ist' },
           { label: 'Nur interaktive Sitzung', text: 'API-Schlüssel, auch mit Vollzugriff, können weder Ihr Profil, Passwort, 2FA, Sicherheitsschlüssel, mTLS-Zertifikate oder Sitzungen ändern noch über die Benutzerverwaltungsaktionen auf Ihr eigenes Konto zugreifen: melden Sie sich interaktiv an' },
@@ -124,9 +124,11 @@ X-API-Key: <ihr-api-schlüssel>
 Oder senden Sie ihn als Bearer-Token: \`Authorization: Bearer <ihr-api-schlüssel>\`.
 
 ### Berechtigungen
-Jeder Schlüssel trägt den bei der Erstellung gewählten Geltungsbereich (**Vollzugriff**, **Nur Lesen**, **Lesen & Schreiben**, **Nur Zertifikate**) und nie mehr Zugriff als Ihr Konto. **Nur Zertifikate** stellt X.509- und SSH-Zertifikate aus und liest die CAs, SSH-CAs und CRLs, kann aber keine CA erstellen oder ändern. Ein Schlüssel kann nur einen Schlüssel erstellen oder neu erzeugen, dessen Berechtigungen er selbst besitzt.
+Jeder Schlüssel trägt den bei der Erstellung gewählten Geltungsbereich (**Vollzugriff**, **Nur Lesen**, **Lesen & Schreiben**, **Nur Zertifikate**) und nie mehr Zugriff als Ihr Konto. **Nur Zertifikate** stellt X.509- und SSH-Zertifikate aus und liest die CAs, SSH-CAs und CRLs, kann aber keine CA erstellen oder ändern.
 
 API-Schlüssel, auch mit Vollzugriff, können weder Ihr Profil, Passwort, 2FA, Sicherheitsschlüssel, mTLS-Zertifikate oder Sitzungen ändern noch über die Benutzerverwaltungsaktionen auf Ihr eigenes Konto zugreifen: dafür ist eine interaktive Sitzung nötig.
+
+Kein API-Schlüssel erstellt einen Schlüssel oder erzeugt einen anderen neu, unabhängig von seinem Geltungsbereich: das tut eine interaktive Sitzung. Ein Schlüssel benennt einen anderen Schlüssel Ihres Kontos nur mit **write:apikeys** um oder widerruft ihn (**read:apikeys**, um sie aufzulisten oder einen zu lesen), und kann sich selbst jederzeit lesen, umbenennen, neu erzeugen und widerrufen; ein von sich selbst neu erzeugter Schlüssel behält Namen, Geltungsbereich und Ablaufdatum, und sein altes Geheimnis funktioniert sofort nicht mehr. Ein Schlüssel löscht nie einen Schlüssel, er widerruft ihn nur: das zweite Löschen erfordert eine interaktive Sitzung. Ihr Profil, Ihre Einstellungen, Sitzungen, Sicherheitsschlüssel und mTLS-Zertifikate sind nur in einer interaktiven Sitzung lesbar.
 
 ### Schlüssel widerrufen
 Das erste **Löschen** widerruft einen API-Schlüssel sofort: Anfragen mit ihm werden ab dann abgelehnt. Ein zweites Löschen des widerrufenen Schlüssels entfernt ihn.

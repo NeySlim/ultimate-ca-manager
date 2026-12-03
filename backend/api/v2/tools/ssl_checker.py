@@ -10,11 +10,11 @@ from cryptography.x509.oid import ExtensionOID
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 
-from . import tools_bp, cert_to_dict, get_extension_value, is_safe_host, logger
+from . import tools_bp, cert_to_dict, get_extension_value, is_safe_host, logger, TOOL_KEY_SCOPES
 
 
 @tools_bp.route('/check-ssl', methods=['POST'])
-@require_auth()
+@require_auth(key_scopes=TOOL_KEY_SCOPES)
 def check_ssl():
     """Check SSL certificate of a remote server"""
     data = request.get_json() or {}

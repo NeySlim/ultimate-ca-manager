@@ -15,11 +15,11 @@ from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils.key_codec import MalformedKey, load_private_key_any
 from utils.response import success_response, error_response
 
-from . import tools_bp, get_public_key_bytes, logger, _csr_signature_valid
+from . import tools_bp, get_public_key_bytes, logger, _csr_signature_valid, TOOL_KEY_SCOPES
 
 
 @tools_bp.route('/match-keys', methods=['POST'])
-@require_auth()
+@require_auth(key_scopes=TOOL_KEY_SCOPES)
 def match_keys():
     """Check if certificate, private key, and/or CSR match"""
     data = request.get_json() or {}

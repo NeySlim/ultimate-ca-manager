@@ -461,7 +461,7 @@ class TestATargetThatHoldsAnything:
 class TestNothingSwitchesUnlessEverythingPassed:
     def _post(self, auth_client, route, payload):
         return auth_client.post(f'/api/v2/database/{route}',
-                                data=json.dumps(payload),
+                                data=json.dumps(dict(payload, password='changeme123')),
                                 content_type='application/json')
 
     def test_a_snapshot_that_failed_forbids_the_switch(
@@ -567,7 +567,7 @@ class TestNothingElseSwitchesUntilTheRestart:
     def _migrate(self, auth_client, target):
         return auth_client.post(
             '/api/v2/database/migrate',
-            data=json.dumps({'database_url': target}),
+            data=json.dumps({'database_url': target, 'password': 'changeme123'}),
             content_type='application/json')
 
     def test_a_switch_that_has_not_been_applied_refuses_the_next_one(
@@ -637,7 +637,7 @@ class TestTheProofIsReturnedEitherWay:
 
         response = auth_client.post(
             '/api/v2/database/migrate',
-            data=json.dumps({'database_url': sqlite_target}),
+            data=json.dumps({'database_url': sqlite_target, 'password': 'changeme123'}),
             content_type='application/json')
 
         assert response.status_code == 200, response.data

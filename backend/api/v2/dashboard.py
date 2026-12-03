@@ -82,8 +82,12 @@ _TSA_SIGNER_UNUSABLE_MSG = {
 }
 
 
+# An API key reads the dashboard figures with a certificate or CA scope; sessions need none
+DASHBOARD_KEY_SCOPES = ['read:certificates', 'read:cas']
+
+
 @bp.route('/api/v2/stats/overview', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=DASHBOARD_KEY_SCOPES)
 def get_public_stats():
     """Get public overview statistics (no auth required - for login page)"""
     try:
@@ -124,7 +128,7 @@ def get_public_stats():
 
 
 @bp.route('/api/v2/dashboard/stats', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=DASHBOARD_KEY_SCOPES)
 def get_dashboard_stats():
     """Get dashboard statistics"""
     
@@ -254,7 +258,7 @@ def get_expiring_certificates():
 
 
 @bp.route('/api/v2/dashboard/activity', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=['read:audit'])
 def get_activity_log():
     """Get recent activity"""
     
@@ -326,7 +330,7 @@ def get_activity_log():
 
 
 @bp.route('/api/v2/dashboard/certificate-trend', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=DASHBOARD_KEY_SCOPES)
 def get_certificate_trend():
     """Get certificate activity trend (issued/revoked/expired per day)"""
     
@@ -398,7 +402,7 @@ def get_certificate_trend():
 
 
 @bp.route('/api/v2/dashboard/system-status', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=DASHBOARD_KEY_SCOPES)
 def get_system_status():
     """Get system services status (no auth required - for login page)"""
     

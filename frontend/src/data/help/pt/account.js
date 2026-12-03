@@ -26,7 +26,7 @@ export default {
         title: 'Chaves de API',
         items: [
           { label: 'Criar Chave', text: 'Gerar uma nova chave de API, opcionalmente com expiração após um número de dias' },
-          { label: 'Permissões', text: 'Uma chave tem o escopo escolhido na criação, nunca mais do que as suas próprias permissões. Uma chave só pode criar ou regenerar uma chave cujas permissões ela própria possui' },
+          { label: 'Permissões', text: 'Uma chave tem o escopo escolhido na criação, nunca mais do que as suas próprias permissões. Uma chave nunca cria uma chave nem regenera outra: uma sessão interativa faz isso' },
           { label: 'Revogar', text: 'Invalidar imediatamente uma chave de API' },
           { label: 'Usuários desativados', text: 'Chaves de API pertencentes a um usuário desativado são rejeitadas mesmo que a própria chave ainda seja válida' },
           { label: 'Somente sessão interativa', text: 'As chaves de API, mesmo as de Acesso total, não podem alterar seu perfil, senha, 2FA, chaves de segurança, certificados mTLS ou sessões, nem alcançar sua própria conta pelas ações de administração de usuários: entre de forma interativa' },
@@ -124,9 +124,11 @@ X-API-Key: <sua-chave-de-api>
 Ou envie-a como token bearer: \`Authorization: Bearer <sua-chave-de-api>\`.
 
 ### Permissões
-Cada chave tem o escopo escolhido na criação (**Acesso total**, **Somente leitura**, **Leitura e escrita**, **Apenas certificados**) e nunca mais acesso do que sua conta. **Apenas certificados** emite certificados X.509 e SSH e lê as CAs, as CAs SSH e as CRLs, mas não pode criar nem alterar uma CA. Uma chave só pode criar ou regenerar uma chave cujas permissões ela própria possui.
+Cada chave tem o escopo escolhido na criação (**Acesso total**, **Somente leitura**, **Leitura e escrita**, **Apenas certificados**) e nunca mais acesso do que sua conta. **Apenas certificados** emite certificados X.509 e SSH e lê as CAs, as CAs SSH e as CRLs, mas não pode criar nem alterar uma CA.
 
 As chaves de API, mesmo as de Acesso total, não podem alterar seu perfil, senha, 2FA, chaves de segurança, certificados mTLS ou sessões, nem alcançar sua própria conta pelas ações de administração de usuários: isso exige uma sessão interativa.
+
+Nenhuma chave de API cria uma chave nem regenera outra, qualquer que seja o seu escopo: isso é feito por uma sessão interativa. Uma chave só renomeia ou revoga outra chave da sua conta com **write:apikeys** (**read:apikeys** para listá-las ou ler uma), e sempre lê, renomeia, regenera e revoga a si mesma; uma chave regenerada por ela mesma mantém nome, escopo e validade, e seu segredo antigo deixa de funcionar na hora. Uma chave nunca exclui uma chave, apenas a revoga: o segundo Excluir exige uma sessão interativa. Seu perfil, preferências, sessões, chaves de segurança e certificados mTLS só são lidos em uma sessão interativa.
 
 ### Revogando Chaves
 O primeiro **Excluir** revoga uma chave de API na hora: as requisições com ela são recusadas a partir daí. Um segundo Excluir na chave revogada a remove.

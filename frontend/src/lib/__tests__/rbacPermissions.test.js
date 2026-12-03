@@ -27,6 +27,12 @@ describe('custom role matrix follows the server list', () => {
     ])
   })
 
+  it('labels the API keys category', () => {
+    const [group] = groupPermissions(['write:apikeys', 'read:apikeys'])
+    expect(group).toMatchObject({ key: 'apikeys', labelKey: 'account.apiKeys' })
+    expect(group.permissions).toEqual(['read:apikeys', 'write:apikeys'])
+  })
+
   it('labels an unknown resource by its name rather than dropping it', () => {
     const [group] = groupPermissions(['read:widgets'])
     expect(group).toMatchObject({ key: 'widgets', labelKey: null, label: 'widgets' })

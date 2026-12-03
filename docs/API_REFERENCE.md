@@ -193,6 +193,8 @@ Content-Type: application/json
 GET /api/v2/auth/verify
 ```
 
+Called with an API key, it returns `authenticated`, `auth_method`, `user_id`, `user` (`id`, `username`, `role`), `role`, `permissions` and `api_key` (`id`, `name`, `expires_at`): no e-mail, preferences or CSRF token. `POST /api/v2/auth/logout` needs a signed-in session.
+
 ### Logout
 ```http
 POST /api/v2/auth/logout
@@ -242,7 +244,7 @@ GET /api/v2/auth/email-configured
 ### Profile
 
 ```http
-# Get profile
+# Get profile (signed-in session only, as the preferences and sessions)
 GET /api/v2/account/profile
 
 # Update profile
@@ -330,7 +332,11 @@ POST /api/v2/account/apikeys/{key_id}/regenerate
 DELETE /api/v2/account/apikeys/{key_id}
 ```
 
-The first `DELETE` revokes a key that still works (kept for the audit history); a second one, or one on an expired key, deletes it.
+The first `DELETE` revokes a key that still works (kept for the audit history); a second one, or one on an expired key, deletes it. Only a signed-in session deletes: a call made with an API key, here or on `DELETE /api/v2/users/{id}/apikeys/{key_id}`, answers `403` on a revoked or expired key.
+
+A call made with an API key reads, renames, regenerates and revokes the key itself. It never creates a key nor regenerates another one, whatever its scopes (`403`): only a signed-in session does. Renaming or revoking another key of the account needs `write:apikeys` and every scope of that key, which its owner must still hold too (otherwise a signed-in session manages it); listing the keys or reading another one needs `read:apikeys` (`403` naming the scope). A session needs neither.
+
+Regenerating from a session creates a new key with the same permissions and lifetime and revokes the old one. A key regenerating itself keeps its row: same `id`, name, permissions and expiry, a new secret in `key`, and the old secret is refused at once.
 
 An administrator (`write:users`) lists another user's keys and revokes a leaked or unused one, with the same revoke-then-delete rule. The secret is never returned. Each change is audited with the administrator, the account and the key. An API key cannot revoke or delete through them a key of its own account.
 ```http
@@ -2194,6 +2200,8 @@ Content-Type: application/json
 
 `smtp_security` is `none`, `starttls` or `ssl` (implicit TLS, usually port 465). The older booleans `smtp_tls` and `smtp_ssl` are still accepted and are ignored when `smtp_security` is present.
 
+`PATCH` needs `write:settings`. The SMTP target (`smtp_host`, `smtp_port`, `smtp_security` or the older booleans, `smtp_auth` and `smtp_auth_method`, `smtp_username`, `from_email` and, under OAuth2, `smtp_oauth_provider`, `smtp_oauth_tenant_id`, `smtp_oauth_client_id`, `smtp_oauth_authorize_url`, `smtp_oauth_token_url` and `smtp_oauth_redirect_uri`) changes only in a signed-in session holding `admin:settings`: otherwise a request that would change one of them is refused with 403 naming them, and nothing is saved. Sending them with their stored values is accepted. `oauth/authorize-url`, `oauth/callback`, `PATCH template` and `POST template/reset` need `admin:settings` in a signed-in session. In `PATCH /api/v2/settings/general`, an API key cannot change `base_url`, whatever its scopes.
+
 ### Webhooks
 ```http
 # List webhooks
@@ -2261,6 +2269,17 @@ DELETE /api/v2/settings/backup/{backup_id}
 ---
 
 ## System
+
+### Database Backend
+
+```http
+GET  /api/v2/database/status     // read:settings
+POST /api/v2/database/test       // {"database_url": "..."}
+POST /api/v2/database/switch     // {"database_url": "...", "password": "..."}
+POST /api/v2/database/migrate    // {"database_url": "...", "password": "..."}
+```
+
+`test`, `switch` and `migrate` need `admin:settings` in a signed-in session (`403` for an API key). `switch` and `migrate` also need the caller's `password`, or `code`, the authenticator code, for an account without a local password: without it they answer `403` with `details.reauth` set to `password`, `code` or `none` (an account with neither cannot confirm).
 
 ### Database Operations
 ```http
@@ -2906,11 +2925,13 @@ GET /api/v2/search?q=example.com&limit=20
   "data": {
     "certificates": [...],
     "cas": [...],
-    "csrs": [...],
-    "users": [...]
+    "users": [...],
+    "templates": [...]
   }
 }
 ```
+
+A signed-in session gets every category. An API key gets a category only with the scope of its list, and an empty list otherwise: `certificates` with `read:certificates` (pending requests only with `read:csrs` too), `cas` with `read:cas`, `templates` with `read:templates`, `users` with `read:users`.
 
 ---
 

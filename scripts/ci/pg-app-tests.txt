@@ -14,3 +14,8 @@ tests/test_db_error_parameters_hidden.py
 tests/test_audit_oversized_fields.py
 tests/test_sso_login_identity.py
 tests/test_import_parent_link.py
+tests/test_database_routes_need_session.py
+tests/test_smtp_target_admin_only.py
+tests/test_base_url_needs_session.py
+tests/test_api_key_route_scopes.py
+tests/test_apikey_scopes.py
