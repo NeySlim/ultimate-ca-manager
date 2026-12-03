@@ -49,6 +49,22 @@ def _caller_can_grant(perm, owner_perms):
     return has_permission(perm, owner_perms) and has_permission(perm, caller_perms)
 
 
+_NOT_COVERED = 'An API key can only manage a key whose permissions it holds itself'
+
+
+def _caller_covers(api_key):
+    """A key renames or revokes itself, or a sibling whose every scope it and its owner hold:
+    a narrow key cannot take down the owner's wider keys. A session covers them all."""
+    if not _is_api_key() or api_key.id == getattr(g, 'api_key_id', None):
+        return True
+    try:
+        perms = json.loads(api_key.permissions or '[]')
+    except (TypeError, ValueError):
+        return False
+    owner_perms = get_effective_permissions(g.current_user)
+    return all(_caller_can_grant(p, owner_perms) for p in perms)
+
+
 @bp.route('/api/v2/account/apikeys', methods=['GET'])
 @require_auth()
 def list_api_keys():
@@ -237,6 +253,8 @@ def update_api_key(key_id):
 
     if not api_key:
         return error_response('API key not found', 404)
+    if not _caller_covers(api_key):
+        return error_response(_NOT_COVERED, 403)
 
     data = request.json
 
@@ -276,6 +294,8 @@ def delete_api_key(key_id):
 
     if not api_key:
         return error_response('API key not found', 404)
+    if not _caller_covers(api_key):
+        return error_response(_NOT_COVERED, 403)
 
     verb, err = revoke_or_delete(
         api_key, 'apikey', lambda verb, name: f'{verb} API key: {name}')

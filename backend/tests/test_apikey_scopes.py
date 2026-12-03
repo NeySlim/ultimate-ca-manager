@@ -237,3 +237,30 @@ def test_regeneration_in_place_never_overwrites_a_concurrent_change(app, account
         assert status == 409
         row = db.session.get(APIKey, key['id'])
         assert row.key_hash == ('concurrent' if race == 'regenerated' else stale.key_hash)
+
+
+def _state(app, key_id):
+    with app.app_context():
+        db.session.expire_all()
+        key = db.session.get(APIKey, key_id)
+        return None if key is None else (key.name, bool(key.is_active))
+
+
+def test_a_key_cannot_rename_or_revoke_a_wider_sibling(app, account):
+    _, make = account
+    narrow = make(['write:apikeys'], 'narrow')
+    wide = make(['write:apikeys', 'write:certificates'], 'wide')
+    r = _as(app, narrow, 'patch', f'{BASE}/{wide["id"]}', {'name': 'taken'})
+    assert r.status_code == 403 and 'permissions it holds' in _message(r), r.data
+    r = _as(app, narrow, 'delete', f'{BASE}/{wide["id"]}')
+    assert r.status_code == 403 and 'permissions it holds' in _message(r), r.data
+    assert _state(app, wide['id']) == ('wide', True)
+
+
+def test_a_key_manages_a_sibling_it_covers(app, account):
+    _, make = account
+    narrow = make(['write:apikeys'], 'narrow')
+    wide = make(['write:apikeys', 'write:certificates'], 'wide')
+    assert _as(app, wide, 'patch', f'{BASE}/{narrow["id"]}', {'name': 'renamed'}).status_code == 200
+    assert _as(app, wide, 'delete', f'{BASE}/{narrow["id"]}').status_code == 200
+    assert _state(app, narrow['id']) == ('renamed', False)
