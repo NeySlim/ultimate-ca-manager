@@ -1,6 +1,7 @@
 """Interoperability tests for the MS-XCEP GetPolicies endpoint (Phase 1)."""
 import base64
 import json
+from pathlib import Path
 
 import pytest
 from lxml import etree
@@ -377,6 +378,51 @@ def test_get_policies_autoenroll_reflects_per_template_flag(client, app, create_
     finally:
         with app.app_context():
             delete_templates([auto_id, manual_id])
+            db.session.commit()
+            restore({'xcep_ca_refid': previous_value})
+
+
+# Shared with frontend/src/lib/xcepRenewal.js: validity days ("null" = unset) to renewalPeriodSeconds.
+XCEP_RENEWAL_FIXTURE = (Path(__file__).resolve().parents[2]
+                        / 'frontend' / 'src' / 'lib' / '__fixtures__' / 'xcepRenewal.json')
+
+
+def test_get_policies_renewal_period_matches_the_editor_fixture(client, app, create_ca, xcep_config):
+    """The template editor warns from the renewal period it computes; the policy must serve the same one."""
+    expected = json.loads(XCEP_RENEWAL_FIXTURE.read_text())
+    ca_data = create_ca(cn='XCEP Renewal Period CA')
+    with app.app_context():
+        ca = db.session.get(CA, ca_data['id'])
+        previous_value = get_config('xcep_ca_refid')
+        _set_config('xcep_ca_refid', ca.refid)
+        templates = []
+        for days in expected:
+            template = CertificateTemplate(
+                name=f'XCEP Renewal {days}',
+                template_type='client_auth',
+                validity_days=None if days == 'null' else int(days),
+                extensions_template=json.dumps({'extended_key_usage': ['clientAuth']}),
+                is_active=True,
+                autoenroll_enabled=True,
+            )
+            db.session.add(template)
+            templates.append(template)
+        db.session.commit()
+        ids = [t.id for t in templates]
+
+    try:
+        r = client.post(XCEP_URL, data=b'<GetPolicies/>', headers=_basic_auth())
+        assert r.status_code == 200
+        root = etree.fromstring(r.data)
+        served = {
+            p.find(f'.//{{{XCEP_NS}}}commonName').text:
+                int(p.find(f'.//{{{XCEP_NS}}}renewalPeriodSeconds').text)
+            for p in root.findall(f'.//{{{XCEP_NS}}}policy')
+        }
+        assert {days: served[f'XCEP Renewal {days}'] for days in expected} == expected
+    finally:
+        with app.app_context():
+            delete_templates(ids)
             db.session.commit()
             restore({'xcep_ca_refid': previous_value})
 

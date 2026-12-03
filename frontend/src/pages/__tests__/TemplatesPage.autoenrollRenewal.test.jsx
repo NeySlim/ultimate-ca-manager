@@ -33,6 +33,7 @@ vi.mock('../../services/eku.service', () => ({
 
 import { TemplateForm } from '../TemplatesPage'
 import { xcepRenewalPeriodSeconds, autoenrollRenewalTooShort } from '../../lib/xcepRenewal'
+import renewalFixture from '../../lib/__fixtures__/xcepRenewal.json'
 
 const template = (fields) => ({
   id: 9, name: 'Machine', template_type: 'vpn_client', key_type: 'RSA-2048', digest: 'sha256',
@@ -42,6 +43,11 @@ const warning = () => screen.queryByTestId('autoenroll-renewal-too-short')
 const validity = () => screen.getByLabelText(en.templates.defaultValidity)
 
 describe('renewal period announced by the XCEP policy', () => {
+  // Same fixture as backend/tests/test_xcep_policy.py, which reads it from the served policy.
+  it.each(Object.entries(renewalFixture))('validity %s days: %i s, as the policy serves it', (days, seconds) => {
+    expect(xcepRenewalPeriodSeconds(days === 'null' ? null : Number(days))).toBe(seconds)
+  })
+
   it('is 20% of the validity, 397 days when none is set, as policy_builder computes it', () => {
     expect(xcepRenewalPeriodSeconds(1)).toBe(17280)
     expect(xcepRenewalPeriodSeconds(2)).toBe(34560)
