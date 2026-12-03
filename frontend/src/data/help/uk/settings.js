@@ -332,7 +332,7 @@ UCM підтримує два бекенди бази даних:
 ### Перемкнути бекенд
 Зберігає \`DATABASE_URL\` у \`/etc/ucm/ucm.env\` (DEB/RPM) і перезапускає UCM. До нового бекенду копіюються лише таблиці облікових записів, ролей, SSO та MFA, тож ви все ще можете увійти; спочатку використайте **Мігрувати**, якщо хочете зберегти решту даних.
 
-Switching and migrating ask your password again, or the code of your authenticator app for an account that signs in through its identity provider only; such an account without an authenticator app sets one up first. Testing, switching and migrating need a signed-in session: an API key cannot call them.
+Перемикання та міграція знову запитують ваш пароль, або код вашого застосунку автентифікації для облікового запису, який входить лише через свого постачальника ідентичності; такий обліковий запис без застосунку автентифікації спершу налаштовує його. Тестування, перемикання та міграція потребують сеансу з виконаним входом: API-ключ не може їх викликати.
 
 ### Міграція даних
 Копіює всі рядки з поточного бекенду до цільового. Працює в обох напрямках (SQLite ↔ PostgreSQL):
