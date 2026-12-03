@@ -21,7 +21,7 @@ const BOXES = ['Renew expired certificates, update pending certificates, and rem
   'Update certificates that use certificate templates']
 // The bench renewed a 1-day template (4.8 h period): no minimum validity may be promised again.
 const NO_MINIMUM = {
-  en: /at least 2 days/i, es: /al menos 2 d[ií]as/i, fr: /au moins 2 jours/i, ru: /не менее 2 дн/i, zh: /至少.{0,4}2\s*天/,
+  en: /at least 2 days/i, es: /al menos 2 d[ií]as/i, fr: /au moins 2 jours/i, ru: /(не менее|минимум)\s*2\s*дн/i, zh: /至少.{0,4}2\s*天/,
 }
 const textOf = (guide) => (typeof guide === 'string' ? guide : guide.content)
 
