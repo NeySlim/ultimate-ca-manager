@@ -136,7 +136,7 @@ def _fault_response(reason, status, relates_to=None):
                     status=status, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
 
 
-def _handle_get_policies(parsed, binding, profile):
+def _handle_get_policies(parsed, binding, profile, audit_refusal=None):
     """Shared GetPoliciesResponse construction for every CEP binding, once
     that binding's own auth check has already succeeded. Not itself
     binding-specific: the CAURI collection it builds advertises every
@@ -144,10 +144,19 @@ def _handle_get_policies(parsed, binding, profile):
     happened to poll, exactly like real ADCS. ``binding``: what authenticated
     the client (``policy_builder.BINDING_*``), see ``announced_subject_name_flags``.
     ``profile``: the Windows enrollment profile served, its CA and templates.
+    ``audit_refusal(reason)``: records a refusal under the binding's requester.
     """
     ca, ca_error = _resolve_xcep_ca(profile)
     if ca_error:
         return Response(ca_error, status=503, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
+    # The decision of the Certificate binding too (certificate_holder): no policy under a revoked CA
+    from services.windows_profiles import revoked_issuing_ca_refusal
+    revoked = revoked_issuing_ca_refusal(profile)
+    if revoked is not None:
+        logger.warning("XCEP GetPolicies refused: %s", revoked)
+        if audit_refusal is not None:
+            audit_refusal(revoked)
+        return _fault_response(revoked, status=503, relates_to=parsed.message_id)
 
     try:
         templates = CertificateTemplate.query.filter_by(is_active=True).all()
@@ -221,14 +230,16 @@ def get_policies():
     except GetPoliciesParseError as e:
         return _fault_response(f'Malformed request: {e}', status=400)
 
-    authenticated, _username = _authenticate_xcep_client(parsed.security_header)
+    authenticated, username = _authenticate_xcep_client(parsed.security_header)
     if not authenticated:
         return _fault_response('Authentication failed', status=400, relates_to=parsed.message_id)
 
     # A2: the shared account serves the default profile alone
-    from services.windows_profiles import serving_profile
+    from services.windows_profiles import audit_account_refusal, serving_profile
     from services.xcep.policy_builder import BINDING_ACCOUNT
-    return _handle_get_policies(parsed, binding=BINDING_ACCOUNT, profile=serving_profile())
+    profile = serving_profile()
+    return _handle_get_policies(parsed, binding=BINDING_ACCOUNT, profile=profile,
+                                audit_refusal=lambda reason: audit_account_refusal('CEP', username, profile, reason))
 
 
 @bp.route('/ADPolicyProvider_CEP_Kerberos/service.svc', methods=['GET', 'POST', 'HEAD'])
@@ -292,8 +303,12 @@ def get_policies_kerberos():
         response = _fault_response(REALM_NOT_SERVED, status=400, relates_to=parsed.message_id)
     else:
         logger.info("XCEP: policy of profile %s served to %s", profile.name, result.client_principal)
+        from services.windows_profiles import audit_kerberos_refusal
         from services.xcep.policy_builder import BINDING_KERBEROS
-        response = _handle_get_policies(parsed, binding=BINDING_KERBEROS, profile=profile)
+        principal = result.client_principal
+        response = _handle_get_policies(
+            parsed, binding=BINDING_KERBEROS, profile=profile,
+            audit_refusal=lambda reason: audit_kerberos_refusal('CEP', principal, profile.realm, profile, reason))
     if result.response_token_b64:
         response.headers['WWW-Authenticate'] = f'Negotiate {result.response_token_b64}'
     return response
