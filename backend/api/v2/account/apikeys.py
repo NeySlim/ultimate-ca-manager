@@ -17,7 +17,13 @@ logger = logging.getLogger(__name__)
 
 _NARROW_CALLER = 'An API key can only grant the permissions it holds itself'
 _NEEDS_READ = 'An API key needs read:apikeys to list or read the other keys of its account'
-_NEEDS_WRITE = 'An API key needs write:apikeys to create, regenerate, rename or revoke another key'
+_NEEDS_WRITE = 'An API key needs write:apikeys to rename or revoke another key'
+_CREATE_NEEDS_SESSION = 'An API key cannot create an API key; a signed-in session creates it'
+_REGENERATE_NEEDS_SESSION = 'An API key regenerates only itself; a signed-in session regenerates another key'
+
+
+def _is_api_key():
+    return getattr(g, 'auth_method', None) == 'api_key'
 
 
 def _scope_refusal(perm, key_id=None):
@@ -83,11 +89,11 @@ def create_api_key():
         "expires_days": 365  // optional, default 365
     }
 
-    Returns the key ONLY ONCE! An API key creating one needs write:apikeys.
+    Returns the key ONLY ONCE! A signed-in session only: a key made by a key
+    would outlive the revocation of its maker.
     """
-    refused = _scope_refusal('write:apikeys')
-    if refused:
-        return refused
+    if _is_api_key():
+        return error_response(_CREATE_NEEDS_SESSION, 403)
     data = request.json
 
     # Validation
@@ -293,11 +299,10 @@ def regenerate_api_key(key_id):
 
     POST /api/account/apikeys/:id/regenerate
 
-    Returns new key ONLY ONCE!
+    Returns new key ONLY ONCE! An API key regenerates only itself.
     """
-    refused = _scope_refusal('write:apikeys', key_id)
-    if refused:
-        return refused
+    if _is_api_key() and key_id != getattr(g, 'api_key_id', None):
+        return error_response(_REGENERATE_NEEDS_SESSION, 403)
     old_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id

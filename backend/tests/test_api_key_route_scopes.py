@@ -50,11 +50,11 @@ KEY_OPEN = {
     'GET /api/v2/import/formats': 'reference: the import formats',
     'GET /api/v2/system/compliance-profiles': 'reference: the compliance profiles',
     'GET /api/v2/account/apikeys': 'inline: read:apikeys to list other keys',
-    'POST /api/v2/account/apikeys': 'inline: write:apikeys for a key',
+    'POST /api/v2/account/apikeys': 'inline: refused to every key',
     'GET /api/v2/account/apikeys/<int:key_id>': 'inline: itself, or read:apikeys',
     'PATCH /api/v2/account/apikeys/<int:key_id>': 'inline: itself, or write:apikeys',
     'DELETE /api/v2/account/apikeys/<int:key_id>': 'inline: itself, or write:apikeys',
-    'POST /api/v2/account/apikeys/<int:key_id>/regenerate': 'inline: itself, or write:apikeys',
+    'POST /api/v2/account/apikeys/<int:key_id>/regenerate': 'inline: itself only',
 }
 # Open to any key and left as they are by this fix: no account data
 NOT_HERE = {

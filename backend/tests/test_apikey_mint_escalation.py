@@ -1,8 +1,7 @@
-"""An API key can only mint or regenerate keys within its own scopes.
+"""An API key never mints a key nor regenerates another one, whatever its scopes.
 
-Granting is bounded by the owner's permissions AND by the credential making the
-request: a `read:certificates` key belonging to an admin must not create a `*`
-key, nor regenerate one the same admin already holds.
+A `read:certificates` key belonging to an admin must not create a `*` key, nor
+regenerate one the same admin already holds; it regenerates itself only.
 """
 import json
 
@@ -58,11 +57,11 @@ def test_narrow_key_cannot_mint_a_wider_scope(app, keys):
         assert r.status_code == 403, (scope, r.data)
 
 
-def test_narrow_key_can_mint_within_its_scope(app, keys):
-    make, created = keys
+def test_narrow_key_cannot_mint_even_within_its_scope(app, keys):
+    make, _ = keys
     narrow = make(NARROW)
     r = _create(app.test_client(), NARROW, headers=_as_key(narrow))
-    created.append(assert_success(r, 201)['id'])
+    assert r.status_code == 403, r.data
 
 
 def test_narrow_key_cannot_regenerate_a_wider_key(app, keys):
