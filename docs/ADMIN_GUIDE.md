@@ -330,6 +330,8 @@ Configure SMTP settings under **Settings → SMTP** to enable email notification
 
 Use the **Test** button to send a test email and verify connectivity.
 
+The server, its account, the sender address, the OAuth2 consent and the email template change only in a signed-in session of an account holding `admin:settings`, as does the Base URL: they carry every password-reset link, so an API key cannot change them.
+
 ### Email Template Editor
 
 Customize the notification email template via the built-in editor:
@@ -462,6 +464,8 @@ The active backend is selected by the `DATABASE_URL` environment variable (or `/
 - **Test connection**: validate a `DATABASE_URL` before switching
 - **Switch backend**: persist `DATABASE_URL` to `/etc/ucm/ucm.env` and restart (DEB/RPM)
 - **Migrate data**: copy all rows from the current backend to the target, then restart
+
+Switching and migrating ask your password again in the confirmation dialog, or the code of your authenticator app for an account that signs in through its identity provider only; such an account without an authenticator app sets one up first. The three actions need a signed-in session: an API key cannot call them.
 
 The migration is **bidirectional** (SQLite ↔ PostgreSQL) and:
 

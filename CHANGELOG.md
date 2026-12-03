@@ -29,6 +29,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
+- Database backend: testing, switching and migrating the database now need a signed-in session, and switching or migrating asks the password again (or the authenticator code of an account without one); an API key is refused (see UPGRADE.md).
+- Email settings and Base URL: the SMTP target, the OAuth2 consent of its mailbox, the email templates and `base_url` now change only in a signed-in session; an API key is refused with 403, whatever its scopes (see UPGRADE.md).
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ### Fixed
