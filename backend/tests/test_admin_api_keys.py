@@ -115,3 +115,17 @@ def test_the_owner_route_still_revokes_then_deletes(app, owner):
     assert _last_audit(app, 'apikey_revoke').resource_id == str(owner['key_id'])
     assert get_json(c.delete(url))['message'] == 'API key deleted'
     assert _last_audit(app, 'apikey_delete').details == 'Deleted API key: ci-runner'
+
+
+def test_an_admin_key_revokes_another_users_key_but_does_not_delete_it(app, auth_client, owner):
+    r = auth_client.post('/api/v2/account/apikeys', json={'password': 'changeme123', 'name': 'admin-key', 'permissions': ['*']})
+    admin_key, admin_key_id = get_json(r)['data']['key'], get_json(r)['data']['id']
+    url = _url(owner, owner['key_id'])
+    r = app.test_client().delete(url, headers={'X-API-Key': admin_key})
+    assert r.status_code == 200 and get_json(r)['message'] == 'API key revoked'
+    r = app.test_client().delete(url, headers={'X-API-Key': admin_key})
+    assert r.status_code == 403 and 'signed-in session' in get_json(r)['message']
+    with app.app_context():
+        assert db.session.get(APIKey, owner['key_id']) is not None
+        db.session.delete(db.session.get(APIKey, admin_key_id))
+        db.session.commit()

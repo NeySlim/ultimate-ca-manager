@@ -338,3 +338,17 @@ def test_a_merged_archive_from_before_a_regeneration_leaves_the_old_secret_refus
     _restore(app, rows, merging=True)
     assert _status(app, key) == 401
     assert _status(app, new) == 200
+
+
+def test_a_key_revokes_but_never_deletes_and_the_old_secret_stays_refused(app, owner):
+    key = _mint(app, owner, WRITE, 'rotated')
+    rows = _archived(app, key)
+    new = assert_success(_regenerate(app, owner, key, by=key), 201)
+    retired_id = _row(app, key['key'])[0]
+    r = _as(app, new, 'DELETE', f'/api/v2/account/apikeys/{retired_id}')
+    assert r.status_code == 403 and b'signed-in session' in r.data, r.data
+    assert _row(app, key['key']) == (retired_id, False)
+
+    assert owner.delete(f"/api/v2/account/apikeys/{key['id']}").status_code == 200
+    _restore(app, rows, merging=True)
+    assert [_status(app, k) for k in (key, new)] == [401, 401]

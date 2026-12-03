@@ -370,8 +370,8 @@ def delete_api_key(key_id):
 
     First call on a still-usable key revokes it (is_active=False, kept for
     audit history). Calling it again - or calling it on a key that has
-    already expired - permanently removes the row; this is the only way
-    to actually delete one. Either way the keys it created are revoked.
+    already expired - permanently removes the row, from a session only (403
+    for an API key). Either way the keys it created are revoked.
     """
     refused = _scope_refusal('write:apikeys', key_id)
     if refused:
@@ -456,7 +456,8 @@ def regenerate_api_key(key_id):
     key, key_hash, key_prefix = AuthManager.new_api_key_secret()
     old_hash = api_key.key_hash
     try:
-        # The old secret keeps an inactive row: a merged archive taken before cannot revive it
+        # The old secret keeps an inactive row, which no API key can delete: a merged archive
+        # taken before cannot revive it
         retired = APIKey(user_id=api_key.user_id, key_hash=old_hash, key_prefix=api_key.key_prefix,
                          name=api_key.name, permissions=api_key.permissions,
                          created_at=api_key.created_at, expires_at=api_key.expires_at,
