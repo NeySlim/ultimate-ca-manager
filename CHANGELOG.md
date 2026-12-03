@@ -29,6 +29,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
+- Updates: an API key with `write:updates` installs what the instance's update channel offers; a prerelease or development option, or a major upgrade, needs `admin:system` (`403`), and a non-boolean option answers `400`. `whatsnew` no longer accepts an API key.
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ### Fixed

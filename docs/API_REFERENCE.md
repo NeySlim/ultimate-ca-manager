@@ -448,7 +448,7 @@ DELETE /api/v2/users/{id}/apikeys/{key_id}             // revoke, then delete
 
 **Scopes for a fleet console.** Three admin-only scopes let a key do what a console does without
 `admin:system`: `read:instance` reads [the instance state](#instance-state), `write:backups` starts a
-backup (`POST /api/v2/system/backup/create`) and follows its job, `write:updates` installs an update
+backup (`POST /api/v2/system/backup/create`) and follows its job, `write:updates` installs the update of the instance's channel
 (`POST /api/v2/system/updates/install`) and follows an HA rolling update
 (`GET /api/v2/system/updates/campaign`). Settings are read with `read:settings`. None of them reads,
 downloads or restores an archive, nor changes a setting.
@@ -4013,7 +4013,9 @@ POST /api/v2/system/updates/install
 POST /api/v2/system/updates/install
 {"version": "<latest_version>"}
 
-# install and campaign take admin:system or write:updates; the other routes admin:system
+# install and campaign take admin:system or write:updates; the other routes admin:system.
+# write:updates alone installs the instance's channel: include_prereleases, include_dev and
+# major_upgrade are 403 without admin:system; a non-boolean option is 400 for everyone
 # HA rolling update state: {ha, campaign: {status (running|stopped|done), target, order,
 # done, skipped, current: {node, since, state}, failed: {node, reason, at},
 # packages: {family: {download_url, package_name, sha256}}, families: {node: family}} or null}
@@ -4244,7 +4246,7 @@ GET /api/v2/system/updates/settings
 PATCH /api/v2/system/updates/settings
 GET /api/v2/system/updates/whatsnew
 ```
-`GET` and `PATCH` need `admin:system`. `PATCH` takes `channel` (`stable` or `rc`), `hour` (an integer from 0 to 23, the hour of automatic installation), `auto_install` (a boolean; refused with `400` on a container install) and `popup_enabled` (a boolean); the response is the stored settings. `whatsnew` (any authenticated user) returns `{"enabled": false}` while the post-update popup is off, otherwise `version`, `baseline_version`, `installed_at`, `release_notes` and `published_at`.
+`GET` and `PATCH` need `admin:system`. `PATCH` takes `channel` (`stable` or `rc`), `hour` (an integer from 0 to 23, the hour of automatic installation), `auto_install` (a boolean; refused with `400` on a container install) and `popup_enabled` (a boolean); the response is the stored settings. `whatsnew` (a signed-in session; an API key gets `403`) returns `{"enabled": false}` while the post-update popup is off, otherwise `version`, `baseline_version`, `installed_at`, `release_notes` and `published_at`.
 
 ### Encryption Key Operations
 ```http

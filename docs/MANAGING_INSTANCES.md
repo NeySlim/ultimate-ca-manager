@@ -41,7 +41,7 @@ Account > API Keys**, with the **Instance management** scope. It holds exactly:
 | `read:instance` | `GET /api/v2/system/instance` |
 | `read:settings` | reading the settings (`GET /api/v2/settings/...`), except the backup history and download and `audit-logs`, which take `admin:system`, and the e-mail OAuth callback (`email/oauth/callback`), which takes `admin:settings` |
 | `write:backups` | starting a backup (`POST /api/v2/system/backup/create`) and following its job |
-| `write:updates` | installing an update (`POST /api/v2/system/updates/install`) and following an HA rolling update |
+| `write:updates` | installing the update the instance's update channel offers (`POST /api/v2/system/updates/install`; prereleases, development builds and major upgrades need `admin:system`) and following an HA rolling update |
 
 None of them reads, downloads or restores a backup archive, changes a setting, or reaches the rest
 of `admin:system`. The three new scopes are reserved for administrators: a custom role cannot
