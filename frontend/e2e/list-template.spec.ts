@@ -18,6 +18,9 @@ async function open(page, list) {
   if (list.name === 'authorities') await page.addInitScript(() => localStorage.setItem('ucm-ca-view-mode', 'list'))
   await page.goto(list.url)
   await expect(page.locator(`${list.region} tbody tr`).first()).toBeVisible()
+  // The first row may be a skeleton: the columns move once the rows come and are measured
+  await expect(page.locator(`${list.region} tbody tr.sk-row`)).toHaveCount(0)
+  await expect(page.locator(`${list.region} table.measuring`)).toHaveCount(0)
 }
 
 // The geometry of a list: horizontal overflow, rows whose chevron is out of the region, clipped headers and fixed cells
@@ -282,6 +285,8 @@ test.describe('the sort button and the sorted column', () => {
 
   test('fills its cell, answers the pointer and the keyboard, says what a click does; the sorted label in weight 600', async ({ page, api }) => {
     await createCA(api)
+    // The pointer stays where it was put: the authorities other tests create must not move the columns under it
+    await freezeApi(page)
     await open(page, LISTS[2])
     const head = (name: string) => page.locator('#module-scroll thead th').filter({ hasText: name })
     // The button is the cell: same box, and a click at the cell's right sorts
@@ -302,8 +307,7 @@ test.describe('the sort button and the sorted column', () => {
     const colours = () => head('Published').evaluate((th) => [getComputedStyle(th.querySelector('button')!).color, getComputedStyle(th.querySelector('svg')!).color])
     expect((await colours())[0]).not.toBe(text)
     await head('Published').hover({ position: { x: 20, y: 17 } })
-    // :hover lands on the next frame after the pointer moves: read it once applied
-    await expect.poll(colours).toEqual([text, text])
+    expect(await colours()).toEqual([text, text])
     // The keyboard's ring stays inside the 34 px header; Tab passes the column's handle before the next header
     await page.mouse.move(0, 0)
     await head('Name').getByRole('button').focus()
@@ -376,8 +380,6 @@ test.describe('the column handles', () => {
     // The widths follow the rows: read once, as other tests create authorities, and measured once laid out
     await freezeApi(page)
     await open(page, LISTS[2])
-    await expect(page.locator('#module-scroll tbody tr.sk-row')).toHaveCount(0)
-    await expect(page.locator('#module-scroll table.measuring')).toHaveCount(0)
     // The second data column, a fitted one: the name absorbs the room left
     const th = page.locator('#module-scroll thead th:has(> [role=separator])').nth(1)
     const grip = th.locator(':scope > [role=separator]')
