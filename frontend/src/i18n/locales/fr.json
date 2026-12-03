@@ -3449,7 +3449,7 @@
       "instanceState": "État de l’instance",
       "backups": "Sauvegardes",
       "updates": "Mises à jour",
-      "apiKeys": "API keys"
+      "apiKeys": "Clés d’API"
     },
     "customRole": "Rôle personnalisé",
     "noCustomRole": "Aucun (rôle de base uniquement)",
@@ -7856,7 +7856,7 @@
       "dek_sweep": "Rechiffrement sous la clé de données",
       "sso_sign_in_test_purge": "Purge des tests de connexion SSO",
       "session_key_retire": "Retrait de l’ancienne clé de session",
-      "totp_secret_encryption": "TOTP secret encryption",
+      "totp_secret_encryption": "Chiffrement des secrets TOTP",
       "ssh_revoked_host_sweep": "Fin des révocations d’hôtes SSH",
       "cluster_command_purge": "Purge des commandes de la grappe HA",
       "update_campaign": "Mise à jour HA nœud par nœud",
