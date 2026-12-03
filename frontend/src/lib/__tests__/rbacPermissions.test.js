@@ -21,6 +21,12 @@ describe('custom role matrix follows the server list', () => {
     expect(group.labelKey).toBe('rbac.categories.userManagement')
   })
 
+  it('labels the API keys of the account', () => {
+    const [group] = groupPermissions(['write:apikeys', 'read:apikeys'])
+    expect(group).toMatchObject({ key: 'apikeys', labelKey: 'rbac.categories.apiKeys',
+      permissions: ['read:apikeys', 'write:apikeys'] })
+  })
+
   it('labels SSH CAs apart from SSH certificates, right after them', () => {
     const groups = groupPermissions(['read:ssh_cas', 'write:ssh', 'read:ssh'])
     expect(groups.map(g => [g.key, g.labelKey])).toEqual([

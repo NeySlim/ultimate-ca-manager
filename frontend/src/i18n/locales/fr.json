@@ -3448,7 +3448,8 @@
       "sshCas": "Autorités de certification SSH",
       "instanceState": "État de l’instance",
       "backups": "Sauvegardes",
-      "updates": "Mises à jour"
+      "updates": "Mises à jour",
+      "apiKeys": "API keys"
     },
     "customRole": "Rôle personnalisé",
     "noCustomRole": "Aucun (rôle de base uniquement)",

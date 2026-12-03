@@ -4836,7 +4836,8 @@
       "sshCas": "SSH 证书颁发机构",
       "instanceState": "实例状态",
       "backups": "备份",
-      "updates": "更新"
+      "updates": "更新",
+      "apiKeys": "API keys"
     },
     "customRole": "自定义角色",
     "noCustomRole": "无（仅基础角色）",

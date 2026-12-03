@@ -5012,7 +5012,8 @@
       "sshCas": "SSH центри сертифікації",
       "instanceState": "Стан екземпляра",
       "backups": "Резервні копії",
-      "updates": "Оновлення"
+      "updates": "Оновлення",
+      "apiKeys": "API keys"
     },
     "customRole": "Користувацька Роль",
     "noCustomRole": "Немає (лише базова роль)",

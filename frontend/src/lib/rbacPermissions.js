@@ -30,6 +30,7 @@ const CATEGORY_LABELS = [
   ['audit', 'rbac.categories.auditLogs'],
   ['users', 'rbac.categories.userManagement'],
   ['groups', 'rbac.categories.groups'],
+  ['apikeys', 'rbac.categories.apiKeys'],
   ['settings', 'rbac.categories.settings'],
   ['sso', 'common.sso'],
   ['system', 'common.system'],

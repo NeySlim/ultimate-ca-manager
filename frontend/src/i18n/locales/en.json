@@ -4836,7 +4836,8 @@
       "sshCas": "SSH Certificate Authorities",
       "instanceState": "Instance state",
       "backups": "Backups",
-      "updates": "Updates"
+      "updates": "Updates",
+      "apiKeys": "API keys"
     },
     "customRole": "Custom Role",
     "noCustomRole": "None (base role only)",

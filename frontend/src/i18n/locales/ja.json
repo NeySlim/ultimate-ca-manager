@@ -4836,7 +4836,8 @@
       "sshCas": "SSH認証局",
       "instanceState": "インスタンスの状態",
       "backups": "バックアップ",
-      "updates": "更新"
+      "updates": "更新",
+      "apiKeys": "API keys"
     },
     "customRole": "カスタムロール",
     "noCustomRole": "なし（基本ロールのみ）",

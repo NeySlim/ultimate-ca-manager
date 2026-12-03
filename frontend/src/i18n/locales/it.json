@@ -4836,7 +4836,8 @@
       "sshCas": "Autorità di certificazione SSH",
       "instanceState": "Stato dell’istanza",
       "backups": "Copie di backup",
-      "updates": "Aggiornamenti"
+      "updates": "Aggiornamenti",
+      "apiKeys": "API keys"
     },
     "customRole": "Ruolo Personalizzato",
     "noCustomRole": "Nessuno (solo ruolo base)",
