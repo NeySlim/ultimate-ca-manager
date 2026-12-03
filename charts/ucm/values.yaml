@@ -31,7 +31,11 @@ ha:
 
 ## Optional Redis shared by the nodes (sets REDIS_URL in HA mode).
 redis:
+  ## Kept in the chart Secret, not in the pod spec.
   url: ""
+  ## Or reference an existing Secret key instead of putting the URL in values.
+  existingSecret: ""
+  existingSecretKey: REDIS_URL
 
 ## Fully qualified domain name UCM serves on. Used as the default base URL for issued
 ## AIA/CRL/OCSP URLs, and for the self-signed UI certificate, which is generated at the first

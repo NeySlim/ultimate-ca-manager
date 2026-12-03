@@ -167,5 +167,6 @@ A generated value is stored once and read back, so it never changes the Secret.
 {{- define "ucm.secretInputs" -}}
 {{- list .Values.secrets.secretKey .Values.initialAdminPassword (include "ucm.adminPasswordFromExtraEnv" .)
     .Values.secrets.keyEncryptionKey .Values.secrets.dbEncryptionKey .Values.ha.enabled
-    .Values.database.type .Values.database.databaseUrl .Values.database.existingSecret | toJson -}}
+    .Values.database.type .Values.database.databaseUrl .Values.database.existingSecret
+    .Values.redis.url .Values.redis.existingSecret | toJson -}}
 {{- end -}}

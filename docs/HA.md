@@ -49,7 +49,7 @@ The render fails with an explicit message when the database is not PostgreSQL or
 - restarts the pods when a value the Secret is made from changes (`checksum/secret` is computed on the values you set, not on the generated ones, which never change once stored on a cluster);
 - creates no `etc` volume or claim: the key comes from the Secret;
 - updates with `RollingUpdate` (`maxUnavailable: 0`), adds a PodDisruptionBudget (`ha.podDisruptionBudget.minAvailable`, default 1) and a preferred pod anti-affinity that spreads the pods over hosts (your own `affinity` value replaces it);
-- passes `redis.url` as `REDIS_URL` when set;
+- passes `REDIS_URL` from a Secret key, never as a plain value in the pod spec: `redis.url` is stored in the chart Secret, or `redis.existingSecret` / `redis.existingSecretKey` name your own Secret. `extraEnv` would put the URL in the pod spec again, so avoid it for a URL with a password;
 - uses an `emptyDir` data volume per pod, with a warning in the release notes, unless `persistence.data.existingClaim` names a ReadWriteMany claim.
 
 ### From a single node
