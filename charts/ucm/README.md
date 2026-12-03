@@ -53,7 +53,8 @@ The `*-etc` PVC mounts `/etc/ucm`, which holds `master.key` — the symmetric ke
 | `replicaCount` | `1` | Keep at 1 unless `ha.enabled` (then 2 or more); above 1 without `ha.enabled` the render fails |
 | `ha.enabled` | `false` | Several nodes on one PostgreSQL (`UCM_HA=1`). Needs `database.type=postgresql` and `replicaCount` >= 2, or the render fails. Adds a PodDisruptionBudget, a preferred pod anti-affinity, a rolling update, `UCM_NODE_ID` (pod name) and a shared `KEY_ENCRYPTION_KEY` and `UCM_DB_ENCRYPTION_KEY`; no etc PVC. On an existing release (`helm upgrade`) the render fails until both keys are given or already in the Secret. See `docs/HA.md` |
 | `ha.podDisruptionBudget.minAvailable` | `1` | Pods kept available during voluntary disruptions |
-| `redis.url` | `""` | Redis shared by the nodes (`REDIS_URL`, HA only) |
+| `redis.url` | `""` | Redis shared by the nodes (`REDIS_URL`, HA only), stored in the chart Secret |
+| `redis.existingSecret` / `redis.existingSecretKey` | `""` / `REDIS_URL` | Use an existing Secret for the Redis URL |
 | `secrets.keyEncryptionKey` | `""` | `KEY_ENCRYPTION_KEY`, passed to the pods whenever set or already in the Secret; generated once when empty only with `ha.enabled`, where a render without cluster access (`helm template`, GitOps) refuses to draw it |
 | `secrets.dbEncryptionKey` | `""` | `UCM_DB_ENCRYPTION_KEY` (Fernet key) for the integration secrets, passed to the pods whenever set or already in the Secret; generated once when empty only with `ha.enabled`, where a render without cluster access (`helm template`, GitOps) refuses to draw it |
 | `fqdn` | `ucm.local` | Default AIA-CRL-OCSP base URL, and FQDN of the self-signed UI certificate, generated at the first start only: a later change does not replace it (apply a certificate, or regenerate the self-signed one, in Settings > HTTPS) |

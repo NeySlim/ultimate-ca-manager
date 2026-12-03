@@ -74,10 +74,33 @@ def test_ha_kek_is_a_valid_fernet_key(tmp_path):
     Fernet(key.encode())
 
 
-def test_ha_redis_url_reaches_the_pod_pos():
-    dep = _docs(*HA, '--set', 'redis.url=redis://r:6379/0')['Deployment']
-    env = {e['name']: e.get('value') for e in dep['spec']['template']['spec']['containers'][0]['env']}
-    assert env['REDIS_URL'] == 'redis://r:6379/0'
+def _redis_env(*args):
+    docs = _docs(*HA, *args)
+    env = {e['name']: e for e in docs['Deployment']['spec']['template']['spec']['containers'][0]['env']}
+    return docs, env['REDIS_URL']
+
+
+def test_ha_redis_url_comes_from_the_chart_secret_pos():
+    docs, var = _redis_env('--set', 'redis.url=redis://:pw@r:6379/0')
+    assert 'value' not in var
+    ref = var['valueFrom']['secretKeyRef']
+    assert ref['key'] == 'REDIS_URL' and ref['name'] == docs['Secret']['metadata']['name']
+    assert docs['Secret']['stringData']['REDIS_URL'] == 'redis://:pw@r:6379/0'
+    assert 'pw@r' not in yaml.safe_dump(docs['Deployment'])
+
+
+def test_ha_redis_existing_secret_is_referenced_pos():
+    docs, var = _redis_env('--set', 'redis.url=redis://:pw@r/0', '--set', 'redis.existingSecret=mine',
+                           '--set', 'redis.existingSecretKey=k')
+    assert var['valueFrom']['secretKeyRef'] == {'name': 'mine', 'key': 'k'}
+    assert 'REDIS_URL' not in docs['Secret']['stringData']
+
+
+def test_redis_url_change_restarts_the_pods_pos():
+    def sum_for(url):
+        dep = _docs(*HA, '--set', f'redis.url={url}')['Deployment']
+        return dep['spec']['template']['metadata']['annotations']['checksum/secret']
+    assert sum_for('redis://a:1/0') != sum_for('redis://b:1/0')
 
 
 def test_ha_startup_probe_outlasts_the_node_identifier_wait_pos():
