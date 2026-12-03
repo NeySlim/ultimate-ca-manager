@@ -21,6 +21,7 @@ import { useNotification } from '../contexts'
 import { usePermission, usePersistedState, useCRUDPage } from '../hooks'
 import { downloadBlob } from '../lib/utils'
 import { VALIDITY } from '../constants/config'
+import { autoenrollRenewalTooShort, xcepRenewalPeriodSeconds } from '../lib/xcepRenewal'
 import { KEY_ALGORITHMS, isUsable, groupedOptions } from '../lib/keyAlgorithms'
 import { keyLabel } from '../lib/certificateDetail'
 import { signatureHashName } from '../lib/signatureName'
@@ -748,6 +749,12 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         <fieldset className="field full">
           <legend>{t('templates.enrollment')}</legend>
           {checkLine(formData.autoenroll_enabled, (v) => set('autoenroll_enabled', v), t('templates.autoenrollEnabled'), t('templates.autoenrollEnabledDescription'))}
+          {autoenrollRenewalTooShort(formData) && (
+            <p className="notice warn" role="note" data-testid="autoenroll-renewal-too-short" style={{ margin: '4px 0' }}>
+              <Icon name="warning" />
+              <span>{t('templates.autoenrollRenewalTooShort', { hours: Number((xcepRenewalPeriodSeconds(formData.validity_days) / 3600).toFixed(1)) })}</span>
+            </p>
+          )}
           <Input id="tpl-ad-group" label={t('templates.allowedAdGroup')} value={formData.allowed_ad_group} onChange={(e) => set('allowed_ad_group', e.target.value)}
             placeholder={t('templates.allowedAdGroupPlaceholder')} helperText={t('templates.allowedAdGroupDescription')} />
           <fieldset className="field full" aria-describedby="hint-tpl-pinned">

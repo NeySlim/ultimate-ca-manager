@@ -1768,6 +1768,7 @@
     "enrollment": "Inscrição",
     "autoenrollEnabled": "Permitir autoinscrição",
     "autoenrollEnabledDescription": "Anuncie este modelo como autoEnroll=true na Diretiva de Inscrição de Certificados, para que clientes autenticados por GPO/Kerberos o solicitem automaticamente no logon, sem ação do usuário. Desativado por padrão. Assim como no ADCS real, um modelo ainda pode ser inscrito manualmente (MMC \"Solicitar Novo Certificado\", certreq) sem isso, já que Inscrever e Autoinscrever são permissões separadas.",
+    "autoenrollRenewalTooShort": "O registro automático do Windows registrará um novo certificado em vez de renovar este. O período de renovação anunciado para este modelo é de {{hours}} h, 20% da sua validade; a Microsoft só renova com um período de renovação de mais de 8 horas e menos de 20% da validade. Dê ao modelo uma validade de pelo menos 2 dias. O modelo ainda pode ser salvo.",
     "autoenrollBadge": "Auto",
     "allowedAdGroup": "Restringir inscrição a grupo do AD",
     "allowedAdGroupDescription": "Somente principais pertencentes a este grupo do Active Directory (incluindo associação aninhada) podem se inscrever neste modelo pelo endpoint autenticado por Kerberos. Insira um nome de grupo ou um DN completo. Deixe em branco para permitir que qualquer principal autenticado se inscreva, igual ao comportamento padrão de um ADCS real. Não é aplicado no endpoint UsernamePassword, que não possui uma identidade por solicitação para verificar.",
