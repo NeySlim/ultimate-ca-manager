@@ -1,6 +1,8 @@
 """GetPolicies under a revoked issuing CA (SQLite, and PostgreSQL with UCM_TEST_APP_PG_URL): the
 UsernamePassword, Kerberos and Certificate CEP bindings answer the same 503 naming the CA, serve no
 policy and audit the refusal; a healthy profile is served as before."""
+import logging
+
 import pytest
 
 from models import CA, AuditLog, db
@@ -69,18 +71,27 @@ def test_username_password_refuses_the_policy_of_a_revoked_issuing_ca(
     assert details.startswith('CEP UsernamePassword request from 127.0.0.1 refused: ' + _revoked(name, 'C04 S CA'))
 
 
+def _served_lines(caplog):
+    return [r.getMessage() for r in caplog.records if r.name == 'api.xcep_protocol' and 'served to' in r.getMessage()]
+
+
 def test_kerberos_refuses_the_policy_of_a_revoked_issuing_ca_and_serves_the_other_realm(
-        app, client, world, revoke):
+        app, client, world, revoke, caplog):
     revoke(world['cas']['A']['id'])
     floor = _top(app)
-    r = _policy_of(client, world, 'hosta$@C04A.TEST')
+    with caplog.at_level(logging.INFO, logger='api.xcep_protocol'):
+        r = _policy_of(client, world, 'hosta$@C04A.TEST')
+    # Logged as served only once the policy is: a refused one leaves no such line
+    assert _served_lines(caplog) == []
     assert _fault(r) == (503, 's:Receiver', _revoked('c04-a', 'C04 A CA'))
     assert b'policyID' not in r.data
     ((user, profile, details),) = _refusals(app, floor)
     assert (user, profile) == ('hosta$@C04A.TEST', 'c04-a')
     assert details.startswith('CEP Kerberos request from 127.0.0.1 refused: ' + _revoked('c04-a', 'C04 A CA'))
     # The other realm's profile, its CA healthy, is served as before
-    policy_id, names = _policy(_policy_of(client, world, 'hostb$@C04B.TEST'))
+    with caplog.at_level(logging.INFO, logger='api.xcep_protocol'):
+        policy_id, names = _policy(_policy_of(client, world, 'hostb$@C04B.TEST'))
+    assert _served_lines(caplog) == ['XCEP: policy of profile c04-b served to hostb$@C04B.TEST']
     with app.app_context():
         assert policy_id == _profile('c04-b').policy_id
     assert names == ['C04 B User']

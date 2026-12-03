@@ -302,13 +302,15 @@ def get_policies_kerberos():
         # Authenticated (RFC 4559): a refused realm is the request's fault, never a new challenge
         response = _fault_response(REALM_NOT_SERVED, status=400, relates_to=parsed.message_id)
     else:
-        logger.info("XCEP: policy of profile %s served to %s", profile.name, result.client_principal)
         from services.windows_profiles import audit_kerberos_refusal
         from services.xcep.policy_builder import BINDING_KERBEROS
         principal = result.client_principal
         response = _handle_get_policies(
             parsed, binding=BINDING_KERBEROS, profile=profile,
             audit_refusal=lambda reason: audit_kerberos_refusal('CEP', principal, profile.realm, profile, reason))
+        # Past the revoked-CA guard: a refused policy is never logged as served
+        if response.status_code == 200:
+            logger.info("XCEP: policy of profile %s served to %s", profile.name, principal)
     if result.response_token_b64:
         response.headers['WWW-Authenticate'] = f'Negotiate {result.response_token_b64}'
     return response
