@@ -178,7 +178,7 @@ def update_mtls_settings():
 
 
 @bp.route('/certificates', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def list_mtls_certificates():
     """List user's mTLS certificates (enrolled in auth_certificates)"""
     user = g.current_user
@@ -778,7 +778,7 @@ def enroll_import_certificate():
 
 
 @bp.route('/available-certificates', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def list_available_certificates():
     """List usr_cert certificates not yet assigned to any user via auth_certificates.
     Regular users see only their own certs; admins see all."""

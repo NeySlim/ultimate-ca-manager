@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 
 @bp.route('/api/v2/account/sessions', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def list_sessions():
     """List active sessions for current user"""
     sessions = UserSession.query.filter_by(user_id=g.current_user.id).all()
@@ -92,7 +92,7 @@ def revoke_all_sessions():
 # ============================================================================
 
 @bp.route('/api/v2/account/activity', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=['read:audit'])
 def get_activity_log():
     """Get user activity log"""
     # Through the shared helper: with no ceiling, any signed-in account could

@@ -422,7 +422,7 @@ def refuse_api_key_on_own_account(user_id):
     return None
 
 
-def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=False):
+def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=False, key_scopes=None):
     """
     Decorator to protect routes with authentication
     Supports: Session, JWT, API Key (auto-detected)
@@ -435,6 +435,8 @@ def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=F
         any_of: one of the permissions suffices instead of all of them
         ca_scoped: a permission held on some CAs only passes too; the route filters by
                     ``g.ca_scope`` (auth/ca_scope.py). Without it such a holder gets 403.
+        key_scopes: sessions pass unchanged, an API key must hold one of these scopes, on
+                    every CA or on some CAs only (auth/key_scopes.py)
     
     Usage:
         @require_auth()  # Any authenticated user
@@ -445,6 +447,7 @@ def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=F
         # Recorded so custom role validation knows every scope a route checks
         from auth.permissions import ENFORCED_PERMISSIONS
         ENFORCED_PERMISSIONS.update(permissions or [])
+        ENFORCED_PERMISSIONS.update(key_scopes or [])
 
         @wraps(f)
         def wrapper(*args, **kwargs):
@@ -509,7 +512,13 @@ def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=F
                         'error': 'Forbidden',
                         'message': 'Insufficient permissions'
                     }), 403
-            
+
+            # Read on the key's whole CA scope, whether or not the route filters by it (#464)
+            from auth.key_scopes import key_scope_refusal
+            refusal = key_scope_refusal(key_scopes, auth_result)
+            if refusal is not None:
+                return refusal
+
             # Inject auth info into Flask's g object
             g.current_user = auth_result['user']
             g.auth_method = auth_result['auth_method']
@@ -524,6 +533,11 @@ def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=F
             # Call the actual route function
             return f(*args, **kwargs)
 
+        # What the route asks, read by the route guard (tests/test_api_key_route_scopes.py)
+        wrapper.permissions = tuple(permissions or ())
+        wrapper.any_of = bool(any_of)
+        wrapper.session_only = bool(session_only)
+        wrapper.key_scopes = tuple(key_scopes or ())
         wrapper.ca_scoped = bool(ca_scoped)
         return wrapper
     return decorator

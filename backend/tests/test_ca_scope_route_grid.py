@@ -39,7 +39,7 @@ from auth.permissions import CA_SCOPABLE_PERMISSIONS
 from auth.unified import require_auth
 from models import db
 from tests.ca_scope_grid_b2 import B2_GRID, B2_MODULES
-from tests.ca_scope_scene import scene  # noqa: F401 (fixture)
+from tests.ca_scope_scene import KeyClient, scene  # noqa: F401 (fixture)
 
 SCOPED, GLOBAL_ONLY, REFERENCE, NOT_LIMITABLE, PROTOCOL = (
     'SCOPED', 'GLOBAL_ONLY', 'REFERENCE', 'NOT_LIMITABLE', 'PROTOCOL')
@@ -379,6 +379,15 @@ def _recorded(app, endpoint):
         cell.cell_contents = original
 
 
+def _extra(gate):
+    """The page rights a route asks besides the limitable ones, of a session or of an API key."""
+    extra = set(_cell(gate, 'permissions') or ()) - CA_SCOPABLE_PERMISSIONS
+    asked = set(gate.key_scopes)
+    if asked and not asked & CA_SCOPABLE_PERMISSIONS:
+        extra |= asked  # a key needs the scope the route asks of keys, unless a limitable one serves
+    return frozenset(extra)
+
+
 def _clients(app, scene, extra):  # noqa: F811
     """Session and API key of the limited account, holding on every CA the page rights ``extra``
     a route asks besides the limitable ones (read:dashboard, read:templates, ...)."""
@@ -409,7 +418,7 @@ def test_the_gate_of_each_row(app, scene, label):  # noqa: F811
     method, rule = label.split(' ', 1)
     if cls == GLOBAL_ONLY and not perms & CA_SCOPABLE_PERMISSIONS:
         cls = NOT_LIMITABLE  # B2_GRID's GLOBAL_ONLY also names the routes no CA limits
-    extra = frozenset(perms - CA_SCOPABLE_PERMISSIONS) if cls != NOT_LIMITABLE else frozenset()
+    extra = _extra(gate) if cls != NOT_LIMITABLE else frozenset()
     for client in _clients(app, scene, extra):
         with _recorded(app, endpoint) as calls:
             body = {} if method in ('POST', 'PUT', 'PATCH') else None
@@ -530,9 +539,14 @@ def test_a_reference_route_carries_nothing_of_ac2(app, scene, auth_client, label
     """REFERENCE means fixed data: the real view, called by the limited holder, never names AC2."""
     _endpoint, _module, gate = _covered(app)[label]
     extra = frozenset(set(_cell(gate, 'permissions') or ()) - CA_SCOPABLE_PERMISSIONS)
+    # A scope asked of keys alone (read:audit reads the whole trail) leaves the key refused
+    key_refused = _extra(gate) != extra
     for client in _clients(app, scene, extra):
         _name_ac2_in_the_trail(auth_client, scene)
         r = client.get(_url(label.split(' ', 1)[1]))
+        if key_refused and isinstance(client, KeyClient):
+            assert r.status_code == 403, (label, r.status_code)
+            continue
         assert r.status_code == 200, (label, r.status_code, r.data[:200])
         assert scene.marker.encode() not in _all_bytes(r), (label, r.data[:300])
 

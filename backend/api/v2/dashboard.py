@@ -137,7 +137,7 @@ _TSA_SIGNER_UNUSABLE_MSG = {
 
 
 @bp.route('/api/v2/stats/overview', methods=['GET'])
-@require_auth(ca_scoped=True)
+@require_auth(ca_scoped=True, key_scopes=['read:dashboard'])
 def get_public_stats():
     """Overview counters; the CAs and certificates are those the caller reads (#464)"""
     try:
@@ -180,7 +180,7 @@ def get_public_stats():
 
 
 @bp.route('/api/v2/dashboard/stats', methods=['GET'])
-@require_auth(ca_scoped=True)
+@require_auth(ca_scoped=True, key_scopes=['read:dashboard'])
 def get_dashboard_stats():
     """Dashboard statistics; certificate and CA figures within the caller's scope (#464)"""
     
@@ -304,7 +304,7 @@ def get_expiring_certificates():
 
 
 @bp.route('/api/v2/dashboard/activity', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=['read:audit'])
 def get_activity_log():
     """Get recent activity"""
     
@@ -377,7 +377,7 @@ def get_activity_log():
 
 
 @bp.route('/api/v2/dashboard/certificate-trend', methods=['GET'])
-@require_auth(ca_scoped=True)
+@require_auth(ca_scoped=True, key_scopes=['read:dashboard'])
 def get_certificate_trend():
     """Get certificate activity trend (issued/revoked/expired per day)"""
     
@@ -433,7 +433,7 @@ def get_certificate_trend():
 
 
 @bp.route('/api/v2/dashboard/system-status', methods=['GET'])
-@require_auth(ca_scoped=True)
+@require_auth(ca_scoped=True, key_scopes=['read:dashboard'])
 def get_system_status():
     """Get system services status (any authenticated caller)"""
     

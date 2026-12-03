@@ -1080,7 +1080,7 @@ def _validated_operations(data):
 
 
 @bp.route('/api/v2/policies/effective', methods=['GET'])
-@require_auth()
+@require_auth(key_scopes=['read:policies', 'write:certificates', 'write:csrs'])
 def effective_policy_algorithms():
     """Key types, digests, signature schemes and date horizons the active policies
     leave for a CA and template, so a form offers only what issuance will accept
