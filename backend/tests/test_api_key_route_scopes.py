@@ -46,7 +46,7 @@ ROWS = {
 # Behind a bare require_auth, open to any key: constants, or routes that filter by scope themselves
 KEY_OPEN = {
     # A key acts on itself; another key needs read:apikeys or write:apikeys, checked in the view (lot A)
-    'GET /api/v2/account/apikeys': 'lists the key itself; the others with read:apikeys',
+    'GET /api/v2/account/apikeys': 'needs read:apikeys, checked in the view',
     'POST /api/v2/account/apikeys': 'needs write:apikeys, checked in the view',
     'GET /api/v2/account/apikeys/<int:key_id>': 'the key itself; another with read:apikeys',
     'PATCH /api/v2/account/apikeys/<int:key_id>': 'the key itself; another with write:apikeys',
