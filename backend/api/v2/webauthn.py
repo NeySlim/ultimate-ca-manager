@@ -39,7 +39,7 @@ def _strips_last_factor(user, credential_id):
 
 
 @bp.route('/credentials', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def list_credentials():
     """List user's WebAuthn credentials"""
     user = g.current_user

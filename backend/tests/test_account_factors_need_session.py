@@ -61,9 +61,9 @@ def test_session_still_reaches_the_password_route(auth_client):
     assert r.status_code != 403, r.data
 
 
-def test_api_key_still_reads_the_profile(app, wildcard_key):
+def test_api_key_does_not_read_the_profile(app, wildcard_key):
     r = app.test_client().get('/api/v2/account/profile', headers={'X-API-Key': wildcard_key})
-    assert r.status_code == 200, r.data
+    assert r.status_code == 403 and b'interactive session' in r.data, r.data
 
 
 def test_enable_does_not_replace_a_confirmed_secret(app, auth_client):

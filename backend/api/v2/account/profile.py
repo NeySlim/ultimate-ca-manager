@@ -62,7 +62,7 @@ def _sanitize_preferences(payload):
 
 
 @bp.route('/api/v2/account/profile', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def get_profile():
     """Get current user profile with full details"""
     user = db.session.get(User, g.current_user.id)
@@ -139,7 +139,7 @@ def update_profile():
 
 
 @bp.route('/api/v2/account/preferences', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def get_preferences():
     """Return the current user's stored preferences."""
     user = db.session.get(User, g.current_user.id)
@@ -149,7 +149,7 @@ def get_preferences():
 
 
 @bp.route('/api/v2/account/preferences', methods=['PUT'])
-@require_auth()
+@require_auth(session_only=True)
 def update_preferences():
     """
     Replace the current user's preferences with the provided object.
