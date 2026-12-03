@@ -54,6 +54,8 @@ def cluster(app, monkeypatch):
     monkeypatch.setattr(updates, 'package_family', lambda: 'deb')
     monkeypatch.setattr(scheduler, 'get_scheduler', lambda: type('S', (), {'wake_interval': 5})())
     with app.app_context():
+        # Only this test's two nodes: a leftover row would be compared in their place
+        assert ClusterNode.query.count() == 0
         assert leader.write_heartbeat('ucm-a', True, utc_now())
         assert leader.write_heartbeat('ucm-b', False, utc_now(), token='contract-node-b')
     yield
