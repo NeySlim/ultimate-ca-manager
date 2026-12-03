@@ -332,6 +332,8 @@ UCMは2つのデータベースバックエンドをサポートしています�
 ### バックエンドの切り替え
 \`DATABASE_URL\` を \`/etc/ucm/ucm.env\`（DEB/RPM）に保存しUCMを再起動します。アカウント、ロール、SSO、MFAのテーブルのみが新しいバックエンドにコピーされるため、サインインは引き続き可能です。その他のデータを保持したい場合は、先に **移行** を使用してください。
 
+Switching and migrating ask your password again, or the code of your authenticator app for an account that signs in through its identity provider only; such an account without an authenticator app sets one up first. Testing, switching and migrating need a signed-in session: an API key cannot call them.
+
 ### データ移行
 現在のバックエンドからターゲットバックエンドにすべての行をコピーします。両方向（SQLite ↔ PostgreSQL）で動作します：
 

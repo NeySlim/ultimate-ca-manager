@@ -8,7 +8,7 @@ import {
   Database, CheckCircle, XCircle, Warning, Lightning, ArrowsClockwise, FloppyDisk
 } from '@phosphor-icons/react'
 import {
-  Button, Input, Badge, DetailSection, DetailGrid, DetailField, ConfirmModal
+  Button, Input, Badge, DetailSection, DetailGrid, DetailField, FormModal
 } from '../../components'
 import { databaseService } from '../../services'
 import { useNotification } from '../../contexts'
@@ -26,6 +26,9 @@ export default function DatabaseBackendSection() {
 
   const [confirmAction, setConfirmAction] = useState(null) // 'switch' | 'migrate' | null
   const [working, setWorking] = useState(false)
+  // The server asks the account holder again: the password, or the code of an account without one
+  const [proofKind, setProofKind] = useState('password') // 'password' | 'code' | 'none'
+  const [proofValue, setProofValue] = useState('')
 
   const loadStatus = async () => {
     try {
@@ -39,6 +42,14 @@ export default function DatabaseBackendSection() {
   }
 
   useEffect(() => { loadStatus() }, [])
+
+  const openConfirm = (action) => { setProofValue(''); setConfirmAction(action) }
+  const proof = () => ({ [proofKind]: proofKind === 'code' ? proofValue.trim() : proofValue })
+  const refused = (e, fallback) => {
+    const asked = e?.data?.details?.reauth
+    if (['password', 'code', 'none'].includes(asked)) { setProofKind(asked); setProofValue('') }
+    showError(e.message || fallback)
+  }
 
   const handleTest = async () => {
     if (!targetUrl.trim()) {
@@ -60,11 +71,11 @@ export default function DatabaseBackendSection() {
   const handleSwitch = async () => {
     setWorking(true)
     try {
-      const res = await databaseService.switchBackend(targetUrl.trim())
+      const res = await databaseService.switchBackend(targetUrl.trim(), proof())
       showSuccess(res.message || t('settings.backend.switchInitiated'))
       setConfirmAction(null)
     } catch (e) {
-      showError(e.message || t('settings.backend.switchFailed'))
+      refused(e, t('settings.backend.switchFailed'))
     } finally {
       setWorking(false)
     }
@@ -73,7 +84,7 @@ export default function DatabaseBackendSection() {
   const handleMigrate = async () => {
     setWorking(true)
     try {
-      const res = await databaseService.migrateData(targetUrl.trim())
+      const res = await databaseService.migrateData(targetUrl.trim(), proof())
       const stats = res.data?.stats || {}
       // The proof is what makes the manual Docker restart a decision rather
       // than a leap: the operator sees the same verified figures the native
@@ -101,7 +112,7 @@ export default function DatabaseBackendSection() {
       }
       setConfirmAction(null)
     } catch (e) {
-      showError(e.message || t('settings.backend.migrateFailed'))
+      refused(e, t('settings.backend.migrateFailed'))
     } finally {
       setWorking(false)
     }
@@ -110,6 +121,7 @@ export default function DatabaseBackendSection() {
   if (loading) return null
 
   const isPg = status?.backend === 'postgresql'
+  const canConfirm = !working && proofKind !== 'none' && proofValue.trim() !== ''
   const inDocker = status?.is_docker
 
   return (
@@ -203,7 +215,7 @@ export default function DatabaseBackendSection() {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setConfirmAction('migrate')}
+              onClick={() => openConfirm('migrate')}
               disabled={!testResult?.success || working}
             >
               <FloppyDisk size={16} />
@@ -213,7 +225,7 @@ export default function DatabaseBackendSection() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setConfirmAction('switch')}
+                onClick={() => openConfirm('switch')}
                 disabled={!testResult?.success || working}
               >
                 <ArrowsClockwise size={16} />
@@ -234,24 +246,55 @@ export default function DatabaseBackendSection() {
         </div>
       </DetailSection>
 
-      {confirmAction && (
-        <ConfirmModal
-          open={true}
-          onClose={() => setConfirmAction(null)}
-          onConfirm={confirmAction === 'migrate' ? handleMigrate : handleSwitch}
-          title={confirmAction === 'migrate'
-            ? t('settings.backend.confirmMigrateTitle')
-            : t('settings.backend.confirmSwitchTitle')}
-          message={confirmAction === 'migrate'
+      <FormModal
+        open={!!confirmAction}
+        onClose={() => { if (!working) setConfirmAction(null) }}
+        title={confirmAction === 'migrate'
+          ? t('settings.backend.confirmMigrateTitle')
+          : t('settings.backend.confirmSwitchTitle')}
+        onSubmit={() => {
+          if (!canConfirm) return undefined
+          return confirmAction === 'migrate' ? handleMigrate() : handleSwitch()
+        }}
+        submitLabel={confirmAction === 'migrate'
+          ? t('settings.backend.confirmMigrateButton')
+          : t('settings.backend.confirmSwitchButton')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        size="sm"
+        loading={working}
+        disabled={!canConfirm}
+      >
+        <p className="text-sm text-text-secondary">
+          {confirmAction === 'migrate'
             ? t('settings.backend.confirmMigrateMessage')
             : t('settings.backend.confirmSwitchMessage')}
-          confirmLabel={confirmAction === 'migrate'
-            ? t('settings.backend.confirmMigrateButton')
-            : t('settings.backend.confirmSwitchButton')}
-          variant="danger"
-          loading={working}
-        />
-      )}
+        </p>
+        {proofKind === 'none' ? (
+          <p className="text-sm text-status-danger">{t('settings.backend.confirmNoProof')}</p>
+        ) : proofKind === 'code' ? (
+          <Input
+            key="code"
+            label={t('settings.backend.confirmCode')}
+            value={proofValue}
+            onChange={(e) => setProofValue(e.target.value)}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="123456"
+            autoFocus
+          />
+        ) : (
+          <Input
+            key="password"
+            type="password"
+            label={t('settings.backend.confirmPassword')}
+            value={proofValue}
+            onChange={(e) => setProofValue(e.target.value)}
+            autoComplete="current-password"
+            autoFocus
+          />
+        )}
+      </FormModal>
     </>
   )
 }

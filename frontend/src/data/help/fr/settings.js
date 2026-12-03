@@ -332,6 +332,8 @@ Validez une \`DATABASE_URL\` (ex. \`postgresql://user:pass@host:5432/ucm\`) avan
 ### Basculer le backend
 Persiste \`DATABASE_URL\` dans \`/etc/ucm/ucm.env\` (DEB/RPM) et redémarre UCM. Seules les tables des comptes, rôles, SSO et MFA sont copiées vers le nouveau backend, pour que vous puissiez toujours vous connecter ; utilisez **Migrer** d'abord si vous voulez conserver vos autres données.
 
+Basculer et migrer redemandent votre mot de passe, ou le code de votre application d’authentification pour un compte qui se connecte seulement par son fournisseur d’identité ; un tel compte sans application d’authentification doit d’abord en configurer une. Le test, la bascule et la migration exigent une session ouverte : une clé d’API ne peut pas les appeler.
+
 ### Migrer les données
 Copie toutes les lignes du backend actuel vers le backend cible. Fonctionne dans les deux sens (SQLite ↔ PostgreSQL) :
 

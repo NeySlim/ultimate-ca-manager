@@ -332,6 +332,8 @@ Valide uma \`DATABASE_URL\` (ex.: \`postgresql://user:pass@host:5432/ucm\`) ante
 ### Alternar backend
 Persiste \`DATABASE_URL\` em \`/etc/ucm/ucm.env\` (DEB/RPM) e reinicia o UCM. Apenas as tabelas de contas, funções, SSO e MFA são copiadas para o novo backend, para que você ainda possa entrar; use **Migrar** primeiro se quiser manter seus outros dados.
 
+Switching and migrating ask your password again, or the code of your authenticator app for an account that signs in through its identity provider only; such an account without an authenticator app sets one up first. Testing, switching and migrating need a signed-in session: an API key cannot call them.
+
 ### Migrar dados
 Copia todas as linhas do backend atual para o backend de destino. Funciona em ambas as direções (SQLite ↔ PostgreSQL):
 
