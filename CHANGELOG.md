@@ -11,9 +11,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- Database: testing, switching and migrating the database (`/api/v2/database/test`, `switch`, `migrate`) accepted an API key holding `admin:settings`. They now need a signed-in session, and switching or migrating asks the password again, or the authenticator code of an account without one.
+- Database: testing, switching and migrating the database (`/api/v2/database/test`, `switch`, `migrate`) need a signed-in session, and switching or migrating asks the password again, or the authenticator code of an account without one.
 - Email settings: the SMTP target (host, port, transport security, authentication, account, sender, OAuth2 client, endpoints and consent), the Base URL and the email templates now change only in a signed-in session holding `admin:settings`. The operator role (`write:settings`) and every API key get 403 naming the fields; sending back the stored value is still accepted.
-- API keys: any key, whatever its scopes, read its owner's profile, preferences, sessions, passkeys and mTLS certificates. These routes and sign-out now need a signed-in session, the dashboard, activity, policy and tool routes ask a key for a scope they serve, and `/api/v2/auth/verify` tells a key only what it is and holds.
+- API keys: the profile, preferences, sessions, passkeys, mTLS certificates, sign-out and the what's new data need a signed-in session; the dashboard, activity, policy and tool routes ask a key for a scope they serve, the global search shows a key only the categories its scopes read, and `/api/v2/auth/verify` tells a key only what it is and holds.
 - API keys: no API key creates a key or regenerates another one any more, whatever its scopes; a signed-in session does. A key needs `write:apikeys` to rename or revoke another key of its account, holding every scope of that key, and `read:apikeys` to list or read them, regenerating itself keeps its id and ends its old secret at once, and it revokes but never deletes a key.
 
 ## [2.254.8] - 2026-11-27
