@@ -26,7 +26,7 @@ export default {
         title: 'Chiavi API',
         items: [
           { label: 'Crea chiave', text: 'Genera una nuova chiave API, con scadenza opzionale dopo un numero di giorni' },
-          { label: 'Permessi', text: 'Una chiave porta l\'ambito scelto alla creazione, mai più dei tuoi permessi. Una chiave può creare o rigenerare solo una chiave i cui permessi possiede essa stessa' },
+          { label: 'Permessi', text: 'Una chiave porta l\'ambito scelto alla creazione, mai più dei tuoi permessi. Una chiave non crea mai una chiave né ne rigenera un\'altra: lo fa una sessione interattiva' },
           { label: 'Revoca', text: 'Invalida immediatamente una chiave API' },
           { label: 'Utenti disattivati', text: 'Le chiavi API appartenenti a un utente disattivato vengono rifiutate anche se la chiave stessa è ancora valida' },
           { label: 'Solo sessione interattiva', text: 'Le chiavi API, anche quelle ad accesso completo, non possono modificare il tuo profilo, la password, il 2FA, le chiavi di sicurezza, i certificati mTLS o le sessioni, né raggiungere il tuo account tramite le azioni di amministrazione utenti: accedi in modo interattivo' },
@@ -124,7 +124,7 @@ X-API-Key: <la-tua-chiave-api>
 Oppure inviala come token bearer: \`Authorization: Bearer <la-tua-chiave-api>\`.
 
 ### Permessi
-Ogni chiave porta l'ambito scelto alla creazione (**Accesso completo**, **Solo lettura**, **Lettura e scrittura**, **Solo certificati**) e mai più accesso del tuo account. **Solo certificati** emette certificati X.509 e SSH e legge le CA, le CA SSH e le CRL, ma non può creare né modificare una CA. Una chiave può creare o rigenerare solo una chiave i cui permessi possiede essa stessa.
+Ogni chiave porta l'ambito scelto alla creazione (**Accesso completo**, **Solo lettura**, **Lettura e scrittura**, **Solo certificati**) e mai più accesso del tuo account. **Solo certificati** emette certificati X.509 e SSH e legge le CA, le CA SSH e le CRL, ma non può creare né modificare una CA.
 
 Le chiavi API, anche quelle ad accesso completo, non possono modificare il tuo profilo, la password, il 2FA, le chiavi di sicurezza, i certificati mTLS o le sessioni, né raggiungere il tuo account tramite le azioni di amministrazione utenti: questi richiedono una sessione interattiva.
 
