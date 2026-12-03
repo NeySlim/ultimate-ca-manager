@@ -363,3 +363,16 @@ def test_a_merged_archive_from_before_a_regeneration_keeps_the_children_working(
     assert [_status(app, k) for k in (new, child)] == [200, 200]
     assert owner.delete(f"/api/v2/account/apikeys/{mother['id']}").status_code == 200
     assert _status(app, child) == 401
+
+
+def test_a_key_regenerating_itself_keeps_its_expiry_to_the_second(app, owner):
+    key = _mint(app, owner, WRITE, 'fraction', expires_days=30)
+    with app.app_context():
+        row = db.session.get(APIKey, key['id'])
+        row.created_at = utc_now() - timedelta(hours=1)
+        row.expires_at = row.created_at + timedelta(days=10, hours=7)
+        db.session.commit()
+        before = row.expires_at
+    assert_success(_regenerate(app, owner, key, by=key), 201)
+    with app.app_context():
+        assert db.session.get(APIKey, key['id']).expires_at == before
