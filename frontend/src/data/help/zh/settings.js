@@ -563,6 +563,8 @@ Docker 镜像自 v2.251 起包含此后端。
 
 这样的客户端通过**证书策略 URL**（\`/ADPolicyProvider_CEP_Certificate/service.svc\`）发现策略，条件与续订相同：证书存储在此，经 Windows 注册在已启用的配置文件下签发，未吊销、未过期、未被取代，由配置文件的签发 CA 或其列出的原 CA 签发，并作为 TLS 客户端证书出示（启用 mTLS，或由代理转发）。客户端读取该配置文件的模板，这些模板按基于密钥的续订公布：Windows 沿用其所持证书的主题和 SAN，用其密钥签署请求，且不会通过此 URL 注册任何新证书。没有 Kerberos 的客户端（例如在 FIPS 模式下 Kerberos 绑定被拒绝时）因此先通过用户名/密码注册一次，之后仅凭其证书续订。
 
+要让自动注册使用此 URL，Windows 需要：启用组策略 **Certificate Services Client - Auto-Enrollment**，并勾选其两个复选框 **Renew expired certificates, update pending certificates, and remove revoked certificates** 和 **Update certificates that use certificate templates**（Windows 英文版名称）；此 URL 的条目与首次注册的条目使用相同的策略 ID，因此两者必须提供同一配置文件；模板中包含扩展密钥用法 **Client Authentication**（客户端身份验证），因为证书以 TLS 客户端身份进行验证；续订期超过 8 小时：UCM 公布的是模板有效期的 20%，因此模板有效期至少应为 2 天（低于此值时模板编辑器会发出警告）。
+
 XML-DSig 没有 ML-DSA 签名方法，因此 **ML-DSA** 证书无法通过此方式续订：UCM 会在拒绝信息中指明该密钥，客户端需改为注册新证书。
 
 Windows 也可以用 \`certreq ... Renew\` 续期，以待续期的证书作为 TLS 客户端证书进行身份验证：请启用 mTLS，且 WSTEP CA 或其某个上级 CA 受信任。续期会保留被续期证书的模板和 EKU (v2.248)。自 3.0 起，只有通过 Windows 注册签发的证书才能这样续期：在界面中签发的证书会被拒绝（\`not issued through Windows enrollment\`），必须通过 Windows 注册重新签发。
