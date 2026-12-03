@@ -71,9 +71,8 @@ def _refuse_if_switch_pending():
 
 
 def _confirm_holder():
-    """Switch and migrate hand the whole database to the URL given: the session proves
-    its holder again. Called after the cheap refusals and before the lock, as an
-    authenticator code is spent by the check."""
+    """Switch and migrate ask the session for its password or code again. Called after the
+    cheap refusals and before the lock, as an authenticator code is spent by the check."""
     return confirm_account_holder(g.current_user, request.get_json(silent=True))
 
 

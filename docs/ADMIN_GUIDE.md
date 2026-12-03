@@ -330,7 +330,7 @@ Configure SMTP settings under **Settings → SMTP** to enable email notification
 
 Use the **Test** button to send a test email and verify connectivity.
 
-The server, its account, the sender address, the OAuth2 consent and the email template change only in a signed-in session of an account holding `admin:settings`, as does the Base URL: they carry every password-reset link, so an API key cannot change them.
+The server, its account, the sender address, the OAuth2 consent and the email template change only in a signed-in session of an account holding `admin:settings`, as does the Base URL; an API key cannot change them.
 
 ### Email Template Editor
 

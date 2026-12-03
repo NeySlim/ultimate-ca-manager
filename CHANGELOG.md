@@ -29,7 +29,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- API keys: a key created by another key kept working after that key was revoked, and any key could create keys. A key now stops working with the key that created or regenerated it, and creating, listing or managing another key with an API key needs `write:apikeys` (`read:apikeys` to list or read them) (see UPGRADE.md).
+- API keys: a key now stops working with the key that created or regenerated it, and creating, listing or managing another key with an API key needs `write:apikeys` (`read:apikeys` to list or read them) (see UPGRADE.md).
 - API keys: the routes of the owner's account (profile, preferences, sessions, mTLS certificate and security key lists, sign-out) answer only a signed-in session, and the dashboard, activity, effective policy and certificate tools ask a key for the scope they serve. `GET /api/v2/auth/verify` tells a key what it is and holds, without the account's e-mail, factors, preferences or CSRF token (see UPGRADE.md).
 - Updates: an API key with `write:updates` installs what the instance's update channel offers; a prerelease or development option, or a major upgrade, needs `admin:system` (`403`), and a non-boolean option answers `400`. `whatsnew` no longer accepts an API key.
 - Background jobs: a key holding only `write:backups` could cancel a running backup; it reads the job but cancelling now needs `admin:system` (403 otherwise) (see UPGRADE.md).

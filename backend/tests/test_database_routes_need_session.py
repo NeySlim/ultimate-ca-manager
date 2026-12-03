@@ -1,8 +1,7 @@
 """Testing, switching and migrating the database need a signed-in session.
 
-Switching and migrating copy the whole database to the URL given and point the
-instance at it: the session proves its holder again (password, or authenticator
-code for an account without one), after the cheap refusals and before the lock.
+Switching and migrating also ask the password again (or the authenticator code
+of an account without one), after the cheap refusals and before the lock.
 """
 import contextlib
 import json
