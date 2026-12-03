@@ -1,0 +1,43 @@
+{
+  "_comment": "The state when the database does not answer: what it holds is null. Checked by backend/tests/test_instance_state_contract.py. Copied by the fleet console.",
+  "route": "GET /api/v2/system/instance",
+  "response": {
+    "schema_version": 1,
+    "instance_id": null,
+    "generated_at": "2026-11-26T10:00:00Z",
+    "version": "3.4",
+    "update_channel": null,
+    "install": {
+      "family": "deb"
+    },
+    "mode": {
+      "ha": false,
+      "node_id": null,
+      "nodes": null
+    },
+    "database": {
+      "engine": "sqlite",
+      "server_version": "3.46.1"
+    },
+    "health": {
+      "status": "degraded",
+      "checks": {
+        "database": {
+          "status": "error",
+          "message": "Database connection failed"
+        },
+        "filesystem": {
+          "status": "ok"
+        }
+      },
+      "maintenance": null
+    },
+    "cas": null,
+    "update": null,
+    "backup": null,
+    "fips": {
+      "requested": false,
+      "active": false
+    }
+  }
+}

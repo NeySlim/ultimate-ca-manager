@@ -1,0 +1,25 @@
+{
+  "_comment": "What auth/verify tells a key holding read:instance, with an expiry. Checked by backend/tests/test_console_key_contract.py. Copied by the fleet console.",
+  "route": "GET /api/v2/auth/verify",
+  "response": {
+    "authenticated": true,
+    "auth_method": "api_key",
+    "user_id": 1,
+    "user": {
+      "id": 1,
+      "username": "admin",
+      "role": "admin",
+      "custom_role_name": null
+    },
+    "role": "admin",
+    "permissions": [
+      "read:instance"
+    ],
+    "ca_scopes": {},
+    "api_key": {
+      "id": 7,
+      "name": "console",
+      "expires_at": "2027-11-26T10:00:00Z"
+    }
+  }
+}

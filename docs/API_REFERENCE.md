@@ -3451,6 +3451,10 @@ scope only an administrator holds and that a key can be limited to; nothing narr
 carries no secret: the database is named by its engine, never by its URL, and `Cache-Control:
 no-store` is set. No request leaves the instance to answer it.
 
+The answers a console relies on are kept in `contracts/api/` (`system_instance`, `system_instance_ha`,
+`system_instance_ha_maintenance`, `system_instance_database_down`, `auth_verify_api_key`, `account_apikey`), and a test
+fails when a field is removed, renamed or retyped.
+
 ```http
 GET /api/v2/system/instance
 ```
