@@ -10,8 +10,8 @@ Every account has one built-in role. The built-in roles cannot be modified or de
 |------|-------------|
 | **Admin** | Every permission |
 | **Operator** | Manages certificates, CAs, CSRs, ACME and SSH; templates and groups read-only; no access to users or access control |
-| **Auditor** | Read-only access to operational data, the audit log included |
-| **Viewer** | Read-only access to certificates, user certificates, CAs, CSRs, templates, the trust store, SSH CAs and SSH certificates |
+| **Auditor** | Read-only access to operational data, the audit log included; also `read:apikeys` and `write:apikeys`, so its API keys can manage the account's other keys |
+| **Viewer** | Read-only access to certificates, user certificates, CAs, CSRs, templates, the trust store, SSH CAs and SSH certificates; also `read:apikeys` and `write:apikeys`, so its API keys can manage the account's other keys |
 | **No access** | No permission at all: the account holds what its custom role and its groups give, nothing more |
 
 **No access** (`none` in the API) exists for accounts whose reading must be limited: every other built-in role reads the certificates and CAs of every CA, and a permission granted on every CA by one source is never narrowed by another. It is offered wherever a built-in role is chosen: the account form, the CSV import of accounts, and the role mapping and default role of an SSO provider. The account form warns when **No access** is chosen without a custom role, and an account's profile warns an administrator when nothing grants it a permission: such an account can sign in and do nothing.
@@ -24,7 +24,7 @@ A role that inherits from another holds what that one gives as well, each with i
 
 ## Groups
 
-A group grants a set of permissions to every member, on top of their own roles. Create it with **Create Group** on the **Groups** tab of the users page, tick its permissions in the same grid, and add members. A group grants the permissions of the built-in roles other than administration; it cannot grant `delete:certificates` or `read:private_keys`.
+A group grants a set of permissions to every member, on top of their own roles. Create it with **Create Group** on the **Groups** tab of the users page, tick its permissions in the same grid, and add members. A group grants the permissions of the built-in roles other than administration, `read:apikeys` and `write:apikeys` included; it cannot grant `delete:certificates` or `read:private_keys`.
 
 ## How the sources add up
 

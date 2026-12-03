@@ -5,13 +5,14 @@
 #   UCM_SECRET_KEY=...           long random value, same on both nodes
 #   KEY_ENCRYPTION_KEY=...       Fernet key (python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
 #   UCM_DB_ENCRYPTION_KEY=...    another Fernet key, same command: encrypts the integration secrets
+#                                and the authenticator app secrets
 #   HA_LB_CERT=./lb.pem          certificate and private key (PEM) for the load balancer; HAProxy
 #                                does not run as root, so the file must be readable by uid 99
 #                                (chmod 644, or chown 99 with chmod 600)
 #   UCM_FQDN=ucm.example.com
 #   UCM_HA_SUBNET=172.28.0.0/24  optional: the network's fixed subnet, trusted as the proxy
 # Keep KEY_ENCRYPTION_KEY and UCM_DB_ENCRYPTION_KEY safe: without them the encrypted private
-# keys and integration secrets are lost.
+# keys, integration secrets and authenticator app secrets are lost.
 # Start with: docker compose -f docker-compose.ha.yml up -d --wait
 # (--wait fails when a service, the load balancer included, does not become healthy).
 name: ucm-ha
