@@ -17,11 +17,11 @@ from utils.key_codec import refuse_eddsa_key
 from utils.certificate_readability import UnreadableCertificate
 from cryptography.hazmat.primitives.serialization import pkcs7
 
-from . import tools_bp, logger
+from . import tools_bp, logger, TOOL_KEY_SCOPES
 
 
 @tools_bp.route('/convert', methods=['POST'])
-@require_auth()
+@require_auth(key_scopes=TOOL_KEY_SCOPES)
 def convert_certificate():
     """Convert certificate/key between formats
 

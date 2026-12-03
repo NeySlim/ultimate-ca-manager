@@ -30,6 +30,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Security
 
 - API keys: a key created by another key kept working after that key was revoked, and any key could create keys. A key now stops working with the key that created or regenerated it, and creating, listing or managing another key with an API key needs `write:apikeys` (`read:apikeys` to list or read them) (see UPGRADE.md).
+- API keys: the routes of the owner's account (profile, preferences, sessions, mTLS certificate and security key lists, sign-out) answer only a signed-in session, and the dashboard, activity, effective policy and certificate tools ask a key for the scope they serve. `GET /api/v2/auth/verify` tells a key what it is and holds, without the account's e-mail, factors, preferences or CSRF token (see UPGRADE.md).
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ### Fixed

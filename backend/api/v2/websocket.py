@@ -17,7 +17,7 @@ websocket_bp = Blueprint('websocket', __name__, url_prefix='/api/v2/websocket')
 
 
 @websocket_bp.route('/status', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def get_status():
     """Get WebSocket server status."""
     clients_info = get_connected_clients_info()

@@ -63,15 +63,16 @@ def test_rate_limit_enabled_false_lets_six_failed_logins_through(monkeypatch):
     assert codes == [401] * 6
 
 
-def test_mtls_list_routes_accept_api_keys(auth_client, app):
+def test_mtls_list_routes_need_a_session(auth_client, app):
     r = auth_client.post('/api/v2/account/apikeys',
                          data=json.dumps({'password': 'changeme123', 'name': 'mtls-doc',
-                                          'permissions': ['read:certificates']}),
+                                          'permissions': ['*']}),
                          content_type='application/json')
     key = r.get_json()['data']['key']
     c = app.test_client()
     for path in ('/api/v2/mtls/certificates', '/api/v2/mtls/available-certificates'):
-        assert c.get(path, headers={'X-API-Key': key}).status_code == 200, path
+        assert auth_client.get(path).status_code == 200, path
+        assert c.get(path, headers={'X-API-Key': key}).status_code == 403, path
         assert c.get(path, headers={'X-API-Key': key[:-4] + 'zzzz'}).status_code == 401, path
 
 

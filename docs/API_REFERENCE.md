@@ -241,7 +241,7 @@ Public: answers `{"authenticated": false}` without a valid session or key. Signe
   }
 }
 ```
-`user.custom_role_name` (also in the login answers) names the account's custom role, `null` without one; `role` stays its built-in role. `auth_method` is how the session was opened, kept from its login: `password` (with or without a second factor), `mtls` (certificate login), `certificate` (certificate auto-login), `webauthn`, `sso` (OIDC or SAML) or `ldap`; a call with an API key says `api_key`. `auth_provider` is the display name of the SSO or LDAP provider, else `null`. `mfa.methods` lists the second factors a password sign-in asks for (`totp`, `webauthn`). `session.idle_timeout_s` is the inactivity timeout and `session.expires_at` the end of the session's maximum lifetime, both `null` for an API key.
+`user.custom_role_name` (also in the login answers) names the account's custom role, `null` without one; `role` stays its built-in role. `auth_method` is how the session was opened, kept from its login: `password` (with or without a second factor), `mtls` (certificate login), `certificate` (certificate auto-login), `webauthn`, `sso` (OIDC or SAML) or `ldap`; a call with an API key says `api_key`. `auth_provider` is the display name of the SSO or LDAP provider, else `null`. `mfa.methods` lists the second factors a password sign-in asks for (`totp`, `webauthn`). `session.idle_timeout_s` is the inactivity timeout and `session.expires_at` the end of the session's maximum lifetime. An API key gets a shorter answer, without e-mail, factors, preferences or CSRF token (see [API keys](#api-keys)).
 
 Each answer carries a new `csrf_token` for the session. Every write of a session sends one in `X-CSRF-Token`; a token stays valid for 24 hours and only for the session it was issued to, also after a restart of the service. A missing, expired or foreign token is answered `403` with the problem type `urn:ucm:problem:csrf-invalid`: get a new one from this route and send the request again.
 
@@ -460,13 +460,20 @@ downloads or restores an archive, nor changes a setting.
 
 A key is sent as `X-API-Key: ucm_ak_...` or, equivalently, `Authorization: Bearer ucm_ak_...`. Both get the key's scopes and need no CSRF token; a key that fails is refused (401) even when a session cookie is present. A bearer token that does not start with `ucm_ak_` (an IdP token relayed by an authenticating proxy, for instance) is not taken for a key: it is ignored, gets no CSRF exemption, and the session cookie applies.
 
+**Routes that name no permission.** A session reaches them as before; an API key reaches only what its scopes name:
+- session only, whatever the key's scopes (`403`): `GET /api/v2/account/profile`, `GET` and `PUT /api/v2/account/preferences`, `GET /api/v2/account/sessions`, `POST /api/v2/auth/logout`, `GET /api/v2/mtls/certificates`, `GET /api/v2/mtls/available-certificates`, `GET /api/v2/webauthn/credentials`, `GET /api/v2/websocket/status`;
+- a scope asked of keys only (`403` naming it otherwise), held on every CA or on some CAs only: `read:dashboard` for `GET /api/v2/stats/overview`, `/dashboard/stats`, `/dashboard/certificate-trend` and `/dashboard/system-status`; `read:audit` for `GET /api/v2/account/activity` and `/dashboard/activity`; one of `read:policies`, `write:certificates` or `write:csrs` for `GET /api/v2/policies/effective`; one of `read:certificates`, `write:certificates`, `read:csrs` or `write:csrs` for `POST /api/v2/tools/convert`, `/tools/decode-csr`, `/tools/decode-cert` and `/tools/match-keys`;
+- open to any key, reference data: `GET /api/v2/export/password-policy`, `GET /api/v2/import/formats`, `GET /api/v2/system/compliance-profiles`.
+
+`GET /api/v2/auth/verify` with a key answers what the key is: `authenticated`, `auth_method` (`api_key`), `user_id`, `user` (`id`, `username`, `role`, `custom_role_name`), `role`, `permissions`, `ca_scopes` and `api_key` (`id`, `name`, `expires_at`); never the account's e-mail, name, second factors, preferences or a CSRF token.
+
 ### WebAuthn Credentials
 
 Security-key management for the signed-in account is served under `/api/v2/webauthn/`; see [WebAuthn](#webauthn). There is no `/api/v2/account/webauthn/` prefix.
 
 ### mTLS Certificates
 
-Served under `/api/v2/mtls/` (not under `/account/`). Except for the two settings routes and the two GET lists (certificates, available-certificates), every route here needs an interactive session (`403` otherwise). A user works on their own enrolments; an admin may act on another user's where noted.
+Served under `/api/v2/mtls/` (not under `/account/`). Except for the two settings routes, every route here needs an interactive session (`403` otherwise). A user works on their own enrolments; an admin may act on another user's where noted.
 
 ```http
 GET /api/v2/mtls/settings
@@ -484,7 +491,7 @@ Permission `admin:system`. Every field is optional; an empty body answers `400`.
 ```http
 GET /api/v2/mtls/certificates
 ```
-Any authenticated user. The caller's enrolled certificates, newest first.
+Any signed-in user, session only. The caller's enrolled certificates, newest first.
 
 ```http
 POST /api/v2/mtls/certificates
@@ -527,7 +534,7 @@ Session only. Imports a certificate issued by a CA of this server and enrolls it
 ```http
 GET /api/v2/mtls/available-certificates
 ```
-Any authenticated user. User certificates (`usr_cert`, not revoked) that no account has enrolled. Non-admins see only the ones made for them.
+Any signed-in user, session only. User certificates (`usr_cert`, not revoked) that no account has enrolled. Non-admins see only the ones made for them.
 
 ```http
 POST /api/v2/mtls/assign
@@ -2943,7 +2950,7 @@ A database failure returns 500, never an empty `activity` list.
 GET /api/v2/dashboard/system-status
 ```
 
-Any authenticated caller. Each service is a `{status, message}` pair, `status` being `online`, `warning` or `offline`: `database`, `acme`, `scep`, `est`, `ocsp`, `crl`, `tsa` and `core` for every caller, `key_encryption` only for a caller holding `admin:system`, and `smtp`, `webhooks` and `auto_renewal` only for a caller holding `read:settings` (the gate and the rules of the same witnesses on `/dashboard/health`; one that cannot be read is `{"status": "warning", "message": "Status unavailable"}`). The CAs counted by `ocsp` and `crl` are those of the caller's `read:cas` scope (`ocsp` reads `Enabled` when OCSP runs only on CAs it does not read); the ACME account count and the SCEP profile count show only to holders of `read:acme` and `read:scep`.
+Any authenticated caller; an API key needs `read:dashboard`. Each service is a `{status, message}` pair, `status` being `online`, `warning` or `offline`: `database`, `acme`, `scep`, `est`, `ocsp`, `crl`, `tsa` and `core` for every caller, `key_encryption` only for a caller holding `admin:system`, and `smtp`, `webhooks` and `auto_renewal` only for a caller holding `read:settings` (the gate and the rules of the same witnesses on `/dashboard/health`; one that cannot be read is `{"status": "warning", "message": "Status unavailable"}`). The CAs counted by `ocsp` and `crl` are those of the caller's `read:cas` scope (`ocsp` reads `Enabled` when OCSP runs only on CAs it does not read); the ACME account count and the SCEP profile count show only to holders of `read:acme` and `read:scep`.
 
 **Response:**
 ```json
@@ -5282,7 +5289,7 @@ Credential management for the signed-in user's own security keys. Served under `
 ```http
 GET /api/v2/webauthn/credentials
 ```
-Any authenticated user. Returns the caller's keys.
+Any signed-in user, session only. Returns the caller's keys.
 
 ### Delete Credential
 ```http
