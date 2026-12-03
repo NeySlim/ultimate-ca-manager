@@ -22,9 +22,15 @@ ENCRYPTED_FROM = '3.5-dev'
 
 
 def encryption_allowed() -> bool:
-    """No node older than ENCRYPTED_FROM beats in the cluster (always true on a single node)."""
+    """The database key makes a cipher and no node older than ENCRYPTED_FROM beats in the cluster."""
     from auth.api_key_networks import nodes_not_enforcing
+    from utils.encryption import get_cipher
     from utils.ha import ha_enabled
+    # A key that is not a Fernet key (hex, say) keeps the secrets in the clear, as before 3.5
+    try:
+        get_cipher()
+    except Exception:
+        return False
     if not ha_enabled():
         return True
     with db.session.no_autoflush:  # called from a setter: never flushes a half-built row

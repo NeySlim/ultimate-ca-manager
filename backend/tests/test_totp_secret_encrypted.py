@@ -246,3 +246,30 @@ def test_the_current_key_opens_what_the_setter_wrote(app, make_user):
         user.totp_secret = None
         db.session.commit()
         assert _stored(username) is None
+
+
+@pytest.fixture
+def hex_database_key(monkeypatch):
+    """UCM_DB_ENCRYPTION_KEY set to hex output, which no Fernet cipher accepts."""
+    monkeypatch.setenv('UCM_DB_ENCRYPTION_KEY', 'a1' * 32)
+    get_cipher.cache_clear()
+    yield
+    monkeypatch.undo()
+    get_cipher.cache_clear()
+
+
+def test_a_database_key_that_is_not_a_fernet_key_leaves_the_secrets_in_the_clear(app, make_user, hex_database_key):
+    username, secret = _clear_secret(app, make_user)
+    r = _sign_in(app, username, pyotp.TOTP(secret).now())
+    assert r.status_code == 200, r.data
+    assert app.scheduler.run_task_now('totp_secret_encryption')['last_status'] == 'ok'
+    with app.app_context():
+        assert _stored(username) == secret
+
+    fresh, _key, _ = make_user(totp=False, key=False)
+    c = app.test_client()
+    assert _password(c, fresh).status_code == 200
+    r = _post(c, '/api/v2/account/2fa/enable', {})
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        assert _stored(fresh) == r.get_json()['data']['secret']
