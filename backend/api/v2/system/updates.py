@@ -235,11 +235,11 @@ def update_update_settings():
 
 
 @bp.route('/api/v2/system/updates/whatsnew', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def whats_new():
     """Payload for the optional post-update popup (#308).
 
-    Any authenticated user may ask; with the popup disabled the answer is a
+    Any signed-in session may ask, never an API key; with the popup disabled the answer is a
     fast {'enabled': False} with no external call. Release notes for the
     running version come from the cached GitHub release lookup and degrade
     to an empty string on hosts without egress.

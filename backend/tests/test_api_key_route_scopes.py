@@ -41,6 +41,7 @@ ROWS = {
     'POST /api/v2/tools/check-ssl': TOOLS,
     'GET /api/v2/webauthn/credentials': SESSION,
     'GET /api/v2/websocket/status': SESSION,
+    'GET /api/v2/system/updates/whatsnew': SESSION,
     'GET /api/v2/auth/verify': VERIFY,
 }
 
@@ -58,9 +59,7 @@ KEY_OPEN = {
     'GET /api/v2/search': 'inline: each category by the scope of its own list',
 }
 # Open to any key and left as they are by this fix: no account data
-NOT_HERE = {
-    'GET /api/v2/system/updates/whatsnew': 'version and release notes',
-}
+NOT_HERE = {}
 
 
 def _gate(view):
