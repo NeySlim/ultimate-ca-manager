@@ -302,7 +302,8 @@ test.describe('the sort button and the sorted column', () => {
     const colours = () => head('Published').evaluate((th) => [getComputedStyle(th.querySelector('button')!).color, getComputedStyle(th.querySelector('svg')!).color])
     expect((await colours())[0]).not.toBe(text)
     await head('Published').hover({ position: { x: 20, y: 17 } })
-    expect(await colours()).toEqual([text, text])
+    // :hover lands on the next frame after the pointer moves: read it once applied
+    await expect.poll(colours).toEqual([text, text])
     // The keyboard's ring stays inside the 34 px header; Tab passes the column's handle before the next header
     await page.mouse.move(0, 0)
     await head('Name').getByRole('button').focus()
