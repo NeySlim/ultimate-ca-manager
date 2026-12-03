@@ -260,7 +260,7 @@ class TestTheRouteReportsTheConflict:
         target = tmp_path / 'never-used.db'
         response = auth_client.post(
             '/api/v2/database/migrate',
-            data=json.dumps({'database_url': f'sqlite:///{target}'}),
+            data=json.dumps({'database_url': f'sqlite:///{target}', 'password': 'changeme123'}),
             content_type='application/json')
 
         assert response.status_code == 409, response.data
@@ -272,7 +272,7 @@ class TestTheRouteReportsTheConflict:
         target = tmp_path / 'never-used.db'
         response = auth_client.post(
             '/api/v2/database/switch',
-            data=json.dumps({'database_url': f'sqlite:///{target}'}),
+            data=json.dumps({'database_url': f'sqlite:///{target}', 'password': 'changeme123'}),
             content_type='application/json')
 
         assert response.status_code == 409, response.data

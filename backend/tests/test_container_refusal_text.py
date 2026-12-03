@@ -66,7 +66,7 @@ def test_the_migration_next_step_does_not_give_a_docker_command(app, auth_client
     monkeypatch.setattr(routes, '_refuse_if_switch_pending', lambda: None)
     monkeypatch.setattr(routes, '_proof', lambda stats: {})
     monkeypatch.setattr(routes.svc, 'migrate_data', lambda url: (True, 'ok', {}))
-    r = auth_client.post('/api/v2/database/migrate', json={'database_url': 'postgresql://target.example/ucm'})
+    r = auth_client.post('/api/v2/database/migrate', json={'database_url': 'postgresql://target.example/ucm', 'password': 'changeme123'})
     assert r.status_code == 200, r.get_json()
     step = r.get_json()['data']['next_step']
     assert 'DATABASE_URL environment variable of the container' in step
