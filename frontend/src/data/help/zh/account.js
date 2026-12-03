@@ -128,6 +128,8 @@ X-API-Key: <your-api-key>
 
 API 密钥（即使是完全访问密钥）无法更改您的个人资料、密码、2FA、安全密钥、mTLS 证书或会话，也无法通过用户管理操作访问您自己的账户：这些操作需要交互式会话。
 
+A key reads or changes another key of your account only with **write:apikeys** (**read:apikeys** to list or read one), and always reads, renames, regenerates and revokes itself. A key never deletes a key, it only revokes: the second Delete needs an interactive session. Your profile, preferences, sessions, security keys and mTLS certificates are read in an interactive session only.
+
 ### 吊销密钥
 第一次点击**删除**会立即吊销 API 密钥：此后使用该密钥的请求会被拒绝。对已吊销的密钥再次点击删除则会将其移除。
 

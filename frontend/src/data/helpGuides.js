@@ -2394,6 +2394,8 @@ Each key carries the scope chosen at creation (**Full Access**, **Read Only**, *
 
 API keys, even Full Access ones, cannot change your profile, password, 2FA, security keys, mTLS certificates or sessions, nor reach your own account through the user administration actions: these need an interactive session.
 
+A key reads or changes another key of your account only with **write:apikeys** (**read:apikeys** to list or read one), and always reads, renames, regenerates and revokes itself. A key never deletes a key, it only revokes: the second Delete needs an interactive session. Your profile, preferences, sessions, security keys and mTLS certificates are read in an interactive session only.
+
 ### Revoking Keys
 The first **Delete** revokes an API key at once: requests with it are refused from then on. A second Delete on the revoked key removes it.
 

@@ -128,6 +128,8 @@ X-API-Key: <ваш-api-ключ>
 
 API-ключі, навіть із повним доступом, не можуть змінювати ваш профіль, пароль, 2FA, ключі безпеки, сертифікати mTLS чи сеанси, а також звертатися до вашого облікового запису через дії адміністрування користувачів: для цього потрібен інтерактивний сеанс.
 
+A key reads or changes another key of your account only with **write:apikeys** (**read:apikeys** to list or read one), and always reads, renames, regenerates and revokes itself. A key never deletes a key, it only revokes: the second Delete needs an interactive session. Your profile, preferences, sessions, security keys and mTLS certificates are read in an interactive session only.
+
 ### Відкликання ключів
 Перше **Видалити** одразу анулює API-ключ: запити з ним відхиляються відтоді. Друге Видалити на анульованому ключі вилучає його.
 

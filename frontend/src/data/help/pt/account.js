@@ -128,6 +128,8 @@ Cada chave tem o escopo escolhido na criação (**Acesso total**, **Somente leit
 
 As chaves de API, mesmo as de Acesso total, não podem alterar seu perfil, senha, 2FA, chaves de segurança, certificados mTLS ou sessões, nem alcançar sua própria conta pelas ações de administração de usuários: isso exige uma sessão interativa.
 
+A key reads or changes another key of your account only with **write:apikeys** (**read:apikeys** to list or read one), and always reads, renames, regenerates and revokes itself. A key never deletes a key, it only revokes: the second Delete needs an interactive session. Your profile, preferences, sessions, security keys and mTLS certificates are read in an interactive session only.
+
 ### Revogando Chaves
 O primeiro **Excluir** revoga uma chave de API na hora: as requisições com ela são recusadas a partir daí. Um segundo Excluir na chave revogada a remove.
 

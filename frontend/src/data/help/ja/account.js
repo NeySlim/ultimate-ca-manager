@@ -128,6 +128,8 @@ Bearer トークンとして送信することもできます：\`Authorization:
 
 APIキーは、フルアクセスのものでも、プロフィール、パスワード、2FA、セキュリティキー、mTLS証明書、セッションを変更できず、ユーザー管理の操作を通じて自分自身のアカウントにアクセスすることもできません：これらには対話型セッションが必要です。
 
+A key reads or changes another key of your account only with **write:apikeys** (**read:apikeys** to list or read one), and always reads, renames, regenerates and revokes itself. A key never deletes a key, it only revokes: the second Delete needs an interactive session. Your profile, preferences, sessions, security keys and mTLS certificates are read in an interactive session only.
+
 ### キーの失効
 最初の**削除**でAPIキーが即座に失効し、以降そのキーによるリクエストは拒否されます。失効したキーでもう一度削除すると、キーが削除されます。
 

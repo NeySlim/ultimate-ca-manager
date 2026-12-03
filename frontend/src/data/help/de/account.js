@@ -128,6 +128,8 @@ Jeder Schlüssel trägt den bei der Erstellung gewählten Geltungsbereich (**Vol
 
 API-Schlüssel, auch mit Vollzugriff, können weder Ihr Profil, Passwort, 2FA, Sicherheitsschlüssel, mTLS-Zertifikate oder Sitzungen ändern noch über die Benutzerverwaltungsaktionen auf Ihr eigenes Konto zugreifen: dafür ist eine interaktive Sitzung nötig.
 
+A key reads or changes another key of your account only with **write:apikeys** (**read:apikeys** to list or read one), and always reads, renames, regenerates and revokes itself. A key never deletes a key, it only revokes: the second Delete needs an interactive session. Your profile, preferences, sessions, security keys and mTLS certificates are read in an interactive session only.
+
 ### Schlüssel widerrufen
 Das erste **Löschen** widerruft einen API-Schlüssel sofort: Anfragen mit ihm werden ab dann abgelehnt. Ein zweites Löschen des widerrufenen Schlüssels entfernt ihn.
 
