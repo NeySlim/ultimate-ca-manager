@@ -132,6 +132,7 @@ tests/test_ssh_serial_concurrency.py
 tests/test_ssh_revoke_overtaken.py
 tests/test_failed_login_count.py
 tests/test_background_jobs*.py
+tests/test_jobs_cancel_permission.py
 tests/test_restore_job.py
 tests/test_restore_held_database.py
 tests/test_restore_job_rows.py

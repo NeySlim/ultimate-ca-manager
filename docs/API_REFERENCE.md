@@ -3531,9 +3531,10 @@ GET  /api/v2/system/jobs/<id>
 POST /api/v2/system/jobs/<id>/cancel
 ```
 
-Each job is read and cancelled with its own permission (`admin:system` or `write:backups` for
-`backup`, `read:audit` for `audit_verify`); the
-list shows only the kinds the caller may read, and the id of another kind answers `404`.
+Each job is read with its own permission (`admin:system` or `write:backups` for `backup`,
+`read:audit` for `audit_verify`) and cancelled with the type's main one only (`admin:system` for
+`backup`: `write:backups` answers `403`); the list shows only the kinds the caller may read, and
+the id of another kind answers `404`.
 
 ```json
 {
