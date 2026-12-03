@@ -49,14 +49,6 @@ def _caller_can_grant(perm, owner_perms):
     return has_permission(perm, owner_perms) and has_permission(perm, caller_perms)
 
 
-def _caller_key_expiry():
-    """Expiry of the API key making the request: a key it creates cannot outlive it."""
-    if getattr(g, 'auth_method', None) != 'api_key' or not getattr(g, 'api_key_id', None):
-        return None
-    key = db.session.get(APIKey, g.api_key_id)
-    return key.expires_at if key else None
-
-
 @bp.route('/api/v2/account/apikeys', methods=['GET'])
 @require_auth()
 def list_api_keys():
@@ -185,7 +177,6 @@ def create_api_key():
             name=data['name'],
             permissions=data['permissions'],
             expires_days=expires_days,
-            not_after=_caller_key_expiry(),
         )
 
         AuditService.log_action(
@@ -305,7 +296,7 @@ def _regenerate_in_place(api_key):
             synchronize_session=False)
         if changed != 1:
             db.session.rollback()
-            return error_response('A revoked or expired key cannot be regenerated: create a new one', 409)
+            return error_response('This key changed meanwhile; it was not regenerated', 409)
         db.session.commit()
     except Exception as e:
         db.session.rollback()
@@ -330,7 +321,7 @@ def _regenerate_in_place(api_key):
 @require_auth()
 def regenerate_api_key(key_id):
     """
-    Regenerate API key (creates new key, revokes old one)
+    Regenerate an API key: from a session, a new key replaces it; by the key itself, a new secret on the same row
 
     POST /api/account/apikeys/:id/regenerate
 
@@ -372,7 +363,6 @@ def regenerate_api_key(key_id):
             name=old_key.name + ' (regenerated)',
             permissions=old_perms,
             expires_days=lifetime_days,
-            not_after=_caller_key_expiry(),
         )
 
         # Revoke old key
