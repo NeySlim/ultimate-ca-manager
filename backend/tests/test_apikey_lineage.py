@@ -352,3 +352,14 @@ def test_a_key_revokes_but_never_deletes_and_the_old_secret_stays_refused(app, o
     assert owner.delete(f"/api/v2/account/apikeys/{key['id']}").status_code == 200
     _restore(app, rows, merging=True)
     assert [_status(app, k) for k in (key, new)] == [401, 401]
+
+
+def test_a_merged_archive_from_before_a_regeneration_keeps_the_children_working(app, owner):
+    mother = _mint(app, owner, WRITE, 'mother')
+    child = _mint(app, owner, READ, 'child', by=mother)
+    rows = _archived(app, mother, child)
+    new = assert_success(_regenerate(app, owner, mother, by=mother), 201)
+    _restore(app, rows, merging=True)
+    assert [_status(app, k) for k in (new, child)] == [200, 200]
+    assert owner.delete(f"/api/v2/account/apikeys/{mother['id']}").status_code == 200
+    assert _status(app, child) == 401

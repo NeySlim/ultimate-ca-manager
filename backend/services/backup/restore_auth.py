@@ -182,6 +182,9 @@ class RestoreAuthMixin:
                             name=ak_data.get('name', 'restored'),
                             permissions=ak_data.get('permissions', '[]'))
                 db.session.add(ak)
+            elif plan.merging and 'parent_key_hash' in ak_data:
+                # A merge keeps the parent here: a regeneration since the archive re-pointed it
+                ak_data = {k: v for k, v in ak_data.items() if k != 'parent_key_hash'}
             if apply_columns(ak, 'api_keys', ak_data, plan):
                 results['api_keys'] += 1
 
