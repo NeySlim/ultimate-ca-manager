@@ -26,7 +26,7 @@ def _expiry(data):
 def keys(auth_client):
     created = []
 
-    def make(expires_days=1, permissions=('read:certificates',)):
+    def make(expires_days=1, permissions=('read:certificates', 'write:apikeys')):
         data = assert_success(_create(auth_client, {'name': 'lifetime', 'permissions': list(permissions),
                                                     'expires_days': expires_days}), 201)
         created.append(data['id'])
@@ -79,6 +79,7 @@ def test_regenerate_keeps_the_original_lifetime(auth_client, keys):
     key = make(expires_days=7)
     data = assert_success(auth_client.post(f"/api/v2/account/apikeys/{key['id']}/regenerate", json={'password': 'changeme123'}), 201)
     created.append(data['id'])
+    assert data['id'] == key['id']
     lifetime = _expiry(data) - utc_now().replace(tzinfo=None)
     assert timedelta(days=6) < lifetime <= timedelta(days=7)
 

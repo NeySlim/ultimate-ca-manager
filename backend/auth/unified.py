@@ -158,6 +158,10 @@ class AuthManager:
         # Check expiration
         if api_key.expires_at and api_key.expires_at < utc_now():
             return None
+
+        # Read here, not only cascaded at revocation: a node, a restore or an edit may skip the cascade
+        if not api_key.lineage_alive():
+            return None
         
         # Reject if the linked user is missing or deactivated. Without this,
         # API keys belonging to a disabled user remain valid until the key
@@ -334,8 +338,15 @@ class AuthManager:
             logger.warning(f"Failed to read session_max_lifetime from SystemConfig, using 24h default: {e}")
         return 86400  # 24 hours default
     
+    @staticmethod
+    def new_api_key_secret():
+        """A fresh secret, its SHA-256 and the prefix the list shows: (key, key_hash, key_prefix)."""
+        key = f"{API_KEY_PREFIX}{secrets.token_urlsafe(32)}"
+        # First 12 chars identify a key in the UI (e.g. 'ucm_ak_AbC1') without revealing it
+        return key, hashlib.sha256(key.encode()).hexdigest(), key[:12]
+
     def create_api_key(self, user_id, name, permissions, expires_days=365, not_after=None,
-                       allowed_networks=None):
+                       allowed_networks=None, parent_key_hash=None):
         """
         Create new API key
 
@@ -347,6 +358,7 @@ class AuthManager:
                 key that never expires.
             not_after: Latest expiry allowed, e.g. that of the key asking.
             allowed_networks: Canonical source networks, None or empty for any address.
+            parent_key_hash: Hash of the API key asking, which the new key stops working with.
 
         Returns:
             dict: API key info (key is shown ONLY ONCE!)
@@ -354,12 +366,7 @@ class AuthManager:
         if not APIKey:
             raise Exception("APIKey model not available")
 
-        # Generate secure random key
-        key = f"{API_KEY_PREFIX}{secrets.token_urlsafe(32)}"
-        key_hash = hashlib.sha256(key.encode()).hexdigest()
-        # First 12 chars are enough to identify a key in the UI
-        # (e.g. 'ucm_ak_AbC1') without revealing it.
-        key_prefix = key[:12]
+        key, key_hash, key_prefix = self.new_api_key_secret()
 
         # ``None`` or ``0`` => no expiration
         if expires_days in (None, 0):
@@ -378,6 +385,7 @@ class AuthManager:
             permissions=json.dumps(permissions),
             expires_at=expires_at,
             allowed_networks=json.dumps(allowed_networks) if allowed_networks else None,
+            parent_key_hash=parent_key_hash,
         )
 
         db.session.add(api_key)

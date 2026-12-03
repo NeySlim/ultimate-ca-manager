@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import timedelta
 
 from flask import request, g, current_app
 from models import db
@@ -9,15 +10,42 @@ from auth.permissions import VALID_RESOURCES, get_access, held_permissions
 from services.audit_service import AuditService
 from utils.response import success_response, error_response, created_response
 from utils.db_transaction import safe_commit
-from services.api_key_revocation import revoke_or_delete
+from services.api_key_revocation import created_suffix, end_descendants, revoke_or_delete
 from auth.session_reverify import confirm_account_holder
 from auth import api_key_networks
+from utils.datetime_utils import utc_now, utc_isoformat
 
 from . import bp
 
 logger = logging.getLogger(__name__)
 
 _NARROW_CALLER = 'An API key can only grant the permissions it holds itself'
+_NEEDS_READ = 'An API key needs read:apikeys to list or read the other keys of its account'
+_NEEDS_WRITE = 'An API key needs write:apikeys to create, regenerate, rename or revoke another key'
+_ANCESTOR = 'An API key cannot regenerate a key it descends from'
+NAME_MAX = 100
+_BAD_NAME = f'The name must be a text of 1 to {NAME_MAX} characters'
+
+
+def _key_name(value):
+    """The name, spaces at its ends dropped; None unless a text of 1 to NAME_MAX characters."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value if 0 < len(value) <= NAME_MAX else None
+
+
+def _scope_refusal(perm, key_id=None):
+    """403 naming the scope an API key lacks to reach the keys of its account, or None.
+    A session needs neither scope, and a key always reaches itself (``key_id``)."""
+    if getattr(g, 'auth_method', None) != 'api_key':
+        return None
+    if key_id is not None and key_id == getattr(g, 'api_key_id', None):
+        return None
+    held = list(g.permissions or [])
+    if perm == 'read:apikeys':
+        return None if has_permission('read:apikeys', held) else error_response(_NEEDS_READ, 403)
+    return None if has_permission('write:apikeys', held) else error_response(_NEEDS_WRITE, 403)
 
 
 def _owner_permissions():
@@ -36,7 +64,8 @@ def _caller_can_grant(perm, owner_perms):
 
 def _session_proof():
     """A key outlives a password change: a session proves the holder again first. A key
-    calling with its own credential is exempt, its child bounded by its scopes and expiry."""
+    calling with its own credential is exempt, its child bounded by its scopes and expiry and
+    ending with it."""
     if getattr(g, 'auth_method', None) == 'api_key':
         return None
     return confirm_account_holder(g.current_user, request.get_json(silent=True))
@@ -63,19 +92,22 @@ _NOT_COVERED = ('An API key can only manage a key whose every permission it and 
 _WIDER_NETWORKS = 'An API key can only create or regenerate a key limited to its own networks'
 
 
+def _caller_key():
+    """The API key making the request, None for a session."""
+    if getattr(g, 'auth_method', None) != 'api_key' or not getattr(g, 'api_key_id', None):
+        return None
+    return db.session.get(APIKey, g.api_key_id)
+
+
 def _caller_key_networks():
     """Networks of the API key making the request: a key it creates stays inside them."""
-    if getattr(g, 'auth_method', None) != 'api_key' or not getattr(g, 'api_key_id', None):
-        return []
-    key = db.session.get(APIKey, g.api_key_id)
+    key = _caller_key()
     return key.networks if key else []
 
 
 def _caller_key_expiry():
     """Expiry of the API key making the request: a key it creates cannot outlive it."""
-    if getattr(g, 'auth_method', None) != 'api_key' or not getattr(g, 'api_key_id', None):
-        return None
-    key = db.session.get(APIKey, g.api_key_id)
+    key = _caller_key()
     return key.expires_at if key else None
 
 
@@ -87,6 +119,9 @@ def list_api_keys():
 
     GET /api/account/apikeys
     """
+    refused = _scope_refusal('read:apikeys')
+    if refused:
+        return refused
     api_keys = APIKey.query.filter_by(
         user_id=g.user_id
     ).order_by(APIKey.created_at.desc()).all()
@@ -121,13 +156,20 @@ def create_api_key():
         "allowed_networks": ["192.0.2.0/24"]  // optional, any address when absent
     }
 
-    Returns the key ONLY ONCE!
+    Returns the key ONLY ONCE! Created by an API key (which needs write:apikeys), the key
+    descends from it and stops working with it.
     """
-    data = request.json
+    refused = _scope_refusal('write:apikeys')
+    if refused:
+        return refused
+    data = request.get_json(silent=True)
 
     # Validation
-    if not data or not data.get('name'):
+    if not isinstance(data, dict) or 'name' not in data:
         return error_response('Name is required', 400)
+    name = _key_name(data['name'])
+    if name is None:
+        return error_response(_BAD_NAME, 400)
 
     if not data.get('permissions'):
         return error_response('Permissions are required', 400)
@@ -225,21 +267,24 @@ def create_api_key():
     if refused:
         return refused
 
+    caller = _caller_key()
     try:
         key_info = auth_manager.create_api_key(
             user_id=g.user_id,
-            name=data['name'],
+            name=name,
             permissions=data['permissions'],
             expires_days=expires_days,
             not_after=_caller_key_expiry(),
             allowed_networks=networks,
+            parent_key_hash=caller.key_hash if caller else None,
         )
 
         AuditService.log_action(
             action='apikey_create',
             resource_type='api_key',
-            resource_name=data['name'],
-            details=f'Created API key: {data["name"]}'
+            resource_name=name,
+            details=f'Created API key: {name}'
+                    + (f' by API key {caller.id}' if caller else '')
                     + (f' (allowed from {", ".join(networks)})' if networks else ''),
             success=True
         )
@@ -261,6 +306,9 @@ def get_api_key(key_id):
     Get API key details
     Note: Does NOT return the actual key (only hash stored)
     """
+    refused = _scope_refusal('read:apikeys', key_id)
+    if refused:
+        return refused
     api_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id
@@ -281,6 +329,9 @@ def update_api_key(key_id):
     PATCH /api/account/apikeys/:id
     Body: {"name": "New Name"}
     """
+    refused = _scope_refusal('write:apikeys', key_id)
+    if refused:
+        return refused
     api_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id
@@ -291,11 +342,14 @@ def update_api_key(key_id):
     if not _caller_covers(api_key):
         return error_response(_NOT_COVERED, 403)
 
-    data = request.json
+    data = request.get_json(silent=True) or {}
 
     # Only allow updating name
     if 'name' in data:
-        api_key.name = data['name']
+        name = _key_name(data['name'])
+        if name is None:
+            return error_response(_BAD_NAME, 400)
+        api_key.name = name
         ok, _err = safe_commit(logger, "Failed to update API key")
         if not ok:
             return _err
@@ -317,8 +371,11 @@ def delete_api_key(key_id):
     First call on a still-usable key revokes it (is_active=False, kept for
     audit history). Calling it again - or calling it on a key that has
     already expired - permanently removes the row; this is the only way
-    to actually delete one.
+    to actually delete one. Either way the keys it created are revoked.
     """
+    refused = _scope_refusal('write:apikeys', key_id)
+    if refused:
+        return refused
     api_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id
@@ -340,33 +397,44 @@ def delete_api_key(key_id):
 @require_auth(ca_scoped=True)
 def regenerate_api_key(key_id):
     """
-    Regenerate API key (creates new key, revokes old one)
+    Regenerate API key: a new secret on the same row, the old one revoked at once
 
     POST /api/account/apikeys/:id/regenerate
 
-    Returns new key ONLY ONCE!
+    The key keeps its id, name, permissions, networks and lifetime. Regenerated by itself it keeps
+    its parent and the keys it created; by a session or another key, the keys it created are
+    revoked, and the other key becomes its parent. Returns the new key ONLY ONCE!
     """
-    old_key = APIKey.query.filter_by(
+    refused = _scope_refusal('write:apikeys', key_id)
+    if refused:
+        return refused
+    api_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id
     ).first()
 
-    if not old_key:
+    if not api_key:
         return error_response('API key not found', 404)
-    if not old_key.is_active or old_key.is_expired:
+    if not api_key.is_active or api_key.is_expired:
         return error_response('A revoked or expired key cannot be regenerated: create a new one', 409)
+    caller = _caller_key()
+    by_itself = caller is not None and caller.id == api_key.id
+    # Its parent would be its own descendant: the cascade would end the caller, then the key
+    if caller is not None and not by_itself \
+            and api_key.key_hash in {a.key_hash for a in caller.ancestors() or []}:
+        return error_response(_ANCESTOR, 403)
 
     try:
-        old_perms = json.loads(old_key.permissions)
+        perms = json.loads(api_key.permissions)
     except (TypeError, ValueError):
         return error_response('Failed to regenerate API key', 500)
     owner_perms = _owner_permissions()
-    if not all(has_permission(p, owner_perms) for p in old_perms):
+    if not all(has_permission(p, owner_perms) for p in perms):
         return error_response('This key holds permissions you no longer have; delete it and create a new one', 403)
-    if not all(_caller_can_grant(p, owner_perms) for p in old_perms):
+    if not all(_caller_can_grant(p, owner_perms) for p in perms):
         return error_response(_NARROW_CALLER, 403)
     # As at creation: a limited caller's key cannot regenerate a secret valid outside its networks
-    networks, limits = old_key.networks, _caller_key_networks()
+    networks, limits = api_key.networks, _caller_key_networks()
     if limits and not networks:
         networks = limits
     elif not api_key_networks.within(networks, limits):
@@ -376,41 +444,65 @@ def regenerate_api_key(key_id):
     if refused:
         return refused
 
-    # Same permissions and lifetime as the old key (None: never expires)
-    lifetime_days = None
-    if old_key.expires_at and old_key.created_at:
-        lifetime_days = max(1, round((old_key.expires_at - old_key.created_at).total_seconds() / 86400))
-    auth_manager = AuthManager()
+    # The same lifetime (None: never expires), never past the key asking
+    now, expires_at = utc_now(), None
+    if api_key.expires_at and api_key.created_at:
+        days = max(1, round((api_key.expires_at - api_key.created_at).total_seconds() / 86400))
+        expires_at = now + timedelta(days=days)
+    not_after = _caller_key_expiry()
+    if not_after is not None and (expires_at is None or expires_at > not_after):
+        expires_at = not_after
 
+    key, key_hash, key_prefix = AuthManager.new_api_key_secret()
+    old_hash = api_key.key_hash
     try:
-        new_key_info = auth_manager.create_api_key(
-            user_id=g.user_id,
-            name=old_key.name + ' (regenerated)',
-            permissions=old_perms,
-            expires_days=lifetime_days,
-            not_after=_caller_key_expiry(),
-            allowed_networks=networks,
-        )
-
-        # Revoke old key
-        old_key.is_active = False
+        # The old secret keeps an inactive row: a merged archive taken before cannot revive it
+        retired = APIKey(user_id=api_key.user_id, key_hash=old_hash, key_prefix=api_key.key_prefix,
+                         name=api_key.name, permissions=api_key.permissions,
+                         created_at=api_key.created_at, expires_at=api_key.expires_at,
+                         last_used_at=api_key.last_used_at, is_active=False,
+                         allowed_networks=api_key.allowed_networks,
+                         parent_key_hash=api_key.parent_key_hash)
+        if by_itself:
+            ended = 0
+            APIKey.query.filter_by(parent_key_hash=old_hash).update(
+                {'parent_key_hash': key_hash}, synchronize_session=False)
+        else:
+            ended = end_descendants(old_hash)
+            if caller is not None:
+                api_key.parent_key_hash = caller.key_hash
+        api_key.key_hash, api_key.key_prefix = key_hash, key_prefix
+        api_key.created_at, api_key.expires_at, api_key.last_used_at = now, expires_at, None
+        api_key.allowed_networks = json.dumps(networks) if networks else None
+        db.session.flush()  # the row leaves the old hash before the retired row takes it
+        db.session.add(retired)
         db.session.commit()
-
-        AuditService.log_action(
-            action='apikey_regenerate',
-            resource_type='api_key',
-            resource_id=str(key_id),
-            resource_name=old_key.name,
-            details=f'Regenerated API key: {old_key.name}',
-            success=True
-        )
-
-        return created_response(
-            data=new_key_info,
-            message='API key regenerated. Old key revoked. Save the new key now!'
-        )
-
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f"Error regenerating API key: {e}")
         return error_response('Failed to regenerate API key', 500)
+
+    AuditService.log_action(
+        action='apikey_regenerate',
+        resource_type='api_key',
+        resource_id=str(key_id),
+        resource_name=api_key.name,
+        details=f'Regenerated API key: {api_key.name}'
+                + (f' by API key {caller.id}' if caller and not by_itself else '')
+                + created_suffix(ended),
+        success=True
+    )
+
+    return created_response(
+        data={
+            'allowed_networks': api_key.networks,
+            'key': key,
+            'id': api_key.id,
+            'name': api_key.name,
+            'key_prefix': key_prefix,
+            'permissions': perms,
+            'created_at': utc_isoformat(api_key.created_at),
+            'expires_at': utc_isoformat(api_key.expires_at),
+        },
+        message='API key regenerated. Old key revoked. Save the new key now!'
+    )

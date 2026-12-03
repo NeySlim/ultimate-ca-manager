@@ -80,8 +80,11 @@ def test_an_account_cannot_give_a_key_what_it_holds_nowhere(world):  # noqa: F81
 
 
 def test_a_key_cannot_mint_a_key_wider_than_itself(app, world, limited):  # noqa: F811
-    client, _ = world.login(limited['user'])
-    _r, narrow = _mint(client, ['read:certificates'])
+    # A key reaches other keys with write:apikeys, a global permission of the account
+    role = world.role(permissions=['read:templates', 'write:apikeys'],
+                      scoped=['read:certificates', 'write:certificates'], ca_ids=[limited['ca1']])
+    client, _ = world.login(world.user(custom_role=role))
+    _r, narrow = _mint(client, ['read:certificates', 'write:apikeys'])
     keyed = app.test_client()
     r = keyed.post('/api/v2/account/apikeys', headers={'X-API-Key': narrow['key']},
                    json={'name': 'child', 'permissions': ['write:certificates']})

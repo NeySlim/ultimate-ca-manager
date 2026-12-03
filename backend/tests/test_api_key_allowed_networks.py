@@ -27,7 +27,7 @@ def _get(app, key, addr, path='/api/v2/certificates'):
 @pytest.fixture(scope='module')
 def limited(auth_client):
     data = assert_success(_create(auth_client, {
-        'name': 'console-limited', 'permissions': ['read:certificates', 'write:certificates'],
+        'name': 'console-limited', 'permissions': ['read:certificates', 'write:certificates', 'write:apikeys'],
         'allowed_networks': ['192.0.2.0/24', '2001:db8::1']}), 201)
     return data
 

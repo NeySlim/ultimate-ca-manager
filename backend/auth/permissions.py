@@ -33,6 +33,7 @@ ROLE_PERMISSIONS = {
         'read:audit',
         'read:settings', 'write:settings',
         'read:groups', 'write:groups',
+        'read:apikeys', 'write:apikeys',
     ],
     'auditor': [
         'read:dashboard',
@@ -55,6 +56,7 @@ ROLE_PERMISSIONS = {
         'read:policies', 'read:approvals',
         'read:audit',
         'read:groups',
+        'read:apikeys', 'write:apikeys',
     ],
     'viewer': [
         'read:dashboard',
@@ -65,6 +67,7 @@ ROLE_PERMISSIONS = {
         'read:templates',
         'read:truststore',
         'read:ssh', 'read:ssh_cas',
+        'read:apikeys', 'write:apikeys',
     ],
     # No access: what an account holds comes from its custom role and groups alone, so a
     # permission limited to some CAs is not widened by its built-in role (#464)
@@ -128,10 +131,10 @@ ENFORCED_PERMISSIONS = set()
 # Scopes checked inline with has_permission(), or through the overview's permission
 # tables, rather than by the decorator.
 INLINE_CHECKED_PERMISSIONS = frozenset({
-    'admin:key_recovery', 'admin:settings', 'admin:system', 'read:acme', 'read:audit',
+    'admin:key_recovery', 'admin:settings', 'admin:system', 'read:acme', 'read:apikeys', 'read:audit',
     'read:cas', 'read:certificates', 'read:deploy', 'read:hsm', 'read:private_keys', 'read:scep', 'read:settings',
     'read:system', 'read:templates', 'read:truststore', 'read:users', 'read:kerberos', 'read:wstep', 'write:approvals', 'write:cas',
-    'write:certificates', 'write:kerberos', 'write:wstep', 'write:xcep',
+    'write:apikeys', 'write:certificates', 'write:kerberos', 'write:wstep', 'write:xcep',
 })
 
 # Kept for administrators, beyond `*`, wildcards and every `admin:*` action.
@@ -165,6 +168,7 @@ def is_reserved_permission(perm) -> bool:
 CUSTOM_ROLE_GRANTABLE_PERMISSIONS = sorted({
     'read:acme', 'write:acme', 'delete:acme',
     'read:ad_connector',
+    'read:apikeys', 'write:apikeys',
     'read:approvals', 'write:approvals',
     'read:audit', 'export:audit',
     'read:cas', 'write:cas', 'delete:cas',

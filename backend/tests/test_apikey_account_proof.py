@@ -68,7 +68,8 @@ def test_a_session_creates_and_regenerates_with_the_password(app, create_user):
 def test_a_key_creates_a_key_with_its_own_credential(app, create_user):
     c = _signed_in(app, create_user, 'apikey_proof_by_key')
     parent = _post(c, '/api/v2/account/apikeys',
-                   {'name': 'parent', 'permissions': ['read:certificates'], 'password': PASSWORD})
+                   {'name': 'parent', 'permissions': ['read:certificates', 'write:apikeys'],
+                    'password': PASSWORD})
     assert parent.status_code == 201, parent.data
     r = _post(app.test_client(), '/api/v2/account/apikeys', BODY,
               headers={'X-API-Key': parent.get_json()['data']['key']})

@@ -155,6 +155,7 @@ tests/test_websocket_origin.py
 tests/test_cors_dynamic_origins.py
 tests/test_csv_formula_cells.py
 tests/test_api_key_allowed_networks.py
+tests/test_apikey_lineage.py
 tests/test_instance_state.py
 tests/test_instance_admin_scopes.py
 tests/test_cross_repair.py
