@@ -1768,7 +1768,7 @@
     "enrollment": "注册",
     "autoenrollEnabled": "允许自动注册",
     "autoenrollEnabledDescription": "在证书注册策略中将此模板公布为 autoEnroll=true，使经 GPO/Kerberos 身份验证的客户端在登录时自动请求它，无需用户操作。默认关闭。与真实 ADCS 相同，即使不启用此项，模板仍可手动注册（MMC“申请新证书”、certreq），因为“注册”和“自动注册”是各自独立的权限。",
-    "autoenrollRenewalTooShort": "Windows 自动注册将注册新证书，而不是续订此证书。此模板公布的续订期为 {{hours}} 小时，即有效期的 20%；只有当续订期超过 8 小时且小于有效期的 20% 时，Microsoft 才会续订。请将模板的有效期设为至少 2 天。模板仍可保存。",
+    "autoenrollRenewalTooShort": "Windows 自动注册将注册新证书，而不是续订此模板的证书：为其公布的续订期为 {{hours}} 小时，而 Windows 仅在续订期超过 8 小时时才续订（Microsoft 建议续订期超过 8 小时且小于有效期的 20%）。请将模板的有效期设为至少 2 天。模板仍可保存。",
     "autoenrollBadge": "自动",
     "allowedAdGroup": "将注册限制为 AD 组",
     "allowedAdGroupDescription": "只有属于此 Active Directory 组（包括嵌套成员）的主体才能通过 Kerberos 身份验证端点为此模板注册。输入组名或完整 DN。留空则允许任何已通过身份验证的主体注册，与真实 ADCS 的默认行为一致。不会在 UsernamePassword 端点上强制执行，因为该端点没有可检查的按请求身份。",

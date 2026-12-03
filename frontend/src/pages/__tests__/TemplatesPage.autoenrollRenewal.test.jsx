@@ -63,6 +63,9 @@ describe('TemplateForm autoenrollment renewal warning', () => {
     expect(note).not.toBeNull()
     expect(note.textContent).toContain('4.8 h')
     expect(note.textContent).toContain('more than 8 hours and less than 20%')
+    expect(note.textContent).toContain('renewing the certificates of this template')
+    // UCM announces exactly 20%: the text must not present that as the period Microsoft refuses.
+    expect(note.textContent).not.toContain('20% of its validity')
     expect(note.textContent).not.toContain('—')
   })
 

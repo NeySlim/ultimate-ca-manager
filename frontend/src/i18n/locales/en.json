@@ -1768,7 +1768,7 @@
     "enrollment": "Enrollment",
     "autoenrollEnabled": "Allow autoenrollment",
     "autoenrollEnabledDescription": "Advertise this template as autoEnroll=true in Certificate Enrollment Policy, so GPO/Kerberos-authenticated clients request it automatically at logon with no user action. Off by default. Like real ADCS, a template can still be enrolled manually (MMC \"Request New Certificate\", certreq) without this, since Enroll and Autoenroll are separate permissions.",
-    "autoenrollRenewalTooShort": "Windows autoenrollment will enroll a new certificate instead of renewing this one. The renewal period announced for this template is {{hours}} h, 20% of its validity; Microsoft renews only with a renewal period of more than 8 hours and less than 20% of the validity. Give the template a validity of at least 2 days. The template can still be saved.",
+    "autoenrollRenewalTooShort": "Windows autoenrollment will enroll new certificates instead of renewing the certificates of this template: the renewal period announced for it is {{hours}} h, and Windows renews only when it is above 8 hours (Microsoft recommends more than 8 hours and less than 20% of the validity). Give the template a validity of at least 2 days. The template can still be saved.",
     "autoenrollBadge": "Auto",
     "allowedAdGroup": "Restrict enrollment to AD group",
     "allowedAdGroupDescription": "Only principals belonging to this Active Directory group (nested membership included) may enroll against this template over the Kerberos-authenticated endpoint. Enter a group name or full DN. Leave blank to allow any authenticated principal, matching real ADCS's default. Not enforced on the UsernamePassword endpoint, which has no per-request identity to check.",
