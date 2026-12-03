@@ -55,10 +55,10 @@ KEY_OPEN = {
     'PATCH /api/v2/account/apikeys/<int:key_id>': 'inline: itself, or write:apikeys',
     'DELETE /api/v2/account/apikeys/<int:key_id>': 'inline: itself, or write:apikeys',
     'POST /api/v2/account/apikeys/<int:key_id>/regenerate': 'inline: itself only',
+    'GET /api/v2/search': 'inline: each category by the scope of its own list',
 }
 # Open to any key and left as they are by this fix: no account data
 NOT_HERE = {
-    'GET /api/v2/search': 'filters users by read:users; certificates, CAs and templates unfiltered',
     'GET /api/v2/system/updates/whatsnew': 'version and release notes',
 }
 
@@ -258,3 +258,44 @@ def test_a_key_of_one_scope_sweeps_every_get_route(app, keys, owner):
             leaks.append(label)
     assert not leaks, f"the owner's e-mail reached a {MINIMAL} key: {leaks}"
     assert {'GET /api/v2/import/formats', 'GET /api/v2/auth/verify'} <= reached
+
+
+SEARCH_SCOPES = {'certificates': 'read:certificates', 'cas': 'read:cas',
+                 'templates': 'read:templates', 'users': 'read:users'}
+
+
+@pytest.fixture(scope='module')
+def searchable(app):
+    """A certificate, a CA and a template whose names hold one search term."""
+    from models import db, CA, Certificate, CertificateTemplate
+    term = 'srchscope'
+    with app.app_context():
+        ca = CA(refid='srchscope-ca', descr=f'{term} CA', subject=f'CN={term} CA', issuer=f'CN={term} CA', crt='-')
+        db.session.add(ca)
+        db.session.flush()
+        db.session.add(Certificate(refid='srchscope-cert', descr=f'{term} cert', subject=f'CN={term}.test',
+                                   issuer=f'CN={term} CA', caref=ca.refid))
+        db.session.add(CertificateTemplate(name=f'{term} template', description=term,
+                                           template_type='custom', extensions_template='{}'))
+        db.session.commit()
+    return term
+
+
+@pytest.mark.parametrize('category', sorted(SEARCH_SCOPES))
+def test_search_gives_a_key_only_the_categories_of_its_scopes(keys, searchable, category):
+    """A key without the scope of a category's list finds nothing there; holding it, finds it."""
+    if category != 'users':
+        without = keys(MINIMAL).get(f'/api/v2/search?q={searchable}')
+        assert without.status_code == 200 and without.get_json()['data'][category] == [], category
+        holding = keys(SEARCH_SCOPES[category]).get(f'/api/v2/search?q={searchable}')
+        assert holding.status_code == 200 and holding.get_json()['data'][category], category
+        others = {c for c, rows in holding.get_json()['data'].items() if rows and c != category}
+        assert not others, (category, others)
+    else:
+        assert keys(MINIMAL).get('/api/v2/search?q=admin').get_json()['data']['users'] == []
+        assert keys('read:users').get('/api/v2/search?q=admin').get_json()['data']['users']
+
+
+def test_search_by_session_is_unchanged(auth_client, searchable):
+    data = auth_client.get(f'/api/v2/search?q={searchable}').get_json()['data']
+    assert data['certificates'] and data['cas'] and data['templates']
