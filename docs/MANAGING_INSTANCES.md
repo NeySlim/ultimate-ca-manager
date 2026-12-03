@@ -41,7 +41,7 @@ Account > API Keys**, with the **Instance management** scope. It holds exactly:
 | `read:instance` | `GET /api/v2/system/instance` |
 | `read:settings` | reading the settings (`GET /api/v2/settings/...`), except the backup history and download and `audit-logs`, which take `admin:system`, and the e-mail OAuth callback (`email/oauth/callback`), which takes `admin:settings` |
 | `write:backups` | starting a backup (`POST /api/v2/system/backup/create`) and following its job |
-| `write:updates` | installing an update (`POST /api/v2/system/updates/install`) and following an HA rolling update |
+| `write:updates` | installing the update the instance's update channel offers (`POST /api/v2/system/updates/install`; prereleases, development builds and major upgrades need `admin:system`) and following an HA rolling update |
 
 Besides these, any key reads three routes of reference data (`GET /api/v2/export/password-policy`,
 `GET /api/v2/import/formats`, `GET /api/v2/system/compliance-profiles`) and `GET /api/v2/auth/verify`,

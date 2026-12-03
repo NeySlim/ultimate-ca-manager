@@ -46,8 +46,13 @@ def check_updates():
     try:
         from services.updates import UI_CHECK_MAX_AGE, check_for_updates
 
-        include_prereleases = request.args.get('include_prereleases', 'false').lower() == 'true'
-        include_dev = request.args.get('include_dev', 'false').lower() == 'true'
+        flags = {}
+        for name in ('include_prereleases', 'include_dev'):
+            raw = request.args.get(name, 'false').lower()
+            if raw not in ('true', 'false'):
+                return error_response(f"{name} must be true or false", 400)
+            flags[name] = raw == 'true'
+        include_prereleases, include_dev = flags['include_prereleases'], flags['include_dev']
         force = request.args.get('force', 'false').lower() == 'true'
         result = _with_update_state(
             check_for_updates(include_prereleases=include_prereleases, include_dev=include_dev, force=force,
@@ -85,12 +90,24 @@ def install_update():
         body = request.get_json(silent=True) or {}
         if not isinstance(body, dict):
             return error_response("JSON object expected", 400)
+        for name in ('include_prereleases', 'include_dev', 'major_upgrade'):
+            if name in body and not isinstance(body[name], bool):
+                return error_response(f"{name} must be a boolean", 400)
         include_prereleases = body.get('include_prereleases', False)
         include_dev = body.get('include_dev', False)
         # Another major version is installed only on this explicit request,
         # naming the version the operator confirmed.
-        major_upgrade = body.get('major_upgrade') is True
-        update_info = check_for_updates(include_prereleases=include_prereleases, include_dev=include_dev)
+        major_upgrade = body.get('major_upgrade', False)
+        # A key holding only write:updates installs what the instance's channel offers
+        from auth.unified import has_permission
+        if not has_permission('admin:system', g.permissions):
+            if include_prereleases or include_dev or major_upgrade:
+                return error_response(
+                    "Prerelease, development and major upgrades need the admin:system scope", 403)
+            from services.updates import get_update_settings
+            update_info = check_for_updates(channel=get_update_settings()['channel'])
+        else:
+            update_info = check_for_updates(include_prereleases=include_prereleases, include_dev=include_dev)
 
         if update_info.get('error'):
             return error_response(update_info['error'], 502)
@@ -298,11 +315,11 @@ def update_update_settings():
 
 
 @bp.route('/api/v2/system/updates/whatsnew', methods=['GET'])
-@require_auth()
+@require_auth(session_only=True)
 def whats_new():
     """Payload for the optional post-update popup (#308).
 
-    Any authenticated user may ask; with the popup disabled the answer is a
+    Any signed-in user may ask (not an API key); with the popup disabled the answer is a
     fast {'enabled': False} with no external call. Release notes for the
     running version come from the cached GitHub release lookup and degrade
     to an empty string on hosts without egress.
