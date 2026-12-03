@@ -600,7 +600,7 @@ function CnPatternFields({ formData, set }) {
 }
 
 export function TemplateForm({ template, onSubmit, onCancel }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [formData, setFormData] = useState(() => buildInitialState(template))
   const [loading, setLoading] = useState(false)
   const [ekuOptions, setEkuOptions] = useState(EXT_KEY_USAGE_FALLBACK)
@@ -752,7 +752,7 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
           {autoenrollRenewalTooShort(formData) && (
             <p className="notice warn" role="note" data-testid="autoenroll-renewal-too-short" style={{ margin: '4px 0' }}>
               <Icon name="warning" />
-              <span>{t('templates.autoenrollRenewalTooShort', { hours: Number((xcepRenewalPeriodSeconds(formData.validity_days) / 3600).toFixed(1)) })}</span>
+              <span>{t('templates.autoenrollRenewalTooShort', { hours: new Intl.NumberFormat(i18n?.language, { maximumFractionDigits: 1 }).format(xcepRenewalPeriodSeconds(formData.validity_days) / 3600) })}</span>
             </p>
           )}
           <Input id="tpl-ad-group" label={t('templates.allowedAdGroup')} value={formData.allowed_ad_group} onChange={(e) => set('allowed_ad_group', e.target.value)}
