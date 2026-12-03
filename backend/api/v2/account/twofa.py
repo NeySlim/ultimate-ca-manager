@@ -118,7 +118,7 @@ def confirm_2fa():
         return error_response('Verification code required', 400)
 
     user = db.session.get(User, g.current_user.id)
-    if not user or not user.totp_secret:
+    if not user or not user.has_totp_secret:
         return error_response('2FA setup not initiated', 400)
     # A confirmed secret is the login's factor: no code of it is checked here
     if user.totp_confirmed:
@@ -171,7 +171,7 @@ def _disable_refusal(user, refused, code):
     if refused:
         return last_factor_refusal(
             'Your account requires a second factor: register a security key before disabling TOTP')
-    if code and not user.totp_secret:
+    if code and not user.has_totp_secret:
         return error_response('2FA not enabled', 400)
     return None
 

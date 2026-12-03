@@ -132,7 +132,7 @@ def test_the_key_choice_is_checked_again_under_the_lock(app, make_user, enforce_
     def totp_goes_meanwhile(user, password, wrong):
         answer = real(user, password, wrong)
         db.session.execute(db.update(User).where(User.id == user.id)
-                           .values(totp_confirmed=False, totp_secret=None))
+                           .values({User.totp_confirmed: False, User._totp_secret: None}))
         db.session.commit()
         return answer
 

@@ -51,8 +51,8 @@ def within(networks, limits) -> bool:
 ENFORCED_FROM = '3.1-dev'
 
 
-def nodes_not_enforcing() -> list:
-    """HA: the other nodes beating fresh on a version older than ENFORCED_FROM, as "node (version)"."""
+def nodes_not_enforcing(since=ENFORCED_FROM) -> list:
+    """HA: the other nodes beating fresh on a version older than ``since``, as "node (version)"."""
     from utils.ha import ha_enabled
     if not ha_enabled():
         return []
@@ -62,7 +62,7 @@ def nodes_not_enforcing() -> list:
     from services.scheduler_service import WAKE_INTERVAL_SECONDS
     from services.updates import parse_version
     now, stale = cluster_utc_now(), STALE_PASSES * WAKE_INTERVAL_SECONDS
-    floor, behind = parse_version(ENFORCED_FROM), []
+    floor, behind = parse_version(since), []
     # pid NULL: stopped cleanly; this node's own row may still hold the version it ran before
     for node in ClusterNode.query.filter(ClusterNode.pid.isnot(None), ClusterNode.node_id != Config.NODE_ID):
         if node.heartbeat_at is None or (now - node.heartbeat_at).total_seconds() > stale:

@@ -507,7 +507,7 @@ def check_second_factor_code(user, code):
     one, (None, response) when spending it could not be recorded."""
     # Verify TOTP code (a key-only account has none to check), once only
     from auth.totp import consume_totp
-    if bool(user.totp_confirmed and user.totp_secret) and consume_totp(user, code):
+    if bool(user.totp_confirmed and user.has_totp_secret) and consume_totp(user, code):
         ok, _err = safe_commit(logger, "Failed to record the TOTP step")
         return (True, None) if ok else (None, _err)
     # Check recovery codes - atomic verify-and-consume to prevent

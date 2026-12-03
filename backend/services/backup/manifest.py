@@ -61,8 +61,7 @@ class Section:
     * `fields` for a JSON object whose sensitive values are each under the database key.
 
     A plain column absent from this mapping is one the application reads
-    directly, in the clear: the MFA secret `pyotp` is handed, the Argon2
-    hashes of the backup codes.
+    directly, in the clear: the Argon2 hashes of the backup codes.
     Encrypting those would hand the application a ciphertext it never
     decrypts. `tests/test_backup_manifest.py` refuses a secret that is
     neither a property, nor named here, nor named there as read in the

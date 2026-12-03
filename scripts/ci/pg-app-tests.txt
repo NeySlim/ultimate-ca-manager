@@ -175,3 +175,5 @@ tests/test_approval_names_its_ca.py
 tests/test_acme_client_reuse_key_rights.py
 tests/test_api_key_route_scopes.py
 tests/test_update_install_key_limits.py
+tests/test_totp_secret_encrypted.py
+tests/test_migration_186*.py

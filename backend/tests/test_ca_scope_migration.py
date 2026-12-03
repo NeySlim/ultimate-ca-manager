@@ -78,10 +78,11 @@ def _check_data(fetch):
     assert bool(is_system) and (json.loads(permissions) if isinstance(permissions, str) else permissions) == []
 
 
-def test_the_step_runs_last_in_number_order():
+def test_the_step_runs_in_number_order():
     from migrations._from_2_254 import STEPS
-    assert STEPS[-1] == STEP
-    assert all(int(s[:3]) < 184 for s in STEPS[:-1])
+    at = STEPS.index(STEP)
+    assert all(int(s[:3]) < 184 for s in STEPS[:at])
+    assert all(int(s[:3]) > 184 for s in STEPS[at + 1:])
 
 
 def test_a_3x_database_without_the_step_runs_it_at_its_next_start():

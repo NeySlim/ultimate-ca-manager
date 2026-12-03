@@ -34,6 +34,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Updates: an API key with `write:updates` installs what the instance's update channel offers; a prerelease or development option, or a major upgrade, needs `admin:system` (`403`), and a non-boolean option answers `400`. `whatsnew` no longer accepts an API key.
 - Background jobs: a key holding only `write:backups` could cancel a running backup; it reads the job but cancelling now needs `admin:system` (403 otherwise) (see UPGRADE.md).
 - Helm chart: with HA, `redis.url` is kept in the chart Secret and referenced by the Deployment instead of being written in the pod spec; `redis.existingSecret` and `redis.existingSecretKey` use a Secret of your own.
+- Two-factor authentication: authenticator app secrets are stored encrypted with the database key (`UCM_DB_ENCRYPTION_KEY`). Secrets stored before are encrypted by a task of the elected node, every 15 minutes once no node older than 3.5 runs, or at their next accepted code (see UPGRADE.md).
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ### Fixed

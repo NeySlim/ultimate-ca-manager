@@ -207,7 +207,7 @@ class TestASecretGoesBackWhereTheApplicationReadsIt:
     bug that lost at-rest encryption for the SSO and SMTP credentials.
 
     Where it is a plain column, the application reads the column itself --
-    `pyotp.TOTP(user.totp_secret)` -- so the archive's value is exactly what
+    the hashes of the backup codes -- so the archive's value is exactly what
     belongs in it. Encrypting those on the way in would hand the application
     a ciphertext it never decrypts: an account whose MFA can no longer be
     verified, restored from a backup that looked complete.

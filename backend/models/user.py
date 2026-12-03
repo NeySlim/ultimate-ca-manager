@@ -62,7 +62,8 @@ class User(db.Model):
     mfa_enabled = db.Column(db.Boolean, default=False)
     
     # 2FA/TOTP fields
-    totp_secret = db.Column(db.String(32))  # Base32-encoded TOTP secret
+    # Base32 secret, a token under the database key once no older node reads it (auth.totp)
+    _totp_secret = db.Column('totp_secret', db.String(255))
     totp_confirmed = db.Column(db.Boolean, default=False)  # TOTP setup confirmed
     backup_codes = db.Column(db.Text)  # JSON array of backup codes (hashed)
     # Last TOTP time step accepted: a code is good once (RFC 6238 §5.2).
@@ -102,6 +103,22 @@ class User(db.Model):
     sso_identities = db.relationship('UserSSOIdentity', back_populates='user', lazy='select',
                                      cascade='all, delete-orphan',
                                      order_by='UserSSOIdentity.id')
+
+    @property
+    def totp_secret(self):
+        """The base32 secret; SecretUnreadable when this node's database key does not open it."""
+        from utils.encryption import decrypt_required
+        return decrypt_required(self._totp_secret, 'A TOTP secret')
+
+    @totp_secret.setter
+    def totp_secret(self, value):
+        from auth.totp import stored_secret
+        self._totp_secret = stored_secret(value)
+
+    @property
+    def has_totp_secret(self):
+        """A secret is stored, readable or not: decrypts nothing."""
+        return bool(self._totp_secret)
 
     @property
     def is_local(self):

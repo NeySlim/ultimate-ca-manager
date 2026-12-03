@@ -741,6 +741,15 @@ def create_app(config_name=None):
             description="Drop the previous session key once its grace period is over"
         )
 
+        from auth.totp import scheduled_encrypt_secrets
+        scheduler.register_task(
+            name="totp_secret_encryption",
+            func=scheduled_encrypt_secrets,
+            interval=900,
+            description="Encrypt under the database key the TOTP secrets still in the clear, "
+                        "once no node older than 3.5 runs"
+        )
+
         from utils.ha import ha_enabled
         if ha_enabled():
             from services.cluster_commands import purge_old_commands
@@ -1484,7 +1493,7 @@ def init_database(app):
         # Format: (column_name, sql_type, default_value_or_None)
         expected_columns = {
             'users': [
-                ('totp_secret', 'VARCHAR(32)', None),
+                ('totp_secret', 'VARCHAR(255)', None),
                 ('totp_confirmed', 'BOOLEAN', '0'),
                 ('backup_codes', 'TEXT', None),
                 ('failed_logins', 'INTEGER', '0'),

@@ -115,8 +115,6 @@ class TestEveryColumnIsDecidedAbout:
 # the deployment SSH key, the SCEP challenge, the Intune client secret and
 # the webhook signing secret all came back readable in the database.
 READ_IN_THE_CLEAR = {
-    ('users', 'totp_secret'):
-        "handed straight to pyotp, which cannot verify a ciphertext",
     ('users', 'backup_codes'):
         "Argon2id hashes, not encryption: they are already one-way",
 }
