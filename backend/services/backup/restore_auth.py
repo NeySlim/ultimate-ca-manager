@@ -175,6 +175,7 @@ class RestoreAuthMixin:
         reindex_reference_targets('api_keys', plan)
         for ak_data in backup_data.get('api_keys', []):
             ak = APIKey.query.filter_by(key_hash=ak_data['key_hash']).first()
+            present = ak is not None
             if ak is None:
                 # key_hash, user_id, name and permissions are NOT NULL
                 ak = APIKey(key_hash=ak_data['key_hash'],
@@ -182,10 +183,11 @@ class RestoreAuthMixin:
                             name=ak_data.get('name', 'restored'),
                             permissions=ak_data.get('permissions', '[]'))
                 db.session.add(ak)
-            elif plan.merging and 'parent_key_hash' in ak_data:
+            row = ak_data
+            if present and plan.merging and 'parent_key_hash' in ak_data:
                 # A merge keeps the parent here: a regeneration since the archive re-pointed it
-                ak_data = {k: v for k, v in ak_data.items() if k != 'parent_key_hash'}
-            if apply_columns(ak, 'api_keys', ak_data, plan):
+                row = {k: v for k, v in ak_data.items() if k != 'parent_key_hash'}
+            if apply_columns(ak, 'api_keys', row, plan, archived=ak_data):
                 results['api_keys'] += 1
 
     def _restore_auth_certificates(self, backup_data: Dict, results: Dict,

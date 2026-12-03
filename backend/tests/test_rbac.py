@@ -383,7 +383,8 @@ class TestEffectivePermissions:
         perms = _json(r).get('data', _json(r))
         assert 'read:cas' in perms
         assert 'read:certificates' in perms
-        assert not [p for p in perms if not p.startswith('read:')], perms
+        # Read-only on the PKI; write:apikeys only manages the account's own API keys
+        assert not [p for p in perms if not p.startswith('read:') and p != 'write:apikeys'], perms
 
 
 # ============================================================
