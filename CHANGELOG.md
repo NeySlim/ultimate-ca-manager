@@ -29,10 +29,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
+- API keys: a key created by another key kept working after that key was revoked, and any key could create keys. A key now stops working with the key that created or regenerated it, and creating, listing or managing another key with an API key needs `write:apikeys` (`read:apikeys` to list or read them) (see UPGRADE.md).
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ### Fixed
 
+- API keys: regenerating a key appended "(regenerated)" to its name until PostgreSQL refused it, leaving the old key in place, and a name longer than 100 characters answered 500. A regenerated key keeps its name, its row and its id, and a name is checked (1 to 100 characters).
 - Spanish and Portuguese interfaces: Smart Import read "Smart Importar"; it is now "Importación inteligente" and "Importação inteligente".
 - Certificate and CA panels and windows, and the Authorities page: a row's action (Add a comment, Edit, Enforce) no longer covers its value, on one column or two, a comment no longer shows one letter per line, and a label no longer breaks inside a word.
 - CA panel and window: a display name with no break point (joined by underscores) folds in its column instead of running under the button or past the panel's edge. In browsers without `calc-size()`, the action of every row that has one (such as Edit, Enforce) sits under its value.

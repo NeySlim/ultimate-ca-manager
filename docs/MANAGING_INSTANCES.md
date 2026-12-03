@@ -49,7 +49,13 @@ grant them, and only an administrator can put them on a key. A console that only
 `read:instance` alone.
 
 The key is sent as `Authorization: Bearer ucm_ak_...` (or `X-API-Key`). Give it an expiry and
-rotate it like any other credential: a key cannot be read back after its creation.
+rotate it like any other credential: a key cannot be read back after its creation. The console
+rotates its key by regenerating it with itself (`POST /api/v2/account/apikeys/{id}/regenerate`
+sent with that key): the key keeps its id, scopes, networks and expiry, the old secret stops at
+once, and the console stores the new one. A key created with the old key would stop working
+when the old one is revoked, since a key stops with the key it came from. This scope holds
+neither `read:apikeys` nor `write:apikeys`: among the keys of the account, the key reaches only
+itself.
 
 ## Limiting the key to the console's address
 
