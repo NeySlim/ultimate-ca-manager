@@ -206,6 +206,11 @@ test('an authority window goes to two columns past 760 px, its sections shared b
 test('an authority window of 770 px folds its facts on their column, no word cut (de)', async ({ page, api }) => {
   await language(page, 'de')
   const ca = await createCA(api)
+  // The windows' own sheet slow to come, as on a loaded runner: the window waits for it before drawing its body
+  await page.route('**/assets/detached-*.css', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000))
+    await route.continue().catch(() => {})
+  })
   const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w: 770, h: 700 })
   const side = win.getByTestId('ca-side')
   await expect(side.locator('.kvg dl.kv').first()).toBeVisible()

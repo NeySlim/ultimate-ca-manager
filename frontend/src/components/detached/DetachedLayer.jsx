@@ -3,7 +3,7 @@
  * sections keep their look. Each kind brings its body on demand, so the shell does not carry the
  * pages' code. Nothing is drawn on a phone.
  */
-import { Suspense, lazy, useEffect, useReducer } from 'react'
+import { Suspense, lazy, useEffect, useReducer, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtlScopeContext } from '../atelier/scope'
 import { SkeletonPanel } from '../atelier/Skeleton'
@@ -20,10 +20,15 @@ export const KINDS = {
   compare: { icon: KIND_ICONS.compare, Body: lazy(() => import('../../pages/certificates/compare/CompareFloat')) },
 }
 
-const loadSheets = () => Promise.all([
-  import('../../styles/atelier/scope.css'), import('../../styles/atelier/maquette.css'), import('../../styles/atelier/extensions.css'),
-  import('../../styles/atelier/detached.css'),
-])
+// Read once; a window is drawn only once they are in, never with the page's rules alone (its size queries unset)
+let sheets = null
+const loadSheets = () => {
+  sheets ||= Promise.all([
+    import('../../styles/atelier/scope.css'), import('../../styles/atelier/maquette.css'), import('../../styles/atelier/extensions.css'),
+    import('../../styles/atelier/detached.css'),
+  ]).then(() => true, () => { sheets = null; return true })
+  return sheets
+}
 
 // The windows' rank inside the layer, whose own place in the page's stacking is --z-detached (index.css)
 const BASE_Z = 1
@@ -32,7 +37,13 @@ export function DetachedLayer() {
   const { t } = useTranslation()
   const detached = useDetached()
   const any = !!detached?.windows.length
-  useEffect(() => { if (any) loadSheets().catch(() => {}) }, [any])
+  const [styled, setStyled] = useState(false)
+  useEffect(() => {
+    if (!any || styled) return undefined
+    let live = true
+    loadSheets().then(() => { if (live) setStyled(true) })
+    return () => { live = false }
+  }, [any, styled])
   // A browser resize draws the windows again, fitted to the new work area
   const [, redraw] = useReducer((n) => n + 1, 0)
   useEffect(() => {
@@ -40,7 +51,7 @@ export function DetachedLayer() {
     window.addEventListener('resize', redraw)
     return () => window.removeEventListener('resize', redraw)
   }, [any])
-  if (!detached?.available || !any) return null
+  if (!detached?.available || !any || !styled) return null
   const { windows, rects, maxed = {}, focusKey, clearFocus, close, front, place, toggleMax, retitle, replace } = detached
   // Read at each drawing: the place chosen is fitted to the work area, never rewritten
   const area = workArea()
