@@ -5,11 +5,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Btn, Facts, Notice } from '../../components/atelier'
-import { Input, ConfirmModal } from '../../components/atelier/Form'
+import { AtelierDialog } from '../../components/atelier/AtelierDialog'
+import { Input } from '../../components/atelier/Form'
 import { SettingsGroup, SettingsTest } from '../../components/atelier/SettingsView'
 import { useRefocusAfter } from '../../hooks/useRefocus'
 import { formatBytes } from '../../lib/fileSize'
-import { databaseService } from '../../services'
+import { accountService, databaseService } from '../../services'
 import { useNotification } from '../../contexts'
 import { fact } from '../../components/atelier/facts'
 import { useSectionLoad } from '../../hooks/useSectionLoad'
@@ -30,6 +31,9 @@ export default function DatabaseBackendSection() {
 
   const [confirmAction, setConfirmAction] = useState(null) // 'switch' | 'migrate' | null
   const [working, setWorking] = useState(false)
+  // The server asks the account holder again: the password, or the code of an account without one
+  const [proofKind, setProofKind] = useState('password') // 'password' | 'code' | 'none'
+  const [proofValue, setProofValue] = useState('')
 
   const loadStatus = async () => {
     try {
@@ -42,8 +46,23 @@ export default function DatabaseBackendSection() {
     }
   }
 
+  const loadProofKind = async () => {
+    try {
+      const profile = (await accountService.getProfile())?.data || {}
+      if (profile.has_local_password === false) setProofKind(profile.two_factor_enabled ? 'code' : 'none')
+    } catch { /* the server asks again and says why */ }
+  }
+
   const track = useSectionLoad()
-  useEffect(() => { track(loadStatus()) }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { track(Promise.all([loadStatus(), loadProofKind()])) }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openConfirm = (action) => { setProofValue(''); setConfirmAction(action) }
+  const proof = () => ({ [proofKind]: proofKind === 'code' ? proofValue.trim() : proofValue })
+  const refused = (e, fallback) => {
+    const asked = e?.data?.details?.reauth
+    if (['password', 'code', 'none'].includes(asked)) { setProofKind(asked); setProofValue('') }
+    showError(e.message || fallback)
+  }
 
   const handleTest = async () => {
     if (!targetUrl.trim()) {
@@ -65,11 +84,11 @@ export default function DatabaseBackendSection() {
   const handleSwitch = async () => {
     setWorking(true)
     try {
-      const res = await databaseService.switchBackend(targetUrl.trim())
+      const res = await databaseService.switchBackend(targetUrl.trim(), proof())
       showSuccess(res.message || t('settings.backend.switchInitiated'))
       setConfirmAction(null)
     } catch (e) {
-      showError(e.message || t('settings.backend.switchFailed'))
+      refused(e, t('settings.backend.switchFailed'))
     } finally {
       setWorking(false)
     }
@@ -78,7 +97,7 @@ export default function DatabaseBackendSection() {
   const handleMigrate = async () => {
     setWorking(true)
     try {
-      const res = await databaseService.migrateData(targetUrl.trim())
+      const res = await databaseService.migrateData(targetUrl.trim(), proof())
       const stats = res.data?.stats || {}
       // The proof is what makes the manual Docker restart a decision rather
       // than a leap: the operator sees the same verified figures the native
@@ -106,7 +125,7 @@ export default function DatabaseBackendSection() {
       }
       setConfirmAction(null)
     } catch (e) {
-      showError(e.message || t('settings.backend.migrateFailed'))
+      refused(e, t('settings.backend.migrateFailed'))
     } finally {
       setWorking(false)
     }
@@ -115,6 +134,7 @@ export default function DatabaseBackendSection() {
   if (loading) return null
 
   const isPg = status?.backend === 'postgresql'
+  const canConfirm = !working && proofKind !== 'none' && proofValue.trim() !== ''
   const inDocker = status?.is_docker
 
   return (
@@ -138,11 +158,11 @@ export default function DatabaseBackendSection() {
           hint={`${t('settings.backend.urlExample')}${t('work.sep')}postgresql://ucm:secret@db.example.com:5432/ucm`} />
         <Notice tone="warn"><strong>{t('settings.backend.warningTitle')}</strong>{' '}{t('settings.backend.warningBody')}</Notice>
         <div className="settings-actions">
-          <Btn icon="upload" write onClick={() => setConfirmAction('migrate')} disabled={!testResult?.success || working}>
+          <Btn icon="upload" write onClick={() => openConfirm('migrate')} disabled={!testResult?.success || working}>
             {t('settings.backend.migrateData')}
           </Btn>
           {!inDocker && (
-            <Btn icon="refresh" write onClick={() => setConfirmAction('switch')} disabled={!testResult?.success || working}>
+            <Btn icon="refresh" write onClick={() => openConfirm('switch')} disabled={!testResult?.success || working}>
               {t('settings.backend.switchOnly')}
             </Btn>
           )}
@@ -153,22 +173,36 @@ export default function DatabaseBackendSection() {
         buttonRef={testButton} write={false} result={testResult ? { ok: !!testResult.success, text: testResult.message } : null}
         hint={t('settings.backend.testHint')} />
 
-      <ConfirmModal
-        open={!!confirmAction}
-        onClose={() => setConfirmAction(null)}
-        onConfirm={confirmAction === 'migrate' ? handleMigrate : handleSwitch}
-        title={confirmAction === 'migrate'
-          ? t('settings.backend.confirmMigrateTitle')
-          : t('settings.backend.confirmSwitchTitle')}
-        message={confirmAction === 'migrate'
-          ? t('settings.backend.confirmMigrateMessage')
-          : t('settings.backend.confirmSwitchMessage')}
-        confirmLabel={confirmAction === 'migrate'
-          ? t('settings.backend.confirmMigrateButton')
-          : t('settings.backend.confirmSwitchButton')}
-        variant="danger"
-        loading={working}
-      />
+      {confirmAction && (
+        <AtelierDialog size="narrow" onClose={() => { if (!working) setConfirmAction(null) }}
+          title={confirmAction === 'migrate' ? t('settings.backend.confirmMigrateTitle') : t('settings.backend.confirmSwitchTitle')}>
+          <form noValidate onSubmit={(e) => {
+            e.preventDefault()
+            if (canConfirm) (confirmAction === 'migrate' ? handleMigrate : handleSwitch)()
+          }}>
+            <p>{confirmAction === 'migrate' ? t('settings.backend.confirmMigrateMessage') : t('settings.backend.confirmSwitchMessage')}</p>
+            {proofKind === 'none' ? (
+              <Notice tone="bad">{t('settings.backend.confirmNoProof')}</Notice>
+            ) : (
+              <div className="form-fields">
+                {proofKind === 'code' ? (
+                  <Input id="db-confirm-code" full label={t('settings.backend.confirmCode')} value={proofValue} data-autofocus
+                    inputMode="numeric" autoComplete="one-time-code" placeholder="123456" onChange={(e) => setProofValue(e.target.value)} />
+                ) : (
+                  <Input id="db-confirm-password" full type="password" label={t('settings.backend.confirmPassword')} value={proofValue} data-autofocus
+                    autoComplete="current-password" onChange={(e) => setProofValue(e.target.value)} />
+                )}
+              </div>
+            )}
+            <div className="modal-actions">
+              <button type="button" className="btn" data-action="close-modal" disabled={working || undefined} onClick={() => setConfirmAction(null)}>{t('common.cancel')}</button>
+              <Btn type="submit" tone="danger" disabled={!canConfirm || undefined}>
+                {confirmAction === 'migrate' ? t('settings.backend.confirmMigrateButton') : t('settings.backend.confirmSwitchButton')}
+              </Btn>
+            </div>
+          </form>
+        </AtelierDialog>
+      )}
     </>
   )
 }
