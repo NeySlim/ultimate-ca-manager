@@ -311,6 +311,16 @@ def issuing_ca(profile):
     return _ca(profile.issuing_ca_refid) if profile is not None else None
 
 
+def revoked_issuing_ca_refusal(profile, ca=None):
+    """Why *profile* serves nothing on the CEP bindings and the CES Certificate binding: its issuing
+    CA (*ca* when given) revoked, itself or up its chain (RFC 5280 6.1.3); None otherwise."""
+    ca = ca if ca is not None else issuing_ca(profile)
+    if ca is not None and ca.revoked_in_chain:
+        return (f'The issuing CA {ca.descr or ca.refid} of the Windows enrollment profile {profile.name} '
+                'is revoked, itself or up its chain')
+    return None
+
+
 def policy_ca(profile):
     """The CA XCEP announces: the policy CA, else the issuing CA (A4)."""
     return _ca(profile.policy_refid) if profile is not None else None
