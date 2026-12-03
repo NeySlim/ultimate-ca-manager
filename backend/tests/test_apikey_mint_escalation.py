@@ -39,16 +39,20 @@ def _as_key(key):
     return {'X-API-Key': key['key']}
 
 
+# Reaching another key at all needs write:apikeys, which these keys hold
+NARROW = ['read:certificates', 'write:apikeys']
+
+
 def test_narrow_key_cannot_mint_a_wildcard_key(app, keys):
     make, _ = keys
-    narrow = make(['read:certificates'])
+    narrow = make(NARROW)
     r = _create(app.test_client(), ['*'], headers=_as_key(narrow))
     assert r.status_code == 403, r.data
 
 
 def test_narrow_key_cannot_mint_a_wider_scope(app, keys):
     make, _ = keys
-    narrow = make(['read:certificates'])
+    narrow = make(NARROW)
     for scope in (['write:certificates'], ['read:*'], ['admin:system']):
         r = _create(app.test_client(), scope, headers=_as_key(narrow))
         assert r.status_code == 403, (scope, r.data)
@@ -56,15 +60,15 @@ def test_narrow_key_cannot_mint_a_wider_scope(app, keys):
 
 def test_narrow_key_can_mint_within_its_scope(app, keys):
     make, created = keys
-    narrow = make(['read:certificates'])
-    r = _create(app.test_client(), ['read:certificates'], headers=_as_key(narrow))
+    narrow = make(NARROW)
+    r = _create(app.test_client(), NARROW, headers=_as_key(narrow))
     created.append(assert_success(r, 201)['id'])
 
 
 def test_narrow_key_cannot_regenerate_a_wider_key(app, keys):
     make, created = keys
     wide = make(['*'], name='wide')
-    narrow = make(['read:certificates'])
+    narrow = make(NARROW)
     r = app.test_client().post(f"/api/v2/account/apikeys/{wide['id']}/regenerate",
                                headers=_as_key(narrow))
     assert r.status_code == 403, r.data
@@ -72,7 +76,7 @@ def test_narrow_key_cannot_regenerate_a_wider_key(app, keys):
 
 def test_key_can_regenerate_itself(app, keys):
     make, created = keys
-    narrow = make(['read:certificates'])
+    narrow = make(NARROW)
     r = app.test_client().post(f"/api/v2/account/apikeys/{narrow['id']}/regenerate",
                                headers=_as_key(narrow))
     created.append(assert_success(r, 201)['id'])

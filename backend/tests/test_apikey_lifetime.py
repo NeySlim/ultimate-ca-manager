@@ -24,7 +24,7 @@ def _expiry(data):
 def keys(auth_client):
     created = []
 
-    def make(expires_days=1, permissions=('read:certificates',)):
+    def make(expires_days=1, permissions=('read:certificates', 'write:apikeys')):
         data = assert_success(_create(auth_client, {'name': 'lifetime', 'permissions': list(permissions),
                                                     'expires_days': expires_days}), 201)
         created.append(data['id'])

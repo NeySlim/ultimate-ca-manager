@@ -16,6 +16,21 @@ from . import bp
 logger = logging.getLogger(__name__)
 
 _NARROW_CALLER = 'An API key can only grant the permissions it holds itself'
+_NEEDS_READ = 'An API key needs read:apikeys to list or read the other keys of its account'
+_NEEDS_WRITE = 'An API key needs write:apikeys to create, regenerate, rename or revoke another key'
+
+
+def _scope_refusal(perm, key_id=None):
+    """403 naming the scope an API key lacks to reach the keys of its account, or None.
+    A session needs neither scope, and a key always reaches itself (``key_id``)."""
+    if getattr(g, 'auth_method', None) != 'api_key':
+        return None
+    if key_id is not None and key_id == getattr(g, 'api_key_id', None):
+        return None
+    held = list(g.permissions or [])
+    if perm == 'read:apikeys':
+        return None if has_permission('read:apikeys', held) else error_response(_NEEDS_READ, 403)
+    return None if has_permission('write:apikeys', held) else error_response(_NEEDS_WRITE, 403)
 
 
 def _caller_can_grant(perm, owner_perms):
@@ -42,6 +57,9 @@ def list_api_keys():
 
     GET /api/account/apikeys
     """
+    refused = _scope_refusal('read:apikeys')
+    if refused:
+        return refused
     api_keys = APIKey.query.filter_by(
         user_id=g.user_id
     ).order_by(APIKey.created_at.desc()).all()
@@ -65,8 +83,11 @@ def create_api_key():
         "expires_days": 365  // optional, default 365
     }
 
-    Returns the key ONLY ONCE!
+    Returns the key ONLY ONCE! An API key creating one needs write:apikeys.
     """
+    refused = _scope_refusal('write:apikeys')
+    if refused:
+        return refused
     data = request.json
 
     # Validation
@@ -184,6 +205,9 @@ def get_api_key(key_id):
     Get API key details
     Note: Does NOT return the actual key (only hash stored)
     """
+    refused = _scope_refusal('read:apikeys', key_id)
+    if refused:
+        return refused
     api_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id
@@ -204,6 +228,9 @@ def update_api_key(key_id):
     PATCH /api/account/apikeys/:id
     Body: {"name": "New Name"}
     """
+    refused = _scope_refusal('write:apikeys', key_id)
+    if refused:
+        return refused
     api_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id
@@ -237,9 +264,12 @@ def delete_api_key(key_id):
 
     First call on a still-usable key revokes it (is_active=False, kept for
     audit history). Calling it again - or calling it on a key that has
-    already expired - permanently removes the row; this is the only way
-    to actually delete one.
+    already expired - permanently removes the row, from a session only (403
+    for an API key).
     """
+    refused = _scope_refusal('write:apikeys', key_id)
+    if refused:
+        return refused
     api_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id
@@ -265,6 +295,9 @@ def regenerate_api_key(key_id):
 
     Returns new key ONLY ONCE!
     """
+    refused = _scope_refusal('write:apikeys', key_id)
+    if refused:
+        return refused
     old_key = APIKey.query.filter_by(
         id=key_id,
         user_id=g.user_id

@@ -29,6 +29,7 @@ const CATEGORY_LABELS = [
   ['audit', 'rbac.categories.auditLogs'],
   ['users', 'rbac.categories.userManagement'],
   ['groups', 'rbac.categories.groups'],
+  ['apikeys', 'account.apiKeys'],
   ['settings', 'rbac.categories.settings'],
 ]
 const ORDER = new Map(CATEGORY_LABELS.map(([resource], i) => [resource, i]))
