@@ -1375,10 +1375,8 @@ class TestNothingAbortsARestoreAnyMore:
 #                         database key;
 #   'the clear'           held readable in the column, which for some of them
 #                         is where the application reads it from
-#                         (`pyotp.TOTP(user.totp_secret)`,
-#                         `json.loads(provider.config)`): putting a ciphertext
-#                         there would restore an account whose MFA can no
-#                         longer be verified;
+#                         (`json.loads(provider.config)`, the hashes of the
+#                         backup codes);
 #   'nothing'             not restored at all: the section's restorer writes a
 #                         hand-picked list of columns and this is not on it.
 #
@@ -1408,10 +1406,10 @@ AT_REST_AFTER_A_RESTORE = {
     ('smtp_config', 'smtp_oauth_client_secret'): 'database key',
     ('smtp_config', 'smtp_oauth_refresh_token'): 'database key',
 
-    # Readable in the column, which is where the application reads them: the
-    # MFA secret is handed straight to pyotp. The restore puts back what the source held.
+    # A property over the column since 3.5: back under the target's database key
+    ('users', 'totp_secret'): 'database key',
+    # Argon2 hashes, already one-way: the restore puts back what the source held.
     ('users', 'backup_codes'): 'the clear',
-    ('users', 'totp_secret'): 'the clear',
 
     # A JSON object in the clear, its sensitive values each under the database key.
     ('hsm_providers', 'config'): 'the clear',

@@ -407,8 +407,8 @@ def _secret_as_stored(section, name: str, value: Any, *, label: str = 'HSM provi
     manifest is where that is written down:
 
     * a column the application reads directly gets the cleartext, because
-      that is what the application reads: `pyotp.TOTP(user.totp_secret)`,
-      the Argon2 hashes of the backup codes.
+      that is what the application reads: the Argon2 hashes of the backup
+      codes.
       Encrypting those would hand the application a ciphertext it never
       decrypts, and a restored account whose MFA can no longer be verified;
     * a column the application keeps encrypted gets it back encrypted, with
