@@ -41,7 +41,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
-- Detached windows: a window no longer shows for a moment without its styles while they load, which could leave a narrow authority window laid out in one column.
+- Detached windows: a window no longer shows for a moment without its styles while they load, with a row's action covering its value.
 - API keys: regenerating a key appended "(regenerated)" to its name until PostgreSQL refused it, leaving the old key in place, and a name longer than 100 characters answered 500. A regenerated key keeps its name, its row and its id, and a name is checked (1 to 100 characters).
 - Spanish and Portuguese interfaces: Smart Import read "Smart Importar"; it is now "Importación inteligente" and "Importação inteligente".
 - Certificate and CA panels and windows, and the Authorities page: a row's action (Add a comment, Edit, Enforce) no longer covers its value, on one column or two, a comment no longer shows one letter per line, and a label no longer breaks inside a word.
