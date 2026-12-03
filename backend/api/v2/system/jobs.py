@@ -189,6 +189,12 @@ def _readable(kind):
     return jt is not None and any(has_permission(p, held) for p in (jt.permission, *jt.also_readable_by))
 
 
+def _cancellable(kind):
+    """Cancelling takes the type's own permission; also_readable_by only reads."""
+    jt = jobs.job_type(kind)
+    return jt is not None and has_permission(jt.permission, g.permissions or [])
+
+
 @bp.route('/api/v2/system/jobs', methods=['GET'])
 @require_auth()
 def list_jobs():
@@ -259,6 +265,8 @@ def held_cancel(job_id, view):
     local, answer = _held_job(job_id, view)
     if local is None:
         return answer
+    if not _cancellable(local.get('kind')):
+        return error_response('Permission denied', 403)
     outcome = restore_job.cancel_locally(job_id, held_only=False)
     if outcome is None:
         return cluster_maintenance.refusal(view, message=cluster_maintenance.HELD_MESSAGE)
@@ -302,6 +310,8 @@ def cancel_job(job_id):
         row = _held_view(job_id)
     if row is None:
         return error_response('Job not found', 404)
+    if not _cancellable(row['kind']):
+        return error_response('Permission denied', 403)
     from services.cluster_maintenance import MaintenanceActive
     try:
         outcome = jobs.request_cancellation(job_id)
