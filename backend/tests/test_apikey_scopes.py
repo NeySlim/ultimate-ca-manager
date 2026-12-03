@@ -1,6 +1,7 @@
 """No API key creates a key or regenerates another one: a signed-in session does. A key acts on
 itself without a scope; renaming or revoking another key of its account needs write:apikeys
-(read:apikeys to list or read one), and it never deletes a key, it revokes."""
+(read:apikeys to list or read one), and it never deletes a key, it revokes.
+A key regenerates itself on its own row: the old secret dies, nothing else is left behind."""
 import json
 import uuid
 
@@ -88,15 +89,35 @@ def _count(app, user_id):
         return APIKey.query.filter_by(user_id=user_id).count()
 
 
-def test_a_key_regenerates_itself_and_keeps_its_expiry(app, account):
+def test_a_key_regenerates_itself_on_the_same_row(app, account):
     _, make = account
     key = make([SCOPE], 'self')
-    with app.app_context():
-        expires = db.session.get(APIKey, key['id']).expires_at
+    before = _row(app, key['id'])
+    rows = _count(app, before['user_id'])
+
     r = _as(app, key, 'post', f"{BASE}/{key['id']}/regenerate", {})
     assert r.status_code == 201, r.data
-    with app.app_context():
-        assert db.session.get(APIKey, get_json(r)['data']['id']).expires_at == expires
+    fresh = get_json(r)['data']
+    after = _row(app, key['id'])
+    assert fresh['id'] == key['id'] and fresh['key'] != key['key']
+    assert after['key_hash'] != before['key_hash'] and after['key_prefix'] == fresh['key'][:12]
+    for field in ('id', 'name', 'permissions', 'expires_at', 'created_at', 'is_active'):
+        assert after[field] == before[field], field
+    assert _count(app, before['user_id']) == rows
+
+    assert _as(app, key, 'get', f"{BASE}/{key['id']}").status_code == 401
+    assert _as(app, fresh, 'get', f"{BASE}/{key['id']}").status_code == 200
+
+
+@pytest.mark.parametrize('end', ['revoke', 'delete'])
+def test_ending_the_regenerated_key_ends_its_new_secret(app, account, end):
+    session, make = account
+    key = make([SCOPE], 'self')
+    fresh = get_json(_as(app, key, 'post', f"{BASE}/{key['id']}/regenerate", {}))['data']
+    assert session.delete(f"{BASE}/{key['id']}").status_code == 200
+    if end == 'delete':
+        assert session.delete(f"{BASE}/{key['id']}").status_code == 200
+    assert _as(app, fresh, 'get', f"{BASE}/{key['id']}").status_code == 401
 
 
 def test_a_key_revokes_itself_but_never_deletes(app, account):
@@ -198,3 +219,21 @@ def test_the_built_in_roles_hold_both_scopes(app, create_user, role):
 
 def test_a_custom_role_may_grant_both_scopes():
     assert {'read:apikeys', 'write:apikeys'} <= set(CUSTOM_ROLE_GRANTABLE_PERMISSIONS)
+
+
+@pytest.mark.parametrize('race', ['revoked', 'regenerated'])
+def test_regeneration_in_place_never_overwrites_a_concurrent_change(app, account, race):
+    from api.v2.account.apikeys import _regenerate_in_place
+    _, make = account
+    key = make([SCOPE], 'self')
+    with app.test_request_context():
+        stale = db.session.get(APIKey, key['id'])
+        db.session.expunge(stale)
+        change = {'is_active': False} if race == 'revoked' else {'key_hash': 'concurrent'}
+        APIKey.query.filter_by(id=key['id']).update(change, synchronize_session=False)
+        db.session.commit()
+        r = _regenerate_in_place(stale)
+        status = r[1] if isinstance(r, tuple) else r.status_code
+        assert status == 409
+        row = db.session.get(APIKey, key['id'])
+        assert row.key_hash == ('concurrent' if race == 'regenerated' else stale.key_hash)

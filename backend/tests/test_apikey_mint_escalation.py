@@ -78,7 +78,7 @@ def test_key_can_regenerate_itself(app, keys):
     narrow = make(NARROW)
     r = app.test_client().post(f"/api/v2/account/apikeys/{narrow['id']}/regenerate",
                                headers=_as_key(narrow))
-    created.append(assert_success(r, 201)['id'])
+    assert assert_success(r, 201)['id'] == narrow['id']
 
 
 def test_admin_session_still_mints_wildcard_keys(keys):

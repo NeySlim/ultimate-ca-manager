@@ -1,10 +1,12 @@
+import hashlib
 import json
 import logging
+import secrets
 
 from flask import request, g, current_app
 from models import db
 from models.api_key import APIKey
-from auth.unified import AuthManager, require_auth, has_permission
+from auth.unified import API_KEY_PREFIX, AuthManager, require_auth, has_permission
 from auth.permissions import get_effective_permissions, VALID_RESOURCES
 from services.audit_service import AuditService
 from utils.response import success_response, error_response, created_response
@@ -291,6 +293,39 @@ def delete_api_key(key_id):
     return success_response(message=f'API key {verb}')
 
 
+def _regenerate_in_place(api_key):
+    """A key regenerating itself keeps its row (id, name, scopes, expiry): only the secret changes,
+    so revoking or deleting that id still ends it. The update is conditional on the old secret
+    and on the key being active, so a concurrent revoke or regeneration is never overwritten."""
+    key = f"{API_KEY_PREFIX}{secrets.token_urlsafe(32)}"
+    key_prefix = key[:12]
+    try:
+        changed = APIKey.query.filter_by(id=api_key.id, key_hash=api_key.key_hash, is_active=True).update(
+            {'key_hash': hashlib.sha256(key.encode()).hexdigest(), 'key_prefix': key_prefix},
+            synchronize_session=False)
+        if changed != 1:
+            db.session.rollback()
+            return error_response('A revoked or expired key cannot be regenerated: create a new one', 409)
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error regenerating API key: {e}")
+        return error_response('Failed to regenerate API key', 500)
+    db.session.refresh(api_key)
+
+    AuditService.log_action(
+        action='apikey_regenerate',
+        resource_type='api_key',
+        resource_id=str(api_key.id),
+        resource_name=api_key.name,
+        details=f'Regenerated API key: {api_key.name}',
+        success=True
+    )
+    data = api_key.to_dict()
+    data['key'] = key
+    return created_response(data=data, message='API key regenerated. The old secret no longer works. Save the new key now!')
+
+
 @bp.route('/api/v2/account/apikeys/<int:key_id>/regenerate', methods=['POST'])
 @require_auth()
 def regenerate_api_key(key_id):
@@ -322,6 +357,8 @@ def regenerate_api_key(key_id):
         return error_response('This key holds permissions you no longer have; delete it and create a new one', 403)
     if not all(_caller_can_grant(p, owner_perms) for p in old_perms):
         return error_response(_NARROW_CALLER, 403)
+    if _is_api_key():
+        return _regenerate_in_place(old_key)
 
     # Same permissions and lifetime as the old key (None: never expires)
     lifetime_days = None
