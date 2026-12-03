@@ -180,7 +180,8 @@ export default function DatabaseBackendSection() {
             e.preventDefault()
             if (canConfirm) (confirmAction === 'migrate' ? handleMigrate : handleSwitch)()
           }}>
-            <p>{confirmAction === 'migrate' ? t('settings.backend.confirmMigrateMessage') : t('settings.backend.confirmSwitchMessage')}</p>
+            {/* A row gap of the fields below, as the filters dialog spaces its introduction */}
+            <p style={{ marginBottom: 18 }}>{confirmAction === 'migrate' ? t('settings.backend.confirmMigrateMessage') : t('settings.backend.confirmSwitchMessage')}</p>
             {proofKind === 'none' ? (
               <Notice tone="bad">{t('settings.backend.confirmNoProof')}</Notice>
             ) : (
