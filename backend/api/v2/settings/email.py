@@ -96,13 +96,16 @@ def _smtp_target(smtp):
 
 
 def _target_refusal(before, smtp):
-    """403 when the SMTP target moved without admin:settings, as base_url: it receives
-    every password-reset link. None when it stayed or the caller holds admin:settings."""
-    if has_permission('admin:settings', getattr(g, 'permissions', None) or []):
-        return None
+    """403 when the SMTP target moved, as base_url: it receives every password-reset link.
+    Only a session holding admin:settings moves it; an API key never does, whatever its scopes."""
     after = _smtp_target(smtp)
     moved = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
     if not moved:
+        return None
+    if getattr(g, 'auth_method', None) != 'session':
+        return error_response('These settings can only be changed in a signed-in session: '
+                              + ', '.join(moved), 403)
+    if has_permission('admin:settings', getattr(g, 'permissions', None) or []):
         return None
     return error_response('These settings require the admin:settings permission: '
                           + ', '.join(moved), 403)
@@ -334,13 +337,13 @@ def smtp_oauth_providers():
 
 
 @bp.route('/api/v2/settings/email/oauth/authorize-url', methods=['POST'])
-@require_auth(['admin:settings'])
+@require_auth(['admin:settings'], session_only=True)
 def smtp_oauth_authorize_url():
     """Build the OAuth consent URL and stash ``state`` in the user session.
 
     Body (optional): {"redirect_uri": "https://..."} to override default.
     Returns: {"authorize_url": "...", "redirect_uri": "..."}
-    admin:settings, as the SMTP target: the consent picks the mailbox that sends.
+    admin:settings in a session, as the SMTP target: the consent picks the mailbox that sends.
     """
     from flask import session
     from models.email_notification import SMTPConfig
@@ -380,7 +383,7 @@ def smtp_oauth_authorize_url():
 
 
 @bp.route('/api/v2/settings/email/oauth/callback', methods=['GET'])
-@require_auth(['admin:settings'])
+@require_auth(['admin:settings'], session_only=True)
 def smtp_oauth_callback():
     """Receive the OAuth redirect, exchange ``code`` for tokens, persist refresh_token.
 
@@ -516,10 +519,10 @@ def get_email_template():
 
 
 @bp.route('/api/v2/settings/email/template', methods=['PATCH'])
-@require_auth(['admin:settings'])
+@require_auth(['admin:settings'], session_only=True)
 def update_email_template():
-    """Update email template (HTML and/or text). admin:settings, as the SMTP target:
-    the template wraps every password-reset link."""
+    """Update email template (HTML and/or text). admin:settings in a session, as the SMTP
+    target: the template wraps every password-reset link."""
     from models.email_notification import SMTPConfig
 
     data = request.json
@@ -554,7 +557,7 @@ def update_email_template():
 
 
 @bp.route('/api/v2/settings/email/template/reset', methods=['POST'])
-@require_auth(['admin:settings'])
+@require_auth(['admin:settings'], session_only=True)
 def reset_email_template():
     """Reset email template to default (HTML and text)"""
     from models.email_notification import SMTPConfig

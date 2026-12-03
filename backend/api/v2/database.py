@@ -14,9 +14,10 @@ same proof the native path acted on, so that the manual step is taken on
 evidence rather than on trust.
 """
 
-from flask import Blueprint, request
+from flask import Blueprint, g, request
 import logging
 
+from auth.session_reverify import confirm_account_holder
 from auth.unified import require_auth
 from utils.ha import reject_in_ha
 from utils.response import success_response, error_response
@@ -69,6 +70,13 @@ def _refuse_if_switch_pending():
     return error_response(refusal, 409) if refusal else None
 
 
+def _confirm_holder():
+    """Switch and migrate hand the whole database to the URL given: the session proves
+    its holder again. Called after the cheap refusals and before the lock, as an
+    authenticator code is spent by the check."""
+    return confirm_account_holder(g.current_user, request.get_json(silent=True))
+
+
 def _safe_uri(database_url: str) -> str:
     """Return a DB URI safe to persist or return.
 
@@ -116,7 +124,7 @@ def get_status():
 
 
 @bp.route('/api/v2/database/test', methods=['POST'])
-@require_auth(['admin:settings'])
+@require_auth(['admin:settings'], session_only=True)
 def test_connection():
     """Validate a DATABASE_URL by opening a test connection."""
     try:
@@ -134,7 +142,7 @@ def test_connection():
 
 
 @bp.route('/api/v2/database/switch', methods=['POST'])
-@require_auth(['admin:settings'])
+@require_auth(['admin:settings'], session_only=True)
 @reject_in_ha()
 def switch_backend():
     """
@@ -148,6 +156,11 @@ def switch_backend():
             'Set the DATABASE_URL environment variable of the container.',
             400
         )
+    refused = _refuse_if_switch_pending()
+    if refused is None:
+        refused = _confirm_holder()
+    if refused is not None:
+        return refused
 
     try:
         with database_migration_lock(purpose='the backend switch'):
@@ -265,7 +278,7 @@ def _undo_configuration(env_backup, reason: str, summary: str):
 
 
 @bp.route('/api/v2/database/migrate', methods=['POST'])
-@require_auth(['admin:settings'])
+@require_auth(['admin:settings'], session_only=True)
 @reject_in_ha()
 def migrate_data():
     """
@@ -274,6 +287,17 @@ def migrate_data():
     Docker:  only migrates data; admin must update env var + restart container manually.
     On failure: target left as-is, source untouched, no persist.
     """
+    refused = _refuse_if_switch_pending()
+    if refused is not None:
+        return refused
+    data = request.get_json(silent=True)
+    database_url = data.get('database_url') if isinstance(data, dict) else None
+    if not isinstance(database_url, str) or not database_url.strip():
+        return error_response('database_url is required', 400)
+    refused = _confirm_holder()
+    if refused is not None:
+        return refused
+
     try:
         with database_migration_lock(purpose='the migration'):
             return _migrate_data()

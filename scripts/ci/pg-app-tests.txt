@@ -177,3 +177,5 @@ tests/test_api_key_route_scopes.py
 tests/test_update_install_key_limits.py
 tests/test_totp_secret_encrypted.py
 tests/test_migration_186*.py
+tests/test_database_routes_need_session.py
+tests/test_base_url_needs_session.py

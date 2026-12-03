@@ -593,7 +593,7 @@ class TestDatabaseCredentialsStayOutOfTheAudit:
 
         uri = 'postgresql://alice:S3cret-For-Review@db.example:5432/ucm'
         r = auth_client.post('/api/v2/database/migrate',
-                             data=json.dumps({'database_url': uri}),
+                             data=json.dumps({'database_url': uri, 'password': 'changeme123'}),
                              content_type='application/json')
 
         assert r.status_code == 409, r.data

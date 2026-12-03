@@ -704,7 +704,7 @@ class TestATargetThatHoldsAnything:
 class TestNothingSwitchesUnlessEverythingPassed:
     def _post(self, auth_client, route, payload):
         return auth_client.post(f'/api/v2/database/{route}',
-                                data=json.dumps(payload),
+                                data=json.dumps(dict(payload, password='changeme123')),
                                 content_type='application/json')
 
     def test_a_snapshot_that_failed_forbids_the_switch(
@@ -850,7 +850,7 @@ class TestNothingElseSwitchesUntilTheRestart:
     def _migrate(self, auth_client, target):
         return auth_client.post(
             '/api/v2/database/migrate',
-            data=json.dumps({'database_url': target}),
+            data=json.dumps({'database_url': target, 'password': 'changeme123'}),
             content_type='application/json')
 
     def test_a_switch_that_has_not_been_applied_refuses_the_next_one(
@@ -920,7 +920,7 @@ class TestTheProofIsReturnedEitherWay:
 
         response = auth_client.post(
             '/api/v2/database/migrate',
-            data=json.dumps({'database_url': sqlite_target}),
+            data=json.dumps({'database_url': sqlite_target, 'password': 'changeme123'}),
             content_type='application/json')
 
         assert response.status_code == 200, response.data
@@ -991,7 +991,7 @@ class TestASwitchNeverNamesATargetTheStartRefuses:
 
     def _post_switch(self, auth_client, url):
         return auth_client.post('/api/v2/database/switch',
-                                data=json.dumps({'database_url': url}),
+                                data=json.dumps({'database_url': url, 'password': 'changeme123'}),
                                 content_type='application/json')
 
     def _refused(self, auth_client, url, env_file, restart_signal, monkeypatch, expected):
@@ -1247,7 +1247,7 @@ class TestARevertNeverNamesAFileTheStartRefuses:
     """Back to SQLite means the file at DATABASE_PATH, possibly left by an older release."""
 
     def _post_revert(self, auth_client):
-        return auth_client.post('/api/v2/database/switch', data=json.dumps({}),
+        return auth_client.post('/api/v2/database/switch', data=json.dumps({'password': 'changeme123'}),
                                 content_type='application/json')
 
     def test_a_file_older_than_2_254_is_refused(self, auth_client, tmp_path, env_file,
@@ -1316,7 +1316,7 @@ class TestACopyThatWasNotVerifiedIsNotTakenNextTime:
 
     def _post(self, auth_client, target):
         return auth_client.post('/api/v2/database/switch',
-                                data=json.dumps({'database_url': target}),
+                                data=json.dumps({'database_url': target, 'password': 'changeme123'}),
                                 content_type='application/json')
 
     def _refused_twice(self, auth_client, target, env_file, restart_signal, monkeypatch):
@@ -1906,7 +1906,7 @@ class TestATransferStateThatCannotBeReadIsRefused:
         before = env_file.read_text()
 
         response = auth_client.post('/api/v2/database/switch',
-                                    data=json.dumps({'database_url': target}),
+                                    data=json.dumps({'database_url': target, 'password': 'changeme123'}),
                                     content_type='application/json')
 
         assert response.status_code == 409, response.data
@@ -1956,7 +1956,7 @@ class TestATransientFailureBeforeTheCopyIsRetriable:
         before = env_file.read_text()
 
         response = auth_client.post('/api/v2/database/switch',
-                                    data=json.dumps({'database_url': target}),
+                                    data=json.dumps({'database_url': target, 'password': 'changeme123'}),
                                     content_type='application/json')
 
         assert response.status_code == 503, response.data
@@ -1979,7 +1979,7 @@ class TestATransientFailureBeforeTheCopyIsRetriable:
 
         response = auth_client.post(
             '/api/v2/database/switch',
-            data=json.dumps({'database_url': 'postgresql://ucm:x@127.0.0.1:1/ucm'}),
+            data=json.dumps({'database_url': 'postgresql://ucm:x@127.0.0.1:1/ucm', 'password': 'changeme123'}),
             content_type='application/json')
 
         assert response.status_code == 400, response.data

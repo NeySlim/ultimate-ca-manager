@@ -186,6 +186,18 @@ def _general_settings_response():
     })
 
 
+def _base_url_refusal(data):
+    """403 when an API key moves base_url, whatever its scopes: it builds every
+    password-reset link. A key may send back the value it read."""
+    if 'base_url' not in data or getattr(g, 'auth_method', None) == 'session':
+        return None
+    raw = data['base_url']
+    normalized, err = validate_admin_base_url(raw) if isinstance(raw, str) or raw is None else (None, 'x')
+    if not err and (normalized or '') == (get_config('base_url', '') or ''):
+        return None
+    return error_response('These settings can only be changed in a signed-in session: base_url', 403)
+
+
 @bp.route('/api/v2/settings/general', methods=['PATCH'])
 @require_auth(['write:settings'])
 def update_general_settings():
@@ -196,6 +208,9 @@ def update_general_settings():
     port_restart = False
     port_pinned_message = None
     ignored_keys = []
+    refused = _base_url_refusal(data)
+    if refused:
+        return refused
 
     # Reserved keys are dropped before any validation; a body holding nothing
     # else is refused, so a mixed card still saves its other fields.

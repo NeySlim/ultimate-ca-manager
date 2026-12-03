@@ -225,3 +225,66 @@ def test_the_admin_rewrites_the_mail_template(app, auth_client, stored_smtp):
     with app.app_context():
         db.session.expire_all()
         assert SMTPConfig.query.first().email_template is None
+
+
+# An API key never moves the target, whatever its scopes: a session does
+@pytest.fixture(scope='module')
+def keys(auth_client):
+    made = {}
+    for name, scopes in (('star', ['*']), ('settings', ['write:settings', 'admin:settings'])):
+        r = auth_client.post('/api/v2/account/apikeys', data=json.dumps(
+            {'password': 'changeme123', 'name': f'smtp-target-{name}', 'permissions': scopes}),
+            content_type='application/json')
+        assert r.status_code == 201, r.data
+        made[name] = r.get_json()['data']
+    yield {name: key['key'] for name, key in made.items()}
+    for key in made.values():
+        auth_client.delete(f"/api/v2/account/apikeys/{key['id']}")
+
+
+def _as_key(app, key, method, path, body=None):
+    return getattr(app.test_client(), method)(
+        URL + path, data=json.dumps(body or {}), content_type='application/json',
+        headers={'X-API-Key': key})
+
+
+@pytest.mark.parametrize('key', ['star', 'settings'])
+@pytest.mark.parametrize('body, named', [
+    ({'smtp_host': 'mail.attacker.example'}, 'smtp_host'),
+    ({'from_email': 'x@attacker.example'}, 'from_email'),
+    ({'smtp_auth_method': 'oauth2'}, 'smtp_auth_method'),
+    (dict(FORM, smtp_host='mail.attacker.example'), 'smtp_host'),
+])
+def test_an_api_key_cannot_move_the_smtp_target(app, keys, stored_smtp, key, body, named):
+    r = _as_key(app, keys[key], 'patch', '', body)
+    assert r.status_code == 403, r.data
+    message = r.get_json()['message']
+    assert named in message and 'signed-in session' in message, message
+    with app.app_context():
+        assert _row() == STORED
+
+
+def test_an_api_key_saves_the_card_with_the_target_unchanged(app, keys, stored_smtp):
+    r = _as_key(app, keys['settings'], 'patch', '', dict(FORM, from_name='Certificates'))
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        assert _row()['smtp_from_name'] == 'Certificates'
+
+
+@pytest.mark.parametrize('method, path, body', [
+    ('post', '/oauth/authorize-url', {}),
+    ('get', '/oauth/callback', None),
+    ('patch', '/template', {'template': "<img src='https://x.example/?{{content}}'>"}),
+    ('post', '/template/reset', None),
+])
+def test_an_api_key_cannot_rewrite_the_mail_or_pick_its_mailbox(app, keys, stored_smtp,
+                                                               method, path, body):
+    with app.app_context():
+        SMTPConfig.query.first().email_template = '<p>{{content}}</p>'
+        db.session.commit()
+    r = _as_key(app, keys['star'], method, path, body)
+    assert r.status_code == 403, r.data
+    assert 'interactive session' in r.get_json()['message']
+    with app.app_context():
+        db.session.expire_all()
+        assert SMTPConfig.query.first().email_template == '<p>{{content}}</p>'

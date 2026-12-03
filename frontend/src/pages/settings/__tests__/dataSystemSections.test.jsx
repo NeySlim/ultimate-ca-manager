@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, within, waitFor, act } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({
-  getStatus: vi.fn(), testConnection: vi.fn(), migrateData: vi.fn(), switchBackend: vi.fn(),
+  getStatus: vi.fn(), testConnection: vi.fn(), migrateData: vi.fn(), switchBackend: vi.fn(), getProfile: vi.fn(),
   notify: { showError: vi.fn(), showSuccess: vi.fn(), showWarning: vi.fn(), showInfo: vi.fn() },
   theme: { themeFamily: 'atelier', setThemeFamily: vi.fn(), mode: 'dark', setMode: vi.fn(),
     themes: [{ id: 'atelier', nameKey: 'themes.atelier', accent: 'var(--accent)' }, { id: 'aurore', nameKey: 'themes.aurore', accent: 'var(--accent)' }] },
@@ -22,6 +22,7 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('../../../services', () => ({
   databaseService: { getStatus: mocks.getStatus, testConnection: mocks.testConnection, migrateData: mocks.migrateData, switchBackend: mocks.switchBackend },
+  accountService: { getProfile: mocks.getProfile },
   apiClient: { get: mocks.get, patch: mocks.patch },
 }))
 vi.mock('../../../contexts', () => ({ useNotification: () => mocks.notify, useMobile: () => mocks.mobile }))
@@ -160,7 +161,17 @@ describe('Backup: the archives in the module table', () => {
 describe('Database: change of backend', () => {
   beforeEach(() => {
     mocks.getStatus.mockResolvedValue({ data: { backend: 'sqlite', version: '3.45', table_count: 80, size_bytes: 1024, uri_redacted: 'sqlite:///x.db', healthy: true, is_docker: false } })
+    mocks.getProfile.mockResolvedValue({ data: { has_local_password: true, two_factor_enabled: false } })
+    mocks.testConnection.mockResolvedValue({ data: { success: true, message: 'ok' } })
   })
+
+  const openConfirm = async (action) => {
+    render(<DatabaseBackendSection />)
+    fireEvent.change(await screen.findByLabelText('settings.backend.targetUrl'), { target: { value: 'postgresql://u:p@db:5432/ucm' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /settings.backend.test/ })) })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`settings.backend.${action}`) }))
+    return screen.findByRole('dialog')
+  }
 
   it('tests the typed URL, then opens the migration confirmation in the mockup dialog', async () => {
     mocks.testConnection.mockResolvedValue({ data: { success: true, message: 'PostgreSQL 16 reachable' } })
@@ -181,15 +192,53 @@ describe('Database: change of backend', () => {
   })
 
   it('says what the migration verified in the interface language', async () => {
-    mocks.testConnection.mockResolvedValue({ data: { success: true, message: 'ok' } })
     mocks.migrateData.mockResolvedValue({ message: 'Migrated', data: { stats: { tables_migrated: 12, rows_migrated: 3400 } } })
-    render(<DatabaseBackendSection />)
-    fireEvent.change(await screen.findByLabelText('settings.backend.targetUrl'), { target: { value: 'postgresql://u:p@db:5432/ucm' } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /settings.backend.test/ })) })
-    fireEvent.click(screen.getByRole('button', { name: /settings.backend.migrateData/ }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await openConfirm('migrateData')
+    fireEvent.change(within(dialog).getByLabelText('settings.backend.confirmPassword'), { target: { value: 'pw' } })
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'settings.backend.confirmMigrateButton' })) })
     expect(mocks.notify.showSuccess).toHaveBeenCalledWith('Migrated (settings.backend.migrationVerified)')
+  })
+
+  it.each([
+    ['migrateData', 'confirmMigrateButton', 'migrateData'],
+    ['switchOnly', 'confirmSwitchButton', 'switchBackend'],
+  ])('asks the password again before %s and sends it', async (action, button, call) => {
+    mocks[call].mockResolvedValue({ message: 'ok', data: {} })
+    const dialog = await openConfirm(action)
+    const password = within(dialog).getByLabelText('settings.backend.confirmPassword')
+    expect(password).toHaveAttribute('type', 'password')
+    const confirm = within(dialog).getByRole('button', { name: `settings.backend.${button}` })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(password, { target: { value: 'secret pw' } })
+    await act(async () => { fireEvent.click(confirm) })
+    expect(mocks[call]).toHaveBeenCalledWith('postgresql://u:p@db:5432/ucm', { password: 'secret pw' })
+  })
+
+  it('asks an account without a password for its authenticator code', async () => {
+    mocks.getProfile.mockResolvedValue({ data: { has_local_password: false, two_factor_enabled: true } })
+    mocks.switchBackend.mockResolvedValue({ message: 'ok', data: {} })
+    const dialog = await openConfirm('switchOnly')
+    expect(within(dialog).queryByLabelText('settings.backend.confirmPassword')).toBeNull()
+    fireEvent.change(within(dialog).getByLabelText('settings.backend.confirmCode'), { target: { value: '123456' } })
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'settings.backend.confirmSwitchButton' })) })
+    expect(mocks.switchBackend).toHaveBeenCalledWith('postgresql://u:p@db:5432/ucm', { code: '123456' })
+  })
+
+  it('tells an account with neither what to do, and sends nothing', async () => {
+    mocks.getProfile.mockResolvedValue({ data: { has_local_password: false, two_factor_enabled: false } })
+    const dialog = await openConfirm('migrateData')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('settings.backend.confirmNoProof')
+    expect(within(dialog).getByRole('button', { name: 'settings.backend.confirmMigrateButton' })).toBeDisabled()
+    expect(mocks.migrateData).not.toHaveBeenCalled()
+  })
+
+  it('follows the proof the server asks for', async () => {
+    mocks.migrateData.mockRejectedValue(Object.assign(new Error('no proof'), { status: 403, data: { details: { reauth: 'none' } } }))
+    const dialog = await openConfirm('migrateData')
+    fireEvent.change(within(dialog).getByLabelText('settings.backend.confirmPassword'), { target: { value: 'pw' } })
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'settings.backend.confirmMigrateButton' })) })
+    expect(mocks.notify.showError).toHaveBeenCalledWith('no proof')
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('settings.backend.confirmNoProof')
   })
 
   it('names its health in words and offers the redacted URI to copy', async () => {

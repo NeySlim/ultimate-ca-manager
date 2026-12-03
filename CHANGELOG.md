@@ -35,6 +35,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Background jobs: a key holding only `write:backups` could cancel a running backup; it reads the job but cancelling now needs `admin:system` (403 otherwise) (see UPGRADE.md).
 - Helm chart: with HA, `redis.url` is kept in the chart Secret and referenced by the Deployment instead of being written in the pod spec; `redis.existingSecret` and `redis.existingSecretKey` use a Secret of your own.
 - Two-factor authentication: authenticator app secrets are stored encrypted with the database key (`UCM_DB_ENCRYPTION_KEY`). Secrets stored before are encrypted by a task of the elected node, every 15 minutes once no node older than 3.5 runs, or at their next accepted code (see UPGRADE.md).
+- Database backend: testing, switching and migrating the database now need a signed-in session, and switching or migrating asks the password again (or the authenticator code of an account without one); an API key is refused (see UPGRADE.md).
+- Email settings and Base URL: the SMTP target, the OAuth2 consent of its mailbox, the email templates and `base_url` now change only in a signed-in session; an API key is refused with 403, whatever its scopes (see UPGRADE.md).
 - ACME client: an order reusing a stored key (`key_source` `reuse`) took the private key of any certificate with `write:acme` alone; it now requires `read:certificates` and `read:private_keys` on that certificate's CA (see UPGRADE.md) (#464).
 
 ### Fixed
