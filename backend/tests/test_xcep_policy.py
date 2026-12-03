@@ -382,13 +382,12 @@ def test_get_policies_autoenroll_reflects_per_template_flag(client, app, create_
             restore({'xcep_ca_refid': previous_value})
 
 
-# Shared with frontend/src/lib/xcepRenewal.js: validity days ("null" = unset) to renewalPeriodSeconds.
-XCEP_RENEWAL_FIXTURE = (Path(__file__).resolve().parents[2]
-                        / 'frontend' / 'src' / 'lib' / '__fixtures__' / 'xcepRenewal.json')
+# Validity days ("null" = unset) to the renewalPeriodSeconds the policy announces (20% of the validity).
+XCEP_RENEWAL_FIXTURE = Path(__file__).resolve().parent / 'fixtures' / 'xcep_renewal.json'
 
 
-def test_get_policies_renewal_period_matches_the_editor_fixture(client, app, create_ca, xcep_config):
-    """The template editor warns from the renewal period it computes; the policy must serve the same one."""
+def test_get_policies_renewal_period_is_a_fifth_of_the_validity(client, app, create_ca, xcep_config):
+    """Windows renews once inside the announced renewal period: the policy serves 20% of the validity."""
     expected = json.loads(XCEP_RENEWAL_FIXTURE.read_text())
     ca_data = create_ca(cn='XCEP Renewal Period CA')
     with app.app_context():

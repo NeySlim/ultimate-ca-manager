@@ -12,7 +12,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - Windows enrollment: a policy URL authenticated by the TLS client certificate, `/ADPolicyProvider_CEP_Certificate/service.svc`, serves the policy of the profile the certificate records, so a computer that holds a valid certificate renews without Kerberos, FIPS mode included. It needs mTLS or a proxy that forwards the verified certificate, and the settings show the URL with a warning while mTLS is off (#465).
-- Templates: the editor warns when a template that allows autoenrollment has a renewal period of 8 hours or less (20% of a validity under 2 days), as Windows then enrolls a new certificate instead of renewing; the template is still saved. The admin guide and the help list what Windows needs to autoenroll over the Certificate policy URL (#465).
 - Access control: a custom role or a group can limit the certificate, CSR, CA, private key, approval and key recovery permissions it grants to chosen CAs (Scope: CA), and the built-in role No access (`none`) lets an account hold only what its custom role and groups grant (#464). Lists, counts, searches, exports, the overview, reports, approvals, key recovery, API keys and live updates then hold only that account's CAs, and the console offers each certificate the actions its CA allows.
 
 ### Changed

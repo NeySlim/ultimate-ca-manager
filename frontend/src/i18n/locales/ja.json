@@ -1768,7 +1768,6 @@
     "enrollment": "登録",
     "autoenrollEnabled": "自動登録を許可",
     "autoenrollEnabledDescription": "このテンプレートを証明書登録ポリシーで autoEnroll=true として公開し、GPO/Kerberos 認証済みクライアントがログオン時にユーザー操作なしで自動的に要求できるようにします。既定では無効です。実際の ADCS と同様、これがなくてもテンプレートは手動で登録できます (MMC の「新しい証明書の要求」、certreq)。登録と自動登録は別個の権限であるためです。",
-    "autoenrollRenewalTooShort": "Windows の自動登録は、このテンプレートの証明書を更新せずに新しい証明書を登録します。このテンプレートで公開される更新期間は {{hours}} 時間で、Windows は更新期間が 8 時間を超える場合にのみ更新します（Microsoft は 8 時間を超え、かつ有効期間の 20% 未満を推奨しています）。テンプレートの有効期間を 2 日以上にしてください。テンプレートはこのままでも保存できます。",
     "autoenrollBadge": "自動",
     "allowedAdGroup": "登録を AD グループに制限",
     "allowedAdGroupDescription": "この Active Directory グループ(ネストされたメンバーシップを含む)に属するプリンシパルのみが、Kerberos 認証エンドポイント経由でこのテンプレートに登録できます。グループ名または完全な DN を入力してください。空欄のままにすると、実際の ADCS の既定の動作と同様に、認証済みのすべてのプリンシパルが登録可能になります。UsernamePassword エンドポイントには要求ごとの ID がないため、この制限は適用されません。",
