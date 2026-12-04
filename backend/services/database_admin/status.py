@@ -19,6 +19,7 @@ from .helpers import _live_database_url, _redact_uri, _human_size, _short_err
 logger = logging.getLogger(__name__)
 
 MIN_POSTGRES_MAJOR = 13
+SUPPORTED_SCHEMES = ("postgresql", "postgresql+psycopg", "postgresql+psycopg2", "sqlite")
 
 
 def get_status() -> dict:
@@ -85,7 +86,7 @@ def test_connection(database_url: str) -> Tuple[bool, str]:
         return False, "DATABASE_URL is required"
 
     parsed = urlparse(database_url)
-    if parsed.scheme not in ("postgresql", "postgresql+psycopg", "postgresql+psycopg2", "sqlite"):
+    if parsed.scheme not in SUPPORTED_SCHEMES:
         return False, f"Unsupported scheme: {parsed.scheme}"
 
     try:

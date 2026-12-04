@@ -131,6 +131,12 @@ def test_connection():
         database_url = data.get('database_url', '').strip()
         if not database_url:
             return error_response('database_url is required', 400)
+        # A scheme UCM cannot run on is a refused body, not a failed connection
+        from urllib.parse import urlparse
+        from services.database_admin.status import SUPPORTED_SCHEMES
+        scheme = urlparse(database_url).scheme
+        if scheme not in SUPPORTED_SCHEMES:
+            return error_response(f'Unsupported scheme: {scheme}', 400)
 
         ok, msg = svc.test_connection(database_url)
         msg = svc._redact_uri(msg)

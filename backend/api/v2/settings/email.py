@@ -290,6 +290,10 @@ def test_email():
 
     if not email:
         return error_response('Email address required', 400)
+    from services.email_service import EmailService
+    # An address the sender would skip is a refused body, not a failed send
+    if not isinstance(email, str) or not EmailService._is_valid_address(email.strip()):
+        return error_response('Invalid email address', 400)
 
     # Try to send test email
     success, message = NotificationService.send_test_email_with_detail(email)

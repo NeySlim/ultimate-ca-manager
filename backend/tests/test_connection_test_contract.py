@@ -566,3 +566,19 @@ def test_opnsense_answer_that_is_not_an_inventory_fails_the_test(ctx, payload):
     p = _problem(ctx.post('/api/v2/import/opnsense/test',
                           {'host': '192.0.2.1', 'api_key': 'k', 'api_secret': 's'}))
     assert p['type'] == PROBLEM and p['details']['reason'] == 'failed', p
+
+
+@pytest.mark.parametrize('url,body', [
+    ('/api/v2/settings/email/test', {'email': 'not-an-address'}),
+    ('/api/v2/database/test', {'database_url': 'mysql://ucm@db.example/ucm'}),
+])
+def test_a_body_no_attempt_could_use_is_refused_before_the_test(ctx, url, body):
+    from services.email_service import EmailService
+    import services.database_admin.status as status
+
+    def attempted(*a, **kw):
+        raise AssertionError('no attempt for a refused body')
+    ctx.mp.setattr(EmailService, 'send_email', staticmethod(attempted))
+    ctx.mp.setattr(status, 'create_engine', attempted)
+    p = _problem(ctx.post(url, body))
+    assert p['type'] == 'about:blank' and 'data' not in p, p
