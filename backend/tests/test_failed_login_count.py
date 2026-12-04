@@ -995,6 +995,7 @@ class _AnySpellingDirectory:
         class _Conn:
             def __init__(self):
                 self.user, self.password, self.entries = user, password, []
+                self.result = {'result': 0, 'description': 'success'}
 
             def search(self, base, query, attributes=None):
                 if f'={directory.uid})' not in query and f'={directory.mail})' not in query:
