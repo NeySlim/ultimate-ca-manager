@@ -103,3 +103,24 @@ before its first start, and a new id is created.
   `write:updates` to the one that acts.
 - UCM records the actions of the key in the audit log, under the account that owns the key: use a
   dedicated administrator account for the console to tell its actions apart.
+
+## UCM Console
+
+[UCM Console](https://github.com/NeySlim/ucm-console) is a central console built on this contract: it registers instances, polls their state and shows the posture of the fleet, while each instance keeps its keys and database. It reads the state of each instance and changes nothing on it, apart from revoking its own key when an instance is removed from the console. It is published as a pre-release, `ghcr.io/neyslim/ucm-console:0.1-beta`, with its [release notes](https://github.com/NeySlim/ucm-console/releases/tag/v0.1-beta).
+
+![UCM Console: fleet posture](screenshots/console-overview.png)
+
+![UCM Console: one instance](screenshots/console-instance.png)
+
+The console judges the key it is given when the instance is added or its key replaced, and reads it again every hour to flag a scope gained since:
+
+| Scope | The console |
+|---|---|
+| `read:instance` | requires it, and uses it alone |
+| `write:backups`, `write:updates` | accepts them, does not use them |
+| `read:settings` | accepts it with a warning |
+| any other scope, wildcards included | refuses the key |
+
+Create the key with `read:instance` alone, or with the Instance management (fleet console) preset if the console starts backups and updates; that preset carries `read:settings`, which the console flags with a warning. These scopes are reserved for administrators, so the key belongs to an administrator account used by this console only; limit it to the console's address and give it an expiry. On UCM 3.1 to 3.4 a key reaches more than its scopes (the routes of its owner's account, the account's other keys): the console accepts such an instance with a warning, and UCM 3.5 or later is recommended.
+
+To cut the console off, revoke its key here. A key revoked after a backup comes back if that backup is restored as a replacement: revoke it again after such a restore. What the console holds, and what its compromise is worth, is in the console's [security guide](https://github.com/NeySlim/ucm-console/blob/main/docs/SECURITY.md).
