@@ -111,8 +111,9 @@ export function useReportActions({ schedules, pdfSections = [], onDone } = {}) {
       await reportsService.sendTest(form.key, email)
       showSuccess(t('reports.testSent'))
       leave()
-    } catch {
-      showError(t('reports.testFailed'))
+    } catch (error) {
+      // The server says why (refused sign-in, unreachable relay): its words, the generic text as fallback
+      showError(error?.message || t('reports.testFailed'))
     } finally {
       setBusy(false)
     }

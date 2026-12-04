@@ -124,6 +124,28 @@ describe('authority and HSM tiles', () => {
     await waitFor(() => expect(api.providers).toHaveBeenCalledTimes(2))
   })
 
+  it('names the module in a failed test answered 400, with the server\'s message', async () => {
+    api.test.mockRejectedValue(Object.assign(new Error('PKCS#11 library not found'), {
+      status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'failed' },
+        data: { success: false, message: 'PKCS#11 library not found' } },
+    }))
+    show(<AuthoritiesCard />)
+    await waitFor(() => expect(tile('hsm', 7)).not.toBeNull())
+    fireEvent.click(within(tile('hsm', 7)).getByRole('button', { name: 'overview.tiles.test' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith(
+      'overview.tiles.testFailedWith:{"name":"Luna 7","message":"PKCS#11 library not found"}'))
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('keeps a refusal that is not a test verdict as the server wrote it', async () => {
+    api.test.mockRejectedValue(Object.assign(new Error('Permission denied'), { status: 403, data: { type: 'about:blank' } }))
+    show(<AuthoritiesCard />)
+    await waitFor(() => expect(tile('hsm', 7)).not.toBeNull())
+    fireEvent.click(within(tile('hsm', 7)).getByRole('button', { name: 'overview.tiles.test' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('Permission denied'))
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+  })
+
   it('takes an answer without a verdict for a failure, never for a pass', async () => {
     api.test.mockResolvedValue({ data: {} })
     show(<AuthoritiesCard />)

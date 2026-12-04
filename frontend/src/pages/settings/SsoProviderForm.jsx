@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Btn } from '../../components/atelier'
 import { Input, ToggleSwitch } from '../../components/atelier/Form'
 import { ssoService, rolesService } from '../../services'
+import { ssoTestPassed } from './sso/ssoTestVerdict'
 import { useNotification } from '../../contexts'
 import { secretInputProps, secretRequiredForTarget } from '../../lib/secretTarget'
 
@@ -209,9 +210,9 @@ export default function SsoProviderForm({ provider, forcedType, onSave, onCancel
     setTestingConnection(true)
     setConnectionStatus(null)
     try {
-      // A pass is the answer's status, as on the provider list, not the absence of an HTTP error
+      // A pass is the answer's verdict, as on the provider list, not the absence of an HTTP error
       const response = await ssoService.testProvider(provider.id)
-      if (response?.data?.status === 'success') {
+      if (ssoTestPassed(response)) {
         setConnectionStatus('success')
         showSuccess(t('sso.testConnectionSuccess'))
       } else {
