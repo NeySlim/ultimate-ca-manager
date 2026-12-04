@@ -185,7 +185,7 @@ Database migrations run automatically at startup.
   - An unknown webhook (`POST /api/v2/webhooks/{id}/test`) answers `404` (was `400`), and an unknown Microsoft CA connection tested without a body `404` (was `400`).
   - An SSO LDAP provider whose saved bind password cannot be decrypted answers `400` with `details.reason` `secret_unreadable` (was `500`); a webhook, a saved Microsoft CA, a saved AD connector, an HSM provider, the LDAP mapping test, and the e-mail and report tests (a saved SMTP password) now name that reason.
   - The OPNsense test answers `400` with `details.reason` `auth` when the appliance refuses the key (HTTP `401` or `403`, was `500`), and `400` with `failed` when it answers without its API's JSON (was `500`).
-  - The ACME proxy test, the OPNsense test and the OAuth2 test of an SSO provider answer a host the DNS does not resolve with a failed test, `details.reason` `unreachable`, instead of the `about:blank` refusal `cannot target cloud metadata or loopback`; a name that resolves to such an address is still refused.
+  - The ACME proxy test, the OPNsense test and the OAuth2 test of an SSO provider answer a host the DNS does not resolve with a failed test, `details.reason` `unreachable`, instead of the `about:blank` refusal of cloud metadata and loopback targets; a name that resolves to such an address is still refused.
   - The SSO LDAP test and the LDAP mapping test fail when the directory ends the search with an error (a base DN that does not exist, insufficient rights), naming it; they used to pass, the mapping test with `found` false.
   - The e-mail test refuses an address that is not `name@domain`, and the database test a URL scheme UCM cannot use, with a plain `400` before any attempt (was a failed test).
 
