@@ -280,7 +280,8 @@ class MicrosoftCAConnectionMixin:
             return result
         except Exception as e:
             logger.error(f"MS CA inline test failed: {e}")
-            return {'success': False, 'error': str(e)}
+            from utils.response import connection_failure_reason
+            return {'success': False, 'error': str(e), 'reason': connection_failure_reason(e)}
         finally:
             if client:
                 MicrosoftCAConnectionMixin._cleanup_client(client)

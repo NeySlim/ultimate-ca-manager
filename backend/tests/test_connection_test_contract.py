@@ -775,3 +775,15 @@ def test_an_opnsense_import_from_an_unknown_host_stays_refused(ctx):
     r = ctx.post('/api/v2/import/opnsense/import',
                  {'host': 'fw.invalid', 'api_key': 'k', 'api_secret': 's', 'items': ['x']})
     assert r.status_code == 400 and r.get_json()['type'] == 'about:blank', r.data
+
+
+def test_an_unsaved_microsoft_ca_names_its_failure_as_a_saved_one(ctx):
+    from services.msca.connection import MicrosoftCAConnectionMixin
+
+    def unreachable(msca, typed=False):
+        raise requests.exceptions.ConnectionError('connection refused')
+    ctx.mp.setattr(MicrosoftCAConnectionMixin, '_get_client', staticmethod(unreachable))
+    p = _problem(ctx.post('/api/v2/microsoft-cas/test', {
+        'server': 'adcs.example', 'auth_method': 'basic', 'username': 'u', 'password': 'p', 'ca_name': 'X'}))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'unreachable', p
+    assert 'reason' not in p['data']

@@ -701,7 +701,8 @@ def test_connection_inline():
     result = MicrosoftCAService.test_connection_inline(data)
     if result.get('success'):
         return test_passed_response("Connection successful", data=result)
-    return test_verdict_response(result.get('error', 'Connection test failed'), data=result)
+    reason = result.pop('reason', 'failed')
+    return test_verdict_response(result.get('error', 'Connection test failed'), reason=reason, data=result)
 
 
 _TEST_STRING_FIELDS = ('server', 'ca_name', 'username', 'password', 'client_cert_pem',
