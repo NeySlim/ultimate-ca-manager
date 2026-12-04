@@ -754,7 +754,8 @@ def test_connection(msca_id):
     result = MicrosoftCAService.test_connection(msca_id, overrides)
     if result.get('success'):
         return test_passed_response("Connection successful", data=result)
-    return test_verdict_response(result.get('error', 'Connection test failed'), data=result)
+    reason = result.pop('reason', 'failed')
+    return test_verdict_response(result.get('error', 'Connection test failed'), reason=reason, data=result)
 
 
 @bp.route('/<int:msca_id>/sync-crl', methods=['POST'])

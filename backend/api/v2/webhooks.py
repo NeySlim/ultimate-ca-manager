@@ -478,10 +478,10 @@ def toggle_webhook(endpoint_id):
 def test_webhook(endpoint_id):
     """Send test event to webhook endpoint"""
     db.get_or_404(WebhookEndpoint, endpoint_id)
-    success, message = WebhookService.test_endpoint(endpoint_id)
+    success, message, reason = WebhookService.run_test(endpoint_id)
     if success:
         return test_passed_response(message)
-    return test_verdict_response(message)
+    return test_verdict_response(message, reason=reason)
 
 
 @bp.route('/api/v2/webhooks/<int:endpoint_id>/deliveries', methods=['GET'])

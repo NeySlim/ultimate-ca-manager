@@ -248,7 +248,8 @@ def run_unsaved_test(data, saved_connector):
     # The per-server breakdown rides along on the failure too: with several
     # DCs configured, "which ones failed and why" is the whole point of the
     # test, and a flat message string can't be rendered per row.
-    return test_verdict_response(result.get('message', 'Connection test failed'),
+    reason = result.pop('reason', 'failed')
+    return test_verdict_response(result.get('message', 'Connection test failed'), reason=reason,
                                  details={'servers': result.get('servers', [])}, data=result)
 
 
@@ -282,5 +283,6 @@ def run_saved_test(config):
     # The per-server breakdown rides along on the failure too: with several
     # DCs configured, "which ones failed and why" is the whole point of the
     # test, and a flat message string can't be rendered per row.
-    return test_verdict_response(result.get('message', 'Connection test failed'),
+    reason = result.pop('reason', 'failed')
+    return test_verdict_response(result.get('message', 'Connection test failed'), reason=reason,
                                  details={'servers': result.get('servers', [])}, data=result)

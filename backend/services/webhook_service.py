@@ -371,13 +371,19 @@ class WebhookService:
                           default=_json_default)
 
     @staticmethod
+    def _open_secrets(endpoint: WebhookEndpoint):
+        """The signing secret in plaintext; raises SecretUnreadable for any stored secret not opened."""
+        secret_plain = decrypt_required(endpoint.secret, f'webhook {endpoint.id} secret')
+        if endpoint._auth_token and (endpoint.auth_type or 'none').strip().lower() != 'none':
+            decrypt_required(endpoint._auth_token, f'webhook {endpoint.id} auth token')
+        return secret_plain
+
+    @staticmethod
     def _perform_delivery(endpoint: WebhookEndpoint, event_type: str, body_json: str):
         """Build headers, sign, and POST. Returns (ok, status_code, error)."""
         # A stored secret this node cannot open stops the delivery: never sent unsigned or unauthenticated
         try:
-            secret_plain = decrypt_required(endpoint.secret, f'webhook {endpoint.id} secret')
-            if endpoint._auth_token and (endpoint.auth_type or 'none').strip().lower() != 'none':
-                decrypt_required(endpoint._auth_token, f'webhook {endpoint.id} auth token')
+            secret_plain = WebhookService._open_secrets(endpoint)
         except SecretUnreadable as e:
             logger.error(str(e))
             return False, None, str(e)
@@ -489,15 +495,20 @@ class WebhookService:
     
     @staticmethod
     def test_endpoint(endpoint_id: int) -> tuple:
-        """
-        Test webhook endpoint with a test event.
-        
-        Returns:
-            (success: bool, message: str)
-        """
+        """Test webhook endpoint with a test event: (success, message)."""
+        return WebhookService.run_test(endpoint_id)[:2]
+
+    @staticmethod
+    def run_test(endpoint_id: int) -> tuple:
+        """(success, message, reason): reason is the details.reason of a failed test."""
         endpoint = db.session.get(WebhookEndpoint, endpoint_id)
         if not endpoint:
-            return False, "Endpoint not found"
+            return False, "Endpoint not found", 'failed'
+        # A secret this node cannot open is named before anything is sent
+        try:
+            WebhookService._open_secrets(endpoint)
+        except SecretUnreadable as e:
+            return False, str(e), 'secret_unreadable'
         
         test_payload = {
             'message': 'This is a test webhook from UCM',
@@ -509,8 +520,8 @@ class WebhookService:
         body_json = WebhookService._build_body_json('test', test_payload, utc_isoformat(utc_now()))
         ok, code, err = WebhookService._perform_delivery(endpoint, 'test', body_json)
         if ok:
-            return True, f"Success: {code}"
-        return False, f"Failed: {err or code}"
+            return True, f"Success: {code}", None
+        return False, f"Failed: {err or code}", 'failed'
 
 
 # ---------------------------------------------------------------------------

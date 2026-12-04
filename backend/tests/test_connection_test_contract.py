@@ -582,3 +582,56 @@ def test_a_body_no_attempt_could_use_is_refused_before_the_test(ctx, url, body):
     ctx.mp.setattr(status, 'create_engine', attempted)
     p = _problem(ctx.post(url, body))
     assert p['type'] == 'about:blank' and 'data' not in p, p
+
+
+def _unreadable(what):
+    from utils.encryption import SecretUnreadable
+
+    def raise_it(*a, **kw):
+        raise SecretUnreadable(f'{what} cannot be decrypted')
+    return raise_it
+
+
+def _webhook_unreadable(ctx):
+    import services.webhook_service as service
+    url, _ = _webhook(ctx, True)
+    ctx.mp.undo()
+    ctx.mp.setattr(service, 'decrypt_required', _unreadable('webhook secret'))
+    return url
+
+
+def _msca_unreadable(ctx):
+    import services.msca.connection as connection
+    ctx.mp.setattr(connection, 'decrypt_required', _unreadable('Microsoft CA password'))
+    return f'/api/v2/microsoft-cas/{_msca_row(ctx)}/test'
+
+
+def _ad_unreadable(ctx):
+    from models import ADConnectorConfig
+    from services.ad_connector import lookup
+
+    def make():
+        row = ADConnectorConfig(name=f'contract-{_uid()}', server='dc.example', port=389,
+                                bind_dn='cn=svc,dc=example', enabled=False)
+        row.bind_password = 'pw'
+        return row
+
+    def unreadable(config):
+        raise lookup.ADSecretUnreadable('AD bind password cannot be decrypted')
+    ctx.mp.setattr(lookup, '_bind_password', unreadable)
+    return f'/api/v2/ad-connectors/{ctx.row(make)}/test'
+
+
+def _mapping_unreadable(ctx):
+    from api.v2.sso import connection_tests
+    ctx.mp.setattr(connection_tests, '_decrypt_ldap_password', _unreadable('LDAP bind password'))
+    return f'/api/v2/sso/providers/{_ldap_row(ctx)}/test-mapping'
+
+
+@pytest.mark.parametrize('case', [_webhook_unreadable, _msca_unreadable, _ad_unreadable,
+                                  _mapping_unreadable])
+def test_an_unreadable_saved_secret_is_named(ctx, case):
+    url = case(ctx)
+    body = {'username': 'alice'} if url.endswith('test-mapping') else None
+    p = _problem(ctx.post(url, body))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'secret_unreadable', p

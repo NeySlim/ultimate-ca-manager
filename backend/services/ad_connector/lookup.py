@@ -939,7 +939,8 @@ def test_connection(config):
         _bind_password(config)  # an unreadable one is named, not taken for a missing one
     except ADSecretUnreadable as e:
         logger.warning('AD Connector: %s', e)
-        return {'success': False, 'partial': False, 'message': str(e), 'servers': []}
+        return {'success': False, 'partial': False, 'message': str(e), 'servers': [],
+                'reason': 'secret_unreadable'}
     if not has_bind_credentials(config):
         logger.warning('AD Connector: %s', BIND_CREDENTIAL_MISSING)
         return {'success': False, 'partial': False,

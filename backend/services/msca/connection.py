@@ -223,7 +223,8 @@ class MicrosoftCAConnectionMixin:
                 except Exception as commit_err:
                     db.session.rollback()
                     logger.error(f"MS CA test result commit failed: {commit_err}")
-            return {'success': False, 'error': str(e)}
+            from utils.response import connection_failure_reason
+            return {'success': False, 'error': str(e), 'reason': connection_failure_reason(e)}
         finally:
             if client:
                 MicrosoftCAConnectionMixin._cleanup_client(client)

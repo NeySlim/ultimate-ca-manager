@@ -156,7 +156,7 @@ test_passed_response.__test__ = False
 
 
 def connection_failure_reason(exc):
-    """The details.reason of a transport exception (the one it wraps read too), 'failed' when unknown."""
+    """The details.reason of a failure (the exception it wraps read too), 'failed' when unknown."""
     import socket
     import ssl
     import requests
@@ -164,8 +164,11 @@ def connection_failure_reason(exc):
         from paramiko import AuthenticationException as SSHAuthFailed
     except ImportError:  # pragma: no cover - paramiko ships with UCM
         SSHAuthFailed = ()
+    from utils.encryption import SecretUnreadable
     wrapped = getattr(exc, '__cause__', None) or getattr(exc, '__context__', None)
     for e in (exc, wrapped):
+        if isinstance(e, SecretUnreadable):
+            return 'secret_unreadable'
         if SSHAuthFailed and isinstance(e, SSHAuthFailed):
             return 'auth'
         if isinstance(e, (requests.exceptions.SSLError, ssl.SSLError)):
