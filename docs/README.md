@@ -9,6 +9,7 @@ Technical documentation for Ultimate Certificate Manager.
 - **[ADVANCED-FEATURES.md](./ADVANCED-FEATURES.md)**: Advanced features overview
 - **[SECURITY.md](./SECURITY.md)**: Security documentation
 - **[RBAC.md](./RBAC.md)**: Access control: built-in roles, custom roles, groups and permissions limited to some CAs
+- **[TRANSLATIONS.md](./TRANSLATIONS.md)**: Wording rules for the ten interface languages, with the term tables and their sources
 
 ## Installation
 

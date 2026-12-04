@@ -74,7 +74,8 @@ the only way to know the fix does anything, and it keeps the bug from coming bac
   broken, what is no longer broken. Not the investigation.
 - **Translations.** UCM ships in 10 languages. A new user-facing string goes into all
   of `frontend/src/i18n/locales/*.json`, and `node scripts/check-i18n-sync.js` tells
-  you if one is missing.
+  you if one is missing. How a translated string should read, and the terms a language
+  uses, are in `docs/TRANSLATIONS.md`.
 - **Built-in help.** It exists in English (`helpContent.js`, `helpGuides.js`), French,
   Spanish, Russian and Chinese (`frontend/src/data/help/<lang>/<page>.js`); the other
   interface languages show the English text. A change to a help page updates all five
