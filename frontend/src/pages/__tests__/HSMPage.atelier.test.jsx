@@ -217,6 +217,21 @@ describe('the HSM dock', () => {
   })
 })
 
+describe('a failed provider test', () => {
+  it('shows the server\'s message for a test answered 400, never a pass', async () => {
+    svc.testProvider.mockRejectedValue(Object.assign(new Error('PKCS#11 library not found'), {
+      status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'failed' },
+        data: { success: false, message: 'PKCS#11 library not found' } },
+    }))
+    render(<MemoryRouter><HSMPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Partition 1' }))
+    await waitFor(() => expect(svc.getProvider).toHaveBeenCalledWith(1))
+    fireEvent.click(screen.getByRole('button', { name: 'common.test' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('PKCS#11 library not found'))
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+  })
+})
+
 describe('the provider saved from its dock', () => {
   it('keeps the configuration the server holds in the Config tab after Enregistrer', async () => {
     const { container } = render(<MemoryRouter><HSMPage /></MemoryRouter>)

@@ -191,6 +191,19 @@ describe('Database: change of backend', () => {
     expect(dialog.querySelector('.modal-actions')).not.toBeNull()
   })
 
+  it('shows a failed test as the server says it and keeps switch and migration closed', async () => {
+    mocks.testConnection.mockRejectedValue(Object.assign(new Error('connection refused'), {
+      status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'unreachable' },
+        data: { success: false, message: 'connection refused' } },
+    }))
+    render(<DatabaseBackendSection />)
+    fireEvent.change(await screen.findByLabelText('settings.backend.targetUrl'), { target: { value: 'postgresql://u:p@db:5432/ucm' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /settings.backend.test/ })) })
+    expect(screen.getByRole('status')).toHaveTextContent('connection refused')
+    expect(screen.getByRole('status')).toHaveClass('bad')
+    expect(screen.getByRole('button', { name: /settings.backend.migrateData/ })).toBeDisabled()
+  })
+
   it('says what the migration verified in the interface language', async () => {
     mocks.migrateData.mockResolvedValue({ message: 'Migrated', data: { stats: { tables_migrated: 12, rows_migrated: 3400 } } })
     const dialog = await openConfirm('migrateData')

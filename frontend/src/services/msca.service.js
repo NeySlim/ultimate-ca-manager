@@ -1,4 +1,5 @@
 import { apiClient, buildQueryString } from './apiClient'
+import { connectionTest } from './connectionTest'
 
 const mscaService = {
   // Connections CRUD
@@ -21,12 +22,12 @@ const mscaService = {
     apiClient.delete(`/microsoft-cas/${id}`),
 
   // Test connection; values from the form are tested instead of the saved ones
-  test: (id, values) =>
-    apiClient.post(`/microsoft-cas/${id}/test`, values),
+  test: connectionTest((id, values) =>
+    apiClient.post(`/microsoft-cas/${id}/test`, values)),
 
   // Test connection inline (before save)
-  testInline: (data) =>
-    apiClient.post('/microsoft-cas/test', data),
+  testInline: connectionTest((data) =>
+    apiClient.post('/microsoft-cas/test', data)),
 
   // CRL revocation sync (one-way CA → UCM)
   syncCrl: (id) =>
@@ -34,8 +35,8 @@ const mscaService = {
 
   // WinRM admin channel — overrides carry unsaved form values so the test
   // reflects what is about to be saved, not the stored config
-  testAdminChannel: (id, overrides) =>
-    apiClient.post(`/microsoft-cas/${id}/admin-channel/test`, overrides || {}),
+  testAdminChannel: connectionTest((id, overrides) =>
+    apiClient.post(`/microsoft-cas/${id}/admin-channel/test`, overrides || {})),
 
   publishCrl: (id) =>
     apiClient.post(`/microsoft-cas/${id}/publish-crl`),

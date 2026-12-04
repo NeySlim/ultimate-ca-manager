@@ -27,7 +27,7 @@ vi.mock('../../../hooks', () => ({
     canAny: (p) => stable.perms.includes(p) || (stable.scoped?.[p] || []).length > 0,
   }),
 }))
-const api = vi.hoisted(() => ({ generate: vi.fn(), getSchedule: vi.fn(), download: vi.fn(), updateSchedule: vi.fn() }))
+const api = vi.hoisted(() => ({ generate: vi.fn(), getSchedule: vi.fn(), download: vi.fn(), updateSchedule: vi.fn(), sendTest: vi.fn() }))
 const certs = vi.hoisted(() => ({ getStats: vi.fn() }))
 vi.mock('../../../services', () => ({ reportsService: api, certificatesService: certs }))
 
@@ -109,6 +109,22 @@ describe('ReportDock', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Envoyer un test' })
     expect(dialog).toHaveTextContent('Envoyer un rapport test « Certificats expirants » pour vérifier la livraison par e-mail.')
     expect(within(dialog).getByLabelText('E-mail du destinataire')).toBeInTheDocument()
+  })
+
+  it('shows why a test report was not sent, as the server says it, and keeps the dialog', async () => {
+    api.sendTest.mockRejectedValue(Object.assign(new Error('SMTP server refused the sign-in'), {
+      status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'auth' } },
+    }))
+    show(entry('expiring_certificates', WEEKLY))
+    fireEvent.click(more())
+    fireEvent.click(await screen.findByRole('button', { name: 'Envoyer un test…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Envoyer un test' })
+    fireEvent.change(within(dialog).getByLabelText('E-mail du destinataire'), { target: { value: 'pki@example.com' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Envoyer' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('SMTP server refused the sign-in'))
+    expect(api.sendTest).toHaveBeenCalledWith('expiring_certificates', 'pki@example.com')
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Envoyer un test' })).toBeInTheDocument()
   })
 
   it('links to the certificates a report lists', () => {

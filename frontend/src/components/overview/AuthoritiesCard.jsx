@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Icon } from '../atelier'
 import { casService, crlService, hsmService, overviewService } from '../../services'
+import { isConnectionTestFailure } from '../../services/connectionTest'
 import { usePermission } from '../../hooks/usePermission'
 import { compactDue, shortParts } from '../../lib/relativeTime'
 import { clockOf } from '../../lib/overviewTime'
@@ -119,13 +120,16 @@ export function AuthoritiesCard() {
   const test = (tile) => async () => {
     setBusy(tile.id)
     try {
-      // The route answers 200 whatever the verdict: only data.success says the test passed
+      // Only data.success true is a pass; a failed test is a 400 problem, raised below
       const response = await hsmService.testProvider(tile.id)
       const message = response?.data?.message
       if (response?.data?.success === true) page.notify.showSuccess(t('overview.tiles.testDone', { name: tile.name }))
       else page.notify.showError(message ? t('overview.tiles.testFailedWith', { name: tile.name, message }) : t('overview.tiles.testFailed', { name: tile.name }))
     } catch (error) {
-      page.notify.showError(error?.message || t('overview.queue.actionFailed'))
+      // A failed test names its module, as a refusal of the request does not
+      page.notify.showError(isConnectionTestFailure(error) && error.message
+        ? t('overview.tiles.testFailedWith', { name: tile.name, message: error.message })
+        : error?.message || t('overview.queue.actionFailed'))
     } finally {
       setBusy(null)
       state.refresh()

@@ -13,6 +13,7 @@ import { SmartImportModal } from '../components/SmartImport'
 import CertificatePickerModal from '../components/CertificatePickerModal'
 import { settingsService, systemService, casService, ssoService, mtlsService, mscaService, auditService } from '../services'
 import { holdSignOut } from '../services/apiClient'
+import { ssoTestPassed } from './settings/sso/ssoTestVerdict'
 import { useInFlight } from '../hooks/useInFlight'
 import { useAuth, useNotification, useMobile } from '../contexts'
 import { useServiceReconnect } from '../hooks'
@@ -804,10 +805,10 @@ export default function SettingsPage() {
     setSsoTesting(true)
     try {
       const response = await ssoService.testProvider(provider.id)
-      if (response.data?.status === 'success') {
+      if (ssoTestPassed(response)) {
         showSuccess(response.data.message || t('sso.testSuccess'))
       } else {
-        showError(response.message || t('common.dnsProviderTestFailed'))
+        showError(response?.data?.message || t('sso.testConnectionFailed'))
       }
     } catch (error) {
       showError(error.message || t('common.dnsProviderTestFailed'))

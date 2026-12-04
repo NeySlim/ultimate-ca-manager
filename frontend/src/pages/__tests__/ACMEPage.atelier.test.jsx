@@ -8,6 +8,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router'
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
+import { apiClient } from '../../services/apiClient'
 
 const perms = vi.hoisted(() => ({ write: true }))
 const clip = vi.hoisted(() => ({ copy: vi.fn().mockResolvedValue(true) }))
@@ -259,5 +260,46 @@ describe('the ACME docks in the URL', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^acme\.views\.history/ }))
     await waitFor(() => expect(location.search).toBe('?tab=history'))
     expect(screen.queryByRole('complementary', { name: /atelier.detailOf/ })).toBeNull()
+  })
+})
+
+describe('a DNS provider test', () => {
+  // The service's own method over the mocked client: the verdict goes through its wrapper
+  beforeEach(async () => {
+    const actual = await vi.importActual('../../services/acme.service')
+    acmeService.testDnsProvider = actual.acmeService.testDnsProvider
+  })
+
+  const testProvider = async () => {
+    acmeService.getDnsProviders = ok([{ id: 3, name: 'Hetzner prod', provider_type: 'hetzner', enabled: true, credential_keys: ['api_token'] }])
+    at('/acme?tab=dns')
+    fireEvent.click(await screen.findByRole('button', { name: 'Hetzner prod' }))
+    const buttons = await screen.findAllByRole('button', { name: 'common.test' })
+    fireEvent.click(buttons[buttons.length - 1])
+  }
+
+  it('shows a failed test answered 400 as an error with the server\'s message', async () => {
+    apiClient.post.mockRejectedValueOnce(Object.assign(new Error('Invalid API token'), {
+      status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'auth' } },
+    }))
+    await testProvider()
+    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('Invalid API token'))
+    expect(apiClient.post).toHaveBeenCalledWith('/dns-providers/3/test')
+    expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('shows a 200 that says success: false (an older node) as an error, never a pass', async () => {
+    apiClient.post.mockResolvedValueOnce({ data: { success: false, message: 'Invalid API token' } })
+    await testProvider()
+    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('Invalid API token'))
+    expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
+    expect(notificationSpies.showWarning).not.toHaveBeenCalled()
+  })
+
+  it('reports a pass on data.success', async () => {
+    apiClient.post.mockResolvedValueOnce({ data: { success: true, message: 'Provider reachable' } })
+    await testProvider()
+    await waitFor(() => expect(notificationSpies.showSuccess).toHaveBeenCalledWith('acme.dnsProviderTestSuccess'))
+    expect(notificationSpies.showError).not.toHaveBeenCalled()
   })
 })

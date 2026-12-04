@@ -2,6 +2,7 @@
  * SCEP (Simple Certificate Enrollment Protocol) Service
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { connectionTest } from './connectionTest'
 
 export const scepService = {
   // Config
@@ -82,9 +83,9 @@ export const scepService = {
     return apiClient.post(`/scep/profiles/${id}/challenge/regenerate`)
   },
 
-  async testIntuneConnection(data) {
+  testIntuneConnection: connectionTest(async (data) => {
     return apiClient.post('/scep/profiles/test-intune-connection', data)
-  },
+  }),
 
   // Intune app registrations, defined once and picked per profile (#358)
   async getIntuneApps() {
@@ -103,7 +104,7 @@ export const scepService = {
     return apiClient.delete(`/scep/intune-apps/${id}`)
   },
 
-  async testIntuneApp(data) {
+  testIntuneApp: connectionTest(async (data) => {
     return apiClient.post('/scep/intune-apps/test', data)
-  }
+  })
 }

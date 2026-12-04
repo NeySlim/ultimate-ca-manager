@@ -2,6 +2,7 @@
  * HSM Service
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { connectionTest } from './connectionTest'
 
 export const hsmService = {
   async getProviders() {
@@ -31,9 +32,9 @@ export const hsmService = {
     return apiClient.delete(`/hsm/providers/${id}`)
   },
 
-  async testProvider(id) {
+  testProvider: connectionTest(async (id) => {
     return apiClient.post(`/hsm/providers/${id}/test`)
-  },
+  }),
 
   async syncKeys(id) {
     return apiClient.post(`/hsm/providers/${id}/sync`)

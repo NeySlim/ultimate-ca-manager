@@ -2,6 +2,7 @@
  * Settings Service
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { connectionTest } from './connectionTest'
 import { OPENING_REUSE_MS, sharedRequest } from '../lib/sharedRequest'
 
 export const settingsService = {
@@ -35,9 +36,9 @@ export const settingsService = {
     return apiClient.patch('/settings/email', data)
   },
 
-  async testEmail(email) {
+  testEmail: connectionTest(async (email) => {
     return apiClient.post('/settings/email/test', { email })
-  },
+  }),
 
   async getSmtpOAuthAuthorizeUrl(redirectUri) {
     return apiClient.post('/settings/email/oauth/authorize-url', redirectUri ? { redirect_uri: redirectUri } : {})
@@ -85,9 +86,9 @@ export const settingsService = {
     return apiClient.post(`/webhooks/${id}/toggle`)
   },
 
-  async testWebhook(id) {
+  testWebhook: connectionTest(async (id) => {
     return apiClient.post(`/webhooks/${id}/test`)
-  },
+  }),
 
   async getWebhookDeliveries(id, { page = 1, perPage = 25, status } = {}) {
     // URLSearchParams stringifies whatever it is given, so an explicit null
@@ -152,9 +153,9 @@ export const settingsService = {
     return apiClient.put('/system/audit/syslog', data)
   },
 
-  async testSyslog() {
+  testSyslog: connectionTest(async () => {
     return apiClient.post('/system/audit/syslog/test')
-  },
+  }),
 
   // Certificate Transparency
   async getCTSettings() {
