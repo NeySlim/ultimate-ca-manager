@@ -13,7 +13,7 @@ import { ChartTable, EmptyLine } from './viz'
 
 /**
  * What the page gives its cards: `share(key, run)` (one request for two readers), `hide(id)`,
- * `customize(id)`, `showQueue(group)`, `notify` (toasts and prompts). Null for a card rendered alone.
+ * `customize(id)`, `showCard(id, ask)`, `showQueue(group)`, `notify` (toasts and prompts). Null for a card rendered alone.
  */
 export const OverviewContext = createContext(null)
 
@@ -178,8 +178,26 @@ export function OverviewCard({ id, count, sub, tools, state, route, empty, missi
   const page = useContext(OverviewContext)
   const { hasPermission } = usePermission()
   const [asTable, setAsTable] = useState(false)
+  // Asked for by a figure (page.showCard): scrolled to and focused once its title is on screen
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    if (!page?.takeCardAsk) return undefined
+    const take = (e) => { if ((!e || e.detail?.id === id) && page.takeCardAsk(id)) setAsked(true) }
+    take()
+    window.addEventListener('ucm:overview-card', take)
+    return () => window.removeEventListener('ucm:overview-card', take)
+  }, [page, id])
+  const loading = state.status === 'loading'
+  useEffect(() => {
+    if (!asked || loading) return
+    setAsked(false)
+    requestAnimationFrame(() => {
+      document.getElementById(`card-${id}`)?.scrollIntoView?.({ block: 'start' })
+      document.getElementById(`card-${id}-title`)?.focus({ preventScroll: true })
+    })
+  }, [asked, loading, id])
   const title = t(`overview.cards.${id}`)
-  if (state.status === 'loading') return <CardSkeleton id={id} title={title} />
+  if (loading) return <CardSkeleton id={id} title={title} />
   const ready = state.status === 'ready'
   let body
   if (state.status === 'forbidden') {

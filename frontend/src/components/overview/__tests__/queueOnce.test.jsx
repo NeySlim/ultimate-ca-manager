@@ -32,7 +32,7 @@ beforeEach(() => {
 describe('queue reads on opening', () => {
   it('serves the cards from the shell read that just ended', async () => {
     await overviewService.getQueue()
-    render(<MemoryRouter><QueueCard /><MetricStrip showQueue /></MemoryRouter>)
+    render(<MemoryRouter><QueueCard /><MetricStrip showCard /></MemoryRouter>)
     await screen.findByText('overview.cards.queue')
     await new Promise((r) => setTimeout(r, 50))
     const queueReads = get.mock.calls.filter(([url]) => url.startsWith('/dashboard/queue'))

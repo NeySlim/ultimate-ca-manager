@@ -93,6 +93,30 @@ describe('chips', () => {
     act(() => { window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group: 'acme' } })) })
     expect(names()).toEqual(['acme_order_failed-2'])
   })
+
+  it('a type asked for without a row keeps its chip pressed at 0 and says so, instead of the whole queue', async () => {
+    api.getQueue.mockResolvedValue(answer([row('manual_renewal_due', 1)], { manual_renewal_due: 1 }))
+    show()
+    await screen.findByText('manual_renewal_due-1')
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group: 'acme' } })) })
+    const chip = document.getElementById('queue-chip-acme')
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    expect(chip.textContent).toBe('overview.queue.group.acme0')
+    expect(rows()).toHaveLength(0)
+    expect(document.getElementById('queue-empty').textContent).toContain('overview.queue.emptyType:overview.queue.group.acme')
+    fireEvent.click(within(document.getElementById('queue-empty')).getByText('overview.queue.seeAll'))
+    expect(names()).toEqual(['manual_renewal_due-1'])
+    expect(document.getElementById('queue-chip-acme')).toBeNull()
+  })
+
+  it('an empty queue asked for one type says it is empty, with no chip', async () => {
+    api.getQueue.mockResolvedValue(answer([], {}))
+    show()
+    await screen.findByText('overview.queue.emptyTitle')
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group: 'acme' } })) })
+    expect(document.getElementById('queue-empty').textContent).toContain('overview.queue.emptyHint')
+    expect(document.querySelector('.queue-filters')).toBeNull()
+  })
 })
 
 describe('rows', () => {

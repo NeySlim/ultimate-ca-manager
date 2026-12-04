@@ -97,10 +97,12 @@ describe('requests of the overview', () => {
     await loaded()
     expect(document.getElementById('card-queue')).toBeNull()
     expect(calls()).toEqual(ONCE)
-    // Both figures bring the queue card back (the mockup's showQueue), the failures filtered on ACME
-    expect(metric('failures').getAttribute('href')).toBe('#card-queue')
+    // Each figure brings its card back: the queue the queue, the failures the health card
+    expect(metric('failures').getAttribute('href')).toBe('#card-health')
     fireEvent.click(metric('queue'))
     await waitFor(() => expect(document.getElementById('card-queue')).not.toBeNull())
+    fireEvent.click(metric('failures'))
+    await waitFor(() => expect(document.getElementById('card-health')).not.toBeNull())
   })
 
   it('a figure of the strip leads to its card when the card is shown', async () => {
@@ -110,21 +112,22 @@ describe('requests of the overview', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-queue-title')))
   })
 
-  it('the failures figure opens the queue filtered on the ACME failures', async () => {
-    api.getQueue.mockResolvedValue({ data: {
-      items: [
-        { kind: 'manual_renewal_due', tier: 'warning', id: 1, label: 'cert-one', href_hint: '/certificates/1' },
-        { kind: 'acme_order_failed', tier: 'critical', id: 7, label: 'order-seven', href_hint: '/acme?order=7' },
-      ],
-      counts: { manual_renewal_due: 1, acme_order_failed: 1 }, total: 2 } })
-    store.prefs = { dashboard: { hidden: ['queue'] } }
+  it('the failures figure shows the Automation health card again and focuses it, the queue left as it was', async () => {
+    store.prefs = { dashboard: { hidden: ['health'] } }
+    render(<MemoryRouter><OverviewPage /></MemoryRouter>)
+    await loaded()
+    expect(document.getElementById('card-health')).toBeNull()
+    fireEvent.click(metric('failures'))
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-health-title')))
+    expect(document.getElementById('queue-chip-acme')).toBeNull()
+    expect(screen.getByText('cert-one')).toBeTruthy()
+  })
+
+  it('the failures figure focuses the health card on screen', async () => {
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
     await loaded()
     fireEvent.click(metric('failures'))
-    await waitFor(() => expect(document.getElementById('queue-chip-acme')?.getAttribute('aria-pressed')).toBe('true'))
-    expect(screen.getByText('order-seven')).toBeTruthy()
-    expect(screen.queryByText('cert-one')).toBeNull()
-    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-queue-title')))
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-health-title')))
   })
 
   // The card asked for may still be loading (shown again, or slower than the strip): the request waits for it
@@ -147,25 +150,27 @@ describe('requests of the overview', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-queue-title')))
   }
 
-  it('a hidden queue shown by the failures figure is filtered and focused once it has loaded', async () => {
+  const acmeFailures = () => document.querySelector('#card-health [data-protocol="acme"] button.fail-link')
+
+  it('a hidden queue shown by the health card\'s ACME failures is filtered and focused once it has loaded', async () => {
     api.getQueue.mockResolvedValueOnce(QUEUE)
     const release = heldQueue()
     store.prefs = { dashboard: { hidden: ['queue'] } }
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
     await loaded()
-    fireEvent.click(metric('failures'))
+    fireEvent.click(acmeFailures())
     expect(document.querySelector('#card-queue.sk-card')).not.toBeNull()
     await frames(3)
     await release()
     await focusedOnAcme()
   })
 
-  it('the failures figure clicked while the queue is still loading filters and focuses it once loaded', async () => {
+  it('the ACME failures clicked while the queue is still loading filter and focus it once loaded', async () => {
     const release = heldQueue()
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
-    await waitFor(() => expect(value('failures')).toBe('2'))
+    await waitFor(() => expect(acmeFailures()).not.toBeNull())
     expect(document.querySelector('#card-queue.sk-card')).not.toBeNull()
-    fireEvent.click(metric('failures'))
+    fireEvent.click(acmeFailures())
     await frames(3)
     await release()
     await focusedOnAcme()

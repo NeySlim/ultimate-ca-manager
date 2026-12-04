@@ -66,7 +66,7 @@ function Metric({ id, value, label, sub, tone, chart, to, href, onClick, loading
   return <a {...props} tabIndex={tip ? 0 : undefined}>{inner}</a>
 }
 
-export function MetricStrip({ showQueue }) {
+export function MetricStrip({ showCard }) {
   const { t } = useTranslation()
   const lang = useLang()
   const tip = useChartTip()
@@ -124,8 +124,9 @@ export function MetricStrip({ showQueue }) {
   const failSeries = failuresPerDay(protocols, PROTOCOLS, FAIL_DAYS)
   const failStats = failSeries && seriesStats(failSeries)
   const failures = failStats ? failStats.today : null
-  // The failures lead to the queue filtered on ACME (M:356), the card shown again if hidden
-  const toFailures = failures === null || !showQueue ? null : () => showQueue('acme')
+  // The failures of the three protocols lead to the health card, one row per protocol:
+  // the queue lists ACME failures only
+  const toFailures = failures === null || !showCard ? null : () => showCard('health')
   const failTotals = PROTOCOLS.filter((p) => Array.isArray(protocols?.[p]?.periods)).map((p) => ({
     label: t(`overview.health.${p}`), color: SERIES_COLOR[p],
     value: protocols[p].periods.slice(-FAIL_DAYS).reduce((s, d) => s + (Number(d.failed) || 0), 0),
@@ -144,7 +145,7 @@ export function MetricStrip({ showQueue }) {
     queue: queue.total !== null && {
       title: t('overview.cards.queue'),
       rows: queueParts.map((p) => ({ label: t(`overview.metrics.part.${p.key}`), value: p.value, color: p.color })),
-      hint: showQueue ? t('overview.metrics.tip.openQueue') : null,
+      hint: showCard ? t('overview.metrics.tip.openQueue') : null,
     },
     expiring: expiring !== null && {
       title: t('overview.metrics.expiring'),
@@ -178,7 +179,7 @@ export function MetricStrip({ showQueue }) {
         <Metric id="queue" index={1} loading={first(queueState)} value={queue.total} label={t('overview.cards.queue')}
           tone={queue.total > 0 ? 'warn' : ''}
           chart={queue.total > 0 && <SplitBar parts={queueParts} label={queueParts.map((p) => p.label).join(', ')} />}
-          sub={queueSub} href="#card-queue" onClick={queue.total === null || !showQueue ? null : () => showQueue('')} tip={bind('queue')} />
+          sub={queueSub} href="#card-queue" onClick={queue.total === null || !showCard ? null : () => showCard('queue', { group: '' })} tip={bind('queue')} />
         <Metric id="expiring" index={2} loading={first(statsState)} value={expiring} label={t('overview.metrics.expiring')}
           chart={expiryWeeks.length > 0 && (
             <MiniBars values={expiryWeeks.map((w) => w.total)} w={84} tone="var(--warn-fill)"
@@ -192,7 +193,7 @@ export function MetricStrip({ showQueue }) {
           sub={failStats && failStats.delta !== null
             ? <KeepWith lead={<Delta value={failStats.delta} good="down" />} text={t('overview.metrics.sinceYesterday')} />
             : t('overview.metrics.failuresSub')}
-          href="#card-queue" onClick={toFailures} tip={bind('failures')} />
+          href="#card-health" onClick={toFailures} tip={bind('failures')} />
         {tip.node}
       </div>
       {more.length > 0 && (

@@ -8813,7 +8813,7 @@
       "hide": "Hide the card",
       "hidden": "Card “{{name}}” hidden. The Cards button shows it again.",
       "listLabel": "Cards, in the order of the page",
-      "queueShown": "To handle card shown again."
+      "cardShown": "Card “{{name}}” shown again."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} to watch",
@@ -8857,7 +8857,7 @@
         "openList": "Opens the list, filtered",
         "failures_one": "Protocol failures, {{count}} day",
         "failures_other": "Protocol failures, {{count}} days",
-        "openFailures": "Opens To handle, filtered on the failures"
+        "openFailures": "Opens Automation health, by protocol"
       },
       "expiryPeak": "peak of {{count}} on {{date}}",
       "expiryAlt_one": "Expirations per week over {{count}} week: {{total}}",

@@ -13,6 +13,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Overview: the Test button of an HSM tile reported a passed test when the module failed it; it now shows an error naming the module and the server's message (#469).
 - Overview: when the authorities cannot be read, the hierarchy card counted each authority's issuances over 30 days under a 7-day label; it now counts 7 days and lists the most active first (#470).
+- Overview: the failures figure, which adds ACME, SCEP and EST, opened the To handle card filtered on ACME, or the whole queue when ACME had no row; it now shows the Automation health card, one row per protocol, and a To handle type asked for without rows stays chosen and says it is empty (#471).
 
 ## [3.5] - 2026-12-03
 

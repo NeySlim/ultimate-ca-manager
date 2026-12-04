@@ -9301,7 +9301,7 @@
       "hide": "Приховати картку",
       "hidden": "{{name}} приховано. Кнопка «Картки» знову її показує.",
       "listLabel": "Картки в порядку сторінки",
-      "queueShown": "Картку «До опрацювання» знову показано."
+      "cardShown": "Card “{{name}}” shown again."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} для спостереження",
@@ -9367,7 +9367,7 @@
         "failures_other": "Збої протоколів, {{count}} днів",
         "failures_few": "Збої протоколів, {{count}} дні",
         "failures_many": "Збої протоколів, {{count}} днів",
-        "openFailures": "Відкриває «До обробки», відфільтровано за збоями"
+        "openFailures": "Opens Automation health, by protocol"
       },
       "expiryPeak": "пік {{count}} за {{date}}",
       "expiryAlt_one": "Закінчень за тиждень за {{count}} тиждень: {{total}}",

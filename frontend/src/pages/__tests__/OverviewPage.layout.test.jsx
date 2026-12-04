@@ -160,11 +160,26 @@ describe('the queue asked for by another card or figure', () => {
     act(() => { seen.page.showQueue('acme') })
     expect(cards()).toContain('queue')
     expect(saved()[1].hidden).toEqual([])
-    expect(notify.showInfo).toHaveBeenCalledWith('overview.layout.queueShown')
+    expect(notify.showInfo).toHaveBeenCalledWith('overview.layout.cardShown:overview.cards.queue')
     await act(frame)
     window.removeEventListener('ucm:overview-queue', heard)
     expect(heard).toHaveBeenCalledTimes(1)
     expect(heard.mock.calls[0][0].detail).toEqual({ group: 'acme' })
+  })
+
+  it('another hidden card is shown again, said, scrolled to and focused, the queue not asked', async () => {
+    store.prefs = { dashboard: { hidden: ['health'] } }
+    const heard = vi.fn()
+    window.addEventListener('ucm:overview-queue', heard)
+    show()
+    expect(cards()).not.toContain('health')
+    act(() => { seen.page.showCard('health') })
+    expect(cards()).toContain('health')
+    expect(saved()[1].hidden).toEqual([])
+    expect(notify.showInfo).toHaveBeenCalledWith('overview.layout.cardShown:overview.cards.health')
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-health-title')))
+    window.removeEventListener('ucm:overview-queue', heard)
+    expect(heard).not.toHaveBeenCalled()
   })
 
   it('a queue on screen is only asked for the type, nothing is saved', async () => {

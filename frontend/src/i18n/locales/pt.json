@@ -8813,7 +8813,7 @@
       "hide": "Ocultar o cartão",
       "hidden": "{{name}} está oculto. O botão Cartões volta a mostrá-lo.",
       "listLabel": "Cartões, pela ordem da página",
-      "queueShown": "Cartão Pendências novamente exibido."
+      "cardShown": "Card “{{name}}” shown again."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} em observação",
@@ -8857,7 +8857,7 @@
         "openList": "Abre a lista, filtrada",
         "failures_one": "Falhas de protocolo, {{count}} dia",
         "failures_other": "Falhas de protocolo, {{count}} dias",
-        "openFailures": "Abre A tratar, filtrado pelas falhas"
+        "openFailures": "Opens Automation health, by protocol"
       },
       "expiryPeak": "pico de {{count}} em {{date}}",
       "expiryAlt_one": "Expirações por semana em {{count}} semana: {{total}}",

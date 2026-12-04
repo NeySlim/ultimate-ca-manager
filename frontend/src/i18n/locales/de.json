@@ -8813,7 +8813,7 @@
       "hide": "Karte ausblenden",
       "hidden": "{{name}} ist ausgeblendet. Die Schaltfläche Karten zeigt sie wieder an.",
       "listLabel": "Karten, in der Reihenfolge der Seite",
-      "queueShown": "Karte Zu bearbeiten wieder angezeigt."
+      "cardShown": "Card “{{name}}” shown again."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} zu beobachten",
@@ -8857,7 +8857,7 @@
         "openList": "Öffnet die Liste, gefiltert",
         "failures_one": "Protokoll-Fehlschläge, {{count}} Tag",
         "failures_other": "Protokoll-Fehlschläge, {{count}} Tage",
-        "openFailures": "Öffnet „Zu bearbeiten“, gefiltert auf die Fehlschläge"
+        "openFailures": "Opens Automation health, by protocol"
       },
       "expiryPeak": "Spitze von {{count}} am {{date}}",
       "expiryAlt_one": "Abläufe pro Woche über {{count}} Woche: {{total}}",

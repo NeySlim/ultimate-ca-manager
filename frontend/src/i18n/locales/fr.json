@@ -8813,7 +8813,7 @@
       "hide": "Masquer la carte",
       "hidden": "Carte « {{name}} » masquée. Le bouton Cartes permet de la réafficher.",
       "listLabel": "Cartes, dans l’ordre de la page",
-      "queueShown": "Carte À traiter réaffichée."
+      "cardShown": "Card “{{name}}” shown again."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} à surveiller",
@@ -8857,7 +8857,7 @@
         "openList": "Ouvre la liste filtrée",
         "failures_one": "Échecs de protocole, {{count}} jour",
         "failures_other": "Échecs de protocole, {{count}} jours",
-        "openFailures": "Ouvre À traiter, filtré sur les échecs"
+        "openFailures": "Opens Automation health, by protocol"
       },
       "expiryPeak": "pic de {{count}} le {{date}}",
       "expiryAlt_one": "Expirations par semaine sur {{count}} semaine : {{total}}",

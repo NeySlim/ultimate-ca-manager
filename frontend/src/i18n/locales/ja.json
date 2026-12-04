@@ -8813,7 +8813,7 @@
       "hide": "カードを非表示",
       "hidden": "{{name}} は非表示です。「カード」ボタンで再表示できます。",
       "listLabel": "カード（ページの表示順）",
-      "queueShown": "「要処理」カードを再表示しました。"
+      "cardShown": "Card “{{name}}” shown again."
     },
     "metrics": {
       "queueSub": "{{act}}、監視 {{watch}}",
@@ -8857,7 +8857,7 @@
         "openList": "絞り込んだ一覧を開きます",
         "failures_one": "プロトコルの失敗、{{count}} 日間",
         "failures_other": "プロトコルの失敗、{{count}} 日間",
-        "openFailures": "要対応を失敗で絞り込んで開きます"
+        "openFailures": "Opens Automation health, by protocol"
       },
       "expiryPeak": "{{date}} にピーク {{count}} 件",
       "expiryAlt_one": "{{count}} 週間の週別期限切れ: {{total}} 件",

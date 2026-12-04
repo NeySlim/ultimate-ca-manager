@@ -42,6 +42,8 @@ export default function OverviewPage() {
   const inflight = useRef(new Map())
   // The queue asked for by a figure or a card, until the queue card has its rows to filter and focus
   const queueAsk = useRef(null)
+  // Any other card asked for, until it has loaded and can take the focus
+  const cardAsk = useRef(null)
   const current = useRef(layout)
   current.current = layout
 
@@ -49,30 +51,42 @@ export default function OverviewPage() {
   const shown = visibleCards(layout)
   const title = useCallback((id) => t(`overview.cards.${id}`), [t])
 
-  const page = useMemo(() => ({
-    // Two readers of one route (a card and the figures strip) share the request in flight
-    share: (key, run) => {
-      const map = inflight.current
-      if (!map.has(key)) map.set(key, Promise.resolve().then(run).finally(() => map.delete(key)))
-      return map.get(key)
-    },
-    hide: (id) => {
-      save(setCardHidden(current.current, id, true))
-      requestAnimationFrame(() => document.getElementById('dash-cards-button')?.focus())
-      notify.showInfo(t('overview.layout.hidden', { name: title(id) }))
-    },
-    customize: (id) => setDialog({ returnTo: id ? `card-menu-btn-${id}` : 'dash-cards-button' }),
-    // The mockup's showQueue(): a hidden queue card is shown again first, then filtered and focused
-    showQueue: (group) => {
-      if (current.current.hidden.includes('queue')) {
-        save(setCardHidden(current.current, 'queue', false))
-        notify.showInfo(t('overview.layout.queueShown'))
+  const page = useMemo(() => {
+    // A hidden card is shown again first, then scrolled to and focused once loaded;
+    // the queue also takes the type asked for (the mockup's showQueue)
+    const showCard = (id, ask = {}) => {
+      if (current.current.hidden.includes(id)) {
+        save(setCardHidden(current.current, id, false))
+        notify.showInfo(t('overview.layout.cardShown', { name: title(id) }))
       }
-      queueAsk.current = { group }
-      window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group } }))
-    },
-    takeQueueAsk: () => { const ask = queueAsk.current; queueAsk.current = null; return ask },
-  }), [save, t, title, notify])
+      if (id === 'queue') {
+        const group = ask.group || ''
+        queueAsk.current = { group }
+        window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group } }))
+      } else {
+        cardAsk.current = id
+        window.dispatchEvent(new CustomEvent('ucm:overview-card', { detail: { id } }))
+      }
+    }
+    return {
+      // Two readers of one route (a card and the figures strip) share the request in flight
+      share: (key, run) => {
+        const map = inflight.current
+        if (!map.has(key)) map.set(key, Promise.resolve().then(run).finally(() => map.delete(key)))
+        return map.get(key)
+      },
+      hide: (id) => {
+        save(setCardHidden(current.current, id, true))
+        requestAnimationFrame(() => document.getElementById('dash-cards-button')?.focus())
+        notify.showInfo(t('overview.layout.hidden', { name: title(id) }))
+      },
+      customize: (id) => setDialog({ returnTo: id ? `card-menu-btn-${id}` : 'dash-cards-button' }),
+      showCard,
+      showQueue: (group) => showCard('queue', { group }),
+      takeQueueAsk: () => { const ask = queueAsk.current; queueAsk.current = null; return ask },
+      takeCardAsk: (id) => { if (cardAsk.current !== id) return false; cardAsk.current = null; return true },
+    }
+  }, [save, t, title, notify])
   const context = useMemo(() => ({ ...page, notify }), [page, notify])
 
   return (
@@ -106,7 +120,7 @@ export default function OverviewPage() {
           )} />
         <div className="scroll-view" id="view-scroll">
           <SetupWizard admin={isAdmin()} share={page.share} />
-          <MetricStrip showQueue={page.showQueue} />
+          <MetricStrip showCard={page.showCard} />
           {shown.length > 0 ? (
             <div className="dash-cards">
               {shown.map((id) => {

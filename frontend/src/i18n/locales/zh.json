@@ -8813,7 +8813,7 @@
       "hide": "隐藏卡片",
       "hidden": "{{name}} 已隐藏。“卡片”按钮可重新显示它。",
       "listLabel": "卡片，按页面顺序",
-      "queueShown": "“待处理”卡片已重新显示。"
+      "cardShown": "Card “{{name}}” shown again."
     },
     "metrics": {
       "queueSub": "{{act}}，{{watch}}需关注",
@@ -8857,7 +8857,7 @@
         "openList": "打开列表（已筛选）",
         "failures_one": "协议失败，{{count}} 天",
         "failures_other": "协议失败，{{count}} 天",
-        "openFailures": "打开待处理，并按失败筛选"
+        "openFailures": "Opens Automation health, by protocol"
       },
       "expiryPeak": "{{date}} 达到峰值 {{count}}",
       "expiryAlt_one": "{{count}} 周内按周统计的到期数：{{total}}",

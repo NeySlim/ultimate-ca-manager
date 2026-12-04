@@ -188,8 +188,10 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
   const items = Array.isArray(data.items) ? data.items : []
   const counts = data.counts && typeof data.counts === 'object' ? data.counts : {}
   const groupTotal = (g) => QUEUE_GROUPS[g].reduce((sum, k) => sum + (Number(counts[k]) || 0), 0)
-  const groups = Object.keys(QUEUE_GROUPS).filter((g) => groupTotal(g) > 0)
-  const active = groups.includes(group) ? group : ''
+  // A type asked for stays chosen at 0 rows, said empty; only a wholly empty queue drops it
+  const whole = typeof data.total === 'number' ? data.total : items.length
+  const active = QUEUE_GROUPS[group] && whole > 0 ? group : ''
+  const groups = Object.keys(QUEUE_GROUPS).filter((g) => groupTotal(g) > 0 || g === active)
   const shown = active ? items.filter((i) => GROUP_OF[i.kind] === active) : items
   const act = shown.filter((i) => !isWatch(i))
   const watch = shown.filter(isWatch)

@@ -135,18 +135,19 @@ describe('figures strip', () => {
     expect(metric('failures').querySelector('.label').textContent).toBe('overview.metrics.failures')
   })
 
-  it('the queue figure shows the whole queue, the failures figure the queue filtered on ACME (M:356)', async () => {
-    const showQueue = vi.fn()
-    render(<MemoryRouter><MetricStrip showQueue={showQueue} /></MemoryRouter>)
+  it('the queue figure shows the whole queue, the failures figure the Automation health card, one row per protocol', async () => {
+    const showCard = vi.fn()
+    render(<MemoryRouter><MetricStrip showCard={showCard} /></MemoryRouter>)
     await waitFor(() => expect(value('queue').textContent).toBe('20'))
     expect(metric('queue').getAttribute('href')).toBe('#card-queue')
     fireEvent.click(metric('queue'))
-    expect(showQueue).toHaveBeenLastCalledWith('')
+    expect(showCard).toHaveBeenLastCalledWith('queue', { group: '' })
     await waitFor(() => expect(value('failures').textContent).toBe('3'))
-    expect(metric('failures').getAttribute('href')).toBe('#card-queue')
+    // ACME, SCEP and EST are summed: the queue lists ACME failures only, the health card all three
+    expect(metric('failures').getAttribute('href')).toBe('#card-health')
     fireEvent.click(metric('failures'))
-    expect(showQueue).toHaveBeenLastCalledWith('acme')
-    expect(showQueue).toHaveBeenCalledTimes(2)
+    expect(showCard).toHaveBeenLastCalledWith('health')
+    expect(showCard).toHaveBeenCalledTimes(2)
   })
 
   it('the failures figure leads nowhere without a queue to show', async () => {
@@ -158,7 +159,7 @@ describe('figures strip', () => {
   it('a route that fails leaves a dash, not a zero, and no link', async () => {
     api.getDashStats.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }))
     api.getHealth.mockRejectedValue(Object.assign(new Error('x'), { status: 403 }))
-    render(<MemoryRouter><MetricStrip showQueue={() => {}} /></MemoryRouter>)
+    render(<MemoryRouter><MetricStrip showCard={() => {}} /></MemoryRouter>)
     await waitFor(() => expect(value('queue').textContent).toBe('20'))
     expect(value('certificates').textContent).toBe('–')
     expect(metric('certificates').hasAttribute('href')).toBe(false)
