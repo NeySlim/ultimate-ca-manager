@@ -403,7 +403,11 @@ def _fetch_rows(session, base_url, api_key, api_secret, resource, pin):
         body = None
     if not isinstance(body, dict):
         raise NotAnInventory(f"{url} answered 200 without the API's JSON; check the host and port")
-    return body.get('rows') or []
+    rows = body.get('rows') or []
+    # The inventory is a list of objects; anything else is not the API's answer either
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise NotAnInventory(f"{url} answered 200 without a list of rows; check the host and port")
+    return rows
 
 
 @bp.route('/api/v2/import/opnsense/test', methods=['POST'])

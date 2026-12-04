@@ -546,9 +546,10 @@ def test_a_passed_test_always_has_a_message(app):
     assert response.get_json()['data'] == {'message': 'Connected', 'extra': 1, 'success': True}
 
 
-@pytest.mark.parametrize('payload', ['html', 'list'])
+@pytest.mark.parametrize('payload', ['html', 'list', 'rows-text', 'rows-object', 'rows-scalars'])
 def test_opnsense_answer_that_is_not_an_inventory_fails_the_test(ctx, payload):
     import api.v2.import_opnsense as routes
+    rows = {'rows-text': 'abc', 'rows-object': {'a': 1}, 'rows-scalars': [1, 'x']}
 
     class Page:
         status_code = 200
@@ -557,6 +558,8 @@ def test_opnsense_answer_that_is_not_an_inventory_fails_the_test(ctx, payload):
         def json(self):
             if payload == 'list':
                 return ['not', 'an', 'object']
+            if payload in rows:
+                return {'rows': rows[payload]}
             raise requests.exceptions.JSONDecodeError('Expecting value', '<html>', 0)
 
     class Session:
