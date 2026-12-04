@@ -60,14 +60,17 @@ function Node({ ca, tree, issued, t }) {
 
 /** Without the authorities, the issuances per CA are all the card still has: no link to a page that may be forbidden. */
 function IssuedOnly({ entries, t }) {
+  // The label says 7 days, as in the tree: count those, most active first, before the bound
+  const rows = entries.map((e) => ({ e, count: recentTotal(e, DAYS) }))
+    .sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0))
   return (
     <div className="panel-content hier-columns">
       <ul className="hier-tree">
-        {entries.slice(0, HIERARCHY_LIMIT).map((e) => (
+        {rows.slice(0, HIERARCHY_LIMIT).map(({ e, count }) => (
           <li key={e.caref ?? e.ca_id} className="hier-node">
             <span className="hier-card">
               <span className="hier-head"><Icon name="branch" /><strong>{e.ca_name || e.caref || '–'}</strong></span>
-              <span className="hier-meta"><span><Icon name="cert" />{t('overview.hierarchy.issued', { count: num(e.total) })}</span></span>
+              <span className="hier-meta"><span><Icon name="cert" />{t('overview.hierarchy.issued', { count: num(count) })}</span></span>
             </span>
           </li>
         ))}

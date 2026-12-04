@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Overview: the Test button of an HSM tile reported a passed test when the module failed it; it now shows an error naming the module and the server's message (#469).
+- Overview: when the authorities cannot be read, the hierarchy card counted each authority's issuances over 30 days under a 7-day label; it now counts 7 days and lists the most active first (#470).
 
 ## [3.5] - 2026-12-03
 

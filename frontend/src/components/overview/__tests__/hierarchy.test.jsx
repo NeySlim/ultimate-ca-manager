@@ -102,3 +102,27 @@ describe('hierarchy card bounds', () => {
     expect(screen.getByText('Authority 2').closest('a').className).toBe('hier-card state-active')
   })
 })
+
+describe('hierarchy card without the authorities', () => {
+  // 30 daily periods, `old` issued on the first day, `recent` on each of the last days
+  const series = (old, recent, recentDays = 7) => Array.from({ length: 30 }, (_, i) => ({
+    issued: i === 0 ? old : (i >= 30 - recentDays ? recent : 0), renewed: 0 }))
+  const entry = (caref, old, recent) => {
+    const periods = series(old, recent)
+    return { caref, ca_name: `CA ${caref}`, periods, total: periods.reduce((s, p) => s + p.issued, 0) }
+  }
+
+  it('counts each authority on 7 days, as the tree and the label do, and lists the most active first', async () => {
+    api.getAll.mockRejectedValue(new Error('forbidden'))
+    const fillers = Array.from({ length: 10 }, (_, i) => entry(`f${i}`, 50, 0))
+    api.getIssuance.mockResolvedValue({ data: { by_ca: [...fillers, entry('busy', 0, 1)] } })
+    render(<MemoryRouter><HierarchyCard /></MemoryRouter>)
+    const busy = await screen.findByText('CA busy')
+    const lines = [...document.querySelectorAll('#card-hierarchy .hier-card')]
+    expect(lines).toHaveLength(10)
+    // Seven issuances in the last 7 days lead ten authorities silent for 29 days
+    expect(lines[0].textContent).toBe('CA busy7 émissions sur 7 j')
+    expect(busy.closest('.hier-card').textContent).toContain('7 émissions sur 7 j')
+    expect(lines[1].textContent).toBe('CA f00 émission sur 7 j')
+  })
+})
