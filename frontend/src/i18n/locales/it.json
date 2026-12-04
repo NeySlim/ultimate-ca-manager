@@ -8813,7 +8813,7 @@
       "hide": "Nascondi la scheda",
       "hidden": "Scheda “{{name}}” nascosta. Il pulsante Schede la mostra di nuovo.",
       "listLabel": "Schede, nell'ordine della pagina",
-      "cardShown": "Card “{{name}}” shown again."
+      "cardShown": "Scheda “{{name}}” mostrata di nuovo."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} da tenere d'occhio",
@@ -8857,7 +8857,7 @@
         "openList": "Apre l'elenco, filtrato",
         "failures_one": "Errori di protocollo, {{count}} giorno",
         "failures_other": "Errori di protocollo, {{count}} giorni",
-        "openFailures": "Opens Automation health, by protocol"
+        "openFailures": "Apre Stato dell'automazione, per protocollo"
       },
       "expiryPeak": "picco di {{count}} il {{date}}",
       "expiryAlt_one": "Scadenze per settimana su {{count}} settimana: {{total}}",
@@ -8965,8 +8965,8 @@
       "neverTested": "Mai testato",
       "test": "Test",
       "testDone": "{{name}}: test superato",
-      "testFailed": "{{name}}: test failed",
-      "testFailedWith": "{{name}}: test failed ({{message}})"
+      "testFailed": "{{name}}: test non riuscito",
+      "testFailedWith": "{{name}}: test non riuscito ({{message}})"
     },
     "revocation": {
       "part": {

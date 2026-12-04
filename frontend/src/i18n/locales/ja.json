@@ -8813,7 +8813,7 @@
       "hide": "カードを非表示",
       "hidden": "{{name}} は非表示です。「カード」ボタンで再表示できます。",
       "listLabel": "カード（ページの表示順）",
-      "cardShown": "Card “{{name}}” shown again."
+      "cardShown": "カード「{{name}}」を再表示しました。"
     },
     "metrics": {
       "queueSub": "{{act}}、監視 {{watch}}",
@@ -8857,7 +8857,7 @@
         "openList": "絞り込んだ一覧を開きます",
         "failures_one": "プロトコルの失敗、{{count}} 日間",
         "failures_other": "プロトコルの失敗、{{count}} 日間",
-        "openFailures": "Opens Automation health, by protocol"
+        "openFailures": "プロトコル別に「自動化の状態」を開きます"
       },
       "expiryPeak": "{{date}} にピーク {{count}} 件",
       "expiryAlt_one": "{{count}} 週間の週別期限切れ: {{total}} 件",
@@ -8965,8 +8965,8 @@
       "neverTested": "未テスト",
       "test": "テスト",
       "testDone": "{{name}}: テスト成功",
-      "testFailed": "{{name}}: test failed",
-      "testFailedWith": "{{name}}: test failed ({{message}})"
+      "testFailed": "{{name}}: テスト失敗",
+      "testFailedWith": "{{name}}: テスト失敗（{{message}}）"
     },
     "revocation": {
       "part": {

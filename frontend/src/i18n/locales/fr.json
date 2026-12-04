@@ -8813,7 +8813,7 @@
       "hide": "Masquer la carte",
       "hidden": "Carte « {{name}} » masquée. Le bouton Cartes permet de la réafficher.",
       "listLabel": "Cartes, dans l’ordre de la page",
-      "cardShown": "Card “{{name}}” shown again."
+      "cardShown": "Carte « {{name}} » réaffichée."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} à surveiller",
@@ -8857,7 +8857,7 @@
         "openList": "Ouvre la liste filtrée",
         "failures_one": "Échecs de protocole, {{count}} jour",
         "failures_other": "Échecs de protocole, {{count}} jours",
-        "openFailures": "Opens Automation health, by protocol"
+        "openFailures": "Ouvre Santé de l’automatisation, par protocole"
       },
       "expiryPeak": "pic de {{count}} le {{date}}",
       "expiryAlt_one": "Expirations par semaine sur {{count}} semaine : {{total}}",
@@ -8965,8 +8965,8 @@
       "neverTested": "Jamais testé",
       "test": "Tester",
       "testDone": "{{name}} : test réussi",
-      "testFailed": "{{name}}: test failed",
-      "testFailedWith": "{{name}}: test failed ({{message}})"
+      "testFailed": "{{name}} : échec du test",
+      "testFailedWith": "{{name}} : échec du test ({{message}})"
     },
     "revocation": {
       "part": {

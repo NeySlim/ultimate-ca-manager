@@ -8813,7 +8813,7 @@
       "hide": "Ocultar la tarjeta",
       "hidden": "Tarjeta «{{name}}» oculta. El botón Tarjetas la muestra de nuevo.",
       "listLabel": "Tarjetas, en el orden de la página",
-      "cardShown": "Card “{{name}}” shown again."
+      "cardShown": "La tarjeta «{{name}}» se muestra de nuevo."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} por vigilar",
@@ -8857,7 +8857,7 @@
         "openList": "Abre la lista, filtrada",
         "failures_one": "Fallos de protocolo, {{count}} día",
         "failures_other": "Fallos de protocolo, {{count}} días",
-        "openFailures": "Opens Automation health, by protocol"
+        "openFailures": "Abre Estado de la automatización, por protocolo"
       },
       "expiryPeak": "máximo de {{count}} el {{date}}",
       "expiryAlt_one": "Caducidades por semana durante {{count}} semana: {{total}}",
@@ -8965,8 +8965,8 @@
       "neverTested": "Nunca probado",
       "test": "Probar",
       "testDone": "{{name}}: prueba superada",
-      "testFailed": "{{name}}: test failed",
-      "testFailedWith": "{{name}}: test failed ({{message}})"
+      "testFailed": "{{name}}: prueba fallida",
+      "testFailedWith": "{{name}}: prueba fallida ({{message}})"
     },
     "revocation": {
       "part": {

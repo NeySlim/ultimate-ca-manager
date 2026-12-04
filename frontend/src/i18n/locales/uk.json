@@ -9301,7 +9301,7 @@
       "hide": "Приховати картку",
       "hidden": "{{name}} приховано. Кнопка «Картки» знову її показує.",
       "listLabel": "Картки в порядку сторінки",
-      "cardShown": "Card “{{name}}” shown again."
+      "cardShown": "Картку «{{name}}» знову показано."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} для спостереження",
@@ -9367,7 +9367,7 @@
         "failures_other": "Збої протоколів, {{count}} днів",
         "failures_few": "Збої протоколів, {{count}} дні",
         "failures_many": "Збої протоколів, {{count}} днів",
-        "openFailures": "Opens Automation health, by protocol"
+        "openFailures": "Відкриває «Стан автоматизації», за протоколами"
       },
       "expiryPeak": "пік {{count}} за {{date}}",
       "expiryAlt_one": "Закінчень за тиждень за {{count}} тиждень: {{total}}",
@@ -9503,8 +9503,8 @@
       "neverTested": "Ніколи не тестувався",
       "test": "Тест",
       "testDone": "{{name}}: тест пройдено",
-      "testFailed": "{{name}}: test failed",
-      "testFailedWith": "{{name}}: test failed ({{message}})"
+      "testFailed": "{{name}}: тест не пройдено",
+      "testFailedWith": "{{name}}: тест не пройдено ({{message}})"
     },
     "revocation": {
       "part": {
