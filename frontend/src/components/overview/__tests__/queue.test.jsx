@@ -103,7 +103,11 @@ describe('chips', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('true')
     expect(chip.textContent).toBe('overview.queue.group.acme0')
     expect(rows()).toHaveLength(0)
-    expect(document.getElementById('queue-empty').textContent).toContain('overview.queue.emptyType:overview.queue.group.acme')
+    const empty = document.getElementById('queue-empty')
+    expect(empty.textContent).toContain('overview.queue.emptyType:overview.queue.group.acme')
+    // Rows filtered away are not "nothing to handle": no such title, no check mark
+    expect(empty.textContent).not.toContain('overview.queue.emptyTitle')
+    expect(empty.querySelector('h3, svg')).toBeNull()
     fireEvent.click(within(document.getElementById('queue-empty')).getByText('overview.queue.seeAll'))
     expect(names()).toEqual(['manual_renewal_due-1'])
     expect(document.getElementById('queue-chip-acme')).toBeNull()

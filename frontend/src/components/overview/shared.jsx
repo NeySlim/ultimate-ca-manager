@@ -155,12 +155,12 @@ export function CardSkeleton({ id, title }) {
   )
 }
 
-/** A card with nothing to show: the mockup's queue-empty block (icon, title, sentence). */
+/** A card with nothing to show: the mockup's queue-empty block (icon, title, sentence); icon and title may be left out. */
 export function CardEmpty({ id, icon = 'check', title, text, children }) {
   return (
     <div className="queue-empty" id={id}>
-      <Icon name={icon} />
-      <h3>{title}</h3>
+      {icon && <Icon name={icon} />}
+      {title && <h3>{title}</h3>}
       {text && <p>{text}</p>}
       {children}
     </div>

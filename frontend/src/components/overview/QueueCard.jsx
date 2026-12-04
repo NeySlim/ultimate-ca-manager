@@ -241,7 +241,8 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
     </>
   )
   const empty = state.status === 'ready' && shown.length === 0 && (
-    <CardEmpty id="queue-empty" title={t('overview.queue.emptyTitle')}
+    // A filter with no row is not an empty queue: no "nothing to handle" title nor check mark
+    <CardEmpty id="queue-empty" icon={active ? null : 'check'} title={active ? null : t('overview.queue.emptyTitle')}
       text={active ? t('overview.queue.emptyType', { name: groupName(active) }) : t('overview.queue.emptyHint')}>
       {active && <button type="button" className="btn" data-queue-type="" onClick={() => setGroup('')}>{t('overview.queue.seeAll')}</button>}
     </CardEmpty>
