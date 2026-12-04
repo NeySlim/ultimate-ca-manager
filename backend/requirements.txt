@@ -14,9 +14,9 @@ Flask-Caching==2.5.1
 Flask-Session==0.8.0
 
 # Cryptography & OpenSSL
-cryptography==50.0.2
+cryptography==51.0.1
 argon2-cffi>=25.1.0
-pyOpenSSL==26.4.0
+pyOpenSSL==26.5.1
 asn1crypto==1.5.1
 
 # WebAuthn/FIDO2 Support

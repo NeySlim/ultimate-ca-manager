@@ -49,6 +49,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSO: the role sync at sign-in could demote the last active administrator and leave the installation without one; it now keeps that account's admin role, lets the sign-in through and records `role_change_skipped` in the audit log.
 - Users: two administrators demoting, deactivating or deleting each other at the same moment could leave no active administrator; these changes now run one at a time and one of the two is refused.
 - Outbound requests: a URL whose host two URL parsers read differently passed the SSRF guard on one host and connected to another, so webhooks, SSO, ACME and the other configured URLs could reach cloud metadata or this machine; the guard now judges the host the request joins, refuses such URLs, and no connection goes to a host it did not check.
+- Dependencies: cryptography 51.0.1 and pyOpenSSL 26.5.1. The cryptography wheels now bundle OpenSSL 4.1.1 in place of 4.0.3, which the OpenSSL advisories of 24 November and 1 December 2026 list as affected (ECH, QUIC, AES-SIV and ASN.1 re-encoding); system package updates do not reach the bundled copy. UCM serves TLS through the system OpenSSL and does not use AES-SIV, so no exposed path is known. Building from source (FIPS) now needs Rust 1.85, by @Hemsby.
 
 ## [3.10] - 2026-12-18
 

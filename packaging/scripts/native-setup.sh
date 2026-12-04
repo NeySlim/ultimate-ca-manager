@@ -11,7 +11,7 @@ BUILD_LOG=${UCM_SETUP_BUILD_LOG:-/var/log/ucm/fips-build.log}
 SYSTEMD_RUN=${UCM_SETUP_SYSTEMD_RUN:-/run/systemd/system}
 # Present while the last UCM_FIPS_BUILD=1 build failed: rpm reports success despite a failed %post
 BUILD_FAILED=${BUILD_LOG%.log}.failed
-RUST_MIN=1.83
+RUST_MIN=1.85
 GUARDED_VENV="" GUARDED_TMP="" SERVICE_STOPPED="" VENV_BUILDING="" HAD_VENV=""
 
 say() { echo "$*"; }

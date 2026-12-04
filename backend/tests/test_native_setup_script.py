@@ -243,7 +243,7 @@ def _rust_lib(tmp_path, version):
 
 def test_the_newest_rust_outside_path_is_chosen(tmp_path):
     bin_dir, python = _toolbox(tmp_path)
-    _rust_lib(tmp_path, '1.84.0')
+    _rust_lib(tmp_path, '1.85.0')
     newest = _rust_lib(tmp_path, '1.91.1')
     result = _run(['check-build-tools', str(python), 'deb'], _env(tmp_path, extra={'PATH': str(bin_dir)}))
     assert result.returncode == 0, result.stderr
@@ -257,12 +257,12 @@ def test_rust_in_path_is_enough_when_recent(tmp_path):
     assert result.stdout.strip() == str(bin_dir)
 
 
-@pytest.mark.parametrize('rustc', [None, '1.75.0', '1.82.9'])
+@pytest.mark.parametrize('rustc', [None, '1.75.0', '1.84.9'])
 def test_missing_or_old_rust_fails_with_the_ubuntu_command(tmp_path, rustc):
     bin_dir, python = _toolbox(tmp_path, rustc_in_path=rustc)
     result = _run(['check-build-tools', str(python), 'deb'], _env(tmp_path, extra={'PATH': str(bin_dir)}))
     assert result.returncode == 1
-    assert 'cargo/rustc>=1.83' in result.stderr
+    assert 'cargo/rustc>=1.85' in result.stderr
     assert ('sudo apt-get install -y gcc pkg-config python3-dev python3-venv libpq-dev libxml2-dev '
             'libxslt1-dev zlib1g-dev libssl-dev libxmlsec1-dev libxmlsec1t64-openssl rustc-1.91 cargo-1.91') in result.stderr
     assert 'sudo dpkg --configure -a' in result.stderr
@@ -339,7 +339,7 @@ def _home(tmp_path):
     home = tmp_path / 'opt'
     (home / 'venv').mkdir(parents=True)
     (home / 'venv' / 'previous').write_text('old venv')
-    (home / 'requirements.txt').write_text('cryptography==50.0.2\npsycopg[binary]>=3.3,<4\nxmlsec>=1.3.13\nlxml>=5.0\n')
+    (home / 'requirements.txt').write_text('cryptography==51.0.1\npsycopg[binary]>=3.3,<4\nxmlsec>=1.3.13\nlxml>=5.0\n')
     envfile = tmp_path / 'ucm.env'
     envfile.write_text('UCM_FIPS_BUILD=1\n')
     return home, envfile
@@ -409,7 +409,7 @@ def test_missing_tools_write_no_marker_through_a_link(tmp_path):
     python, _ = _fake_python(tmp_path, 'exit 0')
     home, envfile = _home(tmp_path)
     result = _run(['venv', str(home), str(python), 'deb', str(envfile)], _env(tmp_path, extra={'PATH': str(bin_dir)}))
-    assert result.returncode == 1 and 'cargo/rustc>=1.83' in result.stderr, result.stderr
+    assert result.returncode == 1 and 'cargo/rustc>=1.85' in result.stderr, result.stderr
     _untouched(victims)
     marker = tmp_path / 'log' / 'fips-build.failed'
     assert not marker.is_symlink() and marker.read_text() == 'build tools missing\n'
@@ -491,7 +491,7 @@ def test_missing_tools_fail_before_the_venv_is_touched(tmp_path):
     home, envfile = _home(tmp_path)
     result = _run(['venv', str(home), str(python), 'deb', str(envfile)], _env(tmp_path, extra={'PATH': str(bin_dir)}))
     assert result.returncode == 1
-    assert 'cargo/rustc>=1.83' in result.stderr
+    assert 'cargo/rustc>=1.85' in result.stderr
     assert (home / 'venv' / 'previous').exists() and not record.exists()
 
 
@@ -1039,7 +1039,7 @@ def test_a_malformed_requirements_file_leaves_no_temporary_file(tmp_path):
     bin_dir, _ = _toolbox(tmp_path, rustc_in_path='1.92.0')
     python, _ = _fake_python(tmp_path, 'exit 0')
     home, envfile = _home(tmp_path)
-    (home / 'requirements.txt').write_text('cryptography==50.0.2\n')
+    (home / 'requirements.txt').write_text('cryptography==51.0.1\n')
     tmpdir = tmp_path / 'tmp'
     tmpdir.mkdir()
     result = _run(['venv', str(home), str(python), 'rpm', str(envfile)],
@@ -1124,7 +1124,7 @@ def test_missing_build_tools_never_stop_the_service(tmp_path):
     home, envfile = _home(tmp_path)
     extra = _systemd(tmp_path, bin_dir, record)
     result = _run(['venv', str(home), str(python), 'deb', str(envfile)], _env(tmp_path, UBUNTU, extra))
-    assert result.returncode == 1 and 'cargo/rustc>=1.83' in result.stderr
+    assert result.returncode == 1 and 'cargo/rustc>=1.85' in result.stderr
     assert not record.exists() and (tmp_path / 'ucm-state').read_text() == 'active'
 
 
@@ -1176,7 +1176,7 @@ def test_the_updater_refuses_a_fips_build_without_tools(tmp_path):
     envfile.write_text('UCM_FIPS_BUILD=1\n')
     result = _precheck(tmp_path, envfile, _stub(tmp_path / 'python3.12'), rustc_in_path=None)
     assert result.returncode == 1
-    assert 'cargo/rustc>=1.83' in result.stderr and 'sudo dnf install -y python3.12-devel' in result.stderr
+    assert 'cargo/rustc>=1.85' in result.stderr and 'sudo dnf install -y python3.12-devel' in result.stderr
     # Shown in the UI: the next step is the update, not a package manager command
     assert 'then run the update again.' in result.stderr
     assert 'dpkg --configure' not in result.stderr and 'dnf reinstall' not in result.stderr
