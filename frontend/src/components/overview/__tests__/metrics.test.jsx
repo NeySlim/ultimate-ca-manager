@@ -150,7 +150,7 @@ describe('figures strip', () => {
     expect(showCard).toHaveBeenCalledTimes(2)
   })
 
-  it('the failures figure leads nowhere without a queue to show', async () => {
+  it('the failures figure leads nowhere without a card to show', async () => {
     render(<MemoryRouter><MetricStrip /></MemoryRouter>)
     await waitFor(() => expect(value('failures').textContent).toBe('3'))
     expect(metric('failures').hasAttribute('href')).toBe(false)
