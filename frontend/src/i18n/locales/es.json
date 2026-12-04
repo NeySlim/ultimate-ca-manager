@@ -8964,7 +8964,9 @@
       "tested": "Probado {{when}}",
       "neverTested": "Nunca probado",
       "test": "Probar",
-      "testDone": "{{name}}: prueba superada"
+      "testDone": "{{name}}: prueba superada",
+      "testFailed": "{{name}}: test failed",
+      "testFailedWith": "{{name}}: test failed ({{message}})"
     },
     "revocation": {
       "part": {

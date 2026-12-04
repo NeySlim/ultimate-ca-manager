@@ -5192,6 +5192,8 @@ Deletes the provider and its keys. `409`, naming the authorities, while one of i
 POST /api/v2/hsm/providers/{provider_id}/test
 ```
 
+Answers `200` whatever the verdict: read `data.success` and `data.message`.
+
 ### Sync HSM Provider
 ```http
 POST /api/v2/hsm/providers/{provider_id}/sync

@@ -258,6 +258,15 @@ class TestProviderOperations:
         # The test itself ran: its outcome is in the answer, not in the status
         assert assert_success(r) == {'success': False, 'message': 'token_label is required'}
 
+    def test_test_provider_verdict_is_in_the_body(self, auth_client, monkeypatch):
+        """Pass or fail, the test answers 200: callers read data.success and data.message."""
+        from services.hsm.hsm_service import HsmService
+        pid = self._create_provider(auth_client)
+        for verdict in ({'success': True, 'message': 'Connected'},
+                        {'success': False, 'message': 'Login failed'}):
+            monkeypatch.setattr(HsmService, 'test_provider', staticmethod(lambda _pid, v=verdict: v))
+            assert assert_success(auth_client.post(f'{HSM_BASE}/providers/{pid}/test')) == verdict
+
     def test_sync_provider_fails_gracefully(self, auth_client):
         """Sync with non-existent HSM fails but doesn't crash."""
         pid = self._create_provider(auth_client)

@@ -9502,7 +9502,9 @@
       "tested": "Проверен {{when}}",
       "neverTested": "Не проверялся",
       "test": "Проверить",
-      "testDone": "{{name}}: проверка пройдена"
+      "testDone": "{{name}}: проверка пройдена",
+      "testFailed": "{{name}}: проверка не пройдена",
+      "testFailedWith": "{{name}}: проверка не пройдена ({{message}})"
     },
     "revocation": {
       "part": {

@@ -45,7 +45,7 @@ beforeEach(() => {
   api.crls.mockResolvedValue({ data: [{ ca_id: 1, next_update: at(23), is_stale: false }, { ca_id: 2, next_update: at(-192.5), is_stale: true }] })
   api.providers.mockResolvedValue({ data: [{ id: 7, name: 'Luna 7', status: 'connected', key_count: 6, provider_type: 'pkcs11', last_tested_at: at(-1) }] })
   api.issuance.mockResolvedValue({ data: { by_ca: [{ caref: 'r2', periods: [{ issued: 1, renewed: 0 }, { issued: 0, renewed: 2 }] }] } })
-  api.test.mockResolvedValue({})
+  api.test.mockResolvedValue({ data: { success: true, message: 'ok' } })
   api.revocation.mockResolvedValue({ data: { total: 136, current: 126, stale: 2, missing: 1, no_cdp: 7, to_publish: 3, items: [
     { ca_id: 12, name: 'Intermédiaire Tests', state: 'missing', next_update: null, ocsp_enabled: false, offline: false, can_publish: true, href_hint: '/crl-ocsp?ca=12' },
     { ca_id: 4, name: 'Racine de recette 2', state: 'stale', next_update: at(-194.5), ocsp_enabled: false, offline: true, can_publish: false, href_hint: '/crl-ocsp?ca=4' },
@@ -108,7 +108,29 @@ describe('authority and HSM tiles', () => {
     expect(tile('hsm', 7).querySelectorAll('.life b')[1].textContent).toBe('1')
     fireEvent.click(within(tile('hsm', 7)).getByRole('button', { name: 'overview.tiles.test' }))
     await waitFor(() => expect(api.test).toHaveBeenCalledWith(7))
-    expect(notify.showSuccess).toHaveBeenCalled()
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('overview.tiles.testDone:{"name":"Luna 7"}'))
+    expect(notify.showError).not.toHaveBeenCalled()
+  })
+
+  it('reads the verdict of a test answered 200: a failure is an error that names the module', async () => {
+    api.test.mockResolvedValue({ data: { success: false, message: 'token_label is required' } })
+    show(<AuthoritiesCard />)
+    await waitFor(() => expect(tile('hsm', 7)).not.toBeNull())
+    fireEvent.click(within(tile('hsm', 7)).getByRole('button', { name: 'overview.tiles.test' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith(
+      'overview.tiles.testFailedWith:{"name":"Luna 7","message":"token_label is required"}'))
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+    // The tile reloads either way, so its badge follows the stored status
+    await waitFor(() => expect(api.providers).toHaveBeenCalledTimes(2))
+  })
+
+  it('takes an answer without a verdict for a failure, never for a pass', async () => {
+    api.test.mockResolvedValue({ data: {} })
+    show(<AuthoritiesCard />)
+    await waitFor(() => expect(tile('hsm', 7)).not.toBeNull())
+    fireEvent.click(within(tile('hsm', 7)).getByRole('button', { name: 'overview.tiles.test' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('overview.tiles.testFailed:{"name":"Luna 7"}'))
+    expect(notify.showSuccess).not.toHaveBeenCalled()
   })
 
   it('offers no test without the right to write HSM, and no module without the right to read them', async () => {

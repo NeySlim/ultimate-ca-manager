@@ -209,9 +209,15 @@ export default function SsoProviderForm({ provider, forcedType, onSave, onCancel
     setTestingConnection(true)
     setConnectionStatus(null)
     try {
-      await ssoService.testProvider(provider.id)
-      setConnectionStatus('success')
-      showSuccess(t('sso.testConnectionSuccess'))
+      // A pass is the answer's status, as on the provider list, not the absence of an HTTP error
+      const response = await ssoService.testProvider(provider.id)
+      if (response?.data?.status === 'success') {
+        setConnectionStatus('success')
+        showSuccess(t('sso.testConnectionSuccess'))
+      } else {
+        setConnectionStatus('error')
+        showError(response?.data?.message || t('sso.testConnectionFailed'))
+      }
     } catch (err) {
       setConnectionStatus('error')
       showError(err.message || t('sso.testConnectionFailed'))

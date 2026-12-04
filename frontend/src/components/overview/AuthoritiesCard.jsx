@@ -119,8 +119,11 @@ export function AuthoritiesCard() {
   const test = (tile) => async () => {
     setBusy(tile.id)
     try {
-      await hsmService.testProvider(tile.id)
-      page.notify.showSuccess(t('overview.tiles.testDone', { name: tile.name }))
+      // The route answers 200 whatever the verdict: only data.success says the test passed
+      const response = await hsmService.testProvider(tile.id)
+      const message = response?.data?.message
+      if (response?.data?.success === true) page.notify.showSuccess(t('overview.tiles.testDone', { name: tile.name }))
+      else page.notify.showError(message ? t('overview.tiles.testFailedWith', { name: tile.name, message }) : t('overview.tiles.testFailed', { name: tile.name }))
     } catch (error) {
       page.notify.showError(error?.message || t('overview.queue.actionFailed'))
     } finally {
