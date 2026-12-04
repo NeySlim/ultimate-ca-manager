@@ -720,3 +720,55 @@ def test_a_forbidden_address_stays_refused_before_the_test(ctx, kind):
         url = f"/api/v2/sso/providers/{ctx.sso_row('oauth2', oauth2_auth_url='https://169.254.169.254/a')}/test"
     p = _problem(ctx.post(url, body))
     assert p['type'] == 'about:blank', p
+
+
+def _smtp_with_unreadable_password(ctx):
+    """An enabled SMTP server whose saved password this node cannot open; no socket is opened."""
+    from unittest.mock import MagicMock
+    from cryptography.fernet import Fernet
+    import services.email_service as email_service
+    from models.email_notification import SMTPConfig
+    config = SMTPConfig(smtp_host='mail.example', smtp_port=587, smtp_user='ucm', smtp_from='ucm@example.test',
+                        smtp_auth=True, smtp_auth_method='password', enabled=True)
+    config._smtp_password = Fernet(Fernet.generate_key()).encrypt(b'pw').decode()
+    ctx.mp.setattr(email_service.EmailService, 'get_smtp_config', staticmethod(lambda: config))
+    ctx.mp.setattr(email_service, '_smtp_connect', lambda config, timeout=30: MagicMock())
+
+
+@pytest.mark.parametrize('url,body', [
+    ('/api/v2/settings/email/test', {'email': 'ops@example.test'}),
+    ('/api/v2/reports/send-test', {'report_type': 'expiring_certificates', 'recipient': 'ops@example.test'}),
+])
+def test_an_unreadable_smtp_password_is_named(ctx, url, body):
+    _smtp_with_unreadable_password(ctx)
+    p = _problem(ctx.post(url, body))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'secret_unreadable', p
+    assert 'SMTP password' in p['message']
+
+
+def test_an_unreadable_hsm_secret_is_named(ctx):
+    from services.hsm.base_provider import HsmSecretUnreadable
+    from services.hsm.hsm_service import HsmService
+    url, _ = _hsm(ctx, True)
+    ctx.mp.undo()
+
+    def unreadable(provider):
+        raise HsmSecretUnreadable('HSM PIN cannot be decrypted')
+    ctx.mp.setattr(HsmService, '_get_provider_instance', staticmethod(unreadable))
+    p = _problem(ctx.post(url))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'secret_unreadable', p
+    assert 'reason' not in p['data'] and 'HSM PIN' in p['message']
+
+
+def test_an_opnsense_host_the_dns_does_not_know_is_unreachable(ctx):
+    _unresolvable_target(ctx, 'proxy', 'fw.invalid')
+    p = _problem(ctx.post('/api/v2/import/opnsense/test',
+                          {'host': 'fw.invalid', 'api_key': 'k', 'api_secret': 's'}))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'unreachable', p
+
+
+def test_an_opnsense_import_from_an_unknown_host_stays_refused(ctx):
+    _unresolvable_target(ctx, 'proxy', 'fw.invalid')
+    r = ctx.post('/api/v2/import/opnsense/import',
+                 {'host': 'fw.invalid', 'api_key': 'k', 'api_secret': 's', 'items': ['x']})
+    assert r.status_code == 400 and r.get_json()['type'] == 'about:blank', r.data

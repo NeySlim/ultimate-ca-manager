@@ -295,6 +295,11 @@ def test_email():
     if not isinstance(email, str) or not EmailService._is_valid_address(email.strip()):
         return error_response('Invalid email address', 400)
 
+    from services.email_service import unreadable_smtp_secret
+    unreadable = unreadable_smtp_secret()
+    if unreadable:
+        return test_verdict_response(unreadable, reason='secret_unreadable')
+
     # Try to send test email
     success, message = NotificationService.send_test_email_with_detail(email)
 

@@ -368,7 +368,8 @@ def test_provider(provider_id):
         
         if result.get('success'):
             return test_passed_response(result.get('message') or 'Connection successful', data=result)
-        return test_verdict_response(result.get('message'), data=result)
+        reason = result.pop('reason', None) or 'failed'
+        return test_verdict_response(result.get('message'), reason=reason, data=result)
 
     except HsmConfigError as e:
         logger.warning(f"HSM config error: {e}")

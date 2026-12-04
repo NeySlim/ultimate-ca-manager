@@ -21,7 +21,7 @@ from utils.key_type import weak_ca_key_refusal
 from utils.certificate_readability import stored_pem_refusal
 from utils.safe_requests import create_session
 from utils.ssrf_protection import (
-    pin_host, validate_url_not_cloud_metadata, validated_addresses)
+    HostUnresolvable, pin_host, validate_url_not_cloud_metadata, validated_addresses)
 from services.audit_service import AuditService
 from services.ca import cross_certs
 from services.cert.issued_lookup import apply_persisted_revocation
@@ -279,7 +279,7 @@ def _canonical_host(host):
     return canonical
 
 
-def _appliance_base_url(host, port):
+def _appliance_base_url(host, port, as_test=False):
     """The URL the appliance will actually be asked for, or a refusal.
 
     Both routes checked `https://{host}` against the deny-list and then
@@ -293,6 +293,8 @@ def _appliance_base_url(host, port):
     So the port is required to be a port, the host to be nothing but a host
     written the way the client will resolve it, and the deny-list is asked
     about the URL that will be requested rather than about a prefix of it.
+
+    With `as_test`, a host the DNS does not resolve is a failed test (unreachable).
 
     Returns ((base_url, pin), None) or (None, error response), where `pin`
     is the host and the addresses it was vetted on: the name is resolved once
@@ -341,6 +343,8 @@ def _appliance_base_url(host, port):
         validate_url_not_cloud_metadata(base_url)
         pin = validated_addresses(base_url)
     except ValueError as exc:
+        if as_test and isinstance(exc, HostUnresolvable):
+            return None, test_verdict_response(f'Connection failed: {exc}', reason='unreachable')
         logger.warning(f"OPNsense SSRF blocked: {exc}")
         return None, error_response(
             'OPNsense host must not target cloud metadata services or '
@@ -459,7 +463,7 @@ def test_connection():
     
     # Narrow SSRF guard — OPNsense is by design a LAN firewall (RFC1918).
     # Block only cloud metadata + loopback, on the URL actually requested.
-    checked, refusal = _appliance_base_url(host, port)
+    checked, refusal = _appliance_base_url(host, port, as_test=True)
     if refusal is not None:
         return refusal
     base_url, pin = checked

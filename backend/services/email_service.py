@@ -74,10 +74,34 @@ def _smtp_authenticate(server: smtplib.SMTP, config: SMTPConfig) -> None:
             # attempt mints a fresh one.
             smtp_oauth.invalidate_cache(config.id)
             raise smtplib.SMTPAuthenticationError(code, resp)
-    elif config.smtp_user and config._smtp_password:
-        # A password this node cannot open fails here: the mail is never sent unauthenticated
-        from utils.encryption import decrypt_required
-        server.login(config.smtp_user, decrypt_required(config._smtp_password, 'SMTP password'))
+    else:
+        password = smtp_login_password(config)
+        if password:
+            server.login(config.smtp_user, password)
+
+
+def smtp_login_password(config: SMTPConfig) -> Optional[str]:
+    """The password _smtp_authenticate logs in with, None without password authentication.
+    A password this node cannot open raises SecretUnreadable: the mail is never sent unauthenticated."""
+    if getattr(config, 'smtp_auth', True) is False or (config.smtp_auth_method or 'password') == 'oauth2':
+        return None
+    if not (config.smtp_user and config._smtp_password):
+        return None
+    from utils.encryption import decrypt_required
+    return decrypt_required(config._smtp_password, 'SMTP password')
+
+
+def unreadable_smtp_secret() -> Optional[str]:
+    """Why the enabled SMTP server's saved password cannot be read, or None: a test names it."""
+    from utils.encryption import SecretUnreadable
+    config = EmailService.get_smtp_config()
+    if not config or not config.enabled:
+        return None
+    try:
+        smtp_login_password(config)
+    except SecretUnreadable as e:
+        return str(e)
+    return None
 
 
 # What send_email answers when there is no enabled SMTP server: callers name that case

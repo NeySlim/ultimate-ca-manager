@@ -333,6 +333,11 @@ def send_test_report():
             fmt = None
     fmt = ReportService.attachment_format(fmt)
 
+    from services.email_service import unreadable_smtp_secret
+    unreadable = unreadable_smtp_secret()
+    if unreadable:
+        return test_verdict_response(unreadable, reason='secret_unreadable')
+
     try:
         if not send_report(report_type, [recipient], fmt):
             from services.email_service import EmailService, SMTP_NOT_CONFIGURED

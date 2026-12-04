@@ -382,9 +382,11 @@ class HsmService:
             provider.error_message = str(e)
             db.session.commit()
             
+            # The route names an unreadable secret as such; the message names which one
             return {
                 'success': False,
-                'message': str(e)
+                'message': str(e),
+                **({'reason': 'secret_unreadable'} if isinstance(e, SecretUnreadable) else {}),
             }
         except Exception as e:
             provider.status = 'error'
