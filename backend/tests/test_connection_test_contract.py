@@ -793,3 +793,17 @@ def test_the_mapping_test_names_the_unreadable_bind_password(ctx):
     p = _problem(ctx.post(_mapping_unreadable(ctx), {'username': 'alice'}))
     assert p['details']['reason'] == 'secret_unreadable'
     assert p['message'] == 'LDAP bind password cannot be decrypted', p
+
+
+def test_a_host_idna_cannot_encode_is_unreachable(ctx):
+    """A 64-character label: the resolver's own encoding refuses it before any lookup."""
+    import socket
+    import utils.ssrf_protection as ssrf
+    host, real = 'a' * 64 + '.example', socket.getaddrinfo
+
+    def resolve(name, *a, **kw):
+        assert name == host, f'unexpected lookup of {name}'
+        return real(name, *a, **kw)
+    ctx.mp.setattr(ssrf.socket, 'getaddrinfo', resolve)
+    p = _problem(ctx.post('/api/v2/acme/client/proxy/test-connection', {'url': f'https://{host}/directory'}))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'unreachable', p

@@ -65,7 +65,7 @@ def validate_host_not_private(host: str) -> list:
     # port/userinfo and happily connects to the private address behind it.
     try:
         addrs = socket.getaddrinfo(host, None)
-    except socket.gaierror as e:
+    except (socket.gaierror, UnicodeError) as e:  # UnicodeError: idna cannot encode the name
         raise HostUnresolvable(f"Cannot resolve host {host}: {e}")
 
     chosen = []
@@ -349,7 +349,7 @@ def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> N
     # would otherwise switch the guard off entirely.
     try:
         addrs = socket.getaddrinfo(host, None)
-    except socket.gaierror as e:
+    except (socket.gaierror, UnicodeError) as e:  # UnicodeError: idna cannot encode the name
         raise HostUnresolvable(f"Cannot resolve host {host}: {e}")
     for _, _, _, _, sockaddr in addrs:
         ip = ipaddress.ip_address(sockaddr[0])
@@ -509,7 +509,7 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
 
     try:
         addrs = socket.getaddrinfo(host, None)
-    except socket.gaierror as e:
+    except (socket.gaierror, UnicodeError) as e:  # UnicodeError: idna cannot encode the name
         raise HostUnresolvable(f"Cannot resolve {host}: {e}")
 
     chosen = []
