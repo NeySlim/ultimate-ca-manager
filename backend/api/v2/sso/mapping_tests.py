@@ -3,6 +3,7 @@ from flask import request
 from auth.unified import require_auth
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from models.sso import SSOProvider
+from utils.encryption import SecretUnreadable
 from .helpers import _parse_json_field, _parse_group_list, _resolve_mapped_roles, _resolve_role, sso_admission, _mapping_rules, _build_ldap_tls, _external_groups
 from .diagnostics import GroupSource, refusal_diagnosis
 from . import connection_tests
@@ -93,6 +94,9 @@ def test_mapping(provider_id):
 
     except ImportError:
         return error_response("LDAP library not installed", 500)
+    except SecretUnreadable as e:
+        # Names the secret, never its value
+        return test_verdict_response(str(e), reason='secret_unreadable')
     except connection_tests.LdapSearchFailed as e:
         return test_verdict_response(str(e))
     except Exception as e:

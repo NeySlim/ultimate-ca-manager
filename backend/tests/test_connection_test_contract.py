@@ -787,3 +787,9 @@ def test_an_unsaved_microsoft_ca_names_its_failure_as_a_saved_one(ctx):
         'server': 'adcs.example', 'auth_method': 'basic', 'username': 'u', 'password': 'p', 'ca_name': 'X'}))
     assert p['type'] == PROBLEM and p['details']['reason'] == 'unreachable', p
     assert 'reason' not in p['data']
+
+
+def test_the_mapping_test_names_the_unreadable_bind_password(ctx):
+    p = _problem(ctx.post(_mapping_unreadable(ctx), {'username': 'alice'}))
+    assert p['details']['reason'] == 'secret_unreadable'
+    assert p['message'] == 'LDAP bind password cannot be decrypted', p
