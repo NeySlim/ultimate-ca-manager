@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient'
+import { connectionTest } from './connectionTest'
 
 const ssoService = {
   getProviders: () =>
@@ -19,11 +20,11 @@ const ssoService = {
   toggleProvider: (id) =>
     apiClient.post(`/sso/providers/${id}/toggle`),
 
-  testProvider: (id) =>
-    apiClient.post(`/sso/providers/${id}/test`),
+  testProvider: connectionTest((id) =>
+    apiClient.post(`/sso/providers/${id}/test`)),
 
-  testMapping: (id, username) =>
-    apiClient.post(`/sso/providers/${id}/test-mapping`, { username }),
+  testMapping: connectionTest((id, username) =>
+    apiClient.post(`/sso/providers/${id}/test-mapping`, { username })),
 
   startSignInTest: (id) =>
     apiClient.post(`/sso/providers/${id}/test-sign-in`),

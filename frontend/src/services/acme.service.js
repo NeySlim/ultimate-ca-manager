@@ -2,6 +2,7 @@
  * ACME Service
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { connectionTest } from './connectionTest'
 
 export const acmeService = {
   // Settings (ACME Server)
@@ -127,12 +128,12 @@ export const acmeService = {
     return apiClient.post('/acme/client/proxy/unregister', payload)
   },
 
-  async testProxyConnection({ url, acmeAccountId } = {}) {
+  testProxyConnection: connectionTest(async ({ url, acmeAccountId } = {}) => {
     const payload = {}
     if (url) payload.url = url
     if (acmeAccountId != null) payload.acme_account_id = acmeAccountId
     return apiClient.post('/acme/client/proxy/test-connection', payload)
-  },
+  }),
 
   // Client Account (Let's Encrypt account)
   async registerClientAccount(email, environment = 'staging') {
@@ -262,9 +263,9 @@ export const acmeService = {
     return apiClient.delete(`/dns-providers/${id}`)
   },
 
-  async testDnsProvider(id) {
+  testDnsProvider: connectionTest(async (id) => {
     return apiClient.post(`/dns-providers/${id}/test`)
-  },
+  }),
 
   // =========================================================================
   // ACME Domains (Domain to Provider mapping)
@@ -294,12 +295,12 @@ export const acmeService = {
     return apiClient.get(`/acme/domains/resolve${buildQueryString({ domain })}`)
   },
 
-  async testDomainAccess(domain, dnsProviderId = null) {
+  testDomainAccess: connectionTest(async (domain, dnsProviderId = null) => {
     return apiClient.post('/acme/domains/test', { 
       domain, 
       dns_provider_id: dnsProviderId 
     })
-  },
+  }),
 
   // =========================================================================
   // Local ACME Domains (Domain to CA mapping)

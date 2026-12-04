@@ -2,6 +2,7 @@
  * Active Directory connectors: one stored LDAP connection per directory.
  */
 import { apiClient } from './apiClient'
+import { connectionTest } from './connectionTest'
 
 export const adConnectorsService = {
   list: () =>
@@ -20,10 +21,10 @@ export const adConnectorsService = {
     apiClient.delete(`/ad-connectors/${id}`),
 
   // Test the saved connector; records the verdict and the domain SID on its row
-  testSaved: (id) =>
-    apiClient.post(`/ad-connectors/${id}/test`),
+  testSaved: connectionTest((id) =>
+    apiClient.post(`/ad-connectors/${id}/test`)),
 
   // Test form values; `id` lets a blank password fall back to the saved one for the same target
-  test: (data) =>
-    apiClient.post('/ad-connectors/test', data),
+  test: connectionTest((data) =>
+    apiClient.post('/ad-connectors/test', data)),
 }

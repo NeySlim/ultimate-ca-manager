@@ -2,6 +2,7 @@
  * Reports Service
  */
 import { apiClient } from './apiClient'
+import { connectionTest } from './connectionTest'
 
 export const reportsService = {
   async getTypes() {
@@ -26,9 +27,9 @@ export const reportsService = {
     return apiClient.put('/reports/schedule', data)
   },
 
-  async sendTest(reportType, recipient) {
+  sendTest: connectionTest(async (reportType, recipient) => {
     return apiClient.post('/reports/send-test', { report_type: reportType, recipient })
-  },
+  }),
 
   async downloadExecutivePDF() {
     return apiClient.get('/reports/executive-pdf', { responseType: 'blob' })
