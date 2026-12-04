@@ -24,7 +24,7 @@ language uses belongs on that language's page, not here.
   role. Which punctuation that is belongs to the language page.
 - **Format examples keep their ASCII separators.** A value that shows the shape of an input
   is read by a parser, not only by a reader: `,` stays `,` in a list of groups, and a
-  truncated key keeps its `...`. Translating the separator breaks the input silently — the
+  truncated key keeps its `...`. Translating the separator breaks the input silently: the
   form accepts the value and then never splits it.
 - **Protocol and product names are not translated.** ACME, SCEP, EST, OCSP, CRL, TSA, HSM,
   mTLS, S/MIME, FIPS, PEM, DER, PKCS#10, PKCS#12, API, URL, DNS, and UCM itself stay as
@@ -33,8 +33,8 @@ language uses belongs on that language's page, not here.
 - **Two settings that differ keep two different sentences.** The wording of each may change,
   but a pair of keys that name distinct things must not collapse into the same sentence.
 
-Some of these are also enforced by tests, and CI names the key that broke. The rest — the
-spacing, most of the wording — is checked in review only, so a reviewer has to know them.
+Some of these are also enforced by tests, and CI names the key that broke. The rest (the
+spacing, most of the wording) is checked in review only, so a reviewer has to know them.
 
 ## Keeping a language page current
 
@@ -52,17 +52,17 @@ spacing, most of the wording — is checked in review only, so a reviewer has to
 | Chinese, Simplified (`zh`) | [translations/zh.md](translations/zh.md) | yes |
 
 A language gets its own page under `docs/translations/` when its wording is reviewed. The
-page is written in the language it documents — it is for that language's translators and
+page is written in the language it documents: it is for that language's translators and
 reviewers, and the rules above stay in English because they are read across languages.
 
 The page has three parts, in this order:
 
-1. **The shape of a sentence** — one rule per line with a short example from the interface:
+1. **The shape of a sentence**: one rule per line with a short example from the interface:
    spacing between scripts, punctuation, quotes, capitalisation, numbers and units, how long
    a label may be.
-2. **A term table** — the English term, the wording that language uses, and the source of
+2. **A term table**: the English term, the wording that language uses, and the source of
    the choice; `industry` where the choice is usage rather than a rule.
-3. **Notes** — what a list of rules cannot carry: two words that are easily mixed, and the
+3. **Notes**: what a list of rules cannot carry: two words that are easily mixed, and the
    places where the interface deliberately departs from a standard, each with its reason. A
    language may have no departures, and then the part says so.
 
@@ -91,7 +91,7 @@ language are in [TRANSLATIONS.md](../TRANSLATIONS.md).
 ```
 
 A page is named after the locale file's code, verbatim: `zh.md` because the file is
-`zh.json`. The name is not made more precise here — `zh-CN` names a region and `zh-Hans` a
+`zh.json`. The name is not made more precise here: `zh-CN` names a region and `zh-Hans` a
 script, and the application uses the bare `zh`, so inventing a second vocabulary for the
 same locale would only make the two drift. If a locale is ever renamed, the page follows.
 
