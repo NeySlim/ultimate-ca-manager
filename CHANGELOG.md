@@ -11,6 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
+- Chinese interface: fourteen texts rewritten to read like Chinese rather than the English sentence, and translation conventions written down in `docs/TRANSLATIONS.md` (#467, #472).
 - API: every connection test answers `200` only when it passed; a failed test answers `400` typed `urn:ucm:problem:connection-test-failed`, with `data.success` false and `details.reason` (see UPGRADE.md). The ACME domain test no longer reports a pass when the provider refused the TXT record, and an unknown webhook or Microsoft CA connection answers `404`. An unreadable saved secret is named `secret_unreadable` on the tests listed in UPGRADE.md, an OPNsense answer that is not its API's JSON and a host the DNS does not resolve are failed tests rather than `500` or a loopback refusal, and an LDAP search the directory refuses fails the SSO tests.
 
 ### Fixed
