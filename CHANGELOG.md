@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Changed
+
+- API: every connection test answers `200` only when it passed; a failed test answers `400` typed `urn:ucm:problem:connection-test-failed`, with `data.success` false and `details.reason` (see UPGRADE.md). The ACME domain test no longer reports a pass when the provider refused the TXT record, and an unknown webhook or Microsoft CA connection answers `404`.
+
 ### Fixed
 
 - Overview: the Test button of an HSM tile reported a passed test when the module failed it; it now shows an error naming the module and the server's message (#469).

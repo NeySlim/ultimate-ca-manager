@@ -89,6 +89,27 @@ The lists whose section below names a `sort_by` key sort with `sort_by` (a key t
 
 The other paged lists keep a fixed order and ignore `sort_by`: `/api/v2/cas`, `/api/v2/cas/{id}/certificates`, `/api/v2/ssh/cas`, `/api/v2/acme/client/orders`, `/api/v2/account/activity`, `/api/v2/webhooks/{id}/deliveries`, `/api/v2/settings/backup/history`, `/api/v2/settings/notifications/logs` and `/api/v2/settings/audit-logs`. The archive list (`/api/v2/system/backups`) sorts by its own `sort` parameter (`created_desc` by default, `created_asc`, `size_desc`, `size_asc`, `name_asc`, `name_desc`), and an unknown value takes the default.
 
+### Connection tests
+
+Every route that tests a connection answers `200` only when the test passed, with `data.success` `true` and `data.message` beside the route's own fields. A test that ran and failed answers `400` as a problem of type `urn:ucm:problem:connection-test-failed` (title `Connection test failed`), with `data.success` `false`, `data.message` (the same text as `message`) and `details.reason`: `unreachable`, `timeout`, `tls`, `auth`, `host_key_mismatch`, `not_configured`, `secret_unreadable` or `failed`. The list may grow: read an unknown reason as `failed`. A body refused before any attempt (a missing field, a URL that targets loopback or cloud metadata) stays a plain `400` (`about:blank`); `403`, `404` and the FIPS refusal are unchanged, and a `500` is a fault of UCM, never a verdict.
+
+```json
+{
+  "type": "urn:ucm:problem:connection-test-failed",
+  "title": "Connection test failed",
+  "status": 400,
+  "detail": "Connection failed. Check host and port.",
+  "instance": "/api/v2/import/opnsense/test",
+  "error": true,
+  "code": 400,
+  "message": "Connection failed. Check host and port.",
+  "details": { "reason": "unreachable" },
+  "data": { "success": false, "message": "Connection failed. Check host and port." }
+}
+```
+
+The routes: `POST /api/v2/hsm/providers/{id}/test`, `/api/v2/dns-providers/{id}/test`, `/api/v2/database/test`, `/api/v2/deploy/targets/{id}/test`, `/api/v2/acme/client/proxy/test-connection`, `/api/v2/settings/email/test`, `/api/v2/reports/send-test`, `/api/v2/import/opnsense/test`, `/api/v2/sso/providers/{id}/test`, `/api/v2/sso/providers/{id}/test-mapping`, `/api/v2/webhooks/{id}/test`, `/api/v2/system/audit/syslog/test`, `/api/v2/scep/intune-apps/test`, `/api/v2/scep/profiles/test-intune-connection`, `/api/v2/ad-connectors/{id}/test`, `/api/v2/ad-connectors/test`, `/api/v2/microsoft-cas/test`, `/api/v2/microsoft-cas/{id}/test`, `/api/v2/microsoft-cas/{id}/admin-channel/test` and `/api/v2/acme/domains/test`. The SSO sign-in test (`test-sign-in`) is a flow in the browser, not a connection test.
+
 ---
 
 ## Authentication
@@ -2069,7 +2090,7 @@ Permission `write:acme`. Body `acme_account_id` optional. Clears the upstream re
 ```http
 POST /api/v2/acme/client/proxy/test-connection
 ```
-Permission `write:acme`. Body `acme_account_id` or `url` optional (otherwise the proxy account's directory). The URL must be HTTPS and not target loopback or cloud metadata (`400`). Returns `connected`, `ca_name`, `directory_url`, `terms_of_service`, `website`, `eab_required` and `endpoints`; `502` when the directory cannot be fetched.
+Permission `write:acme`. Body `acme_account_id` or `url` optional (otherwise the proxy account's directory). The URL must be HTTPS and not target loopback or cloud metadata (`400`). Returns `connected`, `ca_name`, `directory_url`, `terms_of_service`, `website`, `eab_required` and `endpoints`; a directory that cannot be fetched is a failed [connection test](#connection-tests) (`400`).
 
 ### ACME Server Accounts
 `{account_id}` is the numeric id or the RFC 8555 account id. Unknown accounts answer `404`.
@@ -2221,7 +2242,7 @@ POST /api/v2/scep/intune-apps/test
 POST /api/v2/scep/profiles/test-intune-connection
 ```
 - `POST` takes `name`, `tenant_id`, `client_id` and `client_secret` (all required: `400`); a name, or a tenant and client pair, already in use answers `409`. `PATCH` and `PUT` are the same partial update; a blank `client_secret` keeps the saved one. `DELETE` answers `409` while a profile uses the app.
-- `test` checks the credentials, either the submitted `tenant_id`, `client_id` and `client_secret` or a saved app by `app_id`; `400` with the reason when the check fails.
+- `test` checks the credentials, either the submitted `tenant_id`, `client_id` and `client_secret` or a saved app by `app_id`; a failed check is a failed [connection test](#connection-tests) (`400`, `details.reason` `secret_unreadable` for a saved secret this node cannot open).
 - `profiles/test-intune-connection` is the older form of the same test, which takes the profile (`profile_id` or `intune_app_id`) or the `intune_tenant_id`, `intune_client_id` and `intune_client_secret` trio.
 
 ---
@@ -2307,7 +2328,7 @@ POST /api/v2/ad-connectors/test
 
 - Writable fields: `name` (required, unique, 100 characters at most), `servers` (the domain controllers; the older single `server` string is accepted), `port` (389 by default; 3268 and 3269, the global catalog, are refused), `use_ssl`, `verify_ssl`, `ca_bundle`, `base_dn` (must name the domain with DC components, such as `DC=corp,DC=example`, else 400; its domain is the realm of the connector), `bind_dn`, `bind_password`, `enabled` (`bind_dn` and `bind_password` are required while it is true) and `health_probe_interval` (seconds, bounded).
 - Read-only fields: `id`, `domain_sid` (read from the directory on save and test, dropped when `base_dn` or the domain controllers change), `realm`, `health`, `health_fresh`, `health_stale_after`, `last_test_at`, `last_test_result`, `created_at`, `updated_at`, `created_by`.
-- `POST /{id}/test` tests the saved connector and stores the verdict and the domain SID on its row; `POST /test` tests submitted values without saving them (an `id` in the body lends the saved password to a blank one, for the target it was saved for only).
+- `POST /{id}/test` tests the saved connector and stores the verdict and the domain SID on its row; `POST /test` tests submitted values without saving them (an `id` in the body lends the saved password to a blank one, for the target it was saved for only). Both follow the [connection test](#connection-tests) contract; a failure carries the per-controller breakdown in `details.servers`.
 - `DELETE` answers 204; it is refused with 409 while a profile uses the connector (`details.profiles`, `details.total`).
 - A `PUT` that changes the domain of `base_dn` moves the realm of the profiles that use the connector, or is refused with 409: see the note under Windows Enrollment Profiles.
 
@@ -2328,7 +2349,7 @@ POST /api/v2/microsoft-cas/{id}/test
 - Permissions: the list, `GET /{id}` need `read:settings`; `enabled` (the enabled connections, for the signing dialog) needs `read:certificates`; `POST`, `PUT` and the two tests need `write:settings`; `DELETE` needs `delete:settings`.
 - `POST` fields: `name` (required, unique: `409`), `server` (required hostname), `auth_method` (`certificate` by default, `kerberos` or `basic`, else `400`), `ca_name`, `verify_ssl` (default true), `ca_bundle` (the PEM that signs the CA web server certificate, used while `verify_ssl` is true), `use_ssl` (stored but without effect: enrollment always uses HTTPS), `default_template` (`WebServer`), `enabled` (true), `username` and `password` (basic), `client_cert_pem` and `client_key_pem` (certificate), `kerberos_principal` (the identity Kerberos authenticates as, when the cache or keytab holds several, also on a Kerberos WinRM channel without `winrm_username`) and `kerberos_keytab_path` (the client keytab, used whenever set; a path inside the UCM data folder, or a keytab type other than `FILE:` or `WRFILE:`, answers `400`, on save and on both tests), `crl_sync_enabled`, `crl_url`, `inventory_sync_enabled`, and the WinRM admin channel fields `winrm_enabled`, `winrm_host`, `winrm_port`, `winrm_use_ssl`, `winrm_verify_ssl`, `winrm_transport`, `winrm_username`, `winrm_password`. `PUT` is a partial update of the same fields; a masked secret sent back keeps the stored one. A text field the request reads (the common ones and those of its `auth_method`) sent as `null` or another JSON type answers `400` naming it. A Kerberos connection signs in as an identity of the server (its keytab, or without one the tickets the process holds), so a save that leaves a Kerberos sign-in other than the saved one needs `admin:system`, judged on the connection as the save leaves it: creating a Kerberos connection or one with an enabled Kerberos WinRM channel, switching `auth_method` to Kerberos, turning on a Kerberos WinRM channel (`winrm_enabled` or `winrm_transport`), changing `kerberos_keytab_path` or `kerberos_principal`, and changing `server`, `use_ssl`, `verify_ssl`, `ca_bundle` or a WinRM target field (`winrm_host`, `winrm_port`, `winrm_use_ssl`, `winrm_verify_ssl`, `winrm_username`) while it signs in with Kerberos; a disabled WinRM channel does not count, so its fields may be set freely until it is turned on. Otherwise `403`, before anything is written. Leaving Kerberos while no remaining Kerberos sign-in changes (an enabled Kerberos WinRM channel that would follow the change answers `403`), and editing the other fields, stay with `write:settings`; switching to another method clears the keytab and principal.
 - `DELETE` answers `204`, or `409` while requests are pending on the connection.
-- `POST /test` checks the connection with the submitted values before saving (`server` required); `POST /{id}/test` checks a saved one. With no body it tests the saved values and records the result; with a JSON body of form values (`server`, `ca_name`, `auth_method`, `username`, `password`, `client_cert_pem`, `client_key_pem`, `kerberos_principal`, `kerberos_keytab_path`, `use_ssl`, `verify_ssl`, `ca_bundle`) it tests those, takes a secret left out or masked from the saved connection, saves nothing, and reads a blank `password` or `client_key_pem` as no secret. The saved password or client key only goes to the saved target: a body that leaves it out or masked and changes `server`, `use_ssl`, `verify_ssl`, `ca_bundle`, `auth_method` or, for `basic`, `username` is refused with `400` (`details.code` `secret_required_for_target`, `details.fields` the changed fields) unless the secret is retyped, and `PUT` applies the same rule. A Kerberos keytab path and principal are not secrets (a read returns them): a Kerberos test other than the saved one (another target, keytab or principal, or `auth_method` switched to `kerberos`) needs `admin:system` (`403`, before any request goes out), as does any Kerberos `POST /test`. The keytab and principal of a connection saved under another method are never used by these tests (the WinRM channel still reads them). Both answer `400` with the error when the check fails; a Kerberos sign-in that fails gives its cause (`Kerberos sign-in failed: Preauthentication failed`, for instance).
+- `POST /test` checks the connection with the submitted values before saving (`server` required); `POST /{id}/test` checks a saved one. With no body it tests the saved values and records the result; with a JSON body of form values (`server`, `ca_name`, `auth_method`, `username`, `password`, `client_cert_pem`, `client_key_pem`, `kerberos_principal`, `kerberos_keytab_path`, `use_ssl`, `verify_ssl`, `ca_bundle`) it tests those, takes a secret left out or masked from the saved connection, saves nothing, and reads a blank `password` or `client_key_pem` as no secret. The saved password or client key only goes to the saved target: a body that leaves it out or masked and changes `server`, `use_ssl`, `verify_ssl`, `ca_bundle`, `auth_method` or, for `basic`, `username` is refused with `400` (`details.code` `secret_required_for_target`, `details.fields` the changed fields) unless the secret is retyped, and `PUT` applies the same rule. A Kerberos keytab path and principal are not secrets (a read returns them): a Kerberos test other than the saved one (another target, keytab or principal, or `auth_method` switched to `kerberos`) needs `admin:system` (`403`, before any request goes out), as does any Kerberos `POST /test`. The keytab and principal of a connection saved under another method are never used by these tests (the WinRM channel still reads them). A failed check is a failed [connection test](#connection-tests) (`400`); a Kerberos sign-in that fails gives its cause (`Kerberos sign-in failed: Preauthentication failed`, for instance). `POST /{id}/test` answers `404` for an unknown connection.
 
 ### Signing and Requests
 ```http
@@ -2361,7 +2382,7 @@ GET /api/v2/microsoft-cas/{id}/ca/pending
 POST /api/v2/microsoft-cas/{id}/ca/pending/{request_id}/approve
 POST /api/v2/microsoft-cas/{id}/ca/pending/{request_id}/deny
 ```
-All answer `404` for an unknown connection and `400` when the admin channel is not enabled or configured on it. `admin-channel/test` (`admin:system`) tests the channel (connection and CA service); its body may carry the `winrm_*` fields, `ca_config`, `kerberos_principal` and `kerberos_keytab_path` as overrides, and saves nothing. The saved NTLM password only goes to the saved channel: a body that changes the host (`winrm_host`, or the saved `server` it falls back to when blank), the port, `winrm_use_ssl`, `winrm_verify_ssl`, `winrm_transport` or the account is refused with `400` (`details.code` `secret_required_for_target`, `details.fields` the changed fields) unless it retypes `winrm_password`. A Kerberos channel signs in with the keytab and principal of the body, else the saved ones. A Kerberos sign-in that fails answers `400` with its cause. `ca/health` and `ca/pending` (`read:certificates`) return the CA's service, certificate and CRL state, and the requests awaiting a CA manager. `approve` and `deny` (`admin:system`) resubmit or refuse a pending request on the CA; `approve` imports the issued certificate.
+All answer `404` for an unknown connection and `400` when the admin channel is not enabled or configured on it. `admin-channel/test` (`admin:system`) tests the channel (connection and CA service) and follows the [connection test](#connection-tests) contract (`details.reason` `not_configured` when the channel is not enabled); its body may carry the `winrm_*` fields, `ca_config`, `kerberos_principal` and `kerberos_keytab_path` as overrides, and saves nothing. The saved NTLM password only goes to the saved channel: a body that changes the host (`winrm_host`, or the saved `server` it falls back to when blank), the port, `winrm_use_ssl`, `winrm_verify_ssl`, `winrm_transport` or the account is refused with `400` (`details.code` `secret_required_for_target`, `details.fields` the changed fields) unless it retypes `winrm_password`. A Kerberos channel signs in with the keytab and principal of the body, else the saved ones. A Kerberos sign-in that fails answers `400` with its cause. `ca/health` and `ca/pending` (`read:certificates`) return the CA's service, certificate and CRL state, and the requests awaiting a CA manager. `approve` and `deny` (`admin:system`) resubmit or refuse a pending request on the CA; `approve` imports the issued certificate.
 
 ---
 
@@ -2468,7 +2489,7 @@ POST /api/v2/deploy/targets/{target_id}/test
 - An SSH target takes `host` (required), `port` (1 to 65535), `username` (required), `enabled` and optionally `private_key` (UCM generates a key pair when absent; the response carries the public key). Changing `host` or `port`, or sending `reset_host_key`, forgets the pinned host key; it is pinned again on the next successful test.
 - An HTTP target takes `url`, `http_method` (`POST`, `PUT` or `PATCH`; default `POST`), `http_headers`, `body_template` (required), `tls_ca_pem`, `allow_private_key` and `enabled`.
 - `GET /{target_id}` adds the target's `bindings` and `crl_bindings`.
-- `test` connects and authenticates without writing, and pins the host key of an SSH target on the first success; an HTTP target is probed. `409` or `502` carry the reason of a refusal or a failed connection.
+- `test` connects and authenticates without writing, and pins the host key of an SSH target on the first success; an HTTP target is probed. A refusal or a failed connection is a failed [connection test](#connection-tests) (`400`); a host key that no longer matches the pinned one has `details.reason` `host_key_mismatch`.
 
 ### Certificate Bindings
 ```http
@@ -3318,6 +3339,8 @@ Content-Type: application/json
 
 `smtp_security` is `none`, `starttls` or `ssl` (implicit TLS, usually port 465). With `starttls` and `ssl` the relay's certificate must chain to the system trust store and name `smtp_host`; there is no setting to skip the check. The older booleans `smtp_tls` and `smtp_ssl` are still accepted and are ignored when `smtp_security` is present.
 
+The test email follows the [connection test](#connection-tests) contract (`details.reason` `not_configured` without an enabled SMTP server; it answered `500` before).
+
 `PATCH` needs `write:settings`. The SMTP target (`smtp_host`, `smtp_port`, `smtp_security` or the older booleans, `smtp_auth` and `smtp_auth_method`, `from_email`, `smtp_username` when authentication is on and, under OAuth2, `smtp_oauth_provider`, `smtp_oauth_tenant_id`, `smtp_oauth_client_id`, `smtp_oauth_authorize_url`, `smtp_oauth_token_url` and `smtp_oauth_redirect_uri`) changes only in a signed-in session holding `admin:settings`: without it, or from an API key whatever its scopes, a request that would change one of them is refused with 403 naming them, and nothing is saved. Sending them with their stored values is accepted, and so is a new password or client secret for the same account.
 
 ### Webhooks
@@ -3637,7 +3660,7 @@ Content-Type: application/json
 
 { "database_url": "postgresql://..." }
 ```
-Permission `admin:settings`, signed-in session. Opens a test connection; returns `{success, message}`. `400` when `database_url` is missing.
+Permission `admin:settings`, signed-in session. Opens a test connection; returns `{success, message}` when it opens, else a failed [connection test](#connection-tests) (`400`). A missing `database_url` is a plain `400`.
 
 ```http
 POST /api/v2/database/switch
@@ -3985,6 +4008,8 @@ Content-Type: application/json
 # Test syslog connection
 POST /api/v2/system/audit/syslog/test
 ```
+
+The syslog test follows the [connection test](#connection-tests) contract (`details.reason` `not_configured` without a host).
 
 ### Expiry Alerts
 ```http
@@ -4397,6 +4422,8 @@ Content-Type: application/json
 }
 ```
 
+The OPNsense test follows the [connection test](#connection-tests) contract: a timeout, a TLS failure, an unreachable host and refused API credentials have `details.reason` `timeout`, `tls`, `unreachable` and `auth` (it answered `408` or `503` before).
+
 ---
 
 ## Certificate Tools
@@ -4689,6 +4716,8 @@ DELETE /api/v2/dns-providers/{provider_id}
 POST /api/v2/dns-providers/{provider_id}/test
 ```
 
+Follows the [connection test](#connection-tests) contract; credentials this node cannot decrypt have `details.reason` `secret_unreadable`.
+
 ---
 
 ## ACME Client (Let's Encrypt)
@@ -4972,6 +5001,8 @@ Content-Type: application/json
 }
 ```
 
+Creates and deletes a TXT record. Follows the [connection test](#connection-tests) contract: a record the provider refuses fails the test.
+
 ### Local Domains
 Maps a domain to the local CA that signs for it when UCM answers ACME requests itself.
 
@@ -5065,6 +5096,8 @@ POST /api/v2/sso/providers/{provider_id}/toggle
 POST /api/v2/sso/providers/{provider_id}/test
 ```
 
+Follows the [connection test](#connection-tests) contract; a success keeps `data.status` `success`. An LDAP bind password this node cannot decrypt has `details.reason` `secret_unreadable` (was a `500`); a SAML provider without a certificate has `not_configured`.
+
 ### Test an OIDC or SAML Sign-in (admin)
 ```http
 POST /api/v2/sso/providers/{provider_id}/test-sign-in
@@ -5126,7 +5159,7 @@ POST /api/v2/sso/providers/{provider_id}/test-mapping
 - `certificates` (`read:sso`) lists the valid certificates usable for the SP metadata, the HTTPS certificate included.
 - `metadata` is public and returns the SAML 2.0 SP metadata XML to give the IdP.
 - `metadata/fetch` (`write:sso`) fetches and parses IdP metadata from `{"metadata_url": "https://..."}` (required; http or https with a hostname, not loopback or a cloud metadata address: `400`); optional `provider_id`, `verify_ssl` (default true) and `ca_bundle` (PEM). Values sent win over the saved provider's `saml_verify_ssl` and `saml_ca_bundle`, which apply for each value left out.
-- `test-mapping` (`write:sso`) is a dry run of an LDAP login past the password for `{"username": "..."}` (required), without creating a session: the same entry, groups and verdict as the login. `found: false` when the user filter finds no entry; otherwise `user_dn`, `username`, `email`, `groups`, `groups_readable`, `groups_error` (why the groups could not be read, else `null`), `access_allowed`, `refusal` (`null`, `account_disabled`, `groups_unreadable`, `group_denied`, `unmapped` or `no_default_role`), `resolved_role` and `resolved_custom_role` (`null` when refused), `group_source` (where the groups were read: the group search base, the `memberOf` attribute of the user entry, or not read), `diagnosis` (for `unmapped` and `no_default_role` only, else `null`: the groups read, bounded to 20 values of 64 characters, their source and the remedy, the same text as the audit entry of the login), `role_mapping`, `default_role`, `required_groups`, and `account_checked: false` with a `note`: the password and the UCM account the sign-in would open are not checked. `400` for a provider that is not LDAP, without `username` ("Username is required") or for a failed user lookup; `404` for an unknown provider.
+- `test-mapping` (`write:sso`) is a dry run of an LDAP login past the password for `{"username": "..."}` (required), without creating a session: the same entry, groups and verdict as the login. `found: false` when the user filter finds no entry; otherwise `user_dn`, `username`, `email`, `groups`, `groups_readable`, `groups_error` (why the groups could not be read, else `null`), `access_allowed`, `refusal` (`null`, `account_disabled`, `groups_unreadable`, `group_denied`, `unmapped` or `no_default_role`), `resolved_role` and `resolved_custom_role` (`null` when refused), `group_source` (where the groups were read: the group search base, the `memberOf` attribute of the user entry, or not read), `diagnosis` (for `unmapped` and `no_default_role` only, else `null`: the groups read, bounded to 20 values of 64 characters, their source and the remedy, the same text as the audit entry of the login), `role_mapping`, `default_role`, `required_groups`, and `account_checked: false` with a `note`: the password and the UCM account the sign-in would open are not checked. `400` for a provider that is not LDAP or without `username` ("Username is required"); a failed user lookup is a failed [connection test](#connection-tests) (`400`); `404` for an unknown provider. `found: false` is a passed test (`data.success` `true`).
 
 ---
 
@@ -5192,7 +5225,7 @@ Deletes the provider and its keys. `409`, naming the authorities, while one of i
 POST /api/v2/hsm/providers/{provider_id}/test
 ```
 
-Answers `200` whatever the verdict: read `data.success` and `data.message`.
+Answers `200` when the test passes; a failed test answers `400` (`urn:ucm:problem:connection-test-failed`) with `data.success` false.
 
 ### Sync HSM Provider
 ```http
@@ -5400,6 +5433,8 @@ POST /api/v2/webhooks/{endpoint_id}/toggle
 ```http
 POST /api/v2/webhooks/{endpoint_id}/test
 ```
+
+Sends a test event. Follows the [connection test](#connection-tests) contract; `404` for an unknown endpoint.
 
 ### Regenerate Webhook Secret
 ```http
@@ -5727,7 +5762,7 @@ Content-Type: application/json
 }
 ```
 
-Generates the report immediately and sends it to the specified recipient, attached in the schedule's saved format. Use this to verify email delivery and report content before enabling a schedule. Answers 502 when the email could not be sent.
+Generates the report immediately and sends it to the specified recipient, attached in the schedule's saved format. Use this to verify email delivery and report content before enabling a schedule. An email that could not be sent is a failed [connection test](#connection-tests) (`400`; `details.reason` `not_configured` without an enabled SMTP server).
 
 **Parameters:**
 

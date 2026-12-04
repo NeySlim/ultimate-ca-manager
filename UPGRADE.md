@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.6
+
+- **Connection tests: one contract.** Every connection test route answers `200` only when the test passed. A failed test answers `400` as a problem of type `urn:ucm:problem:connection-test-failed`, with `data.success` false and `details.reason`. This changes a failed test on HSM providers, DNS providers and `database/test` (was `200`), deploy targets, the ACME proxy and `reports/send-test` (was `502`), the e-mail test (was `500`) and the OPNsense import (was `408` or `503`).
+
 ### Upgrading to v3.5
 
 - **No Windows enrollment policy under a revoked CA.** When the issuing CA of a Windows enrollment profile is revoked, itself or up its chain, `GetPolicies` on `/ADPolicyProvider_CEP_UsernamePassword/service.svc` and `/ADPolicyProvider_CEP_Kerberos/service.svc` answers `503` with a SOAP fault naming that CA, as the Certificate policy URL does, and audits it as `windows_enrollment.refused`; a client that read the policy of such a profile no longer gets it. Move the profile to a valid issuing CA.
