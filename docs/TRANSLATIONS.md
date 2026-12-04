@@ -18,8 +18,7 @@ language uses belongs on that language's page, not here.
 - **Keys, placeholders and plural suffixes are not translated.** `{{count}}`, `{{name}}`,
   `%s`, `<b>…</b>` and the `_one`/`_other` suffixes travel unchanged. Placeholders may move
   inside the sentence; they may not appear, disappear or be renamed.
-- **No new markup.** Interface strings carry no `*`, `#`, `>` or backticks. A key that has
-  none in English gets none in the translation.
+- **No new markup.** Interface strings carry no `*`, `#`, `>` or backticks.
 - **No em dash.** Interface text avoids the long dash in every language: where English
   writes ` - `, a translation uses the sentence punctuation its own language uses for that
   role. Which punctuation that is belongs to the language page.
@@ -30,14 +29,12 @@ language uses belongs on that language's page, not here.
 - **Protocol and product names are not translated.** ACME, SCEP, EST, OCSP, CRL, TSA, HSM,
   mTLS, S/MIME, FIPS, PEM, DER, PKCS#10, PKCS#12, API, URL, DNS, and UCM itself stay as
   they are, in every language.
-- **An empty-state line is a sentence and ends with a full stop.** What the line says is
-  free; that it closes like a sentence is not.
+- **An empty-state line is a sentence and ends with a full stop.**
 - **Two settings that differ keep two different sentences.** The wording of each may change,
   but a pair of keys that name distinct things must not collapse into the same sentence.
 
-Some of these are also enforced by tests, and CI then names the key that broke. The rest —
-the spacing, most of the wording — has no test and is checked in review only: nothing fails
-when it is wrong, which is why a reviewer has to know it.
+Some of these are also enforced by tests, and CI names the key that broke. The rest — the
+spacing, most of the wording — is checked in review only, so a reviewer has to know them.
 
 ## Keeping a language page current
 
