@@ -362,6 +362,10 @@ def _pinned(pin):
         yield
 
 
+class NotAnInventory(Exception):
+    """The appliance answered 200 with something other than the trust API's JSON object."""
+
+
 def _fetch_rows(session, base_url, api_key, api_secret, resource, pin):
     # Redirects are not followed: the appliance answers JSON on its API, so a
     # 3xx there is not a normal condition, and walking it would read the
@@ -388,7 +392,14 @@ def _fetch_rows(session, base_url, api_key, api_secret, resource, pin):
             "elsewhere")
     if response.status_code != 200:
         raise requests.HTTPError(f"API returned status {response.status_code}", response=response)
-    return response.json().get('rows') or []
+    # A 200 that is not the API's JSON object (a login page, a proxy's error page) is not an inventory
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise NotAnInventory(f"{url} answered 200 without the API's JSON; check the host and port")
+    return body.get('rows') or []
 
 
 @bp.route('/api/v2/import/opnsense/test', methods=['POST'])
@@ -522,6 +533,10 @@ def test_connection():
         status = getattr(e.response, 'status_code', None)
         logger.error(f"OpnSense API refused the test: {host}:{port}: {e}")
         return test_verdict_response(str(e), reason='auth' if status in (401, 403) else 'failed')
+
+    except NotAnInventory as e:
+        logger.error(f"OpnSense test: {host}:{port}: {e}")
+        return test_verdict_response(str(e), reason='failed')
 
     except Exception as e:
         logger.exception(f"OpnSense test error: {str(e)}")

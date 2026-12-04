@@ -544,3 +544,25 @@ def test_a_passed_test_always_has_a_message(app):
         response, status = test_passed_response('Connected', data={'message': None, 'extra': 1})
     assert status == 200
     assert response.get_json()['data'] == {'message': 'Connected', 'extra': 1, 'success': True}
+
+
+@pytest.mark.parametrize('payload', ['html', 'list'])
+def test_opnsense_answer_that_is_not_an_inventory_fails_the_test(ctx, payload):
+    import api.v2.import_opnsense as routes
+
+    class Page:
+        status_code = 200
+        headers = {}
+
+        def json(self):
+            if payload == 'list':
+                return ['not', 'an', 'object']
+            raise requests.exceptions.JSONDecodeError('Expecting value', '<html>', 0)
+
+    class Session:
+        def get(self, url, **kw):
+            return Page()
+    ctx.mp.setattr(routes, 'create_session', lambda verify_ssl: Session())
+    p = _problem(ctx.post('/api/v2/import/opnsense/test',
+                          {'host': '192.0.2.1', 'api_key': 'k', 'api_secret': 's'}))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'failed', p
