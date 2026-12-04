@@ -687,3 +687,36 @@ def test_a_search_that_finds_nothing_still_passes(ctx):
 def test_a_size_limit_on_the_one_entry_probe_passes(ctx):
     test, _ = _ldap_test_with(ctx, _answering(4, 'sizeLimitExceeded'))
     assert test.status_code == 200, test.data
+
+
+def _unresolvable_target(ctx, kind, host):
+    import socket
+    import utils.ssrf_protection as ssrf
+
+    def resolve(name, *a, **kw):
+        if name == host:
+            raise socket.gaierror(socket.EAI_NONAME, 'Name or service not known')
+        raise AssertionError(f'unexpected lookup of {name}')
+    ctx.mp.setattr(ssrf.socket, 'getaddrinfo', resolve)
+    if kind == 'proxy':
+        return '/api/v2/acme/client/proxy/test-connection', {'url': f'https://{host}/directory'}
+    pid = ctx.sso_row('oauth2', oauth2_auth_url=f'https://{host}/authorize')
+    return f'/api/v2/sso/providers/{pid}/test', None
+
+
+@pytest.mark.parametrize('kind', ['proxy', 'oauth2'])
+def test_a_host_the_dns_does_not_know_is_unreachable(ctx, kind):
+    url, body = _unresolvable_target(ctx, kind, 'acme.invalid')
+    p = _problem(ctx.post(url, body))
+    assert p['type'] == PROBLEM and p['details']['reason'] == 'unreachable', p
+
+
+@pytest.mark.parametrize('kind', ['proxy', 'oauth2'])
+def test_a_forbidden_address_stays_refused_before_the_test(ctx, kind):
+    url, body = _unresolvable_target(ctx, kind, 'unused.invalid')
+    if kind == 'proxy':
+        body = {'url': 'https://169.254.169.254/directory'}
+    else:
+        url = f"/api/v2/sso/providers/{ctx.sso_row('oauth2', oauth2_auth_url='https://169.254.169.254/a')}/test"
+    p = _problem(ctx.post(url, body))
+    assert p['type'] == 'about:blank', p

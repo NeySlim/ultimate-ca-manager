@@ -16,7 +16,7 @@ from utils.datetime_utils import utc_isoformat
 from utils.dn_parse import (get_dn_attribute, get_parent_dn, parse_dn, stored_dn_attribute,
                             _unescape_value)
 from utils.ssrf_protection import (
-    safe_request_head, validate_url_not_cloud_metadata)
+    HostUnresolvable, safe_request_head, validate_url_not_cloud_metadata)
 
 logger = logging.getLogger(__name__)
 
@@ -547,6 +547,10 @@ def _test_oauth2_connection(provider):
     # on RFC1918 networks, so only block cloud metadata + loopback.
     try:
         validate_url_not_cloud_metadata(provider.oauth2_auth_url)
+    except HostUnresolvable as e:
+        # Nothing to reach is a failed test; a name resolved to a forbidden address stays refused
+        _cleanup_ssl_verify(verify)
+        return test_verdict_response(f"OAuth2 test failed: {e}", reason='unreachable')
     except ValueError:
         _cleanup_ssl_verify(verify)
         return error_response("Authorization URL cannot target cloud metadata or loopback", 400)

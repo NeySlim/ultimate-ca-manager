@@ -13,7 +13,7 @@ from api.v2.acme_client import bp, _set_config, _coerce_bool
 from auth.unified import require_auth
 from utils.response import (success_response, error_response, test_passed_response, test_verdict_response,
                             connection_failure_reason)
-from utils.ssrf_protection import validate_url_not_cloud_metadata, safe_request_get
+from utils.ssrf_protection import HostUnresolvable, validate_url_not_cloud_metadata, safe_request_get
 from models import db, SystemConfig
 from models.acme_client_account import AcmeClientAccount
 from services.acme.acme_proxy_account import resolve_proxy_account
@@ -74,6 +74,9 @@ def test_proxy_connection():
 
     try:
         validate_url_not_cloud_metadata(url)
+    except HostUnresolvable as e:
+        # Nothing to reach is a failed test; a name resolved to a forbidden address stays refused
+        return test_verdict_response(f'Connection failed: {e}', reason='unreachable')
     except ValueError:
         return error_response('URL cannot target cloud metadata or loopback', 400)
 

@@ -10,6 +10,10 @@ from urllib.parse import urlparse, urljoin
 logger = logging.getLogger(__name__)
 
 
+class HostUnresolvable(ValueError):
+    """The name did not resolve: nothing can be reached, so a guard refuses it all the same."""
+
+
 def validate_url_not_private(url: str) -> None:
     """Validate that a URL doesn't resolve to a private/reserved IP.
     
@@ -62,7 +66,7 @@ def validate_host_not_private(host: str) -> list:
     try:
         addrs = socket.getaddrinfo(host, None)
     except socket.gaierror as e:
-        raise ValueError(f"Cannot resolve host {host}: {e}")
+        raise HostUnresolvable(f"Cannot resolve host {host}: {e}")
 
     chosen = []
     for _, _, _, _, sockaddr in addrs:
@@ -346,7 +350,7 @@ def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> N
     try:
         addrs = socket.getaddrinfo(host, None)
     except socket.gaierror as e:
-        raise ValueError(f"Cannot resolve host {host}: {e}")
+        raise HostUnresolvable(f"Cannot resolve host {host}: {e}")
     for _, _, _, _, sockaddr in addrs:
         ip = ipaddress.ip_address(sockaddr[0])
         reason = _forbidden_ip_reason(ip, allow_loopback)
@@ -506,7 +510,7 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
     try:
         addrs = socket.getaddrinfo(host, None)
     except socket.gaierror as e:
-        raise ValueError(f"Cannot resolve {host}: {e}")
+        raise HostUnresolvable(f"Cannot resolve {host}: {e}")
 
     chosen = []
     for _, _, _, _, sockaddr in addrs:
