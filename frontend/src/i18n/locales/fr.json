@@ -8813,7 +8813,7 @@
       "hide": "Masquer la carte",
       "hidden": "Carte « {{name}} » masquée. Le bouton Cartes permet de la réafficher.",
       "listLabel": "Cartes, dans l’ordre de la page",
-      "cardShown": "Carte « {{name}} » réaffichée."
+      "cardShown": "Carte « {{name}} » réaffichée."
     },
     "metrics": {
       "queueSub": "{{act}}, {{watch}} à surveiller",
