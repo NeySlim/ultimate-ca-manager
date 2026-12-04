@@ -635,3 +635,55 @@ def test_an_unreadable_saved_secret_is_named(ctx, case):
     body = {'username': 'alice'} if url.endswith('test-mapping') else None
     p = _problem(ctx.post(url, body))
     assert p['type'] == PROBLEM and p['details']['reason'] == 'secret_unreadable', p
+
+
+class _Directory_answer:
+    """An ldap3 connection whose searches end with *code*; no entry is returned."""
+    code, description = 0, 'success'
+
+    def __init__(self, *a, **kw):
+        self.entries = []
+        self.result = {}
+
+    def search(self, *a, **kw):
+        self.result = {'result': self.code, 'description': self.description,
+                       'message': 'bind cn=svc password hunter2'}
+        return False  # ldap3 answers False for a search without entries, even a successful one
+
+    def bind(self):
+        return True
+
+    def unbind(self):
+        pass
+
+
+def _answering(code, description):
+    return type('Answer', (_Directory_answer,), {'code': code, 'description': description})
+
+
+def _ldap_test_with(ctx, answer):
+    import ldap3
+    from api.v2.sso import connection_tests
+    ctx.mp.setattr(ldap3, 'Connection', answer)
+    ctx.mp.setattr(connection_tests, '_service_connection', lambda provider, server, **kw: answer())
+    pid = _ldap_row(ctx)
+    return (ctx.post(f'/api/v2/sso/providers/{pid}/test'),
+            ctx.post(f'/api/v2/sso/providers/{pid}/test-mapping', {'username': 'alice'}))
+
+
+def test_a_refused_directory_search_fails_the_ldap_tests(ctx):
+    for r in _ldap_test_with(ctx, _answering(32, 'noSuchObject')):
+        p = _problem(r)
+        assert p['type'] == PROBLEM and 'noSuchObject' in p['message'], p
+        assert 'hunter2' not in json.dumps(p)
+
+
+def test_a_search_that_finds_nothing_still_passes(ctx):
+    test, mapping = _ldap_test_with(ctx, _answering(0, 'success'))
+    assert test.status_code == 200, test.data
+    assert mapping.status_code == 200 and mapping.get_json()['data']['found'] is False
+
+
+def test_a_size_limit_on_the_one_entry_probe_passes(ctx):
+    test, _ = _ldap_test_with(ctx, _answering(4, 'sizeLimitExceeded'))
+    assert test.status_code == 200, test.data

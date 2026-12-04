@@ -93,6 +93,8 @@ def test_mapping(provider_id):
 
     except ImportError:
         return error_response("LDAP library not installed", 500)
+    except connection_tests.LdapSearchFailed as e:
+        return test_verdict_response(str(e))
     except Exception as e:
         logger.error(f"LDAP test mapping failed: {e}")
         return test_verdict_response("Test mapping failed: check LDAP configuration",

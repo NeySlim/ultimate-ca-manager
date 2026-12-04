@@ -89,6 +89,18 @@ def _ldap_failure_reason(exc):
     return connection_failure_reason(exc)
 
 
+class LdapSearchFailed(Exception):
+    """The directory ended a search with an error result; the message names it, never the bind."""
+
+
+def _search_answered(result, accepted=(0,)):
+    """Raise LdapSearchFailed unless a search's ``conn.result`` has an accepted code.
+    ldap3's own return value is False for a successful search without entries."""
+    result = result or {}
+    if result.get('result') not in accepted:
+        raise LdapSearchFailed(f"LDAP search failed: {result.get('description') or result.get('result')}")
+
+
 def _test_ldap_connection(provider):
     """Test LDAP connection"""
     try:
@@ -119,8 +131,10 @@ def _test_ldap_connection(provider):
             attributes=['cn'],
             size_limit=1
         )
-
+        answer = dict(conn.result or {})
         conn.unbind()
+        # sizeLimitExceeded is the answer of a base holding more than the one entry asked for
+        _search_answered(answer, accepted=(0, 4))
 
         return test_passed_response('LDAP connection successful', data={
             'status': 'success',
@@ -131,6 +145,8 @@ def _test_ldap_connection(provider):
     except SecretUnreadable as e:
         # Names the secret, never its value
         return test_verdict_response(str(e), reason='secret_unreadable')
+    except LdapSearchFailed as e:
+        return test_verdict_response(str(e))
     except Exception as e:
         logger.error(f"LDAP connection test failed: {e}")
         return test_verdict_response("LDAP connection failed. Check server address, port, and credentials.",
@@ -439,6 +455,7 @@ def _ldap_find_user(provider, server, username):
         # All normal (*) and operational (+) attributes: the immutable id wherever it lives
         # (entryUUID on OpenLDAP, objectGUID on AD) and the disabled-check attributes.
         conn.search(provider.ldap_base_dn, user_filter, attributes=['*', '+'])
+        _search_answered(conn.result)
         return conn.entries[0] if conn.entries else None
     finally:
         conn.unbind()
