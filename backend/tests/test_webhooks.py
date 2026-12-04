@@ -169,8 +169,11 @@ class TestWebhookCRUD:
         data = assert_success(r)
         assert data['enabled'] != original_enabled
 
-    def test_test_webhook(self, auth_client):
-        """Create and send test event (may fail if URL unreachable)."""
+    def test_test_webhook(self, auth_client, monkeypatch):
+        """A refused delivery is a failed test: typed 400 with the verdict in data."""
+        from services.webhook_service import WebhookService
+        monkeypatch.setattr(WebhookService, '_perform_delivery',
+                            staticmethod(lambda endpoint, event, body: (False, None, 'connection refused')))
         r = post_json(auth_client, WH, {
             'name': 'Webhook Test Target',
             'url': 'https://hook.example.com/test-target',
@@ -180,8 +183,10 @@ class TestWebhookCRUD:
         wh_id = created['id']
 
         r = post_json(auth_client, f'{WH}/{wh_id}/test', {})
-        # Test may fail (unreachable URL) — accept 200 or 400
-        assert r.status_code in (200, 400)
+        assert r.status_code == 400, r.data
+        body = r.get_json()
+        assert body['type'] == 'urn:ucm:problem:connection-test-failed'
+        assert body['data'] == {'success': False, 'message': 'Failed: connection refused'}
 
     def test_regenerate_secret(self, auth_client):
         """Create and regenerate secret."""

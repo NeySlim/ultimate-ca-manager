@@ -7,7 +7,7 @@ from services.cert.unique_subject import SubjectTaken
 from utils.signing_ca import scep_ca_problem
 from flask import Blueprint, request, g
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.secret_target import SECRET_TARGET_MESSAGE, keeps_saved_secret, retarget_error
 from utils.encryption import SecretUnreadable, decrypt_required
@@ -1077,7 +1077,7 @@ def test_intune_app():
     try:
         secret = (data.get('client_secret') or '').strip() or _saved_intune_secret(app, tenant, client)
     except SecretUnreadable as e:
-        return error_response(str(e), 400)
+        return test_verdict_response(str(e), reason='secret_unreadable')
     if not tenant or not client or not secret:
         return error_response('Tenant ID, client ID and client secret are all required', 400)
     result = _test_intune_credentials(tenant, client, secret)
@@ -1086,8 +1086,8 @@ def test_intune_app():
         _audit_intune_app('intune_app_test', app,
                           f"Tested Intune app registration {app.name}: {app.last_test_result}")
     if result['success']:
-        return success_response(data=result, message=result['message'])
-    return error_response(result['message'], 400)
+        return test_passed_response(result['message'], data=result)
+    return test_verdict_response(result['message'], data=result)
 
 
 @bp.route('/api/v2/scep/profiles/test-intune-connection', methods=['POST'])
@@ -1105,15 +1105,15 @@ def test_intune_connection():
     try:
         secret = (data.get('intune_client_secret') or '').strip() or _saved_intune_secret(app, tenant, client)
     except SecretUnreadable as e:
-        return error_response(str(e), 400)
+        return test_verdict_response(str(e), reason='secret_unreadable')
     if not tenant or not client or not secret:
         return error_response('Tenant ID, client ID and client secret are all required', 400)
     result = _test_intune_credentials(tenant, client, secret)
     if app and tenant == app.tenant_id and client == app.client_id:
         _record_intune_test(app, result)
     if result['success']:
-        return success_response(data=result, message=result['message'])
-    return error_response(result['message'], 400)
+        return test_passed_response(result['message'], data=result)
+    return test_verdict_response(result['message'], data=result)
 
 
 @bp.route('/api/v2/scep/profiles/<int:profile_id>', methods=['DELETE'])

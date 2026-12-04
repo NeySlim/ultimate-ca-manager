@@ -432,9 +432,8 @@ class TestEmailSettings:
         r = post_json(auth_client, '/api/v2/settings/email/test', {})
         assert_error(r, 400)
 
-    @pytest.mark.xfail(strict=True, reason='an unconfigured SMTP is answered 500, not 503 as forgot-password does')
     def test_test_email_with_address(self, app, auth_client):
-        """Without a usable SMTP server the test mail is refused as unavailable."""
+        """Without a usable SMTP server the test fails as not configured."""
         from models import db
         from models.email_notification import SMTPConfig
         with app.app_context():
@@ -442,7 +441,10 @@ class TestEmailSettings:
                 row.enabled = False
             db.session.commit()
         r = post_json(auth_client, '/api/v2/settings/email/test', {'email': 'test@test.local'})
-        assert_refused(r, 503, 'SMTP is not configured or disabled')
+        assert_refused(r, 400, 'SMTP is not configured or disabled')
+        body = r.get_json()
+        assert body['type'] == 'urn:ucm:problem:connection-test-failed'
+        assert body['details']['reason'] == 'not_configured'
 
     # Template
     def test_get_email_template(self, auth_client):

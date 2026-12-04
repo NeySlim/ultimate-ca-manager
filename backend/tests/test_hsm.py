@@ -255,17 +255,22 @@ class TestProviderOperations:
         """Test connection to non-existent HSM fails but doesn't crash."""
         pid = self._create_provider(auth_client)
         r = auth_client.post(f'{HSM_BASE}/providers/{pid}/test')
-        # The test itself ran: its outcome is in the answer, not in the status
-        assert assert_success(r) == {'success': False, 'message': 'token_label is required'}
+        # The test ran and failed: a typed 400 that still carries the verdict
+        assert_refused(r, 400, 'token_label is required')
+        body = r.get_json()
+        assert body['type'] == 'urn:ucm:problem:connection-test-failed'
+        assert body['data'] == {'success': False, 'message': 'token_label is required'}
 
-    def test_test_provider_verdict_is_in_the_body(self, auth_client, monkeypatch):
-        """Pass or fail, the test answers 200: callers read data.success and data.message."""
+    def test_test_provider_status_follows_the_verdict(self, auth_client, monkeypatch):
+        """200 when the test passes, a typed 400 when it fails; data.success says the same."""
         from services.hsm.hsm_service import HsmService
         pid = self._create_provider(auth_client)
-        for verdict in ({'success': True, 'message': 'Connected'},
-                        {'success': False, 'message': 'Login failed'}):
+        for verdict, status in (({'success': True, 'message': 'Connected'}, 200),
+                                ({'success': False, 'message': 'Login failed'}, 400)):
             monkeypatch.setattr(HsmService, 'test_provider', staticmethod(lambda _pid, v=verdict: v))
-            assert assert_success(auth_client.post(f'{HSM_BASE}/providers/{pid}/test')) == verdict
+            r = auth_client.post(f'{HSM_BASE}/providers/{pid}/test')
+            assert r.status_code == status, r.data
+            assert r.get_json()['data'] == verdict
 
     def test_sync_provider_fails_gracefully(self, auth_client):
         """Sync with non-existent HSM fails but doesn't crash."""

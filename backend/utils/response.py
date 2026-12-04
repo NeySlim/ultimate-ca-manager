@@ -23,6 +23,8 @@ PROBLEM_TYPE_BLANK = 'about:blank'
 # A 401 an authentication gate gave before the route ran: the request had no effect
 AUTHENTICATION_REQUIRED_PROBLEM = 'urn:ucm:problem:authentication-required'
 PROBLEM_CONTENT_TYPE = 'application/problem+json'
+# A connection test that ran and failed; details.reason says why (open list, 'failed' by default)
+CONNECTION_TEST_FAILED_PROBLEM = 'urn:ucm:problem:connection-test-failed'
 
 
 def success_response(data=None, message=None, meta=None, status=200):
@@ -125,6 +127,54 @@ def error_response(message, code=400, details=None, problem_type=None, title=Non
     response = jsonify(body)
     response.mimetype = PROBLEM_CONTENT_TYPE
     return response, code
+
+
+def test_verdict_response(message, reason='failed', details=None, data=None):
+    """A connection test that ran and failed: 400, typed, with the verdict in data.success.
+
+    A body refused before any attempt is not a verdict and stays a plain error_response.
+    """
+    message = message or 'Connection test failed'
+    return error_response(
+        message, 400,
+        details={**(details or {}), 'reason': reason or 'failed'},
+        problem_type=CONNECTION_TEST_FAILED_PROBLEM, title='Connection test failed',
+        data={**(data or {}), 'success': False, 'message': message})
+
+
+def test_passed_response(message, data=None):
+    """A connection test that passed: 200, data.success true; the route's own message kept."""
+    message = message or 'Connection test passed'
+    body = {**(data or {}), 'success': True}
+    body['message'] = body.get('message') or message
+    return success_response(data=body, message=message)
+
+
+# Helpers, not tests: a test module that imports them must not have pytest collect them
+test_verdict_response.__test__ = False
+test_passed_response.__test__ = False
+
+
+def connection_failure_reason(exc):
+    """The details.reason of a transport exception (the one it wraps read too), 'failed' when unknown."""
+    import socket
+    import ssl
+    import requests
+    try:
+        from paramiko import AuthenticationException as SSHAuthFailed
+    except ImportError:  # pragma: no cover - paramiko ships with UCM
+        SSHAuthFailed = ()
+    wrapped = getattr(exc, '__cause__', None) or getattr(exc, '__context__', None)
+    for e in (exc, wrapped):
+        if SSHAuthFailed and isinstance(e, SSHAuthFailed):
+            return 'auth'
+        if isinstance(e, (requests.exceptions.SSLError, ssl.SSLError)):
+            return 'tls'
+        if isinstance(e, (requests.exceptions.Timeout, TimeoutError, socket.timeout)):
+            return 'timeout'
+        if isinstance(e, (requests.exceptions.ConnectionError, ConnectionError, socket.gaierror)):
+            return 'unreachable'
+    return 'failed'
 
 
 def created_response(data, message='Created successfully', meta=None):

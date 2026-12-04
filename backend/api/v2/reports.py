@@ -5,7 +5,7 @@ Endpoints for generating and scheduling reports.
 from flask import Blueprint, request, Response
 from auth import ca_scope
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
 from services.report_service import ReportService, schedulable_reports, send_report
@@ -335,8 +335,12 @@ def send_test_report():
 
     try:
         if not send_report(report_type, [recipient], fmt):
-            return error_response("Failed to send test report", 502)
-        return success_response(message="Test report sent successfully")
+            from services.email_service import EmailService, SMTP_NOT_CONFIGURED
+            smtp = EmailService.get_smtp_config()
+            if not smtp or not smtp.enabled:
+                return test_verdict_response(SMTP_NOT_CONFIGURED, reason='not_configured')
+            return test_verdict_response("Failed to send test report")
+        return test_passed_response("Test report sent successfully")
     except Exception as e:
         logger.error(f'Failed to send test report: {e}')
         return error_response("Failed to send test report", 500)

@@ -14,7 +14,7 @@ from services.ad_connector.health import (
 )
 from utils.datetime_utils import utc_now
 from utils.db_transaction import safe_commit
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.secret_target import keeps_saved_secret, retarget_error
 
 logger = logging.getLogger(__name__)
@@ -224,7 +224,8 @@ def run_unsaved_test(data, saved_connector):
             try:
                 bind_password = lookup._bind_password(saved)
             except lookup.ADSecretUnreadable as e:
-                return error_response(str(e), 400)  # named, never taken for a missing one
+                # named, never taken for a missing one
+                return test_verdict_response(str(e), reason='secret_unreadable')
     if not bind_password:
         # Same rule as the save: an anonymous bind is not a connection this
         # connector is allowed to make, so testing one would report a
@@ -243,18 +244,18 @@ def run_unsaved_test(data, saved_connector):
     )
     result = lookup.test_connection(cfg)
     if result.get('success'):
-        return success_response(data=result, message=result.get('message'))
+        return test_passed_response(result.get('message'), data=result)
     # The per-server breakdown rides along on the failure too: with several
     # DCs configured, "which ones failed and why" is the whole point of the
     # test, and a flat message string can't be rendered per row.
-    return error_response(result.get('message', 'Connection test failed'), 400,
-                          details={'servers': result.get('servers', [])})
+    return test_verdict_response(result.get('message', 'Connection test failed'),
+                                 details={'servers': result.get('servers', [])}, data=result)
 
 
 def run_saved_test(config):
     """Test *config*'s saved settings, record the verdict on the row."""
     if config is None or not config.server:
-        return error_response('AD Connector is not configured', 400)
+        return test_verdict_response('AD Connector is not configured', reason='not_configured')
 
     result = lookup.test_connection(config)
     if result.get('success') and result.get('domain_sid'):
@@ -277,9 +278,9 @@ def run_saved_test(config):
     safe_commit(logger, 'Failed to record AD Connector test result')
 
     if result.get('success'):
-        return success_response(data=result, message=result.get('message'))
+        return test_passed_response(result.get('message'), data=result)
     # The per-server breakdown rides along on the failure too: with several
     # DCs configured, "which ones failed and why" is the whole point of the
     # test, and a flat message string can't be rendered per row.
-    return error_response(result.get('message', 'Connection test failed'), 400,
-                          details={'servers': result.get('servers', [])})
+    return test_verdict_response(result.get('message', 'Connection test failed'),
+                                 details={'servers': result.get('servers', [])}, data=result)

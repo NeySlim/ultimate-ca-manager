@@ -11,7 +11,8 @@ from flask import request
 
 from api.v2.acme_client import bp, _set_config, _coerce_bool
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import (success_response, error_response, test_passed_response, test_verdict_response,
+                            connection_failure_reason)
 from utils.ssrf_protection import validate_url_not_cloud_metadata, safe_request_get
 from models import db, SystemConfig
 from models.acme_client_account import AcmeClientAccount
@@ -102,7 +103,7 @@ def test_proxy_connection():
         elif 'harica.gr' in url:
             ca_name = 'HARICA'
 
-        return success_response(data={
+        return test_passed_response(f"Connected to {ca_name or url}", data={
             'connected': True,
             'verify_ssl': verify_ssl,
             'ca_name': ca_name,
@@ -113,10 +114,10 @@ def test_proxy_connection():
             'endpoints': list(directory.keys()),
         })
     except (ValueError, requests.RequestException) as e:
-        return error_response(f'Connection failed: {e}', 502)
+        return test_verdict_response(f'Connection failed: {e}', reason=connection_failure_reason(e))
     except Exception as e:
         logger.error(f"Proxy connection test failed: {e}")
-        return error_response('Connection test failed', 502)
+        return test_verdict_response('Connection test failed', reason=connection_failure_reason(e))
 
 
 @bp.route('/api/v2/acme/client/proxy/register', methods=['POST'])

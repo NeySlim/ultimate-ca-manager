@@ -19,7 +19,8 @@ from utils.secret_target import keeps_saved_secret, retarget_error
 from utils.datetime_utils import utc_now
 from utils.decorators import require_json_body
 from utils.encryption import encrypt_if_needed
-from utils.response import created_response, error_response, no_content_response, success_response
+from utils.response import (created_response, error_response, no_content_response, success_response,
+                            test_passed_response, test_verdict_response)
 from utils.ssrf_protection import validate_url_not_cloud_metadata
 
 logger = logging.getLogger(__name__)
@@ -476,12 +477,11 @@ def toggle_webhook(endpoint_id):
 @require_auth(['write:settings'])
 def test_webhook(endpoint_id):
     """Send test event to webhook endpoint"""
+    db.get_or_404(WebhookEndpoint, endpoint_id)
     success, message = WebhookService.test_endpoint(endpoint_id)
-    
     if success:
-        return success_response(message=message)
-    else:
-        return error_response(message, 400)
+        return test_passed_response(message)
+    return test_verdict_response(message)
 
 
 @bp.route('/api/v2/webhooks/<int:endpoint_id>/deliveries', methods=['GET'])

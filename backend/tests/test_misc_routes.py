@@ -776,11 +776,11 @@ class TestOPNsense:
         r = post_json(auth_client, '/api/v2/import/opnsense/import', {})
         assert_refused(r, 400, 'Missing required fields')
 
-    @pytest.mark.parametrize('failure, status, message', [
-        ('Timeout', 408, 'Connection timeout. Check host and port.'),
-        ('ConnectionError', 503, 'Connection failed. Check host and port.'),
+    @pytest.mark.parametrize('failure, reason, message', [
+        ('Timeout', 'timeout', 'Connection timeout. Check host and port.'),
+        ('ConnectionError', 'unreachable', 'Connection failed. Check host and port.'),
     ])
-    def test_test_with_invalid_host(self, auth_client, monkeypatch, failure, status, message):
+    def test_test_with_invalid_host(self, auth_client, monkeypatch, failure, reason, message):
         """An appliance that does not answer, injected: each failure has its own answer."""
         import requests
 
@@ -795,4 +795,5 @@ class TestOPNsense:
             'api_secret': 'test',
             'verify_ssl': False
         })
-        assert_refused(r, status, message)
+        assert_refused(r, 400, message)
+        assert r.get_json()['details']['reason'] == reason

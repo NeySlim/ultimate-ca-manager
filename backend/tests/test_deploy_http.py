@@ -179,7 +179,9 @@ class TestTargets:
         assert call['headers']['Authorization'] == 'Bearer s3cret'
         assert call['url'] == 'https://fw.example.test/api/sample.example.net/add'
         fake_http.error = 'Request failed: connection refused'
-        assert_error(post_json(auth_client, f"{BASE}/targets/{data['id']}/test", {}), 502)
+        failed = _error_body(post_json(auth_client, f"{BASE}/targets/{data['id']}/test", {}), 400)
+        assert failed['type'] == 'urn:ucm:problem:connection-test-failed'
+        assert failed['data']['success'] is False
 
 
 class TestBindings:

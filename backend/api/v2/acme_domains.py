@@ -7,7 +7,8 @@ import json
 import logging
 from flask import Blueprint, request, g
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import (success_response, error_response, test_passed_response, test_verdict_response,
+                            connection_failure_reason)
 from utils.db_transaction import safe_commit
 from utils.encryption import SecretUnreadable
 from models import db, AcmeDomain, DnsProvider, CA
@@ -289,34 +290,30 @@ def test_domain_access():
         test_record = f"_acme-test"
         test_value = "ucm-dns-test-record"
         
-        # Create test record
-        dns_client.create_txt_record(base_domain, test_record, test_value)
-        
+        # The provider answers (ok, why): a refused record is a failed test, not a pass
+        created, why = dns_client.create_txt_record(base_domain, test_record, test_value)
+        if not created:
+            return test_verdict_response(f'Could not create the test record: {why}')
+
         # Wait a moment
         import time
         time.sleep(2)
-        
-        # Delete test record
-        dns_client.delete_txt_record(base_domain, test_record, test_value)
-        
-        return success_response(
-            data={
-                'domain': domain,
-                'provider': provider.name,
-                'test_record': test_record,
-                'success': True
-            },
-            message=f'DNS access test successful for {domain} via {provider.name}'
-        )
+
+        deleted, why = dns_client.delete_txt_record(base_domain, test_record, test_value)
+        if not deleted:
+            return test_verdict_response(f'Could not delete the test record: {why}')
+
+        return test_passed_response(
+            f'DNS access test successful for {domain} via {provider.name}',
+            data={'domain': domain, 'provider': provider.name, 'test_record': test_record})
 
     except SecretUnreadable as e:
-        return error_response(str(e), 400)
+        return test_verdict_response(str(e), reason='secret_unreadable')
     except Exception as e:
         logger.error(f"DNS access test failed for domain {domain}: {e}", exc_info=True)
-        return error_response(
+        return test_verdict_response(
             'DNS access test failed. Check DNS provider credentials and network connectivity.',
-            400
-        )
+            reason=connection_failure_reason(e))
 
 
 # =============================================================================

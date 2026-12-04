@@ -4,7 +4,7 @@ Settings - Email/SMTP settings + OAuth2 + template routes
 
 from flask import g, request
 from auth.unified import has_permission, require_auth
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.ssrf_protection import validate_url_not_cloud_metadata
 from utils.secret_target import changed_targets, keeps_saved_secret, retarget_error
 from models import db
@@ -295,12 +295,10 @@ def test_email():
     success, message = NotificationService.send_test_email_with_detail(email)
 
     if success:
-        return success_response(
-            data={'sent': True, 'to': email},
-            message='Test email sent successfully'
-        )
-    else:
-        return error_response(message or 'Failed to send test email', 500)
+        return test_passed_response('Test email sent successfully', data={'sent': True, 'to': email})
+    from services.email_service import SMTP_NOT_CONFIGURED
+    return test_verdict_response(message or 'Failed to send test email',
+                                 reason='not_configured' if message == SMTP_NOT_CONFIGURED else 'failed')
 
 
 # -----------------------------------------------------------------------------

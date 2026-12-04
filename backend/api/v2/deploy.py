@@ -12,7 +12,8 @@ import logging
 from sqlalchemy.exc import IntegrityError
 
 from auth.unified import require_auth
-from utils.response import success_response, error_response, created_response
+from utils.response import (success_response, error_response, created_response, test_passed_response,
+                            test_verdict_response, connection_failure_reason)
 from utils.pagination import parse_request_limit
 from utils.db_transaction import safe_commit
 from models import (
@@ -174,13 +175,13 @@ def test_target(target_id):
         result = DeployService.test_target(target)
     except HostKeyMismatch as e:
         db.session.rollback()
-        return error_response(str(e), 409)
+        return test_verdict_response(str(e), reason='host_key_mismatch')
     except FipsRestricted:
         db.session.rollback()
         raise  # the app handler answers 400 with the FIPS problem type
     except (DeploySSHError, DeployHTTPError) as e:
         db.session.rollback()
-        return error_response(str(e), 502)
+        return test_verdict_response(str(e), reason=connection_failure_reason(e))
     except Exception as e:
         db.session.rollback()
         logger.error(f'Deploy target test failed unexpectedly: {e}', exc_info=True)
@@ -198,7 +199,7 @@ def test_target(target_id):
         details=f"Connection test succeeded for {target.name}", success=True)
     message = (f"API reachable (HTTP {result.get('status_code')})" if target.is_http
                else 'Connection and SFTP OK')
-    return success_response(data=result, message=message)
+    return test_passed_response(message, data=result)
 
 
 # ================================================================= bindings

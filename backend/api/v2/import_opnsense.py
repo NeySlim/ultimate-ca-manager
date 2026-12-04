@@ -14,7 +14,7 @@ from utils.cert_issuer import stored_private_key_matches
 from flask import Blueprint, request, g
 from auth.unified import require_auth, has_permission
 from models import db, CA, Certificate
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.key_codec import store_pem_bytes
 from utils.key_type import weak_ca_key_refusal
@@ -387,7 +387,7 @@ def _fetch_rows(session, base_url, api_key, api_secret, resource, pin):
             "the API of the host it was given, and does not follow it "
             "elsewhere")
     if response.status_code != 200:
-        raise requests.HTTPError(f"API returned status {response.status_code}")
+        raise requests.HTTPError(f"API returned status {response.status_code}", response=response)
     return response.json().get('rows') or []
 
 
@@ -493,17 +493,13 @@ def test_connection():
             })
         
         logger.info(f"OpnSense test successful: {len(ca_rows)} CAs, {len(cert_rows)} certificates")
-        return success_response(data={
-            "items": items,
-            "stats": {
-                "cas": len(ca_rows),
-                "certificates": len(cert_rows)
-            }
-        })
-    
+        return test_passed_response(
+            f"Connected: {len(ca_rows)} CA(s), {len(cert_rows)} certificate(s)",
+            data={"items": items, "stats": {"cas": len(ca_rows), "certificates": len(cert_rows)}})
+
     except requests.exceptions.Timeout:
         logger.error(f"OpnSense connection timeout: {host}:{port}")
-        return error_response("Connection timeout. Check host and port.", 408)
+        return test_verdict_response("Connection timeout. Check host and port.", reason='timeout')
 
     # SSLError MUST precede ConnectionError (it is a subclass): the generic
     # handler's "Check host and port." misdiagnoses a certificate failure —
@@ -512,14 +508,20 @@ def test_connection():
     # this form's actual checkbox.
     except requests.exceptions.SSLError as e:
         logger.error(f"OpnSense TLS certificate verification failed: {host}:{port}: {e}")
-        return error_response(
+        return test_verdict_response(
             "SSL certificate verification failed. Enable 'Ignore SSL "
             "certificate (self-signed)' or install a certificate trusted "
-            "by UCM on the OPNsense GUI.", 400)
+            "by UCM on the OPNsense GUI.", reason='tls')
 
     except requests.exceptions.ConnectionError:
         logger.error(f"OpnSense connection failed: {host}:{port}")
-        return error_response("Connection failed. Check host and port.", 503)
+        return test_verdict_response("Connection failed. Check host and port.", reason='unreachable')
+
+    except requests.exceptions.HTTPError as e:
+        # The appliance answered, but not with its inventory: refused key, redirect, error page
+        status = getattr(e.response, 'status_code', None)
+        logger.error(f"OpnSense API refused the test: {host}:{port}: {e}")
+        return test_verdict_response(str(e), reason='auth' if status in (401, 403) else 'failed')
 
     except Exception as e:
         logger.exception(f"OpnSense test error: {str(e)}")

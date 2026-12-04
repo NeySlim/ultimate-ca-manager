@@ -116,7 +116,8 @@ def test_the_leak_does_not_reach_the_browser(auth_client, monkeypatch):
     answer = auth_client.post(f'/api/v2/dns-providers/{provider_id}/test')
     body = answer.get_data(as_text=True)
 
-    assert answer.status_code == 200
+    assert answer.status_code == 400
+    assert answer.get_json()['type'] == 'urn:ucm:problem:connection-test-failed'
     assert API_KEY not in body
     assert API_TOKEN not in body
 

@@ -80,6 +80,10 @@ def _smtp_authenticate(server: smtplib.SMTP, config: SMTPConfig) -> None:
         server.login(config.smtp_user, decrypt_required(config._smtp_password, 'SMTP password'))
 
 
+# What send_email answers when there is no enabled SMTP server: callers name that case
+SMTP_NOT_CONFIGURED = "SMTP is not configured or disabled"
+
+
 class EmailService:
     """Service for sending email notifications"""
     
@@ -180,7 +184,7 @@ class EmailService:
         config = EmailService.get_smtp_config()
         
         if not config or not config.enabled:
-            return False, "SMTP is not configured or disabled"
+            return False, SMTP_NOT_CONFIGURED
         
         recipients = [r for r in (_sanitize_header_value(r) for r in recipients) if r]
         if not recipients:

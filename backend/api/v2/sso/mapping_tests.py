@@ -1,7 +1,7 @@
 from . import bp
 from flask import request
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from models.sso import SSOProvider
 from .helpers import _parse_json_field, _parse_group_list, _resolve_mapped_roles, _resolve_role, sso_admission, _mapping_rules, _build_ldap_tls, _external_groups
 from .diagnostics import GroupSource, refusal_diagnosis
@@ -45,10 +45,8 @@ def test_mapping(provider_id):
         )
         user_entry = connection_tests._ldap_find_user(provider, server, test_username)
         if user_entry is None:
-            return success_response(data={
-                'found': False,
-                'message': f'User "{test_username}" not found in LDAP'
-            })
+            # The directory answered: the test passed, the user is simply not in it
+            return test_passed_response(f'User "{test_username}" not found in LDAP', data={'found': False})
         user_dn = user_entry.entry_dn
         identity = connection_tests._ldap_entry_identity(provider, user_entry, test_username)
         report = {}
@@ -72,7 +70,7 @@ def test_mapping(provider_id):
             resolved_role = _resolve_role(provider, external, mapped=mapped_role)
             resolved_custom = mapped_custom.name if mapped_custom else None
 
-        return success_response(data={
+        return test_passed_response(f'User "{test_username}" found in LDAP', data={
             'found': True,
             'user_dn': user_dn,
             'username': identity['username'],
@@ -97,7 +95,8 @@ def test_mapping(provider_id):
         return error_response("LDAP library not installed", 500)
     except Exception as e:
         logger.error(f"LDAP test mapping failed: {e}")
-        return error_response("Test mapping failed: check LDAP configuration", 400)
+        return test_verdict_response("Test mapping failed: check LDAP configuration",
+                                     reason=connection_tests._ldap_failure_reason(e))
 
 
 # ============ SSO Sessions ============

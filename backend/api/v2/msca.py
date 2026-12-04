@@ -9,7 +9,8 @@ from auth.unified import require_auth, has_permission as _has_perm
 from services.settings_registry import as_boolean_word
 from utils.secret_target import (MASKS, SECRET_TARGET_MESSAGE, changed_targets, keeps_saved_secret,
                                  retarget_error)
-from utils.response import success_response, error_response, created_response, no_content_response
+from utils.response import (success_response, error_response, created_response, no_content_response,
+                            test_passed_response, test_verdict_response, connection_failure_reason)
 from models import db
 from models.msca import MicrosoftCA, MSCARequest, basic_password_reaches
 from services.msca_service import MicrosoftCAService
@@ -699,8 +700,8 @@ def test_connection_inline():
     # A failed sign-in, Kerberos included, is a result with its cause, answered 400 below
     result = MicrosoftCAService.test_connection_inline(data)
     if result.get('success'):
-        return success_response(data=result, message="Connection successful")
-    return error_response(result.get('error', 'Connection test failed'), 400)
+        return test_passed_response("Connection successful", data=result)
+    return test_verdict_response(result.get('error', 'Connection test failed'), data=result)
 
 
 _TEST_STRING_FIELDS = ('server', 'ca_name', 'username', 'password', 'client_cert_pem',
@@ -743,17 +744,17 @@ def test_connection(msca_id):
     """Test connectivity to Microsoft CA; a JSON body tests the form's values instead, saving nothing"""
     data = request.get_json(silent=True)
     overrides = None
+    msca = db.session.get(MicrosoftCA, msca_id)
+    if not msca:
+        return error_response("Connection not found", 404)
     if data:
-        msca = db.session.get(MicrosoftCA, msca_id)
-        if not msca:
-            return error_response("Connection not found", 404)
         overrides, err = _test_overrides(msca, data)
         if err:
             return err
     result = MicrosoftCAService.test_connection(msca_id, overrides)
     if result.get('success'):
-        return success_response(data=result, message="Connection successful")
-    return error_response(result.get('error', 'Connection test failed'), 400)
+        return test_passed_response("Connection successful", data=result)
+    return test_verdict_response(result.get('error', 'Connection test failed'), data=result)
 
 
 @bp.route('/<int:msca_id>/sync-crl', methods=['POST'])
@@ -810,16 +811,17 @@ def test_admin_channel(msca_id):
     if err:
         return err
     if not cfg.winrm_enabled:
-        return error_response("WinRM admin channel is not enabled on this connection", 400)
+        return test_verdict_response("WinRM admin channel is not enabled on this connection",
+                                     reason='not_configured')
 
     try:
         result = MicrosoftCAService.test_admin_channel_config(cfg)
         _audit('msca.admin_channel_test', msca,
                f"transport={cfg.winrm_transport} certsvc={result.get('certsvc_status')}")
-        return success_response(data=result, message="Admin channel reachable")
+        return test_passed_response("Admin channel reachable", data=result)
     except MSCAAdminChannelError as e:
         _audit('msca.admin_channel_test', msca, f"error={e}", success=False)
-        return error_response(str(e), 400)
+        return test_verdict_response(str(e), reason=connection_failure_reason(e))
     except Exception as e:
         logger.error(f"Admin channel test failed for MS CA '{msca.name}': {e}", exc_info=True)
         _audit('msca.admin_channel_test', msca, f"error={e}", success=False)

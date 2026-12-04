@@ -2,7 +2,8 @@ from utils.encryption import SecretUnreadable
 from . import bp
 from flask import request
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import (success_response, error_response, test_passed_response, test_verdict_response,
+                            connection_failure_reason)
 from .diagnostics import NAME_LENGTH, shown, shown_list
 from .helpers import ldap_auto_bind, ldap_bind, _get_ssl_verify, _cleanup_ssl_verify, _build_ldap_tls, _decrypt_ldap_password, _encrypt_ldap_password, _parse_json_field, _parse_group_list, _mapping_rules, group_match_key
 import ldap3
@@ -76,6 +77,18 @@ def _check_account_disabled(conn, user_entry, user_dn, provider, safe_username):
     return False
 
 
+def _ldap_failure_reason(exc):
+    """details.reason of a failed LDAP test: refused credentials, TLS, or the transport's."""
+    from ldap3.core import exceptions as ldap_errors
+    if isinstance(exc, (ldap_errors.LDAPBindError, ldap_errors.LDAPInvalidCredentialsResult)):
+        return 'auth'
+    if isinstance(exc, (ldap_errors.LDAPSSLConfigurationError, ldap_errors.LDAPStartTLSError)):
+        return 'tls'
+    if isinstance(exc, ldap_errors.LDAPSocketOpenError):
+        return 'unreachable'
+    return connection_failure_reason(exc)
+
+
 def _test_ldap_connection(provider):
     """Test LDAP connection"""
     try:
@@ -109,19 +122,19 @@ def _test_ldap_connection(provider):
 
         conn.unbind()
 
-        return success_response(data={
+        return test_passed_response('LDAP connection successful', data={
             'status': 'success',
-            'message': 'LDAP connection successful',
             'server_info': str(server.info)[:500] if server.info else None
         })
     except ImportError:
         return error_response("LDAP library not installed. Run: pip install ldap3", 500)
     except SecretUnreadable as e:
         # Names the secret, never its value
-        return error_response(str(e), 500)
+        return test_verdict_response(str(e), reason='secret_unreadable')
     except Exception as e:
         logger.error(f"LDAP connection test failed: {e}")
-        return error_response("LDAP connection failed. Check server address, port, and credentials.", 400)
+        return test_verdict_response("LDAP connection failed. Check server address, port, and credentials.",
+                                     reason=_ldap_failure_reason(e))
 
 
 # Returned when ``before_bind`` refused the entry: the user's password was not tried.
@@ -531,18 +544,19 @@ def _test_oauth2_connection(provider):
         response = safe_request_head(provider.oauth2_auth_url, timeout=5,
                                      verify=verify)
 
-        return success_response(data={
+        return test_passed_response('OAuth2 endpoints reachable', data={
             'status': 'success',
-            'message': 'OAuth2 endpoints reachable',
             'auth_url_status': response.status_code
         })
     except http_requests.exceptions.SSLError as e:
         logger.error(f"OAuth2 connection test SSL error: {e}")
-        return error_response(
-            "SSL certificate verification failed. Enable 'Skip SSL Verification' or upload the CA certificate.", 400)
+        return test_verdict_response(
+            "SSL certificate verification failed. Enable 'Skip SSL Verification' or upload the CA certificate.",
+            reason='tls')
     except Exception as e:
         logger.error(f"OAuth2 connection test failed: {e}")
-        return error_response("OAuth2 test failed. Check authorization URL is reachable.", 400)
+        return test_verdict_response("OAuth2 test failed. Check authorization URL is reachable.",
+                                     reason=connection_failure_reason(e))
     finally:
         _cleanup_ssl_verify(verify)
 
@@ -551,7 +565,7 @@ def _test_saml_connection(provider):
     """Test SAML configuration"""
     # For SAML, we mainly verify the certificate is valid
     if not provider.saml_certificate:
-        return error_response("SAML certificate not configured", 400)
+        return test_verdict_response("SAML certificate not configured", reason='not_configured')
 
     try:
         from cryptography import x509
@@ -564,15 +578,14 @@ def _test_saml_connection(provider):
 
         cert = x509.load_pem_x509_certificate(cert_pem.encode(), default_backend())
 
-        return success_response(data={
+        return test_passed_response('SAML certificate valid', data={
             'status': 'success',
-            'message': 'SAML certificate valid',
             'cert_subject': cert.subject.rfc4514_string(),
             'cert_expires': utc_isoformat(cert.not_valid_after_utc)
         })
     except Exception as e:
         logger.error(f"SAML certificate validation failed: {e}")
-        return error_response("SAML certificate is invalid or malformed", 400)
+        return test_verdict_response("SAML certificate is invalid or malformed")
 
 
 # ============ Test Mapping (Dry Run) ============

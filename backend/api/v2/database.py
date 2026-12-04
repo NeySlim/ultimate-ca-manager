@@ -20,7 +20,7 @@ import logging
 from auth.session_reverify import confirm_account_holder
 from auth.unified import require_auth
 from utils.ha import reject_in_ha
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from services import database_admin_service as svc
 from services.database_admin.lock import (
     MigrationBusyError,
@@ -134,7 +134,9 @@ def test_connection():
 
         ok, msg = svc.test_connection(database_url)
         msg = svc._redact_uri(msg)
-        return success_response(data={'success': ok, 'message': msg})
+        if ok:
+            return test_passed_response(msg or 'Connection successful')
+        return test_verdict_response(msg)
     except Exception as e:
         logger.error(f"Test connection failed: {e}")
         return error_response('Test failed', 500)

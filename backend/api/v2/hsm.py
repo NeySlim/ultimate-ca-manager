@@ -13,7 +13,8 @@ from fips_mode import FipsRestricted
 from utils.ha import HaRestricted
 from auth.unified import require_auth
 from utils.secret_target import MASKS, changed_targets, retarget_error
-from utils.response import success_response, error_response, created_response, no_content_response
+from utils.response import (success_response, error_response, created_response, no_content_response,
+                            test_passed_response, test_verdict_response)
 from services import compliance_signer
 from services.hsm import HsmService, key_binding
 from utils.process_lock import LockBusyError
@@ -365,8 +366,10 @@ def test_provider(provider_id):
             username=_audit_user()[1],
         )
         
-        return success_response(data=result)
-        
+        if result.get('success'):
+            return test_passed_response(result.get('message') or 'Connection successful', data=result)
+        return test_verdict_response(result.get('message'), data=result)
+
     except HsmConfigError as e:
         logger.warning(f"HSM config error: {e}")
         return error_response('HSM configuration error', 400)

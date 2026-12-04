@@ -316,7 +316,7 @@ class SyslogForwarder:
     def test_connection(self) -> dict:
         """Test syslog connection by sending a test message."""
         if not self._host:
-            return {'success': False, 'error': 'No host configured'}
+            return {'success': False, 'error': 'No host configured', 'reason': 'not_configured'}
 
         self._close()
 
@@ -339,8 +339,9 @@ class SyslogForwarder:
 
             return {'success': True, 'message': f'Test message sent via {self._protocol.upper()} to {self._host}:{self._port}'}
         except Exception as e:
+            from utils.response import connection_failure_reason
             self._close()
-            return {'success': False, 'error': str(e)}
+            return {'success': False, 'error': str(e), 'reason': connection_failure_reason(e)}
 
     def _read_stored(self) -> dict:
         """The stored settings, read without flushing what the caller has pending.

@@ -6,7 +6,8 @@ import json
 from flask import Blueprint, request
 from auth.unified import require_auth
 from fips_mode import FipsRestricted
-from utils.response import success_response, error_response
+from utils.response import (success_response, error_response, test_passed_response, test_verdict_response,
+                            connection_failure_reason)
 from utils.db_transaction import safe_commit
 from utils.encryption import SecretUnreadable, decrypt_required
 from utils.secret_target import retarget_error
@@ -345,16 +346,11 @@ def test_provider(provider_id):
         provider = create_provider(provider_model.provider_type, credentials)
         
         success, message = provider.test_connection()
-        
-        return success_response(
-            data={
-                'success': success,
-                'message': message
-            },
-            message='Connection test completed'
-        )
+        if success:
+            return test_passed_response(message or 'Connection successful')
+        return test_verdict_response(message)
     except SecretUnreadable as e:
-        return error_response(str(e), 400)
+        return test_verdict_response(str(e), reason='secret_unreadable')
     except Exception as e:
         logger.error(f"DNS provider test failed: {e}")
-        return error_response('Connection test failed', 500)
+        return test_verdict_response('Connection test failed', reason=connection_failure_reason(e))

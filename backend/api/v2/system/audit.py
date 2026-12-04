@@ -5,7 +5,7 @@ System Audit Operations
 from . import bp
 from flask import request, current_app
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from models import db
 from services.audit_service import AuditService
@@ -164,9 +164,8 @@ def test_syslog():
     try:
         result = syslog_forwarder.test_connection()
         if result['success']:
-            return success_response(message=result['message'])
-        else:
-            return error_response(result['error'], 400)
+            return test_passed_response(result['message'])
+        return test_verdict_response(result['error'], reason=result.get('reason', 'failed'))
     except Exception as e:
         logger.error(f"Syslog test failed: {e}")
         return error_response("Syslog test failed", 500)
