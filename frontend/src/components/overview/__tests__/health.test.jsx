@@ -433,3 +433,20 @@ describe('a failure day and the scheduler pill', () => {
     expect(pill().dataset.beat).toBe('1')
   })
 })
+
+describe('the health card shown again by a figure', () => {
+  it('is focused once /dashboard/health has answered, not while it loads', async () => {
+    let answer
+    api.getHealth.mockImplementation(() => new Promise((done) => { answer = done }))
+    // As the page does for a hidden card: the ask is waiting when the card mounts
+    let pending = 'health'
+    const takeCardAsk = (id) => { if (pending !== id) return false; pending = null; return true }
+    render(<MemoryRouter><OverviewContext.Provider value={{ takeCardAsk }}><HealthCard /></OverviewContext.Provider></MemoryRouter>)
+    expect(document.querySelector('#card-health.sk-card')).not.toBeNull()
+    await act(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    expect(pending).toBeNull()
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { answer({ data: { protocols: { tsa: tsa() } } }) })
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-health-title')))
+  })
+})
