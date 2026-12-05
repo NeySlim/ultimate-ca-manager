@@ -48,6 +48,7 @@ HASH_CLASSES = {
 
 import fips_mode
 from utils import key_algorithms
+from utils.cert_issuer import is_self_signed
 from utils.cms_signed import signature_suite, signed_data
 from utils.datetime_utils import utc_isoformat
 
@@ -552,7 +553,8 @@ def describe_configured_signer() -> dict:
         return info
 
     last = chain[-1] if chain else None
-    chain_to_root = bool(last and last.subject == last.issuer)
+    # A subordinate carrying its parent's DN does not end the chain (#475)
+    chain_to_root = bool(last and is_self_signed(last))
 
     # RFC 3161 §2.3 grade: a critical, exclusive timeStamping EKU. Mirrors the
     # `eku_critical_exclusive` field the candidate list reports, so the TSA page

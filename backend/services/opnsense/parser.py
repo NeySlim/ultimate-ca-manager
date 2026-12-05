@@ -10,6 +10,8 @@ from xml.etree.ElementTree import Element  # noqa: F401  # type-only, defusedxml
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 
+from utils.cert_issuer import is_self_signed
+
 logger = logging.getLogger(__name__)
 
 
@@ -85,7 +87,8 @@ class ParserMixin:
                     ca_data['valid_from'] = cert.not_valid_before
                     ca_data['valid_to'] = cert.not_valid_after
                     ca_data['serial_number'] = str(cert.serial_number)
-                    ca_data['is_root'] = (cert.subject == cert.issuer)
+                    # Signed by its own key: a subordinate may carry its issuer's DN (#475)
+                    ca_data['is_root'] = is_self_signed(cert)
 
                 except Exception as e:
                     logger.error(f"Failed to parse CA cert: {e}")

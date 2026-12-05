@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.serialization import pkcs7
 from cryptography.hazmat.backends import default_backend
 from cryptography.x509.oid import ExtensionOID
 
+from utils.cert_issuer import is_self_signed
 from utils.dn_parse import most_specific_common_name
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
 
@@ -741,8 +742,8 @@ class SmartParser:
         except x509.ExtensionNotFound:
             obj.key_cert_sign = False
 
-        # Check if self-signed
-        obj.is_self_signed = (obj.subject == obj.issuer)
+        # Signed by its own key: a subordinate may carry its issuer's DN (#475)
+        obj.is_self_signed = is_self_signed(cert)
         
         # Extract SANs
         try:

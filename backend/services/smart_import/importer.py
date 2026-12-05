@@ -22,6 +22,7 @@ from flask import has_request_context, request
 from sqlalchemy.exc import IntegrityError
 from fips_mode import FipsRestricted
 from utils.key_codec import refuse_eddsa_key
+from utils.cert_issuer import is_self_signed
 from utils.certificate_readability import UnreadableCertificate
 from utils.trusted_proxy import client_ip
 from services.ca import labels as ca_label_rules
@@ -534,7 +535,7 @@ class SmartImporter:
     @staticmethod
     def _is_self_signed_record(ca) -> bool:
         cert = _stored_cert(ca)
-        return cert is not None and cert.subject == cert.issuer
+        return cert is not None and is_self_signed(cert)
 
     def _attach_cross(self, refid, ca_obj, username):
         """True once *ca_obj* is attached to the CA *refid*; else the reason it was not ('' if unknown)."""
@@ -566,7 +567,7 @@ class SmartImporter:
                     return ''
             for stored in CA.query.filter_by(ski=ca_obj.ski).order_by(CA.id).all():
                 cert = _stored_cert(stored)
-                if cert is not None and cert.subject == cert.issuer and _spki_der(cert) == wanted:
+                if cert is not None and is_self_signed(cert) and _spki_der(cert) == wanted:
                     return stored.refid
         except Exception:
             return None

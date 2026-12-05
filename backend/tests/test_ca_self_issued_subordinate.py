@@ -5,6 +5,8 @@ its parent, it can be revoked there, and it is not offered a same-key reissue.
 """
 import base64
 import uuid
+from types import SimpleNamespace
+from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 from cryptography import x509
@@ -130,3 +132,62 @@ def test_an_unreadable_certificate_falls_back_on_the_names(app):
         assert CA(subject='CN=X', issuer='CN=X', crt=root.crt, caref='parent').is_root is False
         assert CA(subject='CN=X', issuer=None, crt='').is_root is False
 
+
+def _same_dn_pair(tag):
+    cn = f'Same DN {tag} {uuid.uuid4().hex[:6]}'
+    root_key, sub_key = new_key(), new_key()
+    return cn, make_cert(cn, root_key), make_cert(cn, sub_key, cn, root_key), sub_key
+
+
+def _pem(cert):
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+def test_smart_import_parses_and_links_a_self_issued_subordinate(app):
+    from services.smart_import.importer import SmartImporter
+    from services.smart_import.parser import SmartParser
+    cn, root, sub, sub_key = _same_dn_pair('smart')
+    parsed = {o.serial_number: o.is_self_signed for o in SmartParser().parse(_pem(sub) + _pem(root))}
+    assert parsed == {str(root.serial_number): True, str(sub.serial_number): False}
+    with app.app_context():
+        result = SmartImporter().execute(_pem(sub) + _pem(root))
+        assert result.success, result.errors
+        rows = {int(r.serial_number): r for r in CA.query.filter(CA.subject == root.subject.rfc4514_string())}
+        assert rows[sub.serial_number].caref == rows[root.serial_number].refid
+        assert rows[sub.serial_number].is_root is False and rows[root.serial_number].is_root is True
+        # Imported again: a duplicate, not a cross-certificate of itself
+        again = SmartImporter().execute(_pem(sub))
+        codes = [w['code'] for w in again.to_dict()['warning_details']]
+        assert 'cross_certificate_attached' not in codes, codes
+        assert any('Skipped duplicate CA' in w for w in again.warnings), again.warnings
+        assert CA.query.filter(CA.subject == root.subject.rfc4514_string()).count() == 2
+        assert not rows[sub.serial_number].cross_certificates
+        # A root of the subordinate's key is not its duplicate: the stored subordinate is no root
+        own_root = make_cert(cn, sub_key)
+        third = SmartImporter().execute(_pem(own_root))
+        assert not any('Skipped duplicate CA' in w for w in third.warnings), third.warnings
+        assert CA.query.filter_by(serial_number=str(own_root.serial_number)).count() == 1
+
+
+def test_the_opnsense_parser_does_not_take_it_for_a_root():
+    from services.opnsense.parser import ParserMixin
+    _, root, sub, _ = _same_dn_pair('opnsense')
+    flags = []
+    for cert in (root, sub):
+        element = Element('ca')
+        SubElement(element, 'refid').text = uuid.uuid4().hex
+        SubElement(element, 'crt').text = base64.b64encode(_pem(cert).encode()).decode()
+        flags.append(ParserMixin()._parse_ca_element(element)['is_root'])
+    assert flags == [True, False]
+
+
+def test_a_tsa_chain_ending_on_it_does_not_reach_a_root(monkeypatch):
+    from services import tsa_service
+    _, root, sub, sub_key = _same_dn_pair('tsa')
+    leaf = make_cert('TSA leaf', new_key(), sub.subject.rfc4514_string()[3:], sub_key, ca=False)
+    record = SimpleNamespace(descr='TSA', subject='CN=TSA leaf', subject_cn='TSA leaf', common_name='TSA leaf',
+                             serial_number='1')
+    monkeypatch.setattr(tsa_service, 'configured_signer_refid', lambda: 'tsa-signer')
+    for chain, reaches in (([sub], False), ([sub, root], True)):
+        monkeypatch.setattr(tsa_service, '_load_signer_certificate', lambda _r, c=chain: (record, leaf, None, c))
+        assert tsa_service.describe_configured_signer()['chain_to_root'] is reaches
