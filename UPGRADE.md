@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.7
+
+- **An intermediate CA named like its parent is an intermediate.** A CA whose certificate carries exactly its parent's DN but was signed by the parent's key (RFC 5280 self-issued) now appears as an intermediate under its parent, with `type` `intermediate` and `is_root` false in the API, instead of a root. Nothing to do.
+
 ### Upgrading to v3.6
 
 - **Connection tests: one contract.** Every connection test route answers `200` only when the test passed. A failed test answers `400` as a problem of type `urn:ucm:problem:connection-test-failed`, with `data.success` false and `details.reason`. This changes a failed test on HSM providers, DNS providers and `database/test` (was `200`), deploy targets, the ACME proxy and `reports/send-test` (was `502`), the e-mail test (was `500`) and the OPNsense import (was `408` or `503`). Other status changes:
