@@ -108,7 +108,7 @@ def global_search():
         'name': ca.descr or _extract_cn(ca.subject) or 'Unnamed CA',
         'subject': ca.subject,
         'type': 'ca',
-        'is_root': ca.caref is None
+        'is_root': ca.is_root
     } for ca in cas]
     
     # Search users — same scope as /api/v2/users (read:users)

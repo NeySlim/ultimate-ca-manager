@@ -1,0 +1,132 @@
+"""A subordinate CA carrying exactly its parent's DN (RFC 5280 self-issued) is an intermediate (#475).
+
+Its subject equals its issuer, but its parent's key signed it: it is not a root, it lists under
+its parent, it can be revoked there, and it is not offered a same-key reissue.
+"""
+import base64
+import uuid
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+
+from models import CA, db
+from tests.fixtures.cross_pki import key_pem, make_cert, new_key
+from tests.test_ca_non_positive_serial import SERIALS, with_serial
+from utils.key_codec import store_pem_bytes
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+KEYS = {'rsa': {'keyAlgo': 'RSA', 'keySize': 2048}, 'p521': {'keyAlgo': 'ECDSA', 'keySize': 'secp521r1'}}
+
+
+def _body(cn, kind, **extra):
+    return {'commonName': cn, 'organization': 'Same DN Org', 'country': 'FR', 'state': 'IDF',
+            'locality': 'Paris', 'hashAlgorithm': 'auto', **KEYS[kind], **extra}
+
+
+def _create(auth_client, body):
+    r = auth_client.post('/api/v2/cas', json=body)
+    assert r.status_code in (200, 201), r.data
+    return r.get_json()['data']
+
+
+def _listed(auth_client, ca_id):
+    r = auth_client.get('/api/v2/cas')
+    assert r.status_code == 200, r.get_json()
+    return next(c for c in r.get_json()['data'] if c['id'] == ca_id)
+
+
+def _store(app, cert, key=None, *, caref=None):
+    with app.app_context():
+        ca = CA(refid=str(uuid.uuid4()), descr=cert.subject.rfc4514_string(),
+                crt=base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode(),
+                prv=store_pem_bytes(key_pem(key).encode()) if key is not None else None,
+                subject=cert.subject.rfc4514_string(), issuer=cert.issuer.rfc4514_string(),
+                serial_number=str(cert.serial_number), caref=caref, imported_from='manual',
+                ski=cert.extensions.get_extension_for_class(x509.SubjectKeyIdentifier)
+                .value.key_identifier.hex(':').upper(),
+                valid_from=cert.not_valid_before_utc.replace(tzinfo=None),
+                valid_to=cert.not_valid_after_utc.replace(tzinfo=None))
+        db.session.add(ca)
+        db.session.commit()
+        return ca.id, ca.refid
+
+
+@pytest.mark.parametrize('kind', sorted(KEYS))
+def test_a_subordinate_with_its_parent_dn_is_an_intermediate(app, auth_client, kind):
+    cn = f'Same DN {kind} {uuid.uuid4().hex[:6]}'
+    root = _create(auth_client, _body(cn, kind, type='root', validityYears=10))
+    sub = _create(auth_client, _body(cn, kind, type='intermediate', parentCAId=root['id'], validityYears=5))
+    with app.app_context():
+        row = db.session.get(CA, sub['id'])
+        assert row.subject == row.issuer == db.session.get(CA, root['id']).subject
+
+    listed = _listed(auth_client, sub['id'])
+    assert listed['type'] == 'intermediate' and listed['is_root'] is False
+    assert listed['parent_id'] == root['id']
+    detail = auth_client.get(f'/api/v2/cas/{sub["id"]}').get_json()['data']
+    assert detail['type'] == 'intermediate' and detail['is_root'] is False
+    assert detail['parent_id'] == root['id']
+    parent = _listed(auth_client, root['id'])
+    assert parent['type'] == 'root' and parent['is_root'] is True
+
+    found = auth_client.get('/api/v2/search', query_string={'q': cn, 'limit': 20}).get_json()['data']['cas']
+    assert {c['id']: c['is_root'] for c in found} == {root['id']: True, sub['id']: False}
+    recent = {c['id']: c['is_root'] for c in auth_client.get('/api/v2/dashboard/recent-cas?limit=50')
+              .get_json()['data']}
+    assert recent[sub['id']] is False and recent[root['id']] is True
+    with app.test_request_context():
+        from services.report_service import ReportService
+        items = {i['id']: i['is_root'] for i in ReportService._generate_ca_hierarchy({})['items']}
+    assert items[sub['id']] is False and items[root['id']] is True
+
+    r = auth_client.post(f'/api/v2/cas/{sub["id"]}/revoke', json={'reason': 'superseded'})
+    assert r.status_code == 200, r.get_json()
+
+
+def test_a_self_issued_subordinate_whose_parent_is_not_held_is_not_called_a_root(app, auth_client):
+    cn = f'Same DN orphan {uuid.uuid4().hex[:6]}'
+    root_key, sub_key = new_key(), new_key()
+    sub_id, _ = _store(app, make_cert(cn, sub_key, cn, root_key), sub_key)
+    listed = _listed(auth_client, sub_id)
+    assert listed['type'] == 'intermediate' and listed['is_root'] is False
+    found = auth_client.get('/api/v2/search', query_string={'q': cn}).get_json()['data']['cas']
+    assert [(c['id'], c['is_root']) for c in found] == [(sub_id, False)]
+    r = auth_client.post(f'/api/v2/cas/{sub_id}/revoke', json={'reason': 'superseded'})
+    assert r.status_code == 400, r.get_json()
+    assert 'not held' in r.get_json()['message'] and 'root' not in r.get_json()['message'].split(':')[0].lower()
+
+
+def test_a_self_issued_subordinate_is_not_offered_a_same_key_reissue(app, auth_client):
+    cn = f'Same DN serial {uuid.uuid4().hex[:6]}'
+    root_key, sub_key = new_key(), new_key()
+    root = make_cert(cn, root_key)
+    _, root_ref = _store(app, root, root_key)
+    der = with_serial(make_cert(cn, sub_key, cn, root_key), root_key, SERIALS['zero'])
+    sub_id, _ = _store(app, x509.load_der_x509_certificate(der), sub_key, caref=root_ref)
+    issue = _listed(auth_client, sub_id)['conformity_issues'][0]
+    assert issue['action'] == 'reissue_by_parent'
+    r = auth_client.post(f'/api/v2/cas/{sub_id}/reissue-same-key', json={})
+    assert r.status_code == 409, r.get_json()
+
+
+def test_roots_stay_roots_and_a_ca_without_certificate_does_not_fail(app, auth_client):
+    created = _create(auth_client, _body(f'Plain root {uuid.uuid4().hex[:6]}', 'rsa', type='root', validityYears=10))
+    cn = f'Imported root {uuid.uuid4().hex[:6]}'
+    imported_id, _ = _store(app, make_cert(cn, new_key()))
+    pending = _create(auth_client, _body(f'Pending {uuid.uuid4().hex[:6]}', 'rsa', type='external'))
+    for ca_id in (created['id'], imported_id):
+        listed = _listed(auth_client, ca_id)
+        assert listed['type'] == 'root' and listed['is_root'] is True
+    listed = _listed(auth_client, pending['id'])
+    assert listed['type'] == 'intermediate' and listed['is_root'] is False
+
+
+def test_an_unreadable_certificate_falls_back_on_the_names(app):
+    with app.app_context():
+        root = CA(subject='CN=X', issuer='CN=X', crt=base64.b64encode(b'not a certificate').decode())
+        assert root.is_root is True
+        assert CA(subject='CN=X', issuer='CN=X', crt=root.crt, caref='parent').is_root is False
+        assert CA(subject='CN=X', issuer=None, crt='').is_root is False
+

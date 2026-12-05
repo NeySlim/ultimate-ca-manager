@@ -593,7 +593,7 @@ class TestRevocationHardening:
             db.session.commit()
             db.session.expire_all()
             row = db.session.get(CA, sub['id'])
-            assert row.is_root is True  # by DN alone
+            assert row.is_root is False  # equal names, but the parent's key signed it (#475)
             assert row.issuing_ca() is not None  # but its signature says otherwise
             assert row.issuing_ca().id == root['id']
             assert _post(auth_client, f'{CAS}/{sub["id"]}/revoke', {'reason': 'keyCompromise'}).status_code == 200

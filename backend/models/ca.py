@@ -34,7 +34,7 @@ def clear_request_caches():
     try:
         from flask import g, has_request_context
         if has_request_context():
-            for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation'):
+            for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation', '_ucm_is_root'):
                 if hasattr(g, name):
                     delattr(g, name)
     except Exception:
@@ -264,8 +264,30 @@ class CA(db.Model):
     
     @property
     def is_root(self) -> bool:
-        """Check if this is a root CA (self-signed)"""
-        return self.subject == self.issuer if self.subject and self.issuer else False
+        """Whether its own key signed the certificate: a subordinate may carry its
+        parent's DN (RFC 5280 self-issued), so equal names do not make a root (#475)."""
+        cache = _request_cache('_ucm_is_root')
+        key = (self.id, hash(self.crt or ''), self.subject, self.issuer, self.caref)
+        if cache is not None and key in cache:
+            return cache[key]
+        value = self._is_root_uncached()
+        if cache is not None and self.id is not None:
+            cache[key] = value
+        return value
+
+    def _is_root_uncached(self) -> bool:
+        if self.crt:
+            import base64
+            from cryptography import x509
+            from utils.cert_issuer import is_self_signed
+            try:
+                cert = x509.load_pem_x509_certificate(base64.b64decode(self.crt))
+            except Exception:
+                cert = None
+            if cert is not None:
+                return is_self_signed(cert)
+        # No readable certificate: the names, unless a parent is recorded
+        return bool(self.subject and self.issuer and self.subject == self.issuer and not self.caref)
 
     def issuing_ca(self):
         cache = _request_cache('_ucm_issuing_ca')
