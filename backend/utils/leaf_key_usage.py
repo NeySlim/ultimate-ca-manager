@@ -71,6 +71,74 @@ def key_usage_for_key(
     )
 
 
+# RFC 5280 §4.2.1.3 names of the bits an end-entity certificate may carry -> KeyUsage flag
+_LEAF_KU_FLAGS = {
+    'digitalsignature': 'digital_signature', 'nonrepudiation': 'content_commitment',
+    'contentcommitment': 'content_commitment', 'keyencipherment': 'key_encipherment',
+    'dataencipherment': 'data_encipherment', 'keyagreement': 'key_agreement',
+    'encipheronly': 'encipher_only', 'decipheronly': 'decipher_only',
+}
+_CA_KU_NAMES = {'keycertsign': 'keyCertSign', 'crlsign': 'cRLSign'}
+# Bits a template's key_usage may set (encipherOnly/decipherOnly never came from one)
+_TEMPLATE_KU_FLAGS = {k: v for k, v in _LEAF_KU_FLAGS.items() if v not in ('encipher_only', 'decipher_only')}
+
+
+def _no_bits() -> dict:
+    return dict(digital_signature=False, content_commitment=False, key_encipherment=False,
+                data_encipherment=False, key_agreement=False, key_cert_sign=False, crl_sign=False,
+                encipher_only=False, decipher_only=False)
+
+
+def requested_key_usage(raw) -> Optional[dict]:
+    """KeyUsage flags of a request's ``key_usage`` list, None when absent or empty.
+
+    Raises ValueError for a value that is not a list of RFC 5280 names, for the
+    CA bits (§4.2.1.3, §4.2.1.9: never on an end entity) and for encipherOnly or
+    decipherOnly without keyAgreement, whose meaning is then undefined.
+    """
+    if raw is None or raw == []:
+        return None
+    if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
+        raise ValueError('key_usage must be a list of key usage names')
+    flags = _no_bits()
+    for name in raw:
+        key = name.strip().lower()
+        if key in _CA_KU_NAMES:
+            raise ValueError(f'key_usage: {_CA_KU_NAMES[key]} is a CA key usage, '
+                             'which an end-entity certificate cannot carry (RFC 5280 §4.2.1.3)')
+        if key not in _LEAF_KU_FLAGS:
+            raise ValueError(f'key_usage: unknown key usage {name!r}')
+        flags[_LEAF_KU_FLAGS[key]] = True
+    if (flags['encipher_only'] or flags['decipher_only']) and not flags['key_agreement']:
+        raise ValueError('key_usage: encipherOnly and decipherOnly require keyAgreement (RFC 5280 §4.2.1.3)')
+    return flags
+
+
+def requested_key_usage_names(flags: dict) -> list:
+    """The canonical names of *flags*, as stored with a request awaiting approval."""
+    names = {'digital_signature': 'digitalSignature', 'content_commitment': 'nonRepudiation',
+             'key_encipherment': 'keyEncipherment', 'data_encipherment': 'dataEncipherment',
+             'key_agreement': 'keyAgreement', 'encipher_only': 'encipherOnly', 'decipher_only': 'decipherOnly'}
+    return [name for flag, name in names.items() if flags.get(flag)]
+
+
+def template_key_usage_flags(profile_ku: dict, tpl_ext) -> dict:
+    """The template's key_usage as flags, else *profile_ku* itself (the same object).
+
+    keyCertSign and cRLSign are never taken from a template onto a leaf; a list
+    naming no leaf bit leaves the profile in place.
+    """
+    tpl_ku = tpl_ext.get('key_usage') if isinstance(tpl_ext, dict) else None
+    if not isinstance(tpl_ku, list) or not tpl_ku:
+        return profile_ku
+    mapped = dict.fromkeys(profile_ku, False)
+    for name in tpl_ku:
+        flag = _TEMPLATE_KU_FLAGS.get(str(name).lower())
+        if flag:
+            mapped[flag] = True
+    return mapped if any(mapped.values()) else profile_ku
+
+
 _ENCRYPTION_BITS = (('key_encipherment', 'keyEncipherment'), ('data_encipherment', 'dataEncipherment'),
                     ('key_agreement', 'keyAgreement'))
 

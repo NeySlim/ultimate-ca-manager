@@ -18,7 +18,8 @@ import base64
 import uuid
 import fips_mode
 from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
-from utils.leaf_key_usage import key_usage_for_key, key_usage_notice
+from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested_key_usage,
+                                  template_key_usage_flags)
 from utils.revocation_reasons import revocable
 from utils.serial_format import names_certificate
 from services.audit_service import AuditService
@@ -677,32 +678,14 @@ def _issue_approved_certificate(approval):
         except (ValueError, TypeError):
             tpl_ext = {}
 
-    ku_name_to_flag = {
-        'digitalsignature': 'digital_signature',
-        'keyencipherment': 'key_encipherment',
-        'contentcommitment': 'content_commitment',
-        'nonrepudiation': 'content_commitment',
-        'dataencipherment': 'data_encipherment',
-        'keyagreement': 'key_agreement',
-        # keyCertSign / cRLSign are CA bits: never taken from a template
-        # onto a leaf (the CSR trunk and SCEP never did)
-    }
-
     # The same profiles as the direct issue path, so an approved request
-    # yields the certificate the requester asked for (self-review of #347)
+    # yields the certificate the requester asked for (self-review of #347);
+    # the requested bits, checked when the request was made, win (#474)
     profile = profile_for(cert_type)
-    ku_flags = profile['ku']
     base_ekus = profile['eku']
-
-    tpl_ku = tpl_ext.get('key_usage')
-    if isinstance(tpl_ku, list) and tpl_ku:
-        mapped = dict.fromkeys(ku_flags, False)
-        for name in tpl_ku:
-            flag = ku_name_to_flag.get(str(name).lower())
-            if flag:
-                mapped[flag] = True
-        if any(mapped.values()):
-            ku_flags = mapped
+    inherited_ku = template_key_usage_flags(profile['ku'], tpl_ext)
+    requested_ku = requested_key_usage(data.get('key_usage'))
+    ku_flags = requested_ku or inherited_ku
 
     tpl_eku = tpl_ext.get('extended_key_usage')
     if isinstance(tpl_eku, list) and tpl_eku:
@@ -847,6 +830,7 @@ def _issue_approved_certificate(approval):
     template_overrides = compute_template_overrides(
         template, key_type=normalized_key, validity_days=validity_days,
         digest=template.digest if template else None,
+        key_usage=requested_ku, inherited_key_usage=inherited_ku,
     ) if template else None
     db_cert = Certificate(
         refid=str(uuid.uuid4())[:8],

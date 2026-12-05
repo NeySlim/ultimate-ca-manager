@@ -1101,6 +1101,8 @@ are ignored; a `classical` member that is post-quantum, a `pq` member that is no
 key type answers `400`, and so does a policy that requires approval. The response is
 `201` with `data.certificate` (A) and `data.related` (B).
 
+**Key usage (#474).** `key_usage` lists the key usage bits by their RFC 5280 names: `digitalSignature`, `nonRepudiation` (or `contentCommitment`), `keyEncipherment`, `dataEncipherment`, `keyAgreement`, `encipherOnly`, `decipherOnly`. It replaces the template's key usage, which replaces the one of `cert_type`; absent or `[]`, those apply as before. The bits are then fitted to the generated key, as any key usage is: an EC key loses `keyEncipherment` and `dataEncipherment`, named in `meta.notices`. `keyCertSign` and `cRLSign` (CA bits, RFC 5280 §4.2.1.3), an unknown name, or `encipherOnly`/`decipherOnly` without `keyAgreement` answer `400` before anything is issued or queued for approval. A key usage other than the template's is recorded in `template_overrides` as `key_usage`.
+
 **Custom extensions.** `custom_extensions` takes the list described under [Templates](#templates). They join the template's; an entry with the OID of one of the template's replaces it. An invalid list answers `400` before anything is issued or queued for approval. A renewal keeps the extensions of the certificate it renews, the template's current entries replacing those of the same OID and joining the others; one the template no longer lists stays, since UCM cannot tell it from one the request added.
 
 **Response:**
