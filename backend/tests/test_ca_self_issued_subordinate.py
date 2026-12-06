@@ -270,3 +270,23 @@ def test_the_opnsense_import_does_not_order_it_with_the_roots():
     _, root, sub, _ = _same_dn_pair('opnsense order')
     encoded = [base64.b64encode(_pem(c).encode()).decode() for c in (root, sub)]
     assert [_is_self_signed(e) for e in encoded] == [True, False]
+
+
+def test_a_self_issued_subordinate_without_aki_is_disproved_by_its_signature(app, auth_client):
+    from datetime import datetime, timedelta, timezone
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.x509.oid import NameOID
+    cn = f'Same DN no AKI {uuid.uuid4().hex[:6]}'
+    root_key, sub_key = new_key(), new_key()
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+    now = datetime.now(timezone.utc)
+    # No AKI and no caref: only its own signature, which fails, tells it from a root
+    sub = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(sub_key.public_key())
+           .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(days=1))
+           .not_valid_after(now + timedelta(days=365))
+           .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+           .add_extension(x509.SubjectKeyIdentifier.from_public_key(sub_key.public_key()), critical=False)
+           .sign(root_key, hashes.SHA256()))
+    sub_id, _ = _store(app, sub, sub_key)
+    listed = _listed(auth_client, sub_id)
+    assert listed['type'] == 'intermediate' and listed['is_root'] is False
