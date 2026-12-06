@@ -484,7 +484,8 @@
     "popular": "热门",
     "other": "其他",
     "sshHosts": "SSH 主机",
-    "noAccess": "无访问权限"
+    "noAccess": "无访问权限",
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -1250,7 +1251,11 @@
         "ca": "签发 CA {{name}}，您目前无法从其签发：请选择一个",
         "template": "模板，已不再提供或已禁用"
       }
-    }
+    },
+    "filterByValidation": "Filter by validation type",
+    "allValidationTypes": "All validation types",
+    "noValidationType": "No validation type",
+    "validationTypeHint": "{{label}}, policy OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "上游已吊销",

@@ -8,6 +8,7 @@ import { Icon } from '../atelier/Icon'
 import { AtelierDialog } from '../atelier/AtelierDialog'
 import { IconBtn } from '../atelier/Btn'
 import { RecordList, RecordRow } from '../atelier/Detail'
+import { ValidityDaysHint } from '../atelier/ValidityDaysHint'
 import { casService } from '../../services'
 import { useNotification } from '../../contexts'
 import { extractData, formatDate, downloadBlob } from '../../lib/utils'
@@ -134,6 +135,7 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
           <div className="field">
             <label htmlFor="cross-sign-days">{t('crossCerts.signValidity')}</label>
             <input id="cross-sign-days" type="number" min="1" value={validityDays} onChange={(e) => setValidityDays(e.target.value)} />
+            <ValidityDaysHint id="approx-cross-sign-days" days={validityDays} />
           </div>
           <div className="field">
             <label htmlFor="cross-sign-pathlen">{t('cas.pathLength')}</label>

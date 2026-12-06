@@ -10,6 +10,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../components/atelier'
+import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
 import { casService, hsmService } from '../../services'
 import { useNotification } from '../../contexts'
 import { useWebSocket } from '../../hooks'
@@ -581,8 +582,11 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
                 { value: CUSTOM_VALIDITY, label: t('cas.customValidityDays') },
               ]))}
               {createFormValidity === CUSTOM_VALIDITY && field('ca-validity-days', t('cas.validityDays'),
-                <input id="ca-validity-days" name="validityDays" type="number" min={1} max={MAX_CA_VALIDITY_DAYS} required value={createFormValidityDays}
-                  aria-describedby="hint-ca-validity-days" onChange={(e) => setCreateFormValidityDays(e.target.value)} />,
+                <>
+                  <input id="ca-validity-days" name="validityDays" type="number" min={1} max={MAX_CA_VALIDITY_DAYS} required value={createFormValidityDays}
+                    aria-describedby="hint-ca-validity-days" onChange={(e) => setCreateFormValidityDays(e.target.value)} />
+                  <ValidityDaysHint id="approx-ca-validity-days" days={createFormValidityDays} />
+                </>,
                 { text: t('cas.validityDaysHelp', { max: MAX_CA_VALIDITY_DAYS }) })}
             </>
           )}

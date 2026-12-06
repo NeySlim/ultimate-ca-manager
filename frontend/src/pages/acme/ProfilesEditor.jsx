@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon, IconBtn, Pill } from '../../components/atelier'
+import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
+import { validityDaysText } from '../../lib/relativeTime'
 import { templateValidationType } from '../../lib/templateExtensions'
 
 /**
@@ -101,12 +103,17 @@ export default function ProfilesEditor({ value, onChange, disabled, templates = 
               {templateOptions(row).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <IconBtn icon="close" label={t('acme.removeProfile', { name: row.name || i + 1 })} disabled={disabled || undefined} onClick={() => removeRow(row.id)} />
-            {validationType(row) && (
+            {(validationType(row) || validityDaysText(row.validity_days, t)) && (
               <div className="profile-validation">
-                <span data-testid="acme-profile-validation-type" title={t(`templates.validation.types.${validationType(row)}`)}>
-                  <Pill label={t(`templates.validation.short.${validationType(row)}`)} tone="muted" icon="policy" />
-                </span>
-                {validationType(row) !== 'dv' && <small>{t('acme.validationTypeNotice')}</small>}
+                <ValidityDaysHint id={`acme-profile-days-approx-${i}`} days={row.validity_days} />
+                {validationType(row) && (
+                  <>
+                    <span data-testid="acme-profile-validation-type" title={t(`templates.validation.types.${validationType(row)}`)}>
+                      <Pill label={t(`templates.validation.short.${validationType(row)}`)} tone="muted" icon="policy" />
+                    </span>
+                    {validationType(row) !== 'dv' && <small>{t('acme.validationTypeNotice')}</small>}
+                  </>
+                )}
               </div>
             )}
           </div>

@@ -6,6 +6,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, useId } from 'react'
 import { Icon } from '../../components/atelier/Icon'
 import { Facts } from '../../components/atelier/Detail'
+import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
 import { templatesService, ekuService, toolsService, csrsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
@@ -1018,6 +1019,7 @@ export function IssueCertificateForm({
                 {...errorProps('days', 'hint-days')}
                 onChange={(e) => { clearError('days'); set({ validity_days: e.target.value, daysBy: 'user' }) }} />
             )}
+            {(d.validityMode !== 'date' || renew) && <ValidityDaysHint id={id('approx-days')} days={d.validity_days} t={t} />}
             <small id={id('hint-days')}>
               {renew
                 ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: originalDurationDays(certificate) ? num(originalDurationDays(certificate)) : '' })

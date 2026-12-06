@@ -1,0 +1,32 @@
+/** The issue form recalls under its validity in days what that duration is and when it would end (#477). */
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { LABEL, P, type } from './issueFormTestUtils'
+
+vi.mock('../../../services', () => ({
+  templatesService: { getAll: vi.fn(() => Promise.resolve({ data: [] })), getForCA: vi.fn(() => Promise.resolve({ data: [] })) },
+  ekuService: { getKnown: vi.fn().mockResolvedValue({ data: { ekus: [] } }) },
+  policiesService: { getEffective: vi.fn().mockResolvedValue({ data: null }) },
+  toolsService: { decodeCsr: vi.fn() },
+}))
+
+import { IssueCertificateForm } from '../IssueCertificateForm'
+
+const t = (key, o) => (o && Object.keys(o).length ? `${key}:${JSON.stringify(o)}` : key)
+const hint = () => screen.queryByTestId('validity-hint')
+
+describe('the duration under the validity in days', () => {
+  it('follows what is typed, and goes for a date or an empty field', () => {
+    render(<IssueCertificateForm cas={[{ id: 1, descr: 'Root CA', has_private_key: true }]} onCancel={() => {}} onSubmit={vi.fn()} t={t} />)
+    type(LABEL.days, '398')
+    expect(hint().textContent).toContain('common.validityDaysHint')
+    expect(hint().textContent).toContain('time.short.yearsMonths:{\\"count\\":1,\\"months\\":1}')
+    type(LABEL.days, '30')
+    expect(hint().textContent).toContain('time.short.days:{\\"count\\":30}')
+    type(LABEL.days, '')
+    expect(hint()).toBeNull()
+    type(LABEL.days, '365')
+    fireEvent.click(screen.getByRole('button', { name: `${P}useDate` }))
+    expect(hint()).toBeNull()
+  })
+})

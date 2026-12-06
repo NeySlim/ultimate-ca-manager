@@ -486,7 +486,8 @@
     "popular": "Популярні",
     "other": "Інші",
     "sshHosts": "Хости SSH",
-    "noAccess": "Без доступу"
+    "noAccess": "Без доступу",
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертифікат, сторінка або дія…",
@@ -1280,7 +1281,11 @@
         "ca": "ЦС-видавець {{name}}, з якого ви зараз не можете видавати: виберіть інший",
         "template": "шаблон, більше не пропонується або вимкнений"
       }
-    }
+    },
+    "filterByValidation": "Filter by validation type",
+    "allValidationTypes": "All validation types",
+    "noValidationType": "No validation type",
+    "validationTypeHint": "{{label}}, policy OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "Відкликано вище",

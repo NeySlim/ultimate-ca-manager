@@ -484,7 +484,8 @@
     "popular": "Beliebt",
     "other": "Andere",
     "sshHosts": "SSH-Hosts",
-    "noAccess": "Kein Zugriff"
+    "noAccess": "Kein Zugriff",
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -1250,7 +1251,11 @@
         "ca": "die ausstellende CA {{name}}, aus der Sie derzeit nicht ausstellen können: Wählen Sie eine",
         "template": "die Vorlage, nicht mehr angeboten oder deaktiviert"
       }
-    }
+    },
+    "filterByValidation": "Filter by validation type",
+    "allValidationTypes": "All validation types",
+    "noValidationType": "No validation type",
+    "validationTypeHint": "{{label}}, policy OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",

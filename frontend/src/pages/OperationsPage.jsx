@@ -26,6 +26,7 @@ import {
 } from '../components/atelier'
 import { compareValues } from '../components/atelier/useClientList'
 import { cardFacts } from '../components/atelier/cardFacts'
+import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
 import { ConfirmModal, Input, NumberInput, Notice, SecretInput, Select, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
@@ -761,7 +762,8 @@ export default function OperationsPage() {
                 {unlisted > 0 && t('cas.notListedForSigning', { count: unlisted })}{' '}
                 <HiddenCasToggle count={hidden} shown={showHiddenCas} onToggle={() => setShowHiddenCas(v => !v)} />
               </>} />
-            <NumberInput id="ops-sign-days" label={t('account.mtlsValidityDays')} value={bulkSignDays} onChange={(e) => setBulkSignDays(e.target.value)} />
+            <NumberInput id="ops-sign-days" label={t('account.mtlsValidityDays')} value={bulkSignDays} onChange={(e) => setBulkSignDays(e.target.value)}
+              after={<ValidityDaysHint id="approx-ops-sign-days" days={bulkSignDays} />} />
           </div>
           <div className="modal-actions">
             <button type="button" className="btn" data-action="close-modal" disabled={bulkProcessing || undefined} onClick={closeAction}>{t('common.cancel')}</button>

@@ -8,6 +8,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Btn, SkeletonPanel } from '../atelier'
+import { ValidityDaysHint } from '../atelier/ValidityDaysHint'
 import { ChoiceField, Input, NumberInput, PemField, SegmentedField } from '../atelier/Form'
 import { formatDate } from '../../lib/utils'
 
@@ -41,7 +42,8 @@ export function MtlsCertificateDialog({
                   onChange={(e) => setGenerateForm((prev) => ({ ...prev, name: e.target.value }))} />
                 {caPicker}
                 <NumberInput id="mtls-validity" label={t('account.mtlsValidityDays')} value={String(generateForm.validity_days ?? '')}
-                  onChange={(e) => setGenerateForm((prev) => ({ ...prev, validity_days: e.target.value }))} />
+                  onChange={(e) => setGenerateForm((prev) => ({ ...prev, validity_days: e.target.value }))}
+                  after={<ValidityDaysHint id="approx-mtls-validity" days={generateForm.validity_days} />} />
               </div>
               <div className="modal-actions">
                 {cancel}

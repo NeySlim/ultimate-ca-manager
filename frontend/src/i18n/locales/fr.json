@@ -2067,7 +2067,11 @@
         "ca": "l’AC émettrice {{name}}, depuis laquelle vous ne pouvez pas émettre : choisissez-en une",
         "template": "le modèle, plus proposé ou désactivé"
       }
-    }
+    },
+    "filterByValidation": "Filter by validation type",
+    "allValidationTypes": "All validation types",
+    "noValidationType": "No validation type",
+    "validationTypeHint": "{{label}}, policy OID {{oid}}"
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -2554,7 +2558,8 @@
     "popular": "Populaires",
     "other": "Autres",
     "sshHosts": "Hôtes SSH",
-    "noAccess": "Aucun accès"
+    "noAccess": "Aucun accès",
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
   },
   "compare": {
     "title": "Comparer les certificats",

@@ -484,7 +484,8 @@
     "popular": "Populares",
     "other": "Outros",
     "sshHosts": "Hosts SSH",
-    "noAccess": "Sem acesso"
+    "noAccess": "Sem acesso",
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página ou ação…",
@@ -1250,7 +1251,11 @@
         "ca": "a CA emissora {{name}}, a partir da qual não pode emitir agora: escolha uma",
         "template": "o modelo, já não proposto ou desativado"
       }
-    }
+    },
+    "filterByValidation": "Filter by validation type",
+    "allValidationTypes": "All validation types",
+    "noValidationType": "No validation type",
+    "validationTypeHint": "{{label}}, policy OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "Revogada a montante",

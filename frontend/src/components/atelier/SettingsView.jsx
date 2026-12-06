@@ -22,7 +22,7 @@ const keysOf = (s) => [...s.groups.flatMap((g) => g.fields).filter((f) => !f.rea
 /**
  * One field: a checkbox line, a read-only value, a select, or a text input, with its hint and
  * its error. field: { key, label, hint, checkbox, readonly, options: [[value, label]], short, wide, numeric,
- * disabled, type (an input's type, e.g. password), placeholder }
+ * disabled, type (an input's type, e.g. password), placeholder, after (a node under a text input's hint) }
  */
 export function SettingsField({ field: f, value, error, onChange }) {
   const id = `set-${f.key}`
@@ -56,6 +56,7 @@ export function SettingsField({ field: f, value, error, onChange }) {
       <input id={id} data-setting={f.key} value={value ?? ''} inputMode={f.numeric ? 'numeric' : undefined} autoComplete={f.type === 'password' ? 'new-password' : 'off'} spellCheck={false}
         type={f.type || undefined} placeholder={f.placeholder} disabled={f.disabled || undefined} aria-describedby={ids} aria-invalid={error ? 'true' : undefined} onChange={(e) => onChange(f.key, e.target.value)} />
       {hint}
+      {f.after}
       {error && <FieldError id={`err-${id}`} message={error} />}
     </div>
   )

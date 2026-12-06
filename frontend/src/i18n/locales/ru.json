@@ -486,7 +486,8 @@
     "popular": "Популярные",
     "other": "Другие",
     "sshHosts": "Хосты SSH",
-    "noAccess": "Нет доступа"
+    "noAccess": "Нет доступа",
+    "validityDaysHint": "≈ {{duration}}, окончание {{date}} при выпуске сейчас"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертификат, страница или действие…",
@@ -1280,7 +1281,11 @@
         "ca": "выпускающий ЦС {{name}}, от имени которого вы сейчас не можете выпускать: выберите другой",
         "template": "шаблон: больше не предлагается или отключён"
       }
-    }
+    },
+    "filterByValidation": "Фильтр по типу проверки",
+    "allValidationTypes": "Все типы проверки",
+    "noValidationType": "Без типа проверки",
+    "validationTypeHint": "{{label}}, OID политики {{oid}}"
   },
   "cas": {
     "chainRevoked": "Отозван вышестоящий",

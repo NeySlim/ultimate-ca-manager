@@ -3,7 +3,7 @@
  * and the urgency tone of a due date. Beyond 48 h the days are whole days, the
  * part of a day left out both ways, as the mockup counts them ("in 4 d" at 4 d 22 h).
  */
-import { daysRemaining } from './utils'
+import { daysRemaining, formatDate } from './utils'
 import { serverMs } from './serverTime'
 
 const HOUR = 3600000
@@ -101,4 +101,36 @@ export function shortParts(date, { now = new Date() } = {}) {
 export const relativeShort = (date, t, opts) => {
   const parts = shortParts(date, opts)
   return parts ? t(parts.key, { count: parts.count, months: parts.months }) : ''
+}
+
+/**
+ * The short form of a duration in days, rounded to the nearest month from two months on
+ * ("30 d", "2 mo", "1 y", "1 y 1 mo"): the same keys as shortParts; null below one day.
+ */
+export function durationParts(days) {
+  const n = Number(days)
+  if (!Number.isFinite(n) || n < 1) return null
+  const whole = Math.floor(n)
+  if (whole < SHORT_MONTH_DAYS) return { key: 'time.short.days', count: whole }
+  const total = Math.round(whole / MONTH_DAYS)
+  const years = Math.floor(total / 12)
+  const months = total % 12
+  if (years < 1) return { key: 'time.short.months', count: months }
+  return months > 0
+    ? { key: 'time.short.yearsMonths', count: years, months }
+    : { key: 'time.short.years', count: years }
+}
+
+/** "30 d", "1 y", "1 y 1 mo" for a count of days in the user's language; '' below one day. */
+export const durationShort = (days, t) => {
+  const parts = durationParts(days)
+  return parts ? t(parts.key, { count: parts.count, months: parts.months }) : ''
+}
+
+/** The reminder of a validity in days: « ≈ 1 y 1 mo, ends … if issued now »; '' unless a whole count of one day or more. */
+export function validityDaysText(days, t, { now = Date.now() } = {}) {
+  const text = String(days ?? '').trim()
+  if (!/^\d+$/.test(text) || Number(text) < 1) return ''
+  const end = new Date(new Date(now).getTime() + Number(text) * DAY).toISOString()
+  return t('common.validityDaysHint', { duration: durationShort(Number(text), t), date: formatDate(end, { time: false }) })
 }
