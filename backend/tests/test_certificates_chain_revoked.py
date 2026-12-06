@@ -389,3 +389,26 @@ class TestMetrics:
         before = self._gauge(app)
         _revoke_sub(auth_client, hierarchy[1])
         assert self._gauge(app) == before + 1
+
+
+class TestExpirationCalendar:
+    """The overview's calendar counts what the list its link opens counts (#479)."""
+
+    @staticmethod
+    def _pair(client):
+        horizon = _data(client, '/api/v2/dashboard/expirations?days=30')
+        hint = horizon['filter_hint']
+        params = [('status', s) for s in hint['status']] + [('expires_to', hint['expires_to']), ('per_page', 1)]
+        r = client.get(CERTS, query_string=params)
+        assert r.status_code == 200, r.data
+        return horizon['total'], get_json(r)['meta']['total']
+
+    def test_a_certificate_under_a_revoked_ca_leaves_both(self, auth_client, hierarchy, create_cert):
+        _, sub, _ = hierarchy
+        create_cert(cn=f'chain479-cal-{uuid.uuid4().hex[:6]}.example.com', ca_id=sub['id'], validity_days=10)
+        days, listed = self._pair(auth_client)
+        assert days == listed
+        _revoke_sub(auth_client, sub)
+        after_days, after_listed = self._pair(auth_client)
+        assert after_listed == listed - 1
+        assert after_days == after_listed

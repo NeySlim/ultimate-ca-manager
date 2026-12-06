@@ -1,7 +1,7 @@
 """Expirations per UTC day ahead: the overview's horizon and calendar.
 
 The population is the certificate list's ``valid`` and ``expiring`` statuses together (issued,
-not revoked, not yet expired, archived included), cut into whole UTC days from today: the
+not revoked, not yet expired, out of a revoked chain, archived included), cut into whole UTC days from today: the
 list filtered on ``status`` and one day's ``expires_from``/``expires_to`` gives that day's rows.
 """
 from datetime import datetime, timedelta
@@ -52,10 +52,12 @@ def expirations(session, days, now=None, where=(), ca_where=()):
     day = utc_day(Certificate.valid_to)
     automatic = and_(Certificate.source.isnot(None), Certificate.source.in_(AUTOMATIC_SOURCES))
     count_if = lambda cond: func.coalesce(func.sum(case((cond, 1), else_=0)), 0)  # noqa: E731
+    # Out of a revoked chain, as the list's valid and expiring leave it (#479)
+    from services.cert.chain_revocation import chain_revoked_condition
     rows = session.execute(
         select(day, func.count(), count_if(automatic), count_if(_signer_condition(*_signers(session))))
         .where(holds_certificate(), Certificate.revoked.is_(False), Certificate.valid_to.isnot(None),
-               Certificate.valid_to > now, Certificate.valid_to < end, *where)
+               Certificate.valid_to > now, Certificate.valid_to < end, ~chain_revoked_condition(), *where)
         .group_by(day)).all()
     per_day = {_day(d): (int(n), int(auto), int(signers)) for d, n, auto, signers in rows}
     ca_day = utc_day(CA.valid_to)
