@@ -5,8 +5,9 @@ or key provider), it is offline with its key set aside, or a delegated OCSP resp
 UCM holds answers for it. A CRL UCM signed for it since a revocation may list that revocation;
 an external CRL UCM serves publishes what it lists, and only that. A Microsoft CA or an ACME CA
 publishes the revocations UCM tells it of. Under any other CA no CRL or OCSP answer ever carries
-a revocation: it is local, may be lifted, and a valid certificate is deleted without one. So is the
-revocation of a certificate carrying noRevAvail (RFC 9608), whatever its CA.
+a revocation: it is local, may be lifted, and a valid certificate is deleted without one. No CRL lists
+the revocation of a certificate carrying noRevAvail (RFC 9608), but it is local only under a CA UCM
+does not sign for: elsewhere the OCSP responder answers revoked if asked.
 """
 from datetime import timedelta
 from typing import Optional
@@ -20,6 +21,7 @@ _PUBLISHED = 'published'
 _TOLD = 'told'
 _UNRECORDED = 'unrecorded'
 _LISTED = 'listed'
+_ANSWERED = 'answered'
 
 # Issuers outside UCM that UCM tells of a revocation (Microsoft CA, ACME CA)
 TOLD_SOURCES = ('msca', 'acme_client')
@@ -257,12 +259,14 @@ def _in_a_signed_crl(records, ca) -> bool:
 
 
 def _state(records, ca, copies=(), serial=None) -> str:
-    # RFC 9608: a noRevAvail serial is never listed, its revocation stays local (#477)
-    if copies and all(row.no_rev_avail for row in copies):
-        return LOCAL
+    no_rev_avail = bool(copies) and all(row.no_rev_avail for row in copies)
     if (publishes_revocations(ca) or any(r.published is True for r in records)
             or _in_a_signed_crl(records, ca)):
-        return _PUBLISHED
+        # noRevAvail: no CRL lists it, but the responder UCM signs for answers revoked (D5)
+        return _ANSWERED if no_rev_avail else _PUBLISHED
+    # RFC 9608: elsewhere a noRevAvail serial is never listed, its revocation stays local (#477)
+    if no_rev_avail:
+        return LOCAL
     if _listed(_external_crl_cas(ca), serial):
         return _LISTED
     if any(row.source in TOLD_SOURCES for row in copies):
@@ -301,6 +305,9 @@ def _refusal(cert, ca, serial, records, copies, acknowledge_unknown) -> Optional
         not cert.revoked or cert.revoke_reason in HOLD_REASONS)
     hint = (' It is on hold: remove the hold with Unhold.' if held
             else ' RFC 5280 lifts only a certificateHold.')
+    if state == _ANSWERED:
+        return LiftRefused(409, f'Certificate "{name}" carries noRevAvail: no CRL lists this revocation, '
+                                f'but the OCSP responder answers revoked if asked, so it cannot be lifted.{hint}')
     if state == _PUBLISHED:
         return LiftRefused(409, f'Certificate "{name}": this revocation was published, so it '
                                 f'cannot be lifted.{hint}')

@@ -389,7 +389,7 @@ class TestLocalRevocation:
         answer = _revoke(auth_client, short_id)
         assert _crl_count(app, ca['id']) == signed  # nothing new to publish
         assert answer['data']['revoked'] is True and answer['data']['no_rev_avail'] is True
-        assert 'not published' in answer['message']
+        assert 'no CRL lists' in answer['message'] and 'OCSP responder answers revoked' in answer['message']
         short, long_ = (_row_cert(app, i).serial_number for i in (short_id, long_id))
         delta, full = _crl_serials(app, ca['id'], delta=True), _crl_serials(app, ca['id'])
         assert long_ in full
@@ -400,7 +400,8 @@ class TestLocalRevocation:
             assert RevokedSerial.query.filter_by(certificate_id=short_id).count() == 0
         detail = auth_client.get(f'/api/v2/certificates/{short_id}').get_json()['data']
         assert detail['revoked'] is True and detail['revocation_published'] is False
-        assert detail['local_revocation_lift'] == 'local'
+        # The responder of a CA UCM signs for answers revoked: not a revocation that may be lifted
+        assert detail['local_revocation_lift'] is None
         assert auth_client.get(f'/api/v2/certificates/{long_id}').get_json()['data']['revocation_published'] is True
 
     def test_a_record_left_for_it_is_not_listed_either(self, app, create_ca):
@@ -429,10 +430,31 @@ class TestLocalRevocation:
             recorded = {r.certificate_id for r in RevokedSerial.query.filter_by(caref=row.caref)}
         assert recorded == {ids[30]}
 
-    def test_its_local_revocation_may_be_lifted(self, app, auth_client, create_ca):
-        ca = self._ca(app, create_ca, 'NRA lift')
+    def test_under_a_ca_ucm_signs_for_the_lift_is_refused(self, app, auth_client, create_ca):
+        """Its OCSP responder may have answered revoked: only a certificateHold is ever lifted
+        (RFC 6960 section 2.2, RFC 5280 section 5.3.1)."""
+        from services.ocsp_service import OCSPService
+        ca = self._ca(app, create_ca, 'NRA lift refused')
         short_id = _created(app, ca['id'], 6)
         _revoke(auth_client, short_id)
+        r = _json(auth_client, 'post', f'/api/v2/certificates/{short_id}/lift-local-revocation',
+                  {'confirm': True})
+        assert r.status_code == 409, r.get_json()
+        assert 'OCSP responder answers revoked' in r.get_json()['message']
+        with app.app_context():
+            assert db.session.get(Certificate, short_id).revoked is True
+            assert OCSPService._status_for_serial(db.session.get(CA, ca['id']),
+                                                  _row_cert(app, short_id).serial_number)[1] == 'revoked'
+
+    def test_its_local_revocation_may_be_lifted(self, app, auth_client, create_ca):
+        """Under a CA UCM signs nothing for, no CRL and no OCSP answer carries it."""
+        ca = self._ca(app, create_ca, 'NRA lift')
+        short_id = _created(app, ca['id'], 6)
+        with app.app_context():
+            db.session.get(CA, ca['id']).prv = None
+            db.session.commit()
+        _revoke(auth_client, short_id)
+        assert auth_client.get(f'/api/v2/certificates/{short_id}').get_json()['data']['local_revocation_lift'] == 'local'
         r = _json(auth_client, 'post', f'/api/v2/certificates/{short_id}/lift-local-revocation',
                   {'confirm': True})
         assert r.status_code == 200, r.get_json()

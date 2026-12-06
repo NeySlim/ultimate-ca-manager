@@ -1282,10 +1282,12 @@ different approval policies on the two members answer `409`. When the other memb
 revoked, the certificate stays revoked and the answer carries `related_not_revoked` (its id) and a
 message asking to revoke it separately.
 
-A certificate carrying noRevAvail (`no_rev_avail`) is revoked in UCM only: the row says revoked, an
+A certificate carrying noRevAvail (`no_rev_avail`) is revoked without a CRL: the row says revoked, an
 mTLS sign-in with it is refused and the OCSP responder answers revoked if asked, but no revocation
 record is written, no CRL or delta CRL lists it, and the CRL is not signed again for it. The answer
-says so in its message; `revocation_published` is `false` and `local_revocation_lift` `local`.
+says so in its message; `revocation_published` is `false`. `local_revocation_lift` is `local` only
+under a CA UCM does not sign for; under one it signs for, its responder may have answered revoked, so
+the revocation is never lifted.
 
 **Revocation Reasons** (RFC 5280 §5.3.1; an unknown value is rejected with `400`, snake_case spellings such as `key_compromise` are accepted and stored in the canonical form):
 - `unspecified` (default when omitted)
@@ -1324,7 +1326,8 @@ Requires `admin:system`. Lifts a revocation no relying party ever saw: the issui
 without its key (an imported public CA), is not offline, has no delegated OCSP responder, and held none
 of them when the revocation was recorded or since, so UCM never signed a CRL or an OCSP answer carrying
 it; an external CRL UCM serves for the CA does not list it. The revocation of a certificate carrying
-noRevAvail is lifted the same way, whatever its CA, since no CRL lists it. Every stored copy of the certificate (same serial
+noRevAvail is lifted under such a CA only: under a CA UCM signs for, no CRL lists it but the OCSP
+responder answers revoked if asked, so the lift answers `409`. Every stored copy of the certificate (same serial
 under the CA or a record of its key) becomes valid again and the serial's revocation records are
 deleted, so neither an import nor the hourly repair revokes it again. Each lifted copy is audited
 `certificate_local_revocation_lifted`. The answer is the certificate as `GET` returns it.

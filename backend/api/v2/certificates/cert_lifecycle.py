@@ -147,7 +147,9 @@ def revoke_certificate(cert_id):
         partner = db.session.get(Certificate, partner_id) if revoke_related and partner_id else None
         message = REVOKED_MESSAGE
         if cert.no_rev_avail:
-            message = NO_REV_AVAIL_REVOKED
+            from services.cert.local_revocation import publishes_revocations
+            signed_for = publishes_revocations(CA.query.filter_by(refid=cert.caref).first() if cert.caref else None)
+            message = NO_REV_AVAIL_ANSWERED if signed_for else NO_REV_AVAIL_REVOKED
         if partner is not None and not revocable(partner, reason):
             cert_dict['related_revoked'] = partner_id
         elif partner is not None:
@@ -168,6 +170,9 @@ def revoke_certificate(cert_id):
 # RFC 9608 §2: what a revocation of a noRevAvail certificate reaches (#477)
 NO_REV_AVAIL_REVOKED = ('Certificate revoked in UCM only: it carries noRevAvail (RFC 9608), so no CRL lists '
                         'this revocation and it is not published')
+# Under a CA UCM signs for, its responder still answers for the serial (D5)
+NO_REV_AVAIL_ANSWERED = ('Certificate revoked: it carries noRevAvail (RFC 9608), so no CRL lists this revocation '
+                         'and no OCSP pointer is published; the OCSP responder answers revoked if asked')
 
 
 def _related_choice_refusal(cert, partner_id, revoke_related):
