@@ -5,17 +5,18 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toolsService } from '../services'
+import { toolsService, certificatesService, truststoreService } from '../services'
 import { useNotification } from '../contexts'
 import { useClipboard } from '../hooks'
 import { usePermission } from '../hooks/usePermission'
 import { formatDate, downloadBlob } from '../lib/utils'
+import { sanitizeDownloadName } from '../lib/filename'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
 import { Zone, PageHead, Btn, Pill, Facts, RecordList, RecordRow } from '../components/atelier'
 import { copyRow, fact } from '../components/atelier/facts'
 import { digestHex } from '../lib/digestHex'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
-import { Input, NumberInput, Notice, PemField, SecretInput, Select, Textarea } from '../components/atelier/Form'
+import { Input, NumberInput, Notice, PemField, SecretInput, Select, SegmentedField, Textarea, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
 
 // 'RSA 2048-bit', 'EC secp384r1', 'ML-DSA-65 (level 3)': no size for a key that has none
@@ -38,6 +39,12 @@ const PEM_ROWS = 6
 const ANY_FILE = '.pem,.crt,.cer,.der,.p12,.pfx,.p7b,.p7c,.key,.csr'
 const keyOutput = (format) => format === 'pkcs12' || format === 'jks'
 
+// A server's bundle (RFC 8446 §4.4.2): its certificate, then the others it sent in the API's issuance
+// order; a self-signed root is left out, the peer already holds its trust anchors (RFC 5246 §7.4.2)
+const sslBundle = (d, withChain) => (withChain ? d.chain.filter((c, i) => i === 0 || !c.self_signed) : d.chain.slice(0, 1))
+const pemToDer = (pem) => Uint8Array.from(atob(pem.replace(/-----[A-Z ]+-----|\s/g, '')), (c) => c.charCodeAt(0))
+const certName = (c) => c.subject?.commonName || c.subject?.organizationName || c.serial_number
+
 export default function CertificateToolsPage() {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
@@ -52,6 +59,9 @@ export default function CertificateToolsPage() {
 
   const [sslHostname, setSslHostname] = useState('')
   const [sslPort, setSslPort] = useState('443')
+  const [sslFormat, setSslFormat] = useState('pem')
+  const [sslWithChain, setSslWithChain] = useState(false)
+  const [sslImport, setSslImport] = useState(null)
   const [csrPem, setCsrPem] = useState('')
   const [certPem, setCertPem] = useState('')
   const [matchCert, setMatchCert] = useState('')
@@ -83,6 +93,7 @@ export default function CertificateToolsPage() {
     }
     setLoading(true)
     resetResult()
+    setSslImport(null)
     try {
       const response = await toolsService.checkSsl({
         hostname: sslHostname.trim(),
@@ -223,6 +234,49 @@ export default function CertificateToolsPage() {
     
     downloadBlob(blob, filename)
     showSuccess(t('tools.downloaded', { filename }))
+  }
+
+  const sslFileName = (d) => sanitizeDownloadName(d.hostname || 'certificate',
+    sslFormat === 'der' ? '.der' : sslWithChain ? '-fullchain.pem' : '.pem')
+
+  // Built from the PEM the check returned: no other connection to the server
+  const downloadSsl = (d) => {
+    const filename = sslFileName(d)
+    const blob = sslFormat === 'der'
+      ? new Blob([pemToDer(d.pem)], { type: 'application/pkix-cert' })
+      : new Blob([sslBundle(d, sslWithChain).map((c) => c.pem).join('')], { type: 'application/x-pem-file' })
+    downloadBlob(blob, filename)
+    showSuccess(t('tools.downloaded', { filename }))
+  }
+
+  // The usual import routes: the certificate never replaces a stored one, the chain's CAs go to the trust store
+  const importSsl = async (d) => {
+    setSslImport({ busy: true, items: [] })
+    const items = []
+    const attempt = async (name, target, call) => {
+      try {
+        await call()
+        items.push({ name, target, ok: true })
+      } catch (error) {
+        items.push({ name, target, ok: false, message: error.message })
+      }
+    }
+    const form = new FormData()
+    form.append('pem_content', d.pem)
+    form.append('name', certName(d.chain[0]))
+    form.append('import_key', 'false')
+    form.append('update_existing', 'false')
+    await attempt(certName(d.chain[0]), 'certificates', () => certificatesService.import(form))
+    if (sslWithChain && hasPermission('write:truststore')) {
+      for (const c of d.chain.slice(1).filter((entry) => entry.is_ca)) {
+        await attempt(certName(c), 'truststore', () => truststoreService.add({
+          name: certName(c), certificate_pem: c.pem, purpose: c.self_signed ? 'root_ca' : 'intermediate_ca',
+        }))
+      }
+    }
+    setSslImport({ busy: false, items })
+    if (items.every((item) => item.ok)) showSuccess(t('tools.importDone'))
+    else showError(t('tools.importPartlyFailed'))
   }
 
   const copyToClipboard = (text) => {
@@ -373,7 +427,59 @@ export default function CertificateToolsPage() {
 
   const statusPill = (ok, words) => <Pill tone={ok ? 'good' : 'bad'} label={words} />
 
+  const chainRole = (c, i) => {
+    if (i === 0) return t('tools.chainRoleServer')
+    if (c.is_ca) return c.self_signed ? t('tools.chainRoleRoot') : t('tools.chainRoleIntermediate')
+    return t('tools.chainRoleOther')
+  }
+  const statusWords = (status) => (status === 'valid' ? t('common.valid') : status === 'expired' ? t('common.expired') : t('tools.notYetValid'))
+
+  const renderSSLChain = (d) => (
+    <SettingsGroup legend={t('tools.presentedChain')} hint={t('tools.presentedChainHint')} grid={false} wide>
+      <RecordList label={t('tools.presentedChain')}>
+        {d.chain.map((c, i) => (
+          <RecordRow key={c.fingerprints?.sha256 || i} title={certName(c)}
+            meta={[
+              chainRole(c, i),
+              t('tools.chainIssuedBy', { issuer: c.issuer?.commonName || c.issuer?.organizationName || '?' }),
+              t('tools.chainValidUntil', { date: dated(c.not_valid_after) }),
+              c.presented_index !== i && t('tools.chainSentAt', { position: c.presented_index + 1 }),
+            ].filter(Boolean).join(' · ')}
+            badge={statusPill(c.status === 'valid', statusWords(c.status))} />
+        ))}
+      </RecordList>
+    </SettingsGroup>
+  )
+
+  const canImportSsl = hasPermission('write:certificates')
+  const renderSSLSave = (d) => (
+    <SettingsGroup legend={t('tools.saveCertificate')} grid={false} wide>
+      <SegmentedField id="tool-ssl-format" label={t('tools.outputFormat')} pressed={(v) => sslFormat === v} onPick={setSslFormat}
+        options={[{ value: 'pem', label: 'PEM' }, { value: 'der', label: 'DER' }]}
+        hint={sslFormat === 'der' ? t('tools.derLeafOnly') : undefined} />
+      <ToggleSwitch id="tool-ssl-chain" label={t('tools.includeChain')} description={t('tools.includeChainHint')}
+        checked={sslWithChain} onChange={setSslWithChain} />
+      {canImportSsl && sslWithChain && !hasPermission('write:truststore') && <Notice tone="warn">{t('tools.chainNeedsTruststore')}</Notice>}
+      <div className="settings-actions">
+        <Btn write={false} icon="download" onClick={() => downloadSsl(d)}>{t('tools.download', { filename: sslFileName(d) })}</Btn>
+        {canImportSsl && (
+          <Btn tone="primary" icon="upload" disabled={sslImport?.busy || undefined} onClick={() => importSsl(d)}>{t('tools.importIntoUcm')}</Btn>
+        )}
+      </div>
+      {sslImport?.items.length > 0 && (
+        <RecordList label={t('tools.importResults')}>
+          {sslImport.items.map((item, i) => (
+            <RecordRow key={i} title={item.name}
+              meta={[item.target === 'truststore' ? t('common.trustStore') : t('common.certificates'), item.message].filter(Boolean).join(' · ')}
+              badge={statusPill(item.ok, item.ok ? t('common.imported') : t('tools.notImported'))} />
+          ))}
+        </RecordList>
+      )}
+    </SettingsGroup>
+  )
+
   const renderSSLResult = (d) => (
+    <>
     <SettingsGroup legend={t('tools.sslCheckResult')} grid={false} wide>
       {d.issues?.length > 0 && <Notice tone="bad">{d.issues.join(' · ')}</Notice>}
       <Facts items={[
@@ -391,6 +497,9 @@ export default function CertificateToolsPage() {
         digest(t('common.sha256'), d.fingerprints?.sha256),
       ]} />
     </SettingsGroup>
+    {d.chain?.length > 0 && renderSSLChain(d)}
+    {d.pem && d.chain?.length > 0 && renderSSLSave(d)}
+    </>
   )
 
   const renderCSRResult = (d) => (

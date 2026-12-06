@@ -1,0 +1,188 @@
+/**
+ * The SSL Checker keeps what it read (#480): the chain the server presented under the certificate,
+ * a download made in the browser from the PEM the API returned (PEM or DER, the chain in PEM only and
+ * never its root), and an import through the usual routes, offered only to who may write there.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import en from '../../i18n/locales/en.json'
+import { apiContract } from '../../test/apiContract'
+
+const i18n = vi.hoisted(() => ({ en: null }))
+vi.mock('react-i18next', () => {
+  const lookup = (key) => key.split('.').reduce((node, part) => (node == null ? node : node[part]), i18n.en)
+  const t = (key, opts) => {
+    const vars = typeof opts === 'object' && opts ? opts : {}
+    const template = lookup(key)
+    if (typeof template !== 'string') return key
+    return template.replace(/\{\{(\w+)\}\}/g, (_m, name) => (vars[name] ?? `{{${name}}}`))
+  }
+  return { useTranslation: () => ({ t, i18n: { language: 'en' } }), Trans: ({ children }) => children, initReactI18next: { type: '3rdParty', init: () => {} } }
+})
+i18n.en = en
+
+const perms = vi.hoisted(() => ({ granted: [] }))
+const calls = vi.hoisted(() => ({ download: null, importCert: null, addTrusted: null, success: null, error: null }))
+vi.mock('../../contexts', () => ({
+  useNotification: () => ({ showSuccess: calls.success, showError: calls.error }),
+  useMobile: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
+}))
+vi.mock('../../hooks', () => ({ useClipboard: () => ({ copy: vi.fn() }) }))
+vi.mock('../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: (p) => perms.granted.includes(p) }) }))
+vi.mock('../../lib/utils', async (importOriginal) => ({ ...(await importOriginal()), downloadBlob: (...args) => calls.download(...args) }))
+
+const answer = vi.hoisted(() => ({ data: null }))
+vi.mock('../../services', () => ({
+  toolsService: { checkSsl: () => Promise.resolve({ data: answer.data }) },
+  certificatesService: { import: (...args) => calls.importCert(...args) },
+  truststoreService: { add: (...args) => calls.addTrusted(...args) },
+}))
+
+import CertificateToolsPage from '../CertificateToolsPage'
+
+const CHECK = apiContract('tools_check_ssl')
+const [LEAF, INTER, ROOT] = CHECK.chain
+const t = en.tools
+
+const readText = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsText(blob) })
+const readBytes = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(new Uint8Array(f.result)); f.readAsArrayBuffer(blob) })
+const derOf = (pem) => Uint8Array.from(atob(pem.replace(/-----[A-Z ]+-----|\s/g, '')), (c) => c.charCodeAt(0))
+
+async function check(data = CHECK) {
+  answer.data = data
+  render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
+  fireEvent.change(screen.getByLabelText(t.hostname), { target: { value: 'tls.example.com' } })
+  fireEvent.click(screen.getByText(t.checkSSL))
+  await screen.findByText(t.sslCheckResult)
+}
+const includeChain = () => fireEvent.click(screen.getByLabelText(t.includeChain))
+const download = () => fireEvent.click(screen.getByRole('button', { name: /^Download / }))
+const importButton = () => screen.queryByRole('button', { name: t.importIntoUcm })
+
+beforeEach(() => {
+  perms.granted = ['admin:system', 'write:certificates', 'write:truststore']
+  calls.download = vi.fn()
+  calls.importCert = vi.fn().mockResolvedValue({ data: {} })
+  calls.addTrusted = vi.fn().mockResolvedValue({ data: {} })
+  calls.success = vi.fn()
+  calls.error = vi.fn()
+})
+
+describe('SSL Checker: the chain presented', () => {
+  it('lists every certificate the server sent under the certificate, with its role', async () => {
+    await check()
+    const rows = [...screen.getByRole('list', { name: t.presentedChain }).querySelectorAll('li')]
+    expect(rows.map((r) => r.querySelector('strong').textContent)).toEqual(['tls.example.com', 'Example Issuing CA', 'Example Root CA'])
+    expect(rows[0]).toHaveTextContent(t.chainRoleServer)
+    expect(rows[1]).toHaveTextContent(t.chainRoleIntermediate)
+    expect(rows[2]).toHaveTextContent(t.chainRoleRoot)
+    expect(screen.queryByText(/sent in position/)).toBeNull()
+  })
+
+  it('says where a certificate the server sent out of order stood', async () => {
+    await check({ ...CHECK, chain: [LEAF, { ...INTER, presented_index: 2 }, { ...ROOT, presented_index: 1 }] })
+    const rows = [...screen.getByRole('list', { name: t.presentedChain }).querySelectorAll('li')]
+    expect(rows[1]).toHaveTextContent('sent in position 3')
+    expect(rows[2]).toHaveTextContent('sent in position 2')
+  })
+
+  it('shows a result without a chain as before', async () => {
+    const { chain: _chain, pem: _pem, ...bare } = CHECK
+    await check(bare)
+    expect(screen.queryByRole('list', { name: t.presentedChain })).toBeNull()
+    expect(screen.queryByText(t.saveCertificate)).toBeNull()
+  })
+})
+
+describe('SSL Checker: download', () => {
+  it('saves the server certificate alone in PEM', async () => {
+    await check()
+    download()
+    const [blob, name] = calls.download.mock.calls[0]
+    expect(name).toBe('tls.example.com.pem')
+    expect(await readText(blob)).toBe(LEAF.pem)
+  })
+
+  it('saves the certificate then the intermediates with the chain, never the root', async () => {
+    await check()
+    includeChain()
+    download()
+    const [blob, name] = calls.download.mock.calls[0]
+    expect(name).toBe('tls.example.com-fullchain.pem')
+    expect(await readText(blob)).toBe(LEAF.pem + INTER.pem)
+  })
+
+  it('saves the server certificate alone in DER, chain or not', async () => {
+    await check()
+    includeChain()
+    fireEvent.click(screen.getByRole('button', { name: 'DER' }))
+    expect(screen.getByText(t.derLeafOnly)).toBeInTheDocument()
+    download()
+    const [blob, name] = calls.download.mock.calls[0]
+    expect(name).toBe('tls.example.com.der')
+    expect(await readBytes(blob)).toEqual(derOf(LEAF.pem))
+  })
+})
+
+describe('SSL Checker: import', () => {
+  it('imports the server certificate through the certificate import, nothing replaced', async () => {
+    await check()
+    fireEvent.click(importButton())
+    await waitFor(() => expect(calls.importCert).toHaveBeenCalledTimes(1))
+    const form = calls.importCert.mock.calls[0][0]
+    expect(form.get('pem_content')).toBe(LEAF.pem)
+    expect(form.get('name')).toBe('tls.example.com')
+    expect(form.get('import_key')).toBe('false')
+    expect(form.get('update_existing')).toBe('false')
+    expect(calls.addTrusted).not.toHaveBeenCalled()
+    await screen.findByText(en.common.imported)
+  })
+
+  it('adds the CA certificates of the chain to the trust store when the chain is included', async () => {
+    await check()
+    includeChain()
+    fireEvent.click(importButton())
+    await waitFor(() => expect(calls.addTrusted).toHaveBeenCalledTimes(2))
+    expect(calls.addTrusted.mock.calls.map(([body]) => body)).toEqual([
+      { name: 'Example Issuing CA', certificate_pem: INTER.pem, purpose: 'intermediate_ca' },
+      { name: 'Example Root CA', certificate_pem: ROOT.pem, purpose: 'root_ca' },
+    ])
+    expect(calls.importCert).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows each refusal next to its certificate and goes on with the others', async () => {
+    calls.importCert = vi.fn().mockRejectedValue(new Error('Certificate with subject "tls.example.com" already exists (ID: 7)'))
+    calls.addTrusted = vi.fn().mockRejectedValueOnce(new Error('Certificate already in trust store')).mockResolvedValue({ data: {} })
+    await check()
+    includeChain()
+    fireEvent.click(importButton())
+    const results = await screen.findByRole('list', { name: t.importResults })
+    await waitFor(() => expect(results.querySelectorAll('li')).toHaveLength(3))
+    const rows = [...results.querySelectorAll('li')]
+    expect(rows[0]).toHaveTextContent('already exists (ID: 7)')
+    expect(rows[0]).toHaveTextContent(t.notImported)
+    expect(rows[1]).toHaveTextContent('Certificate already in trust store')
+    expect(rows[2]).toHaveTextContent(en.common.imported)
+    expect(calls.error).toHaveBeenCalled()
+  })
+
+  it('offers no import without write:certificates, the download still', async () => {
+    perms.granted = ['admin:system', 'write:truststore']
+    await check()
+    expect(importButton()).toBeNull()
+    expect(screen.getByRole('button', { name: /^Download / })).toBeInTheDocument()
+  })
+
+  it('imports the certificate alone and says so without write:truststore', async () => {
+    perms.granted = ['admin:system', 'write:certificates']
+    await check()
+    expect(screen.queryByText(t.chainNeedsTruststore)).toBeNull()
+    includeChain()
+    expect(screen.getByText(t.chainNeedsTruststore)).toBeInTheDocument()
+    fireEvent.click(importButton())
+    await waitFor(() => expect(calls.importCert).toHaveBeenCalledTimes(1))
+    await screen.findByText(en.common.imported)
+    expect(calls.addTrusted).not.toHaveBeenCalled()
+  })
+})
