@@ -45,7 +45,7 @@ const SOURCE = {
   subject: 'C=FR,ST=Ile-de-France,L=Paris,O=Example,OU=PKI,CN=Services CA',
   key_type: 'EC-P384', valid_from: '2026-01-01T00:00:00Z', valid_to: '2030-12-31T00:00:00Z',
   hash_algorithm: 'SHA-384', path_length: 0, url_slug: 'services-ca',
-  name_constraints_permitted: [{ type: 'dns', value: '.example.test' }], name_constraints_excluded: [],
+  name_constraints_permitted: [{ type: 'dns', value: 'example.test' }], name_constraints_excluded: [],
   signature_scheme: 'pkcs1v15', compliance_profile: null,
   inhibit_any_policy: 0, policy_constraints_require: 1,
   ocsp_enabled: true, ocsp_url: 'http://pki.example.test/ocsp',
@@ -106,7 +106,7 @@ describe('CreateCAModal prefilled from a CA', () => {
       state: 'Ile-de-France', locality: 'Paris', type: 'intermediate', parentCAId: '3',
       keyAlgo: 'ECDSA', keySize: 'secp384r1', validityYears: 5, pathLength: 0, namedUrls: true,
       keyUsage: ['keyCertSign', 'cRLSign'], extendedKeyUsage: ['serverAuth'],
-      nameConstraintsPermitted: [{ type: 'dns', value: '.example.test' }],
+      nameConstraintsPermitted: [{ type: 'dns', value: 'example.test' }],
       inhibitAnyPolicy: 0, policyConstraintsRequire: 1,
     })
     // No profile on the source: none on the duplicate, not the instance default

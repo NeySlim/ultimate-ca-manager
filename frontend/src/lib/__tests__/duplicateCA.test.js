@@ -13,7 +13,7 @@ const INTERMEDIATE = {
   valid_from: '2026-01-01T00:00:00Z', valid_to: '2030-12-31T00:00:00Z',
   serial_number: '01:02', ski: 'AA:BB', signature_algorithm: 'ecdsa-with-SHA512', hash_algorithm: 'SHA-512',
   path_length: 0, url_slug: 'services-ca',
-  name_constraints_permitted: [{ type: 'dns', value: '.example.test' }, { type: 'uri', value: '.example.test' }],
+  name_constraints_permitted: [{ type: 'dns', value: 'example.test' }, { type: 'uri', value: '.example.test' }],
   name_constraints_excluded: [{ type: 'ip', value: '10.0.0.0/8' }],
   signature_scheme: 'pkcs1v15', compliance_profile: 'anssi',
   policy_constraints_require: 1, policy_constraints_inhibit: null, inhibit_any_policy: 0,
@@ -67,7 +67,7 @@ describe('duplicateCA', () => {
     expect(initialData).toMatchObject({
       type: 'intermediate', key: { keyAlgo: 'ECDSA', keySize: 'secp384r1' }, hsm: null,
       validity: { years: 5 }, pathLength: '0', namedUrls: true,
-      ncPermitted: [{ type: 'dns', value: '.example.test' }], ncExcluded: [{ type: 'ip', value: '10.0.0.0/8' }],
+      ncPermitted: [{ type: 'dns', value: 'example.test' }], ncExcluded: [{ type: 'ip', value: '10.0.0.0/8' }],
       digest: 'sha512', signatureScheme: 'pkcs1v15', complianceProfile: 'anssi',
       keyUsage: ['digitalSignature', 'keyCertSign', 'cRLSign'], ekuServerAuth: true,
       carried: { policyConstraintsRequire: 1, inhibitAnyPolicy: 0, siaUrls: ['http://repo.example.test/ca/'] },
@@ -147,6 +147,45 @@ describe('duplicateCA', () => {
     const { initialData } = duplicateCA({ ...INTERMEDIATE, revoked: true, status: 'Revoked', has_private_key: false, certificate_only: true })
     expect(initialData.type).toBe('intermediate')
     expect(initialData.key).toEqual({ keyAlgo: 'ECDSA', keySize: 'secp384r1' })
+  })
+})
+
+describe('a duplicate of an imported CA', () => {
+  // Import fills no path length nor name constraint columns: the certificate holds them
+  const IMPORTED = {
+    ...INTERMEDIATE, imported_from: 'import', path_length: null, name_constraints_permitted: null, name_constraints_excluded: [],
+    extensions: {
+      ...INTERMEDIATE.extensions,
+      basic_constraints: { ca: true, path_length: 0 },
+      name_constraints: {
+        critical: true, permitted: ['example.test', '.example.test', 'http://x'], excluded: ['10.0.0.0/8'],
+        permitted_names: [{ type: 'dns', value: 'example.test' }, { type: 'dns', value: '.example.test' }, { type: 'uri', value: '.example.test' }],
+        excluded_names: [{ type: 'ip', value: '10.0.0.0/8' }, { type: 'email', value: '.mail.example.test' }],
+      },
+    },
+  }
+
+  it('takes the path length and the name constraints from its certificate', () => {
+    const { initialData, notes } = duplicateCA(IMPORTED)
+    expect(initialData.pathLength).toBe('0')
+    expect(initialData.ncPermitted).toEqual([{ type: 'dns', value: 'example.test' }])
+    expect(initialData.ncExcluded).toEqual([{ type: 'ip', value: '10.0.0.0/8' }, { type: 'email', value: '.mail.example.test' }])
+    // What create_ca refuses (a dNSName with a leading dot, a URI) is said, not sent
+    expect(notes).toEqual(expect.arrayContaining([
+      { key: 'cas.duplicate.notes.nameConstraint', params: { type: 'dns', value: '.example.test' } },
+      { key: 'cas.duplicate.notes.nameConstraint', params: { type: 'uri', value: '.example.test' } },
+    ]))
+  })
+
+  it('a column set at creation stands over the certificate', () => {
+    const { initialData } = duplicateCA({ ...IMPORTED, path_length: 2, name_constraints_permitted: [{ type: 'dns', value: 'b.test' }] })
+    expect(initialData.pathLength).toBe('2')
+    expect(initialData.ncPermitted).toEqual([{ type: 'dns', value: 'b.test' }])
+  })
+
+  it('no path length anywhere stays empty', () => {
+    const { initialData } = duplicateCA({ ...IMPORTED, extensions: { ...IMPORTED.extensions, basic_constraints: { ca: true, path_length: null } } })
+    expect(initialData.pathLength).toBe('')
   })
 })
 

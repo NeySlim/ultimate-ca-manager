@@ -228,6 +228,19 @@ const SETTING_EXTENSIONS = {
 }
 const CA_SUBJECT = ['organization', 'organizational_unit', 'country', 'state', 'locality']
 
+// What create_ca takes in a name constraint (api/v2/cas/crud.py _normalize_name_constraints)
+const LDH = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/
+const MAILBOX = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/
+const ncPasses = (r) => {
+  const v = r?.value
+  if (!CA_FORM_NC.has(r?.type) || typeof v !== 'string' || !v || v.length > 255 || !/^[\x20-\x7e]+$/.test(v)) return false
+  if (r.type === 'ip') return /^[0-9A-Fa-f:.]+\/\d{1,3}$/.test(v)
+  if (r.type === 'dns') return LDH.test(v)
+  const at = v.indexOf('@')
+  if (at >= 0) return v.indexOf('@', at + 1) < 0 && at <= 64 && MAILBOX.test(v.slice(0, at)) && LDH.test(v.slice(at + 1))
+  return LDH.test(v.startsWith('.') ? v.slice(1) : v)
+}
+
 /** 'sha384' out of 'SHA-384', 'sha384WithRSAEncryption' or 'RSASSA-PSS (SHA-384)'; null for none. */
 const hashOf = (name) => {
   const m = /SHA-?(256|384|512)/i.exec(String(name || ''))
@@ -292,13 +305,16 @@ export function duplicateCA(ca) {
   const constraints = (list) => {
     const rows = []
     for (const r of Array.isArray(list) ? list : []) {
-      if (CA_FORM_NC.has(r?.type) && typeof r.value === 'string') rows.push({ type: r.type, value: r.value })
+      if (ncPasses(r)) rows.push({ type: r.type, value: r.value })
       else notes.push(canote('nameConstraint', { type: r?.type, value: r?.value }))
     }
     return rows
   }
-  const ncPermitted = constraints(ca?.name_constraints_permitted)
-  const ncExcluded = constraints(ca?.name_constraints_excluded)
+  // A CA created here has its constraints in columns; an imported CA only in its certificate
+  const columns = [ca?.name_constraints_permitted, ca?.name_constraints_excluded].some((l) => Array.isArray(l) && l.length)
+  const ncPermitted = constraints(columns ? ca?.name_constraints_permitted : ext.name_constraints?.permitted_names)
+  const ncExcluded = constraints(columns ? ca?.name_constraints_excluded : ext.name_constraints?.excluded_names)
+  const pathLength = ca?.path_length ?? ext.basic_constraints?.path_length
 
   // Policy settings the API takes at creation without a field in the form: sent as they are
   const policy = {}
@@ -333,7 +349,7 @@ export function duplicateCA(ca) {
       key,
       hsm,
       validity: type === 'external' ? null : validity,
-      pathLength: ca?.path_length == null ? '' : String(ca.path_length),
+      pathLength: pathLength == null ? '' : String(pathLength),
       namedUrls: !!ca?.url_slug,
       ncPermitted: type === 'external' ? [] : ncPermitted,
       ncExcluded: type === 'external' ? [] : ncExcluded,

@@ -77,6 +77,25 @@ def load_certificate(pem_data):
         return None
 
 
+def _typed_general_name(name):
+    """`{type, value}` of a GeneralName; dns, ip and email are the types a CA's creation accepts."""
+    if isinstance(name, x509.DNSName):
+        return {'type': 'dns', 'value': name.value}
+    if isinstance(name, x509.IPAddress):
+        return {'type': 'ip', 'value': str(name.value)}
+    if isinstance(name, x509.RFC822Name):
+        return {'type': 'email', 'value': name.value}
+    if isinstance(name, x509.UniformResourceIdentifier):
+        return {'type': 'uri', 'value': name.value}
+    if isinstance(name, x509.DirectoryName):
+        return {'type': 'dirName', 'value': name.value.rfc4514_string()}
+    if isinstance(name, x509.RegisteredID):
+        return {'type': 'registeredID', 'value': name.value.dotted_string}
+    if isinstance(name, x509.OtherName):
+        return {'type': 'otherName', 'value': name.type_id.dotted_string}
+    return {'type': 'other', 'value': str(getattr(name, 'value', name))}
+
+
 def parse_certificate_extensions(pem_data):
     """Parse X.509 extensions from PEM, base64-encoded PEM or a loaded certificate."""
     cert = load_certificate(pem_data)
@@ -229,6 +248,12 @@ def parse_certificate_extensions(pem_data):
             nc_data['permitted'] = [str(s.value) if hasattr(s, 'value') else str(s) for s in nc.permitted_subtrees]
         if nc.excluded_subtrees:
             nc_data['excluded'] = [str(s.value) if hasattr(s, 'value') else str(s) for s in nc.excluded_subtrees]
+        # The same subtrees typed as a CA's creation takes them ({type, value}): a bare string cannot
+        # tell a dNSName from an rfc822Name or a URI
+        if nc.permitted_subtrees:
+            nc_data['permitted_names'] = [_typed_general_name(s) for s in nc.permitted_subtrees]
+        if nc.excluded_subtrees:
+            nc_data['excluded_names'] = [_typed_general_name(s) for s in nc.excluded_subtrees]
         extensions['name_constraints'] = nc_data
 
     # Signed Certificate Timestamps (SCT) — RFC 6962
