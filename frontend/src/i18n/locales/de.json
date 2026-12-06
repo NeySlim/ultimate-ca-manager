@@ -1441,6 +1441,29 @@
       "constraintValue": "Wert der Einschränkung {{n}}",
       "choose": "Auswählen…"
     },
+    "duplicate": {
+      "intro": "Ein Duplikat ist eine neue CA: Es wird immer ein neuer Schlüssel erzeugt, und Schlüssel, Seriennummer, Schlüsselkennungen (SKI, AKI), Signatur und Daten werden nie kopiert.",
+      "cnWhy": "Der allgemeine Name bleibt leer: RFC 5280 erlaubt zwei CAs mit demselben Namen, aber viele Clients bauen dann die falsche Kette. Geben Sie einen neuen ein.",
+      "cnHint": "Absichtlich leer gelassen: Geben Sie den Namen der neuen CA ein.",
+      "kept": "Wie bei der Quelle übernommen, ohne Feld in diesem Formular: {{list}}.",
+      "notes": {
+        "email": "die E-Mail-Adresse {{value}} des Subjekts, die eine hier erstellte CA nicht übernimmt",
+        "key": "der Schlüsseltyp {{key}}, den dieses Formular nicht erzeugen kann: Wählen Sie einen",
+        "profile": "das Konformitätsprofil {{name}}, das diese Version nicht kennt",
+        "keyUsage": "die Schlüsselverwendungen {{list}}, die eine hier erstellte CA nicht übernimmt",
+        "eku": "die erweiterten Schlüsselverwendungen {{list}}",
+        "nameConstraint": "die Namensbeschränkung {{type}}: {{value}}",
+        "policies": "die Richtlinieneinstellungen {{list}}: Der externe Unterzeichner legt sie fest",
+        "cdp": "der CRL-Verteilungspunkt {{url}}: Die neue CA erhält ihren eigenen, in ihren Details zu prüfen",
+        "ocsp": "OCSP ({{url}}): in den Details der neuen CA wieder einzuschalten",
+        "aia": "die Adresse der CA-Aussteller (AIA) {{url}}: in den Details der neuen CA erneut festzulegen",
+        "cps": "die Zertifikatsrichtlinie {{oid}} und ihr CPS {{uri}}: in den Details der neuen CA erneut festzulegen",
+        "uniqueSubject": "Eindeutiges Subjekt: in den Details der neuen CA erneut zu erzwingen",
+        "issuanceHidden": "Bei der Ausstellung ausblenden: in den Details der neuen CA erneut festzulegen",
+        "parent": "die übergeordnete CA {{name}}, die jetzt nicht signieren kann oder die Sie nicht verwenden können: Wählen Sie eine",
+        "hsmProvider": "der HSM-Anbieter {{name}}, der nicht verfügbar ist: Der Schlüssel wird lokal erzeugt"
+      }
+    },
     "detail": {
       "hsmBacked": "HSM-gesichert",
       "hsmKey": "HSM-Schlüssel",

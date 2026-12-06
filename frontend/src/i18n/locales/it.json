@@ -1441,6 +1441,29 @@
       "constraintValue": "Valore del vincolo {{n}}",
       "choose": "Scegli…"
     },
+    "duplicate": {
+      "intro": "Un duplicato è una nuova CA: viene sempre generata una nuova chiave, e la chiave, il numero di serie, gli identificatori di chiave (SKI, AKI), la firma e le date non vengono mai copiati.",
+      "cnWhy": "Il nome comune resta vuoto: la RFC 5280 consente due CA con lo stesso nome, ma molti client costruiscono allora la catena sbagliata. Inseriscine uno nuovo.",
+      "cnHint": "Lasciato vuoto di proposito: inserisci il nome della nuova CA.",
+      "kept": "Mantenuti come nell'origine, senza campo in questo modulo: {{list}}.",
+      "notes": {
+        "email": "l'indirizzo e-mail {{value}} del soggetto, che una CA creata qui non accetta",
+        "key": "il tipo di chiave {{key}}, che questo modulo non può generare: scegline uno",
+        "profile": "il profilo di conformità {{name}}, sconosciuto a questa versione",
+        "keyUsage": "gli utilizzi della chiave {{list}}, che una CA creata qui non accetta",
+        "eku": "gli utilizzi estesi della chiave {{list}}",
+        "nameConstraint": "il vincolo di nome {{type}}: {{value}}",
+        "policies": "le impostazioni di policy {{list}}: le fissa il firmatario esterno",
+        "cdp": "il punto di distribuzione CRL {{url}}: la nuova CA ha il proprio, da verificare nei suoi dettagli",
+        "ocsp": "OCSP ({{url}}): da riattivare nei dettagli della nuova CA",
+        "aia": "l'indirizzo degli emittenti CA (AIA) {{url}}: da impostare di nuovo nei dettagli della nuova CA",
+        "cps": "la policy di certificazione {{oid}} e il suo CPS {{uri}}: da impostare di nuovo nei dettagli della nuova CA",
+        "uniqueSubject": "Soggetto univoco: da imporre di nuovo nei dettagli della nuova CA",
+        "issuanceHidden": "Nascondi dall'emissione: da impostare di nuovo nei dettagli della nuova CA",
+        "parent": "la CA padre {{name}}, che ora non può firmare o che non puoi usare: scegline una",
+        "hsmProvider": "il provider HSM {{name}}, che non è disponibile: la chiave viene generata localmente"
+      }
+    },
     "detail": {
       "hsmBacked": "Supportata da HSM",
       "hsmKey": "Chiave HSM",

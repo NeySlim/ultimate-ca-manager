@@ -6,6 +6,7 @@
  *   onClose    — called when modal should close
  *   cas        — array of existing CAs (for parent CA select dropdown)
  *   onSuccess  — called with the new CA after it is created
+ *   initialData — a duplicate's prefill (lib/duplicateCertificate duplicateCA), read once on mount
  */
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +23,7 @@ import {
   groupedOptions, isBrainpool, isPostQuantum, isUntestedOn, isUsable, keyFamilyOptions, listAlgorithms,
 } from '../../lib/keyAlgorithms'
 import { COMPLIANCE_PROFILE_NAMES, limitsWithProfile, useComplianceDefault, useComplianceProfiles } from '../../lib/complianceProfiles'
+import { resolveDuplicateHsm, resolveDuplicateParent } from '../../lib/duplicateCertificate'
 
 const CA_FAMILY_OPTIONS = keyFamilyOptions('ca')
 const [DEFAULT_KEY_ALGO, DEFAULT_KEY_SIZE] = findAlgorithm(CA_DEFAULT_LABELS[0]).ca
@@ -36,6 +38,12 @@ const MAX_CA_VALIDITY_DAYS = 18250
 const ROOT_KEY_USAGE = ['keyCertSign', 'cRLSign']
 const INTERMEDIATE_KEY_USAGE = ['digitalSignature', 'keyCertSign', 'cRLSign']
 const CA_KU_OPTIONS = ['digitalSignature', 'keyCertSign', 'cRLSign']
+
+// The policy settings a duplicate carries without a field of the form, by their RFC 5280 names
+const CARRIED_NAMES = {
+  inhibitAnyPolicy: 'inhibitAnyPolicy', policyConstraintsRequire: 'requireExplicitPolicy',
+  policyConstraintsInhibit: 'inhibitPolicyMapping', siaUrls: 'SIA',
+}
 
 const NC_TYPE_OPTIONS = [
   { value: 'dns', labelKey: 'cas.nameConstraintTypeDns' },
@@ -89,29 +97,42 @@ function NameConstraintRows({ id, label, hint, addLabel, rows, onChange }) {
   )
 }
 
-export function CreateCAModal({ open, onClose, cas, onSuccess }) {
+export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = null }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { muteToasts } = useWebSocket()
 
-  const [createFormType, setCreateFormType] = useState('root')
-  const [createFormParentCAId, setCreateFormParentCAId] = useState(null)
-  const [createFormKeyAlgo, setCreateFormKeyAlgo] = useState(DEFAULT_KEY_ALGO)
-  const [createFormKeySize, setCreateFormKeySize] = useState(DEFAULT_KEY_SIZE)
-  const [createFormValidity, setCreateFormValidity] = useState('10')
-  const [createFormValidityDays, setCreateFormValidityDays] = useState('')
-  const [showAdvanced, setShowAdvanced] = useState(false)
-  const [createFormPathLength, setCreateFormPathLength] = useState('')
-  const [createFormNamedUrls, setCreateFormNamedUrls] = useState(false)
-  const [createFormNCPermitted, setCreateFormNCPermitted] = useState([])
-  const [createFormNCExcluded, setCreateFormNCExcluded] = useState([])
-  const [createFormDigest, setCreateFormDigest] = useState('auto')
-  const [createFormSignatureScheme, setCreateFormSignatureScheme] = useState('pkcs1v15')
+  // A duplicate (#474) seeds the form once; its parent is kept only while the picker offers it
+  const dup = initialData?.duplicate ? initialData : null
+  const [seed] = useState(() => {
+    if (!dup) return null
+    const parent = resolveDuplicateParent(dup.duplicate, cas)
+    return { parentId: parent.parentId, notes: [...(dup.duplicate.notes || []), ...(parent.note ? [parent.note] : [])] }
+  })
+  const [dupNotes, setDupNotes] = useState(() => seed?.notes || [])
+  const noteId = (n) => `${n.key}:${JSON.stringify(n.params || {})}`
+  const addDupNote = (n) => setDupNotes((all) => (all.some((x) => noteId(x) === noteId(n)) ? all : [...all, n]))
+  const carried = dup?.carried || {}
+
+  const [createFormType, setCreateFormType] = useState(dup?.type || 'root')
+  const [createFormParentCAId, setCreateFormParentCAId] = useState(seed?.parentId ?? null)
+  const [createFormKeyAlgo, setCreateFormKeyAlgo] = useState(dup?.key?.keyAlgo ?? DEFAULT_KEY_ALGO)
+  const [createFormKeySize, setCreateFormKeySize] = useState(dup?.key?.keySize ?? DEFAULT_KEY_SIZE)
+  const [createFormValidity, setCreateFormValidity] = useState(
+    dup?.validity?.years ? String(dup.validity.years) : dup?.validity?.days ? CUSTOM_VALIDITY : '10')
+  const [createFormValidityDays, setCreateFormValidityDays] = useState(dup?.validity?.days ? String(dup.validity.days) : '')
+  const [showAdvanced, setShowAdvanced] = useState(!!dup)
+  const [createFormPathLength, setCreateFormPathLength] = useState(dup?.pathLength ?? '')
+  const [createFormNamedUrls, setCreateFormNamedUrls] = useState(!!dup?.namedUrls)
+  const [createFormNCPermitted, setCreateFormNCPermitted] = useState(dup?.ncPermitted || [])
+  const [createFormNCExcluded, setCreateFormNCExcluded] = useState(dup?.ncExcluded || [])
+  const [createFormDigest, setCreateFormDigest] = useState(dup?.digest || 'auto')
+  const [createFormSignatureScheme, setCreateFormSignatureScheme] = useState(dup?.signatureScheme || 'pkcs1v15')
   // null = untouched (the proposal applies), '' = no profile
-  const [createFormProfile, setCreateFormProfile] = useState(null)
-  const [createFormKeyUsage, setCreateFormKeyUsage] = useState(ROOT_KEY_USAGE)
-  const [createFormEkuServerAuth, setCreateFormEkuServerAuth] = useState(false)
-  const [showCertProfile, setShowCertProfile] = useState(false)
+  const [createFormProfile, setCreateFormProfile] = useState(dup ? (dup.complianceProfile ?? null) : null)
+  const [createFormKeyUsage, setCreateFormKeyUsage] = useState(dup?.keyUsage || ROOT_KEY_USAGE)
+  const [createFormEkuServerAuth, setCreateFormEkuServerAuth] = useState(!!dup?.ekuServerAuth)
+  const [showCertProfile, setShowCertProfile] = useState(!!dup)
   // #269: guard against double submits (slow RSA keygens invite double-clicks).
   // A ref, not state: state updates don't apply before React re-renders, so a
   // fast second click would slip through a state-closure guard.
@@ -128,6 +149,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
   const [hsmProviders, setHsmProviders] = useState([])
   const [hsmKeys, setHsmKeys] = useState([])
   const [hsmLoading, setHsmLoading] = useState(false)
+  const [hsmLoaded, setHsmLoaded] = useState(false)
   // The server refused the HSM list (no read:hsm) or the creation on the chosen key (403, 409)
   const [hsmDenied, setHsmDenied] = useState(false)
   const [hsmRefusal, setHsmRefusal] = useState('')
@@ -149,9 +171,22 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
         setHsmProviders([])
         setHsmDenied(error?.status === 403)
       })
-      .finally(() => { if (!cancelled) setHsmLoading(false) })
+      .finally(() => { if (!cancelled) { setHsmLoading(false); setHsmLoaded(true) } })
     return () => { cancelled = true }
   }, [open])
+
+  // A duplicate's HSM key is generated anew on the same provider while it is offered, else locally
+  const hsmSeeded = useRef(false)
+  useEffect(() => {
+    if (!dup?.hsm || !hsmLoaded || hsmSeeded.current) return
+    hsmSeeded.current = true
+    const res = resolveDuplicateHsm(dup.hsm, hsmProviders)
+    if (!res.providerId) { addDupNote(res.note); return }
+    setCreateFormKeyStorage('hsm')
+    setCreateFormHsmProviderId(res.providerId)
+    setCreateFormHsmKeyMode('generate')
+    if (res.algorithm) setCreateFormHsmKeyAlgorithm(res.algorithm)
+  }, [hsmLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A refusal belongs to the key that was tried
   useEffect(() => { setHsmRefusal('') },
@@ -221,10 +256,16 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
       : hsmKeys.find(k => String(k.id) === createFormHsmKeyId)?.algorithm
   const keyRow = findAlgorithm(keyLabel)
   const mldsaKey = keyRow?.family === 'ML-DSA'
+  // A duplicate's key usage stands until the type or the key family changes (idempotent under StrictMode)
+  const kuFor = useRef(null)
   useEffect(() => {
+    const now = `${createFormType}|${mldsaKey}`
+    if (kuFor.current === null && dup?.keyUsage) { kuFor.current = now; return }
+    if (kuFor.current === now) return
+    kuFor.current = now
     setCreateFormKeyUsage(createFormType === 'root' && !mldsaKey ? ROOT_KEY_USAGE : INTERMEDIATE_KEY_USAGE)
     setCreateFormEkuServerAuth(false)
-  }, [createFormType, mldsaKey])
+  }, [createFormType, mldsaKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const { fips, fipsKeys, mldsa } = policyLimits
   const allowedLocalKeys = useMemo(
     () => CA_KEY_CHOICES.filter(([algo, size]) => isAllowed(allowedKeyTypes, caKeyLabel(algo, size))
@@ -310,10 +351,14 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
   useEffect(() => {
     if (noKeyAllowed) return
     if (allowedLocalKeys.some(([a, sz]) => a === createFormKeyAlgo && sz === createFormKeySize)) return
+    // A duplicate's local key the policies refuse is replaced, and the notice says so
+    if (dup?.key && !dup.hsm && dup.key.keyAlgo === createFormKeyAlgo && dup.key.keySize === createFormKeySize) {
+      addDupNote({ key: 'certificates.duplicate.notes.keyReplaced', params: { key: caKeyLabel(createFormKeyAlgo, createFormKeySize) } })
+    }
     const [algo, size] = allowedLocalKeys.find(([a]) => a === createFormKeyAlgo) || allowedLocalKeys[0]
     setCreateFormKeyAlgo(algo)
     setCreateFormKeySize(size)
-  }, [allowedLocalKeys, noKeyAllowed, createFormKeyAlgo, createFormKeySize])
+  }, [allowedLocalKeys, noKeyAllowed, createFormKeyAlgo, createFormKeySize]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (createFormDigest !== 'auto' && !allowedDigestChoices.includes(createFormDigest)) {
       setCreateFormDigest('auto')
@@ -380,6 +425,8 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
         }),
         ...(ncPermitted.length && { nameConstraintsPermitted: ncPermitted }),
         ...(ncExcluded.length && { nameConstraintsExcluded: ncExcluded }),
+        // A duplicate's policy settings without a field here; an external signer sets its own
+        ...(createFormType !== 'external' && carried),
       }
 
       // HSM key storage — replaces local key fields
@@ -470,11 +517,31 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
     ? t(COMPLIANCE_PROFILE_NAMES.includes(parentProfile) ? 'cas.complianceProfileFromParent' : 'cas.complianceProfileFromDefault')
     : t('cas.complianceProfileHelp')
 
+  const subject = dup?.subject || {}
+  const keptList = Object.entries(carried).map(([k, v]) => `${CARRIED_NAMES[k] || k} ${Array.isArray(v) ? v.join(' ') : v}`)
+
   if (!open) return null
   // The mockup's setupDialog(): a modal holding a form of `.form-fields`, then Annuler and the primary action
   return (
     <AtelierDialog title={t('cas.create.title')} onClose={onClose} testId="create-ca-dialog">
       <form id="create-ca-form" onSubmit={handleCreateCA}>
+        {dup && (
+          <div className="notice" role="note" data-testid="duplicate-ca-note">
+            <Icon name="help" />
+            <span>
+              {t('cas.duplicate.intro')} {t('cas.duplicate.cnWhy')}
+              {dupNotes.length > 0 && (
+                <>
+                  {' '}{t('certificates.duplicate.notCopied')}
+                  <ul className="duplicate-notes">{dupNotes.map((n) => <li key={noteId(n)}>{t(n.key, n.params)}</li>)}</ul>
+                </>
+              )}
+              {keptList.length > 0 && createFormType !== 'external' && (
+                <span className="duplicate-kept">{t('cas.duplicate.kept', { list: keptList.join(', ') })}</span>
+              )}
+            </span>
+          </div>
+        )}
         <div className="form-fields">
           {field('ca-type', t('common.type'), select('ca-type', createFormType, setCreateFormType, [
             { value: 'root', label: t('cas.rootCASelfSigned') },
@@ -485,15 +552,17 @@ export function CreateCAModal({ open, onClose, cas, onSuccess }) {
             signingCas(cas).map((ca) => ({ value: ca.id.toString(), label: ca.name || ca.descr || ca.common_name })), { required: true, 'aria-describedby': parentHint ? 'hint-ca-parent' : undefined }),
           { text: parentHint })}
 
-          <div className="field full">
+          <div className={dup ? 'field full duplicate-cn' : 'field full'}>
             <label htmlFor="ca-cn">{t('common.commonName') + ' (CN)'}</label>
-            <input id="ca-cn" name="commonName" placeholder={t('cas.cnPlaceholder')} required maxLength={64} autoComplete="off" />
+            <input id="ca-cn" name="commonName" placeholder={t('cas.cnPlaceholder')} required maxLength={64} autoComplete="off"
+              defaultValue={subject.cn || ''} {...(dup && { 'data-autofocus': '', 'aria-describedby': 'hint-ca-cn' })} />
+            {dup && <small id="hint-ca-cn" className="warn">{t('cas.duplicate.cnHint')}</small>}
           </div>
-          {field('ca-country', t('common.country') + ' (C)', <input id="ca-country" name="country" placeholder={t('common.countryPlaceholder')} maxLength={2} autoComplete="off" />)}
-          {field('ca-state', t('common.stateProvince') + ' (ST)', <input id="ca-state" name="state" placeholder={t('common.statePlaceholder')} autoComplete="off" />)}
-          {field('ca-locality', t('cas.locality') + ' (L)', <input id="ca-locality" name="locality" placeholder={t('cas.localityPlaceholder')} autoComplete="off" />)}
-          {field('ca-organization', t('common.organization') + ' (O)', <input id="ca-organization" name="organization" placeholder={t('cas.orgPlaceholder')} autoComplete="off" />)}
-          {field('ca-ou', t('common.orgUnit') + ' (OU)', <input id="ca-ou" name="organizationalUnit" placeholder={t('csrs.departmentPlaceholder')} autoComplete="off" />)}
+          {field('ca-country', t('common.country') + ' (C)', <input id="ca-country" name="country" placeholder={t('common.countryPlaceholder')} maxLength={2} autoComplete="off" defaultValue={subject.country || ''} />)}
+          {field('ca-state', t('common.stateProvince') + ' (ST)', <input id="ca-state" name="state" placeholder={t('common.statePlaceholder')} autoComplete="off" defaultValue={subject.state || ''} />)}
+          {field('ca-locality', t('cas.locality') + ' (L)', <input id="ca-locality" name="locality" placeholder={t('cas.localityPlaceholder')} autoComplete="off" defaultValue={subject.locality || ''} />)}
+          {field('ca-organization', t('common.organization') + ' (O)', <input id="ca-organization" name="organization" placeholder={t('cas.orgPlaceholder')} autoComplete="off" defaultValue={subject.organization || ''} />)}
+          {field('ca-ou', t('common.orgUnit') + ' (OU)', <input id="ca-ou" name="organizationalUnit" placeholder={t('csrs.departmentPlaceholder')} autoComplete="off" defaultValue={subject.organizational_unit || ''} />)}
           {field('ca-description', t('cas.label.displayName'), <input id="ca-description" name="description" placeholder={t('cas.label.displayNamePlaceholder')} maxLength={255} autoComplete="off" />)}
 
           {field('ca-profile', t('cas.complianceProfile'), select('ca-profile', profileName, (v) => setCreateFormProfile(v), [

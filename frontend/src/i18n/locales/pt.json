@@ -1441,6 +1441,29 @@
       "constraintValue": "Valor da restrição {{n}}",
       "choose": "Escolher…"
     },
+    "duplicate": {
+      "intro": "Um duplicado é uma nova CA: é sempre gerada uma nova chave, e a chave, o número de série, os identificadores de chave (SKI, AKI), a assinatura e as datas nunca são copiados.",
+      "cnWhy": "O nome comum fica vazio: a RFC 5280 permite duas CA com o mesmo nome, mas muitos clientes constroem então a cadeia errada. Introduza um novo.",
+      "cnHint": "Deixado vazio de propósito: introduza o nome da nova CA.",
+      "kept": "Mantido como na origem, sem campo neste formulário: {{list}}.",
+      "notes": {
+        "email": "o endereço de e-mail {{value}} do sujeito, que uma CA criada aqui não aceita",
+        "key": "o tipo de chave {{key}}, que este formulário não consegue gerar: escolha um",
+        "profile": "o perfil de conformidade {{name}}, desconhecido desta versão",
+        "keyUsage": "as utilizações de chave {{list}}, que uma CA criada aqui não aceita",
+        "eku": "as utilizações estendidas de chave {{list}}",
+        "nameConstraint": "a restrição de nome {{type}}: {{value}}",
+        "policies": "as definições de política {{list}}: o signatário externo define-as",
+        "cdp": "o ponto de distribuição de CRL {{url}}: a nova CA tem o seu, a verificar nos seus detalhes",
+        "ocsp": "OCSP ({{url}}): a ativar de novo nos detalhes da nova CA",
+        "aia": "o endereço dos emissores de CA (AIA) {{url}}: a definir de novo nos detalhes da nova CA",
+        "cps": "a política de certificação {{oid}} e a sua CPS {{uri}}: a definir de novo nos detalhes da nova CA",
+        "uniqueSubject": "Sujeito único: a impor de novo nos detalhes da nova CA",
+        "issuanceHidden": "Ocultar na emissão: a definir de novo nos detalhes da nova CA",
+        "parent": "a CA principal {{name}}, que não pode assinar agora ou que não pode usar: escolha uma",
+        "hsmProvider": "o fornecedor HSM {{name}}, que não está disponível: a chave é gerada localmente"
+      }
+    },
     "detail": {
       "hsmBacked": "Apoiada por HSM",
       "hsmKey": "Chave HSM",

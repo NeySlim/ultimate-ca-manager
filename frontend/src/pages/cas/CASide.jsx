@@ -37,7 +37,7 @@ const DAY = 86400000
 // The icon of each action of « Autres actions » (useEntityActions ids)
 const ACTION_ICONS = {
   export: 'download', downloadCsr: 'download', uploadCertificate: 'upload', renewCsr: 'refresh', pins: 'pin',
-  revoke: 'block', offline: 'lock', restore: 'refresh', delete: 'close',
+  duplicate: 'copy', revoke: 'block', offline: 'lock', restore: 'refresh', delete: 'close',
 }
 // Reading actions: the others write and wait in maintenance or offline (data-write)
 const READS = new Set(['export', 'downloadCsr'])
@@ -95,9 +95,11 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const [menuOpen, setMenuOpen] = useState(false)
   const [crlUpload, setCrlUpload] = useState(false)
 
+  // A duplicate's creation form lists the same CAs as parents; the CA it creates is then selected
   const { actions, modals, handler } = useEntityActions({
-    type: 'ca', entity: ca, entityId: ca.id, afterMutation: 'refresh',
+    type: 'ca', entity: ca, entityId: ca.id, afterMutation: 'refresh', cas,
     onChanged: (updated) => setDetail(updated), onClose: onCleared,
+    onOpenEntity: (kind, id) => { if (kind === 'ca') onPick?.(id) },
   })
 
   const byId = forest.byId

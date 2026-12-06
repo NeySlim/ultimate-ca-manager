@@ -31,6 +31,7 @@ describe('Duplicate labels', () => {
   const of = (loc) => [
     ...leaves(loc.certificates.duplicate, 'certificates.duplicate.'),
     ...leaves(loc.templates.fromCertificate, 'templates.fromCertificate.'),
+    ...leaves(loc.cas.duplicate, 'cas.duplicate.'),
     ...['keyUsage', 'keyUsageHint', 'keyUsageNeedsAgreement', 'titleDuplicate', 'subtitleDuplicate']
       .map((k) => [`certificates.issueForm.${k}`, loc.certificates.issueForm[k]]),
     ['approvals.summaryKeyUsage', loc.approvals.summaryKeyUsage],

@@ -36,6 +36,7 @@ vi.mock('../../../services', () => ({
   systemService: { getComplianceProfiles: () => Promise.resolve({ data: [] }) },
   userCertificatesService: {},
   templatesService: { getForCA: () => Promise.resolve({ data: [] }) },
+  hsmService: { getProviders: () => Promise.resolve({ data: [] }), getSigningKeys: () => Promise.resolve({ data: [] }) },
 }))
 const downloadExport = vi.fn().mockResolvedValue(null)
 vi.mock('../../../lib/exportDownload', () => ({ downloadExport: (...a) => downloadExport(...a), sanitizeFilename: (n) => n }))
@@ -241,6 +242,25 @@ describe('CASide: actions', () => {
     granted = new Set(scopes)
     renderSide(2)
     expect(!!menu().querySelector('[data-action="pins"]')).toBe(shown)
+  })
+
+  it('offers Duplicate with write:cas, the right to create a CA: the creation form opens prefilled, CN empty (#474)', async () => {
+    renderSide(2)
+    const action = menu().querySelector('[data-action="duplicate"]')
+    expect(action).toHaveAttribute('data-write')
+    fireEvent.click(action)
+    const form = await screen.findByTestId('create-ca-dialog')
+    expect(within(form).getByTestId('duplicate-ca-note')).toBeInTheDocument()
+    expect(within(form).getByLabelText('common.type')).toHaveValue('intermediate')
+    // The parent (Root) can sign: it is kept
+    expect(within(form).getByLabelText('cas.parentCA')).toHaveValue('1')
+    expect(within(form).getByLabelText('common.commonName (CN)')).toHaveValue('')
+  })
+
+  it('offers no Duplicate without write:cas', () => {
+    granted = new Set(['read:cas', 'delete:cas', 'write:certificates'])
+    renderSide(2)
+    expect(menu().querySelector('[data-action="duplicate"]')).toBeNull()
   })
 
   it('offers the deletion only with delete:cas', () => {

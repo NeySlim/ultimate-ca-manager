@@ -1285,6 +1285,29 @@
       "constraintValue": "Valeur de la contrainte {{n}}",
       "choose": "Choisir…"
     },
+    "duplicate": {
+      "intro": "Un duplicata est une nouvelle AC : une nouvelle clé est toujours générée, et la clé, le numéro de série, les identifiants de clé (SKI, AKI), la signature et les dates ne sont jamais copiés.",
+      "cnWhy": "Le nom commun est laissé vide : la RFC 5280 permet deux AC du même nom, mais beaucoup de clients construisent alors une mauvaise chaîne. Saisissez-en un nouveau.",
+      "cnHint": "Laissé vide à dessein : saisissez le nom de la nouvelle AC.",
+      "kept": "Repris tels quels, sans champ dans ce formulaire : {{list}}.",
+      "notes": {
+        "email": "l’adresse e-mail {{value}} du sujet, qu’une AC créée ici ne prend pas",
+        "key": "le type de clé {{key}}, que ce formulaire ne sait pas générer : choisissez-en un",
+        "profile": "le profil de conformité {{name}}, inconnu de cette version",
+        "keyUsage": "les utilisations de la clé {{list}}, qu’une AC créée ici ne prend pas",
+        "eku": "les utilisations étendues de la clé {{list}}",
+        "nameConstraint": "la contrainte de nom {{type}} : {{value}}",
+        "policies": "les réglages de politique {{list}} : le signataire externe les fixe",
+        "cdp": "le point de distribution de CRL {{url}} : la nouvelle AC a le sien, à vérifier dans ses détails",
+        "ocsp": "l’OCSP ({{url}}) : à réactiver dans les détails de la nouvelle AC",
+        "aia": "l’adresse des émetteurs d’AC (AIA) {{url}} : à régler à nouveau dans les détails de la nouvelle AC",
+        "cps": "la politique de certification {{oid}} et sa DPC {{uri}} : à régler à nouveau dans les détails de la nouvelle AC",
+        "uniqueSubject": "Sujet unique : à imposer à nouveau dans les détails de la nouvelle AC",
+        "issuanceHidden": "Masquer à l’émission : à régler à nouveau dans les détails de la nouvelle AC",
+        "parent": "l’AC parente {{name}}, qui ne peut pas signer maintenant ou que vous ne pouvez pas utiliser : choisissez-en une",
+        "hsmProvider": "le fournisseur HSM {{name}}, qui n’est pas disponible : la clé est générée localement"
+      }
+    },
     "detail": {
       "hsmBacked": "Adossé HSM",
       "hsmKey": "Clé HSM",

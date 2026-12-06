@@ -521,3 +521,6 @@
 .atl .chain-mini .current .chain-name{font-weight:500}
 /* #474: what a duplicate or a template seeded from a certificate leaves out, listed in its notice */
 .atl .notice .duplicate-notes{margin:4px 0 0;padding-left:17px}
+/* A duplicate CA: the common name left empty on purpose is pointed out, the settings kept without a field follow the list */
+.atl .field.duplicate-cn input{border-color:var(--warn)}
+.atl .notice .duplicate-kept{display:block;margin-top:4px}
