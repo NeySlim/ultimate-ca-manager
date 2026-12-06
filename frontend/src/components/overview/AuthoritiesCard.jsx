@@ -22,7 +22,7 @@ const STATE_ICON = { good: 'check', warn: 'warning', bad: 'warning', muted: 'blo
 /** What is left of a validity, short (« 2 a 11 mois », « 48 j »). */
 function leftOf(date, t) {
   const p = shortParts(date)
-  return p ? t(p.key, { count: p.count, months: p.months }) : '–'
+  return p ? t(p.key, { count: p.count, months: p.months, minutes: p.minutes }) : '–'
 }
 
 

@@ -485,7 +485,21 @@
     "other": "Outros",
     "sshHosts": "Hosts SSH",
     "noAccess": "Sem acesso",
-    "validityDaysHint": "≈ {{duration}}, termina em {{date}} se emitido agora"
+    "validityDaysHint": "≈ {{duration}}, termina em {{date}} se emitido agora",
+    "duration": {
+      "unit": "Unidade",
+      "tooShort": "Um certificado dura pelo menos 60 segundos",
+      "invalid": "Introduza um número inteiro maior que zero",
+      "tooLong": "No máximo {{max}} dias",
+      "units": {
+        "seconds": "segundos",
+        "minutes": "minutos",
+        "hours": "horas",
+        "days": "dias",
+        "years": "anos"
+      },
+      "wholeDays": "Uma autoridade dura dias completos: escolha dias ou anos"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página ou ação…",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "Vazio, aplica-se o uso da chave do modelo, senão o do tipo de certificado. Os bits que a chave gerada não pode cumprir são removidos na emissão e indicados no resultado.",
       "keyUsageNeedsAgreement": "encipherOnly e decipherOnly exigem keyAgreement.",
       "titleDuplicate": "Duplicar um certificado",
-      "subtitleDuplicate": "A partir de {{name}}: altere o que difere e depois reveja o pedido."
+      "subtitleDuplicate": "A partir de {{name}}: altere o que difere e depois reveja o pedido.",
+      "validityUntilDuration": "{{duration}}, até {{date}}"
     },
     "tableLabel": "Tabela de certificados",
     "caption": "Certificados. Ative um nome para abrir o respectivo inspetor.",
@@ -5435,7 +5450,14 @@
       "months_other": "{{count}} meses",
       "years_one": "{{count}} ano",
       "years_other": "{{count}} anos",
-      "yearsMonths": "{{years}} e {{months}}"
+      "yearsMonths": "{{years}} e {{months}}",
+      "pair": "{{first}} e {{second}}",
+      "hours_one": "{{count}} hora",
+      "hours_other": "{{count}} horas",
+      "minutes_one": "{{count}} minuto",
+      "minutes_other": "{{count}} minutos",
+      "seconds_one": "{{count}} segundo",
+      "seconds_other": "{{count}} segundos"
     },
     "short": {
       "days_one": "{{count}} d",
@@ -5446,7 +5468,13 @@
       "years_other": "{{count}} a",
       "yearsMonths_one": "{{count}} a {{months}} m",
       "yearsMonths_other": "{{count}} a {{months}} m",
-      "expired": "Expirado"
+      "expired": "Expirado",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hoursMinutes_one": "{{count}} h {{minutes}} min",
+      "hoursMinutes_other": "{{count}} h {{minutes}} min"
     },
     "compact": {
       "inHours_one": "em {{count}} h",

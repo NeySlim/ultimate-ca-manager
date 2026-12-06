@@ -152,9 +152,11 @@ export function IssueCertificateDialog({
         csrId = res?.data?.id
         setUploaded({ pem: csr, id: csrId })
       }
-      const { ca_id, validity_days, cert_type, extra_ekus = [], ...rest } = body
+      const { ca_id, validity_days, validity_seconds, cert_type, extra_ekus = [], ...rest } = body
+      // A duration under a day, or between whole days, is signed in seconds (#477)
+      const validity = validity_seconds ? { validity_seconds } : validity_days
       response = await issueWithSubjectOverride(
-        (options) => csrsService.sign(csrId, ca_id, validity_days, cert_type, extra_ekus, {}, { ...rest, ...options }),
+        (options) => csrsService.sign(csrId, ca_id, validity, cert_type, extra_ekus, {}, { ...rest, ...options }),
         showConfirm, t)
     } else {
       response = await issueWithSubjectOverride(

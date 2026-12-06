@@ -33,8 +33,8 @@ import { useKeyPlatform } from '../lib/policyAlgorithms'
 import { BrainpoolNotice } from '../components/BrainpoolNotice'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useDockSelection, asId } from '../components/atelier/useDockParam'
-import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
-import { validityHintId } from '../lib/relativeTime'
+import { DurationField } from '../components/atelier/DurationField'
+import { DAY_UNITS, daysDuration, DURATION_UNITS, durationBody, durationErrorText } from '../lib/duration'
 import { issueWithSubjectOverride } from '../lib/uniqueSubject'
 import { dateOf } from './admin/adminDates'
 import { CsrSections, csrSections, csrName as csrNameOf, csrSubject as csrSubjectOf, csrPill as csrPillOf, csrBadges, csrRequester, csrKey } from './csrs/CsrSections'
@@ -122,7 +122,9 @@ export default function CSRsPage() {
     code_signing: ['1.3.6.1.5.5.7.3.3'],
     email: ['1.3.6.1.5.5.7.3.4'],
   }
-  const [validityDays, setValidityDays] = useState(VALIDITY.DEFAULT_DAYS)
+  const [validity, setValidity] = useState(() => daysDuration(VALIDITY.DEFAULT_DAYS))
+  // An authority stays in whole days (D8): its units are days and years
+  const signUnits = signCertType === 'intermediate_ca' ? DAY_UNITS : DURATION_UNITS
   const [signMode, setSignMode] = useState('local') // 'local' or 'msca'
   const [mscaConnections, setMscaConnections] = useState([])
   const [selectedMsca, setSelectedMsca] = useState('')
@@ -433,6 +435,11 @@ export default function CSRsPage() {
         showError(t('common.selectCA'))
         return
       }
+      const validityError = durationErrorText(validity, t) || (signUnits.includes(validity.unit) ? '' : t('common.duration.wholeDays'))
+      if (validityError) {
+        showError(validityError)
+        return
+      }
       const addedSans = signCertType === 'intermediate_ca' ? [] : signSans
       const sanError = addedSans
         .map(s => getSanValidationError(s.type, s.value))
@@ -443,7 +450,7 @@ export default function CSRsPage() {
       }
       try {
         const signed = await issueWithSubjectOverride(options => csrsService.sign(
-          selectedCSR.id, signCA, validityDays, signCertType, signExtraEkus, sanRowsToPayload(addedSans),
+          selectedCSR.id, signCA, durationBody(validity), signCertType, signExtraEkus, sanRowsToPayload(addedSans),
           options), showConfirm, t)
         if (signed === null) return  // the operator kept the refusal of a taken subject
         setSignSans([])
@@ -787,10 +794,8 @@ export default function CSRsPage() {
                       { value: 'code_signing', label: t('certificates.certTypes.codeSigning') },
                       { value: 'email', label: t('certificates.certTypes.email') },
                     ]} />
-                  <Input id="csr-sign-days" label={t('csrs.validityPeriod')} type="number" min="1" max="3650" short
-                    value={Number.isNaN(validityDays) ? '' : validityDays} onChange={(e) => setValidityDays(parseInt(e.target.value))}
-                    aria-describedby={validityHintId(Number.isNaN(validityDays) ? '' : validityDays, 'approx-csr-sign-days')}
-                    after={<ValidityDaysHint id="approx-csr-sign-days" days={Number.isNaN(validityDays) ? '' : validityDays} />} />
+                  <DurationField id="csr-sign-days" label={t('csrs.validityPeriod')} value={validity} onChange={setValidity} units={signUnits}
+                    error={signUnits.includes(validity.unit) ? undefined : t('common.duration.wholeDays')} />
                   <EkuMultiSelect value={signExtraEkus} onChange={setSignExtraEkus} defaults={EKU_DEFAULTS_BY_TYPE[signCertType] || []} knownEkus={knownEkus} />
                   {signCertType !== 'intermediate_ca' && (
                     <SanRows id="csr-sign-san" legend={t('csrs.signAddNames')} hint={t('csrs.signAddNamesHelp')} rows={signSans} onChange={setSignSans}

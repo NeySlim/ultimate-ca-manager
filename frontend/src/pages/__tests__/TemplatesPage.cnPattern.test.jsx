@@ -96,3 +96,42 @@ describe('pattern helpers', () => {
     expect(cnPatternNonUnique('{{displayName}} {mail} {username}')).toEqual(['{mail}'])
   })
 })
+
+describe('TemplateForm duration (#477)', () => {
+  const unit = () => screen.getByRole('combobox', { name: en.common.duration.unit })
+  const amount = () => screen.getByLabelText(en.templates.defaultValidity)
+  const save = () => fireEvent.click(screen.getByRole('button', { name: real.t('common.update') }))
+
+  it('reads a template of an hour in hours and sends another unit as validity_seconds only', async () => {
+    const onSubmit = vi.fn()
+    render(<TemplateForm template={template({ validity_days: 1, validity_seconds: 3600 })} onSubmit={onSubmit} onCancel={() => {}} />)
+    expect(amount()).toHaveValue('1')
+    expect(unit()).toHaveValue('hours')
+    fireEvent.change(unit(), { target: { value: 'minutes' } })
+    fireEvent.change(amount(), { target: { value: '90' } })
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0].validity_seconds).toBe(5400)
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('validity_days')
+  })
+
+  it('sends whole days as validity_days, the stored seconds cleared', async () => {
+    const onSubmit = vi.fn()
+    render(<TemplateForm template={template({ validity_days: 1, validity_seconds: 3600 })} onSubmit={onSubmit} onCancel={() => {}} />)
+    fireEvent.change(unit(), { target: { value: 'days' } })
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ validity_days: 1, validity_seconds: null })
+  })
+
+  it('refuses under 60 seconds and does not save', async () => {
+    const onSubmit = vi.fn()
+    render(<TemplateForm template={template({})} onSubmit={onSubmit} onCancel={() => {}} />)
+    fireEvent.change(unit(), { target: { value: 'seconds' } })
+    fireEvent.change(amount(), { target: { value: '30' } })
+    expect(screen.getByText(en.common.duration.tooShort)).toBeInTheDocument()
+    save()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})

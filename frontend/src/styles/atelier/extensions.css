@@ -155,7 +155,7 @@
 .atl .view-panel{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
 @media(max-width:800px){.atl .page-views{margin-bottom:12px}.atl .view-panel{display:block}}
 /* ACME server profiles: one row of six controls (name, description, validity, digest, template, remove); one column on a phone. */
-.atl .profile-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 90px 110px minmax(0,1.2fr) 36px;gap:8px;align-items:center}
+.atl .profile-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 180px 110px minmax(0,1.2fr) 36px;gap:8px;align-items:center}
 .atl .profile-row .icon-btn{width:36px;min-height:36px}
 .atl .profile-row .profile-validation{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:-4px}
 /* The validation line closes its profile: a rule before the next row, so it never reads as that row's */
@@ -529,3 +529,5 @@
 .atl td .chip[data-mark=validation]{margin-left:8px;padding:0 5px;font-size:11px;line-height:16px;color:var(--muted)}
 /* The duration and estimated end under a validity field counted in days */
 .atl .validity-hint{color:var(--muted);font-size:12px;line-height:1.6}
+/* A duration (#477): the amount, then its unit, on one line */
+.atl .duration-control{display:flex;gap:6px;min-width:0}.atl .duration-control input{flex:1 1 70px;min-width:0}.atl .duration-control select,.atl .field .duration-control select{flex:0 1 auto;width:auto;min-width:0}

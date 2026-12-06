@@ -2040,7 +2040,8 @@
       "keyUsageHint": "Vide, l’utilisation de la clé du modèle s’applique, sinon celle du type de certificat. Les bits que la clé générée ne peut pas honorer sont retirés à l’émission et nommés dans le résultat.",
       "keyUsageNeedsAgreement": "encipherOnly et decipherOnly exigent keyAgreement.",
       "titleDuplicate": "Dupliquer un certificat",
-      "subtitleDuplicate": "D’après {{name}} : changez ce qui diffère, puis relisez la demande."
+      "subtitleDuplicate": "D’après {{name}} : changez ce qui diffère, puis relisez la demande.",
+      "validityUntilDuration": "{{duration}}, jusqu’au {{date}}"
     },
     "tableLabel": "Tableau des certificats",
     "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",
@@ -2589,7 +2590,21 @@
     "other": "Autres",
     "sshHosts": "Hôtes SSH",
     "noAccess": "Aucun accès",
-    "validityDaysHint": "≈ {{duration}}, fin le {{date}} si émis maintenant"
+    "validityDaysHint": "≈ {{duration}}, fin le {{date}} si émis maintenant",
+    "duration": {
+      "unit": "Unité",
+      "tooShort": "Un certificat dure au moins 60 secondes",
+      "invalid": "Saisissez un nombre entier supérieur à zéro",
+      "tooLong": "{{max}} jours au plus",
+      "units": {
+        "seconds": "secondes",
+        "minutes": "minutes",
+        "hours": "heures",
+        "days": "jours",
+        "years": "années"
+      },
+      "wholeDays": "Une AC dure des jours entiers : choisissez des jours ou des années"
+    }
   },
   "compare": {
     "title": "Comparer les certificats",
@@ -5298,7 +5313,14 @@
       "months_other": "{{count}} mois",
       "years_one": "{{count}} an",
       "years_other": "{{count}} ans",
-      "yearsMonths": "{{years}} et {{months}}"
+      "yearsMonths": "{{years}} et {{months}}",
+      "pair": "{{first}} et {{second}}",
+      "hours_one": "{{count}} heure",
+      "hours_other": "{{count}} heures",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "seconds_one": "{{count}} seconde",
+      "seconds_other": "{{count}} secondes"
     },
     "short": {
       "days_one": "{{count}} j",
@@ -5309,7 +5331,13 @@
       "years_other": "{{count}} ans",
       "yearsMonths_one": "{{count}} a {{months}} mois",
       "yearsMonths_other": "{{count}} a {{months}} mois",
-      "expired": "Échu"
+      "expired": "Échu",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hoursMinutes_one": "{{count}} h {{minutes}} min",
+      "hoursMinutes_other": "{{count}} h {{minutes}} min"
     },
     "compact": {
       "inHours_one": "dans {{count}} h",

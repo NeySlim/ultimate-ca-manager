@@ -487,7 +487,21 @@
     "other": "Другие",
     "sshHosts": "Хосты SSH",
     "noAccess": "Нет доступа",
-    "validityDaysHint": "≈ {{duration}}, окончание {{date}} при выпуске сейчас"
+    "validityDaysHint": "≈ {{duration}}, окончание {{date}} при выпуске сейчас",
+    "duration": {
+      "unit": "Единица",
+      "tooShort": "Сертификат действует не менее 60 секунд",
+      "invalid": "Введите целое число больше нуля",
+      "tooLong": "Не более {{max}} дн.",
+      "units": {
+        "seconds": "секунды",
+        "minutes": "минуты",
+        "hours": "часы",
+        "days": "дни",
+        "years": "годы"
+      },
+      "wholeDays": "Срок действия УЦ задаётся в целых днях: выберите дни или годы"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Сертификат, страница или действие…",
@@ -1216,7 +1230,8 @@
       "keyUsageHint": "Если ничего не отмечено, применяется использование ключа из шаблона, иначе из типа сертификата. Биты, которые сгенерированный ключ не может выполнить, удаляются при выпуске и перечисляются в результате.",
       "keyUsageNeedsAgreement": "encipherOnly и decipherOnly требуют keyAgreement.",
       "titleDuplicate": "Дублировать сертификат",
-      "subtitleDuplicate": "На основе {{name}}: измените то, что отличается, затем проверьте запрос."
+      "subtitleDuplicate": "На основе {{name}}: измените то, что отличается, затем проверьте запрос.",
+      "validityUntilDuration": "{{duration}}, до {{date}}"
     },
     "tableLabel": "Таблица сертификатов",
     "caption": "Сертификаты. Активируйте имя, чтобы открыть его в инспекторе.",
@@ -5643,7 +5658,20 @@
       "years_few": "{{count}} года",
       "years_many": "{{count}} лет",
       "years_other": "{{count}} года",
-      "yearsMonths": "{{years}} и {{months}}"
+      "yearsMonths": "{{years}} и {{months}}",
+      "pair": "{{first}} и {{second}}",
+      "hours_one": "{{count}} час",
+      "hours_few": "{{count}} часа",
+      "hours_many": "{{count}} часов",
+      "hours_other": "{{count}} часа",
+      "minutes_one": "{{count}} минута",
+      "minutes_few": "{{count}} минуты",
+      "minutes_many": "{{count}} минут",
+      "minutes_other": "{{count}} минуты",
+      "seconds_one": "{{count}} секунда",
+      "seconds_few": "{{count}} секунды",
+      "seconds_many": "{{count}} секунд",
+      "seconds_other": "{{count}} секунды"
     },
     "short": {
       "days_one": "{{count}} д",
@@ -5662,7 +5690,19 @@
       "yearsMonths_few": "{{count}} г. {{months}} мес.",
       "yearsMonths_many": "{{count}} л. {{months}} мес.",
       "yearsMonths_other": "{{count}} г. {{months}} мес.",
-      "expired": "Истёк"
+      "expired": "Истёк",
+      "hours_one": "{{count}} ч",
+      "hours_few": "{{count}} ч",
+      "hours_many": "{{count}} ч",
+      "hours_other": "{{count}} ч",
+      "minutes_one": "{{count}} мин",
+      "minutes_few": "{{count}} мин",
+      "minutes_many": "{{count}} мин",
+      "minutes_other": "{{count}} мин",
+      "hoursMinutes_one": "{{count}} ч {{minutes}} мин",
+      "hoursMinutes_few": "{{count}} ч {{minutes}} мин",
+      "hoursMinutes_many": "{{count}} ч {{minutes}} мин",
+      "hoursMinutes_other": "{{count}} ч {{minutes}} мин"
     },
     "compact": {
       "inHours_one": "через {{count}} ч",

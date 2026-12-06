@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Facts, Icon, Pill } from './atelier'
 import { VALIDITY } from '../constants/config'
 import { algorithmName, findAlgorithm } from '../lib/keyAlgorithms'
+import { subDayWords } from '../lib/duration'
 
 const SAN_SAMPLES = {
   dns: 'DNS: server.example.com',
@@ -38,7 +39,9 @@ export function TemplatePreviewModal({ open, onClose, template }) {
   const now = new Date()
   const validFrom = now.toISOString().split('T')[0]
   const validityDays = template.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS
-  const validTo = new Date(now.getTime() + validityDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+  // The exact seconds of a template shorter than a day, or between whole days (#477)
+  const validitySeconds = template.validity_seconds || validityDays * 86400
+  const validTo = new Date(now.getTime() + validitySeconds * 1000).toISOString().split('T')[0]
 
   // A template stores a registry label ('RSA-2048', 'EC-P384', 'ML-DSA-65')
   const keyRow = findAlgorithm(template.key_type)
@@ -48,7 +51,7 @@ export function TemplatePreviewModal({ open, onClose, template }) {
     [t('templates.commonName'), template.default_cn || template.allow_any_cn ? 'your-common-name.domain.com' : t('templates.fixedCN')],
     [t('templates.template'), template.name],
     [t('common.keyAlgorithm'), keyDisplay],
-    [t('common.validityPeriod'), `${t('templates.validityDays', { count: validityDays })} (${validFrom} → ${validTo})`],
+    [t('common.validityPeriod'), `${subDayWords(template.validity_seconds, t) || t('templates.validityDays', { count: validityDays })} (${validFrom} → ${validTo})`],
     template.key_usage && [t('common.keyUsage'), list(template.key_usage)],
     template.extended_key_usage && [t('common.extKeyUsage'), list(template.extended_key_usage)],
     { label: t('common.subjectAltNames'), value: <span className="mono" style={{ whiteSpace: 'pre-line' }}>{SANPreview({ template, t })}</span>, long: true },

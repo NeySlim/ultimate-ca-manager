@@ -426,3 +426,44 @@ describe('validity reminder (#477)', () => {
     expect(within(input.closest('.field')).queryByTestId('validity-hint')).toBeNull()
   })
 })
+
+describe('duration (#477)', () => {
+  const unit = () => screen.getByRole('combobox', { name: 'common.duration.unit' })
+
+  it('reads a profile of four hours in hours and sends another unit as validity_seconds only', async () => {
+    mocks.get.mockResolvedValue({ data: { ...PROFILE, validity_days: 1, validity_seconds: 14400 } })
+    renderEditor()
+    await loaded()
+    const input = await screen.findByLabelText('xcepWstep.validityDays')
+    await waitFor(() => expect(input).toHaveValue('4'))
+    expect(unit()).toHaveValue('hours')
+    fireEvent.change(input, { target: { value: '8' } })
+    fireEvent.click(screen.getByText('common.save'))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ validity_seconds: 28800 })
+    expect(mocks.update.mock.calls[0][1]).not.toHaveProperty('validity_days')
+  })
+
+  it('sends whole days as validity_days and clears the seconds of a shorter profile', async () => {
+    mocks.get.mockResolvedValue({ data: { ...PROFILE, validity_days: 1, validity_seconds: 14400 } })
+    renderEditor()
+    await loaded()
+    await waitFor(() => expect(unit()).toHaveValue('hours'))
+    fireEvent.change(unit(), { target: { value: 'days' } })
+    fireEvent.click(screen.getByText('common.save'))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ validity_days: 4, validity_seconds: null })
+  })
+
+  it('refuses under 60 seconds without calling the server', async () => {
+    renderEditor()
+    await loaded()
+    await waitFor(() => expect(screen.getByLabelText('xcepWstep.validityDays')).toHaveValue('365'))
+    fireEvent.change(unit(), { target: { value: 'seconds' } })
+    fireEvent.change(screen.getByLabelText('xcepWstep.validityDays'), { target: { value: '59' } })
+    expect(screen.getByText('common.duration.tooShort')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('common.save'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+})

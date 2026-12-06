@@ -485,7 +485,21 @@
     "other": "Andere",
     "sshHosts": "SSH-Hosts",
     "noAccess": "Kein Zugriff",
-    "validityDaysHint": "≈ {{duration}}, endet am {{date}} bei Ausstellung jetzt"
+    "validityDaysHint": "≈ {{duration}}, endet am {{date}} bei Ausstellung jetzt",
+    "duration": {
+      "unit": "Einheit",
+      "tooShort": "Ein Zertifikat gilt mindestens 60 Sekunden",
+      "invalid": "Geben Sie eine ganze Zahl größer als null ein",
+      "tooLong": "Höchstens {{max}} Tage",
+      "units": {
+        "seconds": "Sekunden",
+        "minutes": "Minuten",
+        "hours": "Stunden",
+        "days": "Tage",
+        "years": "Jahre"
+      },
+      "wholeDays": "Eine Zertifizierungsstelle gilt ganze Tage: wählen Sie Tage oder Jahre"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "Leer gelassen gilt die Schlüsselverwendung der Vorlage, sonst die des Zertifikatstyps. Bits, die der erzeugte Schlüssel nicht erfüllen kann, werden bei der Ausstellung entfernt und im Ergebnis genannt.",
       "keyUsageNeedsAgreement": "encipherOnly und decipherOnly erfordern keyAgreement.",
       "titleDuplicate": "Zertifikat duplizieren",
-      "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage."
+      "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage.",
+      "validityUntilDuration": "{{duration}}, bis {{date}}"
     },
     "tableLabel": "Zertifikatstabelle",
     "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
@@ -5435,7 +5450,14 @@
       "months_other": "{{count}} Monate",
       "years_one": "{{count}} Jahr",
       "years_other": "{{count}} Jahre",
-      "yearsMonths": "{{years}} und {{months}}"
+      "yearsMonths": "{{years}} und {{months}}",
+      "pair": "{{first}} und {{second}}",
+      "hours_one": "{{count}} Stunde",
+      "hours_other": "{{count}} Stunden",
+      "minutes_one": "{{count}} Minute",
+      "minutes_other": "{{count}} Minuten",
+      "seconds_one": "{{count}} Sekunde",
+      "seconds_other": "{{count}} Sekunden"
     },
     "short": {
       "days_one": "{{count}} T",
@@ -5446,7 +5468,13 @@
       "years_other": "{{count}} J",
       "yearsMonths_one": "{{count}} J {{months}} Mon.",
       "yearsMonths_other": "{{count}} J {{months}} Mon.",
-      "expired": "Abgelaufen"
+      "expired": "Abgelaufen",
+      "hours_one": "{{count}} Std.",
+      "hours_other": "{{count}} Std.",
+      "minutes_one": "{{count}} Min.",
+      "minutes_other": "{{count}} Min.",
+      "hoursMinutes_one": "{{count}} Std. {{minutes}} Min.",
+      "hoursMinutes_other": "{{count}} Std. {{minutes}} Min."
     },
     "compact": {
       "inHours_one": "in {{count}} Std.",

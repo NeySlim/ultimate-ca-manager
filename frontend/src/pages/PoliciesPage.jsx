@@ -15,8 +15,8 @@ import { policiesService, casService, groupsService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
-import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
-import { validityHintId } from '../lib/relativeTime'
+import { DurationField } from '../components/atelier/DurationField'
+import { daysDuration, daysView, durationErrorText, durationFromStored, durationSeconds, durationWords } from '../lib/duration'
 import { formatDate } from '../lib/utils'
 import { useKeyPlatform } from '../lib/policyAlgorithms'
 import { KEY_ALGORITHMS, KEY_GROUPS, isBrainpool, isUsable } from '../lib/keyAlgorithms'
@@ -102,6 +102,11 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
     },
     notification_emails: editing.notification_emails || [],
   } : { ...DEFAULT_FORM, rules: { ...DEFAULT_FORM.rules, san_restrictions: { ...DEFAULT_FORM.rules.san_restrictions } } }))
+  // The cap in days, or in seconds below or between whole days (#477): the lower of the two binds
+  const [maxValidity, setMaxValidity] = useState(() => (editing
+    ? durationFromStored(editing.rules?.max_validity_days || 397, editing.rules?.max_validity_seconds)
+    : daysDuration(DEFAULT_FORM.rules.max_validity_days)))
+  const maxValidityError = durationErrorText(maxValidity, t)
   const [emailsText, setEmailsText] = useState(() => (editing?.notification_emails || []).join('\n'))
   const parsedEmails = parseEmails(emailsText)
   // A key this server cannot use (FIPS mode, no ML-DSA) shows only while ticked, so it can be removed
@@ -115,8 +120,12 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
 
   const submit = (e) => {
     e.preventDefault()
-    if (!formData.name.trim() || noOperation || parsedEmails.invalid.length) return
-    onSave({ ...formData, notification_emails: parsedEmails.emails })
+    if (!formData.name.trim() || noOperation || parsedEmails.invalid.length || maxValidityError) return
+    const rules = { ...formData.rules }
+    delete rules.max_validity_seconds
+    if (maxValidity.unit === 'days') rules.max_validity_days = Number(maxValidity.amount)
+    else Object.assign(rules, { max_validity_days: daysView(durationSeconds(maxValidity)), max_validity_seconds: durationSeconds(maxValidity) })
+    onSave({ ...formData, rules, notification_emails: parsedEmails.emails })
   }
   const check = (name, checked, onChange, label, help) => (
     <label className="checkbox-line" key={name}>
@@ -163,13 +172,8 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
             <strong>{t('policies.rules')}</strong> {t('policies.rulesEnforcedHelp')}
             {!(formData.operations || []).some(op => op === 'issuance' || op === 'renewal') && <> {t('policies.rulesRevocationOnly')}</>}
           </p>
-          <div className="field">
-            <label htmlFor="pol-validity">{t('policies.maxValidity')}</label>
-            <input id="pol-validity" type="number" min={1} max={3650} value={formData.rules.max_validity_days}
-              aria-describedby={validityHintId(formData.rules.max_validity_days, 'approx-pol-validity')}
-              onChange={(e) => updateRule('max_validity_days', parseInt(e.target.value, 10) || 397)} />
-            <ValidityDaysHint id="approx-pol-validity" days={formData.rules.max_validity_days} />
-          </div>
+          <DurationField id="pol-validity" label={t('policies.maxValidity')} value={maxValidity} onChange={setMaxValidity}
+            error={maxValidityError || undefined} />
           <div className="field">
             <label htmlFor="pol-sans">{t('policies.maxSANs')}</label>
             <input id="pol-sans" type="number" min={1} max={500} value={formData.rules.san_restrictions?.max_dns_names || 50}
@@ -421,7 +425,7 @@ export default function PoliciesPage() {
           </Section>
           <Section title={t('policies.rules')}>
             <Facts items={[
-              r.max_validity_days > 0 && [t('policies.maxValidity'), r.max_validity_days],
+              r.max_validity_days > 0 && [t('policies.maxValidity'), r.max_validity_seconds > 0 ? durationWords(r.max_validity_seconds, t) : r.max_validity_days],
               r.san_restrictions?.max_dns_names > 0 && [t('policies.maxSANs'), r.san_restrictions.max_dns_names],
               // No restriction is the absence of a rule, in grey
               r.allowed_key_types?.length

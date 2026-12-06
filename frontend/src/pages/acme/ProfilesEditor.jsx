@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon, IconBtn, Pill } from '../../components/atelier'
-import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
-import { validityDaysText, validityHintId } from '../../lib/relativeTime'
+import { DurationHint, DurationInputs } from '../../components/atelier/DurationField'
+import { durationBody, durationFromStored, durationHintId, durationHintText, durationOwnError, durationSeconds } from '../../lib/duration'
 import { templateValidationType } from '../../lib/templateExtensions'
 
 /**
  * Editor for ACME certificate profiles (draft-ietf-acme-profiles).
  *
- * The API stores a map {name: {description, validity_days, digest, template_id}};
+ * The API stores a map {name: {description, validity_days or validity_seconds, digest, template_id}};
  * rows carry
  * a stable id so editing a profile name neither reorders the list nor collides
  * with another entry mid-typing (same approach as MappingEditor, see #222).
@@ -21,14 +21,16 @@ const toRows = (obj) => Object.entries(obj || {}).map(([name, spec]) => ({
   id: ++nextRowId,
   name,
   description: spec?.description ?? '',
-  validity_days: spec?.validity_days ?? 90,
+  // In days, or in the unit the exact seconds of a shorter profile read in (#477)
+  validity: durationFromStored(spec?.validity_days ?? 90, spec?.validity_seconds),
   digest: spec?.digest ?? 'sha256',
   template_id: spec?.template_id ? String(spec.template_id) : '',
 }))
 
 const toObject = (rows) => Object.fromEntries(rows.map(r => [r.name, {
   description: r.description,
-  validity_days: Number(r.validity_days) || 90,
+  ...(r.validity.unit === 'days' || durationSeconds(r.validity) === null
+    ? { validity_days: Number(r.validity.amount) || 90 } : durationBody(r.validity)),
   digest: r.digest,
   // A bound template's KU/EKU govern issuance under the profile; null = none
   template_id: Number(r.template_id) || null,
@@ -61,7 +63,7 @@ export default function ProfilesEditor({ value, onChange, disabled, templates = 
   const updateRow = (id, patch) => emit(rows.map(r => (r.id === id ? { ...r, ...patch } : r)))
   const removeRow = (id) => emit(rows.filter(r => r.id !== id))
   const addRow = () => emit([...rows, {
-    id: ++nextRowId, name: '', description: '', validity_days: 90, digest: 'sha256', template_id: '',
+    id: ++nextRowId, name: '', description: '', validity: { amount: '90', unit: 'days' }, digest: 'sha256', template_id: '',
   }])
 
   // A deactivated template is refused on a new binding: offered only under the name the server has it bound to,
@@ -92,9 +94,12 @@ export default function ProfilesEditor({ value, onChange, disabled, templates = 
             <input id={`acme-profile-desc-${i}`} value={row.description} placeholder={t('acme.profileDescriptionPlaceholder')} disabled={disabled || undefined}
               onChange={(e) => updateRow(row.id, { description: e.target.value })} />
             <label className="sr-only" htmlFor={`acme-profile-days-${i}`}>{t('acme.profileValidity')} {i + 1}</label>
-            <input id={`acme-profile-days-${i}`} type="number" min="1" max="3650" value={row.validity_days} disabled={disabled || undefined}
-              aria-describedby={validityHintId(row.validity_days, `acme-profile-days-approx-${i}`)}
-              onChange={(e) => updateRow(row.id, { validity_days: e.target.value })} />
+            <DurationInputs id={`acme-profile-days-${i}`} value={row.validity} disabled={disabled}
+              inputProps={{
+                'aria-describedby': [durationHintId(row.validity, `acme-profile-days-approx-${i}`), durationOwnError(row.validity, t) && `acme-profile-days-err-${i}`].filter(Boolean).join(' ') || undefined,
+                'aria-invalid': durationOwnError(row.validity, t) ? 'true' : undefined,
+              }}
+              onChange={(validity) => updateRow(row.id, { validity })} />
             <label className="sr-only" htmlFor={`acme-profile-digest-${i}`}>{t('acme.profileDigest')} {i + 1}</label>
             <select id={`acme-profile-digest-${i}`} value={row.digest} disabled={disabled || undefined} onChange={(e) => updateRow(row.id, { digest: e.target.value })}>
               {DIGESTS.map(d => <option key={d} value={d}>{d}</option>)}
@@ -104,9 +109,10 @@ export default function ProfilesEditor({ value, onChange, disabled, templates = 
               {templateOptions(row).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <IconBtn icon="close" label={t('acme.removeProfile', { name: row.name || i + 1 })} disabled={disabled || undefined} onClick={() => removeRow(row.id)} />
-            {(validationType(row) || validityDaysText(row.validity_days, t)) && (
+            {(validationType(row) || durationHintText(durationSeconds(row.validity), t) || durationOwnError(row.validity, t)) && (
               <div className="profile-validation">
-                <ValidityDaysHint id={`acme-profile-days-approx-${i}`} days={row.validity_days} />
+                <DurationHint id={`acme-profile-days-approx-${i}`} value={row.validity} />
+                {durationOwnError(row.validity, t) && <small className="field-error" id={`acme-profile-days-err-${i}`}>{durationOwnError(row.validity, t)}</small>}
                 {validationType(row) && (
                   <>
                     <span data-testid="acme-profile-validation-type" title={t(`templates.validation.types.${validationType(row)}`)}>

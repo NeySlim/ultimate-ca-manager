@@ -16,8 +16,8 @@ import {
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { fact } from '../components/atelier/facts'
 import { Breakable } from '../components/atelier/Breakable'
-import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
-import { validityHintId } from '../lib/relativeTime'
+import { DurationField } from '../components/atelier/DurationField'
+import { daysDuration, durationBody, durationErrorText, durationFromStored, durationProblem, subDayWords } from '../lib/duration'
 import { templatesService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission, usePersistedState, useCRUDPage } from '../hooks'
@@ -256,7 +256,8 @@ export default function TemplatesPage() {
     : <Pill label={t('templates.module.states.inactive')} tone="muted" />)
   const tplSource = (tpl) => (tpl.is_system ? t('templates.system') : t('templates.custom'))
   const tplName = (tpl) => templateText(t, tpl, 'name')
-  const tplValidity = (tpl) => t('templates.module.validity', { count: tpl.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS })
+  // A template shorter than a day, or between whole days, reads in hours and minutes (#477)
+  const tplValidity = (tpl) => subDayWords(tpl.validity_seconds, t) || t('templates.module.validity', { count: tpl.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS })
   const tplKey = (tpl) => keyLabel(tpl.key_type) || '—'
   const tplUses = (tpl) => t('templates.module.usesCount', { count: tpl.usage_count || 0 })
   const searched = useMemo(() => {
@@ -273,7 +274,7 @@ export default function TemplatesPage() {
     sortParam,
     resetKey: `${query}|${source}|${active}`,
     sorts: {
-      name: tplName, source: tplSource, validity_days: (x) => x.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS,
+      name: tplName, source: tplSource, validity_days: (x) => x.validity_seconds || (x.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS) * 86400,
       key: (x) => keyLabel(x.key_type), usage_count: (x) => x.usage_count || 0, state: (x) => (tplState(x) === 'active' ? 0 : 1),
     },
   })
@@ -514,7 +515,7 @@ function buildInitialState(template) {
     return {
       name: '', description: '', template_type: 'web_server',
       key_type: '', digest: DEFAULT_DIGEST,
-      validity_days: VALIDITY.TEMPLATE_DEFAULT_DAYS,
+      validity: daysDuration(VALIDITY.TEMPLATE_DEFAULT_DAYS),
       subject: { C: '', ST: '', L: '', O: '', OU: '', CN: '', emailAddress: '' },
       key_usage: ['digitalSignature', 'keyEncipherment'],
       extended_key_usage: ['serverAuth'],
@@ -540,7 +541,7 @@ function buildInitialState(template) {
     template_type: template.template_type || 'web_server',
     key_type: template.key_type || '',
     digest: template.digest || DEFAULT_DIGEST,
-    validity_days: template.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS,
+    validity: durationFromStored(template.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS, template.validity_seconds),
     subject: {
       C: dn.C || '', ST: dn.ST || '', L: dn.L || '',
       O: dn.O || '', OU: dn.OU || '', CN: dn.CN || '',
@@ -699,7 +700,7 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!formData.name.trim() || !customExt.valid) return
+    if (!formData.name.trim() || !customExt.valid || durationProblem(formData.validity)) return
     setLoading(true)
     try {
       await onSubmit({
@@ -708,7 +709,8 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         template_type: formData.template_type,
         ...(formData.key_type ? { key_type: formData.key_type } : {}),
         digest: formData.digest,
-        validity_days: formData.validity_days,
+        // Whole days clear the exact seconds a shorter duration stored; any other unit sends them
+        ...(formData.validity.unit === 'days' ? { ...durationBody(formData.validity), validity_seconds: null } : durationBody(formData.validity)),
         dn_template: { ...formData.subject },
         extensions_template: buildExtensionsTemplate(template?.extensions_template, formData),
         enforce_san_types: formData.enforce_san_types,
@@ -766,10 +768,9 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         </fieldset>
 
         {/* Validity */}
-        <Input id="tpl-validity" label={t('templates.defaultValidity')} type="number" value={formData.validity_days}
-          onChange={(e) => set('validity_days', parseInt(e.target.value) || VALIDITY.TEMPLATE_DEFAULT_DAYS)} helperText={t('templates.maxValidityHint')}
-          aria-describedby={validityHintId(formData.validity_days, 'approx-tpl-validity')}
-          after={<ValidityDaysHint id="approx-tpl-validity" days={formData.validity_days} />} />
+        <DurationField id="tpl-validity" label={t('templates.defaultValidity')} value={formData.validity}
+          onChange={(v) => set('validity', v)} hint={t('templates.maxValidityHint')}
+          error={durationErrorText(formData.validity, t) || undefined} />
 
         {/* Subject Template */}
         <fieldset className="field full">

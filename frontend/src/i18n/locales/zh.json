@@ -485,7 +485,21 @@
     "other": "其他",
     "sshHosts": "SSH 主机",
     "noAccess": "无访问权限",
-    "validityDaysHint": "≈ {{duration}}，若现在签发则于 {{date}} 到期"
+    "validityDaysHint": "≈ {{duration}}，若现在签发则于 {{date}} 到期",
+    "duration": {
+      "unit": "单位",
+      "tooShort": "证书有效期至少为 60 秒",
+      "invalid": "请输入大于零的整数",
+      "tooLong": "最多 {{max}} 天",
+      "units": {
+        "seconds": "秒",
+        "minutes": "分钟",
+        "hours": "小时",
+        "days": "天",
+        "years": "年"
+      },
+      "wholeDays": "证书颁发机构的有效期以整天计：请选择天或年"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "留空时使用模板的密钥用途，否则使用证书类型的。生成的密钥无法满足的位会在签发时移除，并在结果中列出。",
       "keyUsageNeedsAgreement": "encipherOnly 和 decipherOnly 需要 keyAgreement。",
       "titleDuplicate": "复制证书",
-      "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。"
+      "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。",
+      "validityUntilDuration": "{{duration}}，至 {{date}}"
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",
@@ -5435,7 +5450,14 @@
       "months_other": "{{count}} 个月",
       "years_one": "{{count}} 年",
       "years_other": "{{count}} 年",
-      "yearsMonths": "{{years}} {{months}}"
+      "yearsMonths": "{{years}} {{months}}",
+      "pair": "{{first}} {{second}}",
+      "hours_one": "{{count}} 小时",
+      "hours_other": "{{count}} 小时",
+      "minutes_one": "{{count}} 分钟",
+      "minutes_other": "{{count}} 分钟",
+      "seconds_one": "{{count}} 秒",
+      "seconds_other": "{{count}} 秒"
     },
     "short": {
       "days_one": "{{count}} 天",
@@ -5446,7 +5468,13 @@
       "years_other": "{{count}} 年",
       "yearsMonths_one": "{{count}} 年 {{months}} 个月",
       "yearsMonths_other": "{{count}} 年 {{months}} 个月",
-      "expired": "已过期"
+      "expired": "已过期",
+      "hours_one": "{{count}} 小时",
+      "hours_other": "{{count}} 小时",
+      "minutes_one": "{{count}} 分钟",
+      "minutes_other": "{{count}} 分钟",
+      "hoursMinutes_one": "{{count}} 小时 {{minutes}} 分钟",
+      "hoursMinutes_other": "{{count}} 小时 {{minutes}} 分钟"
     },
     "compact": {
       "inHours_one": "{{count}} 小时后",

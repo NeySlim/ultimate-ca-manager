@@ -17,15 +17,18 @@ import { estService, casService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission } from '../hooks'
 import { useDockParam } from '../components/atelier/useDockParam'
-import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
-import { validityHintId } from '../lib/relativeTime'
+
+import { durationBody, durationErrorText, durationFromStored, durationProblem, durationWords } from '../lib/duration'
 import { pickerCas, unlistedPickerCas } from '../lib/caSelection'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
 import { copyRow, fact } from '../components/atelier/facts'
 import { repeatedRows } from './protocols/protocolStates'
 
 const ENDPOINTS = ['cacerts', 'simpleenroll', 'simplereenroll', 'csrattrs', 'serverkeygen']
-const FIELDS = ['enabled', 'ca_id', 'validity_days', 'response_include_chain', 'username', 'password']
+const FIELDS = ['enabled', 'ca_id', 'validity', 'response_include_chain', 'username', 'password']
+// The exact seconds of an enrollment shorter than a day, or between whole days (#477): the setting lot C adds
+const EST_SECONDS = 'est_validity_seconds'
+const storedSeconds = (c) => c[EST_SECONDS] ?? c.validity_seconds
 
 // Rows carry a stable id so editing a label neither reorders the list nor collides mid-typing;
 // the API's object keeps the first row of a repeated label, and a repeated label blocks the save
@@ -39,7 +42,7 @@ const toObject = (rows) => {
 // The API returns labels enriched ({label: {ca_refid, ca_name}}); the PATCH takes {label: ca_refid}
 const flatLabels = (labels) => Object.fromEntries(Object.entries(labels || {}).map(([label, v]) => [label, (v && typeof v === 'object') ? (v.ca_refid || '') : v]))
 const draftOf = (c) => ({
-  enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : '', validity_days: String(c.validity_days || 365),
+  enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : '', validity: durationFromStored(c.validity_days || 365, storedSeconds(c)),
   response_include_chain: !!c.response_include_chain, username: c.username || '', password: '',
 })
 
@@ -98,7 +101,7 @@ export default function ESTPage() {
   const saved = draftOf(config)
   const labels = toObject(rows)
   const labelsChanged = JSON.stringify(labels) !== JSON.stringify(config.labels || {})
-  const changed = [...FIELDS.filter((k) => String(draft[k]) !== String(saved[k])), ...(labelsChanged ? ['labels'] : [])]
+  const changed = [...FIELDS.filter((k) => JSON.stringify(draft[k]) !== JSON.stringify(saved[k])), ...(labelsChanged ? ['labels'] : [])]
   const repeated = repeatedRows(rows)
   const setView = (v) => setSearchParams(v === 'config' ? { tab: 'config' } : {}, { replace: true })
 
@@ -109,14 +112,22 @@ export default function ESTPage() {
       setAnnounce(t('est.labelsRepeated'))
       return
     }
+    if (durationProblem(draft.validity)) {
+      setAnnounce(durationErrorText(draft.validity, t))
+      return
+    }
     setSaving(true)
     setFailed([])
     try {
       const payload = {
         ...config, enabled: draft.enabled, ca_id: draft.ca_id ? parseInt(draft.ca_id, 10) : null,
-        validity_days: parseInt(draft.validity_days, 10), response_include_chain: draft.response_include_chain,
-        username: draft.username, labels,
+        response_include_chain: draft.response_include_chain, username: draft.username, labels,
       }
+      // Days or seconds, never both: the read-back pair of the other unit would disagree with the new value
+      delete payload.validity_days
+      delete payload.validity_seconds
+      delete payload[EST_SECONDS]
+      Object.assign(payload, durationBody(draft.validity, { seconds: EST_SECONDS }))
       delete payload.label_names
       // An empty password keeps the saved one
       if (draft.password) payload.password = draft.password
@@ -166,7 +177,7 @@ export default function ESTPage() {
           <Section title={t('atelier.properties')}>
             <Facts items={[
               fact(t('tsa.columns.ca'), open.ca === '—' ? null : open.ca), [t('est.columns.auth'), auth], [t('atelier.state'), pill()],
-              [t('est.validityDays'), String(config.validity_days || 365)],
+              [t('est.validityDays'), storedSeconds(config) ? durationWords(storedSeconds(config), t) : String(config.validity_days || 365)],
             ]} />
             {!config.enabled && <Notice tone="warn">{t('est.estDisabledDesc')}</Notice>}
           </Section>
@@ -201,9 +212,8 @@ export default function ESTPage() {
             hint: unlistedPickerCas(cas, config.ca_id) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, config.ca_id) }) : undefined,
             options: [['', t('common.acmeSelectCA')], ...pickerCas(cas, config.ca_id).map((ca) => [String(ca.id), ca.name || ca.subject])],
           },
-          { key: 'validity_days', label: t('est.validityDays'), hint: t('est.validityDaysHelp'), numeric: true, short: true, disabled: off || !draft.enabled,
-            describedBy: validityHintId(draft.validity_days, 'approx-est-validity'),
-            after: <ValidityDaysHint id="approx-est-validity" days={draft.validity_days} /> },
+          { key: 'validity', label: t('est.validityDays'), hint: t('est.validityDaysHelp'), duration: true, disabled: off || !draft.enabled,
+            error: tried ? durationErrorText(draft.validity, t) : '' },
           { key: 'response_include_chain', label: t('est.responseIncludeChain'), hint: t('est.responseIncludeChainHelp'), checkbox: true, disabled: off || !draft.enabled },
         ],
       }],

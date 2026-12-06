@@ -14,7 +14,7 @@ export const LABEL = {
   ca: `${P}authority`,
   cn: `${P}commonName`,
   key: `${P}keyAlgorithm`,
-  days: `${P}validityDays`,
+  days: `${P}validity`,
   certType: 'certificates.certType',
   hybridClassical: 'certificates.hybrid.classical',
   hybridPq: 'certificates.hybrid.pq',

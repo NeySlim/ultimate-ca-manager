@@ -485,7 +485,21 @@
     "other": "その他",
     "sshHosts": "SSHホスト",
     "noAccess": "アクセス権なし",
-    "validityDaysHint": "≈ {{duration}}、今発行すると {{date}} に終了"
+    "validityDaysHint": "≈ {{duration}}、今発行すると {{date}} に終了",
+    "duration": {
+      "unit": "単位",
+      "tooShort": "証明書の有効期間は 60 秒以上です",
+      "invalid": "0 より大きい整数を入力してください",
+      "tooLong": "最大 {{max}} 日",
+      "units": {
+        "seconds": "秒",
+        "minutes": "分",
+        "hours": "時間",
+        "days": "日",
+        "years": "年"
+      },
+      "wholeDays": "認証局の有効期間は日単位です: 日または年を選択してください"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "空欄の場合はテンプレートのキー使用法、なければ証明書タイプのものが適用されます。生成された鍵が満たせないビットは発行時に削除され、結果に表示されます。",
       "keyUsageNeedsAgreement": "encipherOnly と decipherOnly には keyAgreement が必要です。",
       "titleDuplicate": "証明書を複製",
-      "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。"
+      "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。",
+      "validityUntilDuration": "{{duration}}、{{date}}まで"
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
@@ -5435,7 +5450,14 @@
       "months_other": "{{count}}か月",
       "years_one": "{{count}}年",
       "years_other": "{{count}}年",
-      "yearsMonths": "{{years}}{{months}}"
+      "yearsMonths": "{{years}}{{months}}",
+      "pair": "{{first}}{{second}}",
+      "hours_one": "{{count}}時間",
+      "hours_other": "{{count}}時間",
+      "minutes_one": "{{count}}分",
+      "minutes_other": "{{count}}分",
+      "seconds_one": "{{count}}秒",
+      "seconds_other": "{{count}}秒"
     },
     "short": {
       "days_one": "{{count}}日",
@@ -5446,7 +5468,13 @@
       "years_other": "{{count}}年",
       "yearsMonths_one": "{{count}}年{{months}}か月",
       "yearsMonths_other": "{{count}}年{{months}}か月",
-      "expired": "期限切れ"
+      "expired": "期限切れ",
+      "hours_one": "{{count}}時間",
+      "hours_other": "{{count}}時間",
+      "minutes_one": "{{count}}分",
+      "minutes_other": "{{count}}分",
+      "hoursMinutes_one": "{{count}}時間{{minutes}}分",
+      "hoursMinutes_other": "{{count}}時間{{minutes}}分"
     },
     "compact": {
       "inHours_one": "{{count}}時間後",

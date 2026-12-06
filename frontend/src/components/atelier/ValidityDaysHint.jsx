@@ -1,16 +1,13 @@
 /**
- * The reminder under a validity field counted in days (#477): the duration in words
- * (« ≈ 1 year and 4 months ») and the end it would have if the certificate were issued now.
+ * The reminder under a validity that stays in whole days (#477, D8: authorities, cross and serial
+ * reissues, the TSA signer): the DurationField's own reminder, read in days.
  */
-import { useTranslation } from 'react-i18next'
-import { validityDaysText } from '../../lib/relativeTime'
+import { DurationHint } from './DurationField'
+import { daysDuration } from '../../lib/duration'
 
-/** `t` overrides the hook's for a form that is handed its own (the issue form). */
-export function ValidityDaysHint({ days, id, now, t: given }) {
-  const { t: own } = useTranslation()
-  const text = validityDaysText(days, given || own, now === undefined ? undefined : { now })
-  if (!text) return null
-  return <small id={id} className="validity-hint" data-testid="validity-hint">{text}</small>
+/** `t` overrides the hook's for a form that is handed its own. */
+export function ValidityDaysHint({ days, id, now, t }) {
+  return <DurationHint id={id} value={daysDuration(days)} now={now} t={t} />
 }
 
 export default ValidityDaysHint

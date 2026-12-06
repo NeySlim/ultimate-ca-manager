@@ -487,7 +487,21 @@
     "other": "Інші",
     "sshHosts": "Хости SSH",
     "noAccess": "Без доступу",
-    "validityDaysHint": "≈ {{duration}}, закінчення {{date}} у разі випуску зараз"
+    "validityDaysHint": "≈ {{duration}}, закінчення {{date}} у разі випуску зараз",
+    "duration": {
+      "unit": "Одиниця",
+      "tooShort": "Сертифікат діє щонайменше 60 секунд",
+      "invalid": "Введіть ціле число, більше за нуль",
+      "tooLong": "Не більше {{max}} дн.",
+      "units": {
+        "seconds": "секунди",
+        "minutes": "хвилини",
+        "hours": "години",
+        "days": "дні",
+        "years": "роки"
+      },
+      "wholeDays": "Строк дії ЦС задається в цілих днях: виберіть дні або роки"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Сертифікат, сторінка або дія…",
@@ -1216,7 +1230,8 @@
       "keyUsageHint": "Якщо залишити порожнім, діє використання ключа шаблону, інакше типу сертифіката. Біти, які згенерований ключ не може виконати, вилучаються під час видачі й зазначаються в результаті.",
       "keyUsageNeedsAgreement": "encipherOnly і decipherOnly потребують keyAgreement.",
       "titleDuplicate": "Дублювати сертифікат",
-      "subtitleDuplicate": "На основі {{name}}: змініть те, що відрізняється, а потім перевірте запит."
+      "subtitleDuplicate": "На основі {{name}}: змініть те, що відрізняється, а потім перевірте запит.",
+      "validityUntilDuration": "{{duration}}, до {{date}}"
     },
     "tableLabel": "Таблиця сертифікатів",
     "caption": "Сертифікати. Активуйте назву, щоб відкрити її в інспекторі.",
@@ -5643,7 +5658,20 @@
       "years_few": "{{count}} роки",
       "years_many": "{{count}} років",
       "years_other": "{{count}} року",
-      "yearsMonths": "{{years}} і {{months}}"
+      "yearsMonths": "{{years}} і {{months}}",
+      "pair": "{{first}} і {{second}}",
+      "hours_one": "{{count}} година",
+      "hours_few": "{{count}} години",
+      "hours_many": "{{count}} годин",
+      "hours_other": "{{count}} години",
+      "minutes_one": "{{count}} хвилина",
+      "minutes_few": "{{count}} хвилини",
+      "minutes_many": "{{count}} хвилин",
+      "minutes_other": "{{count}} хвилини",
+      "seconds_one": "{{count}} секунда",
+      "seconds_few": "{{count}} секунди",
+      "seconds_many": "{{count}} секунд",
+      "seconds_other": "{{count}} секунди"
     },
     "short": {
       "days_one": "{{count}} д",
@@ -5662,7 +5690,19 @@
       "yearsMonths_few": "{{count}} р {{months}} міс",
       "yearsMonths_many": "{{count}} р {{months}} міс",
       "yearsMonths_other": "{{count}} р {{months}} міс",
-      "expired": "Прострочений"
+      "expired": "Прострочений",
+      "hours_one": "{{count}} год",
+      "hours_few": "{{count}} год",
+      "hours_many": "{{count}} год",
+      "hours_other": "{{count}} год",
+      "minutes_one": "{{count}} хв",
+      "minutes_few": "{{count}} хв",
+      "minutes_many": "{{count}} хв",
+      "minutes_other": "{{count}} хв",
+      "hoursMinutes_one": "{{count}} год {{minutes}} хв",
+      "hoursMinutes_few": "{{count}} год {{minutes}} хв",
+      "hoursMinutes_many": "{{count}} год {{minutes}} хв",
+      "hoursMinutes_other": "{{count}} год {{minutes}} хв"
     },
     "compact": {
       "inHours_one": "через {{count}} год",

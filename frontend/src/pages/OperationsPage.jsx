@@ -26,8 +26,8 @@ import {
 } from '../components/atelier'
 import { compareValues } from '../components/atelier/useClientList'
 import { cardFacts } from '../components/atelier/cardFacts'
-import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
-import { validityHintId } from '../lib/relativeTime'
+import { DurationField } from '../components/atelier/DurationField'
+import { daysDuration, durationBody, durationErrorText } from '../lib/duration'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
 import { ConfirmModal, Input, NumberInput, Notice, SecretInput, Select, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
@@ -167,7 +167,7 @@ export default function OperationsPage() {
   const [showHiddenCas, setShowHiddenCas] = useState(false)
   // Each bulk dialog starts with the hidden CAs hidden again
   useEffect(() => { setShowHiddenCas(false) }, [bulkAction])
-  const [bulkSignDays, setBulkSignDays] = useState('365')
+  const [bulkSignDuration, setBulkSignDuration] = useState(() => daysDuration(365))
   const [statusFilter, setStatusFilter] = useState('')
   const [caFilter, setCaFilter] = useState('')
   // The selection alone (the former basket): every ticked item, from any page
@@ -456,7 +456,8 @@ export default function OperationsPage() {
           break
         case 'csrs:sign':
           if (!bulkSignCaId) { showError(t('operations.selectCA')); setBulkProcessing(false); return }
-          result = await csrsService.bulkSign(ids, parseInt(bulkSignCaId), parseInt(bulkSignDays))
+          if (durationErrorText(bulkSignDuration, t)) { showError(durationErrorText(bulkSignDuration, t)); setBulkProcessing(false); return }
+          result = await csrsService.bulkSign(ids, parseInt(bulkSignCaId), durationBody(bulkSignDuration))
           break
         case 'csrs:delete':
           result = await csrsService.bulkDelete(ids)
@@ -763,9 +764,7 @@ export default function OperationsPage() {
                 {unlisted > 0 && t('cas.notListedForSigning', { count: unlisted })}{' '}
                 <HiddenCasToggle count={hidden} shown={showHiddenCas} onToggle={() => setShowHiddenCas(v => !v)} />
               </>} />
-            <NumberInput id="ops-sign-days" label={t('account.mtlsValidityDays')} value={bulkSignDays} onChange={(e) => setBulkSignDays(e.target.value)}
-              aria-describedby={validityHintId(bulkSignDays, 'approx-ops-sign-days')}
-              after={<ValidityDaysHint id="approx-ops-sign-days" days={bulkSignDays} />} />
+            <DurationField id="ops-sign-days" label={t('account.mtlsValidityDays')} value={bulkSignDuration} onChange={setBulkSignDuration} />
           </div>
           <div className="modal-actions">
             <button type="button" className="btn" data-action="close-modal" disabled={bulkProcessing || undefined} onClick={closeAction}>{t('common.cancel')}</button>

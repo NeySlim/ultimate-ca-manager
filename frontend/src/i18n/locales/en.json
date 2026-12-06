@@ -485,7 +485,21 @@
     "other": "Other",
     "sshHosts": "SSH Hosts",
     "noAccess": "No access",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now",
+    "duration": {
+      "unit": "Unit",
+      "tooShort": "A certificate lasts at least 60 seconds",
+      "invalid": "Enter a whole number above zero",
+      "tooLong": "At most {{max}} days",
+      "units": {
+        "seconds": "seconds",
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days",
+        "years": "years"
+      },
+      "wholeDays": "An authority lasts whole days: choose days or years"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Certificate, page or action…",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
       "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
       "titleDuplicate": "Duplicate a certificate",
-      "subtitleDuplicate": "From {{name}}: change what differs, then review the request."
+      "subtitleDuplicate": "From {{name}}: change what differs, then review the request.",
+      "validityUntilDuration": "{{duration}}, until {{date}}"
     },
     "tableLabel": "Certificates table",
     "caption": "Certificates. Activate a name to open its inspector.",
@@ -5435,7 +5450,14 @@
       "months_other": "{{count}} months",
       "years_one": "{{count}} year",
       "years_other": "{{count}} years",
-      "yearsMonths": "{{years}} and {{months}}"
+      "yearsMonths": "{{years}} and {{months}}",
+      "pair": "{{first}} and {{second}}",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds"
     },
     "short": {
       "days_one": "{{count}} d",
@@ -5446,7 +5468,13 @@
       "years_other": "{{count}} y",
       "yearsMonths_one": "{{count}} y {{months}} mo",
       "yearsMonths_other": "{{count}} y {{months}} mo",
-      "expired": "Expired"
+      "expired": "Expired",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hoursMinutes_one": "{{count}} h {{minutes}} min",
+      "hoursMinutes_other": "{{count}} h {{minutes}} min"
     },
     "compact": {
       "inHours_one": "in {{count}} h",

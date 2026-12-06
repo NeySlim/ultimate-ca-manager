@@ -1,13 +1,14 @@
 /**
  * The reminder under a validity counted in days (#477): the duration in words, rounded to the
- * month from two months on, and the end it would have if issued now.
+ * month from two months on, and the end it would have if issued now (its hour under two days).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import en from '../../../i18n/locales/en.json'
 import fr from '../../../i18n/locales/fr.json'
-import { durationParts, durationShort, validityDaysText, validityHintId } from '../../../lib/relativeTime'
+import { durationParts, durationShort } from '../../../lib/relativeTime'
+import { durationHintText, validityHintId } from '../../../lib/duration'
 import { formatDate } from '../../../lib/utils'
 import { ValidityDaysHint } from '../ValidityDaysHint'
 
@@ -17,7 +18,9 @@ const i18n = i18next.createInstance()
 i18n.init({ lng: 'en', fallbackLng: 'en', resources: { en: { translation: en }, fr: { translation: fr } }, interpolation: { escapeValue: false } })
 const NOW = new Date('2026-11-08T12:00:00Z')
 const DAY = 86400000
-const end = (days) => formatDate(new Date(NOW.getTime() + days * DAY).toISOString(), { time: false })
+const end = (days) => formatDate(new Date(NOW.getTime() + days * DAY).toISOString(), { time: days < 2 })
+// The text of the reminder for a count of days, as the field reads it
+const validityDaysText = (days, t) => (/^\d+$/.test(String(days)) ? durationHintText(Number(days) * 86400, t) : '')
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); i18n.changeLanguage('en') })
 afterEach(() => { vi.useRealTimers() })

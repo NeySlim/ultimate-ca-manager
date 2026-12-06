@@ -261,6 +261,15 @@ describe('csrsService', () => {
     })
   })
 
+  it('sign and bulkSign send a duration in seconds when the field gives one (#477)', async () => {
+    await csrsService.sign(10, '2', { validity_seconds: 3600 })
+    expect(mockApiClient.post).toHaveBeenCalledWith('/csrs/10/sign', { ca_id: '2', validity_seconds: 3600, cert_type: 'server' })
+    await csrsService.bulkSign([1, 2], 3, { validity_seconds: 7200 })
+    expect(mockApiClient.post).toHaveBeenLastCalledWith('/csrs/bulk/sign', { ids: [1, 2], ca_id: 3, validity_seconds: 7200 })
+    await csrsService.bulkSign([1], 3, 30)
+    expect(mockApiClient.post).toHaveBeenLastCalledWith('/csrs/bulk/sign', { ids: [1], ca_id: 3, validity_days: 30 })
+  })
+
   it('delete → DELETE /csrs/:id', async () => {
     await csrsService.delete(10)
     expect(mockApiClient.delete).toHaveBeenCalledWith('/csrs/10')

@@ -17,7 +17,8 @@ import {
 } from '../components/atelier'
 import { scopeState, withScopeState } from '../lib/caScope'
 import { MtlsCertificateDialog } from '../components/mtls/MtlsCertificateDialog'
-import { validityDays } from '../components/mtls/validity'
+import { validityBody } from '../components/mtls/validity'
+import { daysDuration } from '../lib/duration'
 import { usersService, groupsService, rolesService, casService, accountService, ssoService } from '../services'
 import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
@@ -116,7 +117,7 @@ export default function UsersGroupsPage() {
   const [mtlsTab, setMtlsTab] = useState('generate')
   const [mtlsCreating, setMtlsCreating] = useState(false)
   const [mtlsResult, setMtlsResult] = useState(null)
-  const [mtlsForm, setMtlsForm] = useState({ name: '', validity_days: 365, ca_id: '' })
+  const [mtlsForm, setMtlsForm] = useState({ name: '', validity: daysDuration(365), ca_id: '' })
   const [showHiddenCas, setShowHiddenCas] = useState(false)
   const [mtlsImportForm, setMtlsImportForm] = useState({ name: '', pem: '' })
   const [cas, setCas] = useState([])
@@ -511,7 +512,7 @@ export default function UsersGroupsPage() {
   const handleOpenMtlsModal = () => {
     setMtlsTab('generate')
     setMtlsResult(null)
-    setMtlsForm({ name: `${selectedUser?.username || 'user'}@mtls`, validity_days: '365', ca_id: '' })
+    setMtlsForm({ name: `${selectedUser?.username || 'user'}@mtls`, validity: daysDuration(365), ca_id: '' })
     setShowHiddenCas(false)
     setMtlsImportForm({ name: '', pem: '' })
     setShowMtlsModal(true)
@@ -538,7 +539,7 @@ export default function UsersGroupsPage() {
         mode: 'generate',
         name: mtlsForm.name || undefined,
         ca_id: mtlsForm.ca_id || undefined,
-        validity_days: validityDays(mtlsForm.validity_days),
+        ...validityBody(mtlsForm.validity),
       })
       setMtlsResult(response.data || {})
       showSuccess(t('users.mtls.generated'))
