@@ -712,8 +712,8 @@ def _issue_approved_certificate(approval):
         if _tsa_violations:
             raise PolicyViolation('; '.join(_tsa_violations))
 
-    # Same key-type clamp as the direct issue path (#327): no keyEncipherment
-    # on an EC key, keyAgreement instead for an S/MIME one.
+    # Same clamp as the direct issue path: drops the bits the key cannot honour
+    # (#327, RFC 3279 §2.3.1), keyAgreement instead for an S/MIME EC key.
     asked_ku = x509.KeyUsage(**ku_flags)
     granted_ku = key_usage_for_key(new_key.public_key(), asked_ku, base_ekus)
     builder = builder.add_extension(granted_ku, critical=True)

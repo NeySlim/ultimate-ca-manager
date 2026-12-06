@@ -1178,9 +1178,9 @@ class CSROperationsMixin:
             cn_may_name_host=cn_may_name_host(cert_type, list(issued_ekus or ())),
         )
 
-        # RFC 5480 §3, RFC 9881 §5: a non-RSA key cannot honour keyEncipherment /
-        # dataEncipherment, on a leaf or a sub-CA (#327). Applied once the EKU is
-        # settled: an S/MIME leaf on an EC key keeps that intent as keyAgreement.
+        # Drops the bits the key cannot honour (#327, RFC 3279 §2.3.1), on a leaf or a
+        # sub-CA. Applied once the EKU is settled: an S/MIME leaf on an EC key keeps
+        # its encipherment intent as keyAgreement.
         asked_ku = builder_key_usage(builder)
         builder = constrain_builder_key_usage(builder)
         # A bit the template or CSR asked for is dropped out loud; the default's silently
