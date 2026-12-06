@@ -516,3 +516,5 @@
 .atl .chain-mini .current .chain-mark{border-color:var(--accent);background:var(--selected)}
 .atl .chain-mini .current .chain-mark .icon{color:var(--accent)}
 .atl .chain-mini .current .chain-name{font-weight:500}
+/* #474: what a duplicate or a template seeded from a certificate leaves out, listed in its notice */
+.atl .notice .duplicate-notes{margin:4px 0 0;padding-left:17px}

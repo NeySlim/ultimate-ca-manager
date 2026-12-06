@@ -13,9 +13,10 @@ import { daysRemaining, formatDate } from '../../lib/utils'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { RENEW_MAX_DAYS, originalDurationDays } from '../../lib/renewalPrompt'
 import { ISSUE_DEFAULT_LABELS, findAlgorithm, isBrainpool, isPostQuantum, isUsable } from '../../lib/keyAlgorithms'
-import { customExtensionsPayload, emptyExtensionRow } from '../../lib/customExtensions'
+import { customExtensionsPayload, emptyExtensionRow, rowsFromStored } from '../../lib/customExtensions'
 import { VALIDITY } from '../../constants/config'
-import { LEAF_KEY_USAGES } from '../../lib/keyUsages'
+import { LEAF_KEY_USAGES, leafKeyUsages } from '../../lib/keyUsages'
+import { resolveDuplicateCa, resolveDuplicateTemplate } from '../../lib/duplicateCertificate'
 import { DRAFT_FIELDS, draftOp, dropDraft, keepDraft, takeDraft } from './issue/issueDrafts'
 import {
   CERT_TYPE_KEYS, certificateHash, certificateType, csrReviewInfo, describeRequest, listOf, SAN_FIELDS,
@@ -68,16 +69,22 @@ function freshDraft({ initialData, certificate, mode }) {
   const prefillKey = initialData?.key_type ? issueKeyLabel(initialData.key_type, initialData.key_size) : null
   const subject = Object.fromEntries(SUBJECT_KEYS.map((k) => [k, initialData?.[k] || '']))
   const original = mode === 'renew' ? originalDurationDays(certificate) : null
+  // A prefilled duration is the user's: choosing a CA or a template does not replace it
+  const days = mode !== 'renew' && Number.isInteger(initialData?.validity_days) ? initialData.validity_days : null
+  const sans = initialData?.sans?.filter((s) => s && typeof s.type === 'string' && typeof s.value === 'string')
+    .map((s) => ({ type: String(s.type).toLowerCase(), value: s.value }))
+  const extraEkus = Array.isArray(initialData?.extra_ekus) ? initialData.extra_ekus.filter((o) => typeof o === 'string') : []
   return {
     template: '', ca_id: initialData?.ca_id != null ? String(initialData.ca_id) : '', cn: initialData?.cn || '',
     description: '', keySource: 'generate', csr: '',
     key: prefillKey || '', keyBy: prefillKey ? 'user' : null,
-    validityMode: 'days', validity_days: mode === 'renew' ? (original ? String(original) : '') : String(DEFAULT_DAYS),
-    daysBy: null, expiry_date: '',
-    sans: initialData?.sans?.filter((s) => s && typeof s.type === 'string' && typeof s.value === 'string')
-      .map((s) => ({ type: String(s.type).toLowerCase(), value: s.value })) || [{ type: 'dns', value: '' }],
-    advanced: false, cert_type: 'server', extra_ekus: [], ocsp_must_staple: false, key_usage: [],
-    subject, customExt: [], hybrid: false, hybrid_classical: '', hybrid_pq: '', showAllTemplates: false, showHiddenCas: false,
+    validityMode: 'days', validity_days: mode === 'renew' ? (original ? String(original) : '') : String(days || DEFAULT_DAYS),
+    daysBy: days ? 'user' : null, expiry_date: '',
+    sans: sans?.length ? sans : [{ type: 'dns', value: '' }],
+    advanced: !!initialData?.duplicate, cert_type: initialData?.cert_type in EKU_DEFAULTS_BY_TYPE ? initialData.cert_type : 'server',
+    extra_ekus: extraEkus, ocsp_must_staple: initialData?.ocsp_must_staple === true, key_usage: leafKeyUsages(initialData?.key_usage),
+    subject, customExt: rowsFromStored(initialData?.customExt), hybrid: false, hybrid_classical: '', hybrid_pq: '',
+    showAllTemplates: false, showHiddenCas: false,
   }
 }
 
@@ -143,12 +150,14 @@ export function Steps({ step, t }) {
  */
 export function IssueCertificateForm({
   cas = [], initialData, onSubmit, onSent, onCancel, t, mode = 'issue', certificate = null, onStepChange, reviewFocus,
-  canUseCsr = false,
+  canUseCsr = false, casLoaded = true,
 }) {
   const uid = useId().replace(/:/g, '')
   const id = (name) => `${uid}-${name}`
   const renew = mode === 'renew'
-  const op = draftOp(mode, certificate?.id)
+  // A duplicate keeps no draft: the issuance draft of the form stays the operator's own
+  const duplicate = !renew && initialData?.duplicate ? initialData.duplicate : null
+  const op = duplicate ? null : draftOp(mode, certificate?.id)
   const [initial] = useState(() => {
     const fresh = freshDraft({ initialData, certificate, mode })
     const saved = initialData ? null : takeDraft(op)
@@ -156,6 +165,10 @@ export function IssueCertificateForm({
   })
   const [d, setD] = useState(() => (initial.saved ? { ...initial.fresh, ...initial.saved } : initial.fresh))
   const [restored, setRestored] = useState(!!initial.saved)
+  // What a duplicate could not carry over, said above the form
+  const [dupNotes, setDupNotes] = useState(() => duplicate?.notes || [])
+  const noteId = (n) => `${n.key}:${JSON.stringify(n.params || {})}`
+  const addDupNote = (n) => setDupNotes((all) => (all.some((x) => noteId(x) === noteId(n)) ? all : [...all, n]))
   const set = (patch) => setD((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }))
   const pristine = useRef(snapshot(initial.fresh))
   // A value the form fills by itself: an untouched form stays untouched (no draft kept for it)
@@ -186,12 +199,14 @@ export function IssueCertificateForm({
 
   // Closed without issuing: the draft waits for the next opening of the same operation
   useEffect(() => () => {
-    if (!sentRef.current && snapshot(dRef.current) !== pristine.current) keepDraft(op, dRef.current)
+    if (op && !sentRef.current && snapshot(dRef.current) !== pristine.current) keepDraft(op, dRef.current)
   }, [op])
   useEffect(() => { onStepChange?.(step) }, [step, onStepChange])
 
   const [templates, setTemplates] = useState([])
   const [templatesLoaded, setTemplatesLoaded] = useState(false)
+  // The CA whose templates are listed: a duplicate's template is judged against its own CA's list
+  const [templatesFor, setTemplatesFor] = useState(null)
   const [knownEkus, setKnownEkus] = useState([])
   useEffect(() => {
     if (renew) return undefined
@@ -211,6 +226,7 @@ export function IssueCertificateForm({
       if (cancelled) return
       setTemplates(Array.isArray(list) ? list.filter((tpl) => tpl.template_type !== 'ca') : [])
       setTemplatesLoaded(true)
+      setTemplatesFor(d.ca_id)
     }).catch(() => {})
     return () => { cancelled = true }
   }, [d.ca_id, renew])
@@ -265,6 +281,10 @@ export function IssueCertificateForm({
   // A key the policies forbid switches to the server default, else one of its family, else the first allowed
   useEffect(() => {
     if (renew || noKeyAllowed) return
+    const cur = dRef.current
+    if (duplicate?.key && cur.key === duplicate.key && !singleLabels.includes(cur.key)) {
+      addDupNote({ key: 'certificates.duplicate.notes.keyReplaced', params: { key: keyLabel(cur.key, t) } })
+    }
     setD((prev) => {
       if ((!prev.key && !allowedKeyTypes) || singleLabels.includes(prev.key)) return prev
       const family = findAlgorithm(prev.key)?.issue?.[0]
@@ -272,6 +292,7 @@ export function IssueCertificateForm({
       const next = def || singleLabels.find((l) => findAlgorithm(l)?.issue?.[0] === family) || singleLabels[0]
       return next === prev.key ? prev : { ...prev, key: next }
     })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [singleLabels, allowedKeyTypes, noKeyAllowed, defaultKeyType, renew])
 
   const caLimit = (caId) => {
@@ -296,19 +317,46 @@ export function IssueCertificateForm({
   const signers = signingCas(cas)
 
   // A sole choice is made for the user; several wait for theirs (a draft or the opener may have made it)
-  const soleCa = !renew && !restored && !d.ca_id && signers.length === 1 ? String(signers[0].id) : null
+  const soleCa = !renew && !restored && !duplicate && !d.ca_id && signers.length === 1 ? String(signers[0].id) : null
   useEffect(() => {
     if (!soleCa) return
     const { max } = caLimit(soleCa)
     setAuto((prev) => ({ ca_id: soleCa, ...(prev.daysBy ? {} : { validity_days: String(Math.min(Number(prev.validity_days) || DEFAULT_DAYS, max)) }) }))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soleCa])
-  const soleTemplate = !renew && !restored && templatesLoaded && !d.template && offeredTemplates.length === 1
+  const soleTemplate = !renew && !restored && !duplicate && templatesLoaded && !d.template && offeredTemplates.length === 1
     ? String(offeredTemplates[0].id) : null
   useEffect(() => {
     if (soleTemplate) applyTemplate(soleTemplate, { auto: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soleTemplate])
+
+  // A duplicate's CA, then its template, once their lists are loaded: absent or unusable, left empty and said
+  const [dupCaPending, setDupCaPending] = useState(!!duplicate)
+  const [dupTplPending, setDupTplPending] = useState(!!duplicate)
+  useEffect(() => {
+    if (!dupCaPending || !casLoaded) return
+    setDupCaPending(false)
+    const { caId, note } = resolveDuplicateCa(duplicate, signers)
+    if (note) addDupNote(note)
+    if (caId) chooseCa(caId)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dupCaPending, casLoaded, cas])
+  useEffect(() => {
+    if (!dupTplPending || dupCaPending || !templatesLoaded || templatesFor !== d.ca_id) return
+    setDupTplPending(false)
+    const { template: tpl, note } = resolveDuplicateTemplate(duplicate, offeredTemplates)
+    if (note) addDupNote(note)
+    if (!tpl) return
+    // The template's own extensions apply; the certificate's EKUs all stay, whatever the type implies
+    const own = new Set((Array.isArray(tpl.custom_extensions) ? tpl.custom_extensions : []).map((x) => x?.oid))
+    set((prev) => ({
+      template: String(tpl.id), cert_type: TYPE_MAP[tpl.template_type] || 'custom',
+      extra_ekus: [...new Set([...(EKU_DEFAULTS_BY_TYPE[prev.cert_type] || []), ...prev.extra_ekus])],
+      customExt: prev.customExt.filter((r) => !own.has(String(r.oid || '').trim())),
+    }))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dupTplPending, dupCaPending, templatesLoaded, templatesFor, d.ca_id])
 
   // Values follow the template unless the user changed them and the new template still allows them
   const applyTemplate = (templateId, { auto = false } = {}) => {
@@ -574,7 +622,7 @@ export function IssueCertificateForm({
       const outcome = await onSubmit(request.body, { kind: request.kind, csr: request.csr, certificate })
       if (outcome?.cancelled) return
       sentRef.current = true
-      dropDraft(op)
+      if (op) dropDraft(op)
       if (onSent) onSent(outcome)
       else if (outcome?.approval !== undefined) setApproval(outcome.approval || '')
     } catch (err) {
@@ -588,7 +636,7 @@ export function IssueCertificateForm({
   }
 
   const resetDraft = () => {
-    dropDraft(op)
+    if (op) dropDraft(op)
     setD(initial.fresh)
     pristine.current = snapshot(initial.fresh)
     setRestored(false)
@@ -804,6 +852,20 @@ export function IssueCertificateForm({
 
   const renderConfigure = () => (
     <form onSubmit={toReview} noValidate>
+      {duplicate && (
+        <div className="notice" role="note" data-testid="duplicate-note">
+          <Icon name="help" />
+          <span>
+            {t('certificates.duplicate.todayRules')}
+            {dupNotes.length > 0 && (
+              <>
+                {' '}{t('certificates.duplicate.notCopied')}
+                <ul className="duplicate-notes">{dupNotes.map((n) => <li key={noteId(n)}>{t(n.key, n.params)}</li>)}</ul>
+              </>
+            )}
+          </span>
+        </div>
+      )}
       {restored && (
         <p className="notice draft-note" id="draft-note" data-testid="draft-note">
           <Icon name="help" />

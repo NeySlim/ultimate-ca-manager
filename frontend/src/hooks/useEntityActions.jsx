@@ -11,7 +11,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Certificate, ShieldCheck, Trash, X, ArrowsClockwise, ShieldWarning, PushPin,
-  SealCheck, Vault, PencilSimple, Key, UploadSimple,
+  SealCheck, Vault, PencilSimple, Key, UploadSimple, Copy, FileText,
 } from '@phosphor-icons/react'
 import { useNotification } from '../contexts'
 import { usePermission } from './index'
@@ -27,6 +27,7 @@ import { AttachHsmKeyModal } from '../components/cas/AttachHsmKeyModal'
 import { UploadCACertModal } from '../pages/cas/UploadCACertModal'
 import { UploadKeyModal } from '../pages/certificates/UploadKeyModal'
 import { IssueCertificateDialog } from '../pages/certificates/IssueCertificateDialog'
+import { TemplateFromCertificateModal } from '../pages/certificates/TemplateFromCertificateModal'
 import { certificatesService, casService, userCertificatesService } from '../services'
 import { ENTITY_RESOURCE, entityService, entityTitle } from '../lib/entityDetail'
 import { isOnHold, downloadBlob } from '../lib/utils'
@@ -37,6 +38,7 @@ import { downloadExport } from '../lib/exportDownload'
 import { askRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
 import { showNotices } from '../lib/notices'
+import { duplicateCertificate, isCaCertificate } from '../lib/duplicateCertificate'
 
 // Entity type -> messages.confirm.delete.* key; every locale defines these
 const CONFIRM_DELETE_KEY = { certificate: 'certificate', user_certificate: 'certificate', ca: 'ca', truststore: 'truststore' }
@@ -79,7 +81,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     canWrite: (r) => ambient.canOnCa(`write:${r}`, caId),
     canDelete: (r) => ambient.canOnCa(`delete:${r}`, caId),
   } : {}
-  const { canWrite, canDelete, hasPermission } = { ...ambient, ...ofCa, ...definedOnly(permissions) }
+  const { canWrite, canDelete, hasPermission, canAny } = { ...ambient, ...ofCa, ...definedOnly(permissions) }
 
   const [exportOpen, setExportOpen] = useState(false)
   const [lintOpen, setLintOpen] = useState(false)
@@ -94,6 +96,9 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const [uploadKeyOpen, setUploadKeyOpen] = useState(false)
   const [renewOpen, setRenewOpen] = useState(false)
   const renewed = useRef(false)
+  // #474: the issue form prefilled from this certificate, and the template editor seeded from it
+  const [duplicateData, setDuplicateData] = useState(null)
+  const [templateSource, setTemplateSource] = useState(null)
   // The operator asked to delete a still-valid certificate and accepted to
   // revoke it first; the deletion resumes once the revocation is through.
   const [deleteAfterRevoke, setDeleteAfterRevoke] = useState(false)
@@ -280,6 +285,23 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     }
   }
 
+  // The detail with its extensions: a list row has none
+  const fullCertificate = async () => {
+    if (data?.extensions) return data
+    const res = await certificatesService.getById(id)
+    return res?.data ?? res
+  }
+  const fromCertificate = (open) => async () => {
+    try {
+      const cert = await fullCertificate()
+      if (cert && !isCaCertificate(cert)) open(cert)
+    } catch (err) {
+      showError(err?.message || t('common.operationFailed'))
+    }
+  }
+  const handleDuplicate = fromCertificate((cert) => setDuplicateData(duplicateCertificate(cert).initialData))
+  const handleTemplateFromCert = fromCertificate(setTemplateSource)
+
   const handleRename = async () => {
     const updated = await renameCertificate(data, { showPrompt, showSuccess, showError, t })
     if (!updated) return
@@ -391,6 +413,11 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       onClick: () => setUploadKeyOpen(true), visible: isCert && canWrite('certificates') && !hasPrivateKey }),
     row({ id: 'rename', label: t('certificates.rename', 'Rename'), icon: PencilSimple,
       onClick: handleRename, visible: isCert && canWrite('certificates') }),
+    // A new issuance from any CA the operator may issue from, so not judged on this certificate's own CA
+    row({ id: 'duplicate', label: t('certificates.duplicate.action'), icon: Copy,
+      onClick: handleDuplicate, visible: isCert && !!canAny?.('write:certificates') && !isCaCertificate(data) }),
+    row({ id: 'template-from-cert', label: t('templates.fromCertificate.action'), icon: FileText,
+      onClick: handleTemplateFromCert, visible: isCert && canWrite('templates') && !isCaCertificate(data) }),
     row({ id: 'renew', label: t('common.renew', 'Renew'), icon: ArrowsClockwise, tone: 'success',
       onClick: handleRenew,
       visible: isCert && canWrite('certificates') && !data.revoked && (data.has_private_key || data.source === 'msca') }),
@@ -466,6 +493,17 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           onOpenChange={(next) => { setRenewOpen(next); if (!next && renewed.current) { renewed.current = false; reload() } }}
           onIssued={() => { renewed.current = true; refresh() }}
           onOpen={(issued) => { if (issued?.id) onOpenEntity?.('certificate', issued.id) }} />
+      )}
+      {isCert && duplicateData && (
+        // An issuance, not this certificate's renewal: the form gets the prefill only, never `certificate`
+        <IssueDialog open mode="issue" initialData={duplicateData} onMutate={onMutate}
+          onOpenChange={(next) => { if (!next) setDuplicateData(null) }}
+          onIssued={() => refresh()}
+          onOpen={(issued) => { if (issued?.id) onOpenEntity?.('certificate', issued.id) }} />
+      )}
+      {isCert && templateSource && (
+        <TemplateFromCertificateModal certificate={templateSource} onClose={() => setTemplateSource(null)}
+          onCreated={() => refresh('template')} />
       )}
       {isCert && (
         <UploadKeyModal open={uploadKeyOpen} onOpenChange={setUploadKeyOpen} selectedCert={data} t={t}
