@@ -10,6 +10,7 @@ from models import db
 from models.policy import CertificatePolicy, ApprovalRequest
 from datetime import date, timedelta
 from utils.datetime_utils import utc_now
+from utils.validity import SECONDS_PER_DAY as _DAY
 from utils import key_algorithms
 import copy
 import compliance_profiles
@@ -366,7 +367,7 @@ class PolicyEvaluationService:
 
     @staticmethod
     def enforce_rules(policies: list, *, key_type=None, dns_name_count=None,
-                      validity_days=None, digest=None, context=None, notify=True,
+                      validity_days=None, validity_seconds=None, digest=None, context=None, notify=True,
                       ca_id=None, signer=None, signer_scheme=None, signer_storage=None,
                       signer_certification=None, not_after=None, not_before=None, tsa_signer=False,
                       pq_hybrid=False, notices=None):
@@ -377,9 +378,11 @@ class PolicyEvaluationService:
         (``allowed_key_types``, ``allowed_digests``, ``allowed_signature_schemes``,
         ``key_type_horizons``, ``key_type_issue_until``, ``require_hsm_ca_key``,
         ``hsm_certifications``, ``tsa_signer_key_types``, ``pq_standalone``, ``san_restrictions.max_dns_names``),
-        the validity capped by the lowest ``max_validity_days``
-        among the policies, and the name of the policy that set that cap, or
-        ``None`` when nothing was shortened. Parameters left ``None`` are not
+        the validity capped by the lowest ``max_validity_days`` or
+        ``max_validity_seconds`` among the policies, and the name of the policy
+        that set that cap, or ``None`` when nothing was shortened. The validity
+        comes back in the unit it was given: *validity_seconds* (#477) wins over
+        *validity_days*; a day count capped below one day is refused. Parameters left ``None`` are not
         checked. The system policies (FIPS mode, and the compliance profile of
         *ca_id* when given) apply whatever the list.
         Key types compare in the template label form (RSA-2048,
@@ -410,25 +413,35 @@ class PolicyEvaluationService:
         checked = with_system_policies(policies, ca_id)
         rules_of = [policy.get_rules() or {} for policy in checked]
 
-        effective_validity = validity_days
+        in_seconds = validity_seconds is not None
+        effective = (int(validity_seconds) if in_seconds
+                     else None if validity_days is None else int(validity_days) * _DAY)
         capped_by = None
         for policy, rules in zip(checked, rules_of):
-            max_validity = rules.get('max_validity_days')
-            if (effective_validity is not None and isinstance(max_validity, int)
-                    and not isinstance(max_validity, bool) and max_validity > 0
-                    and effective_validity > max_validity):
-                effective_validity = max_validity
-                capped_by = policy.name
+            for key, unit in (('max_validity_days', _DAY), ('max_validity_seconds', 1)):
+                cap = rules.get(key)
+                if (effective is not None and isinstance(cap, int) and not isinstance(cap, bool)
+                        and cap > 0 and effective > cap * unit):
+                    effective, capped_by = cap * unit, policy.name
+        effective_validity = effective if in_seconds else validity_days
+        sub_day = None
+        if not in_seconds and capped_by:
+            effective_validity = effective // _DAY
+            if effective_validity < 1:  # the day paths (CAs, TSA) never issue under a day
+                effective_validity = validity_days
+                from utils.validity import format_duration
+                sub_day = (f'Policy "{capped_by}" caps validity at {format_duration(effective)}, '
+                           f'shorter than the one day this certificate allows')
 
         today = utc_now().date()
         end = not_after
-        if end is None and effective_validity is not None:
-            end = ((not_before or utc_now()) + timedelta(days=effective_validity)).date()
+        if end is None and effective is not None:
+            end = ((not_before or utc_now()) + timedelta(seconds=effective)).date()
         req = {'key_type': key_type, 'digest': digest, 'signer_scheme': signer_scheme,
                'signer_storage': signer_storage, 'signer_certification': signer_certification,
                'not_after': end, 'today': today,
                'tsa_signer': tsa_signer, 'pq_hybrid': pq_hybrid}
-        violations = []
+        violations = [sub_day] if sub_day else []
         by_policy = {}
         for policy, rules in zip(checked, rules_of):
             before = len(violations)
@@ -487,12 +500,14 @@ class PolicyEvaluationService:
     @staticmethod
     def checked_signing_hash(policies: list, ca_key, digest=None, *, explicit=True,
                              key_type=None, context=None, validity_days=None, not_after=None,
-                             tsa_signer=False, notices=None, ca_id=None, pq_hybrid=False, notify=True):
+                             tsa_signer=False, notices=None, ca_id=None, pq_hybrid=False, notify=True,
+                             validity_seconds=None, capped=None):
         """``(hash for builder.sign(), violations)``. Without *digest*, the one
         matching the CA key; an implicit *digest* is a preference kept while the
         policies allow it, else the CA key's yields to them. The hash the key really
         signs with (HSM-bound, None for Ed25519, Ed448 and ML-DSA) is then checked
-        with *key_type*, and *ca_key* (its scheme and storage) against the signature rules."""
+        with *key_type*, and *ca_key* (its scheme and storage) against the signature rules.
+        *capped* (a dict) receives the capped ``validity`` and the ``policy`` that capped it."""
         from cryptography.hazmat.primitives import hashes
         from services.trust_store.constants import hash_algorithm
         from utils.issuance_defaults import digest_for_key
@@ -511,11 +526,14 @@ class PolicyEvaluationService:
             except ValueError as e:
                 return hashes.SHA256(), [str(e)]
         sign_hash = signing_hash_for(ca_key, requested)
-        violations, _, _ = PolicyEvaluationService.enforce_rules(
+        violations, validity, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_type,
             digest=sign_hash.name if sign_hash is not None else None, context=context,
-            signer=ca_key, validity_days=validity_days, not_after=not_after,
-            tsa_signer=tsa_signer, notices=notices, ca_id=ca_id, pq_hybrid=pq_hybrid, notify=notify)
+            signer=ca_key, validity_days=validity_days, validity_seconds=validity_seconds,
+            not_after=not_after, tsa_signer=tsa_signer, notices=notices, ca_id=ca_id,
+            pq_hybrid=pq_hybrid, notify=notify)
+        if capped is not None:
+            capped.update(validity=validity, policy=capped_by)
         return sign_hash, violations
 
     @staticmethod

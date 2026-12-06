@@ -172,7 +172,7 @@ def bulk_renew_certificates():
         return ids_error
     data = request.get_json()
     # Refused rather than ignored: a bulk renewal keeps each certificate's duration
-    if isinstance(data, dict) and data.get('validity_days') not in (None, ''):
+    if isinstance(data, dict) and any(data.get(k) not in (None, '') for k in ('validity_days', 'validity_seconds')):
         return error_response('Bulk renewal keeps each certificate\'s duration; '
                               'renew a single certificate to choose one', 400)
     results = {'success': [], 'failed': []}

@@ -29,7 +29,8 @@ from services.certificate_parser import CertificateParser
 from utils import trusted_proxy
 from utils.key_codec import load_pem_bytes
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
-from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS
+from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_seconds
+from utils import notices as notices_mod
 from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
     parse_validity_days, remove_enrolment,
@@ -241,6 +242,9 @@ def create_mtls_certificate():
     validity_days = parse_validity_days(data.get('validity_days'))
     if validity_days is None:
         return error_response(f'validity_days must be an integer between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+    validity_seconds, validity_err = requested_seconds(data, validity_days)
+    if validity_err:
+        return error_response(validity_err, 400)
     cert_name = data.get('name', f'{user.username} mTLS')
 
     # Sanitize organization field
@@ -254,6 +258,7 @@ def create_mtls_certificate():
     if refused:
         return refused
 
+    issue_notices = []
     try:
         cert_obj = CertificateService.create_certificate(
             descr=cert_name,
@@ -265,9 +270,10 @@ def create_mtls_certificate():
             },
             cert_type='usr_cert',
             key_type=browser_key_type(ca, f'{user.username}@mtls'),
-            validity_days=validity_days,
+            validity_seconds=validity_seconds,
             subject_holder=f'user:{user.id}',
             username=user.username,
+            notices=issue_notices,
         )
     except ValueError as e:
         # A refusal by the issuance service (CA offline, expired, without a
@@ -326,7 +332,7 @@ def create_mtls_certificate():
             'created_at': utc_isoformat(cert_obj.valid_from) or '',
             'expires_at': utc_isoformat(cert_obj.valid_to) or '',
             'status': 'valid',
-        }, message='mTLS certificate created')
+        }, message='mTLS certificate created', meta=notices_mod.meta_with_notices(issue_notices))
 
     except Exception as e:
         logger.error(f'mTLS cert creation error: {e}', exc_info=True)

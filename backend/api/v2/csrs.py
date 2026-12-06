@@ -44,8 +44,9 @@ from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 from security.encryption import encrypt_private_key
-from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS,
-                            coerce_validity_days, validity_days_in_range)
+from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, MIN_VALIDITY_SECONDS,
+                            SECONDS_PER_DAY, coerce_validity_days, days_view, format_duration,
+                            requested_seconds, validity_days_in_range)
 from utils.datetime_utils import utc_now
 from utils.db_transaction import safe_commit
 from utils.sqlite_wait import BUSY_MESSAGE, is_locked, locked_refusal
@@ -222,35 +223,69 @@ def _san_type_refusal(cert, template_id, extra_san=None):
     return san_type_refusal(allowed, types, template.name)
 
 
-def _policy_rule_refusal(ca, cert, template_id, validity_days, extra_dns=()):
-    """Issuance policy rules (#335) applied to a stored request: returns
-    ``(refusal_message_or_None, validity_days)`` with the validity capped by
-    the applicable policies. Shared by the unit and bulk Sign CSR routes.
+def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=()):
+    """Issuance policy rules (#335) applied to a stored request. Shared by the
+    unit and bulk Sign CSR routes.
 
-    Returns ``(refusal, validity_days, notices)``: the notices name the policy
-    that shortened the validity and the advisories that apply, so a signature
-    honoured on other terms than the ones asked for says so."""
+    Returns ``(refusal, validity_seconds, notices)``: the validity capped by the
+    applicable policies, in seconds (#477), and notices naming the policy that
+    shortened it and the advisories that apply, so a signature honoured on other
+    terms than the ones asked for says so."""
     try:
         from services.policy_service import PolicyEvaluationService
         csr_cn, csr_dns, key_label = _csr_identity(cert)
         csr_dns = csr_dns + [d for d in extra_dns if d not in csr_dns]
-        requested = validity_days
+        requested = validity_seconds
         policies = PolicyEvaluationService.applicable_policies(ca.id, template_id, csr_cn, csr_dns)
         advisories = []
-        violations, validity_days, capped_by = PolicyEvaluationService.enforce_rules(
+        violations, validity_seconds, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_label, dns_name_count=len(set(csr_dns)),
-            validity_days=validity_days, signer=ca, notices=advisories,
+            validity_seconds=validity_seconds, signer=ca, notices=advisories,
             context={'operation': 'csr', 'subject': csr_cn, 'ca_id': ca.id})
     except (ValueError, TypeError) as e:
-        return f'Invalid CSR: {e}', validity_days, None
+        return f'Invalid CSR: {e}', validity_seconds, None
     if violations:
-        return 'Policy violation: ' + '; '.join(violations), validity_days, None
+        return 'Policy violation: ' + '; '.join(violations), validity_seconds, None
     notice = None
-    if capped_by and validity_days < requested:
-        notice = notices_mod.validity_shortened(
-            requested, validity_days,
-            notices_mod.policy_validity_reason(capped_by, validity_days))
-    return None, validity_days, notices_mod.collect(notice, advisories)
+    if capped_by and validity_seconds < requested:
+        notice = notices_mod.duration_shortened(
+            requested, validity_seconds,
+            notices_mod.policy_duration_reason(capped_by, validity_seconds))
+    return None, validity_seconds, notices_mod.collect(notice, advisories)
+
+
+def _validity_request_data(seconds):
+    """The duration an approval stores: the days, and the exact seconds when not whole days."""
+    data = {'validity_days': days_view(seconds)}
+    if seconds % SECONDS_PER_DAY:
+        data['validity_seconds'] = seconds
+    return data
+
+
+def _validity_words(seconds):
+    return f'{seconds // SECONDS_PER_DAY} days' if seconds % SECONDS_PER_DAY == 0 else format_duration(seconds)
+
+
+def _ca_clamped_validity(ca, validity_seconds):
+    """``(seconds, notice, refusal)`` with the validity within the issuing CA's own: whole days
+    stay whole days as they always did; an exact duration (#477) is clamped to the second."""
+    ca_cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
+    ca_exp = ca_cert.not_valid_after_utc.replace(tzinfo=None)
+    left = ca_exp - utc_now()
+    if validity_seconds % SECONDS_PER_DAY == 0:
+        if left.days < 1:
+            return validity_seconds, None, 'CA is expired'
+        granted = min(validity_seconds, left.days * SECONDS_PER_DAY)
+    else:
+        left_seconds = int(left.total_seconds())
+        if left_seconds < MIN_VALIDITY_SECONDS:
+            return validity_seconds, None, (f'The issuing CA certificate expires in {max(0, left_seconds)} '
+                                            f'second(s): a certificate must stay valid at least '
+                                            f'{MIN_VALIDITY_SECONDS} seconds')
+        granted = min(validity_seconds, left_seconds)
+    notice = (notices_mod.duration_shortened(validity_seconds, granted, notices_mod.issuer_expiry_reason(ca_exp))
+              if granted < validity_seconds else None)
+    return granted, notice, None
 
 
 def _malformed_request_refusal(cert, cert_type, template_id=None):
@@ -296,7 +331,7 @@ def _ca_signing_refusal(backend_cert_type, extra_san):
     return None
 
 
-def _approval_for_csr(user, ca, cert, data, validity_days, cert_type, extra_ekus, validity_notice=None,
+def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_ekus, validity_notice=None,
                       extra_san=None, custom_extensions=None, override=False):
     """Queue the signing for approval when a policy requires it: ``(policy,
     approval)`` or ``(None, None)``. Raises on evaluation error."""
@@ -309,7 +344,7 @@ def _approval_for_csr(user, ca, cert, data, validity_days, cert_type, extra_ekus
         request_type='csr',
         request_data={
             'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': csr_cn, 'cert_type': cert_type,
-            'validity_days': validity_days, 'extra_ekus': extra_ekus,
+            **_validity_request_data(validity_seconds), 'extra_ekus': extra_ekus,
             'template_id': data.get('template_id'),
             # Names added to the request's own (#389), signed as approved
             'extra_san': extra_san,
@@ -1140,6 +1175,8 @@ def sign_csr(csr_id):
     JSON body:
         ca_id: ID of the CA to sign with
         validity_days: Number of days the certificate should be valid (default: 365)
+        validity_seconds: the exact duration instead (60 to ten years), which must agree with
+            validity_days when both are given
         cert_type: server, client, combined, code_signing, email or intermediate_ca
         extra_ekus: EKU names or OIDs added to the type's own
         san_dns, san_ip, san_email, san_uri: names added to the request's own
@@ -1165,6 +1202,9 @@ def sign_csr(csr_id):
     if not validity_days_in_range(validity_days):
         return error_response(
             f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+    validity_seconds, validity_err = requested_seconds(data, validity_days)
+    if validity_err:
+        return error_response(validity_err, 400)
     cert_type = data.get('cert_type', 'server')
     extra_ekus = data.get('extra_ekus')
 
@@ -1228,8 +1268,8 @@ def sign_csr(csr_id):
     if malformed:
         return error_response(malformed, 400)
 
-    refusal, validity_days, validity_notice = _policy_rule_refusal(
-        ca, cert, data.get('template_id'), validity_days,
+    refusal, validity_seconds, validity_notice = _policy_rule_refusal(
+        ca, cert, data.get('template_id'), validity_seconds,
         extra_dns=(extra_san or {}).get('san_dns') or ())
     if refusal:
         return error_response(refusal, 400)
@@ -1237,7 +1277,7 @@ def sign_csr(csr_id):
     # the issue form (administrators bypass). Fail closed on any error.
     try:
         policy, approval = _approval_for_csr(
-            g.current_user, ca, cert, data, validity_days, backend_cert_type, extra_ekus,
+            g.current_user, ca, cert, data, validity_seconds, backend_cert_type, extra_ekus,
             validity_notice=validity_notice, extra_san=extra_san, custom_extensions=custom_extensions,
             override=override)
     except Exception as e:
@@ -1256,19 +1296,9 @@ def sign_csr(csr_id):
     # Clamp validity to CA expiration
     ca_clamp_notice = None
     try:
-        from cryptography import x509 as _x509
-        ca_pem = base64.b64decode(ca.crt) if ca.crt else None
-        if ca_pem:
-            ca_cert = _x509.load_pem_x509_certificate(ca_pem)
-            ca_exp = ca_cert.not_valid_after_utc.replace(tzinfo=None)
-            max_days = (ca_exp - utc_now()).days
-            if max_days < 1:
-                return error_response('CA is expired', 400)
-            if validity_days > max_days:
-                ca_clamp_notice = notices_mod.validity_shortened(
-                    validity_days, max_days,
-                    notices_mod.issuer_expiry_reason(ca_exp))
-                validity_days = max_days
+        validity_seconds, ca_clamp_notice, expired = _ca_clamped_validity(ca, validity_seconds)
+        if expired:
+            return error_response(expired, 400)
     except Exception as e:
         logger.warning(f"Could not clamp validity to CA expiration: {e}")
 
@@ -1278,7 +1308,8 @@ def sign_csr(csr_id):
         signed_result = CertificateService.sign_csr(
             cert_id=csr_id,
             caref=ca.refid,
-            validity_days=validity_days,
+            validity_days=days_view(validity_seconds),
+            validity_seconds=validity_seconds,
             cert_type=backend_cert_type,
             extra_ekus=extra_ekus,
             # An operator explicitly signing a CSR may issue delegated
@@ -1303,7 +1334,7 @@ def sign_csr(csr_id):
             resource_type='ca' if is_ca_result else 'certificate',
             resource_id=signed_result.id,
             resource_name=signed_result.descr if is_ca_result else cert.subject,
-            details=f'CSR signed as {"Intermediate CA" if is_ca_result else "certificate"} by CA {ca.descr} (id={ca_id}), validity={validity_days} days'
+            details=f'CSR signed as {"Intermediate CA" if is_ca_result else "certificate"} by CA {ca.descr} (id={ca_id}), validity={_validity_words(validity_seconds)}'
                     + (f', names added: {", ".join(v for vs in extra_san.values() for v in vs)}' if extra_san else '')
         )
         
@@ -1371,6 +1402,9 @@ def bulk_sign_csrs():
     if not validity_days_in_range(validity_days):
         return error_response(
             f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+    validity_seconds, validity_err = requested_seconds(data, validity_days)
+    if validity_err:
+        return error_response(validity_err, 400)
 
     if not ca_id:
         return error_response('ca_id required', 400)
@@ -1387,17 +1421,9 @@ def bulk_sign_csrs():
     # Clamp validity to CA expiration
     bulk_clamp_notice = None
     try:
-        ca_pem = base64.b64decode(ca.crt)
-        ca_cert = x509.load_pem_x509_certificate(ca_pem)
-        ca_exp = ca_cert.not_valid_after_utc.replace(tzinfo=None)
-        max_days = (ca_exp - utc_now()).days
-        if max_days < 1:
-            return error_response('CA is expired', 400)
-        if validity_days > max_days:
-            bulk_clamp_notice = notices_mod.validity_shortened(
-                validity_days, max_days,
-                notices_mod.issuer_expiry_reason(ca_exp))
-            validity_days = max_days
+        validity_seconds, bulk_clamp_notice, expired = _ca_clamped_validity(ca, validity_seconds)
+        if expired:
+            return error_response(expired, 400)
     except Exception as e:
         logger.warning(f"Could not clamp validity to CA expiration: {e}")
 
@@ -1426,7 +1452,7 @@ def bulk_sign_csrs():
                 results['failed'].append({'id': csr_id, 'error': refusal})
                 continue
             refusal, item_validity, _item_notice = _policy_rule_refusal(
-                ca, cert, data.get('template_id'), validity_days)
+                ca, cert, data.get('template_id'), validity_seconds)
             if refusal:
                 results['failed'].append({'id': csr_id, 'error': refusal})
                 continue
@@ -1452,7 +1478,8 @@ def bulk_sign_csrs():
 
             item_notices = []
             signed_cert = CertificateService.sign_csr(
-                cert_id=csr_id, caref=ca.refid, validity_days=item_validity,
+                cert_id=csr_id, caref=ca.refid, validity_days=days_view(item_validity),
+                validity_seconds=item_validity,
                 allow_sensitive_ekus=True,
                 username=getattr(g.current_user, 'username', 'system'),
                 policy_template_id=data.get('template_id'), notices=item_notices)

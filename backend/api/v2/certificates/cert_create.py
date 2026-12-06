@@ -143,6 +143,15 @@ def create_certificate():
         custom_ext = merge_custom_extensions(template_custom_extensions(template), requested_ext)
     except TemplateConfigError as e:
         return error_response(str(e), 400)
+    # The exact duration (#477) is refused before an approval is queued, and stored checked
+    from utils.validity import coerce_validity_days, requested_seconds
+    if data.get('validity_seconds') not in (None, ''):
+        early_days = coerce_validity_days(data.get('validity_days'))
+        if early_days is not None or data.get('validity_days') in (None, ''):  # else refused below
+            early_seconds, early_err = requested_seconds(data, early_days)
+            if early_err:
+                return error_response(early_err, 400)
+            data['validity_seconds'] = early_seconds
     # Refused before an approval is queued; stored by its canonical names for the replay
     try:
         requested_ku = requested_key_usage(data.get('key_usage'))
@@ -286,7 +295,7 @@ def create_certificate():
 
         # Validity: the shared bound, rejecting 0/negative/non-int
         from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS,
-                                    coerce_validity_days)
+                                    coerce_validity_days, stored_validity)
         # Template validity is the default when the request doesn't set one
         # (same rationale as key_type above); an explicit value still wins.
         raw_validity = data.get('validity_days')
@@ -302,6 +311,11 @@ def create_certificate():
             return error_response(
                 f"validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}",
                 400)
+        # In seconds from here (#477): the template's exact duration when nothing is asked
+        validity_seconds, validity_err = requested_seconds(
+            data, validity_days, stored_validity(template) if template else None)
+        if validity_err:
+            return error_response(validity_err, 400)
 
         # Policy Rules (#335): allowed key types, DNS SAN cap and validity cap,
         # for every role. What administrators bypass above is the approval
@@ -316,20 +330,20 @@ def create_certificate():
         )).get('san_dns') or []
         policies = PolicyEvaluationService.applicable_policies(
             ca.id, data.get('template_id'), data.get('cn'), requested_dns)
-        requested_validity = validity_days
+        requested_validity = validity_seconds
         rule_context = {'operation': 'issuance', 'subject': data.get('cn'), 'ca_id': ca.id}
         advisories = []
-        violations, validity_days, capped_by = PolicyEvaluationService.enforce_rules(
+        violations, validity_seconds, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=normalized_key,
             dns_name_count=len(set(requested_dns) | set(implicit_dns)),
-            validity_days=validity_days, context=rule_context, notices=advisories,
+            validity_seconds=validity_seconds, context=rule_context, notices=advisories,
         )
         if pair:
             # B is the post-quantum half of a pair: pq_standalone does not refuse it
-            pq_violations, validity_days, pq_capped_by = PolicyEvaluationService.enforce_rules(
+            pq_violations, validity_seconds, pq_capped_by = PolicyEvaluationService.enforce_rules(
                 policies, key_type=pair[1],
                 dns_name_count=len(set(requested_dns) | set(implicit_dns)),
-                validity_days=validity_days, context=rule_context, notices=advisories,
+                validity_seconds=validity_seconds, context=rule_context, notices=advisories,
                 pq_hybrid=True,
             )
             violations = list(dict.fromkeys(list(violations) + list(pq_violations)))
@@ -344,16 +358,16 @@ def create_certificate():
         if violations:
             return error_response('Policy violation: ' + '; '.join(violations), 400)
         notices = []
-        if capped_by and validity_days < requested_validity:
-            notices.append(notices_mod.validity_shortened(
-                requested_validity, validity_days,
-                notices_mod.policy_validity_reason(capped_by, validity_days)))
+        if capped_by and validity_seconds < requested_validity:
+            notices.append(notices_mod.duration_shortened(
+                requested_validity, validity_seconds,
+                notices_mod.policy_duration_reason(capped_by, validity_seconds)))
         notices += notices_mod.collect(digest_replaced_notice(policies, preferred_digest, sign_hash))
         notices += advisories
 
         now = utc_now()
         not_before = cert_not_before()
-        not_after = now + timedelta(days=validity_days)
+        not_after = now + timedelta(seconds=validity_seconds)
 
         # Cert validity must not exceed CA cert validity
         ca_not_after = ca_cert.not_valid_after_utc.replace(tzinfo=None)
@@ -434,7 +448,7 @@ def create_certificate():
         template_overrides = compute_template_overrides(
             template,
             key_type=normalized_key,
-            validity_days=validity_days,
+            validity_seconds=validity_seconds,
             key_usage=requested_ku, inherited_key_usage=inherited_ku,
             public_key=new_key.public_key(), ekus=eku_oids,
         )
@@ -673,7 +687,7 @@ def create_certificate():
             # A takes its id first: B names it, then A names B back, in one commit
             db.session.flush()
             db_pq = _row(pq_cert, pq_key, f'{descr} ({pair[1]})', compute_template_overrides(
-                template, key_type=pair[1], validity_days=validity_days,
+                template, key_type=pair[1], validity_seconds=validity_seconds,
                 key_usage=requested_ku, inherited_key_usage=inherited_ku,
                 public_key=pq_key.public_key(), ekus=eku_oids))
             db_pq.related_certificate_id, db_pq.hybrid_role = db_cert.id, 'pq'

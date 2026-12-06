@@ -9,7 +9,8 @@ from services.approval_gate import PairApprovalConflict
 from services.audit_service import AuditService
 from services.cert.renewal import RenewalError, renew_certificate_in_place, check_renewable
 from utils import notices as notices_mod
-from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days, validity_days_in_range
+from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days, requested_seconds,
+                            validity_days_in_range)
 from . import bp
 
 logger = logging.getLogger(__name__)
@@ -26,12 +27,22 @@ def _requested_validity(data):
     return days, None
 
 
-def _approval_for_renewal(user, cert, data, validity_days=None):
+def _requested_duration(data):
+    """``(days, seconds, error)``: *seconds* only for an exact ``validity_seconds`` (#477),
+    which must agree with the days given beside it; both None keep the original duration."""
+    days, error = _requested_validity(data)
+    if error or (data or {}).get('validity_seconds') in (None, ''):
+        return days, None, error
+    seconds, error = requested_seconds(data, days)
+    return days, seconds, error
+
+
+def _approval_for_renewal(user, cert, data, validity_days=None, validity_seconds=None):
     """Queue the renewal for approval when a policy requires it: ``(policy,
     approval)`` or ``(None, None)``. Raises on evaluation error."""
     from services.approval_gate import queue_renewal
     from services.cert.renewal import renewal_partner
-    return queue_renewal(user, cert, validity_days=validity_days,
+    return queue_renewal(user, cert, validity_days=validity_days, validity_seconds=validity_seconds,
                          comment=(data or {}).get('approval_comment'), partner=renewal_partner(cert))
 
 
@@ -48,7 +59,7 @@ def renew_certificate(cert_id):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         data = {}
-    validity_days, validity_error = _requested_validity(data)
+    validity_days, validity_seconds, validity_error = _requested_duration(data)
     if validity_error:
         return error_response(validity_error, 400)
 
@@ -56,7 +67,7 @@ def renew_certificate(cert_id):
     # locally (the issuing CA's key lives on the Windows CA) — resubmit the
     # original CSR through the connector instead.
     if cert.source == 'msca':
-        if validity_days is not None:
+        if validity_days is not None or validity_seconds is not None:
             return error_response('The Microsoft CA sets the duration of a certificate it renews', 400)
         return _renew_msca_certificate(cert)
     # Refused outright when no renewal could honour the request; only then
@@ -75,7 +86,7 @@ def renew_certificate(cert_id):
     if partner is not None and not covers_certificate(partner, 'write:certificates'):
         return error_response(RELATED_OUT_OF_SCOPE, 403)
     try:
-        policy, approval = _approval_for_renewal(g.current_user, cert, data, validity_days)
+        policy, approval = _approval_for_renewal(g.current_user, cert, data, validity_days, validity_seconds)
     except PairApprovalConflict as e:
         return error_response(str(e), 409)
     except RenewalError as refusal:  # the pair could not be read
@@ -92,7 +103,8 @@ def renew_certificate(cert_id):
     try:
         outcome = renew_certificate_in_place(
             cert, username=username, actor_user_id=actor_user_id, rekey=True,
-            regenerate_crl=True, trigger='manual', validity_days=validity_days)
+            regenerate_crl=True, trigger='manual', validity_days=validity_days,
+            validity_seconds=validity_seconds)
     except RenewalError as refusal:
         db.session.rollback()
         return error_response(refusal.message, refusal.status, problem_type=refusal.problem_type)

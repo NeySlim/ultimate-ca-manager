@@ -229,6 +229,7 @@ class CSRMixin:
         override_unique_subject: bool = False,
         source: str = 'csr',
         subject_dns: list = None,
+        validity_seconds: int = None,
     ) -> Certificate:
         """
         Sign a CSR with a CA
@@ -259,6 +260,7 @@ class CSRMixin:
                 is taken (audited); never set by a protocol
             source: the issuance path its refusal audit names
             subject_dns: DNS names the subject requests (ACME CN), counted by the policies
+            validity_seconds: the exact duration (#477), which wins over validity_days
 
         Returns:
             Updated Certificate with signed cert (or new CA record for intermediate_ca)
@@ -368,6 +370,7 @@ class CSRMixin:
             ca_cert=ca_cert,
             ca_private_key=ca_private_key,
             validity_days=validity_days,
+            validity_seconds=validity_seconds,
             digest=digest,
             cert_type=cert_type,
             cdp_urls=cdp_urls,
@@ -466,7 +469,7 @@ class CSRMixin:
             certificate.template_overrides = compute_template_overrides(
                 template,
                 key_type=key_label_for_public_key(csr_obj.public_key()),
-                validity_days=validity_days,
+                validity_days=validity_days, validity_seconds=validity_seconds,
                 # A CA key that fixes its own hash ignored the digest
                 digest=digest if cert.signature_hash_algorithm is not None else None,
             )

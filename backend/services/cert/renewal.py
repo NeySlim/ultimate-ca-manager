@@ -32,13 +32,14 @@ from utils.key_type import validate_enrollment_public_key
 import fips_mode
 from fips_mode import FipsRestricted
 from utils.eku_validation import add_ocsp_nocheck_if_responder
-from utils.validity import DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_DAYS as MAX_RENEWAL_DAYS
+from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
+                            SECONDS_PER_DAY)
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.ca_pointer_extensions import add_ca_pointer_extensions
 from utils.qc_statements import carried_policy_oids, reserved_oids_of, template_policy_oids
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.spki_digest import certificate_key_sha256
-from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
+from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, cert_not_before, utc_isoformat, utc_now
 from utils.serial_format import canonical_serial
 from utils.ca_signing_window import IssuerWindowError, check_issuer_window, clamp_not_after
 from utils.db_transaction import commit_or_rollback
@@ -249,11 +250,12 @@ def _stored_eddsa_name(cert: Certificate):
 def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 'system',
                                actor_user_id=None, rekey: bool = True, regenerate_crl: bool = True,
                                trigger: str = 'manual', known_serial=SERIAL_UNSET,
-                               validity_days=None) -> dict:
+                               validity_days=None, validity_seconds=None) -> dict:
     """Renew ``cert`` in place and commit; raise :class:`RenewalError` with
     the session rolled back when it cannot be. ``known_serial`` is the serial
     the caller decided on (default: the one ``cert`` carries). The other member
-    of a related pair is renewed with it, A first, in the same commit."""
+    of a related pair is renewed with it, A first, in the same commit. *validity_seconds*
+    (#477) wins over *validity_days*; neither keeps the original's duration."""
     try:
         # The caller's view, taken before judging a partner's link re-reads this very row
         try:
@@ -276,7 +278,8 @@ def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 's
                     known_serial=known_serial if is_cert else SERIAL_UNSET,
                     was_archived=was_archived if is_cert else None,
                     link=members[1 - index].id if pair else linked,
-                    validity_days=validity_days, related_to=related_to,
+                    validity_days=validity_days, validity_seconds=validity_seconds,
+                    related_to=related_to,
                     precheck=lambda signer, issued: _refuse_taken(
                         signer, issued, members, trigger, username, locked=False,
                         previous=previous))
@@ -498,7 +501,7 @@ def _row_named_by(original, row_id, linked_id):
 
 
 def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, related_to=None,
-                   precheck=None, was_archived=None, link=SERIAL_UNSET) -> dict:
+                   precheck=None, was_archived=None, link=SERIAL_UNSET, validity_seconds=None) -> dict:
     """Every check, the signature and the writes, left uncommitted; *related_to*
     is the certificate A the renewed one names (RFC 9763), CURRENT_RELATED to read it
     from the locked row, *link* the row the members were chosen on."""
@@ -514,15 +517,23 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     public_key = original.public_key()
     _check_key(public_key, rekey)
 
-    days = _requested_days(original, validity_days)
-    sign_hash, granted, notices = _apply_policies(cert, ca, ca_key, original, days,
+    seconds = _requested_seconds(original, validity_days, validity_seconds)
+    sign_hash, granted, notices = _apply_policies(cert, ca, ca_key, original, seconds,
                                                   pq_hybrid=related_to is not None)
     now = utc_now()
-    wanted = now + timedelta(days=granted)
+    wanted = now + timedelta(seconds=granted)
     not_after = clamp_not_after(wanted, ca_cert)
     if not_after < wanted:
-        notices.append(notices_mod.validity_shortened(
-            granted, max((not_after - now).days, 0), notices_mod.issuer_expiry_reason(not_after)))
+        left = (not_after - now).total_seconds()
+        if left < MIN_VALIDITY_SECONDS:
+            raise RenewalError(f'Cannot renew: the issuing CA certificate expires in {max(0, int(left))} '
+                               f'second(s), and a certificate must stay valid at least '
+                               f'{MIN_VALIDITY_SECONDS} seconds', 400)
+        # A duration in whole days is said in whole days left, as it always was
+        shown = (int(left) // SECONDS_PER_DAY * SECONDS_PER_DAY
+                 if granted % SECONDS_PER_DAY == 0 and left >= SECONDS_PER_DAY else int(left))
+        notices.append(notices_mod.duration_shortened(
+            granted, shown, notices_mod.issuer_expiry_reason(not_after)))
     if dropped:
         notices.append(dropped)
     _check_name_constraints(ca_cert, original)
@@ -641,14 +652,22 @@ def _check_key(public_key, rekey: bool) -> None:
         raise RenewalError(f'Cannot renew: {weakness}', 400)
 
 
-def _requested_days(original, validity_days) -> int:
-    """The duration asked for, else the original's in whole days, within the ceiling."""
-    if validity_days is None:
-        span = (original.not_valid_after_utc - original.not_valid_before_utc).days
-        days = span if span >= 1 else DEFAULT_CERTIFICATE_VALIDITY_DAYS
+def _requested_seconds(original, validity_days, validity_seconds=None) -> int:
+    """The duration asked for in seconds, else the original's: whole days from a day up, its
+    own seconds less the backdating under a day (#477), never under the floor or over the ceiling."""
+    if validity_seconds is not None:
+        seconds = int(validity_seconds)
+    elif validity_days is not None:
+        seconds = int(validity_days) * SECONDS_PER_DAY
     else:
-        days = int(validity_days)
-    return min(days, MAX_RENEWAL_DAYS)
+        span = original.not_valid_after_utc - original.not_valid_before_utc
+        if span.days >= 1:
+            seconds = span.days * SECONDS_PER_DAY
+        elif span.total_seconds() > 0:
+            seconds = max(MIN_VALIDITY_SECONDS, int((span - CERT_NOT_BEFORE_SKEW).total_seconds()))
+        else:
+            seconds = DEFAULT_CERTIFICATE_VALIDITY_DAYS * SECONDS_PER_DAY
+    return min(seconds, MAX_VALIDITY_SECONDS)
 
 
 def _common_name(certificate):
@@ -681,8 +700,8 @@ def _has_time_stamping(certificate):
     return x509.ExtendedKeyUsageOID.TIME_STAMPING in eku
 
 
-def _apply_policies(cert, ca, ca_key, original, days, pq_hybrid=False):
-    """``(signing hash, granted days, notices)``; every violation in one 400."""
+def _apply_policies(cert, ca, ca_key, original, seconds, pq_hybrid=False):
+    """``(signing hash, granted seconds, notices)``; every violation in one 400."""
     from services.policy_service import (
         PolicyEvaluationService, RENEWAL_OPERATIONS, key_label_for_public_key)
     cn = _common_name(original)
@@ -701,15 +720,15 @@ def _apply_policies(cert, ca, ca_key, original, days, pq_hybrid=False):
     if not violations:
         log_renewal_digest(logger, original, sign_hash, cn or cert.descr)
     rule_violations, granted, capped_by = PolicyEvaluationService.enforce_rules(
-        policies, key_type=key_label, dns_name_count=len(dns), validity_days=days,
+        policies, key_type=key_label, dns_name_count=len(dns), validity_seconds=seconds,
         context=context, tsa_signer=tsa_signer, notices=advisories, pq_hybrid=pq_hybrid)
     violations = list(dict.fromkeys(list(violations) + list(rule_violations)))
     if violations:
         raise RenewalError('Policy violation: ' + '; '.join(violations), 400)
     notices = []
-    if capped_by and granted < days:
-        notices.append(notices_mod.validity_shortened(
-            days, granted, notices_mod.policy_validity_reason(capped_by, granted)))
+    if capped_by and granted < seconds:
+        notices.append(notices_mod.duration_shortened(
+            seconds, granted, notices_mod.policy_duration_reason(capped_by, granted)))
     notices += advisories
     return sign_hash, granted, notices
 

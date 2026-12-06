@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from models import db
 from models.policy import ApprovalRequest, CertificatePolicy
+from utils.validity import days_view
 from services.policy_service import (APPROVAL_REQUEST_LIFETIME, RENEWAL_OPERATIONS,
                                      PolicyEvaluationService)
 
@@ -171,7 +172,7 @@ def renewal_policy_for(cert, operation=RENEWAL_OPERATIONS) -> Optional[Certifica
 
 
 def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = None,
-                  scheduled_by: Optional[str] = None, partner=None
+                  scheduled_by: Optional[str] = None, partner=None, validity_seconds=None
                   ) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
     """Queue the renewal of ``cert`` when a policy requires approval for it, or
     for its *partner* renewed with it: ``(policy, approval)``, else ``(None, None)``.
@@ -180,6 +181,9 @@ def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = No
     ca_id, template_id, cn, dns = certificate_scope(cert)
     data = {'certificate_id': cert.id, 'ca_id': ca_id, 'cn': cn,
             'cert_type': cert.cert_type, 'validity_days': validity_days}
+    if validity_seconds is not None:
+        # The exact duration (#477); validity_days is its ceiling in days, for older readers
+        data.update(validity_seconds=validity_seconds, validity_days=days_view(validity_seconds))
     if scheduled_by:
         data.update(trigger='auto', requested_by=scheduled_by, serial_number=cert.serial_number)
     operation = 'renewal' if scheduled_by else RENEWAL_OPERATIONS

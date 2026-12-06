@@ -44,6 +44,7 @@ class CertificatePolicy(db.Model):
     # Rules (JSON)
     # Example: {
     #   "max_validity_days": 397,
+    #   "max_validity_seconds": 43200,   (#477: the lower of the two caps binds)
     #   "allowed_key_types": ["RSA-2048", "RSA-4096", "EC-P256"],
     #   "allowed_digests": ["sha256", "sha384"],
     #   "san_restrictions": {

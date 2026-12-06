@@ -119,7 +119,7 @@ class TestSingleRenew:
             assert body['data']['serial_number'] == after['serial'] != before['serial']
             assert spy_routine == [{
                 'username': 'admin', 'actor_user_id': _admin_id(app), 'rekey': True,
-                'regenerate_crl': True, 'trigger': 'manual', 'validity_days': 12,
+                'regenerate_crl': True, 'trigger': 'manual', 'validity_days': 12, 'validity_seconds': None,
             }]
         finally:
             _drop_rows(app, cert_id)
@@ -239,8 +239,9 @@ class TestNotices:
 
     def test_shortened_renewal_reports_a_notice(self, app, auth_client, create_ca):
         ca = create_ca(cn='Renew route notice CA')
-        pid, _ = _policy(app, ca['id'], 'renew-route-cap', approval=False, rules={'max_validity_days': 5})
+        # Issued first: the cap binds the issuance of the original too
         cert_id = _cert_row(app, ca['id'], 'renew-route-notice.example.test')
+        pid, _ = _policy(app, ca['id'], 'renew-route-cap', approval=False, rules={'max_validity_days': 5})
         try:
             r = _json(auth_client, 'post', f'/api/v2/certificates/{cert_id}/renew')
             assert r.status_code == 200, r.get_json()

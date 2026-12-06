@@ -17,7 +17,7 @@ from utils.ca_serial_counter import (
     log_commit_failure, next_ca_serial, retry_on_serial_collision,
     rollback_unless_serial_collision)
 from models.compromised_key import remember_if_compromised
-from utils.validity import DEFAULT_CERTIFICATE_VALIDITY_DAYS
+from utils.validity import DEFAULT_CERTIFICATE_VALIDITY_DAYS, SECONDS_PER_DAY, stored_validity
 from utils.key_type import issue_key_type_from_template
 from services.file_regen_service import mirror_private_key
 from services.ocsp_service import OCSPService
@@ -112,6 +112,8 @@ class LifecycleMixin:
         username: str = 'system',
         ocsp_must_staple: bool = False,
         subject_holder: Optional[str] = None,
+        validity_seconds: Optional[int] = None,
+        notices: Optional[list] = None,
     ) -> Certificate:
         """
         Create a certificate signed by a CA
@@ -134,6 +136,8 @@ class LifecycleMixin:
             username: User creating certificate
             ocsp_must_staple: Enable OCSP Must-Staple extension
             subject_holder: who the subject is certified to (mTLS: 'user:<id>')
+            validity_seconds: the exact duration (#477), which wins over validity_days
+            notices: list that receives what was granted otherwise than asked
 
         Returns:
             Certificate model instance
@@ -154,8 +158,8 @@ class LifecycleMixin:
                 if key_type is None:
                     key_type = (issue_key_type_from_template(template.key_type)
                                 or key_type)
-                if validity_days is None:
-                    validity_days = template.validity_days or validity_days
+                if validity_days is None and validity_seconds is None:
+                    validity_seconds = stored_validity(template)
                 from services.template_service import bucket_san_refusal
                 san_refusal = bucket_san_refusal(template, {
                     'san_dns': san_dns, 'san_ip': san_ip, 'san_uri': san_uri, 'san_email': san_email})
@@ -166,8 +170,8 @@ class LifecycleMixin:
         if key_type is None:
             ca_row = CA.query.filter_by(refid=caref).first()
             key_type = default_issue_key_id(ca_row.id if ca_row else None, template_id=template.id if template else None)
-        if validity_days is None:
-            validity_days = DEFAULT_CERTIFICATE_VALIDITY_DAYS
+        if validity_seconds is None:
+            validity_seconds = int(validity_days or DEFAULT_CERTIFICATE_VALIDITY_DAYS) * SECONDS_PER_DAY
         # A digest asked for is checked; the template's (floored at the CA key's) and the default yield
         digest_explicit = digest is not None
         if digest is None:
@@ -179,7 +183,7 @@ class LifecycleMixin:
         # flagged; an explicit override is.
         from services.template_service import compute_template_overrides
         template_overrides = compute_template_overrides(
-            template, key_type=key_type, validity_days=validity_days, digest=digest)
+            template, key_type=key_type, validity_seconds=validity_seconds, digest=digest)
 
         # Validate SAN emails if provided
         if san_email:
@@ -222,6 +226,8 @@ class LifecycleMixin:
         # Issuance policies (#397): key type and signature hash
         from services.policy_service import PolicyEvaluationService, PolicyViolation
         from services.template_service import _normalize_key_type_label
+        # The policies' validity cap binds this path too: the capped duration is the one issued
+        capped = {}
         sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
             PolicyEvaluationService.applicable_policies(
                 ca.id, template_id, (dn or {}).get('CN'), san_dns),
@@ -229,15 +235,23 @@ class LifecycleMixin:
             digest if digest_explicit else template_digest(template, ca_private_key),
             explicit=digest_explicit,
             context={'operation': 'issuance', 'subject': (dn or {}).get('CN'), 'ca_id': ca.id},
-            key_type=_normalize_key_type_label(key_type) or key_type, validity_days=validity_days)
+            key_type=_normalize_key_type_label(key_type) or key_type, validity_seconds=validity_seconds,
+            capped=capped)
         if violations:
             raise PolicyViolation('Policy violation: ' + '; '.join(violations))
+        if capped.get('policy') and capped['validity'] < validity_seconds:
+            from utils import notices as notices_mod
+            if notices is not None:
+                notices.append(notices_mod.duration_shortened(
+                    validity_seconds, capped['validity'],
+                    notices_mod.policy_duration_reason(capped['policy'], capped['validity'])))
+            validity_seconds = capped['validity']
         if sign_hash is not None:
             digest = sign_hash.name
         elif template_overrides:
             # A CA key that fixes its own hash ignored the digest: nothing diverged there
             template_overrides = compute_template_overrides(
-                template, key_type=key_type, validity_days=validity_days)
+                template, key_type=key_type, validity_seconds=validity_seconds)
 
         # Build subject
         subject = TrustStoreService.build_subject(dn)
@@ -276,7 +290,7 @@ class LifecycleMixin:
             ca_cert=ca_cert,
             ca_private_key=ca_private_key,
             cert_type=cert_type,
-            validity_days=validity_days,
+            validity_seconds=validity_seconds,
             digest=digest,
             key_type=key_type,
             san_dns=san_dns,

@@ -2,7 +2,6 @@
 End-entity certificate creation mixin for TrustStoreService
 """
 import ipaddress
-from datetime import timedelta
 from typing import List, Optional, Tuple
 
 from cryptography import x509
@@ -48,11 +47,13 @@ class CertificateCreationMixin:
         cps_uri: Optional[str] = None,
         cps_oid: Optional[str] = None,
         ocsp_must_staple: bool = False,
+        validity_seconds: Optional[int] = None,
     ) -> Tuple[bytes, bytes]:
-        """Create a certificate signed by a CA."""
+        """Create a certificate signed by a CA; *validity_seconds* (#477) wins over *validity_days*."""
         # Same issuer-window rule as the CSR trunk (RFC 5280 §6.1), checked
         # before the key pair is generated
-        from utils.ca_signing_window import check_issuer_window, clamp_not_after
+        from utils.ca_signing_window import check_issuer_window, granted_not_after
+        from utils.validity import SECONDS_PER_DAY
         check_issuer_window(ca_cert)
 
         # Generate private key for certificate
@@ -68,9 +69,8 @@ class CertificateCreationMixin:
         builder = builder.public_key(private_key.public_key())
         builder = builder.serial_number(x509.random_serial_number())
         builder = builder.not_valid_before(cert_not_before())
-        builder = builder.not_valid_after(
-            clamp_not_after(utc_now() + timedelta(days=validity_days), ca_cert)
-        )
+        builder = builder.not_valid_after(granted_not_after(
+            utc_now(), validity_seconds if validity_seconds is not None else validity_days * SECONDS_PER_DAY, ca_cert))
 
         # Basic Constraints
         is_ca = (cert_type == 'ca_cert')

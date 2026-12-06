@@ -22,7 +22,8 @@ from services.audit_service import AuditService
 from utils.key_codec import load_pem_bytes
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
 from utils.issuance_defaults import browser_key_type
-from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS
+from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_seconds
+from utils import notices as notices_mod
 from services.mtls_enrollment import parse_validity_days, remove_enrolment
 
 logger = logging.getLogger(__name__)
@@ -182,6 +183,9 @@ def create_user_mtls_certificate(user_id):
         validity_days = parse_validity_days(validity_days)
         if validity_days is None:
             return error_response(f'validity_days must be an integer between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+        validity_seconds, validity_err = requested_seconds(data, validity_days)
+        if validity_err:
+            return error_response(validity_err, 400)
 
         # Find CA: a numeric id or a refid, never compared against the
         # wrong column type (PostgreSQL refuses a string against an integer)
@@ -201,6 +205,7 @@ def create_user_mtls_certificate(user_id):
         if refused:
             return refused
 
+        issue_notices = []
         try:
             result = CertificateService.create_certificate(
                 descr=f"mTLS certificate for {target_user.username}",
@@ -208,9 +213,10 @@ def create_user_mtls_certificate(user_id):
                 dn={'CN': name},
                 cert_type='usr_cert',
                 key_type=browser_key_type(ca, name),
-                validity_days=validity_days,
+                validity_seconds=validity_seconds,
                 subject_holder=f'user:{target_user.id}',
                 username=target_user.username,
+                notices=issue_notices,
             )
         except ValueError as e:
             logger.warning(f"mTLS cert generation refused for user {user_id}: {e}")
@@ -260,7 +266,8 @@ def create_user_mtls_certificate(user_id):
             resp['certificate'] = cert_pem.decode('utf-8')
             resp['private_key'] = key_pem
             resp['cert_id'] = result.id
-            return created_response(data=resp, message='Certificate generated')
+            return created_response(data=resp, message='Certificate generated',
+                                    meta=notices_mod.meta_with_notices(issue_notices))
 
         except Exception as e:
             logger.error(f"Failed to generate mTLS cert for user {user_id}: {e}")

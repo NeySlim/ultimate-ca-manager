@@ -11,6 +11,7 @@ from models import db, CertificateTemplate, CA, CATemplatePin
 from utils.datetime_utils import utc_now
 from utils import key_algorithms
 from utils.issuance_defaults import BASELINE_ISSUE_KEY, default_issue_key_type
+from utils.validity import SECONDS_PER_DAY, stored_validity
 import logging
 
 logger = logging.getLogger(__name__)
@@ -455,6 +456,7 @@ class TemplateService:
             "template_type": template.template_type,
             "key_type": template.key_type,
             "validity_days": template.validity_days,
+            "validity_seconds": stored_validity(template),
             "digest": template.digest,
             "dn": rendered_dn,
             "extensions": extensions
@@ -776,7 +778,7 @@ def _normalize_key_type_label(value):
 
 def compute_template_overrides(template, key_type=None, validity_days=None,
                                digest=None, key_usage=None, inherited_key_usage=None,
-                               public_key=None, ekus=None):
+                               public_key=None, ekus=None, validity_seconds=None):
     """Compare effective issuance values against a template's declared defaults.
 
     Only the parameters actually provided are compared — pass None for any
@@ -799,12 +801,15 @@ def compute_template_overrides(template, key_type=None, validity_days=None,
     if eff_key and tpl_key and eff_key != tpl_key:
         divergent.append('key_type')
 
-    if validity_days is not None and template.validity_days is not None:
-        try:
-            if int(validity_days) != int(template.validity_days):
-                divergent.append('validity_days')
-        except (TypeError, ValueError):
-            pass
+    # The effective durations in seconds (#477); the field keeps its name
+    try:
+        effective = (int(validity_seconds) if validity_seconds is not None
+                     else None if validity_days is None else int(validity_days) * SECONDS_PER_DAY)
+        declared = stored_validity(template)
+    except (TypeError, ValueError):
+        effective = declared = None
+    if effective is not None and declared is not None and effective != declared:
+        divergent.append('validity_days')
 
     if digest is not None and template.digest:
         if str(digest).lower() != str(template.digest).lower():

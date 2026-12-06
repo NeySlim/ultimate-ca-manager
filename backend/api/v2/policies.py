@@ -37,7 +37,24 @@ logger = logging.getLogger(__name__)
 bp = Blueprint('policies_pro', __name__)
 
 
-from utils.validity import MAX_VALIDITY_DAYS as _MAX_VALIDITY_DAYS
+from utils.validity import (MAX_VALIDITY_SECONDS as _MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
+                            SECONDS_PER_DAY as _DAY,
+                            coerce_validity_seconds, stored_validity, validity_seconds_in_range)
+
+
+def _stored_request_seconds(data, template=None):
+    """The duration in seconds an approval request stored (#477): its ``validity_seconds``,
+    else its days, else the template's, else 365 days; a value out of bounds counts as absent."""
+    seconds = coerce_validity_seconds(data.get('validity_seconds'))
+    if seconds is not None and validity_seconds_in_range(seconds):
+        return seconds
+    try:
+        days = int(data.get('validity_days') or 0)
+    except (TypeError, ValueError):
+        days = 0
+    if days > 0:
+        return days * _DAY
+    return (stored_validity(template) if template is not None else None) or 365 * _DAY
 
 
 from utils.x509_aki import authority_key_identifier_from_issuer
@@ -269,6 +286,7 @@ def _issue_approved_csr(approval, data):
     signed = CertificateService.sign_csr(
         cert_id=cert.id, caref=ca.refid,
         validity_days=int(data.get('validity_days') or 365),
+        validity_seconds=_stored_request_seconds(data) if data.get('validity_seconds') else None,
         cert_type=data.get('cert_type') or 'server_cert',
         extra_ekus=data.get('extra_ekus'),
         allow_sensitive_ekus=True,
@@ -323,6 +341,7 @@ def _issue_approved_renewal(approval, data):
         actor_user_id=approval.requester_id,
         rekey=not scheduled, regenerate_crl=True, trigger='auto' if scheduled else 'manual',
         validity_days=data.get('validity_days'),
+        validity_seconds=data.get('validity_seconds'),
     )
     _link_duplicates(duplicate_ids, cert.id)
     _link_approval(approval, cert.id)
@@ -539,21 +558,19 @@ def _issue_approved_certificate(approval):
     # Re-clamp validity at issuance time:
     #   0) template default when the request didn't pick one (digest behaves
     #      the same way — the template's digest is imposed at signing)
-    requested_validity = int(data.get('validity_days')
-                             or (template.validity_days if template and template.validity_days else 365))
-    if requested_validity <= 0:
-        requested_validity = 365
-    effective_max = _MAX_VALIDITY_DAYS
+    #      In seconds (#477): the exact duration stored with the request, else its days
+    requested_validity = _stored_request_seconds(data, template)
+    effective_max = _MAX_VALIDITY_SECONDS
     try:
         if approval.policy and approval.policy.is_active:
             policy_rules = approval.policy.get_rules() or {}
-            policy_max = policy_rules.get('max_validity_days')
-            if isinstance(policy_max, int) and policy_max > 0:
-                effective_max = min(effective_max, policy_max)
+            for key, unit in (('max_validity_days', _DAY), ('max_validity_seconds', 1)):
+                policy_max = policy_rules.get(key)
+                if isinstance(policy_max, int) and not isinstance(policy_max, bool) and policy_max > 0:
+                    effective_max = min(effective_max, policy_max * unit)
     except Exception as e:
         logger.warning(f"Could not re-evaluate policy at issuance for approval {approval.id}: {e}")
-    validity_days = min(requested_validity, effective_max)
-    data['validity_days'] = validity_days  # propagate clamp to the rest of the function
+    validity_seconds = min(requested_validity, effective_max)
     
     ca = _ca_for_request(data)
     if not ca:
@@ -610,10 +627,10 @@ def _issue_approved_certificate(approval):
     _rule_context = {'operation': 'issuance', 'subject': data.get('cn'), 'ca_id': data['ca_id'],
                      'requester': _requester_name(approval, data)}
     _advisories = []
-    _violations, validity_days, _capped_by = PolicyEvaluationService.enforce_rules(
+    _violations, validity_seconds, _capped_by = PolicyEvaluationService.enforce_rules(
         _policies, key_type=normalized_key,
         dns_name_count=len(set(_requested_dns) | set(_implicit_dns)),
-        validity_days=validity_days, context=_rule_context, notices=_advisories,
+        validity_seconds=validity_seconds, context=_rule_context, notices=_advisories,
     )
     from utils.issuance_defaults import digest_replaced_notice, template_digest
     _preferred_digest = template_digest(template, ca_key)
@@ -623,14 +640,13 @@ def _issue_approved_certificate(approval):
     _violations += _digest_violations
     if _violations:
         raise PolicyViolation('; '.join(_violations))
-    data['validity_days'] = validity_days
     # Reported to the approver like the issue form reports it to the requester
     _notices = []
     _capper = _capped_by or (approval.policy.name if approval.policy and effective_max < requested_validity else None)
-    if _capper and validity_days < requested_validity:
-        _notices.append(notices_mod.validity_shortened(
-            requested_validity, validity_days,
-            notices_mod.policy_validity_reason(_capper, validity_days)))
+    if _capper and validity_seconds < requested_validity:
+        _notices.append(notices_mod.duration_shortened(
+            requested_validity, validity_seconds,
+            notices_mod.policy_duration_reason(_capper, validity_seconds)))
     _notices += notices_mod.collect(digest_replaced_notice(_policies, _preferred_digest, _sign_hash))
     _notices += _advisories
     new_key = key_algorithms.generate(normalized_key)
@@ -645,13 +661,12 @@ def _issue_approved_certificate(approval):
             subject_attrs.append(x509.NameAttribute(oid, val))
     
     subject = x509.Name(subject_attrs)
-    # validity_days already clamped + propagated above
-    validity_days = data['validity_days']
     now = utc_now()
+    not_after = now + timedelta(seconds=validity_seconds)
 
     # CA-chain sanity: validity must not extend past the CA's own certificate
     ca_not_after = ca_cert.not_valid_after_utc.replace(tzinfo=None)
-    if now + timedelta(days=validity_days) > ca_not_after:
+    if not_after > ca_not_after:
         raise ValueError(
             f"validity_days exceeds CA expiration ({ca_not_after.isoformat()})")
     
@@ -661,7 +676,7 @@ def _issue_approved_certificate(approval):
     builder = builder.public_key(new_key.public_key())
     builder = builder.serial_number(x509.random_serial_number())
     builder = builder.not_valid_before(cert_not_before())
-    builder = builder.not_valid_after(now + timedelta(days=validity_days))
+    builder = builder.not_valid_after(not_after)
     
     builder = builder.add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
     
@@ -836,7 +851,7 @@ def _issue_approved_certificate(approval):
     # name), so it reflects a `curve` override too; compute_template_overrides
     # normalizes it to the template's label form for the divergence check.
     template_overrides = compute_template_overrides(
-        template, key_type=normalized_key, validity_days=validity_days,
+        template, key_type=normalized_key, validity_seconds=validity_seconds,
         digest=template.digest if template else None,
         key_usage=requested_ku, inherited_key_usage=inherited_ku,
         public_key=new_key.public_key(), ekus=base_ekus,
@@ -854,7 +869,7 @@ def _issue_approved_certificate(approval):
         aki=cert_aki,
         ski=cert_ski,
         valid_from=now,
-        valid_to=now + timedelta(days=validity_days),
+        valid_to=not_after,
         san_dns=json.dumps(data.get('san_dns', [])),
         san_ip=json.dumps(data.get('san_ip', [])),
         san_email=json.dumps(data.get('san_email', [])),
@@ -908,7 +923,7 @@ def _issue_approved_certificate(approval):
         'cn': data['cn'],
         'serial_number': db_cert.serial_number,
         'valid_from': utc_isoformat(now),
-        'valid_to': utc_isoformat(now + timedelta(days=validity_days)),
+        'valid_to': utc_isoformat(not_after),
         'notices': _notices,
     }
 
@@ -1028,6 +1043,21 @@ def _validated_dns_pattern(rules):
     return None
 
 
+def _validated_max_seconds(rules):
+    """An error unless ``max_validity_seconds`` (#477), when set, is a whole number of seconds
+    within the issuance bounds."""
+    value = rules.get('max_validity_seconds')
+    if value is None:
+        rules.pop('max_validity_seconds', None)
+        return None
+    seconds = coerce_validity_seconds(value)
+    if seconds is None or not validity_seconds_in_range(seconds):
+        return (f'max_validity_seconds must be an integer from {MIN_VALIDITY_SECONDS} '
+                f'to {_MAX_VALIDITY_SECONDS}')
+    rules['max_validity_seconds'] = seconds
+    return None
+
+
 def _validated_rules(rules):
     """``(rules, error)``: key-type, digest, scheme and date rules normalised,
     unknown values refused."""
@@ -1035,7 +1065,8 @@ def _validated_rules(rules):
     if not isinstance(rules, dict):
         return None, 'rules must be an object'
     rules = strip_dead_rules(rules)
-    error = _validated_algorithm_rules(rules) or _validated_dns_pattern(rules)
+    error = (_validated_algorithm_rules(rules) or _validated_dns_pattern(rules)
+             or _validated_max_seconds(rules))
     for key in ('require_hsm_ca_key', 'pq_standalone'):
         if error is None and key in rules and not isinstance(rules[key], bool):
             error = f'{key} must be true or false'

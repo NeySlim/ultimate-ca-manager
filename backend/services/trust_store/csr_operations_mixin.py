@@ -5,7 +5,7 @@ import ipaddress
 import math
 import re
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import List, NamedTuple, Optional, Tuple
 
 from cryptography import x509
@@ -19,7 +19,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.backends import default_backend
 
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now, cert_not_before
-from utils.ca_signing_window import check_issuer_window, clamp_not_after
+from utils.ca_signing_window import check_issuer_window, clamp_not_after, granted_not_after
+from utils.validity import SECONDS_PER_DAY, format_duration
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.leaf_key_usage import builder_key_usage, constrain_builder_key_usage, key_usage_notice
 from .constants import hash_algorithm
@@ -47,6 +48,11 @@ from utils.custom_extensions import add_custom_extensions
 # Revision of every template, as XCEP announces it (100 is AD CS's first v2 revision)
 MS_TEMPLATE_MAJOR_VERSION = 100
 MS_TEMPLATE_MINOR_VERSION = 0
+
+
+def _duration_words(seconds):
+    """A policy cap as the refusal says it: "30 days" when whole, else its units."""
+    return f'{seconds // SECONDS_PER_DAY} days' if seconds % SECONDS_PER_DAY == 0 else format_duration(seconds)
 
 
 def _certificate_template_extension(template_oid, major=MS_TEMPLATE_MAJOR_VERSION,
@@ -740,8 +746,10 @@ class CSROperationsMixin:
         not_before: Optional[datetime] = None,
         not_after: Optional[datetime] = None,
         before_publication=None,
+        validity_seconds: Optional[int] = None,
     ) -> bytes:
-        """Sign a CSR with a CA. ``before_publication``: called with the signed leaf before
+        """Sign a CSR with a CA. ``validity_seconds``: the exact duration (#477), which wins
+        over ``validity_days``. ``before_publication``: called with the signed leaf before
         anything leaves the server (the CT pre-certificate), to refuse it first. ``renewal_of``: existing certificate this
         signing renews — its names are graced by NameConstraints validation,
         and stand for the SAN of a CSR that carries none.
@@ -844,11 +852,13 @@ class CSROperationsMixin:
             explicit=bool((policy_scope or {}).get('digest_explicit', policy_scope is None)),
             key_type=key_label_for_public_key(csr.public_key()), context=policy_context,
             pq_hybrid=related_a is not None)
+        duration = (int(validity_seconds) if validity_seconds is not None
+                    else int(validity_days) * SECONDS_PER_DAY)
         if not_after is not None:
-            # A requested notAfter is issued as asked: the days are what the policies judge,
-            # with the skew UCM's own certificates carry beyond their days
-            validity_days = max(1, math.ceil(
-                (not_after - (not_before or utc_now()) - CERT_NOT_BEFORE_SKEW).total_seconds() / 86400))
+            # A requested notAfter is issued as asked: its duration is what the policies judge,
+            # less the skew UCM's own certificates carry beyond their duration
+            duration = max(1, math.ceil(
+                (not_after - (not_before or utc_now()) - CERT_NOT_BEFORE_SKEW).total_seconds()))
         if policy_scope is not None:
             # Name count, validity ceiling and key horizons, for the protocols as for the form
             # Every SAN dNSName, plus each requested subject name the SAN does not already carry
@@ -858,7 +868,7 @@ class CSROperationsMixin:
                                            - landed)
             limit_violations, capped, capped_by = PolicyEvaluationService.enforce_rules(
                 policies, key_type=key_label_for_public_key(csr.public_key()),
-                dns_name_count=dns_count, validity_days=validity_days,
+                dns_name_count=dns_count, validity_seconds=duration,
                 # Key horizons judge the notAfter actually issued, requested dates included
                 not_after=not_after.date() if not_after is not None else None,
                 not_before=not_before,
@@ -867,11 +877,11 @@ class CSROperationsMixin:
             count_refused = bool(PolicyEvaluationService.dns_name_count_violations(policies, dns_count))
             if capped_by and not_after is not None:
                 window_refused = True
-                violations.append(f"The requested validity exceeds the {capped} days "
+                violations.append(f"The requested validity exceeds the {_duration_words(capped)} "
                                   f"allowed by policy '{capped_by}'")
             elif capped_by:
-                logger.info(f"Validity capped to {capped} days by policy '{capped_by}'")
-                validity_days = capped
+                logger.info(f"Validity capped to {_duration_words(capped)} by policy '{capped_by}'")
+                duration = capped
         if violations:
             if count_refused and not window_refused:
                 raise DnsNameCountRefused('; '.join(violations), policies)
@@ -887,8 +897,8 @@ class CSROperationsMixin:
         if not_after is not None and clamp_not_after(not_after, ca_cert) != not_after:
             raise ValueError('The requested notAfter is later than the issuing CA certificate expires')
         builder = builder.not_valid_before(start)
-        builder = builder.not_valid_after(not_after if not_after is not None else clamp_not_after(
-            (not_before or utc_now()) + timedelta(days=validity_days), ca_cert))
+        builder = builder.not_valid_after(not_after if not_after is not None else granted_not_after(
+            (not_before or utc_now()), duration, ca_cert))
 
         # Copy only extensions appropriate for the requested certificate role.
         # CA-only constraints from an enrollee CSR must never reach a leaf.

@@ -420,12 +420,14 @@ class TestDuration:
             cert = _x509(db.session.get(Certificate, other))
             assert 89 < (cert.not_valid_after_utc - _now()).total_seconds() / 86400 <= 90.01
 
-    def test_less_than_a_day_renews_for_the_default_year(self, app, leaf):
+    def test_less_than_a_day_renews_for_its_own_duration(self, app, leaf):
+        """Its span less the 15 min backdating a renewal adds again (#477), not a year."""
         cid = leaf(lifetime=timedelta(hours=6), issued_days_ago=0)
         _renew(app, cid)
         with app.app_context():
             cert = _x509(db.session.get(Certificate, cid))
-            assert 364 < (cert.not_valid_after_utc - _now()).total_seconds() / 86400 <= 365.01
+            left = (cert.not_valid_after_utc - _now()).total_seconds()
+            assert abs(left - (6 * 3600 - 15 * 60)) <= 2
 
     def test_bounded_by_the_shared_ceiling(self, app, ca, leaf):
         _install_ca_cert(app, ca['id'], not_before=_now() - timedelta(days=1),

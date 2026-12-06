@@ -54,7 +54,19 @@ bp = Blueprint('templates_v2', __name__)
 
 from utils.validity import (MAX_VALIDITY_DAYS as _MAX_VALIDITY_DAYS,
                             MIN_VALIDITY_DAYS as _MIN_VALIDITY_DAYS,
-                            coerce_validity_days)
+                            coerce_validity_days, requested_seconds, stored_pair)
+
+
+def _apply_validity(template, data):
+    """Write the duration *data* names (#477). ``validity_days`` alone and equal to the
+    stored day count keeps the exact seconds a client that knows only days sent back."""
+    if data.get('validity_seconds') is not None:
+        template.validity_days, template.validity_seconds = data['validity_days'], data['validity_seconds']
+    elif 'validity_seconds' in data or (
+            'validity_days' in data and data['validity_days'] != template.validity_days):
+        template.validity_seconds = None
+        if 'validity_days' in data:
+            template.validity_days = data['validity_days']
 _VALID_DIGESTS = {'sha256', 'sha384', 'sha512'}
 _VALID_TEMPLATE_TYPES = {
     'web_server', 'email', 'vpn_server', 'vpn_client',
@@ -164,6 +176,14 @@ def _validate_template_payload(data, *, partial=False):
     elif not partial:
         # default applied at object creation, no-op
         pass
+    if 'validity_seconds' in data:
+        if data['validity_seconds'] in (None, ''):
+            data['validity_seconds'] = None   # the days alone
+        else:
+            seconds, err = requested_seconds(data, data.get('validity_days'))
+            if err:
+                return False, err
+            data['validity_days'], data['validity_seconds'] = stored_pair(seconds)
     if 'key_type' in data:
         if not data['key_type']:
             data.pop('key_type')    # unset: the default on create, unchanged on update
@@ -368,6 +388,7 @@ def create_template():
         key_type=key_type,
         validity_days=data.get('validity_days',
                                 DEFAULT_TEMPLATE_VALIDITY_DAYS),
+        validity_seconds=data.get('validity_seconds'),
         digest=data.get('digest', 'sha256'),
         dn_template=json.dumps(data.get('dn_template', {})),
         extensions_template=json.dumps(extensions),
@@ -498,8 +519,8 @@ def update_template(template_id):
     if 'key_type' in data:
         template.key_type = data['key_type']
 
-    if 'validity_days' in data:
-        template.validity_days = data['validity_days']  # already coerced to int by _validate_template_payload
+    # Already coerced by _validate_template_payload
+    _apply_validity(template, data)
 
     if 'digest' in data:
         template.digest = data['digest']  # already lowercased
@@ -671,6 +692,7 @@ def duplicate_template(template_id):
         template_type=template.template_type,
         key_type=template.key_type,
         validity_days=template.validity_days,
+        validity_seconds=template.validity_seconds,
         digest=template.digest,
         dn_template=template.dn_template,
         extensions_template=template.extensions_template,
@@ -720,6 +742,8 @@ def _template_export_dict(template):
         'template_type': template.template_type,
         'key_type': template.key_type,
         'validity_days': template.validity_days,
+        # NULL for days alone; an older version reads validity_days, the ceiling in days
+        'validity_seconds': template.validity_seconds,
         'digest': template.digest,
         'dn_template': template.dn_template,
         'extensions_template': template.extensions_template,
@@ -855,7 +879,7 @@ def import_template():
                 existing.description = tpl_data.get('description', existing.description)
                 existing.template_type = tpl_data.get('template_type', existing.template_type)
                 existing.key_type = tpl_data.get('key_type', existing.key_type)
-                existing.validity_days = tpl_data.get('validity_days', existing.validity_days)
+                _apply_validity(existing, tpl_data)
                 existing.digest = tpl_data.get('digest', existing.digest)
                 if 'dn_template' in tpl_data:
                     existing.dn_template = json.dumps(tpl_data['dn_template'])
@@ -893,6 +917,7 @@ def import_template():
                     key_type=tpl_data.get('key_type') or default_issue_key_type(),
                     validity_days=tpl_data.get(
                         'validity_days', DEFAULT_TEMPLATE_VALIDITY_DAYS),
+                    validity_seconds=tpl_data.get('validity_seconds'),
                     digest=tpl_data.get('digest', 'sha256'),
                     dn_template=json.dumps(tpl_data.get('dn_template') or {}),
                     extensions_template=json.dumps(tpl_data.get('extensions_template') or {}),
