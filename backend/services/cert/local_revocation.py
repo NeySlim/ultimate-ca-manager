@@ -86,15 +86,28 @@ def issuer_publishes(cert: Certificate, memo: Optional[dict] = None) -> bool:
         return True
     if not cert.caref:
         return False
-    if memo is not None and cert.caref in memo:
-        published, served = memo[cert.caref]
-    else:
-        ca = CA.query.filter_by(refid=cert.caref).first()
-        published = publishes_revocations(ca)
-        served = _external_crl_cas(ca) if ca is not None and not published else []
-        if memo is not None:
-            memo[cert.caref] = (published, served)
+    published, served = _issuer_answer(cert.caref, memo)
     return published or (bool(served) and _listed(served, resolve_record_serial(cert)))
+
+
+def _issuer_answer(caref: str, memo: Optional[dict]) -> tuple:
+    """``(publishes, external CRL ca ids)`` of the CA ``caref``, kept in ``memo`` per CA."""
+    if memo is not None and caref in memo:
+        return memo[caref]
+    ca = CA.query.filter_by(refid=caref).first()
+    published = publishes_revocations(ca)
+    answer = (published, _external_crl_cas(ca) if ca is not None and not published else [])
+    if memo is not None:
+        memo[caref] = answer
+    return answer
+
+
+def answered_without_record(cert: Certificate, memo: Optional[dict] = None) -> bool:
+    """Whether ``cert`` is a revoked noRevAvail certificate the responder UCM signs for answers
+    revoked from its row alone: no record survives the row, so it is kept as its lift is refused."""
+    from services.cert.issued_lookup import row_revoked
+    return bool(cert.no_rev_avail and cert.caref and row_revoked(cert)
+                and _issuer_answer(cert.caref, memo)[0])
 
 
 def _hold_issuer(ca: CA) -> None:

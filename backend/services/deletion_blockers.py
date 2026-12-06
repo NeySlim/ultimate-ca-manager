@@ -216,7 +216,7 @@ def certificate_deletion_blockers(cert, memo=None) -> Iterator[DeletionBlocker]:
     ``issuer_publishes``'s, kept across a bulk deletion.
     """
     from services.cert.issued_lookup import row_revoked
-    from services.cert.local_revocation import issuer_publishes
+    from services.cert.local_revocation import answered_without_record, issuer_publishes
     # Revoked by its row or by its serial's record, as the Revoke action reads it
     if cert.crt and not row_revoked(cert) and issuer_publishes(cert, memo):
         if not cert.valid_to or cert.valid_to >= utc_now():
@@ -226,6 +226,14 @@ def certificate_deletion_blockers(cert, memo=None) -> Iterator[DeletionBlocker]:
                 'CRL and OCSP responder reflect the change.',
                 'Cannot delete a valid certificate: revoke it first',
             )
+    # RFC 9608 leaves its revocation off any CRL: while valid, the row is what OCSP answers from
+    if cert.crt and (not cert.valid_to or cert.valid_to >= utc_now()) and answered_without_record(cert, memo):
+        yield DeletionBlocker(
+            409,
+            'Cannot delete this revoked certificate while it is valid: it carries noRevAvail, so no '
+            'CRL lists its revocation, but the OCSP responder answers revoked if asked.',
+            'Revoked noRevAvail certificate: the OCSP responder answers from it until it expires',
+        )
 
 
 def template_deletion_blockers(template) -> Iterator[DeletionBlocker]:

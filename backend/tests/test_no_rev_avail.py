@@ -489,6 +489,21 @@ class TestLocalRevocation:
             assert OCSPService._status_for_serial(db.session.get(CA, ca['id']),
                                                   _row_cert(app, short_id).serial_number)[1] == 'revoked'
 
+    def test_its_deletion_is_refused_as_its_lift_is(self, app, auth_client, create_ca):
+        """No record survives the row: deleting it would turn the responder's revoked to unknown."""
+        from services.ocsp_service import OCSPService
+        ca = self._ca(app, create_ca, 'NRA delete refused')
+        short_id = _created(app, ca['id'], 6)
+        _revoke(auth_client, short_id)
+        r = _json(auth_client, 'post', '/api/v2/certificates/bulk/delete', {'ids': [short_id]})
+        assert r.get_json()['data']['success'] == [], r.get_json()
+        r = auth_client.delete(f'/api/v2/certificates/{short_id}')
+        assert r.status_code == 409, r.get_json()
+        assert 'OCSP responder answers revoked' in r.get_json()['message']
+        with app.app_context():
+            assert OCSPService._status_for_serial(db.session.get(CA, ca['id']),
+                                                  _row_cert(app, short_id).serial_number)[1] == 'revoked'
+
     def test_its_local_revocation_may_be_lifted(self, app, auth_client, create_ca):
         """Under a CA UCM signs nothing for, no CRL and no OCSP answer carries it."""
         ca = self._ca(app, create_ca, 'NRA lift')

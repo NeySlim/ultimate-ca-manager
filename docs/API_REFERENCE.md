@@ -1391,7 +1391,9 @@ DELETE /api/v2/certificates/{cert_id}
 A valid certificate is refused with `409` until it is revoked (by its row or by its serial's
 revocation record), when its CA publishes revocations or it comes from a Microsoft CA or over ACME (UCM
 tells that CA); any other certificate of a CA held without its key, or linked to no CA, is deleted
-without revocation: no revocation would reach a relying party.
+without revocation: no revocation would reach a relying party. A revoked certificate carrying
+noRevAvail under a CA UCM signs for is refused with `409` until it expires: no CRL lists it and no
+record survives its row, so the OCSP responder answers revoked from that row.
 `POST /api/v2/certificates/bulk/delete` applies the same rule per id.
 
 ### Certificate Statistics
