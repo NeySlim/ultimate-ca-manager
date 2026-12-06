@@ -258,3 +258,30 @@ def test_a_stored_key_usage_never_validated_closes_the_request(app, auth_client,
     with app.app_context():
         assert db.session.get(ApprovalRequest, approval_id).status == 'rejected'
         assert Certificate.query.filter(Certificate.subject.like(f'%{cn}%')).count() == 0
+
+
+def test_the_vote_that_completes_the_approvals_closes_a_stale_request(app, auth_client, create_ca, create_user,
+                                                                       operator_policy):
+    # Two approvers required: the first vote leaves the request pending, the second closes it
+    _, pid, domain = operator_policy
+    with app.app_context():
+        db.session.get(CertificatePolicy, pid).min_approvers = 2
+        db.session.commit()
+    ca = create_ca(cn='KU474 two votes CA')
+    cn = f'w{uuid.uuid4().hex[:6]}.{domain}'
+    approval_id = _queue(app, pid, ca['id'], cn, ['keyCertSign'])
+    second = app.test_client()
+    admin = create_user(role='admin')
+    assert second.post('/api/v2/auth/login', data=json.dumps(
+        {'username': admin['username'], 'password': 'TestPass123!'}), content_type='application/json').status_code == 200
+    r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', data='{}', content_type='application/json')
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        assert db.session.get(ApprovalRequest, approval_id).status == 'pending'
+    r = second.post(f'/api/v2/approvals/{approval_id}/approve', data='{}', content_type='application/json')
+    assert r.status_code == 200, r.data
+    data = get_json(r)['data']
+    assert data['request_closed'] is True and data['certificate_issued'] is False
+    assert 'key_usage' in data['issue_error'], data['issue_error']
+    with app.app_context():
+        assert db.session.get(ApprovalRequest, approval_id).status == 'rejected'

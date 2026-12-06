@@ -182,7 +182,7 @@ Database migrations run automatically at startup.
 ### Upgrading to v3.7
 
 - **No keyAgreement on an RSA certificate.** An RSA key transports keys and cannot agree on them (RFC 3279 §2.3.1): a template, a request or a CSR asking keyAgreement, encipherOnly or decipherOnly for an RSA key now gets a certificate without them, digitalSignature when no other bit is left, and a notice naming the bits removed. Review the templates that ask keyAgreement for RSA keys.
-- **A pending certificate request with an invalid `key_usage` is closed when approved.** `POST /api/v2/certificates` now checks `key_usage`; a request queued before the upgrade whose body carried a `key_usage` that is not a list of end-entity key usage names is closed as rejected by its first approving vote, with the reason in `issue_error`, instead of issuing.
+- **A pending certificate request with an invalid `key_usage` is closed when approved.** `POST /api/v2/certificates` now checks `key_usage`; a request queued before the upgrade whose body carried a `key_usage` that is not a list of end-entity key usage names is closed as rejected by the vote that completes its approvals, with the reason in `issue_error`, instead of issuing.
 
 ### Upgrading to v3.6
 
