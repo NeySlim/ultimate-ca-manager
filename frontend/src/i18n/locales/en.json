@@ -1270,7 +1270,10 @@
     "filterByValidation": "Filter by validation type",
     "allValidationTypes": "All validation types",
     "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "validationTypeHint": "{{label}}, policy OID {{oid}}",
+    "noRevocation": "No revocation",
+    "noRevocationHint": "Short-lived certificate without revocation information (noRevAvail, RFC 9608): no CRL entry or OCSP response is ever published for it",
+    "revokeLocalOnly": "This short-lived certificate carries no revocation information (RFC 9608): UCM stops trusting it, but the revocation is never published in a CRL or an OCSP response."
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -5946,7 +5949,9 @@
       "revokeAction": "Revoke the certificate…",
       "trustAnchorLine": "Trust anchor: {{name}}",
       "moreDetailsHint": "Subject, fingerprints, compliance, metadata, deployment",
-      "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible."
+      "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible.",
+      "revokedLocalNotice": "Revoked in UCM only: this certificate carries no revocation information, so no CRL or OCSP response lists it. It must no longer be used.",
+      "renewSoonIn": "Renewal due within the next {{duration}}."
     },
     "history": {
       "issued": "Certificate issued",

@@ -1270,7 +1270,10 @@
     "filterByValidation": "Nach Validierungstyp filtern",
     "allValidationTypes": "Alle Validierungstypen",
     "noValidationType": "Kein Validierungstyp",
-    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}"
+    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}",
+    "noRevocation": "Kein Widerruf",
+    "noRevocationHint": "Kurzlebiges Zertifikat ohne Widerrufsinformationen (noRevAvail, RFC 9608): Es wird nie in einer CRL oder OCSP-Antwort veröffentlicht",
+    "revokeLocalOnly": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr, aber der Widerruf wird nie in einer CRL oder OCSP-Antwort veröffentlicht."
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -5946,7 +5949,9 @@
       "revokeAction": "Zertifikat widerrufen…",
       "trustAnchorLine": "Vertrauensanker: {{name}}",
       "moreDetailsHint": "Betreff, Fingerabdrücke, Compliance, Metadaten, Bereitstellung",
-      "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich."
+      "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich.",
+      "revokedLocalNotice": "Nur in UCM widerrufen: Dieses Zertifikat enthält keine Widerrufsinformationen, keine CRL oder OCSP-Antwort führt es auf. Es darf nicht mehr verwendet werden.",
+      "renewSoonIn": "Erneuerung innerhalb der nächsten {{duration}} fällig."
     },
     "history": {
       "issued": "Zertifikat ausgestellt",

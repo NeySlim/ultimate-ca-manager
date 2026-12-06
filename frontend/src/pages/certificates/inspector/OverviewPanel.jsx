@@ -9,7 +9,10 @@ import { Icon, Facts, CodeValue, RowAction } from '../../../components/atelier'
 import { Breakable } from '../../../components/atelier/Breakable'
 import { formatDate, extractCN } from '../../../lib/utils'
 import { validityFacts, chainNodes, lastAcmeFailure, certificateKeyLevelLabel, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../../../lib/certificateDetail'
-import { compactAgo } from '../../../lib/relativeTime'
+import { compactAgo, relativeShort } from '../../../lib/relativeTime'
+import { durationWords } from '../../../lib/duration'
+import { inLastThird, isShortLived } from '../../../lib/shortLived'
+import { serverMs } from '../../../lib/serverTime'
 import { signatureHashName } from '../../../lib/signatureName'
 import { sourceLabel, sourceOf, SOURCE_LABEL_KEYS } from '../certificateSources'
 import { usePermission } from '../../../hooks'
@@ -95,9 +98,15 @@ function Validity({ cert }) {
   const failure = useAcmeFailure(cert)
   const revoked = f.state === 'revoked'
   const expired = !revoked && f.days !== null && f.days < 0
-  const big = revoked ? t('common.revoked') : f.days === null ? '—' : expired ? t('common.expired') : t('inspector.cert.days', { count: f.days })
-  // Amber under 30 days, as the mockup draws it
-  const warn = f.days !== null && f.days < 30
+  // Under two days what is left reads in hours and minutes (#477)
+  const leftMs = f.to ? serverMs(f.to) - Date.now() : null
+  const hours = !revoked && !expired && leftMs !== null && leftMs > 0 && leftMs < 2 * 86400000
+  const big = revoked ? t('common.revoked') : f.days === null ? '—' : expired ? t('common.expired')
+    : hours ? relativeShort(f.to, t) : t('inspector.cert.days', { count: f.days })
+  // Amber under 30 days, as the mockup draws it; a short-lived certificate in the last third of its life (D7)
+  const short = isShortLived(cert)
+  const due = short ? inLastThird(cert) : f.short
+  const warn = short ? due : f.days !== null && f.days < 30
   return (
     <section>
       <h3 className="section-title">{t('inspector.cert.validity')}</h3>
@@ -110,11 +119,13 @@ function Validity({ cert }) {
         <span style={{ width: `${f.ratio}%` }} />
       </div>
       <div className="validity-dates">
-        <span>{formatDate(f.from, { time: false })}</span>
-        <span>{formatDate(f.to, { time: false })}</span>
+        <span>{formatDate(f.from, { time: short })}</span>
+        <span>{formatDate(f.to, { time: short })}</span>
       </div>
-      {revoked ? <p className="mini-notice">{t('inspector.cert.revokedNotice')}</p>
-        : f.short ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p> : null}
+      {/* A noRevAvail certificate's revocation stays in UCM: no CRL or OCSP response will list it (D4) */}
+      {revoked ? <p className="mini-notice">{t(cert.no_rev_avail === true ? 'inspector.cert.revokedLocalNotice' : 'inspector.cert.revokedNotice')}</p>
+        : due && hours ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoonIn', { duration: durationWords(Math.max(60, Math.floor(leftMs / 1000)), t) })}</p>
+          : due ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p> : null}
       {failure && (
         // The error is a sentence: a long row, the order, its domain and its age under it
         <Facts className="last-failure" data-testid="acme-last-failure" items={[{

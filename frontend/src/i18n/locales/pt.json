@@ -1270,7 +1270,10 @@
     "filterByValidation": "Filtrar por tipo de validação",
     "allValidationTypes": "Todos os tipos de validação",
     "noValidationType": "Sem tipo de validação",
-    "validationTypeHint": "{{label}}, OID de política {{oid}}"
+    "validationTypeHint": "{{label}}, OID de política {{oid}}",
+    "noRevocation": "Sem revogação",
+    "noRevocationHint": "Certificado de curta duração sem informação de revogação (noRevAvail, RFC 9608): nunca é publicado numa CRL nem numa resposta OCSP",
+    "revokeLocalOnly": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele, mas a revogação nunca é publicada numa CRL nem numa resposta OCSP."
   },
   "cas": {
     "chainRevoked": "Revogada a montante",
@@ -5946,7 +5949,9 @@
       "revokeAction": "Revogar o certificado…",
       "trustAnchorLine": "Âncora de confiança: {{name}}",
       "moreDetailsHint": "Assunto, impressões digitais, conformidade, metadados, implementação",
-      "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível."
+      "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível.",
+      "revokedLocalNotice": "Revogado apenas no UCM: este certificado não contém informação de revogação, nenhuma CRL nem resposta OCSP o lista. Não deve mais ser usado.",
+      "renewSoonIn": "Renovação prevista dentro de {{duration}}."
     },
     "history": {
       "issued": "Certificado emitido",

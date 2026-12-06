@@ -1270,7 +1270,10 @@
     "filterByValidation": "検証タイプで絞り込む",
     "allValidationTypes": "すべての検証タイプ",
     "noValidationType": "検証タイプなし",
-    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}"
+    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}",
+    "noRevocation": "失効情報なし",
+    "noRevocationHint": "失効情報を持たない短期証明書 (noRevAvail、RFC 9608): CRL や OCSP 応答に掲載されることはありません",
+    "revokeLocalOnly": "この短期証明書は失効情報を持ちません (RFC 9608): UCM は信頼しなくなりますが、失効は CRL や OCSP 応答に公開されません。"
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -5946,7 +5949,9 @@
       "revokeAction": "証明書を失効…",
       "trustAnchorLine": "トラストアンカー: {{name}}",
       "moreDetailsHint": "サブジェクト、フィンガープリント、コンプライアンス、メタデータ、デプロイ",
-      "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。"
+      "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。",
+      "revokedLocalNotice": "UCM 内でのみ失効: この証明書は失効情報を持たないため、CRL や OCSP 応答には掲載されません。今後使用しないでください。",
+      "renewSoonIn": "{{duration}}以内に更新期限が来ます。"
     },
     "history": {
       "issued": "証明書を発行",

@@ -20,6 +20,7 @@ import { extractCN, extractData } from '../../../lib/utils'
 import { CertBadge } from '../CertBadge'
 import { PostQuantumMark } from '../PostQuantumMark'
 import { ValidationTypeMark } from '../ValidationTypeMark'
+import { NoRevocationMark } from '../NoRevocationMark'
 import { ExportDialog } from '../dialogs/ExportDialog'
 import { RevokeDialog } from '../dialogs/RevokeDialog'
 import { IssueCertificateDialog } from '../IssueCertificateDialog'
@@ -121,7 +122,7 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
 
   return (
     <>
-      <DockBody icon="cert" title={title} badge={<><CertBadge cert={cert} t={t} /><ValidationTypeMark item={cert} t={t} /><PostQuantumMark item={cert} t={t} /></>}
+      <DockBody icon="cert" title={title} badge={<><CertBadge cert={cert} t={t} /><ValidationTypeMark item={cert} t={t} /><NoRevocationMark item={cert} t={t} /><PostQuantumMark item={cert} t={t} /></>}
         actions={(
           <>
             {exportAction && <Btn tone={revoked || !renewAction ? 'primary' : undefined} write={false} icon="download" data-export={cert.id} onClick={exportAction.onClick}>{t('export.title')}</Btn>}
