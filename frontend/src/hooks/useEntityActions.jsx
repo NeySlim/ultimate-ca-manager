@@ -442,7 +442,10 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       onClick: handleTemplateFromCert, visible: isCert && canWrite('templates') && !isCaCertificate(data) }),
     row({ id: 'renew', label: t('common.renew', 'Renew'), icon: ArrowsClockwise, tone: 'success',
       onClick: handleRenew,
-      visible: isCert && canWrite('certificates') && !data.revoked && (data.has_private_key || data.source === 'msca') }),
+      // Under a revoked or broken chain the server refuses it; Duplicate issues from another CA
+      visible: isCert && canWrite('certificates') && !data.revoked
+        && !['revoked', 'broken'].includes(data.chain_status?.status)
+        && (data.has_private_key || data.source === 'msca') }),
     row({ id: 'revoke', label: isCA ? t('cas.revoke', 'Revoke CA') : t('common.revoke', 'Revoke'), icon: X, iconWeight: 'bold', tone: 'warning',
       onClick: () => setRevokeOpen(true),
       // A certificate on hold can still be revoked for good (RFC 5280 §5.2.4);
