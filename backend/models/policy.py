@@ -234,6 +234,8 @@ class ApprovalRequest(db.Model):
                     'ca_id': rd.get('ca_id'),
                     'cert_type': rd.get('cert_type'),
                     'validity_days': rd.get('validity_days'),
+                    # The exact duration asked when not whole days (#477), else None
+                    'validity_seconds': rd.get('validity_seconds'),
                     'csr_id': rd.get('csr_id'),
                     'certificate_id': rd.get('certificate_id'),
                     'extra_ekus': rd.get('extra_ekus') or [],

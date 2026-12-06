@@ -66,7 +66,7 @@ export function ApprovalRequestPanel({ req }) {
         <Facts items={[
           s.cn && { label: t('approvals.work.detail.subject'), value: subjectText, long: subjectText.length > 24 },
           caId && [t('approvals.work.detail.ca'), <button type="button" className="text-link" onClick={() => openEntity('ca', caId)}>{caText}</button>],
-          // The exact seconds of a request below or between whole days (#477), once the summary carries them
+          // The exact seconds of a request below or between whole days (#477)
           s.validity_days && [t('approvals.work.detail.validity'), subDayWords(s.validity_seconds, t) || t('approvals.work.detail.days', { count: s.validity_days })],
           s.extra_san?.length > 0 && [t('approvals.work.detail.extraSan'),
             <>{s.extra_san.map((v, i) => <span key={i}>{i > 0 && <br />}{sanLine(v, t)}</span>)}</>],

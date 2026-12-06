@@ -457,6 +457,9 @@ class TestApprovals:
             with app.app_context():
                 stored = json.loads(db.session.get(ApprovalRequest, approval_id).request_data)
             assert (stored['validity_days'], stored['validity_seconds']) == (1, HOUR)
+            # The approver reads the hour asked, not a day
+            summary = auth_client.get(f'/api/v2/approvals/{approval_id}').get_json()['data']['request_summary']
+            assert (summary['validity_days'], summary['validity_seconds']) == (1, HOUR)
             r = _json(auth_client, 'post', f'/api/v2/approvals/{approval_id}/approve', {'comment': 'ok'})
             assert r.status_code == 200 and r.get_json()['data']['certificate_issued'] is True, r.get_json()
             _assert_issued_for(_leaf(app, csr_id), HOUR)
