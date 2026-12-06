@@ -2018,6 +2018,7 @@
         "keyType": "キータイプ {{key}}（テンプレートのキータイプではありません）: サーバーの既定値が適用されます",
         "qualifiedPolicies": "修飾子付きの証明書ポリシー {{list}}（CA が自ら追加します）",
         "anyPolicy": "anyPolicy（テンプレートは検証タイプの OID と併用できません）",
+        "validationTypes": "単一の検証タイプ（OID {{list}} はすべて引き継がれ、テンプレートに解消すべき競合が表示されます）",
         "qcTypes": "エディターにない QC タイプまたはセマンティクス",
         "qcOther": "テンプレート対象外の qcStatements {{list}}"
       }

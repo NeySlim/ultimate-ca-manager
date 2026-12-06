@@ -2018,6 +2018,7 @@
         "keyType": "il tipo di chiave {{key}}, non un tipo di chiave per modelli: si applica il predefinito del server",
         "qualifiedPolicies": "le policy dei certificati con qualificatori {{list}}, che la CA aggiunge da sé",
         "anyPolicy": "anyPolicy, che un modello rifiuta accanto all’OID del tipo di convalida",
+        "validationTypes": "un unico tipo di convalida: gli OID {{list}} sono tutti ripresi e il modello mostra il conflitto da risolvere",
         "qcTypes": "un tipo o una semantica QC che l’editor non propone",
         "qcOther": "i qcStatements {{list}}, al di fuori di quelli del modello"
       }

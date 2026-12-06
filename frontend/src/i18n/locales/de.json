@@ -2018,6 +2018,7 @@
         "keyType": "der Schlüsseltyp {{key}}, kein Schlüsseltyp für Vorlagen: Der Serverstandard gilt",
         "qualifiedPolicies": "die Zertifikatsrichtlinien mit Qualifizierern {{list}}, die die CA selbst hinzufügt",
         "anyPolicy": "anyPolicy, das eine Vorlage neben der OID des Validierungstyps ablehnt",
+        "validationTypes": "ein einziger Validierungstyp: Die OIDs {{list}} werden alle übernommen, und die Vorlage zeigt den aufzulösenden Konflikt",
         "qcTypes": "ein QC-Typ oder eine QC-Semantik, die der Editor nicht anbietet",
         "qcOther": "die qcStatements {{list}}, außerhalb derer der Vorlage"
       }

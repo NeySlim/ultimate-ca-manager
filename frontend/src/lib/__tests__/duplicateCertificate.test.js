@@ -223,6 +223,17 @@ describe('templateSeedFromCertificate', () => {
     expect(keys(n)).not.toContain('qualifiedPolicies')
   })
 
+  it('keeps each reserved OID once, two distinct ones with the conflict note (#477)', () => {
+    const DV = '2.23.140.1.2.1', OV = '2.23.140.1.2.2'
+    const seedOf = (policies) => templateSeedFromCertificate({ ...CERT, extensions: { ...CERT.extensions, certificate_policies: { policies } } })
+    const twice = seedOf([{ oid: DV }, { oid: DV, qualifiers: [{ type: 'CPS', value: 'http://cps' }] }])
+    expect(twice.seed.extensions_template.certificate_policies).toEqual([DV])
+    expect(keys(twice.notes)).not.toContain('validationTypes')
+    const both = seedOf([{ oid: DV }, { oid: OV }])
+    expect(both.seed.extensions_template.certificate_policies).toEqual([DV, OV])
+    expect(both.notes.find((x) => x.key.endsWith('validationTypes'))?.params).toEqual({ list: `${DV}, ${OV}` })
+  })
+
   it('leaves an unknown key type to the server default and maps template types', () => {
     const { seed: ed, notes: n } = templateSeedFromCertificate({ ...CERT, key_type: 'Ed25519', key_algorithm: 'Ed25519' })
     expect(ed.key_type).toBe('')

@@ -274,7 +274,9 @@ export function templateSeedFromCertificate(cert, { name, nameFor, fallbackCn = 
   // A reserved CA/B Forum OID is the validation type, kept first even when the CA hung its CPS on it;
   // other policies with qualifiers are the CA's CPS, which the CA adds itself
   const allPolicies = (ext.certificate_policies?.policies || []).filter((p) => p?.oid)
-  const reserved = allPolicies.filter((p) => RESERVED_POLICY_OIDS.has(p.oid)).map((p) => p.oid)
+  const reserved = [...new Set(allPolicies.filter((p) => RESERVED_POLICY_OIDS.has(p.oid)).map((p) => p.oid))]
+  // Two types are kept for the editor, which shows the conflict to resolve
+  if (reserved.length > 1) notes.push(tnote('validationTypes', { list: reserved.join(', ') }))
   let rest = allPolicies.filter((p) => !RESERVED_POLICY_OIDS.has(p.oid))
   // A template refuses anyPolicy beside a reserved OID, qualified or not: the CA moves its CPS onto that OID
   if (reserved.length && rest.some((p) => p.oid === ANY_POLICY)) {

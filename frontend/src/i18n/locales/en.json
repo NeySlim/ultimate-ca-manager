@@ -2018,6 +2018,7 @@
         "keyType": "the key type {{key}}, not a template key type: the server default applies",
         "qualifiedPolicies": "the certificate policies with qualifiers {{list}}, which the CA adds itself",
         "anyPolicy": "anyPolicy, which a template refuses beside the validation type OID",
+        "validationTypes": "a single validation type: the OIDs {{list}} are all kept, and the template shows the conflict to resolve",
         "qcTypes": "a QC type or semantics the editor does not offer",
         "qcOther": "the qcStatements {{list}}, outside the template's"
       }
