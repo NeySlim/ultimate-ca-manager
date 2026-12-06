@@ -1454,7 +1454,7 @@
         "eku": "die erweiterten Schlüsselverwendungen {{list}}",
         "nameConstraint": "die Namensbeschränkung {{type}}: {{value}}",
         "policies": "die Richtlinieneinstellungen {{list}}: Der externe Unterzeichner legt sie fest",
-        "cdp": "der CRL-Verteilungspunkt {{url}}: Die neue CA erhält ihren eigenen, in ihren Details zu prüfen",
+        "cdp": "der CRL-Verteilungspunkt {{url}}: Die neue CA erhält nur dann einen eigenen, wenn eine Basis-URL der Protokolle konfiguriert ist, in ihren Details zu prüfen",
         "ocsp": "OCSP ({{url}}): in den Details der neuen CA wieder einzuschalten",
         "aia": "die Adresse der CA-Aussteller (AIA) {{url}}: in den Details der neuen CA erneut festzulegen",
         "cps": "die Zertifikatsrichtlinie {{oid}} und ihr CPS {{uri}}: in den Details der neuen CA erneut festzulegen",

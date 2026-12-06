@@ -1454,7 +1454,7 @@
         "eku": "los usos extendidos de clave {{list}}",
         "nameConstraint": "la restricción de nombre {{type}}: {{value}}",
         "policies": "los ajustes de política {{list}}: los fija el firmante externo",
-        "cdp": "el punto de distribución de CRL {{url}}: la nueva CA tiene el suyo, a comprobar en sus detalles",
+        "cdp": "el punto de distribución de CRL {{url}}: la nueva CA solo tiene el suyo si hay configurada una URL base de los protocolos, a comprobar en sus detalles",
         "ocsp": "OCSP ({{url}}): a activar de nuevo en los detalles de la nueva CA",
         "aia": "la dirección de emisores de CA (AIA) {{url}}: a configurar de nuevo en los detalles de la nueva CA",
         "cps": "la política de certificación {{oid}} y su CPS {{uri}}: a configurar de nuevo en los detalles de la nueva CA",

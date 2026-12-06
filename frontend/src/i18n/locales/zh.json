@@ -1454,7 +1454,7 @@
         "eku": "扩展密钥用途 {{list}}",
         "nameConstraint": "名称约束 {{type}}：{{value}}",
         "policies": "策略设置 {{list}}：由外部签署方设定",
-        "cdp": "CRL 分发点 {{url}}：新 CA 会有自己的分发点，请在其详情中核对",
+        "cdp": "CRL 分发点 {{url}}：仅当配置了协议基础 URL 时，新 CA 才会有自己的分发点，请在其详情中核对",
         "ocsp": "OCSP({{url}})：需在新 CA 的详情中重新启用",
         "aia": "CA 颁发者地址(AIA){{url}}：需在新 CA 的详情中重新设置",
         "cps": "证书策略 {{oid}} 及其 CPS {{uri}}：需在新 CA 的详情中重新设置",

@@ -1454,7 +1454,7 @@
         "eku": "the extended key usages {{list}}",
         "nameConstraint": "the name constraint {{type}}: {{value}}",
         "policies": "the policy settings {{list}}: the external signer sets them",
-        "cdp": "the CRL distribution point {{url}}: the new CA gets its own, to check in its details",
+        "cdp": "the CRL distribution point {{url}}: the new CA gets one of its own only when a protocol base URL is configured, to check in its details",
         "ocsp": "OCSP ({{url}}): to turn on again in the new CA's details",
         "aia": "the CA Issuers address (AIA) {{url}}: to set again in the new CA's details",
         "cps": "the certificate policy {{oid}} and its CPS {{uri}}: to set again in the new CA's details",

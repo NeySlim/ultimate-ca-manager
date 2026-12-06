@@ -1298,7 +1298,7 @@
         "eku": "les utilisations étendues de la clé {{list}}",
         "nameConstraint": "la contrainte de nom {{type}} : {{value}}",
         "policies": "les réglages de politique {{list}} : le signataire externe les fixe",
-        "cdp": "le point de distribution de CRL {{url}} : la nouvelle AC a le sien, à vérifier dans ses détails",
+        "cdp": "le point de distribution de CRL {{url}} : la nouvelle AC n’a le sien que si une URL de base des protocoles est configurée, à vérifier dans ses détails",
         "ocsp": "l’OCSP ({{url}}) : à réactiver dans les détails de la nouvelle AC",
         "aia": "l’adresse des émetteurs d’AC (AIA) {{url}} : à régler à nouveau dans les détails de la nouvelle AC",
         "cps": "la politique de certification {{oid}} et sa DPC {{uri}} : à régler à nouveau dans les détails de la nouvelle AC",
