@@ -423,6 +423,26 @@ class _FakeSequentialConnection:
         self.unbound = True
 
 
+def _account_entry(primary=513, dn='CN=Alice,OU=Staff,DC=hagland,DC=domain', object_sid=None):
+    """The answer of the account search, whose SID the membership search is pinned to."""
+    attrs = {'objectSid': object_sid or TestSidBytesToString._WIN11_RAW_SID}
+    if primary is not None:
+        attrs['primaryGroupID'] = primary
+    entry = _FakeEntry(attrs)
+    entry.entry_dn = dn
+    return entry
+
+
+def _member_entry(object_sid=None):
+    return _FakeEntry({'objectSid': object_sid or TestSidBytesToString._WIN11_RAW_SID})
+
+
+def _membership_filter(group_dn, object_sid=None):
+    from ldap3.utils.conv import escape_bytes, escape_filter_chars
+    return (f'(&(objectSid={escape_bytes(object_sid or TestSidBytesToString._WIN11_RAW_SID)})'
+            f'(memberOf:1.2.840.113556.1.4.1941:={escape_filter_chars(group_dn)}))')
+
+
 class TestIsMemberOfGroup:
     def test_not_configured_returns_false(self, app):
         with app.app_context():
@@ -464,10 +484,9 @@ class TestIsMemberOfGroup:
         _configure(None, app, enabled=True)
         group_entry = _FakeEntry({})
         group_entry.entry_dn = 'CN=VPN-Enroll,OU=Groups,DC=hagland,DC=domain'
-        member_entry = _FakeEntry({'sAMAccountName': 'alice'})
         monkeypatch.setattr(
             lookup, '_connect',
-            lambda config: _FakeSequentialConnection([[group_entry], [member_entry]]),
+            lambda config: _FakeSequentialConnection([[group_entry], [_account_entry()], [_member_entry()]]),
         )
         with app.app_context():
             assert lookup.is_member_of_group(_cfg(), 'alice', 'VPN-Enroll') is True
@@ -478,17 +497,16 @@ class TestIsMemberOfGroup:
         group_entry.entry_dn = 'CN=VPN-Enroll,OU=Groups,DC=hagland,DC=domain'
         monkeypatch.setattr(
             lookup, '_connect',
-            lambda config: _FakeSequentialConnection([[group_entry], []]),
+            lambda config: _FakeSequentialConnection([[group_entry], [_account_entry()], []]),
         )
         with app.app_context():
             assert lookup.is_member_of_group(_cfg(), 'alice', 'VPN-Enroll') is False
 
     def test_member_by_group_dn_skips_resolution_search(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        member_entry = _FakeEntry({'sAMAccountName': 'alice'})
         monkeypatch.setattr(
             lookup, '_connect',
-            lambda config: _FakeSequentialConnection([[member_entry]]),
+            lambda config: _FakeSequentialConnection([[_account_entry()], [_member_entry()]]),
         )
         with app.app_context():
             assert lookup.is_member_of_group(_cfg(), 'alice', 'CN=VPN-Enroll,OU=Groups,DC=hagland,DC=domain'
@@ -509,13 +527,12 @@ class TestIsMemberOfGroup:
         _configure(None, app, enabled=True)
         group_entry = _FakeEntry({})
         group_entry.entry_dn = 'CN=Enroll-Machines,OU=Groups,DC=hagland,DC=domain'
-        member_entry = _FakeEntry({'sAMAccountName': 'WIN11$'})
-        monkeypatch.setattr(
-            lookup, '_connect',
-            lambda config: _FakeSequentialConnection([[group_entry], [member_entry]]),
-        )
+        machine = _account_entry(primary=515, dn='CN=WIN11,CN=Computers,DC=hagland,DC=domain')
+        conn = _FakeSequentialConnection([[group_entry], [machine], [_member_entry()]])
+        monkeypatch.setattr(lookup, '_connect', lambda config: conn)
         with app.app_context():
             assert lookup.is_member_of_group(_cfg(), 'WIN11$', 'Enroll-Machines') is True
+        assert conn.searches[1][1] == '(sAMAccountName=WIN11$)'
 
 
 def _rid_sid(rid):
@@ -551,14 +568,7 @@ class TestPrimaryGroupMembership:
     DOMAIN_COMPUTERS = 'CN=Domain Computers,CN=Users,DC=hagland,DC=domain'
     ENROLL = 'CN=Enroll,OU=Groups,DC=hagland,DC=domain'
 
-    @staticmethod
-    def _account(primary=513, dn='CN=Alice,OU=Staff,DC=hagland,DC=domain', object_sid=None):
-        attrs = {'objectSid': object_sid or TestSidBytesToString._WIN11_RAW_SID}
-        if primary is not None:
-            attrs['primaryGroupID'] = primary
-        entry = _FakeEntry(attrs)
-        entry.entry_dn = dn
-        return entry
+    _account = staticmethod(_account_entry)
 
     @staticmethod
     def _group(dn, rid=513):
@@ -585,10 +595,11 @@ class TestPrimaryGroupMembership:
 
     def test_the_primary_group_alone_is_membership(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, searches = self._run(app, monkeypatch, [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
+        answer, searches = self._run(app, monkeypatch, [[self._account()], [], [self._group(self.DOMAIN_USERS)]],
                                      'alice', self.DOMAIN_USERS)
         assert answer is True
-        assert searches[1] == ('DC=hagland,DC=domain', '(sAMAccountName=alice)')
+        assert searches[0] == ('DC=hagland,DC=domain', '(sAMAccountName=alice)')
+        assert searches[1] == ('DC=hagland,DC=domain', _membership_filter(self.DOMAIN_USERS))
         assert searches[2] == ('DC=hagland,DC=domain', self._group_filter(self.DOMAIN_USERS))
         assert len(searches) == 3
 
@@ -597,7 +608,7 @@ class TestPrimaryGroupMembership:
         resolved = _FakeEntry({})
         resolved.entry_dn = self.DOMAIN_USERS
         answer, _ = self._run(app, monkeypatch,
-                              [[resolved], [], [self._account()], [self._group(self.DOMAIN_USERS)]],
+                              [[resolved], [self._account()], [], [self._group(self.DOMAIN_USERS)]],
                               'alice', 'Domain Users')
         assert answer is True
 
@@ -606,7 +617,7 @@ class TestPrimaryGroupMembership:
         _configure(None, app, enabled=True)
         spelled = 'cn=domain users, cn=Users, dc=HAGLAND, dc=domain'
         answer, searches = self._run(app, monkeypatch,
-                                     [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
+                                     [[self._account()], [], [self._group(self.DOMAIN_USERS)]],
                                      'alice', spelled)
         assert answer is True and searches[2][1] == self._group_filter(spelled) and len(searches) == 3
 
@@ -616,23 +627,23 @@ class TestPrimaryGroupMembership:
         strasse = self._group('CN=Strasse,OU=Groups,DC=hagland,DC=domain')
         answer, searches = self._run(
             app, monkeypatch,
-            [[], [self._account()], lambda f: [] if 'distinguishedName=' in f else [strasse], []],
+            [[self._account()], [], lambda f: [] if 'distinguishedName=' in f else [strasse]],
             'alice', 'CN=Straße,OU=Groups,DC=hagland,DC=domain')
         assert answer is False and len(searches) == 3
 
     def test_a_machine_in_domain_computers_keeps_its_dollar(self, app, monkeypatch):
         _configure(None, app, enabled=True)
         machine = self._account(primary=515, dn='CN=WIN11,CN=Computers,DC=hagland,DC=domain')
-        answer, searches = self._run(app, monkeypatch, [[], [machine], [self._group(self.DOMAIN_COMPUTERS, 515)]],
+        answer, searches = self._run(app, monkeypatch, [[machine], [], [self._group(self.DOMAIN_COMPUTERS, 515)]],
                                      'WIN11$', self.DOMAIN_COMPUTERS)
         assert answer is True
-        assert searches[1][1] == '(sAMAccountName=WIN11$)'
+        assert searches[0][1] == '(sAMAccountName=WIN11$)'
         assert searches[2][1] == self._group_filter(self.DOMAIN_COMPUTERS, 515)
 
     def test_a_group_holding_the_primary_group_is_membership(self, app, monkeypatch):
         _configure(None, app, enabled=True)
         answer, searches = self._run(app, monkeypatch,
-                                     [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
+                                     [[self._account()], [], [self._group(self.DOMAIN_USERS)]],
                                      'alice', self.ENROLL)
         assert answer is True and len(searches) == 3
         assert searches[2] == ('DC=hagland,DC=domain', self._group_filter(self.ENROLL))
@@ -641,56 +652,56 @@ class TestPrimaryGroupMembership:
         _configure(None, app, enabled=True)
         answer, searches = self._run(
             app, monkeypatch,
-            [[], [self._account()], lambda f: [] if 'distinguishedName=' in f else [self._group(self.DOMAIN_USERS)]],
+            [[self._account()], [], lambda f: [] if 'distinguishedName=' in f else [self._group(self.DOMAIN_USERS)]],
             'alice', self.ENROLL)
         assert answer is False and len(searches) == 3
 
     def test_an_account_without_primary_group_id_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, searches = self._run(app, monkeypatch, [[], [self._account(primary=None)]],
+        answer, searches = self._run(app, monkeypatch, [[self._account(primary=None)], []],
                                      'alice', self.DOMAIN_USERS)
         assert answer is False and len(searches) == 2
 
     def test_an_unusable_object_sid_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, searches = self._run(app, monkeypatch, [[], [self._account(object_sid=b'\x01\x05garbage')]],
+        answer, searches = self._run(app, monkeypatch, [[self._account(object_sid=b'\x01\x05garbage')], []],
                                      'alice', self.DOMAIN_USERS)
         assert answer is False and len(searches) == 2
 
     def test_an_account_not_found_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, searches = self._run(app, monkeypatch, [[], []], 'alice', self.DOMAIN_USERS)
-        assert answer is False and len(searches) == 2
+        answer, searches = self._run(app, monkeypatch, [[]], 'alice', self.DOMAIN_USERS)
+        assert answer is False and len(searches) == 1
 
     def test_a_primary_group_not_found_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, _ = self._run(app, monkeypatch, [[], [self._account()], []], 'alice', self.DOMAIN_USERS)
+        answer, _ = self._run(app, monkeypatch, [[self._account()], [], []], 'alice', self.DOMAIN_USERS)
         assert answer is False
 
     def test_an_answer_carrying_another_sid_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, _ = self._run(app, monkeypatch, [[], [self._account()], [self._group(self.DOMAIN_USERS, 512)]],
+        answer, _ = self._run(app, monkeypatch, [[self._account()], [], [self._group(self.DOMAIN_USERS, 512)]],
                               'alice', self.DOMAIN_USERS)
         assert answer is False
 
     def test_two_groups_with_the_primary_group_sid_are_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
         twin = self._group('CN=Domain Users,OU=Lab,DC=hagland,DC=domain')
-        answer, _ = self._run(app, monkeypatch, [[], [self._account()], [twin, self._group(self.DOMAIN_USERS)]],
+        answer, _ = self._run(app, monkeypatch, [[self._account()], [], [twin, self._group(self.DOMAIN_USERS)]],
                               'alice', self.DOMAIN_USERS)
         assert not answer and answer is lookup.UNREACHABLE
 
     def test_two_accounts_with_the_name_are_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
         other = self._account(dn='CN=Alice,DC=child,DC=hagland,DC=domain')
-        answer, _ = self._run(app, monkeypatch, [[], [self._account(), other]], 'alice', self.DOMAIN_USERS)
-        assert not answer and answer is lookup.UNREACHABLE
+        answer, searches = self._run(app, monkeypatch, [[self._account(), other]], 'alice', self.DOMAIN_USERS)
+        assert not answer and answer is lookup.UNREACHABLE and len(searches) == 1
 
-    @pytest.mark.parametrize('failing', [1, 2])
-    def test_a_failed_search_on_the_primary_group_path_is_unreachable(self, app, monkeypatch, failing):
+    @pytest.mark.parametrize('failing', [0, 1, 2])
+    def test_a_failed_search_on_the_membership_path_is_unreachable(self, app, monkeypatch, failing):
         _configure(None, app, enabled=True)
         busy = {'result': 51, 'description': 'busy', 'message': ''}
-        sequence = [[], [self._account()], [self._group(self.DOMAIN_USERS)]]
+        sequence = [[self._account()], [], [self._group(self.DOMAIN_USERS)]]
         answer, searches = self._run(app, monkeypatch, sequence, 'alice', self.ENROLL,
                                      results=[_SUCCESS] * failing + [busy])
         assert answer is lookup.UNREACHABLE and len(searches) == failing + 1
@@ -704,26 +715,71 @@ class TestPrimaryGroupMembership:
             config.bind_password = 'irrelevant'
             db.session.add(config)
             db.session.commit()
-        answer, searches = self._run(app, monkeypatch, [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
+        answer, searches = self._run(app, monkeypatch, [[self._account()], [], [self._group(self.DOMAIN_USERS)]],
                                      'alice', self.DOMAIN_USERS)
         assert answer is True
-        assert searches[1][0] == 'OU=Staff,DC=hagland,DC=domain'
-        assert searches[2][0] == 'DC=hagland,DC=domain'
+        assert [base for base, _ in searches] == ['OU=Staff,DC=hagland,DC=domain', 'OU=Staff,DC=hagland,DC=domain',
+                                                  'DC=hagland,DC=domain']
 
     def test_a_memberof_hit_reads_no_primary_group(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, searches = self._run(app, monkeypatch, [[_FakeEntry({'sAMAccountName': 'alice'})]],
+        answer, searches = self._run(app, monkeypatch, [[self._account()], [_member_entry()]],
                                      'alice', self.ENROLL)
-        assert answer is True and len(searches) == 1
+        assert answer is True and len(searches) == 2
+        assert searches[1][1] == _membership_filter(self.ENROLL)
 
-    def test_two_accounts_answering_the_memberof_search_are_unreachable(self, app, monkeypatch):
-        """Over a Global Catalog a namesake of another domain in the group must not admit this one."""
+    def test_a_memberof_answer_carrying_another_sid_is_not_membership(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        ours, namesake = _FakeEntry({'sAMAccountName': 'alice'}), _FakeEntry({'sAMAccountName': 'alice'})
-        ours.entry_dn = 'CN=Alice,OU=Staff,DC=hagland,DC=domain'
-        namesake.entry_dn = 'CN=Alice,DC=child,DC=hagland,DC=domain'
-        answer, searches = self._run(app, monkeypatch, [[ours, namesake]], 'alice', self.ENROLL)
+        answer, searches = self._run(app, monkeypatch, [[self._account()], [_member_entry(_rid_sid(1106))], []],
+                                     'alice', self.ENROLL)
+        assert answer is False and len(searches) == 3
+
+
+class TestGlobalCatalogNamesakes:
+    """A Global Catalog answers for every domain of the forest: alice of a child domain
+    is a namesake, never a stand-in for the account the Kerberos principal names (#478)."""
+
+    ENROLL = 'CN=Enroll,OU=Groups,DC=hagland,DC=domain'
+    OURS_SID = TestSidBytesToString._WIN11_RAW_SID
+    NAMESAKE_SID = _rid_sid(2201)
+
+    def _directory(self, accounts, members):
+        """Answers each search from its filter, as a GC holding ``accounts`` would."""
+        from ldap3.utils.conv import escape_bytes
+
+        def answer(search_filter):
+            if 'memberOf:' in search_filter:
+                return [_member_entry(sid) for sid in members
+                        if f'objectSid={escape_bytes(sid)}' in search_filter
+                        or ('sAMAccountName=alice' in search_filter and sid in accounts)]
+            if 'sAMAccountName=alice' in search_filter:
+                return [_account_entry(dn=dn, object_sid=sid) for sid, dn in accounts.items()]
+            return []
+        return _FakeSequentialConnection([answer] * 6)
+
+    def _ask(self, app, monkeypatch, accounts, members):
+        _configure(None, app, enabled=True)
+        conn = self._directory(accounts, members)
+        monkeypatch.setattr(lookup, '_connect', lambda config: conn)
+        with app.app_context():
+            return lookup.is_member_of_group(_cfg(), 'alice', self.ENROLL), conn.searches
+
+    def _both(self):
+        return {self.OURS_SID: 'CN=Alice,OU=Staff,DC=hagland,DC=domain',
+                self.NAMESAKE_SID: 'CN=Alice,DC=child,DC=hagland,DC=domain'}
+
+    def test_only_the_namesake_in_the_group_is_unreachable(self, app, monkeypatch):
+        answer, searches = self._ask(app, monkeypatch, self._both(), [self.NAMESAKE_SID])
         assert answer is lookup.UNREACHABLE and len(searches) == 1
+
+    def test_both_namesakes_in_the_group_are_unreachable(self, app, monkeypatch):
+        answer, searches = self._ask(app, monkeypatch, self._both(), [self.OURS_SID, self.NAMESAKE_SID])
+        assert answer is lookup.UNREACHABLE and len(searches) == 1
+
+    def test_the_one_account_in_the_group_is_a_member(self, app, monkeypatch):
+        answer, searches = self._ask(app, monkeypatch, {self.OURS_SID: 'CN=Alice,OU=Staff,DC=hagland,DC=domain'},
+                                     [self.OURS_SID])
+        assert answer is True and len(searches) == 2
 
 
 class TestSplitServers:
@@ -1388,7 +1444,7 @@ class TestSearchResultCodes:
         group_entry.entry_dn = 'CN=VPN-Enroll,OU=Groups,DC=hagland,DC=domain'
         busy = {'result': 51, 'description': 'busy', 'message': ''}
         monkeypatch.setattr(lookup, '_connect', lambda config: _FakeSequentialConnection(
-            [[group_entry], []], results=[_SUCCESS, busy]))
+            [[group_entry], [_account_entry()], []], results=[_SUCCESS, _SUCCESS, busy]))
         with app.app_context():
             assert lookup.is_member_of_group(_cfg(), 'alice', 'VPN-Enroll') is lookup.UNREACHABLE
 
