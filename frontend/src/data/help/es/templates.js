@@ -19,7 +19,7 @@ export default {
           { label: 'Uso de clave', text: 'Firma digital, cifrado de clave, etc.' },
           { label: 'Uso extendido de clave', text: 'Cualquier propósito que el servidor conozca: autenticación de servidor, autenticación de cliente, firma de código, protección de email, Smartcard Logon, sellado de tiempo, firma OCSP, IPsec, Microsoft RDP y otros' },
           { label: 'Tipos de SAN', text: 'Los tipos de nombre (DNS, IP, Email, URI, UPN) que puede llevar una solicitud hecha con la plantilla. Con «Aplicar los tipos de SAN permitidos» activado, el formulario de emisión, la firma de CSR, los protocolos de inscripción, las renovaciones y las aprobaciones rechazan cualquier otro tipo, y un nombre solo deducido del CN se omite. Las plantillas nuevas lo tienen activado; las anteriores y las integradas lo tienen desactivado. Ninguno marcado: se permiten todos los tipos' },
-          { label: 'Validez', text: 'Período de validez predeterminado en días' },
+          { label: 'Validez', text: 'Período de validez predeterminado, en segundos, minutos, horas, días o años (en días por defecto); una plantilla de menos de un día se lista en horas' },
           { label: 'Copiar', text: 'Clonar una plantilla existente y modificarla' },
           { label: 'Filtro de origen', text: 'Elija Personalizada en la barra de herramientas para ocultar las plantillas integradas y trabajar solo con las suyas. Se recuerda por navegador' },
           { label: 'Desactivar', text: 'Una plantilla desactivada, incluidas las integradas, deja de ofrecerse en el formulario Emitir certificado y a la autoinscripción de Windows, y muestra una insignia Inactiva. Activar la restablece. Una plantilla integrada se puede desactivar, no editar: cópiela para modificarla' },

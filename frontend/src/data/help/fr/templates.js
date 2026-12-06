@@ -19,7 +19,7 @@ export default {
           { label: 'Utilisation de la clé', text: 'Signature numérique, chiffrement de clé, etc.' },
           { label: 'Utilisation étendue de la clé', text: 'Tout usage connu du serveur : authentification serveur, authentification client, signature de code, protection e-mail, Smartcard Logon, horodatage, signature OCSP, IPsec, Microsoft RDP et autres' },
           { label: 'Types de SAN', text: 'Les types de noms (DNS, IP, E-mail, URI, UPN) qu’une demande faite avec le modèle peut porter. Avec « Appliquer les types de SAN autorisés » activé, le formulaire d’émission, la signature de CSR, les protocoles d’enrôlement, les renouvellements et les approbations refusent tout autre type, et un nom seulement déduit du CN est omis. Les nouveaux modèles l’ont activé ; les anciens et les modèles intégrés l’ont désactivé. Aucune case cochée : tous les types sont permis' },
-          { label: 'Validité', text: 'Période de validité par défaut en jours' },
+          { label: 'Validité', text: 'Période de validité par défaut, en secondes, minutes, heures, jours ou années (en jours par défaut) ; un modèle de moins d’un jour se liste en heures' },
           { label: 'Copier', text: 'Cloner un modèle existant et le modifier' },
           { label: 'Filtre d’origine', text: 'Choisissez Personnalisé dans la barre d’outils pour masquer les modèles intégrés et ne travailler qu’avec les vôtres. Mémorisé par navigateur' },
           { label: 'Désactiver', text: 'Un modèle désactivé, intégré ou non, n’est plus proposé par le formulaire Émettre un certificat ni à l’auto-inscription Windows, et affiche un badge Inactif. Activer le remet en service. Un modèle intégré peut être désactivé, pas modifié : copiez-le pour le changer' },

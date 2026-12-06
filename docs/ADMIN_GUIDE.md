@@ -638,6 +638,53 @@ withdraw it.
 
 ---
 
+## Short-lived Certificates
+
+### Durations in seconds
+
+Every validity field of a certificate (issue form, CSR signing alone or in bulk, templates, policy
+caps, mTLS certificates, ACME profiles, EST, Windows enrollment profiles) takes an amount and a unit:
+seconds, minutes, hours, days or years (365 days), days by default. The field recalls the duration
+and the end it would have if issued now, to the hour under two days. A duration in days is sent as
+`validity_days`, any other unit as the exact `validity_seconds`; the unit is not stored, a saved
+duration reads back in the largest unit that divides it (two years saved read 730 days). The bounds
+are 60 seconds and ten years. Certificate authorities, cross-certificates, serial reissues and the
+TSA signer stay in whole days.
+
+UCM backdates notBefore by 15 minutes against clock skew, so a certificate of 60 seconds has a
+validity period of 16 minutes, of which 60 seconds lie ahead at issuance. Renewed without a
+duration, a certificate shorter than a day keeps its own duration (an hour for an hour); from a day
+up it keeps its whole days.
+
+### Revocation of short-lived certificates
+
+A certificate whose validity period, notBefore to notAfter inclusive, is 7 days or less (604,800
+seconds, the CA/Browser Forum "Short-lived Subscriber Certificate") is short-lived. A CA created
+since 3.7 issues it without revocation information (RFC 9608): no CRL Distribution Points, no OCSP
+pointer in Authority Information Access (caIssuers is kept), and the noRevAvail extension. A
+duration of "7 days" requested lasts 7 days and 15 minutes with the backdating and keeps its
+revocation information. Certificates for long-lived signatures (time stamping, code signing,
+document signing, e-mail protection, content commitment, qcStatements) keep it whatever their
+duration, and CAs created before 3.7 keep publishing revocation for every certificate, as their
+`short_lived_revocation` flag in the CA API says.
+
+Revoking a certificate without revocation information is possible: UCM stops trusting it (an mTLS
+login with it is refused), the inspector says it is revoked in UCM only, and it never appears in a
+CRL. The list marks such a certificate **No revocation**. The list and the inspector count a
+short-lived certificate as expiring in the last third of its life only, and show what is left in
+hours and minutes under two days.
+
+### Clocks
+
+A certificate of a few minutes leaves no margin at notAfter: keep every UCM node, every client that
+renews and every relying party synchronised by NTP. In high availability, configure durations under
+a day only once every node runs 3.7: a node of an earlier version reads the day count stored beside
+the seconds and issues for a whole day. Renew short-lived certificates through their protocol (ACME,
+EST, SCEP, Windows autoenrollment) rather than through UCM's automatic renewal, which runs every 12
+hours. A certificate renewed every hour adds 24 rows a day to the certificates and the audit log.
+
+---
+
 ## Protocol Administration
 
 ### CRL Distribution

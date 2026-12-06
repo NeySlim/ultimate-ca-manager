@@ -16,7 +16,7 @@ export default {
       {
         title: '规则',
         items: [
-          { label: '最大有效期', text: '证书最大生命周期（天数）' },
+          { label: '最大有效期', text: '证书最大生命周期，以秒、分钟、小时、天或年为单位（默认以天为单位）' },
           { label: '允许的密钥类型', text: '限制可使用的密钥算法和大小，包括 ML-DSA-44、ML-DSA-65 和 ML-DSA-87；当 FIPS 模块不批准 ML-DSA 时，FIPS 模式会移除 ML-DSA' },
           { label: '签名方案（仅限 API）', text: 'allowed_signature_schemes 规则，策略表单中没有该字段：PKCS#1 v1.5、RSA-PSS、ECDSA、EdDSA、ML-DSA 或 SLH-DSA，与签发 CA 的密钥进行匹配。允许的签名摘要不约束 ML-DSA CA，它无需单独的摘要即可签名' },
           { label: 'SAN 限制', text: '限制 DNS 名称的数量（其他 SAN 类型不计入）；每个策略一个 DNS 模式（*.company.com，或 company.com 以同时包含该域名本身），将策略限定到匹配的名称' },

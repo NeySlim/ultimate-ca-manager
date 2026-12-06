@@ -27,6 +27,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: certificates WSTEP issues or renews under a matched template carry that template's policy OIDs and qcStatements (#477).
 - Certificates: the list marks each certificate's validation type (DV, OV, IV, EV) after its name and filters on it, `validation_type` on each item and as a filter of `GET /api/v2/certificates` (a type or `none`); every validity entered in days shows its duration and the end it would have if issued now (#477).
 - API: issuing, signing a CSR (alone or in bulk), renewing, enrolling an mTLS certificate and templates take `validity_seconds` beside `validity_days`, from 60 seconds to ten years, issued to the second; the two given together must agree, and a policy can cap validity with `rules.max_validity_seconds` (#477).
+- Interface: every certificate validity field (issue form, CSR signing alone or in bulk, templates, policies, mTLS, ACME profiles, EST, Windows enrollment profiles) takes seconds, minutes, hours, days or years, days by default, and sends `validity_seconds` for any unit but days; CAs, cross-certificates and the TSA signer stay in days (#477).
+- Certificates: under two days the list and the inspector show what is left in hours and minutes, a certificate of 7 days or less counts as expiring in the last third of its life only, and one without revocation information is marked No revocation, its revocation said to stay in UCM (#477).
 
 ### Changed
 
