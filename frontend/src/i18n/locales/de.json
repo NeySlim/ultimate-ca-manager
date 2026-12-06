@@ -1273,8 +1273,8 @@
     "noValidationType": "Kein Validierungstyp",
     "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}",
     "noRevocation": "Kein Widerruf",
-    "noRevocationHint": "Kurzlebiges Zertifikat ohne Widerrufsinformationen (noRevAvail, RFC 9608): Es wird nie in einer CRL oder OCSP-Antwort veröffentlicht",
-    "revokeLocalOnly": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr, aber der Widerruf wird nie in einer CRL oder OCSP-Antwort veröffentlicht.",
+    "noRevocationHint": "Kurzlebiges Zertifikat ohne Widerrufsinformationen (noRevAvail, RFC 9608): keine CRL führt es auf und kein OCSP-Verweis wird veröffentlicht; der Responder antwortet auf Anfrage mit „widerrufen“",
+    "revokeLocalOnly": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr; keine CRL führt den Widerruf auf und kein OCSP-Verweis wird veröffentlicht, aber der OCSP-Responder antwortet auf Anfrage mit „widerrufen“.",
     "chainRevoked": {
       "mark": "CA widerrufen",
       "markBroken": "Kette defekt",
@@ -5960,7 +5960,7 @@
       "trustAnchorLine": "Vertrauensanker: {{name}}",
       "moreDetailsHint": "Betreff, Fingerabdrücke, Compliance, Metadaten, Bereitstellung",
       "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich.",
-      "revokedLocalNotice": "Nur in UCM widerrufen: Dieses Zertifikat enthält keine Widerrufsinformationen, keine CRL oder OCSP-Antwort führt es auf. Es darf nicht mehr verwendet werden.",
+      "revokedLocalNotice": "Ohne CRL widerrufen: Dieses Zertifikat enthält keine Widerrufsinformationen, keine CRL führt es auf und kein OCSP-Verweis wird veröffentlicht; der OCSP-Responder antwortet auf Anfrage mit „widerrufen“. Es darf nicht mehr verwendet werden.",
       "renewSoonIn": "Erneuerung innerhalb der nächsten {{duration}} fällig.",
       "chainRevokedWarning": "Diese Kette ist nicht mehr gültig."
     },

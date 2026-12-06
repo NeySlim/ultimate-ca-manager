@@ -93,3 +93,10 @@ describe('the revocation of a noRevAvail certificate', () => {
     expect(screen.queryByTestId('revoke-local-only')).toBeNull()
   })
 })
+
+describe('what a noRevAvail revocation reaches (D5)', () => {
+  it('the English texts say the responder answers revoked', () => {
+    for (const key of ['revokeLocalOnly', 'noRevocationHint']) expect(en.certificates[key]).toMatch(/answers revoked if asked/)
+    expect(en.inspector.cert.revokedLocalNotice).toMatch(/answers revoked if asked/)
+  })
+})

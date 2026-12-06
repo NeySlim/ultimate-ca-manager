@@ -1273,8 +1273,8 @@
     "noValidationType": "Sin tipo de validación",
     "validationTypeHint": "{{label}}, OID de política {{oid}}",
     "noRevocation": "Sin revocación",
-    "noRevocationHint": "Certificado de corta duración sin información de revocación (noRevAvail, RFC 9608): nunca se publica en una CRL ni en una respuesta OCSP",
-    "revokeLocalOnly": "Este certificado de corta duración no lleva información de revocación (RFC 9608): UCM deja de confiar en él, pero la revocación nunca se publica en una CRL ni en una respuesta OCSP.",
+    "noRevocationHint": "Certificado de corta duración sin información de revocación (noRevAvail, RFC 9608): ninguna CRL lo incluye y no se publica ningún puntero OCSP; el respondedor responde revocado si se le consulta",
+    "revokeLocalOnly": "Este certificado de corta duración no lleva información de revocación (RFC 9608): UCM deja de confiar en él; ninguna CRL incluye la revocación y no se publica ningún puntero OCSP, pero el respondedor OCSP responde revocado si se le consulta.",
     "chainRevoked": {
       "mark": "CA revocada",
       "markBroken": "Cadena rota",
@@ -5960,7 +5960,7 @@
       "trustAnchorLine": "Ancla de confianza: {{name}}",
       "moreDetailsHint": "Sujeto, huellas digitales, conformidad, metadatos, despliegue",
       "revokedMenuNote": "Certificado revocado: sin renovación ni nueva revocación. La exportación sigue siendo posible.",
-      "revokedLocalNotice": "Revocado solo en UCM: este certificado no lleva información de revocación, ninguna CRL ni respuesta OCSP lo incluye. Ya no debe usarse.",
+      "revokedLocalNotice": "Revocado sin CRL: este certificado no lleva información de revocación, ninguna CRL lo incluye y no se publica ningún puntero OCSP; el respondedor OCSP responde revocado si se le consulta. Ya no debe usarse.",
       "renewSoonIn": "Renovación prevista dentro de {{duration}}.",
       "chainRevokedWarning": "Esta cadena ya no es válida."
     },

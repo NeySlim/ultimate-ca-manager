@@ -2105,8 +2105,8 @@
     "noValidationType": "Sans type de validation",
     "validationTypeHint": "{{label}}, OID de politique {{oid}}",
     "noRevocation": "Sans révocation",
-    "noRevocationHint": "Certificat de courte durée sans information de révocation (noRevAvail, RFC 9608) : aucune CRL ni réponse OCSP ne le mentionne jamais",
-    "revokeLocalOnly": "Ce certificat de courte durée ne porte aucune information de révocation (RFC 9608) : UCM cesse de s’y fier, mais la révocation n’est jamais publiée dans une CRL ni dans une réponse OCSP.",
+    "noRevocationHint": "Certificat de courte durée sans information de révocation (noRevAvail, RFC 9608) : aucune CRL ne le liste et aucun pointeur OCSP n’est publié ; le répondeur répond révoqué s’il est interrogé",
+    "revokeLocalOnly": "Ce certificat de courte durée ne porte aucune information de révocation (RFC 9608) : UCM cesse de s’y fier ; aucune CRL ne liste la révocation et aucun pointeur OCSP n’est publié, mais le répondeur OCSP répond révoqué s’il est interrogé.",
     "chainRevoked": {
       "mark": "AC révoquée",
       "markBroken": "Chaîne cassée",
@@ -5960,7 +5960,7 @@
       "trustAnchorLine": "Ancre de confiance : {{name}}",
       "moreDetailsHint": "Sujet, empreintes, conformité, métadonnées, déploiement",
       "revokedMenuNote": "Certificat révoqué : ni renouvellement ni nouvelle révocation. L’export reste possible.",
-      "revokedLocalNotice": "Révoqué dans UCM seulement : ce certificat ne porte aucune information de révocation, aucune CRL ni réponse OCSP ne le mentionne. Il ne doit plus être utilisé.",
+      "revokedLocalNotice": "Révoqué sans CRL : ce certificat ne porte aucune information de révocation, aucune CRL ne le liste et aucun pointeur OCSP n’est publié ; le répondeur OCSP répond révoqué s’il est interrogé. Il ne doit plus être utilisé.",
       "renewSoonIn": "Renouvellement à prévoir d’ici {{duration}}.",
       "chainRevokedWarning": "Cette chaîne n’est plus valide."
     },
