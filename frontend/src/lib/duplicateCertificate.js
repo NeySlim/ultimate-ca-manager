@@ -5,7 +5,7 @@
  * relatedCertificate and signature algorithm are never copied. What cannot be carried over is
  * returned as notes `{ key, params }` for the form to list.
  */
-import { algorithmForKeyType } from './keyAlgorithms'
+import { algorithmForKeyType, parentDigestFor, strongerDigest } from './keyAlgorithms'
 import { originalDurationDays, RENEW_MAX_DAYS } from './renewalPrompt'
 import { CA_KEY_USAGES, leafKeyUsages } from './keyUsages'
 import { QC_SEMANTICS, QC_TYPES, VALIDATION_TYPES } from './templateExtensions'
@@ -253,22 +253,17 @@ const hashOf = (name) => {
   return m ? `sha${m[1]}` : null
 }
 
-const DIGEST_ORDER = ['sha256', 'sha384', 'sha512']
-const stronger = (a, b) => (DIGEST_ORDER.indexOf(a) >= DIGEST_ORDER.indexOf(b) ? a : b)
-
 /**
  * *hash*, or 'auto' when the server's own choice gives it (ca_creation._default_ca_digest): the
  * stronger of the key's and the parent key's digests, the parent's alone for a key that takes none.
  */
 function autoUnless(hash, keyDigest, parentKeyType) {
   if (!hash) return 'auto'
-  // A parent key outside the registry (RSA-8192) signs SHA-256 by default, as on the server
-  const parentRow = algorithmForKeyType(parentKeyType)
-  const parentDigest = !parentKeyType ? undefined : parentRow ? parentRow.digest : 'sha256'
+  const parentDigest = parentDigestFor(parentKeyType)
   // A key that takes none under a parent whose key is unknown (a picker row) or takes none: no digest to pin
   if (keyDigest === null && !parentDigest) return 'auto'
   const auto = keyDigest === null ? parentDigest
-    : keyDigest && parentDigest ? stronger(keyDigest, parentDigest) : keyDigest
+    : keyDigest ? strongerDigest(keyDigest, parentDigest) : keyDigest
   return hash === auto ? 'auto' : hash
 }
 

@@ -22,6 +22,7 @@ import { CA_KEY_CHOICES, POLICY_DIGESTS, caKeyLabel, isAllowed, useEffectiveAlgo
 import { PSS_HSM_TYPES } from '../../lib/signatureName'
 import {
   CA_DEFAULT_LABELS, KEY_ALGORITHMS, algorithmForKeyType, algorithmName, defaultDigestFor, defaultKeyChoice, findAlgorithm,
+  parentDigestFor, strongerDigest,
   groupedOptions, isBrainpool, isPostQuantum, isUntestedOn, isUsable, keyFamilyOptions, listAlgorithms,
 } from '../../lib/keyAlgorithms'
 import { COMPLIANCE_PROFILE_NAMES, limitsWithProfile, useComplianceDefault, useComplianceProfiles } from '../../lib/complianceProfiles'
@@ -302,9 +303,11 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   // A parent key outside the registry (RSA-8192) takes a digest, as on the server
   const keyHasDigest = parentKeyType ? parentKeyRow?.digest !== null : childHasDigest
   const noDigestAllowed = keyHasDigest && allowedDigestChoices.length === 0
-  // 'auto' resolves like the server: the child key's digest, the parent's when the child takes none
-  const suggested = (childHasDigest ? null : parentKeyRow?.digest)
-    || defaultDigestFor(createFormKeyAlgo, createFormKeySize)
+  // 'auto' resolves like the server: the stronger of the child key's and the parent key's digests,
+  // the parent's alone when the child takes none
+  const childDigest = defaultDigestFor(createFormKeyAlgo, createFormKeySize)
+  const parentDigest = parentDigestFor(parentKeyType)
+  const suggested = childHasDigest ? strongerDigest(childDigest, parentDigest) : (parentDigest || childDigest)
   const autoDigest = allowedDigestChoices.includes(suggested) ? suggested : allowedDigestChoices[0]
   // A duplicate's digest is resolved again for each parent picked, until the operator picks a digest
   const digestPicked = useRef(false)

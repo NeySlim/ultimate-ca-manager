@@ -196,6 +196,20 @@ export function listAlgorithms({ labels, generate = false, provider, fips = fals
     && (provider === undefined || a.providers == null || a.providers.includes(provider)))
 }
 
+const DIGEST_ORDER = ['sha256', 'sha384', 'sha512']
+/** The stronger SHA-2 of *a* and *b*, skipping a missing one (issuance_defaults.stronger_digest). */
+export function strongerDigest(a, b) {
+  if (!a || !b) return a || b
+  return DIGEST_ORDER.indexOf(a) >= DIGEST_ORDER.indexOf(b) ? a : b
+}
+
+/** Digest a parent of key type *keyType* signs with: none for an unknown type, sha256 outside the registry. */
+export function parentDigestFor(keyType) {
+  if (!keyType) return undefined
+  const row = algorithmForKeyType(keyType)
+  return row ? row.digest : 'sha256'
+}
+
 /** Default digest for a CA key ('ECDSA' + 'secp384r1'), sha256 when unknown. */
 export function defaultDigestFor(keyAlgo, keySize) {
   const row = KEY_ALGORITHMS.find(a => a.ca && a.ca[0] === keyAlgo && a.ca[1] === keySize)
