@@ -7985,6 +7985,7 @@
       "sso_sign_in_test_purge": "Limpeza dos testes de login SSO",
       "session_key_retire": "Retirada da antiga chave de sessão",
       "totp_secret_encryption": "Cifragem dos segredos TOTP",
+      "validation_type_catch_up": "Recuperação do tipo de validação",
       "ssh_revoked_host_sweep": "Conclusão das revogações de hosts SSH",
       "cluster_command_purge": "Limpeza de comandos do cluster HA",
       "update_campaign": "Atualização gradual HA",

@@ -19,6 +19,15 @@ class TestSchedulerListEndpoint:
             assert 'interval' in task and 'run_count' in task
             assert 'last_run' in task and 'next_run' in task
 
+    def test_every_task_has_a_label_and_a_translation_key(self, auth_client):
+        from pathlib import Path
+        en = json.loads((Path(__file__).resolve().parents[2] / 'frontend/src/i18n/locales/en.json').read_text())
+        r = auth_client.get('/api/v2/system/scheduler')
+        tasks = {t['name']: t for t in json.loads(r.data)['data']['tasks']}
+        assert tasks['validation_type_catch_up']['label'] == 'Validation type catch-up'
+        # The Scheduler page names a task by scheduler.tasks.<name>, else shows the English description
+        assert sorted(set(tasks) - set(en['scheduler']['tasks'])) == []
+
 
 class TestSchedulerRunEndpoint:
     def test_requires_auth(self, client):

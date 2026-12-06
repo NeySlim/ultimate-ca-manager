@@ -8337,6 +8337,7 @@
       "sso_sign_in_test_purge": "Очищення тестових входів SSO",
       "session_key_retire": "Виведення з обігу колишнього ключа сеансів",
       "totp_secret_encryption": "Шифрування секретів TOTP",
+      "validation_type_catch_up": "Поповнення типу валідації",
       "ssh_revoked_host_sweep": "Завершення відкликання SSH-хостів",
       "cluster_command_purge": "Очищення команд кластера HA",
       "update_campaign": "Послідовне оновлення HA",

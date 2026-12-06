@@ -7985,6 +7985,7 @@
       "sso_sign_in_test_purge": "SSOサインインテストの削除",
       "session_key_retire": "旧セッション鍵の廃止",
       "totp_secret_encryption": "TOTP シークレットの暗号化",
+      "validation_type_catch_up": "検証タイプの追補",
       "ssh_revoked_host_sweep": "SSH ホスト失効の完了",
       "cluster_command_purge": "HAクラスターコマンドの削除",
       "update_campaign": "HAローリングアップデート",

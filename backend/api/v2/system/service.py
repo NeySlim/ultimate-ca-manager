@@ -56,6 +56,7 @@ _TASK_LABELS = {
     'scheduled_reports': 'Scheduled reports',
     'scheduled_backup': 'Scheduled backups',
     'session_cleanup': 'Session cleanup',
+    'validation_type_catch_up': 'Validation type catch-up',
 }
 
 

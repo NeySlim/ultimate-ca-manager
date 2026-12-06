@@ -7985,6 +7985,7 @@
       "sso_sign_in_test_purge": "SSO sign-in test purge",
       "session_key_retire": "Former session key retirement",
       "totp_secret_encryption": "TOTP secret encryption",
+      "validation_type_catch_up": "Validation type catch-up",
       "ssh_revoked_host_sweep": "Revoked SSH host sweep",
       "cluster_command_purge": "HA cluster command purge",
       "update_campaign": "HA rolling update",
