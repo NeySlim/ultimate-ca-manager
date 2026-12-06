@@ -239,6 +239,13 @@ describe('the digest of a duplicate', () => {
     expect(resolveDuplicateDigest(dupOf(mldsa), 'EC-P384')).toBe('sha256')
   })
 
+  it('auto under a parent is the stronger of the parent key\'s digest and the key\'s own', () => {
+    const p256 = { ...INTERMEDIATE, key_type: 'EC-P256', key_algorithm: 'EC', key_size: 256, hash_algorithm: 'SHA-384', signature_algorithm: 'ecdsa-with-SHA384' }
+    expect(resolveDuplicateDigest(dupOf(p256), 'EC-P384')).toBe('auto')
+    expect(resolveDuplicateDigest(dupOf({ ...p256, hash_algorithm: 'SHA-256', signature_algorithm: 'ecdsa-with-SHA256' }), 'EC-P384')).toBe('sha256')
+    expect(resolveDuplicateDigest(dupOf(p256), 'RSA-2048')).toBe('sha384')
+  })
+
   it('a SHA-3 digest the form does not offer is said, and auto applies', () => {
     const { initialData, notes } = duplicateCA({ ...ROOT, hash_algorithm: 'SHA3-384', signature_algorithm: 'rsassa-pkcs1v15-with-sha3-384' })
     expect(resolveDuplicateDigest(initialData, null)).toBe('auto')

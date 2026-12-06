@@ -251,10 +251,18 @@ const hashOf = (name) => {
   return m ? `sha${m[1]}` : null
 }
 
-/** *hash*, or 'auto' when the server's own choice gives it: the key's digest, the parent's for a key that takes none. */
+const DIGEST_ORDER = ['sha256', 'sha384', 'sha512']
+const stronger = (a, b) => (DIGEST_ORDER.indexOf(a) >= DIGEST_ORDER.indexOf(b) ? a : b)
+
+/**
+ * *hash*, or 'auto' when the server's own choice gives it (ca_creation._default_ca_digest): the
+ * stronger of the key's and the parent key's digests, the parent's alone for a key that takes none.
+ */
 function autoUnless(hash, keyDigest, parentKeyType) {
   if (!hash) return 'auto'
-  const auto = keyDigest === null ? algorithmForKeyType(parentKeyType)?.digest : keyDigest
+  const parentDigest = algorithmForKeyType(parentKeyType)?.digest
+  const auto = keyDigest === null ? parentDigest
+    : keyDigest && parentDigest ? stronger(keyDigest, parentDigest) : keyDigest
   return hash === auto ? 'auto' : hash
 }
 
