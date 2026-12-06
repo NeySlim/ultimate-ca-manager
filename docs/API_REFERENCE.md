@@ -520,7 +520,7 @@ Content-Type: application/json
 
 { "name": "My Laptop", "validity_days": 365, "organization": "UCM Users", "ca_id": 1, "password": "..." }
 ```
-Permission `write:user_certificates`, session only. Issues a client certificate (CN `<username>@mtls`) from the configured mTLS CA and enrolls it. The body also carries the caller's `password` or, for an account without a local password, the `code` of its authenticator app (see Confirming it is you); without it `403`. `ca_id` (numeric id or refid) overrides the configured CA and then also requires `write:cas` (`403`). `400` when no mTLS CA is configured and none is given, when `validity_days` is outside the allowed range, or when `organization` is not 1 to 64 letters, digits, spaces, dots or hyphens. Responds `201` with `id` (the enrolment id), `certificate_id`, `name`, `serial`, `certificate`, `private_key`, `created_at`, `expires_at`, `status`.
+Permission `write:user_certificates`, session only. Issues a client certificate (CN `<username>@mtls`) from the configured mTLS CA and enrolls it. The body also carries the caller's `password` or, for an account without a local password, the `code` of its authenticator app (see Confirming it is you); without it `403`. `ca_id` (numeric id or refid) overrides the configured CA and then also requires `write:cas` (`403`). `400` when no mTLS CA is configured and none is given, when `validity_days` is outside the allowed range or `validity_seconds` is refused (see Issue Certificate), or when `organization` is not 1 to 64 letters, digits, spaces, dots or hyphens. Responds `201` with `id` (the enrolment id), `certificate_id`, `name`, `serial`, `certificate`, `private_key`, `created_at`, `expires_at`, `status`.
 
 ```http
 DELETE /api/v2/mtls/certificates/{cert_id}
@@ -1086,6 +1086,19 @@ Content-Type: application/json
 }
 ```
 
+**Duration in seconds.** Every door that takes `validity_days` for an end-entity certificate (this
+one, Sign CSR and Bulk Sign CSRs, Renew Certificate, the mTLS certificates of `/api/v2/mtls` and
+`/api/v2/users/{id}/mtls`, templates and their import) also takes `validity_seconds`, an integer from
+60 to 315360000 (ten years), for an exact duration: `"validity_seconds": 3600` issues a certificate
+whose notAfter is one hour from now, its notBefore 15 minutes back like every UCM certificate. A
+boolean, a fraction or text answers `400`, and so does a value out of range. `validity_days` alone
+issues what it always did. Given together, the two must agree (`validity_days` equal to
+`validity_seconds` / 86400 rounded up), else `400` `validity_days and validity_seconds disagree`. A
+policy's `max_validity_seconds` caps it like `max_validity_days` (the lower binds), with a notice
+in `meta.notices`; an issuing CA that expires before the end shortens it to the second, and one
+that leaves less than 60 seconds refuses it. CAs, cross-signatures, the TSA signer, the OCSP
+responder and the EST server stay in whole days.
+
 `key_type` is `rsa` (default; `key_size` 2048, 3072 or 4096), `ec` (`key_size` 256, 384 or
 521, or `curve`) or `ml-dsa` (`key_size` 44, 65 or 87); a label such as `ML-DSA-65` names
 both at once. Without them, the template's key type applies. An unknown key type answers
@@ -1199,6 +1212,10 @@ Content-Type: application/json
   "validity_days": 365
 }
 ```
+
+`validity_days` or `validity_seconds` (see Issue Certificate) sets the duration; without either the
+original's is kept: whole days from a day up, and under a day its own span less the 15 minutes of
+backdating. Bulk renewal refuses both with `400`.
 
 Renewing a member of a hybrid pair renews both, and the new B names the new A, since the
 server holds both keys and renews the pair as one; the response
@@ -1633,7 +1650,7 @@ Content-Type: application/json
 }
 ```
 
-`custom_extensions` adds extensions to the template's, as on `POST /api/v2/certificates`; the template's apply to end-entity certificates only. Extensions the CSR itself asks for outside the usual ones are not copied.
+`custom_extensions` adds extensions to the template's, as on `POST /api/v2/certificates`; the template's apply to end-entity certificates only. Extensions the CSR itself asks for outside the usual ones are not copied. `validity_seconds` sets an exact duration (see Issue Certificate), here and in Bulk Sign CSRs; an approval queued for it issues that duration.
 
 A CSR carrying a relatedCertRequest (RFC 9763), here or through ACME, EST or WSTEP, issues a
 certificate linked to the A it names. A must be held here, valid, unrevoked and an end-entity
@@ -1799,6 +1816,12 @@ Content-Type: application/json
   }
 }
 ```
+
+`validity_seconds` (see Issue Certificate) stores an exact duration; reads return both,
+`validity_seconds` (the duration) and `validity_days` (it rounded up to whole days), and the
+export carries `validity_seconds` only for a duration that is not whole days (`null` otherwise).
+An update with `validity_days` alone equal to the stored day count keeps the exact duration;
+another day count replaces it, and `"validity_seconds": null` keeps the days alone.
 
 `key_type` is a registry label (`RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`,
 `EC-P521`, `EC-BP256`, `EC-BP384`, `EC-BP512`, `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`). Other
@@ -2854,7 +2877,7 @@ GET /api/v2/users/{user_id}/mtls/certificates
 POST /api/v2/users/{user_id}/mtls/certificates
 DELETE /api/v2/users/{user_id}/mtls/certificates/{cert_id}
 ```
-Permission `admin:users`. `POST` takes `mode`: `generate` (default) issues a certificate for the user from `ca_id` (or the configured mTLS CA; `validity_days` default 365, `name` optional) and returns the `certificate` and `private_key` once; `import` takes `pem` (required) and `name` and enrolls an existing certificate (`409` when it is already enrolled, `400` when revoked or invalid). `201` in both cases. For one's own account, `POST` also needs `password` (or `code` for an account without one; `403` with `details.reauth` otherwise), as `/api/v2/mtls/certificates`. `DELETE` removes the enrolment (`404` for an unknown user or certificate).
+Permission `admin:users`. `POST` takes `mode`: `generate` (default) issues a certificate for the user from `ca_id` (or the configured mTLS CA; `validity_days` default 365, or `validity_seconds`, see Issue Certificate; `name` optional) and returns the `certificate` and `private_key` once; `import` takes `pem` (required) and `name` and enrolls an existing certificate (`409` when it is already enrolled, `400` when revoked or invalid). `201` in both cases. For one's own account, `POST` also needs `password` (or `code` for an account without one; `403` with `details.reauth` otherwise), as `/api/v2/mtls/certificates`. `DELETE` removes the enrolment (`404` for an unknown user or certificate).
 
 ---
 
@@ -4231,7 +4254,9 @@ issuance only, nothing issued is re-checked, and the change is audited. The API 
 Every CA object returns `compliance_profile` (string or `null`). A refusal by a profile names
 the rule; a recommendation comes back in `meta.notices` of the issuance response.
 
-**Policy rule keys.** Policies (`rules`) also accept `allowed_signature_schemes`
+**Policy rule keys.** Policies (`rules`) also accept `max_validity_seconds` (an integer from 60 to
+315360000, checked on save: a cap in seconds beside `max_validity_days`, the lower one binding; a
+CA or a cross-signature capped under one day is refused), `allowed_signature_schemes`
 (`rsa_pkcs1v15`, `rsa_pss`, `ecdsa`, `eddsa`, `ml_dsa`, `slh_dsa`), `key_type_horizons` (`{"RSA-2048": "2030-12-31"}`:
 the certificate must not be valid beyond the date), `key_type_issue_until` (no issuance of that
 key type after the date), `require_hsm_ca_key` (boolean: software, SoftHSM and OpenBao CA keys refused, an Azure or Google
