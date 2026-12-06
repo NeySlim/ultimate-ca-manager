@@ -5994,6 +5994,8 @@ GET /metrics
 ```
 Prometheus text exposition. Off until a `metrics_token` is configured: without one the route answers `404`. With one, `Authorization: Bearer <token>` is required (`401` otherwise). No session is used.
 
+`ucm_certificates_expiring{days="30"|"7"}` counts the live certificates, neither revoked nor expired, that expire within that many days; a certificate valid 7 days or less is counted only in the last third of its life, as the certificate list counts it expiring.
+
 ---
 
 ## Protocol and Health Endpoints

@@ -51,7 +51,8 @@ def _certificates(doc):
     revoked = certs.filter(revoked_condition()).count()
     expired = certs.filter(expired_condition(now)).count()
     # Lifecycle state: the expiry windows below overlap the valid ones on
-    # purpose, they answer "what needs renewing", not "what state is it in"
+    # purpose, they answer "what needs renewing", not "what state is it in";
+    # a certificate of 7 days or less needs it in its last third only (D7, #477)
     valid = certs.filter(valid_condition(now, exclude_expiring=False)).count()
     exp30 = certs.filter(expiring_condition(now, days=30)).count()
     exp7 = certs.filter(expiring_condition(now, days=7)).count()
@@ -59,7 +60,7 @@ def _certificates(doc):
     doc.metric('ucm_certificates', valid, help_text=h, status='valid')
     doc.metric('ucm_certificates', revoked, status='revoked')
     doc.metric('ucm_certificates', expired, status='expired')
-    doc.metric('ucm_certificates_expiring', exp30, help_text="Active certs expiring within a window", days='30')
+    doc.metric('ucm_certificates_expiring', exp30, help_text="Active certs expiring within a window, short-lived ones in their last third", days='30')
     doc.metric('ucm_certificates_expiring', exp7, days='7')
     # Neither revoked nor expired, under a revoked CA: path validation fails (#479)
     from services.cert.chain_revocation import chain_revoked_bucket

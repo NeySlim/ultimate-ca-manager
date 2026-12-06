@@ -123,3 +123,21 @@ def test_the_validity_score_does_not_penalise_a_short_certificate(app, certifica
     assert sql == python
     assert [python[certificates[k]] for k in ('hour_new', 'six_hours_late', 'week_new')] == [25, 25, 25]
     assert python[certificates['ten_days']] == 5
+
+
+def _expiring_gauges(app):
+    from services.metrics_service import render_metrics
+    with app.app_context():
+        out = render_metrics()
+    lines = [line for line in out.splitlines() if line.startswith('ucm_certificates_expiring{')]
+    return {line.split('days="')[1].split('"')[0]: int(line.rsplit(' ', 1)[1]) for line in lines}
+
+
+def test_the_expiring_gauges_count_a_short_certificate_in_its_last_third_only(app):
+    """D7 holds for the Prometheus gauges too: they count what needs renewing."""
+    before = _expiring_gauges(app)
+    _row(app, 'gauge-hour-new', 15 * 60, HOUR)
+    assert _expiring_gauges(app) == before
+    _row(app, 'gauge-six-late', 5 * HOUR, HOUR)
+    assert _expiring_gauges(app) == {days: n + 1 for days, n in before.items()}
+
