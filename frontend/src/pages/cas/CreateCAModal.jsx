@@ -545,7 +545,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
 
   const subject = dup?.subject || {}
   const keptList = Object.entries(carried).map(([k, v]) => `${CARRIED_NAMES[k] || k} ${Array.isArray(v) ? v.join(' ') : v}`)
-  if (createFormType === 'intermediate' && ekuKept.length) keptList.push(`extendedKeyUsage ${ekuKept.join(' ')}`)
+  if (createFormType === 'intermediate' && ekuKept.length) keptList.push(`extendedKeyUsage ${ekuKept.map((oid) => dup?.ekuNames?.[oid] || `(${oid})`).join(' ')}`)
 
   if (!open) return null
   // The mockup's setupDialog(): a modal holding a form of `.form-fields`, then Annuler and the primary action

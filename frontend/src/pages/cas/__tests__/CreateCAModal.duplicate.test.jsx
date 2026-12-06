@@ -159,12 +159,14 @@ describe('CreateCAModal prefilled from a CA', () => {
 
   it('an intermediate keeps its whole extended key usage, serverAuth with clientAuth', async () => {
     open({ ...SOURCE, extensions: { ...SOURCE.extensions, extended_key_usage: { usages: [
-      { name: 'serverAuth', oid: '1.3.6.1.5.5.7.3.1' }, { name: 'clientAuth', oid: '1.3.6.1.5.5.7.3.2' }] } } })
+      { name: 'serverAuth', oid: '1.3.6.1.5.5.7.3.1' }, { name: 'clientAuth', oid: '1.3.6.1.5.5.7.3.2' },
+      { name: '1.3.6.1.4.1.32473.7', oid: '1.3.6.1.4.1.32473.7' }] } } })
     expect(screen.getByLabelText('cas.create.ekuServerAuth')).toBeChecked()
-    expect(screen.getByTestId('duplicate-ca-note')).toHaveTextContent('extendedKeyUsage 1.3.6.1.5.5.7.3.2')
+    // Named as the server names them; an OID the server cannot name shows in parentheses
+    expect(screen.getByTestId('duplicate-ca-note')).toHaveTextContent('extendedKeyUsage clientAuth (1.3.6.1.4.1.32473.7)')
     fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'Services CA 2' } })
     const body = await submitted()
-    expect(body.extendedKeyUsage).toEqual(['serverAuth', '1.3.6.1.5.5.7.3.2'])
+    expect(body.extendedKeyUsage).toEqual(['serverAuth', '1.3.6.1.5.5.7.3.2', '1.3.6.1.4.1.32473.7'])
   })
 
   it('a source without key usage keeps serverAuth ticked', async () => {

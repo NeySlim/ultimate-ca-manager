@@ -398,6 +398,9 @@ export function duplicateCA(ca) {
       keyUsage: keyUsage?.length ? keyUsage : null,
       ekuServerAuth,
       ekuKept,
+      // How the notice names each kept OID: the server's name, else the OID in parentheses
+      ekuNames: Object.fromEntries(ekus.filter((u) => ekuKept.includes(u.oid))
+        .map((u) => [u.oid, u.name && u.name !== u.oid ? u.name : `(${u.oid})`])),
       carried,
       duplicate: {
         id: ca?.id ?? null,
