@@ -294,7 +294,9 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const fromCertificate = (open) => async () => {
     try {
       const cert = await fullCertificate()
-      if (cert && !isCaCertificate(cert)) open(cert)
+      // A list row does not say it is a CA certificate: the detail does, and the refusal is said
+      if (cert && isCaCertificate(cert)) showWarning(t('certificates.duplicate.notForCa'))
+      else if (cert) open(cert)
     } catch (err) {
       showError(err?.message || t('common.operationFailed'))
     }

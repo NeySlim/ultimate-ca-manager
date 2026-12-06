@@ -92,6 +92,18 @@ describe('Duplicate', () => {
     expect(issueProps.last.initialData.sans).toEqual([{ type: 'dns', value: 'web.example.test' }])
   })
 
+  it('says why when a list row turns out to be a CA certificate', async () => {
+    const { extensions: _drop, ...row } = CA_CERT
+    services.getById.mockResolvedValue({ data: CA_CERT })
+    renderActions(row)
+    fireEvent.click(screen.getByText('certificates.duplicate.action'))
+    await waitFor(() => expect(notify.showWarning).toHaveBeenCalledWith('certificates.duplicate.notForCa'))
+    fireEvent.click(screen.getByText('templates.fromCertificate.action'))
+    await waitFor(() => expect(notify.showWarning).toHaveBeenCalledTimes(2))
+    expect(screen.queryByTestId('issue-stub')).toBeNull()
+    expect(services.templatesGetAll).not.toHaveBeenCalled()
+  })
+
   it('is offered to an operator who may issue on another CA only', () => {
     authState.permissions = ['read:certificates']
     authState.caScopes = { 'write:certificates': [9] }

@@ -1232,6 +1232,7 @@
       "action": "Duplizieren",
       "todayRules": "Ein Duplikat ist eine neue Ausstellung nach den heutigen Regeln: Es wird ein neuer Schlüssel erzeugt, Schlüssel und Seriennummer werden nie kopiert.",
       "notCopied": "Nicht übernommen:",
+      "notForCa": "Für ein CA-Zertifikat nicht verfügbar",
       "notes": {
         "subjectAttribute": "Betreffattribut {{type}}",
         "subjectRepeated": "die wiederholten Werte des Betreffattributs {{type}} (der erste wird behalten)",

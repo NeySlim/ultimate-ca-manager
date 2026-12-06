@@ -2048,6 +2048,7 @@
       "action": "Dupliquer",
       "todayRules": "Un duplicata est une nouvelle émission sous les règles du jour : une nouvelle clé est générée, la clé et le numéro de série ne sont jamais copiés.",
       "notCopied": "Non repris :",
+      "notForCa": "Indisponible pour un certificat d’AC",
       "notes": {
         "subjectAttribute": "attribut de sujet {{type}}",
         "subjectRepeated": "les valeurs répétées de l’attribut de sujet {{type}} (la première est gardée)",

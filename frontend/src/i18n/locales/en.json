@@ -1232,6 +1232,7 @@
       "action": "Duplicate",
       "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
       "notCopied": "Not carried over:",
+      "notForCa": "Not available for a CA certificate",
       "notes": {
         "subjectAttribute": "subject attribute {{type}}",
         "subjectRepeated": "the repeated values of subject attribute {{type}} (the first one is kept)",

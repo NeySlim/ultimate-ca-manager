@@ -1232,6 +1232,7 @@
       "action": "Duplicar",
       "todayRules": "Um duplicado é uma nova emissão segundo as regras atuais: é gerada uma nova chave, e a chave e o número de série nunca são copiados.",
       "notCopied": "Não transportado:",
+      "notForCa": "Indisponível para um certificado de CA",
       "notes": {
         "subjectAttribute": "atributo do assunto {{type}}",
         "subjectRepeated": "os valores repetidos do atributo do assunto {{type}} (o primeiro é mantido)",

@@ -1232,6 +1232,7 @@
       "action": "複製",
       "todayRules": "複製は現在のルールによる新しい発行です。新しい鍵が生成され、鍵とシリアル番号はコピーされません。",
       "notCopied": "引き継がれない項目:",
+      "notForCa": "CA 証明書では利用できません",
       "notes": {
         "subjectAttribute": "サブジェクト属性 {{type}}",
         "subjectRepeated": "サブジェクト属性 {{type}} の重複した値（最初の値のみ保持）",

@@ -1232,6 +1232,7 @@
       "action": "复制",
       "todayRules": "副本是按当前规则进行的新签发：会生成新密钥，密钥和序列号从不复制。",
       "notCopied": "未沿用：",
+      "notForCa": "不适用于 CA 证书",
       "notes": {
         "subjectAttribute": "主体属性 {{type}}",
         "subjectRepeated": "主体属性 {{type}} 的重复值（保留第一个）",
