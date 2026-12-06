@@ -7421,6 +7421,8 @@
     "validityDays": "Validity",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Binds the Kerberos-authenticated XCEP/WSTEP endpoints used for silent GPO autoenrollment, so machines and users are authenticated by their Kerberos ticket instead of a credential prompt.",
+    "validityTooShort": "Windows enrollment issues certificates of one hour at least",
+    "validityMinHint": "One hour at least: Windows clients are not validated below.",
     "kerberosLibraryWarningTitle": "Kerberos library not available",
     "kerberosLibraryWarningDesc": "The server-side SPNEGO library isn't installed or couldn't be loaded. Kerberos authentication won't work until that's fixed, even if enabled here.",
     "kerberosLibraryWarningFix": "Install the system Kerberos headers and the optional Python extra, then restart the service:",

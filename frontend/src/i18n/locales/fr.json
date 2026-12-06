@@ -7421,6 +7421,8 @@
     "validityDays": "Validité",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Lie les points de terminaison XCEP/WSTEP authentifiés par Kerberos utilisés pour l’auto-inscription GPO silencieuse, afin que les machines et les utilisateurs soient authentifiés par leur ticket Kerberos plutôt que par une invite d’identifiants.",
+    "validityTooShort": "L’enrôlement Windows émet des certificats d’une heure au moins",
+    "validityMinHint": "Une heure au moins : les clients Windows ne sont pas validés en dessous.",
     "kerberosLibraryWarningTitle": "Bibliothèque Kerberos non disponible",
     "kerberosLibraryWarningDesc": "La bibliothèque SPNEGO côté serveur n’est pas installée ou n’a pas pu être chargée. L’authentification Kerberos ne fonctionnera pas tant que cela ne sera pas corrigé, même si elle est activée ici.",
     "kerberosLibraryWarningFix": "Installez les en-têtes Kerberos système et l’extra Python optionnel, puis redémarrez le service :",

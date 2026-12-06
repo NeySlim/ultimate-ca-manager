@@ -7421,6 +7421,8 @@
     "validityDays": "Gültigkeit",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Bindet die Kerberos-authentifizierten XCEP/WSTEP-Endpunkte für die stille GPO-Autoregistrierung, sodass Maschinen und Benutzer über ihr Kerberos-Ticket statt per Anmeldeaufforderung authentifiziert werden.",
+    "validityTooShort": "Die Windows-Registrierung stellt Zertifikate von mindestens einer Stunde aus",
+    "validityMinHint": "Mindestens eine Stunde: Darunter sind Windows-Clients nicht validiert.",
     "kerberosLibraryWarningTitle": "Kerberos-Bibliothek nicht verfügbar",
     "kerberosLibraryWarningDesc": "Die serverseitige SPNEGO-Bibliothek ist nicht installiert oder konnte nicht geladen werden. Die Kerberos-Authentifizierung funktioniert erst, wenn dies behoben ist, selbst wenn sie hier aktiviert ist.",
     "kerberosLibraryWarningFix": "Installieren Sie die System-Kerberos-Header und die optionale Python-Erweiterung, und starten Sie den Dienst anschließend neu:",

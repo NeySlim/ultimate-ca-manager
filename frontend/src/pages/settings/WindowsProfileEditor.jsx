@@ -5,7 +5,15 @@ import { Btn, Pill, RecordList, RecordRow } from '../../components/atelier'
 import { Input, SecretInput, Select, Textarea, ToggleSwitch, Notice } from '../../components/atelier/Form'
 import { FieldError } from '../../components/atelier/SettingsView'
 import { DurationField } from '../../components/atelier/DurationField'
-import { daysDuration, durationBody, durationErrorText, durationFromStored } from '../../lib/duration'
+import { daysDuration, durationBody, durationErrorText, durationFromStored, durationSeconds } from '../../lib/duration'
+
+// Windows enrollment is not validated below an hour yet (decision D9): the API refuses less
+const WINDOWS_MIN_SECONDS = 3600
+const validityError = (value, t) => {
+  const seconds = durationSeconds(value)
+  if (seconds !== null && seconds >= 1 && seconds < WINDOWS_MIN_SECONDS) return t('xcepWstep.validityTooShort')
+  return durationErrorText(value, t)
+}
 import { windowsProfilesService, adConnectorsService, templatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
@@ -186,7 +194,7 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
       showError(t(problemKey))
       return
     }
-    if (durationErrorText(form.validity, t)) return
+    if (validityError(form.validity, t)) return
     setSaving(true)
     try {
       const response = isNew
@@ -266,7 +274,8 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
         )}
 
         <DurationField id="wp-validity" label={t('xcepWstep.validityDays')} value={form.validity}
-          onChange={update('validity')} disabled={readOnly} error={durationErrorText(form.validity, t) || undefined} />
+          onChange={update('validity')} disabled={readOnly} hint={t('xcepWstep.validityMinHint')}
+          error={validityError(form.validity, t) || undefined} />
         <Input id="wp-group" label={t('xcepWstep.allowedGroup')} value={form.allowed_ad_group}
           onChange={(e) => update('allowed_ad_group')(e.target.value)} hint={t('xcepWstep.allowedGroupHelp')} disabled={readOnly} />
 

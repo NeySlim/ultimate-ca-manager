@@ -455,15 +455,29 @@ describe('duration (#477)', () => {
     expect(mocks.update.mock.calls[0][1]).toMatchObject({ validity_days: 4, validity_seconds: null })
   })
 
-  it('refuses under 60 seconds without calling the server', async () => {
+  it.each([['seconds', '59'], ['minutes', '30'], ['minutes', '59']])(
+    'refuses %s %s, under the hour Windows enrollment needs, without calling the server', async (u, amount) => {
+      renderEditor()
+      await loaded()
+      await waitFor(() => expect(screen.getByLabelText('xcepWstep.validityDays')).toHaveValue('365'))
+      fireEvent.change(unit(), { target: { value: u } })
+      fireEvent.change(screen.getByLabelText('xcepWstep.validityDays'), { target: { value: amount } })
+      expect(screen.getByText('xcepWstep.validityTooShort')).toBeInTheDocument()
+      fireEvent.click(screen.getByText('common.save'))
+      await new Promise((r) => setTimeout(r, 20))
+      expect(mocks.update).not.toHaveBeenCalled()
+    })
+
+  it('takes an hour, and says the floor under the field', async () => {
     renderEditor()
     await loaded()
     await waitFor(() => expect(screen.getByLabelText('xcepWstep.validityDays')).toHaveValue('365'))
-    fireEvent.change(unit(), { target: { value: 'seconds' } })
-    fireEvent.change(screen.getByLabelText('xcepWstep.validityDays'), { target: { value: '59' } })
-    expect(screen.getByText('common.duration.tooShort')).toBeInTheDocument()
+    expect(screen.getByText('xcepWstep.validityMinHint')).toBeInTheDocument()
+    fireEvent.change(unit(), { target: { value: 'minutes' } })
+    fireEvent.change(screen.getByLabelText('xcepWstep.validityDays'), { target: { value: '60' } })
+    expect(screen.queryByText('xcepWstep.validityTooShort')).toBeNull()
     fireEvent.click(screen.getByText('common.save'))
-    await new Promise((r) => setTimeout(r, 20))
-    expect(mocks.update).not.toHaveBeenCalled()
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ validity_seconds: 3600 })
   })
 })
