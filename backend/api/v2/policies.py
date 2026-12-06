@@ -227,6 +227,10 @@ def _requester_out_of_scope(approval):
     return REQUESTER_OUT_OF_SCOPE
 
 
+class UnissuableRequest(ValueError):
+    """The stored request itself is invalid: the approving vote closes it as rejected."""
+
+
 def _close_request_target_gone(approval, reason, user_id, username):
     """Close a request nothing can satisfy any more as rejected by the
     approver who found out, with the reason; webhooks are told as for a
@@ -684,7 +688,11 @@ def _issue_approved_certificate(approval):
     profile = profile_for(cert_type)
     base_ekus = profile['eku']
     inherited_ku = template_key_usage_flags(profile['ku'], tpl_ext)
-    requested_ku = requested_key_usage(data.get('key_usage'))
+    try:
+        requested_ku = requested_key_usage(data.get('key_usage'))
+    except ValueError as e:
+        # Queued before key_usage was checked: no vote can ever issue it
+        raise UnissuableRequest(f'The stored request cannot be issued: {e}') from e
     ku_flags = requested_ku or inherited_ku
 
     tpl_eku = tpl_ext.get('extended_key_usage')
@@ -1494,7 +1502,7 @@ def approve_approval_request(request_id, comment=None):
             from services.cert.renewal import RenewalError
             from services.cert.related_pair import RelatedCertificateRefused
             from services.cert.unique_subject import SubjectTaken
-            if isinstance(e, (RelatedCertificateRefused, SubjectTaken)) or (
+            if isinstance(e, (RelatedCertificateRefused, SubjectTaken, UnissuableRequest)) or (
                     isinstance(e, RenewalError) and e.status < 500):
                 # A refusal the approver is told about, not a failure
                 logger.warning(f"Certificate for approval #{approval.id} refused: {e}")
@@ -1543,9 +1551,9 @@ def approve_approval_request(request_id, comment=None):
                 )
                 return error_response(f"Request is already {approval.status}", 400)
             from services.protocol_approval import ProtocolRequestGone, record_refusal
-            if isinstance(e, ProtocolRequestGone) or (
+            if isinstance(e, (ProtocolRequestGone, UnissuableRequest)) or (
                     isinstance(e, ValueError) and 'no longer exists' in str(e)):
-                # The target went away or its protocol refused it: closed now
+                # The target went away, its protocol refused it or the stored request is invalid: closed now
                 record_refusal(approval, e)
                 return _close_request_target_gone(approval, issue_error, user_id, username)
 

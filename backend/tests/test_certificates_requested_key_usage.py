@@ -241,3 +241,20 @@ def test_the_approver_sees_the_requested_key_usage(app, auth_client, create_ca, 
     assert summary['key_usage'] == ['digitalSignature', 'nonRepudiation']
     bare = _queue(app, pid, ca['id'], f't.{domain}', None)
     assert get_json(auth_client.get(f'/api/v2/approvals/{bare}'))['data']['request_summary']['key_usage'] == []
+
+
+@pytest.mark.parametrize('stored', [['keyCertSign'], 'digitalSignature', ['signEverything']])
+def test_a_stored_key_usage_never_validated_closes_the_request(app, auth_client, create_ca, operator_policy, stored):
+    # A request queued before key_usage was checked: refused with the reason, never a 500
+    _, pid, domain = operator_policy
+    ca = create_ca(cn='KU474 stale CA')
+    cn = f'z{uuid.uuid4().hex[:6]}.{domain}'
+    approval_id = _queue(app, pid, ca['id'], cn, stored)
+    r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', data='{}', content_type='application/json')
+    assert r.status_code == 200, r.data
+    data = get_json(r)['data']
+    assert data['request_closed'] is True and data['certificate_issued'] is False
+    assert 'key_usage' in data['issue_error'], data['issue_error']
+    with app.app_context():
+        assert db.session.get(ApprovalRequest, approval_id).status == 'rejected'
+        assert Certificate.query.filter(Certificate.subject.like(f'%{cn}%')).count() == 0
