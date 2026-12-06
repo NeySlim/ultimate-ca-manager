@@ -139,8 +139,12 @@ class NotificationSchedulerMixin:
         # EST key generators renew by themselves; a replaced one stays archived until it expires
         query = query.filter(Certificate.source.is_distinct_from('est_key_generator'))
 
+        from utils.ca_pointer_extensions import short_lived_window
         expiring = []
         for cert in query.all():
+            # D7 (#477): a certificate of 7 days or less renews through its protocol, no e-mail
+            if cert.valid_from is not None and short_lived_window(cert.valid_from, cert.valid_to):
+                continue
             days_remaining = compute_days_remaining(cert.valid_to, now)
             due = [t for t in thresholds if days_remaining <= t]
             if not due:

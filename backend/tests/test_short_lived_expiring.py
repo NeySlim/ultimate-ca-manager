@@ -75,3 +75,34 @@ def test_the_overview_queue_asks_for_renewal_in_the_last_third_only(auth_client,
     due = {i.get('id') for i in items if i.get('kind') == 'manual_renewal_due'}
     assert certificates['six_hours_late'] in due
     assert certificates['hour_new'] not in due and certificates['week_new'] not in due
+
+
+def test_no_expiry_e_mail_for_a_short_certificate(app, certificates):
+    """D7: a certificate of 7 days or less renews through its protocol, never through an alert."""
+    import json
+    from models.email_notification import NotificationConfig
+    from services.notification.scheduler import NotificationSchedulerMixin
+    with app.app_context():
+        config = NotificationConfig.query.filter_by(type='cert_expiring').first()
+        previous = None
+        if not config:
+            config = NotificationConfig(type='cert_expiring')
+            db.session.add(config)
+        else:
+            previous = (config.enabled, config.get_alert_days(), config.recipients)
+        config.enabled = True
+        config.set_alert_days([1, 7, 30])
+        config.include_revoked = False
+        config.recipients = json.dumps(['ops@example.test'])
+        db.session.commit()
+        try:
+            due = {entry['cert'].id for entry in NotificationSchedulerMixin.check_expiring_certificates()}
+            assert certificates['ten_days'] in due
+            assert not due & {certificates[k] for k in ('hour_new', 'six_hours_late', 'week_new')}
+        finally:
+            if previous is None:
+                db.session.delete(config)
+            else:
+                config.enabled, days, config.recipients = previous
+                config.set_alert_days(days)
+            db.session.commit()
