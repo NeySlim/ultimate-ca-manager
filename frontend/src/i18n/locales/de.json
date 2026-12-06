@@ -917,7 +917,7 @@
     "noMatchTitle": "Kein Zertifikat passt",
     "noMatchHint": "Ändern Sie die Suche oder entfernen Sie die aktiven Filter.",
     "resetFilters": "Filter zurücksetzen",
-    "clearSearchAndFilters": "Suche, CA und Quelle zurücksetzen",
+    "clearSearchAndFilters": "Suche und Filter zurücksetzen",
     "emptyTitle": "Noch keine Zertifikate",
     "emptyHintReady": "Die ausstellende CA ist bereit: Stellen Sie ein erstes Zertifikat aus oder lassen Sie es von einem ACME-Client anfordern.",
     "emptyHintNoCa": "Für die erste Ausstellung wird eine ausstellende CA benötigt: Der Einrichtungsassistent führt Sie in drei Schritten dorthin.",

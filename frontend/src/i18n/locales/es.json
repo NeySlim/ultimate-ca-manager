@@ -917,7 +917,7 @@
     "noMatchTitle": "Ningún certificado coincide",
     "noMatchHint": "Cambie la búsqueda o quite los filtros activos.",
     "resetFilters": "Restablecer los filtros",
-    "clearSearchAndFilters": "Borrar búsqueda, CA y origen",
+    "clearSearchAndFilters": "Borrar búsqueda y filtros",
     "emptyTitle": "Aún no hay certificados",
     "emptyHintReady": "La CA emisora está lista: emita un primer certificado o deje que un cliente ACME lo solicite.",
     "emptyHintNoCa": "La primera emisión necesita una CA emisora: el asistente de configuración le guía en tres pasos.",

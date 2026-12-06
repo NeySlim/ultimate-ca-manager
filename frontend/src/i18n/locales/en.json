@@ -917,7 +917,7 @@
     "noMatchTitle": "No certificate matches",
     "noMatchHint": "Change your search or remove the active filters.",
     "resetFilters": "Reset the filters",
-    "clearSearchAndFilters": "Clear search, CA and source",
+    "clearSearchAndFilters": "Clear search and filters",
     "emptyTitle": "No certificates yet",
     "emptyHintReady": "The issuing CA is ready: issue a first certificate, or let an ACME client request one.",
     "emptyHintNoCa": "The first issuance needs an issuing CA: the setup assistant leads there in three steps.",

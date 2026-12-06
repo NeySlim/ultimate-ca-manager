@@ -917,7 +917,7 @@
     "noMatchTitle": "没有匹配的证书",
     "noMatchHint": "请修改搜索内容或移除当前筛选条件。",
     "resetFilters": "重置筛选条件",
-    "clearSearchAndFilters": "清除搜索、CA 和来源",
+    "clearSearchAndFilters": "清除搜索和筛选",
     "emptyTitle": "暂无证书",
     "emptyHintReady": "签发 CA 已就绪：签发第一张证书，或让 ACME 客户端申请证书。",
     "emptyHintNoCa": "首次签发需要一个签发 CA：设置向导分三步完成。",

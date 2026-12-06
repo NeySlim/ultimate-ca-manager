@@ -917,7 +917,7 @@
     "noMatchTitle": "一致する証明書がありません",
     "noMatchHint": "検索条件を変更するか、有効なフィルターを解除してください。",
     "resetFilters": "フィルターをリセット",
-    "clearSearchAndFilters": "検索、CA、ソースをクリア",
+    "clearSearchAndFilters": "検索とフィルターをクリア",
     "emptyTitle": "証明書はまだありません",
     "emptyHintReady": "発行CAの準備ができています。最初の証明書を発行するか、ACMEクライアントから要求させてください。",
     "emptyHintNoCa": "最初の発行には発行CAが必要です。セットアップアシスタントが3ステップで案内します。",

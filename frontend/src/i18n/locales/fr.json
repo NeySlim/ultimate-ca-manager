@@ -1733,7 +1733,7 @@
     "noMatchTitle": "Aucun certificat ne correspond",
     "noMatchHint": "Modifiez votre recherche ou retirez les filtres actifs.",
     "resetFilters": "Réinitialiser les filtres",
-    "clearSearchAndFilters": "Effacer recherche, AC et source",
+    "clearSearchAndFilters": "Effacer la recherche et les filtres",
     "emptyTitle": "Aucun certificat pour l’instant",
     "emptyHintReady": "L’AC émettrice est prête : émettez un premier certificat, ou laissez un client ACME le demander.",
     "emptyHintNoCa": "La première émission demande une AC émettrice : l’assistant de configuration y conduit en trois étapes.",
