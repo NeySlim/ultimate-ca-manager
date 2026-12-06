@@ -657,19 +657,30 @@ def _check_key(public_key, rekey: bool) -> None:
         raise RenewalError(f'Cannot renew: {weakness}', 400)
 
 
+def _whole_days(seconds: int) -> int:
+    """The day count *seconds* is to the second (rounding of the stored dates), else 0."""
+    days, rest = divmod(seconds, SECONDS_PER_DAY)
+    if rest <= 1:
+        return days
+    return days + 1 if rest >= SECONDS_PER_DAY - 1 else 0
+
+
 def _requested_seconds(original, validity_days, validity_seconds=None) -> int:
-    """The duration asked for in seconds, else the original's: whole days from a day up, its
-    own seconds less the backdating under a day (#477), never under the floor or over the ceiling."""
+    """The duration asked for in seconds, else the original's (#477): whole days when its span,
+    with or without the backdating, is whole days, else its own seconds less the backdating, never
+    under the floor or over the ceiling."""
     if validity_seconds is not None:
         seconds = int(validity_seconds)
     elif validity_days is not None:
         seconds = int(validity_days) * SECONDS_PER_DAY
     else:
-        span = original.not_valid_after_utc - original.not_valid_before_utc
-        if span.days >= 1:
-            seconds = span.days * SECONDS_PER_DAY
-        elif span.total_seconds() > 0:
-            seconds = max(MIN_VALIDITY_SECONDS, int((span - CERT_NOT_BEFORE_SKEW).total_seconds()))
+        span = int((original.not_valid_after_utc - original.not_valid_before_utc).total_seconds())
+        net = span - int(CERT_NOT_BEFORE_SKEW.total_seconds())
+        days = _whole_days(span) or (_whole_days(net) if net > 0 else 0)
+        if days:
+            seconds = days * SECONDS_PER_DAY
+        elif span > 0:
+            seconds = max(MIN_VALIDITY_SECONDS, net)
         else:
             seconds = DEFAULT_CERTIFICATE_VALIDITY_DAYS * SECONDS_PER_DAY
     return min(seconds, MAX_VALIDITY_SECONDS)

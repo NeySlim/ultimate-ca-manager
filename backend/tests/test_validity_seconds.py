@@ -269,6 +269,14 @@ class TestRenewal:
         assert r.status_code == 200, r.get_json()
         _assert_issued_for(_leaf(app, cert_id), HOUR)
 
+    @pytest.mark.parametrize('seconds', [36 * HOUR, 23 * HOUR + 50 * 60, 30 * 86400, 86400])
+    def test_renewed_without_a_duration_for_its_own(self, app, auth_client, create_ca, seconds):
+        """Not cut to whole days: 36 hours stay 36 hours, 23 h 50 do not grow to a day."""
+        cert_id = _cert_for(app, create_ca(cn=f'Seconds renew own {seconds}')['id'], seconds)
+        r = _json(auth_client, 'post', f'/api/v2/certificates/{cert_id}/renew', {})
+        assert r.status_code == 200, r.get_json()
+        _assert_issued_for(_leaf(app, cert_id), seconds)
+
     def test_an_hour_long_certificate_renews_for_an_hour(self, app, auth_client, create_ca):
         cert_id = _cert_for(app, create_ca(cn='Seconds renew hour CA')['id'], HOUR)
         _assert_issued_for(_leaf(app, cert_id), HOUR)
