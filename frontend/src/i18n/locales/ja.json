@@ -1458,7 +1458,7 @@
         "keyUsage": "鍵用途 {{list}}（ここで作成する CA では使えません）",
         "eku": "拡張鍵用途 {{list}}",
         "nameConstraint": "名前制約 {{type}}: {{value}}",
-        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
+        "nameConstraintsTooMany": "名前制約 {{list}}: 作成時に受け付けるのは 1 リストあたり最大 {{max}} 件です",
         "policies": "ポリシー設定 {{list}}: 外部の署名者が設定します",
         "cdp": "CRL 配布ポイント {{url}}: 新しい CA に独自のものが付くのは、プロトコルのベース URL が設定されている場合のみです。詳細で確認してください",
         "ocsp": "OCSP ({{url}}): 新しい CA の詳細で再度有効にしてください",

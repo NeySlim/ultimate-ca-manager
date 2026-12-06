@@ -1458,7 +1458,7 @@
         "keyUsage": "gli utilizzi della chiave {{list}}, che una CA creata qui non accetta",
         "eku": "gli utilizzi estesi della chiave {{list}}",
         "nameConstraint": "il vincolo di nome {{type}}: {{value}}",
-        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
+        "nameConstraintsTooMany": "i vincoli di nome {{list}}: la creazione ne accetta al massimo {{max}} per elenco",
         "policies": "le impostazioni di policy {{list}}: le fissa il firmatario esterno",
         "cdp": "il punto di distribuzione CRL {{url}}: la nuova CA ne ha uno proprio solo se è configurato un URL di base dei protocolli, da verificare nei suoi dettagli",
         "ocsp": "OCSP ({{url}}): da riattivare nei dettagli della nuova CA",

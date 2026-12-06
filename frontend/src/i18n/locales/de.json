@@ -1458,7 +1458,7 @@
         "keyUsage": "die Schlüsselverwendungen {{list}}, die eine hier erstellte CA nicht übernimmt",
         "eku": "die erweiterten Schlüsselverwendungen {{list}}",
         "nameConstraint": "die Namensbeschränkung {{type}}: {{value}}",
-        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
+        "nameConstraintsTooMany": "die Namensbeschränkungen {{list}}: die Erstellung nimmt höchstens {{max}} pro Liste an",
         "policies": "die Richtlinieneinstellungen {{list}}: Der externe Unterzeichner legt sie fest",
         "cdp": "der CRL-Verteilungspunkt {{url}}: Die neue CA erhält nur dann einen eigenen, wenn eine Basis-URL der Protokolle konfiguriert ist, in ihren Details zu prüfen",
         "ocsp": "OCSP ({{url}}): in den Details der neuen CA wieder einzuschalten",
