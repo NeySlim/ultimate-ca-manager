@@ -279,13 +279,22 @@ class CA(db.Model):
         if self.crt:
             import base64
             from cryptography import x509
-            from utils.cert_issuer import is_self_signed
+            from utils.cert_issuer import (
+                _subject_key_identifier_hex, authority_key_identifier_hex, is_self_signed, signature_disproved)
             try:
                 cert = x509.load_pem_x509_certificate(base64.b64decode(self.crt))
             except Exception:
                 cert = None
             if cert is not None:
-                return is_self_signed(cert)
+                if cert.subject != cert.issuer:
+                    return False
+                if is_self_signed(cert):
+                    return True
+                if signature_disproved(cert, cert):
+                    return False
+                # Own signature unverifiable here (FIPS module, provider): key identifiers and caref decide
+                aki, ski = authority_key_identifier_hex(cert), _subject_key_identifier_hex(cert)
+                return not self.caref and (aki is None or ski is None or aki == ski)
         # No readable certificate: the names, unless a parent is recorded
         return bool(self.subject and self.issuer and self.subject == self.issuer and not self.caref)
 

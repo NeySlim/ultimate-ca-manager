@@ -191,3 +191,43 @@ def test_a_tsa_chain_ending_on_it_does_not_reach_a_root(monkeypatch):
     for chain, reaches in (([sub], False), ([sub, root], True)):
         monkeypatch.setattr(tsa_service, '_load_signer_certificate', lambda _r, c=chain: (record, leaf, None, c))
         assert tsa_service.describe_configured_signer()['chain_to_root'] is reaches
+
+
+def _ed25519_cert(cn, key, signer):
+    from datetime import datetime, timedelta, timezone
+    from cryptography.x509.oid import NameOID
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+    now = datetime.now(timezone.utc)
+    return (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=365))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(signer.public_key()), critical=False)
+            .sign(signer, None))
+
+
+def test_a_root_the_fips_module_cannot_verify_stays_a_root(app, auth_client, monkeypatch):
+    import fips_mode
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    from utils import cert_issuer
+    cn = f'Ed25519 under FIPS {uuid.uuid4().hex[:6]}'
+    root_key, sub_key = ed25519.Ed25519PrivateKey.generate(), ed25519.Ed25519PrivateKey.generate()
+    root_id, root_ref = _store(app, _ed25519_cert(cn, root_key, root_key), root_key)
+    sub_id, _ = _store(app, _ed25519_cert(cn, sub_key, root_key), sub_key)
+    child_id, _ = _store(app, _ed25519_cert(cn, sub_key, sub_key), sub_key, caref=root_ref)
+    real = cert_issuer.verify_certificate_signature
+
+    def module(cert, public_key):
+        # The FIPS module rejects every Ed25519 signature, valid or not
+        if isinstance(public_key, ed25519.Ed25519PublicKey):
+            raise InvalidSignature()
+        return real(cert, public_key)
+    monkeypatch.setattr(cert_issuer, 'verify_certificate_signature', module)
+    monkeypatch.setattr(fips_mode, 'enabled', lambda: True)
+    monkeypatch.setattr(fips_mode, 'module_approves', lambda algorithm: False)
+    assert _listed(auth_client, root_id)['type'] == 'root'
+    # Unverifiable, not disproved: the key identifiers and a recorded parent still decide (#475)
+    assert _listed(auth_client, sub_id)['type'] == 'intermediate'
+    assert _listed(auth_client, child_id)['type'] == 'intermediate'
