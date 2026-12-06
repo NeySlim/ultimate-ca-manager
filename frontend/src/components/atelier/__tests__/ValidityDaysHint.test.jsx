@@ -55,6 +55,14 @@ describe('the reminder', () => {
     expect(validityDaysText(3650, i18n.t.bind(i18n))).toContain('10 ans')
   })
 
+  it('has nothing beyond a hundred years instead of failing the render', () => {
+    expect(validityDaysText(36500, i18n.t.bind(i18n))).toMatch(/^≈ 99 y 11 mo, ends /)
+    expect(validityDaysText(36501, i18n.t.bind(i18n))).toBe('')
+    expect(validityDaysText(100000000, i18n.t.bind(i18n))).toBe('')
+    render(<ValidityDaysHint id="h" days="100000000" />)
+    expect(screen.queryByTestId('validity-hint')).toBeNull()
+  })
+
   it('is drawn under a field with a whole count of days, and not otherwise', () => {
     const { rerender } = render(<ValidityDaysHint id="h" days="398" />)
     expect(screen.getByTestId('validity-hint')).toHaveTextContent(`≈ 1 y 1 mo, ends ${end(398)} if issued now`)

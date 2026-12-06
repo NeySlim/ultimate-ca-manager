@@ -127,10 +127,15 @@ export const durationShort = (days, t) => {
   return parts ? t(parts.key, { count: parts.count, months: parts.months }) : ''
 }
 
-/** The reminder of a validity in days: « ≈ 1 y 1 mo, ends … if issued now »; '' unless a whole count of one day or more. */
+// Beyond a hundred years the end date is no reminder, and far beyond it is no valid Date
+const VALIDITY_HINT_MAX_DAYS = 36500
+
+/** The reminder of a validity in days: « ≈ 1 y 1 mo, ends … if issued now »; '' unless a whole count from 1 to 36500. */
 export function validityDaysText(days, t, { now = Date.now() } = {}) {
   const text = String(days ?? '').trim()
-  if (!/^\d+$/.test(text) || Number(text) < 1) return ''
-  const end = new Date(new Date(now).getTime() + Number(text) * DAY).toISOString()
+  if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > VALIDITY_HINT_MAX_DAYS) return ''
+  const endMs = new Date(now).getTime() + Number(text) * DAY
+  if (!Number.isFinite(endMs) || Number.isNaN(new Date(endMs).getTime())) return ''
+  const end = new Date(endMs).toISOString()
   return t('common.validityDaysHint', { duration: durationShort(Number(text), t), date: formatDate(end, { time: false }) })
 }
