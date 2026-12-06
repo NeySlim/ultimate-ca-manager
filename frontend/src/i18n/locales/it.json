@@ -1844,7 +1844,7 @@
     "pinnedCount": "{{count}} modelli su {{total}} fissati",
     "qc": {
       "title": "qcStatements (ETSI EN 319 412-5) e OID di policy",
-      "hint": "Adds the qcStatements extension and extra certificate policy OIDs to every certificate issued from this template, WSTEP included (EST and mTLS issue without a template). All fields are optional.",
+      "hint": "Aggiunge l'estensione qcStatements e OID di policy del certificato aggiuntivi a ogni certificato emesso da questo modello, WSTEP compreso (EST e mTLS emettono senza modello). Tutti i campi sono facoltativi.",
       "legalWarning": "QcCompliance è una dichiarazione legale che un certificato è un certificato qualificato ai sensi di eIDAS. Solo un prestatore di servizi fiduciari qualificato può farla. UCM aggiunge quanto dichiarato qui e non verifica il tuo stato di qualificato.",
       "compliance": "QcCompliance (certificato qualificato)",
       "sscd": "QcSSCD (chiave privata in un dispositivo qualificato per la creazione di firme)",
@@ -1875,17 +1875,17 @@
       "pdsLanguage": "Lingua",
       "addPds": "Aggiungi una disclosure statement",
       "policyOids": "OID di policy del certificato",
-      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy; a CA/Browser Forum validation type comes first instead. The buttons add the ETSI QCP policies."
+      "policyOidsHint": "OID in notazione puntata, uno per riga, aggiunti dopo la policy della CA stessa; un tipo di convalida CA/Browser Forum viene invece per primo. I pulsanti aggiungono le policy ETSI QCP."
     },
     "validation": {
-      "title": "Validation type (CA/Browser Forum)",
-      "type": "Validation type",
-      "none": "None",
+      "title": "Tipo di convalida (CA/Browser Forum)",
+      "type": "Tipo di convalida",
+      "none": "Nessuno",
       "types": {
-        "dv": "DV: domain validated",
-        "ov": "OV: organization validated",
-        "iv": "IV: individual validated",
-        "ev": "EV: extended validation"
+        "dv": "DV: dominio convalidato",
+        "ov": "OV: organizzazione convalidata",
+        "iv": "IV: persona convalidata",
+        "ev": "EV: convalida estesa"
       },
       "short": {
         "dv": "DV",
@@ -1893,17 +1893,17 @@
         "iv": "IV",
         "ev": "EV"
       },
-      "conflictOption": "Several (conflict)",
-      "conflict": "The policy OIDs hold more than one CA/Browser Forum validation type, and a certificate carries exactly one (BR §7.1.2.7.9): choose one, or saving is refused.",
-      "notice": "The OID asserts compliance with the CA/Browser Forum requirements; UCM adds what you declare and does not check it.",
+      "conflictOption": "Più tipi (conflitto)",
+      "conflict": "Gli OID di policy contengono più di un tipo di convalida CA/Browser Forum, mentre un certificato ne porta esattamente uno (BR §7.1.2.7.9): sceglierne uno, altrimenti il salvataggio viene rifiutato.",
+      "notice": "L'OID attesta la conformità ai requisiti del CA/Browser Forum; UCM aggiunge quanto dichiarato e non lo verifica.",
       "notices": {
-        "dv": "DV: the subject holds only the country (C) and the common name (CN), nothing else (BR §7.1.2.7.2).",
-        "ov": "OV: the subject needs the organization (O), the country (C) and the state (ST) or the locality (L), and no organizational unit (OU) (BR §7.1.2.7.4).",
-        "iv": "IV: the subject needs the given name, the surname, the country (C) and the state (ST) or the locality (L) (BR §7.1.2.7.3).",
-        "ev": "EV: the subject needs the organization (O), the business category, the jurisdiction of incorporation, the registration number and the address (EVG §7.1.4.2). The issue form cannot set these; a CSR can carry them. No browser gives EV treatment to a private CA."
+        "dv": "DV: il soggetto contiene solo il paese (C) e il nome comune (CN), nient'altro (BR §7.1.2.7.2).",
+        "ov": "OV: il soggetto richiede l'organizzazione (O), il paese (C) e lo stato (ST) o la località (L), e nessuna unità organizzativa (OU) (BR §7.1.2.7.4).",
+        "iv": "IV: il soggetto richiede il nome, il cognome, il paese (C) e lo stato (ST) o la località (L) (BR §7.1.2.7.3).",
+        "ev": "EV: il soggetto richiede l'organizzazione (O), la categoria di attività, la giurisdizione di costituzione, il numero di registrazione e l'indirizzo (EVG §7.1.4.2). Il modulo di emissione non può impostarli; una CSR può contenerli. Nessun browser riserva il trattamento EV a una CA privata."
       },
-      "noServerAuth": "The template's extended key usage has no serverAuth: the CA/Browser Forum requirements are for TLS server certificates (BR §7.1.2.7.10).",
-      "lint": "Check an issued certificate with the conformance lint, CA/Browser Forum profile."
+      "noServerAuth": "L'extended key usage del modello non include serverAuth: i requisiti del CA/Browser Forum riguardano i certificati server TLS (BR §7.1.2.7.10).",
+      "lint": "Verifica un certificato emesso con il lint di conformità, profilo CA/Browser Forum."
     },
     "activate": "Attiva",
     "activated": "Modello attivato",
@@ -2818,7 +2818,7 @@
     "historyTotal_other": "{{count}} certificati",
     "historyExportScope": "{{count}} certificati, con la ricerca e i filtri in uso (10.000 al massimo).",
     "removeProfile": "Rimuovi il profilo {{name}}",
-    "validationTypeNotice": "ACME only proves control of the name.",
+    "validationTypeNotice": "ACME dimostra solo il controllo del nome.",
     "boundsError": "Un numero intero da {{min}} a {{max}}.",
     "dnsSettings": "Verifiche DNS-01",
     "keysAndTransport": "Chiavi e trasporto",
@@ -5790,7 +5790,7 @@
       "signature": "Firma",
       "obsolete": "obsoleto",
       "origin": "Origine / modello",
-      "validationType": "Validation type",
+      "validationType": "Tipo di convalida",
       "serial": "Numero di serie",
       "keyHeld": "Presente in UCM",
       "keyNotHeld": "Non presente in UCM",

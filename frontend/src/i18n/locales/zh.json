@@ -1844,7 +1844,7 @@
     "pinnedCount": "已置顶 {{count}} / {{total}} 个模板",
     "qc": {
       "title": "qcStatements（ETSI EN 319 412-5）与策略 OID",
-      "hint": "Adds the qcStatements extension and extra certificate policy OIDs to every certificate issued from this template, WSTEP included (EST and mTLS issue without a template). All fields are optional.",
+      "hint": "为使用此模板签发的每张证书添加 qcStatements 扩展和额外的证书策略 OID，WSTEP 签发的证书也包括在内（EST 和 mTLS 不使用模板签发）。所有字段均为可选。",
       "legalWarning": "QcCompliance 是声明证书为 eIDAS 下合格证书的法律声明，只有合格信任服务提供商才能作出。UCM 只会添加您在此声明的内容，不会核实您的合格资质。",
       "compliance": "QcCompliance（合格证书）",
       "sscd": "QcSSCD（私钥位于合格签名创建设备中）",
@@ -1875,17 +1875,17 @@
       "pdsLanguage": "语言",
       "addPds": "添加披露声明",
       "policyOids": "证书策略 OID",
-      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy; a CA/Browser Forum validation type comes first instead. The buttons add the ETSI QCP policies."
+      "policyOidsHint": "点分 OID，每行一个，添加在 CA 自身策略之后；若选择了 CA/Browser Forum 验证类型，则该类型的 OID 排在最前。按钮用于添加 ETSI QCP 策略。"
     },
     "validation": {
-      "title": "Validation type (CA/Browser Forum)",
-      "type": "Validation type",
-      "none": "None",
+      "title": "验证类型（CA/Browser Forum）",
+      "type": "验证类型",
+      "none": "无",
       "types": {
-        "dv": "DV: domain validated",
-        "ov": "OV: organization validated",
-        "iv": "IV: individual validated",
-        "ev": "EV: extended validation"
+        "dv": "DV：域名验证",
+        "ov": "OV：组织验证",
+        "iv": "IV：个人验证",
+        "ev": "EV：扩展验证"
       },
       "short": {
         "dv": "DV",
@@ -1893,17 +1893,17 @@
         "iv": "IV",
         "ev": "EV"
       },
-      "conflictOption": "Several (conflict)",
-      "conflict": "The policy OIDs hold more than one CA/Browser Forum validation type, and a certificate carries exactly one (BR §7.1.2.7.9): choose one, or saving is refused.",
-      "notice": "The OID asserts compliance with the CA/Browser Forum requirements; UCM adds what you declare and does not check it.",
+      "conflictOption": "多个（冲突）",
+      "conflict": "策略 OID 中包含多个 CA/Browser Forum 验证类型，而一张证书只能有一个 (BR §7.1.2.7.9)：请选择其一，否则无法保存。",
+      "notice": "该 OID 声明符合 CA/Browser Forum 的要求；UCM 只会添加您声明的内容，不会核实。",
       "notices": {
-        "dv": "DV: the subject holds only the country (C) and the common name (CN), nothing else (BR §7.1.2.7.2).",
-        "ov": "OV: the subject needs the organization (O), the country (C) and the state (ST) or the locality (L), and no organizational unit (OU) (BR §7.1.2.7.4).",
-        "iv": "IV: the subject needs the given name, the surname, the country (C) and the state (ST) or the locality (L) (BR §7.1.2.7.3).",
-        "ev": "EV: the subject needs the organization (O), the business category, the jurisdiction of incorporation, the registration number and the address (EVG §7.1.4.2). The issue form cannot set these; a CSR can carry them. No browser gives EV treatment to a private CA."
+        "dv": "DV：主体只包含国家（C）和通用名称 (CN)，不含其他内容 (BR §7.1.2.7.2)。",
+        "ov": "OV：主体需要组织（O）、国家（C），以及省/州（ST）或地区（L），且不得包含组织单位 (OU) (BR §7.1.2.7.4)。",
+        "iv": "IV：主体需要名、姓、国家（C），以及省/州（ST）或地区（L） (BR §7.1.2.7.3)。",
+        "ev": "EV：主体需要组织（O）、业务类别、注册地管辖区、注册号和地址 (EVG §7.1.4.2)。签发表单无法设置这些字段，但 CSR 可以携带。浏览器不会对私有 CA 提供 EV 标识。"
       },
-      "noServerAuth": "The template's extended key usage has no serverAuth: the CA/Browser Forum requirements are for TLS server certificates (BR §7.1.2.7.10).",
-      "lint": "Check an issued certificate with the conformance lint, CA/Browser Forum profile."
+      "noServerAuth": "模板的扩展密钥用法不含 serverAuth：CA/Browser Forum 的要求适用于 TLS 服务器证书 (BR §7.1.2.7.10)。",
+      "lint": "可使用合规性 lint 的 CA/Browser Forum 配置文件检查已签发的证书。"
     },
     "activate": "激活",
     "activated": "模板已激活",
@@ -2818,7 +2818,7 @@
     "historyTotal_other": "{{count}} 张证书",
     "historyExportScope": "{{count}} 张证书，按当前搜索和筛选（最多 10000 个）。",
     "removeProfile": "移除配置 {{name}}",
-    "validationTypeNotice": "ACME only proves control of the name.",
+    "validationTypeNotice": "ACME 只能证明对名称的控制权。",
     "boundsError": "{{min}} 到 {{max}} 之间的整数。",
     "dnsSettings": "DNS-01 检查",
     "keysAndTransport": "密钥与传输",
@@ -5790,7 +5790,7 @@
       "signature": "签名",
       "obsolete": "已过时",
       "origin": "来源 / 模板",
-      "validationType": "Validation type",
+      "validationType": "验证类型",
       "serial": "序列号",
       "keyHeld": "保存在 UCM 中",
       "keyNotHeld": "未保存在 UCM 中",

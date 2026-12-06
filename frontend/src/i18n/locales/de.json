@@ -1844,7 +1844,7 @@
     "pinnedCount": "{{count}} von {{total}} Vorlagen angeheftet",
     "qc": {
       "title": "qcStatements (ETSI EN 319 412-5) und Policy-OIDs",
-      "hint": "Adds the qcStatements extension and extra certificate policy OIDs to every certificate issued from this template, WSTEP included (EST and mTLS issue without a template). All fields are optional.",
+      "hint": "Fügt jedem aus dieser Vorlage ausgestellten Zertifikat die Erweiterung qcStatements und zusätzliche Zertifikatsrichtlinien-OIDs hinzu, auch über WSTEP (EST und mTLS stellen ohne Vorlage aus). Alle Felder sind optional.",
       "legalWarning": "QcCompliance ist eine rechtliche Erklärung, dass ein Zertifikat ein qualifiziertes Zertifikat nach eIDAS ist. Nur ein qualifizierter Vertrauensdiensteanbieter darf sie abgeben. UCM fügt hinzu, was Sie hier angeben, und prüft Ihren Qualifikationsstatus nicht.",
       "compliance": "QcCompliance (qualifiziertes Zertifikat)",
       "sscd": "QcSSCD (privater Schlüssel in einer qualifizierten Signaturerstellungseinheit)",
@@ -1875,17 +1875,17 @@
       "pdsLanguage": "Sprache",
       "addPds": "Disclosure Statement hinzufügen",
       "policyOids": "Zertifikatsrichtlinien-OIDs",
-      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy; a CA/Browser Forum validation type comes first instead. The buttons add the ETSI QCP policies."
+      "policyOidsHint": "OIDs in Punktnotation, eine pro Zeile, nach der Richtlinie der CA selbst hinzugefügt; ein Validierungstyp des CA/Browser Forum steht stattdessen an erster Stelle. Die Schaltflächen fügen die ETSI-QCP-Richtlinien hinzu."
     },
     "validation": {
-      "title": "Validation type (CA/Browser Forum)",
-      "type": "Validation type",
-      "none": "None",
+      "title": "Validierungstyp (CA/Browser Forum)",
+      "type": "Validierungstyp",
+      "none": "Keiner",
       "types": {
-        "dv": "DV: domain validated",
-        "ov": "OV: organization validated",
-        "iv": "IV: individual validated",
-        "ev": "EV: extended validation"
+        "dv": "DV: domänenvalidiert",
+        "ov": "OV: organisationsvalidiert",
+        "iv": "IV: personenvalidiert",
+        "ev": "EV: erweiterte Validierung"
       },
       "short": {
         "dv": "DV",
@@ -1893,17 +1893,17 @@
         "iv": "IV",
         "ev": "EV"
       },
-      "conflictOption": "Several (conflict)",
-      "conflict": "The policy OIDs hold more than one CA/Browser Forum validation type, and a certificate carries exactly one (BR §7.1.2.7.9): choose one, or saving is refused.",
-      "notice": "The OID asserts compliance with the CA/Browser Forum requirements; UCM adds what you declare and does not check it.",
+      "conflictOption": "Mehrere (Konflikt)",
+      "conflict": "Die Richtlinien-OIDs enthalten mehr als einen Validierungstyp des CA/Browser Forum, ein Zertifikat trägt aber genau einen (BR §7.1.2.7.9): Wählen Sie einen aus, sonst wird das Speichern abgelehnt.",
+      "notice": "Die OID sichert die Einhaltung der Anforderungen des CA/Browser Forum zu; UCM fügt hinzu, was Sie angeben, und prüft es nicht.",
       "notices": {
-        "dv": "DV: the subject holds only the country (C) and the common name (CN), nothing else (BR §7.1.2.7.2).",
-        "ov": "OV: the subject needs the organization (O), the country (C) and the state (ST) or the locality (L), and no organizational unit (OU) (BR §7.1.2.7.4).",
-        "iv": "IV: the subject needs the given name, the surname, the country (C) and the state (ST) or the locality (L) (BR §7.1.2.7.3).",
-        "ev": "EV: the subject needs the organization (O), the business category, the jurisdiction of incorporation, the registration number and the address (EVG §7.1.4.2). The issue form cannot set these; a CSR can carry them. No browser gives EV treatment to a private CA."
+        "dv": "DV: Das Subject enthält nur das Land (C) und den Common Name (CN), sonst nichts (BR §7.1.2.7.2).",
+        "ov": "OV: Das Subject benötigt die Organisation (O), das Land (C) und das Bundesland (ST) oder den Ort (L), aber keine Organisationseinheit (OU) (BR §7.1.2.7.4).",
+        "iv": "IV: Das Subject benötigt den Vornamen, den Nachnamen, das Land (C) und das Bundesland (ST) oder den Ort (L) (BR §7.1.2.7.3).",
+        "ev": "EV: Das Subject benötigt die Organisation (O), die Geschäftskategorie, die Gründungsjurisdiktion, die Registernummer und die Adresse (EVG §7.1.4.2). Das Ausstellungsformular kann diese nicht setzen; ein CSR kann sie enthalten. Kein Browser behandelt eine private CA als EV."
       },
-      "noServerAuth": "The template's extended key usage has no serverAuth: the CA/Browser Forum requirements are for TLS server certificates (BR §7.1.2.7.10).",
-      "lint": "Check an issued certificate with the conformance lint, CA/Browser Forum profile."
+      "noServerAuth": "Die erweiterte Schlüsselverwendung der Vorlage enthält kein serverAuth: Die Anforderungen des CA/Browser Forum gelten für TLS-Serverzertifikate (BR §7.1.2.7.10).",
+      "lint": "Prüfen Sie ein ausgestelltes Zertifikat mit der Konformitätsprüfung, Profil CA/Browser Forum."
     },
     "activate": "Aktivieren",
     "activated": "Vorlage aktiviert",
@@ -2818,7 +2818,7 @@
     "historyTotal_other": "{{count}} Zertifikate",
     "historyExportScope": "{{count}} Zertifikate, mit der verwendeten Suche und den verwendeten Filtern (höchstens 10.000).",
     "removeProfile": "Profil {{name}} entfernen",
-    "validationTypeNotice": "ACME only proves control of the name.",
+    "validationTypeNotice": "ACME weist nur die Kontrolle über den Namen nach.",
     "boundsError": "Eine ganze Zahl von {{min}} bis {{max}}.",
     "dnsSettings": "DNS-01-Prüfungen",
     "keysAndTransport": "Schlüssel und Transport",
@@ -5790,7 +5790,7 @@
       "signature": "Signatur",
       "obsolete": "veraltet",
       "origin": "Herkunft / Vorlage",
-      "validationType": "Validation type",
+      "validationType": "Validierungstyp",
       "serial": "Seriennummer",
       "keyHeld": "In UCM gespeichert",
       "keyNotHeld": "Nicht in UCM gespeichert",
