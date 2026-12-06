@@ -181,7 +181,7 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.7
 
-- **An intermediate CA named like its parent is an intermediate.** A CA whose certificate carries exactly its parent's DN but was signed by the parent's key (RFC 5280 self-issued) now appears as an intermediate under its parent, with `type` `intermediate` and `is_root` false in the API, instead of a root. Reports (counts and the CA line of the PDF) and the "CA created" e-mail now decide a root by its signature as `/api/v2/cas` does, so an intermediate imported without its parent in UCM counts there as an intermediate, no longer as a root. Nothing to do.
+- **An intermediate CA named like its parent is an intermediate.** A CA whose certificate carries exactly its parent's DN but was signed by the parent's key (RFC 5280 self-issued) now appears as an intermediate under its parent, with `type` `intermediate` and `is_root` false in the API, instead of a root. The global search, reports (counts and the CA line of the PDF) and the "CA created" e-mail now decide a root by its signature as `/api/v2/cas` does, so an intermediate imported without its parent in UCM, or a CA still awaiting its signed certificate, counts there as an intermediate, no longer as a root. Nothing to do.
 
 ### Upgrading to v3.6
 
