@@ -9,7 +9,7 @@ import { algorithmForKeyType } from './keyAlgorithms'
 import { originalDurationDays, RENEW_MAX_DAYS } from './renewalPrompt'
 import { CA_KEY_USAGES, leafKeyUsages } from './keyUsages'
 import { QC_SEMANTICS, QC_TYPES } from './templateExtensions'
-import { SOURCE_LABEL_KEYS } from '../pages/certificates/certificateSources'
+import { SOURCE_LABEL_KEYS } from './certificateSourceLabels'
 
 const N = 'certificates.duplicate.notes.'
 const MAX_DAYS = RENEW_MAX_DAYS
