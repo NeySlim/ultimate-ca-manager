@@ -84,12 +84,15 @@ def _validate_cert_chain(cert):
     status = 'unknown'
     trust_source = None
     trust_anchor = None
+    # The CA held in UCM that signed the certificate, whose chain decides a revocation (#479)
+    issuing = None
 
     # If cert has a caref, it's linked to a managed CA
     if cert.caref:
         ca = CA.query.filter_by(refid=cert.caref).first()
         if ca:
-            chain.append({'name': ca.common_name or ca.descr, 'type': 'managed_ca'})
+            issuing = ca
+            chain.append(_managed_link(ca))
             # The chain the CA serves, the issuing CA plus ten levels at most; a cross-certificate is
             # not a root, so the walk goes on through its issuer when it is held.
             from utils.ca_chain import chain_variants, issuer_chain
@@ -97,7 +100,7 @@ def _validate_cert_chain(cert):
             for link in issuer_chain(ca)[:11]:
                 node = link.ca
                 if node is not ca:
-                    chain.append({'name': node.common_name or node.descr, 'type': 'managed_ca'})
+                    chain.append(_managed_link(node))
                 elif link.cross is not None:
                     chain[0]['cross_certificate_id'] = link.cross.id
                 top_issuer = link.cross.issuer if link.cross is not None else node.issuer
@@ -112,7 +115,7 @@ def _validate_cert_chain(cert):
             if status != 'complete':
                 trusted = TrustedCertificate.query.filter_by(subject=top_issuer).first()
                 if trusted:
-                    chain.append({'name': trusted.name, 'type': 'trust_store'})
+                    chain.append({'name': trusted.name, 'type': 'trust_store', 'revoked': False})
                     status = 'complete'
                     trust_source = 'trust_store'
                     trust_anchor = trusted.name
@@ -134,24 +137,41 @@ def _validate_cert_chain(cert):
         except (TypeError, ValueError):
             pass
         if signer:
-            chain.append({'name': signer.common_name or signer.descr, 'type': 'managed_ca'})
+            issuing = signer
+            chain.append(_managed_link(signer))
             status = 'partial'
             trust_source = 'managed_ca'
         else:
             trusted = TrustedCertificate.query.filter_by(subject=cert.issuer).first()
             if trusted:
-                chain.append({'name': trusted.name, 'type': 'trust_store'})
+                chain.append({'name': trusted.name, 'type': 'trust_store', 'revoked': False})
                 status = 'complete'
                 trust_source = 'trust_store'
                 trust_anchor = trusted.name
             else:
                 status = 'incomplete'
 
+    # A revoked CA above the certificate fails path validation (RFC 5280 section 6): status says
+    # revoked (or broken for a looping chain), completeness keeps what the path itself is
+    from services.cert.chain_revocation import ca_chain_revocation
+    revocation = ca_chain_revocation(issuing)
     return {
-        'status': status,  # complete, incomplete, partial, unknown
+        'status': revocation['status'] if revocation else status,
+        'completeness': status,  # complete, incomplete, partial, unknown
+        'revoked_ca': revocation['revoked_ca'] if revocation else None,
         'trust_source': trust_source,
         'trust_anchor': trust_anchor,
         'chain': chain,
         'chain_length': len(chain),
         'variants': variants,
     }
+
+
+def _managed_link(ca):
+    """A CA of the chain, marked when revoked, with its date and reason then."""
+    link = {'name': ca.common_name or ca.descr, 'type': 'managed_ca', 'revoked': ca.is_revoked}
+    if link['revoked']:
+        from utils.datetime_utils import utc_isoformat
+        revoked_at, reason = ca.revocation_facts()
+        link.update(revoked_at=utc_isoformat(revoked_at), revoke_reason=reason)
+    return link

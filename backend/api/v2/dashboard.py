@@ -21,9 +21,10 @@ from utils.pagination import parse_request_limit
 DASHBOARD_MAX_ROWS = 100
 from models import db, CA, Certificate, SystemConfig
 from utils.cert_status import (
-    count_rows, expired_condition, expiring_condition, issued_certificates, issued_condition,
-    pending_condition, revoked_condition, valid_condition,
+    count_rows, expired_condition, issued_certificates, issued_condition,
+    pending_condition, revoked_condition,
 )
+from services.cert.chain_revocation import chain_revoked_bucket, sound_expiring_condition, sound_valid_condition
 from models.ssh import SSHCertificateAuthority, SSHCertificate
 from sqlalchemy import and_, func, select, text, true
 from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text, to_naive_utc
@@ -190,16 +191,18 @@ def get_dashboard_stats():
     # pending request, read through the same definition as the list that
     # shows it (utils/cert_status). The certificate figures are a partition,
     # like the certificates page: valid excludes the expiring ones, so the
-    # status pie slices add up to the total (the Prometheus metrics answer
-    # the other way round). One statement for all of them.
+    # status pie slices add up to the total, the certificates under a revoked
+    # CA counted apart (#479); the Prometheus metrics answer the other way
+    # round. One statement for all of them.
     now = utc_now()
     cert = issued_condition(scope=scope_of('read:certificates'))
     counts = count_rows({
         'total': cert,
         'expired': and_(cert, expired_condition(now)),
-        'expiring': and_(cert, expiring_condition(now)),
+        'expiring': and_(cert, sound_expiring_condition(now)),
         'revoked': and_(cert, revoked_condition()),
-        'valid': and_(cert, valid_condition(now)),
+        'valid': and_(cert, sound_valid_condition(now)),
+        'chain_revoked': and_(cert, chain_revoked_bucket(now)),
         'pending': pending_condition(scope=scope_of('read:csrs'),
                                      owner=getattr(getattr(g, 'current_user', None), 'username', None)),
     })
@@ -232,6 +235,7 @@ def get_dashboard_stats():
         'expiring_soon': counts['expiring'],
         'expired': counts['expired'],
         'revoked': counts['revoked'],
+        'chain_revoked': counts['chain_revoked'],
         'pending_csrs': counts['pending'],
         'acme_renewals': acme_renewals,
         'ssh_cas': ssh_cas,
