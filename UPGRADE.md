@@ -179,6 +179,11 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.7
+
+- **Templates that carry a CA/Browser Forum policy OID.** A template whose `certificate_policies` list `2.23.140.1.2.1` (DV), `2.23.140.1.2.2` (OV), `2.23.140.1.2.3` (IV) or `2.23.140.1.1` (EV) now issues that OID first. When the CA publishes its CPS under anyPolicy (the default `cps_oid`) or under one of these OIDs, the CPS URI is attached to the template's OID and the CA's policy is no longer issued; under an OID of its own, the CA's policy follows the template's OID. A template that lists two of them is refused on create and update (`400`) and skipped on import, but one stored that way still issues both: edit it to keep one. An in-place renewal keeps the type only while the template still lists it, and never adds a type the certificate did not carry. For relying parties that validate policies: a CA certificate that lists its own policies, without anyPolicy or the leaf's reserved OID, does not let that OID through (RFC 5280 §6.1.3).
+- **Windows enrollment applies the template's policies.** A template matched by a WSTEP request that lists policy OIDs or qcStatements now adds them to the certificates WSTEP issues and renews, after the CA's CPS policy; before 3.7 WSTEP left them out. Review the templates of your Windows enrollment profiles before upgrading. EST and mTLS still issue without a template.
+
 ### Upgrading to v3.6
 
 - **Connection tests: one contract.** Every connection test route answers `200` only when the test passed. A failed test answers `400` as a problem of type `urn:ucm:problem:connection-test-failed`, with `data.success` false and `details.reason`. This changes a failed test on HSM providers, DNS providers and `database/test` (was `200`), deploy targets, the ACME proxy and `reports/send-test` (was `502`), the e-mail test (was `500`) and the OPNsense import (was `408` or `503`). Other status changes:

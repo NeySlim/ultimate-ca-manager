@@ -9,6 +9,17 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Added
+
+- Templates: a Validation type (CA/Browser Forum) choice, None, DV, OV, IV or EV, sets the reserved CA/Browser Forum policy OID among the template's policy OIDs, with the subject each type expects; UCM adds the OID without checking it, and the template API refuses two of them with `400` (#477).
+- Certificates: the detail answers `validation_type` (`dv`, `ov`, `iv`, `ev` or null), read from the certificate's own reserved policy OID, shown as Validation type in the inspector; the Certificate Policies list names those OIDs, and ACME profiles show the type of their template (#477).
+- Windows enrollment: certificates WSTEP issues or renews under a matched template carry that template's policy OIDs and qcStatements (#477).
+
+### Changed
+
+- Certificate policies: a template's reserved CA/Browser Forum OID is issued first, and when the CA's own policy is anyPolicy (the default) the CPS URI moves onto it and anyPolicy is no longer issued (BR 7.1.2.7.9); a template without such an OID issues the same extension as before (see UPGRADE.md) (#477).
+- Windows enrollment: a template bound to a Windows enrollment profile that lists policy OIDs or qcStatements now adds them to WSTEP certificates, which left them out; EST and mTLS still issue without a template (see UPGRADE.md) (#477).
+
 ## [3.6] - 2026-12-05
 
 ### Changed
