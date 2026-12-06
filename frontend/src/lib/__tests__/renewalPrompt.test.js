@@ -57,4 +57,13 @@ describe('askRenewal', () => {
     expect(originalDurationSeconds({ valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-06T12:00:30Z' })).toBe(60)
     expect(originalDurationSeconds({ valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-04-01T00:15:00Z' })).toBe(90 * 86400)
   })
+
+  it('keeps the seconds of a span that is not whole days, as the server renews it (#477)', () => {
+    // 36 hours issued with the backdating: 36 hours, not one day
+    expect(originalDurationSeconds({ valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-08T00:00:00Z' })).toBe(36 * 3600)
+    // 23 h 50 do not grow to a day
+    expect(originalDurationSeconds({ valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-07T11:50:00Z' })).toBe(85800)
+    // 30 days without backdating stay 30 days
+    expect(originalDurationSeconds({ valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-01-31T00:00:00Z' })).toBe(30 * 86400)
+  })
 })

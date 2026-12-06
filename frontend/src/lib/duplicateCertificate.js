@@ -100,10 +100,14 @@ export const isCaCertificate = (cert) => extensionsOf(cert).basic_constraints?.c
 const keyRow = (cert) => algorithmForKeyType(cert?.key_type)
   || algorithmForKeyType([cert?.key_algorithm, cert?.key_size].filter(Boolean).join(' '))
 
-/** `{ days, seconds, note }`: the original duration, bounded to what an issuance accepts; in seconds under a day (#477). */
+/**
+ * `{ days, seconds, note }`: the original duration, bounded to what an issuance accepts (#477): its
+ * seconds when not whole days under 7 days; from 7 days up the whole days, the hours left rounded down.
+ */
 function validityOf(cert) {
   const days = originalDurationDays(cert)
-  if (days === 0) return { days: null, seconds: originalDurationSeconds(cert) }
+  const seconds = originalDurationSeconds(cert)
+  if (seconds && seconds % 86400 !== 0 && seconds < 7 * 86400) return { days: null, seconds }
   if (!days) return { days: null }
   if (days > MAX_DAYS) return { days: MAX_DAYS, note: note('validity', { days, max: MAX_DAYS }) }
   return { days: Math.max(1, days) }

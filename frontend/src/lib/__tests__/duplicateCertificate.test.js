@@ -84,6 +84,14 @@ describe('duplicateCertificate', () => {
     expect(templateSeedFromCertificate(short).seed).toMatchObject({ validity_seconds: 3600 })
   })
 
+  it('duplicates a certificate of 30 hours for 30 hours, not one day (#477)', () => {
+    const odd = { ...CERT, valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-07T18:00:00Z' }
+    const dup = duplicateCertificate(odd).initialData
+    expect(dup.validity_seconds).toBe(30 * 3600)
+    expect(dup).not.toHaveProperty('validity_days')
+    expect(templateSeedFromCertificate(odd).seed).toMatchObject({ validity_seconds: 30 * 3600 })
+  })
+
   it('takes the key usage, and the type its EKUs cover with the rest as extras', () => {
     expect(initialData.key_usage).toEqual(['digitalSignature', 'keyAgreement'])
     // The stored type while its EKUs are all there, else the widest that fits
