@@ -158,8 +158,8 @@ describe('the EST page', () => {
     expect(est.updateConfig.mock.calls[1][0].password).toBe('s3cret')
   })
 
-  it('reads an enrollment in seconds in its unit, sends another unit as est_validity_seconds only, days alone (#477)', async () => {
-    est.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, validity_days: 1, est_validity_seconds: 14400, labels: {} } })
+  it('reads an enrollment in seconds in its unit, sends another unit as validity_seconds only, days with the seconds cleared (#477)', async () => {
+    est.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, validity_days: 1, validity_seconds: 14400, labels: {} } })
     at('/est-config?tab=config', ESTPage)
     const validity = await screen.findByRole('textbox', { name: 'est.validityDays' })
     const unit = screen.getByRole('combobox', { name: 'common.duration.unit' })
@@ -168,13 +168,13 @@ describe('the EST page', () => {
     fireEvent.change(validity, { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalled())
-    expect(est.updateConfig.mock.calls[0][0]).toMatchObject({ est_validity_seconds: 21600 })
+    expect(est.updateConfig.mock.calls[0][0]).toMatchObject({ validity_seconds: 21600 })
     expect(est.updateConfig.mock.calls[0][0]).not.toHaveProperty('validity_days')
     fireEvent.change(unit, { target: { value: 'days' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalledTimes(2))
-    expect(est.updateConfig.mock.calls[1][0].validity_days).toBe(4)
-    expect(est.updateConfig.mock.calls[1][0]).not.toHaveProperty('est_validity_seconds')
+    // The PATCH reads validity_seconds; null clears the hours a same day ceiling would keep
+    expect(est.updateConfig.mock.calls[1][0]).toMatchObject({ validity_days: 4, validity_seconds: null })
   })
 
   it('refuses under 60 seconds without saving', async () => {

@@ -29,8 +29,9 @@ const toRows = (obj) => Object.entries(obj || {}).map(([name, spec]) => ({
 
 const toObject = (rows) => Object.fromEntries(rows.map(r => [r.name, {
   description: r.description,
+  // Whole days clear the exact seconds of a shorter profile; any other unit sends them (#477)
   ...(r.validity.unit === 'days' || durationSeconds(r.validity) === null
-    ? { validity_days: Number(r.validity.amount) || 90 } : durationBody(r.validity)),
+    ? { validity_days: Number(r.validity.amount) || 90, validity_seconds: null } : durationBody(r.validity)),
   digest: r.digest,
   // A bound template's KU/EKU govern issuance under the profile; null = none
   template_id: Number(r.template_id) || null,

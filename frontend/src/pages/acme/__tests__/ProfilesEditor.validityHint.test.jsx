@@ -38,7 +38,10 @@ describe('ProfilesEditor duration (#477)', () => {
     expect(sent.hourly).toMatchObject({ validity_seconds: 3600 })
     expect(sent.hourly).not.toHaveProperty('validity_days')
     fireEvent.change(within(web).getByRole('combobox', { name: 'common.duration.unit' }), { target: { value: 'days' } })
-    expect(onChange.mock.calls.at(-1)[0].web).toEqual({ description: '', validity_days: 90, digest: 'sha256', template_id: null })
+    expect(onChange.mock.calls.at(-1)[0].web).toEqual({ description: '', validity_days: 90, validity_seconds: null, digest: 'sha256', template_id: null })
+    // An hour profile set to one day: the same day ceiling, so the stored seconds must be cleared
+    fireEvent.change(within(hourly).getByRole('combobox', { name: 'common.duration.unit' }), { target: { value: 'days' } })
+    expect(onChange.mock.calls.at(-1)[0].hourly).toMatchObject({ validity_days: 1, validity_seconds: null })
   })
 
   it('says under 60 seconds that a certificate lasts at least that', () => {

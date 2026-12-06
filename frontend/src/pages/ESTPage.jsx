@@ -27,8 +27,7 @@ import { repeatedRows } from './protocols/protocolStates'
 const ENDPOINTS = ['cacerts', 'simpleenroll', 'simplereenroll', 'csrattrs', 'serverkeygen']
 const FIELDS = ['enabled', 'ca_id', 'validity', 'response_include_chain', 'username', 'password']
 // The exact seconds of an enrollment shorter than a day, or between whole days (#477): the setting lot C adds
-const EST_SECONDS = 'est_validity_seconds'
-const storedSeconds = (c) => c[EST_SECONDS] ?? c.validity_seconds
+const storedSeconds = (c) => c.validity_seconds
 
 // Rows carry a stable id so editing a label neither reorders the list nor collides mid-typing;
 // the API's object keeps the first row of a repeated label, and a repeated label blocks the save
@@ -123,11 +122,12 @@ export default function ESTPage() {
         ...config, enabled: draft.enabled, ca_id: draft.ca_id ? parseInt(draft.ca_id, 10) : null,
         response_include_chain: draft.response_include_chain, username: draft.username, labels,
       }
-      // Days or seconds, never both: the read-back pair of the other unit would disagree with the new value
+      // Days or seconds, never both: the read-back pair of the other unit would disagree with the new value;
+      // whole days clear the exact seconds of a shorter duration (#477)
       delete payload.validity_days
       delete payload.validity_seconds
-      delete payload[EST_SECONDS]
-      Object.assign(payload, durationBody(draft.validity, { seconds: EST_SECONDS }))
+      Object.assign(payload, draft.validity.unit === 'days'
+        ? { ...durationBody(draft.validity), validity_seconds: null } : durationBody(draft.validity))
       delete payload.label_names
       // An empty password keeps the saved one
       if (draft.password) payload.password = draft.password
