@@ -6,6 +6,12 @@ import { Input, SecretInput, Select, Textarea, ToggleSwitch, Notice } from '../.
 import { FieldError } from '../../components/atelier/SettingsView'
 import { DurationField } from '../../components/atelier/DurationField'
 import { daysDuration, durationBody, durationErrorText, durationFromStored, durationSeconds } from '../../lib/duration'
+import { windowsProfilesService, adConnectorsService, templatesService } from '../../services'
+import { useNotification } from '../../contexts'
+import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
+import {
+  realmProblem, realmOfBaseDn, groupEntriesByRealm, foreignRealms, profileChecklist,
+} from '../../lib/windowsProfile'
 
 // Windows enrollment is not validated below an hour yet (decision D9): the API refuses less
 const WINDOWS_MIN_SECONDS = 3600
@@ -14,12 +20,6 @@ const validityError = (value, t) => {
   if (seconds !== null && seconds >= 1 && seconds < WINDOWS_MIN_SECONDS) return t('xcepWstep.validityTooShort')
   return durationErrorText(value, t)
 }
-import { windowsProfilesService, adConnectorsService, templatesService } from '../../services'
-import { useNotification } from '../../contexts'
-import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
-import {
-  realmProblem, realmOfBaseDn, groupEntriesByRealm, foreignRealms, profileChecklist,
-} from '../../lib/windowsProfile'
 
 const EMPTY = {
   name: '', realm: '', enabled: true, connector_id: null, issuing_ca_refid: '', policy_ca_refid: '',
