@@ -4409,6 +4409,8 @@
     "autoRenewalWaiting_no_private_key_other": "サーバーが秘密鍵を保持していない: {{count}} 件",
     "autoRenewalWaiting_source_excluded_one": "選択されていないソース: {{count}} 件",
     "autoRenewalWaiting_source_excluded_other": "選択されていないソース: {{count}} 件",
+    "autoRenewalWaiting_too_short_one": "{{count}} shorter than 36 hours, renewed through its protocol",
+    "autoRenewalWaiting_too_short_other": "{{count}} shorter than 36 hours, renewed through their protocol",
     "autoRenewalRunFailed": "自動更新の実行に失敗しました",
     "autoRenewalSettingsUpdated": "自動更新設定を更新しました",
     "autoRenewalSettingsFailed": "自動更新設定の更新に失敗しました",

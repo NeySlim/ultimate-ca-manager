@@ -428,10 +428,41 @@ class TestWaitingCertificates:
         try:
             after = self._waiting(app)
             assert {k: after[k] - before[k] for k in after} == {
-                'not_yet_due': 1, 'no_private_key': 1, 'source_excluded': 1,
+                'not_yet_due': 1, 'no_private_key': 1, 'source_excluded': 1, 'too_short': 0,
             }
         finally:
             _drop(app, *rows)
+
+    def test_a_lifetime_under_three_passes_is_left_to_its_protocol(self, app, create_ca, monkeypatch):
+        """#477: the pass runs every 12 hours, so only a lifetime of 36 hours or more is sure
+        to meet one in its last third; a shorter certificate is never renewed by it, and said so."""
+        from services.auto_renewal_service import AutoRenewalService, MIN_RENEWABLE_LIFETIME
+        assert MIN_RENEWABLE_LIFETIME == timedelta(hours=36)
+        ca = create_ca(cn='Renewal too short CA')
+        key = rsa.generate_private_key(65537, 2048)
+        ku = _ku(digital_signature=True, key_encipherment=True)
+        before = self._waiting(app)
+        # Both in their last third: 10 minutes left of an hour, 6 hours left of 36 h and 35 h
+        hour = _craft_row(app, ca['id'], key, 'short-hour.example.test', key_usage=ku,
+                          days=10 / 1440, issued_days_ago=50 / 1440)
+        under = _craft_row(app, ca['id'], key, 'short-35h.example.test', key_usage=ku,
+                           days=6 / 24, issued_days_ago=29 / 24)
+        enough = _craft_row(app, ca['id'], key, 'short-36h.example.test', key_usage=ku,
+                            days=6 / 24, issued_days_ago=30 / 24)
+        try:
+            after = self._waiting(app)
+            assert after['too_short'] - before['too_short'] == 2
+            assert after['not_yet_due'] == before['not_yet_due']
+            monkeypatch.setattr(AutoRenewalService, 'get_renewal_config', staticmethod(lambda: dict(self.CONFIG)))
+            with app.app_context():
+                due = {c.id for c in AutoRenewalService.get_certificates_for_renewal()}
+            assert enough in due and hour not in due and under not in due
+        finally:
+            _drop(app, hour, under, enough)
+
+    def test_the_settings_say_the_shortest_lifetime_renewed(self, auth_client):
+        data = auth_client.get('/api/v2/settings/auto-renewal').get_json()['data']
+        assert data['min_lifetime_seconds'] == 36 * 3600
 
     def test_the_run_reports_them(self, app, monkeypatch):
         from services.auto_renewal_service import AutoRenewalService

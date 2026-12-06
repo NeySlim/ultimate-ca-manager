@@ -4409,6 +4409,8 @@
     "autoRenewalWaiting_no_private_key_other": "{{count}} 个的私钥不在服务器上",
     "autoRenewalWaiting_source_excluded_one": "{{count}} 个来自未选择的来源",
     "autoRenewalWaiting_source_excluded_other": "{{count}} 个来自未选择的来源",
+    "autoRenewalWaiting_too_short_one": "{{count}} shorter than 36 hours, renewed through its protocol",
+    "autoRenewalWaiting_too_short_other": "{{count}} shorter than 36 hours, renewed through their protocol",
     "autoRenewalRunFailed": "自动续期执行失败",
     "autoRenewalSettingsUpdated": "自动续期设置已更新",
     "autoRenewalSettingsFailed": "自动续期设置更新失败",

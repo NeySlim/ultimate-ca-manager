@@ -4409,6 +4409,8 @@
     "autoRenewalWaiting_no_private_key_other": "{{count}}, deren privaten Schlüssel der Server nicht besitzt",
     "autoRenewalWaiting_source_excluded_one": "{{count}} aus einer nicht ausgewählten Quelle",
     "autoRenewalWaiting_source_excluded_other": "{{count}} aus nicht ausgewählten Quellen",
+    "autoRenewalWaiting_too_short_one": "{{count}} shorter than 36 hours, renewed through its protocol",
+    "autoRenewalWaiting_too_short_other": "{{count}} shorter than 36 hours, renewed through their protocol",
     "autoRenewalRunFailed": "Automatische Erneuerung fehlgeschlagen",
     "autoRenewalSettingsUpdated": "Einstellungen für automatische Erneuerung aktualisiert",
     "autoRenewalSettingsFailed": "Fehler beim Aktualisieren der Einstellungen",
