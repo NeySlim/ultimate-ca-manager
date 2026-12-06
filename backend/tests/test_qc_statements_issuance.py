@@ -407,6 +407,7 @@ class TestValidationTypeInTheDetail:
         r = auth_client.get(f'/api/v2/certificates/{cert_id}')
         assert r.status_code == 200
         assert r.get_json()['data']['validation_type'] == 'ov'
+        assert r.get_json()['data']['extensions']['certificate_policies']['policies'][0]['oid'] == OV
 
     def test_null_without_a_type_and_absent_from_a_ca(self, app, auth_client, any_policy_ca):
         r = auth_client.post('/api/v2/certificates', json={

@@ -61,8 +61,10 @@ EKU_NAMES = {
 }
 
 
-def _load_certificate(pem_data):
-    """Load an X.509 certificate from PEM or base64-encoded PEM data."""
+def load_certificate(pem_data):
+    """An X.509 certificate from PEM or base64-encoded PEM data, or the one passed in."""
+    if isinstance(pem_data, x509.Certificate):
+        return pem_data
     if not pem_data:
         return None
     try:
@@ -76,8 +78,8 @@ def _load_certificate(pem_data):
 
 
 def parse_certificate_extensions(pem_data):
-    """Parse X.509 extensions from PEM or base64-encoded certificate data."""
-    cert = _load_certificate(pem_data)
+    """Parse X.509 extensions from PEM, base64-encoded PEM or a loaded certificate."""
+    cert = load_certificate(pem_data)
     if not cert:
         return {}
 
@@ -253,7 +255,7 @@ def parse_certificate_extensions(pem_data):
 def parse_certificate_info(pem_data):
     """Parse key info, signature algorithm, and fingerprints from PEM data.
     Returns dict with key_algorithm, key_size, signature_algorithm, fingerprints."""
-    cert = _load_certificate(pem_data)
+    cert = load_certificate(pem_data)
     if not cert:
         return {}
 

@@ -153,3 +153,10 @@ class TestDisplay:
         pem = _cert([(oid, None)]).public_bytes(serialization.Encoding.PEM).decode()
         policies = parse_certificate_extensions(pem)['certificate_policies']['policies']
         assert policies == [{'oid': oid, 'name': name}]
+
+    def test_a_loaded_certificate_is_parsed_without_reading_pem_again(self):
+        from utils.cert_extensions import load_certificate, parse_certificate_extensions
+        cert = _cert([(OV, [CPS])])
+        pem = cert.public_bytes(serialization.Encoding.PEM).decode()
+        assert load_certificate(cert) is cert
+        assert parse_certificate_extensions(cert) == parse_certificate_extensions(pem) != {}
