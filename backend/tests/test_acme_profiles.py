@@ -91,7 +91,7 @@ class TestProfileConfiguration:
         """A profile removed after the order must not break finalize."""
         with app.app_context():
             params = acme_profiles.issuance_params('gone')
-            assert params == {'validity_days': 90, 'digest': 'sha256', 'digest_explicit': False,
+            assert params == {'validity_days': 90, 'validity_seconds': 90 * 86400, 'digest': 'sha256', 'digest_explicit': False,
                               'template_id': None}
             assert acme_profiles.issuance_params(None)['validity_days'] == 90
 
@@ -140,7 +140,7 @@ class TestNewOrderProfileSelection:
             assert order.profile == 'shortlived'
             # The profile drives the issuance parameters used at finalize.
             params = acme_profiles.issuance_params(order.profile)
-            assert params == {'validity_days': 7, 'digest': 'sha384', 'digest_explicit': True,
+            assert params == {'validity_days': 7, 'validity_seconds': 7 * 86400, 'digest': 'sha384', 'digest_explicit': True,
                               'template_id': None}
 
     def test_unknown_profile_is_refused(self, client, acme_account, configured_profiles):
@@ -339,8 +339,8 @@ class TestDefaultProfile:
         _set_default_profile(app, 'shortlived')
         with app.app_context():
             assert acme_profiles.issuance_params(None) == {
-                'validity_days': 7, 'digest': 'sha384', 'digest_explicit': True,
-                'template_id': None}
+                'validity_days': 7, 'validity_seconds': 7 * 86400, 'digest': 'sha384',
+                'digest_explicit': True, 'template_id': None}
             assert acme_profiles.issuance_params('')['validity_days'] == 7
             assert acme_profiles.issuance_params('default')['validity_days'] == 90
 

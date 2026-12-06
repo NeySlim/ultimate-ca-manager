@@ -165,6 +165,29 @@ def test_cas_are_checked_as_the_legacy_routes_do(app, auth_client, create_ca):
                                                      'validity_days': 40}).status_code == 200
 
 
+def test_validity_in_seconds_down_to_an_hour(app, auth_client):
+    """#477: a profile takes validity_seconds, at least an hour until Windows is measured below it."""
+    p = _created(auth_client, validity_seconds=4 * 3600)
+    assert (p['validity_seconds'], p['validity_days']) == (4 * 3600, 1)
+    url = f"{URL}/{p['id']}"
+    for body, message in (({'validity_seconds': 3599}, 'validity_seconds must be between 3600 and 315360000'),
+                          ({'validity_seconds': 1.5}, 'validity_seconds must be an integer'),
+                          ({'validity_days': 2, 'validity_seconds': 3600},
+                           'validity_days and validity_seconds disagree')):
+        r = auth_client.put(url, json=body)
+        assert r.status_code == 400 and message in r.get_json()['message'], r.get_json()
+    # Days alone sent back by a client that knows only days keep the hours; other days drop them
+    assert auth_client.put(url, json={'validity_days': 1}).status_code == 200
+    assert auth_client.get(url).get_json()['data']['validity_seconds'] == 4 * 3600
+    assert auth_client.put(url, json={'validity_days': 2}).status_code == 200
+    got = auth_client.get(url).get_json()['data']
+    assert (got['validity_seconds'], got['validity_days']) == (2 * 86400, 2)
+    assert auth_client.put(url, json={'validity_seconds': 3600}).status_code == 200
+    with app.app_context():
+        row = db.session.get(WindowsEnrollmentProfile, p['id'])
+        assert (row.validity_days, row.validity_seconds) == (1, 3600)
+
+
 def _seed(app, n):
     with app.app_context():
         for i in range(n):

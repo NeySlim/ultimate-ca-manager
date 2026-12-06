@@ -304,6 +304,7 @@ def update_acme_settings():
         valid, err = acme_profiles.validate_config(profiles_value)
         if not valid:
             return error_response(f'Invalid profiles: {err}', 400)
+        profiles_value = acme_profiles.normalize_validity(profiles_value)
         profiles_cfg = SystemConfig.query.filter_by(
             key=acme_profiles.CONFIG_KEY).first()
         if not profiles_cfg:

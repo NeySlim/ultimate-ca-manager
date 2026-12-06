@@ -96,7 +96,7 @@ class TestScep:
                 _, v = svc._policy_signing_hash(_csr('a.scep.test', 'b.scep.test'))
                 assert any('DNS names' in m for m in v)
                 assert svc._policy_signing_hash(_csr('a.scep.test'))[1] == []
-                assert svc._policy_validity(_csr('a.scep.test'), 365) == 10
+                assert svc._policy_validity(_csr('a.scep.test'), 365 * 86400) == 10 * 86400
         finally:
             _drop(app, CertificatePolicy, pid)
 

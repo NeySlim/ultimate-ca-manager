@@ -426,6 +426,33 @@ def test_get_policies_renewal_period_is_a_fifth_of_the_validity(client, app, cre
             restore({'xcep_ca_refid': previous_value})
 
 
+def test_get_policies_announces_a_duration_in_seconds_exactly(client, app, create_ca, xcep_config):
+    """#477: a template of an hour is announced as 3600 seconds, renewal at a fifth of it."""
+    ca_data = create_ca(cn='XCEP Seconds CA')
+    with app.app_context():
+        previous_value = get_config('xcep_ca_refid')
+        _set_config('xcep_ca_refid', db.session.get(CA, ca_data['id']).refid)
+        template = CertificateTemplate(
+            name='XCEP Seconds Hour', template_type='client_auth', validity_days=1, validity_seconds=3600,
+            extensions_template=json.dumps({'extended_key_usage': ['clientAuth']}),
+            is_active=True, autoenroll_enabled=True)
+        db.session.add(template)
+        db.session.commit()
+        tid = template.id
+    try:
+        r = client.post(XCEP_URL, data=b'<GetPolicies/>', headers=_basic_auth())
+        assert r.status_code == 200
+        policy = next(p for p in etree.fromstring(r.data).findall(f'.//{{{XCEP_NS}}}policy')
+                      if p.find(f'.//{{{XCEP_NS}}}commonName').text == 'XCEP Seconds Hour')
+        assert policy.find(f'.//{{{XCEP_NS}}}validityPeriodSeconds').text == '3600'
+        assert policy.find(f'.//{{{XCEP_NS}}}renewalPeriodSeconds').text == '720'
+    finally:
+        with app.app_context():
+            delete_templates([tid])
+            db.session.commit()
+            restore({'xcep_ca_refid': previous_value})
+
+
 def test_get_policies_template_oid_arcs_fit_uint32(client, app, create_ca, xcep_config):
     """A policy OID with a single arc holding a full 128-bit value (the
     ITU-T X.667 ``2.25.<uuid-as-decimal>`` form) makes a real Windows

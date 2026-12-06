@@ -44,6 +44,7 @@ from services.wstep.soap_envelope import DS_NS, build_soap_fault, extract_userna
 from utils.client_cert import trusted_client_cert
 from utils.db_transaction import safe_commit
 from utils.trusted_proxy import client_ip
+from utils.validity import SECONDS_PER_DAY, stored_validity
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +137,11 @@ def _resolve_wstep_ca(profile):
 
 def _validity_days(profile):
     return (profile.validity_days if profile is not None and profile.validity_days else 365)
+
+
+def _validity_seconds(profile):
+    """The profile's duration (#477), 365 days without one."""
+    return (stored_validity(profile) if profile is not None else None) or _validity_days(None) * SECONDS_PER_DAY
 
 
 def _fault_response(reason, status=500, relates_to=None, subcode=None, request_id=None,
@@ -313,7 +319,7 @@ def _issue_and_respond(ca, parsed, username, *, profile, kerberos_principal=None
         cert_pem, error = wstep_service.issue(
             ca, parsed.csr_der, _validity_days(profile), require_pop=not parsed.was_pkcs7_wrapped,
             kerberos_principal=kerberos_principal, outer_signed_data=parsed.outer_signed_data,
-            gate=gate, renewal=renewal, profile=profile,
+            gate=gate, renewal=renewal, profile=profile, validity_seconds=_validity_seconds(profile),
         )
     except wstep_service.HeldForApproval as held:
         return _answer_held(ca, parsed, held.approval)
@@ -565,12 +571,13 @@ def renew_certificate_bound():
             if signed:
                 cert_pem, error = wstep_service.renew(
                     ca, cert, parsed.csr_der, _validity_days(profile), require_pop=not parsed.was_pkcs7_wrapped,
-                    outer_signed_data=parsed.outer_signed_data, gate=gate, profile=profile)
+                    outer_signed_data=parsed.outer_signed_data, gate=gate, profile=profile,
+                    validity_seconds=_validity_seconds(profile))
             else:
                 # Windows authenticates here with its TLS client certificate, no XML-DSig
                 cert_pem, error = wstep_service.renew_with_client_certificate(
                     ca, cert, parsed.csr_der, parsed.outer_signed_data, _validity_days(profile), gate=gate,
-                    profile=profile)
+                    profile=profile, validity_seconds=_validity_seconds(profile))
         except wstep_service.HeldForApproval as held:
             return _answer_held(ca, parsed, held.approval)
     if error:

@@ -1124,7 +1124,7 @@ def new_order():
         except RequestedValidityError as e:
             return acme_error('malformed', str(e))
         refusal = window_error(not_before, not_after,
-                               acme_profiles.issuance_params(profile)['validity_days'],
+                               acme_profiles.issuance_params(profile)['validity_seconds'],
                                at_order=True)
         if refusal:
             return acme_error('malformed', refusal)

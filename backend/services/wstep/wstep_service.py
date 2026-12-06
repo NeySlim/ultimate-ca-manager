@@ -29,6 +29,7 @@ from services.policy_service import PolicyViolation
 from services.protocol_approval import RENEWED_REVOKED, AlreadyIssued
 from utils.csr_extensions import extensions_of
 from utils.datetime_utils import utc_now
+from utils.validity import SECONDS_PER_DAY, stored_validity
 from utils import key_algorithms
 from utils.issuance_defaults import default_issue_key_type
 from utils.key_type import validate_enrollment_csr
@@ -904,6 +905,13 @@ def _template_validity(template, default_days):
     return int(days) if days else default_days
 
 
+def _template_seconds(template, validity_days, validity_seconds=None):
+    """The duration issued (#477): the matched template's, which XCEP advertises, else the
+    profile's *validity_seconds*, else its *validity_days*."""
+    return (stored_validity(template) if template is not None else None) or (
+        int(validity_seconds) if validity_seconds else int(validity_days) * SECONDS_PER_DAY)
+
+
 def _subject_source(template):
     """'machine', 'directory' or 'request': who names the subject of ``template``
     on the Kerberos binding, as its announced subjectNameFlags say."""
@@ -1098,7 +1106,8 @@ def _user_directory_subject(connector, sam_account_name, patterned=None, *, prof
 
 
 def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos_principal=None,
-          outer_signed_data=None, gate=None, on_stored=None, renewal=None, approved_renewal=None, *, profile):
+          outer_signed_data=None, gate=None, on_stored=None, renewal=None, approved_renewal=None, *, profile,
+          validity_seconds=None):
     """UsernamePassword- or Kerberos-bound initial enrollment. Returns
     (cert_pem, error).
 
@@ -1351,6 +1360,7 @@ def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos
     try:
         cert_pem, _serial = CAService.sign_csr_from_crypto(
             ca=ca, csr=csr, validity_days=_template_validity(matched_template, validity_days),
+            validity_seconds=_template_seconds(matched_template, validity_days, validity_seconds),
             source=source, require_pop=require_pop,
             ms_certificate_template_oid=template_oid,
             override_subject=override_subject,
@@ -1420,7 +1430,7 @@ def tls_client_certificate(client_cert_pem):
 
 
 def renew(ca, signing_cert, csr_der, validity_days, source='wstep', require_pop=True,
-          outer_signed_data=None, gate=None, *, profile):
+          outer_signed_data=None, gate=None, *, profile, validity_seconds=None):
     """Certificate-bound renewal: the RST is signed with the client's current certificate's
     private key, ``signing_cert`` from ``signed_request_certificate``. Returns (cert_pem, error).
 
@@ -1440,7 +1450,7 @@ def renew(ca, signing_cert, csr_der, validity_days, source='wstep', require_pop=
         if err:
             return None, err
     return _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require_pop, gate=gate,
-                         profile=profile)
+                         profile=profile, validity_seconds=validity_seconds)
 
 
 def _new_key_proof(csr, renewed_cert, outer_signed_data):
@@ -1466,7 +1476,7 @@ def _new_key_proof(csr, renewed_cert, outer_signed_data):
 
 
 def renew_with_client_certificate(ca, client_cert, csr_der, outer_signed_data, validity_days,
-                                  source='wstep', gate=None, *, profile):
+                                  source='wstep', gate=None, *, profile, validity_seconds=None):
     """Renewal on the Certificate binding as Windows sends it: authenticated by the TLS
     client certificate (``tls_client_certificate``), which must also sign the CMS request
     (MS-WSTEP, RFC 5272). Returns (cert_pem, error)."""
@@ -1488,7 +1498,7 @@ def renew_with_client_certificate(ca, client_cert, csr_der, outer_signed_data, v
     if err:
         return None, err
     return _sign_renewal(ca, client_cert, db_cert, csr, validity_days, source, require_pop=False, gate=gate,
-                         profile=profile)
+                         profile=profile, validity_seconds=validity_seconds)
 
 
 def _verify_renewal_signer(outer_signed_data, cert):
@@ -1770,7 +1780,7 @@ def _renewal_pattern_subject(template, found, *, profile):
 
 
 def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require_pop, gate=None,
-                  on_stored=None, *, profile):
+                  on_stored=None, *, profile, validity_seconds=None):
     """Issue the renewal once the caller has authenticated ``signing_cert``, under the
     profile recorded on ``db_cert`` alone: ``profile`` must be that one."""
     from services.windows_profiles import certificate_profile, profile_sid_connectors
@@ -1827,6 +1837,7 @@ def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require
     try:
         cert_pem, _serial = CAService.sign_csr_from_crypto(
             ca=ca, csr=csr, validity_days=_template_validity(matched_template, validity_days),
+            validity_seconds=_template_seconds(matched_template, validity_days, validity_seconds),
             source=source, renewal_of=signing_cert, require_pop=require_pop,
             supersedes=db_cert,
             ms_certificate_template_oid=template_oid,

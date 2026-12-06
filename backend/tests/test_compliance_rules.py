@@ -606,8 +606,8 @@ class TestScep:
         with app.app_context():
             svc = SCEPService(db.session.get(CA, ca['id']).refid, challenge_password='x')
             with pytest.raises(PolicyViolation, match='2030-12-31'):
-                svc._policy_validity(csr, _past_anssi_horizon())
-            assert svc._policy_validity(csr, _within_anssi_horizon()) == _within_anssi_horizon()
+                svc._policy_validity(csr, _past_anssi_horizon() * 86400)
+            assert svc._policy_validity(csr, _within_anssi_horizon() * 86400) == _within_anssi_horizon() * 86400
 
     def test_the_scep_request_is_refused_under_a_v15_signer(self, app, create_ca):
         from services.scep.scep_service import SCEPService

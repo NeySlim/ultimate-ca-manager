@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now
+from utils.validity import MIN_VALIDITY_SECONDS, SECONDS_PER_DAY, format_duration
 
 
 class RequestedValidityError(ValueError):
@@ -30,12 +31,20 @@ def parse_order_time(value, field: str) -> Optional[datetime]:
     return parsed
 
 
+def _duration_words(seconds: int) -> str:
+    """"90 days" when whole, else its units: the profile ceiling as a refusal says it."""
+    if seconds % SECONDS_PER_DAY == 0:
+        return f'{seconds // SECONDS_PER_DAY} days'
+    return format_duration(seconds)
+
+
 def window_error(not_before: Optional[datetime], not_after: Optional[datetime],
-                 validity_days: int, *, now: Optional[datetime] = None,
+                 validity_seconds: int, *, now: Optional[datetime] = None,
                  ca_window: Optional[tuple] = None, at_order: bool = False) -> Optional[str]:
-    """Why the window cannot be issued, or None. ``at_order`` adds the newOrder-only
-    check of a notBefore earlier than UCM's own backdating. The profile's days get
-    the same skew UCM's own certificates carry, for a client clock slightly ahead."""
+    """Why the window cannot be issued, or None. *validity_seconds* is the profile's
+    duration (#477). ``at_order`` adds the newOrder-only check of a notBefore earlier
+    than UCM's own backdating. The profile's duration gets the same skew UCM's own
+    certificates carry, for a client clock slightly ahead."""
     now = now or utc_now()
     if not_before and not_after and not_before >= not_after:
         return 'notBefore must be earlier than notAfter'
@@ -43,8 +52,12 @@ def window_error(not_before: Optional[datetime], not_after: Optional[datetime],
         return 'notAfter is in the past'
     if at_order and not_before and not_before < now - CERT_NOT_BEFORE_SKEW:
         return 'notBefore is in the past'
-    if not_after and not_after > (not_before or now) + timedelta(days=validity_days) + CERT_NOT_BEFORE_SKEW:
-        return f'The requested validity exceeds the {validity_days} days this profile allows'
+    # The time left to use, as granted at finalize: never under the minimum validity
+    if not_after and (not_after - max(not_before or now, now)).total_seconds() < MIN_VALIDITY_SECONDS:
+        return (f'The requested validity is shorter than the {MIN_VALIDITY_SECONDS} seconds '
+                f'a certificate must stay valid')
+    if not_after and not_after > (not_before or now) + timedelta(seconds=validity_seconds) + CERT_NOT_BEFORE_SKEW:
+        return f'The requested validity exceeds the {_duration_words(validity_seconds)} this profile allows'
     if ca_window:
         ca_not_before, ca_not_after = ca_window
         if not_after and not_after > ca_not_after:

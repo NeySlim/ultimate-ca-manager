@@ -32,7 +32,8 @@ from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.csr_extensions import csr_extensions
 from utils.ca_serial_counter import next_ca_serial
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject, successor_holder
-from utils.datetime_utils import utc_now
+from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now
+from utils.validity import MIN_VALIDITY_SECONDS, SECONDS_PER_DAY, stored_validity
 from utils.file_naming import cert_cert_path
 
 from services.scep.crypto_helpers import (
@@ -1443,15 +1444,15 @@ class SCEPService:
         refusal = san_type_refusal(allowed, [san_type_of(n) for n in names], self.template.name)
         return [refusal] if refusal else []
 
-    def _policy_validity(self, csr, validity_days):
-        """*validity_days* under the policies' ``max_validity_days``; a validity
+    def _policy_validity(self, csr, validity_seconds):
+        """*validity_seconds* under the policies' validity ceilings; a validity
         that ends past a key-type horizon of the policies is refused."""
         from services.policy_service import (
             PolicyEvaluationService, PolicyViolation, key_label_for_public_key)
         policies, _ = self._policies_for(csr)
         violations, capped, _ = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_label_for_public_key(csr.public_key()),
-            validity_days=validity_days)
+            validity_seconds=validity_seconds)
         if violations:
             raise PolicyViolation('; '.join(violations))
         return capped
@@ -1512,9 +1513,10 @@ class SCEPService:
         # issuance for this endpoint — the operator bound this policy to the
         # profile explicitly. Parsed once here, applied below.
         tpl_ext = {}
+        validity_seconds = int(validity_days) * SECONDS_PER_DAY
         if self.template is not None:
-            if self.template.validity_days:
-                validity_days = int(self.template.validity_days)
+            # The template's exact duration (#477), else its days
+            validity_seconds = stored_validity(self.template) or validity_seconds
             raw_ext = self.template.extensions_template
             try:
                 for _ in range(2):  # tolerate double-encoded JSON
@@ -1526,13 +1528,15 @@ class SCEPService:
             except (ValueError, TypeError):
                 tpl_ext = {}
 
-        validity_days = self._policy_validity(csr, validity_days)
+        validity_seconds = self._policy_validity(csr, validity_seconds)
 
         # Clamp validity to the CA's own expiry — issuing a leaf that outlives
         # its issuer is invalid per RFC 5280 §6.1 and breaks every chain
         # validator the moment the CA expires.
-        not_before = utc_now()
-        requested_not_after = not_before + timedelta(days=validity_days)
+        now = utc_now()
+        # Backdated as every other path (#207): the duration runs from now
+        not_before = now - CERT_NOT_BEFORE_SKEW
+        requested_not_after = now + timedelta(seconds=validity_seconds)
         # not_valid_after_utc is timezone-aware; utc_now() is naive-UTC (project
         # convention). Drop the tzinfo so the comparisons below stay naive-vs-naive
         # — mixing the two raises "can't compare offset-naive and offset-aware".
@@ -1540,8 +1544,9 @@ class SCEPService:
         # Leave a small safety margin so we don't issue a cert valid up to the
         # exact second of CA expiry.
         max_not_after = ca_not_after - timedelta(minutes=1)
-        if max_not_after <= not_before:
-            # CA already expired (or about to) — refuse to issue.
+        if max_not_after <= now or (max_not_after < requested_not_after and
+                                    (max_not_after - now).total_seconds() < MIN_VALIDITY_SECONDS):
+            # CA already expired (or about to): no leaf issued dead on arrival
             raise ValueError("CA certificate has expired or is about to expire")
         not_after = min(requested_not_after, max_not_after)
 

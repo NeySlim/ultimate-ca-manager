@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from models import CA, Certificate, db
 from services import protocol_approval
 from services.protocol_approval import ProtocolRequestGone
+from utils.validity import stored_validity
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +116,7 @@ def _issue(approval, data):
         raise ProtocolRequestGone(f'The Windows enrollment profile {profile.name} is disabled',
                                   refusal=protocol_approval.ISSUANCE_REFUSAL)
     validity_days = profile.validity_days
+    validity_seconds = stored_validity(profile)
     csr = x509.load_pem_x509_csr(data['csr'].encode())
     require_pop = bool(data.get('require_pop', True))
     if data.get('operation') == 'renew':
@@ -124,7 +126,8 @@ def _issue(approval, data):
             # The proof of possession was checked when the request came in
             cert_pem, err = wstep_service._sign_renewal(
                 ca, signing_cert, db_cert, csr, validity_days, 'wstep', require_pop,
-                on_stored=protocol_approval.linker(approval), profile=profile)
+                on_stored=protocol_approval.linker(approval), profile=profile,
+                validity_seconds=validity_seconds)
     else:
         # The Kerberos renewal the request was held for: its certificate is checked again as on
         # arrival, so an expiry, a revocation or a renewal since withdraws it
@@ -132,7 +135,7 @@ def _issue(approval, data):
         cert_pem, err = wstep_service.issue(
             ca, csr.public_bytes(Encoding.DER), validity_days, require_pop=require_pop,
             kerberos_principal=data.get('kerberos_principal'), approved_renewal=renewed,
-            on_stored=protocol_approval.linker(approval), profile=profile)
+            on_stored=protocol_approval.linker(approval), profile=profile, validity_seconds=validity_seconds)
     if err:
         if isinstance(err, wstep_service.ServerError):
             raise ValueError(str(err))

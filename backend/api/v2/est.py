@@ -4,7 +4,7 @@ EST Management Routes v2.0
 """
 
 from utils.signing_ca import signing_ca_problem
-from api.est_protocol import EST_OPERATIONS, _est_label_map
+from api.est_protocol import EST_OPERATIONS, _est_label_map, est_validity
 from flask import Blueprint, request, g
 from auth.unified import require_auth
 from utils.response import success_response, error_response
@@ -69,7 +69,8 @@ def get_est_config():
         'ca_name': ca_name,
         'username': get_config('est_username', ''),
         'password_set': bool(get_config('est_password', '')),
-        'validity_days': int(get_config('est_validity_days', '365') or 365),
+        # The duration in seconds (#477) and its ceiling in days
+        **dict(zip(('validity_days', 'validity_seconds'), est_validity())),
         'response_include_chain': get_config('est_response_include_chain', 'false') == 'true',
         'csrattrs_legacy_encoding': get_config('est_csrattrs_legacy_encoding', 'false') == 'true',
         'allow_empty_username': get_config('est_allow_empty_username', 'false') == 'true',
@@ -120,18 +121,31 @@ def update_est_config():
     if 'password' in data and data['password']:
         from utils.password_hash import hash_password
         set_config('est_password', hash_password(data['password']))
-    if 'validity_days' in data:
+    if 'validity_days' in data or 'validity_seconds' in data:
         # Bound to PKI-internal cap (10 years).
-        from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS,
-                                    coerce_validity_days, validity_days_in_range)
-        vd = coerce_validity_days(data['validity_days'])
-        if vd is None:
-            return error_response('validity_days must be an integer', 400)
-        if not validity_days_in_range(vd):
-            return error_response(
-                f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}',
-                400)
-        set_config('est_validity_days', str(vd))
+        from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days,
+                                    requested_seconds, stored_pair, validity_days_in_range)
+        vd = None
+        if 'validity_days' in data:
+            vd = coerce_validity_days(data['validity_days'])
+            if vd is None:
+                return error_response('validity_days must be an integer', 400)
+            if not validity_days_in_range(vd):
+                return error_response(
+                    f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}',
+                    400)
+        if data.get('validity_seconds') not in (None, ''):
+            seconds, err = requested_seconds(data, vd)
+            if err:
+                return error_response(err, 400)
+            vd, seconds = stored_pair(seconds)
+            set_config('est_validity_seconds', '' if seconds is None else str(seconds))
+        elif 'validity_seconds' in data or vd != est_validity()[0]:
+            # null: the days alone; days alone equal to the stored ones keep the seconds a
+            # days-only client sent back
+            set_config('est_validity_seconds', '')
+        if vd is not None:
+            set_config('est_validity_days', str(vd))
     for field in ('response_include_chain', 'csrattrs_legacy_encoding', 'allow_empty_username',
                   'ignore_challenge_password'):
         if field in data:

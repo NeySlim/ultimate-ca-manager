@@ -169,6 +169,7 @@ class CASigningMixin:
         renews: list = None,
         audit_subject_refusal: bool = True,
         emits_renewal: bool = False,
+        validity_seconds: int = None,
     ) -> Tuple[str, str]:
         """
         Sign a CSR (x509 object) using a CA.
@@ -178,6 +179,7 @@ class CASigningMixin:
             ca: CA model instance
             csr: x509 CertificateSigningRequest object
             validity_days: Certificate validity in days
+            validity_seconds: the exact duration (#477), which wins over validity_days
             source: Origin of the request (est, auto-renewal, etc.)
             renewal_of: Certificate being renewed, if any — its names and
                 EKUs are graced (renewal at par must not silently narrow
@@ -265,6 +267,7 @@ class CASigningMixin:
             ca_cert=ca_cert,
             ca_private_key=ca_private_key,
             validity_days=validity_days,
+            validity_seconds=validity_seconds,
             digest=template_digest,
             cert_type=cert_type,
             cdp_urls=cdp_urls,
