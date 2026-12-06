@@ -1187,11 +1187,11 @@
       },
       "resultViewCertificate": "查看证书",
       "resultViewApproval": "查看请求",
-      "keyUsage": "Key usage",
-      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
-      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
-      "titleDuplicate": "Duplicate a certificate",
-      "subtitleDuplicate": "From {{name}}: change what differs, then review the request."
+      "keyUsage": "密钥用途",
+      "keyUsageHint": "留空时使用模板的密钥用途，否则使用证书类型的。生成的密钥无法满足的位会在签发时移除，并在结果中列出。",
+      "keyUsageNeedsAgreement": "encipherOnly 和 decipherOnly 需要 keyAgreement。",
+      "titleDuplicate": "复制证书",
+      "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。"
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",
@@ -1229,23 +1229,23 @@
     },
     "duplicate": {
       "action": "复制",
-      "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
-      "notCopied": "Not carried over:",
+      "todayRules": "副本是按当前规则进行的新签发：会生成新密钥，密钥和序列号从不复制。",
+      "notCopied": "未沿用：",
       "notes": {
-        "subjectAttribute": "subject attribute {{type}}",
-        "subjectRepeated": "the repeated values of subject attribute {{type}} (the first one is kept)",
-        "noCommonName": "a common name: the subject has none, enter one",
-        "sanType": "subject alternative name {{type}}: {{value}}",
-        "key": "the key type {{key}}, which this form cannot generate: the server default applies",
-        "keyReplaced": "the key type {{key}}, which the policies refuse: another is chosen",
-        "validity": "a validity of {{days}} days: {{max}} at most",
-        "caKeyUsage": "the CA key usages {{list}}",
-        "anyEku": "the anyExtendedKeyUsage purpose",
-        "extensions": "extensions UCM sets itself or does not copy: {{list}}",
-        "hybrid": "the related post-quantum certificate: the duplicate is a single certificate",
-        "protocol": "the {{source}} enrollment: the duplicate is a manual issuance",
-        "ca": "the issuing CA {{name}}, which you cannot issue from now: choose one",
-        "template": "the template, no longer offered or disabled"
+        "subjectAttribute": "主体属性 {{type}}",
+        "subjectRepeated": "主体属性 {{type}} 的重复值（保留第一个）",
+        "noCommonName": "通用名称：主体中没有，请输入一个",
+        "sanType": "主体备用名称 {{type}}：{{value}}",
+        "key": "密钥类型 {{key}}，此表单无法生成：使用服务器默认值",
+        "keyReplaced": "密钥类型 {{key}}，策略不允许：已选择其他类型",
+        "validity": "{{days}} 天的有效期：最多 {{max}}",
+        "caKeyUsage": "CA 密钥用途 {{list}}",
+        "anyEku": "anyExtendedKeyUsage 用途",
+        "extensions": "UCM 自行设置或不复制的扩展：{{list}}",
+        "hybrid": "关联的后量子证书：副本是单个证书",
+        "protocol": "{{source}} 注册：副本为手动签发",
+        "ca": "签发 CA {{name}}，您目前无法从其签发：请选择一个",
+        "template": "模板，已不再提供或已禁用"
       }
     }
   },
@@ -1975,17 +1975,17 @@
       }
     },
     "fromCertificate": {
-      "action": "Create template from certificate",
-      "title": "New template from {{name}}",
-      "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
-      "sanTypes": "Enforce the allowed SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
-      "sanTypesNone": "Enforce the allowed SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
+      "action": "从证书创建模板",
+      "title": "基于 {{name}} 的新模板",
+      "intro": "选择“创建”之前不会保存任何内容。主体保留 O、OU、C、ST 和 L：通用名称和电子邮件留给每个请求。",
+      "sanTypes": "“强制执行允许的 SAN 类型”已启用：允许的是 {{name}} 的 SAN 类型（{{types}}）。",
+      "sanTypesNone": "“强制执行允许的 SAN 类型”已启用，而 {{name}} 没有 SAN：请选择模板允许的类型。",
       "notes": {
-        "keyUsage": "the key usages {{list}}, which a template cannot set",
-        "keyType": "the key type {{key}}, not a template key type: the server default applies",
-        "qualifiedPolicies": "the certificate policies with qualifiers {{list}}, which the CA adds itself",
-        "qcTypes": "a QC type or semantics the editor does not offer",
-        "qcOther": "the qcStatements {{list}}, outside the template's"
+        "keyUsage": "密钥用途 {{list}}，模板无法设置",
+        "keyType": "密钥类型 {{key}}，不是模板密钥类型：使用服务器默认值",
+        "qualifiedPolicies": "带限定符的证书策略 {{list}}，由 CA 自行添加",
+        "qcTypes": "编辑器不提供的 QC 类型或语义",
+        "qcOther": "模板范围之外的 qcStatements {{list}}"
       }
     }
   },
@@ -5955,7 +5955,7 @@
     "requestClosed": "请求已关闭，已无法再处理：{{reason}}",
     "certificateId": "证书 ID",
     "summaryExtraEkus": "附加扩展密钥用法",
-    "summaryKeyUsage": "密钥用法",
+    "summaryKeyUsage": "密钥用途",
     "comment": "备注",
     "loadFailed": "无法加载审批请求",
     "noRequests": "暂无审批请求",

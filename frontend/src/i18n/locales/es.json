@@ -1187,11 +1187,11 @@
       },
       "resultViewCertificate": "Ver el certificado",
       "resultViewApproval": "Ver la solicitud",
-      "keyUsage": "Key usage",
-      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
-      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
-      "titleDuplicate": "Duplicate a certificate",
-      "subtitleDuplicate": "From {{name}}: change what differs, then review the request."
+      "keyUsage": "Uso de clave",
+      "keyUsageHint": "Si se deja vacío, se aplica el uso de clave de la plantilla, si no el del tipo de certificado. Los bits que la clave generada no puede cumplir se quitan al emitir y se nombran en el resultado.",
+      "keyUsageNeedsAgreement": "encipherOnly y decipherOnly requieren keyAgreement.",
+      "titleDuplicate": "Duplicar un certificado",
+      "subtitleDuplicate": "A partir de {{name}}: cambie lo que difiere y luego revise la solicitud."
     },
     "tableLabel": "Tabla de certificados",
     "caption": "Certificados. Active un nombre para abrir su inspector.",
@@ -1229,23 +1229,23 @@
     },
     "duplicate": {
       "action": "Duplicar",
-      "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
-      "notCopied": "Not carried over:",
+      "todayRules": "Un duplicado es una nueva emisión con las reglas actuales: se genera una clave nueva, y la clave y el número de serie nunca se copian.",
+      "notCopied": "No trasladado:",
       "notes": {
-        "subjectAttribute": "subject attribute {{type}}",
-        "subjectRepeated": "the repeated values of subject attribute {{type}} (the first one is kept)",
-        "noCommonName": "a common name: the subject has none, enter one",
-        "sanType": "subject alternative name {{type}}: {{value}}",
-        "key": "the key type {{key}}, which this form cannot generate: the server default applies",
-        "keyReplaced": "the key type {{key}}, which the policies refuse: another is chosen",
-        "validity": "a validity of {{days}} days: {{max}} at most",
-        "caKeyUsage": "the CA key usages {{list}}",
-        "anyEku": "the anyExtendedKeyUsage purpose",
-        "extensions": "extensions UCM sets itself or does not copy: {{list}}",
-        "hybrid": "the related post-quantum certificate: the duplicate is a single certificate",
-        "protocol": "the {{source}} enrollment: the duplicate is a manual issuance",
-        "ca": "the issuing CA {{name}}, which you cannot issue from now: choose one",
-        "template": "the template, no longer offered or disabled"
+        "subjectAttribute": "atributo de sujeto {{type}}",
+        "subjectRepeated": "los valores repetidos del atributo de sujeto {{type}} (se conserva el primero)",
+        "noCommonName": "un nombre común: el sujeto no tiene, introduzca uno",
+        "sanType": "nombre alternativo {{type}}: {{value}}",
+        "key": "el tipo de clave {{key}}, que este formulario no puede generar: se aplica el predeterminado del servidor",
+        "keyReplaced": "el tipo de clave {{key}}, que las políticas rechazan: se elige otro",
+        "validity": "una validez de {{days}} días: {{max}} como máximo",
+        "caKeyUsage": "los usos de clave de CA {{list}}",
+        "anyEku": "el uso anyExtendedKeyUsage",
+        "extensions": "extensiones que UCM pone por sí mismo o no copia: {{list}}",
+        "hybrid": "el certificado poscuántico asociado: el duplicado es un certificado simple",
+        "protocol": "la inscripción {{source}}: el duplicado es una emisión manual",
+        "ca": "la CA emisora {{name}}, desde la que no puede emitir ahora: elija una",
+        "template": "la plantilla, ya no ofrecida o desactivada"
       }
     }
   },
@@ -1975,17 +1975,17 @@
       }
     },
     "fromCertificate": {
-      "action": "Create template from certificate",
-      "title": "New template from {{name}}",
-      "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
-      "sanTypes": "Enforce the allowed SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
-      "sanTypesNone": "Enforce the allowed SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
+      "action": "Crear plantilla desde el certificado",
+      "title": "Nueva plantilla a partir de {{name}}",
+      "intro": "Nada se guarda antes de seleccionar Crear. El sujeto conserva O, OU, C, ST y L: el nombre común y el correo electrónico pertenecen a cada solicitud.",
+      "sanTypes": "Aplicar los tipos de SAN permitidos está activado: los tipos de SAN de {{name}} ({{types}}) son los permitidos.",
+      "sanTypesNone": "Aplicar los tipos de SAN permitidos está activado y {{name}} no tiene SAN: elija los tipos que permite la plantilla.",
       "notes": {
-        "keyUsage": "the key usages {{list}}, which a template cannot set",
-        "keyType": "the key type {{key}}, not a template key type: the server default applies",
-        "qualifiedPolicies": "the certificate policies with qualifiers {{list}}, which the CA adds itself",
-        "qcTypes": "a QC type or semantics the editor does not offer",
-        "qcOther": "the qcStatements {{list}}, outside the template's"
+        "keyUsage": "los usos de clave {{list}}, que una plantilla no puede poner",
+        "keyType": "el tipo de clave {{key}}, que no es un tipo de clave de plantilla: se aplica el predeterminado del servidor",
+        "qualifiedPolicies": "las políticas de certificado con calificadores {{list}}, que la CA añade por sí misma",
+        "qcTypes": "un tipo o una semántica QC que el editor no ofrece",
+        "qcOther": "los qcStatements {{list}}, fuera de los de la plantilla"
       }
     }
   },

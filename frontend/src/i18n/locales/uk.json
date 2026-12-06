@@ -1209,11 +1209,11 @@
       },
       "resultViewCertificate": "Переглянути сертифікат",
       "resultViewApproval": "Переглянути запит",
-      "keyUsage": "Key usage",
-      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
-      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
-      "titleDuplicate": "Duplicate a certificate",
-      "subtitleDuplicate": "From {{name}}: change what differs, then review the request."
+      "keyUsage": "Використання ключа",
+      "keyUsageHint": "Якщо залишити порожнім, діє використання ключа шаблону, інакше типу сертифіката. Біти, які згенерований ключ не може виконати, вилучаються під час видачі й зазначаються в результаті.",
+      "keyUsageNeedsAgreement": "encipherOnly і decipherOnly потребують keyAgreement.",
+      "titleDuplicate": "Дублювати сертифікат",
+      "subtitleDuplicate": "На основі {{name}}: змініть те, що відрізняється, а потім перевірте запит."
     },
     "tableLabel": "Таблиця сертифікатів",
     "caption": "Сертифікати. Активуйте назву, щоб відкрити її в інспекторі.",
@@ -1259,23 +1259,23 @@
     },
     "duplicate": {
       "action": "Дублювати",
-      "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
-      "notCopied": "Not carried over:",
+      "todayRules": "Дублікат є новою видачею за чинними правилами: генерується новий ключ, а ключ і серійний номер ніколи не копіюються.",
+      "notCopied": "Не перенесено:",
       "notes": {
-        "subjectAttribute": "subject attribute {{type}}",
-        "subjectRepeated": "the repeated values of subject attribute {{type}} (the first one is kept)",
-        "noCommonName": "a common name: the subject has none, enter one",
-        "sanType": "subject alternative name {{type}}: {{value}}",
-        "key": "the key type {{key}}, which this form cannot generate: the server default applies",
-        "keyReplaced": "the key type {{key}}, which the policies refuse: another is chosen",
-        "validity": "a validity of {{days}} days: {{max}} at most",
-        "caKeyUsage": "the CA key usages {{list}}",
-        "anyEku": "the anyExtendedKeyUsage purpose",
-        "extensions": "extensions UCM sets itself or does not copy: {{list}}",
-        "hybrid": "the related post-quantum certificate: the duplicate is a single certificate",
-        "protocol": "the {{source}} enrollment: the duplicate is a manual issuance",
-        "ca": "the issuing CA {{name}}, which you cannot issue from now: choose one",
-        "template": "the template, no longer offered or disabled"
+        "subjectAttribute": "атрибут суб'єкта {{type}}",
+        "subjectRepeated": "повторювані значення атрибута суб'єкта {{type}} (зберігається перше)",
+        "noCommonName": "загальне ім'я: суб'єкт його не має, введіть його",
+        "sanType": "альтернативне ім'я {{type}}: {{value}}",
+        "key": "тип ключа {{key}}, який ця форма не може згенерувати: діє типове значення сервера",
+        "keyReplaced": "тип ключа {{key}}, який відхиляють політики: вибрано інший",
+        "validity": "термін дії {{days}} днів: щонайбільше {{max}}",
+        "caKeyUsage": "використання ключа ЦС {{list}}",
+        "anyEku": "призначення anyExtendedKeyUsage",
+        "extensions": "розширення, які UCM встановлює сам або не копіює: {{list}}",
+        "hybrid": "пов’язаний постквантовий сертифікат: дублікат є одним сертифікатом",
+        "protocol": "реєстрація через {{source}}: дублікат є ручною видачею",
+        "ca": "ЦС-видавець {{name}}, з якого ви зараз не можете видавати: виберіть інший",
+        "template": "шаблон, більше не пропонується або вимкнений"
       }
     }
   },
@@ -2047,17 +2047,17 @@
       }
     },
     "fromCertificate": {
-      "action": "Create template from certificate",
-      "title": "New template from {{name}}",
-      "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
-      "sanTypes": "Enforce the allowed SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
-      "sanTypesNone": "Enforce the allowed SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
+      "action": "Створити шаблон із сертифіката",
+      "title": "Новий шаблон на основі {{name}}",
+      "intro": "Нічого не зберігається, доки ви не виберете Створити. Суб'єкт зберігає O, OU, C, ST і L: загальне ім'я та електронна пошта належать кожному запиту.",
+      "sanTypes": "Застосовувати дозволені типи SAN увімкнено: дозволені типи SAN із {{name}} ({{types}}).",
+      "sanTypesNone": "Застосовувати дозволені типи SAN увімкнено, а {{name}} не має SAN: виберіть типи, які дозволяє шаблон.",
       "notes": {
-        "keyUsage": "the key usages {{list}}, which a template cannot set",
-        "keyType": "the key type {{key}}, not a template key type: the server default applies",
-        "qualifiedPolicies": "the certificate policies with qualifiers {{list}}, which the CA adds itself",
-        "qcTypes": "a QC type or semantics the editor does not offer",
-        "qcOther": "the qcStatements {{list}}, outside the template's"
+        "keyUsage": "використання ключа {{list}}, які шаблон не може задати",
+        "keyType": "тип ключа {{key}}, який не є типом ключа шаблону: діє типове значення сервера",
+        "qualifiedPolicies": "політики сертифікатів із кваліфікаторами {{list}}, які ЦС додає сам",
+        "qcTypes": "тип або семантика QC, яких редактор не пропонує",
+        "qcOther": "qcStatements {{list}}, поза тими, що є в шаблоні"
       }
     }
   },

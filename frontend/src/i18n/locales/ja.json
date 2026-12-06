@@ -1187,11 +1187,11 @@
       },
       "resultViewCertificate": "証明書を表示",
       "resultViewApproval": "リクエストを表示",
-      "keyUsage": "Key usage",
-      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
-      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
-      "titleDuplicate": "Duplicate a certificate",
-      "subtitleDuplicate": "From {{name}}: change what differs, then review the request."
+      "keyUsage": "キー使用法",
+      "keyUsageHint": "空欄の場合はテンプレートのキー使用法、なければ証明書タイプのものが適用されます。生成された鍵が満たせないビットは発行時に削除され、結果に表示されます。",
+      "keyUsageNeedsAgreement": "encipherOnly と decipherOnly には keyAgreement が必要です。",
+      "titleDuplicate": "証明書を複製",
+      "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。"
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
@@ -1229,23 +1229,23 @@
     },
     "duplicate": {
       "action": "複製",
-      "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
-      "notCopied": "Not carried over:",
+      "todayRules": "複製は現在のルールによる新しい発行です。新しい鍵が生成され、鍵とシリアル番号はコピーされません。",
+      "notCopied": "引き継がれない項目:",
       "notes": {
-        "subjectAttribute": "subject attribute {{type}}",
-        "subjectRepeated": "the repeated values of subject attribute {{type}} (the first one is kept)",
-        "noCommonName": "a common name: the subject has none, enter one",
-        "sanType": "subject alternative name {{type}}: {{value}}",
-        "key": "the key type {{key}}, which this form cannot generate: the server default applies",
-        "keyReplaced": "the key type {{key}}, which the policies refuse: another is chosen",
-        "validity": "a validity of {{days}} days: {{max}} at most",
-        "caKeyUsage": "the CA key usages {{list}}",
-        "anyEku": "the anyExtendedKeyUsage purpose",
-        "extensions": "extensions UCM sets itself or does not copy: {{list}}",
-        "hybrid": "the related post-quantum certificate: the duplicate is a single certificate",
-        "protocol": "the {{source}} enrollment: the duplicate is a manual issuance",
-        "ca": "the issuing CA {{name}}, which you cannot issue from now: choose one",
-        "template": "the template, no longer offered or disabled"
+        "subjectAttribute": "サブジェクト属性 {{type}}",
+        "subjectRepeated": "サブジェクト属性 {{type}} の重複した値（最初の値のみ保持）",
+        "noCommonName": "コモンネーム: サブジェクトにないため、入力してください",
+        "sanType": "サブジェクト代替名 {{type}}: {{value}}",
+        "key": "キータイプ {{key}}（このフォームでは生成できません）: サーバーの既定値が適用されます",
+        "keyReplaced": "キータイプ {{key}}（ポリシーで拒否されます）: 別のものが選択されます",
+        "validity": "{{days}} 日の有効期間: 最大 {{max}}",
+        "caKeyUsage": "CA のキー使用法 {{list}}",
+        "anyEku": "anyExtendedKeyUsage の用途",
+        "extensions": "UCM が自ら設定する、またはコピーしない拡張: {{list}}",
+        "hybrid": "関連する耐量子証明書: 複製は単一の証明書です",
+        "protocol": "{{source}} による登録: 複製は手動発行です",
+        "ca": "発行CA {{name}}（現在は発行できません）: CA を選択してください",
+        "template": "テンプレート（提供終了または無効）"
       }
     }
   },
@@ -1975,17 +1975,17 @@
       }
     },
     "fromCertificate": {
-      "action": "Create template from certificate",
-      "title": "New template from {{name}}",
-      "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
-      "sanTypes": "Enforce the allowed SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
-      "sanTypesNone": "Enforce the allowed SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
+      "action": "証明書からテンプレートを作成",
+      "title": "{{name}} からの新しいテンプレート",
+      "intro": "「作成」を選択するまで何も保存されません。サブジェクトは O、OU、C、ST、L を保持します。コモンネームとメールは各リクエストで指定します。",
+      "sanTypes": "「許可された SAN の種類を適用する」が有効です。{{name}} の SAN の種類（{{types}}）が許可されます。",
+      "sanTypesNone": "「許可された SAN の種類を適用する」が有効ですが、{{name}} には SAN がありません。テンプレートで許可する種類を選択してください。",
       "notes": {
-        "keyUsage": "the key usages {{list}}, which a template cannot set",
-        "keyType": "the key type {{key}}, not a template key type: the server default applies",
-        "qualifiedPolicies": "the certificate policies with qualifiers {{list}}, which the CA adds itself",
-        "qcTypes": "a QC type or semantics the editor does not offer",
-        "qcOther": "the qcStatements {{list}}, outside the template's"
+        "keyUsage": "キー使用法 {{list}}（テンプレートでは設定できません）",
+        "keyType": "キータイプ {{key}}（テンプレートのキータイプではありません）: サーバーの既定値が適用されます",
+        "qualifiedPolicies": "修飾子付きの証明書ポリシー {{list}}（CA が自ら追加します）",
+        "qcTypes": "エディターにない QC タイプまたはセマンティクス",
+        "qcOther": "テンプレート対象外の qcStatements {{list}}"
       }
     }
   },

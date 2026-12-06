@@ -24,4 +24,19 @@ describe('Duplicate labels', () => {
     expect(loc.csrs.rekey).toBe(loc.certificates.duplicate.action)
     expect(loc.csrs.rekey).not.toMatch(/key|clé|ключ|密钥|clave|Schlüssel|chiave|chave|鍵/i)
   })
+
+  // Every text of the duplicate and template-from-certificate flows is translated, none left in English
+  const leaves = (node, path = '') => Object.entries(node).flatMap(([k, v]) =>
+    (typeof v === 'object' ? leaves(v, `${path}${k}.`) : [[`${path}${k}`, v]]))
+  const of = (loc) => [
+    ...leaves(loc.certificates.duplicate, 'certificates.duplicate.'),
+    ...leaves(loc.templates.fromCertificate, 'templates.fromCertificate.'),
+    ...['keyUsage', 'keyUsageHint', 'keyUsageNeedsAgreement', 'titleDuplicate', 'subtitleDuplicate']
+      .map((k) => [`certificates.issueForm.${k}`, loc.certificates.issueForm[k]]),
+    ['approvals.summaryKeyUsage', loc.approvals.summaryKeyUsage],
+  ]
+  const english = Object.fromEntries(of(en))
+  it.each(Object.entries(LOCALES).filter(([name]) => name !== 'en'))('%s: no duplicate text left in English', (_, loc) => {
+    expect(of(loc).filter(([k, v]) => v === english[k]).map(([k]) => k)).toEqual([])
+  })
 })
