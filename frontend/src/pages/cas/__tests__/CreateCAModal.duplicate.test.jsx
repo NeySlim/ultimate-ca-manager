@@ -221,6 +221,31 @@ describe('CreateCAModal prefilled from a CA', () => {
     expect(body.hashAlgorithm).toBe('auto')
   })
 
+  it('the digest follows the parent the operator picks, until the operator picks one', async () => {
+    const p384Root = { id: 5, name: 'EC Root', has_private_key: true, status: 'Active', type: 'root', key_type: 'EC-P384' }
+    open({ ...SOURCE, key_type: 'EC-P256', hash_algorithm: 'SHA-384' }, [PARENT, p384Root])
+    // Under the RSA parent auto gives SHA-256: the source's SHA-384 stays explicit
+    expect(screen.getByLabelText('common.signatureAlgorithm')).toHaveValue('sha384')
+    fireEvent.change(screen.getByLabelText('cas.parentCA'), { target: { value: '5' } })
+    expect(screen.getByLabelText('common.signatureAlgorithm')).toHaveValue('auto')
+    fireEvent.change(screen.getByLabelText('common.signatureAlgorithm'), { target: { value: 'sha512' } })
+    fireEvent.change(screen.getByLabelText('cas.parentCA'), { target: { value: '3' } })
+    expect(screen.getByLabelText('common.signatureAlgorithm')).toHaveValue('sha512')
+  })
+
+  it('a key that takes no digest under a picker row without key type: auto until a parent gives one', async () => {
+    // A picker row (_PICKER_FIELDS) carries no key_type
+    const picker = { id: 3, name: 'Example Root', has_private_key: true, status: 'Active', type: 'root' }
+    const p384Root = { id: 5, name: 'EC Root', has_private_key: true, status: 'Active', type: 'root', key_type: 'EC-P384' }
+    const rsaRoot = { ...PARENT, id: 6, name: 'RSA Root' }
+    open({ ...SOURCE, key_type: 'ML-DSA-65', hash_algorithm: 'SHA-384' }, [picker, p384Root, rsaRoot])
+    expect(screen.queryByLabelText('common.signatureAlgorithm')).toBeNull()
+    fireEvent.change(screen.getByLabelText('cas.parentCA'), { target: { value: '5' } })
+    expect(screen.getByLabelText('common.signatureAlgorithm')).toHaveValue('auto')
+    fireEvent.change(screen.getByLabelText('cas.parentCA'), { target: { value: '6' } })
+    expect(screen.getByLabelText('common.signatureAlgorithm')).toHaveValue('sha384')
+  })
+
   it('a plain creation shows no notice and keeps its defaults', () => {
     mocks.getProviders.mockResolvedValue({ data: [] })
     render(<CreateCAModal open onClose={vi.fn()} cas={[PARENT]} onSuccess={vi.fn()} />)

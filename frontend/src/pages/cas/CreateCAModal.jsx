@@ -304,6 +304,11 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   const suggested = (childHasDigest ? null : parentKeyRow?.digest)
     || defaultDigestFor(createFormKeyAlgo, createFormKeySize)
   const autoDigest = allowedDigestChoices.includes(suggested) ? suggested : allowedDigestChoices[0]
+  // A duplicate's digest is resolved again for each parent picked, until the operator picks a digest
+  const digestPicked = useRef(false)
+  useEffect(() => {
+    if (dup && !digestPicked.current) setCreateFormDigest(resolveDuplicateDigest(dup, parentKeyType))
+  }, [parentKeyType]) // eslint-disable-line react-hooks/exhaustive-deps
   const validityDaysValue = createFormValidity === CUSTOM_VALIDITY
     ? parseInt(createFormValidityDays) : parseInt(createFormValidity) * 365
   // Load HSM signing keys when provider selected and "use existing" mode active
@@ -615,7 +620,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
                   KEY_ALGORITHMS.filter((k) => k.ca && k.ca[0] === createFormKeyAlgo), t,
                   (k) => algorithmName(k, t, 'sizeKey'), (k) => k.ca[1],
                 ).filter((o) => noKeyAllowed || allowedLocalKeys.some(([a, sz]) => a === createFormKeyAlgo && sz === o.value))))}
-              {keyHasDigest && field('ca-digest', t('common.signatureAlgorithm'), select('ca-digest', createFormDigest, (value) => setCreateFormDigest(value), [
+              {keyHasDigest && field('ca-digest', t('common.signatureAlgorithm'), select('ca-digest', createFormDigest, (value) => { digestPicked.current = true; setCreateFormDigest(value) }, [
                 ...(noDigestAllowed ? [] : [{ value: 'auto', label: t('cas.create.digestAuto') }]),
                 ...allowedDigestChoices.map((d) => ({ value: d, label: d.toUpperCase().replace('SHA', 'SHA-') })),
               ]), { text: createFormDigest === 'auto' && autoDigest ? t('cas.create.digestAutoHint', { digest: autoDigest.toUpperCase() }) : undefined })}

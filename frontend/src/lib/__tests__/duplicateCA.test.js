@@ -246,6 +246,13 @@ describe('the digest of a duplicate', () => {
     expect(resolveDuplicateDigest(dupOf(p256), 'RSA-2048')).toBe('sha384')
   })
 
+  it('a key that takes no digest under a parent of unknown key stays on auto', () => {
+    const mldsa = { ...INTERMEDIATE, key_type: 'ML-DSA-65', key_algorithm: 'ML-DSA', key_size: null, hash_algorithm: 'SHA-384', signature_algorithm: 'ecdsa-with-SHA384' }
+    expect(resolveDuplicateDigest(dupOf(mldsa), undefined)).toBe('auto')
+    const ed = { ...mldsa, key_type: 'Ed25519', key_algorithm: 'Ed25519' }
+    expect(resolveDuplicateDigest(dupOf(ed), undefined)).toBe('auto')
+  })
+
   it('a SHA-3 digest the form does not offer is said, and auto applies', () => {
     const { initialData, notes } = duplicateCA({ ...ROOT, hash_algorithm: 'SHA3-384', signature_algorithm: 'rsassa-pkcs1v15-with-sha3-384' })
     expect(resolveDuplicateDigest(initialData, null)).toBe('auto')

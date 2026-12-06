@@ -261,6 +261,8 @@ const stronger = (a, b) => (DIGEST_ORDER.indexOf(a) >= DIGEST_ORDER.indexOf(b) ?
 function autoUnless(hash, keyDigest, parentKeyType) {
   if (!hash) return 'auto'
   const parentDigest = algorithmForKeyType(parentKeyType)?.digest
+  // A key that takes none under a parent whose key is unknown (a picker row) or takes none: no digest to pin
+  if (keyDigest === null && !parentDigest) return 'auto'
   const auto = keyDigest === null ? parentDigest
     : keyDigest && parentDigest ? stronger(keyDigest, parentDigest) : keyDigest
   return hash === auto ? 'auto' : hash
