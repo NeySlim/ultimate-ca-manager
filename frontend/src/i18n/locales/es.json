@@ -1063,8 +1063,8 @@
         "upn": "UPN no válido: debe contener @, por ejemplo alicia@example.com."
       },
       "advanced": "Avanzado",
-      "advancedHint": "Tipo, EKU, sujeto, extensiones personalizadas",
-      "advancedHintTemplate": "Tipo, EKU, extensiones; la plantilla define el sujeto completo",
+      "advancedHint": "Tipo, EKU, uso de clave, sujeto, extensiones personalizadas",
+      "advancedHintTemplate": "Tipo, EKU, uso de clave, extensiones; la plantilla define el sujeto completo",
       "advancedHintRenew": "Hash, EKU, extensiones personalizadas",
       "hash": "Algoritmo de hash",
       "hashRenewHint": "El del certificado, mientras las políticas lo permitan.",
@@ -1980,8 +1980,9 @@
       "action": "Crear plantilla desde el certificado",
       "title": "Nueva plantilla a partir de {{name}}",
       "intro": "Nada se guarda antes de seleccionar Crear. El sujeto conserva O, OU, C, ST y L: el nombre común y el correo electrónico pertenecen a cada solicitud.",
-      "sanTypes": "Aplicar los tipos de SAN permitidos está activado: los tipos de SAN de {{name}} ({{types}}) son los permitidos.",
-      "sanTypesNone": "Aplicar los tipos de SAN permitidos está activado y {{name}} no tiene SAN: elija los tipos que permite la plantilla.",
+      "defaultName": "Plantilla {{cn}}",
+      "sanTypes": "«Aplicar los tipos de SAN permitidos» está activado: los tipos de SAN de {{name}} ({{types}}) son los permitidos.",
+      "sanTypesNone": "«Aplicar los tipos de SAN permitidos» está activado y {{name}} no tiene SAN: elija los tipos que permite la plantilla.",
       "notes": {
         "keyUsage": "los usos de clave {{list}}, que una plantilla no puede poner",
         "keyType": "el tipo de clave {{key}}, que no es un tipo de clave de plantilla: se aplica el predeterminado del servidor",

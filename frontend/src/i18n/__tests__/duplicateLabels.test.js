@@ -39,4 +39,24 @@ describe('Duplicate labels', () => {
   it.each(Object.entries(LOCALES).filter(([name]) => name !== 'en'))('%s: no duplicate text left in English', (_, loc) => {
     expect(of(loc).filter(([k, v]) => v === english[k]).map(([k]) => k)).toEqual([])
   })
+
+  it('proposes a translated template name from the CN', () => {
+    expect(en.templates.fromCertificate.defaultName).toBe('{{cn}} template')
+    expect(fr.templates.fromCertificate.defaultName).toBe('Modèle {{cn}}')
+    for (const loc of Object.values(LOCALES)) expect(loc.templates.fromCertificate.defaultName).toContain('{{cn}}')
+  })
+
+  it('says the key usage in the Advanced summary, and French has one term for it', () => {
+    expect(en.certificates.issueForm.advancedHint).toMatch(/key usage/)
+    expect(en.certificates.issueForm.advancedHintTemplate).toMatch(/key usage/)
+    expect(fr.certificates.issueForm.advancedHint).toMatch(/utilisation de la clé/)
+    expect(fr.certificates.issueForm.keyUsage).toBe(fr.common.keyUsage)
+    expect(fr.approvals.summaryKeyUsage).toBe(fr.common.keyUsage)
+  })
+
+  it('names the SAN types option between quotes', () => {
+    expect(en.templates.fromCertificate.sanTypes).toMatch(/^“Enforce the allowed SAN types” is on/)
+    expect(fr.templates.fromCertificate.sanTypesNone).toMatch(/^«\u00a0Appliquer les types de SAN autorisés\u00a0» est activé/)
+    for (const loc of Object.values(LOCALES)) expect(loc.templates.fromCertificate.sanTypes).toMatch(/[«“„「]/)
+  })
 })

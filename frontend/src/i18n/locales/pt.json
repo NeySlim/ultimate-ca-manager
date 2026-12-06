@@ -1063,8 +1063,8 @@
         "upn": "UPN inválido: deve conter @, por exemplo alice@example.com."
       },
       "advanced": "Avançado",
-      "advancedHint": "Tipo, EKU, assunto, extensões personalizadas",
-      "advancedHintTemplate": "Tipo, EKU, extensões; o modelo define o assunto completo",
+      "advancedHint": "Tipo, EKU, uso da chave, assunto, extensões personalizadas",
+      "advancedHintTemplate": "Tipo, EKU, uso da chave, extensões; o modelo define o assunto completo",
       "advancedHintRenew": "Hash, EKU, extensões personalizadas",
       "hash": "Algoritmo de hash",
       "hashRenewHint": "O do certificado, enquanto as políticas o permitirem.",
@@ -1980,8 +1980,9 @@
       "action": "Criar modelo a partir do certificado",
       "title": "Novo modelo a partir de {{name}}",
       "intro": "Nada é guardado antes de selecionar Criar. O assunto mantém O, OU, C, ST e L: o nome comum e o e-mail pertencem a cada pedido.",
-      "sanTypes": "Aplicar os tipos de SAN permitidos está ativado: os tipos de SAN de {{name}} ({{types}}) são os permitidos.",
-      "sanTypesNone": "Aplicar os tipos de SAN permitidos está ativado e {{name}} não tem SAN: escolha os tipos que o modelo permite.",
+      "defaultName": "Modelo {{cn}}",
+      "sanTypes": "“Aplicar os tipos de SAN permitidos” está ativado: os tipos de SAN de {{name}} ({{types}}) são os permitidos.",
+      "sanTypesNone": "“Aplicar os tipos de SAN permitidos” está ativado e {{name}} não tem SAN: escolha os tipos que o modelo permite.",
       "notes": {
         "keyUsage": "os usos da chave {{list}}, que um modelo não pode definir",
         "keyType": "o tipo de chave {{key}}, que não é um tipo de chave de modelo: aplica-se o padrão do servidor",

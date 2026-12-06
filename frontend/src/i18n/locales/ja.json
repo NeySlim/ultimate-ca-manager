@@ -1063,8 +1063,8 @@
         "upn": "UPNが正しくありません。@ を含める必要があります（例: alice@example.com）。"
       },
       "advanced": "詳細設定",
-      "advancedHint": "タイプ、EKU、サブジェクト、カスタム拡張",
-      "advancedHintTemplate": "タイプ、EKU、拡張。サブジェクト全体はテンプレートが決定します",
+      "advancedHint": "タイプ、EKU、キー使用法、サブジェクト、カスタム拡張",
+      "advancedHintTemplate": "タイプ、EKU、キー使用法、拡張。サブジェクト全体はテンプレートが決定します",
       "advancedHintRenew": "ハッシュ、EKU、カスタム拡張",
       "hash": "ハッシュアルゴリズム",
       "hashRenewHint": "ポリシーが許可する限り、証明書のものを使用します。",
@@ -1980,6 +1980,7 @@
       "action": "証明書からテンプレートを作成",
       "title": "{{name}} からの新しいテンプレート",
       "intro": "「作成」を選択するまで何も保存されません。サブジェクトは O、OU、C、ST、L を保持します。コモンネームとメールは各リクエストで指定します。",
+      "defaultName": "{{cn}} テンプレート",
       "sanTypes": "「許可された SAN の種類を適用する」が有効です。{{name}} の SAN の種類（{{types}}）が許可されます。",
       "sanTypesNone": "「許可された SAN の種類を適用する」が有効ですが、{{name}} には SAN がありません。テンプレートで許可する種類を選択してください。",
       "notes": {

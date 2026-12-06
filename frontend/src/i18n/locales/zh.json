@@ -1063,8 +1063,8 @@
         "upn": "UPN 无效：必须包含 @，例如 alice@example.com。"
       },
       "advanced": "高级",
-      "advancedHint": "类型、EKU、主体、自定义扩展",
-      "advancedHintTemplate": "类型、EKU、扩展；模板设置完整主体",
+      "advancedHint": "类型、EKU、密钥用途、主体、自定义扩展",
+      "advancedHintTemplate": "类型、EKU、密钥用途、扩展；模板设置完整主体",
       "advancedHintRenew": "摘要、EKU、自定义扩展",
       "hash": "摘要算法",
       "hashRenewHint": "沿用证书的摘要，只要策略允许。",
@@ -1980,6 +1980,7 @@
       "action": "从证书创建模板",
       "title": "基于 {{name}} 的新模板",
       "intro": "选择“创建”之前不会保存任何内容。主体保留 O、OU、C、ST 和 L：通用名称和电子邮件留给每个请求。",
+      "defaultName": "{{cn}} 模板",
       "sanTypes": "“强制执行允许的 SAN 类型”已启用：允许的是 {{name}} 的 SAN 类型（{{types}}）。",
       "sanTypesNone": "“强制执行允许的 SAN 类型”已启用，而 {{name}} 没有 SAN：请选择模板允许的类型。",
       "notes": {

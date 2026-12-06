@@ -16,7 +16,7 @@ const notify = vi.hoisted(() => ({
 const issueProps = vi.hoisted(() => ({ last: null }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key) => key, i18n: { language: 'en' } }),
+  useTranslation: () => ({ t: (key, p) => (key === 'templates.fromCertificate.defaultName' ? `Modèle ${p.cn}` : key), i18n: { language: 'en' } }),
   initReactI18next: { type: '3rdParty', init: () => {} },
   Trans: ({ children }) => children,
 }))
@@ -66,7 +66,7 @@ beforeEach(() => {
   issueProps.last = null
   Object.values(services).forEach((fn) => fn.mockReset())
   Object.values(notify).forEach((fn) => fn.mockReset())
-  services.templatesGetAll.mockResolvedValue({ data: [{ id: 1, name: 'web.example.test template' }] })
+  services.templatesGetAll.mockResolvedValue({ data: [{ id: 1, name: 'Modèle web.example.test' }] })
 })
 
 describe('Duplicate', () => {
@@ -137,7 +137,7 @@ describe('Create template from certificate', () => {
     renderActions(CERT)
     fireEvent.click(screen.getByText('templates.fromCertificate.action'))
     const name = await screen.findByLabelText('templates.templateName', {}, { timeout: 4000 })
-    expect(name.value).toBe('web.example.test template (2)')
+    expect(name.value).toBe('Modèle web.example.test (2)')
     expect(screen.getByTestId('template-from-cert-note').textContent).toContain('templates.fromCertificate.sanTypes')
     expect(services.templatesCreate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'common.create' }))
@@ -145,7 +145,7 @@ describe('Create template from certificate', () => {
     const sent = services.templatesCreate.mock.calls[0][0]
     expect(sent).not.toHaveProperty('id')
     expect(sent).toMatchObject({
-      name: 'web.example.test template (2)', template_type: 'web_server', key_type: 'RSA-2048', validity_days: 60,
+      name: 'Modèle web.example.test (2)', template_type: 'web_server', key_type: 'RSA-2048', validity_days: 60,
       dn_template: { O: 'Example', CN: '', emailAddress: '' }, enforce_san_types: true,
     })
     expect(sent.extensions_template).toMatchObject({ key_usage: ['digitalSignature'], extended_key_usage: ['serverAuth'], san_types: ['dns'] })

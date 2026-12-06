@@ -163,6 +163,8 @@ describe('templateSeedFromCertificate', () => {
   it('names it after the CN, unique among the templates', () => {
     expect(seed.name).toBe('web.example.test template (2)')
     expect(uniqueTemplateName('A', ['a', 'A (2)'])).toBe('A (3)')
+    const named = templateSeedFromCertificate(qcCert, { nameFor: (cn) => `Modèle ${cn}`, takenNames: ['Modèle web.example.test'] })
+    expect(named.seed.name).toBe('Modèle web.example.test (2)')
     expect(seed).not.toHaveProperty('id')
   })
 

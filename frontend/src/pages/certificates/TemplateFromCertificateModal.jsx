@@ -33,9 +33,9 @@ export function TemplateFromCertificateModal({ certificate, onClose, onCreated }
     let cancelled = false
     Promise.resolve().then(() => templatesService.getAll())
       .then((res) => (res?.data || res || []).map((tpl) => tpl?.name).filter(Boolean), () => [])
-      .then((takenNames) => { if (!cancelled) setSeeded(templateSeedFromCertificate(certificate, { takenNames })) })
+      .then((takenNames) => { if (!cancelled) setSeeded(templateSeedFromCertificate(certificate, { takenNames, nameFor: (cn) => t('templates.fromCertificate.defaultName', { cn }) })) })
     return () => { cancelled = true }
-  }, [certificate])
+  }, [certificate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const create = async (data) => {
     try {

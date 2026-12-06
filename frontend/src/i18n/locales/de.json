@@ -1063,8 +1063,8 @@
         "upn": "Ungültiger UPN: Er muss @ enthalten, zum Beispiel anna@example.com."
       },
       "advanced": "Erweitert",
-      "advancedHint": "Typ, EKU, Betreff, benutzerdefinierte Erweiterungen",
-      "advancedHintTemplate": "Typ, EKU, Erweiterungen; die Vorlage legt den vollständigen Betreff fest",
+      "advancedHint": "Typ, EKU, Schlüsselverwendung, Betreff, benutzerdefinierte Erweiterungen",
+      "advancedHintTemplate": "Typ, EKU, Schlüsselverwendung, Erweiterungen; die Vorlage legt den vollständigen Betreff fest",
       "advancedHintRenew": "Hash, EKU, benutzerdefinierte Erweiterungen",
       "hash": "Hash-Algorithmus",
       "hashRenewHint": "Der des Zertifikats, soweit die Richtlinien ihn zulassen.",
@@ -1980,8 +1980,9 @@
       "action": "Vorlage aus Zertifikat erstellen",
       "title": "Neue Vorlage aus {{name}}",
       "intro": "Nichts wird gespeichert, bevor Sie Erstellen wählen. Der Betreff behält O, OU, C, ST und L: Common Name und E-Mail gehören zu jeder Anfrage.",
-      "sanTypes": "Erlaubte SAN-Typen durchsetzen ist aktiv: Die SAN-Typen von {{name}} ({{types}}) sind die erlaubten.",
-      "sanTypesNone": "Erlaubte SAN-Typen durchsetzen ist aktiv, und {{name}} hat keinen SAN: Wählen Sie die Typen, die die Vorlage erlaubt.",
+      "defaultName": "Vorlage {{cn}}",
+      "sanTypes": "„Erlaubte SAN-Typen durchsetzen“ ist aktiv: Die SAN-Typen von {{name}} ({{types}}) sind die erlaubten.",
+      "sanTypesNone": "„Erlaubte SAN-Typen durchsetzen“ ist aktiv, und {{name}} hat keinen SAN: Wählen Sie die Typen, die die Vorlage erlaubt.",
       "notes": {
         "keyUsage": "die Schlüsselverwendungen {{list}}, die eine Vorlage nicht setzen kann",
         "keyType": "der Schlüsseltyp {{key}}, kein Schlüsseltyp für Vorlagen: Der Serverstandard gilt",

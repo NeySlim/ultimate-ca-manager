@@ -1063,8 +1063,8 @@
         "upn": "Invalid UPN: it must contain @, for example alice@example.com."
       },
       "advanced": "Advanced",
-      "advancedHint": "Type, EKU, subject, custom extensions",
-      "advancedHintTemplate": "Type, EKU, extensions; the template sets the full subject",
+      "advancedHint": "Type, EKU, key usage, subject, custom extensions",
+      "advancedHintTemplate": "Type, EKU, key usage, extensions; the template sets the full subject",
       "advancedHintRenew": "Hash, EKU, custom extensions",
       "hash": "Hash algorithm",
       "hashRenewHint": "The certificate’s, while the policies allow it.",
@@ -1980,8 +1980,9 @@
       "action": "Create template from certificate",
       "title": "New template from {{name}}",
       "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
-      "sanTypes": "Enforce the allowed SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
-      "sanTypesNone": "Enforce the allowed SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
+      "defaultName": "{{cn}} template",
+      "sanTypes": "“Enforce the allowed SAN types” is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
+      "sanTypesNone": "“Enforce the allowed SAN types” is on, and {{name}} has no SAN: choose the types the template allows.",
       "notes": {
         "keyUsage": "the key usages {{list}}, which a template cannot set",
         "keyType": "the key type {{key}}, not a template key type: the server default applies",
