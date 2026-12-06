@@ -285,3 +285,4 @@ def test_the_vote_that_completes_the_approvals_closes_a_stale_request(app, auth_
     assert 'key_usage' in data['issue_error'], data['issue_error']
     with app.app_context():
         assert db.session.get(ApprovalRequest, approval_id).status == 'rejected'
+        assert Certificate.query.filter(Certificate.subject.like(f'%{cn}%')).count() == 0

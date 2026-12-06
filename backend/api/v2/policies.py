@@ -228,7 +228,7 @@ def _requester_out_of_scope(approval):
 
 
 class UnissuableRequest(ValueError):
-    """The stored request itself is invalid: the approving vote closes it as rejected."""
+    """The stored request itself is invalid: the vote that completes the approvals closes it as rejected."""
 
 
 def _close_request_target_gone(approval, reason, user_id, username):

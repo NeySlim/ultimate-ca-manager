@@ -6,6 +6,8 @@ key type UCM issues for can do that. RFC 5480 §3 restricts an id-ecPublicKey
 end-entity certificate to digitalSignature, nonRepudiation and keyAgreement
 (encipherOnly/decipherOnly only under keyAgreement); RFC 8410 §5 and
 RFC 9881 §5 restrict Ed25519/Ed448 and ML-DSA to the signature bits.
+An RSA key in turn never carries keyAgreement, encipherOnly or decipherOnly
+(RFC 3279 §2.3.1).
 
 UCM's leaf profiles were written with RSA in mind and asserted
 keyEncipherment on every server-class certificate whatever the key, so an
