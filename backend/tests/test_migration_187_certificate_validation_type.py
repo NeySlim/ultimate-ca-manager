@@ -74,6 +74,18 @@ def test_sqlite_a_second_run_keeps_what_was_written_since():
     assert conn.execute(f'SELECT id, validation_type FROM {CERTS} ORDER BY id').fetchall() == [(1, 'dv'), (2, 'ev')]
 
 
+def test_sqlite_notes_the_highest_id_it_read_for_the_catch_up():
+    """The rows above it, inserted meanwhile by a node older than 3.7, are the catch-up task's."""
+    from services.validation_type_catch_up import CURSOR_KEY
+    conn = sqlite3.connect(':memory:')
+    conn.execute(CREATE)
+    conn.execute('CREATE TABLE system_config (id INTEGER PRIMARY KEY, key VARCHAR(100) UNIQUE, value TEXT)')
+    conn.executemany(f'INSERT INTO {CERTS} (id, crt) VALUES (?, ?)', _rows())
+    _step().upgrade(conn)
+    _step().upgrade(conn)
+    assert conn.execute('SELECT value FROM system_config WHERE key = ?', (CURSOR_KEY,)).fetchall() == [('11',)]
+
+
 def test_sqlite_without_the_table_changes_nothing():
     conn = sqlite3.connect(':memory:')
     _step().upgrade(conn)
@@ -108,6 +120,7 @@ def test_the_app_schema_carries_the_column_and_the_index(app):
 @pytest.mark.postgres
 @pytest.mark.skipif(not PG_URL, reason='no PostgreSQL URL set')
 def test_postgres_backfills_and_indexes_idempotently(monkeypatch):
+    from services.validation_type_catch_up import CURSOR_KEY
     from tests.conftest import pg_bench_exclusive
     monkeypatch.setattr(_step(), '_BATCH', 3)
     schema = f"migtest_187_{os.getenv('PYTEST_XDIST_WORKER', 'main')}"
@@ -119,6 +132,7 @@ def test_postgres_backfills_and_indexes_idempotently(monkeypatch):
             conn.execute(text(f'CREATE SCHEMA {schema}'))
             conn.execute(text(f'SET search_path TO {schema}'))
             conn.execute(text(f'CREATE TABLE {CERTS} (id SERIAL PRIMARY KEY, caref VARCHAR(36), crt TEXT)'))
+            conn.execute(text('CREATE TABLE system_config (id SERIAL PRIMARY KEY, key VARCHAR(100) UNIQUE, value TEXT)'))
             conn.execute(text(f'INSERT INTO {CERTS} (id, crt) VALUES (:id, :crt)'),
                          [{'id': i, 'crt': c} for i, c in _rows()])
             _step().upgrade(conn)
@@ -128,6 +142,8 @@ def test_postgres_backfills_and_indexes_idempotently(monkeypatch):
             assert indexes[INDEX] == ['validation_type']
             column = next(c for c in inspect(conn).get_columns(CERTS, schema=schema) if c['name'] == 'validation_type')
             assert column['nullable'] and column['type'].length == 2
+            assert conn.execute(text('SELECT value FROM system_config WHERE key = :k'),
+                                {'k': CURSOR_KEY}).fetchall() == [('11',)]
         finally:
             conn.rollback()
             conn.execute(text(f'DROP SCHEMA IF EXISTS {schema} CASCADE'))

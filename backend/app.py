@@ -750,6 +750,15 @@ def create_app(config_name=None):
                         "once no node older than 3.5 runs"
         )
 
+        from services.validation_type_catch_up import scheduled_catch_up as validation_type_catch_up
+        scheduler.register_task(
+            name="validation_type_catch_up",
+            func=validation_type_catch_up,
+            interval=900,
+            description="Record the validation type of the certificates a node older than 3.7 "
+                        "wrote during a rolling update, once none runs"
+        )
+
         from utils.ha import ha_enabled
         if ha_enabled():
             from services.cluster_commands import purge_old_commands
