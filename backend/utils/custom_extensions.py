@@ -200,7 +200,8 @@ def extension_name(oid: x509.ObjectIdentifier) -> Optional[str]:
 
 
 def describe_other_extensions(extensions, shown=()) -> list:
-    """``[{oid, name, critical, value_hex}]`` for the extensions whose OID is not in *shown*."""
+    """``[{oid, name, critical, value_hex, reserved}]`` for the extensions whose OID is not in *shown*.
+    ``reserved``: UCM sets this extension itself, so ``custom_extensions`` refuses its OID."""
     skip = {o.dotted_string if isinstance(o, x509.ObjectIdentifier) else o for o in shown}
     out = []
     for ext in extensions:
@@ -215,5 +216,6 @@ def describe_other_extensions(extensions, shown=()) -> list:
             except (NotImplementedError, ValueError, AttributeError):
                 value = None
         out.append({'oid': oid, 'name': extension_name(ext.oid), 'critical': ext.critical,
-                    'value_hex': value.hex() if value is not None else None})
+                    'value_hex': value.hex() if value is not None else None,
+                    'reserved': oid in RESERVED_OIDS})
     return out

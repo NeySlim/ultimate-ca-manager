@@ -35,7 +35,8 @@ class TestDisplay:
             'custom_extensions': [{'oid': OID_B, 'critical': True, 'value': DER_B}]})
         cert_id = r.get_json()['data']['id']
         ext = auth_client.get(f'/api/v2/certificates/{cert_id}').get_json()['data']['extensions']
-        assert {'oid': OID_B, 'name': None, 'critical': True, 'value_hex': DER_B} in ext['other_extensions']
+        assert {'oid': OID_B, 'name': None, 'critical': True, 'value_hex': DER_B, 'reserved': False} \
+            in ext['other_extensions']
         tls = next(e for e in ext['other_extensions'] if e['oid'] == '1.3.6.1.5.5.7.1.24')
         assert tls['name'] == 'TLSFeature' and tls['value_hex'] == '3003020105'
         shown = {e['oid'] for e in ext['other_extensions']}
@@ -50,7 +51,7 @@ class TestDisplay:
         assert other['1.3.6.1.4.1.311.21.10']['name'] == 'msApplicationPolicies'
         # A qcStatements value UCM cannot decode is still shown, raw
         assert other['1.3.6.1.5.5.7.1.3'] == {'oid': '1.3.6.1.5.5.7.1.3', 'name': 'qcStatements',
-                                              'critical': False, 'value_hex': '0500'}
+                                              'critical': False, 'value_hex': '0500', 'reserved': True}
 
     def test_csr_detail(self, auth_client):
         key = ec.generate_private_key(ec.SECP256R1())
@@ -63,7 +64,7 @@ class TestDisplay:
                .sign(key, hashes.SHA256()))
         detail = auth_client.get(f'/api/v2/csrs/{_upload(auth_client, csr)}').get_json()['data']
         assert detail['other_extensions'] == [
-            {'oid': OID_B, 'name': None, 'critical': False, 'value_hex': DER_B}]
+            {'oid': OID_B, 'name': None, 'critical': False, 'value_hex': DER_B, 'reserved': False}]
 
     def test_csr_detail_with_a_duplicated_extension(self, app, auth_client):
         import asn1crypto.csr
@@ -98,8 +99,25 @@ class TestDisplay:
             'custom_extensions': [{'oid': OID_B, 'value': DER_B}]})
         assert r.status_code == 200, r.get_json()
         detail = auth_client.get(f"/api/v2/cas/{r.get_json()['data']['id']}").get_json()['data']
-        assert {'oid': OID_B, 'name': None, 'critical': False, 'value_hex': DER_B} in \
+        assert {'oid': OID_B, 'name': None, 'critical': False, 'value_hex': DER_B, 'reserved': False} in \
             detail['extensions']['other_extensions']
+
+    def test_reserved_names_what_custom_extensions_refuse(self):
+        # #474: a duplicate copies only the extensions the issue route accepts back
+        from utils.cert_extensions import parse_certificate_extensions
+        from utils.custom_extensions import validate_custom_extensions
+        pem = _self_signed(
+            (x509.TLSFeature([x509.TLSFeatureType.status_request]), False),
+            (x509.UnrecognizedExtension(x509.ObjectIdentifier('1.3.6.1.5.5.7.1.36'), b'\x30\x00'), False),
+            (x509.UnrecognizedExtension(x509.ObjectIdentifier('1.3.6.1.4.1.311.21.10'), b'\x30\x00'), False),
+            (x509.UnrecognizedExtension(x509.ObjectIdentifier(OID_B), bytes.fromhex(DER_B)), False))
+        other = parse_certificate_extensions(pem)['other_extensions']
+        assert {e['oid']: e['reserved'] for e in other} == {
+            '1.3.6.1.5.5.7.1.24': True, '1.3.6.1.5.5.7.1.36': True,
+            '1.3.6.1.4.1.311.21.10': False, OID_B: False}
+        for entry in other:
+            _, err = validate_custom_extensions([{'oid': entry['oid'], 'value': entry['value_hex']}])
+            assert (err is not None) == entry['reserved'], entry
 
     def test_nothing_extra_on_a_plain_certificate(self):
         from utils.cert_extensions import parse_certificate_extensions
