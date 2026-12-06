@@ -791,7 +791,7 @@ class CSROperationsMixin:
         ``san_template``: template whose SAN types bind the request's names;
         names implied by the subject alone are dropped instead of refused.
         ``qualification_template``: template whose qcStatements and policy OIDs
-        land on a leaf (EST, WSTEP and mTLS pass none).
+        land on a leaf (WSTEP passes its matched template; EST and mTLS pass none).
         ``notices``: list that receives what was granted otherwise than asked.
         ``custom_extensions``: validated ``{oid, critical, value}`` entries
         (utils.custom_extensions) added verbatim."""

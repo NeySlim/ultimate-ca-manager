@@ -105,3 +105,35 @@ class TestUpdateCloneExport:
                              json={'name': f'qc-clone-{next(_SEQ)}'})
         assert r.status_code in (200, 201), r.get_json()
         assert get_json(r)['data']['extensions_template']['qc_statements'] == QC
+
+
+DV, OV, EV = '2.23.140.1.2.1', '2.23.140.1.2.2', '2.23.140.1.1'
+
+
+class TestOneValidationType:
+    """BR §7.1.2.7.9: a certificate carries exactly one reserved CA/B Forum policy OID."""
+
+    def test_create_refuses_two(self, auth_client):
+        r = _create(auth_client, {'certificate_policies': [DV, '1.2.3.4', OV]})
+        assert r.status_code == 400
+        assert DV in r.get_json()['message'] and OV in r.get_json()['message']
+
+    def test_create_accepts_one(self, auth_client):
+        r = _create(auth_client, {'certificate_policies': ['1.2.3.4', EV]})
+        assert r.status_code == 201, r.get_json()
+        assert get_json(r)['data']['extensions_template']['certificate_policies'] == ['1.2.3.4', EV]
+
+    def test_update_refuses_two(self, auth_client):
+        tpl = get_json(_create(auth_client, {'certificate_policies': [DV]}))['data']
+        r = auth_client.put(f"/api/v2/templates/{tpl['id']}",
+                            json={'extensions_template': {'certificate_policies': [DV, EV]}})
+        assert r.status_code == 400
+        assert EV in r.get_json()['message']
+
+    def test_import_skips_two_and_says_why(self, auth_client):
+        bad = _payload({'certificate_policies': [OV, EV]})
+        r = auth_client.post('/api/v2/templates/import', data={'json_content': json.dumps([bad])})
+        assert r.status_code == 200, r.get_json()
+        assert 'validation type' in json.dumps(get_json(r))
+        listed = auth_client.get('/api/v2/templates', query_string={'search': bad['name']})
+        assert get_json(listed)['data'] == []

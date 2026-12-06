@@ -6,7 +6,7 @@ Certificate Templates Management Routes v2.0
 from flask import Blueprint, request, g, Response
 import logging
 from auth.unified import require_auth
-from utils.qc_statements import validate_policy_oids, validate_qc_statements
+from utils.qc_statements import reserved_policy_error, validate_policy_oids, validate_qc_statements
 from utils.custom_extensions import validate_custom_extensions
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.validity import DEFAULT_TEMPLATE_VALIDITY_DAYS
@@ -195,6 +195,9 @@ def _validate_template_payload(data, *, partial=False):
                   + validate_policy_oids(ext.get('certificate_policies')))
         if errors:
             return False, '; '.join(errors)
+        err = reserved_policy_error(ext.get('certificate_policies'))
+        if err:
+            return False, err
         if isinstance(ext.get('certificate_policies'), list):
             ext['certificate_policies'] = [o.strip() for o in ext['certificate_policies']]
     return True, None
