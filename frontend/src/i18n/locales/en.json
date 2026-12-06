@@ -898,6 +898,7 @@
     "localRevocationLifted": "Revocation lifted",
     "liftLocalRevocationFailed": "Failed to lift the revocation",
     "deleteWithoutRevocation": "UCM publishes no revocation for this certificate: its CA is held without its key, or is not in UCM. Deleting it does not revoke it: it stays valid wherever it is trusted.",
+    "deleteNoRevAvail": "This short-lived certificate carries no revocation information (RFC 9608): no CRL would list its revocation. Deleting it does not revoke it: it stays valid wherever it is trusted until it expires.",
     "noKeyTypeAllowedByPolicy": "No key type is allowed by the policies of this authority and template.",
     "revocationApprovalRequired": "Revocation submitted for approval (policy: {{policy}})",
     "hybrid": {

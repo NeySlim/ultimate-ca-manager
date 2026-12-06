@@ -1738,6 +1738,7 @@
     "localRevocationLifted": "Révocation levée",
     "liftLocalRevocationFailed": "Échec de la levée de la révocation",
     "deleteWithoutRevocation": "UCM ne publie aucune révocation pour ce certificat : son AC est détenue sans sa clé, ou n’est pas dans UCM. Le supprimer ne le révoque pas : il reste valide partout où il est approuvé.",
+    "deleteNoRevAvail": "Ce certificat de courte durée ne porte aucune information de révocation (RFC 9608) : aucune CRL ne listerait sa révocation. Le supprimer ne le révoque pas : il reste valide partout où il est approuvé jusqu’à son expiration.",
     "noKeyTypeAllowedByPolicy": "Aucun type de clé n’est autorisé par les politiques de cette autorité et de ce modèle.",
     "revocationApprovalRequired": "Révocation soumise à approbation (politique : {{policy}})",
     "hybrid": {

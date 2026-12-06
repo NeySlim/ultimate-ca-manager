@@ -1348,10 +1348,12 @@ deleted, so neither an import nor the hourly repair revokes it again. Each lifte
   another operation is changing (try again); `400` for one not revoked. A key revoked as
   compromised stays refused after the lift; `500` when it could not be kept, nothing lifted.
 
-`GET /api/v2/certificates/{cert_id}` reports `revocation_published` (whether a revocation reaches relying
-parties: the issuing CA publishes revocations, the external CRL UCM serves for it lists the serial, or
-the certificate comes from a Microsoft CA or over ACME, and never for a certificate carrying
-noRevAvail; `false` lets a valid certificate be deleted without revocation) and `local_revocation_lift`:
+`GET /api/v2/certificates/{cert_id}` reports `revocation_published` (whether a revocation would be
+published for relying parties to find: the issuing CA publishes revocations, the external CRL UCM serves
+for it lists the serial, or the certificate comes from a Microsoft CA or over ACME; always `false` for a
+certificate carrying noRevAvail, which no CRL lists and whose certificate names no OCSP responder, though
+the responder of a CA UCM signs for answers revoked if asked; `false` lets a valid certificate be
+deleted without revocation) and `local_revocation_lift`:
 `local`, `unknown` (lift needs `acknowledge_unknown_publication`) or `null` (nothing to lift).
 
 ### Import Certificate

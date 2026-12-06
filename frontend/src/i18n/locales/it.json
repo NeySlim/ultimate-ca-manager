@@ -898,6 +898,7 @@
     "localRevocationLifted": "Revoca annullata",
     "liftLocalRevocationFailed": "Annullamento della revoca non riuscito",
     "deleteWithoutRevocation": "UCM non pubblica alcuna revoca per questo certificato: la sua CA è presente senza la chiave oppure non è in UCM. L'eliminazione non lo revoca: resta valido ovunque sia considerato attendibile.",
+    "deleteNoRevAvail": "Questo certificato di breve durata non contiene informazioni di revoca (RFC 9608): nessuna CRL ne elencherebbe la revoca. L'eliminazione non lo revoca: resta valido ovunque sia considerato attendibile fino alla scadenza.",
     "noKeyTypeAllowedByPolicy": "Nessun tipo di chiave è consentito dalle policy di questa CA e del modello.",
     "revocationApprovalRequired": "Revoca inviata per approvazione (policy: {{policy}})",
     "hybrid": {

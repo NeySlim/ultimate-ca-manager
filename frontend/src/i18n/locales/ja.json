@@ -898,6 +898,7 @@
     "localRevocationLifted": "失効を解除しました",
     "liftLocalRevocationFailed": "失効の解除に失敗しました",
     "deleteWithoutRevocation": "UCM はこの証明書の失効を公開しません。この CA は秘密鍵なしで保持されているか、UCM に存在しません。削除しても失効にはならず、信頼されている場所では有効のままです。",
+    "deleteNoRevAvail": "この短期証明書は失効情報を持ちません (RFC 9608)。失効はどの CRL にも掲載されません。削除しても失効にはならず、有効期限まで信頼されている場所では有効のままです。",
     "noKeyTypeAllowedByPolicy": "この CA とテンプレートのポリシーで許可されている鍵タイプはありません。",
     "revocationApprovalRequired": "失効を承認に提出しました（ポリシー: {{policy}}）",
     "hybrid": {

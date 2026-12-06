@@ -898,6 +898,7 @@
     "localRevocationLifted": "已解除吊销",
     "liftLocalRevocationFailed": "解除吊销失败",
     "deleteWithoutRevocation": "UCM 不会为此证书发布吊销：其 CA 仅被保存而没有密钥，或不在 UCM 中。删除并不会吊销该证书：在任何信任它的地方它仍然有效。",
+    "deleteNoRevAvail": "此短期证书不含吊销信息 (RFC 9608)：任何 CRL 都不会列出其吊销。删除并不会吊销该证书：在到期之前，在任何信任它的地方它仍然有效。",
     "noKeyTypeAllowedByPolicy": "此 CA 和模板的策略不允许任何密钥类型。",
     "revocationApprovalRequired": "吊销已提交审批（策略：{{policy}}）",
     "hybrid": {

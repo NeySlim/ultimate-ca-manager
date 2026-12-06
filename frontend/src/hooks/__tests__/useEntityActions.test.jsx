@@ -203,6 +203,14 @@ describe('certificates of a CA whose revocations UCM does not publish', () => {
     expect(svc.certs.revoke).not.toHaveBeenCalled()
   })
 
+  it('says a short-lived certificate is deleted unrevoked for its noRevAvail, not for its CA (#477)', async () => {
+    notify.showConfirm.mockResolvedValueOnce(false)
+    const r = run('certificate', { ...CERT, revocation_published: false, no_rev_avail: true }, ALL)
+    await act(async () => { await r.actions.find(a => a.id === 'delete').onClick() })
+    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteNoRevAvail')
+    expect(svc.certs.delete).not.toHaveBeenCalled()
+  })
+
   it('offers the lift to an administrator only, and only when the server allows it', () => {
     expect(visible(run('certificate', { ...REVOKED, local_revocation_lift: 'local' }, ADMIN))).toContain('liftLocalRevocation')
     expect(visible(run('certificate', { ...REVOKED, local_revocation_lift: 'local' }, ALL))).not.toContain('liftLocalRevocation')

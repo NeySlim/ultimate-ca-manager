@@ -898,6 +898,7 @@
     "localRevocationLifted": "Revogação levantada",
     "liftLocalRevocationFailed": "Falha ao levantar a revogação",
     "deleteWithoutRevocation": "O UCM não publica nenhuma revogação para este certificado: a CA dele é mantida sem a sua chave ou não está no UCM. Excluí-lo não o revoga: ele continua válido onde quer que seja confiável.",
+    "deleteNoRevAvail": "Este certificado de curta duração não contém informação de revogação (RFC 9608): nenhuma CRL listaria a sua revogação. Excluí-lo não o revoga: ele continua válido onde quer que seja confiável até expirar.",
     "noKeyTypeAllowedByPolicy": "Nenhum tipo de chave é permitido pelas políticas desta CA e deste modelo.",
     "revocationApprovalRequired": "Revogação enviada para aprovação (política: {{policy}})",
     "hybrid": {

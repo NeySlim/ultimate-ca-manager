@@ -337,7 +337,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     // or it leaves UCM while staying valid everywhere else. Say so here rather
     // than let the route refuse afterwards, and offer to do both.
     const status = data?.revoked ? 'revoked' : data?.status
-    // A CA held without its key, or none: no revocation would reach anyone (#450)
+    // A CA held without its key, or none, or a noRevAvail certificate: no CRL would list it (#450, #477)
     const unpublished = isCert && data?.revocation_published === false
     if ((isCert || isUserCert) && data && status !== 'revoked' && status !== 'expired' && !unpublished) {
       const revokeFirst = await showConfirm(t('certificates.deleteNeedsRevoke'), {
@@ -352,7 +352,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     }
     const stillValid = unpublished && status !== 'revoked' && status !== 'expired'
     const confirmed = await showConfirm(
-      stillValid ? t('certificates.deleteWithoutRevocation') : t(`messages.confirm.delete.${CONFIRM_DELETE_KEY[type] || 'generic'}`),
+      stillValid ? t(data?.no_rev_avail === true ? 'certificates.deleteNoRevAvail' : 'certificates.deleteWithoutRevocation') : t(`messages.confirm.delete.${CONFIRM_DELETE_KEY[type] || 'generic'}`),
       {
         title: t('common.confirmDelete', 'Confirm Delete'),
         confirmText: t('common.delete', 'Delete'),

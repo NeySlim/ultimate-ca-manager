@@ -898,6 +898,7 @@
     "localRevocationLifted": "Widerruf aufgehoben",
     "liftLocalRevocationFailed": "Widerruf konnte nicht aufgehoben werden",
     "deleteWithoutRevocation": "UCM veröffentlicht für dieses Zertifikat keinen Widerruf: Die zugehörige CA liegt ohne Schlüssel vor oder ist nicht in UCM vorhanden. Das Löschen widerruft es nicht: Es bleibt überall gültig, wo ihm vertraut wird.",
+    "deleteNoRevAvail": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): Keine CRL würde seinen Widerruf aufführen. Das Löschen widerruft es nicht: Es bleibt bis zu seinem Ablauf überall gültig, wo ihm vertraut wird.",
     "noKeyTypeAllowedByPolicy": "Die Richtlinien dieser CA und dieser Vorlage erlauben keinen Schlüsseltyp.",
     "revocationApprovalRequired": "Widerruf zur Genehmigung eingereicht (Richtlinie: {{policy}})",
     "hybrid": {

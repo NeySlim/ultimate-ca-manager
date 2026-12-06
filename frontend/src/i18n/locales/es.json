@@ -898,6 +898,7 @@
     "localRevocationLifted": "Revocación levantada",
     "liftLocalRevocationFailed": "Error al levantar la revocación",
     "deleteWithoutRevocation": "UCM no publica ninguna revocación para este certificado: su CA se conserva sin su clave o no está en UCM. Eliminarlo no lo revoca: sigue siendo válido allí donde es de confianza.",
+    "deleteNoRevAvail": "Este certificado de corta duración no lleva información de revocación (RFC 9608): ninguna CRL incluiría su revocación. Eliminarlo no lo revoca: sigue siendo válido allí donde es de confianza hasta que caduque.",
     "noKeyTypeAllowedByPolicy": "Ningún tipo de clave está permitido por las políticas de esta CA y de esta plantilla.",
     "revocationApprovalRequired": "Revocación enviada para aprobación (política: {{policy}})",
     "hybrid": {
