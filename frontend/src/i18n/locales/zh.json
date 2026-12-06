@@ -2017,6 +2017,7 @@
         "keyUsage": "密钥用途 {{list}}，模板无法设置",
         "keyType": "密钥类型 {{key}}，不是模板密钥类型：使用服务器默认值",
         "qualifiedPolicies": "带限定符的证书策略 {{list}}，由 CA 自行添加",
+        "anyPolicy": "anyPolicy，模板不允许它与验证类型 OID 并存",
         "qcTypes": "编辑器不提供的 QC 类型或语义",
         "qcOther": "模板范围之外的 qcStatements {{list}}"
       }

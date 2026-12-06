@@ -2017,6 +2017,7 @@
         "keyUsage": "los usos de clave {{list}}, que una plantilla no puede poner",
         "keyType": "el tipo de clave {{key}}, que no es un tipo de clave de plantilla: se aplica el predeterminado del servidor",
         "qualifiedPolicies": "las políticas de certificado con calificadores {{list}}, que la CA añade por sí misma",
+        "anyPolicy": "anyPolicy, que una plantilla rechaza junto al OID del tipo de validación",
         "qcTypes": "un tipo o una semántica QC que el editor no ofrece",
         "qcOther": "los qcStatements {{list}}, fuera de los de la plantilla"
       }

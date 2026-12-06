@@ -5227,6 +5227,7 @@
         "keyUsage": "les utilisations de clé {{list}}, qu’un modèle ne peut pas poser",
         "keyType": "le type de clé {{key}}, qui n’est pas un type de clé de modèle : le défaut du serveur s’applique",
         "qualifiedPolicies": "les politiques de certification avec qualificateurs {{list}}, que l’AC ajoute elle-même",
+        "anyPolicy": "anyPolicy, qu’un modèle refuse à côté de l’OID de type de validation",
         "qcTypes": "un type ou une sémantique QC que l’éditeur ne propose pas",
         "qcOther": "les qcStatements {{list}}, hors de ceux du modèle"
       }
