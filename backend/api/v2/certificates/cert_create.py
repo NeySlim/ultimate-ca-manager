@@ -381,9 +381,8 @@ def create_certificate():
 
         profile = profile_for(cert_type)
 
-        # When issuing from a template, its extensions_template overrides the
-        # cert_type profile for KU/EKU (issue #226) — the template is the
-        # source of truth; extra_ekus are still merged on top.
+        # A template's extensions_template overrides the cert_type profile for
+        # KU/EKU (#226); a requested key_usage overrides both, extra_ekus are merged on top.
         tpl_ext = {}
         if template and template.extensions_template:
             try:

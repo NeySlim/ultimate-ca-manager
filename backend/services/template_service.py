@@ -632,8 +632,8 @@ class TemplateService:
 
 # Fields a request is allowed to override while keeping the template link;
 # the link is kept and the divergences are recorded instead (option 2 of
-# #258: "keep the link, flag it"). KU/EKU never appear here by design — a
-# template's extensions are imposed, not overridable (issue #226).
+# #258: "keep the link, flag it"). A requested key usage is one (#474); EKUs
+# stay the template's (#226).
 _TEMPLATE_OVERRIDABLE_FIELDS = ('key_type', 'validity_days', 'digest', 'key_usage')
 
 

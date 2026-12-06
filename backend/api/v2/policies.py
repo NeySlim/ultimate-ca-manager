@@ -662,8 +662,8 @@ def _issue_approved_certificate(approval):
     builder = builder.add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
     
     # Key Usage / Extended Key Usage.
-    # A template's extensions_template is the source of truth for KU/EKU
-    # (issue #226); without a template the legacy cert_type profile applies.
+    # A template's extensions_template overrides the cert_type profile for KU/EKU
+    # (#226); a requested key_usage overrides both (#474).
     cert_type = data.get('cert_type', 'server')
     tpl_ext = {}
     if template and template.extensions_template:
