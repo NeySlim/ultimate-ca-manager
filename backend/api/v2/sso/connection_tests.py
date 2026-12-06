@@ -337,7 +337,7 @@ def _primary_group_sid(conn, user_dn):
         raise LdapGroupsUnreadable('primary group read: objectSid or primaryGroupID is missing') from None
     sid = primary_group_sid(object_sid, rid)
     if sid is None:
-        raise LdapGroupsUnreadable('primary group read: objectSid is not a SID')
+        raise LdapGroupsUnreadable('primary group read: objectSid or primaryGroupID is not usable')
     return sid
 
 

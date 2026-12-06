@@ -519,3 +519,25 @@ def test_a_value_that_is_not_a_boolean_is_refused(app, auth_client, value):
         with app.app_context():
             SSOProvider.query.filter_by(name=name).delete()
             db.session.commit()
+
+
+class _SidEntry:
+    def __init__(self, primary):
+        self.objectSid = type('A', (), {'raw_values': [_sid(1105)]})()
+        self.primaryGroupID = type('A', (), {'value': primary})()
+
+
+class _SidConn:
+    def __init__(self, primary):
+        self.entries, self.result = [_SidEntry(primary)], {'result': 0}
+
+    def search(self, *a, **kw):
+        return True
+
+
+@pytest.mark.parametrize('primary', [None, '', 'abc'])
+def test_an_unusable_primary_group_id_names_both_attributes(primary):
+    import api.v2.sso.connection_tests as connection_tests
+    with pytest.raises(connection_tests.LdapGroupsUnreadable) as e:
+        connection_tests._primary_group_sid(_SidConn(primary), 'CN=u,DC=example,DC=com')
+    assert str(e.value) == 'primary group read: objectSid or primaryGroupID is not usable'
