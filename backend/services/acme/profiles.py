@@ -20,6 +20,11 @@ Configuration lives in SystemConfig key ``acme_profiles`` as a JSON object::
                      "validity_days": 30, "template_id": 4}
     }
 
+A profile may give ``validity_seconds`` instead of, or beside, ``validity_days``
+(#477): the exact duration, ``validity_days`` then being its ceiling in days.
+Stored seconds that disagree with the stored days are not read, so a writer that
+knows only days (an older node) is what counts.
+
 ``template_id`` binds a certificate template to the profile, the way a SCEP
 profile binds one (#228): the template's key usage and extended key usage
 then govern every certificate issued under the profile, which is the only
@@ -57,6 +62,8 @@ from utils.eku_validation import PROTOCOL_UNBINDABLE_EKU_OIDS as _UNBINDABLE_EKU
 _ALLOWED_DIGESTS = ('sha256', 'sha384', 'sha512')
 # Same hard cap as every other issuance path.
 from utils.validity import MAX_VALIDITY_DAYS as _MAX_VALIDITY_DAYS
+from utils.validity import (SECONDS_PER_DAY, coerce_validity_seconds, days_view, requested_seconds,
+                            stored_pair, validity_seconds_in_range)
 
 
 def get_default_digest():
@@ -236,6 +243,16 @@ def remap_template_bindings():
     return changed
 
 
+def _stored_seconds(spec, days):
+    """The profile's duration: its ``validity_seconds`` alone or while the stored days
+    are their ceiling, else *days*."""
+    seconds = coerce_validity_seconds(spec.get('validity_seconds'))
+    if seconds is not None and validity_seconds_in_range(seconds) and (
+            'validity_days' not in spec or days_view(seconds) == days):
+        return seconds
+    return days * SECONDS_PER_DAY
+
+
 def _sanitize(name, spec):
     """Normalise one profile entry, or return None when unusable."""
     if not isinstance(name, str) or not name or len(name) > _MAX_NAME_LEN:
@@ -256,6 +273,7 @@ def _sanitize(name, spec):
         validity = DEFAULT_VALIDITY_DAYS
     if validity > _MAX_VALIDITY_DAYS:
         validity = _MAX_VALIDITY_DAYS
+    seconds = _stored_seconds(spec, validity)
 
     digest = spec.get('digest', None)
     if not _is_allowed_digest(digest):
@@ -263,7 +281,8 @@ def _sanitize(name, spec):
 
     return {
         'description': description,
-        'validity_days': validity,
+        'validity_days': days_view(seconds),
+        'validity_seconds': seconds,
         'digest': digest.lower(),
         'template_id': _coerce_template_id(spec.get('template_id')),
     }
@@ -309,6 +328,10 @@ def validate_config(obj):
                     f"profile '{name}': validity_days must be between 1 "
                     f"and {_MAX_VALIDITY_DAYS}"
                 )
+        if spec.get('validity_seconds') not in (None, ''):
+            _seconds, err = requested_seconds(spec, validity if 'validity_days' in spec else None)
+            if err:
+                return False, f"profile '{name}': {err}"
 
         if 'digest' in spec:
             digest = spec['digest']
@@ -335,8 +358,32 @@ def validate_config(obj):
     return True, None
 
 
+def normalize_validity(obj):
+    """Store the duration of each profile of a validated map *obj* as the pair the readers
+    take: ``validity_days`` its ceiling, ``validity_seconds`` only when not whole days. Days
+    alone equal to those stored under the same name keep its seconds (a client that knows
+    only days sends back what it read); other days drop them."""
+    stored = get_profiles()
+    for name, spec in obj.items():
+        if spec.get('validity_seconds') not in (None, ''):
+            days, seconds = stored_pair(coerce_validity_seconds(spec['validity_seconds']))
+        elif 'validity_days' in spec and name in stored and \
+                int(spec['validity_days']) == stored[name]['validity_days']:
+            days, seconds = stored_pair(stored[name]['validity_seconds'])
+        else:
+            spec.pop('validity_seconds', None)
+            continue
+        spec['validity_days'] = days
+        if seconds is None:
+            spec.pop('validity_seconds', None)
+        else:
+            spec['validity_seconds'] = seconds
+    return obj
+
+
 def get_profiles():
-    """Return {name: {description, validity_days, digest, template_id}} for valid profiles."""
+    """Return {name: {description, validity_days, validity_seconds, digest, template_id}}
+    for valid profiles: ``validity_seconds`` the duration, ``validity_days`` its ceiling."""
     profiles = {}
     for name, spec in _raw_config().items():
         clean = _sanitize(name, spec)
@@ -382,6 +429,7 @@ def issuance_params(name):
     if not profile:
         return {
             'validity_days': DEFAULT_VALIDITY_DAYS,
+            'validity_seconds': DEFAULT_VALIDITY_DAYS * SECONDS_PER_DAY,
             'digest': get_default_digest(),
             'digest_explicit': _configured_default_digest() is not None,
             'template_id': None,
@@ -391,6 +439,7 @@ def issuance_params(name):
     raw = _raw_config().get(name)
     return {
         'validity_days': profile['validity_days'],
+        'validity_seconds': profile['validity_seconds'],
         'digest': profile['digest'],
         'digest_explicit': (_is_allowed_digest(raw.get('digest')) if isinstance(raw, dict) else False)
                            or _configured_default_digest() is not None,

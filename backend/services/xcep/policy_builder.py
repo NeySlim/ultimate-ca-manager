@@ -37,6 +37,7 @@ import fips_mode
 from services.wstep.soap_envelope import build_envelope
 from utils import key_algorithms
 from utils.policy_identity import derived_oid_root, derived_policy_id, template_oid
+from utils.validity import DEFAULT_TEMPLATE_VALIDITY_DAYS, SECONDS_PER_DAY, stored_validity
 
 XCEP_NS = 'http://schemas.microsoft.com/windows/pki/2009/01/enrollmentpolicy'
 SOAP_NS = 'http://www.w3.org/2003/05/soap-envelope'
@@ -508,7 +509,8 @@ def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=No
         etree.SubElement(attributes, '{%s}policySchema' % XCEP_NS).text = '3' if schema3 else '2'
 
         validity = etree.SubElement(attributes, '{%s}certificateValidity' % XCEP_NS)
-        validity_seconds = int(template.validity_days or 397) * 86400
+        # The exact duration WSTEP issues for the template (#477)
+        validity_seconds = stored_validity(template) or DEFAULT_TEMPLATE_VALIDITY_DAYS * SECONDS_PER_DAY
         etree.SubElement(validity, '{%s}validityPeriodSeconds' % XCEP_NS).text = str(validity_seconds)
         # Offer renewal starting at 80% of validity elapsed — matches the
         # rule of thumb ADCS templates use and UCM's own auto-renewal window.

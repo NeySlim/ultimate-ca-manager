@@ -146,7 +146,7 @@ class TestProfileConfig:
                 assert profiles['junk']['template_id'] is None
                 assert profiles['flag']['template_id'] is None
                 params = acme_profiles.issuance_params('mtls')
-                assert params == {'validity_days': 30, 'digest': 'sha256',
+                assert params == {'validity_days': 30, 'validity_seconds': 30 * 86400, 'digest': 'sha256',
                                   'digest_explicit': False, 'template_id': mtls_template}
                 assert acme_profiles.issuance_params('plain')['template_id'] is None
         finally:

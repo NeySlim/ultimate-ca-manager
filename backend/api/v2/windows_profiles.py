@@ -23,18 +23,21 @@ from utils.db_transaction import safe_commit
 from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.response import error_response, success_response
 from utils.signing_ca import signing_ca_problem, xcep_ca_problem
-from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days,
-                            validity_days_in_range)
+from utils.validity import (MAX_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_DAYS,
+                            coerce_validity_days, coerce_validity_seconds, requested_seconds,
+                            stored_pair, stored_validity, validity_days_in_range)
 
 logger = logging.getLogger(__name__)
 
 bp = Blueprint('windows_profiles_v2', __name__)
 
 MAX_PER_PAGE = 200
+# Windows auto-enrolment is not measured below an hour yet (#477): the floor of this door
+MIN_PROFILE_VALIDITY_SECONDS = 3600
 # Spelled apart from the column names: the 2.x setting keys are not named in code (tested)
 SERVICES = ('xcep', 'wstep')
 WRITABLE = ('name', 'realm', 'enabled', 'is_default', 'connector_id', 'issuing_ca_refid',
-            'policy_ca_refid', 'validity_days', 'allowed_ad_group', 'pinned_subject_fields',
+            'policy_ca_refid', 'validity_days', 'validity_seconds', 'allowed_ad_group', 'pinned_subject_fields',
             'template_ids', 'renewal_ca_refids',
             *(f'{svc}_{part}' for svc in SERVICES for part in ('username', 'password')))
 
@@ -136,6 +139,8 @@ def _render(profile, ca_names, connectors=None, failing=None, templates=None, de
         'policy_id': profile.policy_id,
         'policy_oid_root': profile.policy_oid_root,
         'validity_days': profile.validity_days,
+        # The duration in seconds (#477), validity_days being its ceiling
+        'validity_seconds': stored_validity(profile),
         **{f'{svc}_username': getattr(profile, f'{svc}_username') or '' for svc in SERVICES},
         **{f'{svc}_password_set': bool(getattr(profile, f'{svc}_password')) for svc in SERVICES},
         'allowed_ad_group': profile.allowed_ad_group,
@@ -271,13 +276,9 @@ def _apply(profile, data):
     if problem:
         return problem
 
-    if 'validity_days' in data:
-        days = coerce_validity_days(data['validity_days'])
-        if days is None:
-            return 'validity_days must be an integer', 400
-        if not validity_days_in_range(days):
-            return f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400
-        profile.validity_days = days
+    problem = _apply_validity(profile, data)
+    if problem:
+        return problem
 
     if 'template_ids' in data:
         ids, err = _template_id_list(data['template_ids'])
@@ -321,6 +322,31 @@ def _apply(profile, data):
         profile.is_default = True
         profile._designated = True
     return problem
+
+
+def _apply_validity(profile, data):
+    """Write the duration *data* names (#477). Days alone equal to the stored day count keep
+    the seconds a client that knows only days sent back; other days drop them."""
+    days = None
+    if 'validity_days' in data:
+        days = coerce_validity_days(data['validity_days'])
+        if days is None:
+            return 'validity_days must be an integer', 400
+        if not validity_days_in_range(days):
+            return f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400
+    if data.get('validity_seconds') not in (None, ''):
+        seconds, err = requested_seconds(data, days)
+        given = coerce_validity_seconds(data['validity_seconds'])
+        if given is not None and given < MIN_PROFILE_VALIDITY_SECONDS:
+            err = f'validity_seconds must be between {MIN_PROFILE_VALIDITY_SECONDS} and {MAX_VALIDITY_SECONDS}'
+        if err:
+            return err, 400
+        profile.validity_days, profile.validity_seconds = stored_pair(seconds)
+    elif 'validity_seconds' in data or (days is not None and days != profile.validity_days):
+        profile.validity_seconds = None
+        if days is not None:
+            profile.validity_days = days
+    return None
 
 
 def _apply_renewal_cas(profile, data, outgoing):

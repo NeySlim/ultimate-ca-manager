@@ -652,18 +652,30 @@ def _est_identity(username):
     return f'basic:{username or ""}'
 
 
+def est_validity():
+    """``(days, seconds)`` EST issues for: ``est_validity_seconds`` while ``est_validity_days``
+    is its ceiling (#477), else the days; a writer that knows only days is what counts."""
+    from models import SystemConfig
+    from utils.validity import SECONDS_PER_DAY, coerce_validity_seconds, days_view, validity_seconds_in_range
+    rows = {row.key: row.value for row in SystemConfig.query.filter(
+        SystemConfig.key.in_(('est_validity_days', 'est_validity_seconds'))).all()}
+    days = int(rows.get('est_validity_days') or 365)
+    seconds = coerce_validity_seconds(rows.get('est_validity_seconds'))
+    if seconds is None or not validity_seconds_in_range(seconds) or days_view(seconds) != days:
+        seconds = days * SECONDS_PER_DAY
+    return days, seconds
+
+
 def sign_est_csr(ca, csr, *, renewal_of=None, supersedes=None, on_stored=None, renews=None):
     """Sign an EST request (direct or approved): ``(cert_pem, serial)``. *renews*: rows of the
     entity the request designates without renewing them (serverkeygen by its client certificate)."""
-    from models import SystemConfig
-    validity_days = SystemConfig.query.filter_by(key='est_validity_days').first()
-    days = int(validity_days.value) if validity_days else 365
+    days, seconds = est_validity()
     # A re-enrolment keeps the renewed certificate's SID extension, resolved at signing
     requester_sid = (renewal_identity.renewal_requester_sid(
         renewal_of, x509.load_pem_x509_certificate(base64.b64decode(ca.crt), default_backend()), 'EST')
         if renewal_of is not None else None)
     return CAService.sign_csr_from_crypto(
-        ca=ca, csr=csr, validity_days=days, source='est', cert_type='device_cert',
+        ca=ca, csr=csr, validity_days=days, validity_seconds=seconds, source='est', cert_type='device_cert',
         renewal_of=renewal_of, supersedes=supersedes, on_stored=on_stored,
         requester_sid=requester_sid, renews=renews,
     )

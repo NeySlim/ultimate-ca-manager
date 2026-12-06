@@ -14,7 +14,7 @@ from utils.response import success_response, error_response
 from models import db, SystemConfig
 from utils.db_transaction import safe_commit
 from services.audit_service import AuditService
-from services.auto_renewal_service import AutoRenewalService
+from services.auto_renewal_service import MIN_RENEWABLE_LIFETIME, AutoRenewalService
 import json
 import logging
 
@@ -57,6 +57,8 @@ def _load():
         'notify_on_renewal': _bool(notify_on_renewal_raw, True),
         'notify_on_failure': _bool(notify_on_failure_raw, True),
         'notify_emails': [str(e).strip() for e in emails if str(e).strip()],
+        # Shorter certificates renew through their protocol, never by the 12-hour pass (#477)
+        'min_lifetime_seconds': int(MIN_RENEWABLE_LIFETIME.total_seconds()),
     }
 
 
@@ -153,7 +155,7 @@ def run_auto_renewal_now():
 
     Returns the same stats dict produced by the scheduled task:
         {renewed, failed, skipped, errors[],
-         waiting{not_yet_due, no_private_key, source_excluded}}
+         waiting{not_yet_due, no_private_key, source_excluded, too_short}}
     """
     try:
         stats = AutoRenewalService.run_auto_renewal()

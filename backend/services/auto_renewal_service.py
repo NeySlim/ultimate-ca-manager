@@ -22,6 +22,10 @@ logger = logging.getLogger(__name__)
 
 # Actor of scheduled renewals: audit entries, approval requests, CRLs
 AUTO_RENEWAL_ACTOR = 'auto-renewal'
+# The pass runs every 12 hours: a certificate meets one in its last third only when that third
+# lasts a pass or more, so shorter lifetimes are left to their protocol (#477)
+PASS_INTERVAL = datetime.timedelta(hours=12)
+MIN_RENEWABLE_LIFETIME = 3 * PASS_INTERVAL
 
 # Settings stored as 'true' / 'false'
 _FLAG_KEYS = ('enabled', 'notify_on_renewal', 'notify_on_failure')
@@ -143,7 +147,8 @@ class AutoRenewalService:
             Certificate.windows_profile_id.is_(None),
         ).all()
 
-        return [c for c in certs if AutoRenewalService._in_renewal_window(c, config['days_before_expiry'])]
+        return [c for c in certs if not AutoRenewalService._too_short(c)
+                and AutoRenewalService._in_renewal_window(c, config['days_before_expiry'])]
 
     @staticmethod
     def waiting_certificates(config) -> dict:
@@ -160,15 +165,24 @@ class AutoRenewalService:
             Certificate.valid_to <= now + datetime.timedelta(days=config['days_before_expiry']),
             Certificate.valid_to >= now,
         ).all()
-        waiting = {'not_yet_due': 0, 'no_private_key': 0, 'source_excluded': 0}
+        waiting = {'not_yet_due': 0, 'no_private_key': 0, 'source_excluded': 0, 'too_short': 0}
         for cert in rows:
             if not cert.prv:
                 waiting['no_private_key'] += 1
             elif cert.source not in config['renewal_sources']:
                 waiting['source_excluded'] += 1
+            elif AutoRenewalService._too_short(cert):
+                waiting['too_short'] += 1
             elif not AutoRenewalService._in_renewal_window(cert, config['days_before_expiry']):
                 waiting['not_yet_due'] += 1
         return waiting
+
+    @staticmethod
+    def _too_short(cert) -> bool:
+        """Whether the lifetime is under MIN_RENEWABLE_LIFETIME, which the pass does not renew."""
+        if cert.valid_from is None:
+            return False
+        return to_naive_utc(cert.valid_to) - to_naive_utc(cert.valid_from) < MIN_RENEWABLE_LIFETIME
 
     @staticmethod
     def _in_renewal_window(cert: Certificate, days_before_expiry: int) -> bool:

@@ -175,7 +175,9 @@ def suggested_window(
     renew_before = min(renew_before, lifetime / 3)
 
     center = not_after - renew_before
-    half = max(timedelta(hours=12), lifetime * 0.02)
+    # At most a sixth of the lifetime either side: with renew_before <= lifetime / 3 the
+    # window stays between notBefore + lifetime / 2 and notAfter, an hour certificate's too
+    half = min(max(timedelta(hours=12), lifetime * 0.02), lifetime / 6)
     start = center - half
     end = min(center + half, not_after)
     if end <= start:

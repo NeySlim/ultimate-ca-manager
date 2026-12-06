@@ -720,7 +720,7 @@ class IssuanceMixin:
             except Exception:
                 ca_cert = None
             refusal = window_error(
-                not_before, not_after, params['validity_days'],
+                not_before, not_after, params['validity_seconds'],
                 ca_window=issuer_window(ca_cert) if ca_cert is not None else None)
             if refusal:
                 self._last_signing_exception = RequestedValidityError(refusal)
@@ -790,6 +790,7 @@ class IssuanceMixin:
                 caref=ca.refid,
                 cert_type='server_cert',
                 validity_days=params['validity_days'],
+                validity_seconds=params['validity_seconds'],
                 # No digest configured: the CA key's
                 digest=params['digest'] if params.get('digest_explicit', True) else None,
                 digest_explicit=params.get('digest_explicit', True),

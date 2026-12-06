@@ -44,7 +44,7 @@ class TestAcmeProfilesSettings:
 
         body = auth_client.get(self.URL).get_json()['data']
         assert body['profiles']['short'] == {
-            'description': '7-day', 'validity_days': 7, 'digest': 'sha384',
+            'description': '7-day', 'validity_days': 7, 'validity_seconds': 7 * 86400, 'digest': 'sha384',
             'template_id': None,
         }
 

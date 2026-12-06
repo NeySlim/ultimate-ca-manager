@@ -252,7 +252,8 @@ class TestRequestedValidity:
             self, app, account, issuing_ca, no_caa, monkeypatch):
         from services.acme import profiles
         real = profiles.issuance_params
-        monkeypatch.setattr(profiles, 'issuance_params', lambda name: {**real(name), 'validity_days': 9000})
+        monkeypatch.setattr(profiles, 'issuance_params', lambda name: {**real(name), 'validity_days': 9000,
+                                                                       'validity_seconds': 9000 * 86400})
         na = utc_now().replace(microsecond=0) + timedelta(days=20 * 365)
         order_id = _ready_order(app, account, [{'type': 'dns', 'value': 'pastca.example'}], not_after=na)
         ok, error, status, _, error_type = _finalize(
