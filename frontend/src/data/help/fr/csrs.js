@@ -23,7 +23,7 @@ export default {
         items: [
           { label: 'En attente', text: 'CSR en attente d’examen et de signature' },
           { label: 'Signée', text: 'Demandes signées avec leur certificat : téléchargez l’un ou l’autre, ou signez la demande à nouveau. Les deux listes paginent, recherchent et trient sur toutes les demandes ; celle des demandes signées recherche aussi par AC signataire' },
-          { label: 'Détail', text: 'Le nom d’une demande ouvre son détail sous la liste : Aperçu (sujet, demandeur, clé, état), Détails (champs du sujet, noms) et PEM. Signer et Télécharger sont ses boutons ; la clé, Vérifier le statut, Signer à nouveau, Recréer la clé et Supprimer sont dans son menu ⋯' },
+          { label: 'Détail', text: 'Le nom d’une demande ouvre son détail sous la liste : Aperçu (sujet, demandeur, clé, état), Détails (champs du sujet, noms) et PEM. Signer et Télécharger sont ses boutons ; la clé, Vérifier le statut, Signer à nouveau, Dupliquer (une nouvelle CSR ou un nouveau certificat avec le même sujet et les mêmes SAN, et une nouvelle clé) et Supprimer sont dans son menu ⋯' },
         ]
       },
     ],

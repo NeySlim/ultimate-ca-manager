@@ -70,6 +70,12 @@ Open **Modules** > **PKI** > **Certificates**, or **Certificates** in the top ba
 
 **Copying a value.** The serial number in **Overview** and the fingerprints under **More details** sit in a chip with a copy button, a digest in equal lines as wide as its column allows; a URL (a CRL distribution point, an OCSP responder) shows its start and its end on one line, whole when clicked or hovered. The copy is always the whole value, as the API gives it.
 
+**Key usage.** Under **Advanced**, **Key usage** requests the key usage bits of the certificate. None ticked, the template's apply, else those of the certificate type. Ticked bits win over the template's; bits the generated key cannot honour (keyEncipherment on an EC key) are removed at issuance and named in the result, and bits other than the template's are recorded as a change from it. keyCertSign and cRLSign, which belong to CAs, are never offered.
+
+**Duplicating.** **Duplicate**, in the ⋯ menu of a certificate's details, opens the issue form prefilled from it: subject, subject alternative names, key type and size, validity, key usage, extended key usages, OCSP Must-Staple, the extensions UCM accepts in a request, and the CA and the template when you may still use them. Change what differs, then review and issue. A duplicate is a new issuance under today's rules: a new key is always generated; the key, serial number, key identifiers, authority information access, CRL distribution points, SCTs and signature algorithm are never copied, policies may refuse what the original had, and a notice above the form lists what was not carried over. A duplicate of one half of a hybrid pair is a single certificate, and a duplicate of a certificate enrolled through ACME, SCEP, EST or Windows enrollment is a manual issuance. **Duplicate** is offered to whoever may issue on at least one CA, never for a CA certificate.
+
+**Making a template from a certificate.** **Create template from certificate**, in the same menu, opens the template editor filled from the certificate: O, OU, C, ST and L of its subject (the common name and email belong to each request), key usage, extended key usages, validity, the template type its usages match, the key type when templates support it, the certificate policies without qualifiers, qcStatements and the extensions UCM accepts. **Enforce the allowed SAN types** is on, for the name types the certificate has. Nothing is saved before **Create**; the name proposed is the common name followed by "template", numbered when taken. It needs the right to write templates.
+
 **Renewing.** **Renew** replaces the certificate in place: same identifier, new serial and validity. A revoked certificate cannot be renewed, nor one whose private key the server does not hold (enrolled by a device, or imported without its key): renew it through its enrollment protocol, sign a new request or issue a new certificate.
 
 **Revoking.** Select the certificate, click **Revoke** and choose a reason. The certificate appears in the CRL and answers OCSP as revoked. A certificate revoked with the reason Certificate Hold can be released with **Remove Hold**.
@@ -152,6 +158,8 @@ Open **Modules** > **PKI** > **Certificate Signing Requests**.
 4. Confirm with **Sign CSR**, then download or copy the signed certificate
 
 Signed requests move to the **Signed** list, where **Sign again**, in the request's ⋯ menu, puts one back in Pending.
+
+**Duplicate**, in the request's ⋯ menu (named Re-key before 3.7), starts from the request with a new key: a new CSR generated in UCM, or a certificate issued at once, with the same subject fields, subject alternative names and key type. The extensions the request asked for are not carried over.
 
 ### Templates
 

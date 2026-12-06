@@ -9,6 +9,17 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Added
+
+- Certificates: **Duplicate** opens the issue form prefilled from a certificate (subject, names, key type and size, validity, key usage, EKUs, extensions, CA and template); a new key is always generated, and a notice lists what was not carried over (#474).
+- Certificates: **Create template from certificate** opens the template editor seeded from a certificate; nothing is saved before Create (#474).
+- Issuance: `POST /api/v2/certificates` and the issue form's **Key usage** setting request the key usage bits; they win over the template's, are fitted to the key, and keyCertSign or cRLSign answer `400` (#474).
+- API: each entry of `extensions.other_extensions` carries `reserved`, true for an extension UCM sets itself (#474).
+
+### Changed
+
+- CSRs: **Re-key** is renamed **Duplicate**; it works as before (#474).
+
 ## [3.6] - 2026-12-05
 
 ### Changed
