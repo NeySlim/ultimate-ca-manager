@@ -19,9 +19,12 @@ _SERVED = object()
 
 def revoked_ca_facts(ca):
     """The revoked CA as the API names it: id, refid, name, date and reason."""
+    from auth.ca_scope import covers, scope_of
     revoked_at, reason = ca.revocation_facts()
-    return {'id': ca.id, 'refid': ca.refid, 'name': ca.common_name or ca.descr,
-            'revoked_at': utc_isoformat(revoked_at), 'revoke_reason': reason}
+    # A CA out of the caller's read:cas scope is named, not identified (as related_* in #464)
+    known = covers(scope_of('read:cas'), ca.id)
+    return {'id': ca.id if known else None, 'refid': ca.refid if known else None,
+            'name': ca.common_name or ca.descr, 'revoked_at': utc_isoformat(revoked_at), 'revoke_reason': reason}
 
 
 def _any_served_cross():

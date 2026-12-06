@@ -304,3 +304,28 @@ class TestServedCrossCertificate:
         assert row['chain_status']['status'] == 'revoked'
         assert row['chain_status']['revoked_ca']['refid'] == refid_a
         assert _row(auth_client, w.leaf_id, chain_revoked='true') is not None
+
+
+class TestScope:
+    """revoked_ca names a CA out of the caller's read:cas scope by name, date and reason only."""
+
+    def test_an_out_of_scope_ancestor_has_no_id(self, app, auth_client, hierarchy):
+        from tests.ca_scope_support import World
+        root, sub, leaf = hierarchy
+        world = World(app)
+        try:
+            role = world.role(scoped=['read:cas', 'read:certificates'], ca_ids=[sub['id']])
+            client, _ = world.login(world.user(custom_role=role))
+            with app.app_context():
+                row = db.session.get(CA, root['id'])
+                row.revoked, row.revoked_at, row.revoke_reason = True, utc_now(), 'keyCompromise'
+                db.session.commit()
+            for culprit in (_data(client, f'{CERTS}/{leaf["id"]}')['chain_status']['revoked_ca'],
+                            _row(client, leaf['id'])['chain_status']['revoked_ca']):
+                assert culprit['id'] is None and culprit['refid'] is None
+                assert culprit['name'] == root['common_name'] and culprit['revoke_reason'] == 'keyCompromise'
+            # A holder on every CA still gets both
+            culprit = _data(auth_client, f'{CERTS}/{leaf["id"]}')['chain_status']['revoked_ca']
+            assert culprit['id'] == root['id'] and culprit['refid'] == root['refid']
+        finally:
+            world.clean()
