@@ -186,6 +186,38 @@ class TestCsrDoors:
                   {'ca_id': ca['id'], 'validity_days': 3, 'validity_seconds': HOUR})
         assert r.status_code == 400 and 'disagree' in r.get_json()['message']
 
+    def test_an_intermediate_ca_is_signed_in_whole_days(self, app, auth_client, create_ca):
+        """Decision D8: a CA stays in whole days, one day at least."""
+        ca = create_ca(cn='Seconds sign sub CA')
+        csr_id = _csr_row(app, f'sec-sign-sub-{ca["id"]}.example.test')
+        r = _json(auth_client, 'post', f'/api/v2/csrs/{csr_id}/sign',
+                  {'ca_id': ca['id'], 'cert_type': 'intermediate_ca', 'validity_seconds': HOUR})
+        assert r.status_code == 400 and 'whole number of days' in r.get_json()['message'], r.get_json()
+        with app.app_context():
+            assert not db.session.get(Certificate, csr_id).crt
+
+    def test_the_signing_trunk_refuses_a_ca_under_whole_days(self, app, create_ca):
+        """The trunk an approval replays: a CA in seconds is refused there too."""
+        from services.cert_service import CertificateService
+        ca = create_ca(cn='Seconds trunk sub CA')
+        csr_id = _csr_row(app, f'sec-trunk-sub-{ca["id"]}.example.test')
+        with app.app_context():
+            with pytest.raises(ValueError, match='whole number of days'):
+                CertificateService.sign_csr(cert_id=csr_id, caref=db.session.get(CA, ca['id']).refid,
+                                            validity_days=1, validity_seconds=HOUR,
+                                            cert_type='intermediate_ca', username='admin')
+            db.session.rollback()
+
+    def test_a_seconds_policy_does_not_cut_an_intermediate_ca_under_a_day(self, app, auth_client, create_ca):
+        ca = create_ca(cn='Seconds sign sub CA capped')
+        _policy(app, ca['id'], {'max_validity_seconds': 12 * HOUR})
+        csr_id = _csr_row(app, f'sec-sign-sub-cap-{ca["id"]}.example.test')
+        r = _json(auth_client, 'post', f'/api/v2/csrs/{csr_id}/sign',
+                  {'ca_id': ca['id'], 'cert_type': 'intermediate_ca', 'validity_days': 30})
+        assert r.status_code == 400 and 'one day' in r.get_json()['message'], r.get_json()
+        with app.app_context():
+            assert not db.session.get(Certificate, csr_id).crt
+
     def test_bulk_sign_an_hour(self, app, auth_client, create_ca):
         ca = create_ca(cn='Seconds bulk sign CA')
         csr_id = _csr_row(app, f'sec-bulk-{ca["id"]}.example.test')

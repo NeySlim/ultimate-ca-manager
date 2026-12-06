@@ -1104,7 +1104,9 @@ issues what it always did. Given together, the two must agree (`validity_days` e
 policy's `max_validity_seconds` caps it like `max_validity_days` (the lower binds), with a notice
 in `meta.notices`; an issuing CA that expires before the end shortens it to the second, and one
 that leaves less than 60 seconds refuses it. CAs, cross-signatures, the TSA signer, the OCSP
-responder and the EST server stay in whole days.
+responder and the EST server stay in whole days: signing a CSR as `intermediate_ca` refuses a
+`validity_seconds` that is not a multiple of 86400 (`400`), and a policy cap under one day refuses it
+rather than shortening the CA.
 
 **Short-lived certificates (noRevAvail).** An end-entity certificate whose notBefore to notAfter,
 both included, spans 604 800 seconds or less (CA/Browser Forum BR 1.6.1, the 15 minutes of

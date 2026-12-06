@@ -223,7 +223,7 @@ def _san_type_refusal(cert, template_id, extra_san=None):
     return san_type_refusal(allowed, types, template.name)
 
 
-def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=()):
+def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=(), whole_days=False):
     """Issuance policy rules (#335) applied to a stored request. Shared by the
     unit and bulk Sign CSR routes.
 
@@ -238,10 +238,14 @@ def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=()):
         requested = validity_seconds
         policies = PolicyEvaluationService.applicable_policies(ca.id, template_id, csr_cn, csr_dns)
         advisories = []
-        violations, validity_seconds, capped_by = PolicyEvaluationService.enforce_rules(
+        # A CA is judged in days (decision D8): a cap under one day is refused, never applied
+        unit = {'validity_days': validity_seconds // SECONDS_PER_DAY} if whole_days else {
+            'validity_seconds': validity_seconds}
+        violations, granted, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_label, dns_name_count=len(set(csr_dns)),
-            validity_seconds=validity_seconds, signer=ca, notices=advisories,
-            context={'operation': 'csr', 'subject': csr_cn, 'ca_id': ca.id})
+            signer=ca, notices=advisories,
+            context={'operation': 'csr', 'subject': csr_cn, 'ca_id': ca.id}, **unit)
+        validity_seconds = granted * SECONDS_PER_DAY if whole_days else granted
     except (ValueError, TypeError) as e:
         return f'Invalid CSR: {e}', validity_seconds, None
     if violations:
@@ -1232,6 +1236,11 @@ def sign_csr(csr_id):
     ca_refusal = _ca_signing_refusal(backend_cert_type, extra_san)
     if ca_refusal:
         return error_response(*ca_refusal)
+    # Decision D8: a CA is issued in whole days
+    signs_ca = backend_cert_type in _CA_CERT_TYPES
+    if signs_ca and validity_seconds % SECONDS_PER_DAY:
+        return error_response('An intermediate CA is issued for a whole number of days: '
+                              'validity_seconds must be a multiple of 86400', 400)
 
     if not ca_id:
         return error_response('CA ID required', 400)
@@ -1270,7 +1279,7 @@ def sign_csr(csr_id):
 
     refusal, validity_seconds, validity_notice = _policy_rule_refusal(
         ca, cert, data.get('template_id'), validity_seconds,
-        extra_dns=(extra_san or {}).get('san_dns') or ())
+        extra_dns=(extra_san or {}).get('san_dns') or (), whole_days=signs_ca)
     if refusal:
         return error_response(refusal, 400)
     # An issuance policy that requires approval binds this path as it binds
