@@ -12,7 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - CAs: an intermediate CA created with exactly the DN of its parent was shown as a root, outside its parent in the list, the tabs and the tree; a CA is now a root only when its own key signed its certificate (when the cryptographic module, FIPS or HSM provider, cannot check its signature, its key identifiers and recorded parent decide), in searches, reports and imports too (#475).
-- Windows autoenrollment: the AD group required by a template or profile ignored the requester's primary group, which Active Directory leaves out of `memberOf`, so Domain Users, Domain Computers and the groups that contain them refused every member; the primary group now counts (#478).
+- Windows autoenrollment: the AD group required by a template or profile ignored the requester's primary group, which Active Directory leaves out of `memberOf`, so Domain Users, Domain Computers and the groups that contain them refused every member; the primary group now counts, and an account name that several accounts share is refused instead of passing on a namesake's membership (#478).
 
 ### Added
 

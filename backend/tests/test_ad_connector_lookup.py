@@ -668,6 +668,19 @@ class TestPrimaryGroupMembership:
                                      'alice', self.DOMAIN_USERS)
         assert answer is False and len(searches) == 2
 
+    def test_an_account_without_object_sid_is_refused_before_any_membership_search(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        account = _FakeEntry({'primaryGroupID': 513})
+        account.entry_dn = 'CN=Alice,OU=Staff,DC=hagland,DC=domain'
+        answer, searches = self._run(app, monkeypatch, [[account]], 'alice', self.DOMAIN_USERS)
+        assert answer is False and len(searches) == 1
+
+    def test_two_objects_answering_the_membership_search_are_unreachable(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch, [[self._account()], [_member_entry(), _member_entry()]],
+                                     'alice', self.ENROLL)
+        assert answer is lookup.UNREACHABLE and len(searches) == 2
+
     def test_an_account_not_found_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
         answer, searches = self._run(app, monkeypatch, [[]], 'alice', self.DOMAIN_USERS)
