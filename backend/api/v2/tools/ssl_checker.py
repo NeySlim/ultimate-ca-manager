@@ -8,6 +8,7 @@ from time import monotonic
 from flask import request
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives.serialization import Encoding
 from cryptography.x509.oid import ExtensionOID
 
 from auth.unified import require_auth
@@ -60,6 +61,42 @@ def _connect(addresses, port, deadline):
         sock.settimeout(max(deadline - monotonic(), 0.1))  # the TLS handshake gets what is left
         return sock
     raise last
+
+
+def _chain_entry(cert, presented_index):
+    facts = cert_to_dict(cert)
+    entry = {key: facts[key] for key in (
+        'subject', 'issuer', 'serial_number', 'not_valid_before', 'not_valid_after',
+        'status', 'days_until_expiry', 'is_ca', 'fingerprints')}
+    entry.update(pem=cert.public_bytes(Encoding.PEM).decode('ascii'),
+                 self_signed=cert.subject == cert.issuer, presented_index=presented_index)
+    return entry
+
+
+def _presented_chain(leaf, presented_ders):
+    """The certificates the server sent, the leaf first, then each one that names the previous
+    one's issuer as subject (RFC 8446 §4.4.2 order, the server's own order not trusted), then
+    the rest in the order sent. Read from the handshake already made: no other connection."""
+    leaf_der = leaf.public_bytes(Encoding.DER)
+    others, seen = [], {leaf_der}
+    for index, der in enumerate(presented_ders or ()):
+        if der in seen:
+            continue
+        seen.add(der)
+        try:
+            others.append((index, x509.load_der_x509_certificate(der)))
+        except ValueError:
+            continue
+    ordered = [(0, leaf)]
+    current = leaf
+    while current.subject != current.issuer:
+        parent = next((item for item in others if item[1].subject == current.issuer), None)
+        if parent is None:
+            break
+        others.remove(parent)
+        ordered.append(parent)
+        current = parent[1]
+    return [_chain_entry(cert, index) for index, cert in ordered + others]
 
 
 @tools_bp.route('/check-ssl', methods=['POST'])
@@ -116,6 +153,8 @@ def check_ssl():
                     'bits': cipher[2] if cipher else None
                 }
                 cert_info['tls_version'] = tls_version
+                cert_info['pem'] = cert.public_bytes(Encoding.PEM).decode('ascii')
+                cert_info['chain'] = _presented_chain(cert, ssock.get_unverified_chain())
 
                 # Check hostname match
                 san = get_extension_value(cert, ExtensionOID.SUBJECT_ALTERNATIVE_NAME)

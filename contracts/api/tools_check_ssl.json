@@ -1,0 +1,118 @@
+{
+  "_comment": "POST /tools/check-ssl against a server presenting its certificate, its issuing CA and the root. Checked by backend/tests/test_ssl_checker_chain.py, read by the vitest mocks through frontend/src/test/apiContract.js.",
+  "route": "POST /api/v2/tools/check-ssl",
+  "response": {
+    "subject": {
+      "commonName": "tls.example.com"
+    },
+    "issuer": {
+      "commonName": "Example Issuing CA"
+    },
+    "serial_number": "14F661E0084AAEEF8C1797EE7D2503DB1A40CCFB",
+    "version": "v3",
+    "not_valid_before": "2026-11-01T00:00:00Z",
+    "not_valid_after": "2027-02-01T00:00:00Z",
+    "signature_algorithm": "ecdsa-with-SHA256",
+    "status": "valid",
+    "days_until_expiry": 57,
+    "public_key": {
+      "type": "ECDSA",
+      "curve": "secp256r1",
+      "size": 256,
+      "security_level": null,
+      "post_quantum": false
+    },
+    "fingerprints": {
+      "sha1": "7A:EF:57:E2:02:F7:02:03:9A:59:EF:CC:7E:EC:17:3B:94:1E:B5:78",
+      "sha256": "E1:44:C9:95:D8:BD:3E:16:0A:EE:99:0C:9A:7C:A7:DD:6F:CB:E8:73:24:A1:09:7A:23:F2:5A:83:91:C8:CA:52"
+    },
+    "extensions": {
+      "subject_alt_names": [
+        "DNS:tls.example.com"
+      ],
+      "basic_constraints": {
+        "ca": false,
+        "path_length": null
+      }
+    },
+    "is_ca": false,
+    "hostname": "tls.example.com",
+    "port": 443,
+    "cipher": {
+      "name": "TLS_AES_256_GCM_SHA384",
+      "version": "TLSv1.3",
+      "bits": 256
+    },
+    "tls_version": "TLSv1.3",
+    "pem": "-----BEGIN CERTIFICATE-----\nMIIBZTCCAQugAwIBAgIUFPZh4AhKru+MF5fufSUD2xpAzPswCgYIKoZIzj0EAwIw\nHTEbMBkGA1UEAwwSRXhhbXBsZSBJc3N1aW5nIENBMB4XDTI2MTEwMTAwMDAwMFoX\nDTI3MDIwMTAwMDAwMFowGjEYMBYGA1UEAwwPdGxzLmV4YW1wbGUuY29tMFkwEwYH\nKoZIzj0CAQYIKoZIzj0DAQcDQgAE42HaOt921jXejj92KKAdRb331s3eeVKcUNo0\nDtQiezcyuLyZ4vawZ2pc5JSxxSFEZ2SR8Z5gKcnNybVkvrtIFaMsMCowDAYDVR0T\nAQH/BAIwADAaBgNVHREEEzARgg90bHMuZXhhbXBsZS5jb20wCgYIKoZIzj0EAwID\nSAAwRQIgEeKf1OiWtl96yvMmWh48d9HXMo6XYaJHPzvUlEOlHbMCIQDGs5ld/VjM\nqMARnUT5n5PR59lI+19mPb9ZxrZLdgAxpQ==\n-----END CERTIFICATE-----\n",
+    "chain": [
+      {
+        "subject": {
+          "commonName": "tls.example.com"
+        },
+        "issuer": {
+          "commonName": "Example Issuing CA"
+        },
+        "serial_number": "14F661E0084AAEEF8C1797EE7D2503DB1A40CCFB",
+        "not_valid_before": "2026-11-01T00:00:00Z",
+        "not_valid_after": "2027-02-01T00:00:00Z",
+        "status": "valid",
+        "days_until_expiry": 57,
+        "is_ca": false,
+        "fingerprints": {
+          "sha1": "7A:EF:57:E2:02:F7:02:03:9A:59:EF:CC:7E:EC:17:3B:94:1E:B5:78",
+          "sha256": "E1:44:C9:95:D8:BD:3E:16:0A:EE:99:0C:9A:7C:A7:DD:6F:CB:E8:73:24:A1:09:7A:23:F2:5A:83:91:C8:CA:52"
+        },
+        "pem": "-----BEGIN CERTIFICATE-----\nMIIBZTCCAQugAwIBAgIUFPZh4AhKru+MF5fufSUD2xpAzPswCgYIKoZIzj0EAwIw\nHTEbMBkGA1UEAwwSRXhhbXBsZSBJc3N1aW5nIENBMB4XDTI2MTEwMTAwMDAwMFoX\nDTI3MDIwMTAwMDAwMFowGjEYMBYGA1UEAwwPdGxzLmV4YW1wbGUuY29tMFkwEwYH\nKoZIzj0CAQYIKoZIzj0DAQcDQgAE42HaOt921jXejj92KKAdRb331s3eeVKcUNo0\nDtQiezcyuLyZ4vawZ2pc5JSxxSFEZ2SR8Z5gKcnNybVkvrtIFaMsMCowDAYDVR0T\nAQH/BAIwADAaBgNVHREEEzARgg90bHMuZXhhbXBsZS5jb20wCgYIKoZIzj0EAwID\nSAAwRQIgEeKf1OiWtl96yvMmWh48d9HXMo6XYaJHPzvUlEOlHbMCIQDGs5ld/VjM\nqMARnUT5n5PR59lI+19mPb9ZxrZLdgAxpQ==\n-----END CERTIFICATE-----\n",
+        "self_signed": false,
+        "presented_index": 0
+      },
+      {
+        "subject": {
+          "commonName": "Example Issuing CA"
+        },
+        "issuer": {
+          "commonName": "Example Root CA"
+        },
+        "serial_number": "4772E806C9AB321D45E1156BADAEDA2215BBC6B0",
+        "not_valid_before": "2026-11-01T00:00:00Z",
+        "not_valid_after": "2031-11-01T00:00:00Z",
+        "status": "valid",
+        "days_until_expiry": 1791,
+        "is_ca": true,
+        "fingerprints": {
+          "sha1": "3E:81:DC:10:2F:8A:C0:F3:DD:D4:FD:3F:CC:16:A7:12:53:E2:36:4A",
+          "sha256": "F6:51:86:0D:1B:42:99:87:C5:17:FD:90:17:5B:BE:32:58:FE:68:86:BF:40:2C:12:18:A2:A4:B9:F8:26:AE:CC"
+        },
+        "pem": "-----BEGIN CERTIFICATE-----\nMIIBSzCB8qADAgECAhRHcugGyasyHUXhFWutrtoiFbvGsDAKBggqhkjOPQQDAjAa\nMRgwFgYDVQQDDA9FeGFtcGxlIFJvb3QgQ0EwHhcNMjYxMTAxMDAwMDAwWhcNMzEx\nMTAxMDAwMDAwWjAdMRswGQYDVQQDDBJFeGFtcGxlIElzc3VpbmcgQ0EwWTATBgcq\nhkjOPQIBBggqhkjOPQMBBwNCAASerfZgiE+WOAc/B7M1df1FvNH83J7yWNHJGBiP\nlu8lRyYwkBAJHV4vYC4nXNJNRGNyjBq8cbJ46GP1Qpf9MKB5oxMwETAPBgNVHRMB\nAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIFIgxhcyPWsqD2YB85PWMUu/yz3A\nVWeZYGaVqyb/7ws0AiEAh6JI/3/ii9nqjXDJGt1IJeAsFyx2AQzJhUUcIB5x9Xc=\n-----END CERTIFICATE-----\n",
+        "self_signed": false,
+        "presented_index": 1
+      },
+      {
+        "subject": {
+          "commonName": "Example Root CA"
+        },
+        "issuer": {
+          "commonName": "Example Root CA"
+        },
+        "serial_number": "40AFA69B3BAB9F465EE952653996FB97D6A630F7",
+        "not_valid_before": "2026-11-01T00:00:00Z",
+        "not_valid_after": "2036-11-01T00:00:00Z",
+        "status": "valid",
+        "days_until_expiry": 3618,
+        "is_ca": true,
+        "fingerprints": {
+          "sha1": "48:FB:FD:D8:3B:D6:CD:1B:7D:3D:61:8B:71:17:7A:7F:5B:BB:B8:CF",
+          "sha256": "E8:E7:16:22:D7:BC:36:05:59:AF:7B:90:03:EB:25:9D:7A:86:A3:0C:81:0D:D3:03:DB:94:5F:4D:0C:A0:B8:8A"
+        },
+        "pem": "-----BEGIN CERTIFICATE-----\nMIIBSTCB76ADAgECAhRAr6abO6ufRl7pUmU5lvuX1qYw9zAKBggqhkjOPQQDAjAa\nMRgwFgYDVQQDDA9FeGFtcGxlIFJvb3QgQ0EwHhcNMjYxMTAxMDAwMDAwWhcNMzYx\nMTAxMDAwMDAwWjAaMRgwFgYDVQQDDA9FeGFtcGxlIFJvb3QgQ0EwWTATBgcqhkjO\nPQIBBggqhkjOPQMBBwNCAATp8hB+P2yre6pvfc0eRGa7ntScccOkNuEyCyRXkVwT\nHntFVxJr1c4hvIh0Ibk38sAfRvwoI/TaPGKnVz1TrtQ4oxMwETAPBgNVHRMBAf8E\nBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQDNkYq0rqYP9hkf+D+R1fLjeL592tEL\ntYgq3IZIa/aEIAIhAP1TNM4lXPS/TQvWnT8eWVchuqaBJnGo3C63FcskXmTb\n-----END CERTIFICATE-----\n",
+        "self_signed": true,
+        "presented_index": 2
+      }
+    ],
+    "hostname_match": true,
+    "self_signed": false,
+    "issues": [],
+    "has_issues": false
+  }
+}
