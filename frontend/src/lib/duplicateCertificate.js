@@ -221,6 +221,9 @@ const CA_FORM_NC = new Set(['dns', 'ip', 'email'])
 const CA_VALIDITY_YEARS = [1, 2, 3, 5, 10, 15, 20]
 const CA_MAX_DAYS = 18250
 const SERVER_AUTH = '1.3.6.1.5.5.7.3.1'
+// What create_ca takes in an intermediate's EKU (utils/eku_validation.py)
+const EKU_OID = /^[0-2](?:\.(?:0|[1-9]\d*)){1,15}$/
+const MAX_EKUS = 16
 // The certificate extension each policy setting of a CA rebuilds (RFC 5280 §4.2.1.11, §4.2.1.14, §4.2.2.2)
 const SETTING_EXTENSIONS = {
   inhibitAnyPolicy: '2.5.29.54', policyConstraintsRequire: '2.5.29.36', policyConstraintsInhibit: '2.5.29.36',
@@ -296,11 +299,23 @@ export function duplicateCA(ca) {
   const otherKu = (usages || []).filter((u) => !CA_FORM_KU.includes(u))
   if (otherKu.length) notes.push(canote('keyUsage', { list: otherKu.join(', ') }))
 
+  // An intermediate's EKU goes whole (serverAuth by its box, the rest as they are): narrowing it
+  // to serverAuth would void the clientAuth leaves under it. A root takes none (the API refuses it)
   const ekus = (ext.extended_key_usage?.usages || []).filter((u) => u?.oid)
-  // serverAuth is the only EKU the form sets, and only on an intermediate (the API refuses one on a root)
-  const ekuServerAuth = type === 'intermediate' && ekus.some((u) => u.oid === SERVER_AUTH)
-  const otherEku = ekus.filter((u) => !(ekuServerAuth && u.oid === SERVER_AUTH)).map((u) => u.name || u.oid)
-  if (otherEku.length) notes.push(canote('eku', { list: otherEku.join(', ') }))
+  const ekuList = ekus.map((u) => u.oid)
+  const refusedEku = ekuList.filter((oid) => oid === ANY_EKU || oid.length > 64 || !EKU_OID.test(oid))
+  let ekuServerAuth = false
+  let ekuKept = []
+  if (type !== 'intermediate') {
+    if (ekus.length) notes.push(canote('eku', { list: ekus.map((u) => u.name || u.oid).join(', ') }))
+  } else if (ekuList.length > MAX_EKUS) {
+    notes.push(canote('ekuTooMany', { count: ekuList.length, max: MAX_EKUS }))
+  } else if (refusedEku.length) {
+    notes.push(canote('ekuRefused', { list: ekuList.join(', '), refused: refusedEku.join(', ') }))
+  } else {
+    ekuServerAuth = ekuList.includes(SERVER_AUTH)
+    ekuKept = ekuList.filter((oid) => oid !== SERVER_AUTH)
+  }
 
   const constraints = (list) => {
     const rows = []
@@ -358,6 +373,7 @@ export function duplicateCA(ca) {
       complianceProfile,
       keyUsage: keyUsage?.length ? keyUsage : null,
       ekuServerAuth,
+      ekuKept,
       carried,
       duplicate: {
         id: ca?.id ?? null,

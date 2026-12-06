@@ -132,6 +132,8 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   const [createFormProfile, setCreateFormProfile] = useState(dup ? (dup.complianceProfile ?? null) : null)
   const [createFormKeyUsage, setCreateFormKeyUsage] = useState(dup?.keyUsage || ROOT_KEY_USAGE)
   const [createFormEkuServerAuth, setCreateFormEkuServerAuth] = useState(!!dup?.ekuServerAuth)
+  // A duplicate's other EKU OIDs, sent as they are beside the serverAuth box
+  const [ekuKept, setEkuKept] = useState(dup?.ekuKept || [])
   const [showCertProfile, setShowCertProfile] = useState(!!dup)
   // #269: guard against double submits (slow RSA keygens invite double-clicks).
   // A ref, not state: state updates don't apply before React re-renders, so a
@@ -203,6 +205,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
     setCreateFormProfile(null)
     setCreateFormKeyUsage(ROOT_KEY_USAGE)
     setCreateFormEkuServerAuth(false)
+    setEkuKept([])
     setShowCertProfile(false)
     setShowAdvanced(false)
     setCreateFormPathLength('')
@@ -265,6 +268,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
     kuFor.current = now
     setCreateFormKeyUsage(createFormType === 'root' && !mldsaKey ? ROOT_KEY_USAGE : INTERMEDIATE_KEY_USAGE)
     setCreateFormEkuServerAuth(false)
+    setEkuKept([])
   }, [createFormType, mldsaKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const { fips, fipsKeys, mldsa } = policyLimits
   const allowedLocalKeys = useMemo(
@@ -421,7 +425,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
         ...(profileName ? { complianceProfile: profileName } : createFormProfile !== null && { complianceProfile: null }),
         keyUsage: createFormKeyUsage,
         ...(createFormType === 'intermediate' && {
-          extendedKeyUsage: createFormEkuServerAuth ? ['serverAuth'] : [],
+          extendedKeyUsage: [...(createFormEkuServerAuth ? ['serverAuth'] : []), ...ekuKept],
         }),
         ...(ncPermitted.length && { nameConstraintsPermitted: ncPermitted }),
         ...(ncExcluded.length && { nameConstraintsExcluded: ncExcluded }),
@@ -519,6 +523,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
 
   const subject = dup?.subject || {}
   const keptList = Object.entries(carried).map(([k, v]) => `${CARRIED_NAMES[k] || k} ${Array.isArray(v) ? v.join(' ') : v}`)
+  if (createFormType === 'intermediate' && ekuKept.length) keptList.push(`extendedKeyUsage ${ekuKept.join(' ')}`)
 
   if (!open) return null
   // The mockup's setupDialog(): a modal holding a form of `.form-fields`, then Annuler and the primary action

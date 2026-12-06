@@ -71,6 +71,7 @@ describe('duplicateCA', () => {
       digest: 'sha512', signatureScheme: 'pkcs1v15', complianceProfile: 'anssi',
       keyUsage: ['digitalSignature', 'keyCertSign', 'cRLSign'], ekuServerAuth: true,
       carried: { policyConstraintsRequire: 1, inhibitAnyPolicy: 0, siaUrls: ['http://repo.example.test/ca/'] },
+      ekuKept: ['1.3.6.1.5.5.7.3.2'],
       duplicate: { id: 12, name: 'Services CA', type: 'intermediate', parent_id: 3, parent_name: 'Example Root' },
     })
     expect(initialData.carried).not.toHaveProperty('policyConstraintsInhibit')
@@ -93,12 +94,13 @@ describe('duplicateCA', () => {
       { key: 'cas.duplicate.notes.cps', params: { oid: '1.3.6.1.4.1.32473.1.1', uri: 'http://pki.example.test/cps' } },
       { key: 'cas.duplicate.notes.uniqueSubject' },
       { key: 'cas.duplicate.notes.issuanceHidden' },
-      { key: 'cas.duplicate.notes.eku', params: { list: 'clientAuth' } },
       { key: 'cas.duplicate.notes.nameConstraint', params: { type: 'uri', value: '.example.test' } },
     ]))
     // The parent sets an intermediate's policies again, and the policy settings carried rebuild their
     // extensions: neither is a loss
     expect(keys(notes)).not.toContain('extensions')
+    // clientAuth goes with serverAuth: an intermediate's EKU is never narrowed to serverAuth
+    expect(keys(notes)).not.toContain('eku')
   })
 
   it('a root: no parent, its preset duration, its PSS scheme, no profile, the policies of its certificate said', () => {
@@ -186,6 +188,40 @@ describe('a duplicate of an imported CA', () => {
   it('no path length anywhere stays empty', () => {
     const { initialData } = duplicateCA({ ...IMPORTED, extensions: { ...IMPORTED.extensions, basic_constraints: { ca: true, path_length: null } } })
     expect(initialData.pathLength).toBe('')
+  })
+})
+
+describe('the extended key usages of an intermediate', () => {
+  const withEku = (...oids) => ({ ...INTERMEDIATE, extensions: { ...INTERMEDIATE.extensions,
+    extended_key_usage: { usages: oids.map((oid) => ({ name: oid, oid })) } } })
+
+  it('are carried whole, serverAuth through its box and the others as they are', () => {
+    const { initialData, notes } = duplicateCA(withEku('1.3.6.1.5.5.7.3.2', '1.3.6.1.5.5.7.3.9'))
+    expect(initialData.ekuServerAuth).toBe(false)
+    expect(initialData.ekuKept).toEqual(['1.3.6.1.5.5.7.3.2', '1.3.6.1.5.5.7.3.9'])
+    expect(keys(notes)).not.toContain('eku')
+  })
+
+  it('one the creation refuses: none is set, serverAuth is not ticked alone, and the notice says why', () => {
+    const { initialData, notes } = duplicateCA(withEku('1.3.6.1.5.5.7.3.1', '2.5.29.37.0'))
+    expect(initialData.ekuServerAuth).toBe(false)
+    expect(initialData.ekuKept).toEqual([])
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.ekuRefused', params: { list: '1.3.6.1.5.5.7.3.1, 2.5.29.37.0', refused: '2.5.29.37.0' } })
+  })
+
+  it('more than the creation takes: none is set and the notice says why', () => {
+    const many = Array.from({ length: 17 }, (_, i) => `1.3.6.1.4.1.32473.${i + 1}`)
+    const { initialData, notes } = duplicateCA(withEku('1.3.6.1.5.5.7.3.1', ...many))
+    expect(initialData.ekuServerAuth).toBe(false)
+    expect(initialData.ekuKept).toEqual([])
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.ekuTooMany', params: { count: 18, max: 16 } })
+  })
+
+  it('a root takes none: they are said', () => {
+    const { initialData, notes } = duplicateCA({ ...ROOT, extensions: { ...ROOT.extensions,
+      extended_key_usage: { usages: [{ name: 'serverAuth', oid: '1.3.6.1.5.5.7.3.1' }] } } })
+    expect(initialData.ekuKept).toEqual([])
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.eku', params: { list: 'serverAuth' } })
   })
 })
 

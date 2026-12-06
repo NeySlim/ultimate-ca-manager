@@ -151,6 +151,16 @@ describe('CreateCAModal prefilled from a CA', () => {
     expect(screen.getByLabelText('cas.create.hsmKeyLabel')).toHaveValue('')
   })
 
+  it('an intermediate keeps its whole extended key usage, serverAuth with clientAuth', async () => {
+    open({ ...SOURCE, extensions: { ...SOURCE.extensions, extended_key_usage: { usages: [
+      { name: 'serverAuth', oid: '1.3.6.1.5.5.7.3.1' }, { name: 'clientAuth', oid: '1.3.6.1.5.5.7.3.2' }] } } })
+    expect(screen.getByLabelText('cas.create.ekuServerAuth')).toBeChecked()
+    expect(screen.getByTestId('duplicate-ca-note')).toHaveTextContent('extendedKeyUsage 1.3.6.1.5.5.7.3.2')
+    fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'Services CA 2' } })
+    const body = await submitted()
+    expect(body.extendedKeyUsage).toEqual(['serverAuth', '1.3.6.1.5.5.7.3.2'])
+  })
+
   it('a plain creation shows no notice and keeps its defaults', () => {
     mocks.getProviders.mockResolvedValue({ data: [] })
     render(<CreateCAModal open onClose={vi.fn()} cas={[PARENT]} onSuccess={vi.fn()} />)

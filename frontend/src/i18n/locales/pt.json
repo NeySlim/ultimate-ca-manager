@@ -1461,7 +1461,9 @@
         "uniqueSubject": "Sujeito único: a impor de novo nos detalhes da nova CA",
         "issuanceHidden": "Ocultar na emissão: a definir de novo nos detalhes da nova CA",
         "parent": "a CA principal {{name}}, que não pode assinar agora ou que não pode usar: escolha uma",
-        "hsmProvider": "o fornecedor HSM {{name}}, que não está disponível: a chave é gerada localmente"
+        "hsmProvider": "o fornecedor HSM {{name}}, que não está disponível: a chave é gerada localmente",
+        "ekuRefused": "as utilizações estendidas da chave {{list}}: a criação recusa {{refused}}, por isso nenhuma é definida (uma CA sem a extensão não está limitada a nenhum propósito)",
+        "ekuTooMany": "as {{count}} utilizações estendidas da chave da origem: a criação aceita no máximo {{max}}, por isso nenhuma é definida (uma CA sem a extensão não está limitada a nenhum propósito)"
       }
     },
     "detail": {
