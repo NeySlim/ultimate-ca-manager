@@ -1904,7 +1904,7 @@
       "pdsLanguage": "言語",
       "addPds": "開示声明を追加",
       "policyOids": "証明書ポリシー OID",
-      "policyOidsHint": "ドット表記の OID を1行に1つずつ指定します。CA 自身のポリシーの後に追加されます。CA/Browser Forum の検証タイプがある場合は、それが先頭になります。ボタンで ETSI QCP ポリシーを追加できます。"
+      "policyOidsHint": "ドット表記の OID を1行に1つずつ指定します。CA 自身のポリシーの後に追加されます。CA/Browser Forum の検証タイプの OID は先頭に置かれます。ボタンで ETSI QCP ポリシーを追加できます。"
     },
     "validation": {
       "title": "検証タイプ (CA/Browser Forum)",

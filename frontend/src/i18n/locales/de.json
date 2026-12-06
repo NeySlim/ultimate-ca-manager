@@ -1904,7 +1904,7 @@
       "pdsLanguage": "Sprache",
       "addPds": "Disclosure Statement hinzufügen",
       "policyOids": "Zertifikatsrichtlinien-OIDs",
-      "policyOidsHint": "OIDs in Punktnotation, eine pro Zeile, nach der Richtlinie der CA selbst hinzugefügt; ein Validierungstyp des CA/Browser Forum steht stattdessen an erster Stelle. Die Schaltflächen fügen die ETSI-QCP-Richtlinien hinzu."
+      "policyOidsHint": "OIDs in Punktnotation, eine pro Zeile, nach der Richtlinie der CA selbst hinzugefügt. Die OID eines Validierungstyps des CA/Browser Forum steht an erster Stelle. Die Schaltflächen fügen die ETSI-QCP-Richtlinien hinzu."
     },
     "validation": {
       "title": "Validierungstyp (CA/Browser Forum)",

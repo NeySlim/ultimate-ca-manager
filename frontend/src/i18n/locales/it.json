@@ -1904,7 +1904,7 @@
       "pdsLanguage": "Lingua",
       "addPds": "Aggiungi una disclosure statement",
       "policyOids": "OID di policy del certificato",
-      "policyOidsHint": "OID in notazione puntata, uno per riga, aggiunti dopo la policy della CA stessa; un tipo di convalida CA/Browser Forum viene invece per primo. I pulsanti aggiungono le policy ETSI QCP."
+      "policyOidsHint": "OID in notazione puntata, uno per riga, aggiunti dopo la policy della CA stessa. L'OID di un tipo di convalida CA/Browser Forum viene posto per primo. I pulsanti aggiungono le policy ETSI QCP."
     },
     "validation": {
       "title": "Tipo di convalida (CA/Browser Forum)",

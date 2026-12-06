@@ -1904,7 +1904,7 @@
       "pdsLanguage": "Idioma",
       "addPds": "Adicionar uma declaração de divulgação",
       "policyOids": "OIDs de política de certificado",
-      "policyOidsHint": "OIDs com pontos, um por linha, adicionados após a política própria da CA; um tipo de validação do CA/Browser Forum vem primeiro. Os botões adicionam as políticas ETSI QCP."
+      "policyOidsHint": "OIDs com pontos, um por linha, adicionados após a política própria da CA. O OID de um tipo de validação do CA/Browser Forum é colocado primeiro. Os botões adicionam as políticas ETSI QCP."
     },
     "validation": {
       "title": "Tipo de validação (CA/Browser Forum)",

@@ -1904,7 +1904,7 @@
       "pdsLanguage": "语言",
       "addPds": "添加披露声明",
       "policyOids": "证书策略 OID",
-      "policyOidsHint": "点分 OID，每行一个，添加在 CA 自身策略之后；若选择了 CA/Browser Forum 验证类型，则该类型的 OID 排在最前。按钮用于添加 ETSI QCP 策略。"
+      "policyOidsHint": "点分 OID，每行一个，添加在 CA 自身策略之后。CA/Browser Forum 验证类型的 OID 排在最前。按钮用于添加 ETSI QCP 策略。"
     },
     "validation": {
       "title": "验证类型（CA/Browser Forum）",

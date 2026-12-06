@@ -1904,7 +1904,7 @@
       "pdsLanguage": "Language",
       "addPds": "Add a disclosure statement",
       "policyOids": "Certificate policy OIDs",
-      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy; a CA/Browser Forum validation type comes first instead. The buttons add the ETSI QCP policies."
+      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy. A CA/Browser Forum validation type OID is placed first. The buttons add the ETSI QCP policies."
     },
     "validation": {
       "title": "Validation type (CA/Browser Forum)",

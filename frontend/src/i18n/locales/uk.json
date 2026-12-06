@@ -1970,7 +1970,7 @@
       "pdsLanguage": "Мова",
       "addPds": "Додати disclosure statement",
       "policyOids": "OID політик сертифіката",
-      "policyOidsHint": "OID у точковій нотації, по одному в рядку, додаються після власної політики ЦС; натомість тип валідації CA/Browser Forum стоїть першим. Кнопки додають політики ETSI QCP."
+      "policyOidsHint": "OID у точковій нотації, по одному в рядку, додаються після власної політики ЦС. OID типу валідації CA/Browser Forum ставиться першим. Кнопки додають політики ETSI QCP."
     },
     "validation": {
       "title": "Тип валідації (CA/Browser Forum)",
