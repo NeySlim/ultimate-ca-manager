@@ -575,11 +575,17 @@ def sig_hash_for_certificate(cert):
     return algorithm.name.lower()[:20] if algorithm is not None else None
 
 
+def _clear_crt_facts(target):
+    # Read from crt alone: without a readable crt they no longer describe the row
+    target.key_bits = target.sig_hash = target.validation_type = None
+
+
 @event.listens_for(Certificate.crt, 'set')
 def _key_fields_follow_crt(target, value, oldvalue, initiator):
     # Every issuance path sets crt; key_algo, key_bits, sig_hash (sorting, compliance), validation_type,
     # subject_key (subject uniqueness) and the AKI/SKI columns (ACME ARI, chain lookups) follow it
     if not value:
+        _clear_crt_facts(target)
         return
     import base64
     from cryptography import x509
@@ -587,6 +593,7 @@ def _key_fields_follow_crt(target, value, oldvalue, initiator):
     try:
         cert = x509.load_pem_x509_certificate(base64.b64decode(value))
     except Exception:
+        _clear_crt_facts(target)
         return
     from utils.serial_format import serial_readings
     if target.serial_number and cert.serial_number in serial_readings(target.serial_number):

@@ -83,8 +83,16 @@ class TestTheColumnFollowsCrt:
 
     def test_a_new_crt_replaces_the_type(self):
         row = Certificate(refid='x', descr='x', crt=_pem('vt.test', [EV]))
+        assert row.validation_type == 'ev'
         row.crt = _pem('vt.test')
         assert row.validation_type is None
+
+    @pytest.mark.parametrize('crt', [None, '', 'bm90IGEgY2VydGlmaWNhdGU='], ids=['none', 'empty', 'unreadable'])
+    def test_a_crt_cleared_or_unreadable_clears_what_followed_it(self, crt):
+        row = Certificate(refid='x', descr='x', crt=_pem('vt.test', [EV]))
+        assert (row.validation_type, row.key_bits, row.sig_hash) == ('ev', 256, 'sha256')
+        row.crt = crt
+        assert (row.validation_type, row.key_bits, row.sig_hash) == (None, None, None)
 
 
 class TestIssuancePaths:
