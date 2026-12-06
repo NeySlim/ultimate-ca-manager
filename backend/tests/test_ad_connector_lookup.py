@@ -414,6 +414,8 @@ class _FakeSequentialConnection:
     def search(self, base_dn, filter_str, attributes=None):
         self.searches.append((base_dn, filter_str))
         self.entries = self._entries_sequence.pop(0) if self._entries_sequence else []
+        if callable(self.entries):  # a directory that answers from the filter it is sent
+            self.entries = self.entries(filter_str)
         self.result = self._results.pop(0) if self._results else _SUCCESS
         return self.result['result'] == 0
 
@@ -569,6 +571,12 @@ class TestPrimaryGroupMembership:
         from ldap3.utils.conv import escape_bytes
         return f'(objectSid={escape_bytes(_rid_sid(rid))})'
 
+    def _group_filter(self, group_dn, rid=513):
+        from ldap3.utils.conv import escape_filter_chars
+        dn = escape_filter_chars(group_dn)
+        return (f'(&{self._sid_filter(rid)}(|(distinguishedName={dn})'
+                f'(memberOf:1.2.840.113556.1.4.1941:={dn})))')
+
     def _run(self, app, monkeypatch, sequence, sam, group, results=None):
         conn = _FakeSequentialConnection(sequence, results=results)
         monkeypatch.setattr(lookup, '_connect', lambda config: conn)
@@ -581,7 +589,7 @@ class TestPrimaryGroupMembership:
                                      'alice', self.DOMAIN_USERS)
         assert answer is True
         assert searches[1] == ('DC=hagland,DC=domain', '(sAMAccountName=alice)')
-        assert searches[2] == ('DC=hagland,DC=domain', self._sid_filter())
+        assert searches[2] == ('DC=hagland,DC=domain', self._group_filter(self.DOMAIN_USERS))
         assert len(searches) == 3
 
     def test_the_primary_group_named_by_its_name(self, app, monkeypatch):
@@ -593,12 +601,24 @@ class TestPrimaryGroupMembership:
                               'alice', 'Domain Users')
         assert answer is True
 
-    def test_the_group_dn_is_compared_as_a_name(self, app, monkeypatch):
+    def test_the_group_dn_is_compared_by_the_directory(self, app, monkeypatch):
+        """The DC matches its own DN syntax: the name goes to it as written, never compared here."""
         _configure(None, app, enabled=True)
+        spelled = 'cn=domain users, cn=Users, dc=HAGLAND, dc=domain'
         answer, searches = self._run(app, monkeypatch,
                                      [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
-                                     'alice', 'cn=domain users, cn=Users, dc=HAGLAND, dc=domain')
-        assert answer is True and len(searches) == 3
+                                     'alice', spelled)
+        assert answer is True and searches[2][1] == self._group_filter(spelled) and len(searches) == 3
+
+    def test_a_dn_equal_only_once_casefolded_is_not_the_group(self, app, monkeypatch):
+        """casefold() maps ß to ss: the DC, which does not, finds no group of that name."""
+        _configure(None, app, enabled=True)
+        strasse = self._group('CN=Strasse,OU=Groups,DC=hagland,DC=domain')
+        answer, searches = self._run(
+            app, monkeypatch,
+            [[], [self._account()], lambda f: [] if 'distinguishedName=' in f else [strasse], []],
+            'alice', 'CN=Straße,OU=Groups,DC=hagland,DC=domain')
+        assert answer is False and len(searches) == 3
 
     def test_a_machine_in_domain_computers_keeps_its_dollar(self, app, monkeypatch):
         _configure(None, app, enabled=True)
@@ -607,24 +627,23 @@ class TestPrimaryGroupMembership:
                                      'WIN11$', self.DOMAIN_COMPUTERS)
         assert answer is True
         assert searches[1][1] == '(sAMAccountName=WIN11$)'
-        assert searches[2][1] == self._sid_filter(515)
+        assert searches[2][1] == self._group_filter(self.DOMAIN_COMPUTERS, 515)
 
     def test_a_group_holding_the_primary_group_is_membership(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        domain_users = self._group(self.DOMAIN_USERS)
         answer, searches = self._run(app, monkeypatch,
-                                     [[], [self._account()], [domain_users], [domain_users]],
+                                     [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
                                      'alice', self.ENROLL)
-        assert answer is True
-        assert searches[3] == ('DC=hagland,DC=domain',
-                               f'(&{self._sid_filter()}(memberOf:1.2.840.113556.1.4.1941:={self.ENROLL}))')
+        assert answer is True and len(searches) == 3
+        assert searches[2] == ('DC=hagland,DC=domain', self._group_filter(self.ENROLL))
 
     def test_a_primary_group_outside_the_acl_group_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
-        answer, searches = self._run(app, monkeypatch,
-                                     [[], [self._account()], [self._group(self.DOMAIN_USERS)], []],
-                                     'alice', self.ENROLL)
-        assert answer is False and len(searches) == 4
+        answer, searches = self._run(
+            app, monkeypatch,
+            [[], [self._account()], lambda f: [] if 'distinguishedName=' in f else [self._group(self.DOMAIN_USERS)]],
+            'alice', self.ENROLL)
+        assert answer is False and len(searches) == 3
 
     def test_an_account_without_primary_group_id_is_refused(self, app, monkeypatch):
         _configure(None, app, enabled=True)
@@ -667,11 +686,11 @@ class TestPrimaryGroupMembership:
         answer, _ = self._run(app, monkeypatch, [[], [self._account(), other]], 'alice', self.DOMAIN_USERS)
         assert not answer and answer is lookup.UNREACHABLE
 
-    @pytest.mark.parametrize('failing', [1, 2, 3])
+    @pytest.mark.parametrize('failing', [1, 2])
     def test_a_failed_search_on_the_primary_group_path_is_unreachable(self, app, monkeypatch, failing):
         _configure(None, app, enabled=True)
         busy = {'result': 51, 'description': 'busy', 'message': ''}
-        sequence = [[], [self._account()], [self._group(self.DOMAIN_USERS)], []]
+        sequence = [[], [self._account()], [self._group(self.DOMAIN_USERS)]]
         answer, searches = self._run(app, monkeypatch, sequence, 'alice', self.ENROLL,
                                      results=[_SUCCESS] * failing + [busy])
         assert answer is lookup.UNREACHABLE and len(searches) == failing + 1

@@ -897,13 +897,16 @@ class _PrimaryGroupDirectory:
         self.entries, self.result = [], {'result': 0, 'description': 'success'}
 
     def search(self, base_dn, search_filter, attributes=None):
-        if 'memberOf:' in search_filter:
+        from ldap3.utils.conv import escape_filter_chars
+        # The primary group's own DN, or a group holding it: Domain Users is in none
+        if search_filter.startswith(f'(&(objectSid={self._group_sid})(|(distinguishedName='
+                                    f'{escape_filter_chars(_DOMAIN_USERS_DN)})'):
+            self.entries = [self._Entry(_DOMAIN_USERS_DN, objectSid=_DOMAIN_SID + (513).to_bytes(4, 'little'))]
+        elif 'memberOf:' in search_filter:
             self.entries = []
         elif search_filter == '(sAMAccountName=alice)':
             self.entries = [self._Entry('CN=Alice,CN=Users,DC=hagland,DC=domain',
                                         objectSid=_DOMAIN_SID + (1105).to_bytes(4, 'little'), primaryGroupID=513)]
-        elif search_filter == f'(objectSid={self._group_sid})':
-            self.entries = [self._Entry(_DOMAIN_USERS_DN, objectSid=_DOMAIN_SID + (513).to_bytes(4, 'little'))]
         else:
             self.entries = []
         return True

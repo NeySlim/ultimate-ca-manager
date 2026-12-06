@@ -901,22 +901,18 @@ def _primary_group_in_chain(conn, config, sam_account_name, group_dn):
         return False
     # The primary group is a group of the account's domain, wherever the connector's base DN sits
     base = domain_head_dn(getattr(account, 'entry_dn', None)) or config.base_dn
-    sid_filter = f'(objectSid={escape_bytes(sid)})'
-    groups = _search(conn, base, sid_filter, ['objectSid'])
+    # The DC compares the DN by its own matching rules, in the same search as the chain
+    dn = escape_filter_chars(group_dn)
+    groups = _search(conn, base, f'(&(objectSid={escape_bytes(sid)})(|(distinguishedName={dn})'
+                                 f'(memberOf:1.2.840.113556.1.4.1941:={dn})))', ['objectSid'])
     if groups is UNREACHABLE:
         return UNREACHABLE
     if len(groups) > 1:
         logger.warning("AD Connector: %d objects carry the primary group SID of %r (%s)", len(groups),
                        sam_account_name, ', '.join(g.entry_dn for g in groups))
         return UNREACHABLE
-    if not groups or 'objectSid' not in groups[0] or not groups[0].objectSid.raw_values \
-            or bytes(groups[0].objectSid.raw_values[0]) != sid:
-        return False
-    if _normalized_dn(groups[0].entry_dn).casefold() == _normalized_dn(group_dn).casefold():
-        return True
-    chain = _search(conn, base, f'(&{sid_filter}(memberOf:1.2.840.113556.1.4.1941:='
-                                f'{escape_filter_chars(group_dn)}))', ['objectSid'])
-    return chain if chain is UNREACHABLE else bool(chain)
+    return bool(groups) and 'objectSid' in groups[0] and bool(groups[0].objectSid.raw_values) \
+        and bytes(groups[0].objectSid.raw_values[0]) == sid
 
 
 def read_domain_sid(conn, base_dn):
