@@ -79,8 +79,11 @@ function useSideData(ca, { readCrl, readCerts }) {
   return { detail: detail?.id === id ? detail : null, setDetail, crl, revoked }
 }
 
-/** onDetach: opens the authority in a detached window (a tool of the head); idPrefix: the window's own ids. */
-export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick, onIssue, onCleared, asideRef, onDetach, idPrefix = '' }) {
+/**
+ * onDetach: opens the authority in a detached window (a tool of the head); idPrefix: the window's own ids.
+ * onCreated(id): shows a CA this panel created (a duplicate) before the list holds it; onPick otherwise.
+ */
+export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick, onIssue, onCleared, onCreated, asideRef, onDetach, idPrefix = '' }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useNotification()
@@ -99,7 +102,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const { actions, modals, handler } = useEntityActions({
     type: 'ca', entity: ca, entityId: ca.id, afterMutation: 'refresh', cas,
     onChanged: (updated) => setDetail(updated), onClose: onCleared,
-    onOpenEntity: (kind, id) => { if (kind === 'ca') onPick?.(id) },
+    onOpenEntity: (kind, id) => { if (kind === 'ca') (onCreated || onPick)?.(id) },
   })
 
   const byId = forest.byId
