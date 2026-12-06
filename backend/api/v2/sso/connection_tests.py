@@ -12,6 +12,7 @@ from ldap3.utils.conv import escape_bytes, escape_filter_chars
 import ssl
 import logging
 import requests as http_requests
+from services.ad_connector.lookup import primary_group_sid
 from utils.datetime_utils import utc_isoformat
 from utils.dn_parse import (get_dn_attribute, get_parent_dn, parse_dn, stored_dn_attribute,
                             _unescape_value)
@@ -331,14 +332,13 @@ def _primary_group_sid(conn, user_dn):
         raise LdapGroupsUnreadable('primary group read: the user entry was not returned')
     entry = conn.entries[0]
     try:
-        sid = bytes(entry.objectSid.raw_values[0])
-        rid = int(str(entry.primaryGroupID.value))
+        object_sid, rid = entry.objectSid.raw_values[0], entry.primaryGroupID.value
     except Exception:
         raise LdapGroupsUnreadable('primary group read: objectSid or primaryGroupID is missing') from None
-    # MS-DTYP 2.4.2.2: revision, sub-authority count, 6-byte authority, 32-bit sub-authorities
-    if len(sid) < 12 or len(sid) != 8 + 4 * sid[1] or not 0 <= rid < 2 ** 32:
+    sid = primary_group_sid(object_sid, rid)
+    if sid is None:
         raise LdapGroupsUnreadable('primary group read: objectSid is not a SID')
-    return sid[:-4] + rid.to_bytes(4, 'little')
+    return sid
 
 
 def _dn_under(dn, base):

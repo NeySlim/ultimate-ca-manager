@@ -409,8 +409,10 @@ class _FakeSequentialConnection:
         self.entries = []
         self.result = None
         self.unbound = False
+        self.searches = []
 
     def search(self, base_dn, filter_str, attributes=None):
+        self.searches.append((base_dn, filter_str))
         self.entries = self._entries_sequence.pop(0) if self._entries_sequence else []
         self.result = self._results.pop(0) if self._results else _SUCCESS
         return self.result['result'] == 0
@@ -512,6 +514,188 @@ class TestIsMemberOfGroup:
         )
         with app.app_context():
             assert lookup.is_member_of_group(_cfg(), 'WIN11$', 'Enroll-Machines') is True
+
+
+def _rid_sid(rid):
+    """The lab domain's SID with ``rid`` as its last sub-authority, in binary."""
+    return TestSidBytesToString._WIN11_RAW_SID[:-4] + rid.to_bytes(4, 'little')
+
+
+class TestPrimaryGroupSid:
+    def test_the_rid_replaces_the_account_rid(self):
+        sid = lookup.primary_group_sid(TestSidBytesToString._WIN11_RAW_SID, 513)
+        assert lookup._sid_bytes_to_string(sid) == 'S-1-5-21-1608104657-630783805-1473387121-513'
+
+    def test_a_textual_rid_is_read(self):
+        assert lookup.primary_group_sid(TestSidBytesToString._WIN11_RAW_SID, '515') == _rid_sid(515)
+
+    @pytest.mark.parametrize('object_sid, rid', [
+        (None, 513), (b'', 513), (b'\x01\x05', 513),
+        (TestSidBytesToString._WIN11_RAW_SID[:-4], 513),  # count says 5 sub-authorities, 4 given
+        (bytes([1, 0, 0, 0, 0, 0, 0, 5]), 513),  # no RID of its own to replace
+        (TestSidBytesToString._WIN11_RAW_SID, None), (TestSidBytesToString._WIN11_RAW_SID, ''),
+        (TestSidBytesToString._WIN11_RAW_SID, -1), (TestSidBytesToString._WIN11_RAW_SID, 2 ** 32),
+        (TestSidBytesToString._WIN11_RAW_SID, 'abc'),
+    ])
+    def test_an_unusable_value_gives_none(self, object_sid, rid):
+        assert lookup.primary_group_sid(object_sid, rid) is None
+
+
+class TestPrimaryGroupMembership:
+    """AD leaves the primary group (primaryGroupID) out of memberOf (MS-ADA2 memberOf,
+    MS-ADTS primaryGroupID): the Enroll ACL reads it from the account's SID (#478)."""
+
+    DOMAIN_USERS = 'CN=Domain Users,CN=Users,DC=hagland,DC=domain'
+    DOMAIN_COMPUTERS = 'CN=Domain Computers,CN=Users,DC=hagland,DC=domain'
+    ENROLL = 'CN=Enroll,OU=Groups,DC=hagland,DC=domain'
+
+    @staticmethod
+    def _account(primary=513, dn='CN=Alice,OU=Staff,DC=hagland,DC=domain', object_sid=None):
+        attrs = {'objectSid': object_sid or TestSidBytesToString._WIN11_RAW_SID}
+        if primary is not None:
+            attrs['primaryGroupID'] = primary
+        entry = _FakeEntry(attrs)
+        entry.entry_dn = dn
+        return entry
+
+    @staticmethod
+    def _group(dn, rid=513):
+        entry = _FakeEntry({'objectSid': _rid_sid(rid)})
+        entry.entry_dn = dn
+        return entry
+
+    @staticmethod
+    def _sid_filter(rid=513):
+        from ldap3.utils.conv import escape_bytes
+        return f'(objectSid={escape_bytes(_rid_sid(rid))})'
+
+    def _run(self, app, monkeypatch, sequence, sam, group, results=None):
+        conn = _FakeSequentialConnection(sequence, results=results)
+        monkeypatch.setattr(lookup, '_connect', lambda config: conn)
+        with app.app_context():
+            return lookup.is_member_of_group(_cfg(), sam, group), conn.searches
+
+    def test_the_primary_group_alone_is_membership(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch, [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
+                                     'alice', self.DOMAIN_USERS)
+        assert answer is True
+        assert searches[1] == ('DC=hagland,DC=domain', '(sAMAccountName=alice)')
+        assert searches[2] == ('DC=hagland,DC=domain', self._sid_filter())
+        assert len(searches) == 3
+
+    def test_the_primary_group_named_by_its_name(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        resolved = _FakeEntry({})
+        resolved.entry_dn = self.DOMAIN_USERS
+        answer, _ = self._run(app, monkeypatch,
+                              [[resolved], [], [self._account()], [self._group(self.DOMAIN_USERS)]],
+                              'alice', 'Domain Users')
+        assert answer is True
+
+    def test_the_group_dn_is_compared_as_a_name(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch,
+                                     [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
+                                     'alice', 'cn=domain users, cn=Users, dc=HAGLAND, dc=domain')
+        assert answer is True and len(searches) == 3
+
+    def test_a_machine_in_domain_computers_keeps_its_dollar(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        machine = self._account(primary=515, dn='CN=WIN11,CN=Computers,DC=hagland,DC=domain')
+        answer, searches = self._run(app, monkeypatch, [[], [machine], [self._group(self.DOMAIN_COMPUTERS, 515)]],
+                                     'WIN11$', self.DOMAIN_COMPUTERS)
+        assert answer is True
+        assert searches[1][1] == '(sAMAccountName=WIN11$)'
+        assert searches[2][1] == self._sid_filter(515)
+
+    def test_a_group_holding_the_primary_group_is_membership(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        domain_users = self._group(self.DOMAIN_USERS)
+        answer, searches = self._run(app, monkeypatch,
+                                     [[], [self._account()], [domain_users], [domain_users]],
+                                     'alice', self.ENROLL)
+        assert answer is True
+        assert searches[3] == ('DC=hagland,DC=domain',
+                               f'(&{self._sid_filter()}(memberOf:1.2.840.113556.1.4.1941:={self.ENROLL}))')
+
+    def test_a_primary_group_outside_the_acl_group_is_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch,
+                                     [[], [self._account()], [self._group(self.DOMAIN_USERS)], []],
+                                     'alice', self.ENROLL)
+        assert answer is False and len(searches) == 4
+
+    def test_an_account_without_primary_group_id_is_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch, [[], [self._account(primary=None)]],
+                                     'alice', self.DOMAIN_USERS)
+        assert answer is False and len(searches) == 2
+
+    def test_an_unusable_object_sid_is_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch, [[], [self._account(object_sid=b'\x01\x05garbage')]],
+                                     'alice', self.DOMAIN_USERS)
+        assert answer is False and len(searches) == 2
+
+    def test_an_account_not_found_is_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch, [[], []], 'alice', self.DOMAIN_USERS)
+        assert answer is False and len(searches) == 2
+
+    def test_a_primary_group_not_found_is_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, _ = self._run(app, monkeypatch, [[], [self._account()], []], 'alice', self.DOMAIN_USERS)
+        assert answer is False
+
+    def test_an_answer_carrying_another_sid_is_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, _ = self._run(app, monkeypatch, [[], [self._account()], [self._group(self.DOMAIN_USERS, 512)]],
+                              'alice', self.DOMAIN_USERS)
+        assert answer is False
+
+    def test_two_groups_with_the_primary_group_sid_are_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        twin = self._group('CN=Domain Users,OU=Lab,DC=hagland,DC=domain')
+        answer, _ = self._run(app, monkeypatch, [[], [self._account()], [twin, self._group(self.DOMAIN_USERS)]],
+                              'alice', self.DOMAIN_USERS)
+        assert not answer and answer is lookup.UNREACHABLE
+
+    def test_two_accounts_with_the_name_are_refused(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        other = self._account(dn='CN=Alice,DC=child,DC=hagland,DC=domain')
+        answer, _ = self._run(app, monkeypatch, [[], [self._account(), other]], 'alice', self.DOMAIN_USERS)
+        assert not answer and answer is lookup.UNREACHABLE
+
+    @pytest.mark.parametrize('failing', [1, 2, 3])
+    def test_a_failed_search_on_the_primary_group_path_is_unreachable(self, app, monkeypatch, failing):
+        _configure(None, app, enabled=True)
+        busy = {'result': 51, 'description': 'busy', 'message': ''}
+        sequence = [[], [self._account()], [self._group(self.DOMAIN_USERS)], []]
+        answer, searches = self._run(app, monkeypatch, sequence, 'alice', self.ENROLL,
+                                     results=[_SUCCESS] * failing + [busy])
+        assert answer is lookup.UNREACHABLE and len(searches) == failing + 1
+
+    def test_the_group_is_searched_from_the_account_domain_head(self, app, monkeypatch):
+        """Domain Users lies under CN=Users, outside a connector scoped to an OU."""
+        with app.app_context():
+            ADConnectorConfig.query.delete()
+            config = ADConnectorConfig(server='dc1.hagland.domain', base_dn='OU=Staff,DC=hagland,DC=domain',
+                                       bind_dn='svc-ucm', enabled=True)
+            config.bind_password = 'irrelevant'
+            db.session.add(config)
+            db.session.commit()
+        answer, searches = self._run(app, monkeypatch, [[], [self._account()], [self._group(self.DOMAIN_USERS)]],
+                                     'alice', self.DOMAIN_USERS)
+        assert answer is True
+        assert searches[1][0] == 'OU=Staff,DC=hagland,DC=domain'
+        assert searches[2][0] == 'DC=hagland,DC=domain'
+
+    def test_a_memberof_hit_reads_no_primary_group(self, app, monkeypatch):
+        _configure(None, app, enabled=True)
+        answer, searches = self._run(app, monkeypatch, [[_FakeEntry({'sAMAccountName': 'alice'})]],
+                                     'alice', self.ENROLL)
+        assert answer is True and len(searches) == 1
 
 
 class TestSplitServers:

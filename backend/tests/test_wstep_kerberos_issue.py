@@ -870,6 +870,76 @@ class TestEnrollAcl:
             _clear_acl_template(app)
 
 
+_DOMAIN_SID = bytes([1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0]) + b'\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00'
+_DOMAIN_USERS_DN = 'CN=Domain Users,CN=Users,DC=hagland,DC=domain'
+
+
+class _PrimaryGroupDirectory:
+    """A DC holding alice, whose only group is her primary group, Domain Users (#478):
+    memberOf lists nothing, so only the primaryGroupID path can find it."""
+
+    class _Attr:
+        def __init__(self, value):
+            self.value, self.raw_values = value, [value]
+
+    class _Entry:
+        def __init__(self, dn, **attrs):
+            self.entry_dn, self._attrs = dn, attrs
+            for name, value in attrs.items():
+                setattr(self, name, _PrimaryGroupDirectory._Attr(value))
+
+        def __contains__(self, name):
+            return name in self._attrs
+
+    def __init__(self):
+        from ldap3.utils.conv import escape_bytes
+        self._group_sid = escape_bytes(_DOMAIN_SID + (513).to_bytes(4, 'little'))
+        self.entries, self.result = [], {'result': 0, 'description': 'success'}
+
+    def search(self, base_dn, search_filter, attributes=None):
+        if 'memberOf:' in search_filter:
+            self.entries = []
+        elif search_filter == '(sAMAccountName=alice)':
+            self.entries = [self._Entry('CN=Alice,CN=Users,DC=hagland,DC=domain',
+                                        objectSid=_DOMAIN_SID + (1105).to_bytes(4, 'little'), primaryGroupID=513)]
+        elif search_filter == f'(objectSid={self._group_sid})':
+            self.entries = [self._Entry(_DOMAIN_USERS_DN, objectSid=_DOMAIN_SID + (513).to_bytes(4, 'little'))]
+        else:
+            self.entries = []
+        return True
+
+    def unbind(self):
+        pass
+
+
+@pytest.mark.parametrize('group, allowed', [
+    (_DOMAIN_USERS_DN, True), ('CN=Enroll,OU=Groups,DC=hagland,DC=domain', False)])
+def test_the_enroll_acl_counts_the_primary_group(client, app, wstep_kerberos_config, monkeypatch, group, allowed):
+    """The real membership check against a directory: Domain Users admits alice, a group
+    that does not hold it does not."""
+    _configure_ad_connector(app)
+    _configure_acl_template(app, group, wstep_kerberos_config['id'])
+    monkeypatch.setattr(negotiate_auth, 'is_library_available', lambda: True)
+    monkeypatch.setattr(negotiate_auth, 'is_configured', lambda: True)
+    monkeypatch.setattr(negotiate_auth, 'authenticate_negotiate', lambda auth_header, connection_key:
+                        negotiate_auth.NegotiateResult(status='authenticated',
+                                                       client_principal='alice@HAGLAND.DOMAIN'))
+    monkeypatch.setattr(ad_lookup, 'lookup_object_sid', lambda _config, sam_account_name: 'S-1-5-21-1-2-3-1105')
+    monkeypatch.setattr(ad_lookup, '_connect', lambda config: _PrimaryGroupDirectory())
+    try:
+        csr, _key = _make_csr(common_name='alice')
+        r = client.post(ISSUE_URL, data=_build_rst(csr),
+                        headers={'Authorization': 'Negotiate dG9rZW4=', 'Content-Type': 'application/soap+xml'})
+        if allowed:
+            assert r.status_code == 200, r.data
+            _issued_cert_from_rstr(r.data)
+        else:
+            assert r.status_code == 400
+            assert b'Requester is not authorized to enroll against this template' in r.data, r.data
+    finally:
+        _clear_acl_template(app)
+
+
 def test_an_unreachable_directory_is_a_receiver_fault(client, app, wstep_kerberos_config, monkeypatch):
     """The SID lookup failing is the server's fault (SOAP env:Receiver, HTTP 500), not the client's."""
     _configure_ad_connector(app)

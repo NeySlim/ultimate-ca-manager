@@ -664,6 +664,20 @@ def _sid_string_to_bytes(sid):
             + b''.join(s.to_bytes(4, 'little') for s in subs))
 
 
+def primary_group_sid(object_sid, primary_group_id):
+    """Binary SID of an account's primary group: its own binary ``object_sid`` with the last RID
+    replaced by ``primary_group_id`` (MS-ADTS, primaryGroupID); None when either value is unusable."""
+    try:
+        sid = bytes(object_sid)
+        rid = int(str(primary_group_id))
+    except Exception:
+        return None
+    # MS-DTYP 2.4.2.2: revision, sub-authority count, 6-byte authority, 32-bit sub-authorities
+    if len(sid) < 12 or len(sid) != 8 + 4 * sid[1] or not 0 <= rid < 2 ** 32:
+        return None
+    return sid[:-4] + rid.to_bytes(4, 'little')
+
+
 def lookup_account_by_sid(config, sid):
     """The ``sAMAccountName`` of the one directory object whose ``objectSid`` is ``sid``.
 
@@ -802,11 +816,14 @@ def is_member_of_group(config, sam_account_name, group):
     Uses AD's ``LDAP_MATCHING_RULE_IN_CHAIN`` (``:1.2.840.113556.1.4.1941:``)
     on ``memberOf`` so nested group membership counts, matching how a real
     ADCS Enroll ACL evaluates a principal's full token group list rather
-    than only direct membership.
+    than only direct membership. The token also holds the primary group
+    (``primaryGroupID``, e.g. Domain Users), which memberOf omits: it counts
+    when it is the group or nested in it (``_primary_group_in_chain``).
 
     Fails closed to ``False`` -- connector not configured/disabled, group not
     found, or account not found/not a member -- and to the falsy ``UNREACHABLE``
-    when no DC binds, a search fails or the group name matches several groups.
+    when no DC binds, a search fails, the group name matches several groups
+    or several objects answer for the account or its primary group SID.
     Never raises. Callers must treat either as "deny", never "skip the check":
     this is a security gate.
     """
@@ -851,7 +868,9 @@ def is_member_of_group(config, sam_account_name, group):
                           f'(&(sAMAccountName={safe_sam})'
                           f'(memberOf:1.2.840.113556.1.4.1941:={safe_group_dn}))',
                           ['sAMAccountName'])
-        return entries if entries is UNREACHABLE else bool(entries)
+        if entries is UNREACHABLE or entries:
+            return entries if entries is UNREACHABLE else True
+        return _primary_group_in_chain(conn, config, sam_account_name, group_dn)
     except Exception as e:
         logger.warning("AD Connector: group membership check failed: %s", e)
         return UNREACHABLE
@@ -860,6 +879,42 @@ def is_member_of_group(config, sam_account_name, group):
             conn.unbind()
         except Exception:
             pass
+
+
+def _primary_group_in_chain(conn, config, sam_account_name, group_dn):
+    """Whether the account's primary group, which AD leaves out of memberOf, is ``group_dn`` or
+    nested in it; False when the account or its primary group is not found or not readable,
+    ``UNREACHABLE`` when a search fails or several objects answer."""
+    from ldap3.utils.conv import escape_bytes, escape_filter_chars
+
+    entries = _search(conn, config.base_dn, f'(sAMAccountName={escape_filter_chars(sam_account_name)})',
+                      ['objectSid', 'primaryGroupID'])
+    account = _single_entry(entries, sam_account_name)
+    if account is None or account is UNREACHABLE:
+        return False if account is None else UNREACHABLE
+    sid = None
+    if 'objectSid' in account and 'primaryGroupID' in account and account.objectSid.raw_values:
+        sid = primary_group_sid(account.objectSid.raw_values[0], account.primaryGroupID.value)
+    if sid is None:
+        return False
+    # The primary group is a group of the account's domain, wherever the connector's base DN sits
+    base = domain_head_dn(getattr(account, 'entry_dn', None)) or config.base_dn
+    sid_filter = f'(objectSid={escape_bytes(sid)})'
+    groups = _search(conn, base, sid_filter, ['objectSid'])
+    if groups is UNREACHABLE:
+        return UNREACHABLE
+    if len(groups) > 1:
+        logger.warning("AD Connector: %d objects carry the primary group SID of %r (%s)", len(groups),
+                       sam_account_name, ', '.join(g.entry_dn for g in groups))
+        return UNREACHABLE
+    if not groups or 'objectSid' not in groups[0] or not groups[0].objectSid.raw_values \
+            or bytes(groups[0].objectSid.raw_values[0]) != sid:
+        return False
+    if _normalized_dn(groups[0].entry_dn).casefold() == _normalized_dn(group_dn).casefold():
+        return True
+    chain = _search(conn, base, f'(&{sid_filter}(memberOf:1.2.840.113556.1.4.1941:='
+                                f'{escape_filter_chars(group_dn)}))', ['objectSid'])
+    return chain if chain is UNREACHABLE else bool(chain)
 
 
 def read_domain_sid(conn, base_dn):
