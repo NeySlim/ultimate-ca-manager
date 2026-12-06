@@ -387,13 +387,14 @@ class TestHosts:
 
     def test_the_list_counts_states_and_filters(self, auth_client, client):
         ca, host = self._enrolled(auth_client, client, 'Hosts list CA')
-        _enroll(client, ca, _token(auth_client, ca, principals=['db01'])['token'])
+        # The search also matches key fingerprints (random base64): '-' keeps the term out of them
+        _enroll(client, ca, _token(auth_client, ca, principals=['db-01'])['token'])
         post_json(auth_client, f"/api/v2/ssh/hosts/{host['id']}/revoke", {})
         r = auth_client.get(f"/api/v2/ssh/hosts?ca_id={ca['id']}").get_json()
         assert r['meta']['counts'] == {'valid': 1, 'expired': 0, 'revoked': 1, 'total': 2}
         revoked = auth_client.get(f"/api/v2/ssh/hosts?ca_id={ca['id']}&state=revoked").get_json()['data']
         assert [h['id'] for h in revoked] == [host['id']]
-        assert [h['name'] for h in auth_client.get(f"/api/v2/ssh/hosts?ca_id={ca['id']}&search=db0").get_json()['data']] == ['db01']
+        assert [h['name'] for h in auth_client.get(f"/api/v2/ssh/hosts?ca_id={ca['id']}&search=db-0").get_json()['data']] == ['db-01']
         assert auth_client.get('/api/v2/ssh/hosts?state=nope').status_code == 400
         assert auth_client.get('/api/v2/ssh/hosts/999999').status_code == 404
 
