@@ -203,16 +203,22 @@ def _seconds_between(later, earlier):
     return func.extract('epoch', later - earlier)
 
 
-def short_lived_early_condition(now):
-    """Decision D7 (#477): a short-lived certificate (notBefore to notAfter inclusive, 7 days or
-    less) before the last third of its life, which is not « expiring » yet. Never NULL."""
-    from sqlalchemy import DateTime, literal
+def short_lived_condition():
+    """A short-lived certificate: notBefore to notAfter inclusive, 7 days or less. Never NULL."""
     from utils.validity import SHORT_LIVED_MAX_SECONDS
     lifetime = _seconds_between(Certificate.valid_to, Certificate.valid_from)
-    left = _seconds_between(Certificate.valid_to, literal(now, DateTime))
     return and_(Certificate.valid_from.isnot(None), Certificate.valid_to.isnot(None),
                 # Half a second of slack: SQLite's julianday is a float
-                lifetime < SHORT_LIVED_MAX_SECONDS - 0.5, left * 3 > lifetime)
+                lifetime < SHORT_LIVED_MAX_SECONDS - 0.5)
+
+
+def short_lived_early_condition(now):
+    """Decision D7 (#477): a short-lived certificate before the last third of its life, which is
+    not « expiring » yet. Never NULL."""
+    from sqlalchemy import DateTime, literal
+    lifetime = _seconds_between(Certificate.valid_to, Certificate.valid_from)
+    left = _seconds_between(Certificate.valid_to, literal(now, DateTime))
+    return and_(short_lived_condition(), left * 3 > lifetime)
 
 
 def is_short_lived_early(valid_from, valid_to, now) -> bool:

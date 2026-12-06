@@ -46,9 +46,12 @@ def signature_points(sig_hash=Certificate.sig_hash):
 
 
 def validity_points(now):
-    """0-25: revoked or expired 0, at most 7 days left 5, at most 30 days 15; no expiry date is valid."""
+    """0-25: revoked or expired 0, at most 7 days left 5, at most 30 days 15; no expiry date is valid,
+    and so is a short-lived certificate not yet expired (D7, #477)."""
+    from utils.cert_status import short_lived_condition
     return case((Certificate.revoked.is_(True), 0), (Certificate.valid_to.is_(None), 25),
-                (Certificate.valid_to <= now, 0), (Certificate.valid_to <= now + timedelta(days=7), 5),
+                (Certificate.valid_to <= now, 0), (short_lived_condition(), 25),
+                (Certificate.valid_to <= now + timedelta(days=7), 5),
                 (Certificate.valid_to <= now + timedelta(days=30), 15), else_=25)
 
 

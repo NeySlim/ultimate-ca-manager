@@ -106,3 +106,20 @@ def test_no_expiry_e_mail_for_a_short_certificate(app, certificates):
                 config.enabled, days, config.recipients = previous
                 config.set_alert_days(days)
             db.session.commit()
+
+
+def test_the_validity_score_does_not_penalise_a_short_certificate(app, certificates):
+    """D7: a short-lived certificate gets the whole validity score, in Python and in SQL."""
+    from sqlalchemy import select
+    from services import compliance_sql
+    from services.compliance_service import calculate_compliance_score
+    with app.app_context():
+        now = utc_now()
+        ids = [certificates[k] for k in ('hour_new', 'six_hours_late', 'week_new', 'ten_days')]
+        sql = dict(db.session.execute(select(Certificate.id, compliance_sql.validity_points(now))
+                                      .where(Certificate.id.in_(ids))).all())
+        python = {i: calculate_compliance_score(db.session.get(Certificate, i).to_dict())['breakdown']['validity']['score']
+                  for i in ids}
+    assert sql == python
+    assert [python[certificates[k]] for k in ('hour_new', 'six_hours_late', 'week_new')] == [25, 25, 25]
+    assert python[certificates['ten_days']] == 5

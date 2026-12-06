@@ -196,6 +196,18 @@ def _score_signature(cert_dict):
     return {'score': score, 'max': max_points, 'reason': reason}
 
 
+def _short_lived(cert_dict):
+    """Whether the dict's valid_from to valid_to, inclusive, is 7 days or less."""
+    from datetime import datetime
+    from utils.validity import SHORT_LIVED_MAX_SECONDS
+    try:
+        start, end = (datetime.fromisoformat(str(cert_dict.get(k)).replace('Z', '+00:00'))
+                      for k in ('valid_from', 'valid_to'))
+    except (TypeError, ValueError):
+        return False
+    return (end - start).total_seconds() < SHORT_LIVED_MAX_SECONDS - 0.5
+
+
 def _score_validity(cert_dict):
     """Score validity status (max 25 points)."""
     max_points = 25
@@ -207,6 +219,10 @@ def _score_validity(cert_dict):
 
     if status == 'expired':
         return {'score': 0, 'max': max_points, 'reason': 'expired'}
+
+    # D7 (#477): a short-lived certificate is not penalised for the little time it has
+    if days_remaining is not None and days_remaining > 0 and _short_lived(cert_dict):
+        return {'score': max_points, 'max': max_points, 'reason': 'valid'}
 
     if days_remaining is not None:
         if days_remaining <= 0:
