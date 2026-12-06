@@ -774,11 +774,6 @@ def _normalize_key_type_label(value):
     return None
 
 
-_KU_NO_BITS = dict(digital_signature=False, content_commitment=False, key_encipherment=False,
-                   data_encipherment=False, key_agreement=False, key_cert_sign=False, crl_sign=False,
-                   encipher_only=False, decipher_only=False)
-
-
 def compute_template_overrides(template, key_type=None, validity_days=None,
                                digest=None, key_usage=None, inherited_key_usage=None,
                                public_key=None, ekus=None):
@@ -820,10 +815,10 @@ def compute_template_overrides(template, key_type=None, validity_days=None,
     if key_usage is not None and inherited_key_usage is not None:
         if public_key is not None:
             from cryptography import x509
-            from utils.leaf_key_usage import key_usage_for_key
+            from utils.leaf_key_usage import key_usage_for_key, no_key_usage_bits
 
             def _fitted(flags):
-                usage = x509.KeyUsage(**{**_KU_NO_BITS, **{k: bool(v) for k, v in flags.items()}})
+                usage = x509.KeyUsage(**{**no_key_usage_bits(), **{k: bool(v) for k, v in flags.items()}})
                 return key_usage_for_key(public_key, usage, ekus)
             if _fitted(key_usage) != _fitted(inherited_key_usage):
                 divergent.append('key_usage')

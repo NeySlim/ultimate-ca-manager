@@ -98,7 +98,8 @@ _CA_KU_NAMES = {'keycertsign': 'keyCertSign', 'crlsign': 'cRLSign'}
 _TEMPLATE_KU_FLAGS = {k: v for k, v in _LEAF_KU_FLAGS.items() if v not in ('encipher_only', 'decipher_only')}
 
 
-def _no_bits() -> dict:
+def no_key_usage_bits() -> dict:
+    """Every KeyUsage flag False: the base that requested or inherited flags overlay."""
     return dict(digital_signature=False, content_commitment=False, key_encipherment=False,
                 data_encipherment=False, key_agreement=False, key_cert_sign=False, crl_sign=False,
                 encipher_only=False, decipher_only=False)
@@ -115,7 +116,7 @@ def requested_key_usage(raw) -> Optional[dict]:
         return None
     if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
         raise ValueError('key_usage must be a list of key usage names')
-    flags = _no_bits()
+    flags = no_key_usage_bits()
     for name in raw:
         key = name.strip().lower()
         if key in _CA_KU_NAMES:
