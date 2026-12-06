@@ -23,7 +23,7 @@ from utils.db_transaction import safe_commit
 from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.response import error_response, success_response
 from utils.signing_ca import signing_ca_problem, xcep_ca_problem
-from utils.validity import (MAX_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_DAYS,
+from utils.validity import (MAX_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_DAYS, WINDOWS_MIN_VALIDITY_SECONDS,
                             coerce_validity_days, coerce_validity_seconds, requested_seconds,
                             stored_pair, stored_validity, validity_days_in_range)
 
@@ -33,7 +33,7 @@ bp = Blueprint('windows_profiles_v2', __name__)
 
 MAX_PER_PAGE = 200
 # Windows auto-enrolment is not measured below an hour yet (#477): the floor of this door
-MIN_PROFILE_VALIDITY_SECONDS = 3600
+MIN_PROFILE_VALIDITY_SECONDS = WINDOWS_MIN_VALIDITY_SECONDS
 # Spelled apart from the column names: the 2.x setting keys are not named in code (tested)
 SERVICES = ('xcep', 'wstep')
 WRITABLE = ('name', 'realm', 'enabled', 'is_default', 'connector_id', 'issuing_ca_refid',

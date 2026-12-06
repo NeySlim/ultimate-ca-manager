@@ -509,8 +509,10 @@ def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=No
         etree.SubElement(attributes, '{%s}policySchema' % XCEP_NS).text = '3' if schema3 else '2'
 
         validity = etree.SubElement(attributes, '{%s}certificateValidity' % XCEP_NS)
-        # The exact duration WSTEP issues for the template (#477)
-        validity_seconds = stored_validity(template) or DEFAULT_TEMPLATE_VALIDITY_DAYS * SECONDS_PER_DAY
+        # The exact duration WSTEP issues for the template (#477), an hour at least (D9)
+        from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS
+        validity_seconds = max(WINDOWS_MIN_VALIDITY_SECONDS,
+                               stored_validity(template) or DEFAULT_TEMPLATE_VALIDITY_DAYS * SECONDS_PER_DAY)
         etree.SubElement(validity, '{%s}validityPeriodSeconds' % XCEP_NS).text = str(validity_seconds)
         # Offer renewal starting at 80% of validity elapsed — matches the
         # rule of thumb ADCS templates use and UCM's own auto-renewal window.

@@ -907,9 +907,10 @@ def _template_validity(template, default_days):
 
 def _template_seconds(template, validity_days, validity_seconds=None):
     """The duration issued (#477): the matched template's, which XCEP advertises, else the
-    profile's *validity_seconds*, else its *validity_days*."""
-    return (stored_validity(template) if template is not None else None) or (
-        int(validity_seconds) if validity_seconds else int(validity_days) * SECONDS_PER_DAY)
+    profile's *validity_seconds*, else its *validity_days*; an hour at least (decision D9)."""
+    from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS
+    return max(WINDOWS_MIN_VALIDITY_SECONDS, (stored_validity(template) if template is not None else None) or (
+        int(validity_seconds) if validity_seconds else int(validity_days) * SECONDS_PER_DAY))
 
 
 def _subject_source(template):

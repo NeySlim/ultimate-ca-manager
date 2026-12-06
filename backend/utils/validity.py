@@ -70,6 +70,8 @@ MIN_VALIDITY_SECONDS = 60
 MAX_VALIDITY_SECONDS = MAX_VALIDITY_DAYS * SECONDS_PER_DAY
 # CA/Browser Forum BR 1.6.1 "Short-lived Subscriber Certificate", issued from 2026-03-15
 SHORT_LIVED_MAX_SECONDS = 7 * SECONDS_PER_DAY
+# Windows enrolment (XCEP, WSTEP) is not measured below an hour yet (#477, decision D9)
+WINDOWS_MIN_VALIDITY_SECONDS = 3600
 
 
 def coerce_validity_seconds(value) -> Optional[int]:
@@ -155,6 +157,7 @@ __all__ = [
     'MIN_VALIDITY_SECONDS',
     'MAX_VALIDITY_SECONDS',
     'SHORT_LIVED_MAX_SECONDS',
+    'WINDOWS_MIN_VALIDITY_SECONDS',
     'coerce_validity_days',
     'validity_days_in_range',
     'coerce_validity_seconds',
