@@ -185,6 +185,7 @@ tests/test_migration_187*.py
 tests/test_validation_type_catch_up.py
 tests/test_certificates_validation_type.py
 tests/test_migration_188*.py
+tests/test_migration_189*.py
 tests/test_validity_seconds.py
 tests/test_no_rev_avail.py
 tests/test_protocol_validity_seconds.py
