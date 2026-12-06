@@ -427,6 +427,26 @@ class TestLocalRevocation:
         assert detail['local_revocation_lift'] is None
         assert auth_client.get(f'/api/v2/certificates/{long_id}').get_json()['data']['revocation_published'] is True
 
+    def test_a_row_renewed_long_meanwhile_is_recorded(self, app, create_ca, monkeypatch):
+        """noRevAvail is read under the row's lock: a long certificate written in place since is
+        recorded for the CRL, never revoked without a record."""
+        from sqlalchemy import text
+        import services.cert.mixins.lifecycle as lifecycle
+        from services.cert_service import CertificateService
+        ca = self._ca(app, create_ca, 'NRA raced')
+        short_id = _created(app, ca['id'], 6)
+        original = lifecycle.deadlock_savepoint
+
+        def renewed_meanwhile():
+            db.session.execute(text('UPDATE certificates SET no_rev_avail = :f WHERE id = :i'),
+                               {'f': False, 'i': short_id})
+            return original()
+        monkeypatch.setattr(lifecycle, 'deadlock_savepoint', renewed_meanwhile)
+        with app.app_context():
+            CertificateService.revoke_certificate(short_id, reason='keyCompromise', username='admin')
+            db.session.commit()
+            assert RevokedSerial.query.filter_by(certificate_id=short_id).count() == 1
+
     def test_a_record_left_for_it_is_not_listed_either(self, app, create_ca):
         from services.crl.query import CRLQueryMixin
         ca = self._ca(app, create_ca, 'NRA stray record')

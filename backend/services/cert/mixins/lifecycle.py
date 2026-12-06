@@ -455,8 +455,6 @@ class LifecycleMixin:
             raise ValueError("Certificate already revoked")
 
         ca = CA.query.filter_by(refid=certificate.caref).first() if certificate.caref else None
-        # RFC 9608: a noRevAvail certificate is revoked here only, no record for a CRL to list
-        local_only = bool(certificate.no_rev_avail)
         is_hold = reason in HOLD_REASONS
         now = utc_now()
         # Staged in a savepoint (PostgreSQL): a deadlock (40P01, a key import taking the CA rows the
@@ -473,10 +471,13 @@ class LifecycleMixin:
                 # spelling; records never do
                 record = RevokedSerial.query.filter_by(
                     caref=certificate.caref, serial_number=canonical_serial(certificate.serial_number)
-                ).with_for_update().first() if ca is not None and not local_only else None
+                ).with_for_update().first() if ca is not None else None
                 # The row as it stands under its own lock: an unhold or a revocation committed
                 # while this one waited is seen, and only changed columns are sent
                 db.session.refresh(certificate, with_for_update=True)
+                # RFC 9608: a noRevAvail certificate gets no record for a CRL to list; read under the
+                # lock, so a row renewed in place into a long certificate meanwhile is recorded
+                local_only = bool(certificate.no_rev_avail)
                 if not revocable(certificate, reason):
                     raise _AlreadyRevoked("Certificate already revoked")
                 # A hold made final: dated now, so the delta lists the change; invalid since the hold
