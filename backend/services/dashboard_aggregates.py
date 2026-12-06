@@ -394,8 +394,10 @@ def _manual_renewal_conditions(now, config):
     source it skips, or auto-renewal off). Excludes: a declined renewal, a delegated OCSP
     responder (its own task), client-renewed sources and UCM's ACME client, a superseded one."""
     skipped = [_no_key(), Certificate.source.is_(None), Certificate.source.notin_(config['renewal_sources'] or [''])]
+    from utils.cert_status import short_lived_early_condition
     return [
         *_live_until(now, EXPIRY_WINDOW_DAYS),
+        ~short_lived_early_condition(now),  # D7: a short-lived certificate is due in its last third (#477)
         true() if not config['enabled'] else or_(*skipped),
         ~_renewed_by_acme_client(),
         ~_client_renewed(),

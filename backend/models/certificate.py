@@ -447,7 +447,9 @@ class Certificate(db.Model):
             if self.valid_to < now:
                 status = "expired"
             elif self.valid_to < now + timedelta(days=30):
-                status = "expiring"
+                # D7 (#477): a short-lived certificate is expiring in its last third only
+                from utils.cert_status import is_short_lived_early
+                status = "valid" if is_short_lived_early(self.valid_from, self.valid_to, now) else "expiring"
         
         san_entries = self.san_entries
         key_facts = self.key_facts

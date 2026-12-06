@@ -195,14 +195,44 @@ def expired_condition(now=None):
     )
 
 
+def _seconds_between(later, earlier):
+    """``later - earlier`` in seconds, on the engine of the session (SQLite or PostgreSQL)."""
+    from models import db
+    if db.session.get_bind().dialect.name == 'sqlite':
+        return (func.julianday(later) - func.julianday(earlier)) * 86400
+    return func.extract('epoch', later - earlier)
+
+
+def short_lived_early_condition(now):
+    """Decision D7 (#477): a short-lived certificate (notBefore to notAfter inclusive, 7 days or
+    less) before the last third of its life, which is not « expiring » yet. Never NULL."""
+    from sqlalchemy import DateTime, literal
+    from utils.validity import SHORT_LIVED_MAX_SECONDS
+    lifetime = _seconds_between(Certificate.valid_to, Certificate.valid_from)
+    left = _seconds_between(Certificate.valid_to, literal(now, DateTime))
+    return and_(Certificate.valid_from.isnot(None), Certificate.valid_to.isnot(None),
+                # Half a second of slack: SQLite's julianday is a float
+                lifetime < SHORT_LIVED_MAX_SECONDS - 0.5, left * 3 > lifetime)
+
+
+def is_short_lived_early(valid_from, valid_to, now) -> bool:
+    """short_lived_early_condition for one row, in Python (the row's status)."""
+    from utils.validity import SHORT_LIVED_MAX_SECONDS
+    if valid_from is None or valid_to is None:
+        return False
+    lifetime = (valid_to - valid_from).total_seconds()
+    return lifetime < SHORT_LIVED_MAX_SECONDS - 0.5 and (valid_to - now).total_seconds() * 3 > lifetime
+
+
 def expiring_condition(now=None, days: int = EXPIRY_WINDOW_DAYS):
-    """Inside the window and not yet expired."""
+    """Inside the window and not yet expired; a short-lived certificate in its last third only (D7)."""
     now = now or utc_now()
     return and_(
         Certificate.revoked == False,  # noqa: E712
         Certificate.valid_to.isnot(None),
         Certificate.valid_to > now,
         Certificate.valid_to <= now + timedelta(days=days),
+        ~short_lived_early_condition(now),
     )
 
 
@@ -218,9 +248,13 @@ def valid_condition(now=None, days: int = EXPIRY_WINDOW_DAYS, exclude_expiring: 
     """
     now = now or utc_now()
     floor = now + timedelta(days=days) if exclude_expiring else now
+    beyond = [Certificate.valid_to.is_(None), Certificate.valid_to > floor]
+    if exclude_expiring:
+        # Inside the window, a short-lived certificate before its last third stays valid (D7)
+        beyond.append(and_(Certificate.valid_to > now, short_lived_early_condition(now)))
     return and_(
         Certificate.revoked == False,  # noqa: E712
-        or_(Certificate.valid_to.is_(None), Certificate.valid_to > floor),
+        or_(*beyond),
     )
 
 
