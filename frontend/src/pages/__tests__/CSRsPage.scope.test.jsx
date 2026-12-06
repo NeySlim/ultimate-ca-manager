@@ -123,6 +123,19 @@ describe('CSRsPage of an account limited to some CAs', () => {
     expect(casGetAll).toHaveBeenCalledWith({ for: 'write:certificates' })
   })
 
+  it('recalls under the signing validity in days its duration and end (#477)', async () => {
+    render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
+    await openRow('pending.example.com')
+    fireEvent.click(await screen.findByText('csrs.sign'))
+    const input = await screen.findByLabelText('csrs.validityPeriod')
+    const hint = within(input.closest('.field')).getByTestId('validity-hint')
+    expect(hint.textContent).toBe('common.validityDaysHint')
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(hint.id)
+    fireEvent.change(input, { target: { value: '' } })
+    expect(within(input.closest('.field')).queryByTestId('validity-hint')).toBeNull()
+    expect(input.getAttribute('aria-describedby') || '').not.toContain(hint.id)
+  })
+
   it('read:private_keys on some CAs offers the key of an own pending request, the server judging it', async () => {
     const keyed = { ...PENDING_CSR, has_private_key: true }
     getAll.mockReset().mockResolvedValue({ data: [keyed] })

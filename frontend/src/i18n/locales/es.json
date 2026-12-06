@@ -484,7 +484,8 @@
     "popular": "Populares",
     "other": "Otros",
     "sshHosts": "Hosts SSH",
-    "noAccess": "Sin acceso"
+    "noAccess": "Sin acceso",
+    "validityDaysHint": "≈ {{duration}}, termina el {{date}} si se emite ahora"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página o acción…",
@@ -916,7 +917,7 @@
     "noMatchTitle": "Ningún certificado coincide",
     "noMatchHint": "Cambie la búsqueda o quite los filtros activos.",
     "resetFilters": "Restablecer los filtros",
-    "clearSearchAndFilters": "Borrar búsqueda, CA y origen",
+    "clearSearchAndFilters": "Borrar búsqueda y filtros",
     "emptyTitle": "Aún no hay certificados",
     "emptyHintReady": "La CA emisora está lista: emita un primer certificado o deje que un cliente ACME lo solicite.",
     "emptyHintNoCa": "La primera emisión necesita una CA emisora: el asistente de configuración le guía en tres pasos.",
@@ -1250,7 +1251,11 @@
         "ca": "la CA emisora {{name}}, desde la que no puede emitir ahora: elija una",
         "template": "la plantilla, ya no ofrecida o desactivada"
       }
-    }
+    },
+    "filterByValidation": "Filtrar por tipo de validación",
+    "allValidationTypes": "Todos los tipos de validación",
+    "noValidationType": "Sin tipo de validación",
+    "validationTypeHint": "{{label}}, OID de política {{oid}}"
   },
   "cas": {
     "chainRevoked": "Revocada aguas arriba",
@@ -1943,6 +1948,12 @@
         "ov": "OV: organización validada",
         "iv": "IV: persona física validada",
         "ev": "EV: validación extendida"
+      },
+      "names": {
+        "dv": "dominio validado",
+        "ov": "organización validada",
+        "iv": "persona física validada",
+        "ev": "validación extendida"
       },
       "short": {
         "dv": "DV",
@@ -5415,6 +5426,15 @@
     "inDays_other": "en {{count}} días",
     "overdueDays_one": "vencido hace {{count}} día",
     "overdueDays_other": "vencido hace {{count}} días",
+    "long": {
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "months_one": "{{count}} mes",
+      "months_other": "{{count}} meses",
+      "years_one": "{{count}} año",
+      "years_other": "{{count}} años",
+      "yearsMonths": "{{years}} y {{months}}"
+    },
     "short": {
       "days_one": "{{count}} d",
       "days_other": "{{count}} d",

@@ -525,3 +525,7 @@
 .atl .field.duplicate-cn input{border-color:var(--warn)}
 .atl .field.duplicate-cn small{color:var(--warn)}
 .atl .notice .duplicate-kept{display:block;margin-top:4px}
+/* The CA/B Forum validation type after a certificate's name (#477): text in a chip, never a row colour */
+.atl td .chip[data-mark=validation]{margin-left:8px;padding:0 5px;font-size:11px;line-height:16px;color:var(--muted)}
+/* The duration and estimated end under a validity field counted in days */
+.atl .validity-hint{color:var(--muted);font-size:12px;line-height:1.6}

@@ -1,6 +1,6 @@
 /** Template form: the CA/Browser Forum validation type sub-block (#477). */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import './pageRenderingSetup.jsx'
 
 vi.mock('../../services/eku.service', () => ({
@@ -68,5 +68,15 @@ describe('TemplateForm validation type', () => {
     expect(select().value).toBe('')
     expect(screen.queryByText('templates.validation.noServerAuth')).toBeNull()
     expect(screen.queryByText(/templates\.validation\.notices\./)).toBeNull()
+  })
+})
+
+describe('TemplateForm validity reminder (#477)', () => {
+  it('recalls under the default validity its duration and end', () => {
+    render(<TemplateForm template={tpl([])} onSubmit={() => {}} onCancel={() => {}} />)
+    const input = screen.getByLabelText('templates.defaultValidity')
+    const hint = within(input.closest('.field')).getByTestId('validity-hint')
+    expect(hint.textContent).not.toBe('')
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(hint.id)
   })
 })

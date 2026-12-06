@@ -486,7 +486,8 @@
     "popular": "Популярные",
     "other": "Другие",
     "sshHosts": "Хосты SSH",
-    "noAccess": "Нет доступа"
+    "noAccess": "Нет доступа",
+    "validityDaysHint": "≈ {{duration}}, окончание {{date}} при выпуске сейчас"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертификат, страница или действие…",
@@ -926,7 +927,7 @@
     "noMatchTitle": "Ни один сертификат не подходит",
     "noMatchHint": "Измените запрос или уберите активные фильтры.",
     "resetFilters": "Сбросить фильтры",
-    "clearSearchAndFilters": "Очистить поиск, ЦС и источник",
+    "clearSearchAndFilters": "Очистить поиск и фильтры",
     "emptyTitle": "Пока нет сертификатов",
     "emptyHintReady": "Выпускающий ЦС готов: выпустите первый сертификат или позвольте клиенту ACME запросить его.",
     "emptyHintNoCa": "Для первого выпуска нужен выпускающий ЦС: мастер настройки приведёт к нему за три шага.",
@@ -1280,7 +1281,11 @@
         "ca": "выпускающий ЦС {{name}}, от имени которого вы сейчас не можете выпускать: выберите другой",
         "template": "шаблон: больше не предлагается или отключён"
       }
-    }
+    },
+    "filterByValidation": "Фильтр по типу проверки",
+    "allValidationTypes": "Все типы проверки",
+    "noValidationType": "Без типа проверки",
+    "validationTypeHint": "{{label}}, OID политики {{oid}}"
   },
   "cas": {
     "chainRevoked": "Отозван вышестоящий",
@@ -2009,6 +2014,12 @@
         "ov": "OV: проверка организации",
         "iv": "IV: проверка физического лица",
         "ev": "EV: расширенная проверка"
+      },
+      "names": {
+        "dv": "проверка домена",
+        "ov": "проверка организации",
+        "iv": "проверка физического лица",
+        "ev": "расширенная проверка"
       },
       "short": {
         "dv": "DV",
@@ -5617,6 +5628,21 @@
     "overdueDays_few": "истёк {{count}} дня назад",
     "overdueDays_many": "истёк {{count}} дней назад",
     "overdueDays_other": "истёк {{count}} дня назад",
+    "long": {
+      "days_one": "{{count}} день",
+      "days_few": "{{count}} дня",
+      "days_many": "{{count}} дней",
+      "days_other": "{{count}} дня",
+      "months_one": "{{count}} месяц",
+      "months_few": "{{count}} месяца",
+      "months_many": "{{count}} месяцев",
+      "months_other": "{{count}} месяца",
+      "years_one": "{{count}} год",
+      "years_few": "{{count}} года",
+      "years_many": "{{count}} лет",
+      "years_other": "{{count}} года",
+      "yearsMonths": "{{years}} и {{months}}"
+    },
     "short": {
       "days_one": "{{count}} д",
       "days_few": "{{count}} д",

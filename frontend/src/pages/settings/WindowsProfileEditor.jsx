@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router'
 import { Btn, Pill, RecordList, RecordRow } from '../../components/atelier'
 import { Input, NumberInput, SecretInput, Select, Textarea, ToggleSwitch, Notice } from '../../components/atelier/Form'
 import { FieldError } from '../../components/atelier/SettingsView'
+import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../../lib/relativeTime'
 import { windowsProfilesService, adConnectorsService, templatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
@@ -261,7 +263,9 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
         )}
 
         <NumberInput id="wp-validity" label={t('xcepWstep.validityDays')} value={form.validity_days}
-          onChange={(e) => update('validity_days')(e.target.value)} disabled={readOnly} />
+          onChange={(e) => update('validity_days')(e.target.value)} disabled={readOnly}
+          aria-describedby={validityHintId(form.validity_days, 'approx-wp-validity')}
+          after={<ValidityDaysHint id="approx-wp-validity" days={form.validity_days} />} />
         <Input id="wp-group" label={t('xcepWstep.allowedGroup')} value={form.allowed_ad_group}
           onChange={(e) => update('allowed_ad_group')(e.target.value)} hint={t('xcepWstep.allowedGroupHelp')} disabled={readOnly} />
 

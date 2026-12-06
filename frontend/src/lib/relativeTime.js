@@ -3,7 +3,7 @@
  * and the urgency tone of a due date. Beyond 48 h the days are whole days, the
  * part of a day left out both ways, as the mockup counts them ("in 4 d" at 4 d 22 h).
  */
-import { daysRemaining } from './utils'
+import { daysRemaining, formatDate } from './utils'
 import { serverMs } from './serverTime'
 
 const HOUR = 3600000
@@ -102,3 +102,53 @@ export const relativeShort = (date, t, opts) => {
   const parts = shortParts(date, opts)
   return parts ? t(parts.key, { count: parts.count, months: parts.months }) : ''
 }
+
+/**
+ * The short form of a duration in days, rounded to the nearest month from two months on
+ * ("30 d", "2 mo", "1 y", "1 y 1 mo"): the same keys as shortParts; null below one day.
+ */
+export function durationParts(days) {
+  const n = Number(days)
+  if (!Number.isFinite(n) || n < 1) return null
+  const whole = Math.floor(n)
+  if (whole < SHORT_MONTH_DAYS) return { key: 'time.short.days', count: whole }
+  const total = Math.round(whole / MONTH_DAYS)
+  const years = Math.floor(total / 12)
+  const months = total % 12
+  if (years < 1) return { key: 'time.short.months', count: months }
+  return months > 0
+    ? { key: 'time.short.yearsMonths', count: years, months }
+    : { key: 'time.short.years', count: years }
+}
+
+/** "30 d", "1 y", "1 y 1 mo" for a count of days in the user's language; '' below one day. */
+export const durationShort = (days, t) => {
+  const parts = durationParts(days)
+  return parts ? t(parts.key, { count: parts.count, months: parts.months }) : ''
+}
+
+/** "30 days", "1 year", "1 year and 1 month": the same rounding as durationShort, in words; '' below one day. */
+export const durationLong = (days, t) => {
+  const parts = durationParts(days)
+  if (!parts) return ''
+  if (parts.key !== 'time.short.yearsMonths') return t(parts.key.replace('.short.', '.long.'), { count: parts.count })
+  return t('time.long.yearsMonths', {
+    years: t('time.long.years', { count: parts.count }), months: t('time.long.months', { count: parts.months }),
+  })
+}
+
+// Beyond a hundred years the end date is no reminder, and far beyond it is no valid Date
+const VALIDITY_HINT_MAX_DAYS = 36500
+
+/** The reminder of a validity in days: « ≈ 1 year and 1 month, ends … if issued now »; '' unless a whole count from 1 to 36500. */
+export function validityDaysText(days, t, { now = Date.now() } = {}) {
+  const text = String(days ?? '').trim()
+  if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > VALIDITY_HINT_MAX_DAYS) return ''
+  const endMs = new Date(now).getTime() + Number(text) * DAY
+  if (!Number.isFinite(endMs) || Number.isNaN(new Date(endMs).getTime())) return ''
+  const end = new Date(endMs).toISOString()
+  return t('common.validityDaysHint', { duration: durationLong(Number(text), t), date: formatDate(end, { time: false }) })
+}
+
+/** `id` while the validity reminder is drawn, for its field's aria-describedby; undefined otherwise. */
+export const validityHintId = (days, id) => (validityDaysText(days, (k) => k) ? id : undefined)

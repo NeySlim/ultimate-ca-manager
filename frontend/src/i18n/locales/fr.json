@@ -1761,7 +1761,7 @@
     "noMatchTitle": "Aucun certificat ne correspond",
     "noMatchHint": "Modifiez votre recherche ou retirez les filtres actifs.",
     "resetFilters": "Réinitialiser les filtres",
-    "clearSearchAndFilters": "Effacer recherche, AC et source",
+    "clearSearchAndFilters": "Effacer la recherche et les filtres",
     "emptyTitle": "Aucun certificat pour l’instant",
     "emptyHintReady": "L’AC émettrice est prête : émettez un premier certificat, ou laissez un client ACME le demander.",
     "emptyHintNoCa": "La première émission demande une AC émettrice : l’assistant de configuration y conduit en trois étapes.",
@@ -2095,7 +2095,11 @@
         "ca": "l’AC émettrice {{name}}, depuis laquelle vous ne pouvez pas émettre : choisissez-en une",
         "template": "le modèle, plus proposé ou désactivé"
       }
-    }
+    },
+    "filterByValidation": "Filtrer par type de validation",
+    "allValidationTypes": "Tous les types de validation",
+    "noValidationType": "Sans type de validation",
+    "validationTypeHint": "{{label}}, OID de politique {{oid}}"
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -2582,7 +2586,8 @@
     "popular": "Populaires",
     "other": "Autres",
     "sshHosts": "Hôtes SSH",
-    "noAccess": "Aucun accès"
+    "noAccess": "Aucun accès",
+    "validityDaysHint": "≈ {{duration}}, fin le {{date}} si émis maintenant"
   },
   "compare": {
     "title": "Comparer les certificats",
@@ -5154,6 +5159,12 @@
         "iv": "IV : personne validée",
         "ev": "EV : validation étendue"
       },
+      "names": {
+        "dv": "domaine validé",
+        "ov": "organisation validée",
+        "iv": "personne validée",
+        "ev": "validation étendue"
+      },
       "short": {
         "dv": "DV",
         "ov": "OV",
@@ -5278,6 +5289,15 @@
     "inDays_other": "dans {{count}} jours",
     "overdueDays_one": "échu depuis {{count}} jour",
     "overdueDays_other": "échu depuis {{count}} jours",
+    "long": {
+      "days_one": "{{count}} jour",
+      "days_other": "{{count}} jours",
+      "months_one": "{{count}} mois",
+      "months_other": "{{count}} mois",
+      "years_one": "{{count}} an",
+      "years_other": "{{count}} ans",
+      "yearsMonths": "{{years}} et {{months}}"
+    },
     "short": {
       "days_one": "{{count}} j",
       "days_other": "{{count}} j",

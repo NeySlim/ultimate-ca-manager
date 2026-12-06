@@ -428,6 +428,7 @@ Tick two to four certificates in the list and click **Compare** in the selection
 - **State tabs**: All, To renew, Valid, Expired, Revoked and Archived, plus Orphans when there are some; each shows its count, except Archived. The tab is part of the address, so a reload or a shared link keeps it
 - **CA filter**: Show certificates from a specific CA
 - **Source filter**: Filter by how the certificate entered UCM (issued, imported, ACME, SCEP, etc.)
+- **Validation type filter**: DV, OV, IV, EV or none, the CA/Browser Forum type read from the certificate's own policy OID. The list marks that type after the name, as text (its tooltip gives the full name and the OID), and the inspector's heading beside the state; the filter is part of the address
 - **Template filter** (in the **Filters** dialog at the end of the toolbar, a chip once on): Find certificates **modified from template**: issued from a template but with the key type or validity explicitly overridden at request time. The divergent fields are listed on the certificate detail; the record is frozen at issuance
 - **Text search**: Search by subject, issuer, display name, comment or serial number (SANs are not searched); the search runs once you stop typing and says how many results it found
 - **Saved filters**: the **Filters** dialog at the end of the toolbar saves the search, the state and the filters under a name in this browser, and applies a saved set again

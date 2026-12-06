@@ -33,6 +33,8 @@ import { useKeyPlatform } from '../lib/policyAlgorithms'
 import { BrainpoolNotice } from '../components/BrainpoolNotice'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useDockSelection, asId } from '../components/atelier/useDockParam'
+import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../lib/relativeTime'
 import { issueWithSubjectOverride } from '../lib/uniqueSubject'
 import { dateOf } from './admin/adminDates'
 import { CsrSections, csrSections, csrName as csrNameOf, csrSubject as csrSubjectOf, csrPill as csrPillOf, csrBadges, csrRequester, csrKey } from './csrs/CsrSections'
@@ -786,7 +788,9 @@ export default function CSRsPage() {
                       { value: 'email', label: t('certificates.certTypes.email') },
                     ]} />
                   <Input id="csr-sign-days" label={t('csrs.validityPeriod')} type="number" min="1" max="3650" short
-                    value={Number.isNaN(validityDays) ? '' : validityDays} onChange={(e) => setValidityDays(parseInt(e.target.value))} />
+                    value={Number.isNaN(validityDays) ? '' : validityDays} onChange={(e) => setValidityDays(parseInt(e.target.value))}
+                    aria-describedby={validityHintId(Number.isNaN(validityDays) ? '' : validityDays, 'approx-csr-sign-days')}
+                    after={<ValidityDaysHint id="approx-csr-sign-days" days={Number.isNaN(validityDays) ? '' : validityDays} />} />
                   <EkuMultiSelect value={signExtraEkus} onChange={setSignExtraEkus} defaults={EKU_DEFAULTS_BY_TYPE[signCertType] || []} knownEkus={knownEkus} />
                   {signCertType !== 'intermediate_ca' && (
                     <SanRows id="csr-sign-san" legend={t('csrs.signAddNames')} hint={t('csrs.signAddNamesHelp')} rows={signSans} onChange={setSignSans}

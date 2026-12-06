@@ -484,7 +484,8 @@
     "popular": "热门",
     "other": "其他",
     "sshHosts": "SSH 主机",
-    "noAccess": "无访问权限"
+    "noAccess": "无访问权限",
+    "validityDaysHint": "≈ {{duration}}，若现在签发则于 {{date}} 到期"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -916,7 +917,7 @@
     "noMatchTitle": "没有匹配的证书",
     "noMatchHint": "请修改搜索内容或移除当前筛选条件。",
     "resetFilters": "重置筛选条件",
-    "clearSearchAndFilters": "清除搜索、CA 和来源",
+    "clearSearchAndFilters": "清除搜索和筛选",
     "emptyTitle": "暂无证书",
     "emptyHintReady": "签发 CA 已就绪：签发第一张证书，或让 ACME 客户端申请证书。",
     "emptyHintNoCa": "首次签发需要一个签发 CA：设置向导分三步完成。",
@@ -1250,7 +1251,11 @@
         "ca": "签发 CA {{name}}，您目前无法从其签发：请选择一个",
         "template": "模板，已不再提供或已禁用"
       }
-    }
+    },
+    "filterByValidation": "按验证类型筛选",
+    "allValidationTypes": "所有验证类型",
+    "noValidationType": "无验证类型",
+    "validationTypeHint": "{{label}}，策略 OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -1943,6 +1948,12 @@
         "ov": "OV：组织验证",
         "iv": "IV：个人验证",
         "ev": "EV：扩展验证"
+      },
+      "names": {
+        "dv": "域名验证",
+        "ov": "组织验证",
+        "iv": "个人验证",
+        "ev": "扩展验证"
       },
       "short": {
         "dv": "DV",
@@ -5415,6 +5426,15 @@
     "inDays_other": "{{count}} 天后",
     "overdueDays_one": "已过期 {{count}} 天",
     "overdueDays_other": "已过期 {{count}} 天",
+    "long": {
+      "days_one": "{{count}} 天",
+      "days_other": "{{count}} 天",
+      "months_one": "{{count}} 个月",
+      "months_other": "{{count}} 个月",
+      "years_one": "{{count}} 年",
+      "years_other": "{{count}} 年",
+      "yearsMonths": "{{years}} {{months}}"
+    },
     "short": {
       "days_one": "{{count}} 天",
       "days_other": "{{count}} 天",

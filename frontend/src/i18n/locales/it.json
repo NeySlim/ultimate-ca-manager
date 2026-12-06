@@ -484,7 +484,8 @@
     "popular": "Popolari",
     "other": "Altri",
     "sshHosts": "Host SSH",
-    "noAccess": "Nessun accesso"
+    "noAccess": "Nessun accesso",
+    "validityDaysHint": "≈ {{duration}}, scade il {{date}} se emesso ora"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificato, pagina o azione…",
@@ -916,7 +917,7 @@
     "noMatchTitle": "Nessun certificato corrisponde",
     "noMatchHint": "Modifica la ricerca o rimuovi i filtri attivi.",
     "resetFilters": "Reimposta i filtri",
-    "clearSearchAndFilters": "Cancella ricerca, CA e origine",
+    "clearSearchAndFilters": "Cancella ricerca e filtri",
     "emptyTitle": "Ancora nessun certificato",
     "emptyHintReady": "La CA emittente è pronta: emetti un primo certificato oppure lascia che un client ACME ne richieda uno.",
     "emptyHintNoCa": "La prima emissione richiede una CA emittente: l'assistente di configurazione guida a crearla in tre passaggi.",
@@ -1250,7 +1251,11 @@
         "ca": "la CA emittente {{name}}, da cui ora non puoi emettere: scegline una",
         "template": "il modello, non più proposto o disattivato"
       }
-    }
+    },
+    "filterByValidation": "Filtra per tipo di convalida",
+    "allValidationTypes": "Tutti i tipi di convalida",
+    "noValidationType": "Nessun tipo di convalida",
+    "validationTypeHint": "{{label}}, OID di policy {{oid}}"
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -1943,6 +1948,12 @@
         "ov": "OV: organizzazione convalidata",
         "iv": "IV: persona convalidata",
         "ev": "EV: convalida estesa"
+      },
+      "names": {
+        "dv": "dominio convalidato",
+        "ov": "organizzazione convalidata",
+        "iv": "persona convalidata",
+        "ev": "convalida estesa"
       },
       "short": {
         "dv": "DV",
@@ -5415,6 +5426,15 @@
     "inDays_other": "tra {{count}} giorni",
     "overdueDays_one": "scaduto da {{count}} giorno",
     "overdueDays_other": "scaduto da {{count}} giorni",
+    "long": {
+      "days_one": "{{count}} giorno",
+      "days_other": "{{count}} giorni",
+      "months_one": "{{count}} mese",
+      "months_other": "{{count}} mesi",
+      "years_one": "{{count}} anno",
+      "years_other": "{{count}} anni",
+      "yearsMonths": "{{years}} e {{months}}"
+    },
     "short": {
       "days_one": "{{count}} g",
       "days_other": "{{count}} g",

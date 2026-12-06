@@ -10,13 +10,14 @@ import { GRADE_TONES, SOURCE_ICONS } from './certState'
 import { extractCN, formatDate } from '../../lib/utils'
 import { certificateKeyLabel } from '../../lib/certificateDetail'
 import { sourceOf, sourceLabel } from './certificateSources'
+import { ValidationTypeMark } from './ValidationTypeMark'
 
 export const issuerOf = (row) => extractCN(row?.issuer) || row?.issuer_name || ''
 export const sourceIconOf = (row) => SOURCE_ICONS[sourceOf(row)] || 'cert'
 
 const roleKey = (row) => ({ classical: 'certificates.hybrid.roleClassical', pq: 'certificates.hybrid.rolePq' }[row.hybrid_role] || 'certificates.hybrid.relatedCertificate')
 
-/** Marks after the name: the key held by UCM (the mockup's), then the product's linked pair, orphan and archived. */
+/** Marks after the name: the key held by UCM (the mockup's), then the product's validation type, linked pair, orphan and archived. */
 function marks(row, t) {
   const mark = (key, icon, label, text) => (
     <span key={key} className="key-presence" role="img" title={label} aria-label={label}><Icon name={icon} />{text}</span>
@@ -24,6 +25,7 @@ function marks(row, t) {
   return (
     <>
       {row.has_private_key && mark('key', 'key', t('certificates.keyHeld'))}
+      <ValidationTypeMark item={row} t={t} />
       {row.related_certificate_id != null && mark('pair', 'link', t(roleKey(row)))}
       {row.isOrphan && mark('orphan', 'warning', t('certificates.orphanDescription'))}
       {row.archived && mark('archived', 'archive', t('certificates.archivedMark'))}

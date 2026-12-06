@@ -484,7 +484,8 @@
     "popular": "Popular",
     "other": "Other",
     "sshHosts": "SSH Hosts",
-    "noAccess": "No access"
+    "noAccess": "No access",
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificate, page or action…",
@@ -916,7 +917,7 @@
     "noMatchTitle": "No certificate matches",
     "noMatchHint": "Change your search or remove the active filters.",
     "resetFilters": "Reset the filters",
-    "clearSearchAndFilters": "Clear search, CA and source",
+    "clearSearchAndFilters": "Clear search and filters",
     "emptyTitle": "No certificates yet",
     "emptyHintReady": "The issuing CA is ready: issue a first certificate, or let an ACME client request one.",
     "emptyHintNoCa": "The first issuance needs an issuing CA: the setup assistant leads there in three steps.",
@@ -1250,7 +1251,11 @@
         "ca": "the issuing CA {{name}}, which you cannot issue from now: choose one",
         "template": "the template, no longer offered or disabled"
       }
-    }
+    },
+    "filterByValidation": "Filter by validation type",
+    "allValidationTypes": "All validation types",
+    "noValidationType": "No validation type",
+    "validationTypeHint": "{{label}}, policy OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -1943,6 +1948,12 @@
         "ov": "OV: organization validated",
         "iv": "IV: individual validated",
         "ev": "EV: extended validation"
+      },
+      "names": {
+        "dv": "domain validated",
+        "ov": "organization validated",
+        "iv": "individual validated",
+        "ev": "extended validation"
       },
       "short": {
         "dv": "DV",
@@ -5415,6 +5426,15 @@
     "inDays_other": "in {{count}} days",
     "overdueDays_one": "expired {{count}} day ago",
     "overdueDays_other": "expired {{count}} days ago",
+    "long": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
+      "yearsMonths": "{{years}} and {{months}}"
+    },
     "short": {
       "days_one": "{{count}} d",
       "days_other": "{{count}} d",

@@ -51,6 +51,8 @@ const PRESETS_KEY = 'ucm-certs-presets'
 // One chip for the two filters of the weak-key link
 const WEAK_KEY = 'weak_key'
 const INTERVAL_KEYS = Object.values(INTERVALS).flat()
+// The values of the validation type filter (`validation` in the URL, `validation_type` for the API)
+const VALIDATION_FILTERS = ['dv', 'ov', 'iv', 'ev', 'none']
 
 /** A UTC day of an interval chip, in the interface's language. */
 function chipDay(date, lang) {
@@ -125,7 +127,7 @@ export default function CertificatesPage() {
   useEffect(() => { try { localStorage.setItem(PRESETS_KEY, JSON.stringify(presets)) } catch { /* private mode */ } }, [presets])
 
   // The list's search, sort, page and filters live in the URL, as the mockup's (M:157-158): `q`, `sort`,
-  // `order`, `page`, `ca`, `source`, `template`. Every write builds on the URL as it is now, even one the dock
+  // `order`, `page`, `ca`, `source`, `template`, `validation`. Every write builds on the URL as it is now, even one the dock
   // made since the last render (a search landing after a row was opened), so it keeps the dock's item and section.
   const query = useMemo(() => new URLSearchParams(location.search), [location.search])
   const latest = useLatestLocation()
@@ -154,12 +156,15 @@ export default function CertificatesPage() {
   const urlCA = query.getAll('ca').join(',')
   const urlSource = query.getAll('source').join(',')
   const urlTemplate = query.getAll('template').join(',')
+  const urlValidation = query.getAll('validation').filter((v) => VALIDATION_FILTERS.includes(v)).join(',')
   const filterCA = useMemo(() => (urlCA ? urlCA.split(',') : NONE), [urlCA])
   const filterSource = useMemo(() => (urlSource ? urlSource.split(',') : NONE), [urlSource])
   const filterTemplate = useMemo(() => (urlTemplate ? urlTemplate.split(',') : NONE), [urlTemplate])
+  const filterValidation = useMemo(() => (urlValidation ? urlValidation.split(',') : NONE), [urlValidation])
   const setFilterCA = useCallback((v) => patchList({ ca: v, page: '' }), [patchList])
   const setFilterSource = useCallback((v) => patchList({ source: v, page: '' }), [patchList])
   const setFilterTemplate = useCallback((v) => patchList({ template: v, page: '' }), [patchList])
+  const setFilterValidation = useCallback((v) => patchList({ validation: v, page: '' }), [patchList])
   const searchValue = query.get('q') || ''
   const setSearchValue = useCallback((v) => patchList({ q: v, page: '' }), [patchList])
   const [typed, setTyped] = useState(null)
@@ -180,6 +185,7 @@ export default function CertificatesPage() {
   const savedCA = linkView ? NONE : filterCA
   const savedSource = linkView ? NONE : filterSource
   const savedTemplate = linkView ? NONE : filterTemplate
+  const savedValidation = linkView ? NONE : filterValidation
   const linkScopeKey = JSON.stringify(urlFilters.filter(([k]) => k !== 'status'))
   // Another overview link starts over: no search, page one (a reload of the same link keeps them)
   const lastLink = useRef(linkScopeKey)
@@ -209,6 +215,7 @@ export default function CertificatesPage() {
     if (savedCA.length > 0) params.ca_id = savedCA
     if (savedSource.length > 0) params.source = savedSource
     if (savedTemplate.includes('modified')) params.template_modified = 'true'
+    if (savedValidation.length > 0) params.validation_type = savedValidation
     if (searchValue) params.search = searchValue
     Object.assign(params, toListParams(urlFilters))
     listParams.current = Object.fromEntries(Object.entries(params).filter(([k]) => k !== 'page' && k !== 'per_page'))
@@ -255,11 +262,11 @@ export default function CertificatesPage() {
       if (seq === requestSeq.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, casByScope])
+  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, casByScope])
 
   useEffect(() => { loadData() }, [loadData])
   // A new query drops the « every result » selection
-  useEffect(() => { setSelectAll(false) }, [searchValue, viewKey, urlFiltersKey, JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate)]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSelectAll(false) }, [searchValue, viewKey, urlFiltersKey, JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reload when an action elsewhere changes the data (loadData in the deps: a stale loader would drop the filters, #345)
   useEffect(() => {
@@ -336,7 +343,7 @@ export default function CertificatesPage() {
 
   // Everything that narrows the list goes; the order and the open certificate stay
   const clearList = useCallback(() => {
-    patchList(Object.fromEntries([...OVERVIEW_FILTER_KEYS, 'view', 'q', 'page', 'ca', 'source', 'template'].map((k) => [k, ''])))
+    patchList(Object.fromEntries([...OVERVIEW_FILTER_KEYS, 'view', 'q', 'page', 'ca', 'source', 'template', 'validation'].map((k) => [k, ''])))
   }, [patchList])
   const resetFilters = useCallback(() => {
     clearTimeout(searchTimer.current)
@@ -344,7 +351,7 @@ export default function CertificatesPage() {
     clearList()
     requestAnimationFrame(() => document.getElementById('search')?.focus())
   }, [clearList])
-  const narrowed = Boolean(searchValue) || savedCA.length > 0 || savedSource.length > 0 || savedTemplate.length > 0
+  const narrowed = Boolean(searchValue) || savedCA.length > 0 || savedSource.length > 0 || savedTemplate.length > 0 || savedValidation.length > 0
 
   // Presets: the search, the statuses and the filters, and the overview link when one is open
   const savePreset = (name) => {
@@ -353,6 +360,7 @@ export default function CertificatesPage() {
     if (savedCA.length) filters.ca = savedCA
     if (savedSource.length) filters.source = savedSource
     if (savedTemplate.length) filters.template = savedTemplate
+    if (savedValidation.length) filters.validation = savedValidation
     if (searchValue) filters._search = searchValue
     if (linkView) filters.link = toSearch(urlFilters)
     setPresets((prev) => [...prev, { id: Date.now(), name, filters }])
@@ -371,6 +379,7 @@ export default function CertificatesPage() {
     setFilterCA([].concat(filters.ca || []))
     setFilterSource([].concat(filters.source || []))
     setFilterTemplate([].concat(filters.template || []))
+    setFilterValidation([].concat(filters.validation || []).filter((v) => VALIDATION_FILTERS.includes(v)))
     setTyped(null)
     setSearchValue(typeof filters._search === 'string' ? filters._search : '')
   }
@@ -603,6 +612,10 @@ export default function CertificatesPage() {
             <FilterSelect id="source-filter" label={t('certificates.filterBySource')} value={savedSource[0] || ''}
               onChange={(v) => { setPage(1); leaveLink(); setFilterSource(v ? [v] : []) }}
               options={[{ value: '', label: t('certificates.allSources') }, ...sources]} />
+            <FilterSelect id="validation-filter" label={t('certificates.filterByValidation')} value={savedValidation[0] || ''}
+              onChange={(v) => { setPage(1); leaveLink(); setFilterValidation(v ? [v] : []) }}
+              options={[{ value: '', label: t('certificates.allValidationTypes') },
+                ...VALIDATION_FILTERS.map((v) => ({ value: v, label: v === 'none' ? t('certificates.noValidationType') : t(`templates.validation.types.${v}`) }))]} />
           </>
         )}
         tools={(

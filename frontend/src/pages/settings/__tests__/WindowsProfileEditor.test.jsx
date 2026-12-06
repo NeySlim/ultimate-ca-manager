@@ -412,3 +412,17 @@ describe('former CAs that still renew', () => {
     expect(await screen.findByText('xcepWstep.renewalCasNone')).toBeInTheDocument()
   })
 })
+
+describe('validity reminder (#477)', () => {
+  it('recalls under the validity in days its duration and end', async () => {
+    renderEditor()
+    await loaded()
+    const input = await screen.findByLabelText('xcepWstep.validityDays')
+    await waitFor(() => expect(input).toHaveValue('365'))
+    const hint = within(input.closest('.field')).getByTestId('validity-hint')
+    expect(hint.textContent).toMatch(/^common\.validityDaysHint\|duration=time\.long\.years\|count=1\|date=/)
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(hint.id)
+    fireEvent.change(input, { target: { value: '' } })
+    expect(within(input.closest('.field')).queryByTestId('validity-hint')).toBeNull()
+  })
+})

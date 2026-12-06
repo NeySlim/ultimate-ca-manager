@@ -484,7 +484,8 @@
     "popular": "人気",
     "other": "その他",
     "sshHosts": "SSHホスト",
-    "noAccess": "アクセス権なし"
+    "noAccess": "アクセス権なし",
+    "validityDaysHint": "≈ {{duration}}、今発行すると {{date}} に終了"
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -916,7 +917,7 @@
     "noMatchTitle": "一致する証明書がありません",
     "noMatchHint": "検索条件を変更するか、有効なフィルターを解除してください。",
     "resetFilters": "フィルターをリセット",
-    "clearSearchAndFilters": "検索、CA、ソースをクリア",
+    "clearSearchAndFilters": "検索とフィルターをクリア",
     "emptyTitle": "証明書はまだありません",
     "emptyHintReady": "発行CAの準備ができています。最初の証明書を発行するか、ACMEクライアントから要求させてください。",
     "emptyHintNoCa": "最初の発行には発行CAが必要です。セットアップアシスタントが3ステップで案内します。",
@@ -1250,7 +1251,11 @@
         "ca": "発行CA {{name}}（現在は発行できません）: CA を選択してください",
         "template": "テンプレート（提供終了または無効）"
       }
-    }
+    },
+    "filterByValidation": "検証タイプで絞り込む",
+    "allValidationTypes": "すべての検証タイプ",
+    "noValidationType": "検証タイプなし",
+    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -1943,6 +1948,12 @@
         "ov": "OV: 組織検証",
         "iv": "IV: 個人検証",
         "ev": "EV: 拡張検証"
+      },
+      "names": {
+        "dv": "ドメイン検証",
+        "ov": "組織検証",
+        "iv": "個人検証",
+        "ev": "拡張検証"
       },
       "short": {
         "dv": "DV",
@@ -5415,6 +5426,15 @@
     "inDays_other": "{{count}} 日後",
     "overdueDays_one": "{{count}} 日前に期限切れ",
     "overdueDays_other": "{{count}} 日前に期限切れ",
+    "long": {
+      "days_one": "{{count}}日",
+      "days_other": "{{count}}日",
+      "months_one": "{{count}}か月",
+      "months_other": "{{count}}か月",
+      "years_one": "{{count}}年",
+      "years_other": "{{count}}年",
+      "yearsMonths": "{{years}}{{months}}"
+    },
     "short": {
       "days_one": "{{count}}日",
       "days_other": "{{count}}日",

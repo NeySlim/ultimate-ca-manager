@@ -484,7 +484,8 @@
     "popular": "Beliebt",
     "other": "Andere",
     "sshHosts": "SSH-Hosts",
-    "noAccess": "Kein Zugriff"
+    "noAccess": "Kein Zugriff",
+    "validityDaysHint": "≈ {{duration}}, endet am {{date}} bei Ausstellung jetzt"
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -916,7 +917,7 @@
     "noMatchTitle": "Kein Zertifikat passt",
     "noMatchHint": "Ändern Sie die Suche oder entfernen Sie die aktiven Filter.",
     "resetFilters": "Filter zurücksetzen",
-    "clearSearchAndFilters": "Suche, CA und Quelle zurücksetzen",
+    "clearSearchAndFilters": "Suche und Filter zurücksetzen",
     "emptyTitle": "Noch keine Zertifikate",
     "emptyHintReady": "Die ausstellende CA ist bereit: Stellen Sie ein erstes Zertifikat aus oder lassen Sie es von einem ACME-Client anfordern.",
     "emptyHintNoCa": "Für die erste Ausstellung wird eine ausstellende CA benötigt: Der Einrichtungsassistent führt Sie in drei Schritten dorthin.",
@@ -1250,7 +1251,11 @@
         "ca": "die ausstellende CA {{name}}, aus der Sie derzeit nicht ausstellen können: Wählen Sie eine",
         "template": "die Vorlage, nicht mehr angeboten oder deaktiviert"
       }
-    }
+    },
+    "filterByValidation": "Nach Validierungstyp filtern",
+    "allValidationTypes": "Alle Validierungstypen",
+    "noValidationType": "Kein Validierungstyp",
+    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -1943,6 +1948,12 @@
         "ov": "OV: organisationsvalidiert",
         "iv": "IV: personenvalidiert",
         "ev": "EV: erweiterte Validierung"
+      },
+      "names": {
+        "dv": "domänenvalidiert",
+        "ov": "organisationsvalidiert",
+        "iv": "personenvalidiert",
+        "ev": "erweiterte Validierung"
       },
       "short": {
         "dv": "DV",
@@ -5415,6 +5426,15 @@
     "inDays_other": "in {{count}} Tagen",
     "overdueDays_one": "seit {{count}} Tag abgelaufen",
     "overdueDays_other": "seit {{count}} Tagen abgelaufen",
+    "long": {
+      "days_one": "{{count}} Tag",
+      "days_other": "{{count}} Tage",
+      "months_one": "{{count}} Monat",
+      "months_other": "{{count}} Monate",
+      "years_one": "{{count}} Jahr",
+      "years_other": "{{count}} Jahre",
+      "yearsMonths": "{{years}} und {{months}}"
+    },
     "short": {
       "days_one": "{{count}} T",
       "days_other": "{{count}} T",

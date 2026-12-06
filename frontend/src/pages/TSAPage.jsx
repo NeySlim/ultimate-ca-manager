@@ -17,6 +17,8 @@ import { tsaService, casService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission } from '../hooks'
 import { useDockParam } from '../components/atelier/useDockParam'
+import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../lib/relativeTime'
 import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas } from '../lib/caSelection'
 import { withHiddenCas, pickOrToggle } from '../components/cas/hiddenCasOption'
 import { certificateLabel } from '../lib/utils'
@@ -302,7 +304,9 @@ openssl ts -reply -in response.tsr -text`}</pre>
           value={genForm.ca_refid} onChange={pickOrToggle((val) => setGenForm({ ...genForm, ca_refid: val }), () => setShowHiddenCas((v) => !v))}
           helperText={unlistedPickerCas(cas, genForm.ca_refid) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, genForm.ca_refid) }) : undefined} />
         <Input id="tsa-gen-cn" label={t('tsa.signerGenerateCn')} value={genForm.cn} onChange={(e) => setGenForm({ ...genForm, cn: e.target.value })} />
-        <Input id="tsa-gen-days" label={t('tsa.signerGenerateValidity')} type="number" value={genForm.validity_days} onChange={(e) => setGenForm({ ...genForm, validity_days: e.target.value })} />
+        <Input id="tsa-gen-days" label={t('tsa.signerGenerateValidity')} type="number" value={genForm.validity_days} onChange={(e) => setGenForm({ ...genForm, validity_days: e.target.value })}
+          aria-describedby={validityHintId(genForm.validity_days, 'approx-tsa-gen-days')}
+          after={<ValidityDaysHint id="approx-tsa-gen-days" days={genForm.validity_days} />} />
         <Select id="tsa-gen-key" label={t('tsa.signerGenerateKeyType')} full
           options={groupedOptions(listAlgorithms({ labels: TSA_LABELS, generate: true, ...platform }), t, (k) => k.display)}
           value={genForm.key_type} onChange={(val) => setGenForm({ ...genForm, key_type: val })}

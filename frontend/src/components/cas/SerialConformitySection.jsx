@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../atelier/Icon'
 import { AtelierDialog } from '../atelier/AtelierDialog'
+import { ValidityDaysHint } from '../atelier/ValidityDaysHint'
+import { validityHintId } from '../../lib/relativeTime'
 import { SideAction } from './SideField'
 import { casService } from '../../services'
 import { useNotification } from '../../contexts/NotificationContext'
@@ -145,7 +147,9 @@ function ReissueDialog({ ca, onClose, onChanged }) {
             {mode === 'days' && (
               <div className="field">
                 <label htmlFor="serial-reissue-days">{t('cas.serial.days')}</label>
-                <input id="serial-reissue-days" type="number" min="1" max="36500" value={days} onChange={(e) => setDays(e.target.value)} />
+                <input id="serial-reissue-days" type="number" min="1" max="36500" value={days} onChange={(e) => setDays(e.target.value)}
+                  aria-describedby={validityHintId(days, 'approx-serial-reissue-days')} />
+                <ValidityDaysHint id="approx-serial-reissue-days" days={days} />
               </div>
             )}
             {bound > 0 && (

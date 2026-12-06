@@ -486,7 +486,8 @@
     "popular": "Популярні",
     "other": "Інші",
     "sshHosts": "Хости SSH",
-    "noAccess": "Без доступу"
+    "noAccess": "Без доступу",
+    "validityDaysHint": "≈ {{duration}}, закінчення {{date}} у разі випуску зараз"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертифікат, сторінка або дія…",
@@ -926,7 +927,7 @@
     "noMatchTitle": "Жоден сертифікат не підходить",
     "noMatchHint": "Змініть пошук або зніміть активні фільтри.",
     "resetFilters": "Скинути фільтри",
-    "clearSearchAndFilters": "Очистити пошук, ЦС і джерело",
+    "clearSearchAndFilters": "Очистити пошук і фільтри",
     "emptyTitle": "Сертифікатів ще немає",
     "emptyHintReady": "ЦС-видавець готовий: видайте перший сертифікат або дозвольте клієнту ACME запитати його.",
     "emptyHintNoCa": "Для першої видачі потрібен ЦС-видавець: помічник налаштування проведе вас до нього за три кроки.",
@@ -1280,7 +1281,11 @@
         "ca": "ЦС-видавець {{name}}, з якого ви зараз не можете видавати: виберіть інший",
         "template": "шаблон, більше не пропонується або вимкнений"
       }
-    }
+    },
+    "filterByValidation": "Фільтр за типом валідації",
+    "allValidationTypes": "Усі типи валідації",
+    "noValidationType": "Без типу валідації",
+    "validationTypeHint": "{{label}}, OID політики {{oid}}"
   },
   "cas": {
     "chainRevoked": "Відкликано вище",
@@ -2009,6 +2014,12 @@
         "ov": "OV: перевірено організацію",
         "iv": "IV: перевірено особу",
         "ev": "EV: розширена валідація"
+      },
+      "names": {
+        "dv": "перевірено домен",
+        "ov": "перевірено організацію",
+        "iv": "перевірено особу",
+        "ev": "розширена валідація"
       },
       "short": {
         "dv": "DV",
@@ -5617,6 +5628,21 @@
     "overdueDays_few": "прострочено {{count}} дні тому",
     "overdueDays_many": "прострочено {{count}} днів тому",
     "overdueDays_other": "прострочено {{count}} дня тому",
+    "long": {
+      "days_one": "{{count}} день",
+      "days_few": "{{count}} дні",
+      "days_many": "{{count}} днів",
+      "days_other": "{{count}} дня",
+      "months_one": "{{count}} місяць",
+      "months_few": "{{count}} місяці",
+      "months_many": "{{count}} місяців",
+      "months_other": "{{count}} місяця",
+      "years_one": "{{count}} рік",
+      "years_few": "{{count}} роки",
+      "years_many": "{{count}} років",
+      "years_other": "{{count}} року",
+      "yearsMonths": "{{years}} і {{months}}"
+    },
     "short": {
       "days_one": "{{count}} д",
       "days_few": "{{count}} д",

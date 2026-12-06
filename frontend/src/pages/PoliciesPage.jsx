@@ -15,6 +15,8 @@ import { policiesService, casService, groupsService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
+import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../lib/relativeTime'
 import { formatDate } from '../lib/utils'
 import { useKeyPlatform } from '../lib/policyAlgorithms'
 import { KEY_ALGORITHMS, KEY_GROUPS, isBrainpool, isUsable } from '../lib/keyAlgorithms'
@@ -164,7 +166,9 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
           <div className="field">
             <label htmlFor="pol-validity">{t('policies.maxValidity')}</label>
             <input id="pol-validity" type="number" min={1} max={3650} value={formData.rules.max_validity_days}
+              aria-describedby={validityHintId(formData.rules.max_validity_days, 'approx-pol-validity')}
               onChange={(e) => updateRule('max_validity_days', parseInt(e.target.value, 10) || 397)} />
+            <ValidityDaysHint id="approx-pol-validity" days={formData.rules.max_validity_days} />
           </div>
           <div className="field">
             <label htmlFor="pol-sans">{t('policies.maxSANs')}</label>
