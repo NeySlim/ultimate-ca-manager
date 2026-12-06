@@ -233,6 +233,8 @@ const SETTING_EXTENSIONS = {
 const CA_SUBJECT = ['organization', 'organizational_unit', 'country', 'state', 'locality']
 
 // What create_ca takes in a name constraint (api/v2/cas/crud.py _normalize_name_constraints)
+// create_ca's ceiling per list (crud.py _MAX_NAME_CONSTRAINTS): beyond it the whole request is refused
+const MAX_NAME_CONSTRAINTS = 32
 const LDH = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/
 const MAILBOX = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/
 const ncPasses = (r) => {
@@ -346,6 +348,10 @@ export function duplicateCA(ca) {
     for (const r of Array.isArray(list) ? list : []) {
       if (ncPasses(r)) rows.push({ type: r.type, value: r.value })
       else notes.push(canote('nameConstraint', { type: r?.type, value: r?.value }))
+    }
+    const extra = rows.splice(MAX_NAME_CONSTRAINTS)
+    if (extra.length) {
+      notes.push(canote('nameConstraintsTooMany', { list: extra.map((r) => `${r.type}: ${r.value}`).join(', '), max: MAX_NAME_CONSTRAINTS }))
     }
     return rows
   }

@@ -1297,6 +1297,7 @@
         "keyUsage": "les utilisations de la clé {{list}}, qu’une AC créée ici ne prend pas",
         "eku": "les utilisations étendues de la clé {{list}}",
         "nameConstraint": "la contrainte de nom {{type}} : {{value}}",
+        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
         "policies": "les réglages de politique {{list}} : le signataire externe les fixe",
         "cdp": "le point de distribution de CRL {{url}} : la nouvelle AC n’a le sien que si une URL de base des protocoles est configurée, à vérifier dans ses détails",
         "ocsp": "l’OCSP ({{url}}) : à réactiver dans les détails de la nouvelle AC",

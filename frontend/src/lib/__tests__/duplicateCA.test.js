@@ -185,6 +185,16 @@ describe('a duplicate of an imported CA', () => {
     expect(initialData.ncPermitted).toEqual([{ type: 'dns', value: 'b.test' }])
   })
 
+  it('keeps the first 32 constraints of a list, as create_ca takes, and says the rest', () => {
+    const rows = Array.from({ length: 34 }, (_, i) => ({ type: 'dns', value: `n${i}.example.test` }))
+    const { initialData, notes } = duplicateCA({ ...IMPORTED, name_constraints_permitted: rows, name_constraints_excluded: rows.slice(0, 32) })
+    expect(initialData.ncPermitted).toEqual(rows.slice(0, 32))
+    expect(initialData.ncExcluded).toEqual(rows.slice(0, 32))
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.nameConstraintsTooMany',
+      params: { list: 'dns: n32.example.test, dns: n33.example.test', max: 32 } })
+    expect(notes.filter((n) => n.key === 'cas.duplicate.notes.nameConstraintsTooMany')).toHaveLength(1)
+  })
+
   it('no path length anywhere stays empty', () => {
     const { initialData } = duplicateCA({ ...IMPORTED, extensions: { ...IMPORTED.extensions, basic_constraints: { ca: true, path_length: null } } })
     expect(initialData.pathLength).toBe('')

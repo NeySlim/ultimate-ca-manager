@@ -1453,6 +1453,7 @@
         "keyUsage": "密钥用途 {{list}}，此处创建的 CA 不接受",
         "eku": "扩展密钥用途 {{list}}",
         "nameConstraint": "名称约束 {{type}}：{{value}}",
+        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
         "policies": "策略设置 {{list}}：由外部签署方设定",
         "cdp": "CRL 分发点 {{url}}：仅当配置了协议基础 URL 时，新 CA 才会有自己的分发点，请在其详情中核对",
         "ocsp": "OCSP({{url}})：需在新 CA 的详情中重新启用",

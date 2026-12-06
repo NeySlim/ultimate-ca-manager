@@ -1453,6 +1453,7 @@
         "keyUsage": "the key usages {{list}}, which a CA created here does not take",
         "eku": "the extended key usages {{list}}",
         "nameConstraint": "the name constraint {{type}}: {{value}}",
+        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
         "policies": "the policy settings {{list}}: the external signer sets them",
         "cdp": "the CRL distribution point {{url}}: the new CA gets one of its own only when a protocol base URL is configured, to check in its details",
         "ocsp": "OCSP ({{url}}): to turn on again in the new CA's details",
