@@ -82,3 +82,13 @@ class TestWithoutAPolicy:
         answer = issue(200)
         assert answer.status_code == 201
         assert _notices(answer) == []
+
+
+def test_a_duration_shortened_to_part_of_a_day_is_not_rounded():
+    """Two days asked, a cap of 36 hours: the notice says 1 day 12 hours, never « 1 day »."""
+    from utils.notices import duration_shortened, policy_duration_reason
+    text = duration_shortened(172800, 129600, policy_duration_reason('p', 129600))
+    assert text == ('Issued for 1 day(s) 12 hour(s) instead of the 2 day(s) requested: '
+                    'policy "p" caps validity at 1 day(s) 12 hour(s).')
+    # Whole days on both sides keep the day wording
+    assert duration_shortened(30 * 86400, 7 * 86400, 'r') == 'Issued for 7 day(s) instead of the 30 requested: r.'
