@@ -18,7 +18,8 @@ import base64
 import uuid
 import fips_mode
 from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
-from utils.leaf_key_usage import key_usage_for_key, key_usage_notice
+from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested_key_usage,
+                                  template_key_usage_flags)
 from utils.revocation_reasons import revocable
 from utils.serial_format import names_certificate
 from services.audit_service import AuditService
@@ -224,6 +225,10 @@ def _requester_out_of_scope(approval):
     if approval.ca_id is not None and approval.ca_id in access.scoped.get('write:certificates', ()):
         return None
     return REQUESTER_OUT_OF_SCOPE
+
+
+class UnissuableRequest(ValueError):
+    """The stored request itself is invalid: the vote that completes the approvals closes it as rejected."""
 
 
 def _close_request_target_gone(approval, reason, user_id, username):
@@ -661,8 +666,8 @@ def _issue_approved_certificate(approval):
     builder = builder.add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
     
     # Key Usage / Extended Key Usage.
-    # A template's extensions_template is the source of truth for KU/EKU
-    # (issue #226); without a template the legacy cert_type profile applies.
+    # A template's extensions_template overrides the cert_type profile for KU/EKU
+    # (#226); a requested key_usage overrides both (#474).
     cert_type = data.get('cert_type', 'server')
     tpl_ext = {}
     if template and template.extensions_template:
@@ -677,32 +682,18 @@ def _issue_approved_certificate(approval):
         except (ValueError, TypeError):
             tpl_ext = {}
 
-    ku_name_to_flag = {
-        'digitalsignature': 'digital_signature',
-        'keyencipherment': 'key_encipherment',
-        'contentcommitment': 'content_commitment',
-        'nonrepudiation': 'content_commitment',
-        'dataencipherment': 'data_encipherment',
-        'keyagreement': 'key_agreement',
-        # keyCertSign / cRLSign are CA bits: never taken from a template
-        # onto a leaf (the CSR trunk and SCEP never did)
-    }
-
     # The same profiles as the direct issue path, so an approved request
-    # yields the certificate the requester asked for (self-review of #347)
+    # yields the certificate the requester asked for (self-review of #347);
+    # the requested bits, checked when the request was made, win (#474)
     profile = profile_for(cert_type)
-    ku_flags = profile['ku']
     base_ekus = profile['eku']
-
-    tpl_ku = tpl_ext.get('key_usage')
-    if isinstance(tpl_ku, list) and tpl_ku:
-        mapped = dict.fromkeys(ku_flags, False)
-        for name in tpl_ku:
-            flag = ku_name_to_flag.get(str(name).lower())
-            if flag:
-                mapped[flag] = True
-        if any(mapped.values()):
-            ku_flags = mapped
+    inherited_ku = template_key_usage_flags(profile['ku'], tpl_ext)
+    try:
+        requested_ku = requested_key_usage(data.get('key_usage'))
+    except ValueError as e:
+        # Queued before key_usage was checked: no vote can ever issue it
+        raise UnissuableRequest(f'The stored request cannot be issued: {e}') from e
+    ku_flags = requested_ku or inherited_ku
 
     tpl_eku = tpl_ext.get('extended_key_usage')
     if isinstance(tpl_eku, list) and tpl_eku:
@@ -721,8 +712,8 @@ def _issue_approved_certificate(approval):
         if _tsa_violations:
             raise PolicyViolation('; '.join(_tsa_violations))
 
-    # Same key-type clamp as the direct issue path (#327): no keyEncipherment
-    # on an EC key, keyAgreement instead for an S/MIME one.
+    # Same clamp as the direct issue path: drops the bits the key cannot honour
+    # (#327, RFC 3279 §2.3.1), keyAgreement instead for an S/MIME EC key.
     asked_ku = x509.KeyUsage(**ku_flags)
     granted_ku = key_usage_for_key(new_key.public_key(), asked_ku, base_ekus)
     builder = builder.add_extension(granted_ku, critical=True)
@@ -847,6 +838,8 @@ def _issue_approved_certificate(approval):
     template_overrides = compute_template_overrides(
         template, key_type=normalized_key, validity_days=validity_days,
         digest=template.digest if template else None,
+        key_usage=requested_ku, inherited_key_usage=inherited_ku,
+        public_key=new_key.public_key(), ekus=base_ekus,
     ) if template else None
     db_cert = Certificate(
         refid=str(uuid.uuid4())[:8],
@@ -1509,7 +1502,7 @@ def approve_approval_request(request_id, comment=None):
             from services.cert.renewal import RenewalError
             from services.cert.related_pair import RelatedCertificateRefused
             from services.cert.unique_subject import SubjectTaken
-            if isinstance(e, (RelatedCertificateRefused, SubjectTaken)) or (
+            if isinstance(e, (RelatedCertificateRefused, SubjectTaken, UnissuableRequest)) or (
                     isinstance(e, RenewalError) and e.status < 500):
                 # A refusal the approver is told about, not a failure
                 logger.warning(f"Certificate for approval #{approval.id} refused: {e}")
@@ -1558,9 +1551,9 @@ def approve_approval_request(request_id, comment=None):
                 )
                 return error_response(f"Request is already {approval.status}", 400)
             from services.protocol_approval import ProtocolRequestGone, record_refusal
-            if isinstance(e, ProtocolRequestGone) or (
+            if isinstance(e, (ProtocolRequestGone, UnissuableRequest)) or (
                     isinstance(e, ValueError) and 'no longer exists' in str(e)):
-                # The target went away or its protocol refused it: closed now
+                # The target went away, its protocol refused it or the stored request is invalid: closed now
                 record_refusal(approval, e)
                 return _close_request_target_gone(approval, issue_error, user_id, username)
 

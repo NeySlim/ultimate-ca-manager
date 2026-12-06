@@ -144,6 +144,7 @@ export function describeRequest(request, {
   const typeChanged = defaults.cert_type != null && body.cert_type !== defaults.cert_type
   const subjectChanged = kind === 'issue' && !sameSubject(body, defaults.subject)
   const changed = typeChanged || subjectChanged || body.extra_ekus?.length || body.ocsp_must_staple || body.custom_extensions?.length
+    || body.key_usage?.length
   // As in the Atelier, only what changed gets a line of its own; the rest is told by the Advanced line
   const subjectFields = SUBJECT_FIELDS.map(([f]) => f)
   const subjectShown = subject.length > 0 && (subjectChanged || kind !== 'issue')
@@ -156,6 +157,7 @@ export function describeRequest(request, {
     const all = [...new Set([...defaultEkus, ...body.extra_ekus])]
     row('ekus', t(`${P}ekuRow`), all.map((oid) => ({ text: ekuLabel(oid) })), ['extra_ekus'])
   }
+  if (body.key_usage?.length) row('keyUsage', t(`${P}keyUsage`), body.key_usage.map((name) => ({ text: name, mono: true })), ['key_usage'])
   if (body.ocsp_must_staple) row('ocsp', t('certificates.ocspMustStaple'), { text: t(`${P}yes`) }, ['ocsp_must_staple'])
   if (body.custom_extensions?.length) {
     row('extensions', t(`${P}extensions`), body.custom_extensions.map((x) => ({

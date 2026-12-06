@@ -46,7 +46,8 @@ def digest_replaced(requested: str, granted: str, policy_name: str) -> str:
 
 def key_usage_dropped(bits, key_label: str, family=None, signature_added=False) -> str:
     """KeyUsage bits that were asked for and that the certified key cannot honour."""
-    reason = 'encrypt only through keyAgreement' if family == 'EC' else 'only sign'
+    reason = {'EC': 'encrypt only through keyAgreement',
+              'RSA': 'transport keys and do not agree on them (RFC 3279 §2.3.1)'}.get(family, 'only sign')
     text = f'{", ".join(bits)} removed from the key usage: {key_label} keys {reason}.'
     if signature_added:
         text += ' digitalSignature is set instead, since a key usage cannot be empty.'

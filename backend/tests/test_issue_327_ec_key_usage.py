@@ -11,7 +11,7 @@ leaf path now routes its KeyUsage through ``utils.leaf_key_usage``:
   and SCEP all drop keyEncipherment / dataEncipherment on a non-RSA key;
 * an S/MIME (emailProtection) leaf on an EC key keeps its encryption intent
   as keyAgreement, the bit ECDH-based CMS encryption needs;
-* RSA leaves are untouched.
+* RSA leaves keep their bits but keyAgreement and its modifiers (RFC 3279 §2.3.1).
 """
 import base64
 import json
@@ -89,6 +89,14 @@ class TestKeyUsageForKey:
         key = rsa.generate_private_key(65537, 2048, default_backend())
         usage = _usage(digital_signature=True, key_encipherment=True)
         assert key_usage_for_key(key.public_key(), usage) is usage
+
+    def test_rsa_loses_key_agreement_and_its_modifiers(self):
+        # RFC 3279 §2.3.1: no keyAgreement on an RSA key; encipherOnly goes with it
+        key = rsa.generate_private_key(65537, 2048, default_backend())
+        both = _usage(key_encipherment=True, key_agreement=True, decipher_only=True)
+        assert _ku(key_usage_for_key(key.public_key(), both)) == {'key_encipherment'}
+        alone = _usage(key_agreement=True, encipher_only=True)
+        assert _ku(key_usage_for_key(key.public_key(), alone)) == {'digital_signature'}
 
     def test_ec_server_keeps_signature_only(self):
         key = ec.generate_private_key(ec.SECP256R1(), default_backend())

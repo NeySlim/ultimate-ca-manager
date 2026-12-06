@@ -632,9 +632,9 @@ class TemplateService:
 
 # Fields a request is allowed to override while keeping the template link;
 # the link is kept and the divergences are recorded instead (option 2 of
-# #258: "keep the link, flag it"). KU/EKU never appear here by design — a
-# template's extensions are imposed, not overridable (issue #226).
-_TEMPLATE_OVERRIDABLE_FIELDS = ('key_type', 'validity_days', 'digest')
+# #258: "keep the link, flag it"). A requested key usage is one (#474); EKUs
+# stay the template's (#226).
+_TEMPLATE_OVERRIDABLE_FIELDS = ('key_type', 'validity_days', 'digest', 'key_usage')
 
 
 def disabled_template_error(template_id):
@@ -775,7 +775,8 @@ def _normalize_key_type_label(value):
 
 
 def compute_template_overrides(template, key_type=None, validity_days=None,
-                               digest=None):
+                               digest=None, key_usage=None, inherited_key_usage=None,
+                               public_key=None, ekus=None):
     """Compare effective issuance values against a template's declared defaults.
 
     Only the parameters actually provided are compared — pass None for any
@@ -808,5 +809,20 @@ def compute_template_overrides(template, key_type=None, validity_days=None,
     if digest is not None and template.digest:
         if str(digest).lower() != str(template.digest).lower():
             divergent.append('digest')
+
+    # A requested KeyUsage (flags) against the one the template would have given,
+    # both fitted to *public_key* when known: only bits the certificate would carry count
+    if key_usage is not None and inherited_key_usage is not None:
+        if public_key is not None:
+            from cryptography import x509
+            from utils.leaf_key_usage import key_usage_for_key, no_key_usage_bits
+
+            def _fitted(flags):
+                usage = x509.KeyUsage(**{**no_key_usage_bits(), **{k: bool(v) for k, v in flags.items()}})
+                return key_usage_for_key(public_key, usage, ekus)
+            if _fitted(key_usage) != _fitted(inherited_key_usage):
+                divergent.append('key_usage')
+        elif {k for k, v in key_usage.items() if v} != {k for k, v in inherited_key_usage.items() if v}:
+            divergent.append('key_usage')
 
     return json.dumps(divergent) if divergent else None

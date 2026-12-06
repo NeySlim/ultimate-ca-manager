@@ -734,6 +734,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "Hochgeladener CSR",
     "sourceAcmeClient": "ACME-Client",
     "sourceApproval": "Genehmigungs-Workflow",
@@ -1062,9 +1063,10 @@
         "upn": "Ungültiger UPN: Er muss @ enthalten, zum Beispiel anna@example.com."
       },
       "advanced": "Erweitert",
-      "advancedHint": "Typ, EKU, Betreff, benutzerdefinierte Erweiterungen",
-      "advancedHintTemplate": "Typ, EKU, Erweiterungen; die Vorlage legt den vollständigen Betreff fest",
+      "advancedHint": "Typ, EKU, Schlüsselverwendung, Betreff, benutzerdefinierte Erweiterungen",
+      "advancedHintTemplate": "Typ, EKU, Schlüsselverwendung, Erweiterungen; die Vorlage legt den vollständigen Betreff fest",
       "advancedHintRenew": "Hash, EKU, benutzerdefinierte Erweiterungen",
+      "advancedHintCsr": "Typ, EKU, benutzerdefinierte Erweiterungen",
       "hash": "Hash-Algorithmus",
       "hashRenewHint": "Der des Zertifikats, soweit die Richtlinien ihn zulassen.",
       "certTypeHint": "Legt die Schlüsselverwendungen und die Basis-EKUs fest.",
@@ -1186,7 +1188,12 @@
         }
       },
       "resultViewCertificate": "Zertifikat anzeigen",
-      "resultViewApproval": "Anfrage anzeigen"
+      "resultViewApproval": "Anfrage anzeigen",
+      "keyUsage": "Schlüsselverwendung",
+      "keyUsageHint": "Leer gelassen gilt die Schlüsselverwendung der Vorlage, sonst die des Zertifikatstyps. Bits, die der erzeugte Schlüssel nicht erfüllen kann, werden bei der Ausstellung entfernt und im Ergebnis genannt.",
+      "keyUsageNeedsAgreement": "encipherOnly und decipherOnly erfordern keyAgreement.",
+      "titleDuplicate": "Zertifikat duplizieren",
+      "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage."
     },
     "tableLabel": "Zertifikatstabelle",
     "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
@@ -1221,6 +1228,28 @@
     },
     "filters": {
       "title": "Filter"
+    },
+    "duplicate": {
+      "action": "Duplizieren",
+      "todayRules": "Ein Duplikat ist eine neue Ausstellung nach den heutigen Regeln: Es wird ein neuer Schlüssel erzeugt, Schlüssel und Seriennummer werden nie kopiert.",
+      "notCopied": "Nicht übernommen:",
+      "notForCa": "Für ein CA-Zertifikat nicht verfügbar",
+      "notes": {
+        "subjectAttribute": "Betreffattribut {{type}}",
+        "subjectRepeated": "die wiederholten Werte des Betreffattributs {{type}} (der erste wird behalten)",
+        "noCommonName": "ein Common Name: Der Betreff hat keinen, geben Sie einen ein",
+        "sanType": "alternativer Name {{type}}: {{value}}",
+        "key": "der Schlüsseltyp {{key}}, den dieses Formular nicht erzeugen kann: Der Serverstandard gilt",
+        "keyReplaced": "der Schlüsseltyp {{key}}, den die Richtlinien ablehnen: Ein anderer wird gewählt",
+        "validity": "eine Gültigkeit von {{days}} Tagen: höchstens {{max}}",
+        "caKeyUsage": "die CA-Schlüsselverwendungen {{list}}",
+        "anyEku": "der Zweck anyExtendedKeyUsage",
+        "extensions": "Erweiterungen, die UCM selbst setzt oder nicht kopiert: {{list}}",
+        "hybrid": "das zugehörige Post-Quanten-Zertifikat: Das Duplikat ist ein einfaches Zertifikat",
+        "protocol": "die Registrierung über {{source}}: Das Duplikat ist eine manuelle Ausstellung",
+        "ca": "die ausstellende CA {{name}}, aus der Sie derzeit nicht ausstellen können: Wählen Sie eine",
+        "template": "die Vorlage, nicht mehr angeboten oder deaktiviert"
+      }
     }
   },
   "cas": {
@@ -1705,9 +1734,9 @@
     "sanUpnInvalid": "Ungültiger UPN: {{value}} (erwartet: user@domain)",
     "certTypeForSign": "Zertifikatstyp",
     "generateFailed": "CSR-Generierung fehlgeschlagen",
-    "rekey": "Neuen Schlüssel erstellen",
-    "rekeyTitle": "CSR-Schlüssel erneuern",
-    "rekeyDescription": "Neues Schlüsselpaar für \"{{cn}}\" generieren, wobei die gleichen Subjektfelder und SANs beibehalten werden.",
+    "rekey": "Duplizieren",
+    "rekeyTitle": "CSR duplizieren",
+    "rekeyDescription": "Ausgehend von \"{{cn}}\": dieselben Subjektfelder und SANs, ein neues Schlüsselpaar.",
     "rekeyAsCSR": "Neuer CSR",
     "rekeyAsCert": "Neues Zertifikat",
     "rekeyAsCSRDescription": "Neuen CSR mit denselben DN-Feldern und SANs, aber einem neuen Schlüsselpaar generieren.",
@@ -1946,6 +1975,22 @@
       "smartcardLogon": {
         "name": "Smartcard-Anmeldung",
         "description": "Windows-Smartcard-Anmeldezertifikat (PKINIT) für Active Directory mit dem UPN des Benutzers."
+      }
+    },
+    "fromCertificate": {
+      "action": "Vorlage aus Zertifikat erstellen",
+      "title": "Neue Vorlage aus {{name}}",
+      "intro": "Nichts wird gespeichert, bevor Sie Erstellen wählen. Der Betreff behält O, OU, C, ST und L: Common Name und E-Mail gehören zu jeder Anfrage.",
+      "defaultName": "Vorlage {{cn}}",
+      "defaultCn": "Zertifikat",
+      "sanTypes": "„Erlaubte SAN-Typen durchsetzen“ ist aktiv: Die SAN-Typen von {{name}} ({{types}}) sind die erlaubten.",
+      "sanTypesNone": "„Erlaubte SAN-Typen durchsetzen“ ist aktiv, und {{name}} hat keinen SAN: Wählen Sie die Typen, die die Vorlage erlaubt.",
+      "notes": {
+        "keyUsage": "die Schlüsselverwendungen {{list}}, die eine Vorlage nicht setzen kann",
+        "keyType": "der Schlüsseltyp {{key}}, kein Schlüsseltyp für Vorlagen: Der Serverstandard gilt",
+        "qualifiedPolicies": "die Zertifikatsrichtlinien mit Qualifizierern {{list}}, die die CA selbst hinzufügt",
+        "qcTypes": "ein QC-Typ oder eine QC-Semantik, die der Editor nicht anbietet",
+        "qcOther": "die qcStatements {{list}}, außerhalb derer der Vorlage"
       }
     }
   },
@@ -5915,6 +5960,7 @@
     "requestClosed": "Anfrage geschlossen, sie kann nicht mehr erfüllt werden: {{reason}}",
     "certificateId": "Zertifikat-ID",
     "summaryExtraEkus": "Zusätzliche erweiterte Schlüsselverwendungen",
+    "summaryKeyUsage": "Schlüsselverwendung",
     "comment": "Kommentar",
     "loadFailed": "Genehmigungsanfragen konnten nicht geladen werden",
     "noRequests": "Keine Genehmigungsanfragen",

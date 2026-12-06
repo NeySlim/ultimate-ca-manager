@@ -12,6 +12,17 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - CAs: an intermediate CA created with exactly the DN of its parent was shown as a root, outside its parent in the list, the tabs and the tree; a CA is now a root only when its own key signed its certificate (when the cryptographic module, FIPS or HSM provider, cannot check its signature, its key identifiers and recorded parent decide), in searches, reports and imports too (#475).
+### Added
+
+- Certificates: **Duplicate** opens the issue form prefilled from a certificate (subject, names, key type and size, validity, key usage, EKUs, extensions, CA and template); a new key is always generated, and a notice lists what was not carried over (#474).
+- Certificates: **Create template from certificate** opens the template editor seeded from a certificate; nothing is saved before Create (#474).
+- Issuance: `POST /api/v2/certificates` and the issue form's **Key usage** setting request the key usage bits; they win over the template's, are fitted to the key, and keyCertSign or cRLSign answer `400`; an approval request shows them in `request_summary.key_usage` and in its detail (#474).
+- API: each entry of `extensions.other_extensions` carries `reserved`, true for an extension UCM sets itself or the X.509 parser models (#474).
+
+### Changed
+
+- CSRs: **Re-key** is renamed **Duplicate**; it works as before (#474).
+- Issuance: an RSA certificate no longer carries keyAgreement, encipherOnly or decipherOnly, which an RSA key cannot honour (RFC 3279 §2.3.1); a notice names the bits removed (see UPGRADE.md) (#474).
 
 ## [3.6] - 2026-12-05
 

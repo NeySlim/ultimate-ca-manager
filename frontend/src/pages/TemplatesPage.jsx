@@ -609,11 +609,11 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
   // An empty key type means the server default, which the backend resolves and stores when the template is created
   const keyTypeOptions = useMemo(() => [
     // Only a template without a key can stay on the default: an update cannot unset a stored key
-    ...(template?.key_type ? [] : [{ value: '', label: t('templates.keyServerDefault') }]),
+    ...(template?.id && template.key_type ? [] : [{ value: '', label: t('templates.keyServerDefault') }]),
     ...groupedOptions(
       KEY_ALGORITHMS.filter(a => (a.generate && isUsable(a, platform)) || a.label === formData.key_type),
       t, a => a.label),
-  ], [platform, t, formData.key_type, template?.key_type])
+  ], [platform, t, formData.key_type, template?.id, template?.key_type])
 
   useEffect(() => {
     let cancelled = false
@@ -855,7 +855,8 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" onClick={onCancel} disabled={loading || undefined}>{t('common.cancel')}</button>
         <button type="submit" className="btn primary" disabled={loading || !formData.name.trim() || !customExt.valid || undefined}>
-          {loading ? t('common.saving') : (template ? t('common.update') : t('common.create'))}
+          {/* A seed without an id (template from a certificate) creates */}
+          {loading ? t('common.saving') : (template?.id ? t('common.update') : t('common.create'))}
         </button>
       </div>
     </form>

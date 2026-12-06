@@ -2,7 +2,7 @@
  * CSRs: the mockup's csr module, a simplePage() list (Sujet, Demandeur, Clé, Déposée, État) with its
  * one-object dock, on the server's two paged lists (pending, signed) as the state chips. What the
  * product has more (generate, import, search and sort on the server, sign locally or through a
- * Microsoft CA, the key, re-key, the PEM) takes the page head, the toolbar, the dock actions and
+ * Microsoft CA, the key, duplicate, the PEM) takes the page head, the toolbar, the dock actions and
  * its « ⋯ » menu, and a further dock tab.
  */
 import { showNotices } from '../lib/notices'
@@ -163,7 +163,7 @@ export default function CSRsPage() {
   const [keyPem, setKeyPem] = useState('')
   const [keyPassphrase, setKeyPassphrase] = useState('')
 
-  // Re-key modal
+  // Duplicate (#474, formerly Re-key): a new CSR or certificate from this one, with a new key
   const [showRekeyChoice, setShowRekeyChoice] = useState(false)
   const [rekeyCSR, setRekeyCSR] = useState(null)
 
@@ -644,7 +644,7 @@ export default function CSRsPage() {
     }
   }
 
-  // Re-key: extract CSR fields to pre-fill form
+  // Duplicate: extract CSR fields to pre-fill form
   const parseSansFromCSR = (csr) => {
     const sans = []
     const parseSanField = (field, type) => {
@@ -892,7 +892,7 @@ export default function CSRsPage() {
         }}
       />
 
-      {/* Re-key: a new request, or a certificate issued at once (write:certificates) */}
+      {/* Duplicate: a new request, or a certificate issued at once (write:certificates) */}
       {showRekeyChoice && (
         <AtelierDialog title={t('csrs.rekeyTitle')} size="narrow" onClose={() => setShowRekeyChoice(false)} testId="csr-rekey-dialog">
           <p className="muted" style={{ marginBottom: 20 }}>{t('csrs.rekeyDescription', { cn: rekeyCSR?.common_name || rekeyCSR?.cn || '' })}</p>
@@ -941,7 +941,8 @@ export default function CSRsPage() {
     openSigned && { id: 'csr', icon: 'file', label: t('csrs.downloadCSR'), onClick: () => handleDownload(open.id, `${open.cn || 'csr'}.csr`) },
     openSigned && canReadCertificates && { id: 'view', icon: 'cert', label: t('common.viewCertificate'), onClick: () => navigate(`/certificates?item=${open.id}`) },
     openSigned && write && canReadCertificates && { id: 'sign-again', icon: 'stamp', label: t('csrs.signAgain'), write: true, onClick: () => handleSignAgain(open) },
-    write && { id: 'rekey', icon: 'refresh', label: t('csrs.rekey'), write: true, onClick: () => handleRekey(open) },
+    // The id and keys stay 'rekey': tests and the certificate page's prefill source name it
+    write && { id: 'rekey', icon: 'copy', label: t('csrs.rekey'), write: true, onClick: () => handleRekey(open) },
     !openSigned && any('delete:csrs') && { id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open.id) },
   ].filter(Boolean) : []
 

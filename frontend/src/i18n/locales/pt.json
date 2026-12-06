@@ -734,6 +734,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "CSR carregado",
     "sourceAcmeClient": "Cliente ACME",
     "sourceApproval": "Fluxo de aprovação",
@@ -1062,9 +1063,10 @@
         "upn": "UPN inválido: deve conter @, por exemplo alice@example.com."
       },
       "advanced": "Avançado",
-      "advancedHint": "Tipo, EKU, assunto, extensões personalizadas",
-      "advancedHintTemplate": "Tipo, EKU, extensões; o modelo define o assunto completo",
+      "advancedHint": "Tipo, EKU, uso da chave, assunto, extensões personalizadas",
+      "advancedHintTemplate": "Tipo, EKU, uso da chave, extensões; o modelo define o assunto completo",
       "advancedHintRenew": "Hash, EKU, extensões personalizadas",
+      "advancedHintCsr": "Tipo, EKU, extensões personalizadas",
       "hash": "Algoritmo de hash",
       "hashRenewHint": "O do certificado, enquanto as políticas o permitirem.",
       "certTypeHint": "Define os usos da chave e os EKU de base.",
@@ -1186,7 +1188,12 @@
         }
       },
       "resultViewCertificate": "Ver o certificado",
-      "resultViewApproval": "Ver o pedido"
+      "resultViewApproval": "Ver o pedido",
+      "keyUsage": "Uso da chave",
+      "keyUsageHint": "Vazio, aplica-se o uso da chave do modelo, senão o do tipo de certificado. Os bits que a chave gerada não pode cumprir são removidos na emissão e indicados no resultado.",
+      "keyUsageNeedsAgreement": "encipherOnly e decipherOnly exigem keyAgreement.",
+      "titleDuplicate": "Duplicar um certificado",
+      "subtitleDuplicate": "A partir de {{name}}: altere o que difere e depois reveja o pedido."
     },
     "tableLabel": "Tabela de certificados",
     "caption": "Certificados. Ative um nome para abrir o respectivo inspetor.",
@@ -1221,6 +1228,28 @@
     },
     "filters": {
       "title": "Filtros"
+    },
+    "duplicate": {
+      "action": "Duplicar",
+      "todayRules": "Um duplicado é uma nova emissão segundo as regras atuais: é gerada uma nova chave, e a chave e o número de série nunca são copiados.",
+      "notCopied": "Não transportado:",
+      "notForCa": "Indisponível para um certificado de CA",
+      "notes": {
+        "subjectAttribute": "atributo do assunto {{type}}",
+        "subjectRepeated": "os valores repetidos do atributo do assunto {{type}} (o primeiro é mantido)",
+        "noCommonName": "um nome comum: o assunto não tem, introduza um",
+        "sanType": "nome alternativo {{type}}: {{value}}",
+        "key": "o tipo de chave {{key}}, que este formulário não consegue gerar: aplica-se o padrão do servidor",
+        "keyReplaced": "o tipo de chave {{key}}, que as políticas recusam: é escolhido outro",
+        "validity": "uma validade de {{days}} dias: {{max}} no máximo",
+        "caKeyUsage": "os usos de chave de CA {{list}}",
+        "anyEku": "o uso anyExtendedKeyUsage",
+        "extensions": "extensões que o UCM define por si ou não copia: {{list}}",
+        "hybrid": "o certificado pós-quântico associado: o duplicado é um certificado simples",
+        "protocol": "a inscrição {{source}}: o duplicado é uma emissão manual",
+        "ca": "a CA emissora {{name}}, a partir da qual não pode emitir agora: escolha uma",
+        "template": "o modelo, já não proposto ou desativado"
+      }
     }
   },
   "cas": {
@@ -1705,9 +1734,9 @@
     "sanUpnInvalid": "UPN inválido: {{value}} (esperado: user@domain)",
     "certTypeForSign": "Tipo de certificado",
     "generateFailed": "Falha ao gerar CSR",
-    "rekey": "Regerar chave",
-    "rekeyTitle": "Regerar chave do CSR",
-    "rekeyDescription": "Gerar um novo par de chaves para \"{{cn}}\" mantendo os mesmos campos de assunto e SANs.",
+    "rekey": "Duplicar",
+    "rekeyTitle": "Duplicar CSR",
+    "rekeyDescription": "A partir de \"{{cn}}\": os mesmos campos de assunto e SANs, um novo par de chaves.",
     "rekeyAsCSR": "Novo CSR",
     "rekeyAsCert": "Novo certificado",
     "rekeyAsCSRDescription": "Gerar um novo CSR com os mesmos campos DN e SANs mas um novo par de chaves.",
@@ -1946,6 +1975,22 @@
       "smartcardLogon": {
         "name": "Login com cartão inteligente",
         "description": "Certificado de login Windows com cartão inteligente (PKINIT) para Active Directory, com o UPN do usuário."
+      }
+    },
+    "fromCertificate": {
+      "action": "Criar modelo a partir do certificado",
+      "title": "Novo modelo a partir de {{name}}",
+      "intro": "Nada é guardado antes de selecionar Criar. O assunto mantém O, OU, C, ST e L: o nome comum e o e-mail pertencem a cada pedido.",
+      "defaultName": "Modelo {{cn}}",
+      "defaultCn": "Certificado",
+      "sanTypes": "“Aplicar os tipos de SAN permitidos” está ativado: os tipos de SAN de {{name}} ({{types}}) são os permitidos.",
+      "sanTypesNone": "“Aplicar os tipos de SAN permitidos” está ativado e {{name}} não tem SAN: escolha os tipos que o modelo permite.",
+      "notes": {
+        "keyUsage": "os usos da chave {{list}}, que um modelo não pode definir",
+        "keyType": "o tipo de chave {{key}}, que não é um tipo de chave de modelo: aplica-se o padrão do servidor",
+        "qualifiedPolicies": "as políticas de certificado com qualificadores {{list}}, que a CA adiciona por si",
+        "qcTypes": "um tipo ou uma semântica QC que o editor não oferece",
+        "qcOther": "os qcStatements {{list}}, fora dos do modelo"
       }
     }
   },
@@ -5915,6 +5960,7 @@
     "requestClosed": "Solicitação encerrada, nada mais pode atendê-la: {{reason}}",
     "certificateId": "ID do Certificado",
     "summaryExtraEkus": "Usos de chave adicionais",
+    "summaryKeyUsage": "Uso da chave",
     "comment": "Comentário",
     "loadFailed": "Falha ao carregar solicitações de aprovação",
     "noRequests": "Nenhuma solicitação de aprovação",

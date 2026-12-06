@@ -17,7 +17,8 @@ from utils.dn_validation import validate_dn_field
 from utils.eku_validation import normalize_extra_ekus, to_object_identifiers, merge_eku_lists
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.cert_profiles import profile_for
-from utils.leaf_key_usage import key_usage_for_key, key_usage_notice
+from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested_key_usage,
+                                  requested_key_usage_names, template_key_usage_flags)
 from utils.signing_hash import rsa_padding_for
 from models import Certificate, CertificateTemplate, CA, db
 from services.trust_store.constraints_mixin import validate_name_constraints
@@ -142,6 +143,12 @@ def create_certificate():
         custom_ext = merge_custom_extensions(template_custom_extensions(template), requested_ext)
     except TemplateConfigError as e:
         return error_response(str(e), 400)
+    # Refused before an approval is queued; stored by its canonical names for the replay
+    try:
+        requested_ku = requested_key_usage(data.get('key_usage'))
+    except ValueError as e:
+        return error_response(str(e), 400)
+    data['key_usage'] = requested_key_usage_names(requested_ku) if requested_ku else None
 
     if not ca.has_private_key:
         return error_response('CA private key not available', 400)
@@ -344,15 +351,6 @@ def create_certificate():
         notices += notices_mod.collect(digest_replaced_notice(policies, preferred_digest, sign_hash))
         notices += advisories
 
-        # Record which inherited values the request explicitly diverged from
-        # (#258): the template link is kept and the divergence flagged. The
-        # digest is not compared here: the request cannot choose one (the
-        # template's or the CA key's, as the policies allow).
-        template_overrides = compute_template_overrides(
-            template,
-            key_type=normalized_key,
-            validity_days=validity_days,
-        )
         now = utc_now()
         not_before = cert_not_before()
         not_after = now + timedelta(days=validity_days)
@@ -383,9 +381,8 @@ def create_certificate():
 
         profile = profile_for(cert_type)
 
-        # When issuing from a template, its extensions_template overrides the
-        # cert_type profile for KU/EKU (issue #226) — the template is the
-        # source of truth; extra_ekus are still merged on top.
+        # A template's extensions_template overrides the cert_type profile for
+        # KU/EKU (#226); a requested key_usage overrides both, extra_ekus are merged on top.
         tpl_ext = {}
         if template and template.extensions_template:
             try:
@@ -399,27 +396,9 @@ def create_certificate():
             except (ValueError, TypeError):
                 tpl_ext = {}
 
-        ku_flags = profile['ku']
-        tpl_ku = tpl_ext.get('key_usage')
-        if isinstance(tpl_ku, list) and tpl_ku:
-            ku_name_to_flag = {
-                'digitalsignature': 'digital_signature',
-                'keyencipherment': 'key_encipherment',
-                'contentcommitment': 'content_commitment',
-                'nonrepudiation': 'content_commitment',
-                'dataencipherment': 'data_encipherment',
-                'keyagreement': 'key_agreement',
-                # keyCertSign / cRLSign are CA bits: never taken from a
-                # template onto a leaf (the CSR trunk and SCEP never did)
-            }
-            ku_flags = dict.fromkeys(profile['ku'], False)
-            for name in tpl_ku:
-                flag = ku_name_to_flag.get(str(name).lower())
-                if flag:
-                    ku_flags[flag] = True
-            if not any(ku_flags.values()):
-                ku_flags = profile['ku']
-
+        # Requested bits win over the template's, which win over the type's (#474)
+        inherited_ku = template_key_usage_flags(profile['ku'], tpl_ext)
+        ku_flags = requested_ku or inherited_ku
         base_ekus = profile['eku']
         tpl_eku = tpl_ext.get('extended_key_usage')
         if isinstance(tpl_eku, list) and tpl_eku:
@@ -448,6 +427,17 @@ def create_certificate():
         asked_ku = x509.KeyUsage(**ku_flags)
         granted_ku = key_usage_for_key(new_key.public_key(), asked_ku, eku_oids)
         builder = builder.add_extension(granted_ku, critical=True)
+        # Record which inherited values the request explicitly diverged from
+        # (#258): the template link is kept and the divergence flagged. The
+        # digest is not compared here: the request cannot choose one (the
+        # template's or the CA key's, as the policies allow).
+        template_overrides = compute_template_overrides(
+            template,
+            key_type=normalized_key,
+            validity_days=validity_days,
+            key_usage=requested_ku, inherited_key_usage=inherited_ku,
+            public_key=new_key.public_key(), ekus=eku_oids,
+        )
         # The template asked for these bits: dropping one is said, the profile's is not
         ku_notice = (key_usage_notice(new_key.public_key(), asked_ku, granted_ku)
                      if ku_flags is not profile['ku'] else None)
@@ -683,7 +673,9 @@ def create_certificate():
             # A takes its id first: B names it, then A names B back, in one commit
             db.session.flush()
             db_pq = _row(pq_cert, pq_key, f'{descr} ({pair[1]})', compute_template_overrides(
-                template, key_type=pair[1], validity_days=validity_days))
+                template, key_type=pair[1], validity_days=validity_days,
+                key_usage=requested_ku, inherited_key_usage=inherited_ku,
+                public_key=pq_key.public_key(), ekus=eku_oids))
             db_pq.related_certificate_id, db_pq.hybrid_role = db_cert.id, 'pq'
             db_pq.subject_holder = lineage(db_cert)  # one entity: B is issued with A
             db.session.add(db_pq)

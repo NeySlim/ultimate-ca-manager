@@ -23,7 +23,7 @@ export default {
         items: [
           { label: 'Pendiente', text: 'CSR a la espera de revisión y firma' },
           { label: 'Firmada', text: 'Solicitudes firmadas con su certificado: descargue uno u otra, o firme la solicitud de nuevo. Ambas listas paginan, buscan y ordenan sobre todas las solicitudes; la de firmadas busca también por CA firmante' },
-          { label: 'Detalle', text: 'El nombre de una solicitud abre su detalle bajo la lista: Resumen (sujeto, solicitante, clave, estado), Detalles (campos del sujeto, nombres) y PEM. Firmar y Descargar son sus botones; la clave, Verificar estado, Firmar de nuevo, Regenerar clave y Eliminar están en su menú ⋯' },
+          { label: 'Detalle', text: 'El nombre de una solicitud abre su detalle bajo la lista: Resumen (sujeto, solicitante, clave, estado), Detalles (campos del sujeto, nombres) y PEM. Firmar y Descargar son sus botones; la clave, Verificar estado, Firmar de nuevo, Duplicar (un nuevo CSR o certificado con el mismo sujeto y los mismos SAN, y una clave nueva) y Eliminar están en su menú ⋯' },
         ]
       },
     ],

@@ -1550,6 +1550,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "CSR téléversée",
     "sourceAcmeClient": "Client ACME",
     "sourceApproval": "Workflow d’approbation",
@@ -1878,12 +1879,13 @@
         "upn": "UPN invalide : il doit contenir @, par exemple alice@example.com."
       },
       "advanced": "Avancé",
-      "advancedHint": "Type, EKU, sujet, extensions personnalisées",
-      "advancedHintTemplate": "Type, EKU, extensions ; le modèle pose le sujet complet",
+      "advancedHint": "Type, EKU, utilisation de la clé, sujet, extensions personnalisées",
+      "advancedHintTemplate": "Type, EKU, utilisation de la clé, extensions ; le modèle pose le sujet complet",
       "advancedHintRenew": "Hachage, EKU, extensions personnalisées",
+      "advancedHintCsr": "Type, EKU, extensions personnalisées",
       "hash": "Algorithme de hachage",
       "hashRenewHint": "Celui du certificat, tant que les politiques le permettent.",
-      "certTypeHint": "Fixe les usages de la clé et les EKU de base.",
+      "certTypeHint": "Fixe les utilisations de la clé et les EKU de base.",
       "ekus": "Usages étendus (EKU)",
       "eku": {
         "serverAuth": "Authentification serveur TLS",
@@ -2002,7 +2004,12 @@
         }
       },
       "resultViewCertificate": "Voir le certificat",
-      "resultViewApproval": "Voir la demande"
+      "resultViewApproval": "Voir la demande",
+      "keyUsage": "Utilisation de la clé",
+      "keyUsageHint": "Vide, l’utilisation de la clé du modèle s’applique, sinon celle du type de certificat. Les bits que la clé générée ne peut pas honorer sont retirés à l’émission et nommés dans le résultat.",
+      "keyUsageNeedsAgreement": "encipherOnly et decipherOnly exigent keyAgreement.",
+      "titleDuplicate": "Dupliquer un certificat",
+      "subtitleDuplicate": "D’après {{name}} : changez ce qui diffère, puis relisez la demande."
     },
     "tableLabel": "Tableau des certificats",
     "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",
@@ -2037,6 +2044,28 @@
     },
     "filters": {
       "title": "Filtres"
+    },
+    "duplicate": {
+      "action": "Dupliquer",
+      "todayRules": "Un duplicata est une nouvelle émission sous les règles du jour : une nouvelle clé est générée, la clé et le numéro de série ne sont jamais copiés.",
+      "notCopied": "Non repris :",
+      "notForCa": "Indisponible pour un certificat d’AC",
+      "notes": {
+        "subjectAttribute": "attribut de sujet {{type}}",
+        "subjectRepeated": "les valeurs répétées de l’attribut de sujet {{type}} (la première est gardée)",
+        "noCommonName": "un nom commun : le sujet n’en a pas, saisissez-en un",
+        "sanType": "nom alternatif {{type}} : {{value}}",
+        "key": "le type de clé {{key}}, que ce formulaire ne sait pas générer : le défaut du serveur s’applique",
+        "keyReplaced": "le type de clé {{key}}, que les politiques refusent : un autre est choisi",
+        "validity": "une validité de {{days}} jours : {{max}} au plus",
+        "caKeyUsage": "les utilisations de clé d’AC {{list}}",
+        "anyEku": "l’usage anyExtendedKeyUsage",
+        "extensions": "les extensions qu’UCM pose lui-même ou ne copie pas : {{list}}",
+        "hybrid": "le certificat post-quantique associé : le duplicata est un certificat simple",
+        "protocol": "l’inscription {{source}} : le duplicata est une émission manuelle",
+        "ca": "l’AC émettrice {{name}}, depuis laquelle vous ne pouvez pas émettre : choisissez-en une",
+        "template": "le modèle, plus proposé ou désactivé"
+      }
     }
   },
   "common": {
@@ -2538,7 +2567,7 @@
     "countTitle_one": "Comparer {{count}} certificat",
     "countTitle_other": "Comparer {{count}} certificats",
     "key": "Algorithme et taille de clé",
-    "usages": "Usages de la clé",
+    "usages": "Utilisations de la clé",
     "onlyDifferences": "Ne montrer que les différences",
     "noDifference": "Aucune ligne ne diffère entre ces certificats.",
     "differs": "diffère",
@@ -2847,9 +2876,9 @@
     "sanUpnInvalid": "UPN invalide : {{value}} (attendu : utilisateur@domaine)",
     "certTypeForSign": "Type de certificat",
     "generateFailed": "Échec de la génération de la CSR",
-    "rekey": "Recréer la clé",
-    "rekeyTitle": "Recréer la clé de la CSR",
-    "rekeyDescription": "Générer une nouvelle paire de clés pour \"{{cn}}\" en conservant les mêmes champs sujet et SANs.",
+    "rekey": "Dupliquer",
+    "rekeyTitle": "Dupliquer la CSR",
+    "rekeyDescription": "Partir de « {{cn}} » : mêmes champs de sujet et mêmes SAN, nouvelle paire de clés.",
     "rekeyAsCSR": "Nouvelle CSR",
     "rekeyAsCert": "Nouveau certificat",
     "rekeyAsCSRDescription": "Générer une nouvelle CSR avec les mêmes champs DN et SANs mais une nouvelle paire de clés.",
@@ -5156,6 +5185,22 @@
         "name": "Ouverture de session par carte à puce",
         "description": "Certificat d’ouverture de session Windows par carte à puce (PKINIT) pour Active Directory, portant l’UPN de l’utilisateur."
       }
+    },
+    "fromCertificate": {
+      "action": "Créer un modèle depuis le certificat",
+      "title": "Nouveau modèle d’après {{name}}",
+      "intro": "Rien n’est enregistré avant Créer. Le sujet garde O, OU, C, ST et L : le nom commun et l’e-mail appartiennent à chaque demande.",
+      "defaultName": "Modèle {{cn}}",
+      "defaultCn": "Certificat",
+      "sanTypes": "« Appliquer les types de SAN autorisés » est activé : les types de SAN de {{name}} ({{types}}) sont ceux autorisés.",
+      "sanTypesNone": "« Appliquer les types de SAN autorisés » est activé, et {{name}} n’a pas de SAN : choisissez les types que le modèle autorise.",
+      "notes": {
+        "keyUsage": "les utilisations de clé {{list}}, qu’un modèle ne peut pas poser",
+        "keyType": "le type de clé {{key}}, qui n’est pas un type de clé de modèle : le défaut du serveur s’applique",
+        "qualifiedPolicies": "les politiques de certification avec qualificateurs {{list}}, que l’AC ajoute elle-même",
+        "qcTypes": "un type ou une sémantique QC que l’éditeur ne propose pas",
+        "qcOther": "les qcStatements {{list}}, hors de ceux du modèle"
+      }
     }
   },
   "time": {
@@ -6000,6 +6045,7 @@
     "policy": "Politique",
     "certificateId": "ID certificat",
     "summaryExtraEkus": "Usages étendus supplémentaires",
+    "summaryKeyUsage": "Utilisation de la clé",
     "requestDetails": "Détails de la demande",
     "comment": "Commentaire",
     "approvedSuccess": "Demande approuvée",

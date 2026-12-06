@@ -734,6 +734,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "アップロードした CSR",
     "sourceAcmeClient": "ACME クライアント",
     "sourceApproval": "承認ワークフロー",
@@ -1062,9 +1063,10 @@
         "upn": "UPNが正しくありません。@ を含める必要があります（例: alice@example.com）。"
       },
       "advanced": "詳細設定",
-      "advancedHint": "タイプ、EKU、サブジェクト、カスタム拡張",
-      "advancedHintTemplate": "タイプ、EKU、拡張。サブジェクト全体はテンプレートが決定します",
+      "advancedHint": "タイプ、EKU、キー使用法、サブジェクト、カスタム拡張",
+      "advancedHintTemplate": "タイプ、EKU、キー使用法、拡張。サブジェクト全体はテンプレートが決定します",
       "advancedHintRenew": "ハッシュ、EKU、カスタム拡張",
+      "advancedHintCsr": "タイプ、EKU、カスタム拡張",
       "hash": "ハッシュアルゴリズム",
       "hashRenewHint": "ポリシーが許可する限り、証明書のものを使用します。",
       "certTypeHint": "鍵用途と基本のEKUを設定します。",
@@ -1186,7 +1188,12 @@
         }
       },
       "resultViewCertificate": "証明書を表示",
-      "resultViewApproval": "リクエストを表示"
+      "resultViewApproval": "リクエストを表示",
+      "keyUsage": "キー使用法",
+      "keyUsageHint": "空欄の場合はテンプレートのキー使用法、なければ証明書タイプのものが適用されます。生成された鍵が満たせないビットは発行時に削除され、結果に表示されます。",
+      "keyUsageNeedsAgreement": "encipherOnly と decipherOnly には keyAgreement が必要です。",
+      "titleDuplicate": "証明書を複製",
+      "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。"
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
@@ -1221,6 +1228,28 @@
     },
     "filters": {
       "title": "フィルター"
+    },
+    "duplicate": {
+      "action": "複製",
+      "todayRules": "複製は現在のルールによる新しい発行です。新しい鍵が生成され、鍵とシリアル番号はコピーされません。",
+      "notCopied": "引き継がれない項目:",
+      "notForCa": "CA 証明書では利用できません",
+      "notes": {
+        "subjectAttribute": "サブジェクト属性 {{type}}",
+        "subjectRepeated": "サブジェクト属性 {{type}} の重複した値（最初の値のみ保持）",
+        "noCommonName": "コモンネーム: サブジェクトにないため、入力してください",
+        "sanType": "サブジェクト代替名 {{type}}: {{value}}",
+        "key": "キータイプ {{key}}（このフォームでは生成できません）: サーバーの既定値が適用されます",
+        "keyReplaced": "キータイプ {{key}}（ポリシーで拒否されます）: 別のものが選択されます",
+        "validity": "{{days}} 日の有効期間: 最大 {{max}}",
+        "caKeyUsage": "CA のキー使用法 {{list}}",
+        "anyEku": "anyExtendedKeyUsage の用途",
+        "extensions": "UCM が自ら設定する、またはコピーしない拡張: {{list}}",
+        "hybrid": "関連する耐量子証明書: 複製は単一の証明書です",
+        "protocol": "{{source}} による登録: 複製は手動発行です",
+        "ca": "発行CA {{name}}（現在は発行できません）: CA を選択してください",
+        "template": "テンプレート（提供終了または無効）"
+      }
     }
   },
   "cas": {
@@ -1705,9 +1734,9 @@
     "sanUpnInvalid": "無効なUPN: {{value}} (形式: user@domain)",
     "certTypeForSign": "証明書タイプ",
     "generateFailed": "CSRの生成に失敗しました",
-    "rekey": "鍵の再生成",
-    "rekeyTitle": "CSR鍵の再生成",
-    "rekeyDescription": "同じサブジェクトフィールドとSANを維持しながら、\"{{cn}}\"の新しい鍵ペアを生成します。",
+    "rekey": "複製",
+    "rekeyTitle": "CSRを複製",
+    "rekeyDescription": "\"{{cn}}\"をもとに、同じサブジェクトフィールドとSAN、新しい鍵ペアで作成します。",
     "rekeyAsCSR": "新しいCSR",
     "rekeyAsCert": "新しい証明書",
     "rekeyAsCSRDescription": "同じDNフィールドとSANで、新しい鍵ペアを持つ新しいCSRを生成します。",
@@ -1946,6 +1975,22 @@
       "smartcardLogon": {
         "name": "スマートカード ログオン",
         "description": "Active Directory 用の Windows スマートカード (PKINIT) ログオン証明書。ユーザーの UPN を含みます。"
+      }
+    },
+    "fromCertificate": {
+      "action": "証明書からテンプレートを作成",
+      "title": "{{name}} からの新しいテンプレート",
+      "intro": "「作成」を選択するまで何も保存されません。サブジェクトは O、OU、C、ST、L を保持します。コモンネームとメールは各リクエストで指定します。",
+      "defaultName": "{{cn}} テンプレート",
+      "defaultCn": "証明書",
+      "sanTypes": "「許可された SAN の種類を適用する」が有効です。{{name}} の SAN の種類（{{types}}）が許可されます。",
+      "sanTypesNone": "「許可された SAN の種類を適用する」が有効ですが、{{name}} には SAN がありません。テンプレートで許可する種類を選択してください。",
+      "notes": {
+        "keyUsage": "キー使用法 {{list}}（テンプレートでは設定できません）",
+        "keyType": "キータイプ {{key}}（テンプレートのキータイプではありません）: サーバーの既定値が適用されます",
+        "qualifiedPolicies": "修飾子付きの証明書ポリシー {{list}}（CA が自ら追加します）",
+        "qcTypes": "エディターにない QC タイプまたはセマンティクス",
+        "qcOther": "テンプレート対象外の qcStatements {{list}}"
       }
     }
   },
@@ -5915,6 +5960,7 @@
     "requestClosed": "リクエストは終了しました。もはや処理できません: {{reason}}",
     "certificateId": "証明書ID",
     "summaryExtraEkus": "追加の拡張キー使用法",
+    "summaryKeyUsage": "キー使用法",
     "comment": "コメント",
     "loadFailed": "承認リクエストの読み込みに失敗しました",
     "noRequests": "承認リクエストはありません",

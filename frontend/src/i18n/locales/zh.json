@@ -734,6 +734,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "上传的 CSR",
     "sourceAcmeClient": "ACME 客户端",
     "sourceApproval": "审批流程",
@@ -1062,9 +1063,10 @@
         "upn": "UPN 无效：必须包含 @，例如 alice@example.com。"
       },
       "advanced": "高级",
-      "advancedHint": "类型、EKU、主体、自定义扩展",
-      "advancedHintTemplate": "类型、EKU、扩展；模板设置完整主体",
+      "advancedHint": "类型、EKU、密钥用途、主体、自定义扩展",
+      "advancedHintTemplate": "类型、EKU、密钥用途、扩展；模板设置完整主体",
       "advancedHintRenew": "摘要、EKU、自定义扩展",
+      "advancedHintCsr": "类型、EKU、自定义扩展",
       "hash": "摘要算法",
       "hashRenewHint": "沿用证书的摘要，只要策略允许。",
       "certTypeHint": "决定密钥用法和基础 EKU。",
@@ -1186,7 +1188,12 @@
         }
       },
       "resultViewCertificate": "查看证书",
-      "resultViewApproval": "查看请求"
+      "resultViewApproval": "查看请求",
+      "keyUsage": "密钥用途",
+      "keyUsageHint": "留空时使用模板的密钥用途，否则使用证书类型的。生成的密钥无法满足的位会在签发时移除，并在结果中列出。",
+      "keyUsageNeedsAgreement": "encipherOnly 和 decipherOnly 需要 keyAgreement。",
+      "titleDuplicate": "复制证书",
+      "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。"
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",
@@ -1221,6 +1228,28 @@
     },
     "filters": {
       "title": "筛选"
+    },
+    "duplicate": {
+      "action": "复制",
+      "todayRules": "副本是按当前规则进行的新签发：会生成新密钥，密钥和序列号从不复制。",
+      "notCopied": "未沿用：",
+      "notForCa": "不适用于 CA 证书",
+      "notes": {
+        "subjectAttribute": "主体属性 {{type}}",
+        "subjectRepeated": "主体属性 {{type}} 的重复值（保留第一个）",
+        "noCommonName": "通用名称：主体中没有，请输入一个",
+        "sanType": "主体备用名称 {{type}}：{{value}}",
+        "key": "密钥类型 {{key}}，此表单无法生成：使用服务器默认值",
+        "keyReplaced": "密钥类型 {{key}}，策略不允许：已选择其他类型",
+        "validity": "{{days}} 天的有效期：最多 {{max}}",
+        "caKeyUsage": "CA 密钥用途 {{list}}",
+        "anyEku": "anyExtendedKeyUsage 用途",
+        "extensions": "UCM 自行设置或不复制的扩展：{{list}}",
+        "hybrid": "关联的后量子证书：副本是单个证书",
+        "protocol": "{{source}} 注册：副本为手动签发",
+        "ca": "签发 CA {{name}}，您目前无法从其签发：请选择一个",
+        "template": "模板，已不再提供或已禁用"
+      }
     }
   },
   "cas": {
@@ -1705,9 +1734,9 @@
     "sanUpnInvalid": "无效的 UPN：{{value}}（应为 user@domain）",
     "certTypeForSign": "证书类型",
     "generateFailed": "CSR 生成失败",
-    "rekey": "重新生成密钥",
-    "rekeyTitle": "重新生成 CSR 密钥",
-    "rekeyDescription": "为“{{cn}}”生成新的密钥对，同时保留相同的主体字段和 SAN。",
+    "rekey": "复制",
+    "rekeyTitle": "复制 CSR",
+    "rekeyDescription": "以“{{cn}}”为基础：相同的主体字段和 SAN，新的密钥对。",
     "rekeyAsCSR": "新建 CSR",
     "rekeyAsCert": "新建证书",
     "rekeyAsCSRDescription": "使用相同的 DN 字段和 SAN 生成新的 CSR，但使用新的密钥对。",
@@ -1946,6 +1975,22 @@
       "smartcardLogon": {
         "name": "智能卡登录",
         "description": "用于 Active Directory 的 Windows 智能卡（PKINIT）登录证书，包含用户的 UPN。"
+      }
+    },
+    "fromCertificate": {
+      "action": "从证书创建模板",
+      "title": "基于 {{name}} 的新模板",
+      "intro": "选择“创建”之前不会保存任何内容。主体保留 O、OU、C、ST 和 L：通用名称和电子邮件留给每个请求。",
+      "defaultName": "{{cn}} 模板",
+      "defaultCn": "证书",
+      "sanTypes": "“强制执行允许的 SAN 类型”已启用：允许的是 {{name}} 的 SAN 类型（{{types}}）。",
+      "sanTypesNone": "“强制执行允许的 SAN 类型”已启用，而 {{name}} 没有 SAN：请选择模板允许的类型。",
+      "notes": {
+        "keyUsage": "密钥用途 {{list}}，模板无法设置",
+        "keyType": "密钥类型 {{key}}，不是模板密钥类型：使用服务器默认值",
+        "qualifiedPolicies": "带限定符的证书策略 {{list}}，由 CA 自行添加",
+        "qcTypes": "编辑器不提供的 QC 类型或语义",
+        "qcOther": "模板范围之外的 qcStatements {{list}}"
       }
     }
   },
@@ -5915,6 +5960,7 @@
     "requestClosed": "请求已关闭，已无法再处理：{{reason}}",
     "certificateId": "证书 ID",
     "summaryExtraEkus": "附加扩展密钥用法",
+    "summaryKeyUsage": "密钥用途",
     "comment": "备注",
     "loadFailed": "无法加载审批请求",
     "noRequests": "暂无审批请求",

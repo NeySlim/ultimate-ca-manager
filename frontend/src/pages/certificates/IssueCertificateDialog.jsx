@@ -68,7 +68,7 @@ function Result({ result, onClose, onOpen, canSeeApprovals, inRouter, t }) {
  * @param {'issue'|'renew'} [p.mode]
  * @param {object} [p.certificate]  the certificate a renewal starts from
  * @param {object[]} [p.cas]  the CAs to choose from; loaded here when absent
- * @param {object} [p.initialData]  a prefill (re-key from a CSR, the authority an issuance starts from)
+ * @param {object} [p.initialData]  a prefill (duplicate of a CSR or a certificate, the authority an issuance starts from)
  * @param {(issued: object|null) => void} [p.onIssued]  once a certificate was issued or renewed
  * @param {(issued: object) => void} [p.onOpen]  "View the certificate" of the result screen
  * @param {() => void} [p.onMutate]  just before a mutating request
@@ -91,6 +91,7 @@ export function IssueCertificateDialog({
   // While the request is out the dialog stays: its answer always reaches the result screen
   const sendingRef = useRef(false)
   const [loadedCas, setLoadedCas] = useState([])
+  const [casRead, setCasRead] = useState(false)
   // One upload per CSR text: a retry after a refused signature signs the request already uploaded
   const [uploaded, setUploaded] = useState({ pem: null, id: null })
   const renew = mode === 'renew'
@@ -105,12 +106,16 @@ export function IssueCertificateDialog({
     return () => { cancelled = true }
   }, [open, limited])
   const offeredCas = limited ? (scopedCas || []).filter((ca) => canOnCa('write:certificates', ca.id)) : (cas || loadedCas)
+  // Whether the CAs offered are known yet: a duplicate's CA is judged against them only then
+  const casLoaded = limited ? scopedCas !== null : (!!cas || casRead)
+  const duplicate = !renew && initialData?.duplicate ? initialData.duplicate : null
   useEffect(() => {
     if (!open || cas || limited) return undefined
     let cancelled = false
     // A renewal reads them only to name the issuer's level: a failure leaves its name alone
     Promise.resolve().then(() => casService.getAll())
       .then((res) => { if (!cancelled) setLoadedCas(res?.data || []) }).catch(() => {})
+      .finally(() => { if (!cancelled) setCasRead(true) })
     return () => { cancelled = true }
   }, [open, cas, limited])
   useEffect(() => { if (!open) { setStep(1); setResult(null) } }, [open])
@@ -181,10 +186,12 @@ export function IssueCertificateDialog({
   }, [])
 
   const title = result ? t(`${P}result.${result.kind}.head`)
-    : step === 2 ? t(`${P}titleReview`) : t(renew ? `${P}titleRenew` : `${P}titleIssue`)
+    : step === 2 ? t(`${P}titleReview`) : t(renew ? `${P}titleRenew` : duplicate ? `${P}titleDuplicate` : `${P}titleIssue`)
+  const subtitle = duplicate ? t(`${P}subtitleDuplicate`, { name: duplicate.name })
+    : t(renew ? `${P}subtitleRenew` : `${P}subtitleIssue`)
   if (!open) return null
   return (
-    <AtelierDialog title={title} subtitle={step === 1 && !result ? t(renew ? `${P}subtitleRenew` : `${P}subtitleIssue`) : undefined}
+    <AtelierDialog title={title} subtitle={step === 1 && !result ? subtitle : undefined}
       size={result ? 'narrow' : 'wide'} onClose={() => changeOpen(false)} testId="issue-dialog">
       <>
         {result && (
@@ -197,6 +204,7 @@ export function IssueCertificateDialog({
             certificate={certificate}
             cas={offeredCas}
             initialData={initialData}
+            casLoaded={casLoaded}
             canUseCsr={!renew && (canAny ? canAny('write:csrs') : hasPermission('write:csrs'))}
             onSubmit={async (...args) => { busy(true); try { return await submit(...args) } finally { busy(false) } }}
             onSent={sent}

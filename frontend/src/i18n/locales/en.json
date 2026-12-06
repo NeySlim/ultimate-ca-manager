@@ -734,6 +734,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "Uploaded CSR",
     "sourceAcmeClient": "ACME client",
     "sourceApproval": "Approval workflow",
@@ -1062,9 +1063,10 @@
         "upn": "Invalid UPN: it must contain @, for example alice@example.com."
       },
       "advanced": "Advanced",
-      "advancedHint": "Type, EKU, subject, custom extensions",
-      "advancedHintTemplate": "Type, EKU, extensions; the template sets the full subject",
+      "advancedHint": "Type, EKU, key usage, subject, custom extensions",
+      "advancedHintTemplate": "Type, EKU, key usage, extensions; the template sets the full subject",
       "advancedHintRenew": "Hash, EKU, custom extensions",
+      "advancedHintCsr": "Type, EKU, custom extensions",
       "hash": "Hash algorithm",
       "hashRenewHint": "The certificate’s, while the policies allow it.",
       "certTypeHint": "Sets the key usages and the base EKUs.",
@@ -1186,7 +1188,12 @@
         }
       },
       "resultViewCertificate": "View the certificate",
-      "resultViewApproval": "View the request"
+      "resultViewApproval": "View the request",
+      "keyUsage": "Key usage",
+      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
+      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
+      "titleDuplicate": "Duplicate a certificate",
+      "subtitleDuplicate": "From {{name}}: change what differs, then review the request."
     },
     "tableLabel": "Certificates table",
     "caption": "Certificates. Activate a name to open its inspector.",
@@ -1221,6 +1228,28 @@
     },
     "filters": {
       "title": "Filters"
+    },
+    "duplicate": {
+      "action": "Duplicate",
+      "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
+      "notCopied": "Not carried over:",
+      "notForCa": "Not available for a CA certificate",
+      "notes": {
+        "subjectAttribute": "subject attribute {{type}}",
+        "subjectRepeated": "the repeated values of subject attribute {{type}} (the first one is kept)",
+        "noCommonName": "a common name: the subject has none, enter one",
+        "sanType": "subject alternative name {{type}}: {{value}}",
+        "key": "the key type {{key}}, which this form cannot generate: the server default applies",
+        "keyReplaced": "the key type {{key}}, which the policies refuse: another is chosen",
+        "validity": "a validity of {{days}} days: {{max}} at most",
+        "caKeyUsage": "the CA key usages {{list}}",
+        "anyEku": "the anyExtendedKeyUsage purpose",
+        "extensions": "extensions UCM sets itself or does not copy: {{list}}",
+        "hybrid": "the related post-quantum certificate: the duplicate is a single certificate",
+        "protocol": "the {{source}} enrollment: the duplicate is a manual issuance",
+        "ca": "the issuing CA {{name}}, which you cannot issue from now: choose one",
+        "template": "the template, no longer offered or disabled"
+      }
     }
   },
   "cas": {
@@ -1705,9 +1734,9 @@
     "sanUpnInvalid": "Invalid UPN: {{value}} (expected user@domain)",
     "certTypeForSign": "Certificate Type",
     "generateFailed": "Failed to generate CSR",
-    "rekey": "Re-key",
-    "rekeyTitle": "Re-key CSR",
-    "rekeyDescription": "Generate a new key pair for \"{{cn}}\" while keeping the same subject fields and SANs.",
+    "rekey": "Duplicate",
+    "rekeyTitle": "Duplicate CSR",
+    "rekeyDescription": "Start from \"{{cn}}\": the same subject fields and SANs, a new key pair.",
     "rekeyAsCSR": "New CSR",
     "rekeyAsCert": "New Certificate",
     "rekeyAsCSRDescription": "Generate a new CSR with the same DN fields and SANs but a fresh key pair.",
@@ -1946,6 +1975,22 @@
       "smartcardLogon": {
         "name": "Smartcard Logon",
         "description": "Windows smartcard (PKINIT) logon certificate for Active Directory, carrying the user's UPN."
+      }
+    },
+    "fromCertificate": {
+      "action": "Create template from certificate",
+      "title": "New template from {{name}}",
+      "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
+      "defaultName": "{{cn}} template",
+      "defaultCn": "Certificate",
+      "sanTypes": "“Enforce the allowed SAN types” is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
+      "sanTypesNone": "“Enforce the allowed SAN types” is on, and {{name}} has no SAN: choose the types the template allows.",
+      "notes": {
+        "keyUsage": "the key usages {{list}}, which a template cannot set",
+        "keyType": "the key type {{key}}, not a template key type: the server default applies",
+        "qualifiedPolicies": "the certificate policies with qualifiers {{list}}, which the CA adds itself",
+        "qcTypes": "a QC type or semantics the editor does not offer",
+        "qcOther": "the qcStatements {{list}}, outside the template's"
       }
     }
   },
@@ -5987,6 +6032,7 @@
     "policy": "Policy",
     "certificateId": "Certificate ID",
     "summaryExtraEkus": "Extra key usages",
+    "summaryKeyUsage": "Key usage",
     "requestDetails": "Request Details",
     "comment": "Comment",
     "approvedSuccess": "Request approved",

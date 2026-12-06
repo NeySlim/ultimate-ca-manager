@@ -734,6 +734,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "CSR subido",
     "sourceAcmeClient": "Cliente ACME",
     "sourceApproval": "Flujo de aprobación",
@@ -1062,9 +1063,10 @@
         "upn": "UPN no válido: debe contener @, por ejemplo alicia@example.com."
       },
       "advanced": "Avanzado",
-      "advancedHint": "Tipo, EKU, sujeto, extensiones personalizadas",
-      "advancedHintTemplate": "Tipo, EKU, extensiones; la plantilla define el sujeto completo",
+      "advancedHint": "Tipo, EKU, uso de clave, sujeto, extensiones personalizadas",
+      "advancedHintTemplate": "Tipo, EKU, uso de clave, extensiones; la plantilla define el sujeto completo",
       "advancedHintRenew": "Hash, EKU, extensiones personalizadas",
+      "advancedHintCsr": "Tipo, EKU, extensiones personalizadas",
       "hash": "Algoritmo de hash",
       "hashRenewHint": "El del certificado, mientras las políticas lo permitan.",
       "certTypeHint": "Define los usos de la clave y los EKU base.",
@@ -1186,7 +1188,12 @@
         }
       },
       "resultViewCertificate": "Ver el certificado",
-      "resultViewApproval": "Ver la solicitud"
+      "resultViewApproval": "Ver la solicitud",
+      "keyUsage": "Uso de clave",
+      "keyUsageHint": "Si se deja vacío, se aplica el uso de clave de la plantilla, si no el del tipo de certificado. Los bits que la clave generada no puede cumplir se quitan al emitir y se nombran en el resultado.",
+      "keyUsageNeedsAgreement": "encipherOnly y decipherOnly requieren keyAgreement.",
+      "titleDuplicate": "Duplicar un certificado",
+      "subtitleDuplicate": "A partir de {{name}}: cambie lo que difiere y luego revise la solicitud."
     },
     "tableLabel": "Tabla de certificados",
     "caption": "Certificados. Active un nombre para abrir su inspector.",
@@ -1221,6 +1228,28 @@
     },
     "filters": {
       "title": "Filtros"
+    },
+    "duplicate": {
+      "action": "Duplicar",
+      "todayRules": "Un duplicado es una nueva emisión con las reglas actuales: se genera una clave nueva, y la clave y el número de serie nunca se copian.",
+      "notCopied": "No trasladado:",
+      "notForCa": "No disponible para un certificado de CA",
+      "notes": {
+        "subjectAttribute": "atributo de sujeto {{type}}",
+        "subjectRepeated": "los valores repetidos del atributo de sujeto {{type}} (se conserva el primero)",
+        "noCommonName": "un nombre común: el sujeto no tiene, introduzca uno",
+        "sanType": "nombre alternativo {{type}}: {{value}}",
+        "key": "el tipo de clave {{key}}, que este formulario no puede generar: se aplica el predeterminado del servidor",
+        "keyReplaced": "el tipo de clave {{key}}, que las políticas rechazan: se elige otro",
+        "validity": "una validez de {{days}} días: {{max}} como máximo",
+        "caKeyUsage": "los usos de clave de CA {{list}}",
+        "anyEku": "el uso anyExtendedKeyUsage",
+        "extensions": "extensiones que UCM pone por sí mismo o no copia: {{list}}",
+        "hybrid": "el certificado poscuántico asociado: el duplicado es un certificado simple",
+        "protocol": "la inscripción {{source}}: el duplicado es una emisión manual",
+        "ca": "la CA emisora {{name}}, desde la que no puede emitir ahora: elija una",
+        "template": "la plantilla, ya no ofrecida o desactivada"
+      }
     }
   },
   "cas": {
@@ -1705,9 +1734,9 @@
     "sanUpnInvalid": "UPN no válido: {{value}} (esperado: usuario@dominio)",
     "certTypeForSign": "Tipo de certificado",
     "generateFailed": "Error al generar el CSR",
-    "rekey": "Regenerar clave",
-    "rekeyTitle": "Regenerar clave del CSR",
-    "rekeyDescription": "Generar un nuevo par de claves para \"{{cn}}\" manteniendo los mismos campos de sujeto y SANs.",
+    "rekey": "Duplicar",
+    "rekeyTitle": "Duplicar CSR",
+    "rekeyDescription": "A partir de \"{{cn}}\": los mismos campos de sujeto y SANs, un nuevo par de claves.",
     "rekeyAsCSR": "Nuevo CSR",
     "rekeyAsCert": "Nuevo certificado",
     "rekeyAsCSRDescription": "Generar un nuevo CSR con los mismos campos DN y SANs pero un nuevo par de claves.",
@@ -1946,6 +1975,22 @@
       "smartcardLogon": {
         "name": "Inicio de sesión con tarjeta inteligente",
         "description": "Certificado de inicio de sesión de Windows con tarjeta inteligente (PKINIT) para Active Directory, con el UPN del usuario."
+      }
+    },
+    "fromCertificate": {
+      "action": "Crear plantilla desde el certificado",
+      "title": "Nueva plantilla a partir de {{name}}",
+      "intro": "Nada se guarda antes de seleccionar Crear. El sujeto conserva O, OU, C, ST y L: el nombre común y el correo electrónico pertenecen a cada solicitud.",
+      "defaultName": "Plantilla {{cn}}",
+      "defaultCn": "Certificado",
+      "sanTypes": "«Aplicar los tipos de SAN permitidos» está activado: los tipos de SAN de {{name}} ({{types}}) son los permitidos.",
+      "sanTypesNone": "«Aplicar los tipos de SAN permitidos» está activado y {{name}} no tiene SAN: elija los tipos que permite la plantilla.",
+      "notes": {
+        "keyUsage": "los usos de clave {{list}}, que una plantilla no puede poner",
+        "keyType": "el tipo de clave {{key}}, que no es un tipo de clave de plantilla: se aplica el predeterminado del servidor",
+        "qualifiedPolicies": "las políticas de certificado con calificadores {{list}}, que la CA añade por sí misma",
+        "qcTypes": "un tipo o una semántica QC que el editor no ofrece",
+        "qcOther": "los qcStatements {{list}}, fuera de los de la plantilla"
       }
     }
   },
@@ -5915,6 +5960,7 @@
     "requestClosed": "Solicitud cerrada, ya nada puede satisfacerla: {{reason}}",
     "certificateId": "ID de certificado",
     "summaryExtraEkus": "Usos de clave adicionales",
+    "summaryKeyUsage": "Uso de clave",
     "comment": "Comentario",
     "loadFailed": "Error al cargar las solicitudes de aprobación",
     "noRequests": "Sin solicitudes de aprobación",

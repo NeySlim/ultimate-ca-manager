@@ -4,23 +4,9 @@
  */
 import { Globe, UploadSimple, Certificate, Buildings, SealCheck } from '@phosphor-icons/react'
 import { RefreshIcon } from '../../components/list/atelierIcons'
+import { SOURCE_LABEL_KEYS } from '../../lib/certificateSourceLabels'
 
-export const SOURCE_LABEL_KEYS = {
-  manual: 'sourceManual',
-  import: 'sourceImport',
-  imported: 'sourceImport',
-  upload: 'sourceUpload',
-  acme: 'sourceAcme',
-  acme_client: 'sourceAcmeClient',
-  'acme-renewal': 'sourceAcmeRenewal',
-  issued: 'sourceIssued',
-  letsencrypt: 'sourceLetsencrypt',
-  scep: 'sourceScep',
-  est: 'sourceEst',
-  msca: 'sourceMsca',
-  approval: 'sourceApproval',
-  web: 'sourceWeb',
-}
+export { SOURCE_LABEL_KEYS }
 
 const SOURCE_ICONS = {
   import: UploadSimple,
@@ -33,6 +19,7 @@ const SOURCE_ICONS = {
   scep: Globe,
   est: Globe,
   msca: Buildings,
+  wstep: Buildings,
   approval: SealCheck,
 }
 
