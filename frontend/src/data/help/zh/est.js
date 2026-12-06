@@ -58,7 +58,7 @@ export default {
 1. **启用 EST**: 开启或关闭 EST 协议
 2. **签名 CA**: 选择为 EST 注册的证书签名的证书颁发机构
 3. **认证**: 配置 HTTP Basic Auth 凭据（用户名和密码）
-4. **证书有效期**: EST 签发证书的默认有效期（天数）
+4. **证书有效期**: EST 签发证书的默认有效期（数量和单位，从秒到年，默认以天为单位，至少 60 秒）
 5. **CA 标签**: 在 \`/.well-known/est/<label>/\` 下提供其他 CA。操作名称（\`cacerts\`、\`simpleenroll\`、\`simplereenroll\`、\`fullcmc\`、\`serverkeygen\`、\`csrattrs\`）不能用作标签（RFC 7030 §3.2.2，v2.252）
 
 ### 保存配置

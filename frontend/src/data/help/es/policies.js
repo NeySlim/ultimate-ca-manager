@@ -67,7 +67,7 @@ Una política creada antes de que existieran las operaciones conserva lo que hac
 ## Configuración de reglas
 
 ### Validez máxima
-Duración máxima del certificado en días. Valores habituales:
+Duración máxima del certificado, una cantidad y una unidad (de segundos a años, en días por defecto, 60 segundos como mínimo). Valores habituales:
 - **90 días**: automatización de corta duración (estilo ACME)
 - **397 días**: referencia del CA/Browser Forum para TLS público
 - **730 días**: PKI interna o privada

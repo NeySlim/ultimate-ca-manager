@@ -58,7 +58,7 @@ L’inscription par transport sécurisé (EST) est définie dans le **RFC 7030**
 1. **Activer EST** : Basculer le protocole EST on ou off
 2. **AC de signature** : Sélectionner quelle autorité de certification signe les certificats inscrits via EST
 3. **Authentification** : Configurer les identifiants HTTP Basic Auth (nom d’utilisateur et mot de passe)
-4. **Validité du certificat** : Période de validité par défaut pour les certificats émis via EST (en jours)
+4. **Validité du certificat** : Période de validité par défaut pour les certificats émis via EST, une quantité et une unité (des secondes aux années, en jours par défaut, 60 secondes au moins)
 5. **Libellés d’AC** : servez d’autres AC sous \`/.well-known/est/<label>/\`. Un nom d’opération (\`cacerts\`, \`simpleenroll\`, \`simplereenroll\`, \`fullcmc\`, \`serverkeygen\`, \`csrattrs\`) ne peut pas être un libellé (RFC 7030 §3.2.2, v2.252)
 
 ### Enregistrer la configuration

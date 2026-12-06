@@ -345,7 +345,7 @@ Since v2.214, renewal updates the certificate **in place**:
 - The **superseded serial stays published on the CRL** (reason \`superseded\`) and answers \`revoked\` over OCSP until the old certificate's original expiry
 - \`renewed_at\` / \`renewed_times\` track the renewal history
 - A revoked certificate cannot be renewed (409): issue a new one instead
-- **Renew** asks for the validity of the new certificate in days, prefilled with the current duration; issuance policies and the CA's expiry still cap it
+- **Renew** asks for the validity of the new certificate as an amount and a unit (seconds, minutes, hours, days or years, 60 seconds at least), prefilled with the current duration; issuance policies and the CA's expiry still cap it
 - **Renewal through EST, SCEP or WSTEP** stores a new certificate: its deployments and the HTTPS binding move to it. A deployment that sends the private key, and the HTTPS binding, stay on the previous certificate when UCM does not hold the new key: the deployment shows **Not following the renewal**, the bell and the overview list it, and the \`certificate.binding_left_behind\` event is sent. **Reattach to the renewed certificate** once UCM holds its key or the deployment stops sending the key; importing the key of the renewed certificate moves them on its own
 
 **Deleting**: a valid, non-revoked certificate cannot be deleted on its own: **Delete** explains why and offers **Revoke, then delete**, so relying parties see the change. Revocations are persisted independently of the certificate record and survive deletion. Under a CA held without its key (an imported public CA), or for a certificate linked to no CA, UCM signs no CRL or OCSP answer: **Delete** removes a valid certificate without revoking it, and says so. A certificate obtained from a Microsoft CA or over ACME still needs its revocation first: UCM tells its CA, which publishes it.
@@ -589,7 +589,7 @@ Click a request's name: its detail opens under the list, with:
 2. Click **Sign**
 3. Choose the **Signing CA** (must have a private key)
 4. Select the **Certificate Type** (server, client, code signing, email)
-5. Set the **validity period** in days
+5. Set the **validity period**: an amount and a unit, seconds to years, days by default, 60 seconds at least (an intermediate CA in whole days)
 6. Optionally **Add names** (email, DNS, IP, URI) to those of the request
 7. Click **Sign**
 
@@ -690,7 +690,7 @@ Certificate authorities are not made from templates: create them on the **CAs** 
 4. Configure **Subject defaults** (O, OU, C, ST, L, CN, Email). The Email also becomes an email SAN, whatever the certificate type
 5. Select **Key Usage** flags
 6. Select **Extended Key Usage** values from the purposes the server knows (Smartcard Logon, Time Stamping, Microsoft RDP and others)
-7. Set the **Key Type** (RSA-2048, RSA-3072, RSA-4096, EC-P256, EC-P384, EC-P521, Brainpool EC-BP256/384/512 or ML-DSA-44/65/87), the digest and the **default validity** period in days. The digest is the issuing CA's signing hash, so it still applies to an ML-DSA key under an RSA or EC CA; an ML-DSA CA ignores it
+7. Set the **Key Type** (RSA-2048, RSA-3072, RSA-4096, EC-P256, EC-P384, EC-P521, Brainpool EC-BP256/384/512 or ML-DSA-44/65/87), the digest and the **default validity** period, an amount and a unit (seconds to years, days by default, 60 seconds at least). The digest is the issuing CA's signing hash, so it still applies to an ML-DSA key under an RSA or EC CA; an ML-DSA CA ignores it
 8. Click **Create**
 
 ## Using Templates
@@ -1425,7 +1425,7 @@ Enrollment over Secure Transport (EST) is defined in **RFC 7030** and provides c
 1. **Enable EST**: Toggle the EST protocol on or off
 2. **Signing CA**: Select which Certificate Authority signs EST-enrolled certificates
 3. **Authentication**: Configure HTTP Basic Auth credentials (username and password)
-4. **Certificate Validity**: Default validity period for EST-issued certificates (in days)
+4. **Certificate Validity**: Default validity period for EST-issued certificates, an amount and a unit (seconds to years, days by default, 60 seconds at least)
 5. **CA labels**: serve other CAs under \`/.well-known/est/<label>/\`. An operation name (\`cacerts\`, \`simpleenroll\`, \`simplereenroll\`, \`fullcmc\`, \`serverkeygen\`, \`csrattrs\`) cannot be a label (RFC 7030 §3.2.2, v2.252)
 
 ### Saving Configuration
@@ -3122,7 +3122,7 @@ A policy created before operations existed keeps what it did: an issuance policy
 ## Rules Configuration
 
 ### Max Validity
-Maximum certificate lifetime in days. Common values:
+Maximum certificate lifetime, an amount and a unit (seconds to years, days by default, 60 seconds at least). Common values:
 - **90 days**: Short-lived automation (ACME-style)
 - **397 days**: CA/Browser Forum baseline for public TLS
 - **730 days**: Internal/private PKI

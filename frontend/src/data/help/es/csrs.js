@@ -100,7 +100,7 @@ Pulse el nombre de una solicitud: su detalle se abre bajo la lista, con:
 2. Pulse **Firmar**
 3. Elija la **CA firmante** (debe tener una clave privada)
 4. Seleccione el **Tipo de certificado** (servidor, cliente, firma de código, correo)
-5. Fije el **período de validez** en días
+5. Fije el **período de validez**: una cantidad y una unidad, de segundos a años, en días por defecto, 60 segundos como mínimo (una CA intermedia en días enteros)
 6. Opcionalmente, **Añada nombres** (correo, DNS, IP, URI) a los de la solicitud
 7. Pulse **Firmar**
 

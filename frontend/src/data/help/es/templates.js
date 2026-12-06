@@ -79,7 +79,7 @@ Las autoridades de certificación no se crean a partir de plantillas: créelas e
 4. Configure los **valores predeterminados del sujeto** (O, OU, C, ST, L, CN, Email). El Email también se convierte en un SAN de email, sea cual sea el tipo de certificado
 5. Seleccione las opciones de **uso de clave**
 6. Seleccione los valores de **uso extendido de clave** entre los propósitos que el servidor conoce (Smartcard Logon, sellado de tiempo, Microsoft RDP y otros)
-7. Establezca el **Tipo de clave** (RSA-2048, RSA-3072, RSA-4096, EC-P256, EC-P384, EC-P521, Brainpool EC-BP256/384/512 o ML-DSA-44/65/87), el resumen y el **período de validez predeterminado** en días. El resumen es el hash de firma de la CA emisora, por lo que sigue aplicándose a una clave ML-DSA bajo una CA RSA o EC; una CA ML-DSA lo ignora
+7. Establezca el **Tipo de clave** (RSA-2048, RSA-3072, RSA-4096, EC-P256, EC-P384, EC-P521, Brainpool EC-BP256/384/512 o ML-DSA-44/65/87), el resumen y el **período de validez predeterminado**, una cantidad y una unidad (de segundos a años, en días por defecto, 60 segundos como mínimo). El resumen es el hash de firma de la CA emisora, por lo que sigue aplicándose a una clave ML-DSA bajo una CA RSA o EC; una CA ML-DSA lo ignora
 8. Haga clic en **Crear**
 
 ## Usar plantillas

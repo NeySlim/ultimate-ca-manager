@@ -100,7 +100,7 @@ Cliquez sur le nom d’une demande : son détail s’ouvre sous la liste, avec :
 2. Cliquez sur **Signer**
 3. Choisissez la **AC de signature** (doit posséder une clé privée)
 4. Sélectionnez le **type de certificat** (serveur, client, signature de code, e-mail)
-5. Définissez la **période de validité** en jours
+5. Définissez la **période de validité** : une quantité et une unité, des secondes aux années, en jours par défaut, 60 secondes au moins (une AC intermédiaire en jours entiers)
 6. **Ajoutez des noms** (e-mail, DNS, IP, URI) à ceux de la demande si nécessaire
 7. Cliquez sur **Signer**
 

@@ -79,7 +79,7 @@ Les autorités de certification ne se créent pas à partir de modèles : créez
 4. Configurez les **valeurs par défaut du sujet** (O, OU, C, ST, L, CN, E-mail). L’e-mail devient aussi un SAN, quel que soit le type de certificat
 5. Sélectionnez les indicateurs d'**utilisation de la clé**
 6. Sélectionnez les valeurs d'**utilisation étendue de la clé** parmi les usages connus du serveur (Smartcard Logon, Time Stamping, Microsoft RDP et autres)
-7. Définissez le **type de clé** (RSA-2048, RSA-3072, RSA-4096, EC-P256, EC-P384, EC-P521, Brainpool EC-BP256/384/512 ou ML-DSA-44/65/87), le condensat et la **période de validité par défaut** en jours. Le condensat est le hachage de signature de l’AC émettrice : il s’applique donc toujours à une clé ML-DSA sous une AC RSA ou EC ; une AC ML-DSA l’ignore
+7. Définissez le **type de clé** (RSA-2048, RSA-3072, RSA-4096, EC-P256, EC-P384, EC-P521, Brainpool EC-BP256/384/512 ou ML-DSA-44/65/87), le condensat et la **période de validité par défaut**, une quantité et une unité (des secondes aux années, en jours par défaut, 60 secondes au moins). Le condensat est le hachage de signature de l’AC émettrice : il s’applique donc toujours à une clé ML-DSA sous une AC RSA ou EC ; une AC ML-DSA l’ignore
 8. Cliquez sur **Créer**
 
 ## Utiliser les modèles

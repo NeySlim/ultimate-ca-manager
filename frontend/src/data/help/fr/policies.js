@@ -67,7 +67,7 @@ Une politique créée avant l’existence des opérations conserve son comportem
 ## Configuration des règles
 
 ### Validité maximale
-Durée de vie maximale du certificat en jours. Valeurs courantes :
+Durée de vie maximale du certificat, une quantité et une unité (des secondes aux années, en jours par défaut, 60 secondes au moins). Valeurs courantes :
 - **90 jours** : Automatisation de courte durée (style ACME)
 - **397 jours** : Baseline CA/Browser Forum pour TLS public
 - **730 jours** : PKI interne/privée

@@ -58,7 +58,7 @@ Enrollment over Secure Transport (EST) está definido en la **RFC 7030** y propo
 1. **Habilitar EST**: activar o desactivar el protocolo EST
 2. **CA firmante**: seleccionar qué autoridad de certificación firma los certificados inscritos por EST
 3. **Autenticación**: configurar las credenciales HTTP Basic Auth (nombre de usuario y contraseña)
-4. **Validez del certificado**: período de validez por defecto de los certificados emitidos por EST (en días)
+4. **Validez del certificado**: período de validez por defecto de los certificados emitidos por EST, una cantidad y una unidad (de segundos a años, en días por defecto, 60 segundos como mínimo)
 5. **Etiquetas de CA**: servir otras CA bajo \`/.well-known/est/<etiqueta>/\`. Un nombre de operación (\`cacerts\`, \`simpleenroll\`, \`simplereenroll\`, \`fullcmc\`, \`serverkeygen\`, \`csrattrs\`) no puede ser una etiqueta (RFC 7030 §3.2.2, v2.252)
 
 ### Guardar la configuración
