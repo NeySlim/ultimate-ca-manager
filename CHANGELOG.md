@@ -20,7 +20,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Issuance: `POST /api/v2/certificates` and the issue form's **Key usage** setting request the key usage bits; they win over the template's, are fitted to the key, and keyCertSign or cRLSign answer `400`; an approval request shows them in `request_summary.key_usage` and in its detail (#474).
 - API: each entry of `extensions.other_extensions` carries `reserved`, true for an extension UCM sets itself or the X.509 parser models (#474).
 - Templates: a Validation type (CA/Browser Forum) choice, None, DV, OV, IV or EV, sets the reserved CA/Browser Forum policy OID among the template's policy OIDs, with the subject each type expects; UCM adds the OID without checking it, and the template API refuses two of them, or anyPolicy beside one, with `400` (#477).
-- Certificates: the detail answers `validation_type` (`dv`, `ov`, `iv`, `ev` or null), read from the certificate's own reserved policy OID, shown as Validation type in the inspector; the Certificate Policies list names those OIDs, and ACME profiles show the type of their template (#477).
+- Certificates: the detail answers `validation_type` (`dv`, `ov`, `iv`, `ev` or null), read from the certificate's own reserved policy OID, shown as Validation type in the inspector; the Certificate Policies list in the inspector, the CA panel, the comparison and Discovery reads each policy as its name and OID, a validation type translated, and ACME profiles show the type of their template (#477).
 - Windows enrollment: certificates WSTEP issues or renews under a matched template carry that template's policy OIDs and qcStatements (#477).
 
 ### Changed

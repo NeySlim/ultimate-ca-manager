@@ -126,7 +126,7 @@ export function FoundDock({ cert, onClose, actions }) {
     const parts = dnParts(v)
     return parts.length ? <Facts items={parts.map(([k, val], i) => [`${k}${parts.slice(0, i).some(([x]) => x === k) ? ` (${i})` : ''}`, val])} /> : <p className="muted small">—</p>
   }
-  const exts = extensionRows(c.extensions)
+  const exts = extensionRows(c.extensions, null, t)
   return (
     <Dock label={t('atelier.detailOf', { name: t('shell.moduleLabel.discovery') })} tabsLabel={t('atelier.openItem')} activeKey={cert.id}
       tabs={[{ key: cert.id, title, icon: 'cert' }]} onClose={onClose}>
