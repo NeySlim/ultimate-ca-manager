@@ -5,7 +5,8 @@ or key provider), it is offline with its key set aside, or a delegated OCSP resp
 UCM holds answers for it. A CRL UCM signed for it since a revocation may list that revocation;
 an external CRL UCM serves publishes what it lists, and only that. A Microsoft CA or an ACME CA
 publishes the revocations UCM tells it of. Under any other CA no CRL or OCSP answer ever carries
-a revocation: it is local, may be lifted, and a valid certificate is deleted without one.
+a revocation: it is local, may be lifted, and a valid certificate is deleted without one. So is the
+revocation of a certificate carrying noRevAvail (RFC 9608), whatever its CA.
 """
 from datetime import timedelta
 from typing import Optional
@@ -77,6 +78,8 @@ def issuer_publishes(cert: Certificate, memo: Optional[dict] = None) -> bool:
     it, the CA it is linked to publishes it, or the external CRL served for it lists its serial.
     ``memo`` keeps the answer per CA across calls."""
     from services.cert.serial_resolution import resolve_record_serial
+    if cert.no_rev_avail:
+        return False  # RFC 9608: no CRL lists it
     if cert.source in TOLD_SOURCES:
         return True
     if not cert.caref:
@@ -254,6 +257,9 @@ def _in_a_signed_crl(records, ca) -> bool:
 
 
 def _state(records, ca, copies=(), serial=None) -> str:
+    # RFC 9608: a noRevAvail serial is never listed, its revocation stays local (#477)
+    if copies and all(row.no_rev_avail for row in copies):
+        return LOCAL
     if (publishes_revocations(ca) or any(r.published is True for r in records)
             or _in_a_signed_crl(records, ca)):
         return _PUBLISHED

@@ -608,6 +608,13 @@ def create_certificate():
                 critical=False,
             )
 
+        # RFC 9608 on the window actually signed (#477)
+        from utils.ca_pointer_extensions import ShortLivedMustStaple, apply_short_lived
+        try:
+            builder = apply_short_lived(builder, ca)
+        except ShortLivedMustStaple as e:
+            return error_response(str(e), 400)
+
         # Sign with the digest resolved against the policies above
         new_cert = builder.sign(ca_key, sign_hash, default_backend(),
                                 rsa_padding=rsa_padding_for(ca_key, sign_hash))

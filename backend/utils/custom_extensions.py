@@ -28,6 +28,7 @@ _UCM_EXTENSIONS = {
     '1.3.6.1.5.5.7.1.31': 'acmeIdentifier',
     '1.3.6.1.5.5.7.1.36': 'relatedCertificate',
     '1.3.6.1.4.1.311.25.2': 'ntdsCaSecurityExt',
+    '2.5.29.56': 'noRevAvail',  # RFC 9608, set from the validity window
 }
 RESERVED_OIDS = {
     **{oid.dotted_string: oid._name for oid in vars(ExtensionOID).values()

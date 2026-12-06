@@ -303,6 +303,7 @@ class LifecycleMixin:
             cps_uri=cps_uri,
             cps_oid=cps_oid,
             ocsp_must_staple=ocsp_must_staple,
+            issuer_ca=ca,
         )
 
         # Parse certificate
@@ -454,6 +455,8 @@ class LifecycleMixin:
             raise ValueError("Certificate already revoked")
 
         ca = CA.query.filter_by(refid=certificate.caref).first() if certificate.caref else None
+        # RFC 9608: a noRevAvail certificate is revoked here only, no record for a CRL to list
+        local_only = bool(certificate.no_rev_avail)
         is_hold = reason in HOLD_REASONS
         now = utc_now()
         # Staged in a savepoint (PostgreSQL): a deadlock (40P01, a key import taking the CA rows the
@@ -470,7 +473,7 @@ class LifecycleMixin:
                 # spelling; records never do
                 record = RevokedSerial.query.filter_by(
                     caref=certificate.caref, serial_number=canonical_serial(certificate.serial_number)
-                ).with_for_update().first() if ca is not None else None
+                ).with_for_update().first() if ca is not None and not local_only else None
                 # The row as it stands under its own lock: an unhold or a revocation committed
                 # while this one waited is seen, and only changed columns are sent
                 db.session.refresh(certificate, with_for_update=True)
@@ -490,7 +493,9 @@ class LifecycleMixin:
                     certificate.invalidity_at = held_since
 
                 # A Microsoft certificate has no caref: nothing for a UCM CRL to publish
-                if ca is not None:
+                if local_only:
+                    pass
+                elif ca is not None:
                     valid_to = to_naive_utc(certificate.valid_to) or now + timedelta(days=365)
                     fresh = record is None
                     if fresh:
@@ -559,7 +564,7 @@ class LifecycleMixin:
             username=_audit_actor(username))
         record_cancellations()
 
-        if ca is not None and ca.cdp_enabled:
+        if ca is not None and ca.cdp_enabled and not local_only:
             try:
                 from services.crl_service import CRLService
                 CRLService.generate_crl(ca_id, username=username)

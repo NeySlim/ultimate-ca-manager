@@ -815,6 +815,10 @@ def _issue_approved_certificate(approval):
     builder = add_custom_extensions(
         builder, issuance_custom_extensions(template, data.get('custom_extensions')))
     
+    # RFC 9608 on the window actually signed (#477); a refused Must-Staple leaves it pending
+    from utils.ca_pointer_extensions import apply_short_lived
+    builder = apply_short_lived(builder, ca)
+
     # Sign with the digest resolved against the policies above
     new_cert = builder.sign(ca_key, _sign_hash, default_backend(),
                             rsa_padding=rsa_padding_for(ca_key, _sign_hash))

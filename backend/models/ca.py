@@ -803,6 +803,7 @@ class CA(db.Model):
             "compliance_profile": self.compliance_profile,
             "issuance_hidden": bool(self.issuance_hidden),
             "enforce_unique_subject": bool(self.enforce_unique_subject),
+            "short_lived_revocation": bool(self.short_lived_revocation),
             # CRL/CDP configuration
             "cdp_enabled": self.cdp_enabled,
             "cdp_url": self.get_primary_cdp_url(),

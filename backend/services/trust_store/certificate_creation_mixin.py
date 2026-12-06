@@ -48,8 +48,10 @@ class CertificateCreationMixin:
         cps_oid: Optional[str] = None,
         ocsp_must_staple: bool = False,
         validity_seconds: Optional[int] = None,
+        issuer_ca=None,
     ) -> Tuple[bytes, bytes]:
-        """Create a certificate signed by a CA; *validity_seconds* (#477) wins over *validity_days*."""
+        """Create a certificate signed by a CA; *validity_seconds* (#477) wins over *validity_days*.
+        *issuer_ca*: the CA row, whose ``short_lived_revocation`` keeps a short leaf's pointers."""
         # Same issuer-window rule as the CSR trunk (RFC 5280 §6.1), checked
         # before the key pair is generated
         from utils.ca_signing_window import check_issuer_window, granted_not_after
@@ -226,6 +228,9 @@ class CertificateCreationMixin:
         if san_email:
             san_names.extend(x509.RFC822Name(e) for e in san_email)
         ConstraintsMixin._validate_name_constraints(ca_cert, subject, san_names or None)
+
+        from utils.ca_pointer_extensions import apply_short_lived
+        builder = apply_short_lived(builder, issuer_ca)
 
         # Sign
         sign_hash = signing_hash_for(ca_private_key, hash_algorithm(digest))

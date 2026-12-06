@@ -1327,6 +1327,13 @@ class CSROperationsMixin:
             if tsa_violations:
                 raise PolicyViolation('; '.join(tsa_violations))
 
+        # RFC 9608 on the window actually signed; a sub-CA never carries it
+        if not issuing_ca:
+            from models import CA, db
+            from utils.ca_pointer_extensions import apply_short_lived
+            scope_ca_id = (policy_scope or {}).get('ca_id')
+            builder = apply_short_lived(builder, db.session.get(CA, scope_ca_id) if scope_ca_id else None)
+
         # Sign
         certificate = builder.sign(
             private_key=ca_private_key,

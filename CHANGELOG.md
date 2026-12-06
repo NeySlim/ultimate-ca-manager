@@ -27,6 +27,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: certificates WSTEP issues or renews under a matched template carry that template's policy OIDs and qcStatements (#477).
 - Certificates: the list marks each certificate's validation type (DV, OV, IV, EV) after its name and filters on it, `validation_type` on each item and as a filter of `GET /api/v2/certificates` (a type or `none`); every validity entered in days shows its duration and the end it would have if issued now (#477).
 - API: issuing, signing a CSR (alone or in bulk), renewing, enrolling an mTLS certificate and templates take `validity_seconds` beside `validity_days`, from 60 seconds to ten years, issued to the second; the two given together must agree, and a policy can cap validity with `rules.max_validity_seconds` (#477).
+- Issuance: an end-entity certificate valid for 7 days or less (604 800 seconds from notBefore to notAfter, CA/Browser Forum BR 1.6.1) carries noRevAvail (RFC 9608) instead of CRL Distribution Points and an OCSP pointer, on every issuance path, unless it signs durably (timeStamping, codeSigning, documentSigning, emailProtection, contentCommitment, qcStatements); a CA keeps both with `shortLivedRevocation` (#477).
+- Certificates: `no_rev_avail` on each certificate, read from the certificate (imports included); the detail names the noRevAvail extension, and a custom extension cannot set it (#477).
 
 ### Changed
 
@@ -35,6 +37,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificate policies: a template's reserved CA/Browser Forum OID is issued first, and when the CA's own policy is anyPolicy (the default) the CPS URI moves onto it and anyPolicy is no longer issued (BR 7.1.2.7.9); a template without such an OID issues the same extension as before, except that anyPolicy is also left out when the CA's own policy OID is one of these (see UPGRADE.md); a renewal that leaves the original's OID out says so in a notice (#477).
 - Windows enrollment: a template bound to a Windows enrollment profile that lists policy OIDs or qcStatements now adds them to WSTEP certificates, which left them out; EST and mTLS still issue without a template (see UPGRADE.md) (#477).
 - Renewal: a certificate shorter than a day renewed without a duration keeps its own, instead of one year; an issuing CA that expires in less than a minute refuses the certificate rather than issuing it already dead (#477).
+- Revocation: a certificate carrying noRevAvail is revoked in UCM only, never listed on a CRL or its delta, and may be lifted as a local revocation; OCSP still answers revoked if asked. OCSP Must-Staple on such a certificate is refused with `400` (see UPGRADE.md) (#477).
 
 ## [3.6] - 2026-12-05
 

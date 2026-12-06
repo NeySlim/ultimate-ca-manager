@@ -192,6 +192,12 @@ class ParsingMixin:
 
                     if ext.oid == QC_STATEMENTS_OID and describe_qc_extension(ext) is not None:
                         details['extensions']['qcStatements'] = describe_qc_extension(ext)
+                    elif oid == '2.5.29.56':  # RFC 9608, NULL: its presence is all it says
+                        details['extensions']['noRevAvail'] = {
+                            'critical': ext.critical,
+                            'oid': oid,
+                            'display_name': 'No revocation available'
+                        }
                     elif oid == '2.16.840.1.113730.1.13':  # Netscape Comment
                         if ext_data[0] == 0x16:
                             length = ext_data[1]

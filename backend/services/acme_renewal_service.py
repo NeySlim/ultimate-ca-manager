@@ -193,6 +193,10 @@ def _record_replaced_serial(replaced):
     ca = CA.query.filter_by(refid=replaced.caref).first() if replaced.caref else None
     if ca is None:
         return  # an external CA publishes its own revocations
+    from utils.ca_pointer_extensions import carries_no_rev_avail
+    from cryptography import x509
+    if carries_no_rev_avail(x509.load_pem_x509_certificate(replaced.pem)):
+        return  # RFC 9608: no CRL ever lists it
     now = utc_now()
     from utils.serial_format import canonical_serial
     row = RevokedSerial.query.filter_by(caref=ca.refid, serial_number=canonical_serial(replaced.serial)).first()
