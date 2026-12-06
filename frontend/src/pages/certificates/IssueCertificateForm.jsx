@@ -15,6 +15,7 @@ import { RENEW_MAX_DAYS, originalDurationDays } from '../../lib/renewalPrompt'
 import { ISSUE_DEFAULT_LABELS, findAlgorithm, isBrainpool, isPostQuantum, isUsable } from '../../lib/keyAlgorithms'
 import { customExtensionsPayload, emptyExtensionRow } from '../../lib/customExtensions'
 import { VALIDITY } from '../../constants/config'
+import { LEAF_KEY_USAGES } from '../../lib/keyUsages'
 import { DRAFT_FIELDS, draftOp, dropDraft, keepDraft, takeDraft } from './issue/issueDrafts'
 import {
   CERT_TYPE_KEYS, certificateHash, certificateType, csrReviewInfo, describeRequest, listOf, SAN_FIELDS,
@@ -39,9 +40,6 @@ const EKU_DEFAULTS_BY_TYPE = {
   server: ['1.3.6.1.5.5.7.3.1'], client: ['1.3.6.1.5.5.7.3.2'], combined: ['1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2'],
   code_signing: ['1.3.6.1.5.5.7.3.3'], email: ['1.3.6.1.5.5.7.3.4'], custom: [],
 }
-// The end-entity bits of RFC 5280 §4.2.1.3, in its order; the CA bits are never requested (#474)
-export const LEAF_KEY_USAGES = ['digitalSignature', 'nonRepudiation', 'keyEncipherment', 'dataEncipherment',
-  'keyAgreement', 'encipherOnly', 'decipherOnly']
 const OID_RE = /^[0-2](?:\.(?:0|[1-9]\d*)){1,15}$/
 const ANY_EKU = '2.5.29.37.0'
 // TLS Feature (RFC 7633): the OCSP Must-Staple box of a renewal shows it
