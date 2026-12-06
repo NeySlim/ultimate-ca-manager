@@ -35,7 +35,8 @@ from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
                             SECONDS_PER_DAY)
 from utils.x509_aki import authority_key_identifier_from_issuer
-from utils.ca_pointer_extensions import add_ca_pointer_extensions
+from utils.ca_pointer_extensions import (NO_REV_AVAIL_OID, ShortLivedMustStaple, add_ca_pointer_extensions,
+                                         apply_short_lived)
 from utils.qc_statements import carried_policy_oids, reserved_oids_of, template_policy_oids
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.spki_digest import certificate_key_sha256
@@ -65,6 +66,7 @@ _ISSUER_OWNED_EXTENSION_OIDS = frozenset({
     ExtensionOID.CERTIFICATE_POLICIES,
     _SCT_LIST_OID,
     RELATED_CERT_EXTENSION_OID,  # recomputed: A's hash changes when A is renewed
+    NO_REV_AVAIL_OID,  # RFC 9608: follows the renewed window, not the original's
 })
 
 # How long the CRL keeps a superseded serial whose expiry is unknown
@@ -336,10 +338,11 @@ def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 's
     crl_done = set()
     for s in [staged] + others:
         issuer = current_issuer(s['cert_id'])
+        listed = not s['old_unlisted']
         _after_commit(s['cert'], issuer, s, username=username, actor_user_id=actor_user_id,
-                      rekey=rekey, regenerate_crl=regenerate_crl and issuer is not None
+                      rekey=rekey, regenerate_crl=regenerate_crl and listed and issuer is not None
                       and issuer[0] not in crl_done, trigger=trigger)
-        if issuer is not None:
+        if issuer is not None and listed:
             crl_done.add(issuer[0])
     return outcome
 
@@ -560,6 +563,7 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     renewed, scts = _apply_ct(renewed, ca_cert, ca_key)
 
     old_serial, old_valid_to = cert.serial_number, cert.valid_to
+    old_unlisted = bool(cert.no_rev_avail)  # RFC 9608: no CRL lists the serial it replaces
     old_digest = certificate_key_sha256(cert.crt)  # read before the row takes the new key
     new_serial = canonical_serial(renewed.serial_number)  # query.update skips the validator
     _take_serial(cert.id, old_serial, new_serial, trigger)
@@ -567,12 +571,13 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     cert_pem = renewed.public_bytes(serialization.Encoding.PEM)
     key_pem = private_key_to_pem(new_key) if new_key is not None else None
     _write_row(cert, ca, ca_cert, renewed, cert_pem, key_pem, new_serial, now)
-    _record_superseded(cert.id, ca, old_serial, old_valid_to, now, old_digest)
+    if not old_unlisted:
+        _record_superseded(cert.id, ca, old_serial, old_valid_to, now, old_digest)
     _record_scts(cert.id, scts)
     return {
         # Plain values: the outcome is built after the commit, when these rows may be gone
         'cert': cert, 'cert_id': cert.id, 'ca': ca, 'ca_id': ca.id, 'ca_refid': ca.refid,
-        'old_serial': old_serial,
+        'old_serial': old_serial, 'old_unlisted': old_unlisted,
         'new_serial': new_serial, 'valid_from': cert.valid_from, 'valid_to': cert.valid_to,
         'notices': notices, 'cert_pem': cert_pem, 'key_pem': key_pem, 'related_to': related_to,
         'dropped': dropped,
@@ -837,7 +842,10 @@ def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
             builder = linked_builder(builder, related_to)
         except RelatedCertificateRefused as e:
             raise RenewalError(f'Cannot renew: {e}', 400) from e
-    return builder
+    try:
+        return apply_short_lived(builder, ca)
+    except ShortLivedMustStaple as e:
+        raise RenewalError(f'Cannot renew: {e}', 400) from e
 
 
 def _apply_ct(renewed, ca_cert, ca_key):

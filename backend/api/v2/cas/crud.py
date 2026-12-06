@@ -865,6 +865,8 @@ def update_ca(ca_id):
         ocsp_url: string - OCSP responder URL
         cdp_enabled: bool - Enable CRL Distribution Point
         cdp_url: string - CRL Distribution Point URL
+        shortLivedRevocation (short_lived_revocation): bool - leaves of 7 days or less keep
+            CDP and OCSP instead of carrying noRevAvail (RFC 9608)
     """
 
     ca = db.session.get(CA, ca_id)
@@ -916,6 +918,12 @@ def update_ca(ca_id):
         new_unique = data.get('enforceUniqueSubject', data.get('enforce_unique_subject'))
         if not isinstance(new_unique, bool):
             return error_response('enforceUniqueSubject must be true or false', 400)
+
+    new_short_lived = None
+    if 'shortLivedRevocation' in data or 'short_lived_revocation' in data:
+        new_short_lived = data.get('shortLivedRevocation', data.get('short_lived_revocation'))
+        if not isinstance(new_short_lived, bool):
+            return error_response('shortLivedRevocation must be true or false', 400)
 
     label_error = ('name' in data and ca_labels.name_error(data['name'])) or \
         ('description' in data and ca_labels.description_error(data['description']))
@@ -1058,6 +1066,11 @@ def update_ca(ca_id):
     if new_unique is not None and new_unique != bool(ca.enforce_unique_subject):
         ca.enforce_unique_subject = new_unique
         changed.append('unique subject enforced' if new_unique else 'unique subject no longer enforced')
+    # Leaves signed from now on: a short-lived one keeps CDP and OCSP instead of noRevAvail (RFC 9608)
+    if new_short_lived is not None and new_short_lived != bool(ca.short_lived_revocation):
+        ca.short_lived_revocation = new_short_lived
+        changed.append('revocation published for short-lived certificates' if new_short_lived
+                       else 'short-lived certificates issued with noRevAvail')
     for forbidden in ('offline', 'offline_reason', 'offline_mode'):
         if forbidden in data:
             logger.warning(

@@ -504,6 +504,7 @@ class Certificate(db.Model):
             "key_type": key_facts['key_type'],
             "key_algo": self.key_algo,  # Stored value for sorting
             "validation_type": self.validation_type,
+            "no_rev_avail": bool(self.no_rev_avail),
             "key_algorithm": key_facts['key_algorithm'],
             "key_size": key_facts['key_size'],
             "security_level": key_facts['security_level'],
@@ -580,6 +581,7 @@ def sig_hash_for_certificate(cert):
 def _clear_crt_facts(target):
     # Read from crt alone: without a readable crt they no longer describe the row
     target.key_bits = target.sig_hash = target.validation_type = None
+    target.no_rev_avail = False
 
 
 @event.listens_for(Certificate.crt, 'set')
@@ -611,6 +613,11 @@ def _key_fields_follow_crt(target, value, oldvalue, initiator):
         target.validation_type = certificate_validation_type(cert)
     except Exception:
         target.validation_type = None
+    try:
+        from utils.ca_pointer_extensions import carries_no_rev_avail
+        target.no_rev_avail = carries_no_rev_avail(cert)  # RFC 9608: no CRL ever lists it
+    except Exception:
+        target.no_rev_avail = False
     try:
         # Inside the guard: a certificate is stored even when its subject cannot be keyed
         from utils.dn_match import name_key

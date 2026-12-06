@@ -146,6 +146,8 @@ def revoke_certificate(cert_id):
         cert_dict = with_readable_related(cert, cert.to_dict())
         partner = db.session.get(Certificate, partner_id) if revoke_related and partner_id else None
         message = REVOKED_MESSAGE
+        if cert.no_rev_avail:
+            message = NO_REV_AVAIL_REVOKED
         if partner is not None and not revocable(partner, reason):
             cert_dict['related_revoked'] = partner_id
         elif partner is not None:
@@ -161,6 +163,11 @@ def revoke_certificate(cert_id):
     except Exception as e:
         logger.error(f"Failed to revoke certificate: {e}")
         return error_response('Failed to revoke certificate', 500)
+
+
+# RFC 9608 §2: what a revocation of a noRevAvail certificate reaches (#477)
+NO_REV_AVAIL_REVOKED = ('Certificate revoked in UCM only: it carries noRevAvail (RFC 9608), so no CRL lists '
+                        'this revocation and it is not published')
 
 
 def _related_choice_refusal(cert, partner_id, revoke_related):

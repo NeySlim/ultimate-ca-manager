@@ -71,6 +71,18 @@ def _dedupe_live_records(records: list) -> list:
     return kept
 
 
+def _without_no_rev_avail(records: list, refids) -> list:
+    """RFC 9608 §2: a CRL never lists a noRevAvail certificate, whatever record names its serial."""
+    from utils.serial_format import canonical_serial
+    columns = sorted({canonical_serial(r.serial_number) for r in records if r.serial_number})
+    unlisted = set()
+    for start in range(0, len(columns), 500):
+        unlisted.update(serial for (serial,) in db.session.query(Certificate.serial_number).filter(
+            Certificate.caref.in_(refids), Certificate.no_rev_avail.is_(True),
+            Certificate.serial_number.in_(columns[start:start + 500])))
+    return [r for r in records if canonical_serial(r.serial_number) not in unlisted] if unlisted else records
+
+
 class CRLQueryMixin:
     @staticmethod
     def get_revoked_certificates(ca_id: int, delta: bool = False) -> list:
@@ -85,12 +97,13 @@ class CRLQueryMixin:
         certificates = Certificate.query.filter(
             Certificate.caref.in_(refids),
             Certificate.revoked == True,  # noqa: E712
+            Certificate.no_rev_avail.isnot(True),  # RFC 9608: its revocation is local
             _not_expired(Certificate.valid_to, now),
         ).order_by(Certificate.id).all()
         child_cas = sorted(_revoked_child_cas(ca, now), key=lambda c: c.id)
         from services.cert.issued_lookup import answered_revocation, gravest_records_by_serial, revocation_order
         # Every record of the key in one query, expired ones included as persisted_revocation reads them
-        records = RevokedSerial.query.filter(RevokedSerial.caref.in_(refids)).all()
+        records = _without_no_rev_avail(RevokedSerial.query.filter(RevokedSerial.caref.in_(refids)).all(), refids)
         by_serial = gravest_records_by_serial(records)
         # A held row under a final record of its serial is listed with the graver reason, as OCSP
         certificates = [answered_revocation(c, ca, by_serial, delta=delta) for c in certificates]

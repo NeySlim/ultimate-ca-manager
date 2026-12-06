@@ -1818,6 +1818,9 @@ class SCEPService:
             from services.trust_store.csr_operations_mixin import _ad_security_extension
             builder = builder.add_extension(_ad_security_extension(requester_sid), critical=False)
 
+        # RFC 9608 on the window actually signed (#477)
+        from utils.ca_pointer_extensions import apply_short_lived
+        builder = apply_short_lived(builder, self.ca)
         cert = builder.sign(self.ca_key, sign_hash, default_backend(),
                             rsa_padding=rsa_padding_for(self.ca_key, sign_hash))
         rows = find_issued_rows(self.ca, renewal_of) if renewal_of is not None else []
