@@ -485,7 +485,7 @@
     "other": "Otros",
     "sshHosts": "Hosts SSH",
     "noAccess": "Sin acceso",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}, termina el {{date}} si se emite ahora"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página o acción…",
@@ -1252,10 +1252,10 @@
         "template": "la plantilla, ya no ofrecida o desactivada"
       }
     },
-    "filterByValidation": "Filter by validation type",
-    "allValidationTypes": "All validation types",
-    "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "filterByValidation": "Filtrar por tipo de validación",
+    "allValidationTypes": "Todos los tipos de validación",
+    "noValidationType": "Sin tipo de validación",
+    "validationTypeHint": "{{label}}, OID de política {{oid}}"
   },
   "cas": {
     "chainRevoked": "Revocada aguas arriba",

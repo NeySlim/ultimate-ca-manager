@@ -485,7 +485,7 @@
     "other": "Andere",
     "sshHosts": "SSH-Hosts",
     "noAccess": "Kein Zugriff",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}, endet am {{date}} bei Ausstellung jetzt"
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -1252,10 +1252,10 @@
         "template": "die Vorlage, nicht mehr angeboten oder deaktiviert"
       }
     },
-    "filterByValidation": "Filter by validation type",
-    "allValidationTypes": "All validation types",
-    "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "filterByValidation": "Nach Validierungstyp filtern",
+    "allValidationTypes": "Alle Validierungstypen",
+    "noValidationType": "Kein Validierungstyp",
+    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",

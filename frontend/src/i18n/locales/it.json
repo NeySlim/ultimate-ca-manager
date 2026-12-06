@@ -485,7 +485,7 @@
     "other": "Altri",
     "sshHosts": "Host SSH",
     "noAccess": "Nessun accesso",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}, scade il {{date}} se emesso ora"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificato, pagina o azione…",
@@ -1252,10 +1252,10 @@
         "template": "il modello, non più proposto o disattivato"
       }
     },
-    "filterByValidation": "Filter by validation type",
-    "allValidationTypes": "All validation types",
-    "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "filterByValidation": "Filtra per tipo di convalida",
+    "allValidationTypes": "Tutti i tipi di convalida",
+    "noValidationType": "Nessun tipo di convalida",
+    "validationTypeHint": "{{label}}, OID di policy {{oid}}"
   },
   "cas": {
     "chainRevoked": "Revocata a monte",

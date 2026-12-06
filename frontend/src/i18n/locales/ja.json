@@ -485,7 +485,7 @@
     "other": "その他",
     "sshHosts": "SSHホスト",
     "noAccess": "アクセス権なし",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}、今発行すると {{date}} に終了"
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -1252,10 +1252,10 @@
         "template": "テンプレート（提供終了または無効）"
       }
     },
-    "filterByValidation": "Filter by validation type",
-    "allValidationTypes": "All validation types",
-    "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "filterByValidation": "検証タイプで絞り込む",
+    "allValidationTypes": "すべての検証タイプ",
+    "noValidationType": "検証タイプなし",
+    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "上位で失効",

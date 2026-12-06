@@ -2068,10 +2068,10 @@
         "template": "le modèle, plus proposé ou désactivé"
       }
     },
-    "filterByValidation": "Filter by validation type",
-    "allValidationTypes": "All validation types",
-    "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "filterByValidation": "Filtrer par type de validation",
+    "allValidationTypes": "Tous les types de validation",
+    "noValidationType": "Sans type de validation",
+    "validationTypeHint": "{{label}}, OID de politique {{oid}}"
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -2559,7 +2559,7 @@
     "other": "Autres",
     "sshHosts": "Hôtes SSH",
     "noAccess": "Aucun accès",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}, fin le {{date}} si émis maintenant"
   },
   "compare": {
     "title": "Comparer les certificats",

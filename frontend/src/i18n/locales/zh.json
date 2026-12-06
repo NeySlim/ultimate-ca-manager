@@ -485,7 +485,7 @@
     "other": "其他",
     "sshHosts": "SSH 主机",
     "noAccess": "无访问权限",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}，若现在签发则于 {{date}} 到期"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -1252,10 +1252,10 @@
         "template": "模板，已不再提供或已禁用"
       }
     },
-    "filterByValidation": "Filter by validation type",
-    "allValidationTypes": "All validation types",
-    "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "filterByValidation": "按验证类型筛选",
+    "allValidationTypes": "所有验证类型",
+    "noValidationType": "无验证类型",
+    "validationTypeHint": "{{label}}，策略 OID {{oid}}"
   },
   "cas": {
     "chainRevoked": "上游已吊销",

@@ -53,6 +53,7 @@ describe('the reminder', () => {
     i18n.changeLanguage('fr')
     expect(validityDaysText(485, i18n.t.bind(i18n))).toContain('1 a 4 mois')
     expect(validityDaysText(3650, i18n.t.bind(i18n))).toContain('10 ans')
+    expect(validityDaysText(3650, i18n.t.bind(i18n))).toMatch(/^≈ 10 ans, fin le .+ si émis maintenant$/)
   })
 
   it('has nothing beyond a hundred years instead of failing the render', () => {
