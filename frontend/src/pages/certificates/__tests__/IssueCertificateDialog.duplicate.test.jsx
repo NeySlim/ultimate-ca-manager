@@ -118,6 +118,15 @@ describe('IssueCertificateDialog as a duplicate', () => {
     expect(notes()).toContain('certificates.duplicate.notes.protocol(certificates.sourceEst)')
   })
 
+  it('notes the template when the templates cannot be read', async () => {
+    const refused = Object.assign(new Error('Forbidden'), { status: 403 })
+    mocks.getForCA.mockRejectedValue(refused)
+    mocks.getAll.mockRejectedValue(refused)
+    renderDuplicate()
+    await waitFor(() => expect(notes()).toContain('certificates.duplicate.notes.template'))
+    expect(field(LABEL.ca).value).toBe('3')
+  })
+
   it('says when the policies refuse the source key', async () => {
     mocks.getEffective.mockResolvedValue({ data: { allowed_key_types: ['EC-P256'] } })
     renderDuplicate()

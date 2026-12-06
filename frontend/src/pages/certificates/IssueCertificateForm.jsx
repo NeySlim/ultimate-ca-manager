@@ -224,13 +224,14 @@ export function IssueCertificateForm({
     if (renew) return undefined
     let cancelled = false
     const load = d.ca_id ? templatesService.getForCA(d.ca_id) : templatesService.getAll()
-    Promise.resolve(load).then((res) => {
-      const list = res?.data || res || []
+    const settle = (list) => {
       if (cancelled) return
       setTemplates(Array.isArray(list) ? list.filter((tpl) => tpl.template_type !== 'ca') : [])
       setTemplatesLoaded(true)
       setTemplatesFor(d.ca_id)
-    }).catch(() => {})
+    }
+    // An unreadable list (403) is an empty one: what waits on the templates still settles
+    Promise.resolve(load).then((res) => settle(res?.data || res || [])).catch(() => settle([]))
     return () => { cancelled = true }
   }, [d.ca_id, renew])
 
