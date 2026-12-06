@@ -750,6 +750,12 @@ entity (rows joined by a shared key, lineage, recorded identity or SID being one
 of them (in place, automatic or by a protocol) is refused as it is; only a manual issuance or a
 CSR signing of such a subject goes through, with the override below.
 
+`shortLivedRevocation` (`true` or `false`, also `short_lived_revocation`) keeps CRL Distribution
+Points and the OCSP pointer on the CA's end-entity certificates of 7 days or less, which otherwise
+carry noRevAvail (RFC 9608, see Issue Certificate). The CA object reads it back as
+`short_lived_revocation`: `true` on every CA that existed before 3.7, `false` on a CA created since.
+It binds the certificates signed from then on, and the change is audited.
+
 With the option on, `POST /api/v2/certificates` and `POST /api/v2/csrs/{id}/sign` answer `409`
 when the subject is taken, with `details` `{"subject", "serial_number", "override_field":
 "override_unique_subject"}`. Sending the request again with `"override_unique_subject": true`
@@ -1099,6 +1105,16 @@ in `meta.notices`; an issuing CA that expires before the end shortens it to the 
 that leaves less than 60 seconds refuses it. CAs, cross-signatures, the TSA signer, the OCSP
 responder and the EST server stay in whole days.
 
+**Short-lived certificates (noRevAvail).** An end-entity certificate whose notBefore to notAfter,
+both included, spans 604 800 seconds or less (CA/Browser Forum BR 1.6.1, the 15 minutes of
+backdating counted: 7 days asked keep their pointers) carries the noRevAvail extension (RFC 9608,
+OID `2.5.29.56`, NULL, non-critical) and neither CRL Distribution Points nor an OCSP URL in its
+Authority Information Access; the caIssuers URL stays. This holds on every issuance path (this one,
+CSR signing, approvals, renewal, mTLS, ACME, EST, SCEP, WSTEP), and the CT pre-certificate carries
+the same. Not for a CA certificate, nor for a certificate that signs durably (EKU timeStamping,
+codeSigning, documentSigning or emailProtection, key usage contentCommitment, qcStatements), nor
+under a CA with `short_lived_revocation` set. `ocsp_must_staple` on such a certificate answers `400`.
+
 `key_type` is `rsa` (default; `key_size` 2048, 3072 or 4096), `ec` (`key_size` 256, 384 or
 521, or `curve`) or `ml-dsa` (`key_size` 44, 65 or 87); a label such as `ML-DSA-65` names
 both at once. Without them, the template's key type applies. An unknown key type answers
@@ -1141,6 +1157,8 @@ GET /api/v2/certificates/{cert_id}
 ```
 
 `validation_type` is `dv`, `ov`, `iv` or `ev` when the certificate carries exactly one CA/Browser Forum reserved policy OID, read from the certificate and not from its template; it is null without one, with several, and for a CA certificate. `extensions.certificate_policies.policies` names those OIDs (`domain-validated`, `organization-validated`, `individual-validated`, `ev-guidelines`). `GET /api/v2/cas/{ca_id}` has no `validation_type`. The list (`GET /api/v2/certificates`) carries the same field on each item and filters on it (`validation_type=dv`, or `none`; see [Certificate list filters](#certificate-list-filters)).
+
+`no_rev_avail` is true when the certificate carries noRevAvail (RFC 9608), read from the certificate, an imported one included; the list carries it on each item too, and `extensions.other_extensions` names the extension `noRevAvail`.
 
 `extensions.other_extensions` lists the extensions without a section of their own, custom ones included: `[{oid, name, critical, value_hex, reserved}]`, `name` being null for an OID UCM cannot name. `reserved` is true for an extension UCM sets itself or the X.509 parser models (TLS Feature, relatedCertificate, qcStatements...), whose OID `custom_extensions` refuses. `GET /api/v2/cas/{ca_id}` returns the same under `extensions`, and `GET /api/v2/csrs/{csr_id}` lists under `other_extensions` the extensions of the request outside basic constraints, key usage, extended key usage, names, key identifiers, CRL distribution points, authority information access, certificate policies, name constraints and SCT.
 
@@ -1250,6 +1268,11 @@ different approval policies on the two members answer `409`. When the other memb
 revoked, the certificate stays revoked and the answer carries `related_not_revoked` (its id) and a
 message asking to revoke it separately.
 
+A certificate carrying noRevAvail (`no_rev_avail`) is revoked in UCM only: the row says revoked, an
+mTLS sign-in with it is refused and the OCSP responder answers revoked if asked, but no revocation
+record is written, no CRL or delta CRL lists it, and the CRL is not signed again for it. The answer
+says so in its message; `revocation_published` is `false` and `local_revocation_lift` `local`.
+
 **Revocation Reasons** (RFC 5280 §5.3.1; an unknown value is rejected with `400`, snake_case spellings such as `key_compromise` are accepted and stored in the canonical form):
 - `unspecified` (default when omitted)
 - `keyCompromise`
@@ -1286,7 +1309,8 @@ Content-Type: application/json
 Requires `admin:system`. Lifts a revocation no relying party ever saw: the issuing CA is held in UCM
 without its key (an imported public CA), is not offline, has no delegated OCSP responder, and held none
 of them when the revocation was recorded or since, so UCM never signed a CRL or an OCSP answer carrying
-it; an external CRL UCM serves for the CA does not list it. Every stored copy of the certificate (same serial
+it; an external CRL UCM serves for the CA does not list it. The revocation of a certificate carrying
+noRevAvail is lifted the same way, whatever its CA, since no CRL lists it. Every stored copy of the certificate (same serial
 under the CA or a record of its key) becomes valid again and the serial's revocation records are
 deleted, so neither an import nor the hourly repair revokes it again. Each lifted copy is audited
 `certificate_local_revocation_lifted`. The answer is the certificate as `GET` returns it.
@@ -1306,8 +1330,8 @@ deleted, so neither an import nor the hourly repair revokes it again. Each lifte
 
 `GET /api/v2/certificates/{cert_id}` reports `revocation_published` (whether a revocation reaches relying
 parties: the issuing CA publishes revocations, the external CRL UCM serves for it lists the serial, or
-the certificate comes from a Microsoft CA or over ACME; `false` lets a valid certificate be deleted
-without revocation) and `local_revocation_lift`:
+the certificate comes from a Microsoft CA or over ACME, and never for a certificate carrying
+noRevAvail; `false` lets a valid certificate be deleted without revocation) and `local_revocation_lift`:
 `local`, `unknown` (lift needs `acknowledge_unknown_publication`) or `null` (nothing to lift).
 
 ### Import Certificate
