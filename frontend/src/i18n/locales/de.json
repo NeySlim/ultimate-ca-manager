@@ -5955,6 +5955,7 @@
     "requestClosed": "Anfrage geschlossen, sie kann nicht mehr erfüllt werden: {{reason}}",
     "certificateId": "Zertifikat-ID",
     "summaryExtraEkus": "Zusätzliche erweiterte Schlüsselverwendungen",
+    "summaryKeyUsage": "Schlüsselverwendung",
     "comment": "Kommentar",
     "loadFailed": "Genehmigungsanfragen konnten nicht geladen werden",
     "noRequests": "Keine Genehmigungsanfragen",

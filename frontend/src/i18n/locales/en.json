@@ -6027,6 +6027,7 @@
     "policy": "Policy",
     "certificateId": "Certificate ID",
     "summaryExtraEkus": "Extra key usages",
+    "summaryKeyUsage": "Key usage",
     "requestDetails": "Request Details",
     "comment": "Comment",
     "approvedSuccess": "Request approved",

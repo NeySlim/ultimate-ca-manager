@@ -83,6 +83,17 @@ describe('ApprovalDetail', () => {
     await waitFor(() => expect(value('Autorité')).toHaveTextContent('Services CA G2 · niveau 2'))
   })
 
+  it('shows the key usage the approval will grant', () => {
+    show({ ...PROTOCOL, request_type: 'certificate', request_summary: { cn: 'sig.example', key_usage: ['digitalSignature', 'nonRepudiation'] } })
+    const value = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling
+    expect(value('Usage de la clé')).toHaveTextContent('digitalSignature, nonRepudiation')
+  })
+
+  it('has no key usage row when the request names none', () => {
+    show({ ...PROTOCOL, request_type: 'certificate', request_summary: { cn: 'sig.example', key_usage: [] } })
+    expect(screen.queryByText('Usage de la clé', { selector: 'dt' })).toBeNull()
+  })
+
   it('types its facts: states in pills, the serial a copyable digest, what is missing in grey, sentences long', async () => {
     const writeText = vi.fn().mockResolvedValue()
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })

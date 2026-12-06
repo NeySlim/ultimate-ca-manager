@@ -5955,6 +5955,7 @@
     "requestClosed": "Solicitação encerrada, nada mais pode atendê-la: {{reason}}",
     "certificateId": "ID do Certificado",
     "summaryExtraEkus": "Usos de chave adicionais",
+    "summaryKeyUsage": "Uso da chave",
     "comment": "Comentário",
     "loadFailed": "Falha ao carregar solicitações de aprovação",
     "noRequests": "Nenhuma solicitação de aprovação",

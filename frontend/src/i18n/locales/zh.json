@@ -5955,6 +5955,7 @@
     "requestClosed": "请求已关闭，已无法再处理：{{reason}}",
     "certificateId": "证书 ID",
     "summaryExtraEkus": "附加扩展密钥用法",
+    "summaryKeyUsage": "密钥用法",
     "comment": "备注",
     "loadFailed": "无法加载审批请求",
     "noRequests": "暂无审批请求",

@@ -236,6 +236,8 @@ class ApprovalRequest(db.Model):
                     'csr_id': rd.get('csr_id'),
                     'certificate_id': rd.get('certificate_id'),
                     'extra_ekus': rd.get('extra_ekus') or [],
+                    # The key usage the approval will grant, as requested (#474)
+                    'key_usage': rd['key_usage'] if isinstance(rd.get('key_usage'), list) else [],
                     # Names the requester added to a CSR's own (#389)
                     'extra_san': [v for vs in rd['extra_san'].values() for v in vs]
                     if isinstance(rd.get('extra_san'), dict) else [],

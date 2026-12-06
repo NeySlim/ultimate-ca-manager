@@ -209,3 +209,22 @@ def test_an_approved_request_keeps_its_key_usage(app, auth_client, create_ca, op
         row = Certificate.query.filter(Certificate.subject.like(f'%b.{domain}%')).one()
         cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt), default_backend())
     assert _ku(cert) == {'digital_signature', 'data_encipherment'}
+
+
+def _queue(app, pid, ca_id, cn, key_usage):
+    with app.app_context():
+        approval = PolicyEvaluationService.create_approval_request(
+            policy=db.session.get(CertificatePolicy, pid), requester_id=None, request_type='certificate',
+            request_data={'ca_id': ca_id, 'cn': cn, 'san_dns': [cn], 'validity_days': 30,
+                          'cert_type': 'server', 'key_type': 'rsa', 'key_size': 2048, 'key_usage': key_usage})
+        return approval.id
+
+
+def test_the_approver_sees_the_requested_key_usage(app, auth_client, create_ca, operator_policy):
+    _, pid, domain = operator_policy
+    ca = create_ca(cn='KU474 summary CA')
+    approval_id = _queue(app, pid, ca['id'], f's.{domain}', ['digitalSignature', 'nonRepudiation'])
+    summary = get_json(auth_client.get(f'/api/v2/approvals/{approval_id}'))['data']['request_summary']
+    assert summary['key_usage'] == ['digitalSignature', 'nonRepudiation']
+    bare = _queue(app, pid, ca['id'], f't.{domain}', None)
+    assert get_json(auth_client.get(f'/api/v2/approvals/{bare}'))['data']['request_summary']['key_usage'] == []

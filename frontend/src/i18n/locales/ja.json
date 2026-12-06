@@ -5955,6 +5955,7 @@
     "requestClosed": "リクエストは終了しました。もはや処理できません: {{reason}}",
     "certificateId": "証明書ID",
     "summaryExtraEkus": "追加の拡張キー使用法",
+    "summaryKeyUsage": "キー使用法",
     "comment": "コメント",
     "loadFailed": "承認リクエストの読み込みに失敗しました",
     "noRequests": "承認リクエストはありません",

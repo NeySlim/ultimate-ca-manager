@@ -6040,6 +6040,7 @@
     "policy": "Politique",
     "certificateId": "ID certificat",
     "summaryExtraEkus": "Usages étendus supplémentaires",
+    "summaryKeyUsage": "Usage de la clé",
     "requestDetails": "Détails de la demande",
     "comment": "Commentaire",
     "approvedSuccess": "Demande approuvée",

@@ -79,6 +79,7 @@ export function ApprovalRequestPanel({ req }) {
           s.protocol && (s.identity
             ? { label: t('approvals.summaryIdentity'), value: <span className="mono">{s.identity}</span>, long: true }
             : { label: t('approvals.summaryIdentity'), absent: '—' }),
+          s.key_usage?.length > 0 && { label: t('approvals.summaryKeyUsage'), value: <span className="mono">{s.key_usage.join(', ')}</span>, long: true },
           s.extra_ekus?.length > 0 && { label: t('approvals.summaryExtraEkus'), value: <span className="mono">{s.extra_ekus.join(', ')}</span>, long: true },
         ]} />
       </Section>

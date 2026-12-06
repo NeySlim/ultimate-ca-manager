@@ -6295,6 +6295,7 @@
     "policy": "Политика",
     "certificateId": "Идентификатор сертификата",
     "summaryExtraEkus": "Дополнительные назначения ключа",
+    "summaryKeyUsage": "Использование ключа",
     "requestDetails": "Сведения о запросе",
     "comment": "Комментарий",
     "approvedSuccess": "Запрос утверждён",
