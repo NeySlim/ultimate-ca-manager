@@ -263,3 +263,10 @@ def test_reports_and_notifications_call_it_an_intermediate(app):
         assert sorted(r[2] for r in pdf.rows) == ['Intermediate', 'Root']
         html = NotificationTemplatesMixin._render_ca_created_template(db.session.get(CA, sub_id))
         assert 'Intermediate CA' in html and 'Root CA' not in html
+
+
+def test_the_opnsense_import_does_not_order_it_with_the_roots():
+    from api.v2.import_opnsense import _is_self_signed
+    _, root, sub, _ = _same_dn_pair('opnsense order')
+    encoded = [base64.b64encode(_pem(c).encode()).decode() for c in (root, sub)]
+    assert [_is_self_signed(e) for e in encoded] == [True, False]

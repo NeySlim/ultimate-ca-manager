@@ -10,7 +10,7 @@ import requests
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.x509.oid import ExtensionOID
-from utils.cert_issuer import stored_private_key_matches
+from utils.cert_issuer import is_self_signed, stored_private_key_matches
 from flask import Blueprint, request, g
 from auth.unified import require_auth, has_permission
 from models import db, CA, Certificate
@@ -128,8 +128,7 @@ def _keep_attached_key(ca, entry, stats):
 
 def _is_self_signed(encoded_crt):
     try:
-        cert = x509.load_pem_x509_certificate(base64.b64decode(encoded_crt))
-        return cert.subject == cert.issuer
+        return is_self_signed(x509.load_pem_x509_certificate(base64.b64decode(encoded_crt)))
     except Exception:
         return False
 

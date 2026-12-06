@@ -205,7 +205,6 @@ def extract_cert_info(cert):
         'country': get_name_attr(subject, NameOID.COUNTRY_NAME),
         'subject': subject.rfc4514_string(),
         'issuer': issuer.rfc4514_string(),
-        'is_self_signed': cert.subject == cert.issuer,
         'valid_from': cert.not_valid_before_utc,
         'valid_to': cert.not_valid_after_utc,
         'serial_number': cert.serial_number,
