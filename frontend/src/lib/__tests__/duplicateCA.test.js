@@ -31,6 +31,11 @@ const INTERMEDIATE = {
     subject_key_identifier: { value: 'AA:BB' },
     authority_key_identifier: { value: 'CC:DD' },
     certificate_policies: { policies: [{ oid: '1.3.6.1.4.1.32473.9' }] },
+    other_extensions: [
+      { oid: '2.5.29.36', name: 'policyConstraints', critical: true, value_hex: '3003800101', reserved: true },
+      { oid: '2.5.29.54', name: 'inhibitAnyPolicy', critical: true, value_hex: '020100', reserved: true },
+      { oid: '1.3.6.1.5.5.7.1.11', name: 'subjectInfoAccess', critical: false, value_hex: '3000', reserved: true },
+    ],
   },
 }
 
@@ -91,7 +96,8 @@ describe('duplicateCA', () => {
       { key: 'cas.duplicate.notes.eku', params: { list: 'clientAuth' } },
       { key: 'cas.duplicate.notes.nameConstraint', params: { type: 'uri', value: '.example.test' } },
     ]))
-    // The parent sets an intermediate's policies again: not a loss
+    // The parent sets an intermediate's policies again, and the policy settings carried rebuild their
+    // extensions: neither is a loss
     expect(keys(notes)).not.toContain('extensions')
   })
 
@@ -111,6 +117,14 @@ describe('duplicateCA', () => {
     const { initialData, notes } = duplicateCA({ ...ROOT, valid_to: '2086-01-01T00:00:00Z' })
     expect(initialData.validity).toEqual({ days: 18250 })
     expect(keys(notes)).toContain('validity')
+  })
+
+  it('an extension of the certificate that no setting carries is said', () => {
+    const ext = { ...INTERMEDIATE.extensions, other_extensions: [
+      ...INTERMEDIATE.extensions.other_extensions, { oid: '1.3.6.1.4.1.32473.1', name: null, critical: false, value_hex: '0500' },
+    ] }
+    const { notes } = duplicateCA({ ...INTERMEDIATE, inhibit_any_policy: null, extensions: ext })
+    expect(notes).toContainEqual({ key: 'certificates.duplicate.notes.extensions', params: { list: 'inhibitAnyPolicy, 1.3.6.1.4.1.32473.1' } })
   })
 
   it('a CA created from an external request is duplicated as one', () => {

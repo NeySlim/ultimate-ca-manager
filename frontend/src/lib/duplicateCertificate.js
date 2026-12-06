@@ -221,6 +221,11 @@ const CA_FORM_NC = new Set(['dns', 'ip', 'email'])
 const CA_VALIDITY_YEARS = [1, 2, 3, 5, 10, 15, 20]
 const CA_MAX_DAYS = 18250
 const SERVER_AUTH = '1.3.6.1.5.5.7.3.1'
+// The certificate extension each policy setting of a CA rebuilds (RFC 5280 §4.2.1.11, §4.2.1.14, §4.2.2.2)
+const SETTING_EXTENSIONS = {
+  inhibitAnyPolicy: '2.5.29.54', policyConstraintsRequire: '2.5.29.36', policyConstraintsInhibit: '2.5.29.36',
+  siaUrls: '1.3.6.1.5.5.7.1.11',
+}
 const CA_SUBJECT = ['organization', 'organizational_unit', 'country', 'state', 'locality']
 
 /** 'sha384' out of 'SHA-384', 'sha384WithRSAEncryption' or 'RSASSA-PSS (SHA-384)'; null for none. */
@@ -312,9 +317,11 @@ export function duplicateCA(ca) {
   if (ca?.enforce_unique_subject) notes.push(canote('uniqueSubject'))
   if (ca?.issuance_hidden) notes.push(canote('issuanceHidden'))
 
-  // An intermediate's policies are its parent's, set again when it signs; a root's own are not reproduced
+  // An intermediate's policies are its parent's, set again when it signs; a root's own are not reproduced.
+  // An extension a policy setting rebuilds (or the external signer sets, said above) is no loss
+  const rebuilt = new Set(Object.keys(policy).map((k) => SETTING_EXTENSIONS[k]))
   const dropped = (Array.isArray(ext.other_extensions) ? ext.other_extensions : [])
-    .filter((x) => x?.oid && !SILENT_EXTENSIONS.has(x.oid)).map((x) => x.name || x.oid)
+    .filter((x) => x?.oid && !SILENT_EXTENSIONS.has(x.oid) && !rebuilt.has(x.oid)).map((x) => x.name || x.oid)
   if (type !== 'intermediate' && (ext.certificate_policies?.policies || []).length) dropped.push('certificatePolicies')
   if (dropped.length) notes.push(note('extensions', { list: dropped.join(', ') }))
 
