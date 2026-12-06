@@ -52,7 +52,11 @@ def revoked_chain_refids():
     if cache is not None and _ALL in cache:
         return cache[_ALL]
     found = set()
-    for ca in CA.query.filter(CA.refid.isnot(None)).all():
+    every_ca = CA.query.all()
+    # Primed caches: the walks below run no query of their own, whatever the number of CAs
+    from services.ca.list_prefetch import prime_chains
+    prime_chains(every_ca, every_ca)
+    for ca in (row for row in every_ca if row.refid is not None):
         value = cache[ca.refid] if cache is not None and ca.refid in cache else ca_chain_revocation(ca)
         if cache is not None:
             cache[ca.refid] = value

@@ -242,3 +242,36 @@ class TestHandBuiltChains:
         assert chain['status'] == 'revoked' and chain['completeness'] == 'partial'
         assert chain['revoked_ca']['name'] == s and chain['revoked_ca']['revoke_reason'] == 'superseded'
         assert chain['chain'][0]['revoked'] is True
+
+
+class TestCost:
+    """The chain walks behind the buckets run on the primed caches: the statements of a request do
+    not grow with the number of CAs."""
+
+    @staticmethod
+    def _statements(app, client, url):
+        from sqlalchemy import event
+        client.get(url)  # warm-up
+        seen = []
+
+        def listener(conn, cursor, statement, parameters, context, executemany):
+            seen.append(statement)
+
+        with app.app_context():
+            engine = db.engine
+        event.listen(engine, 'before_cursor_execute', listener)
+        try:
+            assert client.get(url).status_code == 200
+        finally:
+            event.remove(engine, 'before_cursor_execute', listener)
+        return len(seen)
+
+    @pytest.mark.parametrize('url', [f'{CERTS}/stats', '/api/v2/dashboard/stats', f'{CERTS}?status=valid'])
+    def test_statements_do_not_grow_with_the_cas(self, app, auth_client, hierarchy, url):
+        root = hierarchy[0]
+        before = self._statements(app, auth_client, url)
+        tag = uuid.uuid4().hex[:6]
+        for i in range(4):
+            _intermediate(auth_client, root, f'Cost479 {tag} {i}')
+        after = self._statements(app, auth_client, url)
+        assert after <= before + 1, (before, after)
