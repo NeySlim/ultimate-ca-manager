@@ -250,9 +250,12 @@ def template_policy_oids(tpl_ext) -> List[str]:
 def build_certificate_policies(cps_uri, cps_oid, extra_oids=()) -> Optional[x509.CertificatePolicies]:
     """The CA's CPS policy first, then *extra_oids* (de-duplicated); None when empty.
     A CA/B Forum reserved OID among *extra_oids* comes first instead (BR §7.1.2.7.9), and
-    takes the CPS URI when the CA's own OID is anyPolicy or reserved, which are then left out."""
+    takes the CPS URI when the CA's own OID is anyPolicy or reserved, which are then left out.
+    anyPolicy never accompanies a reserved OID, even when *extra_oids* list it."""
     extras = list(dict.fromkeys(extra_oids or ()))
     reserved = next((o for o in extras if o in RESERVED_POLICY_OIDS), None)
+    if reserved is not None:
+        extras = [o for o in extras if o != ANY_POLICY_OID]
     ca_oid = (cps_oid or ANY_POLICY_OID) if cps_uri else None
     infos, seen = [], set()
     if reserved is not None:
@@ -291,15 +294,19 @@ def carried_policy_oids(certificate, cps_oid, template_oids) -> List[str]:
 
 
 def reserved_policy_error(oids) -> Optional[str]:
-    """Refusal for a template listing more than one CA/B Forum reserved OID, else None.
-    Kept out of validate_policy_oids: a template stored that way still issues all its OIDs."""
+    """Refusal for a template listing more than one CA/B Forum reserved OID, or anyPolicy
+    beside one, else None. Kept out of validate_policy_oids: a stored template still issues."""
     if not isinstance(oids, list):
         return None
-    found = [o.strip() for o in oids if isinstance(o, str) and o.strip() in RESERVED_POLICY_OIDS]
-    if len(set(found)) < 2:
-        return None
-    return ('certificate_policies may hold one CA/Browser Forum validation type only '
-            f'(BR 7.1.2.7.9): {", ".join(dict.fromkeys(found))}')
+    listed = [o.strip() for o in oids if isinstance(o, str)]
+    found = [o for o in listed if o in RESERVED_POLICY_OIDS]
+    if len(set(found)) > 1:
+        return ('certificate_policies may hold one CA/Browser Forum validation type only '
+                f'(BR 7.1.2.7.9): {", ".join(dict.fromkeys(found))}')
+    if found and ANY_POLICY_OID in listed:
+        return (f'certificate_policies may not list anyPolicy ({ANY_POLICY_OID}) beside the '
+                f'CA/Browser Forum validation type {found[0]} (BR 7.1.2.7.9)')
+    return None
 
 
 def certificate_validation_type(certificate) -> Optional[str]:

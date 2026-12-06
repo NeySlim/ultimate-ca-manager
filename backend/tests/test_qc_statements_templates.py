@@ -108,6 +108,7 @@ class TestUpdateCloneExport:
 
 
 DV, OV, EV = '2.23.140.1.2.1', '2.23.140.1.2.2', '2.23.140.1.1'
+ANY = '2.5.29.32.0'
 
 
 class TestOneValidationType:
@@ -129,6 +130,26 @@ class TestOneValidationType:
                             json={'extensions_template': {'certificate_policies': [DV, EV]}})
         assert r.status_code == 400
         assert EV in r.get_json()['message']
+
+    def test_create_refuses_any_policy_beside_a_type(self, auth_client):
+        r = _create(auth_client, {'certificate_policies': [ANY, OV]})
+        assert r.status_code == 400
+        assert ANY in r.get_json()['message']
+
+    def test_update_refuses_any_policy_beside_a_type(self, auth_client):
+        tpl = get_json(_create(auth_client, {'certificate_policies': [ANY]}))['data']
+        r = auth_client.put(f"/api/v2/templates/{tpl['id']}",
+                            json={'extensions_template': {'certificate_policies': [ANY, DV]}})
+        assert r.status_code == 400
+        assert ANY in r.get_json()['message']
+
+    def test_import_skips_any_policy_beside_a_type(self, auth_client):
+        bad = _payload({'certificate_policies': [EV, ANY]})
+        r = auth_client.post('/api/v2/templates/import', data={'json_content': json.dumps([bad])})
+        assert r.status_code == 200, r.get_json()
+        assert 'anyPolicy' in json.dumps(get_json(r))
+        listed = auth_client.get('/api/v2/templates', query_string={'search': bad['name']})
+        assert get_json(listed)['data'] == []
 
     def test_import_skips_two_and_says_why(self, auth_client):
         bad = _payload({'certificate_policies': [OV, EV]})

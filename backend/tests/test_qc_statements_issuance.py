@@ -296,6 +296,7 @@ class TestDisplay:
 
 DV, OV = '2.23.140.1.2.1', '2.23.140.1.2.2'
 QCP_W = '0.4.0.194112.1.4'
+ANY = '2.5.29.32.0'
 
 
 @pytest.fixture
@@ -347,6 +348,27 @@ class TestValidationType:
         with app.app_context():
             renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
         assert _infos(_cert(app, cert_id)) == [(OV, [CPS_URI])]
+
+    def test_any_policy_of_a_stored_template_is_not_issued_beside_the_type(
+            self, app, auth_client, cps_ca, make_template):
+        tpl = make_template({'certificate_policies': [ANY, OV]})
+        cert = _cert(app, _issue(auth_client, cps_ca, tpl, 'vt-anytpl.example.test'))
+        assert _infos(cert) == [(OV, None), (CPS_OID, [CPS_URI])]
+
+    def test_renewal_drops_an_any_policy_the_original_carried_beside_the_type(
+            self, app, auth_client, cps_ca, make_template, monkeypatch):
+        from services.cert.renewal import renew_certificate_in_place
+        from utils import qc_statements
+        P = lambda o, q=None: x509.PolicyInformation(x509.ObjectIdentifier(o), q)
+        monkeypatch.setattr(qc_statements, 'build_certificate_policies', lambda *a, **k: (
+            x509.CertificatePolicies([P(OV), P(CPS_OID, [CPS_URI]), P(ANY)])))
+        cert_id = _issue(auth_client, cps_ca, make_template({'certificate_policies': [OV, ANY]}),
+                         'vt-anyrenew.example.test')
+        assert _infos(_cert(app, cert_id))[-1] == (ANY, None)
+        monkeypatch.undo()
+        with app.app_context():
+            renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [(OV, None), (CPS_OID, [CPS_URI])]
 
     def test_renewal_after_the_template_changed_type_carries_none(self, app, auth_client,
                                                                   any_policy_ca, make_template):

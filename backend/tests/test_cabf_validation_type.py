@@ -77,7 +77,28 @@ class TestReservedOid:
         assert _infos(ext) == [(DV, [CPS]), ('1.2.3.9', None), (OV, None)]
 
 
+    @pytest.mark.parametrize('cps,ca_oid,extras,expected', [
+        (CPS, None, [qc.ANY_POLICY_OID, OV], [(OV, [CPS])]),
+        (CPS, '1.2.3.4', [OV, qc.ANY_POLICY_OID], [(OV, None), ('1.2.3.4', [CPS])]),
+        (None, None, [qc.ANY_POLICY_OID, DV, '1.2.3.9'], [(DV, None), ('1.2.3.9', None)])])
+    def test_any_policy_listed_by_the_template_is_left_out(self, cps, ca_oid, extras, expected):
+        """BR 7.1.2.7.9: anyPolicy MUST NOT appear beside a reserved OID, whoever lists it."""
+        assert _infos(qc.build_certificate_policies(cps, ca_oid, extras)) == expected
+
+    def test_without_reserved_oid_a_listed_any_policy_stays(self):
+        ext = qc.build_certificate_policies(CPS, '1.2.3.4', [qc.ANY_POLICY_OID])
+        assert _infos(ext) == [('1.2.3.4', [CPS]), (qc.ANY_POLICY_OID, None)]
+
+
 class TestConflictCheck:
+    @pytest.mark.parametrize('oids', [[qc.ANY_POLICY_OID, DV], [EV, ' 2.5.29.32.0 ']])
+    def test_any_policy_beside_a_reserved_oid_is_refused(self, oids):
+        err = qc.reserved_policy_error(oids)
+        assert err and qc.ANY_POLICY_OID in err
+
+    def test_any_policy_alone_is_accepted(self):
+        assert qc.reserved_policy_error([qc.ANY_POLICY_OID, '1.2.3.4']) is None
+
     def test_two_reserved_oids_are_refused(self):
         err = qc.reserved_policy_error([DV, '1.2.3.4', EV])
         assert err and DV in err and EV in err
@@ -99,6 +120,12 @@ class TestCarriedOnRenewal:
     def test_the_ca_own_policy_is_left_to_the_ca(self):
         cert = _cert([(EV, None), ('1.2.3.4', [CPS])])
         assert qc.carried_policy_oids(cert, '1.2.3.4', [EV, '1.2.3.4']) == [EV]
+
+    def test_an_any_policy_carried_beside_the_type_is_not_reissued(self):
+        cert = _cert([(OV, None), ('1.2.3.4', [CPS]), (qc.ANY_POLICY_OID, None)])
+        carried = qc.carried_policy_oids(cert, '1.2.3.4', [OV, qc.ANY_POLICY_OID])
+        assert _infos(qc.build_certificate_policies(CPS, '1.2.3.4', carried)) == [
+            (OV, None), ('1.2.3.4', [CPS])]
 
     def test_a_type_the_template_no_longer_lists_is_dropped(self):
         assert qc.carried_policy_oids(_cert([(OV, [CPS])]), None, [DV]) == []
