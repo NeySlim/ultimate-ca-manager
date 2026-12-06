@@ -21,6 +21,7 @@ import { SignatureSchemeField } from '../../components/cas/SignatureSchemeField'
 import { ComplianceProfileField } from '../../components/cas/ComplianceProfileField'
 import { IssuanceVisibilityField } from '../../components/cas/IssuanceVisibilityField'
 import { UniqueSubjectField } from '../../components/cas/UniqueSubjectField'
+import { ShortLivedRevocationField } from '../../components/cas/ShortLivedRevocationField'
 import { CALabelField } from '../../components/cas/CALabelField'
 import { ParentConfirmationSection } from '../../components/cas/ParentConfirmationSection'
 import { SerialConformitySection } from '../../components/cas/SerialConformitySection'
@@ -250,6 +251,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
             ]}>
               <IssuanceVisibilityField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
               <UniqueSubjectField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
+              <ShortLivedRevocationField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
               <ComplianceProfileField ca={ca} canWrite={canWrite('cas')} canAttach={canWrite('cas') && hasPermission('admin:system')} onChanged={setDetail} />
             </Facts>
           </section>
