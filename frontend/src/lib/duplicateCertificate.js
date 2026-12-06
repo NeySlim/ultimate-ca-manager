@@ -275,13 +275,13 @@ export function templateSeedFromCertificate(cert, { name, nameFor, fallbackCn = 
   // other policies with qualifiers are the CA's CPS, which the CA adds itself
   const allPolicies = (ext.certificate_policies?.policies || []).filter((p) => p?.oid)
   const reserved = allPolicies.filter((p) => RESERVED_POLICY_OIDS.has(p.oid)).map((p) => p.oid)
-  const rest = allPolicies.filter((p) => !RESERVED_POLICY_OIDS.has(p.oid))
-  let unqualified = rest.filter((p) => !(p.qualifiers || []).length).map((p) => p.oid)
-  // A template refuses anyPolicy beside a reserved OID: the CA moves its CPS onto that OID instead
-  if (reserved.length && unqualified.includes(ANY_POLICY)) {
-    unqualified = unqualified.filter((o) => o !== ANY_POLICY)
+  let rest = allPolicies.filter((p) => !RESERVED_POLICY_OIDS.has(p.oid))
+  // A template refuses anyPolicy beside a reserved OID, qualified or not: the CA moves its CPS onto that OID
+  if (reserved.length && rest.some((p) => p.oid === ANY_POLICY)) {
+    rest = rest.filter((p) => p.oid !== ANY_POLICY)
     notes.push(tnote('anyPolicy'))
   }
+  const unqualified = rest.filter((p) => !(p.qualifiers || []).length).map((p) => p.oid)
   const policies = [...reserved, ...unqualified]
   const qualified = rest.filter((p) => (p.qualifiers || []).length).map((p) => p.oid)
   if (qualified.length) notes.push(tnote('qualifiedPolicies', { list: qualified.join(', ') }))

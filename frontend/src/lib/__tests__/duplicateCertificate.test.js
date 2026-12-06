@@ -214,6 +214,15 @@ describe('templateSeedFromCertificate', () => {
     expect(keys(pn)).not.toContain('anyPolicy')
   })
 
+  it('leaves a qualified anyPolicy out beside a reserved OID under the anyPolicy note (#477)', () => {
+    const DV = '2.23.140.1.2.1', ANY = '2.5.29.32.0'
+    const policies = [{ oid: ANY, qualifiers: [{ type: 'CPS', value: 'http://cps' }] }, { oid: DV }]
+    const { seed: s, notes: n } = templateSeedFromCertificate({ ...CERT, extensions: { ...CERT.extensions, certificate_policies: { policies } } })
+    expect(s.extensions_template.certificate_policies).toEqual([DV])
+    expect(keys(n)).toContain('anyPolicy')
+    expect(keys(n)).not.toContain('qualifiedPolicies')
+  })
+
   it('leaves an unknown key type to the server default and maps template types', () => {
     const { seed: ed, notes: n } = templateSeedFromCertificate({ ...CERT, key_type: 'Ed25519', key_algorithm: 'Ed25519' })
     expect(ed.key_type).toBe('')
