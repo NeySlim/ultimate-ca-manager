@@ -58,3 +58,20 @@ def clamp_not_after(not_after: datetime, ca_cert: x509.Certificate) -> datetime:
 
     Returns a naive UTC datetime whatever the input's awareness."""
     return min(_naive_utc(not_after), issuer_window(ca_cert)[1])
+
+
+def granted_not_after(start: datetime, seconds: int, ca_cert: x509.Certificate,
+                      now: Optional[datetime] = None) -> datetime:
+    """``start + seconds`` clamped to the CA certificate's expiry; raises
+    :class:`IssuerWindowError` when the clamp leaves less than the minimum validity
+    from now, so no leaf is issued dead on arrival."""
+    from datetime import timedelta
+    from utils.validity import MIN_VALIDITY_SECONDS
+    wanted = _naive_utc(start) + timedelta(seconds=int(seconds))
+    end = clamp_not_after(wanted, ca_cert)
+    left = (end - (_naive_utc(now) if now is not None else utc_now())).total_seconds()
+    if end < wanted and left < MIN_VALIDITY_SECONDS:
+        raise IssuerWindowError(
+            f'Issuing CA certificate expires in {max(0, int(left))} second(s): '
+            f'a certificate must stay valid at least {MIN_VALIDITY_SECONDS} seconds')
+    return end

@@ -39,6 +39,8 @@ class WindowsEnrollmentProfile(db.Model):
     policy_id = db.Column(db.String(36), nullable=False, default=random_policy_id)
     policy_oid_root = db.Column(db.String(100), nullable=False, default=random_oid_root)
     validity_days = db.Column(db.Integer, nullable=False, default=365)
+    # The exact duration under a day (#477); NULL: validity_days days (utils.validity.stored_validity)
+    validity_seconds = db.Column(db.Integer)
     # Shared UsernamePassword accounts; the passwords are hashes (utils.password_hash)
     xcep_username = db.Column(db.Text)
     xcep_password = db.Column(db.Text)

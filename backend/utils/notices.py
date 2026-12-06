@@ -26,6 +26,24 @@ def policy_validity_reason(policy_name: str, max_days: int) -> str:
     return f'policy "{policy_name}" caps validity at {max_days} day(s)'
 
 
+def duration_shortened(requested_seconds: int, granted_seconds: int, reason: str) -> str:
+    """validity_shortened for durations in seconds; whole days keep its wording, in whole days."""
+    from utils.validity import SECONDS_PER_DAY, format_duration
+    if requested_seconds % SECONDS_PER_DAY == 0 and granted_seconds >= SECONDS_PER_DAY:
+        return validity_shortened(requested_seconds // SECONDS_PER_DAY,
+                                  granted_seconds // SECONDS_PER_DAY, reason)
+    return (f'Issued for {format_duration(granted_seconds)} instead of the '
+            f'{format_duration(requested_seconds)} requested: {reason}.')
+
+
+def policy_duration_reason(policy_name: str, max_seconds: int) -> str:
+    """policy_validity_reason for a cap in seconds; a cap in whole days keeps its wording."""
+    from utils.validity import SECONDS_PER_DAY, format_duration
+    if max_seconds % SECONDS_PER_DAY == 0:
+        return policy_validity_reason(policy_name, max_seconds // SECONDS_PER_DAY)
+    return f'policy "{policy_name}" caps validity at {format_duration(max_seconds)}'
+
+
 def issuer_expiry_reason(not_after) -> str:
     """Why the issuing CA shortened it."""
     return (f'the issuing CA certificate expires on '
@@ -90,6 +108,8 @@ __all__ = [
     'validity_shortened',
     'policy_validity_reason',
     'issuer_expiry_reason',
+    'duration_shortened',
+    'policy_duration_reason',
     'digest_ignored',
     'digest_replaced',
     'key_usage_dropped',

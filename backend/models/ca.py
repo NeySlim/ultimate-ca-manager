@@ -133,6 +133,10 @@ class CA(db.Model):
     # RFC 5280 §4.1.2.6: no subject issued to two entities (services.cert.unique_subject)
     enforce_unique_subject = db.Column(db.Boolean, nullable=False, default=False,
                                        server_default=db.false())
+    # Publish revocation for short-lived leaves too, without noRevAvail (#477, RFC 9608);
+    # set on every CA that existed before 3.7 (migration 188), off for a new one
+    short_lived_revocation = db.Column(db.Boolean, nullable=False, default=False,
+                                       server_default=db.false())
     
     # OCSP (Online Certificate Status Protocol)
     ocsp_enabled = db.Column(db.Boolean, default=False)

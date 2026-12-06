@@ -184,3 +184,4 @@ tests/test_connection_test_contract.py
 tests/test_migration_187*.py
 tests/test_validation_type_catch_up.py
 tests/test_certificates_validation_type.py
+tests/test_migration_188*.py

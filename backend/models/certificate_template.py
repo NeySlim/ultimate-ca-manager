@@ -5,7 +5,7 @@ Pre-configured certificate profiles for common use cases
 from datetime import datetime
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
-from utils.validity import DEFAULT_TEMPLATE_VALIDITY_DAYS
+from utils.validity import DEFAULT_TEMPLATE_VALIDITY_DAYS, stored_validity
 
 
 class CertificateTemplate(db.Model):
@@ -23,6 +23,8 @@ class CertificateTemplate(db.Model):
     key_type = db.Column(db.String(20), default='RSA-2048')  # RSA-2048, RSA-4096, EC-P256, EC-P384
     validity_days = db.Column(db.Integer,
                               default=DEFAULT_TEMPLATE_VALIDITY_DAYS)
+    # The exact duration (#477), validity_days then being its ceiling in days; NULL: days alone
+    validity_seconds = db.Column(db.Integer)
     digest = db.Column(db.String(20), default='sha256')
     
     # DN Template (JSON) - Can use variables like {username}, {email}, {hostname}
@@ -123,6 +125,7 @@ class CertificateTemplate(db.Model):
             "template_type": self.template_type,
             "key_type": self.key_type,
             "validity_days": self.validity_days,
+            "validity_seconds": stored_validity(self),
             "digest": self.digest,
             "dn_template": json.loads(self.dn_template) if self.dn_template else {},
             "extensions_template": json.loads(self.extensions_template) if self.extensions_template else {},

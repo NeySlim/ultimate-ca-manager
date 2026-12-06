@@ -183,6 +183,10 @@ def apply_section(section_name: str, rows: List[Dict[str, Any]],
 # value its author's version implied, not the model's default of today.
 LEGACY_DEFAULTS = {
     'deploy_bindings': {'include_root': True},   # every fullchain carried the root before 089
+    # Before 188 (3.7) a duration was its days alone, and every CA published revocation for all
+    'certificate_templates': {'validity_seconds': None},
+    'windows_enrollment_profiles': {'validity_seconds': None},
+    'certificate_authorities': {'short_lived_revocation': True},
 }
 
 

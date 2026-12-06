@@ -54,6 +54,8 @@ class Certificate(db.Model):
     # dv, ov, iv or ev from the certificate's own CA/B Forum policy OID, written with crt (#477);
     # NULL for a CA, a certificate without one or with several, or one that cannot be read
     validation_type = db.Column(db.String(2))
+    # Carries noRevAvail (RFC 9608, #477): no CRL or OCSP status is ever published for it
+    no_rev_avail = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     
     # Subject Alternative Names (SAN)
     san_dns = db.Column(db.Text)  # JSON array of DNS names
