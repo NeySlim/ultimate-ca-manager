@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { askRenewal, originalDurationDays } from '../renewalPrompt'
+import { askRenewal, originalDurationDays, originalDurationSeconds } from '../renewalPrompt'
 
 const t = (key, vars) => (vars ? `${key}:${vars.min}-${vars.max}` : key)
 const cert27 = { id: 1, valid_from: '2026-10-01T00:00:00Z', valid_to: '2026-10-28T00:00:00Z' }
@@ -49,5 +49,12 @@ describe('askRenewal', () => {
 
   it('without dates there is no default to offer', () => {
     expect(originalDurationDays({})).toBeNull()
+    expect(originalDurationSeconds({})).toBeNull()
+  })
+
+  it('keeps under a day the seconds of the original less its backdating, whole days from a day up (#477)', () => {
+    expect(originalDurationSeconds({ valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-06T13:00:00Z' })).toBe(3600)
+    expect(originalDurationSeconds({ valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-06T12:00:30Z' })).toBe(60)
+    expect(originalDurationSeconds({ valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-04-01T00:15:00Z' })).toBe(90 * 86400)
   })
 })

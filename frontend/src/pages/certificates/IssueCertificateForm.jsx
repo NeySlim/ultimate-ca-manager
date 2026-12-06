@@ -6,14 +6,14 @@
 import { Fragment, useState, useEffect, useMemo, useRef, useId } from 'react'
 import { Icon } from '../../components/atelier/Icon'
 import { Facts } from '../../components/atelier/Detail'
-import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
-import { validityHintId } from '../../lib/relativeTime'
+import { DurationHint, DurationInputs } from '../../components/atelier/DurationField'
+import { DAY_SECONDS, daysDuration, durationBody, durationFromStored, durationHintId, durationProblem, durationSeconds, durationWords } from '../../lib/duration'
 import { templatesService, ekuService, toolsService, csrsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { daysRemaining, formatDate } from '../../lib/utils'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
-import { RENEW_MAX_DAYS, originalDurationDays } from '../../lib/renewalPrompt'
+import { RENEW_MAX_DAYS, originalDurationSeconds } from '../../lib/renewalPrompt'
 import { ISSUE_DEFAULT_LABELS, findAlgorithm, isBrainpool, isPostQuantum, isUsable } from '../../lib/keyAlgorithms'
 import { customExtensionsPayload, emptyExtensionRow, rowsFromStored } from '../../lib/customExtensions'
 import { VALIDITY } from '../../constants/config'
@@ -67,12 +67,24 @@ const SHOW_HIDDEN = '__hidden__'
 // Entries that are UI toggles or server-driven values: a draft is kept only when an entry changed
 const SNAPSHOT_SKIP = new Set(['advanced', 'showAllTemplates', 'showHiddenCas', 'keyBy', 'daysBy'])
 
+// The duration a template gives: its exact seconds when it is shorter than a day or between whole days (#477)
+const templateDuration = (tpl) => durationFromStored(tpl?.validity_days || DEFAULT_DAYS, tpl?.validity_seconds)
+
+/** A prefilled duration (a duplicate's): its seconds under a day, else its days; null without one. */
+function prefilledDuration(initialData) {
+  const seconds = initialData?.validity_seconds
+  if (Number.isInteger(seconds) && seconds > 0) return durationFromStored(null, seconds)
+  return Number.isInteger(initialData?.validity_days) ? daysDuration(initialData.validity_days) : null
+}
+
 function freshDraft({ initialData, certificate, mode }) {
   const prefillKey = initialData?.key_type ? issueKeyLabel(initialData.key_type, initialData.key_size) : null
   const subject = Object.fromEntries(SUBJECT_KEYS.map((k) => [k, initialData?.[k] || '']))
-  const original = mode === 'renew' ? originalDurationDays(certificate) : null
+  // A renewal shows the duration the server keeps when none is sent, in its unit (an hour for an hour)
+  const originalSeconds = mode === 'renew' ? originalDurationSeconds(certificate) : null
+  const original = originalSeconds ? durationFromStored(null, originalSeconds) : null
   // A prefilled duration is the user's: choosing a CA or a template does not replace it
-  const days = mode !== 'renew' && Number.isInteger(initialData?.validity_days) ? initialData.validity_days : null
+  const prefilled = mode !== 'renew' ? prefilledDuration(initialData) : null
   const sans = initialData?.sans?.filter((s) => s && typeof s.type === 'string' && typeof s.value === 'string')
     .map((s) => ({ type: String(s.type).toLowerCase(), value: s.value }))
   const extraEkus = Array.isArray(initialData?.extra_ekus) ? initialData.extra_ekus.filter((o) => typeof o === 'string') : []
@@ -80,8 +92,11 @@ function freshDraft({ initialData, certificate, mode }) {
     template: '', ca_id: initialData?.ca_id != null ? String(initialData.ca_id) : '', cn: initialData?.cn || '',
     description: '', keySource: 'generate', csr: '',
     key: prefillKey || '', keyBy: prefillKey ? 'user' : null,
-    validityMode: 'days', validity_days: mode === 'renew' ? (original ? String(original) : '') : String(days || DEFAULT_DAYS),
-    daysBy: days ? 'user' : null, expiry_date: '',
+    // validity_days is the amount typed, in validity_unit (#477)
+    validityMode: 'days',
+    validity_days: mode === 'renew' ? (original ? original.amount : '') : (prefilled ? prefilled.amount : String(DEFAULT_DAYS)),
+    validity_unit: (mode === 'renew' ? original?.unit : prefilled?.unit) || 'days',
+    daysBy: prefilled ? 'user' : null, expiry_date: '',
     sans: sans?.length ? sans : [{ type: 'dns', value: '' }],
     advanced: !!initialData?.duplicate, cert_type: initialData?.cert_type in EKU_DEFAULTS_BY_TYPE ? initialData.cert_type : 'server',
     extra_ekus: extraEkus, ocsp_must_staple: initialData?.ocsp_must_staple === true, key_usage: leafKeyUsages(initialData?.key_usage),
@@ -315,6 +330,13 @@ export function IssueCertificateForm({
   const maxDays = renew ? MAX_DAYS : limit.max
   const today = useMemo(() => new Date().toISOString().split('T')[0], [])
   const defaultDays = template?.validity_days || DEFAULT_DAYS
+  const duration = { amount: d.validity_days, unit: d.validity_unit || 'days' }
+  /** The template's duration (or the default), whole days brought within *max* days. */
+  const fittedDefault = (tpl, max) => {
+    const own = templateDuration(tpl)
+    const seconds = durationSeconds(own)
+    return seconds > max * DAY_SECONDS ? daysDuration(max) : own
+  }
   const caLabel = (ca) => ca?.descr || ca?.common_name || ''
 
   const issuingCas = listedForIssuance(signingCas(cas), d.showHiddenCas, d.ca_id)
@@ -327,7 +349,7 @@ export function IssueCertificateForm({
   useEffect(() => {
     if (!soleCa) return
     const { max } = caLimit(soleCa)
-    setAuto((prev) => ({ ca_id: soleCa, ...(prev.daysBy ? {} : { validity_days: String(Math.min(Number(prev.validity_days) || DEFAULT_DAYS, max)) }) }))
+    setAuto((prev) => ({ ca_id: soleCa, ...(prev.daysBy || prev.validity_unit !== 'days' ? {} : { validity_days: String(Math.min(Number(prev.validity_days) || DEFAULT_DAYS, max)) }) }))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soleCa])
   const soleTemplate = !renew && !restored && !duplicate && templatesLoaded && !d.template && offeredTemplates.length === 1
@@ -376,12 +398,13 @@ export function IssueCertificateForm({
     else if (tplKey) Object.assign(next, { key: tplKey, keyBy: 'template' })
     // A keyless template releases only a template's key, never the user's own choice
     else if (prev.keyBy === 'template') Object.assign(next, { key: '', keyBy: null })
-    const target = String(Math.min(tpl?.validity_days || DEFAULT_DAYS, maxDays))
-    const days = Number(prev.validity_days)
+    const target = fittedDefault(tpl, maxDays)
+    const typed = { amount: prev.validity_days, unit: prev.validity_unit || 'days' }
     if (prev.daysBy === 'user' && prev.validityMode === 'days') {
-      if (Number.isInteger(days) && days >= 1 && days <= maxDays) { if (String(days) !== target) kept.push(t(`${P}keptValidity`)) }
-      else { reset.push(t(`${P}keptValidity`)); Object.assign(next, { validity_days: target, daysBy: null }) }
-    } else if (prev.validityMode === 'days') next.validity_days = target
+      if (!durationProblem(typed, { max: maxDays * DAY_SECONDS })) {
+        if (durationSeconds(typed) !== durationSeconds(target)) kept.push(t(`${P}keptValidity`))
+      } else { reset.push(t(`${P}keptValidity`)); Object.assign(next, { validity_days: target.amount, validity_unit: target.unit, daysBy: null }) }
+    } else if (prev.validityMode === 'days') Object.assign(next, { validity_days: target.amount, validity_unit: target.unit })
     next.cert_type = tpl ? (TYPE_MAP[tpl.template_type] || 'custom') : 'server'
     // The previous template's subject leaves with it; what the user typed stays
     const before = templateSubject(offeredTemplates.find((x) => String(x.id) === prev.template))
@@ -409,9 +432,12 @@ export function IssueCertificateForm({
     const patch = { ca_id: caId }
     let note = ''
     if (prev.validityMode === 'days') {
-      if (!prev.daysBy) patch.validity_days = String(Math.min(defaultDays, bound.max))
-      else if (Number(prev.validity_days) > bound.max) {
-        patch.validity_days = String(bound.max)
+      const typed = durationSeconds({ amount: prev.validity_days, unit: prev.validity_unit || 'days' })
+      if (!prev.daysBy) {
+        const fitted = fittedDefault(template, bound.max)
+        Object.assign(patch, { validity_days: fitted.amount, validity_unit: fitted.unit })
+      } else if (typed > bound.max * DAY_SECONDS) {
+        Object.assign(patch, { validity_days: String(bound.max), validity_unit: 'days' })
         note = t(`${P}validityFitted`, { days: num(bound.max), ca: caLabel(bound.ca), date: formatDate(bound.expiry, { time: false }) })
       }
     }
@@ -442,13 +468,15 @@ export function IssueCertificateForm({
   const ekuLabel = (oid) => (EKU_NAME[oid] ? t(`${P}eku.${EKU_NAME[oid]}`) : (knownEkus.find((e) => e.oid === oid)?.name || oid))
 
   // --- Request -------------------------------------------------------------------------------
-  const validityDays = () => (d.validityMode === 'date' && d.expiry_date
-    ? Math.max(1, daysRemaining(d.expiry_date) ?? 1) : parseInt(d.validity_days, 10))
+  // An end date is whole days; a duration goes as validity_days in days, validity_seconds in another unit
+  const validityFields = () => (d.validityMode === 'date' && d.expiry_date
+    ? { validity_days: Math.max(1, daysRemaining(d.expiry_date) ?? 1) } : durationBody(duration))
 
-  const daysError = (text, max, bound) => {
-    const days = Number(text)
-    if (!/^\d+$/.test(String(text).trim()) || !Number.isInteger(days) || days < 1) return t(`${P}validityInvalid`, { max: num(max) })
-    if (days > max) {
+  const daysError = (value, max, bound) => {
+    const problem = durationProblem(value, { max: max * DAY_SECONDS })
+    if (problem === 'invalid') return value.unit === 'days' ? t(`${P}validityInvalid`, { max: num(max) }) : t('common.duration.invalid')
+    if (problem === 'tooShort') return t('common.duration.tooShort')
+    if (problem === 'tooLong') {
       return bound ? t(`${P}validityTooLongCa`, { ca: caLabel(selectedCa), date: formatDate(caExpiry, { time: false }), max: num(max) })
         : t(`${P}validityTooLong`, { max: num(max) })
     }
@@ -473,8 +501,8 @@ export function IssueCertificateForm({
     if (renew) {
       // The original duration is not sent and the server keeps it whatever its length; a typed one is bounded
       const text = String(d.validity_days ?? '').trim()
-      const original = originalDurationDays(certificate)
-      if (text && !(original && text === String(original))) { const err = daysError(text, MAX_DAYS, false); if (err) e.days = err }
+      const original = originalDurationSeconds(certificate)
+      if (text && !(original && durationSeconds(duration) === original)) { const err = daysError(duration, MAX_DAYS, false); if (err) e.days = err }
       return e
     }
     // In the order of the fields on screen: the first one in error takes the focus
@@ -487,7 +515,7 @@ export function IssueCertificateForm({
         e.days = caExpiry ? t(`${P}dateInvalidCa`, { date: formatDate(caExpiry, { time: false }) }) : t(`${P}dateInvalid`)
       }
     } else {
-      const err = daysError(d.validity_days, maxDays, limit.bound)
+      const err = daysError(duration, maxDays, limit.bound)
       if (err) e.days = err
     }
     d.sans.forEach((s, i) => {
@@ -512,9 +540,9 @@ export function IssueCertificateForm({
   function buildRequest() {
     if (renew) {
       const text = String(d.validity_days ?? '').trim()
-      const original = originalDurationDays(certificate)
+      const original = originalDurationSeconds(certificate)
       // Left at the original duration (or empty), nothing is sent and the server keeps it exactly
-      const body = text === '' || (original && text === String(original)) ? {} : { validity_days: Number(text) }
+      const body = text === '' || (original && durationSeconds(duration) === original) ? {} : durationBody(duration)
       return { kind: 'renew', body }
     }
     const buckets = Object.fromEntries(SAN_FIELDS.map(([field]) => [field, []]))
@@ -529,7 +557,7 @@ export function IssueCertificateForm({
     const extEntries = customExtensionsPayload(d.customExt).entries
     const common = {
       ca_id: d.ca_id,
-      validity_days: validityDays(),
+      ...validityFields(),
       cert_type: d.cert_type,
       ...sanBody,
       ...(d.template && { template_id: parseInt(d.template, 10) }),
@@ -551,7 +579,7 @@ export function IssueCertificateForm({
         key_size: findAlgorithm(hybridChoice.classical).issue[1],
         hybrid: { classical: hybridChoice.classical, pq: hybridChoice.pq },
       }),
-      validity_days: common.validity_days,
+      ...validityFields(),
       ...sanBody,
       ...(d.template && { template_id: parseInt(d.template, 10) }),
       ...(d.ocsp_must_staple && { ocsp_must_staple: true }),
@@ -1001,7 +1029,7 @@ export function IssueCertificateForm({
           <div className="field">
             <div className="label-row">
               <label htmlFor={id(d.validityMode === 'date' && !renew ? 'date' : 'days')}>
-                {t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validityDays`)}
+                {t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validity`)}
               </label>
               {!renew && (
                 <button type="button" className="text-link" aria-label={t(d.validityMode === 'date' ? `${P}useDays` : `${P}useDate`)}
@@ -1016,14 +1044,14 @@ export function IssueCertificateForm({
                 {...errorProps('days', 'hint-days')}
                 onChange={(e) => { clearError('days'); set({ expiry_date: e.target.value }) }} />
             ) : (
-              <input id={id('days')} type="number" min="1" max={maxDays} step="1" value={d.validity_days}
-                {...errorProps('days', 'hint-days', validityHintId(d.validity_days, id('approx-days')))}
-                onChange={(e) => { clearError('days'); set({ validity_days: e.target.value, daysBy: 'user' }) }} />
+              <DurationInputs id={id('days')} value={duration} t={t}
+                inputProps={errorProps('days', 'hint-days', durationHintId(duration, id('approx-days')))}
+                onChange={(v) => { clearError('days'); set({ validity_days: v.amount, validity_unit: v.unit, daysBy: 'user' }) }} />
             )}
-            {(d.validityMode !== 'date' || renew) && <ValidityDaysHint id={id('approx-days')} days={d.validity_days} t={t} />}
+            {(d.validityMode !== 'date' || renew) && <DurationHint id={id('approx-days')} value={duration} t={t} />}
             <small id={id('hint-days')}>
               {renew
-                ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: originalDurationDays(certificate) ? num(originalDurationDays(certificate)) : '' })
+                ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: durationWords(originalDurationSeconds(certificate), t) })
                 : limit.bound
                   ? t(`${P}validityHintCa`, { max: num(maxDays), date: formatDate(caExpiry, { time: false }) })
                   : t(`${P}validityHint`, { max: num(maxDays) })}

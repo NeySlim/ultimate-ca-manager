@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { CodeValue } from './Detail'
 import { jumpTo, SECTION_JUMP } from './helpers'
+import { DurationField } from './DurationField'
 
 /** A field's error under it: the warning icon and the words, named by aria-describedby. */
 export function FieldError({ id, message }) {
@@ -23,12 +24,17 @@ const keysOf = (s) => [...s.groups.flatMap((g) => g.fields).filter((f) => !f.rea
  * One field: a checkbox line, a read-only value, a select, or a text input, with its hint and
  * its error. field: { key, label, hint, checkbox, readonly, options: [[value, label]], short, wide, numeric,
  * disabled, type (an input's type, e.g. password), placeholder, after (a node under a text input's hint),
- * describedBy (the id of that node while it is drawn) }
+ * describedBy (the id of that node while it is drawn), duration (a DurationField: value { amount, unit },
+ * units, error) }
  */
 export function SettingsField({ field: f, value, error, onChange }) {
   const id = `set-${f.key}`
   const ids = [f.hint && `hint-${id}`, f.describedBy, error && `err-${id}`].filter(Boolean).join(' ') || undefined
   const hint = f.hint ? <small id={`hint-${id}`}>{f.hint}</small> : null
+  if (f.duration) {
+    return <DurationField id={id} label={f.label} hint={f.hint} value={value} units={f.units} disabled={f.disabled}
+      error={error || f.error || undefined} onChange={(v) => onChange(f.key, v)} />
+  }
   if (f.checkbox) {
     const box = <input type="checkbox" id={id} data-setting={f.key} checked={!!value} disabled={f.disabled || undefined} aria-describedby={ids}
       onChange={(e) => onChange(f.key, e.target.checked)} />

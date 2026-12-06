@@ -485,7 +485,21 @@
     "other": "Andere",
     "sshHosts": "SSH-Hosts",
     "noAccess": "Kein Zugriff",
-    "validityDaysHint": "≈ {{duration}}, endet am {{date}} bei Ausstellung jetzt"
+    "validityDaysHint": "≈ {{duration}}, endet am {{date}} bei Ausstellung jetzt",
+    "duration": {
+      "unit": "Einheit",
+      "tooShort": "Ein Zertifikat gilt mindestens 60 Sekunden",
+      "invalid": "Geben Sie eine ganze Zahl größer als null ein",
+      "tooLong": "Höchstens {{max}} Tage",
+      "units": {
+        "seconds": "Sekunden",
+        "minutes": "Minuten",
+        "hours": "Stunden",
+        "days": "Tage",
+        "years": "Jahre"
+      },
+      "wholeDays": "Eine Zertifizierungsstelle gilt ganze Tage: wählen Sie Tage oder Jahre"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -1031,9 +1045,9 @@
       "keyHintRenew": "Gleiche Familie und Größe wie zuvor.",
       "validityDays": "Gültigkeit in Tagen",
       "validityDate": "Enddatum",
-      "validityHint": "Von 1 bis {{max}} Tage.",
-      "validityHintCa": "Von 1 bis {{max}} Tage, begrenzt durch den Ablauf der CA am {{date}}.",
-      "validityRenewHint": "Von 1 bis {{max}} Tage, ursprünglich {{days}}.",
+      "validityHint": "Von 60 Sekunden bis {{max}} Tage.",
+      "validityHintCa": "Von 60 Sekunden bis {{max}} Tage, begrenzt durch den Ablauf der CA am {{date}}.",
+      "validityRenewHint": "Von 60 Sekunden bis {{max}} Tage, ursprünglich {{days}}.",
       "useDate": "Enddatum wählen",
       "useDays": "Dauer eingeben",
       "validityInvalid": "Geben Sie eine ganze Zahl von Tagen ein, von 1 bis {{max}}.",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "Leer gelassen gilt die Schlüsselverwendung der Vorlage, sonst die des Zertifikatstyps. Bits, die der erzeugte Schlüssel nicht erfüllen kann, werden bei der Ausstellung entfernt und im Ergebnis genannt.",
       "keyUsageNeedsAgreement": "encipherOnly und decipherOnly erfordern keyAgreement.",
       "titleDuplicate": "Zertifikat duplizieren",
-      "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage."
+      "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage.",
+      "validityUntilDuration": "{{duration}}, bis {{date}}"
     },
     "tableLabel": "Zertifikatstabelle",
     "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
@@ -1255,7 +1270,10 @@
     "filterByValidation": "Nach Validierungstyp filtern",
     "allValidationTypes": "Alle Validierungstypen",
     "noValidationType": "Kein Validierungstyp",
-    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}"
+    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}",
+    "noRevocation": "Kein Widerruf",
+    "noRevocationHint": "Kurzlebiges Zertifikat ohne Widerrufsinformationen (noRevAvail, RFC 9608): Es wird nie in einer CRL oder OCSP-Antwort veröffentlicht",
+    "revokeLocalOnly": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr, aber der Widerruf wird nie in einer CRL oder OCSP-Antwort veröffentlicht."
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -1728,7 +1746,7 @@
     "uploadKey": "Schlüssel hochladen",
     "downloadKey": "Privaten Schlüssel herunterladen",
     "selectCA": "CA auswählen...",
-    "validityPeriod": "Gültigkeitszeitraum (Tage)",
+    "validityPeriod": "Gültigkeitszeitraum",
     "signCSRDescription": "Diese CSR mit einer Zertifizierungsstelle signieren",
     "uploadCSRDescription": "CSR-Datei hochladen (.pem, .csr)",
     "pasteCSRDescription": "CSR im PEM-Format unten einfügen",
@@ -1864,7 +1882,7 @@
     "systemTemplates": "System",
     "customTemplates": "Benutzerdefiniert",
     "systemNotEditable": "Systemvorlagen können nicht bearbeitet werden. Kopieren Sie sie, um eine eigene Version zu erstellen.",
-    "defaultValidity": "Standard-Gültigkeit (Tage)",
+    "defaultValidity": "Standard-Gültigkeit",
     "maxValidityHint": "Um die Gültigkeit der mit dieser Vorlage ausgestellten Zertifikate zu begrenzen, verwenden Sie eine Ausstellungsrichtlinie (Richtlinien, maximale Gültigkeit).",
     "sanTypesHint": "Namenstypen, die eine Anfrage mit dieser Vorlage enthalten darf. Nichts ausgewählt: alle Typen sind erlaubt.",
     "sanTypesAny": "Alle Typen",
@@ -2732,7 +2750,7 @@
     "noLocalOrders": "Keine lokalen Bestellungen",
     "noLocalOrdersDesc": "Bestellungen von ACME-Clients am integrierten Server erscheinen hier",
     "profileName": "Name",
-    "profileValidity": "Gültigkeit (Tage)",
+    "profileValidity": "Gültigkeit",
     "profileDigest": "Hash",
     "profileNamePlaceholder": "z. B. kurzlebig",
     "profileDescriptionPlaceholder": "Für ACME-Clients sichtbar",
@@ -4846,7 +4864,7 @@
     "mtlsCertName": "Zertifikatsname",
     "mtlsIssuingCA": "Ausstellende CA",
     "mtlsDefaultCA": "Standard (vertrauenswürdige CA)",
-    "mtlsValidityDays": "Gültigkeit (Tage)",
+    "mtlsValidityDays": "Gültigkeit",
     "generateCertificate": "Zertifikat generieren",
     "privateKey": "Privater Schlüssel",
     "mtlsGenerate": "Generieren",
@@ -5437,7 +5455,14 @@
       "months_other": "{{count}} Monate",
       "years_one": "{{count}} Jahr",
       "years_other": "{{count}} Jahre",
-      "yearsMonths": "{{years}} und {{months}}"
+      "yearsMonths": "{{years}} und {{months}}",
+      "pair": "{{first}} und {{second}}",
+      "hours_one": "{{count}} Stunde",
+      "hours_other": "{{count}} Stunden",
+      "minutes_one": "{{count}} Minute",
+      "minutes_other": "{{count}} Minuten",
+      "seconds_one": "{{count}} Sekunde",
+      "seconds_other": "{{count}} Sekunden"
     },
     "short": {
       "days_one": "{{count}} T",
@@ -5448,7 +5473,13 @@
       "years_other": "{{count}} J",
       "yearsMonths_one": "{{count}} J {{months}} Mon.",
       "yearsMonths_other": "{{count}} J {{months}} Mon.",
-      "expired": "Abgelaufen"
+      "expired": "Abgelaufen",
+      "hours_one": "{{count}} Std.",
+      "hours_other": "{{count}} Std.",
+      "minutes_one": "{{count}} Min.",
+      "minutes_other": "{{count}} Min.",
+      "hoursMinutes_one": "{{count}} Std. {{minutes}} Min.",
+      "hoursMinutes_other": "{{count}} Std. {{minutes}} Min."
     },
     "compact": {
       "inHours_one": "in {{count}} Std.",
@@ -5920,7 +5951,9 @@
       "revokeAction": "Zertifikat widerrufen…",
       "trustAnchorLine": "Vertrauensanker: {{name}}",
       "moreDetailsHint": "Betreff, Fingerabdrücke, Compliance, Metadaten, Bereitstellung",
-      "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich."
+      "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich.",
+      "revokedLocalNotice": "Nur in UCM widerrufen: Dieses Zertifikat enthält keine Widerrufsinformationen, keine CRL oder OCSP-Antwort führt es auf. Es darf nicht mehr verwendet werden.",
+      "renewSoonIn": "Erneuerung innerhalb der nächsten {{duration}} fällig."
     },
     "history": {
       "issued": "Zertifikat ausgestellt",
@@ -6519,7 +6552,7 @@
     "inactive": "Inaktiv",
     "loadFailed": "Richtlinien konnten nicht geladen werden",
     "maxSANs": "Max. SANs",
-    "maxValidity": "Max. Gültigkeit (Tage)",
+    "maxValidity": "Max. Gültigkeit",
     "minApprovers": "Min. Genehmiger",
     "noPolicies": "Keine Ausstellungsrichtlinie",
     "noPoliciesDesc": "Erstellen Sie Zertifikatsrichtlinien, um Ausstellungsregeln, Schlüsselanforderungen und Genehmigungsworkflows durchzusetzen.",
@@ -6910,7 +6943,7 @@
     "enableEst": "EST-Server aktivieren",
     "enableEstDesc": "Zertifikatsregistrierung über EST-Protokoll (RFC 7030) erlauben",
     "serverSettings": "Servereinstellungen",
-    "validityDays": "Zertifikatsgültigkeit (Tage)",
+    "validityDays": "Gültigkeit",
     "validityDaysHelp": "Standard-Gültigkeitsdauer für über EST ausgestellte Zertifikate",
     "basicAuth": "HTTP Basic-Authentifizierung",
     "basicAuthDesc": "Anmeldedaten für EST-Client-Authentifizierung (Alternative zu mTLS)",
@@ -7375,7 +7408,7 @@
     "wstepTitle": "Zertifikatsausstellung (WSTEP)",
     "wstepDescription": "Verarbeitet die eigentliche Zertifikatsanforderung und -erneuerung, sobald ein Client die Richtlinie über XCEP ermittelt hat.",
     "selectCa": "CA auswählen …",
-    "validityDays": "Gültigkeit (Tage)",
+    "validityDays": "Gültigkeit",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Bindet die Kerberos-authentifizierten XCEP/WSTEP-Endpunkte für die stille GPO-Autoregistrierung, sodass Maschinen und Benutzer über ihr Kerberos-Ticket statt per Anmeldeaufforderung authentifiziert werden.",
     "kerberosLibraryWarningTitle": "Kerberos-Bibliothek nicht verfügbar",

@@ -3,7 +3,7 @@
  * the others (#426).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -41,6 +41,7 @@ vi.mock('../../hooks', () => ({
   }),
 }))
 
+const bulkSign = vi.hoisted(() => vi.fn())
 vi.mock('../../services', () => ({
   opnsenseService: { test: vi.fn(), import: vi.fn() },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [
@@ -49,7 +50,7 @@ vi.mock('../../services', () => ({
     { id: 3, descr: 'Offline CA', has_private_key: true, offline: true },
   ] }), bulkDelete: vi.fn() },
   certificatesService: { getAll: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }) },
-  csrsService: { getAll: vi.fn().mockResolvedValue({ data: [{ id: 7, cn: 'req.example.com' }], meta: { total: 1 } }), bulkSign: vi.fn() },
+  csrsService: { getAll: vi.fn().mockResolvedValue({ data: [{ id: 7, cn: 'req.example.com' }], meta: { total: 1 } }), bulkSign },
   templatesService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
   usersService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
 }))
@@ -82,8 +83,23 @@ describe('OperationsPage bulk CSR signing CA picker (#426)', () => {
     fireEvent.click(await screen.findByText('select-csr'))
     fireEvent.click(await screen.findByText('common.sign'))
     const dialog = await screen.findByRole('dialog')
-    const options = within(dialog).getAllByRole('option').filter((o) => o.value !== '').map((o) => o.textContent)
+    const options = within(dialog.querySelector('#ops-sign-ca')).getAllByRole('option').filter((o) => o.value !== '').map((o) => o.textContent)
     expect(options).toEqual(['Signing CA'])
     expect(dialog).toHaveTextContent('cas.notListedForSigning:2')
+  })
+
+  it('signs for a duration in hours as validity_seconds (#477)', async () => {
+    bulkSign.mockResolvedValue({ data: { success: [7], failed: [] } })
+    render(<MemoryRouter><OperationsPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('link', { name: 'operations.bulkActions' }))
+    fireEvent.click(await screen.findByText('select-csr'))
+    fireEvent.click(await screen.findByText('common.sign'))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(dialog.querySelector('#ops-sign-ca'), { target: { value: '1' } })
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'common.duration.unit' }), { target: { value: 'hours' } })
+    fireEvent.change(within(dialog).getByLabelText('account.mtlsValidityDays'), { target: { value: '2' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.sign' }))
+    await waitFor(() => expect(bulkSign).toHaveBeenCalled())
+    expect(bulkSign.mock.calls[0].slice(1)).toEqual([1, { validity_seconds: 7200 }])
   })
 })

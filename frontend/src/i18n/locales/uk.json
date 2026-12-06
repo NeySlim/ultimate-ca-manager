@@ -487,7 +487,21 @@
     "other": "Інші",
     "sshHosts": "Хости SSH",
     "noAccess": "Без доступу",
-    "validityDaysHint": "≈ {{duration}}, закінчення {{date}} у разі випуску зараз"
+    "validityDaysHint": "≈ {{duration}}, закінчення {{date}} у разі випуску зараз",
+    "duration": {
+      "unit": "Одиниця",
+      "tooShort": "Сертифікат діє щонайменше 60 секунд",
+      "invalid": "Введіть ціле число, більше за нуль",
+      "tooLong": "Не більше {{max}} дн.",
+      "units": {
+        "seconds": "секунди",
+        "minutes": "хвилини",
+        "hours": "години",
+        "days": "дні",
+        "years": "роки"
+      },
+      "wholeDays": "Строк дії ЦС задається в цілих днях: виберіть дні або роки"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Сертифікат, сторінка або дія…",
@@ -1047,9 +1061,9 @@
       "keyHintRenew": "Те саме сімейство і розмір, що й раніше.",
       "validityDays": "Термін дії в днях",
       "validityDate": "Дата завершення",
-      "validityHint": "Від 1 до {{max}} днів.",
-      "validityHintCa": "Від 1 до {{max}} днів, обмежено закінченням дії ЦС {{date}}.",
-      "validityRenewHint": "Від 1 до {{max}} днів, спочатку {{days}}.",
+      "validityHint": "Від 60 секунд до {{max}} днів.",
+      "validityHintCa": "Від 60 секунд до {{max}} днів, обмежено закінченням дії ЦС {{date}}.",
+      "validityRenewHint": "Від 60 секунд до {{max}} днів, спочатку {{days}}.",
       "useDate": "Вибрати дату завершення",
       "useDays": "Ввести тривалість",
       "validityInvalid": "Введіть ціле число днів від 1 до {{max}}.",
@@ -1216,7 +1230,8 @@
       "keyUsageHint": "Якщо залишити порожнім, діє використання ключа шаблону, інакше типу сертифіката. Біти, які згенерований ключ не може виконати, вилучаються під час видачі й зазначаються в результаті.",
       "keyUsageNeedsAgreement": "encipherOnly і decipherOnly потребують keyAgreement.",
       "titleDuplicate": "Дублювати сертифікат",
-      "subtitleDuplicate": "На основі {{name}}: змініть те, що відрізняється, а потім перевірте запит."
+      "subtitleDuplicate": "На основі {{name}}: змініть те, що відрізняється, а потім перевірте запит.",
+      "validityUntilDuration": "{{duration}}, до {{date}}"
     },
     "tableLabel": "Таблиця сертифікатів",
     "caption": "Сертифікати. Активуйте назву, щоб відкрити її в інспекторі.",
@@ -1285,7 +1300,10 @@
     "filterByValidation": "Фільтр за типом валідації",
     "allValidationTypes": "Усі типи валідації",
     "noValidationType": "Без типу валідації",
-    "validationTypeHint": "{{label}}, OID політики {{oid}}"
+    "validationTypeHint": "{{label}}, OID політики {{oid}}",
+    "noRevocation": "Без відкликання",
+    "noRevocationHint": "Короткостроковий сертифікат без інформації про відкликання (noRevAvail, RFC 9608): його ніколи не публікують у CRL чи відповіді OCSP",
+    "revokeLocalOnly": "Цей короткостроковий сертифікат не містить інформації про відкликання (RFC 9608): UCM перестає йому довіряти, але відкликання ніколи не публікується в CRL чи відповіді OCSP."
   },
   "cas": {
     "chainRevoked": "Відкликано вище",
@@ -1788,7 +1806,7 @@
     "uploadKey": "Вивантажити ключ",
     "downloadKey": "Завантажити приватний ключ",
     "selectCA": "Будь ласка, виберіть ЦС",
-    "validityPeriod": "Період дії (днів)",
+    "validityPeriod": "Період дії",
     "signCSRDescription": "Підпишіть цей CSR центром сертифікації, щоб видати сертифікат",
     "uploadCSRDescription": "Завантажте файл запиту на підпис сертифіката (.pem, .csr)",
     "pasteCSRDescription": "Вставте ваш CSR у форматі PEM нижче",
@@ -1928,7 +1946,7 @@
     "systemTemplates": "Системні",
     "customTemplates": "Власні",
     "systemNotEditable": "Системні шаблони не можна редагувати. Скопіюйте шаблон, щоб створити власну версію.",
-    "defaultValidity": "Термін дії за замовчуванням (днів)",
+    "defaultValidity": "Термін дії за замовчуванням",
     "maxValidityHint": "Щоб обмежити строк дії сертифікатів, виданих за цим шаблоном, скористайтеся політикою видачі (Політики, максимальний строк дії).",
     "sanTypesHint": "Типи імен, які може містити запит, зроблений за цим шаблоном. Нічого не позначено: дозволено всі типи.",
     "sanTypesAny": "Будь-який тип",
@@ -2836,7 +2854,7 @@
     "noLocalOrders": "Локальних замовлень немає",
     "noLocalOrdersDesc": "Замовлення ACME-клієнтів до вбудованого сервера з'являться тут",
     "profileName": "Назва",
-    "profileValidity": "Термін дії (днів)",
+    "profileValidity": "Термін дії",
     "profileDigest": "Хеш",
     "profileNamePlaceholder": "напр. shortlived",
     "profileDescriptionPlaceholder": "Показується клієнтам ACME",
@@ -5024,7 +5042,7 @@
     "mtlsCertName": "Назва сертифіката",
     "mtlsIssuingCA": "ЦС-видавець",
     "mtlsDefaultCA": "За замовчуванням (довірений ЦС)",
-    "mtlsValidityDays": "Термін дії (днів)",
+    "mtlsValidityDays": "Термін дії",
     "generateCertificate": "Згенерувати сертифікат",
     "privateKey": "Приватний ключ",
     "mtlsGenerate": "Генерувати",
@@ -5647,7 +5665,20 @@
       "years_few": "{{count}} роки",
       "years_many": "{{count}} років",
       "years_other": "{{count}} року",
-      "yearsMonths": "{{years}} і {{months}}"
+      "yearsMonths": "{{years}} і {{months}}",
+      "pair": "{{first}} і {{second}}",
+      "hours_one": "{{count}} година",
+      "hours_few": "{{count}} години",
+      "hours_many": "{{count}} годин",
+      "hours_other": "{{count}} години",
+      "minutes_one": "{{count}} хвилина",
+      "minutes_few": "{{count}} хвилини",
+      "minutes_many": "{{count}} хвилин",
+      "minutes_other": "{{count}} хвилини",
+      "seconds_one": "{{count}} секунда",
+      "seconds_few": "{{count}} секунди",
+      "seconds_many": "{{count}} секунд",
+      "seconds_other": "{{count}} секунди"
     },
     "short": {
       "days_one": "{{count}} д",
@@ -5666,7 +5697,19 @@
       "yearsMonths_few": "{{count}} р {{months}} міс",
       "yearsMonths_many": "{{count}} р {{months}} міс",
       "yearsMonths_other": "{{count}} р {{months}} міс",
-      "expired": "Прострочений"
+      "expired": "Прострочений",
+      "hours_one": "{{count}} год",
+      "hours_few": "{{count}} год",
+      "hours_many": "{{count}} год",
+      "hours_other": "{{count}} год",
+      "minutes_one": "{{count}} хв",
+      "minutes_few": "{{count}} хв",
+      "minutes_many": "{{count}} хв",
+      "minutes_other": "{{count}} хв",
+      "hoursMinutes_one": "{{count}} год {{minutes}} хв",
+      "hoursMinutes_few": "{{count}} год {{minutes}} хв",
+      "hoursMinutes_many": "{{count}} год {{minutes}} хв",
+      "hoursMinutes_other": "{{count}} год {{minutes}} хв"
     },
     "compact": {
       "inHours_one": "через {{count}} год",
@@ -6184,7 +6227,9 @@
       "revokeAction": "Відкликати сертифікат…",
       "trustAnchorLine": "Якір довіри: {{name}}",
       "moreDetailsHint": "Суб'єкт, відбитки, відповідність, метадані, розгортання",
-      "revokedMenuNote": "Відкликаний сертифікат: без оновлення й без повторного відкликання. Експорт залишається можливим."
+      "revokedMenuNote": "Відкликаний сертифікат: без оновлення й без повторного відкликання. Експорт залишається можливим.",
+      "revokedLocalNotice": "Відкликано лише в UCM: сертифікат не містить інформації про відкликання, жоден CRL чи відповідь OCSP його не містить. Його більше не можна використовувати.",
+      "renewSoonIn": "Оновлення потрібне протягом {{duration}}."
     },
     "history": {
       "issued": "Сертифікат видано",
@@ -6801,7 +6846,7 @@
     "inactive": "Неактивні",
     "loadFailed": "Не вдалося завантажити політики",
     "maxSANs": "Макс. SANs",
-    "maxValidity": "Макс. термін дії (днів)",
+    "maxValidity": "Макс. термін дії",
     "minApprovers": "Мін. затверджувачів",
     "noPolicies": "Немає політик випуску",
     "noPoliciesDesc": "Створюйте політики сертифікатів для застосування правил видачі, вимог до ключів та процесів затвердження.",
@@ -7220,7 +7265,7 @@
     "enableEst": "Увімкнути сервер EST",
     "enableEstDesc": "Дозволити реєстрацію сертифікатів через протокол EST (RFC 7030)",
     "serverSettings": "Налаштування сервера",
-    "validityDays": "Термін дії сертифіката (дні)",
+    "validityDays": "Термін дії",
     "validityDaysHelp": "Стандартний термін дії для сертифікатів, зареєстрованих через EST",
     "basicAuth": "HTTP Basic автентифікація",
     "basicAuthDesc": "Облікові дані для автентифікації клієнта EST (альтернатива mTLS)",
@@ -7703,7 +7748,7 @@
     "wstepTitle": "Видача сертифікатів (WSTEP)",
     "wstepDescription": "Обробляє фактичний запит і поновлення сертифіката після того, як клієнт виявив політику через XCEP.",
     "selectCa": "Виберіть ЦС…",
-    "validityDays": "Термін дії (днів)",
+    "validityDays": "Термін дії",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Прив’язує автентифіковані через Kerberos кінцеві точки XCEP/WSTEP, які використовуються для тихої автореєстрації GPO, тож комп’ютери та користувачі автентифікуються за квитком Kerberos замість запиту облікових даних.",
     "kerberosLibraryWarningTitle": "Бібліотека Kerberos недоступна",

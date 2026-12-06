@@ -10,11 +10,11 @@ import { render, screen, fireEvent, within, act } from '@testing-library/react'
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k) => k }) }))
 
 import { MtlsCertificateDialog } from '../MtlsCertificateDialog'
-import { validityDays } from '../validity'
+import { validityBody } from '../validity'
 
 function Harness({ canGenerate = true, certs = [], result = null, on = {} }) {
   const [tab, setTab] = useState('generate')
-  const [gen, setGen] = useState({ name: '', validity_days: '365', ca_id: '' })
+  const [gen, setGen] = useState({ name: '', validity: { amount: '365', unit: 'days' }, ca_id: '' })
   const [imp, setImp] = useState({ name: '', pem: '' })
   const [selected, setSelected] = useState(null)
   return (
@@ -38,10 +38,11 @@ describe('MtlsCertificateDialog', () => {
     expect(screen.getByRole('dialog')).toHaveClass('narrow')
     expect(screen.getByLabelText('account.mtlsCertName')).toHaveFocus()
     fireEvent.change(screen.getByLabelText('account.mtlsValidityDays'), { target: { value: '90' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'common.duration.unit' }), { target: { value: 'hours' } })
     const dialog = screen.getByRole('dialog')
     const actions = dialog.querySelector('form .modal-actions')
     fireEvent.click(within(actions).getByRole('button', { name: 'account.generateCertificate' }))
-    expect(generate).toHaveBeenCalledWith({ name: '', validity_days: '90', ca_id: '' })
+    expect(generate).toHaveBeenCalledWith({ name: '', validity: { amount: '90', unit: 'hours' }, ca_id: '' })
   })
 
   it('shows no Generate to who may not sign, and opens on Import', () => {
@@ -90,10 +91,11 @@ describe('MtlsCertificateDialog', () => {
     expect(screen.queryByRole('group', { name: 'account.mtlsWay' })).toBeNull()
   })
 
-  it('sends the validity typed, the default year when it is empty or unreadable', () => {
-    expect(validityDays('90')).toBe(90)
-    expect(validityDays('')).toBe(365)
-    expect(validityDays('abc')).toBe(365)
-    expect(validityDays(30)).toBe(30)
+  it('sends the validity typed, days as validity_days, another unit in seconds, the default year when empty or unreadable', () => {
+    expect(validityBody({ amount: '90', unit: 'days' })).toEqual({ validity_days: 90 })
+    expect(validityBody({ amount: '4', unit: 'hours' })).toEqual({ validity_seconds: 14400 })
+    expect(validityBody({ amount: '', unit: 'days' })).toEqual({ validity_days: 365 })
+    expect(validityBody({ amount: 'abc', unit: 'hours' })).toEqual({ validity_days: 365 })
+    expect(validityBody(undefined)).toEqual({ validity_days: 365 })
   })
 })

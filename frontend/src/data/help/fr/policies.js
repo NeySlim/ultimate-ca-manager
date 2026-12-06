@@ -16,7 +16,7 @@ export default {
       {
         title: 'Règles',
         items: [
-          { label: 'Validité maximale', text: 'Durée de vie maximale du certificat en jours' },
+          { label: 'Validité maximale', text: 'Durée de vie maximale du certificat, en secondes, minutes, heures, jours ou années (en jours par défaut)' },
           { label: 'Types de clés autorisés', text: 'Restreindre les algorithmes et tailles de clés pouvant être utilisés, ML-DSA-44, ML-DSA-65 et ML-DSA-87 compris ; le mode FIPS retire ML-DSA quand le module FIPS ne l’approuve pas' },
           { label: 'Schémas de signature (API seulement)', text: 'La règle allowed_signature_schemes, absente du formulaire de politique : PKCS#1 v1.5, RSA-PSS, ECDSA, EdDSA, ML-DSA ou SLH-DSA, comparés à la clé de l’AC signataire. Les algorithmes de hachage de signature autorisés ne contraignent pas une AC ML-DSA, qui signe sans digest séparé' },
           { label: 'Restrictions SAN', text: 'Limiter le nombre de noms DNS (les autres types de SAN ne sont pas comptés) ; un motif DNS par politique (*.company.com, ou company.com pour inclure le domaine lui-même) limite la politique aux noms correspondants' },

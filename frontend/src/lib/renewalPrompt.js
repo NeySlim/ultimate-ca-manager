@@ -11,6 +11,23 @@ export function originalDurationDays(cert) {
   return Math.floor((to - from) / DAY_MS)
 }
 
+// notBefore is backdated by 15 minutes at issuance (backend CERT_NOT_BEFORE_SKEW)
+const BACKDATE_SECONDS = 900
+const MIN_SECONDS = 60
+
+/**
+ * The duration a renewal keeps when none is sent, as the server computes it (#477): whole days
+ * from a day up, under a day its own seconds less the backdating (60 at least); null without dates.
+ */
+export function originalDurationSeconds(cert) {
+  const from = Date.parse(cert?.valid_from)
+  const to = Date.parse(cert?.valid_to)
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null
+  const span = Math.floor((to - from) / 1000)
+  if (span >= 86400) return Math.floor(span / 86400) * 86400
+  return Math.max(MIN_SECONDS, span - BACKDATE_SECONDS)
+}
+
 /**
  * Asks how long the renewed certificate lasts. Resolves to null when the user
  * cancels, {} to keep the original duration (left unchanged, it is not sent so

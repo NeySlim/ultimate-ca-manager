@@ -76,6 +76,14 @@ describe('duplicateCertificate', () => {
     expect(JSON.stringify(initialData)).not.toMatch(/AA:BB|ocsp\.example|crl\.example|serial/)
   })
 
+  it('duplicates a certificate of an hour as an hour, in seconds, and seeds a template of an hour (#477)', () => {
+    const short = { ...CERT, valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-06T13:00:00Z' }
+    const dup = duplicateCertificate(short).initialData
+    expect(dup.validity_seconds).toBe(3600)
+    expect(dup).not.toHaveProperty('validity_days')
+    expect(templateSeedFromCertificate(short).seed).toMatchObject({ validity_seconds: 3600 })
+  })
+
   it('takes the key usage, and the type its EKUs cover with the rest as extras', () => {
     expect(initialData.key_usage).toEqual(['digitalSignature', 'keyAgreement'])
     // The stored type while its EKUs are all there, else the widest that fits

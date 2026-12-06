@@ -235,6 +235,29 @@ describe('CSRsPage — finding a new CSR/certificate (#368)', () => {
     await waitFor(() => expect(openEntity).toHaveBeenCalledWith('ca', 202))
   })
 
+  it('signs for a duration in hours as validity_seconds, an authority in days or years only (#477)', async () => {
+    const user = userEvent.setup()
+    sign.mockResolvedValue({ data: { id: 203 } })
+    await openSignModal()
+    await selectCA(user)
+    const dialog = signDialog()
+    const unit = within(dialog).getByRole('combobox', { name: 'common.duration.unit' })
+    fireEvent.change(unit, { target: { value: 'hours' } })
+    fireEvent.change(within(dialog).getByLabelText('csrs.validityPeriod'), { target: { value: '8' } })
+    clickSignSubmit()
+    await waitFor(() => expect(sign).toHaveBeenCalled())
+    expect(sign.mock.calls[0][2]).toEqual({ validity_seconds: 28800 })
+    await waitFor(() => expect(openEntity).toHaveBeenCalledWith('certificate', 203))
+  })
+
+  it('offers an intermediate CA only days and years', async () => {
+    const user = userEvent.setup()
+    await openSignModal()
+    await user.selectOptions(within(signDialog()).getByLabelText('csrs.certTypeForSign'), 'certificates.certTypes.intermediateCA')
+    const unit = within(signDialog()).getByRole('combobox', { name: 'common.duration.unit' })
+    expect([...unit.options].map((o) => o.value)).toEqual(['days', 'years'])
+  })
+
   it('opens nothing when local signing is queued for approval', async () => {
     const user = userEvent.setup()
     // id present too: an approval response could carry one; must still open nothing

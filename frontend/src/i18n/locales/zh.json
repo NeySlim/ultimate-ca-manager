@@ -485,7 +485,21 @@
     "other": "其他",
     "sshHosts": "SSH 主机",
     "noAccess": "无访问权限",
-    "validityDaysHint": "≈ {{duration}}，若现在签发则于 {{date}} 到期"
+    "validityDaysHint": "≈ {{duration}}，若现在签发则于 {{date}} 到期",
+    "duration": {
+      "unit": "单位",
+      "tooShort": "证书有效期至少为 60 秒",
+      "invalid": "请输入大于零的整数",
+      "tooLong": "最多 {{max}} 天",
+      "units": {
+        "seconds": "秒",
+        "minutes": "分钟",
+        "hours": "小时",
+        "days": "天",
+        "years": "年"
+      },
+      "wholeDays": "证书颁发机构的有效期以整天计：请选择天或年"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -1031,9 +1045,9 @@
       "keyHintRenew": "与之前相同的算法族和密钥长度。",
       "validityDays": "有效期（天）",
       "validityDate": "结束日期",
-      "validityHint": "1 到 {{max}} 天。",
-      "validityHintCa": "1 到 {{max}} 天，且不超过证书颁发机构的到期时间 {{date}}。",
-      "validityRenewHint": "1 至 {{max}} 天，原为 {{days}} 天。",
+      "validityHint": "60 秒到 {{max}} 天。",
+      "validityHintCa": "60 秒到 {{max}} 天，且不超过证书颁发机构的到期时间 {{date}}。",
+      "validityRenewHint": "60 秒至 {{max}} 天，原为 {{days}}。",
       "useDate": "选择结束日期",
       "useDays": "输入期限",
       "validityInvalid": "请输入 1 到 {{max}} 之间的整数天数。",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "留空时使用模板的密钥用途，否则使用证书类型的。生成的密钥无法满足的位会在签发时移除，并在结果中列出。",
       "keyUsageNeedsAgreement": "encipherOnly 和 decipherOnly 需要 keyAgreement。",
       "titleDuplicate": "复制证书",
-      "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。"
+      "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。",
+      "validityUntilDuration": "{{duration}}，至 {{date}}"
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",
@@ -1255,7 +1270,10 @@
     "filterByValidation": "按验证类型筛选",
     "allValidationTypes": "所有验证类型",
     "noValidationType": "无验证类型",
-    "validationTypeHint": "{{label}}，策略 OID {{oid}}"
+    "validationTypeHint": "{{label}}，策略 OID {{oid}}",
+    "noRevocation": "无吊销",
+    "noRevocationHint": "不含吊销信息的短期证书 (noRevAvail，RFC 9608)：不会在任何 CRL 或 OCSP 响应中发布",
+    "revokeLocalOnly": "此短期证书不含吊销信息 (RFC 9608)：UCM 不再信任它，但吊销不会在 CRL 或 OCSP 响应中发布。"
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -1728,7 +1746,7 @@
     "uploadKey": "上传密钥",
     "downloadKey": "下载私钥",
     "selectCA": "请选择一个 CA",
-    "validityPeriod": "有效期（天）",
+    "validityPeriod": "有效期",
     "signCSRDescription": "用证书颁发机构签署此 CSR 以签发证书",
     "uploadCSRDescription": "上传证书签名请求文件 (.pem, .csr)",
     "pasteCSRDescription": "在下方粘贴 PEM 格式的 CSR",
@@ -1864,7 +1882,7 @@
     "systemTemplates": "系统",
     "customTemplates": "自定义",
     "systemNotEditable": "系统模板无法编辑。请复制一份以创建自定义副本。",
-    "defaultValidity": "默认有效期（天）",
+    "defaultValidity": "默认有效期",
     "maxValidityHint": "如需限制使用此模板签发的证书的有效期，请使用签发策略（策略，最长有效期）。",
     "sanTypesHint": "使用此模板的请求可包含的名称类型。未勾选任何项：允许所有类型。",
     "sanTypesAny": "任意类型",
@@ -2732,7 +2750,7 @@
     "noLocalOrders": "没有本地订单",
     "noLocalOrdersDesc": "ACME 客户端对内置服务器发起的订单将显示在此处",
     "profileName": "名称",
-    "profileValidity": "有效期（天）",
+    "profileValidity": "有效期",
     "profileDigest": "摘要",
     "profileNamePlaceholder": "例如 shortlived",
     "profileDescriptionPlaceholder": "向 ACME 客户端显示",
@@ -4846,7 +4864,7 @@
     "mtlsCertName": "证书名称",
     "mtlsIssuingCA": "签发 CA",
     "mtlsDefaultCA": "默认（受信任 CA）",
-    "mtlsValidityDays": "有效期（天）",
+    "mtlsValidityDays": "有效期",
     "generateCertificate": "生成证书",
     "privateKey": "私钥",
     "mtlsGenerate": "生成",
@@ -5437,7 +5455,14 @@
       "months_other": "{{count}} 个月",
       "years_one": "{{count}} 年",
       "years_other": "{{count}} 年",
-      "yearsMonths": "{{years}} {{months}}"
+      "yearsMonths": "{{years}} {{months}}",
+      "pair": "{{first}} {{second}}",
+      "hours_one": "{{count}} 小时",
+      "hours_other": "{{count}} 小时",
+      "minutes_one": "{{count}} 分钟",
+      "minutes_other": "{{count}} 分钟",
+      "seconds_one": "{{count}} 秒",
+      "seconds_other": "{{count}} 秒"
     },
     "short": {
       "days_one": "{{count}} 天",
@@ -5448,7 +5473,13 @@
       "years_other": "{{count}} 年",
       "yearsMonths_one": "{{count}} 年 {{months}} 个月",
       "yearsMonths_other": "{{count}} 年 {{months}} 个月",
-      "expired": "已过期"
+      "expired": "已过期",
+      "hours_one": "{{count}} 小时",
+      "hours_other": "{{count}} 小时",
+      "minutes_one": "{{count}} 分钟",
+      "minutes_other": "{{count}} 分钟",
+      "hoursMinutes_one": "{{count}} 小时 {{minutes}} 分钟",
+      "hoursMinutes_other": "{{count}} 小时 {{minutes}} 分钟"
     },
     "compact": {
       "inHours_one": "{{count}} 小时后",
@@ -5920,7 +5951,9 @@
       "revokeAction": "吊销证书…",
       "trustAnchorLine": "信任锚：{{name}}",
       "moreDetailsHint": "主体、指纹、合规性、元数据、部署",
-      "revokedMenuNote": "证书已吊销：不能续期，也不能再次吊销。仍可导出。"
+      "revokedMenuNote": "证书已吊销：不能续期，也不能再次吊销。仍可导出。",
+      "revokedLocalNotice": "仅在 UCM 中吊销：此证书不含吊销信息，任何 CRL 或 OCSP 响应都不会列出它。不得再使用。",
+      "renewSoonIn": "需在 {{duration}} 内续期。"
     },
     "history": {
       "issued": "证书已签发",
@@ -6519,7 +6552,7 @@
     "inactive": "未启用",
     "loadFailed": "加载策略失败",
     "maxSANs": "最大 SAN 数量",
-    "maxValidity": "最大有效期（天）",
+    "maxValidity": "最大有效期",
     "minApprovers": "最少审批人数",
     "noPolicies": "暂无签发策略",
     "noPoliciesDesc": "创建证书策略以强制执行签发规则、密钥要求和审批工作流。",
@@ -6910,7 +6943,7 @@
     "enableEst": "启用 EST 服务器",
     "enableEstDesc": "允许通过 EST（RFC 7030）协议进行证书注册",
     "serverSettings": "服务器设置",
-    "validityDays": "证书有效期（天）",
+    "validityDays": "有效期",
     "validityDaysHelp": "通过 EST 注册的证书的默认有效期",
     "basicAuth": "HTTP Basic 认证",
     "basicAuthDesc": "EST 客户端认证凭据（mTLS 的替代方案）",
@@ -7375,7 +7408,7 @@
     "wstepTitle": "证书签发 (WSTEP)",
     "wstepDescription": "在客户端通过 XCEP 发现策略后，处理实际的证书请求和续期。",
     "selectCa": "选择 CA…",
-    "validityDays": "有效期（天）",
+    "validityDays": "有效期",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "绑定用于静默 GPO 自动注册的、经 Kerberos 身份验证的 XCEP/WSTEP 端点，使计算机和用户通过其 Kerberos 票证进行身份验证，而不是弹出凭据提示。",
     "kerberosLibraryWarningTitle": "Kerberos 库不可用",

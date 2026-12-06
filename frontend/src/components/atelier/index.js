@@ -25,6 +25,7 @@ export { Section, Props, Facts, FactsGroup, FactRow, CodeValue, RowAction, Recor
 export { SettingsView, SettingsSection, SettingsToc, SettingsField, FieldError } from './SettingsView'
 export { Card } from './Card'
 export { ValidityDaysHint } from './ValidityDaysHint'
+export { DurationField, DurationInputs, DurationHint } from './DurationField'
 export { AtelierDialog } from './AtelierDialog'
 export { PermissionGrid, ScopeCell } from './PermissionGrid'
 export { CaScopePicker } from './CaScopePicker'

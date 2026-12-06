@@ -8,9 +8,8 @@
  */
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Btn, SkeletonPanel } from '../atelier'
-import { ValidityDaysHint } from '../atelier/ValidityDaysHint'
-import { validityHintId } from '../../lib/relativeTime'
-import { ChoiceField, Input, NumberInput, PemField, SegmentedField } from '../atelier/Form'
+import { DurationField } from '../atelier/DurationField'
+import { ChoiceField, Input, PemField, SegmentedField } from '../atelier/Form'
 import { formatDate } from '../../lib/utils'
 
 export function MtlsCertificateDialog({
@@ -42,10 +41,8 @@ export function MtlsCertificateDialog({
                 <Input id="mtls-name" data-autofocus full label={t('account.mtlsCertName')} value={generateForm.name} placeholder={namePlaceholder}
                   onChange={(e) => setGenerateForm((prev) => ({ ...prev, name: e.target.value }))} />
                 {caPicker}
-                <NumberInput id="mtls-validity" label={t('account.mtlsValidityDays')} value={String(generateForm.validity_days ?? '')}
-                  onChange={(e) => setGenerateForm((prev) => ({ ...prev, validity_days: e.target.value }))}
-                  aria-describedby={validityHintId(generateForm.validity_days, 'approx-mtls-validity')}
-                  after={<ValidityDaysHint id="approx-mtls-validity" days={generateForm.validity_days} />} />
+                <DurationField id="mtls-validity" label={t('account.mtlsValidityDays')} value={generateForm.validity}
+                  onChange={(validity) => setGenerateForm((prev) => ({ ...prev, validity }))} />
               </div>
               <div className="modal-actions">
                 {cancel}

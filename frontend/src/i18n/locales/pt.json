@@ -485,7 +485,21 @@
     "other": "Outros",
     "sshHosts": "Hosts SSH",
     "noAccess": "Sem acesso",
-    "validityDaysHint": "≈ {{duration}}, termina em {{date}} se emitido agora"
+    "validityDaysHint": "≈ {{duration}}, termina em {{date}} se emitido agora",
+    "duration": {
+      "unit": "Unidade",
+      "tooShort": "Um certificado dura pelo menos 60 segundos",
+      "invalid": "Introduza um número inteiro maior que zero",
+      "tooLong": "No máximo {{max}} dias",
+      "units": {
+        "seconds": "segundos",
+        "minutes": "minutos",
+        "hours": "horas",
+        "days": "dias",
+        "years": "anos"
+      },
+      "wholeDays": "Uma autoridade dura dias completos: escolha dias ou anos"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página ou ação…",
@@ -1031,9 +1045,9 @@
       "keyHintRenew": "Mesma família e tamanho que antes.",
       "validityDays": "Validade em dias",
       "validityDate": "Data de fim",
-      "validityHint": "De 1 a {{max}} dias.",
-      "validityHintCa": "De 1 a {{max}} dias, limitado pela expiração da autoridade em {{date}}.",
-      "validityRenewHint": "De 1 a {{max}} dias, {{days}} originalmente.",
+      "validityHint": "De 60 segundos a {{max}} dias.",
+      "validityHintCa": "De 60 segundos a {{max}} dias, limitado pela expiração da autoridade em {{date}}.",
+      "validityRenewHint": "De 60 segundos a {{max}} dias, {{days}} originalmente.",
       "useDate": "Escolher uma data de fim",
       "useDays": "Inserir uma duração",
       "validityInvalid": "Insira um número inteiro de dias, de 1 a {{max}}.",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "Vazio, aplica-se o uso da chave do modelo, senão o do tipo de certificado. Os bits que a chave gerada não pode cumprir são removidos na emissão e indicados no resultado.",
       "keyUsageNeedsAgreement": "encipherOnly e decipherOnly exigem keyAgreement.",
       "titleDuplicate": "Duplicar um certificado",
-      "subtitleDuplicate": "A partir de {{name}}: altere o que difere e depois reveja o pedido."
+      "subtitleDuplicate": "A partir de {{name}}: altere o que difere e depois reveja o pedido.",
+      "validityUntilDuration": "{{duration}}, até {{date}}"
     },
     "tableLabel": "Tabela de certificados",
     "caption": "Certificados. Ative um nome para abrir o respectivo inspetor.",
@@ -1255,7 +1270,10 @@
     "filterByValidation": "Filtrar por tipo de validação",
     "allValidationTypes": "Todos os tipos de validação",
     "noValidationType": "Sem tipo de validação",
-    "validationTypeHint": "{{label}}, OID de política {{oid}}"
+    "validationTypeHint": "{{label}}, OID de política {{oid}}",
+    "noRevocation": "Sem revogação",
+    "noRevocationHint": "Certificado de curta duração sem informação de revogação (noRevAvail, RFC 9608): nunca é publicado numa CRL nem numa resposta OCSP",
+    "revokeLocalOnly": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele, mas a revogação nunca é publicada numa CRL nem numa resposta OCSP."
   },
   "cas": {
     "chainRevoked": "Revogada a montante",
@@ -1728,7 +1746,7 @@
     "uploadKey": "Carregar Chave",
     "downloadKey": "Baixar Chave Privada",
     "selectCA": "Por favor selecione uma CA",
-    "validityPeriod": "Período de Validade (dias)",
+    "validityPeriod": "Período de Validade",
     "signCSRDescription": "Assine este CSR com uma autoridade de certificação para emitir um certificado",
     "uploadCSRDescription": "Carregar um arquivo de pedido de assinatura de certificado (.pem, .csr)",
     "pasteCSRDescription": "Cole seu CSR em formato PEM abaixo",
@@ -1864,7 +1882,7 @@
     "systemTemplates": "Sistema",
     "customTemplates": "Personalizados",
     "systemNotEditable": "Modelos do sistema não podem ser editados. Copie-o para criar uma versão personalizada.",
-    "defaultValidity": "Validade padrão (dias)",
+    "defaultValidity": "Validade padrão",
     "maxValidityHint": "Para limitar a validade dos certificados emitidos com este modelo, use uma política de emissão (Políticas, validade máxima).",
     "sanTypesHint": "Tipos de nome que um pedido feito com este modelo pode conter. Nenhum marcado: todos os tipos são permitidos.",
     "sanTypesAny": "Qualquer tipo",
@@ -2732,7 +2750,7 @@
     "noLocalOrders": "Sem pedidos locais",
     "noLocalOrdersDesc": "Os pedidos de clientes ACME ao servidor integrado aparecerão aqui",
     "profileName": "Nome",
-    "profileValidity": "Validade (dias)",
+    "profileValidity": "Validade",
     "profileDigest": "Resumo",
     "profileNamePlaceholder": "ex.: curta-duracao",
     "profileDescriptionPlaceholder": "Exibido aos clientes ACME",
@@ -4846,7 +4864,7 @@
     "mtlsCertName": "Nome do certificado",
     "mtlsIssuingCA": "CA emissora",
     "mtlsDefaultCA": "Padrão (CA confiável)",
-    "mtlsValidityDays": "Validade (dias)",
+    "mtlsValidityDays": "Validade",
     "generateCertificate": "Gerar certificado",
     "privateKey": "Chave privada",
     "mtlsGenerate": "Gerar",
@@ -5437,7 +5455,14 @@
       "months_other": "{{count}} meses",
       "years_one": "{{count}} ano",
       "years_other": "{{count}} anos",
-      "yearsMonths": "{{years}} e {{months}}"
+      "yearsMonths": "{{years}} e {{months}}",
+      "pair": "{{first}} e {{second}}",
+      "hours_one": "{{count}} hora",
+      "hours_other": "{{count}} horas",
+      "minutes_one": "{{count}} minuto",
+      "minutes_other": "{{count}} minutos",
+      "seconds_one": "{{count}} segundo",
+      "seconds_other": "{{count}} segundos"
     },
     "short": {
       "days_one": "{{count}} d",
@@ -5448,7 +5473,13 @@
       "years_other": "{{count}} a",
       "yearsMonths_one": "{{count}} a {{months}} m",
       "yearsMonths_other": "{{count}} a {{months}} m",
-      "expired": "Expirado"
+      "expired": "Expirado",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hoursMinutes_one": "{{count}} h {{minutes}} min",
+      "hoursMinutes_other": "{{count}} h {{minutes}} min"
     },
     "compact": {
       "inHours_one": "em {{count}} h",
@@ -5920,7 +5951,9 @@
       "revokeAction": "Revogar o certificado…",
       "trustAnchorLine": "Âncora de confiança: {{name}}",
       "moreDetailsHint": "Assunto, impressões digitais, conformidade, metadados, implementação",
-      "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível."
+      "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível.",
+      "revokedLocalNotice": "Revogado apenas no UCM: este certificado não contém informação de revogação, nenhuma CRL nem resposta OCSP o lista. Não deve mais ser usado.",
+      "renewSoonIn": "Renovação prevista dentro de {{duration}}."
     },
     "history": {
       "issued": "Certificado emitido",
@@ -6519,7 +6552,7 @@
     "inactive": "Inativo",
     "loadFailed": "Falha ao carregar políticas",
     "maxSANs": "Máx. SANs",
-    "maxValidity": "Validade Máxima (dias)",
+    "maxValidity": "Validade Máxima",
     "minApprovers": "Mín. Aprovadores",
     "noPolicies": "Nenhuma política de emissão",
     "noPoliciesDesc": "Crie políticas de certificado para aplicar regras de emissão, requisitos de chave e fluxos de aprovação.",
@@ -6910,7 +6943,7 @@
     "enableEst": "Ativar servidor EST",
     "enableEstDesc": "Permitir inscrição de certificados via protocolo EST (RFC 7030)",
     "serverSettings": "Configurações do servidor",
-    "validityDays": "Validade do certificado (dias)",
+    "validityDays": "Validade",
     "validityDaysHelp": "Período de validade padrão para certificados inscritos via EST",
     "basicAuth": "Autenticação HTTP Basic",
     "basicAuthDesc": "Credenciais para autenticação de cliente EST (alternativa ao mTLS)",
@@ -7375,7 +7408,7 @@
     "wstepTitle": "Emissão de certificados (WSTEP)",
     "wstepDescription": "Trata a solicitação e renovação reais do certificado depois que um cliente descobre a diretiva via XCEP.",
     "selectCa": "Selecione uma CA…",
-    "validityDays": "Validade (dias)",
+    "validityDays": "Validade",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Vincula os endpoints XCEP/WSTEP autenticados por Kerberos usados para autoinscrição GPO silenciosa, para que máquinas e usuários sejam autenticados por seu tíquete Kerberos em vez de uma solicitação de credenciais.",
     "kerberosLibraryWarningTitle": "Biblioteca Kerberos não disponível",

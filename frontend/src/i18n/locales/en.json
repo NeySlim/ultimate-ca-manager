@@ -485,7 +485,21 @@
     "other": "Other",
     "sshHosts": "SSH Hosts",
     "noAccess": "No access",
-    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now"
+    "validityDaysHint": "≈ {{duration}}, ends {{date}} if issued now",
+    "duration": {
+      "unit": "Unit",
+      "tooShort": "A certificate lasts at least 60 seconds",
+      "invalid": "Enter a whole number above zero",
+      "tooLong": "At most {{max}} days",
+      "units": {
+        "seconds": "seconds",
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days",
+        "years": "years"
+      },
+      "wholeDays": "An authority lasts whole days: choose days or years"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "Certificate, page or action…",
@@ -1031,9 +1045,9 @@
       "keyHintRenew": "Same family and size as before.",
       "validityDays": "Validity in days",
       "validityDate": "End date",
-      "validityHint": "From 1 to {{max}} days.",
-      "validityHintCa": "From 1 to {{max}} days, limited by the authority's expiry on {{date}}.",
-      "validityRenewHint": "From 1 to {{max}} days, {{days}} originally.",
+      "validityHint": "From 60 seconds to {{max}} days.",
+      "validityHintCa": "From 60 seconds to {{max}} days, limited by the authority's expiry on {{date}}.",
+      "validityRenewHint": "From 60 seconds to {{max}} days, {{days}} originally.",
       "useDate": "Choose an end date",
       "useDays": "Enter a duration",
       "validityInvalid": "Enter a whole number of days, from 1 to {{max}}.",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
       "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
       "titleDuplicate": "Duplicate a certificate",
-      "subtitleDuplicate": "From {{name}}: change what differs, then review the request."
+      "subtitleDuplicate": "From {{name}}: change what differs, then review the request.",
+      "validityUntilDuration": "{{duration}}, until {{date}}"
     },
     "tableLabel": "Certificates table",
     "caption": "Certificates. Activate a name to open its inspector.",
@@ -1255,7 +1270,10 @@
     "filterByValidation": "Filter by validation type",
     "allValidationTypes": "All validation types",
     "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "validationTypeHint": "{{label}}, policy OID {{oid}}",
+    "noRevocation": "No revocation",
+    "noRevocationHint": "Short-lived certificate without revocation information (noRevAvail, RFC 9608): no CRL entry or OCSP response is ever published for it",
+    "revokeLocalOnly": "This short-lived certificate carries no revocation information (RFC 9608): UCM stops trusting it, but the revocation is never published in a CRL or an OCSP response."
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -1728,7 +1746,7 @@
     "uploadKey": "Upload Key",
     "downloadKey": "Download Private Key",
     "selectCA": "Select CA...",
-    "validityPeriod": "Validity Period (days)",
+    "validityPeriod": "Validity Period",
     "signCSRDescription": "Sign this CSR with a Certificate Authority to issue a certificate",
     "uploadCSRDescription": "Upload a Certificate Signing Request file (.pem, .csr)",
     "pasteCSRDescription": "Paste your CSR in PEM format below",
@@ -1864,7 +1882,7 @@
     "systemTemplates": "System",
     "customTemplates": "Custom",
     "systemNotEditable": "System templates cannot be edited. Copy it to make a custom version.",
-    "defaultValidity": "Default Validity (days)",
+    "defaultValidity": "Default Validity",
     "maxValidityHint": "To cap the validity of certificates issued from this template, use an issuance policy (Policies, maximum validity).",
     "sanTypesHint": "Name types a request made with this template may carry. None checked: every type is allowed.",
     "sanTypesAny": "Any type",
@@ -2732,7 +2750,7 @@
     "noLocalOrders": "No local orders",
     "noLocalOrdersDesc": "Orders placed by ACME clients against the built-in server will appear here",
     "profileName": "Name",
-    "profileValidity": "Validity (days)",
+    "profileValidity": "Validity",
     "profileDigest": "Digest",
     "profileNamePlaceholder": "e.g. shortlived",
     "profileDescriptionPlaceholder": "Shown to ACME clients",
@@ -4846,7 +4864,7 @@
     "mtlsCertName": "Certificate name",
     "mtlsIssuingCA": "Issuing CA",
     "mtlsDefaultCA": "Default (trusted CA)",
-    "mtlsValidityDays": "Validity (days)",
+    "mtlsValidityDays": "Validity",
     "generateCertificate": "Generate Certificate",
     "privateKey": "Private Key",
     "mtlsGenerate": "Generate",
@@ -5437,7 +5455,14 @@
       "months_other": "{{count}} months",
       "years_one": "{{count}} year",
       "years_other": "{{count}} years",
-      "yearsMonths": "{{years}} and {{months}}"
+      "yearsMonths": "{{years}} and {{months}}",
+      "pair": "{{first}} and {{second}}",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds"
     },
     "short": {
       "days_one": "{{count}} d",
@@ -5448,7 +5473,13 @@
       "years_other": "{{count}} y",
       "yearsMonths_one": "{{count}} y {{months}} mo",
       "yearsMonths_other": "{{count}} y {{months}} mo",
-      "expired": "Expired"
+      "expired": "Expired",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hoursMinutes_one": "{{count}} h {{minutes}} min",
+      "hoursMinutes_other": "{{count}} h {{minutes}} min"
     },
     "compact": {
       "inHours_one": "in {{count}} h",
@@ -5920,7 +5951,9 @@
       "revokeAction": "Revoke the certificate…",
       "trustAnchorLine": "Trust anchor: {{name}}",
       "moreDetailsHint": "Subject, fingerprints, compliance, metadata, deployment",
-      "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible."
+      "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible.",
+      "revokedLocalNotice": "Revoked in UCM only: this certificate carries no revocation information, so no CRL or OCSP response lists it. It must no longer be used.",
+      "renewSoonIn": "Renewal due within the next {{duration}}."
     },
     "history": {
       "issued": "Certificate issued",
@@ -6048,7 +6081,7 @@
     "allStatuses": "All Statuses",
     "priority": "Priority",
     "rules": "Rules",
-    "maxValidity": "Max Validity (days)",
+    "maxValidity": "Max Validity",
     "allowedKeyTypes": "Allowed Key Types",
     "maxSANs": "Max SANs",
     "dnsPattern": "DNS Pattern Restriction",
@@ -6910,7 +6943,7 @@
     "enableEst": "Enable EST Server",
     "enableEstDesc": "Allow certificate enrollment via EST (RFC 7030) protocol",
     "serverSettings": "Server Settings",
-    "validityDays": "Certificate Validity (days)",
+    "validityDays": "Validity",
     "validityDaysHelp": "Default validity period for EST-enrolled certificates",
     "basicAuth": "HTTP Basic Authentication",
     "basicAuthDesc": "Credentials for EST client authentication (alternative to mTLS)",
@@ -7375,7 +7408,7 @@
     "wstepTitle": "Certificate Issuance (WSTEP)",
     "wstepDescription": "Handles the actual certificate request and renewal once a client has discovered policy via XCEP.",
     "selectCa": "Select a CA...",
-    "validityDays": "Validity (days)",
+    "validityDays": "Validity",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Binds the Kerberos-authenticated XCEP/WSTEP endpoints used for silent GPO autoenrollment, so machines and users are authenticated by their Kerberos ticket instead of a credential prompt.",
     "kerberosLibraryWarningTitle": "Kerberos library not available",

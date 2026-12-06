@@ -28,7 +28,8 @@ import { useSaveBarFocus } from '../hooks/useSaveBarFocus'
 import { Field, FormModal, Input, NumberInput, Notice, SecretInput, Select, Textarea, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
 import { MtlsCertificateDialog } from '../components/mtls/MtlsCertificateDialog'
-import { validityDays } from '../components/mtls/validity'
+import { validityBody } from '../components/mtls/validity'
+import { daysDuration } from '../lib/duration'
 import { ExportDialog } from './certificates/dialogs/ExportDialog'
 import { ROLE_KEYS } from './users/userFacts'
 import { languages } from '../i18n'
@@ -88,7 +89,7 @@ export default function AccountPage() {
   const [mtlsP12Password, setMtlsP12Password] = useState('')
   const [mtlsP12Legacy, setMtlsP12Legacy] = useState(false)  // PKCS#12 3DES/SHA-1 profile (#331)
   const [mtlsP12Downloading, setMtlsP12Downloading] = useState(false)
-  const [mtlsForm, setMtlsForm] = useState({ name: '', validity_days: '365', ca_id: '' })
+  const [mtlsForm, setMtlsForm] = useState({ name: '', validity: daysDuration(365), ca_id: '' })
   const [showHiddenCas, setShowHiddenCas] = useState(false)
   const [mtlsTab, setMtlsTab] = useState('generate')
   const [mtlsImportForm, setMtlsImportForm] = useState({ name: '', pem: '' })
@@ -459,7 +460,7 @@ export default function AccountPage() {
       const response = await accountService.createMTLSCertificate({
         ...proof,
         name: mtlsForm.name || undefined,
-        validity_days: validityDays(mtlsForm.validity_days),
+        ...validityBody(mtlsForm.validity),
         ca_id: mtlsForm.ca_id || undefined,
       })
       const data = response.data || {}
@@ -479,7 +480,7 @@ export default function AccountPage() {
     setMtlsP12Password('')
     setMtlsP12Legacy(false)
     setMtlsP12Downloading(false)
-    setMtlsForm({ name: '', validity_days: '365', ca_id: '' })
+    setMtlsForm({ name: '', validity: daysDuration(365), ca_id: '' })
     setShowHiddenCas(false)
     setMtlsImportForm({ name: '', pem: '' })
     setMtlsTab('generate')

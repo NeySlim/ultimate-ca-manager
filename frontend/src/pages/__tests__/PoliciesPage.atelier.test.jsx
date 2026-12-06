@@ -198,3 +198,35 @@ describe('PoliciesPage on a phone', () => {
     expect(facts).toContain('policies.approval common.no')
   })
 })
+
+describe('the validity cap of a policy (#477)', () => {
+  const openEdit = async (policy) => {
+    svc.list.mockResolvedValue({ data: [policy] })
+    svc.update.mockResolvedValue({})
+    render(<PoliciesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: policy.name }))
+    fireEvent.click(screen.getByRole('button', { name: 'common.edit' }))
+    return screen.findByTestId('policy-dialog')
+  }
+  const unit = (dialog) => within(dialog).getByRole('combobox', { name: 'common.duration.unit' })
+
+  it('sends a cap in hours as max_validity_seconds beside its day count, the lower binding', async () => {
+    const dialog = await openEdit(P[0])
+    fireEvent.change(unit(dialog), { target: { value: 'hours' } })
+    fireEvent.change(within(dialog).getByLabelText('policies.maxValidity'), { target: { value: '12' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(svc.update).toHaveBeenCalled())
+    expect(svc.update.mock.calls[0][1].rules).toMatchObject({ max_validity_seconds: 43200, max_validity_days: 1, allowed_key_types: ['RSA-3072'] })
+  })
+
+  it('reads a cap in seconds in its unit, and drops the seconds once the cap is in days', async () => {
+    const dialog = await openEdit({ ...P[0], rules: { max_validity_days: 1, max_validity_seconds: 43200 } })
+    expect(within(dialog).getByLabelText('policies.maxValidity')).toHaveValue('12')
+    expect(unit(dialog)).toHaveValue('hours')
+    fireEvent.change(unit(dialog), { target: { value: 'days' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(svc.update).toHaveBeenCalled())
+    expect(svc.update.mock.calls[0][1].rules.max_validity_days).toBe(12)
+    expect(svc.update.mock.calls[0][1].rules).not.toHaveProperty('max_validity_seconds')
+  })
+})

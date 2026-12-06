@@ -157,6 +157,36 @@ describe('the EST page', () => {
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalledTimes(2))
     expect(est.updateConfig.mock.calls[1][0].password).toBe('s3cret')
   })
+
+  it('reads an enrollment in seconds in its unit, sends another unit as est_validity_seconds only, days alone (#477)', async () => {
+    est.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, validity_days: 1, est_validity_seconds: 14400, labels: {} } })
+    at('/est-config?tab=config', ESTPage)
+    const validity = await screen.findByRole('textbox', { name: 'est.validityDays' })
+    const unit = screen.getByRole('combobox', { name: 'common.duration.unit' })
+    expect(validity).toHaveValue('4')
+    expect(unit).toHaveValue('hours')
+    fireEvent.change(validity, { target: { value: '6' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(est.updateConfig).toHaveBeenCalled())
+    expect(est.updateConfig.mock.calls[0][0]).toMatchObject({ est_validity_seconds: 21600 })
+    expect(est.updateConfig.mock.calls[0][0]).not.toHaveProperty('validity_days')
+    fireEvent.change(unit, { target: { value: 'days' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(est.updateConfig).toHaveBeenCalledTimes(2))
+    expect(est.updateConfig.mock.calls[1][0].validity_days).toBe(4)
+    expect(est.updateConfig.mock.calls[1][0]).not.toHaveProperty('est_validity_seconds')
+  })
+
+  it('refuses under 60 seconds without saving', async () => {
+    at('/est-config?tab=config', ESTPage)
+    const validity = await screen.findByRole('textbox', { name: 'est.validityDays' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'common.duration.unit' }), { target: { value: 'seconds' } })
+    fireEvent.change(validity, { target: { value: '30' } })
+    expect(screen.getByText('common.duration.tooShort')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(est.updateConfig).not.toHaveBeenCalled()
+  })
 })
 
 describe('the EST and TSA views', () => {

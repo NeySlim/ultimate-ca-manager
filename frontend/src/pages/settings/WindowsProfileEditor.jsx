@@ -2,10 +2,10 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Btn, Pill, RecordList, RecordRow } from '../../components/atelier'
-import { Input, NumberInput, SecretInput, Select, Textarea, ToggleSwitch, Notice } from '../../components/atelier/Form'
+import { Input, SecretInput, Select, Textarea, ToggleSwitch, Notice } from '../../components/atelier/Form'
 import { FieldError } from '../../components/atelier/SettingsView'
-import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
-import { validityHintId } from '../../lib/relativeTime'
+import { DurationField } from '../../components/atelier/DurationField'
+import { daysDuration, durationBody, durationErrorText, durationFromStored } from '../../lib/duration'
 import { windowsProfilesService, adConnectorsService, templatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
@@ -15,7 +15,7 @@ import {
 
 const EMPTY = {
   name: '', realm: '', enabled: true, connector_id: null, issuing_ca_refid: '', policy_ca_refid: '',
-  validity_days: 365, allowed_ad_group: '', pinned_subject_fields: '', template_ids: [],
+  validity: daysDuration(365), allowed_ad_group: '', pinned_subject_fields: '', template_ids: [],
   xcep_username: '', wstep_username: '', is_default: false, renewal_ca_refids: [],
 }
 
@@ -85,7 +85,7 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
           setForm({
             name: p.name, realm: p.realm || '', enabled: p.enabled, connector_id: p.connector_id,
             issuing_ca_refid: p.issuing_ca_refid || '', policy_ca_refid: p.policy_ca_refid || '',
-            validity_days: p.validity_days || 365, allowed_ad_group: p.allowed_ad_group || '',
+            validity: durationFromStored(p.validity_days || 365, p.validity_seconds), allowed_ad_group: p.allowed_ad_group || '',
             pinned_subject_fields: p.pinned_subject_fields || '', template_ids: p.template_ids || [],
             xcep_username: p.xcep_username || '', wstep_username: p.wstep_username || '',
             is_default: Boolean(p.is_default),
@@ -153,7 +153,9 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
       enabled: form.enabled,
       issuing_ca_refid: form.issuing_ca_refid || null,
       policy_ca_refid: form.policy_ca_refid || null,
-      validity_days: Number(form.validity_days) || 365,
+      // Whole days clear the exact seconds of a shorter profile; any other unit sends them (#477)
+      ...(form.validity.unit === 'days'
+        ? { validity_days: Number(form.validity.amount) || 365, validity_seconds: null } : durationBody(form.validity)),
       allowed_ad_group: form.allowed_ad_group.trim() || null,
       pinned_subject_fields: form.pinned_subject_fields.trim() || null,
       template_ids: form.template_ids,
@@ -184,6 +186,7 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
       showError(t(problemKey))
       return
     }
+    if (durationErrorText(form.validity, t)) return
     setSaving(true)
     try {
       const response = isNew
@@ -262,10 +265,8 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
           </fieldset>
         )}
 
-        <NumberInput id="wp-validity" label={t('xcepWstep.validityDays')} value={form.validity_days}
-          onChange={(e) => update('validity_days')(e.target.value)} disabled={readOnly}
-          aria-describedby={validityHintId(form.validity_days, 'approx-wp-validity')}
-          after={<ValidityDaysHint id="approx-wp-validity" days={form.validity_days} />} />
+        <DurationField id="wp-validity" label={t('xcepWstep.validityDays')} value={form.validity}
+          onChange={update('validity')} disabled={readOnly} error={durationErrorText(form.validity, t) || undefined} />
         <Input id="wp-group" label={t('xcepWstep.allowedGroup')} value={form.allowed_ad_group}
           onChange={(e) => update('allowed_ad_group')(e.target.value)} hint={t('xcepWstep.allowedGroupHelp')} disabled={readOnly} />
 

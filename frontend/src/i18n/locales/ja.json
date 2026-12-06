@@ -485,7 +485,21 @@
     "other": "その他",
     "sshHosts": "SSHホスト",
     "noAccess": "アクセス権なし",
-    "validityDaysHint": "≈ {{duration}}、今発行すると {{date}} に終了"
+    "validityDaysHint": "≈ {{duration}}、今発行すると {{date}} に終了",
+    "duration": {
+      "unit": "単位",
+      "tooShort": "証明書の有効期間は 60 秒以上です",
+      "invalid": "0 より大きい整数を入力してください",
+      "tooLong": "最大 {{max}} 日",
+      "units": {
+        "seconds": "秒",
+        "minutes": "分",
+        "hours": "時間",
+        "days": "日",
+        "years": "年"
+      },
+      "wholeDays": "認証局の有効期間は日単位です: 日または年を選択してください"
+    }
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -1031,9 +1045,9 @@
       "keyHintRenew": "以前と同じ種類とサイズです。",
       "validityDays": "有効期間（日数）",
       "validityDate": "終了日",
-      "validityHint": "1〜{{max}}日。",
-      "validityHintCa": "1〜{{max}}日。認証局の有効期限 {{date}} が上限です。",
-      "validityRenewHint": "1〜{{max}}日。元は{{days}}日です。",
+      "validityHint": "60 秒〜{{max}}日。",
+      "validityHintCa": "60 秒〜{{max}}日。認証局の有効期限 {{date}} が上限です。",
+      "validityRenewHint": "60 秒〜{{max}}日。元は{{days}}です。",
       "useDate": "終了日を指定",
       "useDays": "期間を入力",
       "validityInvalid": "1〜{{max}}の整数で日数を入力してください。",
@@ -1194,7 +1208,8 @@
       "keyUsageHint": "空欄の場合はテンプレートのキー使用法、なければ証明書タイプのものが適用されます。生成された鍵が満たせないビットは発行時に削除され、結果に表示されます。",
       "keyUsageNeedsAgreement": "encipherOnly と decipherOnly には keyAgreement が必要です。",
       "titleDuplicate": "証明書を複製",
-      "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。"
+      "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。",
+      "validityUntilDuration": "{{duration}}、{{date}}まで"
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
@@ -1255,7 +1270,10 @@
     "filterByValidation": "検証タイプで絞り込む",
     "allValidationTypes": "すべての検証タイプ",
     "noValidationType": "検証タイプなし",
-    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}"
+    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}",
+    "noRevocation": "失効情報なし",
+    "noRevocationHint": "失効情報を持たない短期証明書 (noRevAvail、RFC 9608): CRL や OCSP 応答に掲載されることはありません",
+    "revokeLocalOnly": "この短期証明書は失効情報を持ちません (RFC 9608): UCM は信頼しなくなりますが、失効は CRL や OCSP 応答に公開されません。"
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -1728,7 +1746,7 @@
     "uploadKey": "キーをアップロード",
     "downloadKey": "秘密鍵をダウンロード",
     "selectCA": "CAを選択してください",
-    "validityPeriod": "有効期間（日数）",
+    "validityPeriod": "有効期間",
     "signCSRDescription": "このCSRに認証局で署名し、証明書を発行します",
     "uploadCSRDescription": "証明書署名リクエストファイル (.pem, .csr) をアップロード",
     "pasteCSRDescription": "以下にCSRをPEM形式で貼り付けてください",
@@ -1864,7 +1882,7 @@
     "systemTemplates": "システム",
     "customTemplates": "カスタム",
     "systemNotEditable": "システムテンプレートは編集できません。コピーしてカスタム版を作成してください。",
-    "defaultValidity": "デフォルト有効期間（日数）",
+    "defaultValidity": "デフォルト有効期間",
     "maxValidityHint": "このテンプレートで発行する証明書の有効期間に上限を設けるには、発行ポリシー（ポリシー、最大有効期間）を使用してください。",
     "sanTypesHint": "このテンプレートで行う要求に含められる名前の種類です。何も選択しない場合はすべての種類が許可されます。",
     "sanTypesAny": "すべての種類",
@@ -2732,7 +2750,7 @@
     "noLocalOrders": "ローカル注文はありません",
     "noLocalOrdersDesc": "内蔵サーバーへの ACME クライアントの注文がここに表示されます",
     "profileName": "名前",
-    "profileValidity": "有効期間（日）",
+    "profileValidity": "有効期間",
     "profileDigest": "ダイジェスト",
     "profileNamePlaceholder": "例: shortlived",
     "profileDescriptionPlaceholder": "ACME クライアントに表示されます",
@@ -4846,7 +4864,7 @@
     "mtlsCertName": "証明書名",
     "mtlsIssuingCA": "発行CA",
     "mtlsDefaultCA": "デフォルト（信頼されたCA）",
-    "mtlsValidityDays": "有効期間（日）",
+    "mtlsValidityDays": "有効期間",
     "generateCertificate": "証明書を生成",
     "privateKey": "秘密鍵",
     "mtlsGenerate": "生成",
@@ -5437,7 +5455,14 @@
       "months_other": "{{count}}か月",
       "years_one": "{{count}}年",
       "years_other": "{{count}}年",
-      "yearsMonths": "{{years}}{{months}}"
+      "yearsMonths": "{{years}}{{months}}",
+      "pair": "{{first}}{{second}}",
+      "hours_one": "{{count}}時間",
+      "hours_other": "{{count}}時間",
+      "minutes_one": "{{count}}分",
+      "minutes_other": "{{count}}分",
+      "seconds_one": "{{count}}秒",
+      "seconds_other": "{{count}}秒"
     },
     "short": {
       "days_one": "{{count}}日",
@@ -5448,7 +5473,13 @@
       "years_other": "{{count}}年",
       "yearsMonths_one": "{{count}}年{{months}}か月",
       "yearsMonths_other": "{{count}}年{{months}}か月",
-      "expired": "期限切れ"
+      "expired": "期限切れ",
+      "hours_one": "{{count}}時間",
+      "hours_other": "{{count}}時間",
+      "minutes_one": "{{count}}分",
+      "minutes_other": "{{count}}分",
+      "hoursMinutes_one": "{{count}}時間{{minutes}}分",
+      "hoursMinutes_other": "{{count}}時間{{minutes}}分"
     },
     "compact": {
       "inHours_one": "{{count}}時間後",
@@ -5920,7 +5951,9 @@
       "revokeAction": "証明書を失効…",
       "trustAnchorLine": "トラストアンカー: {{name}}",
       "moreDetailsHint": "サブジェクト、フィンガープリント、コンプライアンス、メタデータ、デプロイ",
-      "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。"
+      "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。",
+      "revokedLocalNotice": "UCM 内でのみ失効: この証明書は失効情報を持たないため、CRL や OCSP 応答には掲載されません。今後使用しないでください。",
+      "renewSoonIn": "{{duration}}以内に更新期限が来ます。"
     },
     "history": {
       "issued": "証明書を発行",
@@ -6519,7 +6552,7 @@
     "inactive": "無効",
     "loadFailed": "ポリシーの読み込みに失敗しました",
     "maxSANs": "最大SAN数",
-    "maxValidity": "最大有効期間（日）",
+    "maxValidity": "最大有効期間",
     "minApprovers": "最小承認者数",
     "noPolicies": "発行ポリシーがありません",
     "noPoliciesDesc": "証明書ポリシーを作成して、発行ルール、鍵要件、承認ワークフローを適用します。",
@@ -6910,7 +6943,7 @@
     "enableEst": "ESTサーバーを有効にする",
     "enableEstDesc": "EST（RFC 7030）プロトコルによる証明書登録を許可",
     "serverSettings": "サーバー設定",
-    "validityDays": "証明書の有効期間（日）",
+    "validityDays": "有効期間",
     "validityDaysHelp": "EST登録証明書のデフォルト有効期間",
     "basicAuth": "HTTP Basic認証",
     "basicAuthDesc": "ESTクライアント認証用の資格情報（mTLSの代替）",
@@ -7375,7 +7408,7 @@
     "wstepTitle": "証明書発行 (WSTEP)",
     "wstepDescription": "クライアントが XCEP を通じてポリシーを検出した後、実際の証明書の要求と更新を処理します。",
     "selectCa": "CA を選択…",
-    "validityDays": "有効期間 (日数)",
+    "validityDays": "有効期間",
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "サイレントな GPO 自動登録に使用される Kerberos 認証済み XCEP/WSTEP エンドポイントをバインドし、マシンとユーザーが資格情報プロンプトの代わりに Kerberos チケットで認証されるようにします。",
     "kerberosLibraryWarningTitle": "Kerberos ライブラリが利用できません",

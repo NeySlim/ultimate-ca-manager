@@ -5,6 +5,8 @@
 import { certificateKeyLabel, keyLabel } from '../../../lib/certificateDetail'
 import { issueKeyLabel } from '../../../lib/policyAlgorithms'
 import { extractCN, formatDate, subjectText } from '../../../lib/utils'
+import { HOURS_BELOW_SECONDS, durationWords } from '../../../lib/duration'
+import { originalDurationSeconds } from '../../../lib/renewalPrompt'
 
 export const SAN_FIELDS = [['san_dns', 'DNS'], ['san_ip', 'IP'], ['san_email', 'Email'], ['san_uri', 'URI'], ['san_upn', 'UPN']]
 const SUBJECT_FIELDS = [['country', 'C'], ['state', 'ST'], ['locality', 'L'], ['organization', 'O'], ['organizational_unit', 'OU'], ['email', 'E']]
@@ -56,6 +58,13 @@ export function csrReviewInfo(decoded, t, issued = []) {
 const DAY_MS = 86400000
 export const endDate = (days, now = Date.now()) => formatDate(new Date(now + Number(days) * DAY_MS), { time: false })
 
+/** « 3 hours, until <date and hour> » for a duration in seconds that is not whole days (#477); null otherwise. */
+function secondsLine(seconds, t, now) {
+  if (!seconds || seconds % (DAY_MS / 1000) === 0) return null
+  const end = formatDate(new Date(now + seconds * 1000), { time: seconds < HOURS_BELOW_SECONDS })
+  return { text: t(`${P}validityUntilDuration`, { duration: durationWords(seconds, t), date: end }) }
+}
+
 const caName = (ca) => ca?.descr || ca?.common_name || ca?.name || ''
 
 /** "Services CA · level 2, under Example Root CA" parts for a CA of *cas*. */
@@ -95,6 +104,8 @@ export function describeRequest(request, {
       ? Math.floor((Date.parse(certificate.valid_to) - Date.parse(certificate.valid_from)) / DAY_MS) : null
     const issuer = (cas || []).find((c) => certificate?.caref && c.refid === certificate.caref)
     const days = body.validity_days ?? original
+    // A sent duration in seconds, else the one the server keeps from the original
+    const seconds = body.validity_seconds ?? (body.validity_days ? null : originalDurationSeconds(certificate))
     row('operation', t(`${P}operation`), { text: t(`${P}operationRenew`) })
     row('template', t(`${P}template`), certificate?.template_name ? { text: certificate.template_name } : none(`${P}none`))
     row('ca', t(`${P}authority`), issuer ? caLine(issuer, cas, t) : { text: certificate?.issuer_name || '' })
@@ -102,10 +113,10 @@ export function describeRequest(request, {
     row('description', t(`${P}description`), description ? { text: description } : none(`${P}noneFem`))
     row('keySource', t(`${P}keySource`), { text: t(`${P}keySourceRenew`) })
     row('key', t(`${P}keyAlgorithm`), { text: certificateKeyLabel(certificate, t) || '' })
-    row('validity', t(`${P}validity`), days
+    row('validity', t(`${P}validity`), secondsLine(seconds, t, now) || (days
       ? { text: t(`${P}validityUntil`, { days, date: endDate(days, now) }) }
-      : { text: t(`${P}validityOriginalUnknown`) },
-    ['validity_days'])
+      : { text: t(`${P}validityOriginalUnknown`) }),
+    ['validity_days', 'validity_seconds'])
     const names = SAN_FIELDS.flatMap(([field, type]) => listOf(certificate?.[field]).map((v) => `${type} : ${v}`))
     row('sans', t(`${P}sans`), names.length ? names.map((text) => ({ text })) : none(`${P}noneMasc`))
     row('advanced', t(`${P}advanced`), { text: t(`${P}advancedRenew`) })
@@ -131,7 +142,9 @@ export function describeRequest(request, {
     row('key', t(`${P}keyAlgorithm`), body.key_type ? { text: keyLabel(label, t) || `${body.key_type} ${body.key_size ?? ''}`.trim() } : none(`${P}keyServerDefault`),
       ['key_type', 'key_size'])
   }
-  row('validity', t(`${P}validity`), { text: t(`${P}validityUntil`, { days: body.validity_days, date: endDate(body.validity_days, now) }) }, ['validity_days'])
+  row('validity', t(`${P}validity`), secondsLine(body.validity_seconds, t, now)
+    || { text: t(`${P}validityUntil`, { days: body.validity_days ?? body.validity_seconds / 86400, date: endDate(body.validity_days ?? body.validity_seconds / 86400, now) }) },
+  ['validity_days', 'validity_seconds'])
   // A CSR's names are the server's answer for this body (POST /csrs/preview-sans, the signature's
   // rule), the names added included; an issued certificate's are the body's own
   const names = kind === 'csr'

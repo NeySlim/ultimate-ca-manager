@@ -135,19 +135,29 @@ describe('relativeShort: the short expiry of a list', () => {
     expect(shortParts(at((days - 0.5) * DAY), { now: NOW })).toEqual(want)
   })
 
+  it('reads under two days in hours and minutes, never « 1 d » for an hour left (#477)', () => {
+    expect(shortParts(at(HOUR), { now: NOW })).toEqual({ key: 'time.short.hours', count: 1 })
+    expect(shortParts(at(5 * HOUR + 12 * 60000 + 30000), { now: NOW })).toEqual({ key: 'time.short.hoursMinutes', count: 5, minutes: 12 })
+    expect(shortParts(at(45 * 60000), { now: NOW })).toEqual({ key: 'time.short.minutes', count: 45 })
+    expect(shortParts(at(20000), { now: NOW })).toEqual({ key: 'time.short.minutes', count: 1 })
+    expect(shortParts(at(47.5 * HOUR), { now: NOW })).toEqual({ key: 'time.short.hoursMinutes', count: 47, minutes: 30 })
+    expect(shortParts(at(48 * HOUR), { now: NOW })).toEqual({ key: 'time.short.days', count: 2 })
+  })
+
   it('says Expired once the date is past, and nothing without a date', () => {
     expect(shortParts(at(-HOUR), { now: NOW })).toEqual({ key: 'time.short.expired' })
     expect(relativeShort(null, t, { now: NOW })).toBe('')
   })
 
   it.each([
-    ['en', en, ['3 d', '10 mo', '1 y 4 mo', '9 y', 'Expired']],
-    ['fr', fr, ['3 j', '10 mois', '1 a 4 mois', '9 ans', 'Échu']],
+    ['en', en, ['3 d', '10 mo', '1 y 4 mo', '9 y', 'Expired', '5 h 12 min', '45 min']],
+    ['fr', fr, ['3 j', '10 mois', '1 a 4 mois', '9 ans', 'Échu', '5 h 12 min', '45 min']],
   ])('is translated in %s', async (lng, resources, expected) => {
     const i18n = i18next.createInstance()
     await i18n.init({ lng, resources: { [lng]: { translation: resources } } })
     const say = i18n.t.bind(i18n)
-    expect([2.5, 310, 492.5, 3289.5, -1].map((d) => relativeShort(at(d * DAY), say, { now: NOW }))).toEqual(expected)
+    expect([2.5 * DAY, 310 * DAY, 492.5 * DAY, 3289.5 * DAY, -DAY, 5 * HOUR + 12 * 60000, 45 * 60000]
+      .map((ms) => relativeShort(at(ms), say, { now: NOW }))).toEqual(expected)
   })
 
   it.each([['ru', ru], ['zh', zh]])('has its own words in %s', async (lng, resources) => {

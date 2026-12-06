@@ -6,7 +6,7 @@
  * returned as notes `{ key, params }` for the form to list.
  */
 import { algorithmForKeyType, parentDigestFor, strongerDigest } from './keyAlgorithms'
-import { originalDurationDays, RENEW_MAX_DAYS } from './renewalPrompt'
+import { originalDurationDays, originalDurationSeconds, RENEW_MAX_DAYS } from './renewalPrompt'
 import { CA_KEY_USAGES, leafKeyUsages } from './keyUsages'
 import { QC_SEMANTICS, QC_TYPES, VALIDATION_TYPES } from './templateExtensions'
 import { SOURCE_LABEL_KEYS } from './certificateSourceLabels'
@@ -100,9 +100,10 @@ export const isCaCertificate = (cert) => extensionsOf(cert).basic_constraints?.c
 const keyRow = (cert) => algorithmForKeyType(cert?.key_type)
   || algorithmForKeyType([cert?.key_algorithm, cert?.key_size].filter(Boolean).join(' '))
 
-/** `{ days, note }`: the original duration, bounded to what an issuance accepts. */
+/** `{ days, seconds, note }`: the original duration, bounded to what an issuance accepts; in seconds under a day (#477). */
 function validityOf(cert) {
   const days = originalDurationDays(cert)
+  if (days === 0) return { days: null, seconds: originalDurationSeconds(cert) }
   if (!days) return { days: null }
   if (days > MAX_DAYS) return { days: MAX_DAYS, note: note('validity', { days, max: MAX_DAYS }) }
   return { days: Math.max(1, days) }
@@ -178,6 +179,7 @@ export function duplicateCertificate(cert) {
       ...key,
       sans,
       ...(validity.days && { validity_days: validity.days }),
+      ...(validity.seconds && { validity_seconds: validity.seconds }),
       cert_type: certType,
       extra_ekus: kept.filter((oid) => !implied.includes(oid)),
       key_usage: leafKeyUsages(usages),
@@ -550,6 +552,7 @@ export function templateSeedFromCertificate(cert, { name, nameFor, fallbackCn = 
     template_type: templateTypeFor(ekus.map((u) => u.oid)),
     key_type: keyType,
     ...(validity.days && { validity_days: validity.days }),
+    ...(validity.seconds && { validity_seconds: validity.seconds }),
     dn_template: dn,
     extensions_template: {
       key_usage: keyUsage,

@@ -136,6 +136,24 @@ describe('IssueCertificateDialog', () => {
     expect(mocks.sign.mock.calls[1].slice(0, 4)).toEqual([55, '3', 365, 'server'])
   })
 
+  it('signs a CSR for a duration in hours in seconds (#477)', async () => {
+    mocks.scopes = ['write:csrs']
+    mocks.decodeCsr.mockResolvedValue({ data: { subject: { commonName: 'device.example.com' }, public_key: { type: 'RSA', size: 2048 }, extensions: {} } })
+    mocks.upload.mockResolvedValue({ data: { id: 55 } })
+    mocks.sign.mockResolvedValue({ data: { id: 57 } })
+    const { onIssued } = renderDialog()
+    choose(LABEL.ca, '3')
+    fireEvent.click(screen.getByLabelText(new RegExp(`${P}keyCsr`)))
+    type(`${P}csr`, '-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----')
+    choose('common.duration.unit', 'hours')
+    type(LABEL.days, '6')
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}toReview`) }))
+    fireEvent.click(await screen.findByTestId('issue-submit'))
+    await waitFor(() => expect(onIssued).toHaveBeenCalledWith({ id: 57 }))
+    expect(mocks.sign.mock.calls[0].slice(0, 4)).toEqual([55, '3', { validity_seconds: 21600 }, 'server'])
+    expect(mocks.sign.mock.calls[0][6]).not.toHaveProperty('validity_seconds')
+  })
+
   // POST /csrs/preview-sans, its names changed to the case's
   const previewOf = (sans) => ({ data: { ...apiContract('csrs_preview_sans'), sans } })
 

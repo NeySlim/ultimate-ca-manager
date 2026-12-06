@@ -3,7 +3,7 @@
  * and the urgency tone of a due date. Beyond 48 h the days are whole days, the
  * part of a day left out both ways, as the mockup counts them ("in 4 d" at 4 d 22 h).
  */
-import { daysRemaining, formatDate } from './utils'
+import { daysRemaining } from './utils'
 import { serverMs } from './serverTime'
 
 const HOUR = 3600000
@@ -82,11 +82,19 @@ const SHORT_MONTH_DAYS = 60
 const YEAR_DAYS = 365.25
 const MONTH_DAYS = 30.44
 
-/** The i18n key and counts of the short form ("3 d", "5 mo", "1 y 4 mo", "Expired"), or null without a date. */
+/** The i18n key and counts of the short form ("45 min", "5 h 12 min", "3 d", "5 mo", "1 y 4 mo", "Expired"), or null without a date. */
 export function shortParts(date, { now = new Date() } = {}) {
   const ms = toTime(date)
   if (ms === null) return null
-  if (ms - new Date(now).getTime() <= 0) return { key: 'time.short.expired' }
+  const left = ms - new Date(now).getTime()
+  if (left <= 0) return { key: 'time.short.expired' }
+  // Under two days in hours and minutes (#477): a certificate of an hour is no « 1 d »
+  if (left < HOURS_WINDOW) {
+    const minutes = Math.floor(left / 60000)
+    if (minutes < 60) return { key: 'time.short.minutes', count: Math.max(1, minutes) }
+    const rest = minutes % 60
+    return rest ? { key: 'time.short.hoursMinutes', count: Math.floor(minutes / 60), minutes: rest } : { key: 'time.short.hours', count: minutes / 60 }
+  }
   const days = daysRemaining(date, now)
   if (days < SHORT_MONTH_DAYS) return { key: 'time.short.days', count: days }
   const years = Math.floor(days / YEAR_DAYS)
@@ -97,10 +105,10 @@ export function shortParts(date, { now = new Date() } = {}) {
     : { key: 'time.short.years', count: years }
 }
 
-/** "3 d", "5 mo", "1 y 4 mo", "9 y", "Expired" in the user's language; '' without a date. */
+/** "5 h 12 min", "3 d", "5 mo", "1 y 4 mo", "9 y", "Expired" in the user's language; '' without a date. */
 export const relativeShort = (date, t, opts) => {
   const parts = shortParts(date, opts)
-  return parts ? t(parts.key, { count: parts.count, months: parts.months }) : ''
+  return parts ? t(parts.key, { count: parts.count, months: parts.months, minutes: parts.minutes }) : ''
 }
 
 /**
@@ -136,19 +144,3 @@ export const durationLong = (days, t) => {
     years: t('time.long.years', { count: parts.count }), months: t('time.long.months', { count: parts.months }),
   })
 }
-
-// Beyond a hundred years the end date is no reminder, and far beyond it is no valid Date
-const VALIDITY_HINT_MAX_DAYS = 36500
-
-/** The reminder of a validity in days: « ≈ 1 year and 1 month, ends … if issued now »; '' unless a whole count from 1 to 36500. */
-export function validityDaysText(days, t, { now = Date.now() } = {}) {
-  const text = String(days ?? '').trim()
-  if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > VALIDITY_HINT_MAX_DAYS) return ''
-  const endMs = new Date(now).getTime() + Number(text) * DAY
-  if (!Number.isFinite(endMs) || Number.isNaN(new Date(endMs).getTime())) return ''
-  const end = new Date(endMs).toISOString()
-  return t('common.validityDaysHint', { duration: durationLong(Number(text), t), date: formatDate(end, { time: false }) })
-}
-
-/** `id` while the validity reminder is drawn, for its field's aria-describedby; undefined otherwise. */
-export const validityHintId = (days, id) => (validityDaysText(days, (k) => k) ? id : undefined)
