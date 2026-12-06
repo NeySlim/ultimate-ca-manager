@@ -33,7 +33,7 @@ from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.days_remaining import days_remaining as compute_days_remaining
 from utils.export_password import validate_export_password
 from utils.cert_status import (USER_CERTIFICATE_STATUS_FILTERS,
-                               normalize_status_filters,
+                               is_short_lived_early, normalize_status_filters,
                                unknown_status_message)
 from utils.response import error_response, no_content_response, success_response
 from utils.db_transaction import safe_commit
@@ -96,7 +96,9 @@ def _cert_status(certificate, now):
         return 'revoked'
     if certificate.valid_to and certificate.valid_to <= now:
         return 'expired'
-    if certificate.valid_to and certificate.valid_to <= now + timedelta(days=30):
+    # A certificate of 7 days or less is expiring in its last third only (D7, #477)
+    if (certificate.valid_to and certificate.valid_to <= now + timedelta(days=30)
+            and not is_short_lived_early(certificate.valid_from, certificate.valid_to, now)):
         return 'expiring'
     return 'valid'
 

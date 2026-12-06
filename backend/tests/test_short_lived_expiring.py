@@ -141,3 +141,11 @@ def test_the_expiring_gauges_count_a_short_certificate_in_its_last_third_only(ap
     _row(app, 'gauge-six-late', 5 * HOUR, HOUR)
     assert _expiring_gauges(app) == {days: n + 1 for days, n in before.items()}
 
+
+def test_an_mtls_user_certificate_reads_as_the_certificate_list_does(app, certificates):
+    from api.v2.user_certificates import _cert_status
+    with app.app_context():
+        now = utc_now()
+        status = {k: _cert_status(db.session.get(Certificate, i), now) for k, i in certificates.items()}
+    assert status == {'hour_new': 'valid', 'six_hours_late': 'expiring', 'week_new': 'valid',
+                      'ten_days': 'expiring'}
