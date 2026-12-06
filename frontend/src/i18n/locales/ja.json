@@ -1873,7 +1873,7 @@
     "pinnedCount": "{{total}} 件中 {{count}} 件のテンプレートをピン留め済み",
     "qc": {
       "title": "qcStatements (ETSI EN 319 412-5) とポリシー OID",
-      "hint": "このテンプレートから発行されるすべての証明書に、qcStatements 拡張と追加の証明書ポリシー OID を付加します。すべての項目は任意です。",
+      "hint": "このテンプレートから発行されるすべての証明書に、qcStatements 拡張と追加の証明書ポリシー OID を付加します。WSTEP も対象です (EST と mTLS はテンプレートなしで発行されます)。すべての項目は任意です。",
       "legalWarning": "QcCompliance は、その証明書が eIDAS に基づく適格証明書であることを示す法的な宣言です。宣言できるのは適格トラストサービスプロバイダーのみです。UCM はここで指定した内容を付加するだけで、適格性の確認は行いません。",
       "compliance": "QcCompliance (適格証明書)",
       "sscd": "QcSSCD (秘密鍵が適格署名作成デバイス内にある)",
@@ -1904,7 +1904,35 @@
       "pdsLanguage": "言語",
       "addPds": "開示声明を追加",
       "policyOids": "証明書ポリシー OID",
-      "policyOidsHint": "ドット表記の OID を1行に1つずつ指定します。CA 自身のポリシーの後に追加されます。ボタンで ETSI QCP ポリシーを追加できます。"
+      "policyOidsHint": "ドット表記の OID を1行に1つずつ指定します。CA 自身のポリシーの後に追加されます。CA/Browser Forum の検証タイプがある場合は、それが先頭になります。ボタンで ETSI QCP ポリシーを追加できます。"
+    },
+    "validation": {
+      "title": "検証タイプ (CA/Browser Forum)",
+      "type": "検証タイプ",
+      "none": "なし",
+      "types": {
+        "dv": "DV: ドメイン検証",
+        "ov": "OV: 組織検証",
+        "iv": "IV: 個人検証",
+        "ev": "EV: 拡張検証"
+      },
+      "short": {
+        "dv": "DV",
+        "ov": "OV",
+        "iv": "IV",
+        "ev": "EV"
+      },
+      "conflictOption": "複数 (競合)",
+      "conflict": "ポリシー OID に複数の CA/Browser Forum 検証タイプが含まれていますが、証明書が持てるのは1つだけです (BR §7.1.2.7.9)。1つを選択してください。選択しないと保存できません。",
+      "notice": "この OID は CA/Browser Forum の要件への準拠を表明するものです。UCM は宣言された内容を付加するだけで、確認は行いません。",
+      "notices": {
+        "dv": "DV: サブジェクトには国 (C) とコモンネーム (CN) のみを含め、それ以外は含めません (BR §7.1.2.7.2)。",
+        "ov": "OV: サブジェクトには組織 (O)、国 (C)、および都道府県 (ST) または市区町村 (L) が必要で、組織単位 (OU) は含めません (BR §7.1.2.7.4)。",
+        "iv": "IV: サブジェクトには名、姓、国 (C)、および都道府県 (ST) または市区町村 (L) が必要です (BR §7.1.2.7.3)。",
+        "ev": "EV: サブジェクトには組織 (O)、事業カテゴリ、設立管轄、登録番号、住所が必要です (EVG §7.1.4.2)。発行フォームではこれらを設定できませんが、CSR に含めることはできます。プライベート CA に EV 表示を行うブラウザーはありません。"
+      },
+      "noServerAuth": "このテンプレートの拡張キー使用法に serverAuth がありません。CA/Browser Forum の要件は TLS サーバー証明書が対象です (BR §7.1.2.7.10)。",
+      "lint": "発行済みの証明書は、適合性 lint の CA/Browser Forum プロファイルで確認してください。"
     },
     "activate": "有効化",
     "activated": "テンプレートを有効化しました",
@@ -2835,6 +2863,7 @@
     "historyTotal_other": "{{count}} 件の証明書",
     "historyExportScope": "現在の検索とフィルターに該当する証明書 {{count}} 件（最大10,000件）。",
     "removeProfile": "プロファイル {{name}} を削除",
+    "validationTypeNotice": "ACME が証明するのは名前の管理権限のみです。",
     "boundsError": "{{min}}〜{{max}}の整数を入力してください。",
     "dnsSettings": "DNS-01チェック",
     "keysAndTransport": "鍵とトランスポート",
@@ -5806,6 +5835,7 @@
       "signature": "署名",
       "obsolete": "非推奨",
       "origin": "発行元 / テンプレート",
+      "validationType": "検証タイプ",
       "serial": "シリアル番号",
       "keyHeld": "UCMに保管",
       "keyNotHeld": "UCMに保管されていません",

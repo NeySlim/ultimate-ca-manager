@@ -791,7 +791,7 @@ class CSROperationsMixin:
         ``san_template``: template whose SAN types bind the request's names;
         names implied by the subject alone are dropped instead of refused.
         ``qualification_template``: template whose qcStatements and policy OIDs
-        land on a leaf (EST, WSTEP and mTLS pass none).
+        land on a leaf (WSTEP passes its matched template; EST and mTLS pass none).
         ``notices``: list that receives what was granted otherwise than asked.
         ``custom_extensions``: validated ``{oid, critical, value}`` entries
         (utils.custom_extensions) added verbatim."""
@@ -1241,8 +1241,8 @@ class CSROperationsMixin:
                     critical=False
                 )
 
-        # Certificate Policies: the CA's CPS policy, then the template's OIDs
-        # (leaves only); qcStatements come from the same template
+        # Certificate Policies: a reserved CA/B Forum OID first, then the CA's CPS
+        # policy and the template's OIDs (leaves only); qcStatements from the same template
         qc_tpl_ext = {}
         if not issuing_ca:
             from services.template_service import template_extensions

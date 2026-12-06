@@ -48,8 +48,12 @@ def certificate_detail(cert):
     data['local_revocation_lift'] = local_lift_state(cert)
 
     # Parse X.509 extensions from PEM
-    from utils.cert_extensions import parse_certificate_extensions
-    data['extensions'] = parse_certificate_extensions(cert.crt)
+    from utils.cert_extensions import load_certificate, parse_certificate_extensions
+    parsed = load_certificate(cert.crt)
+    data['extensions'] = parse_certificate_extensions(parsed) if parsed is not None else {}
+    # dv, ov, iv or ev from the certificate's own reserved policy OID, not from its template
+    from utils.qc_statements import certificate_validation_type
+    data['validation_type'] = certificate_validation_type(parsed) if parsed is not None else None
 
     # Build chain validation status
     chain_status = _validate_cert_chain(cert)

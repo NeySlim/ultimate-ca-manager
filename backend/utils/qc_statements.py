@@ -13,6 +13,12 @@ from cryptography import x509
 
 QC_STATEMENTS_OID = x509.ObjectIdentifier('1.3.6.1.5.5.7.1.3')
 ANY_POLICY_OID = '2.5.29.32.0'
+# CA/Browser Forum reserved policy identifiers (BR §7.1.6.1) and their validation type
+RESERVED_POLICY_OIDS = {
+    '2.23.140.1.2.1': 'dv', '2.23.140.1.2.2': 'ov', '2.23.140.1.2.3': 'iv', '2.23.140.1.1': 'ev'}
+RESERVED_POLICY_NAMES = {
+    '2.23.140.1.2.1': 'domain-validated', '2.23.140.1.2.2': 'organization-validated',
+    '2.23.140.1.2.3': 'individual-validated', '2.23.140.1.1': 'ev-guidelines'}
 
 _QCS = '0.4.0.1862.1.'
 OID_COMPLIANCE = _QCS + '1'
@@ -242,13 +248,27 @@ def template_policy_oids(tpl_ext) -> List[str]:
 
 
 def build_certificate_policies(cps_uri, cps_oid, extra_oids=()) -> Optional[x509.CertificatePolicies]:
-    """The CA's CPS policy first, then *extra_oids* (de-duplicated); None when empty."""
+    """The CA's CPS policy first, then *extra_oids* (de-duplicated); None when empty.
+    A CA/B Forum reserved OID among *extra_oids* comes first instead (BR §7.1.2.7.9), and
+    takes the CPS URI when the CA's own OID is anyPolicy or reserved, which are then left out.
+    anyPolicy listed by *extra_oids* is dropped whenever a reserved OID is emitted, whether
+    it comes from *extra_oids* or is the CA's own OID."""
+    extras = list(dict.fromkeys(extra_oids or ()))
+    reserved = next((o for o in extras if o in RESERVED_POLICY_OIDS), None)
+    ca_oid = (cps_oid or ANY_POLICY_OID) if cps_uri else None
+    if reserved is not None or ca_oid in RESERVED_POLICY_OIDS:
+        extras = [o for o in extras if o != ANY_POLICY_OID]
     infos, seen = [], set()
-    if cps_uri:
-        oid = cps_oid or ANY_POLICY_OID
-        infos.append(x509.PolicyInformation(x509.ObjectIdentifier(oid), [cps_uri]))
-        seen.add(oid)
-    for oid in extra_oids or ():
+    if reserved is not None:
+        attach = ca_oid in (ANY_POLICY_OID, *RESERVED_POLICY_OIDS)
+        infos.append(x509.PolicyInformation(x509.ObjectIdentifier(reserved), [cps_uri] if attach else None))
+        seen.add(reserved)
+        if attach:
+            ca_oid = None
+    if ca_oid is not None and ca_oid not in seen:
+        infos.append(x509.PolicyInformation(x509.ObjectIdentifier(ca_oid), [cps_uri]))
+        seen.add(ca_oid)
+    for oid in extras:
         if oid not in seen:
             seen.add(oid)
             infos.append(x509.PolicyInformation(x509.ObjectIdentifier(oid), None))
@@ -262,15 +282,59 @@ def add_certificate_policies(builder, cps_uri, cps_oid, extra_oids=()):
 
 
 def carried_policy_oids(certificate, cps_oid, template_oids) -> List[str]:
-    """Policy OIDs a renewal carries: those of the certificate its template still lists."""
+    """Policy OIDs a renewal carries: those of the certificate its template still lists,
+    the CA's own policy aside (rebuilt from the CA)."""
     try:
         policies = certificate.extensions.get_extension_for_class(x509.CertificatePolicies).value
     except x509.ExtensionNotFound:
         return []
     own, kept = cps_oid or ANY_POLICY_OID, set(template_oids or ())
     return [p.policy_identifier.dotted_string for p in policies
-            if not p.policy_qualifiers and p.policy_identifier.dotted_string != own
+            if p.policy_identifier.dotted_string != own
             and p.policy_identifier.dotted_string in kept]
+
+
+def reserved_policy_error(oids) -> Optional[str]:
+    """Refusal for a template listing more than one CA/B Forum reserved OID, or anyPolicy
+    beside one, else None. Kept out of validate_policy_oids: a stored template still issues."""
+    if not isinstance(oids, list):
+        return None
+    listed = [o.strip() for o in oids if isinstance(o, str)]
+    found = [o for o in listed if o in RESERVED_POLICY_OIDS]
+    if len(set(found)) > 1:
+        return ('certificate_policies may hold one CA/Browser Forum validation type only '
+                f'(BR 7.1.2.7.9): {", ".join(dict.fromkeys(found))}')
+    if found and ANY_POLICY_OID in listed:
+        return (f'certificate_policies may not list anyPolicy ({ANY_POLICY_OID}) beside the '
+                f'CA/Browser Forum validation type {found[0]} (BR 7.1.2.7.9)')
+    return None
+
+
+def reserved_oids_of(certificate) -> List[str]:
+    """The CA/B Forum reserved policy OIDs *certificate* carries, in order."""
+    try:
+        policies = certificate.extensions.get_extension_for_class(x509.CertificatePolicies).value
+    except x509.ExtensionNotFound:
+        return []
+    return [p.policy_identifier.dotted_string for p in policies
+            if p.policy_identifier.dotted_string in RESERVED_POLICY_OIDS]
+
+
+def certificate_validation_type(certificate) -> Optional[str]:
+    """dv, ov, iv or ev from the reserved OID of an end-entity certificate; None for a CA,
+    without one, or with several."""
+    try:
+        if certificate.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
+            return None
+    except x509.ExtensionNotFound:
+        pass
+    try:
+        policies = certificate.extensions.get_extension_for_class(x509.CertificatePolicies).value
+    except x509.ExtensionNotFound:
+        return None
+    found = {RESERVED_POLICY_OIDS[p.policy_identifier.dotted_string] for p in policies
+             if p.policy_identifier.dotted_string in RESERVED_POLICY_OIDS}
+    return found.pop() if len(found) == 1 else None
 
 
 # ── decoding ────────────────────────────────────────────────────────────────

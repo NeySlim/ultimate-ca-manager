@@ -1873,7 +1873,7 @@
     "pinnedCount": "{{count}} of {{total}} templates pinned",
     "qc": {
       "title": "qcStatements (ETSI EN 319 412-5) and policy OIDs",
-      "hint": "Adds the qcStatements extension and extra certificate policy OIDs to every certificate issued from this template. All fields are optional.",
+      "hint": "Adds the qcStatements extension and extra certificate policy OIDs to every certificate issued from this template, WSTEP included (EST and mTLS issue without a template). All fields are optional.",
       "legalWarning": "QcCompliance is a legal statement that a certificate is a qualified certificate under eIDAS. Only a qualified trust service provider may make it. UCM adds what you declare here and does not check your qualified status.",
       "compliance": "QcCompliance (qualified certificate)",
       "sscd": "QcSSCD (private key in a qualified signature creation device)",
@@ -1904,7 +1904,35 @@
       "pdsLanguage": "Language",
       "addPds": "Add a disclosure statement",
       "policyOids": "Certificate policy OIDs",
-      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy. The buttons add the ETSI QCP policies."
+      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy; a CA/Browser Forum validation type comes first instead. The buttons add the ETSI QCP policies."
+    },
+    "validation": {
+      "title": "Validation type (CA/Browser Forum)",
+      "type": "Validation type",
+      "none": "None",
+      "types": {
+        "dv": "DV: domain validated",
+        "ov": "OV: organization validated",
+        "iv": "IV: individual validated",
+        "ev": "EV: extended validation"
+      },
+      "short": {
+        "dv": "DV",
+        "ov": "OV",
+        "iv": "IV",
+        "ev": "EV"
+      },
+      "conflictOption": "Several (conflict)",
+      "conflict": "The policy OIDs hold more than one CA/Browser Forum validation type, and a certificate carries exactly one (BR §7.1.2.7.9): choose one, or saving is refused.",
+      "notice": "The OID asserts compliance with the CA/Browser Forum requirements; UCM adds what you declare and does not check it.",
+      "notices": {
+        "dv": "DV: the subject holds only the country (C) and the common name (CN), nothing else (BR §7.1.2.7.2).",
+        "ov": "OV: the subject needs the organization (O), the country (C) and the state (ST) or the locality (L), and no organizational unit (OU) (BR §7.1.2.7.4).",
+        "iv": "IV: the subject needs the given name, the surname, the country (C) and the state (ST) or the locality (L) (BR §7.1.2.7.3).",
+        "ev": "EV: the subject needs the organization (O), the business category, the jurisdiction of incorporation, the registration number and the address (EVG §7.1.4.2). The issue form cannot set these; a CSR can carry them. No browser gives EV treatment to a private CA."
+      },
+      "noServerAuth": "The template's extended key usage has no serverAuth: the CA/Browser Forum requirements are for TLS server certificates (BR §7.1.2.7.10).",
+      "lint": "Check an issued certificate with the conformance lint, CA/Browser Forum profile."
     },
     "activate": "Activate",
     "activated": "Template activated",
@@ -2835,6 +2863,7 @@
     "historyTotal_other": "{{count}} certificates",
     "historyExportScope": "{{count}} certificates, with the search and filters in use (10,000 at most).",
     "removeProfile": "Remove profile {{name}}",
+    "validationTypeNotice": "ACME only proves control of the name.",
     "boundsError": "A whole number from {{min}} to {{max}}.",
     "dnsSettings": "DNS-01 checks",
     "keysAndTransport": "Keys and transport",
@@ -5806,6 +5835,7 @@
       "signature": "Signature",
       "obsolete": "obsolete",
       "origin": "Origin / template",
+      "validationType": "Validation type",
       "serial": "Serial number",
       "keyHeld": "Held in UCM",
       "keyNotHeld": "Not held in UCM",

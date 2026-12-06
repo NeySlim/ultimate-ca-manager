@@ -1126,6 +1126,8 @@ key type answers `400`, and so does a policy that requires approval. The respons
 GET /api/v2/certificates/{cert_id}
 ```
 
+`validation_type` is `dv`, `ov`, `iv` or `ev` when the certificate carries exactly one CA/Browser Forum reserved policy OID, read from the certificate and not from its template; it is null without one, with several, and for a CA certificate. `extensions.certificate_policies.policies` names those OIDs (`domain-validated`, `organization-validated`, `individual-validated`, `ev-guidelines`). `GET /api/v2/cas/{ca_id}` has no `validation_type`.
+
 `extensions.other_extensions` lists the extensions without a section of their own, custom ones included: `[{oid, name, critical, value_hex, reserved}]`, `name` being null for an OID UCM cannot name. `reserved` is true for an extension UCM sets itself or the X.509 parser models (TLS Feature, relatedCertificate, qcStatements...), whose OID `custom_extensions` refuses. `GET /api/v2/cas/{ca_id}` returns the same under `extensions`, and `GET /api/v2/csrs/{csr_id}` lists under `other_extensions` the extensions of the request outside basic constraints, key usage, extended key usage, names, key identifiers, CRL distribution points, authority information access, certificate policies, name constraints and SCT.
 
 ### Export Certificate
@@ -1820,9 +1822,9 @@ ML-DSA key under an RSA or EC CA, and an ML-DSA CA ignores it.
 }
 ```
 
-- `certificate_policies`: up to 20 dotted OIDs, added after the CA's CPS policy.
+- `certificate_policies`: up to 20 dotted OIDs, added after the CA's CPS policy. At most one of the CA/Browser Forum reserved OIDs, `2.23.140.1.2.1` (DV), `2.23.140.1.2.2` (OV), `2.23.140.1.2.3` (IV) and `2.23.140.1.1` (EV) (BR 7.1.2.7.9): two, or anyPolicy (`2.5.29.32.0`) beside one, answer `400` on create and update, and skip the template on import. That OID is issued first instead; when the CA's own policy is anyPolicy, or another reserved OID, the CA's CPS URI is attached to it and the CA's policy is left out, anyPolicy never being issued beside it, even from a template stored with it. UCM does not check that the certificate meets the requirements the OID asserts: `GET /api/v2/certificates/{id}/lint?profile=cabf` does.
 - `qc_statements`: `compliance` is QcCompliance and `cc_legislation` (ISO 3166 country codes, QcCClegislation) names the non-EU legal framework of a qualified certificate, left out for an EU one; `type` is `esign`, `eseal` or `web`; `pds` entries need an `https` URL and a two-letter language, at most one per language, and an EU qualified certificate (QcCompliance without QcCClegislation) needs one in English; `semantics` is `natural`, `legal`, `eidas-natural` or `eidas-legal` (RFC 3739 semantics identifier). Unknown keys are refused.
-- Certificates issued from the UI, Sign CSR (single and bulk), ACME, SCEP and approvals carry both; renewals keep them. EST, WSTEP and mTLS enrollment do not add them. `GET /api/v2/certificates/{id}` decodes the extension under `extensions.qc_statements`, and `GET /api/v2/certificates/{id}/lint?profile=etsi` runs the ETSI EN 319 412 checks.
+- Certificates issued from the UI, Sign CSR (single and bulk), ACME, SCEP, WSTEP (the template it matched) and approvals carry both; renewals keep them, a policy OID only while the template still lists it. EST and mTLS enrollment, which use no template, do not add them. `GET /api/v2/certificates/{id}` decodes the extension under `extensions.qc_statements`, and `GET /api/v2/certificates/{id}/lint?profile=etsi` runs the ETSI EN 319 412 checks.
 
 **Custom extensions (#437).** `custom_extensions` adds extensions UCM does not model, each given by its OID and the DER bytes of its value:
 

@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa, ec, ed25519, ed448, d
 from utils.foreign_algorithms import describe_public_key
 from utils.key_facts import key_facts
 from utils.signature_label import signature_algorithm_label
-from utils.qc_statements import QC_STATEMENTS_OID, describe_qc_extension
+from utils.qc_statements import QC_STATEMENTS_OID, RESERVED_POLICY_NAMES, describe_qc_extension
 from utils.custom_extensions import describe_other_extensions
 
 # Extensions the sections of parse_certificate_extensions render
@@ -61,8 +61,10 @@ EKU_NAMES = {
 }
 
 
-def _load_certificate(pem_data):
-    """Load an X.509 certificate from PEM or base64-encoded PEM data."""
+def load_certificate(pem_data):
+    """An X.509 certificate from PEM or base64-encoded PEM data, or the one passed in."""
+    if isinstance(pem_data, x509.Certificate):
+        return pem_data
     if not pem_data:
         return None
     try:
@@ -76,8 +78,8 @@ def _load_certificate(pem_data):
 
 
 def parse_certificate_extensions(pem_data):
-    """Parse X.509 extensions from PEM or base64-encoded certificate data."""
-    cert = _load_certificate(pem_data)
+    """Parse X.509 extensions from PEM, base64-encoded PEM or a loaded certificate."""
+    cert = load_certificate(pem_data)
     if not cert:
         return {}
 
@@ -197,6 +199,8 @@ def parse_certificate_extensions(pem_data):
             policy_data = {'oid': policy.policy_identifier.dotted_string}
             if policy.policy_identifier._name != 'Unknown OID':
                 policy_data['name'] = policy.policy_identifier._name
+            elif policy_data['oid'] in RESERVED_POLICY_NAMES:
+                policy_data['name'] = RESERVED_POLICY_NAMES[policy_data['oid']]
             if policy.policy_qualifiers:
                 qualifiers = []
                 for q in policy.policy_qualifiers:
@@ -251,7 +255,7 @@ def parse_certificate_extensions(pem_data):
 def parse_certificate_info(pem_data):
     """Parse key info, signature algorithm, and fingerprints from PEM data.
     Returns dict with key_algorithm, key_size, signature_algorithm, fingerprints."""
-    cert = _load_certificate(pem_data)
+    cert = load_certificate(pem_data)
     if not cert:
         return {}
 

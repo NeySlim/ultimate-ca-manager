@@ -793,6 +793,7 @@
     "historyTotal_other": "{{count}} certificats",
     "historyExportScope": "{{count}} certificats, avec la recherche et les filtres en cours (10 000 au plus).",
     "removeProfile": "Retirer le profil {{name}}",
+    "validationTypeNotice": "ACME ne prouve que le contrôle du nom.",
     "boundsError": "Un nombre entier de {{min}} à {{max}}.",
     "dnsSettings": "Contrôles DNS-01",
     "keysAndTransport": "Clés et transport",
@@ -5082,7 +5083,7 @@
     "pinnedCount": "{{count}} sur {{total}} modèles épinglés",
     "qc": {
       "title": "qcStatements (ETSI EN 319 412-5) et OID de politique",
-      "hint": "Ajoute l’extension qcStatements et des OID de politique de certificat supplémentaires à chaque certificat émis depuis ce modèle. Tous les champs sont facultatifs.",
+      "hint": "Ajoute l’extension qcStatements et des OID de politique de certificat supplémentaires à chaque certificat émis depuis ce modèle, WSTEP compris (EST et mTLS émettent sans modèle). Tous les champs sont facultatifs.",
       "legalWarning": "QcCompliance est une déclaration juridique attestant qu’un certificat est un certificat qualifié au sens d’eIDAS. Seul un prestataire de services de confiance qualifié peut la faire. UCM ajoute ce que vous déclarez ici et ne vérifie pas votre statut qualifié.",
       "compliance": "QcCompliance (certificat qualifié)",
       "sscd": "QcSSCD (clé privée dans un dispositif qualifié de création de signature)",
@@ -5113,7 +5114,35 @@
       "pdsLanguage": "Langue",
       "addPds": "Ajouter une déclaration de divulgation",
       "policyOids": "OID de politique de certificat",
-      "policyOidsHint": "OID en notation pointée, un par ligne, ajoutés après la politique propre à l’AC. Les boutons ajoutent les politiques ETSI QCP."
+      "policyOidsHint": "OID en notation pointée, un par ligne, ajoutés après la politique propre à l’AC ; un type de validation CA/Browser Forum vient au contraire en premier. Les boutons ajoutent les politiques ETSI QCP."
+    },
+    "validation": {
+      "title": "Type de validation (CA/Browser Forum)",
+      "type": "Type de validation",
+      "none": "Aucun",
+      "types": {
+        "dv": "DV : domaine validé",
+        "ov": "OV : organisation validée",
+        "iv": "IV : personne validée",
+        "ev": "EV : validation étendue"
+      },
+      "short": {
+        "dv": "DV",
+        "ov": "OV",
+        "iv": "IV",
+        "ev": "EV"
+      },
+      "conflictOption": "Plusieurs (conflit)",
+      "conflict": "Les OID de politique contiennent plus d’un type de validation CA/Browser Forum, et un certificat en porte exactement un (BR §7.1.2.7.9) : choisissez-en un, sinon l’enregistrement est refusé.",
+      "notice": "L’OID affirme la conformité aux exigences du CA/Browser Forum ; UCM ajoute ce que vous déclarez et ne le vérifie pas.",
+      "notices": {
+        "dv": "DV : le sujet ne contient que le pays (C) et le nom commun (CN), rien d’autre (BR §7.1.2.7.2).",
+        "ov": "OV : le sujet exige l’organisation (O), le pays (C) et l’état (ST) ou la localité (L), sans unité d’organisation (OU) (BR §7.1.2.7.4).",
+        "iv": "IV : le sujet exige le prénom, le nom, le pays (C) et l’état (ST) ou la localité (L) (BR §7.1.2.7.3).",
+        "ev": "EV : le sujet exige l’organisation (O), la catégorie d’entreprise, la juridiction d’immatriculation, le numéro d’immatriculation et l’adresse (EVG §7.1.4.2). Le formulaire d’émission ne sait pas les poser ; une CSR peut les porter. Aucun navigateur n’accorde le traitement EV à une AC privée."
+      },
+      "noServerAuth": "L’usage étendu de la clé du modèle ne contient pas serverAuth : les exigences du CA/Browser Forum visent les certificats de serveur TLS (BR §7.1.2.7.10).",
+      "lint": "Vérifiez un certificat émis avec l’analyse de conformité, profil CA/Browser Forum."
     },
     "activate": "Activer",
     "activated": "Modèle activé",
@@ -5806,6 +5835,7 @@
       "signature": "Signature",
       "obsolete": "obsolète",
       "origin": "Origine / modèle",
+      "validationType": "Type de validation",
       "serial": "Numéro de série",
       "keyHeld": "Présente dans UCM",
       "keyNotHeld": "Absente de UCM",

@@ -1873,7 +1873,7 @@
     "pinnedCount": "{{count}} de {{total}} modelos fixados",
     "qc": {
       "title": "qcStatements (ETSI EN 319 412-5) e OIDs de política",
-      "hint": "Adiciona a extensão qcStatements e OIDs de política de certificado adicionais a cada certificado emitido a partir deste modelo. Todos os campos são opcionais.",
+      "hint": "Adiciona a extensão qcStatements e OIDs de política de certificado adicionais a cada certificado emitido a partir deste modelo, incluindo o WSTEP (EST e mTLS emitem sem modelo). Todos os campos são opcionais.",
       "legalWarning": "QcCompliance é uma declaração legal de que um certificado é um certificado qualificado ao abrigo do eIDAS. Apenas um prestador de serviços de confiança qualificado a pode fazer. O UCM adiciona o que declarar aqui e não verifica seu status de qualificado.",
       "compliance": "QcCompliance (certificado qualificado)",
       "sscd": "QcSSCD (chave privada em um dispositivo qualificado de criação de assinaturas)",
@@ -1904,7 +1904,35 @@
       "pdsLanguage": "Idioma",
       "addPds": "Adicionar uma declaração de divulgação",
       "policyOids": "OIDs de política de certificado",
-      "policyOidsHint": "OIDs com pontos, um por linha, adicionados após a política própria da CA. Os botões adicionam as políticas ETSI QCP."
+      "policyOidsHint": "OIDs com pontos, um por linha, adicionados após a política própria da CA; um tipo de validação do CA/Browser Forum vem primeiro. Os botões adicionam as políticas ETSI QCP."
+    },
+    "validation": {
+      "title": "Tipo de validação (CA/Browser Forum)",
+      "type": "Tipo de validação",
+      "none": "Nenhum",
+      "types": {
+        "dv": "DV: domínio validado",
+        "ov": "OV: organização validada",
+        "iv": "IV: indivíduo validado",
+        "ev": "EV: validação estendida"
+      },
+      "short": {
+        "dv": "DV",
+        "ov": "OV",
+        "iv": "IV",
+        "ev": "EV"
+      },
+      "conflictOption": "Vários (conflito)",
+      "conflict": "Os OIDs de política contêm mais de um tipo de validação do CA/Browser Forum, e um certificado carrega exatamente um (BR §7.1.2.7.9): escolha um, ou o salvamento será recusado.",
+      "notice": "O OID declara conformidade com os requisitos do CA/Browser Forum; o UCM adiciona o que você declarar e não o verifica.",
+      "notices": {
+        "dv": "DV: o assunto contém apenas o país (C) e o nome comum (CN), nada mais (BR §7.1.2.7.2).",
+        "ov": "OV: o assunto exige a organização (O), o país (C) e o estado (ST) ou a localidade (L), e nenhuma unidade organizacional (OU) (BR §7.1.2.7.4).",
+        "iv": "IV: o assunto exige o nome próprio, o sobrenome, o país (C) e o estado (ST) ou a localidade (L) (BR §7.1.2.7.3).",
+        "ev": "EV: o assunto exige a organização (O), a categoria de negócio, a jurisdição de constituição, o número de registro e o endereço (EVG §7.1.4.2). O formulário de emissão não permite definir esses campos; um CSR pode carregá-los. Nenhum navegador dá tratamento EV a uma CA privada."
+      },
+      "noServerAuth": "O uso estendido de chave do modelo não tem serverAuth: os requisitos do CA/Browser Forum valem para certificados de servidor TLS (BR §7.1.2.7.10).",
+      "lint": "Verifique um certificado emitido com o lint de conformidade, perfil CA/Browser Forum."
     },
     "activate": "Ativar",
     "activated": "Modelo ativado",
@@ -2835,6 +2863,7 @@
     "historyTotal_other": "{{count}} certificados",
     "historyExportScope": "{{count}} certificados, com a pesquisa e os filtros em uso (10 000 no máximo).",
     "removeProfile": "Remover o perfil {{name}}",
+    "validationTypeNotice": "O ACME só comprova o controle do nome.",
     "boundsError": "Um número inteiro de {{min}} a {{max}}.",
     "dnsSettings": "Verificações DNS-01",
     "keysAndTransport": "Chaves e transporte",
@@ -5806,6 +5835,7 @@
       "signature": "Assinatura",
       "obsolete": "obsoleto",
       "origin": "Origem / modelo",
+      "validationType": "Tipo de validação",
       "serial": "Número de série",
       "keyHeld": "Mantida no UCM",
       "keyNotHeld": "Não mantida no UCM",

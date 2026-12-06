@@ -6,7 +6,7 @@
 export const QC_TYPES = ['esign', 'eseal', 'web']
 export const QC_SEMANTICS = ['natural', 'legal', 'eidas-natural', 'eidas-legal']
 
-// ETSI certificate policy OIDs a template can add after the CA's own policy
+// ETSI certificate policy OIDs a template can add
 export const ETSI_POLICY_PRESETS = [
   { oid: '0.4.0.194112.1.0', label: 'QCP-n' },
   { oid: '0.4.0.194112.1.1', label: 'QCP-l' },
@@ -82,6 +82,36 @@ export function parsePolicyOids(text) {
     if (v && !seen.includes(v)) seen.push(v)
   }
   return seen
+}
+
+// CA/Browser Forum reserved policy OIDs (BR §7.1.6.1): a certificate carries exactly one
+export const VALIDATION_TYPES = [
+  { key: 'dv', oid: '2.23.140.1.2.1' },
+  { key: 'ov', oid: '2.23.140.1.2.2' },
+  { key: 'iv', oid: '2.23.140.1.2.3' },
+  { key: 'ev', oid: '2.23.140.1.1' },
+]
+const RESERVED = new Map(VALIDATION_TYPES.map((v) => [v.oid, v.key]))
+
+/** 'dv', 'ov', 'iv' or 'ev' from policy OIDs (text or list); '' without one, 'conflict' with several. */
+export function validationTypeOf(oids) {
+  const list = Array.isArray(oids) ? oids : parsePolicyOids(oids)
+  const found = [...new Set(list.filter((o) => RESERVED.has(o)))]
+  if (found.length > 1) return 'conflict'
+  return found.length ? RESERVED.get(found[0]) : ''
+}
+
+/** The policy OIDs text with exactly the type's reserved OID, first; '' removes the four. */
+export function withValidationType(text, type) {
+  const others = parsePolicyOids(text).filter((o) => !RESERVED.has(o))
+  const chosen = VALIDATION_TYPES.find((v) => v.key === type)
+  return (chosen ? [chosen.oid, ...others] : others).join('\n')
+}
+
+/** Validation type of a stored template ('' when it has none). */
+export function templateValidationType(template) {
+  const oids = template?.extensions_template?.certificate_policies
+  return Array.isArray(oids) ? validationTypeOf(oids) : ''
 }
 
 /**

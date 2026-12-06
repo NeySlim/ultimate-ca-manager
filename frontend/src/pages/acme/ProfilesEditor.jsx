@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Icon, IconBtn } from '../../components/atelier'
+import { Icon, IconBtn, Pill } from '../../components/atelier'
+import { templateValidationType } from '../../lib/templateExtensions'
 
 /**
  * Editor for ACME certificate profiles (draft-ietf-acme-profiles).
@@ -70,6 +71,12 @@ export default function ProfilesEditor({ value, onChange, disabled, templates = 
       .map(tpl => ({ value: String(tpl.id), label: tpl.is_active === false ? `${tpl.name} (${t('common.inactive')})` : tpl.name })),
   ]
 
+  // The bound template's CA/B Forum type, read only: ACME validates control of the name, nothing more
+  const validationType = (row) => {
+    const type = templateValidationType(templates.find((tpl) => String(tpl.id) === row.template_id))
+    return type && type !== 'conflict' ? type : null
+  }
+
   // One row per profile, in the mockup's row list (inputs, then the remove button), labelled for screen readers
   return (
     <div className="profiles-editor">
@@ -94,6 +101,14 @@ export default function ProfilesEditor({ value, onChange, disabled, templates = 
               {templateOptions(row).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <IconBtn icon="close" label={t('acme.removeProfile', { name: row.name || i + 1 })} disabled={disabled || undefined} onClick={() => removeRow(row.id)} />
+            {validationType(row) && (
+              <div className="profile-validation">
+                <span data-testid="acme-profile-validation-type" title={t(`templates.validation.types.${validationType(row)}`)}>
+                  <Pill label={t(`templates.validation.short.${validationType(row)}`)} tone="muted" icon="policy" />
+                </span>
+                {validationType(row) !== 'dv' && <small>{t('acme.validationTypeNotice')}</small>}
+              </div>
+            )}
           </div>
         ))}
       </div>

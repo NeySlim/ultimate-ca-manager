@@ -161,15 +161,23 @@ class TestSignCsr:
         assert r.status_code in (200, 201), r.get_json()
         assert _qc(_cert(app, csr_id)) is None
 
-    def test_protocol_bridge_adds_nothing(self, app, cps_ca, make_template):
-        """EST, WSTEP and mTLS sign through the bridge, which hands over no
-        qualification template even when WSTEP matched one."""
+    def test_wstep_bridge_carries_the_matched_template(self, app, cps_ca, make_template):
+        """WSTEP signs through the bridge with the template it matched: its policy
+        OIDs and qcStatements land on the certificate."""
         from services.ca.ca_service import CAService
         csr = _csr('qc-bridge.example.test')
         with app.app_context():
             ca = db.session.get(CA, cps_ca['id'])
             pem, *_ = CAService.sign_csr_from_crypto(
                 ca, csr, validity_days=30, source='wstep', policy_template_id=make_template())
+        _assert_qualified(x509.load_pem_x509_certificate(pem if isinstance(pem, bytes) else pem.encode()))
+
+    def test_est_adds_nothing(self, app, cps_ca, make_template):
+        """EST has no template: only the CA's own policy."""
+        from api.est_protocol import sign_est_csr
+        make_template()
+        with app.app_context():
+            pem, *_ = sign_est_csr(db.session.get(CA, cps_ca['id']), _csr('qc-est.example.test'))
         cert = x509.load_pem_x509_certificate(pem if isinstance(pem, bytes) else pem.encode())
         assert _qc(cert) is None
         assert _policy_oids(cert) == [CPS_OID]
@@ -284,3 +292,172 @@ class TestDisplay:
         pem = foreign_cert(qc_statements.qc_statements_extension({'qc_statements': FULL})) \
             .public_bytes(serialization.Encoding.PEM).decode()
         assert {k: parse_certificate_extensions(pem)['qc_statements'][k] for k in FULL} == FULL
+
+
+DV, OV = '2.23.140.1.2.1', '2.23.140.1.2.2'
+QCP_W = '0.4.0.194112.1.4'
+ANY = '2.5.29.32.0'
+
+
+@pytest.fixture
+def any_policy_ca(app, create_ca):
+    """A CA publishing its CPS under anyPolicy, the default OID."""
+    ca = create_ca(cn=f'VT anyPolicy CA {next(_SEQ)}')
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        row.cps_enabled, row.cps_uri, row.cps_oid = True, CPS_URI, '2.5.29.32.0'
+        db.session.commit()
+    return ca
+
+
+@pytest.fixture
+def dv_ca(app, create_ca):
+    """A CA publishing its CPS under the DV reserved OID (documented in UPGRADE)."""
+    ca = create_ca(cn=f'VT DV CA {next(_SEQ)}')
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        row.cps_enabled, row.cps_uri, row.cps_oid = True, CPS_URI, DV
+        db.session.commit()
+    return ca
+
+
+def _infos(cert):
+    pol = cert.extensions.get_extension_for_class(x509.CertificatePolicies).value
+    return [(p.policy_identifier.dotted_string, p.policy_qualifiers) for p in pol]
+
+
+def _issue(auth_client, ca, tpl_id, cn):
+    r = auth_client.post('/api/v2/certificates', json={'cn': cn, 'ca_id': ca['id'], 'template_id': tpl_id})
+    assert r.status_code in (200, 201), r.get_json()
+    return r.get_json()['data']['id']
+
+
+class TestValidationType:
+    """#477: the template's CA/B Forum reserved OID comes first, never beside anyPolicy."""
+
+    def test_any_policy_ca_puts_its_cps_on_the_reserved_oid(self, app, auth_client, any_policy_ca,
+                                                            make_template):
+        tpl = make_template({'certificate_policies': [QCP_W, OV]})
+        cert = _cert(app, _issue(auth_client, any_policy_ca, tpl, 'vt-any.example.test'))
+        assert _infos(cert) == [(OV, [CPS_URI]), (QCP_W, None)]
+
+    def test_own_ca_policy_follows_the_reserved_oid(self, app, auth_client, cps_ca, make_template):
+        tpl = make_template({'certificate_policies': [OV]})
+        cert = _cert(app, _issue(auth_client, cps_ca, tpl, 'vt-own.example.test'))
+        assert _infos(cert) == [(OV, None), (CPS_OID, [CPS_URI])]
+
+    def test_a_template_stored_with_two_types_loses_neither(self, app, auth_client, any_policy_ca,
+                                                            make_template):
+        tpl = make_template({'certificate_policies': [DV, OV]})
+        cert = _cert(app, _issue(auth_client, any_policy_ca, tpl, 'vt-two.example.test'))
+        assert _infos(cert) == [(DV, [CPS_URI]), (OV, None)]
+
+    def test_renewal_keeps_the_type(self, app, auth_client, any_policy_ca, make_template):
+        from services.cert.renewal import renew_certificate_in_place
+        cert_id = _issue(auth_client, any_policy_ca, make_template({'certificate_policies': [OV]}),
+                         'vt-renew.example.test')
+        with app.app_context():
+            result = renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [(OV, [CPS_URI])]
+        assert result['notices'] == []
+
+    def test_any_policy_of_a_stored_template_is_not_issued_beside_the_type(
+            self, app, auth_client, cps_ca, make_template):
+        tpl = make_template({'certificate_policies': [ANY, OV]})
+        cert = _cert(app, _issue(auth_client, cps_ca, tpl, 'vt-anytpl.example.test'))
+        assert _infos(cert) == [(OV, None), (CPS_OID, [CPS_URI])]
+
+    def test_renewal_drops_an_any_policy_the_original_carried_beside_the_type(
+            self, app, auth_client, cps_ca, make_template, monkeypatch):
+        from services.cert.renewal import renew_certificate_in_place
+        from utils import qc_statements
+        P = lambda o, q=None: x509.PolicyInformation(x509.ObjectIdentifier(o), q)
+        monkeypatch.setattr(qc_statements, 'build_certificate_policies', lambda *a, **k: (
+            x509.CertificatePolicies([P(OV), P(CPS_OID, [CPS_URI]), P(ANY)])))
+        cert_id = _issue(auth_client, cps_ca, make_template({'certificate_policies': [OV, ANY]}),
+                         'vt-anyrenew.example.test')
+        assert _infos(_cert(app, cert_id))[-1] == (ANY, None)
+        monkeypatch.undo()
+        with app.app_context():
+            renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [(OV, None), (CPS_OID, [CPS_URI])]
+
+    def test_a_type_from_the_ca_drops_the_template_any_policy(self, app, auth_client, dv_ca,
+                                                              make_template):
+        tpl = make_template({'certificate_policies': [ANY]})
+        cert = _cert(app, _issue(auth_client, dv_ca, tpl, 'vt-cadv.example.test'))
+        assert _infos(cert) == [(DV, [CPS_URI])]
+
+    def test_renewal_under_a_ca_type_drops_a_carried_any_policy(self, app, auth_client, dv_ca,
+                                                                make_template, monkeypatch):
+        from services.cert.renewal import renew_certificate_in_place
+        from utils import qc_statements
+        P = lambda o, q=None: x509.PolicyInformation(x509.ObjectIdentifier(o), q)
+        monkeypatch.setattr(qc_statements, 'build_certificate_policies', lambda *a, **k: (
+            x509.CertificatePolicies([P(DV, [CPS_URI]), P(ANY)])))
+        cert_id = _issue(auth_client, dv_ca, make_template({'certificate_policies': [ANY]}),
+                         'vt-cadvrenew.example.test')
+        assert _infos(_cert(app, cert_id))[-1] == (ANY, None)
+        monkeypatch.undo()
+        with app.app_context():
+            renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [(DV, [CPS_URI])]
+
+    def test_a_type_the_ca_no_longer_publishes_is_reported_without_blaming_the_template(
+            self, app, auth_client, dv_ca, make_template):
+        from services.cert.renewal import renew_certificate_in_place
+        cert_id = _issue(auth_client, dv_ca, make_template({'certificate_policies': []}),
+                         'vt-cachange.example.test')
+        with app.app_context():
+            db.session.get(CA, dv_ca['id']).cps_oid = CPS_OID
+            db.session.commit()
+            result = renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [(CPS_OID, [CPS_URI])]
+        assert len(result['notices']) == 1
+        assert DV in result['notices'][0] and 'its template or its CA' in result['notices'][0]
+
+    @pytest.mark.parametrize('now_listed', [[DV], []])
+    def test_renewal_after_the_template_changed_type_carries_none(self, app, auth_client,
+                                                                  any_policy_ca, make_template,
+                                                                  now_listed):
+        """A renewal keeps the original's names: it never adds a type it did not carry,
+        and says which type it left out."""
+        from services.cert.renewal import renew_certificate_in_place
+        tpl_id = make_template({'certificate_policies': [OV]})
+        cert_id = _issue(auth_client, any_policy_ca, tpl_id, f'vt-renew2-{len(now_listed)}.example.test')
+        with app.app_context():
+            tpl = db.session.get(CertificateTemplate, tpl_id)
+            tpl.extensions_template = json.dumps({'certificate_policies': now_listed})
+            db.session.commit()
+            result = renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [('2.5.29.32.0', [CPS_URI])]
+        assert len(result['notices']) == 1 and OV in result['notices'][0]
+
+    def test_wstep_bridge_orders_the_reserved_oid_first(self, app, any_policy_ca, make_template):
+        from services.ca.ca_service import CAService
+        tpl = make_template({'certificate_policies': [QCP_W, DV]})
+        with app.app_context():
+            pem, *_ = CAService.sign_csr_from_crypto(
+                db.session.get(CA, any_policy_ca['id']), _csr('vt-wstep.example.test'),
+                validity_days=30, source='wstep', policy_template_id=tpl)
+        cert = x509.load_pem_x509_certificate(pem if isinstance(pem, bytes) else pem.encode())
+        assert _infos(cert) == [(DV, [CPS_URI]), (QCP_W, None)]
+
+
+class TestValidationTypeInTheDetail:
+    def test_certificate_detail_reads_it_from_the_certificate(self, app, auth_client, any_policy_ca,
+                                                              make_template):
+        cert_id = _issue(auth_client, any_policy_ca, make_template({'certificate_policies': [OV]}),
+                         'vt-detail.example.test')
+        r = auth_client.get(f'/api/v2/certificates/{cert_id}')
+        assert r.status_code == 200
+        assert r.get_json()['data']['validation_type'] == 'ov'
+        assert r.get_json()['data']['extensions']['certificate_policies']['policies'][0]['oid'] == OV
+
+    def test_null_without_a_type_and_absent_from_a_ca(self, app, auth_client, any_policy_ca):
+        r = auth_client.post('/api/v2/certificates', json={
+            'cn': 'vt-none.example.test', 'ca_id': any_policy_ca['id']})
+        detail = auth_client.get(f"/api/v2/certificates/{r.get_json()['data']['id']}").get_json()['data']
+        assert 'validation_type' in detail and detail['validation_type'] is None
+        ca = auth_client.get(f"/api/v2/cas/{any_policy_ca['id']}").get_json()['data']
+        assert 'validation_type' not in ca

@@ -204,8 +204,9 @@ class CASigningMixin:
                 cap keyed off cert_type could otherwise never let through.
             policy_template_id: template scoping the issuance policies (the
                 WSTEP matched template), none for EST; its SAN types bind
-                the request's names and its digest is the preferred one
-                (``issuance_defaults.template_digest``).
+                the request's names, its digest is the preferred one
+                (``issuance_defaults.template_digest``) and its policy OIDs and
+                qcStatements land on the certificate.
             template_ekus: EKUs that replace the CSR's, as a bound template's
                 do (WSTEP renewal); protocol-forbidden ones still dropped.
             template_id: template the certificate is issued under, recorded on
@@ -283,6 +284,8 @@ class CASigningMixin:
             policy_scope={'ca_id': ca.id, 'template_id': policy_template_id,
                           'digest_explicit': False},
             san_template=policy_template,
+            # The matched template's policy OIDs and qcStatements (WSTEP); EST has none
+            qualification_template=policy_template,
             custom_extensions=template_custom_extensions(policy_template),
             # Without the lock, before the CT logs see a pre-certificate; checked again below
             before_publication=lambda leaf: refuse_taken_subject(
