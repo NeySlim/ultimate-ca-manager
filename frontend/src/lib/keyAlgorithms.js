@@ -203,7 +203,7 @@ export function strongerDigest(a, b) {
   return DIGEST_ORDER.indexOf(a) >= DIGEST_ORDER.indexOf(b) ? a : b
 }
 
-/** Digest a parent of key type *keyType* signs with: none for an unknown type, sha256 outside the registry. */
+/** Digest a parent of key type *keyType* signs with: none when the type is missing, sha256 for one outside the registry. */
 export function parentDigestFor(keyType) {
   if (!keyType) return undefined
   const row = algorithmForKeyType(keyType)

@@ -310,7 +310,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   const suggested = childHasDigest ? strongerDigest(childDigest, parentDigest) : (parentDigest || childDigest)
   const autoDigest = allowedDigestChoices.includes(suggested) ? suggested : allowedDigestChoices[0]
   // A duplicate's digest is resolved again for each parent picked, against the form's current key,
-  // until the operator picks a digest
+  // until the operator picks a digest; a key outside the registry (keyRow undefined) falls back to the source's digest
   const digestPicked = useRef(false)
   useEffect(() => {
     if (dup && !digestPicked.current) setCreateFormDigest(resolveDuplicateDigest(dup, parentKeyType, keyRow?.digest))
