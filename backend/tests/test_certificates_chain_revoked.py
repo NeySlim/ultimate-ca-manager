@@ -371,3 +371,21 @@ class TestUserCertificates:
             with app.app_context():
                 AuthCertificate.query.filter_by(id=auth_id).delete()
                 db.session.commit()
+
+
+class TestMetrics:
+
+    @staticmethod
+    def _gauge(app):
+        import re
+        from services.metrics_service import render_metrics
+        with app.app_context():
+            out = render_metrics()
+        found = re.search(r'^ucm_certificates_chain_revoked (\d+)$', out, re.M)
+        assert found, out
+        return int(found.group(1))
+
+    def test_the_gauge_counts_certificates_under_a_revoked_ca(self, app, auth_client, hierarchy):
+        before = self._gauge(app)
+        _revoke_sub(auth_client, hierarchy[1])
+        assert self._gauge(app) == before + 1

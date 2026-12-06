@@ -61,6 +61,10 @@ def _certificates(doc):
     doc.metric('ucm_certificates', expired, status='expired')
     doc.metric('ucm_certificates_expiring', exp30, help_text="Active certs expiring within a window", days='30')
     doc.metric('ucm_certificates_expiring', exp7, days='7')
+    # Neither revoked nor expired, under a revoked CA: path validation fails (#479)
+    from services.cert.chain_revocation import chain_revoked_bucket
+    doc.metric('ucm_certificates_chain_revoked', certs.filter(chain_revoked_bucket(now)).count(),
+               help_text="Certificates neither revoked nor expired under a revoked CA")
 
 
 def _cas(doc):
