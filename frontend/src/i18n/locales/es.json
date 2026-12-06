@@ -1460,7 +1460,7 @@
         "cps": "la política de certificación {{oid}} y su CPS {{uri}}: a configurar de nuevo en los detalles de la nueva CA",
         "uniqueSubject": "Sujeto único: a imponer de nuevo en los detalles de la nueva CA",
         "issuanceHidden": "Ocultar en la emisión: a configurar de nuevo en los detalles de la nueva CA",
-        "parent": "la CA principal {{name}}, que no puede firmar ahora o que usted no puede usar: elija una",
+        "parent": "la CA principal {{name}}, caducada, que no puede firmar ahora o que no se ofrece aquí: elija una",
         "hsmProvider": "el proveedor HSM {{name}}, que no está disponible: la clave se genera localmente",
         "ekuRefused": "los usos extendidos de clave {{list}}: la creación rechaza {{refused}}, así que no se establece ninguno (una CA sin la extensión no se limita a ningún propósito)",
         "ekuTooMany": "los {{count}} usos extendidos de clave del origen: la creación admite {{max}} como máximo, así que no se establece ninguno (una CA sin la extensión no se limita a ningún propósito)",

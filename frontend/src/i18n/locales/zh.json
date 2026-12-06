@@ -1460,7 +1460,7 @@
         "cps": "证书策略 {{oid}} 及其 CPS {{uri}}：需在新 CA 的详情中重新设置",
         "uniqueSubject": "唯一主体：需在新 CA 的详情中重新启用",
         "issuanceHidden": "在签发中隐藏：需在新 CA 的详情中重新设置",
-        "parent": "父 CA {{name}}，它现在无法签名或您无法使用：请选择一个",
+        "parent": "父 CA {{name}}，它已过期、现在无法签名或此处未提供：请选择一个",
         "hsmProvider": "HSM 提供程序 {{name}}，当前不可用：密钥在本地生成",
         "ekuRefused": "扩展密钥用法 {{list}}：创建时拒绝 {{refused}}，因此不设置任何用法（没有此扩展的 CA 不受用途限制）",
         "ekuTooMany": "源 CA 的 {{count}} 个扩展密钥用法：创建时最多接受 {{max}} 个，因此不设置任何用法（没有此扩展的 CA 不受用途限制）",

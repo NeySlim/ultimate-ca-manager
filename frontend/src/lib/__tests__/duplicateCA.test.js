@@ -240,6 +240,10 @@ describe('resolving the parent and the HSM provider once the lists are loaded', 
     expect(resolveDuplicateParent(dup, [{ ...usable, has_private_key: false }])).toEqual(gone)
     expect(resolveDuplicateParent(dup, [{ ...usable, offline: true }])).toEqual(gone)
     expect(resolveDuplicateParent(dup, [{ ...usable, revoked_in_chain: true }])).toEqual(gone)
+    // An expired parent would sign a certificate already past its end
+    expect(resolveDuplicateParent(dup, [{ ...usable, status: 'Expired' }])).toEqual(gone)
+    expect(resolveDuplicateParent(dup, [{ ...usable, valid_to: '2020-01-01T00:00:00Z' }])).toEqual(gone)
+    expect(resolveDuplicateParent(dup, [{ ...usable, valid_to: '2999-01-01T00:00:00Z' }])).toEqual({ parentId: '3' })
   })
 
   it('a root takes no parent', () => {

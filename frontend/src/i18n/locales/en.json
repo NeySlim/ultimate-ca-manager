@@ -1460,7 +1460,7 @@
         "cps": "the certificate policy {{oid}} and its CPS {{uri}}: to set again in the new CA's details",
         "uniqueSubject": "Unique subject: to enforce again in the new CA's details",
         "issuanceHidden": "Hide from issuance: to set again in the new CA's details",
-        "parent": "the parent CA {{name}}, which cannot sign now or which you cannot use: choose one",
+        "parent": "the parent CA {{name}}, which is expired, cannot sign now or is not offered here: choose one",
         "hsmProvider": "the HSM provider {{name}}, which is not available: the key is generated locally",
         "ekuRefused": "the extended key usages {{list}}: the creation refuses {{refused}}, so none is set (a CA without the extension is not limited to a purpose)",
         "ekuTooMany": "the {{count}} extended key usages of the source: the creation takes {{max}} at most, so none is set (a CA without the extension is not limited to a purpose)",

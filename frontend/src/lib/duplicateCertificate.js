@@ -11,6 +11,7 @@ import { CA_KEY_USAGES, leafKeyUsages } from './keyUsages'
 import { QC_SEMANTICS, QC_TYPES, VALIDATION_TYPES } from './templateExtensions'
 import { SOURCE_LABEL_KEYS } from './certificateSourceLabels'
 import { signingCas } from './caSelection'
+import { serverMs } from './serverTime'
 import { COMPLIANCE_PROFILE_NAMES } from './complianceProfiles'
 
 const N = 'certificates.duplicate.notes.'
@@ -388,11 +389,13 @@ export function duplicateCA(ca) {
   }
 }
 
-/** `{ parentId, note }`: the duplicate's parent when the form's picker offers it (it can sign), else none. */
+/** `{ parentId, note }`: the duplicate's parent when the form's picker offers it and it has not expired, else none. */
 export function resolveDuplicateParent(duplicate, cas) {
   if (duplicate?.type !== 'intermediate') return { parentId: null }
   const id = duplicate.parent_id
-  const parent = id != null ? signingCas(cas).find((c) => String(c.id) === String(id)) : null
+  // An expired parent would sign a certificate already past its end
+  const expired = (c) => c.status === 'Expired' || (!!c.valid_to && serverMs(c.valid_to) < Date.now())
+  const parent = id != null ? signingCas(cas).find((c) => String(c.id) === String(id) && !expired(c)) : null
   if (parent) return { parentId: String(parent.id) }
   return { parentId: null, note: canote('parent', { name: duplicate.parent_name || '' }) }
 }

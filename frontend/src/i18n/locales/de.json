@@ -1460,7 +1460,7 @@
         "cps": "die Zertifikatsrichtlinie {{oid}} und ihr CPS {{uri}}: in den Details der neuen CA erneut festzulegen",
         "uniqueSubject": "Eindeutiges Subjekt: in den Details der neuen CA erneut zu erzwingen",
         "issuanceHidden": "Bei der Ausstellung ausblenden: in den Details der neuen CA erneut festzulegen",
-        "parent": "die übergeordnete CA {{name}}, die jetzt nicht signieren kann oder die Sie nicht verwenden können: Wählen Sie eine",
+        "parent": "die übergeordnete CA {{name}}, die abgelaufen ist, jetzt nicht signieren kann oder hier nicht angeboten wird: Wählen Sie eine",
         "hsmProvider": "der HSM-Anbieter {{name}}, der nicht verfügbar ist: Der Schlüssel wird lokal erzeugt",
         "ekuRefused": "die erweiterten Schlüsselverwendungen {{list}}: Die Erstellung lehnt {{refused}} ab, daher wird keine gesetzt (eine CA ohne die Erweiterung ist auf keinen Zweck beschränkt)",
         "ekuTooMany": "die {{count}} erweiterten Schlüsselverwendungen der Quelle: Die Erstellung nimmt höchstens {{max}}, daher wird keine gesetzt (eine CA ohne die Erweiterung ist auf keinen Zweck beschränkt)",
