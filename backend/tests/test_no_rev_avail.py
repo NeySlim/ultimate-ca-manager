@@ -317,6 +317,29 @@ class TestEveryLeafBuilder:
         assert sub.extensions.get_extension_for_class(x509.BasicConstraints).value.ca is True
         _assert_revocable(sub)
 
+    def test_a_sub_ca_request_asking_for_it_does_not_get_it(self, app, create_ca):
+        """RFC 9608 section 2: MUST NOT be present in CA public key certificates."""
+        from services.hsm.ca_key_loader import get_ca_signing_key
+        from services.trust_store.trust_store_service import TrustStoreService
+        ca = _publishing_ca(app, create_ca, 'NRA parent asked')
+        key = ec.generate_private_key(ec.SECP256R1())
+        csr = (x509.CertificateSigningRequestBuilder()
+               .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'NRA sub CA asked')]))
+               .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+               .add_extension(x509.UnrecognizedExtension(NO_REV_AVAIL_OID, b'\x05\x00'), critical=False)
+               .sign(key, hashes.SHA256()))
+        with app.app_context():
+            row = db.session.get(CA, ca['id'])
+            pem = TrustStoreService.sign_csr(
+                csr_pem=csr.public_bytes(serialization.Encoding.PEM),
+                ca_cert=x509.load_pem_x509_certificate(base64.b64decode(row.crt)),
+                ca_private_key=get_ca_signing_key(row), validity_days=30, cert_type='intermediate_ca',
+                cdp_urls=[CDP], ocsp_urls=[OCSP], aia_ca_issuers_urls=[ISSUERS],
+                policy_scope={'ca_id': row.id, 'template_id': None, 'digest_explicit': False})
+        sub = x509.load_pem_x509_certificate(pem)
+        assert sub.extensions.get_extension_for_class(x509.BasicConstraints).value.ca is True
+        assert _ext(sub, NO_REV_AVAIL_OID) is None
+
 
 class TestRenewal:
     def test_a_short_original_renewed_for_thirty_days_gets_its_pointers_back(self, app, auth_client, create_ca):

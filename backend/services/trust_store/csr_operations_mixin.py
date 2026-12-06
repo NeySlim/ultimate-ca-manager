@@ -933,6 +933,10 @@ class CSROperationsMixin:
         }
         # The operator's custom extensions win over the CSR's (sub-CA copy)
         skip_from_csr |= {x509.ObjectIdentifier(e['oid']) for e in custom_extensions or ()}
+        # RFC 9608 section 2: noRevAvail MUST NOT be present in a CA certificate
+        if issuing_ca:
+            from utils.ca_pointer_extensions import NO_REV_AVAIL_OID
+            skip_from_csr.add(NO_REV_AVAIL_OID)
         for extension in csr_exts:
             if extension.oid in skip_from_csr:
                 continue
@@ -1327,7 +1331,7 @@ class CSROperationsMixin:
             if tsa_violations:
                 raise PolicyViolation('; '.join(tsa_violations))
 
-        # RFC 9608 on the window actually signed; a sub-CA never carries it
+        # RFC 9608 on the window actually signed; a sub-CA never carries it (skipped from its CSR above)
         if not issuing_ca:
             from models import CA, db
             from utils.ca_pointer_extensions import apply_short_lived
