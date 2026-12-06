@@ -10,6 +10,9 @@ import { originalDurationDays, RENEW_MAX_DAYS } from './renewalPrompt'
 import { CA_KEY_USAGES, leafKeyUsages } from './keyUsages'
 import { QC_SEMANTICS, QC_TYPES, VALIDATION_TYPES } from './templateExtensions'
 import { SOURCE_LABEL_KEYS } from './certificateSourceLabels'
+import { signingCas } from './caSelection'
+import { serverMs } from './serverTime'
+import { COMPLIANCE_PROFILE_NAMES } from './complianceProfiles'
 
 const N = 'certificates.duplicate.notes.'
 const MAX_DAYS = RENEW_MAX_DAYS
@@ -90,7 +93,7 @@ function subjectOf(dn) {
 
 const extensionsOf = (cert) => (cert?.extensions && typeof cert.extensions === 'object' ? cert.extensions : {})
 
-/** True for a CA certificate (BasicConstraints cA): neither duplicated nor made a template. */
+/** True for a CA certificate (BasicConstraints cA): neither duplicated nor made a template from the certificate. */
 export const isCaCertificate = (cert) => extensionsOf(cert).basic_constraints?.ca === true
 
 /** The registry row of the certificate's key, or null. */
@@ -207,6 +210,236 @@ export function resolveDuplicateTemplate(duplicate, templates) {
   const tpl = (templates || []).find((x) => String(x.id) === String(duplicate.template_id))
   if (tpl && tpl.is_active !== false) return { template: tpl }
   return { template: null, note: note('template') }
+}
+
+// ── Duplicate of a CA ───────────────────────────────────────────────────────
+
+const C = 'cas.duplicate.notes.'
+const canote = (key, params) => ({ key: `${C}${key}`, ...(params && { params }) })
+// What the creation form offers (CreateCAModal), and the API ceiling of a CA's duration
+const CA_FORM_KU = ['digitalSignature', 'keyCertSign', 'cRLSign']
+const CA_FORM_NC = new Set(['dns', 'ip', 'email'])
+const CA_VALIDITY_YEARS = [1, 2, 3, 5, 10, 15, 20]
+const CA_MAX_DAYS = 18250
+const SERVER_AUTH = '1.3.6.1.5.5.7.3.1'
+// What create_ca takes in an intermediate's EKU (utils/eku_validation.py)
+const EKU_OID = /^[0-2](?:\.(?:0|[1-9]\d*)){1,15}$/
+const MAX_EKUS = 16
+// The certificate extension each policy setting of a CA rebuilds (RFC 5280 §4.2.1.11, §4.2.1.14, §4.2.2.2)
+const SETTING_EXTENSIONS = {
+  inhibitAnyPolicy: '2.5.29.54', policyConstraintsRequire: '2.5.29.36', policyConstraintsInhibit: '2.5.29.36',
+  siaUrls: '1.3.6.1.5.5.7.1.11',
+}
+const CA_SUBJECT = ['organization', 'organizational_unit', 'country', 'state', 'locality']
+
+// What create_ca takes in a name constraint (api/v2/cas/crud.py _normalize_name_constraints)
+// create_ca's ceiling per list (crud.py _MAX_NAME_CONSTRAINTS): beyond it the whole request is refused
+const MAX_NAME_CONSTRAINTS = 32
+const LDH = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/
+const MAILBOX = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/
+const ncPasses = (r) => {
+  const v = r?.value
+  if (!CA_FORM_NC.has(r?.type) || typeof v !== 'string' || !v || v.length > 255 || !/^[\x20-\x7e]+$/.test(v)) return false
+  if (r.type === 'ip') return /^[0-9A-Fa-f:.]+\/\d{1,3}$/.test(v)
+  if (r.type === 'dns') return LDH.test(v)
+  const at = v.indexOf('@')
+  if (at >= 0) return v.indexOf('@', at + 1) < 0 && at <= 64 && MAILBOX.test(v.slice(0, at)) && LDH.test(v.slice(at + 1))
+  return LDH.test(v.startsWith('.') ? v.slice(1) : v)
+}
+
+/** 'sha384' out of 'SHA-384', 'sha384WithRSAEncryption' or 'RSASSA-PSS (SHA-384)'; null for none. */
+const hashOf = (name) => {
+  const m = /SHA-?(256|384|512)/i.exec(String(name || ''))
+  return m ? `sha${m[1]}` : null
+}
+
+const DIGEST_ORDER = ['sha256', 'sha384', 'sha512']
+const stronger = (a, b) => (DIGEST_ORDER.indexOf(a) >= DIGEST_ORDER.indexOf(b) ? a : b)
+
+/**
+ * *hash*, or 'auto' when the server's own choice gives it (ca_creation._default_ca_digest): the
+ * stronger of the key's and the parent key's digests, the parent's alone for a key that takes none.
+ */
+function autoUnless(hash, keyDigest, parentKeyType) {
+  if (!hash) return 'auto'
+  const parentDigest = algorithmForKeyType(parentKeyType)?.digest
+  // A key that takes none under a parent whose key is unknown (a picker row) or takes none: no digest to pin
+  if (keyDigest === null && !parentDigest) return 'auto'
+  const auto = keyDigest === null ? parentDigest
+    : keyDigest && parentDigest ? stronger(keyDigest, parentDigest) : keyDigest
+  return hash === auto ? 'auto' : hash
+}
+
+/** The digest of a duplicate's form once its parent (key type *parentKeyType*) is known. */
+export function resolveDuplicateDigest(initialData, parentKeyType) {
+  const d = initialData?.duplicate
+  return d ? autoUnless(d.hash, d.key_digest, parentKeyType) : 'auto'
+}
+
+/** `{ years }` when a preset of the form, else `{ days }` bounded to the API ceiling, and its note. */
+function caValidityOf(ca) {
+  const days = originalDurationDays(ca)
+  if (!days) return { validity: null }
+  if (CA_VALIDITY_YEARS.includes(days / 365)) return { validity: { years: days / 365 } }
+  if (days > CA_MAX_DAYS) return { validity: { days: CA_MAX_DAYS }, note: note('validity', { days, max: CA_MAX_DAYS }) }
+  return { validity: { days } }
+}
+
+/**
+ * The creation form's prefill for a duplicate of *ca* (GET /api/v2/cas/<id>): `{ initialData, notes }`.
+ * The common name is never carried: two CAs named alike are allowed (RFC 5280) but mislead chain building.
+ * A new key is always generated; the serial number, key identifiers, signature and dates are never copied.
+ * The parent and the HSM provider are resolved by the form once its lists are loaded.
+ */
+export function duplicateCA(ca) {
+  const notes = []
+  const ext = extensionsOf(ca)
+  const { fields, notes: subjectNotes } = subjectOf(ca?.subject)
+  notes.push(...subjectNotes.filter((n) => n.key !== `${N}noCommonName`))
+  if (fields.email) notes.push(canote('email', { value: fields.email }))
+  const subject = { cn: '', ...Object.fromEntries(CA_SUBJECT.map((k) => [k, fields[k] || ''])) }
+
+  const external = ca?.imported_from === 'external_csr'
+  const type = external ? 'external' : (ca?.is_root === true || ca?.type === 'root') ? 'root' : 'intermediate'
+
+  const row = keyRow(ca)
+  const key = row?.ca ? { keyAlgo: row.ca[0], keySize: row.ca[1] } : null
+  if (!key) notes.push(canote('key', { key: ca?.key_type || ca?.key_algorithm || '' }))
+  const hsm = ca?.uses_hsm
+    ? { provider_id: ca.hsm_provider_id ?? null, provider_name: ca.hsm_provider_name || '', algorithm: row?.label || null }
+    : null
+
+  const { validity, note: validityNote } = caValidityOf(ca)
+  if (validityNote && type !== 'external') notes.push(validityNote)
+
+  const hash = hashOf(ca?.hash_algorithm) || hashOf(ca?.signature_algorithm)
+  const sha3 = [ca?.hash_algorithm, ca?.signature_algorithm].find((n) => /SHA-?3/i.test(String(n || '')))
+  if (!hash && sha3) notes.push(canote('digest', { name: ca.hash_algorithm || sha3 }))
+
+  const profile = ca?.compliance_profile || ''
+  const complianceProfile = !profile || COMPLIANCE_PROFILE_NAMES.includes(profile) ? profile : null
+  if (complianceProfile === null) notes.push(canote('profile', { name: profile }))
+
+  const usages = ext.key_usage?.usages
+  const keyUsage = Array.isArray(usages) ? CA_FORM_KU.filter((u) => usages.includes(u)) : null
+  const otherKu = (usages || []).filter((u) => !CA_FORM_KU.includes(u))
+  if (otherKu.length) notes.push(canote('keyUsage', { list: otherKu.join(', ') }))
+
+  // An intermediate's EKU goes whole (serverAuth by its box, the rest as they are): narrowing it
+  // to serverAuth would void the clientAuth leaves under it. A root takes none (the API refuses it)
+  const ekus = (ext.extended_key_usage?.usages || []).filter((u) => u?.oid)
+  const ekuList = ekus.map((u) => u.oid)
+  const refusedEku = ekuList.filter((oid) => oid === ANY_EKU || oid.length > 64 || !EKU_OID.test(oid))
+  let ekuServerAuth = false
+  let ekuKept = []
+  if (type !== 'intermediate') {
+    if (ekus.length) notes.push(canote('eku', { list: ekus.map((u) => u.name || u.oid).join(', ') }))
+  } else if (ekuList.length > MAX_EKUS) {
+    notes.push(canote('ekuTooMany', { count: ekuList.length, max: MAX_EKUS }))
+  } else if (refusedEku.length) {
+    notes.push(canote('ekuRefused', { list: ekuList.join(', '), refused: refusedEku.join(', ') }))
+  } else {
+    ekuServerAuth = ekuList.includes(SERVER_AUTH)
+    ekuKept = ekuList.filter((oid) => oid !== SERVER_AUTH)
+  }
+
+  const constraints = (list) => {
+    const rows = []
+    for (const r of Array.isArray(list) ? list : []) {
+      if (ncPasses(r)) rows.push({ type: r.type, value: r.value })
+      else notes.push(canote('nameConstraint', { type: r?.type, value: r?.value }))
+    }
+    const extra = rows.splice(MAX_NAME_CONSTRAINTS)
+    if (extra.length) {
+      notes.push(canote('nameConstraintsTooMany', { list: extra.map((r) => `${r.type}: ${r.value}`).join(', '), max: MAX_NAME_CONSTRAINTS }))
+    }
+    return rows
+  }
+  // A CA created here has its constraints in columns; an imported CA only in its certificate
+  const columns = [ca?.name_constraints_permitted, ca?.name_constraints_excluded].some((l) => Array.isArray(l) && l.length)
+  const ncPermitted = constraints(columns ? ca?.name_constraints_permitted : ext.name_constraints?.permitted_names)
+  const ncExcluded = constraints(columns ? ca?.name_constraints_excluded : ext.name_constraints?.excluded_names)
+  const pathLength = ca?.path_length ?? ext.basic_constraints?.path_length
+
+  // Policy settings the API takes at creation without a field in the form: sent as they are
+  const policy = {}
+  if (ca?.inhibit_any_policy != null) policy.inhibitAnyPolicy = ca.inhibit_any_policy
+  if (ca?.policy_constraints_require != null) policy.policyConstraintsRequire = ca.policy_constraints_require
+  if (ca?.policy_constraints_inhibit != null) policy.policyConstraintsInhibit = ca.policy_constraints_inhibit
+  if (ca?.sia_enabled && Array.isArray(ca.sia_urls) && ca.sia_urls.length) policy.siaUrls = [...ca.sia_urls]
+  const carried = external ? {} : policy
+  if (external && Object.keys(policy).length) notes.push(canote('policies', { list: Object.keys(policy).join(', ') }))
+
+  // Settings of the CA's details that the creation does not take: set again on the new CA
+  if (ca?.cdp_enabled) notes.push(canote('cdp', { url: ca.cdp_url || '' }))
+  if (ca?.ocsp_enabled) notes.push(canote('ocsp', { url: ca.ocsp_url || '' }))
+  if (ca?.aia_ca_issuers_enabled) notes.push(canote('aia', { url: ca.aia_ca_issuers_url || '' }))
+  if (ca?.cps_enabled) notes.push(canote('cps', { oid: ca.cps_oid || '', uri: ca.cps_uri || '' }))
+  if (ca?.enforce_unique_subject) notes.push(canote('uniqueSubject'))
+  if (ca?.issuance_hidden) notes.push(canote('issuanceHidden'))
+
+  // An intermediate's policies are its parent's, set again when it signs; a root's own are not reproduced.
+  // An extension a policy setting rebuilds (or the external signer sets, said above) is no loss
+  const rebuilt = new Set(Object.keys(policy).map((k) => SETTING_EXTENSIONS[k]))
+  const dropped = (Array.isArray(ext.other_extensions) ? ext.other_extensions : [])
+    .filter((x) => x?.oid && !SILENT_EXTENSIONS.has(x.oid) && !rebuilt.has(x.oid)).map((x) => x.name || x.oid)
+  if (type !== 'intermediate' && (ext.certificate_policies?.policies || []).length) dropped.push('certificatePolicies')
+  if (dropped.length) notes.push(note('extensions', { list: dropped.join(', ') }))
+
+  const issuerCn = parseSubject(ca?.issuer).reverse().find((a) => a.type.toUpperCase() === 'CN' && !a.hex)?.value
+  return {
+    initialData: {
+      type,
+      subject,
+      key,
+      hsm,
+      validity: type === 'external' ? null : validity,
+      pathLength: pathLength == null ? '' : String(pathLength),
+      namedUrls: !!ca?.url_slug,
+      ncPermitted: type === 'external' ? [] : ncPermitted,
+      ncExcluded: type === 'external' ? [] : ncExcluded,
+      digest: autoUnless(hash, row ? row.digest : undefined, null),
+      signatureScheme: ca?.signature_scheme === 'pss' ? 'pss' : 'pkcs1v15',
+      complianceProfile,
+      keyUsage: keyUsage?.length ? keyUsage : null,
+      ekuServerAuth,
+      ekuKept,
+      // How the notice names each kept OID: the server's name, else the OID in parentheses
+      ekuNames: Object.fromEntries(ekus.filter((u) => ekuKept.includes(u.oid))
+        .map((u) => [u.oid, u.name && u.name !== u.oid ? u.name : `(${u.oid})`])),
+      carried,
+      duplicate: {
+        id: ca?.id ?? null,
+        name: ca?.name || ca?.descr || ca?.common_name || '',
+        type,
+        parent_id: type === 'intermediate' ? (ca?.parent_id ?? null) : null,
+        parent_name: type === 'intermediate' ? (issuerCn || ca?.issuer || '') : '',
+        hash,
+        key_digest: row ? row.digest : undefined,
+        notes,
+      },
+    },
+    notes,
+  }
+}
+
+/** `{ parentId, note }`: the duplicate's parent when the form's picker offers it and it has not expired, else none. */
+export function resolveDuplicateParent(duplicate, cas) {
+  if (duplicate?.type !== 'intermediate') return { parentId: null }
+  const id = duplicate.parent_id
+  // An expired parent would sign a certificate already past its end
+  const expired = (c) => c.status === 'Expired' || (!!c.valid_to && serverMs(c.valid_to) < Date.now())
+  const parent = id != null ? signingCas(cas).find((c) => String(c.id) === String(id) && !expired(c)) : null
+  if (parent) return { parentId: String(parent.id) }
+  return { parentId: null, note: canote('parent', { name: duplicate.parent_name || '' }) }
+}
+
+/** `{ providerId, algorithm }` when the duplicate's HSM provider is still offered, else `{ providerId: null, note }`. */
+export function resolveDuplicateHsm(hsm, providers) {
+  const provider = hsm?.provider_id != null
+    ? (providers || []).find((p) => String(p.id) === String(hsm.provider_id) && p.enabled !== false) : null
+  if (provider) return { providerId: String(provider.id), algorithm: hsm.algorithm }
+  return { providerId: null, note: canote('hsmProvider', { name: hsm?.provider_name || '' }) }
 }
 
 // ── Template from a certificate ─────────────────────────────────────────────

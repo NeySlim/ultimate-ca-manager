@@ -1441,6 +1441,34 @@
       "constraintValue": "约束 {{n}} 的值",
       "choose": "请选择…"
     },
+    "duplicate": {
+      "intro": "副本是一个新的 CA：始终生成新密钥，密钥、序列号、密钥标识符(SKI、AKI)、签名和日期从不复制。",
+      "cnWhy": "通用名称留空：RFC 5280 允许两个 CA 同名，但许多客户端会因此构建错误的证书链。请输入新的名称。",
+      "cnHint": "有意留空：请输入新 CA 的名称。",
+      "kept": "按源 CA 保留，本表单中没有对应字段：{{list}}。",
+      "notes": {
+        "email": "主体的电子邮件地址 {{value}}，此处创建的 CA 不接受",
+        "key": "密钥类型 {{key}}，此表单无法生成：请选择一个",
+        "profile": "合规配置文件 {{name}}，此版本不认识",
+        "keyUsage": "密钥用途 {{list}}，此处创建的 CA 不接受",
+        "eku": "扩展密钥用途 {{list}}",
+        "nameConstraint": "名称约束 {{type}}：{{value}}",
+        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
+        "policies": "策略设置 {{list}}：由外部签署方设定",
+        "cdp": "CRL 分发点 {{url}}：仅当配置了协议基础 URL 时，新 CA 才会有自己的分发点，请在其详情中核对",
+        "ocsp": "OCSP({{url}})：需在新 CA 的详情中重新启用",
+        "aia": "CA 颁发者地址(AIA){{url}}：需在新 CA 的详情中重新设置",
+        "cps": "证书策略 {{oid}} 及其 CPS {{uri}}：需在新 CA 的详情中重新设置",
+        "uniqueSubject": "唯一主体：需在新 CA 的详情中重新启用",
+        "issuanceHidden": "在签发中隐藏：需在新 CA 的详情中重新设置",
+        "parent": "父 CA {{name}}，它已过期、现在无法签名或此处未提供：请选择一个",
+        "hsmProvider": "HSM 提供程序 {{name}}，当前不可用：密钥在本地生成",
+        "ekuRefused": "扩展密钥用法 {{list}}：创建时拒绝 {{refused}}，因此不设置任何用法（没有此扩展的 CA 不受用途限制）",
+        "ekuTooMany": "源 CA 的 {{count}} 个扩展密钥用法：创建时最多接受 {{max}} 个，因此不设置任何用法（没有此扩展的 CA 不受用途限制）",
+        "hsmAlgorithm": "密钥类型 {{key}}，HSM 提供程序或策略拒绝该类型：已改选其他类型",
+        "digest": "签名摘要 {{name}}，此表单不提供：使用默认值"
+      }
+    },
     "detail": {
       "hsmBacked": "HSM 支持",
       "hsmKey": "HSM 密钥",

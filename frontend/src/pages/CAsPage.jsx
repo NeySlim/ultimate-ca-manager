@@ -314,7 +314,7 @@ export default function CAsPage() {
           {selected && (
             <CASide key={selected.id} asideRef={sideRef} ca={selected} cas={cas} forest={allForest} crossLinks={crossLinks} ocsp={ocsp}
                 onDetach={detached?.available ? () => detached.open('ca', [selected.id]) : undefined}
-                onPick={pick} onIssue={(ca) => setIssueCA(ca)}
+                onPick={pick} onIssue={(ca) => setIssueCA(ca)} onCreated={select}
                 onCleared={() => {
                   const next = new URLSearchParams(window.location.search)
                   next.delete('authority')

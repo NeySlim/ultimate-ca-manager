@@ -1441,6 +1441,34 @@
       "constraintValue": "Value of constraint {{n}}",
       "choose": "Choose…"
     },
+    "duplicate": {
+      "intro": "A duplicate is a new CA: a new key is always generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied.",
+      "cnWhy": "The common name is left empty: RFC 5280 allows two CAs with the same name, but many clients then build the wrong chain. Enter a new one.",
+      "cnHint": "Left empty on purpose: enter the new CA's name.",
+      "kept": "Kept as on the source, without a field in this form: {{list}}.",
+      "notes": {
+        "email": "the e-mail address {{value}} of the subject, which a CA created here does not take",
+        "key": "the key type {{key}}, which this form cannot generate: choose one",
+        "profile": "the compliance profile {{name}}, unknown to this version",
+        "keyUsage": "the key usages {{list}}, which a CA created here does not take",
+        "eku": "the extended key usages {{list}}",
+        "nameConstraint": "the name constraint {{type}}: {{value}}",
+        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
+        "policies": "the policy settings {{list}}: the external signer sets them",
+        "cdp": "the CRL distribution point {{url}}: the new CA gets one of its own only when a protocol base URL is configured, to check in its details",
+        "ocsp": "OCSP ({{url}}): to turn on again in the new CA's details",
+        "aia": "the CA Issuers address (AIA) {{url}}: to set again in the new CA's details",
+        "cps": "the certificate policy {{oid}} and its CPS {{uri}}: to set again in the new CA's details",
+        "uniqueSubject": "Unique subject: to enforce again in the new CA's details",
+        "issuanceHidden": "Hide from issuance: to set again in the new CA's details",
+        "parent": "the parent CA {{name}}, which is expired, cannot sign now or is not offered here: choose one",
+        "hsmProvider": "the HSM provider {{name}}, which is not available: the key is generated locally",
+        "ekuRefused": "the extended key usages {{list}}: the creation refuses {{refused}}, so none is set (a CA without the extension is not limited to a purpose)",
+        "ekuTooMany": "the {{count}} extended key usages of the source: the creation takes {{max}} at most, so none is set (a CA without the extension is not limited to a purpose)",
+        "hsmAlgorithm": "the key type {{key}}, which the HSM provider or the policies refuse: another is chosen",
+        "digest": "the signature digest {{name}}, which this form does not offer: the default applies"
+      }
+    },
     "detail": {
       "hsmBacked": "HSM-backed",
       "hsmKey": "HSM Key",

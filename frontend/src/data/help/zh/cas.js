@@ -18,6 +18,7 @@ export default {
       {
         title: '操作',
         items: [
+          { label: '复制', text: '位于侧边面板的“其他操作”中，提供给可以创建 CA 的用户(write:cas)：打开按该 CA 预填的“创建 CA”(类型、仍可签名的父 CA、不含通用名称的主体、密钥类型和长度、仍连接的 HSM 提供程序、有效期、路径长度、名称约束、URL 中的 CA 名称、摘要、RSA 方案、合规配置文件、密钥用途、serverAuth，以及策略约束、inhibitAnyPolicy 和 SIA 地址)。通用名称留空：RFC 5280 允许两个 CA 同名，但许多客户端会因此构建错误的证书链。始终生成新密钥；序列号、密钥标识符、签名和日期从不复制。CDP、OCSP、AIA、CPS 以及 CA 详情中的其他设置需在新 CA 上重新设置，表单上方的提示会列出未沿用的内容。已吊销、已过期或没有密钥的 CA 也可以复制' },
           { label: '创建 CA', text: '只有一个按钮；对话框中选择自签名根 CA、由父 CA 签署的中间 CA，或由外部 CA 签署的 CA（CSR）' },
           { label: '导入 CA', text: '导入已有的 CA 证书（可包含或不包含私钥）' },
           { label: '导出', text: 'PEM、DER 或 PKCS#12 (P12/PFX) 格式，支持密码保护' },

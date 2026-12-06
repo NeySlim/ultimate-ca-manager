@@ -3,7 +3,7 @@
  * same reads (the authorities, the OCSP state, the cross certificates). An authority it links to
  * replaces it in the window; Issue opens the issue dialog there; a deletion closes the window.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SkeletonPanel } from '../../components/atelier/Skeleton'
 import { casService, crlService } from '../../services'
@@ -20,6 +20,8 @@ export default function CAFloat({ ids, idPrefix, onTitle, onClose, onReplace }) 
   const openEntity = useOpenEntity()
   const id = Number(ids[0])
   const [cas, setCas] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const reload = useRef(null)
   const [ocsp, setOcsp] = useState(null)
   const [issueCA, setIssueCA] = useState(null)
   // /ocsp/status is a global route (read:certificates on every CA): a holder limited to some
@@ -28,7 +30,13 @@ export default function CAFloat({ ids, idPrefix, onTitle, onClose, onReplace }) 
 
   useEffect(() => {
     let live = true
-    const load = () => casService.getAll().then((res) => { if (live) setCas(res?.data || []) }).catch(() => { if (live) setCas((c) => c || false) })
+    const load = () => {
+      setLoading(true)
+      return casService.getAll().then((res) => { if (live) setCas(res?.data || []) })
+        .catch(() => { if (live) setCas((c) => c || false) })
+        .finally(() => { if (live) setLoading(false) })
+    }
+    reload.current = load
     load()
     if (readCerts) crlService.getOcspStatus().then((res) => { if (live) setOcsp(res?.data || null) }).catch(() => {})
     const onChange = (e) => { if (e.detail?.type === 'ca') load() }
@@ -41,8 +49,14 @@ export default function CAFloat({ ids, idPrefix, onTitle, onClose, onReplace }) 
   const crossLinks = useCrossLinks(list)
   const ca = forest.byId.get(id)
   useEffect(() => { if (ca) onTitle?.(nameOfCA(ca) || t('cas.unnamedCA')) }, [ca]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A CA the list lacks (one just created here) is read again once before the load is said to fail
+  const [retried, setRetried] = useState(null)
+  const missing = !!cas && !ca && !loading
+  useEffect(() => {
+    if (missing && retried !== id) { setRetried(id); reload.current?.() }
+  }, [missing, id, retried])
 
-  if (cas === false || (cas && !ca)) return <p className="muted small float-note">{t('inspector.loadFailed')}</p>
+  if (cas === false || (missing && retried === id)) return <p className="muted small float-note">{t('inspector.loadFailed')}</p>
   if (!ca) return <SkeletonPanel label={t('common.loading')} />
   return (
     <>

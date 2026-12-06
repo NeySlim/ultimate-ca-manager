@@ -1441,6 +1441,34 @@
       "constraintValue": "Valor de la restricción {{n}}",
       "choose": "Elegir…"
     },
+    "duplicate": {
+      "intro": "Un duplicado es una nueva CA: siempre se genera una clave nueva, y la clave, el número de serie, los identificadores de clave (SKI, AKI), la firma y las fechas nunca se copian.",
+      "cnWhy": "El nombre común se deja vacío: la RFC 5280 permite dos CA con el mismo nombre, pero muchos clientes construyen entonces una cadena errónea. Introduzca uno nuevo.",
+      "cnHint": "Vacío a propósito: introduzca el nombre de la nueva CA.",
+      "kept": "Conservado como en el origen, sin campo en este formulario: {{list}}.",
+      "notes": {
+        "email": "la dirección de e-mail {{value}} del sujeto, que una CA creada aquí no admite",
+        "key": "el tipo de clave {{key}}, que este formulario no puede generar: elija uno",
+        "profile": "el perfil de conformidad {{name}}, desconocido para esta versión",
+        "keyUsage": "los usos de clave {{list}}, que una CA creada aquí no admite",
+        "eku": "los usos extendidos de clave {{list}}",
+        "nameConstraint": "la restricción de nombre {{type}}: {{value}}",
+        "nameConstraintsTooMany": "the name constraints {{list}}: the creation takes {{max}} per list at most",
+        "policies": "los ajustes de política {{list}}: los fija el firmante externo",
+        "cdp": "el punto de distribución de CRL {{url}}: la nueva CA solo tiene el suyo si hay configurada una URL base de los protocolos, a comprobar en sus detalles",
+        "ocsp": "OCSP ({{url}}): a activar de nuevo en los detalles de la nueva CA",
+        "aia": "la dirección de emisores de CA (AIA) {{url}}: a configurar de nuevo en los detalles de la nueva CA",
+        "cps": "la política de certificación {{oid}} y su CPS {{uri}}: a configurar de nuevo en los detalles de la nueva CA",
+        "uniqueSubject": "Sujeto único: a imponer de nuevo en los detalles de la nueva CA",
+        "issuanceHidden": "Ocultar en la emisión: a configurar de nuevo en los detalles de la nueva CA",
+        "parent": "la CA principal {{name}}, caducada, que no puede firmar ahora o que no se ofrece aquí: elija una",
+        "hsmProvider": "el proveedor HSM {{name}}, que no está disponible: la clave se genera localmente",
+        "ekuRefused": "los usos extendidos de clave {{list}}: la creación rechaza {{refused}}, así que no se establece ninguno (una CA sin la extensión no se limita a ningún propósito)",
+        "ekuTooMany": "los {{count}} usos extendidos de clave del origen: la creación admite {{max}} como máximo, así que no se establece ninguno (una CA sin la extensión no se limita a ningún propósito)",
+        "hsmAlgorithm": "el tipo de clave {{key}}, que el proveedor HSM o las políticas rechazan: se elige otro",
+        "digest": "el resumen de firma {{name}}, que este formulario no ofrece: se aplica el predeterminado"
+      }
+    },
     "detail": {
       "hsmBacked": "Respaldada por HSM",
       "hsmKey": "Clave HSM",

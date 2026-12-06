@@ -25,6 +25,7 @@ import { RestoreModal } from '../components/cas/RestoreModal'
 import { ImportCaKeyModal } from '../components/cas/ImportCaKeyModal'
 import { AttachHsmKeyModal } from '../components/cas/AttachHsmKeyModal'
 import { UploadCACertModal } from '../pages/cas/UploadCACertModal'
+import { CreateCAModal } from '../pages/cas/CreateCAModal'
 import { UploadKeyModal } from '../pages/certificates/UploadKeyModal'
 import { IssueCertificateDialog } from '../pages/certificates/IssueCertificateDialog'
 import { TemplateFromCertificateModal } from '../pages/certificates/TemplateFromCertificateModal'
@@ -38,7 +39,7 @@ import { downloadExport } from '../lib/exportDownload'
 import { askRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
 import { showNotices } from '../lib/notices'
-import { duplicateCertificate, isCaCertificate } from '../lib/duplicateCertificate'
+import { duplicateCA, duplicateCertificate, isCaCertificate } from '../lib/duplicateCertificate'
 
 // Entity type -> messages.confirm.delete.* key; every locale defines these
 const CONFIRM_DELETE_KEY = { certificate: 'certificate', user_certificate: 'certificate', ca: 'ca', truststore: 'truststore' }
@@ -63,8 +64,9 @@ const definedOnly = (obj) => Object.fromEntries(Object.entries(obj || {}).filter
  * @param {object} [p.permissions]  { canWrite, canDelete, hasPermission } override
  * @param {Function} [p.t]  translator override
  * @param {{ Export?, Revoke?, Issue? }} [p.dialogs]  other export, revocation and issue dialogs, same props as the mockup's defaults
+ * @param {object[]} [p.cas]  the CAs the creation form of a CA's duplicate offers as parents
  */
-export function useEntityActions({ type, entity, entityId, onChanged, onClose, onOpenEntity, onMutate, afterMutation = 'close', permissions, t: tOverride, dialogs }) {
+export function useEntityActions({ type, entity, entityId, onChanged, onClose, onOpenEntity, onMutate, afterMutation = 'close', permissions, t: tOverride, dialogs, cas }) {
   const ExportDialog = dialogs?.Export || AtelierExport
   const RevokeDialog = dialogs?.Revoke || AtelierRevoke
   const IssueDialog = dialogs?.Issue || IssueCertificateDialog
@@ -99,6 +101,8 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   // #474: the issue form prefilled from this certificate, and the template editor seeded from it
   const [duplicateData, setDuplicateData] = useState(null)
   const [templateSource, setTemplateSource] = useState(null)
+  // The creation form prefilled from this CA
+  const [caDuplicate, setCaDuplicate] = useState(null)
   // The operator asked to delete a still-valid certificate and accepted to
   // revoke it first; the deletion resumes once the revocation is through.
   const [deleteAfterRevoke, setDeleteAfterRevoke] = useState(false)
@@ -304,6 +308,20 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const handleDuplicate = fromCertificate((cert) => setDuplicateData(duplicateCertificate(cert).initialData))
   const handleTemplateFromCert = fromCertificate(setTemplateSource)
 
+  // A CA's duplicate copies settings only: offered whatever its state (revoked, expired, keyless)
+  const handleDuplicateCa = async () => {
+    try {
+      let ca = data
+      if (!ca?.extensions) {
+        const res = await casService.getById(id)
+        ca = { ...data, ...(res?.data ?? res) }
+      }
+      setCaDuplicate(duplicateCA(ca).initialData)
+    } catch (err) {
+      showError(err?.message || t('common.operationFailed'))
+    }
+  }
+
   const handleRename = async () => {
     const updated = await renameCertificate(data, { showPrompt, showSuccess, showError, t })
     if (!updated) return
@@ -415,9 +433,11 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       onClick: () => setUploadKeyOpen(true), visible: isCert && canWrite('certificates') && !hasPrivateKey }),
     row({ id: 'rename', label: t('certificates.rename', 'Rename'), icon: PencilSimple,
       onClick: handleRename, visible: isCert && canWrite('certificates') }),
-    // A new issuance from any CA the operator may issue from, so not judged on this certificate's own CA
+    // A certificate: a new issuance from any CA the operator may issue from, so not judged on its own CA.
+    // A CA: a new CA, offered with the right of the Create CA button
     row({ id: 'duplicate', label: t('certificates.duplicate.action'), icon: Copy,
-      onClick: handleDuplicate, visible: isCert && !!canAny?.('write:certificates') && !isCaCertificate(data) }),
+      onClick: isCA ? handleDuplicateCa : handleDuplicate,
+      visible: (isCert && !!canAny?.('write:certificates') && !isCaCertificate(data)) || (isCA && canWrite('cas')) }),
     row({ id: 'template-from-cert', label: t('templates.fromCertificate.action'), icon: FileText,
       onClick: handleTemplateFromCert, visible: isCert && canWrite('templates') && !isCaCertificate(data) }),
     row({ id: 'renew', label: t('common.renew', 'Renew'), icon: ArrowsClockwise, tone: 'success',
@@ -521,6 +541,10 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           <TakeOfflineModal open={offlineOpen} onClose={() => setOfflineOpen(false)} ca={data} onSuccess={settle} />
           <RestoreModal open={restoreOpen} onClose={() => setRestoreOpen(false)} ca={data} onSuccess={settle} />
           <UploadCACertModal open={uploadCertOpen} onClose={() => setUploadCertOpen(false)} ca={data} onSuccess={settle} />
+          {caDuplicate && (
+            <CreateCAModal open cas={cas || []} initialData={caDuplicate} onClose={() => setCaDuplicate(null)}
+              onSuccess={(created) => { refresh('ca'); if (created?.id) onOpenEntity?.('ca', created.id) }} />
+          )}
         </>
       )}
     </>
