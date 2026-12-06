@@ -2017,7 +2017,7 @@
         "keyUsage": "os usos da chave {{list}}, que um modelo não pode definir",
         "keyType": "o tipo de chave {{key}}, que não é um tipo de chave de modelo: aplica-se o padrão do servidor",
         "qualifiedPolicies": "as políticas de certificado com qualificadores {{list}}, que a CA adiciona por si",
-        "anyPolicy": "anyPolicy, que um modelo recusa ao lado do OID do tipo de validação",
+        "anyPolicy": "anyPolicy, que um modelo não admite ao lado do OID do tipo de validação",
         "validationTypes": "um tipo de validação único: os OIDs {{list}} são todos mantidos, e o modelo mostra o conflito a resolver",
         "qcTypes": "um tipo ou uma semântica QC que o editor não oferece",
         "qcOther": "os qcStatements {{list}}, fora dos do modelo"
