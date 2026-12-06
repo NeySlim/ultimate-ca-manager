@@ -17,7 +17,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
-- Certificate policies: a template's reserved CA/Browser Forum OID is issued first, and when the CA's own policy is anyPolicy (the default) the CPS URI moves onto it and anyPolicy is no longer issued (BR 7.1.2.7.9); a template without such an OID issues the same extension as before (see UPGRADE.md) (#477).
+- Certificate policies: a template's reserved CA/Browser Forum OID is issued first, and when the CA's own policy is anyPolicy (the default) the CPS URI moves onto it and anyPolicy is no longer issued (BR 7.1.2.7.9); a template without such an OID issues the same extension as before (see UPGRADE.md); a renewal that leaves the original's OID out says so in a notice (#477).
 - Windows enrollment: a template bound to a Windows enrollment profile that lists policy OIDs or qcStatements now adds them to WSTEP certificates, which left them out; EST and mTLS still issue without a template (see UPGRADE.md) (#477).
 
 ## [3.6] - 2026-12-05

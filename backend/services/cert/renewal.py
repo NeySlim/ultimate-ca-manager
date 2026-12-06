@@ -35,7 +35,7 @@ from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.validity import DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_DAYS as MAX_RENEWAL_DAYS
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.ca_pointer_extensions import add_ca_pointer_extensions
-from utils.qc_statements import carried_policy_oids, template_policy_oids
+from utils.qc_statements import carried_policy_oids, reserved_oids_of, template_policy_oids
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.spki_digest import certificate_key_sha256
 from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
@@ -540,6 +540,10 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
                        _template_custom_extensions(getattr(cert, 'template_id', None)))
     renewed = builder.sign(private_key=ca_key, algorithm=sign_hash,
                            rsa_padding=rsa_padding_for(ca_key, sign_hash))
+    # A reserved OID is carried only while the template lists it: say when it is not
+    lost = [o for o in reserved_oids_of(original) if o not in reserved_oids_of(renewed)]
+    if lost:
+        notices.append(notices_mod.validation_type_dropped(cert.id, lost))
     if precheck is not None:  # without the lock, before the CT logs see a pre-certificate
         precheck(ca, renewed)
     renewed, scts = _apply_ct(renewed, ca_cert, ca_key)

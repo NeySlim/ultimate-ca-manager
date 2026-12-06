@@ -309,6 +309,16 @@ def reserved_policy_error(oids) -> Optional[str]:
     return None
 
 
+def reserved_oids_of(certificate) -> List[str]:
+    """The CA/B Forum reserved policy OIDs *certificate* carries, in order."""
+    try:
+        policies = certificate.extensions.get_extension_for_class(x509.CertificatePolicies).value
+    except x509.ExtensionNotFound:
+        return []
+    return [p.policy_identifier.dotted_string for p in policies
+            if p.policy_identifier.dotted_string in RESERVED_POLICY_OIDS]
+
+
 def certificate_validation_type(certificate) -> Optional[str]:
     """dv, ov, iv or ev from the reserved OID of an end-entity certificate; None for a CA,
     without one, or with several."""

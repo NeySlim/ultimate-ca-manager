@@ -60,6 +60,12 @@ def related_certificate_dropped(cert_id, why: str) -> str:
             f'the request lists.')
 
 
+def validation_type_dropped(cert_id, oids) -> str:
+    """A renewal left out the CA/B Forum validation type the original carried."""
+    return (f'Certificate {cert_id} was renewed without its CA/Browser Forum validation type '
+            f'{", ".join(oids)}: its template no longer lists it.')
+
+
 def collect(*notices) -> List[str]:
     """The notices that are actually there, in order, without blanks; a list
     among them (policy advisories) is spread."""

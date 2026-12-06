@@ -346,8 +346,9 @@ class TestValidationType:
         cert_id = _issue(auth_client, any_policy_ca, make_template({'certificate_policies': [OV]}),
                          'vt-renew.example.test')
         with app.app_context():
-            renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+            result = renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
         assert _infos(_cert(app, cert_id)) == [(OV, [CPS_URI])]
+        assert result['notices'] == []
 
     def test_any_policy_of_a_stored_template_is_not_issued_beside_the_type(
             self, app, auth_client, cps_ca, make_template):
@@ -370,18 +371,22 @@ class TestValidationType:
             renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
         assert _infos(_cert(app, cert_id)) == [(OV, None), (CPS_OID, [CPS_URI])]
 
+    @pytest.mark.parametrize('now_listed', [[DV], []])
     def test_renewal_after_the_template_changed_type_carries_none(self, app, auth_client,
-                                                                  any_policy_ca, make_template):
-        """A renewal keeps the original's names: it never adds a type it did not carry."""
+                                                                  any_policy_ca, make_template,
+                                                                  now_listed):
+        """A renewal keeps the original's names: it never adds a type it did not carry,
+        and says which type it left out."""
         from services.cert.renewal import renew_certificate_in_place
         tpl_id = make_template({'certificate_policies': [OV]})
-        cert_id = _issue(auth_client, any_policy_ca, tpl_id, 'vt-renew2.example.test')
+        cert_id = _issue(auth_client, any_policy_ca, tpl_id, f'vt-renew2-{len(now_listed)}.example.test')
         with app.app_context():
             tpl = db.session.get(CertificateTemplate, tpl_id)
-            tpl.extensions_template = json.dumps({'certificate_policies': [DV]})
+            tpl.extensions_template = json.dumps({'certificate_policies': now_listed})
             db.session.commit()
-            renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+            result = renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
         assert _infos(_cert(app, cert_id)) == [('2.5.29.32.0', [CPS_URI])]
+        assert len(result['notices']) == 1 and OV in result['notices'][0]
 
     def test_wstep_bridge_orders_the_reserved_oid_first(self, app, any_policy_ca, make_template):
         from services.ca.ca_service import CAService
