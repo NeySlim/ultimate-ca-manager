@@ -237,6 +237,17 @@ class TestEst:
         got = auth_client.get(self.URL).get_json()['data']
         assert (got['validity_seconds'], got['validity_days']) == (3 * DAY, 3)
 
+    def test_an_archive_with_days_alone_restores_days_alone(self, app, auth_client, kept_config):
+        """A 3.6 archive over an EST set to one hour: its day, not the hour left behind."""
+        from api.est_protocol import est_validity
+        from services.backup import BackupService
+        assert _patch(auth_client, self.URL, {'validity_seconds': HOUR}).status_code == 200
+        with app.app_context():
+            BackupService()._restore_settings(
+                {'configuration': {'settings': {'est_validity_days': '1'}}}, {'settings': 0})
+            db.session.commit()
+            assert est_validity() == (1, DAY)
+
 
 # --- SCEP -------------------------------------------------------------------------
 

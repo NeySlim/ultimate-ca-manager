@@ -1497,6 +1497,11 @@ class RestoreCoreMixin:
                 new_config = SystemConfig(key=key, value=value)
                 db.session.add(new_config)
             results['settings'] += 1
+        # An archive older than 3.7 sets EST in days alone: no seconds of this instance outlive it (#477)
+        if 'est_validity_days' in config_data and 'est_validity_seconds' not in config_data:
+            stale = SystemConfig.query.filter_by(key='est_validity_seconds').first()
+            if stale is not None:
+                stale.value = ''
 
         # Settings the archive carries in the clear because they are stored
         # encrypted: written back encrypted with this installation's key.
