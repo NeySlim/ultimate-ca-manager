@@ -103,7 +103,8 @@ export function describeRequest(request, {
     const original = certificate?.valid_from && certificate?.valid_to
       ? Math.floor((Date.parse(certificate.valid_to) - Date.parse(certificate.valid_from)) / DAY_MS) : null
     const issuer = (cas || []).find((c) => certificate?.caref && c.refid === certificate.caref)
-    const days = body.validity_days ?? original
+    // Whole days sent in seconds (a year, 48 hours) read as those days, never the original's
+    const days = body.validity_days ?? (body.validity_seconds ? body.validity_seconds / (DAY_MS / 1000) : original)
     // A sent duration in seconds, else the one the server keeps from the original
     const seconds = body.validity_seconds ?? (body.validity_days ? null : originalDurationSeconds(certificate))
     row('operation', t(`${P}operation`), { text: t(`${P}operationRenew`) })
