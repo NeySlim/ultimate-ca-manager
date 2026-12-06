@@ -23,7 +23,7 @@ import {
   groupedOptions, isBrainpool, isPostQuantum, isUntestedOn, isUsable, keyFamilyOptions, listAlgorithms,
 } from '../../lib/keyAlgorithms'
 import { COMPLIANCE_PROFILE_NAMES, limitsWithProfile, useComplianceDefault, useComplianceProfiles } from '../../lib/complianceProfiles'
-import { resolveDuplicateHsm, resolveDuplicateParent } from '../../lib/duplicateCertificate'
+import { resolveDuplicateDigest, resolveDuplicateHsm, resolveDuplicateParent } from '../../lib/duplicateCertificate'
 
 const CA_FAMILY_OPTIONS = keyFamilyOptions('ca')
 const [DEFAULT_KEY_ALGO, DEFAULT_KEY_SIZE] = findAlgorithm(CA_DEFAULT_LABELS[0]).ca
@@ -107,7 +107,12 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   const [seed] = useState(() => {
     if (!dup) return null
     const parent = resolveDuplicateParent(dup.duplicate, cas)
-    return { parentId: parent.parentId, notes: [...(dup.duplicate.notes || []), ...(parent.note ? [parent.note] : [])] }
+    const parentKeyType = (cas || []).find((c) => String(c.id) === parent.parentId)?.key_type
+    return {
+      parentId: parent.parentId,
+      digest: resolveDuplicateDigest(dup, parentKeyType),
+      notes: [...(dup.duplicate.notes || []), ...(parent.note ? [parent.note] : [])],
+    }
   })
   const [dupNotes, setDupNotes] = useState(() => seed?.notes || [])
   const noteId = (n) => `${n.key}:${JSON.stringify(n.params || {})}`
@@ -126,7 +131,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   const [createFormNamedUrls, setCreateFormNamedUrls] = useState(!!dup?.namedUrls)
   const [createFormNCPermitted, setCreateFormNCPermitted] = useState(dup?.ncPermitted || [])
   const [createFormNCExcluded, setCreateFormNCExcluded] = useState(dup?.ncExcluded || [])
-  const [createFormDigest, setCreateFormDigest] = useState(dup?.digest || 'auto')
+  const [createFormDigest, setCreateFormDigest] = useState(seed?.digest || 'auto')
   const [createFormSignatureScheme, setCreateFormSignatureScheme] = useState(dup?.signatureScheme || 'pkcs1v15')
   // null = untouched (the proposal applies), '' = no profile
   const [createFormProfile, setCreateFormProfile] = useState(dup ? (dup.complianceProfile ?? null) : null)

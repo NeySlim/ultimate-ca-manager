@@ -1464,7 +1464,8 @@
         "hsmProvider": "il provider HSM {{name}}, che non è disponibile: la chiave viene generata localmente",
         "ekuRefused": "gli utilizzi estesi della chiave {{list}}: la creazione rifiuta {{refused}}, quindi non ne viene impostato nessuno (una CA senza l'estensione non è limitata ad alcuno scopo)",
         "ekuTooMany": "i {{count}} utilizzi estesi della chiave dell'origine: la creazione ne accetta al massimo {{max}}, quindi non ne viene impostato nessuno (una CA senza l'estensione non è limitata ad alcuno scopo)",
-        "hsmAlgorithm": "il tipo di chiave {{key}}, che il provider HSM o i criteri rifiutano: ne viene scelto un altro"
+        "hsmAlgorithm": "il tipo di chiave {{key}}, che il provider HSM o i criteri rifiutano: ne viene scelto un altro",
+        "digest": "il digest di firma {{name}}, che questo modulo non propone: si applica quello predefinito"
       }
     },
     "detail": {

@@ -251,6 +251,19 @@ const hashOf = (name) => {
   return m ? `sha${m[1]}` : null
 }
 
+/** *hash*, or 'auto' when the server's own choice gives it: the key's digest, the parent's for a key that takes none. */
+function autoUnless(hash, keyDigest, parentKeyType) {
+  if (!hash) return 'auto'
+  const auto = keyDigest === null ? algorithmForKeyType(parentKeyType)?.digest : keyDigest
+  return hash === auto ? 'auto' : hash
+}
+
+/** The digest of a duplicate's form once its parent (key type *parentKeyType*) is known. */
+export function resolveDuplicateDigest(initialData, parentKeyType) {
+  const d = initialData?.duplicate
+  return d ? autoUnless(d.hash, d.key_digest, parentKeyType) : 'auto'
+}
+
 /** `{ years }` when a preset of the form, else `{ days }` bounded to the API ceiling, and its note. */
 function caValidityOf(ca) {
   const days = originalDurationDays(ca)
@@ -287,9 +300,9 @@ export function duplicateCA(ca) {
   const { validity, note: validityNote } = caValidityOf(ca)
   if (validityNote && type !== 'external') notes.push(validityNote)
 
-  // An explicit digest only when it differs from the key's own, which 'auto' gives
   const hash = hashOf(ca?.hash_algorithm) || hashOf(ca?.signature_algorithm)
-  const digest = hash && hash !== row?.digest ? hash : 'auto'
+  const sha3 = [ca?.hash_algorithm, ca?.signature_algorithm].find((n) => /SHA-?3/i.test(String(n || '')))
+  if (!hash && sha3) notes.push(canote('digest', { name: ca.hash_algorithm || sha3 }))
 
   const profile = ca?.compliance_profile || ''
   const complianceProfile = !profile || COMPLIANCE_PROFILE_NAMES.includes(profile) ? profile : null
@@ -369,7 +382,7 @@ export function duplicateCA(ca) {
       namedUrls: !!ca?.url_slug,
       ncPermitted: type === 'external' ? [] : ncPermitted,
       ncExcluded: type === 'external' ? [] : ncExcluded,
-      digest,
+      digest: autoUnless(hash, row ? row.digest : undefined, null),
       signatureScheme: ca?.signature_scheme === 'pss' ? 'pss' : 'pkcs1v15',
       complianceProfile,
       keyUsage: keyUsage?.length ? keyUsage : null,
@@ -382,6 +395,8 @@ export function duplicateCA(ca) {
         type,
         parent_id: type === 'intermediate' ? (ca?.parent_id ?? null) : null,
         parent_name: type === 'intermediate' ? (issuerCn || ca?.issuer || '') : '',
+        hash,
+        key_digest: row ? row.digest : undefined,
         notes,
       },
     },

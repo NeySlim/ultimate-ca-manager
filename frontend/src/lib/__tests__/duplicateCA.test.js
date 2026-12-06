@@ -1,6 +1,6 @@
 /** #474: what a duplicate of a CA carries into the creation form, and what it says it leaves out. */
 import { describe, it, expect } from 'vitest'
-import { duplicateCA, resolveDuplicateParent, resolveDuplicateHsm } from '../duplicateCertificate'
+import { duplicateCA, resolveDuplicateDigest, resolveDuplicateParent, resolveDuplicateHsm } from '../duplicateCertificate'
 
 const keys = (notes) => notes.map((n) => n.key.split('.').pop())
 
@@ -222,6 +222,27 @@ describe('the extended key usages of an intermediate', () => {
       extended_key_usage: { usages: [{ name: 'serverAuth', oid: '1.3.6.1.5.5.7.3.1' }] } } })
     expect(initialData.ekuKept).toEqual([])
     expect(notes).toContainEqual({ key: 'cas.duplicate.notes.eku', params: { list: 'serverAuth' } })
+  })
+})
+
+describe('the digest of a duplicate', () => {
+  const dupOf = (ca) => duplicateCA(ca).initialData
+
+  it('is auto when the key gives it, explicit otherwise', () => {
+    expect(resolveDuplicateDigest(dupOf(INTERMEDIATE), 'RSA-4096')).toBe('sha512')
+    expect(resolveDuplicateDigest(dupOf({ ...INTERMEDIATE, hash_algorithm: 'SHA-384' }), 'RSA-4096')).toBe('auto')
+  })
+
+  it('a key that takes no digest: auto when the parent gives the same one', () => {
+    const mldsa = { ...INTERMEDIATE, key_type: 'ML-DSA-65', key_algorithm: 'ML-DSA', key_size: null, hash_algorithm: 'SHA-256', signature_algorithm: 'sha256WithRSAEncryption' }
+    expect(resolveDuplicateDigest(dupOf(mldsa), 'RSA-2048')).toBe('auto')
+    expect(resolveDuplicateDigest(dupOf(mldsa), 'EC-P384')).toBe('sha256')
+  })
+
+  it('a SHA-3 digest the form does not offer is said, and auto applies', () => {
+    const { initialData, notes } = duplicateCA({ ...ROOT, hash_algorithm: 'SHA3-384', signature_algorithm: 'rsassa-pkcs1v15-with-sha3-384' })
+    expect(resolveDuplicateDigest(initialData, null)).toBe('auto')
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.digest', params: { name: 'SHA3-384' } })
   })
 })
 

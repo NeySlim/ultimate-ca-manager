@@ -214,6 +214,13 @@ describe('CreateCAModal prefilled from a CA', () => {
     expect(screen.getByTestId('duplicate-ca-note')).not.toHaveTextContent('hsmAlgorithm')
   })
 
+  it('the digest the parent gives a key that takes none is left to auto', async () => {
+    open({ ...SOURCE, key_type: 'ML-DSA-65', hash_algorithm: 'SHA-256', signature_algorithm: 'sha256WithRSAEncryption' })
+    fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'PQ CA 2' } })
+    const body = await submitted()
+    expect(body.hashAlgorithm).toBe('auto')
+  })
+
   it('a plain creation shows no notice and keeps its defaults', () => {
     mocks.getProviders.mockResolvedValue({ data: [] })
     render(<CreateCAModal open onClose={vi.fn()} cas={[PARENT]} onSuccess={vi.fn()} />)

@@ -1464,7 +1464,8 @@
         "hsmProvider": "el proveedor HSM {{name}}, que no está disponible: la clave se genera localmente",
         "ekuRefused": "los usos extendidos de clave {{list}}: la creación rechaza {{refused}}, así que no se establece ninguno (una CA sin la extensión no se limita a ningún propósito)",
         "ekuTooMany": "los {{count}} usos extendidos de clave del origen: la creación admite {{max}} como máximo, así que no se establece ninguno (una CA sin la extensión no se limita a ningún propósito)",
-        "hsmAlgorithm": "el tipo de clave {{key}}, que el proveedor HSM o las políticas rechazan: se elige otro"
+        "hsmAlgorithm": "el tipo de clave {{key}}, que el proveedor HSM o las políticas rechazan: se elige otro",
+        "digest": "el resumen de firma {{name}}, que este formulario no ofrece: se aplica el predeterminado"
       }
     },
     "detail": {

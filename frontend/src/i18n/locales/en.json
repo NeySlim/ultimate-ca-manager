@@ -1464,7 +1464,8 @@
         "hsmProvider": "the HSM provider {{name}}, which is not available: the key is generated locally",
         "ekuRefused": "the extended key usages {{list}}: the creation refuses {{refused}}, so none is set (a CA without the extension is not limited to a purpose)",
         "ekuTooMany": "the {{count}} extended key usages of the source: the creation takes {{max}} at most, so none is set (a CA without the extension is not limited to a purpose)",
-        "hsmAlgorithm": "the key type {{key}}, which the HSM provider or the policies refuse: another is chosen"
+        "hsmAlgorithm": "the key type {{key}}, which the HSM provider or the policies refuse: another is chosen",
+        "digest": "the signature digest {{name}}, which this form does not offer: the default applies"
       }
     },
     "detail": {

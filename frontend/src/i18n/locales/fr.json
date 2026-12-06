@@ -1308,7 +1308,8 @@
         "hsmProvider": "le fournisseur HSM {{name}}, qui n’est pas disponible : la clé est générée localement",
         "ekuRefused": "les utilisations étendues de la clé {{list}} : la création refuse {{refused}}, aucune n’est donc posée (une AC sans l’extension n’est limitée à aucun usage)",
         "ekuTooMany": "les {{count}} utilisations étendues de la clé de la source : la création en accepte {{max}} au plus, aucune n’est donc posée (une AC sans l’extension n’est limitée à aucun usage)",
-        "hsmAlgorithm": "le type de clé {{key}}, que le fournisseur HSM ou les politiques refusent : un autre est choisi"
+        "hsmAlgorithm": "le type de clé {{key}}, que le fournisseur HSM ou les politiques refusent : un autre est choisi",
+        "digest": "le condensat de signature {{name}}, que ce formulaire ne propose pas : celui par défaut s’applique"
       }
     },
     "detail": {
