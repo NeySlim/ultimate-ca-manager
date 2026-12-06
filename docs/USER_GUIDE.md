@@ -181,7 +181,7 @@ Open **Modules** > **PKI** > **User Certificates**. It lists the mutual TLS clie
 
 Open **Modules** > **PKI** > **Certificate Tools**:
 
-- **SSL Checker**: test the certificate of a remote server
+- **SSL Checker**: test the certificate of a remote server, list the chain it presents, download the certificate (PEM or DER, the chain in PEM) or import it into UCM
 - **CSR Decoder**: inspect the subject, names, key type and extensions of a CSR
 - **Certificate Decoder**: view all the fields of a PEM certificate
 - **Key Matcher**: verify that a key, a certificate and a CSR match

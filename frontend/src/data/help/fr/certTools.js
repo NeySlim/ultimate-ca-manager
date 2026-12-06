@@ -15,7 +15,7 @@ export default {
       {
         title: 'Outils disponibles',
         items: [
-          { label: 'Vérificateur SSL', text: 'Se connecter à un hôte distant et inspecter le certificat qu’il présente (le certificat final seulement, pas la chaîne). Exige admin:system, comme la découverte réseau' },
+          { label: 'Vérificateur SSL', text: 'Se connecter à un hôte distant et inspecter le certificat qu’il présente et la chaîne qu’il envoie ; enregistrer le certificat (PEM ou DER, la chaîne en PEM) ou l’importer dans UCM. Exige admin:system, comme la découverte réseau' },
           { label: 'Décodeur de CSR', text: 'Collez une CSR au format PEM pour voir son sujet, ses SAN et ses infos de clé' },
           { label: 'Décodeur de certificat', text: 'Collez un certificat au format PEM pour inspecter son sujet, son émetteur, sa validité, sa clé, ses SAN, ses usages de clé et ses empreintes ; CDP, AIA et politiques ne sont pas affichés' },
           { label: 'Vérificateur de correspondance de clé', text: 'Vérifier qu’un certificat, une CSR et une clé privée correspondent' },
@@ -62,7 +62,11 @@ Les résultats incluent :
 - Type et taille de la clé
 - Version du protocole TLS
 
-Seul le certificat que présente le serveur est lu, pas le reste de sa chaîne.
+La chaîne présentée par le serveur suit, à partir de son certificat, chacun suivi de son émetteur quel que soit l’ordre d’envoi ; elle est montrée telle que présentée, sans être vérifiée.
+
+**Enregistrer le certificat** garde ce qui a été lu, sans nouvelle connexion :
+- **Télécharger** : PEM ou DER du certificat du serveur ; avec **Inclure la chaîne**, le PEM contient aussi les certificats d’AC présentés par le serveur, dans l’ordre d’émission, jamais une racine (le pair possède déjà ses ancres de confiance)
+- **Importer dans UCM** (permission **write:certificates**) : le certificat du serveur va dans les Certificats par l’import habituel, qui ne remplace jamais un certificat déjà enregistré ; avec **Inclure la chaîne**, les certificats d’AC de la chaîne vont dans le magasin de confiance (permission **write:truststore**). Un refus (doublon, permission) s’affiche à côté de son certificat
 
 ## Décodeur de CSR
 

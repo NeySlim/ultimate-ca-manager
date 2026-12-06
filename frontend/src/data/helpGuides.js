@@ -2604,7 +2604,11 @@ Results include:
 - Key type and size
 - TLS protocol version
 
-Only the certificate the server presents is read, not the rest of its chain.
+The chain the server presented follows, from its certificate up, each one followed by its issuer whatever order the server sent them in; it is shown as presented, not verified.
+
+**Save the certificate** keeps what was read, without connecting again:
+- **Download**: PEM or DER of the server certificate; with **Include the chain**, the PEM also holds the CA certificates the server presented, in issuance order, never a root (the peer already holds its trust anchors)
+- **Import into UCM** (permission **write:certificates**): the server certificate goes to Certificates through the usual import, which never replaces one already stored; with **Include the chain**, the CA certificates of the chain go to the trust store (permission **write:truststore**). A refusal (duplicate, permission) shows next to its certificate
 
 ## CSR Decoder
 

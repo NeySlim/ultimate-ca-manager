@@ -4446,6 +4446,13 @@ Content-Type: application/json
 ```
 Permission `admin:system`, as the discovery scans. The name is resolved once and the connection goes to the addresses checked: cloud metadata, loopback, unspecified, link-local and multicast addresses answer `403`, a port outside 1 to 65535 `400`. A host named in `SSRF_ALLOWED_DOMAINS` may be loopback or link-local, never cloud metadata.
 
+The answer describes the server certificate (subject, issuer, validity, key, SANs, fingerprints, `tls_version`, `cipher`, `hostname_match`, `issues`) and adds:
+
+- `pem`: the server certificate in PEM.
+- `chain`: every certificate the server presented, read on the same connection, the server certificate first, then each one whose subject is the previous one's issuer, then any other presented in the order sent. The server's order is not trusted and the chain is not verified. Each entry has `pem`, `subject`, `issuer`, `serial_number`, `not_valid_before`, `not_valid_after`, `status`, `days_until_expiry`, `is_ca`, `self_signed`, `fingerprints` and `presented_index`, its position in what the server sent (0 for the server certificate).
+
+The interface saves this answer without a new connection: the download is built in the browser, and the import goes through `POST /api/v2/certificates/import` (`import_key=false`, `update_existing=false`) and `POST /api/v2/truststore` for the CA certificates of the chain, with their permissions.
+
 ### Decode CSR
 ```http
 POST /api/v2/tools/decode-csr

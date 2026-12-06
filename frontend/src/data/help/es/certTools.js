@@ -15,7 +15,7 @@ export default {
       {
         title: 'Herramientas disponibles',
         items: [
-          { label: 'Verificador SSL', text: 'Conectar a un host remoto e inspeccionar el certificado que presenta (solo el certificado final, no la cadena). Requiere admin:system, como el descubrimiento de red' },
+          { label: 'Verificador SSL', text: 'Conectar a un host remoto e inspeccionar el certificado que presenta y la cadena que envía; guardar el certificado (PEM o DER, la cadena en PEM) o importarlo en UCM. Requiere admin:system, como el descubrimiento de red' },
           { label: 'Decodificador CSR', text: 'Pegar una CSR en formato PEM para ver su sujeto, SAN e información de clave' },
           { label: 'Decodificador', text: 'Pegar un certificado en formato PEM para inspeccionar su sujeto, emisor, validez, clave, SAN, usos de clave y huellas; CDP, AIA y políticas no se muestran' },
           { label: 'Comparador de claves', text: 'Verificar que un certificado, una CSR y una clave privada se corresponden' },
@@ -62,7 +62,11 @@ Los resultados incluyen:
 - Tipo y tamaño de clave
 - Versión del protocolo TLS
 
-Solo se lee el certificado que presenta el servidor, no el resto de su cadena.
+A continuación se muestra la cadena que presentó el servidor, desde su certificado, cada uno seguido de su emisor sea cual sea el orden de envío; se muestra tal como se presentó, sin verificarla.
+
+**Guardar el certificado** conserva lo leído, sin volver a conectarse:
+- **Descargar**: PEM o DER del certificado del servidor; con **Incluir la cadena**, el PEM contiene también los certificados de CA que presentó el servidor, en orden de emisión, nunca una raíz (el otro extremo ya tiene sus anclas de confianza)
+- **Importar en UCM** (permiso **write:certificates**): el certificado del servidor va a Certificados mediante la importación habitual, que nunca reemplaza uno ya guardado; con **Incluir la cadena**, los certificados de CA de la cadena van al almacén de confianza (permiso **write:truststore**). Un rechazo (duplicado, permiso) se muestra junto a su certificado
 
 ## Decodificador CSR
 
