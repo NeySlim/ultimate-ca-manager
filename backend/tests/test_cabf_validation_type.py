@@ -80,10 +80,16 @@ class TestReservedOid:
     @pytest.mark.parametrize('cps,ca_oid,extras,expected', [
         (CPS, None, [qc.ANY_POLICY_OID, OV], [(OV, [CPS])]),
         (CPS, '1.2.3.4', [OV, qc.ANY_POLICY_OID], [(OV, None), ('1.2.3.4', [CPS])]),
-        (None, None, [qc.ANY_POLICY_OID, DV, '1.2.3.9'], [(DV, None), ('1.2.3.9', None)])])
+        (None, None, [qc.ANY_POLICY_OID, DV, '1.2.3.9'], [(DV, None), ('1.2.3.9', None)]),
+        (CPS, DV, [qc.ANY_POLICY_OID], [(DV, [CPS])]),
+        (CPS, OV, ['1.2.3.9', qc.ANY_POLICY_OID], [(OV, [CPS]), ('1.2.3.9', None)])])
     def test_any_policy_listed_by_the_template_is_left_out(self, cps, ca_oid, extras, expected):
         """BR 7.1.2.7.9: anyPolicy MUST NOT appear beside a reserved OID, whoever lists it."""
         assert _infos(qc.build_certificate_policies(cps, ca_oid, extras)) == expected
+
+    def test_a_ca_oid_unused_without_cps_uri_leaves_any_policy(self):
+        assert _infos(qc.build_certificate_policies(None, DV, [qc.ANY_POLICY_OID])) == [
+            (qc.ANY_POLICY_OID, None)]
 
     def test_without_reserved_oid_a_listed_any_policy_stays(self):
         ext = qc.build_certificate_policies(CPS, '1.2.3.4', [qc.ANY_POLICY_OID])

@@ -310,6 +310,17 @@ def any_policy_ca(app, create_ca):
     return ca
 
 
+@pytest.fixture
+def dv_ca(app, create_ca):
+    """A CA publishing its CPS under the DV reserved OID (documented in UPGRADE)."""
+    ca = create_ca(cn=f'VT DV CA {next(_SEQ)}')
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        row.cps_enabled, row.cps_uri, row.cps_oid = True, CPS_URI, DV
+        db.session.commit()
+    return ca
+
+
 def _infos(cert):
     pol = cert.extensions.get_extension_for_class(x509.CertificatePolicies).value
     return [(p.policy_identifier.dotted_string, p.policy_qualifiers) for p in pol]
@@ -370,6 +381,27 @@ class TestValidationType:
         with app.app_context():
             renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
         assert _infos(_cert(app, cert_id)) == [(OV, None), (CPS_OID, [CPS_URI])]
+
+    def test_a_type_from_the_ca_drops_the_template_any_policy(self, app, auth_client, dv_ca,
+                                                              make_template):
+        tpl = make_template({'certificate_policies': [ANY]})
+        cert = _cert(app, _issue(auth_client, dv_ca, tpl, 'vt-cadv.example.test'))
+        assert _infos(cert) == [(DV, [CPS_URI])]
+
+    def test_renewal_under_a_ca_type_drops_a_carried_any_policy(self, app, auth_client, dv_ca,
+                                                                make_template, monkeypatch):
+        from services.cert.renewal import renew_certificate_in_place
+        from utils import qc_statements
+        P = lambda o, q=None: x509.PolicyInformation(x509.ObjectIdentifier(o), q)
+        monkeypatch.setattr(qc_statements, 'build_certificate_policies', lambda *a, **k: (
+            x509.CertificatePolicies([P(DV, [CPS_URI]), P(ANY)])))
+        cert_id = _issue(auth_client, dv_ca, make_template({'certificate_policies': [ANY]}),
+                         'vt-cadvrenew.example.test')
+        assert _infos(_cert(app, cert_id))[-1] == (ANY, None)
+        monkeypatch.undo()
+        with app.app_context():
+            renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [(DV, [CPS_URI])]
 
     @pytest.mark.parametrize('now_listed', [[DV], []])
     def test_renewal_after_the_template_changed_type_carries_none(self, app, auth_client,

@@ -251,12 +251,13 @@ def build_certificate_policies(cps_uri, cps_oid, extra_oids=()) -> Optional[x509
     """The CA's CPS policy first, then *extra_oids* (de-duplicated); None when empty.
     A CA/B Forum reserved OID among *extra_oids* comes first instead (BR §7.1.2.7.9), and
     takes the CPS URI when the CA's own OID is anyPolicy or reserved, which are then left out.
-    anyPolicy never accompanies a reserved OID, even when *extra_oids* list it."""
+    anyPolicy listed by *extra_oids* is dropped whenever a reserved OID is emitted, whether
+    it comes from *extra_oids* or is the CA's own OID."""
     extras = list(dict.fromkeys(extra_oids or ()))
     reserved = next((o for o in extras if o in RESERVED_POLICY_OIDS), None)
-    if reserved is not None:
-        extras = [o for o in extras if o != ANY_POLICY_OID]
     ca_oid = (cps_oid or ANY_POLICY_OID) if cps_uri else None
+    if reserved is not None or ca_oid in RESERVED_POLICY_OIDS:
+        extras = [o for o in extras if o != ANY_POLICY_OID]
     infos, seen = [], set()
     if reserved is not None:
         attach = ca_oid in (ANY_POLICY_OID, *RESERVED_POLICY_OIDS)
