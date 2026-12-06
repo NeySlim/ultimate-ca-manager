@@ -964,7 +964,8 @@
       "expired": "期限切れ",
       "revoked": "失効済み",
       "orphan": "孤立",
-      "archived": "アーカイブ済み"
+      "archived": "アーカイブ済み",
+      "chainRevoked": "失効したチェーン"
     },
     "state": "状態",
     "expiry": "有効期限",
@@ -1273,7 +1274,14 @@
     "validationTypeHint": "{{label}}、ポリシー OID {{oid}}",
     "noRevocation": "失効情報なし",
     "noRevocationHint": "失効情報を持たない短期証明書 (noRevAvail、RFC 9608): CRL や OCSP 応答に掲載されることはありません",
-    "revokeLocalOnly": "この短期証明書は失効情報を持ちません (RFC 9608): UCM は信頼しなくなりますが、失効は CRL や OCSP 応答に公開されません。"
+    "revokeLocalOnly": "この短期証明書は失効情報を持ちません (RFC 9608): UCM は信頼しなくなりますが、失効は CRL や OCSP 応答に公開されません。",
+    "chainRevoked": {
+      "mark": "CA 失効済み",
+      "markBroken": "チェーン破損",
+      "hint": "{{name}} は {{date}} に失効しました",
+      "hintNoDate": "{{name}} は失効しました",
+      "brokenHint": "CA チェーンがループしているか、たどるには深すぎます"
+    }
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "サブジェクト、フィンガープリント、コンプライアンス、メタデータ、デプロイ",
       "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。",
       "revokedLocalNotice": "UCM 内でのみ失効: この証明書は失効情報を持たないため、CRL や OCSP 応答には掲載されません。今後使用しないでください。",
-      "renewSoonIn": "{{duration}}以内に更新期限が来ます。"
+      "renewSoonIn": "{{duration}}以内に更新期限が来ます。",
+      "chainRevokedWarning": "このチェーンはもう検証できません。"
     },
     "history": {
       "issued": "証明書を発行",
@@ -8866,7 +8875,8 @@
       "weakKey": "脆弱な鍵、{{algo}} < {{bits}}",
       "range": "{{from}} から {{to}}",
       "since": "{{date}} から",
-      "until": "{{date}} まで"
+      "until": "{{date}} まで",
+      "chain_revoked": "失効したチェーン"
     },
     "hierarchy": {
       "crlOn": "CRL有効",

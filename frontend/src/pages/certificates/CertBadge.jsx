@@ -5,12 +5,17 @@ import { serverMs } from '../../lib/serverTime'
 import { relativeShort } from '../../lib/relativeTime'
 import { STATES, stateOf } from './certState'
 import { isShortLived } from '../../lib/shortLived'
+import { ChainRevokedMark } from './ChainRevokedMark'
+import { chainRevocation } from '../../lib/certificateDetail'
 
-/** The state badge of a certificate (unknown states read « Inconnu »). */
+/** The state badge of a certificate (unknown states read « Inconnu »), then the mark of a revoked chain (#479). */
 export function CertBadge({ cert, t }) {
-  const s = STATES[stateOf(cert)]
-  if (!s) return <Pill label={t('common.unknown')} tone="muted" icon="help" />
-  return <Pill label={t(s.key)} tone={s.tone} icon={s.icon} />
+  const state = stateOf(cert)
+  const s = STATES[state]
+  const pill = s ? <Pill label={t(s.key)} tone={s.tone} icon={s.icon} /> : <Pill label={t('common.unknown')} tone="muted" icon="help" />
+  // A revoked certificate says enough by itself
+  if (state === 'revoked' || !chainRevocation(cert)) return pill
+  return <span className="cert-state">{pill}<ChainRevokedMark cert={cert} t={t} /></span>
 }
 
 /** The expiry cell: the date (and its hour for a short-lived certificate), then what is left (« 5 h 12 min », « 3 j », « 1 a 4 mois », « Échu », « Révoqué »). */

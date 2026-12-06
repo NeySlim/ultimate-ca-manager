@@ -1136,15 +1136,15 @@ class TestStatusBucketsAcrossViews:
     def test_dashboard_slices_add_up_to_the_total(self, auth_client):
         """They are drawn as one pie and each slice links to its filter."""
         d = json.loads(auth_client.get('/api/v2/dashboard/stats').data)['data']
-        assert d['valid'] + d['expiring_soon'] + d['expired'] + d['revoked'] == d['total_certificates']
+        assert d['valid'] + d['expiring_soon'] + d['expired'] + d['revoked'] + d['chain_revoked'] == d['total_certificates']
 
     def test_page_and_dashboard_report_the_same_figures(self, auth_client):
         stats = json.loads(auth_client.get(f'{BASE}/stats').data)['data']
         dash = json.loads(auth_client.get('/api/v2/dashboard/stats').data)['data']
         assert stats['total'] == dash['total_certificates']
-        assert stats['valid'] + stats['expiring'] + stats['expired'] + stats['revoked'] == stats['total']
+        assert stats['valid'] + stats['expiring'] + stats['expired'] + stats['revoked'] + stats['chain_revoked'] == stats['total']
         for page_key, dash_key in (('valid', 'valid'), ('expiring', 'expiring_soon'),
-                                   ('expired', 'expired'), ('revoked', 'revoked')):
+                                   ('expired', 'expired'), ('revoked', 'revoked'), ('chain_revoked', 'chain_revoked')):
             assert stats[page_key] == dash[dash_key], (page_key, stats[page_key], dash[dash_key])
 
     def test_metrics_report_the_lifecycle_state(self, app, auth_client):

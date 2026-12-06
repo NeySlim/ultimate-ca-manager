@@ -964,7 +964,8 @@
       "expired": "Expirados",
       "revoked": "Revogados",
       "orphan": "Órfãos",
-      "archived": "Arquivados"
+      "archived": "Arquivados",
+      "chainRevoked": "Cadeia revogada"
     },
     "state": "Estado",
     "expiry": "Expiração",
@@ -1273,7 +1274,14 @@
     "validationTypeHint": "{{label}}, OID de política {{oid}}",
     "noRevocation": "Sem revogação",
     "noRevocationHint": "Certificado de curta duração sem informação de revogação (noRevAvail, RFC 9608): nunca é publicado numa CRL nem numa resposta OCSP",
-    "revokeLocalOnly": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele, mas a revogação nunca é publicada numa CRL nem numa resposta OCSP."
+    "revokeLocalOnly": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele, mas a revogação nunca é publicada numa CRL nem numa resposta OCSP.",
+    "chainRevoked": {
+      "mark": "CA revogada",
+      "markBroken": "Cadeia quebrada",
+      "hint": "{{name}} foi revogada em {{date}}",
+      "hintNoDate": "{{name}} foi revogada",
+      "brokenHint": "A cadeia de CA forma um ciclo ou é profunda demais para ser percorrida"
+    }
   },
   "cas": {
     "chainRevoked": "Revogada a montante",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "Assunto, impressões digitais, conformidade, metadados, implementação",
       "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível.",
       "revokedLocalNotice": "Revogado apenas no UCM: este certificado não contém informação de revogação, nenhuma CRL nem resposta OCSP o lista. Não deve mais ser usado.",
-      "renewSoonIn": "Renovação prevista dentro de {{duration}}."
+      "renewSoonIn": "Renovação prevista dentro de {{duration}}.",
+      "chainRevokedWarning": "Esta cadeia não é mais válida."
     },
     "history": {
       "issued": "Certificado emitido",
@@ -8866,7 +8875,8 @@
       "weakKey": "Chave fraca, {{algo}} < {{bits}}",
       "range": "{{from}} a {{to}}",
       "since": "desde {{date}}",
-      "until": "até {{date}}"
+      "until": "até {{date}}",
+      "chain_revoked": "Cadeia revogada"
     },
     "hierarchy": {
       "crlOn": "CRL ativa",

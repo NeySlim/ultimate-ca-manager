@@ -12,11 +12,11 @@ from models.ssh import SSHCertificate, SSHCertificateAuthority
 from tests.conftest import get_json
 from tests.fresh_app import fresh_app_fixtures
 from utils.cert_status import (
-    expired_condition, expiring_condition, issued_certificates, orphan_condition, pending_requests,
-    revoked_condition, valid_condition,
+    expired_condition, issued_certificates, orphan_condition, pending_requests, revoked_condition,
 )
 from utils.datetime_utils import utc_now
 from tests.own_thread import on_this_thread
+from services.cert.chain_revocation import chain_revoked_bucket, sound_expiring_condition, sound_valid_condition
 
 # A database of its own: the figures are compared to a reference over the same rows
 app, auth_client, create_ca, create_cert, create_user = fresh_app_fixtures()
@@ -30,7 +30,9 @@ def varied(app):
         # A dangling caref is refused by certificates_caref_fkey on PostgreSQL
         gone = None if db.session.get_bind().dialect.name == 'postgresql' else 'gone-ca'
         ca = CA(refid=uuid.uuid4().hex, descr='stats-counts ca', crt='')
-        db.session.add(ca)
+        # A revoked CA: its certificates neither revoked nor expired count as chain_revoked (#479)
+        revoked_ca = CA(refid=uuid.uuid4().hex, descr='stats-counts revoked ca', crt='', revoked=True)
+        db.session.add_all([ca, revoked_ca])
         db.session.flush()
         rows = []
         for i in range(60):
@@ -40,7 +42,7 @@ def varied(app):
                 'crt': (None, '', 'pem')[i % 3] if i % 5 == 0 else 'pem',
                 'csr': (None, '', 'csr')[(i // 5) % 3],
                 'revoked': i % 7 == 0, 'archived': i % 11 == 0,
-                'caref': (None, ca.refid, gone)[(i // 2) % 3],
+                'caref': revoked_ca.refid if i % 13 == 6 else (None, ca.refid, gone)[(i // 2) % 3],
                 'source': (None, 'acme', 'est', 'manual')[i % 4],
                 'valid_from': now - timedelta(days=50),
                 'valid_to': None if left is None else now + timedelta(days=left),
@@ -72,8 +74,9 @@ def test_dashboard_stats_equal_one_count_per_figure(app, auth_client, varied):
         since = (now - timedelta(days=30)).isoformat()
         reference = {
             'total_cas': CA.query.count(), 'total_certificates': certs.count(),
-            'valid': certs.filter(valid_condition(now)).count(),
-            'expiring_soon': certs.filter(expiring_condition(now)).count(),
+            'valid': certs.filter(sound_valid_condition(now)).count(),
+            'expiring_soon': certs.filter(sound_expiring_condition(now)).count(),
+            'chain_revoked': certs.filter(chain_revoked_bucket(now)).count(),
             'expired': certs.filter(expired_condition(now)).count(),
             'revoked': certs.filter(revoked_condition()).count(),
             'pending_csrs': pending_requests(scope=ALL).count(),
@@ -86,7 +89,8 @@ def test_dashboard_stats_equal_one_count_per_figure(app, auth_client, varied):
     assert data == reference
     # The set reaches every figure, so a figure read from another condition shows
     assert all(reference[k] for k in reference if k != 'acme_renewals'), reference
-    assert data['valid'] + data['expiring_soon'] + data['expired'] + data['revoked'] == data['total_certificates']
+    assert data['valid'] + data['expiring_soon'] + data['expired'] + data['revoked'] + data['chain_revoked'] \
+        == data['total_certificates']
 
 
 def test_certificate_stats_equal_one_count_per_figure(app, auth_client, varied):
@@ -95,8 +99,9 @@ def test_certificate_stats_equal_one_count_per_figure(app, auth_client, varied):
         now = utc_now()
         base = issued_certificates(scope=ALL)
         reference = {
-            'total': base.count(), 'valid': base.filter(valid_condition(now)).count(),
-            'expiring': base.filter(expiring_condition(now)).count(),
+            'total': base.count(), 'valid': base.filter(sound_valid_condition(now)).count(),
+            'expiring': base.filter(sound_expiring_condition(now)).count(),
+            'chain_revoked': base.filter(chain_revoked_bucket(now)).count(),
             'expired': base.filter(expired_condition(now)).count(),
             'revoked': base.filter(revoked_condition()).count(),
             'orphan': base.filter(orphan_condition()).count(),

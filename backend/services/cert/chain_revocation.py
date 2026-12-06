@@ -1,0 +1,89 @@
+"""Certificates under a revoked CA (#479).
+
+The certificate's own state does not change (neither its CRL nor its OCSP lists it), but path
+validation fails under a revoked CA (RFC 5280 section 6): the API says so in ``chain_status``,
+and the certificates neither revoked nor expired under one form the ``chain_revoked`` bucket,
+out of valid and expiring, so the buckets still partition (utils/cert_status).
+"""
+from sqlalchemy import and_, false, not_, or_
+
+from models import CA, Certificate
+from models.ca import _request_cache
+from utils.cert_status import expiring_condition, valid_condition
+from utils.datetime_utils import utc_isoformat, utc_now
+
+_CACHE = '_ucm_chain_revocation_by_refid'
+_ALL = object()
+
+
+def revoked_ca_facts(ca):
+    """The revoked CA as the API names it: id, refid, name, date and reason."""
+    revoked_at, reason = ca.revocation_facts()
+    return {'id': ca.id, 'refid': ca.refid, 'name': ca.common_name or ca.descr,
+            'revoked_at': utc_isoformat(revoked_at), 'revoke_reason': reason}
+
+
+def ca_chain_revocation(ca):
+    """``{'status': 'revoked' | 'broken', 'revoked_ca': facts or None}`` for what *ca* signs, or None."""
+    if ca is None:
+        return None
+    state, culprit = ca.chain_revocation_cause()
+    if state is None:
+        return None
+    return {'status': state, 'revoked_ca': revoked_ca_facts(culprit) if culprit is not None else None}
+
+
+def chain_revocation_of(caref):
+    """ca_chain_revocation of the CA *caref* names, walked once per CA and request (the list rows)."""
+    if not caref:
+        return None
+    cache = _request_cache(_CACHE)
+    if cache is not None and caref in cache:
+        return cache[caref]
+    value = ca_chain_revocation(CA.query.filter_by(refid=caref).first())
+    if cache is not None:
+        cache[caref] = value
+    return value
+
+
+def revoked_chain_refids():
+    """The refids of every CA under a revoked or broken chain, walked once per request."""
+    cache = _request_cache(_CACHE)
+    if cache is not None and _ALL in cache:
+        return cache[_ALL]
+    found = set()
+    for ca in CA.query.filter(CA.refid.isnot(None)).all():
+        value = cache[ca.refid] if cache is not None and ca.refid in cache else ca_chain_revocation(ca)
+        if cache is not None:
+            cache[ca.refid] = value
+        if value is not None:
+            found.add(ca.refid)
+    if cache is not None:
+        cache[_ALL] = found
+    return found
+
+
+def chain_revoked_condition():
+    """SQL condition: the certificate's CA, by caref, sits under a revoked or broken chain.
+    Never NULL, so its negation keeps the certificates without caref."""
+    refids = sorted(revoked_chain_refids())
+    return and_(Certificate.caref.isnot(None), Certificate.caref.in_(refids)) if refids else false()
+
+
+def chain_revoked_bucket(now=None):
+    """The ``chain_revoked`` bucket and filter: neither revoked nor expired, under a revoked chain.
+    It joins valid, expiring, expired and revoked as a fifth part of the certificates' partition."""
+    now = now or utc_now()
+    return and_(Certificate.revoked == False,  # noqa: E712
+                or_(Certificate.valid_to.is_(None), Certificate.valid_to > now),
+                chain_revoked_condition())
+
+
+def sound_valid_condition(now=None):
+    """The valid bucket: valid_condition outside a revoked chain."""
+    return and_(valid_condition(now), not_(chain_revoked_condition()))
+
+
+def sound_expiring_condition(now=None):
+    """The expiring bucket: expiring_condition outside a revoked chain."""
+    return and_(expiring_condition(now), not_(chain_revoked_condition()))

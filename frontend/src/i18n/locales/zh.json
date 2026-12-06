@@ -964,7 +964,8 @@
       "expired": "已过期",
       "revoked": "已吊销",
       "orphan": "孤立",
-      "archived": "已归档"
+      "archived": "已归档",
+      "chainRevoked": "已吊销的链"
     },
     "state": "状态",
     "expiry": "到期",
@@ -1273,7 +1274,14 @@
     "validationTypeHint": "{{label}}，策略 OID {{oid}}",
     "noRevocation": "无吊销",
     "noRevocationHint": "不含吊销信息的短期证书 (noRevAvail，RFC 9608)：不会在任何 CRL 或 OCSP 响应中发布",
-    "revokeLocalOnly": "此短期证书不含吊销信息 (RFC 9608)：UCM 不再信任它，但吊销不会在 CRL 或 OCSP 响应中发布。"
+    "revokeLocalOnly": "此短期证书不含吊销信息 (RFC 9608)：UCM 不再信任它，但吊销不会在 CRL 或 OCSP 响应中发布。",
+    "chainRevoked": {
+      "mark": "CA 已吊销",
+      "markBroken": "链已损坏",
+      "hint": "{{name}} 已于 {{date}} 吊销",
+      "hintNoDate": "{{name}} 已吊销",
+      "brokenHint": "CA 链存在循环或层级过深，无法遍历"
+    }
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "主体、指纹、合规性、元数据、部署",
       "revokedMenuNote": "证书已吊销：不能续期，也不能再次吊销。仍可导出。",
       "revokedLocalNotice": "仅在 UCM 中吊销：此证书不含吊销信息，任何 CRL 或 OCSP 响应都不会列出它。不得再使用。",
-      "renewSoonIn": "需在 {{duration}} 内续期。"
+      "renewSoonIn": "需在 {{duration}} 内续期。",
+      "chainRevokedWarning": "此链已无法通过验证。"
     },
     "history": {
       "issued": "证书已签发",
@@ -8866,7 +8875,8 @@
       "weakKey": "弱密钥，{{algo}} < {{bits}}",
       "range": "{{from}} 至 {{to}}",
       "since": "自 {{date}} 起",
-      "until": "至 {{date}}"
+      "until": "至 {{date}}",
+      "chain_revoked": "已吊销的链"
     },
     "hierarchy": {
       "crlOn": "CRL 已启用",

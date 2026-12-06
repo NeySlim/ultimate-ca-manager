@@ -11,9 +11,10 @@ from auth.unified import require_auth
 from sqlalchemy import and_, or_
 from models import Certificate, CA, db
 from utils.cert_status import (
-    count_rows, expired_condition, expiring_condition, holds_certificate, issued_certificates,
-    orphan_condition, revoked_condition, valid_condition,
+    count_rows, expired_condition, holds_certificate, issued_certificates,
+    orphan_condition, revoked_condition,
 )
+from services.cert.chain_revocation import chain_revoked_bucket, sound_expiring_condition, sound_valid_condition
 from utils.response import success_response
 from utils.datetime_utils import utc_now
 from . import bp
@@ -33,11 +34,13 @@ def get_certificate_stats():
     cert = and_(holds_certificate(), scope_condition(scope))
     counts = count_rows({
         'total': cert,
-        'valid': and_(cert, valid_condition(now)),
-        'expiring': and_(cert, expiring_condition(now)),
+        'valid': and_(cert, sound_valid_condition(now)),
+        'expiring': and_(cert, sound_expiring_condition(now)),
         'expired': and_(cert, expired_condition(now)),
         'revoked': and_(cert, revoked_condition()),
         'orphan': and_(cert, orphan_condition()),
+        # Neither revoked nor expired, under a revoked CA (#479): the fifth part, out of valid and expiring
+        'chain_revoked': and_(cert, chain_revoked_bucket(now)),
     })
     base_query = issued_certificates(scope=scope)
 

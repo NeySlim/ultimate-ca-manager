@@ -964,7 +964,8 @@
       "expired": "Abgelaufen",
       "revoked": "Widerrufen",
       "orphan": "Verwaist",
-      "archived": "Archiviert"
+      "archived": "Archiviert",
+      "chainRevoked": "Widerrufene Kette"
     },
     "state": "Zustand",
     "expiry": "Ablauf",
@@ -1273,7 +1274,14 @@
     "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}",
     "noRevocation": "Kein Widerruf",
     "noRevocationHint": "Kurzlebiges Zertifikat ohne Widerrufsinformationen (noRevAvail, RFC 9608): Es wird nie in einer CRL oder OCSP-Antwort veröffentlicht",
-    "revokeLocalOnly": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr, aber der Widerruf wird nie in einer CRL oder OCSP-Antwort veröffentlicht."
+    "revokeLocalOnly": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr, aber der Widerruf wird nie in einer CRL oder OCSP-Antwort veröffentlicht.",
+    "chainRevoked": {
+      "mark": "CA widerrufen",
+      "markBroken": "Kette defekt",
+      "hint": "{{name}} wurde am {{date}} widerrufen",
+      "hintNoDate": "{{name}} wurde widerrufen",
+      "brokenHint": "Die CA-Kette bildet eine Schleife oder ist zu tief, um sie zu durchlaufen"
+    }
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "Betreff, Fingerabdrücke, Compliance, Metadaten, Bereitstellung",
       "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich.",
       "revokedLocalNotice": "Nur in UCM widerrufen: Dieses Zertifikat enthält keine Widerrufsinformationen, keine CRL oder OCSP-Antwort führt es auf. Es darf nicht mehr verwendet werden.",
-      "renewSoonIn": "Erneuerung innerhalb der nächsten {{duration}} fällig."
+      "renewSoonIn": "Erneuerung innerhalb der nächsten {{duration}} fällig.",
+      "chainRevokedWarning": "Diese Kette ist nicht mehr gültig."
     },
     "history": {
       "issued": "Zertifikat ausgestellt",
@@ -8866,7 +8875,8 @@
       "weakKey": "Schwacher Schlüssel, {{algo}} < {{bits}}",
       "range": "{{from}} bis {{to}}",
       "since": "ab {{date}}",
-      "until": "bis {{date}}"
+      "until": "bis {{date}}",
+      "chain_revoked": "Widerrufene Kette"
     },
     "hierarchy": {
       "crlOn": "CRL an",

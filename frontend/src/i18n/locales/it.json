@@ -964,7 +964,8 @@
       "expired": "Scaduti",
       "revoked": "Revocati",
       "orphan": "Orfani",
-      "archived": "Archiviati"
+      "archived": "Archiviati",
+      "chainRevoked": "Catena revocata"
     },
     "state": "Stato",
     "expiry": "Scadenza",
@@ -1273,7 +1274,14 @@
     "validationTypeHint": "{{label}}, OID di policy {{oid}}",
     "noRevocation": "Senza revoca",
     "noRevocationHint": "Certificato di breve durata senza informazioni di revoca (noRevAvail, RFC 9608): non viene mai pubblicato in una CRL né in una risposta OCSP",
-    "revokeLocalOnly": "Questo certificato di breve durata non contiene informazioni di revoca (RFC 9608): UCM smette di considerarlo attendibile, ma la revoca non viene mai pubblicata in una CRL né in una risposta OCSP."
+    "revokeLocalOnly": "Questo certificato di breve durata non contiene informazioni di revoca (RFC 9608): UCM smette di considerarlo attendibile, ma la revoca non viene mai pubblicata in una CRL né in una risposta OCSP.",
+    "chainRevoked": {
+      "mark": "CA revocata",
+      "markBroken": "Catena interrotta",
+      "hint": "{{name}} è stata revocata il {{date}}",
+      "hintNoDate": "{{name}} è stata revocata",
+      "brokenHint": "La catena di CA forma un ciclo o è troppo profonda per essere percorsa"
+    }
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "Soggetto, impronte digitali, conformità, metadati, distribuzione",
       "revokedMenuNote": "Certificato revocato: nessun rinnovo e nessuna nuova revoca. L'esportazione resta possibile.",
       "revokedLocalNotice": "Revocato solo in UCM: questo certificato non contiene informazioni di revoca, nessuna CRL né risposta OCSP lo elenca. Non deve più essere utilizzato.",
-      "renewSoonIn": "Rinnovo previsto entro {{duration}}."
+      "renewSoonIn": "Rinnovo previsto entro {{duration}}.",
+      "chainRevokedWarning": "Questa catena non è più valida."
     },
     "history": {
       "issued": "Certificato emesso",
@@ -8866,7 +8875,8 @@
       "weakKey": "Chiave debole, {{algo}} < {{bits}}",
       "range": "{{from}} a {{to}}",
       "since": "dal {{date}}",
-      "until": "fino al {{date}}"
+      "until": "fino al {{date}}",
+      "chain_revoked": "Catena revocata"
     },
     "hierarchy": {
       "crlOn": "CRL attiva",

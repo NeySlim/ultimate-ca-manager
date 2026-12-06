@@ -964,7 +964,8 @@
       "expired": "Expired",
       "revoked": "Revoked",
       "orphan": "Orphans",
-      "archived": "Archived"
+      "archived": "Archived",
+      "chainRevoked": "Revoked chain"
     },
     "state": "State",
     "expiry": "Expiry",
@@ -1273,7 +1274,14 @@
     "validationTypeHint": "{{label}}, policy OID {{oid}}",
     "noRevocation": "No revocation",
     "noRevocationHint": "Short-lived certificate without revocation information (noRevAvail, RFC 9608): no CRL entry or OCSP response is ever published for it",
-    "revokeLocalOnly": "This short-lived certificate carries no revocation information (RFC 9608): UCM stops trusting it, but the revocation is never published in a CRL or an OCSP response."
+    "revokeLocalOnly": "This short-lived certificate carries no revocation information (RFC 9608): UCM stops trusting it, but the revocation is never published in a CRL or an OCSP response.",
+    "chainRevoked": {
+      "mark": "CA revoked",
+      "markBroken": "Chain broken",
+      "hint": "{{name}} was revoked on {{date}}",
+      "hintNoDate": "{{name}} was revoked",
+      "brokenHint": "The CA chain loops or is too deep to walk"
+    }
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "Subject, fingerprints, compliance, metadata, deployment",
       "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible.",
       "revokedLocalNotice": "Revoked in UCM only: this certificate carries no revocation information, so no CRL or OCSP response lists it. It must no longer be used.",
-      "renewSoonIn": "Renewal due within the next {{duration}}."
+      "renewSoonIn": "Renewal due within the next {{duration}}.",
+      "chainRevokedWarning": "This chain no longer validates."
     },
     "history": {
       "issued": "Certificate issued",
@@ -8866,7 +8875,8 @@
       "weakKey": "Weak key, {{algo}} < {{bits}}",
       "range": "{{from}} to {{to}}",
       "since": "from {{date}}",
-      "until": "until {{date}}"
+      "until": "until {{date}}",
+      "chain_revoked": "Revoked chain"
     },
     "hierarchy": {
       "crlOn": "CRL on",

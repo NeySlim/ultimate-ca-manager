@@ -12,10 +12,11 @@ from utils.pagination import parse_request_pagination, parse_request_sort
 from models import Certificate, CA, db
 from models.windows_profile import profile_names_of
 from utils.cert_status import (
-    CERTIFICATE_STATUS_FILTERS, expired_condition, expiring_condition,
+    CERTIFICATE_STATUS_FILTERS, expired_condition,
     issued_certificates, normalize_status_filters, orphan_condition,
-    revoked_condition, unknown_status_message, valid_condition,
+    revoked_condition, unknown_status_message,
 )
+from services.cert.chain_revocation import chain_revocation_of, sound_expiring_condition, sound_valid_condition
 from utils.response import error_response
 from services.compliance_service import calculate_compliance_score, key_algo_sort_levels, key_algo_sort_points
 from utils.datetime_utils import utc_now
@@ -135,7 +136,8 @@ def list_certificates():
             if status == 'revoked':
                 status_conditions.append(revoked_condition())
             elif status == 'valid':
-                status_conditions.append(valid_condition())
+                # Out of a revoked chain, as the counters (#479)
+                status_conditions.append(sound_valid_condition())
             elif status == 'expired':
                 status_conditions.append(expired_condition())
             elif status == 'orphan':
@@ -144,7 +146,7 @@ def list_certificates():
                 # further down (#345 review)
                 status_conditions.append(orphan_condition())
             elif status == 'expiring':
-                status_conditions.append(expiring_condition())
+                status_conditions.append(sound_expiring_condition())
             elif status == 'archived':
                 # Superseded by a protocol re-enrolment, kept for history
                 status_conditions.append(Certificate.archived == True)  # noqa: E712
@@ -205,6 +207,8 @@ def list_certificates():
     certs = []
     for cert in pagination.items:
         d = show_effective_revocation(cert.to_dict(windows_profile_names=profile_names), cert, recorded.get(cert.id))
+        # Only the revocation of the chain here, walked once per CA; the detail has the whole chain (#479)
+        d['chain_status'] = chain_revocation_of(cert.caref)
         compliance = calculate_compliance_score(d)
         d['compliance_score'] = compliance['score']
         d['compliance_grade'] = compliance['grade']

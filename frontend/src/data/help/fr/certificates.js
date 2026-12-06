@@ -21,6 +21,7 @@ export default {
           { term: 'À renouveler', description: 'Expirera dans les 30 jours' },
           { term: 'Expiré', description: 'Après la date « Not After »' },
           { term: 'Révoqué', description: 'Explicitement révoqué (publié dans la CRL)' },
+          { term: 'Chaîne révoquée', description: 'Non révoqué lui-même, mais émis sous une AC révoquée : sa chaîne n’est plus valide. Marqué AC révoquée à côté de son état, hors des Valides et des À renouveler' },
           { term: 'Orphelin', description: 'L’AC émettrice n’existe plus dans le système' },
           { term: 'Archivé', description: 'Remplacé par un renouvellement ou un ré-enrôlement qui a conservé l’ancien enregistrement pour l’historique (SCEP, EST, WSTEP, ACME, répondeur OCSP) ; listé sous l’onglet « Archivés »' },
         ]
@@ -143,6 +144,7 @@ Gestion centralisée de tous les certificats X.509. Émettez de nouveaux certifi
 - **À renouveler** : Expirera dans les 30 jours
 - **Expiré** : Après la date « Not After »
 - **Révoqué** : Explicitement révoqué, publié dans la CRL
+- **Chaîne révoquée** : Non révoqué lui-même, mais son AC émettrice ou une AC au-dessus est révoquée, ou la chaîne d’AC boucle : la chaîne n’est plus valide (RFC 5280). La liste et l’inspecteur le marquent **AC révoquée** à côté de son état, avec l’AC et sa date de révocation dans l’infobulle ; l’onglet **Chaîne** avertit en tête et marque cette AC avec sa date et son motif. Compté à part, hors des Valides et des À renouveler ; un certificat expiré ou révoqué garde cet état
 - **Orphelin** : L’AC émettrice n’existe plus dans UCM
 - **Archivé** : Remplacé par un renouvellement ou un ré-enrôlement qui a conservé l’ancien enregistrement pour l’historique (SCEP, EST, WSTEP, ACME, répondeur OCSP)
 
@@ -257,7 +259,7 @@ Cochez deux à quatre certificats dans la liste et cliquez sur **Comparer** dans
 
 ## Filtrage et recherche
 
-- **Onglets d’état** : Tous, À renouveler, Valides, Expirés, Révoqués et Archivés, plus Orphelins quand il y en a ; chacun affiche son compteur, sauf Archivés. L’onglet fait partie de l’adresse : un rechargement ou un lien partagé le conserve
+- **Onglets d’état** : Tous, À renouveler, Valides, Expirés, Révoqués et Archivés, plus Orphelins et Chaîne révoquée quand il y en a ; chacun affiche son compteur, sauf Archivés. L’onglet fait partie de l’adresse : un rechargement ou un lien partagé le conserve
 - **Filtre par AC** : Afficher les certificats d’une AC spécifique
 - **Filtre par source** : Filtrer selon la manière dont le certificat est entré dans UCM (émis, importé, ACME, SCEP, etc.)
 - **Filtre par type de validation** : DV, OV, IV, EV ou aucun, le type CA/Browser Forum lu dans l’OID de politique du certificat lui-même. La liste marque ce type après le nom, en texte (son infobulle donne le nom complet et l’OID), et l’en-tête de l’inspecteur à côté de l’état ; le filtre fait partie de l’adresse

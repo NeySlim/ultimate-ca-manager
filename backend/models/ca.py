@@ -34,7 +34,8 @@ def clear_request_caches():
     try:
         from flask import g, has_request_context
         if has_request_context():
-            for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation', '_ucm_is_root'):
+            for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation', '_ucm_is_root',
+                         '_ucm_chain_revocation_by_refid'):
                 if hasattr(g, name):
                     delattr(g, name)
     except Exception:
@@ -448,17 +449,21 @@ class CA(db.Model):
     def chain_revocation(self) -> Optional[str]:
         """'revoked' when this CA or an ancestor is revoked, 'broken' when the
         chain loops or is too deep to walk, None otherwise."""
+        return self.chain_revocation_cause()[0]
+
+    def chain_revocation_cause(self):
+        """``(chain_revocation, the revoked CA nearest to this one or None)``."""
         ca, depth, seen = self, 0, set()
         while ca is not None:
             if ca.is_revoked:
-                return 'revoked'
+                return 'revoked', ca
             if ca.id is not None:
                 if ca.id in seen:
                     logger.warning(
                         "CA chain of %s loops at CA %s; treating it as revoked",
                         self.descr, ca.descr,
                     )
-                    return 'broken'
+                    return 'broken', None
                 seen.add(ca.id)
             depth += 1
             if depth > CA.MAX_CHAIN_DEPTH:
@@ -466,9 +471,16 @@ class CA(db.Model):
                     "CA chain of %s exceeds %s levels; treating it as revoked",
                     self.descr, CA.MAX_CHAIN_DEPTH,
                 )
-                return 'broken'
+                return 'broken', None
             ca = ca.issuing_ca()
-        return None
+        return None, None
+
+    def revocation_facts(self):
+        """``(revoked_at, revoke_reason)`` of the row, else of the parent's record, as to_dict shows them."""
+        if self.revoked:
+            return self.revoked_at, self.revoke_reason
+        record = self.persisted_revocation() if self.crt else None
+        return (record.revoked_at, record.revoke_reason) if record is not None else (None, None)
 
     def _crt_or_csr(self):
         """The certificate, else the CSR while pending, parsed; None with neither."""

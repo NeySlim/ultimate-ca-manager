@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon, Facts, CodeValue, RowAction } from '../../../components/atelier'
 import { Breakable } from '../../../components/atelier/Breakable'
 import { formatDate, extractCN } from '../../../lib/utils'
-import { validityFacts, chainNodes, lastAcmeFailure, certificateKeyLevelLabel, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../../../lib/certificateDetail'
+import { validityFacts, chainNodes, chainCompleteness, chainRevocation, lastAcmeFailure, certificateKeyLevelLabel, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../../../lib/certificateDetail'
 import { compactAgo, relativeShort } from '../../../lib/relativeTime'
 import { durationWords } from '../../../lib/duration'
 import { inLastThird, isShortLived } from '../../../lib/shortLived'
@@ -21,6 +21,7 @@ import { acmeService } from '../../../services/acme.service'
 import { CertDeploySection } from '../../../components/deploy/CertDeploySection'
 import { CertBadge } from '../CertBadge'
 import { stateOf } from '../certState'
+import { chainRevocationText } from '../chainRevocationText'
 import { CommentDialog } from './CommentDialog'
 
 const GRADE_TONES = { 'A+': 'good', A: 'good', B: 'good', C: 'warn', D: 'warn', F: 'bad' }
@@ -74,7 +75,10 @@ function MiniChain({ cert, title, openCa }) {
             {openCa && n.type !== 'trust_store' && n.role === 'intermediate'
               ? <button type="button" className="text-link chain-name" data-ca-go={n.name} onClick={() => openCa(n.name, { issuing: n.issuing })}>{n.name}</button>
               : <span className="chain-name">{n.name}</span>}
-            <span className="chain-meta"><small className="chain-role">{role(n)}</small></span>
+            <span className="chain-meta">
+              <small className="chain-role">{role(n)}</small>
+              {n.revoked && <small className="chain-role bad" data-revoked="">{t('cas.state.revoked')}</small>}
+            </span>
           </span>
         </li>
       ))}
@@ -97,6 +101,8 @@ function Validity({ cert }) {
   const f = validityFacts(cert)
   const failure = useAcmeFailure(cert)
   const revoked = f.state === 'revoked'
+  // Under a revoked CA the days left are no longer usable ones (#479)
+  const chain = chainRevocation(cert)
   const expired = !revoked && f.days !== null && f.days < 0
   // Under two days what is left reads in hours and minutes (#477)
   const leftMs = f.to ? serverMs(f.to) - Date.now() : null
@@ -124,6 +130,7 @@ function Validity({ cert }) {
       </div>
       {/* A noRevAvail certificate's revocation stays in UCM: no CRL or OCSP response will list it (D4) */}
       {revoked ? <p className="mini-notice">{t(cert.no_rev_avail === true ? 'inspector.cert.revokedLocalNotice' : 'inspector.cert.revokedNotice')}</p>
+        : chain ? <p className="mini-notice bad" data-testid="chain-revoked-notice"><Icon name="warning" />{t('inspector.cert.chainRevokedWarning')} {chainRevocationText(chain, t)}</p>
         : due && hours ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoonIn', { duration: durationWords(Math.max(60, Math.floor(leftMs / 1000)), t) })}</p>
           : due ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p> : null}
       {failure && (
@@ -280,7 +287,7 @@ export function OverviewPanel({ cert, title, openCa, onOpenRelated, onChanged, i
         <section className="overview-chain">
           <h3 className="section-title">{t('inspector.cert.chainOfTrust')}</h3>
           <MiniChain cert={cert} title={title} openCa={openCa} />
-          {cert.chain_status?.status === 'incomplete' && (
+          {chainCompleteness(cert) === 'incomplete' && (
             <p className="chain-cross warn"><Icon name="warning" /><span>{t('details.chainIncomplete')}</span></p>
           )}
         </section>

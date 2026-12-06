@@ -894,6 +894,9 @@ def certificate_list_conditions(args, dialect, now=None):
         conditions.append(no_key_condition())
     if flag('incomplete_chain'):
         conditions.append(orphan_condition())
+    if flag('chain_revoked'):
+        from services.cert.chain_revocation import chain_revoked_bucket
+        conditions.append(chain_revoked_bucket(now))
     if flag('server'):
         conditions.append(server_condition())
     if 'key_algo' in args:

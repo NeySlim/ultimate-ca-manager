@@ -964,7 +964,8 @@
       "expired": "Expirados",
       "revoked": "Revocados",
       "orphan": "Huérfanos",
-      "archived": "Archivados"
+      "archived": "Archivados",
+      "chainRevoked": "Cadena revocada"
     },
     "state": "Estado",
     "expiry": "Vencimiento",
@@ -1273,7 +1274,14 @@
     "validationTypeHint": "{{label}}, OID de política {{oid}}",
     "noRevocation": "Sin revocación",
     "noRevocationHint": "Certificado de corta duración sin información de revocación (noRevAvail, RFC 9608): nunca se publica en una CRL ni en una respuesta OCSP",
-    "revokeLocalOnly": "Este certificado de corta duración no lleva información de revocación (RFC 9608): UCM deja de confiar en él, pero la revocación nunca se publica en una CRL ni en una respuesta OCSP."
+    "revokeLocalOnly": "Este certificado de corta duración no lleva información de revocación (RFC 9608): UCM deja de confiar en él, pero la revocación nunca se publica en una CRL ni en una respuesta OCSP.",
+    "chainRevoked": {
+      "mark": "CA revocada",
+      "markBroken": "Cadena rota",
+      "hint": "{{name}} fue revocada el {{date}}",
+      "hintNoDate": "{{name}} fue revocada",
+      "brokenHint": "La cadena de CA forma un bucle o es demasiado profunda para recorrerla"
+    }
   },
   "cas": {
     "chainRevoked": "Revocada aguas arriba",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "Sujeto, huellas digitales, conformidad, metadatos, despliegue",
       "revokedMenuNote": "Certificado revocado: sin renovación ni nueva revocación. La exportación sigue siendo posible.",
       "revokedLocalNotice": "Revocado solo en UCM: este certificado no lleva información de revocación, ninguna CRL ni respuesta OCSP lo incluye. Ya no debe usarse.",
-      "renewSoonIn": "Renovación prevista dentro de {{duration}}."
+      "renewSoonIn": "Renovación prevista dentro de {{duration}}.",
+      "chainRevokedWarning": "Esta cadena ya no es válida."
     },
     "history": {
       "issued": "Certificado emitido",
@@ -8866,7 +8875,8 @@
       "weakKey": "Clave débil, {{algo}} < {{bits}}",
       "range": "{{from}} a {{to}}",
       "since": "desde {{date}}",
-      "until": "hasta {{date}}"
+      "until": "hasta {{date}}",
+      "chain_revoked": "Cadena revocada"
     },
     "hierarchy": {
       "crlOn": "CRL activada",

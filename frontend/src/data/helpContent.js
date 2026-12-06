@@ -323,6 +323,7 @@ export const helpContent = {
           { term: 'To renew', description: 'Will expire within 30 days' },
           { term: 'Expired', description: 'Past the "Not After" date' },
           { term: 'Revoked', description: 'Explicitly revoked (published in CRL)' },
+          { term: 'Revoked chain', description: 'Not revoked itself, but issued under a revoked CA: its chain no longer validates. Marked CA revoked beside its state, out of Valid and To renew' },
           { term: 'Orphan', description: 'Issuing CA no longer exists in the system' },
           { term: 'Archived', description: 'Superseded by a renewal or re-enrolment that kept the old record for history (SCEP, EST, WSTEP, ACME, OCSP responder); listed under the "Archived" tab' },
         ]

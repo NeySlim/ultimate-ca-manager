@@ -72,7 +72,7 @@ export function chainNodes(cert) {
   const links = Array.isArray(status?.chain) ? status.chain : []
   const top = [...links].reverse()
   return top.map((link, i) => {
-    const anchor = i === 0 && status.status === 'complete'
+    const anchor = i === 0 && chainCompleteness(cert) === 'complete'
     return {
       name: link.name,
       type: link.type,
@@ -80,8 +80,27 @@ export function chainNodes(cert) {
       level: i + 1,
       issuing: i === top.length - 1,
       cross: link.cross_certificate_id != null,
+      revoked: link.revoked === true,
+      revokedAt: link.revoked_at || null,
+      reason: link.revoke_reason || null,
     }
   })
+}
+
+/** What the path itself is (complete, incomplete, partial), whether or not a CA of it is revoked. */
+export function chainCompleteness(cert) {
+  const status = cert?.chain_status
+  return status?.completeness || status?.status
+}
+
+/**
+ * A chain that no longer validates (#479): `{ status: 'revoked' | 'broken', ca }`, the revoked CA
+ * nearest to the certificate as the API names it (id, refid, name, revoked_at, revoke_reason), else null.
+ */
+export function chainRevocation(cert) {
+  const status = cert?.chain_status
+  if (status?.status !== 'revoked' && status?.status !== 'broken') return null
+  return { status: status.status, ca: status.revoked_ca || null }
 }
 
 const OID = {

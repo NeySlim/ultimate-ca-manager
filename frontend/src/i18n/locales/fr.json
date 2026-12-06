@@ -1796,7 +1796,8 @@
       "expired": "Expirés",
       "revoked": "Révoqués",
       "orphan": "Orphelins",
-      "archived": "Archivés"
+      "archived": "Archivés",
+      "chainRevoked": "Chaîne révoquée"
     },
     "state": "État",
     "expiry": "Expiration",
@@ -2105,7 +2106,14 @@
     "validationTypeHint": "{{label}}, OID de politique {{oid}}",
     "noRevocation": "Sans révocation",
     "noRevocationHint": "Certificat de courte durée sans information de révocation (noRevAvail, RFC 9608) : aucune CRL ni réponse OCSP ne le mentionne jamais",
-    "revokeLocalOnly": "Ce certificat de courte durée ne porte aucune information de révocation (RFC 9608) : UCM cesse de s’y fier, mais la révocation n’est jamais publiée dans une CRL ni dans une réponse OCSP."
+    "revokeLocalOnly": "Ce certificat de courte durée ne porte aucune information de révocation (RFC 9608) : UCM cesse de s’y fier, mais la révocation n’est jamais publiée dans une CRL ni dans une réponse OCSP.",
+    "chainRevoked": {
+      "mark": "AC révoquée",
+      "markBroken": "Chaîne cassée",
+      "hint": "{{name}} a été révoquée le {{date}}",
+      "hintNoDate": "{{name}} a été révoquée",
+      "brokenHint": "La chaîne d’AC boucle ou est trop profonde pour être parcourue"
+    }
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -5953,7 +5961,8 @@
       "moreDetailsHint": "Sujet, empreintes, conformité, métadonnées, déploiement",
       "revokedMenuNote": "Certificat révoqué : ni renouvellement ni nouvelle révocation. L’export reste possible.",
       "revokedLocalNotice": "Révoqué dans UCM seulement : ce certificat ne porte aucune information de révocation, aucune CRL ni réponse OCSP ne le mentionne. Il ne doit plus être utilisé.",
-      "renewSoonIn": "Renouvellement à prévoir d’ici {{duration}}."
+      "renewSoonIn": "Renouvellement à prévoir d’ici {{duration}}.",
+      "chainRevokedWarning": "Cette chaîne n’est plus valide."
     },
     "history": {
       "issued": "Certificat émis",
@@ -8866,7 +8875,8 @@
       "weakKey": "Clé faible, {{algo}} < {{bits}}",
       "range": "du {{from}} au {{to}}",
       "since": "à partir du {{date}}",
-      "until": "jusqu’au {{date}}"
+      "until": "jusqu’au {{date}}",
+      "chain_revoked": "Chaîne révoquée"
     },
     "hierarchy": {
       "crlOn": "CRL activée",
