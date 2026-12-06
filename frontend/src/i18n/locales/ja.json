@@ -1066,7 +1066,7 @@
       "advancedHint": "タイプ、EKU、キー使用法、サブジェクト、カスタム拡張",
       "advancedHintTemplate": "タイプ、EKU、キー使用法、拡張。サブジェクト全体はテンプレートが決定します",
       "advancedHintRenew": "ハッシュ、EKU、カスタム拡張",
-      "advancedHintCsr": "タイプ、EKU、サブジェクト、カスタム拡張",
+      "advancedHintCsr": "タイプ、EKU、カスタム拡張",
       "hash": "ハッシュアルゴリズム",
       "hashRenewHint": "ポリシーが許可する限り、証明書のものを使用します。",
       "certTypeHint": "鍵用途と基本のEKUを設定します。",

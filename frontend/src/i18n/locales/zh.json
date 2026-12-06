@@ -1066,7 +1066,7 @@
       "advancedHint": "类型、EKU、密钥用途、主体、自定义扩展",
       "advancedHintTemplate": "类型、EKU、密钥用途、扩展；模板设置完整主体",
       "advancedHintRenew": "摘要、EKU、自定义扩展",
-      "advancedHintCsr": "类型、EKU、主体、自定义扩展",
+      "advancedHintCsr": "类型、EKU、自定义扩展",
       "hash": "摘要算法",
       "hashRenewHint": "沿用证书的摘要，只要策略允许。",
       "certTypeHint": "决定密钥用法和基础 EKU。",

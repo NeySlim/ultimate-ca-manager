@@ -1066,7 +1066,7 @@
       "advancedHint": "Tipo, EKU, uso de clave, sujeto, extensiones personalizadas",
       "advancedHintTemplate": "Tipo, EKU, uso de clave, extensiones; la plantilla define el sujeto completo",
       "advancedHintRenew": "Hash, EKU, extensiones personalizadas",
-      "advancedHintCsr": "Tipo, EKU, sujeto, extensiones personalizadas",
+      "advancedHintCsr": "Tipo, EKU, extensiones personalizadas",
       "hash": "Algoritmo de hash",
       "hashRenewHint": "El del certificado, mientras las políticas lo permitan.",
       "certTypeHint": "Define los usos de la clave y los EKU base.",

@@ -54,6 +54,11 @@ describe('Duplicate labels', () => {
     expect(fr.approvals.summaryKeyUsage).toBe(fr.common.keyUsage)
   })
 
+  it('lists only what the CSR Advanced panel holds: no subject, no key usage', () => {
+    expect(en.certificates.issueForm.advancedHintCsr).toBe('Type, EKU, custom extensions')
+    expect(fr.certificates.issueForm.advancedHintCsr).toBe('Type, EKU, extensions personnalisées')
+  })
+
   it('names the SAN types option between quotes', () => {
     expect(en.templates.fromCertificate.sanTypes).toMatch(/^“Enforce the allowed SAN types” is on/)
     expect(fr.templates.fromCertificate.sanTypesNone).toMatch(/^«\u00a0Appliquer les types de SAN autorisés\u00a0» est activé/)

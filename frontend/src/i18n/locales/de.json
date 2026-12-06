@@ -1066,7 +1066,7 @@
       "advancedHint": "Typ, EKU, Schlüsselverwendung, Betreff, benutzerdefinierte Erweiterungen",
       "advancedHintTemplate": "Typ, EKU, Schlüsselverwendung, Erweiterungen; die Vorlage legt den vollständigen Betreff fest",
       "advancedHintRenew": "Hash, EKU, benutzerdefinierte Erweiterungen",
-      "advancedHintCsr": "Typ, EKU, Subject, benutzerdefinierte Erweiterungen",
+      "advancedHintCsr": "Typ, EKU, benutzerdefinierte Erweiterungen",
       "hash": "Hash-Algorithmus",
       "hashRenewHint": "Der des Zertifikats, soweit die Richtlinien ihn zulassen.",
       "certTypeHint": "Legt die Schlüsselverwendungen und die Basis-EKUs fest.",
