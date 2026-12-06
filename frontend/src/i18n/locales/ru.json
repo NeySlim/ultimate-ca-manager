@@ -1208,7 +1208,10 @@
         }
       },
       "resultViewCertificate": "Открыть сертификат",
-      "resultViewApproval": "Открыть запрос"
+      "resultViewApproval": "Открыть запрос",
+      "keyUsage": "Key usage",
+      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
+      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement."
     },
     "tableLabel": "Таблица сертификатов",
     "caption": "Сертификаты. Активируйте имя, чтобы открыть его в инспекторе.",

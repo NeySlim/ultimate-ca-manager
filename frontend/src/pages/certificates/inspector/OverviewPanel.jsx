@@ -22,7 +22,7 @@ import { CommentDialog } from './CommentDialog'
 
 const GRADE_TONES = { 'A+': 'good', A: 'good', B: 'good', C: 'warn', D: 'warn', F: 'bad' }
 const ACME_CLIENT_SOURCES = ['acme_client', 'letsencrypt']
-const OVERRIDE_LABELS = { key_type: 'common.keyType', validity_days: 'common.validityPeriod', digest: 'common.digest' }
+const OVERRIDE_LABELS = { key_type: 'common.keyType', validity_days: 'common.validityPeriod', digest: 'common.digest', key_usage: 'common.keyUsage' }
 const SOURCES = { keys: SOURCE_LABEL_KEYS, label: sourceLabel }
 
 /** Subject alternative names, one per line: the parsed entries, else the stored list. */

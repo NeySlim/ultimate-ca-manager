@@ -39,6 +39,9 @@ const EKU_DEFAULTS_BY_TYPE = {
   server: ['1.3.6.1.5.5.7.3.1'], client: ['1.3.6.1.5.5.7.3.2'], combined: ['1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2'],
   code_signing: ['1.3.6.1.5.5.7.3.3'], email: ['1.3.6.1.5.5.7.3.4'], custom: [],
 }
+// The end-entity bits of RFC 5280 §4.2.1.3, in its order; the CA bits are never requested (#474)
+export const LEAF_KEY_USAGES = ['digitalSignature', 'nonRepudiation', 'keyEncipherment', 'dataEncipherment',
+  'keyAgreement', 'encipherOnly', 'decipherOnly']
 const OID_RE = /^[0-2](?:\.(?:0|[1-9]\d*)){1,15}$/
 const ANY_EKU = '2.5.29.37.0'
 // TLS Feature (RFC 7633): the OCSP Must-Staple box of a renewal shows it
@@ -75,7 +78,7 @@ function freshDraft({ initialData, certificate, mode }) {
     daysBy: null, expiry_date: '',
     sans: initialData?.sans?.filter((s) => s && typeof s.type === 'string' && typeof s.value === 'string')
       .map((s) => ({ type: String(s.type).toLowerCase(), value: s.value })) || [{ type: 'dns', value: '' }],
-    advanced: false, cert_type: 'server', extra_ekus: [], ocsp_must_staple: false,
+    advanced: false, cert_type: 'server', extra_ekus: [], ocsp_must_staple: false, key_usage: [],
     subject, customExt: [], hybrid: false, hybrid_classical: '', hybrid_pq: '', showAllTemplates: false, showHiddenCas: false,
   }
 }
@@ -447,6 +450,9 @@ export function IssueCertificateForm({
       const autoErr = autoSans.map((s) => getSanValidationError(s.type, s.value, { i18nNs: 'certificates' })).find(Boolean)
       if (autoErr) e.cn = t(autoErr.key, autoErr.params)
     }
+    if (!csrMode && ['encipherOnly', 'decipherOnly'].some((k) => d.key_usage.includes(k)) && !d.key_usage.includes('keyAgreement')) {
+      e.keyUsage = t(`${P}keyUsageNeedsAgreement`)
+    }
     extensionErrors(e)
     return e
   }
@@ -497,6 +503,7 @@ export function IssueCertificateForm({
       ...sanBody,
       ...(d.template && { template_id: parseInt(d.template, 10) }),
       ...(d.ocsp_must_staple && { ocsp_must_staple: true }),
+      ...(d.key_usage.length && { key_usage: LEAF_KEY_USAGES.filter((k) => d.key_usage.includes(k)) }),
       ...(d.extra_ekus.length && { extra_ekus: d.extra_ekus }),
       ...(extEntries.length && { custom_extensions: extEntries }),
     }
@@ -505,7 +512,7 @@ export function IssueCertificateForm({
 
   const focusField = (key) => {
     const target = {
-      cn: 'cn', ca: 'ca', csr: 'csr', days: d.validityMode === 'date' && !renew ? 'date' : 'days', key: 'key',
+      cn: 'cn', ca: 'ca', csr: 'csr', days: d.validityMode === 'date' && !renew ? 'date' : 'days', key: 'key', keyUsage: 'ku-0',
     }[key] || (key.startsWith('san-') ? `san-value-${key.slice(4)}` : key.startsWith('extv-') ? `ext-value-${key.slice(5)}`
       : key.startsWith('ext-') ? `ext-oid-${key.slice(4)}` : null)
     // After the render that shows the field
@@ -520,7 +527,7 @@ export function IssueCertificateForm({
     const keys = Object.keys(found)
     if (keys.length) {
       // Advanced unfolds for any error it holds, not only for the first one
-      if (keys.some((k) => k.startsWith('ext-') || k.startsWith('extv-'))) set({ advanced: true })
+      if (keys.some((k) => k.startsWith('ext-') || k.startsWith('extv-') || k === 'keyUsage')) set({ advanced: true })
       setAnnounce(t(`${P}fixErrors`, { count: keys.length }))
       focusField(keys[0])
       return
@@ -605,6 +612,10 @@ export function IssueCertificateForm({
   const updateSan = (i, patch) => { clearError(`san-${i}`); set((prev) => ({ sans: prev.sans.map((s, j) => (j === i ? { ...s, ...patch } : s)) })) }
   const updateExt = (i, patch) => { clearError(`ext-${i}`, `extv-${i}`); set((prev) => ({ customExt: prev.customExt.map((r, j) => (j === i ? { ...r, ...patch } : r)) })) }
   const toggleEku = (oid, on) => set((prev) => ({ extra_ekus: on ? [...prev.extra_ekus, oid] : prev.extra_ekus.filter((x) => x !== oid) }))
+  const toggleUsage = (name, on) => {
+    clearError('keyUsage')
+    set((prev) => ({ key_usage: on ? [...prev.key_usage, name] : prev.key_usage.filter((x) => x !== name) }))
+  }
   const addCustomOid = () => {
     const value = customOid.trim()
     const resolved = knownEkus.find((e) => e.name.toLowerCase() === value.toLowerCase())?.oid || value
@@ -1031,6 +1042,23 @@ export function IssueCertificateForm({
                   ? t(template ? `${P}ekusFromTemplate` : `${P}ekusFromType`, { list: defaultEkus.map(ekuLabel).join(', ') })
                   : t(`${P}ekusNone`)}</small>
               </fieldset>
+
+              {!csrMode && (
+                <fieldset className="field full" aria-describedby={id('hint-ku')}>
+                  <legend>{t(`${P}keyUsage`)}</legend>
+                  <div className="eku-list">
+                    {LEAF_KEY_USAGES.map((name, i) => (
+                      <label className="checkbox-line" key={name}>
+                        <input type="checkbox" id={id(`ku-${i}`)} checked={d.key_usage.includes(name)}
+                          {...(i === 0 ? errorProps('keyUsage') : {})} onChange={(e) => toggleUsage(name, e.target.checked)} />
+                        <span className="mono">{name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <small id={id('hint-ku')}>{t(`${P}keyUsageHint`)}</small>
+                  <FieldError id={id('err-keyUsage')} message={errors.keyUsage} />
+                </fieldset>
+              )}
 
               {!csrMode && (
                 <fieldset className="field full">

@@ -2002,7 +2002,10 @@
         }
       },
       "resultViewCertificate": "Voir le certificat",
-      "resultViewApproval": "Voir la demande"
+      "resultViewApproval": "Voir la demande",
+      "keyUsage": "Usage de la clé",
+      "keyUsageHint": "Vide, l'usage de la clé du modèle s'applique, sinon celui du type de certificat. Les bits que la clé générée ne peut pas honorer sont retirés à l'émission et nommés dans le résultat.",
+      "keyUsageNeedsAgreement": "encipherOnly et decipherOnly exigent keyAgreement."
     },
     "tableLabel": "Tableau des certificats",
     "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",

@@ -1186,7 +1186,10 @@
         }
       },
       "resultViewCertificate": "証明書を表示",
-      "resultViewApproval": "リクエストを表示"
+      "resultViewApproval": "リクエストを表示",
+      "keyUsage": "Key usage",
+      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
+      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement."
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",

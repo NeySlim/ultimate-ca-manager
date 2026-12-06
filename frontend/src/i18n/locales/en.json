@@ -1186,7 +1186,10 @@
         }
       },
       "resultViewCertificate": "View the certificate",
-      "resultViewApproval": "View the request"
+      "resultViewApproval": "View the request",
+      "keyUsage": "Key usage",
+      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
+      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement."
     },
     "tableLabel": "Certificates table",
     "caption": "Certificates. Activate a name to open its inspector.",

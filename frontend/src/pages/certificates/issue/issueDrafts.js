@@ -12,7 +12,7 @@ const ops = new Set()
 export const DRAFT_FIELDS = [
   'template', 'ca_id', 'cn', 'description', 'keySource', 'csr', 'key', 'keyBy',
   'validityMode', 'validity_days', 'daysBy', 'expiry_date', 'sans', 'advanced', 'cert_type', 'extra_ekus',
-  'ocsp_must_staple', 'subject', 'customExt', 'hybrid', 'hybrid_classical', 'hybrid_pq',
+  'ocsp_must_staple', 'key_usage', 'subject', 'customExt', 'hybrid', 'hybrid_classical', 'hybrid_pq',
   'showAllTemplates', 'showHiddenCas',
 ]
 

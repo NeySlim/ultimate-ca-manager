@@ -1186,7 +1186,10 @@
         }
       },
       "resultViewCertificate": "查看证书",
-      "resultViewApproval": "查看请求"
+      "resultViewApproval": "查看请求",
+      "keyUsage": "Key usage",
+      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
+      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement."
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",

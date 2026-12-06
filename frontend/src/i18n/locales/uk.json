@@ -1208,7 +1208,10 @@
         }
       },
       "resultViewCertificate": "Переглянути сертифікат",
-      "resultViewApproval": "Переглянути запит"
+      "resultViewApproval": "Переглянути запит",
+      "keyUsage": "Key usage",
+      "keyUsageHint": "Left empty, the template's key usage applies, else the certificate type's. Bits the generated key cannot honour are removed at issuance and named in the result.",
+      "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement."
     },
     "tableLabel": "Таблиця сертифікатів",
     "caption": "Сертифікати. Активуйте назву, щоб відкрити її в інспекторі.",
