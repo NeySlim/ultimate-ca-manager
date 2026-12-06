@@ -7,13 +7,14 @@ out of valid and expiring, so the buckets still partition (utils/cert_status).
 """
 from sqlalchemy import and_, false, not_, or_
 
-from models import CA, Certificate
+from models import CA, Certificate, db
 from models.ca import _request_cache
 from utils.cert_status import expiring_condition, valid_condition
 from utils.datetime_utils import utc_isoformat, utc_now
 
 _CACHE = '_ucm_chain_revocation_by_refid'
 _ALL = object()
+_SERVED = object()
 
 
 def revoked_ca_facts(ca):
@@ -23,11 +24,35 @@ def revoked_ca_facts(ca):
             'revoked_at': utc_isoformat(revoked_at), 'revoke_reason': reason}
 
 
+def _any_served_cross():
+    """Whether some CA serves a cross-certificate, asked once per request."""
+    cache = _request_cache(_CACHE)
+    if cache is not None and _SERVED in cache:
+        return cache[_SERVED]
+    from models.ca_cross_certificate import CACrossCertificate
+    found = db.session.query(CACrossCertificate.id).filter(CACrossCertificate.served.is_(True)).first() is not None
+    if cache is not None:
+        cache[_SERVED] = found
+    return found
+
+
+def _served_path_culprit(ca):
+    """The first revoked CA of the chain *ca* presents through a served cross-certificate, or None."""
+    if not _any_served_cross():
+        return None
+    from utils.ca_chain import issuer_chain
+    return next((link.ca for link in issuer_chain(ca) if link.ca.is_revoked), None)
+
+
 def ca_chain_revocation(ca):
-    """``{'status': 'revoked' | 'broken', 'revoked_ca': facts or None}`` for what *ca* signs, or None."""
+    """``{'status': 'revoked' | 'broken', 'revoked_ca': facts or None}`` for what *ca* signs, or None.
+    The primary chain and the path presented through a served cross-certificate both count."""
     if ca is None:
         return None
     state, culprit = ca.chain_revocation_cause()
+    if state is None:
+        culprit = _served_path_culprit(ca)
+        state = 'revoked' if culprit is not None else None
     if state is None:
         return None
     return {'status': state, 'revoked_ca': revoked_ca_facts(culprit) if culprit is not None else None}

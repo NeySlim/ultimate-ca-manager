@@ -281,3 +281,26 @@ class TestCost:
             _intermediate(auth_client, root, f'Cost479 {tag} {i}')
         after = self._statements(app, auth_client, url)
         assert after <= before + 1, (before, after)
+
+
+class TestServedCrossCertificate:
+    """The path presented follows the served cross-certificate (RFC 5280 section 6): a revoked CA on
+    it fails the chain, in the detail as in the list, and is one of the links marked."""
+
+    def test_a_revoked_cross_issuer_fails_the_served_chain(self, app, auth_client):
+        from tests.fixtures.cross_world import build_world
+        w = build_world(app, auth_client, served=True)
+        with app.app_context():
+            row = db.session.get(CA, w.a_id)
+            row.revoked, row.revoked_at, row.revoke_reason = True, utc_now(), 'keyCompromise'
+            refid_a = row.refid
+            db.session.commit()
+        chain = _data(auth_client, f'{CERTS}/{w.leaf_id}')['chain_status']
+        assert chain['status'] == 'revoked'
+        assert chain['revoked_ca']['refid'] == refid_a
+        marked = [link['name'] for link in chain['chain'] if link['revoked']]
+        assert marked == [chain['revoked_ca']['name']]
+        row = _row(auth_client, w.leaf_id)
+        assert row['chain_status']['status'] == 'revoked'
+        assert row['chain_status']['revoked_ca']['refid'] == refid_a
+        assert _row(auth_client, w.leaf_id, chain_revoked='true') is not None

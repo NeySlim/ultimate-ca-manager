@@ -1169,7 +1169,7 @@ Path validation fails under a revoked CA (RFC 5280 §6), while the certificate's
 
 | Field | Meaning |
 |-------|---------|
-| `status` | `revoked` when the CA the certificate's `caref` names or one of its ancestors is revoked, `broken` when the chain of CAs loops or is too deep to walk; otherwise what `completeness` says |
+| `status` | `revoked` when the CA the certificate's `caref` names, one of its ancestors or a CA of the path presented through a served cross-certificate is revoked, `broken` when the chain of CAs loops or is too deep to walk; otherwise what `completeness` says |
 | `completeness` | the path itself: `complete`, `incomplete`, `partial` (issuer found by its key, no caref) or `unknown` |
 | `revoked_ca` | the revoked CA nearest to the certificate, `{id, refid, name, revoked_at, revoke_reason}`; null otherwise, `broken` included |
 | `chain[]` | each CA of the path, issuer first, with `revoked` (`true`/`false`), and `revoked_at` and `revoke_reason` when revoked; a trust store anchor is never marked |
