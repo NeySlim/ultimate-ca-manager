@@ -42,7 +42,7 @@ export function CASideDetails({ ca, t }) {
     sia.length === 1 && { label: t('cas.siaUrls'), value: sia[0], kind: 'url', long: true, wide: true },
     sia.length > 1 && { label: t('cas.siaUrls'), value: sia.map((u) => <div key={u}><CodeValue value={u} kind="url" label={t('cas.siaUrls')} /></div>), long: true, wide: true },
   ].filter(Boolean)
-  const extensions = extensionRows(ca.extensions)
+  const extensions = extensionRows(ca.extensions, null, t)
 
   return (
     <>

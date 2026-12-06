@@ -73,3 +73,10 @@ describe('ExtensionsPanel, narrow column', () => {
     expect([...dd.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent)).toEqual(['B6:', '2D:', '1A:', '9F:', '00:', '41'])
   })
 })
+
+describe('ExtensionsPanel, certificate policies', () => {
+  it('names a CA/Browser Forum validation type in the reader\'s language, beside its OID', () => {
+    render(<ExtensionsPanel cert={{ extensions: { certificate_policies: { policies: [{ oid: '2.23.140.1.2.1', name: 'domain-validated' }] } } }} />)
+    expect(row('Certificate Policies')).toHaveTextContent('templates.validation.types.dv (2.23.140.1.2.1)')
+  })
+})

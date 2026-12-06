@@ -13,8 +13,8 @@ const OWN_LINES = new Set(['subject_alt_names', 'key_usage', 'extended_key_usage
 
 const day = (d) => (d ? formatDate(d, { time: false }) : '')
 
-function extensionsOf(cert) {
-  return Object.fromEntries(extensionRows(cert.extensions, cert.san_combined).map((r) => [r.key, r]))
+function extensionsOf(cert, t) {
+  return Object.fromEntries(extensionRows(cert.extensions, cert.san_combined, t).map((r) => [r.key, r]))
 }
 
 // A list equals another when it holds the same elements, in any order
@@ -33,7 +33,7 @@ function finish(row) {
 }
 
 export function compareRows(certs, t) {
-  const exts = certs.map(extensionsOf)
+  const exts = certs.map((c) => extensionsOf(c, t))
   const ext = (i, key) => exts[i][key]?.values || []
   const scalar = (key, label, value) => ({ key, label, values: certs.map(value) })
   const list = (key, label, value) => ({ key, label, list: true, values: certs.map((c, i) => value(i)) })

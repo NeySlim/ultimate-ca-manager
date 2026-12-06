@@ -111,6 +111,21 @@ describe('extensionRows', () => {
     ])
   })
 
+  it('names each certificate policy with its OID, a CA/Browser Forum type in the reader\'s language', () => {
+    const policies = { policies: [
+      { oid: '2.23.140.1.2.1', name: 'domain-validated', qualifiers: [{ value: 'https://cps.example' }] },
+      { oid: '2.5.29.32.0', name: 'anyPolicy' },
+      { oid: '1.2.3.4' },
+    ] }
+    const tr = (k) => ({ 'templates.validation.types.dv': 'DV: domain validated' }[k] || k)
+    expect(extensionRows({ certificate_policies: policies }, null, tr)[0].values).toEqual([
+      'DV: domain validated (2.23.140.1.2.1) https://cps.example',
+      'anyPolicy (2.5.29.32.0)',
+      '1.2.3.4',
+    ])
+    expect(extensionRows({ certificate_policies: policies })[0].values[0]).toBe('domain-validated (2.23.140.1.2.1) https://cps.example')
+  })
+
   it('falls back to the combined SAN text', () => {
     expect(extensionRows({}, 'DNS:a, DNS:b')[0].values).toEqual(['DNS:a', 'DNS:b'])
   })

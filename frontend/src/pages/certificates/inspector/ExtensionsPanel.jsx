@@ -14,7 +14,7 @@ import { truncateHex } from '../../../lib/customExtensions'
 export function ExtensionsPanel({ cert }) {
   const { t } = useTranslation()
   const { copy, isCopied } = useClipboard()
-  const rows = extensionRows(cert.extensions, cert.san_combined)
+  const rows = extensionRows(cert.extensions, cert.san_combined, t)
   if (!rows.length) return <p className="muted small">{t('inspector.cert.noExtensions')}</p>
   return (
     <dl className="extensions" data-testid="certificate-extensions">

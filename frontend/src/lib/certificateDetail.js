@@ -6,6 +6,7 @@
 import { daysRemaining } from './utils'
 import { algorithmForKeyType, keyAlgorithmLabel } from './keyAlgorithms'
 import { serverMs } from './serverTime'
+import { VALIDATION_TYPES } from './templateExtensions'
 
 const EC_CURVES = { secp256r1: 'P-256', prime256v1: 'P-256', secp384r1: 'P-384', secp521r1: 'P-521' }
 
@@ -154,7 +155,16 @@ function derString(hex) {
   }
 }
 
-export function extensionRows(ext, sanCombined) {
+const VALIDATION_KEY = new Map(VALIDATION_TYPES.map((v) => [v.oid, v.key]))
+
+// A policy reads as its name and its OID; a CA/Browser Forum type is named in the reader's language
+function policyLabel(p, t) {
+  const type = VALIDATION_KEY.get(p.oid)
+  const name = type && t ? t(`templates.validation.types.${type}`) : p.name
+  return name && name !== p.oid ? `${name} (${p.oid})` : p.oid
+}
+
+export function extensionRows(ext, sanCombined, t) {
   const rows = []
   const add = (key, _legacyKey, lines, critical) => {
     const values = [].concat(lines).filter((v) => v !== null && v !== undefined && v !== '')
@@ -183,7 +193,7 @@ export function extensionRows(ext, sanCombined) {
   if (e.crl_distribution_points?.urls?.length) add('crl_distribution_points', 'details.ext.crlDP', e.crl_distribution_points.urls)
   if (e.certificate_policies?.policies?.length) {
     add('certificate_policies', 'details.ext.policies', e.certificate_policies.policies.map((p) =>
-      [p.name || p.oid, ...(p.qualifiers || []).map((q) => q.value)].join(' ')))
+      [policyLabel(p, t), ...(p.qualifiers || []).map((q) => q.value)].join(' ')))
   }
   if (e.name_constraints) {
     const nc = e.name_constraints
