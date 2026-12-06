@@ -375,8 +375,9 @@ export default function TemplatesPage() {
             <Section title={t('details.ext.extKeyUsage')}>{list(ext.extended_key_usage, t('templates.module.none'))}</Section>
             {templateValidationType(open) && (
               <Section title={t('templates.validation.title')}>
-                <Facts items={[[t('templates.validation.type'), templateValidationType(open) === 'conflict'
-                  ? t('templates.validation.conflictOption') : t(`templates.validation.types.${templateValidationType(open)}`)]]} />
+                {/* The value alone under its title, in the record list of the sections beside it */}
+                <ul className="record-list"><li><div className="rl-main"><span>{templateValidationType(open) === 'conflict'
+                  ? t('templates.validation.conflictOption') : t(`templates.validation.types.${templateValidationType(open)}`)}</span></div></li></ul>
               </Section>
             )}
             {(ext.qc_statements || ext.certificate_policies?.length > 0) && (

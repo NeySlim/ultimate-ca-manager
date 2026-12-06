@@ -74,6 +74,13 @@ describe('TemplatesPage read view', () => {
     expect(await screen.findByText('templates.validation.types.ov')).toBeTruthy()
   })
 
+  it('shows the type under its title alone, laid out like the neighbouring lists', async () => {
+    await extensionsOf('OV leaf')
+    const value = await screen.findByText('templates.validation.types.ov')
+    expect(screen.queryByText('templates.validation.type')).toBeNull()
+    expect(value.closest('ul.record-list')).toBeTruthy()
+  })
+
   it('has no validation type section without one', async () => {
     await extensionsOf('Plain leaf')
     await screen.findByText('templates.qc.title')
