@@ -83,6 +83,7 @@ def test_a_subordinate_with_its_parent_dn_is_an_intermediate(app, auth_client, k
         items = {i['id']: i['is_root'] for i in ReportService._generate_ca_hierarchy({})['items']}
     assert items[sub['id']] is False and items[root['id']] is True
 
+    # guard: decided by issuing_ca
     r = auth_client.post(f'/api/v2/cas/{sub["id"]}/revoke', json={'reason': 'superseded'})
     assert r.status_code == 200, r.get_json()
 
@@ -109,8 +110,10 @@ def test_a_self_issued_subordinate_is_not_offered_a_same_key_reissue(app, auth_c
     sub_id, _ = _store(app, x509.load_der_x509_certificate(der), sub_key, caref=root_ref)
     issue = _listed(auth_client, sub_id)['conformity_issues'][0]
     assert issue['action'] == 'reissue_by_parent'
+    # guard: serial_reissue also checks the signature
     r = auth_client.post(f'/api/v2/cas/{sub_id}/reissue-same-key', json={})
     assert r.status_code == 409, r.get_json()
+    assert 'not a self-signed root' in r.get_json()['message']
 
 
 def test_roots_stay_roots_and_a_ca_without_certificate_does_not_fail(app, auth_client):
