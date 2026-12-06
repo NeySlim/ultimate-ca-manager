@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   notify: { showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn(), showConfirm: vi.fn() },
 }))
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key, params) => (params?.source ? `${key}(${params.source})` : key) }) }))
 vi.mock('../../../contexts', () => ({ useNotification: () => mocks.notify }))
 vi.mock('../../../hooks', () => ({ usePermission: () => ({ hasPermission: () => true }) }))
 vi.mock('../../../services', () => ({
@@ -110,6 +110,12 @@ describe('IssueCertificateDialog as a duplicate', () => {
     expect(notes()).toContain('certificates.duplicate.notes.ca')
     expect(field(LABEL.ca).value).toBe('')
     expect(field(LABEL.template).value).toBe('')
+  })
+
+  it('names the enrollment protocol of the source by its label', async () => {
+    renderDuplicate({ ...CERT, source: 'est' })
+    await waitFor(() => expect(field(LABEL.template).value).toBe('7'))
+    expect(notes()).toContain('certificates.duplicate.notes.protocol(certificates.sourceEst)')
   })
 
   it('says when the policies refuse the source key', async () => {

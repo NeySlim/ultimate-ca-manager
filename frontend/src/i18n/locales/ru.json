@@ -740,6 +740,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "Загруженный CSR",
     "sourceAcmeClient": "Клиент ACME",
     "sourceApproval": "Процесс утверждения",

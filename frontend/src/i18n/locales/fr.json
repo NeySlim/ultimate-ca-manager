@@ -1550,6 +1550,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "CSR téléversée",
     "sourceAcmeClient": "Client ACME",
     "sourceApproval": "Workflow d’approbation",

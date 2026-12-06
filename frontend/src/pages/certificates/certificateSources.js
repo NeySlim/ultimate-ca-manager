@@ -18,6 +18,7 @@ export const SOURCE_LABEL_KEYS = {
   scep: 'sourceScep',
   est: 'sourceEst',
   msca: 'sourceMsca',
+  wstep: 'sourceWstep',
   approval: 'sourceApproval',
   web: 'sourceWeb',
 }
@@ -33,6 +34,7 @@ const SOURCE_ICONS = {
   scep: Globe,
   est: Globe,
   msca: Buildings,
+  wstep: Buildings,
   approval: SealCheck,
 }
 

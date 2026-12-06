@@ -734,6 +734,7 @@
     "sourceScep": "SCEP",
     "sourceEst": "EST",
     "sourceMsca": "Microsoft AD CS",
+    "sourceWstep": "WSTEP",
     "sourceUpload": "CSR subido",
     "sourceAcmeClient": "Cliente ACME",
     "sourceApproval": "Flujo de aprobación",

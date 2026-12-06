@@ -9,6 +9,7 @@ import { algorithmForKeyType } from './keyAlgorithms'
 import { originalDurationDays, RENEW_MAX_DAYS } from './renewalPrompt'
 import { CA_KEY_USAGES, leafKeyUsages } from './keyUsages'
 import { QC_SEMANTICS, QC_TYPES } from './templateExtensions'
+import { SOURCE_LABEL_KEYS } from '../pages/certificates/certificateSources'
 
 const N = 'certificates.duplicate.notes.'
 const MAX_DAYS = RENEW_MAX_DAYS
@@ -19,6 +20,8 @@ const SUBJECT_KEYS = {
 }
 const SAN_TYPES = { DNS: 'dns', IP: 'ip', EMAIL: 'email', URI: 'uri', UPN: 'upn' }
 const ANY_EKU = '2.5.29.37.0'
+// Enrollment protocols: a duplicate of their certificate is a manual issuance, which the note says
+const PROTOCOL_SOURCES = new Set(['acme', 'scep', 'est', 'wstep', 'msca'])
 const MUST_STAPLE = '1.3.6.1.5.5.7.1.24'
 // Per certificate by nature: never copied, never listed (the hybrid note covers relatedCertificate)
 const SILENT_EXTENSIONS = new Set(['1.3.6.1.4.1.311.25.2', '1.3.6.1.5.5.7.1.36'])
@@ -160,8 +163,10 @@ export function duplicateCertificate(cert) {
   if (dropped.length) notes.push(note('extensions', { list: dropped.join(', ') }))
 
   if (cert?.hybrid_role || cert?.related_certificate_id) notes.push(note('hybrid'))
-  const source = cert?.source && cert.source !== 'manual' ? cert.source : null
-  if (source) notes.push(note('protocol', { source: source.toUpperCase() }))
+  // `labels`: params the form translates itself (i18n keys), here the source's label
+  if (PROTOCOL_SOURCES.has(cert?.source)) {
+    notes.push({ ...note('protocol'), labels: { source: `certificates.${SOURCE_LABEL_KEYS[cert.source]}` } })
+  }
 
   return {
     initialData: {

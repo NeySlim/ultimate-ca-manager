@@ -168,6 +168,9 @@ export function IssueCertificateForm({
   // What a duplicate could not carry over, said above the form
   const [dupNotes, setDupNotes] = useState(() => duplicate?.notes || [])
   const noteId = (n) => `${n.key}:${JSON.stringify(n.params || {})}`
+  // A note's `labels` are i18n keys of its params, translated here
+  const noteParams = (n) => (n.labels
+    ? { ...n.params, ...Object.fromEntries(Object.entries(n.labels).map(([k, v]) => [k, t(v)])) } : n.params)
   const addDupNote = (n) => setDupNotes((all) => (all.some((x) => noteId(x) === noteId(n)) ? all : [...all, n]))
   const set = (patch) => setD((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }))
   const pristine = useRef(snapshot(initial.fresh))
@@ -860,7 +863,7 @@ export function IssueCertificateForm({
             {dupNotes.length > 0 && (
               <>
                 {' '}{t('certificates.duplicate.notCopied')}
-                <ul className="duplicate-notes">{dupNotes.map((n) => <li key={noteId(n)}>{t(n.key, n.params)}</li>)}</ul>
+                <ul className="duplicate-notes">{dupNotes.map((n) => <li key={noteId(n)}>{t(n.key, noteParams(n))}</li>)}</ul>
               </>
             )}
           </span>

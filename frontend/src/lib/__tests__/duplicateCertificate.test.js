@@ -110,6 +110,18 @@ describe('duplicateCertificate', () => {
     expect(odd.initialData).not.toHaveProperty('key_type')
   })
 
+  it('names the enrollment protocol by its label, and only for a protocol source', () => {
+    const protocolOf = (source) => duplicateCertificate({ ...CERT, source }).notes.find((n) => n.key.endsWith('.protocol'))
+    expect(protocolOf('acme')).toEqual({ key: 'certificates.duplicate.notes.protocol', labels: { source: 'certificates.sourceAcme' } })
+    expect(protocolOf('scep').labels.source).toBe('certificates.sourceScep')
+    expect(protocolOf('est').labels.source).toBe('certificates.sourceEst')
+    expect(protocolOf('msca').labels.source).toBe('certificates.sourceMsca')
+    expect(protocolOf('wstep').labels.source).toBe('certificates.sourceWstep')
+    for (const source of ['manual', 'import', 'imported', 'upload', 'approval', 'acme_client', 'web', 'csr', 'mtls', undefined]) {
+      expect(protocolOf(source)).toBeUndefined()
+    }
+  })
+
   it('reads contentCommitment as nonRepudiation', () => {
     const { initialData: d } = duplicateCertificate({ ...CERT, extensions: { key_usage: { usages: ['nonRepudiation'] } } })
     expect(d.key_usage).toEqual(['nonRepudiation'])
