@@ -425,7 +425,7 @@ export default function PoliciesPage() {
           </Section>
           <Section title={t('policies.rules')}>
             <Facts items={[
-              r.max_validity_days > 0 && [t('policies.maxValidity'), r.max_validity_seconds > 0 ? durationWords(r.max_validity_seconds, t) : r.max_validity_days],
+              r.max_validity_days > 0 && [t('policies.maxValidity'), r.max_validity_seconds > 0 ? durationWords(r.max_validity_seconds, t) : t('time.long.days', { count: r.max_validity_days })],
               r.san_restrictions?.max_dns_names > 0 && [t('policies.maxSANs'), r.san_restrictions.max_dns_names],
               // No restriction is the absence of a rule, in grey
               r.allowed_key_types?.length

@@ -13,7 +13,7 @@ import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { daysRemaining, formatDate } from '../../lib/utils'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
-import { RENEW_MAX_DAYS, originalDurationDays, originalDurationSeconds } from '../../lib/renewalPrompt'
+import { RENEW_MAX_DAYS, originalDurationSeconds } from '../../lib/renewalPrompt'
 import { ISSUE_DEFAULT_LABELS, findAlgorithm, isBrainpool, isPostQuantum, isUsable } from '../../lib/keyAlgorithms'
 import { customExtensionsPayload, emptyExtensionRow, rowsFromStored } from '../../lib/customExtensions'
 import { VALIDITY } from '../../constants/config'
@@ -1051,7 +1051,7 @@ export function IssueCertificateForm({
             {(d.validityMode !== 'date' || renew) && <DurationHint id={id('approx-days')} value={duration} t={t} />}
             <small id={id('hint-days')}>
               {renew
-                ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: originalDurationDays(certificate) ? num(originalDurationDays(certificate)) : durationWords(originalDurationSeconds(certificate), t) })
+                ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: durationWords(originalDurationSeconds(certificate), t) })
                 : limit.bound
                   ? t(`${P}validityHintCa`, { max: num(maxDays), date: formatDate(caExpiry, { time: false }) })
                   : t(`${P}validityHint`, { max: num(maxDays) })}

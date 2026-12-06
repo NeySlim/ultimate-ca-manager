@@ -177,7 +177,7 @@ export default function ESTPage() {
           <Section title={t('atelier.properties')}>
             <Facts items={[
               fact(t('tsa.columns.ca'), open.ca === '—' ? null : open.ca), [t('est.columns.auth'), auth], [t('atelier.state'), pill()],
-              [t('est.validityDays'), storedSeconds(config) ? durationWords(storedSeconds(config), t) : String(config.validity_days || 365)],
+              [t('est.validityDays'), storedSeconds(config) ? durationWords(storedSeconds(config), t) : t('time.long.days', { count: config.validity_days || 365 })],
             ]} />
             {!config.enabled && <Notice tone="warn">{t('est.estDisabledDesc')}</Notice>}
           </Section>

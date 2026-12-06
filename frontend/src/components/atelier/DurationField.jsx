@@ -47,8 +47,8 @@ export function DurationField({ id, label, value, onChange, hint, error, units, 
       <label htmlFor={id}>{label}</label>
       <DurationInputs id={id} value={value} onChange={onChange} units={units} disabled={disabled} t={t}
         inputProps={{ 'aria-describedby': described, 'aria-invalid': shownError ? 'true' : undefined }} />
-      {hint && <small id={`hint-${id}`}>{hint}</small>}
       <DurationHint id={`approx-${id}`} value={value} now={now} t={t} />
+      {hint && <small id={`hint-${id}`}>{hint}</small>}
       {shownError && <p className="field-error" id={`err-${id}`}><Icon name="warning" /><span>{shownError}</span></p>}
     </div>
   )
