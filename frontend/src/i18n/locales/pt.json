@@ -1921,6 +1921,12 @@
         "iv": "IV: indivíduo validado",
         "ev": "EV: validação estendida"
       },
+      "names": {
+        "dv": "domínio validado",
+        "ov": "organização validada",
+        "iv": "indivíduo validado",
+        "ev": "validação estendida"
+      },
       "short": {
         "dv": "DV",
         "ov": "OV",

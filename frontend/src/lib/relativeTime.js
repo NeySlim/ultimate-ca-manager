@@ -149,3 +149,6 @@ export function validityDaysText(days, t, { now = Date.now() } = {}) {
   const end = new Date(endMs).toISOString()
   return t('common.validityDaysHint', { duration: durationLong(Number(text), t), date: formatDate(end, { time: false }) })
 }
+
+/** `id` while the validity reminder is drawn, for its field's aria-describedby; undefined otherwise. */
+export const validityHintId = (days, id) => (validityDaysText(days, (k) => k) ? id : undefined)

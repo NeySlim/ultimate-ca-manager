@@ -17,6 +17,7 @@ import { useDockSelection } from '../components/atelier/useDockParam'
 import { fact } from '../components/atelier/facts'
 import { Breakable } from '../components/atelier/Breakable'
 import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../lib/relativeTime'
 import { templatesService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission, usePersistedState, useCRUDPage } from '../hooks'
@@ -767,6 +768,7 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         {/* Validity */}
         <Input id="tpl-validity" label={t('templates.defaultValidity')} type="number" value={formData.validity_days}
           onChange={(e) => set('validity_days', parseInt(e.target.value) || VALIDITY.TEMPLATE_DEFAULT_DAYS)} helperText={t('templates.maxValidityHint')}
+          aria-describedby={validityHintId(formData.validity_days, 'approx-tpl-validity')}
           after={<ValidityDaysHint id="approx-tpl-validity" days={formData.validity_days} />} />
 
         {/* Subject Template */}

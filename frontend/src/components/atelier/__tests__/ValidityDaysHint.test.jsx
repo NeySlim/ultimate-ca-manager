@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import en from '../../../i18n/locales/en.json'
 import fr from '../../../i18n/locales/fr.json'
-import { durationParts, durationShort, validityDaysText } from '../../../lib/relativeTime'
+import { durationParts, durationShort, validityDaysText, validityHintId } from '../../../lib/relativeTime'
 import { formatDate } from '../../../lib/utils'
 import { ValidityDaysHint } from '../ValidityDaysHint'
 
@@ -64,6 +64,11 @@ describe('the reminder', () => {
     expect(validityDaysText(100000000, i18n.t.bind(i18n))).toBe('')
     render(<ValidityDaysHint id="h" days="100000000" />)
     expect(screen.queryByTestId('validity-hint')).toBeNull()
+  })
+
+  it('names its id for the field only while it is drawn', () => {
+    expect(validityHintId('398', 'h')).toBe('h')
+    for (const days of ['', '0', '1.5', 'x', null, '36501']) expect(validityHintId(days, 'h')).toBeUndefined()
   })
 
   it('is drawn under a field with a whole count of days, and not otherwise', () => {

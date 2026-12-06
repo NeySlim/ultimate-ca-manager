@@ -18,6 +18,7 @@ import { useNotification } from '../contexts'
 import { usePermission } from '../hooks'
 import { useDockParam } from '../components/atelier/useDockParam'
 import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../lib/relativeTime'
 import { pickerCas, unlistedPickerCas } from '../lib/caSelection'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
 import { copyRow, fact } from '../components/atelier/facts'
@@ -201,6 +202,7 @@ export default function ESTPage() {
             options: [['', t('common.acmeSelectCA')], ...pickerCas(cas, config.ca_id).map((ca) => [String(ca.id), ca.name || ca.subject])],
           },
           { key: 'validity_days', label: t('est.validityDays'), hint: t('est.validityDaysHelp'), numeric: true, short: true, disabled: off || !draft.enabled,
+            describedBy: validityHintId(draft.validity_days, 'approx-est-validity'),
             after: <ValidityDaysHint id="approx-est-validity" days={draft.validity_days} /> },
           { key: 'response_include_chain', label: t('est.responseIncludeChain'), hint: t('est.responseIncludeChainHelp'), checkbox: true, disabled: off || !draft.enabled },
         ],

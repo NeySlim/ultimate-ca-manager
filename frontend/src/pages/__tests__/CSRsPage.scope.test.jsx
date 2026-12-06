@@ -128,9 +128,12 @@ describe('CSRsPage of an account limited to some CAs', () => {
     await openRow('pending.example.com')
     fireEvent.click(await screen.findByText('csrs.sign'))
     const input = await screen.findByLabelText('csrs.validityPeriod')
-    expect(within(input.closest('.field')).getByTestId('validity-hint').textContent).toBe('common.validityDaysHint')
+    const hint = within(input.closest('.field')).getByTestId('validity-hint')
+    expect(hint.textContent).toBe('common.validityDaysHint')
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(hint.id)
     fireEvent.change(input, { target: { value: '' } })
     expect(within(input.closest('.field')).queryByTestId('validity-hint')).toBeNull()
+    expect(input.getAttribute('aria-describedby') || '').not.toContain(hint.id)
   })
 
   it('read:private_keys on some CAs offers the key of an own pending request, the server judging it', async () => {

@@ -74,7 +74,9 @@ describe('TemplateForm validation type', () => {
 describe('TemplateForm validity reminder (#477)', () => {
   it('recalls under the default validity its duration and end', () => {
     render(<TemplateForm template={tpl([])} onSubmit={() => {}} onCancel={() => {}} />)
-    const field = screen.getByLabelText('templates.defaultValidity').closest('.field')
-    expect(within(field).getByTestId('validity-hint').textContent).not.toBe('')
+    const input = screen.getByLabelText('templates.defaultValidity')
+    const hint = within(input.closest('.field')).getByTestId('validity-hint')
+    expect(hint.textContent).not.toBe('')
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(hint.id)
   })
 })

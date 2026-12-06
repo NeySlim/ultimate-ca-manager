@@ -9,6 +9,7 @@ import { AtelierDialog } from '../atelier/AtelierDialog'
 import { IconBtn } from '../atelier/Btn'
 import { RecordList, RecordRow } from '../atelier/Detail'
 import { ValidityDaysHint } from '../atelier/ValidityDaysHint'
+import { validityHintId } from '../../lib/relativeTime'
 import { casService } from '../../services'
 import { useNotification } from '../../contexts'
 import { extractData, formatDate, downloadBlob } from '../../lib/utils'
@@ -134,7 +135,8 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
           </div>
           <div className="field">
             <label htmlFor="cross-sign-days">{t('crossCerts.signValidity')}</label>
-            <input id="cross-sign-days" type="number" min="1" value={validityDays} onChange={(e) => setValidityDays(e.target.value)} />
+            <input id="cross-sign-days" type="number" min="1" value={validityDays} onChange={(e) => setValidityDays(e.target.value)}
+              aria-describedby={validityHintId(validityDays, 'approx-cross-sign-days')} />
             <ValidityDaysHint id="approx-cross-sign-days" days={validityDays} />
           </div>
           <div className="field">

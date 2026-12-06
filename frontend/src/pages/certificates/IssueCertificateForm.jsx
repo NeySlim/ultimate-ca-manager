@@ -7,6 +7,7 @@ import { Fragment, useState, useEffect, useMemo, useRef, useId } from 'react'
 import { Icon } from '../../components/atelier/Icon'
 import { Facts } from '../../components/atelier/Detail'
 import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../../lib/relativeTime'
 import { templatesService, ekuService, toolsService, csrsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
@@ -652,9 +653,9 @@ export function IssueCertificateForm({
 
   // --- Rendering -----------------------------------------------------------------------------
   const describedBy = (...ids) => ids.filter(Boolean).join(' ') || undefined
-  const errorProps = (key, hint) => ({
+  const errorProps = (key, hint, ...more) => ({
     'aria-invalid': errors[key] ? 'true' : undefined,
-    'aria-describedby': describedBy(hint && id(hint), errors[key] && id(`err-${key}`)),
+    'aria-describedby': describedBy(hint && id(hint), ...more, errors[key] && id(`err-${key}`)),
   })
   const clearError = (...keys) => {
     if (keys.some((k) => errors[k])) setErrors((all) => Object.fromEntries(Object.entries(all).filter(([k]) => !keys.includes(k))))
@@ -1016,7 +1017,7 @@ export function IssueCertificateForm({
                 onChange={(e) => { clearError('days'); set({ expiry_date: e.target.value }) }} />
             ) : (
               <input id={id('days')} type="number" min="1" max={maxDays} step="1" value={d.validity_days}
-                {...errorProps('days', 'hint-days')}
+                {...errorProps('days', 'hint-days', validityHintId(d.validity_days, id('approx-days')))}
                 onChange={(e) => { clearError('days'); set({ validity_days: e.target.value, daysBy: 'user' }) }} />
             )}
             {(d.validityMode !== 'date' || renew) && <ValidityDaysHint id={id('approx-days')} days={d.validity_days} t={t} />}

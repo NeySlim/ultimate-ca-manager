@@ -5131,6 +5131,12 @@
         "iv": "IV : personne validée",
         "ev": "EV : validation étendue"
       },
+      "names": {
+        "dv": "domaine validé",
+        "ov": "organisation validée",
+        "iv": "personne validée",
+        "ev": "validation étendue"
+      },
       "short": {
         "dv": "DV",
         "ov": "OV",

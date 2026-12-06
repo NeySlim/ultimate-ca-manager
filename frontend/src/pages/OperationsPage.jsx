@@ -27,6 +27,7 @@ import {
 import { compareValues } from '../components/atelier/useClientList'
 import { cardFacts } from '../components/atelier/cardFacts'
 import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
+import { validityHintId } from '../lib/relativeTime'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
 import { ConfirmModal, Input, NumberInput, Notice, SecretInput, Select, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
@@ -763,6 +764,7 @@ export default function OperationsPage() {
                 <HiddenCasToggle count={hidden} shown={showHiddenCas} onToggle={() => setShowHiddenCas(v => !v)} />
               </>} />
             <NumberInput id="ops-sign-days" label={t('account.mtlsValidityDays')} value={bulkSignDays} onChange={(e) => setBulkSignDays(e.target.value)}
+              aria-describedby={validityHintId(bulkSignDays, 'approx-ops-sign-days')}
               after={<ValidityDaysHint id="approx-ops-sign-days" days={bulkSignDays} />} />
           </div>
           <div className="modal-actions">

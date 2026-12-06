@@ -421,6 +421,7 @@ describe('validity reminder (#477)', () => {
     await waitFor(() => expect(input).toHaveValue('365'))
     const hint = within(input.closest('.field')).getByTestId('validity-hint')
     expect(hint.textContent).toMatch(/^common\.validityDaysHint\|duration=time\.long\.years\|count=1\|date=/)
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(hint.id)
     fireEvent.change(input, { target: { value: '' } })
     expect(within(input.closest('.field')).queryByTestId('validity-hint')).toBeNull()
   })

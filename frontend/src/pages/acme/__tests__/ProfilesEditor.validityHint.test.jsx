@@ -17,5 +17,8 @@ describe('ProfilesEditor validity reminder', () => {
     expect(within(short).getByTestId('validity-hint').textContent).toContain('time.long.months:{\\"count\\":3}')
     expect(within(long).getByTestId('validity-hint').textContent).toMatch(/time\.long\.yearsMonths:.*time\.long\.years:.*count.*1.*time\.long\.months:.*count.*1/)
     expect(within(bad).queryByTestId('validity-hint')).toBeNull()
+    const days = long.querySelector('input[type="number"]')
+    expect(days.getAttribute('aria-describedby')).toBe(within(long).getByTestId('validity-hint').id)
+    expect(bad.querySelector('input[type="number"]').getAttribute('aria-describedby')).toBeNull()
   })
 })

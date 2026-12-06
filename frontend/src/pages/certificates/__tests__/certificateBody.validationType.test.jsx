@@ -37,6 +37,8 @@ describe('validation type in the inspector heading', () => {
     expect(mark).toHaveAttribute('title', 'certificates.validationTypeHint:templates.validation.types.ev/2.23.140.1.1')
     // Read as text by a screen reader too, not only seen
     expect(mark.textContent).toContain('2.23.140.1.1')
+    // Its name without the short one the mark already reads
+    expect(mark.querySelector('.sr-only').textContent).toBe(' (certificates.validationTypeHint:templates.validation.names.ev/2.23.140.1.1)')
   })
 
   it.each([[null], [undefined], ['conflict'], ['xv']])('draws nothing for %s', (kind) => {

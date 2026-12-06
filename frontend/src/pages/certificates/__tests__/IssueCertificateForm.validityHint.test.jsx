@@ -20,6 +20,7 @@ describe('the duration under the validity in days', () => {
     render(<IssueCertificateForm cas={[{ id: 1, descr: 'Root CA', has_private_key: true }]} onCancel={() => {}} onSubmit={vi.fn()} t={t} />)
     type(LABEL.days, '398')
     expect(hint().textContent).toContain('common.validityDaysHint')
+    expect(screen.getByLabelText(LABEL.days).getAttribute('aria-describedby').split(' ')).toContain(hint().id)
     expect(hint().textContent).toMatch(/time\.long\.yearsMonths:.*time\.long\.years:.*count.*1.*time\.long\.months:.*count.*1/)
     type(LABEL.days, '30')
     expect(hint().textContent).toContain('time.long.days:{\\"count\\":30}')
