@@ -11,6 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- ACME: a newOrder whose `notAfter` left less than 60 seconds was accepted; it is now `malformed`. The ARI window of a certificate shorter than 18 hours started before it was issued, so a client renewed it at once; the window now falls inside the certificate's life (#477).
 - mTLS: a policy's validity cap was ignored by the mTLS certificates (Account and Users), issued for the duration asked; they are now capped, with a notice (#477).
 - CAs: an intermediate CA created with exactly the DN of its parent was shown as a root, outside its parent in the list, the tabs and the tree; a CA is now a root only when its own key signed its certificate (when the cryptographic module, FIPS or HSM provider, cannot check its signature, its key identifiers and recorded parent decide), in searches, reports and imports too (#475).
 - Windows autoenrollment: the AD group required by a template or profile ignored the requester's primary group, which Active Directory leaves out of `memberOf`, so Domain Users, Domain Computers and the groups that contain them refused every member; the primary group now counts, and an account name that several accounts share is refused instead of passing on a namesake's membership (#478).
@@ -27,6 +28,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: certificates WSTEP issues or renews under a matched template carry that template's policy OIDs and qcStatements (#477).
 - Certificates: the list marks each certificate's validation type (DV, OV, IV, EV) after its name and filters on it, `validation_type` on each item and as a filter of `GET /api/v2/certificates` (a type or `none`); every validity entered in days shows its duration and the end it would have if issued now (#477).
 - API: issuing, signing a CSR (alone or in bulk), renewing, enrolling an mTLS certificate and templates take `validity_seconds` beside `validity_days`, from 60 seconds to ten years, issued to the second; the two given together must agree, and a policy can cap validity with `rules.max_validity_seconds` (#477).
+- Protocols: ACME profiles, the EST settings and Windows enrollment profiles (an hour at least) take `validity_seconds`; ACME, EST, SCEP and WSTEP issue the exact duration of their profile or template, and XCEP announces it to the second (#477).
 
 ### Changed
 
@@ -35,6 +37,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificate policies: a template's reserved CA/Browser Forum OID is issued first, and when the CA's own policy is anyPolicy (the default) the CPS URI moves onto it and anyPolicy is no longer issued (BR 7.1.2.7.9); a template without such an OID issues the same extension as before, except that anyPolicy is also left out when the CA's own policy OID is one of these (see UPGRADE.md); a renewal that leaves the original's OID out says so in a notice (#477).
 - Windows enrollment: a template bound to a Windows enrollment profile that lists policy OIDs or qcStatements now adds them to WSTEP certificates, which left them out; EST and mTLS still issue without a template (see UPGRADE.md) (#477).
 - Renewal: a certificate shorter than a day renewed without a duration keeps its own, instead of one year; an issuing CA that expires in less than a minute refuses the certificate rather than issuing it already dead (#477).
+- SCEP: certificates are now backdated 15 minutes like those of every other path (#477).
+- Auto-renewal: the 12-hour pass no longer renews certificates shorter than 36 hours, which it could miss; they renew through their protocol and a run counts them as `too_short` (#477).
 
 ## [3.6] - 2026-12-05
 
