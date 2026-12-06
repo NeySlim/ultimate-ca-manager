@@ -1228,7 +1228,7 @@
       "title": "Filtros"
     },
     "duplicate": {
-      "action": "Duplicate",
+      "action": "Duplicar",
       "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
       "notCopied": "Not carried over:",
       "notes": {
@@ -1731,9 +1731,9 @@
     "sanUpnInvalid": "UPN inválido: {{value}} (esperado: user@domain)",
     "certTypeForSign": "Tipo de certificado",
     "generateFailed": "Falha ao gerar CSR",
-    "rekey": "Regerar chave",
-    "rekeyTitle": "Regerar chave do CSR",
-    "rekeyDescription": "Gerar um novo par de chaves para \"{{cn}}\" mantendo os mesmos campos de assunto e SANs.",
+    "rekey": "Duplicar",
+    "rekeyTitle": "Duplicar CSR",
+    "rekeyDescription": "A partir de \"{{cn}}\": os mesmos campos de assunto e SANs, um novo par de chaves.",
     "rekeyAsCSR": "Novo CSR",
     "rekeyAsCert": "Novo certificado",
     "rekeyAsCSRDescription": "Gerar um novo CSR com os mesmos campos DN e SANs mas um novo par de chaves.",
@@ -1978,8 +1978,8 @@
       "action": "Create template from certificate",
       "title": "New template from {{name}}",
       "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
-      "sanTypes": "Enforce SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
-      "sanTypesNone": "Enforce SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
+      "sanTypes": "Enforce the allowed SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
+      "sanTypesNone": "Enforce the allowed SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
       "notes": {
         "keyUsage": "the key usages {{list}}, which a template cannot set",
         "keyType": "the key type {{key}}, not a template key type: the server default applies",

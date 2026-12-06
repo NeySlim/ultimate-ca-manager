@@ -1228,7 +1228,7 @@
       "title": "Filter"
     },
     "duplicate": {
-      "action": "Duplicate",
+      "action": "Duplizieren",
       "todayRules": "A duplicate is a new issuance under today's rules: a new key is generated, and the key and serial number are never copied.",
       "notCopied": "Not carried over:",
       "notes": {
@@ -1731,9 +1731,9 @@
     "sanUpnInvalid": "Ungültiger UPN: {{value}} (erwartet: user@domain)",
     "certTypeForSign": "Zertifikatstyp",
     "generateFailed": "CSR-Generierung fehlgeschlagen",
-    "rekey": "Neuen Schlüssel erstellen",
-    "rekeyTitle": "CSR-Schlüssel erneuern",
-    "rekeyDescription": "Neues Schlüsselpaar für \"{{cn}}\" generieren, wobei die gleichen Subjektfelder und SANs beibehalten werden.",
+    "rekey": "Duplizieren",
+    "rekeyTitle": "CSR duplizieren",
+    "rekeyDescription": "Ausgehend von \"{{cn}}\": dieselben Subjektfelder und SANs, ein neues Schlüsselpaar.",
     "rekeyAsCSR": "Neuer CSR",
     "rekeyAsCert": "Neues Zertifikat",
     "rekeyAsCSRDescription": "Neuen CSR mit denselben DN-Feldern und SANs, aber einem neuen Schlüsselpaar generieren.",
@@ -1978,8 +1978,8 @@
       "action": "Create template from certificate",
       "title": "New template from {{name}}",
       "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
-      "sanTypes": "Enforce SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
-      "sanTypesNone": "Enforce SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
+      "sanTypes": "Enforce the allowed SAN types is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
+      "sanTypesNone": "Enforce the allowed SAN types is on, and {{name}} has no SAN: choose the types the template allows.",
       "notes": {
         "keyUsage": "the key usages {{list}}, which a template cannot set",
         "keyType": "the key type {{key}}, not a template key type: the server default applies",
