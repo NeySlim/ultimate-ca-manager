@@ -56,7 +56,7 @@ export function ChainPanel({ cert, title, openCa, onChanged }) {
   const role = (n) => (n.role === 'root' ? t('inspector.cert.rootCa') : n.role === 'anchor' ? t('inspector.cert.trustStoreAnchor') : t('inspector.cert.intermediateCa', { level: n.level }))
   // A revoked CA: its state, date and reason under its role
   const revokedLine = (n) => [
-    t('common.revoked'),
+    t('cas.state.revoked'),
     n.revokedAt && formatDate(n.revokedAt, { time: false }),
     n.reason && t(`revocation.reasons.${n.reason}`, n.reason),
   ].filter(Boolean).join(' · ')

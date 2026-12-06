@@ -74,7 +74,7 @@ function MiniChain({ cert, title, openCa }) {
               : <span className="chain-name">{n.name}</span>}
             <span className="chain-meta">
               <small className="chain-role">{role(n)}</small>
-              {n.revoked && <small className="chain-role bad" data-revoked="">{t('common.revoked')}</small>}
+              {n.revoked && <small className="chain-role bad" data-revoked="">{t('cas.state.revoked')}</small>}
             </span>
           </span>
         </li>

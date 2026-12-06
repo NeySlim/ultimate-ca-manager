@@ -531,6 +531,7 @@
 .atl .validity-hint{color:var(--muted);font-size:12px;line-height:1.6}
 /* A certificate under a revoked CA (#479): its state, then a red mark; the revoked CA of the chain and the warning above it */
 .atl .cert-state{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.atl td .cert-state{flex-wrap:nowrap}
 .atl .chip.chain-revoked-mark{color:var(--bad);padding:1px 6px;line-height:16px}
 .atl .chain-box.revoked{border-color:var(--bad);background:var(--badbg)}
 .atl .chain-box.revoked header .icon,.atl .chain-cross.bad .icon,.atl .mini-notice.bad .icon{color:var(--bad)}
