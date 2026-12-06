@@ -1,4 +1,4 @@
-import { test, expect, createCA, createUser } from './support/fixtures'
+import { test, expect, createCA, createUser, seedOnce } from './support/fixtures'
 
 // The lists beyond Certificats: one density for every list (M:1108) and the sort and page footer of
 // the module lists, measured where jsdom cannot: row heights, the footer's place and the phone width
@@ -102,8 +102,10 @@ const SEARCH_MAX = 540
 const LISTS = ['/certificates', '/csrs', '/cas', '/templates', '/users', '/rbac', '/truststore', '/policies', '/hsm', '/acme',
   '/crl-ocsp', '/ssh/cas', '/ssh/certificates', '/user-certificates', '/audit', '/logs', '/acme?tab=history']
 for (const width of [1280, 1600, 1920, 2560]) {
-  test(`at ${width}px the search of a list stops at 540 px, filters after it, tools at the right`, async ({ page, api: _api }) => {
+  test(`at ${width}px the search of a list stops at 540 px, filters after it, tools at the right`, async ({ page, api }) => {
     test.setTimeout(120_000)
+    // A CA name that widens the CA filter to its cap, whatever the other files left
+    await seedOnce('lists-layout-long-ca', () => createCA(api, { commonName: 'A certification authority named at length for the filter' }))
     await page.setViewportSize({ width, height: 1000 })
     let tooled = 0
     for (const path of LISTS) {
@@ -121,10 +123,21 @@ for (const width of [1280, 1600, 1920, 2560]) {
           left: r(el).x + parseFloat(c.paddingLeft), right: r(el).right - parseFloat(c.paddingRight),
           search: r(search), after: after ? { ...r(after), tool: after.matches('.tools-divider, .btn, .icon-btn') } : null,
           firstTool: tools.length ? r(tools[0]) : null, last: r(kids[kids.length - 1]), lastIsTool: tools.includes(kids[kids.length - 1]),
+          beforeTools: tools.length ? r(kids[kids.indexOf(tools[0]) - 1]) : null,
+          overflow: el.scrollWidth > el.clientWidth + 1, floor: parseFloat(getComputedStyle(search).minWidth) || 0,
         }
       })
       expect(Math.abs(m.search.x - m.left), `${path}: field at the left`).toBeLessThanOrEqual(1)
-      expect(Math.abs(m.search.width - SEARCH_MAX), `${path}: field of ${m.search.width} px`).toBeLessThanOrEqual(1)
+      expect(m.overflow, `${path}: nothing past the toolbar`).toBe(false)
+      // Short of room (Certificates at 1280 px: three filters and four tools), the field gives up only the room
+      // missing, above its floor: the tools then follow the filters at one gap and the divider's margin
+      const full = Math.abs(m.search.width - SEARCH_MAX) <= 1
+      if (!full) {
+        expect(m.search.width, `${path}: field of ${m.search.width} px`).toBeLessThan(SEARCH_MAX)
+        expect(m.search.width, `${path}: field of ${m.search.width} px`).toBeGreaterThanOrEqual(m.floor)
+        expect(m.firstTool && m.beforeTools ? m.firstTool.x - m.beforeTools.right : Infinity,
+          `${path}: field of ${m.search.width} px with room left before the tools`).toBeLessThanOrEqual(8 + 3 + 1)
+      }
       // what follows the field that is not a tool (a filter, a switch of view) starts a gap after it, two past an empty status
       if (m.after && !m.after.tool) {
         expect(m.after.x - m.search.right, `${path}: filters after the field`).toBeGreaterThanOrEqual(8 - 1)
@@ -133,7 +146,7 @@ for (const width of [1280, 1600, 1920, 2560]) {
       if (m.lastIsTool) {
         tooled += 1
         expect(Math.abs(m.last.right - m.right), `${path}: tools at the right edge`).toBeLessThanOrEqual(1)
-        expect(m.firstTool!.x, `${path}: room between the filters and the tools`).toBeGreaterThan(m.search.right + 100)
+        if (full) expect(m.firstTool!.x, `${path}: room between the filters and the tools`).toBeGreaterThan(m.search.right + 100)
       }
     }
     expect(tooled).toBeGreaterThanOrEqual(5)
