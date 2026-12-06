@@ -94,7 +94,7 @@ describe('duplicateCA', () => {
       { key: 'cas.duplicate.notes.cps', params: { oid: '1.3.6.1.4.1.32473.1.1', uri: 'http://pki.example.test/cps' } },
       { key: 'cas.duplicate.notes.uniqueSubject' },
       { key: 'cas.duplicate.notes.issuanceHidden' },
-      { key: 'cas.duplicate.notes.nameConstraint', params: { type: 'uri', value: '.example.test' } },
+      { key: 'cas.duplicate.notes.nameConstraintPermitted', params: { type: 'uri', value: '.example.test' } },
     ]))
     // The parent sets an intermediate's policies again, and the policy settings carried rebuild their
     // extensions: neither is a loss
@@ -174,8 +174,8 @@ describe('a duplicate of an imported CA', () => {
     expect(initialData.ncExcluded).toEqual([{ type: 'ip', value: '10.0.0.0/8' }, { type: 'email', value: '.mail.example.test' }])
     // What create_ca refuses (a dNSName with a leading dot, a URI) is said, not sent
     expect(notes).toEqual(expect.arrayContaining([
-      { key: 'cas.duplicate.notes.nameConstraint', params: { type: 'dns', value: '.example.test' } },
-      { key: 'cas.duplicate.notes.nameConstraint', params: { type: 'uri', value: '.example.test' } },
+      { key: 'cas.duplicate.notes.nameConstraintPermitted', params: { type: 'dns', value: '.example.test' } },
+      { key: 'cas.duplicate.notes.nameConstraintPermitted', params: { type: 'uri', value: '.example.test' } },
     ]))
   })
 
@@ -185,14 +185,24 @@ describe('a duplicate of an imported CA', () => {
     expect(initialData.ncPermitted).toEqual([{ type: 'dns', value: 'b.test' }])
   })
 
-  it('keeps the first 32 constraints of a list, as create_ca takes, and says the rest', () => {
+  it('keeps the first 32 constraints of a list, as create_ca takes, and says the rest and their list', () => {
     const rows = Array.from({ length: 34 }, (_, i) => ({ type: 'dns', value: `n${i}.example.test` }))
     const { initialData, notes } = duplicateCA({ ...IMPORTED, name_constraints_permitted: rows, name_constraints_excluded: rows.slice(0, 32) })
     expect(initialData.ncPermitted).toEqual(rows.slice(0, 32))
     expect(initialData.ncExcluded).toEqual(rows.slice(0, 32))
-    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.nameConstraintsTooMany',
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.nameConstraintsTooManyPermitted',
       params: { list: 'dns: n32.example.test, dns: n33.example.test', max: 32 } })
-    expect(notes.filter((n) => n.key === 'cas.duplicate.notes.nameConstraintsTooMany')).toHaveLength(1)
+    expect(notes.filter((n) => /nameConstraintsTooMany/.test(n.key))).toHaveLength(1)
+  })
+
+  it('an excluded constraint left out is said as excluded: the new CA may issue more than the source', () => {
+    const rows = Array.from({ length: 33 }, (_, i) => ({ type: 'dns', value: `n${i}.example.test` }))
+    const { notes } = duplicateCA({ ...IMPORTED, name_constraints_permitted: rows.slice(0, 1),
+      name_constraints_excluded: [...rows, { type: 'uri', value: 'http://x' }] })
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.nameConstraintsTooManyExcluded',
+      params: { list: 'dns: n32.example.test', max: 32 } })
+    expect(notes).toContainEqual({ key: 'cas.duplicate.notes.nameConstraintExcluded', params: { type: 'uri', value: 'http://x' } })
+    expect(notes.filter((n) => /Permitted$/.test(n.key))).toHaveLength(0)
   })
 
   it('no path length anywhere stays empty', () => {

@@ -340,22 +340,23 @@ export function duplicateCA(ca) {
     ekuKept = ekuList.filter((oid) => oid !== SERVER_AUTH)
   }
 
-  const constraints = (list) => {
+  // *which* names the list in the note: an excluded subtree left out widens what the new CA may issue
+  const constraints = (list, which) => {
     const rows = []
     for (const r of Array.isArray(list) ? list : []) {
       if (ncPasses(r)) rows.push({ type: r.type, value: r.value })
-      else notes.push(canote('nameConstraint', { type: r?.type, value: r?.value }))
+      else notes.push(canote(`nameConstraint${which}`, { type: r?.type, value: r?.value }))
     }
     const extra = rows.splice(MAX_NAME_CONSTRAINTS)
     if (extra.length) {
-      notes.push(canote('nameConstraintsTooMany', { list: extra.map((r) => `${r.type}: ${r.value}`).join(', '), max: MAX_NAME_CONSTRAINTS }))
+      notes.push(canote(`nameConstraintsTooMany${which}`, { list: extra.map((r) => `${r.type}: ${r.value}`).join(', '), max: MAX_NAME_CONSTRAINTS }))
     }
     return rows
   }
   // A CA created here has its constraints in columns; an imported CA only in its certificate
   const columns = [ca?.name_constraints_permitted, ca?.name_constraints_excluded].some((l) => Array.isArray(l) && l.length)
-  const ncPermitted = constraints(columns ? ca?.name_constraints_permitted : ext.name_constraints?.permitted_names)
-  const ncExcluded = constraints(columns ? ca?.name_constraints_excluded : ext.name_constraints?.excluded_names)
+  const ncPermitted = constraints(columns ? ca?.name_constraints_permitted : ext.name_constraints?.permitted_names, 'Permitted')
+  const ncExcluded = constraints(columns ? ca?.name_constraints_excluded : ext.name_constraints?.excluded_names, 'Excluded')
   const pathLength = ca?.path_length ?? ext.basic_constraints?.path_length
 
   // Policy settings the API takes at creation without a field in the form: sent as they are
