@@ -950,7 +950,8 @@
       "expired": "已过期",
       "revoked": "已吊销",
       "orphan": "孤立",
-      "archived": "已归档"
+      "archived": "已归档",
+      "chainRevoked": "已吊销的链"
     },
     "state": "状态",
     "expiry": "到期",
@@ -1255,7 +1256,14 @@
     "filterByValidation": "按验证类型筛选",
     "allValidationTypes": "所有验证类型",
     "noValidationType": "无验证类型",
-    "validationTypeHint": "{{label}}，策略 OID {{oid}}"
+    "validationTypeHint": "{{label}}，策略 OID {{oid}}",
+    "chainRevoked": {
+      "mark": "CA 已吊销",
+      "markBroken": "链已损坏",
+      "hint": "{{name}} 已于 {{date}} 吊销",
+      "hintNoDate": "{{name}} 已吊销",
+      "brokenHint": "CA 链存在循环或层级过深，无法遍历"
+    }
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -5918,7 +5926,8 @@
       "revokeAction": "吊销证书…",
       "trustAnchorLine": "信任锚：{{name}}",
       "moreDetailsHint": "主体、指纹、合规性、元数据、部署",
-      "revokedMenuNote": "证书已吊销：不能续期，也不能再次吊销。仍可导出。"
+      "revokedMenuNote": "证书已吊销：不能续期，也不能再次吊销。仍可导出。",
+      "chainRevokedWarning": "此链已无法通过验证。"
     },
     "history": {
       "issued": "证书已签发",
@@ -8831,7 +8840,8 @@
       "weakKey": "弱密钥，{{algo}} < {{bits}}",
       "range": "{{from}} 至 {{to}}",
       "since": "自 {{date}} 起",
-      "until": "至 {{date}}"
+      "until": "至 {{date}}",
+      "chain_revoked": "已吊销的链"
     },
     "hierarchy": {
       "crlOn": "CRL 已启用",

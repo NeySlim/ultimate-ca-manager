@@ -179,6 +179,38 @@ describe('CertificatesPage: the state filters (statusFilters)', () => {
     await waitFor(() => expect(tab('orphan')).toHaveTextContent(/7$/))
   })
 
+  it('shows « Chaîne révoquée » only when some certificate sits under a revoked CA, and filters on it (#479)', async () => {
+    await mount()
+    expect(tab('chain_revoked')).toBeUndefined()
+    cleanup()
+    svc.getStats.mockResolvedValue({ data: { valid: 1, expiring: 0, expired: 0, revoked: 0, chain_revoked: 3, total: 4 } })
+    await mount()
+    await waitFor(() => expect(tab('chain_revoked')).toHaveTextContent(/3$/))
+    expect(tab('chain_revoked').textContent).toContain('certificates.views.chainRevoked')
+    fireEvent.click(tab('chain_revoked'))
+    await waitFor(() => expect(lastParams().chain_revoked).toBe('true'))
+    expect(lastParams().status).toBeUndefined()
+    expect(where()).toBe('?view=chain_revoked')
+    expect(tab('chain_revoked').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('keeps the revoked-chain view of the address after a reload', async () => {
+    await mount('/certificates?view=chain_revoked')
+    expect(lastParams().chain_revoked).toBe('true')
+    expect(lastParams().status).toBeUndefined()
+  })
+
+  it('marks a certificate under a revoked CA beside its state, in words (#479)', async () => {
+    const UNDER = { ...WEB, id: 12, cn: 'under.example.com', common_name: 'under.example.com',
+      chain_status: { status: 'revoked', revoked_ca: { id: 3, refid: 'ca-1', name: 'Issuing CA 1', revoked_at: '2026-11-01T10:00:00Z', revoke_reason: 'cACompromise' } } }
+    await mount('/certificates', [UNDER, WEB])
+    const mark = within(row('under.example.com')).getByTestId('chain-revoked-mark')
+    expect(mark).toHaveTextContent('certificates.chainRevoked.mark')
+    expect(mark.getAttribute('title')).toContain('certificates.chainRevoked.hint:Issuing CA 1')
+    expect(within(row('under.example.com')).getByText('common.valid')).toBeInTheDocument()
+    expect(within(row('web.example.com')).queryByTestId('chain-revoked-mark')).toBeNull()
+  })
+
   it('writes the state in the URL and asks the server for it, page one', async () => {
     await mount()
     fireEvent.click(tab('valid'))

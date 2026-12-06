@@ -962,7 +962,8 @@
       "expired": "Истёкшие",
       "revoked": "Отозванные",
       "orphan": "Без издателя",
-      "archived": "В архиве"
+      "archived": "В архиве",
+      "chainRevoked": "Отозванная цепочка"
     },
     "state": "Состояние",
     "expiry": "Срок действия",
@@ -1285,7 +1286,14 @@
     "filterByValidation": "Фильтр по типу проверки",
     "allValidationTypes": "Все типы проверки",
     "noValidationType": "Без типа проверки",
-    "validationTypeHint": "{{label}}, OID политики {{oid}}"
+    "validationTypeHint": "{{label}}, OID политики {{oid}}",
+    "chainRevoked": {
+      "mark": "ЦС отозван",
+      "markBroken": "Цепочка нарушена",
+      "hint": "{{name}} отозван {{date}}",
+      "hintNoDate": "{{name}} отозван",
+      "brokenHint": "Цепочка ЦС зациклена или слишком глубока для обхода"
+    }
   },
   "cas": {
     "chainRevoked": "Отозван вышестоящий",
@@ -6180,7 +6188,8 @@
       "revokeAction": "Отозвать сертификат…",
       "trustAnchorLine": "Якорь доверия: {{name}}",
       "moreDetailsHint": "Субъект, отпечатки, соответствие, метаданные, развёртывание",
-      "revokedMenuNote": "Сертификат отозван: ни продления, ни повторного отзыва. Экспорт остаётся возможным."
+      "revokedMenuNote": "Сертификат отозван: ни продления, ни повторного отзыва. Экспорт остаётся возможным.",
+      "chainRevokedWarning": "Эта цепочка больше не проходит проверку."
     },
     "history": {
       "issued": "Сертификат выпущен",
@@ -9291,7 +9300,8 @@
       "weakKey": "Слабый ключ, {{algo}} < {{bits}}",
       "range": "с {{from}} по {{to}}",
       "since": "с {{date}}",
-      "until": "по {{date}}"
+      "until": "по {{date}}",
+      "chain_revoked": "Отозванная цепочка"
     },
     "hierarchy": {
       "crlOn": "CRL включён",

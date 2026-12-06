@@ -950,7 +950,8 @@
       "expired": "Scaduti",
       "revoked": "Revocati",
       "orphan": "Orfani",
-      "archived": "Archiviati"
+      "archived": "Archiviati",
+      "chainRevoked": "Catena revocata"
     },
     "state": "Stato",
     "expiry": "Scadenza",
@@ -1255,7 +1256,14 @@
     "filterByValidation": "Filtra per tipo di convalida",
     "allValidationTypes": "Tutti i tipi di convalida",
     "noValidationType": "Nessun tipo di convalida",
-    "validationTypeHint": "{{label}}, OID di policy {{oid}}"
+    "validationTypeHint": "{{label}}, OID di policy {{oid}}",
+    "chainRevoked": {
+      "mark": "CA revocata",
+      "markBroken": "Catena interrotta",
+      "hint": "{{name}} è stata revocata il {{date}}",
+      "hintNoDate": "{{name}} è stata revocata",
+      "brokenHint": "La catena di CA forma un ciclo o è troppo profonda per essere percorsa"
+    }
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -5918,7 +5926,8 @@
       "revokeAction": "Revoca il certificato…",
       "trustAnchorLine": "Ancora di attendibilità: {{name}}",
       "moreDetailsHint": "Soggetto, impronte digitali, conformità, metadati, distribuzione",
-      "revokedMenuNote": "Certificato revocato: nessun rinnovo e nessuna nuova revoca. L'esportazione resta possibile."
+      "revokedMenuNote": "Certificato revocato: nessun rinnovo e nessuna nuova revoca. L'esportazione resta possibile.",
+      "chainRevokedWarning": "Questa catena non è più valida."
     },
     "history": {
       "issued": "Certificato emesso",
@@ -8831,7 +8840,8 @@
       "weakKey": "Chiave debole, {{algo}} < {{bits}}",
       "range": "{{from}} a {{to}}",
       "since": "dal {{date}}",
-      "until": "fino al {{date}}"
+      "until": "fino al {{date}}",
+      "chain_revoked": "Catena revocata"
     },
     "hierarchy": {
       "crlOn": "CRL attiva",

@@ -44,6 +44,9 @@ const NONE = []
 const READ_SCOPE = { for: 'read:certificates' }
 // The state tabs after « Tous », in the mockup's order; orphan when there are some, archived (no counter) last
 const STATE_VIEWS = ['expiring', 'valid', 'expired', 'revoked']
+// The tab of the certificates under a revoked CA (#479): a view of the URL, sent as chain_revoked=true
+const CHAIN_REVOKED = 'chain_revoked'
+const VIEWS = [...CERT_STATUSES, CHAIN_REVOKED]
 // The page sizes of the server-paged footer, the choice kept
 const PAGE_SIZES = [12, 25, 50, 100]
 const EXPORT_MAX = 10000
@@ -80,7 +83,7 @@ const COMPARE_MAX = 4
 const SORT_KEYS = Object.keys(SORT_FIELDS)
 
 // The counters before any read, and after a failed one
-const NO_STATS = { valid: 0, expiring: 0, expired: 0, revoked: 0, orphan: 0, total: 0 }
+const NO_STATS = { valid: 0, expiring: 0, expired: 0, revoked: 0, orphan: 0, chain_revoked: 0, total: 0 }
 
 export default function CertificatesPage() {
   const { t, i18n } = useTranslation()
@@ -177,7 +180,7 @@ export default function CertificatesPage() {
   const linkView = urlFilters.length > 0
   const urlStatus = useMemo(() => urlFilters.filter(([k]) => k === 'status').map(([, v]) => v), [urlFilters])
   // The state tab lives in the URL (`view`), so a reload or a shared link keeps it
-  const viewKey = new URLSearchParams(location.search).getAll('view').filter((v) => CERT_STATUSES.includes(v)).join(',')
+  const viewKey = new URLSearchParams(location.search).getAll('view').filter((v) => VIEWS.includes(v)).join(',')
   const viewStatus = useMemo(() => (viewKey ? viewKey.split(',') : NONE), [viewKey])
   const savedStatus = linkView ? NONE : viewStatus
   const activeStatus = linkView ? urlStatus : viewStatus
@@ -211,7 +214,9 @@ export default function CertificatesPage() {
     // A read started earlier must not overwrite a later one
     const seq = ++requestSeq.current
     const params = { page, per_page: perPage, sort_by: SORT_FIELDS[sort.key] || 'valid_to', sort_order: sort.asc ? 'asc' : 'desc' }
-    if (savedStatus.length > 0) params.status = savedStatus
+    const statuses = savedStatus.filter((v) => v !== CHAIN_REVOKED)
+    if (statuses.length > 0) params.status = statuses
+    if (savedStatus.includes(CHAIN_REVOKED)) params.chain_revoked = 'true'
     if (savedCA.length > 0) params.ca_id = savedCA
     if (savedSource.length > 0) params.source = savedSource
     if (savedTemplate.includes('modified')) params.template_modified = 'true'
@@ -319,14 +324,19 @@ export default function CertificatesPage() {
   }, [certificates, cas, allCas, casListed])
 
   const setStatus = useCallback((next) => {
-    patchList(linkView ? { status: next, view: '', page: '' } : { view: next, page: '' })
+    // An overview link filters by status only: the revoked-chain tab leaves it for its own view
+    if (linkView && next === CHAIN_REVOKED) patchList({ ...Object.fromEntries(OVERVIEW_FILTER_KEYS.map((k) => [k, ''])), view: next, page: '' })
+    else patchList(linkView ? { status: next, view: '', page: '' } : { view: next, page: '' })
   }, [linkView, patchList])
 
   const orphanCount = certStats.orphan || 0
+  const chainRevokedCount = certStats.chain_revoked || 0
   const views = [
     { id: '', label: t('certificates.views.all'), count: certStats.total },
     ...STATE_VIEWS.map((id) => ({ id, label: t(`certificates.views.${id}`), count: certStats[id] || 0, warn: id === 'expiring' })),
     ...(orphanCount > 0 || activeStatus.includes('orphan') ? [{ id: 'orphan', label: t('certificates.views.orphan'), count: orphanCount }] : []),
+    // Neither revoked nor expired, under a revoked CA: out of « Valides », still in « Tous »
+    ...(chainRevokedCount > 0 || activeStatus.includes(CHAIN_REVOKED) ? [{ id: CHAIN_REVOKED, label: t('certificates.views.chainRevoked'), count: chainRevokedCount, warn: true }] : []),
     // No counter: the stats do not count archived certificates
     { id: 'archived', label: t('certificates.views.archived') },
   ]
@@ -374,7 +384,7 @@ export default function CertificatesPage() {
       goSearch(p.toString())
       return
     }
-    const status = [].concat(filters.status || []).filter((v) => CERT_STATUSES.includes(v))
+    const status = [].concat(filters.status || []).filter((v) => VIEWS.includes(v))
     patchList({ view: status })
     setFilterCA([].concat(filters.ca || []))
     setFilterSource([].concat(filters.source || []))

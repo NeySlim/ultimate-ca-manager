@@ -950,7 +950,8 @@
       "expired": "Expirados",
       "revoked": "Revogados",
       "orphan": "Órfãos",
-      "archived": "Arquivados"
+      "archived": "Arquivados",
+      "chainRevoked": "Cadeia revogada"
     },
     "state": "Estado",
     "expiry": "Expiração",
@@ -1255,7 +1256,14 @@
     "filterByValidation": "Filtrar por tipo de validação",
     "allValidationTypes": "Todos os tipos de validação",
     "noValidationType": "Sem tipo de validação",
-    "validationTypeHint": "{{label}}, OID de política {{oid}}"
+    "validationTypeHint": "{{label}}, OID de política {{oid}}",
+    "chainRevoked": {
+      "mark": "CA revogada",
+      "markBroken": "Cadeia quebrada",
+      "hint": "{{name}} foi revogada em {{date}}",
+      "hintNoDate": "{{name}} foi revogada",
+      "brokenHint": "A cadeia de CA forma um ciclo ou é profunda demais para ser percorrida"
+    }
   },
   "cas": {
     "chainRevoked": "Revogada a montante",
@@ -5918,7 +5926,8 @@
       "revokeAction": "Revogar o certificado…",
       "trustAnchorLine": "Âncora de confiança: {{name}}",
       "moreDetailsHint": "Assunto, impressões digitais, conformidade, metadados, implementação",
-      "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível."
+      "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível.",
+      "chainRevokedWarning": "Esta cadeia não é mais válida."
     },
     "history": {
       "issued": "Certificado emitido",
@@ -8831,7 +8840,8 @@
       "weakKey": "Chave fraca, {{algo}} < {{bits}}",
       "range": "{{from}} a {{to}}",
       "since": "desde {{date}}",
-      "until": "até {{date}}"
+      "until": "até {{date}}",
+      "chain_revoked": "Cadeia revogada"
     },
     "hierarchy": {
       "crlOn": "CRL ativa",

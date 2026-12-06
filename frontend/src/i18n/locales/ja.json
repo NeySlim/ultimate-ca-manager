@@ -950,7 +950,8 @@
       "expired": "期限切れ",
       "revoked": "失効済み",
       "orphan": "孤立",
-      "archived": "アーカイブ済み"
+      "archived": "アーカイブ済み",
+      "chainRevoked": "失効したチェーン"
     },
     "state": "状態",
     "expiry": "有効期限",
@@ -1255,7 +1256,14 @@
     "filterByValidation": "検証タイプで絞り込む",
     "allValidationTypes": "すべての検証タイプ",
     "noValidationType": "検証タイプなし",
-    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}"
+    "validationTypeHint": "{{label}}、ポリシー OID {{oid}}",
+    "chainRevoked": {
+      "mark": "CA 失効済み",
+      "markBroken": "チェーン破損",
+      "hint": "{{name}} は {{date}} に失効しました",
+      "hintNoDate": "{{name}} は失効しました",
+      "brokenHint": "CA チェーンがループしているか、たどるには深すぎます"
+    }
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -5918,7 +5926,8 @@
       "revokeAction": "証明書を失効…",
       "trustAnchorLine": "トラストアンカー: {{name}}",
       "moreDetailsHint": "サブジェクト、フィンガープリント、コンプライアンス、メタデータ、デプロイ",
-      "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。"
+      "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。",
+      "chainRevokedWarning": "このチェーンはもう検証できません。"
     },
     "history": {
       "issued": "証明書を発行",
@@ -8831,7 +8840,8 @@
       "weakKey": "脆弱な鍵、{{algo}} < {{bits}}",
       "range": "{{from}} から {{to}}",
       "since": "{{date}} から",
-      "until": "{{date}} まで"
+      "until": "{{date}} まで",
+      "chain_revoked": "失効したチェーン"
     },
     "hierarchy": {
       "crlOn": "CRL有効",

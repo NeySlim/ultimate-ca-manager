@@ -1796,7 +1796,8 @@
       "expired": "Expirés",
       "revoked": "Révoqués",
       "orphan": "Orphelins",
-      "archived": "Archivés"
+      "archived": "Archivés",
+      "chainRevoked": "Chaîne révoquée"
     },
     "state": "État",
     "expiry": "Expiration",
@@ -2101,7 +2102,14 @@
     "filterByValidation": "Filtrer par type de validation",
     "allValidationTypes": "Tous les types de validation",
     "noValidationType": "Sans type de validation",
-    "validationTypeHint": "{{label}}, OID de politique {{oid}}"
+    "validationTypeHint": "{{label}}, OID de politique {{oid}}",
+    "chainRevoked": {
+      "mark": "AC révoquée",
+      "markBroken": "Chaîne cassée",
+      "hint": "{{name}} a été révoquée le {{date}}",
+      "hintNoDate": "{{name}} a été révoquée",
+      "brokenHint": "La chaîne d’AC boucle ou est trop profonde pour être parcourue"
+    }
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -5918,7 +5926,8 @@
       "revokeAction": "Révoquer le certificat…",
       "trustAnchorLine": "Ancre de confiance : {{name}}",
       "moreDetailsHint": "Sujet, empreintes, conformité, métadonnées, déploiement",
-      "revokedMenuNote": "Certificat révoqué : ni renouvellement ni nouvelle révocation. L’export reste possible."
+      "revokedMenuNote": "Certificat révoqué : ni renouvellement ni nouvelle révocation. L’export reste possible.",
+      "chainRevokedWarning": "Cette chaîne n’est plus valide."
     },
     "history": {
       "issued": "Certificat émis",
@@ -8831,7 +8840,8 @@
       "weakKey": "Clé faible, {{algo}} < {{bits}}",
       "range": "du {{from}} au {{to}}",
       "since": "à partir du {{date}}",
-      "until": "jusqu’au {{date}}"
+      "until": "jusqu’au {{date}}",
+      "chain_revoked": "Chaîne révoquée"
     },
     "hierarchy": {
       "crlOn": "CRL activée",

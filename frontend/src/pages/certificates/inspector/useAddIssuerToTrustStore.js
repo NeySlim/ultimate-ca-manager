@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { usePermission } from '../../../hooks'
 import { useNotification } from '../../../contexts'
 import { certificatesService, truststoreService } from '../../../services'
+import { chainCompleteness } from '../../../lib/certificateDetail'
 
 /** Adds the issuing CA of an incomplete chain to the trust store; the chain is read again after. */
 export function useAddIssuerToTrustStore(cert, onChanged) {
@@ -11,7 +12,7 @@ export function useAddIssuerToTrustStore(cert, onChanged) {
   const { canWrite } = usePermission()
   const { showSuccess, showError } = useNotification()
   const [adding, setAdding] = useState(false)
-  const offered = cert?.chain_status?.status === 'incomplete' && !!cert?.caref && canWrite('truststore')
+  const offered = chainCompleteness(cert) === 'incomplete' && !!cert?.caref && canWrite('truststore')
   const add = async () => {
     setAdding(true)
     try {

@@ -6,12 +6,13 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../../../components/atelier'
-import { chainNodes, certificateKeyLabel } from '../../../lib/certificateDetail'
-import { extractCN } from '../../../lib/utils'
+import { chainNodes, certificateKeyLabel, chainCompleteness, chainRevocation } from '../../../lib/certificateDetail'
+import { extractCN, formatDate } from '../../../lib/utils'
 import { usePermission } from '../../../hooks'
 import { casService } from '../../../services'
 import { useAddIssuerToTrustStore } from './useAddIssuerToTrustStore'
 import { CertBadge } from '../CertBadge'
+import { chainRevocationText } from '../chainRevocationText'
 
 // The chain links carry names only: the key of each CA comes from the CA list, when it may be read
 function useCaKeys(names, t) {
@@ -47,19 +48,34 @@ export function ChainPanel({ cert, title, openCa, onChanged }) {
   const nodes = chainNodes(cert)
   const issuer = cert.issuer_name || extractCN(cert.issuer)
   const shown = nodes.length ? nodes : (issuer ? [{ name: issuer, role: 'intermediate', level: 1, issuing: true }] : [])
-  const status = cert.chain_status?.status
+  const status = chainCompleteness(cert)
+  const revocation = chainRevocation(cert)
   const variants = cert.chain_status?.variants?.length || 0
   const cols = Array(shown.length + 1).fill('minmax(0,1fr)').join(' 40px ')
   const caKeys = useCaKeys(shown.map((n) => n.name).filter(Boolean), t)
   const role = (n) => (n.role === 'root' ? t('inspector.cert.rootCa') : n.role === 'anchor' ? t('inspector.cert.trustStoreAnchor') : t('inspector.cert.intermediateCa', { level: n.level }))
+  // A revoked CA: its state, date and reason under its role
+  const revokedLine = (n) => [
+    t('common.revoked'),
+    n.revokedAt && formatDate(n.revokedAt, { time: false }),
+    n.reason && t(`revocation.reasons.${n.reason}`, n.reason),
+  ].filter(Boolean).join(' · ')
 
   return (
     <>
+      {/* The chain no longer validates (#479): said first, before the boxes */}
+      {revocation && (
+        <p className="chain-cross bad" data-testid="chain-revoked-warning">
+          <Icon name="warning" />
+          <span>{t('inspector.cert.chainRevokedWarning')} {chainRevocationText(revocation, t)}</span>
+        </p>
+      )}
       <div className="chain-canvas" style={{ '--chain-cols': cols }} data-testid="certificate-chain">
         {shown.map((n, i) => [
-          <section key={`box-${i}`} className="chain-box">
+          <section key={`box-${i}`} className={n.revoked ? 'chain-box revoked' : 'chain-box'} data-revoked={n.revoked ? '' : undefined}>
             <header><Icon name={n.role === 'intermediate' ? 'branch' : 'shield'} />{n.name}</header>
             <p>{[role(n), caKeys[n.name]].filter(Boolean).join(' · ')}</p>
+            {n.revoked && <p className="revoked-line"><Icon name="block" /> {revokedLine(n)}</p>}
             {openCa && n.type !== 'trust_store' && (
               <button type="button" className="text-link" data-ca-go={n.name} onClick={() => openCa(n.name, { issuing: n.issuing })}>{t('inspector.cert.inspectCa')}</button>
             )}
@@ -75,7 +91,7 @@ export function ChainPanel({ cert, title, openCa, onChanged }) {
       </div>
       {status && STATUS_KEY[status] && (
         <p className={status === 'incomplete' ? 'chain-cross warn' : 'chain-cross'}>
-          <Icon name={status === 'complete' ? 'check' : 'warning'} />
+          <Icon name={status === 'complete' && !revocation ? 'check' : 'warning'} />
           <span>
             {t(STATUS_KEY[status])}
             {cert.chain_status.trust_anchor && <> · {t('inspector.cert.trustAnchorLine', { name: cert.chain_status.trust_anchor })}</>}

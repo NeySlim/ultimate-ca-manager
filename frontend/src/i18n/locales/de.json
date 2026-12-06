@@ -950,7 +950,8 @@
       "expired": "Abgelaufen",
       "revoked": "Widerrufen",
       "orphan": "Verwaist",
-      "archived": "Archiviert"
+      "archived": "Archiviert",
+      "chainRevoked": "Widerrufene Kette"
     },
     "state": "Zustand",
     "expiry": "Ablauf",
@@ -1255,7 +1256,14 @@
     "filterByValidation": "Nach Validierungstyp filtern",
     "allValidationTypes": "Alle Validierungstypen",
     "noValidationType": "Kein Validierungstyp",
-    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}"
+    "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}",
+    "chainRevoked": {
+      "mark": "CA widerrufen",
+      "markBroken": "Kette defekt",
+      "hint": "{{name}} wurde am {{date}} widerrufen",
+      "hintNoDate": "{{name}} wurde widerrufen",
+      "brokenHint": "Die CA-Kette bildet eine Schleife oder ist zu tief, um sie zu durchlaufen"
+    }
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -5918,7 +5926,8 @@
       "revokeAction": "Zertifikat widerrufen…",
       "trustAnchorLine": "Vertrauensanker: {{name}}",
       "moreDetailsHint": "Betreff, Fingerabdrücke, Compliance, Metadaten, Bereitstellung",
-      "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich."
+      "revokedMenuNote": "Widerrufenes Zertifikat: keine Erneuerung und kein erneuter Widerruf. Der Export bleibt möglich.",
+      "chainRevokedWarning": "Diese Kette ist nicht mehr gültig."
     },
     "history": {
       "issued": "Zertifikat ausgestellt",
@@ -8831,7 +8840,8 @@
       "weakKey": "Schwacher Schlüssel, {{algo}} < {{bits}}",
       "range": "{{from}} bis {{to}}",
       "since": "ab {{date}}",
-      "until": "bis {{date}}"
+      "until": "bis {{date}}",
+      "chain_revoked": "Widerrufene Kette"
     },
     "hierarchy": {
       "crlOn": "CRL an",

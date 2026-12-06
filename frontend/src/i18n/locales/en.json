@@ -950,7 +950,8 @@
       "expired": "Expired",
       "revoked": "Revoked",
       "orphan": "Orphans",
-      "archived": "Archived"
+      "archived": "Archived",
+      "chainRevoked": "Revoked chain"
     },
     "state": "State",
     "expiry": "Expiry",
@@ -1255,7 +1256,14 @@
     "filterByValidation": "Filter by validation type",
     "allValidationTypes": "All validation types",
     "noValidationType": "No validation type",
-    "validationTypeHint": "{{label}}, policy OID {{oid}}"
+    "validationTypeHint": "{{label}}, policy OID {{oid}}",
+    "chainRevoked": {
+      "mark": "CA revoked",
+      "markBroken": "Chain broken",
+      "hint": "{{name}} was revoked on {{date}}",
+      "hintNoDate": "{{name}} was revoked",
+      "brokenHint": "The CA chain loops or is too deep to walk"
+    }
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -5918,7 +5926,8 @@
       "revokeAction": "Revoke the certificate…",
       "trustAnchorLine": "Trust anchor: {{name}}",
       "moreDetailsHint": "Subject, fingerprints, compliance, metadata, deployment",
-      "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible."
+      "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible.",
+      "chainRevokedWarning": "This chain no longer validates."
     },
     "history": {
       "issued": "Certificate issued",
@@ -8831,7 +8840,8 @@
       "weakKey": "Weak key, {{algo}} < {{bits}}",
       "range": "{{from}} to {{to}}",
       "since": "from {{date}}",
-      "until": "until {{date}}"
+      "until": "until {{date}}",
+      "chain_revoked": "Revoked chain"
     },
     "hierarchy": {
       "crlOn": "CRL on",

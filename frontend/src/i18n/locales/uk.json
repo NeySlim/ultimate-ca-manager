@@ -962,7 +962,8 @@
       "expired": "Прострочені",
       "revoked": "Відкликані",
       "orphan": "Сироти",
-      "archived": "Заархівовані"
+      "archived": "Заархівовані",
+      "chainRevoked": "Відкликаний ланцюг"
     },
     "state": "Стан",
     "expiry": "Термін дії",
@@ -1285,7 +1286,14 @@
     "filterByValidation": "Фільтр за типом валідації",
     "allValidationTypes": "Усі типи валідації",
     "noValidationType": "Без типу валідації",
-    "validationTypeHint": "{{label}}, OID політики {{oid}}"
+    "validationTypeHint": "{{label}}, OID політики {{oid}}",
+    "chainRevoked": {
+      "mark": "ЦС відкликано",
+      "markBroken": "Ланцюг порушено",
+      "hint": "{{name}} відкликано {{date}}",
+      "hintNoDate": "{{name}} відкликано",
+      "brokenHint": "Ланцюг ЦС зациклений або занадто глибокий для обходу"
+    }
   },
   "cas": {
     "chainRevoked": "Відкликано вище",
@@ -6180,7 +6188,8 @@
       "revokeAction": "Відкликати сертифікат…",
       "trustAnchorLine": "Якір довіри: {{name}}",
       "moreDetailsHint": "Суб'єкт, відбитки, відповідність, метадані, розгортання",
-      "revokedMenuNote": "Відкликаний сертифікат: без оновлення й без повторного відкликання. Експорт залишається можливим."
+      "revokedMenuNote": "Відкликаний сертифікат: без оновлення й без повторного відкликання. Експорт залишається можливим.",
+      "chainRevokedWarning": "Цей ланцюг більше не проходить перевірку."
     },
     "history": {
       "issued": "Сертифікат видано",
@@ -9291,7 +9300,8 @@
       "weakKey": "Слабкий ключ, {{algo}} < {{bits}}",
       "range": "{{from}} – {{to}}",
       "since": "з {{date}}",
-      "until": "до {{date}}"
+      "until": "до {{date}}",
+      "chain_revoked": "Відкликаний ланцюг"
     },
     "hierarchy": {
       "crlOn": "CRL увімк.",
