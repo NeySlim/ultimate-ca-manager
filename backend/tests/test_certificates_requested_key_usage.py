@@ -172,6 +172,19 @@ class TestOverTemplate:
         assert _ku(cert) == {'digital_signature', 'key_encipherment'}
         assert overrides == []
 
+    def test_bits_the_key_drops_anyway_are_no_divergence(self, app, auth_client, create_ca):
+        # Template [DS, KE] on an EC key grants DS alone, as does a request for DS
+        ca = create_ca(cn='KU474 tpl ec CA')
+        tpl = _template(auth_client, f'ku474ec-{uuid.uuid4().hex[:6]}', ['digitalSignature', 'keyEncipherment'],
+                        key_type='EC-P256')
+        r = _post(auth_client, {'cn': 'ku-ecsame.test', 'ca_id': ca['id'], 'template_id': tpl, 'validity_days': 90,
+                                'key_type': 'ecdsa', 'key_size': 256, 'key_usage': ['digitalSignature']})
+        assert r.status_code == 201, r.data
+        cert, overrides = _issued(app, get_json(r)['data']['id'])
+        assert isinstance(cert.public_key(), ec.EllipticCurvePublicKey)
+        assert _ku(cert) == {'digital_signature'}
+        assert overrides == []
+
 
 @pytest.fixture
 def operator_policy(app, create_user):

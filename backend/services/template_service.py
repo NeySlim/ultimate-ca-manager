@@ -774,8 +774,14 @@ def _normalize_key_type_label(value):
     return None
 
 
+_KU_NO_BITS = dict(digital_signature=False, content_commitment=False, key_encipherment=False,
+                   data_encipherment=False, key_agreement=False, key_cert_sign=False, crl_sign=False,
+                   encipher_only=False, decipher_only=False)
+
+
 def compute_template_overrides(template, key_type=None, validity_days=None,
-                               digest=None, key_usage=None, inherited_key_usage=None):
+                               digest=None, key_usage=None, inherited_key_usage=None,
+                               public_key=None, ekus=None):
     """Compare effective issuance values against a template's declared defaults.
 
     Only the parameters actually provided are compared — pass None for any
@@ -809,9 +815,19 @@ def compute_template_overrides(template, key_type=None, validity_days=None,
         if str(digest).lower() != str(template.digest).lower():
             divergent.append('digest')
 
-    # A requested KeyUsage (flags) against the one the template would have given
+    # A requested KeyUsage (flags) against the one the template would have given,
+    # both fitted to *public_key* when known: only bits the certificate would carry count
     if key_usage is not None and inherited_key_usage is not None:
-        if {k for k, v in key_usage.items() if v} != {k for k, v in inherited_key_usage.items() if v}:
+        if public_key is not None:
+            from cryptography import x509
+            from utils.leaf_key_usage import key_usage_for_key
+
+            def _fitted(flags):
+                usage = x509.KeyUsage(**{**_KU_NO_BITS, **{k: bool(v) for k, v in flags.items()}})
+                return key_usage_for_key(public_key, usage, ekus)
+            if _fitted(key_usage) != _fitted(inherited_key_usage):
+                divergent.append('key_usage')
+        elif {k for k, v in key_usage.items() if v} != {k for k, v in inherited_key_usage.items() if v}:
             divergent.append('key_usage')
 
     return json.dumps(divergent) if divergent else None

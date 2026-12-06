@@ -400,17 +400,6 @@ def create_certificate():
         # Requested bits win over the template's, which win over the type's (#474)
         inherited_ku = template_key_usage_flags(profile['ku'], tpl_ext)
         ku_flags = requested_ku or inherited_ku
-        # Record which inherited values the request explicitly diverged from
-        # (#258): the template link is kept and the divergence flagged. The
-        # digest is not compared here: the request cannot choose one (the
-        # template's or the CA key's, as the policies allow).
-        template_overrides = compute_template_overrides(
-            template,
-            key_type=normalized_key,
-            validity_days=validity_days,
-            key_usage=requested_ku, inherited_key_usage=inherited_ku,
-        )
-
         base_ekus = profile['eku']
         tpl_eku = tpl_ext.get('extended_key_usage')
         if isinstance(tpl_eku, list) and tpl_eku:
@@ -439,6 +428,17 @@ def create_certificate():
         asked_ku = x509.KeyUsage(**ku_flags)
         granted_ku = key_usage_for_key(new_key.public_key(), asked_ku, eku_oids)
         builder = builder.add_extension(granted_ku, critical=True)
+        # Record which inherited values the request explicitly diverged from
+        # (#258): the template link is kept and the divergence flagged. The
+        # digest is not compared here: the request cannot choose one (the
+        # template's or the CA key's, as the policies allow).
+        template_overrides = compute_template_overrides(
+            template,
+            key_type=normalized_key,
+            validity_days=validity_days,
+            key_usage=requested_ku, inherited_key_usage=inherited_ku,
+            public_key=new_key.public_key(), ekus=eku_oids,
+        )
         # The template asked for these bits: dropping one is said, the profile's is not
         ku_notice = (key_usage_notice(new_key.public_key(), asked_ku, granted_ku)
                      if ku_flags is not profile['ku'] else None)
@@ -675,7 +675,8 @@ def create_certificate():
             db.session.flush()
             db_pq = _row(pq_cert, pq_key, f'{descr} ({pair[1]})', compute_template_overrides(
                 template, key_type=pair[1], validity_days=validity_days,
-                key_usage=requested_ku, inherited_key_usage=inherited_ku))
+                key_usage=requested_ku, inherited_key_usage=inherited_ku,
+                public_key=pq_key.public_key(), ekus=eku_oids))
             db_pq.related_certificate_id, db_pq.hybrid_role = db_cert.id, 'pq'
             db_pq.subject_holder = lineage(db_cert)  # one entity: B is issued with A
             db.session.add(db_pq)

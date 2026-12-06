@@ -831,6 +831,7 @@ def _issue_approved_certificate(approval):
         template, key_type=normalized_key, validity_days=validity_days,
         digest=template.digest if template else None,
         key_usage=requested_ku, inherited_key_usage=inherited_ku,
+        public_key=new_key.public_key(), ekus=base_ekus,
     ) if template else None
     db_cert = Certificate(
         refid=str(uuid.uuid4())[:8],
