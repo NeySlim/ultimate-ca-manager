@@ -33,7 +33,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificates: `no_rev_avail` on each certificate, read from the certificate (imports included); the detail names the noRevAvail extension, and a custom extension cannot set it (#477).
 - Protocols: ACME profiles, the EST settings and Windows enrollment profiles (an hour at least) take `validity_seconds`; ACME, EST, SCEP and WSTEP issue the exact duration of their profile or template, and XCEP announces it to the second (#477).
 - Interface: every certificate validity field (issue form, CSR signing alone or in bulk, templates, policies, mTLS, ACME profiles, EST, Windows enrollment profiles) takes seconds, minutes, hours, days or years, days by default, and sends `validity_seconds` for any unit but days; CAs, cross-certificates and the TSA signer stay in days (#477).
-- Certificates: under two days the list and the inspector show what is left in hours and minutes, a certificate of 7 days or less counts as expiring in the last third of its life only, and one without revocation information is marked No revocation, its revocation said to stay in UCM (#477).
+- Certificates: under two days the list and the inspector show what is left in hours and minutes, a certificate of 7 days or less counts as expiring in the last third of its life only (filters, counters, overview), sends no expiry e-mail and keeps its whole validity score, and one without revocation information is marked No revocation (#477).
 
 ### Changed
 

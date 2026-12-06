@@ -670,9 +670,10 @@ duration, and CAs created before 3.7 keep publishing revocation for every certif
 
 Revoking a certificate without revocation information is possible: UCM stops trusting it (an mTLS
 login with it is refused) and it never appears in a CRL; the OCSP responder still answers revoked
-if asked, so under a CA UCM signs for the revocation cannot be lifted. The list marks such a certificate **No revocation**. The list and the inspector count a
-short-lived certificate as expiring in the last third of its life only, and show what is left in
-hours and minutes under two days.
+if asked, so under a CA UCM signs for the revocation cannot be lifted. The list marks such a certificate **No revocation**. A short-lived
+certificate counts as expiring in the last third of its life only (list, filters, counters,
+overview), sends no expiry e-mail and keeps its whole compliance validity score; the list and the
+inspector show what is left in hours and minutes under two days.
 
 ### Clocks
 
