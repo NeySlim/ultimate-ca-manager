@@ -130,7 +130,10 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   const [createFormSignatureScheme, setCreateFormSignatureScheme] = useState(dup?.signatureScheme || 'pkcs1v15')
   // null = untouched (the proposal applies), '' = no profile
   const [createFormProfile, setCreateFormProfile] = useState(dup ? (dup.complianceProfile ?? null) : null)
-  const [createFormKeyUsage, setCreateFormKeyUsage] = useState(dup?.keyUsage || ROOT_KEY_USAGE)
+  // A source without KeyUsage takes the default of its type and key family
+  const [createFormKeyUsage, setCreateFormKeyUsage] = useState(() => dup?.keyUsage
+    || (dup && !(dup.type === 'root' && dup.key?.keyAlgo !== 'ML-DSA' && !/^ML-DSA/.test(dup.hsm?.algorithm || ''))
+      ? INTERMEDIATE_KEY_USAGE : ROOT_KEY_USAGE))
   const [createFormEkuServerAuth, setCreateFormEkuServerAuth] = useState(!!dup?.ekuServerAuth)
   // A duplicate's other EKU OIDs, sent as they are beside the serverAuth box
   const [ekuKept, setEkuKept] = useState(dup?.ekuKept || [])
@@ -259,11 +262,12 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
       : hsmKeys.find(k => String(k.id) === createFormHsmKeyId)?.algorithm
   const keyRow = findAlgorithm(keyLabel)
   const mldsaKey = keyRow?.family === 'ML-DSA'
-  // A duplicate's key usage stands until the type or the key family changes (idempotent under StrictMode)
+  // A duplicate's key usage and EKU stand until the type or the key family changes, even when the
+  // source had no KeyUsage (idempotent under StrictMode)
   const kuFor = useRef(null)
   useEffect(() => {
     const now = `${createFormType}|${mldsaKey}`
-    if (kuFor.current === null && dup?.keyUsage) { kuFor.current = now; return }
+    if (kuFor.current === null && dup) { kuFor.current = now; return }
     if (kuFor.current === now) return
     kuFor.current = now
     setCreateFormKeyUsage(createFormType === 'root' && !mldsaKey ? ROOT_KEY_USAGE : INTERMEDIATE_KEY_USAGE)

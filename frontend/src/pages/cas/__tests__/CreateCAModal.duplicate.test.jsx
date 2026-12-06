@@ -161,6 +161,16 @@ describe('CreateCAModal prefilled from a CA', () => {
     expect(body.extendedKeyUsage).toEqual(['serverAuth', '1.3.6.1.5.5.7.3.2'])
   })
 
+  it('a source without key usage keeps serverAuth ticked', async () => {
+    open({ ...SOURCE, extensions: { extended_key_usage: SOURCE.extensions.extended_key_usage } })
+    await waitFor(() => expect(mocks.getProviders).toHaveBeenCalled())
+    expect(screen.getByLabelText('cas.create.ekuServerAuth')).toBeChecked()
+    // Its key usage is an intermediate's default
+    fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'Services CA 2' } })
+    const body = await submitted()
+    expect(body.keyUsage).toEqual(['digitalSignature', 'keyCertSign', 'cRLSign'])
+  })
+
   it('a plain creation shows no notice and keeps its defaults', () => {
     mocks.getProviders.mockResolvedValue({ data: [] })
     render(<CreateCAModal open onClose={vi.fn()} cas={[PARENT]} onSuccess={vi.fn()} />)
