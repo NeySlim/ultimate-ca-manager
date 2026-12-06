@@ -8,7 +8,7 @@
 import { algorithmForKeyType } from './keyAlgorithms'
 import { originalDurationDays, RENEW_MAX_DAYS } from './renewalPrompt'
 import { CA_KEY_USAGES, leafKeyUsages } from './keyUsages'
-import { QC_SEMANTICS, QC_TYPES } from './templateExtensions'
+import { QC_SEMANTICS, QC_TYPES, VALIDATION_TYPES } from './templateExtensions'
 import { SOURCE_LABEL_KEYS } from './certificateSourceLabels'
 
 const N = 'certificates.duplicate.notes.'
@@ -219,6 +219,7 @@ const TEMPLATE_KU = { digitalSignature: 'digitalSignature', nonRepudiation: 'con
   dataEncipherment: 'dataEncipherment', keyAgreement: 'keyAgreement' }
 const EKU = { server: '1.3.6.1.5.5.7.3.1', client: '1.3.6.1.5.5.7.3.2', code: '1.3.6.1.5.5.7.3.3', email: '1.3.6.1.5.5.7.3.4',
   ocsp: '1.3.6.1.5.5.7.3.9', ipsecEnd: '1.3.6.1.5.5.7.3.5', ipsecUser: '1.3.6.1.5.5.7.3.7', smartcard: '1.3.6.1.4.1.311.20.2.2' }
+const RESERVED_POLICY_OIDS = new Set(VALIDATION_TYPES.map((v) => v.oid))
 const QC_FIELDS = ['compliance', 'sscd', 'type', 'cc_legislation', 'pds', 'retention_period', 'limit_value', 'semantics']
 
 /** A template type (backend templates.py) read from the EKUs; custom when none fits. */
@@ -269,9 +270,13 @@ export function templateSeedFromCertificate(cert, { name, nameFor, fallbackCn = 
   const entries = ext.subject_alt_names?.entries || []
   const sanTypes = [...new Set(entries.map((e) => SAN_TYPES[String(e?.type).toUpperCase()]).filter(Boolean))]
 
-  // Policies with qualifiers are the CA's CPS, which the CA adds itself
-  const policies = (ext.certificate_policies?.policies || []).filter((p) => p?.oid && !(p.qualifiers || []).length).map((p) => p.oid)
-  const qualified = (ext.certificate_policies?.policies || []).filter((p) => (p?.qualifiers || []).length).map((p) => p.oid)
+  // A reserved CA/B Forum OID is the validation type, kept first even when the CA hung its CPS on it;
+  // other policies with qualifiers are the CA's CPS, which the CA adds itself
+  const allPolicies = (ext.certificate_policies?.policies || []).filter((p) => p?.oid)
+  const reserved = allPolicies.filter((p) => RESERVED_POLICY_OIDS.has(p.oid)).map((p) => p.oid)
+  const rest = allPolicies.filter((p) => !RESERVED_POLICY_OIDS.has(p.oid))
+  const policies = [...reserved, ...rest.filter((p) => !(p.qualifiers || []).length).map((p) => p.oid)]
+  const qualified = rest.filter((p) => (p.qualifiers || []).length).map((p) => p.oid)
   if (qualified.length) notes.push(tnote('qualifiedPolicies', { list: qualified.join(', ') }))
 
   let qc = null

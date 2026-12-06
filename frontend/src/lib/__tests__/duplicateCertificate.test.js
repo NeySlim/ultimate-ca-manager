@@ -190,6 +190,17 @@ describe('templateSeedFromCertificate', () => {
     expect(keys(notes)).toEqual(expect.arrayContaining(['qualifiedPolicies', 'qcOther', 'extensions']))
   })
 
+  it('keeps a reserved CA/B Forum OID first, qualified or not, out of the qualified note (#477)', () => {
+    const OV = '2.23.140.1.2.2'
+    const ov = { ...CERT, extensions: { ...CERT.extensions, certificate_policies: { policies: [
+      { oid: OV, qualifiers: [{ type: 'CPS', value: 'http://cps' }] },
+      { oid: '0.4.0.194112.1.4' },
+    ] } } }
+    const { seed: s, notes: n } = templateSeedFromCertificate(ov)
+    expect(s.extensions_template.certificate_policies).toEqual([OV, '0.4.0.194112.1.4'])
+    expect(keys(n)).not.toContain('qualifiedPolicies')
+  })
+
   it('leaves an unknown key type to the server default and maps template types', () => {
     const { seed: ed, notes: n } = templateSeedFromCertificate({ ...CERT, key_type: 'Ed25519', key_algorithm: 'Ed25519' })
     expect(ed.key_type).toBe('')
