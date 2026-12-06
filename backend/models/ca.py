@@ -265,7 +265,8 @@ class CA(db.Model):
     @property
     def is_root(self) -> bool:
         """Whether its own key signed the certificate: a subordinate may carry its
-        parent's DN (RFC 5280 self-issued), so equal names do not make a root (#475)."""
+        parent's DN (RFC 5280 self-issued), so equal names do not make a root (#475).
+        When the module cannot check its signature, its key identifiers and recorded parent decide."""
         cache = _request_cache('_ucm_is_root')
         key = (self.id, hash(self.crt or ''), self.subject, self.issuer, self.caref)
         if cache is not None and key in cache:
