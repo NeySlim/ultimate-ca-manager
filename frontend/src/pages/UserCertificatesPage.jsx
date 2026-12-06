@@ -32,10 +32,13 @@ import { ExportDialog } from './certificates/dialogs/ExportDialog'
 import { RevokeDialog } from './certificates/dialogs/RevokeDialog'
 import { CertMenu } from './certificates/inspector/CertMenu'
 import { STATES as CERT_STATES } from './certificates/certState'
+import { ChainRevokedMark } from './certificates/ChainRevokedMark'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
 // The states the server filters on, in the order of the chips (a certificate's states, as the Certificates zone draws them)
 const STATES = { valid: CERT_STATES.valid, expiring: CERT_STATES.expiring, expired: CERT_STATES.expired, revoked: CERT_STATES.revoked }
+// Neither revoked nor expired, under a revoked CA (#479): a filter of its own, out of « Valid »
+const CHAIN_REVOKED = 'chain_revoked'
 // The nearest expiry first; a header's key is the server's
 const BY_EXPIRY = { key: 'valid_until', asc: true }
 const SORT_KEYS = ['name', 'owner', 'valid_until', 'status']
@@ -106,7 +109,7 @@ export default function UserCertificatesPage() {
   const [revoking, setRevoking] = useState(false)
 
   const filterParams = useCallback((params) => {
-    if (STATES[state]) params.status = [state]
+    if (STATES[state] || state === CHAIN_REVOKED) params.status = [state]
     if (searchValue) params.search = searchValue
     params.sort_by = sort.key
     params.sort_order = sort.asc ? 'asc' : 'desc'
@@ -231,7 +234,7 @@ export default function UserCertificatesPage() {
   // An enrolment whose certificate is gone is an orphan; a state not known here stays neutral
   const ucPill = (row) => (row.status === 'orphan' ? <Pill label={t('userCertificates.module.orphan')} tone="muted" icon="block" />
     : !STATES[row.status] ? <Pill label={t('common.status')} tone="muted" />
-    : <Pill label={t(STATES[row.status].key)} tone={STATES[row.status].tone} icon={STATES[row.status].icon} />)
+    : <span className="cert-state"><Pill label={t(STATES[row.status].key)} tone={STATES[row.status].tone} icon={STATES[row.status].icon} /><ChainRevokedMark cert={row} t={t} /></span>)
   const ucExpires = (row) => dateOf(row.valid_to || row.valid_until, locale) || '—'
   // A value the enrolment has, else the absence in grey; a DN wraps after its separators, a serial or a fingerprint is a chip copied whole
   const dn = (value) => value && <Breakable text={value} />
@@ -241,8 +244,10 @@ export default function UserCertificatesPage() {
   const views = [
     { id: '', label: t('common.all'), count: certStats.total || 0 },
     ...Object.keys(STATES).map((s) => ({ id: s, label: t(`certificates.views.${s}`), count: certStats[s] || 0 })),
+    ...((certStats.chain_revoked || 0) > 0 || state === CHAIN_REVOKED
+      ? [{ id: CHAIN_REVOKED, label: t('certificates.views.chainRevoked'), count: certStats.chain_revoked || 0, warn: true }] : []),
   ]
-  const active = STATES[state] ? state : ''
+  const active = STATES[state] || state === CHAIN_REVOKED ? state : ''
   const chooseState = (s) => { setState(s); setPage(1) }
   const pages = Math.max(1, Math.ceil(total / perPage))
   const first = total ? (page - 1) * perPage + 1 : 0

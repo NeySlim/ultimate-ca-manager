@@ -25,6 +25,7 @@ from services.key_export_audit import encrypt_key_pem
 from services.cert_service import CertificateService
 from services.approval_gate import PairApprovalConflict, approval_payload, queue_revocation
 from services.cert.related_pair import revocation_partner
+from services.cert.chain_revocation import chain_revocation_of
 from services.mtls_enrollment import remove_enrolment
 from services.acme.upstream_revocation import (
     propagate_acme_revocation, revocation_answer, with_related_answer)
@@ -100,6 +101,15 @@ def _cert_status(certificate, now):
     return 'valid'
 
 
+def _cert_bucket(certificate, now):
+    """The bucket the stats count and the status filter matches: a valid or expiring certificate
+    under a revoked CA is chain_revoked (#479), its own status unchanged."""
+    status = _cert_status(certificate, now)
+    if status in ('valid', 'expiring') and chain_revocation_of(certificate.caref) is not None:
+        return 'chain_revoked'
+    return status
+
+
 def _build_cert_response(auth_cert, certificate, owner_user=None):
     """Build a combined response dict from auth_cert + certificate."""
     result = auth_cert.to_dict()
@@ -117,6 +127,8 @@ def _build_cert_response(auth_cert, certificate, owner_user=None):
         result['revoke_reason'] = certificate.revoke_reason if certificate.revoked else None
         result['has_private_key'] = bool(certificate.prv)
         result['caref'] = certificate.caref
+        # Path validation fails under a revoked CA: mTLS refuses the sign-in (#479)
+        result['chain_status'] = chain_revocation_of(certificate.caref)
         # Extract CN from subject for CertificateDetails compatibility
         from utils.dn_parse import stored_dn_common_name
         cn = stored_dn_common_name(certificate.subject)
@@ -209,7 +221,7 @@ def list_user_certificates():
         matched = []
         for ac in query.all():
             cert = _get_certificate_for_auth_cert(ac)
-            if not status_filters or _cert_status(cert, now) in status_filters:
+            if not status_filters or _cert_bucket(cert, now) in status_filters:
                 matched.append((ac, cert))
         if sort.key == 'status':
             # Stable sort over the id order the query gave: ties keep it in both directions
@@ -244,7 +256,6 @@ def get_user_certificate_stats():
     """Get user certificate statistics."""
     user = g.current_user
     now = utc_now()
-    expiry_threshold = now + timedelta(days=30)
 
     # Base query with access control
     query = AuthCertificate.query
@@ -252,20 +263,12 @@ def get_user_certificate_stats():
         query = query.filter(AuthCertificate.user_id == user.id)
 
     auth_certs = query.all()
-    stats = {'total': len(auth_certs), 'valid': 0, 'expiring': 0, 'expired': 0, 'revoked': 0}
+    stats = {'total': len(auth_certs), 'valid': 0, 'expiring': 0, 'expired': 0, 'revoked': 0, 'chain_revoked': 0}
 
     for ac in auth_certs:
         cert = _get_certificate_for_auth_cert(ac)
-        if not cert:
-            continue
-        if cert.revoked:
-            stats['revoked'] += 1
-        elif cert.valid_to and cert.valid_to <= now:
-            stats['expired'] += 1
-        elif cert.valid_to and cert.valid_to <= expiry_threshold:
-            stats['expiring'] += 1
-        else:
-            stats['valid'] += 1
+        if cert:
+            stats[_cert_bucket(cert, now)] += 1
 
     # User count (admins/operators only)
     if _is_admin_or_operator(user) or _is_auditor(user):

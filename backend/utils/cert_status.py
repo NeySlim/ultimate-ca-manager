@@ -56,7 +56,7 @@ CERTIFICATE_STATUS_FILTERS = (
 
 # No orphan or archived here: a user certificate's row is its authentication
 # certificate, and neither state is computed for it.
-USER_CERTIFICATE_STATUS_FILTERS = ('valid', 'expiring', 'expired', 'revoked')
+USER_CERTIFICATE_STATUS_FILTERS = ('valid', 'expiring', 'expired', 'revoked', 'chain_revoked')
 
 SSH_CERTIFICATE_STATUS_FILTERS = ('valid', 'expiring', 'expired', 'revoked')
 

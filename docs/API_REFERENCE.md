@@ -1524,7 +1524,7 @@ GET /api/v2/user-certificates?status=valid&page=1&per_page=50
 **Query Parameters**:
 | Param | Type | Description |
 |-------|------|-------------|
-| status | string | Filter by status: `valid`, `expiring`, `expired`, `revoked` (repeatable; `valid` does not include `expiring`). Applied before paging: `total` and `pages` count the matching rows only; an unknown value answers `400` |
+| status | string | Filter by status: `valid`, `expiring`, `expired`, `revoked`, `chain_revoked` (repeatable; `valid` does not include `expiring`; `valid` and `expiring` leave out a certificate under a revoked CA, which `chain_revoked` selects). Applied before paging: `total` and `pages` count the matching rows only; an unknown value answers `400` |
 | search | string | Name, subject or serial contains |
 | sort_by | string | `created_at` (default), `name`, `valid_until`, `last_used_at`, `owner` (login), `status` (expired, expiring, valid, revoked, then a certificate no longer found); see [Sorting](#sorting) |
 | sort_order | string | `asc` or `desc` (default); rows with no value in the sorted column come last in both directions |
@@ -1544,6 +1544,7 @@ GET /api/v2/user-certificates?status=valid&page=1&per_page=50
         "status": "valid",
         "days_remaining": 364,
         "has_private_key": true,
+        "chain_status": null,
         "created_at": "2026-02-20T19:05:19",
         "not_valid_after": "2027-02-20T19:05:19",
         "issuer": "CN=example.com,O=Example Org",
@@ -1568,12 +1569,15 @@ GET /api/v2/user-certificates/stats
   "data": {
     "total": 5,
     "valid": 3,
+    "expiring": 0,
     "expired": 1,
     "revoked": 1,
-    "expiring_soon": 0
+    "chain_revoked": 0
   }
 }
 ```
+
+An item's `chain_status` is `{status: "revoked" | "broken", revoked_ca}` when its CA sits under a revoked chain, as in the certificates list, else null: mTLS then refuses the sign-in. Such a certificate, neither revoked nor expired, is counted as `chain_revoked`, out of `valid` and `expiring`.
 
 ### Get User Certificate
 ```http

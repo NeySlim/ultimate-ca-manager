@@ -329,3 +329,45 @@ class TestScope:
             assert culprit['id'] == root['id'] and culprit['refid'] == root['refid']
         finally:
             world.clean()
+
+
+class TestUserCertificates:
+    """An mTLS certificate under a revoked CA cannot sign in: its row says so and the stats count it
+    as chain_revoked, out of valid and expiring."""
+
+    def test_row_filter_and_stats(self, app, auth_client, hierarchy):
+        import hashlib
+        from models import AuthCertificate, User
+        _, sub, leaf = hierarchy
+        with app.app_context():
+            pem = base64.b64decode(db.session.get(Certificate, leaf['id']).crt)
+            parsed = x509.load_pem_x509_certificate(pem)
+            row = AuthCertificate(user_id=User.query.filter_by(username='admin').one().id, cert_pem=pem,
+                                  cert_serial=str(parsed.serial_number), cert_subject=parsed.subject.rfc4514_string(),
+                                  cert_fingerprint=hashlib.sha256(parsed.public_bytes(serialization.Encoding.DER)).hexdigest(),
+                                  name='chain479')
+            db.session.add(row)
+            db.session.commit()
+            auth_id = row.id
+        try:
+            def item(**params):
+                query = '&'.join(f'{k}={v}' for k, v in params.items())
+                items = _data(auth_client, f'/api/v2/user-certificates?per_page=100&{query}')['items']
+                return next((i for i in items if i['id'] == auth_id), None)
+
+            before = _data(auth_client, '/api/v2/user-certificates/stats')
+            assert item()['chain_status'] is None
+            _revoke_sub(auth_client, sub)
+            got = item()
+            assert got['chain_status']['status'] == 'revoked'
+            assert got['chain_status']['revoked_ca']['refid'] == sub['refid']
+            assert got['status'] == 'valid'  # its own state
+            assert item(status='valid') is None and item(status='chain_revoked') is not None
+            after = _data(auth_client, '/api/v2/user-certificates/stats')
+            assert after['valid'] == before['valid'] - 1
+            assert after['chain_revoked'] == before.get('chain_revoked', 0) + 1
+            assert sum(after[k] for k in ('valid', 'expiring', 'expired', 'revoked', 'chain_revoked')) <= after['total']
+        finally:
+            with app.app_context():
+                AuthCertificate.query.filter_by(id=auth_id).delete()
+                db.session.commit()
