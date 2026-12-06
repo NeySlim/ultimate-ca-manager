@@ -129,6 +129,17 @@ class TestAcmeProfiles:
         with app.app_context():
             assert acme_profiles.get_profiles()['hour']['validity_seconds'] == 2 * DAY
 
+    def test_days_with_a_null_seconds_drop_them(self, app, auth_client, kept_config):
+        # The interface saving an hour profile back as one day: the days alone, said so
+        assert _patch(auth_client, '/api/v2/acme/settings', {'profiles': {
+            'hour': {'validity_seconds': HOUR}}}).status_code == 200
+        assert _patch(auth_client, '/api/v2/acme/settings', {'profiles': {
+            'hour': {'validity_days': 1, 'validity_seconds': None}}}).status_code == 200
+        with app.app_context():
+            stored = json.loads(SystemConfig.query.filter_by(key=acme_profiles.CONFIG_KEY).first().value)
+            assert 'validity_seconds' not in stored['hour']
+            assert acme_profiles.get_profiles()['hour']['validity_seconds'] == DAY
+
     def test_stored_seconds_that_disagree_with_the_days_are_not_read(self, app, kept_config):
         # What an older node writing days alone leaves behind
         with app.app_context():

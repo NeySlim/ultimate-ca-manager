@@ -362,12 +362,12 @@ def normalize_validity(obj):
     """Store the duration of each profile of a validated map *obj* as the pair the readers
     take: ``validity_days`` its ceiling, ``validity_seconds`` only when not whole days. Days
     alone equal to those stored under the same name keep its seconds (a client that knows
-    only days sends back what it read); other days drop them."""
+    only days sends back what it read); other days, or ``validity_seconds: null``, drop them."""
     stored = get_profiles()
     for name, spec in obj.items():
         if spec.get('validity_seconds') not in (None, ''):
             days, seconds = stored_pair(coerce_validity_seconds(spec['validity_seconds']))
-        elif 'validity_days' in spec and name in stored and \
+        elif 'validity_days' in spec and 'validity_seconds' not in spec and name in stored and \
                 int(spec['validity_days']) == stored[name]['validity_days']:
             days, seconds = stored_pair(stored[name]['validity_seconds'])
         else:
