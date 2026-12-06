@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.7
+
+- **No keyAgreement on an RSA certificate.** An RSA key transports keys and cannot agree on them (RFC 3279 §2.3.1): a template, a request or a CSR asking keyAgreement, encipherOnly or decipherOnly for an RSA key now gets a certificate without them, digitalSignature when no other bit is left, and a notice naming the bits removed. Review the templates that ask keyAgreement for RSA keys.
+
 ### Upgrading to v3.6
 
 - **Connection tests: one contract.** Every connection test route answers `200` only when the test passed. A failed test answers `400` as a problem of type `urn:ucm:problem:connection-test-failed`, with `data.success` false and `details.reason`. This changes a failed test on HSM providers, DNS providers and `database/test` (was `200`), deploy targets, the ACME proxy and `reports/send-test` (was `502`), the e-mail test (was `500`) and the OPNsense import (was `408` or `503`). Other status changes:

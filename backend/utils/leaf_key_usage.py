@@ -30,7 +30,8 @@ def key_usage_for_key(
 ) -> x509.KeyUsage:
     """Return *usage* with the bits *public_key*'s algorithm cannot honour cleared.
 
-    RSA keys pass through untouched. An EC key loses keyEncipherment and
+    An RSA key loses keyAgreement, encipherOnly and decipherOnly (RFC 3279
+    §2.3.1: RSA transports keys, it does not agree on them). An EC key loses keyEncipherment and
     dataEncipherment; when the certificate is an S/MIME one (emailProtection
     in *ekus*) that encryption intent is kept as keyAgreement instead, which
     is how an EC key encrypts in CMS (ECDH, RFC 5753 §3.1) and the bit
@@ -39,7 +40,21 @@ def key_usage_for_key(
     digitalSignature is set when no other bit is left (RFC 5280 §4.2.1.3).
     """
     if isinstance(public_key, rsa.RSAPublicKey):
-        return usage
+        if not usage.key_agreement:
+            return usage
+        return x509.KeyUsage(
+            digital_signature=usage.digital_signature or not (
+                usage.content_commitment or usage.key_encipherment or usage.data_encipherment
+                or usage.key_cert_sign or usage.crl_sign),
+            content_commitment=usage.content_commitment,
+            key_encipherment=usage.key_encipherment,
+            data_encipherment=usage.data_encipherment,
+            key_agreement=False,
+            key_cert_sign=usage.key_cert_sign,
+            crl_sign=usage.crl_sign,
+            encipher_only=False,
+            decipher_only=False,
+        )
 
     wants_encryption = usage.key_encipherment or usage.data_encipherment
     key_agreement = usage.key_agreement
@@ -151,6 +166,10 @@ def key_usage_notice(public_key, asked: x509.KeyUsage, granted: x509.KeyUsage) -
     dropped = [name for attr, name in _ENCRYPTION_BITS
                if getattr(asked, attr) and not getattr(granted, attr)
                and not (kept_as_agreement and attr != 'key_agreement')]
+    # encipherOnly/decipherOnly are read only under keyAgreement and go with it
+    if asked.key_agreement and not granted.key_agreement:
+        dropped += [name for attr, name in (('encipher_only', 'encipherOnly'), ('decipher_only', 'decipherOnly'))
+                    if getattr(asked, attr)]
     if not dropped:
         return None
     label = key_algorithms.label_for_public_key(public_key) or type(public_key).__name__

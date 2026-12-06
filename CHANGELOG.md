@@ -19,6 +19,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Changed
 
 - CSRs: **Re-key** is renamed **Duplicate**; it works as before (#474).
+- Issuance: an RSA certificate no longer carries keyAgreement, encipherOnly or decipherOnly, which an RSA key cannot honour (RFC 3279 §2.3.1); a notice names the bits removed (see UPGRADE.md) (#474).
 
 ## [3.6] - 2026-12-05
 

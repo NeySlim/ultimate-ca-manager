@@ -82,13 +82,29 @@ class TestRequestedKeyUsage:
             cert, _ = _issued(app, get_json(r)['data']['id'])
             assert _ku(cert) == {'digital_signature', 'content_commitment'}
 
-    def test_key_agreement_with_encipher_only_on_rsa(self, app, auth_client, create_ca):
+    def test_key_agreement_with_encipher_only_dropped_on_rsa(self, app, auth_client, create_ca):
+        # RFC 3279 §2.3.1: an RSA end-entity key carries no keyAgreement
         ca = create_ca(cn='KU474 ka CA')
         r = _post(auth_client, {'cn': 'ku-ka.test', 'ca_id': ca['id'], 'validity_days': 30, 'key_type': 'rsa',
                                 'key_size': 2048, 'key_usage': ['keyAgreement', 'encipherOnly']})
         assert r.status_code == 201, r.data
-        cert, _ = _issued(app, get_json(r)['data']['id'])
-        assert _ku(cert) == {'key_agreement', 'encipher_only'}
+        body = get_json(r)
+        cert, _ = _issued(app, body['data']['id'])
+        assert _ku(cert) == {'digital_signature'}
+        notes = (body.get('meta') or {}).get('notices', [])
+        assert any(n.startswith('keyAgreement, encipherOnly removed') and 'digitalSignature is set' in n
+                   for n in notes), notes
+
+    def test_rsa_template_with_key_agreement_gives_a_notice(self, app, auth_client, create_ca):
+        ca = create_ca(cn='KU474 ka tpl CA')
+        tpl = _template(auth_client, f'ku474ka-{uuid.uuid4().hex[:6]}', ['digitalSignature', 'keyAgreement'])
+        r = _post(auth_client, {'cn': 'ku-katpl.test', 'ca_id': ca['id'], 'validity_days': 30,
+                                'template_id': tpl, 'key_type': 'rsa', 'key_size': 2048})
+        assert r.status_code == 201, r.data
+        body = get_json(r)
+        cert, _ = _issued(app, body['data']['id'])
+        assert _ku(cert) == {'digital_signature'}
+        assert any(n.startswith('keyAgreement removed') for n in (body.get('meta') or {}).get('notices', [])), body
 
     @pytest.mark.parametrize('usage', [['keyCertSign'], ['digitalSignature', 'cRLSign'], ['KEYCERTSIGN']])
     def test_ca_bits_are_refused(self, auth_client, create_ca, usage):
