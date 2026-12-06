@@ -48,9 +48,9 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, count = 
       <>
         <div className="notice warn"><Icon name="warning" /><span>{warning || t('revocation.notice')}{certificate?.source === 'msca' && <> {t('certificates.revokeMscaWarning')}</>}</span></div>
         {name && <p style={{ marginBottom: 20, overflowWrap: 'anywhere' }}>{name}</p>}
-        {/* noRevAvail (RFC 9608): the revocation is UCM's own, never in a CRL nor an OCSP response (#477, D4) */}
+        {/* noRevAvail (RFC 9608): never in a CRL; OCSP answers it only under a CA UCM signs for (#477, D5) */}
         {certificate?.no_rev_avail === true && (
-          <div className="notice" data-testid="revoke-local-only"><Icon name="clock" /><span>{t('certificates.revokeLocalOnly')}</span></div>
+          <div className="notice" data-testid="revoke-local-only"><Icon name="clock" /><span>{t(certificate.ocsp_answers_revocation === false ? 'certificates.revokeLocalOnlyUnanswered' : 'certificates.revokeLocalOnly')}</span></div>
         )}
         <label className="field">{t('revocation.reason')}
           <select id="revoke-reason" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="revoke-reason">

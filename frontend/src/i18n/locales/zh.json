@@ -1277,6 +1277,7 @@
     "noRevocation": "无吊销",
     "noRevocationHint": "不含吊销信息的短期证书 (noRevAvail，RFC 9608)：任何 CRL 都不会列出它，也不发布 OCSP 指针；响应器在被查询时会答复已吊销",
     "revokeLocalOnly": "此短期证书不含吊销信息 (RFC 9608)：UCM 不再信任它；任何 CRL 都不会列出该吊销，也不发布 OCSP 指针，但 OCSP 响应器在被查询时会答复已吊销。",
+    "revokeLocalOnlyUnanswered": "此短期证书不含吊销信息 (RFC 9608)：UCM 不再信任它，但 UCM 不为其 CA 签名，因此任何 CRL 和 OCSP 响应都不会包含该吊销：吊销仅保留在 UCM 中。",
     "chainRevoked": {
       "mark": "CA 已吊销",
       "markBroken": "链已损坏",
@@ -5990,6 +5991,7 @@
       "moreDetailsHint": "主体、指纹、合规性、元数据、部署",
       "revokedMenuNote": "证书已吊销：不能续期，也不能再次吊销。仍可导出。",
       "revokedLocalNotice": "已吊销但无 CRL：此证书不含吊销信息，任何 CRL 都不会列出它，也不发布 OCSP 指针；OCSP 响应器在被查询时会答复已吊销。不得再使用。",
+      "revokedLocalUnansweredNotice": "仅在 UCM 中吊销：此证书不含吊销信息，且 UCM 不为其 CA 签名，因此任何 CRL 和 OCSP 响应都不会包含该吊销。不得再使用。",
       "renewSoonIn": "需在 {{duration}} 内续期。",
       "chainRevokedWarning": "此链已无法通过验证。"
     },

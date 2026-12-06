@@ -1353,7 +1353,9 @@ published for relying parties to find: the issuing CA publishes revocations, the
 for it lists the serial, or the certificate comes from a Microsoft CA or over ACME; always `false` for a
 certificate carrying noRevAvail, which no CRL lists and whose certificate names no OCSP responder, though
 the responder of a CA UCM signs for answers revoked if asked; `false` lets a valid certificate be
-deleted without revocation) and `local_revocation_lift`:
+deleted without revocation), `ocsp_answers_revocation` (whether UCM signs for the issuing CA, so its
+OCSP responder answers the certificate's revocation; for a noRevAvail certificate, the only answer its revocation gets) and
+`local_revocation_lift`:
 `local`, `unknown` (lift needs `acknowledge_unknown_publication`) or `null` (nothing to lift).
 
 ### Import Certificate

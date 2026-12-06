@@ -102,12 +102,16 @@ def _issuer_answer(caref: str, memo: Optional[dict]) -> tuple:
     return answer
 
 
+def responder_answers(cert: Certificate, memo: Optional[dict] = None) -> bool:
+    """Whether UCM signs for ``cert``'s CA, so its OCSP responder answers the serial's revocation."""
+    return bool(cert.caref) and _issuer_answer(cert.caref, memo)[0]
+
+
 def answered_without_record(cert: Certificate, memo: Optional[dict] = None) -> bool:
     """Whether ``cert`` is a revoked noRevAvail certificate the responder UCM signs for answers
     revoked from its row alone: no record survives the row, so it is kept as its lift is refused."""
     from services.cert.issued_lookup import row_revoked
-    return bool(cert.no_rev_avail and cert.caref and row_revoked(cert)
-                and _issuer_answer(cert.caref, memo)[0])
+    return bool(cert.no_rev_avail and row_revoked(cert) and responder_answers(cert, memo))
 
 
 def _hold_issuer(ca: CA) -> None:

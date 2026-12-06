@@ -128,8 +128,9 @@ function Validity({ cert }) {
         <span>{formatDate(f.from, { time: short })}</span>
         <span>{formatDate(f.to, { time: short })}</span>
       </div>
-      {/* A noRevAvail certificate's revocation stays in UCM: no CRL or OCSP response will list it (D4) */}
-      {revoked ? <p className="mini-notice">{t(cert.no_rev_avail === true ? 'inspector.cert.revokedLocalNotice' : 'inspector.cert.revokedNotice')}</p>
+      {/* noRevAvail: no CRL lists its revocation; OCSP answers it only under a CA UCM signs for (D5) */}
+      {revoked ? <p className="mini-notice">{t(cert.no_rev_avail !== true ? 'inspector.cert.revokedNotice'
+        : cert.ocsp_answers_revocation === false ? 'inspector.cert.revokedLocalUnansweredNotice' : 'inspector.cert.revokedLocalNotice')}</p>
         : chain ? <p className="mini-notice bad" data-testid="chain-revoked-notice"><Icon name="warning" />{t('inspector.cert.chainRevokedWarning')} {chainRevocationText(chain, t)}</p>
         : due && hours ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoonIn', { duration: durationWords(Math.max(60, Math.floor(leftMs / 1000)), t) })}</p>
           : due ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p> : null}

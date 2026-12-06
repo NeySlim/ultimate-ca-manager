@@ -83,6 +83,11 @@ describe('in the inspector', () => {
     render(<OverviewPanel cert={{ ...HOUR, revoked: true, status: 'revoked' }} title="short" />)
     expect(validity().querySelector('.mini-notice')).toHaveTextContent(en.inspector.cert.revokedLocalNotice)
   })
+
+  it('says no OCSP answer carries it under a CA UCM does not sign for', () => {
+    render(<OverviewPanel cert={{ ...HOUR, revoked: true, status: 'revoked', ocsp_answers_revocation: false }} title="short" />)
+    expect(validity().querySelector('.mini-notice')).toHaveTextContent(en.inspector.cert.revokedLocalUnansweredNotice)
+  })
 })
 
 describe('the revocation of a noRevAvail certificate', () => {
@@ -91,6 +96,11 @@ describe('the revocation of a noRevAvail certificate', () => {
     expect(screen.getByTestId('revoke-local-only')).toHaveTextContent(en.certificates.revokeLocalOnly)
     rerender(<RevokeDialog open certificate={{ ...HOUR, no_rev_avail: false }} onClose={() => {}} onConfirm={() => {}} />)
     expect(screen.queryByTestId('revoke-local-only')).toBeNull()
+  })
+
+  it('says no OCSP answer carries it under a CA UCM does not sign for', () => {
+    render(<RevokeDialog open certificate={{ ...HOUR, ocsp_answers_revocation: false }} onClose={() => {}} onConfirm={() => {}} />)
+    expect(screen.getByTestId('revoke-local-only')).toHaveTextContent(en.certificates.revokeLocalOnlyUnanswered)
   })
 })
 

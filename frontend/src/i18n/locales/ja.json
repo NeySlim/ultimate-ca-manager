@@ -1277,6 +1277,7 @@
     "noRevocation": "失効情報なし",
     "noRevocationHint": "失効情報を持たない短期証明書 (noRevAvail、RFC 9608): どの CRL にも掲載されず、OCSP ポインターも公開されません。レスポンダーは問い合わせがあれば失効と応答します",
     "revokeLocalOnly": "この短期証明書は失効情報を持ちません (RFC 9608): UCM は信頼しなくなります。失効はどの CRL にも掲載されず、OCSP ポインターも公開されませんが、OCSP レスポンダーは問い合わせがあれば失効と応答します。",
+    "revokeLocalOnlyUnanswered": "この短期証明書は失効情報を持ちません (RFC 9608)。UCM は信頼しなくなりますが、UCM はこの CA のために署名しないため、失効はどの CRL にも OCSP 応答にも含まれず、UCM 内にとどまります。",
     "chainRevoked": {
       "mark": "CA 失効済み",
       "markBroken": "チェーン破損",
@@ -5990,6 +5991,7 @@
       "moreDetailsHint": "サブジェクト、フィンガープリント、コンプライアンス、メタデータ、デプロイ",
       "revokedMenuNote": "失効済みの証明書: 更新も再度の失効もできません。エクスポートは引き続き可能です。",
       "revokedLocalNotice": "CRL なしで失効: この証明書は失効情報を持たないため、どの CRL にも掲載されず、OCSP ポインターも公開されません。OCSP レスポンダーは問い合わせがあれば失効と応答します。今後使用しないでください。",
+      "revokedLocalUnansweredNotice": "UCM 内でのみ失効: この証明書は失効情報を持たず、UCM はこの CA のために署名しないため、失効はどの CRL にも OCSP 応答にも含まれません。今後使用しないでください。",
       "renewSoonIn": "{{duration}}以内に更新期限が来ます。",
       "chainRevokedWarning": "このチェーンはもう検証できません。"
     },

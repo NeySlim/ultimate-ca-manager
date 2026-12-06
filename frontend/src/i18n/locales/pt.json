@@ -1277,6 +1277,7 @@
     "noRevocation": "Sem revogação",
     "noRevocationHint": "Certificado de curta duração sem informação de revogação (noRevAvail, RFC 9608): nenhuma CRL o lista e nenhum ponteiro OCSP é publicado; o respondedor responde revogado se for consultado",
     "revokeLocalOnly": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele; nenhuma CRL lista a revogação e nenhum ponteiro OCSP é publicado, mas o respondedor OCSP responde revogado se for consultado.",
+    "revokeLocalOnlyUnanswered": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele, mas o UCM não assina pela CA dele, por isso nenhuma CRL e nenhuma resposta OCSP contém a revogação: ela fica no UCM.",
     "chainRevoked": {
       "mark": "CA revogada",
       "markBroken": "Cadeia quebrada",
@@ -5990,6 +5991,7 @@
       "moreDetailsHint": "Assunto, impressões digitais, conformidade, metadados, implementação",
       "revokedMenuNote": "Certificado revogado: sem renovação nem nova revogação. A exportação continua possível.",
       "revokedLocalNotice": "Revogado sem CRL: este certificado não contém informação de revogação, nenhuma CRL o lista e nenhum ponteiro OCSP é publicado; o respondedor OCSP responde revogado se for consultado. Não deve mais ser usado.",
+      "revokedLocalUnansweredNotice": "Revogado apenas no UCM: este certificado não contém informação de revogação e o UCM não assina pela CA dele, por isso nenhuma CRL e nenhuma resposta OCSP contém a revogação. Não deve mais ser usado.",
       "renewSoonIn": "Renovação prevista dentro de {{duration}}.",
       "chainRevokedWarning": "Esta cadeia não é mais válida."
     },

@@ -1277,6 +1277,7 @@
     "noRevocation": "Sin revocación",
     "noRevocationHint": "Certificado de corta duración sin información de revocación (noRevAvail, RFC 9608): ninguna CRL lo incluye y no se publica ningún puntero OCSP; el respondedor responde revocado si se le consulta",
     "revokeLocalOnly": "Este certificado de corta duración no lleva información de revocación (RFC 9608): UCM deja de confiar en él; ninguna CRL incluye la revocación y no se publica ningún puntero OCSP, pero el respondedor OCSP responde revocado si se le consulta.",
+    "revokeLocalOnlyUnanswered": "Este certificado de corta duración no lleva información de revocación (RFC 9608): UCM deja de confiar en él, pero UCM no firma para su CA, así que ninguna CRL ni ninguna respuesta OCSP lleva la revocación: se queda en UCM.",
     "chainRevoked": {
       "mark": "CA revocada",
       "markBroken": "Cadena rota",
@@ -5990,6 +5991,7 @@
       "moreDetailsHint": "Sujeto, huellas digitales, conformidad, metadatos, despliegue",
       "revokedMenuNote": "Certificado revocado: sin renovación ni nueva revocación. La exportación sigue siendo posible.",
       "revokedLocalNotice": "Revocado sin CRL: este certificado no lleva información de revocación, ninguna CRL lo incluye y no se publica ningún puntero OCSP; el respondedor OCSP responde revocado si se le consulta. Ya no debe usarse.",
+      "revokedLocalUnansweredNotice": "Revocado solo en UCM: este certificado no lleva información de revocación y UCM no firma para su CA, así que ninguna CRL ni ninguna respuesta OCSP lleva la revocación. Ya no debe usarse.",
       "renewSoonIn": "Renovación prevista dentro de {{duration}}.",
       "chainRevokedWarning": "Esta cadena ya no es válida."
     },

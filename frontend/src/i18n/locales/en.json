@@ -1277,6 +1277,7 @@
     "noRevocation": "No revocation",
     "noRevocationHint": "Short-lived certificate without revocation information (noRevAvail, RFC 9608): no CRL lists it and no OCSP pointer is published; the responder answers revoked if asked",
     "revokeLocalOnly": "This short-lived certificate carries no revocation information (RFC 9608): UCM stops trusting it; no CRL lists the revocation and no OCSP pointer is published, but the OCSP responder answers revoked if asked.",
+    "revokeLocalOnlyUnanswered": "This short-lived certificate carries no revocation information (RFC 9608): UCM stops trusting it, but its CA is not one UCM signs for, so no CRL and no OCSP answer carries the revocation: it stays in UCM.",
     "chainRevoked": {
       "mark": "CA revoked",
       "markBroken": "Chain broken",
@@ -5990,6 +5991,7 @@
       "moreDetailsHint": "Subject, fingerprints, compliance, metadata, deployment",
       "revokedMenuNote": "Revoked certificate: no renewal and no new revocation. The export stays possible.",
       "revokedLocalNotice": "Revoked without a CRL: this certificate carries no revocation information, so no CRL lists it and no OCSP pointer is published; the OCSP responder answers revoked if asked. It must no longer be used.",
+      "revokedLocalUnansweredNotice": "Revoked in UCM only: this certificate carries no revocation information and its CA is not one UCM signs for, so no CRL and no OCSP answer carries the revocation. It must no longer be used.",
       "renewSoonIn": "Renewal due within the next {{duration}}.",
       "chainRevokedWarning": "This chain no longer validates."
     },

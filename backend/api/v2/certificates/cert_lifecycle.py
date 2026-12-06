@@ -147,9 +147,8 @@ def revoke_certificate(cert_id):
         partner = db.session.get(Certificate, partner_id) if revoke_related and partner_id else None
         message = REVOKED_MESSAGE
         if cert.no_rev_avail:
-            from services.cert.local_revocation import publishes_revocations
-            signed_for = publishes_revocations(CA.query.filter_by(refid=cert.caref).first() if cert.caref else None)
-            message = NO_REV_AVAIL_ANSWERED if signed_for else NO_REV_AVAIL_REVOKED
+            from services.cert.local_revocation import responder_answers
+            message = NO_REV_AVAIL_ANSWERED if responder_answers(cert) else NO_REV_AVAIL_REVOKED
         if partner is not None and not revocable(partner, reason):
             cert_dict['related_revoked'] = partner_id
         elif partner is not None:

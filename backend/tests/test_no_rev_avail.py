@@ -423,6 +423,7 @@ class TestLocalRevocation:
             assert RevokedSerial.query.filter_by(certificate_id=short_id).count() == 0
         detail = auth_client.get(f'/api/v2/certificates/{short_id}').get_json()['data']
         assert detail['revoked'] is True and detail['revocation_published'] is False
+        assert detail['ocsp_answers_revocation'] is True
         # The responder of a CA UCM signs for answers revoked: not a revocation that may be lifted
         assert detail['local_revocation_lift'] is None
         assert auth_client.get(f'/api/v2/certificates/{long_id}').get_json()['data']['revocation_published'] is True
@@ -512,7 +513,8 @@ class TestLocalRevocation:
             db.session.get(CA, ca['id']).prv = None
             db.session.commit()
         _revoke(auth_client, short_id)
-        assert auth_client.get(f'/api/v2/certificates/{short_id}').get_json()['data']['local_revocation_lift'] == 'local'
+        detail = auth_client.get(f'/api/v2/certificates/{short_id}').get_json()['data']
+        assert detail['local_revocation_lift'] == 'local' and detail['ocsp_answers_revocation'] is False
         r = _json(auth_client, 'post', f'/api/v2/certificates/{short_id}/lift-local-revocation',
                   {'confirm': True})
         assert r.status_code == 200, r.get_json()
