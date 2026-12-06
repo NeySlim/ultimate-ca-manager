@@ -1241,8 +1241,8 @@ class CSROperationsMixin:
                     critical=False
                 )
 
-        # Certificate Policies: the CA's CPS policy, then the template's OIDs
-        # (leaves only); qcStatements come from the same template
+        # Certificate Policies: a reserved CA/B Forum OID first, then the CA's CPS
+        # policy and the template's OIDs (leaves only); qcStatements from the same template
         qc_tpl_ext = {}
         if not issuing_ca:
             from services.template_service import template_extensions

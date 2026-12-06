@@ -9,7 +9,7 @@ from cryptography import x509
 def add_ca_pointer_extensions(builder: x509.CertificateBuilder, ca,
                               extra_policy_oids=()) -> x509.CertificateBuilder:
     """Embed the CA's CDP / AIA / CPS URLs when it publishes them, and any
-    *extra_policy_oids* after the CPS policy."""
+    *extra_policy_oids* after the CPS policy, a CA/B Forum reserved OID first."""
     if ca.cdp_enabled:
         cdp_urls = [u.replace('{ca_refid}', ca.url_ref) for u in ca.get_cdp_urls()]
         if cdp_urls:
