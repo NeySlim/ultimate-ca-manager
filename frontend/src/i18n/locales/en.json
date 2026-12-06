@@ -765,6 +765,7 @@
     "renewDaysPrompt": "Validity of the renewed certificate, in days. The current duration is filled in.",
     "renewDaysInvalid": "Enter a whole number of days from {{min}} to {{max}}.",
     "confirmRenew": "Are you sure you want to renew this certificate?",
+    "confirmRenewKeeping": "Renew this certificate for {{duration}}, its current duration? To choose another duration, open the certificate and use Renew.",
     "revokeReason": "Revocation reason",
     "selectCA": "Select issuing CA",
     "selectTemplate": "Select template",

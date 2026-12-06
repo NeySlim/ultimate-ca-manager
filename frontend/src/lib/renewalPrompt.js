@@ -1,3 +1,5 @@
+import { durationWords } from './duration'
+
 // Bounds the renew route enforces (backend utils/validity.py)
 export const RENEW_MIN_DAYS = 1
 export const RENEW_MAX_DAYS = 3650
@@ -43,11 +45,22 @@ export function originalDurationSeconds(cert) {
  * Asks how long the renewed certificate lasts. Resolves to null when the user
  * cancels, {} to keep the original duration (left unchanged, it is not sent so
  * the server keeps it exactly), or { validity_days } for a chosen one. A
- * Microsoft CA sets its own durations, so only a confirmation is asked there.
+ * Microsoft CA sets its own durations, and a span not in whole days cannot be
+ * asked in days: only a confirmation is asked there.
  */
 export async function askRenewal(cert, { showPrompt, showConfirm, showError, t }) {
   if (cert?.source === 'msca') {
     const confirmed = await showConfirm(t('certificates.confirmRenew'), {
+      title: t('certificates.renewCertificate'),
+      confirmText: t('common.renew'),
+      variant: 'primary',
+    })
+    return confirmed ? {} : null
+  }
+  // A span that is not whole days (an hour, 36 hours) cannot be asked in days: it is kept as is
+  const seconds = originalDurationSeconds(cert)
+  if (seconds && seconds % 86400 !== 0) {
+    const confirmed = await showConfirm(t('certificates.confirmRenewKeeping', { duration: durationWords(seconds, t) }), {
       title: t('certificates.renewCertificate'),
       confirmText: t('common.renew'),
       variant: 'primary',

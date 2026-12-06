@@ -760,6 +760,7 @@
     "noCertificates": "未找到证书",
     "confirmRevoke": "确定要吊销此证书吗？",
     "confirmRenew": "确定要续期此证书吗？",
+    "confirmRenewKeeping": "按当前有效期 {{duration}} 续期此证书？如需选择其他有效期，请打开证书并使用“续期”。",
     "revokeReason": "吊销原因",
     "selectCA": "选择签发 CA",
     "selectTemplate": "选择模板",

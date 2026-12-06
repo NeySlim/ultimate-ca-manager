@@ -760,6 +760,7 @@
     "noCertificates": "Nessun certificato trovato",
     "confirmRevoke": "Sei sicuro di voler revocare questo certificato?",
     "confirmRenew": "Sei sicuro di voler rinnovare questo certificato?",
+    "confirmRenewKeeping": "Rinnovare questo certificato per {{duration}}, la sua durata attuale? Per scegliere un'altra durata, apri il certificato e usa Rinnova.",
     "revokeReason": "Motivo della revoca",
     "selectCA": "Seleziona CA emittente",
     "selectTemplate": "Seleziona modello",

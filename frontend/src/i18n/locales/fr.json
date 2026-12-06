@@ -1597,6 +1597,7 @@
     "renewDaysPrompt": "Validité du certificat renouvelé, en jours. La durée actuelle est préremplie.",
     "renewDaysInvalid": "Saisissez un nombre entier de jours entre {{min}} et {{max}}.",
     "confirmRenew": "Êtes-vous sûr de vouloir renouveler ce certificat ?",
+    "confirmRenewKeeping": "Renouveler ce certificat pour {{duration}}, sa durée actuelle ? Pour choisir une autre durée, ouvrez le certificat et utilisez Renouveler.",
     "revokeReason": "Motif de révocation",
     "selectCA": "Sélectionner l’AC émettrice",
     "selectTemplate": "Sélectionner un modèle",

@@ -760,6 +760,7 @@
     "noCertificates": "Keine Zertifikate gefunden",
     "confirmRevoke": "Möchten Sie dieses Zertifikat wirklich widerrufen?",
     "confirmRenew": "Möchten Sie dieses Zertifikat wirklich erneuern?",
+    "confirmRenewKeeping": "Dieses Zertifikat für {{duration}}, seine aktuelle Laufzeit, erneuern? Um eine andere Laufzeit zu wählen, öffnen Sie das Zertifikat und verwenden Sie Erneuern.",
     "revokeReason": "Widerrufsgrund",
     "selectCA": "Ausstellende CA auswählen",
     "selectTemplate": "Vorlage auswählen",

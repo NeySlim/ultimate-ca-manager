@@ -760,6 +760,7 @@
     "noCertificates": "Sem certificados",
     "confirmRevoke": "Tem certeza que quer revogar este certificado?",
     "confirmRenew": "Tem certeza que quer renovar este certificado?",
+    "confirmRenewKeeping": "Renovar este certificado por {{duration}}, a sua duração atual? Para escolher outra duração, abra o certificado e use Renovar.",
     "revokeReason": "Motivo da revogação",
     "selectCA": "Selecionar CA emissora",
     "selectTemplate": "Selecionar modelo",

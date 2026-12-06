@@ -760,6 +760,7 @@
     "noCertificates": "証明書が見つかりません",
     "confirmRevoke": "この証明書を失効させますか？",
     "confirmRenew": "この証明書を更新しますか？",
+    "confirmRenewKeeping": "この証明書を現在の有効期間 {{duration}} で更新しますか？別の期間を選ぶには、証明書を開いて「更新」を使用してください。",
     "revokeReason": "失効理由",
     "selectCA": "発行CAを選択",
     "selectTemplate": "テンプレートを選択",
