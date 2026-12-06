@@ -20,12 +20,13 @@ describe('duration guides', () => {
 })
 
 describe('the CA exemption of short certificates (#477)', () => {
-  const LABEL = { fr: 'Révocation des certificats courts', es: 'Revocación de certificados cortos', ru: 'Отзыв краткосрочных сертификатов', zh: '短期证书的吊销' }
+  const LABEL = { fr: 'Certificats courts', es: 'Certificados cortos', ru: 'Короткие сертификаты', zh: '短期证书' }
   it.each(Object.entries(LABEL))('%s names it in the CA help', async (lang, label) => {
     expect(JSON.stringify((await import(`../help/${lang}/cas.js`)).default)).toContain(label)
   })
   it('en names it in the CA help', async () => {
     const { helpContent } = await import('../helpContent')
-    expect(JSON.stringify(helpContent.cas)).toContain('Revocation of short certificates')
+    expect(JSON.stringify(helpContent.cas)).toContain('Short certificates')
+    expect(JSON.stringify(helpContent.cas)).toContain('Keep pointers')
   })
 })
