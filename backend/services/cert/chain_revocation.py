@@ -84,6 +84,9 @@ def revoked_chain_refids():
     # Primed caches: the walks below run no query of their own, whatever the number of CAs
     from services.ca.list_prefetch import prime_chains
     prime_chains(every_ca, every_ca)
+    # A served path fails only on a revoked CA: with none, no cross-certificate is read
+    if cache is not None and _SERVED not in cache and not any(row.is_revoked for row in every_ca):
+        cache[_SERVED] = False
     for ca in (row for row in every_ca if row.refid is not None):
         value = cache[ca.refid] if cache is not None and ca.refid in cache else ca_chain_revocation(ca)
         if cache is not None:

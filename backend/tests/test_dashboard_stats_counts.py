@@ -123,6 +123,9 @@ def test_each_route_counts_its_certificates_in_one_statement(app, auth_client, v
 
     @on_this_thread
     def hook(conn, cursor, statement, *rest):
+        # The served cross-certificate check of the chain walk (#479) counts no certificate
+        if 'ca_cross_certificates' in statement:
+            return
         if 'certificates' in statement or 'ssh_' in statement or 'acme_orders' in statement:
             seen.append(statement)
     with app.app_context():
