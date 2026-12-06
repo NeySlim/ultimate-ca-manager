@@ -540,7 +540,7 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
                        _template_custom_extensions(getattr(cert, 'template_id', None)))
     renewed = builder.sign(private_key=ca_key, algorithm=sign_hash,
                            rsa_padding=rsa_padding_for(ca_key, sign_hash))
-    # A reserved OID is carried only while the template lists it: say when it is not
+    # A reserved OID is carried only while the template or the CA lists it: say when it is not
     lost = [o for o in reserved_oids_of(original) if o not in reserved_oids_of(renewed)]
     if lost:
         notices.append(notices_mod.validation_type_dropped(cert.id, lost))

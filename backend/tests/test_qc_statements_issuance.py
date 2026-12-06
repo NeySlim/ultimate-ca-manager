@@ -403,6 +403,19 @@ class TestValidationType:
             renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
         assert _infos(_cert(app, cert_id)) == [(DV, [CPS_URI])]
 
+    def test_a_type_the_ca_no_longer_publishes_is_reported_without_blaming_the_template(
+            self, app, auth_client, dv_ca, make_template):
+        from services.cert.renewal import renew_certificate_in_place
+        cert_id = _issue(auth_client, dv_ca, make_template({'certificate_policies': []}),
+                         'vt-cachange.example.test')
+        with app.app_context():
+            db.session.get(CA, dv_ca['id']).cps_oid = CPS_OID
+            db.session.commit()
+            result = renew_certificate_in_place(db.session.get(Certificate, cert_id), username='test')
+        assert _infos(_cert(app, cert_id)) == [(CPS_OID, [CPS_URI])]
+        assert len(result['notices']) == 1
+        assert DV in result['notices'][0] and 'its template or its CA' in result['notices'][0]
+
     @pytest.mark.parametrize('now_listed', [[DV], []])
     def test_renewal_after_the_template_changed_type_carries_none(self, app, auth_client,
                                                                   any_policy_ca, make_template,

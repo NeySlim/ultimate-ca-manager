@@ -63,7 +63,7 @@ def related_certificate_dropped(cert_id, why: str) -> str:
 def validation_type_dropped(cert_id, oids) -> str:
     """A renewal left out the CA/B Forum validation type the original carried."""
     return (f'Certificate {cert_id} was renewed without its CA/Browser Forum validation type '
-            f'{", ".join(oids)}: its template no longer lists it.')
+            f'{", ".join(oids)}: it is no longer listed by its template or its CA.')
 
 
 def collect(*notices) -> List[str]:
