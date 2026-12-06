@@ -182,11 +182,12 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
 
   // A duplicate's HSM key is generated anew on the same provider while it is offered, else locally
   const hsmSeeded = useRef(false)
+  const hsmFellBack = useRef(false)
   useEffect(() => {
     if (!dup?.hsm || !hsmLoaded || hsmSeeded.current) return
     hsmSeeded.current = true
     const res = resolveDuplicateHsm(dup.hsm, hsmProviders)
-    if (!res.providerId) { addDupNote(res.note); return }
+    if (!res.providerId) { hsmFellBack.current = true; addDupNote(res.note); return }
     setCreateFormKeyStorage('hsm')
     setCreateFormHsmProviderId(res.providerId)
     setCreateFormHsmKeyMode('generate')
@@ -356,17 +357,20 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
     : createFormHsmKeyMode === 'generate' && hsmAlgorithmOptions.length === 0)
 
   // A key or digest the policies forbid switches to the first allowed one
+  const dupKeyRefused = useRef(false)
   useEffect(() => {
     if (noKeyAllowed) return
     if (allowedLocalKeys.some(([a, sz]) => a === createFormKeyAlgo && sz === createFormKeySize)) return
-    // A duplicate's local key the policies refuse is replaced, and the notice says so
-    if (dup?.key && !dup.hsm && dup.key.keyAlgo === createFormKeyAlgo && dup.key.keySize === createFormKeySize) {
-      addDupNote({ key: 'certificates.duplicate.notes.keyReplaced', params: { key: caKeyLabel(createFormKeyAlgo, createFormKeySize) } })
-    }
+    if (dup?.key && dup.key.keyAlgo === createFormKeyAlgo && dup.key.keySize === createFormKeySize) dupKeyRefused.current = true
     const [algo, size] = allowedLocalKeys.find(([a]) => a === createFormKeyAlgo) || allowedLocalKeys[0]
     setCreateFormKeyAlgo(algo)
     setCreateFormKeySize(size)
   }, [allowedLocalKeys, noKeyAllowed, createFormKeyAlgo, createFormKeySize]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The duplicate's refused key is said once it is known to be local: its own, or an HSM one whose provider is gone
+  useEffect(() => {
+    if (!dupKeyRefused.current || keyStorage !== 'local' || (dup?.hsm && !hsmFellBack.current)) return
+    addDupNote({ key: 'certificates.duplicate.notes.keyReplaced', params: { key: caKeyLabel(dup.key.keyAlgo, dup.key.keySize) } })
+  }, [keyStorage, hsmLoaded, createFormKeyAlgo, createFormKeySize]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (createFormDigest !== 'auto' && !allowedDigestChoices.includes(createFormDigest)) {
       setCreateFormDigest('auto')
@@ -379,9 +383,13 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   }, [schemeChoices.join(), createFormSignatureScheme]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (hsmAlgorithmOptions.length && !hsmAlgorithmOptions.includes(createFormHsmKeyAlgorithm)) {
+      // The duplicate's HSM algorithm the provider or the policies refuse: replaced, and said
+      if (dup?.hsm?.algorithm && hsmSeeded.current && !hsmFellBack.current && createFormHsmKeyAlgorithm === dup.hsm.algorithm) {
+        addDupNote({ key: 'cas.duplicate.notes.hsmAlgorithm', params: { key: dup.hsm.algorithm } })
+      }
       setCreateFormHsmKeyAlgorithm(hsmAlgorithmOptions[0])
     }
-  }, [hsmAlgorithmOptions, createFormHsmKeyAlgorithm])
+  }, [hsmAlgorithmOptions, createFormHsmKeyAlgorithm]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (createFormHsmKeyId && !usableHsmKeys.some(k => String(k.id) === createFormHsmKeyId)) {
       setCreateFormHsmKeyId('')

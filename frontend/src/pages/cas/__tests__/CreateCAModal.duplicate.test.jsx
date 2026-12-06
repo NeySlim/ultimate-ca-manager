@@ -10,6 +10,7 @@ import { duplicateCA } from '../../../lib/duplicateCertificate'
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   getProviders: vi.fn(),
+  getEffective: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn(),
 }))
@@ -21,6 +22,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../services', () => ({
   casService: { create: mocks.create },
   hsmService: { getProviders: mocks.getProviders, getSigningKeys: vi.fn() },
+  policiesService: { getEffective: (...a) => mocks.getEffective(...a) },
 }))
 
 vi.mock('../../../contexts', () => ({
@@ -57,8 +59,9 @@ const SOURCE = {
 }
 const PARENT = { id: 3, name: 'Example Root', has_private_key: true, status: 'Active', type: 'root', key_type: 'RSA-4096' }
 
-const open = (source = SOURCE, cas = [PARENT]) => {
-  mocks.getProviders.mockResolvedValue({ data: [] })
+const open = (source = SOURCE, cas = [PARENT], { providers = [], effective = {} } = {}) => {
+  mocks.getProviders.mockResolvedValue({ data: providers })
+  mocks.getEffective.mockResolvedValue({ data: effective })
   mocks.create.mockResolvedValue({ data: { id: 99 } })
   render(<CreateCAModal open onClose={vi.fn()} cas={cas} onSuccess={vi.fn()} initialData={duplicateCA(source).initialData} />)
 }
@@ -70,7 +73,10 @@ const submitted = async () => {
 }
 
 describe('CreateCAModal prefilled from a CA', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.getEffective.mockResolvedValue({ data: {} })
+  })
 
   it('leaves the common name empty, required, focused and explained', () => {
     open()
@@ -169,6 +175,43 @@ describe('CreateCAModal prefilled from a CA', () => {
     fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'Services CA 2' } })
     const body = await submitted()
     expect(body.keyUsage).toEqual(['digitalSignature', 'keyCertSign', 'cRLSign'])
+  })
+
+  it('a local key the policies refuse is replaced, and the notice says so', async () => {
+    open({ ...SOURCE, key_type: 'EC-P384' }, [PARENT], { effective: { allowed_key_types: ['RSA-3072', 'RSA-4096'] } })
+    await waitFor(() => expect(screen.getByLabelText('common.keyAlgorithm')).toHaveValue('RSA'))
+    await waitFor(() => expect(screen.getByTestId('duplicate-ca-note'))
+      .toHaveTextContent('certificates.duplicate.notes.keyReplaced {"key":"EC-P384"}'))
+  })
+
+  it('an HSM key whose algorithm the provider or the policies refuse is replaced, and the notice says so', async () => {
+    open({ ...SOURCE, uses_hsm: true, hsm_provider_id: 4, hsm_provider_name: 'Token' }, [PARENT], {
+      providers: [{ id: 4, name: 'Token', provider_type: 'pkcs11', enabled: true }],
+      effective: { allowed_key_types: ['RSA-3072'] },
+    })
+    await waitFor(() => expect(screen.getByLabelText('cas.create.hsmKeyAlgorithm')).toHaveValue('RSA-3072'))
+    expect(screen.getByTestId('duplicate-ca-note'))
+      .toHaveTextContent('cas.duplicate.notes.hsmAlgorithm {"key":"EC-P384"}')
+  })
+
+  it('an HSM key whose provider is gone and whose algorithm the policies refuse locally: both said', async () => {
+    open({ ...SOURCE, uses_hsm: true, hsm_provider_id: 4, hsm_provider_name: 'Token' }, [PARENT], {
+      effective: { allowed_key_types: ['RSA-3072'] },
+    })
+    const notice = screen.getByTestId('duplicate-ca-note')
+    await waitFor(() => expect(notice).toHaveTextContent('cas.duplicate.notes.hsmProvider {"name":"Token"}'))
+    await waitFor(() => expect(notice).toHaveTextContent('certificates.duplicate.notes.keyReplaced {"key":"EC-P384"}'))
+    expect(screen.getByLabelText('common.keyAlgorithm')).toHaveValue('RSA')
+  })
+
+  it('an HSM key generated on its provider: no word of a local key it never uses', async () => {
+    open({ ...SOURCE, uses_hsm: true, hsm_provider_id: 4, hsm_provider_name: 'Token' }, [PARENT], {
+      providers: [{ id: 4, name: 'Token', provider_type: 'pkcs11', enabled: true }],
+      effective: { allowed_key_types: ['RSA-3072', 'EC-P384'] },
+    })
+    await waitFor(() => expect(screen.getByLabelText('cas.create.hsmKeyAlgorithm')).toHaveValue('EC-P384'))
+    expect(screen.getByTestId('duplicate-ca-note')).not.toHaveTextContent('keyReplaced')
+    expect(screen.getByTestId('duplicate-ca-note')).not.toHaveTextContent('hsmAlgorithm')
   })
 
   it('a plain creation shows no notice and keeps its defaults', () => {

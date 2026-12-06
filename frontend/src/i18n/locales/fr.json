@@ -1307,7 +1307,8 @@
         "parent": "l’AC parente {{name}}, qui ne peut pas signer maintenant ou que vous ne pouvez pas utiliser : choisissez-en une",
         "hsmProvider": "le fournisseur HSM {{name}}, qui n’est pas disponible : la clé est générée localement",
         "ekuRefused": "les utilisations étendues de la clé {{list}} : la création refuse {{refused}}, aucune n’est donc posée (une AC sans l’extension n’est limitée à aucun usage)",
-        "ekuTooMany": "les {{count}} utilisations étendues de la clé de la source : la création en accepte {{max}} au plus, aucune n’est donc posée (une AC sans l’extension n’est limitée à aucun usage)"
+        "ekuTooMany": "les {{count}} utilisations étendues de la clé de la source : la création en accepte {{max}} au plus, aucune n’est donc posée (une AC sans l’extension n’est limitée à aucun usage)",
+        "hsmAlgorithm": "le type de clé {{key}}, que le fournisseur HSM ou les politiques refusent : un autre est choisi"
       }
     },
     "detail": {

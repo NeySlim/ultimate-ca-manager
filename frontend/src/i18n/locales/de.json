@@ -1463,7 +1463,8 @@
         "parent": "die übergeordnete CA {{name}}, die jetzt nicht signieren kann oder die Sie nicht verwenden können: Wählen Sie eine",
         "hsmProvider": "der HSM-Anbieter {{name}}, der nicht verfügbar ist: Der Schlüssel wird lokal erzeugt",
         "ekuRefused": "die erweiterten Schlüsselverwendungen {{list}}: Die Erstellung lehnt {{refused}} ab, daher wird keine gesetzt (eine CA ohne die Erweiterung ist auf keinen Zweck beschränkt)",
-        "ekuTooMany": "die {{count}} erweiterten Schlüsselverwendungen der Quelle: Die Erstellung nimmt höchstens {{max}}, daher wird keine gesetzt (eine CA ohne die Erweiterung ist auf keinen Zweck beschränkt)"
+        "ekuTooMany": "die {{count}} erweiterten Schlüsselverwendungen der Quelle: Die Erstellung nimmt höchstens {{max}}, daher wird keine gesetzt (eine CA ohne die Erweiterung ist auf keinen Zweck beschränkt)",
+        "hsmAlgorithm": "der Schlüsseltyp {{key}}, den der HSM-Anbieter oder die Richtlinien ablehnen: Ein anderer wird gewählt"
       }
     },
     "detail": {
