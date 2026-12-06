@@ -21,6 +21,8 @@ class Certificate(db.Model):
         db.Index('ix_certificates_caref_subject_key', 'caref', 'subject_key'),
         # The work queue looks up a later certificate of the same CN in the same CA (migration 139)
         db.Index('ix_certificates_caref_subject_cn', 'caref', 'subject_cn'),
+        # The list's validation type filter (upgrade step 187)
+        db.Index('ix_certificates_validation_type', 'validation_type'),
     )
     
     id = db.Column(db.Integer, primary_key=True)
@@ -49,6 +51,9 @@ class Certificate(db.Model):
     # Written with key_algo whenever crt is set: the dashboard counts them without parsing PEM
     key_bits = db.Column(db.Integer)  # RSA/DSA modulus or EC field size; NULL when the key has none
     sig_hash = db.Column(db.String(20))  # 'sha256', 'sha1'; NULL when the scheme has no separate hash
+    # dv, ov, iv or ev from the certificate's own CA/B Forum policy OID, written with crt (#477);
+    # NULL for a CA, a certificate without one or with several, or one that cannot be read
+    validation_type = db.Column(db.String(2))
     
     # Subject Alternative Names (SAN)
     san_dns = db.Column(db.Text)  # JSON array of DNS names
@@ -496,6 +501,7 @@ class Certificate(db.Model):
             # Key and signature info
             "key_type": key_facts['key_type'],
             "key_algo": self.key_algo,  # Stored value for sorting
+            "validation_type": self.validation_type,
             "key_algorithm": key_facts['key_algorithm'],
             "key_size": key_facts['key_size'],
             "security_level": key_facts['security_level'],
@@ -571,7 +577,7 @@ def sig_hash_for_certificate(cert):
 
 @event.listens_for(Certificate.crt, 'set')
 def _key_fields_follow_crt(target, value, oldvalue, initiator):
-    # Every issuance path sets crt; key_algo, key_bits, sig_hash (sorting, compliance),
+    # Every issuance path sets crt; key_algo, key_bits, sig_hash (sorting, compliance), validation_type,
     # subject_key (subject uniqueness) and the AKI/SKI columns (ACME ARI, chain lookups) follow it
     if not value:
         return
@@ -591,6 +597,11 @@ def _key_fields_follow_crt(target, value, oldvalue, initiator):
     except Exception:
         pass
     target.sig_hash = sig_hash_for_certificate(cert)
+    try:
+        from utils.qc_statements import certificate_validation_type
+        target.validation_type = certificate_validation_type(cert)
+    except Exception:
+        target.validation_type = None
     try:
         # Inside the guard: a certificate is stored even when its subject cannot be keyed
         from utils.dn_match import name_key

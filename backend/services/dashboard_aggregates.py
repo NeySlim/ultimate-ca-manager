@@ -925,7 +925,25 @@ def certificate_list_conditions(args, dialect, now=None):
             raise ValueError(f"Unknown renewal kind: {', '.join(bad)}")
         config = renewal_inputs(now)
         conditions.append(or_(*[and_(*renewal_conditions(k, now, config, dialect)) for k in kinds]))
+    if 'validation_type' in args:
+        conditions.append(validation_type_condition(args.getlist('validation_type')))
     return conditions
+
+
+VALIDATION_TYPE_FILTERS = ('dv', 'ov', 'iv', 'ev', 'none')
+
+
+def validation_type_condition(values):
+    """The stored CA/B Forum type is one of *values* (``none``: no type); ValueError on another value."""
+    kinds = [str(v).strip().lower() for v in values]
+    bad = [v for v, k in zip(values, kinds) if k not in VALIDATION_TYPE_FILTERS]
+    if bad:
+        raise ValueError(f"validation_type must be one of {', '.join(VALIDATION_TYPE_FILTERS)}: "
+                         f"{', '.join(repr(v) for v in bad)}")
+    named = [k for k in kinds if k != 'none']
+    parts = ([Certificate.validation_type.in_(named)] if named else []) + \
+        ([Certificate.validation_type.is_(None)] if 'none' in kinds else [])
+    return or_(*parts)
 
 
 def _list_filter(hint):
