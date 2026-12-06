@@ -137,6 +137,17 @@ def test_a_keyless_msca_certificate_is_a_manual_renewal(app, auth_client, rules)
         assert _kinds(auth_client, cert.id) == ['manual_renewal_due']
 
 
+def test_a_certificate_under_a_revoked_ca_is_no_manual_renewal(app, auth_client, rules):
+    """Renewal refuses it (CA is revoked): the queue does not offer it (#479)."""
+    with app.app_context():
+        ca = rules.ca('rules-revoked-ca', revoked=True, revoked_at=utc_now(), revoke_reason='keyCompromise')
+        under = rules.cert('rules-under-revoked', 10, source='msca', caref=ca.refid)
+        sound = rules.cert('rules-not-under-revoked', 10, source='msca')
+        db.session.commit()
+        assert _kinds(auth_client, under.id) == []
+        assert _kinds(auth_client, sound.id) == ['manual_renewal_due']
+
+
 def test_blocked_waits_for_the_last_third_of_the_lifetime(app, auth_client, rules):
     # A 30-day certificate issued yesterday is inside auto_renewal_days=30, but the
     # scheduler only acts in the last third of the lifetime: no pass has failed yet.

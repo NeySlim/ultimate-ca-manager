@@ -392,12 +392,15 @@ def _live_until(now, days):
 def _manual_renewal_conditions(now, config):
     """Issued, live, inside the expiry window, left alone by auto-renewal (no stored key, a
     source it skips, or auto-renewal off). Excludes: a declined renewal, a delegated OCSP
-    responder (its own task), client-renewed sources and UCM's ACME client, a superseded one."""
+    responder (its own task), client-renewed sources and UCM's ACME client, a superseded one,
+    one under a revoked chain."""
     skipped = [_no_key(), Certificate.source.is_(None), Certificate.source.notin_(config['renewal_sources'] or [''])]
     from utils.cert_status import short_lived_early_condition
+    from services.cert.chain_revocation import chain_revoked_condition
     return [
         *_live_until(now, EXPIRY_WINDOW_DAYS),
         ~short_lived_early_condition(now),  # D7: a short-lived certificate is due in its last third (#477)
+        ~chain_revoked_condition(),  # Renewal refuses it under a revoked CA (#479)
         true() if not config['enabled'] else or_(*skipped),
         ~_renewed_by_acme_client(),
         ~_client_renewed(),
