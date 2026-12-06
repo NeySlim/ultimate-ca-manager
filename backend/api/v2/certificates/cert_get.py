@@ -84,7 +84,7 @@ def _validate_cert_chain(cert):
     status = 'unknown'
     trust_source = None
     trust_anchor = None
-    # The CA held in UCM that signed the certificate, whose chain decides a revocation (#479)
+    # The CA caref names, whose chain decides a revocation (#479), as the list decides it
     issuing = None
 
     # If cert has a caref, it's linked to a managed CA
@@ -137,7 +137,7 @@ def _validate_cert_chain(cert):
         except (TypeError, ValueError):
             pass
         if signer:
-            issuing = signer
+            # Found by its key for completeness only: without caref the list sees no revocation either
             chain.append(_managed_link(signer))
             status = 'partial'
             trust_source = 'managed_ca'

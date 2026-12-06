@@ -227,7 +227,8 @@ class TestHandBuiltChains:
         assert _row(auth_client, leaf_id, status='valid') is not None
 
     def test_a_certificate_without_caref_under_a_revoked_ca(self, app, auth_client):
-        """The detail finds the signer by its key; the list reads caref only."""
+        """The detail finds the signer by its key for completeness only: the revocation is decided by
+        caref, in the detail as in the list, so both agree."""
         tag = uuid.uuid4().hex[:6]
         kr, ks, kl = (ec.generate_private_key(ec.SECP256R1()) for _ in range(3))
         r, s = f'NoRef479 Root {tag}', f'NoRef479 Sub {tag}'
@@ -239,9 +240,14 @@ class TestHandBuiltChains:
             db.session.commit()
             leaf_id = leaf.id
         chain = _data(auth_client, f'{CERTS}/{leaf_id}')['chain_status']
-        assert chain['status'] == 'revoked' and chain['completeness'] == 'partial'
-        assert chain['revoked_ca']['name'] == s and chain['revoked_ca']['revoke_reason'] == 'superseded'
-        assert chain['chain'][0]['revoked'] is True
+        assert chain['status'] == chain['completeness'] == 'partial'
+        assert chain['revoked_ca'] is None
+        # The signer's own state still shows on its link
+        assert chain['chain'][0]['name'] == s and chain['chain'][0]['revoked'] is True
+        # The list says the same: no chain revocation, the certificate stays valid
+        assert _row(auth_client, leaf_id)['chain_status'] is None
+        assert _row(auth_client, leaf_id, status='valid') is not None
+        assert _row(auth_client, leaf_id, chain_revoked='true') is None
 
 
 class TestCost:

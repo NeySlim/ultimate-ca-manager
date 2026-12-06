@@ -1169,12 +1169,12 @@ Path validation fails under a revoked CA (RFC 5280 §6), while the certificate's
 
 | Field | Meaning |
 |-------|---------|
-| `status` | `revoked` when the issuing CA or an ancestor held in UCM is revoked, `broken` when the chain of CAs loops or is too deep to walk; otherwise what `completeness` says |
+| `status` | `revoked` when the CA the certificate's `caref` names or one of its ancestors is revoked, `broken` when the chain of CAs loops or is too deep to walk; otherwise what `completeness` says |
 | `completeness` | the path itself: `complete`, `incomplete`, `partial` (issuer found by its key, no caref) or `unknown` |
 | `revoked_ca` | the revoked CA nearest to the certificate, `{id, refid, name, revoked_at, revoke_reason}`; null otherwise, `broken` included |
 | `chain[]` | each CA of the path, issuer first, with `revoked` (`true`/`false`), and `revoked_at` and `revoke_reason` when revoked; a trust store anchor is never marked |
 
-Each item of `GET /api/v2/certificates` carries `chain_status` only for this: `{status: "revoked" | "broken", revoked_ca}`, else null. The list reads the CA by the certificate's `caref`, walked once per CA and request; the detail also finds the issuing CA of a certificate without `caref` by its key. `chain_revoked=true` selects the certificates neither revoked nor expired among them; `GET /api/v2/certificates/stats` and `GET /api/v2/dashboard/stats` count them as `chain_revoked`, out of `valid` and `expiring`, so `valid`, `expiring`, `expired`, `revoked` and `chain_revoked` add up to the total. An expired or revoked certificate under a revoked CA stays counted as expired or revoked. The compliance score and the Prometheus metrics do not read the chain.
+Each item of `GET /api/v2/certificates` carries `chain_status` only for this: `{status: "revoked" | "broken", revoked_ca}`, else null. Both the list and the detail decide the revocation from the CA the certificate's `caref` names, walked once per CA and request; a certificate without `caref` whose issuer is found by its key is `partial`, never `revoked`, though the link of a revoked issuer is marked. `chain_revoked=true` selects the certificates neither revoked nor expired among them; `GET /api/v2/certificates/stats` and `GET /api/v2/dashboard/stats` count them as `chain_revoked`, out of `valid` and `expiring`, so `valid`, `expiring`, `expired`, `revoked` and `chain_revoked` add up to the total. An expired or revoked certificate under a revoked CA stays counted as expired or revoked. The compliance score and the Prometheus metrics do not read the chain.
 
 ### Export Certificate
 ```http
