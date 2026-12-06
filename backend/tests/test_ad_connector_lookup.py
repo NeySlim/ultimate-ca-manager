@@ -697,6 +697,15 @@ class TestPrimaryGroupMembership:
                                      'alice', self.ENROLL)
         assert answer is True and len(searches) == 1
 
+    def test_two_accounts_answering_the_memberof_search_are_unreachable(self, app, monkeypatch):
+        """Over a Global Catalog a namesake of another domain in the group must not admit this one."""
+        _configure(None, app, enabled=True)
+        ours, namesake = _FakeEntry({'sAMAccountName': 'alice'}), _FakeEntry({'sAMAccountName': 'alice'})
+        ours.entry_dn = 'CN=Alice,OU=Staff,DC=hagland,DC=domain'
+        namesake.entry_dn = 'CN=Alice,DC=child,DC=hagland,DC=domain'
+        answer, searches = self._run(app, monkeypatch, [[ours, namesake]], 'alice', self.ENROLL)
+        assert answer is lookup.UNREACHABLE and len(searches) == 1
+
 
 class TestSplitServers:
     """The one field now names every DC to fail over between. The bare

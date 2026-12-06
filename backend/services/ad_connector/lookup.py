@@ -868,8 +868,10 @@ def is_member_of_group(config, sam_account_name, group):
                           f'(&(sAMAccountName={safe_sam})'
                           f'(memberOf:1.2.840.113556.1.4.1941:={safe_group_dn}))',
                           ['sAMAccountName'])
-        if entries is UNREACHABLE or entries:
-            return entries if entries is UNREACHABLE else True
+        # Over a Global Catalog a namesake of another domain may be the one in the group
+        member = _single_entry(entries, sam_account_name)
+        if member is UNREACHABLE or member is not None:
+            return member if member is UNREACHABLE else True
         return _primary_group_in_chain(conn, config, sam_account_name, group_dn)
     except Exception as e:
         logger.warning("AD Connector: group membership check failed: %s", e)
