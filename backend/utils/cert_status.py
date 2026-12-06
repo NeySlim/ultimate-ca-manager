@@ -5,6 +5,8 @@ Two views coexist, on purpose:
 - The certificates page **partitions**: valid, expiring, expired, revoked,
   no overlap. Every card is a filter, so a count and the list behind it have
   to agree exactly (``api/v2/certificates/stats.py`` and ``cert_list.py``).
+  The page and the dashboard add a fifth bucket, chain_revoked, and read valid
+  and expiring outside a revoked chain (``services/cert/chain_revocation``).
 - The Prometheus metrics report the **lifecycle state**, valid, expired or
   revoked, and publish "expiring within N days" as a window over the valid
   ones: a certificate about to expire is still valid, which is what an
@@ -207,8 +209,8 @@ def expiring_condition(now=None, days: int = EXPIRY_WINDOW_DAYS):
 def valid_condition(now=None, days: int = EXPIRY_WINDOW_DAYS, exclude_expiring: bool = True):
     """Usable today.
 
-    With ``exclude_expiring`` the four buckets partition, as the certificates
-    page needs; without it the answer is the lifecycle state, where a
+    With ``exclude_expiring`` the four buckets partition (five on the page and
+    the dashboard, which add chain_revoked: ``sound_valid_condition``); without it the answer is the lifecycle state, where a
     certificate inside the expiry window is still valid.
 
     A certificate with no expiry date reads as valid on its row, so it counts
