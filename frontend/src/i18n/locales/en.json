@@ -5392,6 +5392,15 @@
     "inDays_other": "in {{count}} days",
     "overdueDays_one": "expired {{count}} day ago",
     "overdueDays_other": "expired {{count}} days ago",
+    "long": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
+      "yearsMonths": "{{years}} and {{months}}"
+    },
     "short": {
       "days_one": "{{count}} d",
       "days_other": "{{count}} d",

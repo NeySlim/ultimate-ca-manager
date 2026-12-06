@@ -1,6 +1,6 @@
 /**
- * The reminder under a validity field counted in days (#477): the duration in the interface's
- * compound form (« ≈ 1 y 4 mo ») and the end it would have if the certificate were issued now.
+ * The reminder under a validity field counted in days (#477): the duration in words
+ * (« ≈ 1 year and 4 months ») and the end it would have if the certificate were issued now.
  */
 import { useTranslation } from 'react-i18next'
 import { validityDaysText } from '../../lib/relativeTime'

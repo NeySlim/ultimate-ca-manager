@@ -5392,6 +5392,15 @@
     "inDays_other": "{{count}} 天后",
     "overdueDays_one": "已过期 {{count}} 天",
     "overdueDays_other": "已过期 {{count}} 天",
+    "long": {
+      "days_one": "{{count}} 天",
+      "days_other": "{{count}} 天",
+      "months_one": "{{count}} 个月",
+      "months_other": "{{count}} 个月",
+      "years_one": "{{count}} 年",
+      "years_other": "{{count}} 年",
+      "yearsMonths": "{{years}} {{months}}"
+    },
     "short": {
       "days_one": "{{count}} 天",
       "days_other": "{{count}} 天",

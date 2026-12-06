@@ -5594,6 +5594,21 @@
     "overdueDays_few": "прострочено {{count}} дні тому",
     "overdueDays_many": "прострочено {{count}} днів тому",
     "overdueDays_other": "прострочено {{count}} дня тому",
+    "long": {
+      "days_one": "{{count}} день",
+      "days_few": "{{count}} дні",
+      "days_many": "{{count}} днів",
+      "days_other": "{{count}} дня",
+      "months_one": "{{count}} місяць",
+      "months_few": "{{count}} місяці",
+      "months_many": "{{count}} місяців",
+      "months_other": "{{count}} місяця",
+      "years_one": "{{count}} рік",
+      "years_few": "{{count}} роки",
+      "years_many": "{{count}} років",
+      "years_other": "{{count}} року",
+      "yearsMonths": "{{years}} і {{months}}"
+    },
     "short": {
       "days_one": "{{count}} д",
       "days_few": "{{count}} д",

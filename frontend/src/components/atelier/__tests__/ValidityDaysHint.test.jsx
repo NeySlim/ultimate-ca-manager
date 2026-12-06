@@ -1,13 +1,13 @@
 /**
- * The reminder under a validity counted in days (#477): the duration in the interface's compound
- * form, rounded to the month from two months on, and the end it would have if issued now.
+ * The reminder under a validity counted in days (#477): the duration in words, rounded to the
+ * month from two months on, and the end it would have if issued now.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import en from '../../../i18n/locales/en.json'
 import fr from '../../../i18n/locales/fr.json'
-import { durationParts, validityDaysText } from '../../../lib/relativeTime'
+import { durationParts, durationShort, validityDaysText } from '../../../lib/relativeTime'
 import { formatDate } from '../../../lib/utils'
 import { ValidityDaysHint } from '../ValidityDaysHint'
 
@@ -44,20 +44,22 @@ describe('durationParts', () => {
 
 describe('the reminder', () => {
   it.each([
-    [1, '1 d'], [30, '30 d'], [365, '1 y'], [398, '1 y 1 mo'], [3650, '10 y'],
+    [1, '1 day'], [30, '30 days'], [365, '1 year'], [398, '1 year and 1 month'], [485, '1 year and 4 months'],
+    [730, '2 years'], [790, '2 years and 2 months'], [3650, '10 years'],
   ])('%i days read « ≈ %s » and the end if issued now', (days, duration) => {
     expect(validityDaysText(days, i18n.t.bind(i18n))).toBe(`≈ ${duration}, ends ${end(days)} if issued now`)
   })
 
-  it('uses the compound form of the interface language', () => {
+  it('uses the long form of the interface language, the short form of the list unchanged', () => {
     i18n.changeLanguage('fr')
-    expect(validityDaysText(485, i18n.t.bind(i18n))).toContain('1 a 4 mois')
-    expect(validityDaysText(3650, i18n.t.bind(i18n))).toContain('10 ans')
+    expect(validityDaysText(485, i18n.t.bind(i18n))).toMatch(/^≈ 1 an et 4 mois, fin le /)
+    expect(validityDaysText(1, i18n.t.bind(i18n))).toMatch(/^≈ 1 jour, fin le /)
+    expect(durationShort(485, i18n.t.bind(i18n))).toBe('1 a 4 mois')
     expect(validityDaysText(3650, i18n.t.bind(i18n))).toMatch(/^≈ 10 ans, fin le .+ si émis maintenant$/)
   })
 
   it('has nothing beyond a hundred years instead of failing the render', () => {
-    expect(validityDaysText(36500, i18n.t.bind(i18n))).toMatch(/^≈ 99 y 11 mo, ends /)
+    expect(validityDaysText(36500, i18n.t.bind(i18n))).toMatch(/^≈ 99 years and 11 months, ends /)
     expect(validityDaysText(36501, i18n.t.bind(i18n))).toBe('')
     expect(validityDaysText(100000000, i18n.t.bind(i18n))).toBe('')
     render(<ValidityDaysHint id="h" days="100000000" />)
@@ -66,7 +68,7 @@ describe('the reminder', () => {
 
   it('is drawn under a field with a whole count of days, and not otherwise', () => {
     const { rerender } = render(<ValidityDaysHint id="h" days="398" />)
-    expect(screen.getByTestId('validity-hint')).toHaveTextContent(`≈ 1 y 1 mo, ends ${end(398)} if issued now`)
+    expect(screen.getByTestId('validity-hint')).toHaveTextContent(`≈ 1 year and 1 month, ends ${end(398)} if issued now`)
     expect(screen.getByTestId('validity-hint')).toHaveAttribute('id', 'h')
     for (const days of ['', '0', '-3', '1.5', 'x', null]) {
       rerender(<ValidityDaysHint id="h" days={days} />)

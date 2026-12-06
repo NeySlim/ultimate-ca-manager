@@ -5255,6 +5255,15 @@
     "inDays_other": "dans {{count}} jours",
     "overdueDays_one": "échu depuis {{count}} jour",
     "overdueDays_other": "échu depuis {{count}} jours",
+    "long": {
+      "days_one": "{{count}} jour",
+      "days_other": "{{count}} jours",
+      "months_one": "{{count}} mois",
+      "months_other": "{{count}} mois",
+      "years_one": "{{count}} an",
+      "years_other": "{{count}} ans",
+      "yearsMonths": "{{years}} et {{months}}"
+    },
     "short": {
       "days_one": "{{count}} j",
       "days_other": "{{count}} j",

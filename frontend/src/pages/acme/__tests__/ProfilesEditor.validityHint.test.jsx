@@ -14,8 +14,8 @@ describe('ProfilesEditor validity reminder', () => {
     render(<ProfilesEditor value={{ short: { validity_days: 90, digest: 'sha256' }, long: { validity_days: 398, digest: 'sha256' }, bad: { validity_days: '', digest: 'sha256' } }}
       onChange={() => {}} templates={[]} />)
     const [short, long, bad] = document.querySelectorAll('.profile-row')
-    expect(within(short).getByTestId('validity-hint').textContent).toContain('time.short.months:{\\"count\\":3}')
-    expect(within(long).getByTestId('validity-hint').textContent).toContain('time.short.yearsMonths:{\\"count\\":1,\\"months\\":1}')
+    expect(within(short).getByTestId('validity-hint').textContent).toContain('time.long.months:{\\"count\\":3}')
+    expect(within(long).getByTestId('validity-hint').textContent).toMatch(/time\.long\.yearsMonths:.*time\.long\.years:.*count.*1.*time\.long\.months:.*count.*1/)
     expect(within(bad).queryByTestId('validity-hint')).toBeNull()
   })
 })

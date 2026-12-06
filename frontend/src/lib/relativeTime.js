@@ -127,15 +127,25 @@ export const durationShort = (days, t) => {
   return parts ? t(parts.key, { count: parts.count, months: parts.months }) : ''
 }
 
+/** "30 days", "1 year", "1 year and 1 month": the same rounding as durationShort, in words; '' below one day. */
+export const durationLong = (days, t) => {
+  const parts = durationParts(days)
+  if (!parts) return ''
+  if (parts.key !== 'time.short.yearsMonths') return t(parts.key.replace('.short.', '.long.'), { count: parts.count })
+  return t('time.long.yearsMonths', {
+    years: t('time.long.years', { count: parts.count }), months: t('time.long.months', { count: parts.months }),
+  })
+}
+
 // Beyond a hundred years the end date is no reminder, and far beyond it is no valid Date
 const VALIDITY_HINT_MAX_DAYS = 36500
 
-/** The reminder of a validity in days: « ≈ 1 y 1 mo, ends … if issued now »; '' unless a whole count from 1 to 36500. */
+/** The reminder of a validity in days: « ≈ 1 year and 1 month, ends … if issued now »; '' unless a whole count from 1 to 36500. */
 export function validityDaysText(days, t, { now = Date.now() } = {}) {
   const text = String(days ?? '').trim()
   if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > VALIDITY_HINT_MAX_DAYS) return ''
   const endMs = new Date(now).getTime() + Number(text) * DAY
   if (!Number.isFinite(endMs) || Number.isNaN(new Date(endMs).getTime())) return ''
   const end = new Date(endMs).toISOString()
-  return t('common.validityDaysHint', { duration: durationShort(Number(text), t), date: formatDate(end, { time: false }) })
+  return t('common.validityDaysHint', { duration: durationLong(Number(text), t), date: formatDate(end, { time: false }) })
 }

@@ -5594,6 +5594,21 @@
     "overdueDays_few": "истёк {{count}} дня назад",
     "overdueDays_many": "истёк {{count}} дней назад",
     "overdueDays_other": "истёк {{count}} дня назад",
+    "long": {
+      "days_one": "{{count}} день",
+      "days_few": "{{count}} дня",
+      "days_many": "{{count}} дней",
+      "days_other": "{{count}} дня",
+      "months_one": "{{count}} месяц",
+      "months_few": "{{count}} месяца",
+      "months_many": "{{count}} месяцев",
+      "months_other": "{{count}} месяца",
+      "years_one": "{{count}} год",
+      "years_few": "{{count}} года",
+      "years_many": "{{count}} лет",
+      "years_other": "{{count}} года",
+      "yearsMonths": "{{years}} и {{months}}"
+    },
     "short": {
       "days_one": "{{count}} д",
       "days_few": "{{count}} д",

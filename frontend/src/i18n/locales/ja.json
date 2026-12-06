@@ -5392,6 +5392,15 @@
     "inDays_other": "{{count}} 日後",
     "overdueDays_one": "{{count}} 日前に期限切れ",
     "overdueDays_other": "{{count}} 日前に期限切れ",
+    "long": {
+      "days_one": "{{count}}日",
+      "days_other": "{{count}}日",
+      "months_one": "{{count}}か月",
+      "months_other": "{{count}}か月",
+      "years_one": "{{count}}年",
+      "years_other": "{{count}}年",
+      "yearsMonths": "{{years}}{{months}}"
+    },
     "short": {
       "days_one": "{{count}}日",
       "days_other": "{{count}}日",

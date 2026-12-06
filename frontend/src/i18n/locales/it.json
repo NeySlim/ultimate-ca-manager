@@ -5392,6 +5392,15 @@
     "inDays_other": "tra {{count}} giorni",
     "overdueDays_one": "scaduto da {{count}} giorno",
     "overdueDays_other": "scaduto da {{count}} giorni",
+    "long": {
+      "days_one": "{{count}} giorno",
+      "days_other": "{{count}} giorni",
+      "months_one": "{{count}} mese",
+      "months_other": "{{count}} mesi",
+      "years_one": "{{count}} anno",
+      "years_other": "{{count}} anni",
+      "yearsMonths": "{{years}} e {{months}}"
+    },
     "short": {
       "days_one": "{{count}} g",
       "days_other": "{{count}} g",
