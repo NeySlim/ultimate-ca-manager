@@ -68,6 +68,13 @@ describe('IssueCertificateForm against the Atelier', () => {
     expect(field(LABEL.ca).value).toBe('3')
   })
 
+  it('drops key usage from the folded Advanced line in CSR mode', () => {
+    renderForm({ canUseCsr: true })
+    expect(advancedToggle().textContent).toContain(`${P}advancedHint`)
+    fireEvent.click(screen.getByLabelText(new RegExp(`${P}keyCsr`)))
+    expect(advancedToggle().textContent).toContain(`${P}advancedHintCsr`)
+  })
+
   it('keeps Advanced folded when a template fills its subject, and says so on the folded line', async () => {
     mocks.templates = [TLS]
     renderForm()

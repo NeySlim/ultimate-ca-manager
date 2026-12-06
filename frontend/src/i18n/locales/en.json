@@ -1066,6 +1066,7 @@
       "advancedHint": "Type, EKU, key usage, subject, custom extensions",
       "advancedHintTemplate": "Type, EKU, key usage, extensions; the template sets the full subject",
       "advancedHintRenew": "Hash, EKU, custom extensions",
+      "advancedHintCsr": "Type, EKU, subject, custom extensions",
       "hash": "Hash algorithm",
       "hashRenewHint": "The certificate’s, while the policies allow it.",
       "certTypeHint": "Sets the key usages and the base EKUs.",
@@ -1981,6 +1982,7 @@
       "title": "New template from {{name}}",
       "intro": "Nothing is saved before you select Create. The subject keeps O, OU, C, ST and L: the common name and email belong to each request.",
       "defaultName": "{{cn}} template",
+      "defaultCn": "Certificate",
       "sanTypes": "“Enforce the allowed SAN types” is on: the SAN types of {{name}} ({{types}}) are the ones allowed.",
       "sanTypesNone": "“Enforce the allowed SAN types” is on, and {{name}} has no SAN: choose the types the template allows.",
       "notes": {

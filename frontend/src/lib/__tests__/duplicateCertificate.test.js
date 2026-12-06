@@ -168,6 +168,13 @@ describe('templateSeedFromCertificate', () => {
     expect(seed).not.toHaveProperty('id')
   })
 
+  it('without a CN, names it after the first DNS SAN, else the given fallback', () => {
+    const noCn = { ...qcCert, cn: undefined, common_name: undefined, subject: 'O=Example' }
+    expect(templateSeedFromCertificate(noCn).seed.name).toBe('web.example.test template')
+    const noSan = { ...noCn, extensions: { ...noCn.extensions, subject_alt_names: { entries: [{ type: 'IP', value: '192.0.2.10' }] } } }
+    expect(templateSeedFromCertificate(noSan, { fallbackCn: 'Certificat' }).seed.name).toBe('Certificat template')
+  })
+
   it('keeps O, OU, C, ST and L in the subject, never CN nor email', () => {
     expect(seed.dn_template).toEqual({ O: 'Example, Inc.', OU: 'Ops', C: 'FR', ST: 'Ile-de-France', L: 'Paris' })
   })

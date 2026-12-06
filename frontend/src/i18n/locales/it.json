@@ -1066,6 +1066,7 @@
       "advancedHint": "Tipo, EKU, uso della chiave, soggetto, estensioni personalizzate",
       "advancedHintTemplate": "Tipo, EKU, uso della chiave, estensioni; il modello definisce il soggetto completo",
       "advancedHintRenew": "Hash, EKU, estensioni personalizzate",
+      "advancedHintCsr": "Tipo, EKU, soggetto, estensioni personalizzate",
       "hash": "Algoritmo di hash",
       "hashRenewHint": "Quello del certificato, finché le policy lo consentono.",
       "certTypeHint": "Definisce gli usi della chiave e gli EKU di base.",
@@ -1981,6 +1982,7 @@
       "title": "Nuovo modello da {{name}}",
       "intro": "Nulla viene salvato prima di selezionare Crea. Il soggetto mantiene O, OU, C, ST e L: il nome comune e l’email appartengono a ogni richiesta.",
       "defaultName": "Modello {{cn}}",
+      "defaultCn": "Certificato",
       "sanTypes": "«Applica i tipi di SAN consentiti» è attivo: i tipi di SAN di {{name}} ({{types}}) sono quelli consentiti.",
       "sanTypesNone": "«Applica i tipi di SAN consentiti» è attivo e {{name}} non ha SAN: scegli i tipi che il modello consente.",
       "notes": {

@@ -1066,6 +1066,7 @@
       "advancedHint": "Typ, EKU, Schlüsselverwendung, Betreff, benutzerdefinierte Erweiterungen",
       "advancedHintTemplate": "Typ, EKU, Schlüsselverwendung, Erweiterungen; die Vorlage legt den vollständigen Betreff fest",
       "advancedHintRenew": "Hash, EKU, benutzerdefinierte Erweiterungen",
+      "advancedHintCsr": "Typ, EKU, Subject, benutzerdefinierte Erweiterungen",
       "hash": "Hash-Algorithmus",
       "hashRenewHint": "Der des Zertifikats, soweit die Richtlinien ihn zulassen.",
       "certTypeHint": "Legt die Schlüsselverwendungen und die Basis-EKUs fest.",
@@ -1981,6 +1982,7 @@
       "title": "Neue Vorlage aus {{name}}",
       "intro": "Nichts wird gespeichert, bevor Sie Erstellen wählen. Der Betreff behält O, OU, C, ST und L: Common Name und E-Mail gehören zu jeder Anfrage.",
       "defaultName": "Vorlage {{cn}}",
+      "defaultCn": "Zertifikat",
       "sanTypes": "„Erlaubte SAN-Typen durchsetzen“ ist aktiv: Die SAN-Typen von {{name}} ({{types}}) sind die erlaubten.",
       "sanTypesNone": "„Erlaubte SAN-Typen durchsetzen“ ist aktiv, und {{name}} hat keinen SAN: Wählen Sie die Typen, die die Vorlage erlaubt.",
       "notes": {

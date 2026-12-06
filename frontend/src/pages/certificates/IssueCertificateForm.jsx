@@ -1046,6 +1046,7 @@ export function IssueCertificateForm({
 
   function advancedSummary() {
     if (renew) return t(`${P}advancedHintRenew`)
+    if (csrMode) return t(`${P}advancedHintCsr`)
     // Folded, the line says when the template fills something in the panel
     return t(Object.keys(templateSubject(template)).length ? `${P}advancedHintTemplate` : `${P}advancedHint`)
   }

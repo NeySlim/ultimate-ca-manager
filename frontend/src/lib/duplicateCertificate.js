@@ -247,7 +247,7 @@ export function uniqueTemplateName(base, taken) {
  * A template (no id) seeded from *cert* for the template editor, `{ seed, notes, sanTypes }`.
  * The subject keeps O, OU, C, ST and L only: the common name and email belong to each request.
  */
-export function templateSeedFromCertificate(cert, { name, nameFor, takenNames = [] } = {}) {
+export function templateSeedFromCertificate(cert, { name, nameFor, fallbackCn = 'Certificate', takenNames = [] } = {}) {
   const notes = []
   const ext = extensionsOf(cert)
   const { fields } = subjectOf(cert?.subject)
@@ -293,7 +293,8 @@ export function templateSeedFromCertificate(cert, { name, nameFor, takenNames = 
   if (dropped.length) notes.push(note('extensions', { list: dropped.join(', ') }))
 
   const validity = validityOf(cert)
-  const cn = fields.cn || cert?.cn || cert?.common_name || 'Certificate'
+  const firstDns = entries.find((e) => String(e?.type).toUpperCase() === 'DNS' && typeof e.value === 'string')?.value
+  const cn = fields.cn || cert?.cn || cert?.common_name || firstDns || fallbackCn
   const base = name || (nameFor ? nameFor(cn) : `${cn} template`)
   const seed = {
     name: uniqueTemplateName(base, takenNames),

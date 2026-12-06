@@ -1066,6 +1066,7 @@
       "advancedHint": "Tipo, EKU, uso de clave, sujeto, extensiones personalizadas",
       "advancedHintTemplate": "Tipo, EKU, uso de clave, extensiones; la plantilla define el sujeto completo",
       "advancedHintRenew": "Hash, EKU, extensiones personalizadas",
+      "advancedHintCsr": "Tipo, EKU, sujeto, extensiones personalizadas",
       "hash": "Algoritmo de hash",
       "hashRenewHint": "El del certificado, mientras las políticas lo permitan.",
       "certTypeHint": "Define los usos de la clave y los EKU base.",
@@ -1981,6 +1982,7 @@
       "title": "Nueva plantilla a partir de {{name}}",
       "intro": "Nada se guarda antes de seleccionar Crear. El sujeto conserva O, OU, C, ST y L: el nombre común y el correo electrónico pertenecen a cada solicitud.",
       "defaultName": "Plantilla {{cn}}",
+      "defaultCn": "Certificado",
       "sanTypes": "«Aplicar los tipos de SAN permitidos» está activado: los tipos de SAN de {{name}} ({{types}}) son los permitidos.",
       "sanTypesNone": "«Aplicar los tipos de SAN permitidos» está activado y {{name}} no tiene SAN: elija los tipos que permite la plantilla.",
       "notes": {
