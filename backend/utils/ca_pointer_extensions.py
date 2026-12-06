@@ -102,7 +102,8 @@ def apply_short_lived(builder: x509.CertificateBuilder, ca) -> x509.CertificateB
 
     Short-lived (``short_lived_unrevocable``): noRevAvail added last, CRL Distribution Points and
     Freshest CRL dropped, id-ad-ocsp dropped from the AIA (caIssuers kept, the AIA dropped once
-    empty), and OCSP Must-Staple refused (RFC 9608 §3). Otherwise unchanged, a noRevAvail removed."""
+    empty) (RFC 9608 §3); OCSP Must-Staple refused, no OCSP response being published for it
+    (RFC 7633, decision D6). Otherwise unchanged, a noRevAvail removed."""
     extensions = list(builder._extensions)
     if not short_lived_unrevocable(builder, ca):
         if any(e.oid == NO_REV_AVAIL_OID for e in extensions):
