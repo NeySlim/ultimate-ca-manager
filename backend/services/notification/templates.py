@@ -88,7 +88,7 @@ class NotificationTemplatesMixin:
                 </tr>
                 <tr style="background-color: #f9f9f9;">
                     <td style="padding: 8px; font-weight: bold;">Type:</td>
-                    <td style="padding: 8px;">{'Root CA' if not ca.caref else 'Intermediate CA'}</td>
+                    <td style="padding: 8px;">{'Root CA' if ca.is_root else 'Intermediate CA'}</td>
                 </tr>
                 {f'<tr><td style="padding: 8px; font-weight: bold;">Created By:</td><td style="padding: 8px;">{created_by}</td></tr>' if created_by else ''}
             </table>

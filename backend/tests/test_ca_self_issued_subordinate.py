@@ -234,3 +234,32 @@ def test_a_root_the_fips_module_cannot_verify_stays_a_root(app, auth_client, mon
     # Unverifiable, not disproved: the key identifiers and a recorded parent still decide (#475)
     assert _listed(auth_client, sub_id)['type'] == 'intermediate'
     assert _listed(auth_client, child_id)['type'] == 'intermediate'
+
+
+def test_reports_and_notifications_call_it_an_intermediate(app):
+    from services.notification.templates import NotificationTemplatesMixin
+    from services.reporting.formatters import collect_report_data
+    from services.reporting.sections_infra import _add_ca_section
+    _, root, sub, sub_key = _same_dn_pair('report')
+    root_id, _ = _store(app, root)
+    sub_id, _ = _store(app, sub, sub_key)
+
+    class Pdf:
+        rows = []
+
+        def get_y(self):
+            return 0
+
+        def table_row(self, _widths, row, _i):
+            self.rows.append(row)
+
+        def __getattr__(self, _name):
+            return lambda *a, **k: None
+    with app.app_context():
+        data = collect_report_data(ca_where=(CA.id.in_([root_id, sub_id]),))
+        assert (data['root_cas'], data['intermediate_cas']) == (1, 1)
+        pdf = Pdf()
+        _add_ca_section(pdf, data)
+        assert sorted(r[2] for r in pdf.rows) == ['Intermediate', 'Root']
+        html = NotificationTemplatesMixin._render_ca_created_template(db.session.get(CA, sub_id))
+        assert 'Intermediate CA' in html and 'Root CA' not in html

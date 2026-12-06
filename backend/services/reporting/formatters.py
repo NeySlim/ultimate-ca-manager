@@ -115,8 +115,8 @@ def collect_report_data(where=(), ca_where=()):
 
     # CAs
     all_cas = CA.query.filter(*ca_where).all()
-    root_cas = [ca for ca in all_cas if not ca.caref]
-    intermediate_cas = [ca for ca in all_cas if ca.caref]
+    root_cas = [ca for ca in all_cas if ca.is_root]
+    intermediate_cas = [ca for ca in all_cas if not ca.is_root]
 
     # Average compliance per category
     category_scores = {}

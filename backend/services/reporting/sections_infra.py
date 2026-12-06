@@ -115,7 +115,7 @@ def _add_ca_section(pdf, data):
         for i, ca in enumerate(cas[:15]):
             name = (ca.descr or 'N/A')[:28]
             algo = (ca.key_type or 'N/A')[:22]
-            ca_type = 'Root' if not ca.caref else 'Intermediate'
+            ca_type = 'Root' if ca.is_root else 'Intermediate'
             subject = (ca.common_name or ca.subject or 'N/A')[:24]
             pdf.table_row(widths, [name, algo, ca_type, subject], i)
 
