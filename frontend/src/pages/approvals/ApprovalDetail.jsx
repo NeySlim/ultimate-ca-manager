@@ -10,6 +10,7 @@ import { Btn, Dock, DockBody, Facts, Pill, RecordList, RecordRow, Section } from
 import { usePermission } from '../../hooks'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { formatDate } from '../../lib/utils'
+import { subDayWords } from '../../lib/duration'
 import { serialHex } from '../../lib/certificateDetail'
 import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed } from './approvalModel'
 import { decidesOn, refusalOf } from '../../lib/caScope'
@@ -65,7 +66,8 @@ export function ApprovalRequestPanel({ req }) {
         <Facts items={[
           s.cn && { label: t('approvals.work.detail.subject'), value: subjectText, long: subjectText.length > 24 },
           caId && [t('approvals.work.detail.ca'), <button type="button" className="text-link" onClick={() => openEntity('ca', caId)}>{caText}</button>],
-          s.validity_days && [t('approvals.work.detail.validity'), t('approvals.work.detail.days', { count: s.validity_days })],
+          // The exact seconds of a request below or between whole days (#477), once the summary carries them
+          s.validity_days && [t('approvals.work.detail.validity'), subDayWords(s.validity_seconds, t) || t('approvals.work.detail.days', { count: s.validity_days })],
           s.extra_san?.length > 0 && [t('approvals.work.detail.extraSan'),
             <>{s.extra_san.map((v, i) => <span key={i}>{i > 0 && <br />}{sanLine(v, t)}</span>)}</>],
           s.csr_id && [t('approvals.work.detail.csrId'), `#${s.csr_id}`],

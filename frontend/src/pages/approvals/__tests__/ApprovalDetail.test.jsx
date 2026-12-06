@@ -83,6 +83,12 @@ describe('ApprovalDetail', () => {
     await waitFor(() => expect(value('Autorité')).toHaveTextContent('Services CA G2 · niveau 2'))
   })
 
+  it('reads a request of four hours in hours, not one day (#477)', () => {
+    show({ ...PROTOCOL, request_type: 'csr', request_summary: { cn: 'short.example.com', ca_id: 4, validity_days: 1, validity_seconds: 14400 } })
+    const value = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling
+    expect(value('Validité')).toHaveTextContent('4 heures')
+  })
+
   it('shows the key usage the approval will grant', () => {
     show({ ...PROTOCOL, request_type: 'certificate', request_summary: { cn: 'sig.example', key_usage: ['digitalSignature', 'nonRepudiation'] } })
     const value = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling
