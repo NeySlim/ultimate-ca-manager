@@ -309,6 +309,7 @@ Central management for all X.509 certificates. Issue new certificates, import ex
 - **To renew**: Will expire within 30 days
 - **Expired**: Past the "Not After" date
 - **Revoked**: Explicitly revoked, published in CRL
+- **Revoked chain**: Not revoked itself, but its issuing CA or a CA above it is revoked, or the CA chain loops: the chain no longer validates (RFC 5280). The list and the inspector mark it **CA revoked** beside its state, with the CA and its revocation date in the tooltip; the **Chain** tab warns first and marks that CA with its date and reason. Counted apart, out of Valid and To renew; an expired or revoked one keeps that state
 - **Orphan**: Issuing CA no longer exists in UCM
 - **Archived**: Superseded by a renewal or re-enrolment that kept the old record for history (SCEP, EST, WSTEP, ACME, OCSP responder)
 
@@ -425,7 +426,7 @@ Tick two to four certificates in the list and click **Compare** in the selection
 
 ## Filtering & Search
 
-- **State tabs**: All, To renew, Valid, Expired, Revoked and Archived, plus Orphans when there are some; each shows its count, except Archived. The tab is part of the address, so a reload or a shared link keeps it
+- **State tabs**: All, To renew, Valid, Expired, Revoked and Archived, plus Orphans and Revoked chain when there are some; each shows its count, except Archived. The tab is part of the address, so a reload or a shared link keeps it
 - **CA filter**: Show certificates from a specific CA
 - **Source filter**: Filter by how the certificate entered UCM (issued, imported, ACME, SCEP, etc.)
 - **Validation type filter**: DV, OV, IV, EV or none, the CA/Browser Forum type read from the certificate's own policy OID. The list marks that type after the name, as text (its tooltip gives the full name and the OID), and the inspector's heading beside the state; the filter is part of the address

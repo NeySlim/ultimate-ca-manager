@@ -1060,7 +1060,8 @@ GET /api/v2/certificates?search=example.com
 **Query Parameters:**
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `status` | string | Filter, repeatable: `valid`, `expiring`, `expired`, `revoked`, `orphan`, `archived` |
+| `status` | string | Filter, repeatable: `valid`, `expiring`, `expired`, `revoked`, `orphan`, `archived`; `valid` and `expiring` leave out a certificate under a revoked CA (`chain_revoked=true` selects it) |
+| `chain_revoked` | boolean | `true`: neither revoked nor expired, issued by a CA held in UCM that is revoked or sits under a revoked CA, or whose chain loops; see [Certificate under a revoked CA](#certificate-under-a-revoked-ca) |
 | `ca_id` | integer | Filter by issuing CA |
 | `validation_type` | string | Filter, repeatable: `dv`, `ov`, `iv`, `ev` (the CA/Browser Forum validation type each item carries in `validation_type`) or `none`; another value answers `400` |
 | `search` | string | Contained in the subject, issuer, display name (`descr`), comment or serial number, or a whole serial in hex |
@@ -1130,6 +1131,19 @@ GET /api/v2/certificates/{cert_id}
 `validation_type` is `dv`, `ov`, `iv` or `ev` when the certificate carries exactly one CA/Browser Forum reserved policy OID, read from the certificate and not from its template; it is null without one, with several, and for a CA certificate. `extensions.certificate_policies.policies` names those OIDs (`domain-validated`, `organization-validated`, `individual-validated`, `ev-guidelines`). `GET /api/v2/cas/{ca_id}` has no `validation_type`. The list (`GET /api/v2/certificates`) carries the same field on each item and filters on it (`validation_type=dv`, or `none`; see [Certificate list filters](#certificate-list-filters)).
 
 `extensions.other_extensions` lists the extensions without a section of their own, custom ones included: `[{oid, name, critical, value_hex, reserved}]`, `name` being null for an OID UCM cannot name. `reserved` is true for an extension UCM sets itself or the X.509 parser models (TLS Feature, relatedCertificate, qcStatements...), whose OID `custom_extensions` refuses. `GET /api/v2/cas/{ca_id}` returns the same under `extensions`, and `GET /api/v2/csrs/{csr_id}` lists under `other_extensions` the extensions of the request outside basic constraints, key usage, extended key usage, names, key identifiers, CRL distribution points, authority information access, certificate policies, name constraints and SCT.
+
+#### Certificate under a revoked CA
+
+Path validation fails under a revoked CA (RFC 5280 §6), while the certificate's own state stays as it is (`status`, `revoked`: neither its CRL nor its OCSP lists it). The detail's `chain_status` says so (#479):
+
+| Field | Meaning |
+|-------|---------|
+| `status` | `revoked` when the issuing CA or an ancestor held in UCM is revoked, `broken` when the chain of CAs loops or is too deep to walk; otherwise what `completeness` says |
+| `completeness` | the path itself: `complete`, `incomplete`, `partial` (issuer found by its key, no caref) or `unknown` |
+| `revoked_ca` | the revoked CA nearest to the certificate, `{id, refid, name, revoked_at, revoke_reason}`; null otherwise, `broken` included |
+| `chain[]` | each CA of the path, issuer first, with `revoked` (`true`/`false`), and `revoked_at` and `revoke_reason` when revoked; a trust store anchor is never marked |
+
+Each item of `GET /api/v2/certificates` carries `chain_status` only for this: `{status: "revoked" | "broken", revoked_ca}`, else null. The list reads the CA by the certificate's `caref`, walked once per CA and request; the detail also finds the issuing CA of a certificate without `caref` by its key. `chain_revoked=true` selects the certificates neither revoked nor expired among them; `GET /api/v2/certificates/stats` and `GET /api/v2/dashboard/stats` count them as `chain_revoked`, out of `valid` and `expiring`, so `valid`, `expiring`, `expired`, `revoked` and `chain_revoked` add up to the total. An expired or revoked certificate under a revoked CA stays counted as expired or revoked. The compliance score and the Prometheus metrics do not read the chain.
 
 ### Export Certificate
 ```http
@@ -1337,6 +1351,8 @@ without revocation: no revocation would reach a relying party.
 ```http
 GET /api/v2/certificates/stats
 ```
+
+`total`, `valid`, `expiring`, `expired`, `revoked`, `chain_revoked` (these five add up to `total`), `orphan` (counted within them) and `sources`. See [Certificate under a revoked CA](#certificate-under-a-revoked-ca).
 
 ### Get Private Key
 ```http
@@ -2954,6 +2970,8 @@ GET /api/v2/dashboard/stats
 }
 ```
 
+`valid` and `expiring_soon` leave out the certificates under a revoked CA, counted in `chain_revoked`; see [Certificate under a revoked CA](#certificate-under-a-revoked-ca).
+
 ### Get Expiring Certificates
 ```http
 GET /api/v2/dashboard/expiring-certs?days=30&limit=10
@@ -3108,6 +3126,7 @@ The tiles of CAs and HSM modules need no route of their own: `GET /api/v2/cas` g
 | `sig_hash` (repeatable) | signature hash |
 | `server=true`, `lifetime_over_days=N` | server certificate (type or `web_server` template), lifetime of more than N days, N from 0 to 100000 |
 | `no_key=true`, `incomplete_chain=true` | no stored private key; issuing CA unknown to this instance |
+| `chain_revoked=true` | neither revoked nor expired, under a revoked CA held in UCM or a looping chain; see [Certificate under a revoked CA](#certificate-under-a-revoked-ca) |
 | `renewal` (repeatable) | one of `manual_renewal_due`, `client_renewal_overdue`, `auto_renewal_blocked`, `renewal_declined`: the rows of that `queue` kind. `queue` returns `filter_hints` with this parameter for each |
 | `expires_from`, `expires_to` | expiry from `expires_from` (included) to `expires_to` (excluded), each an ISO 8601 date (`2026-12-14`, midnight UTC) or date and time (an offset is converted to UTC) |
 | `created_from`, `created_to` | creation (`created_at`) from `created_from` (included) to `created_to` (excluded), in the same forms; one day of the `issuance` flow is that day and the next. The flow also counts in-place renewals, which keep their creation date and are not in this list |

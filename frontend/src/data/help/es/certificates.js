@@ -21,6 +21,7 @@ export default {
           { term: "Por renovar", description: "Expirará dentro de 30 días" },
           { term: "Expirado", description: "Posterior a la fecha «Not After»" },
           { term: "Revocado", description: "Revocado explícitamente (publicado en la CRL)" },
+          { term: "Cadena revocada", description: "No revocado en sí, pero emitido bajo una CA revocada: su cadena ya no es válida. Marcado CA revocada junto a su estado, fuera de Válidos y Por renovar" },
           { term: "Huérfano", description: "La CA emisora ya no existe en el sistema" },
           { term: "Archivado", description: "Sustituido por una renovación o reinscripción que conservó el registro antiguo como historial (SCEP, EST, WSTEP, ACME, respondedor OCSP); se lista en la pestaña «Archivado»" },
         ]
@@ -141,6 +142,7 @@ Gestión centralizada de todos los certificados X.509. Emita nuevos certificados
 - **Por renovar**: expirará dentro de 30 días
 - **Expirado**: posterior a la fecha «Not After»
 - **Revocado**: revocado explícitamente, publicado en la CRL
+- **Cadena revocada**: no revocado en sí, pero su CA emisora o una CA superior está revocada, o la cadena de CA forma un bucle: la cadena ya no es válida (RFC 5280). La lista y el inspector lo marcan **CA revocada** junto a su estado, con la CA y su fecha de revocación en la información emergente; la pestaña **Cadena** avisa primero y marca esa CA con su fecha y motivo. Se cuenta aparte, fuera de Válidos y Por renovar; uno expirado o revocado conserva ese estado
 - **Huérfano**: la CA emisora ya no existe en UCM
 - **Archivado**: sustituido por una renovación o reinscripción que conservó el registro antiguo como historial (SCEP, EST, WSTEP, ACME, respondedor OCSP)
 
@@ -257,7 +259,7 @@ Marque de dos a cuatro certificados en la lista y haga clic en **Comparar** en l
 
 ## Filtrado y búsqueda
 
-- **Pestañas de estado**: Todos, Por renovar, Válidos, Expirados, Revocados y Archivados, más Huérfanos cuando los hay; cada una muestra su recuento, salvo Archivados. La pestaña forma parte de la dirección, así que una recarga o un enlace compartido la conserva
+- **Pestañas de estado**: Todos, Por renovar, Válidos, Expirados, Revocados y Archivados, más Huérfanos y Cadena revocada cuando los hay; cada una muestra su recuento, salvo Archivados. La pestaña forma parte de la dirección, así que una recarga o un enlace compartido la conserva
 - **Filtro por CA**: muestra los certificados de una CA específica
 - **Filtro por origen**: filtra por cómo entró el certificado en UCM (emitido, importado, ACME, SCEP, etc.)
 - **Filtro por tipo de validación**: DV, OV, IV, EV o ninguno, el tipo del CA/Browser Forum leído del OID de política del propio certificado. La lista marca ese tipo tras el nombre, como texto (su información emergente da el nombre completo y el OID), y la cabecera del inspector junto al estado; el filtro forma parte de la dirección
