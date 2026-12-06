@@ -29,7 +29,7 @@ import { BrainpoolNotice } from '../components/BrainpoolNotice'
 import { ekuService } from '../services/eku.service'
 import {
   buildExtensionsTemplate, qcFormFromStored, emptyQcForm, parsePolicyOids,
-  QC_TYPES, QC_SEMANTICS, ETSI_POLICY_PRESETS
+  QC_TYPES, QC_SEMANTICS, ETSI_POLICY_PRESETS, VALIDATION_TYPES, validationTypeOf, withValidationType, templateValidationType
 } from '../lib/templateExtensions'
 import { customExtensionsPayload, rowsFromStored, truncateHex } from '../lib/customExtensions'
 import { CustomExtensionsEditor } from '../components/CustomExtensionsEditor'
@@ -373,6 +373,12 @@ export default function TemplatesPage() {
           <div className="module-detail">
             <Section title={t('details.ext.keyUsage')}>{list(ext.key_usage, t('templates.module.none'))}</Section>
             <Section title={t('details.ext.extKeyUsage')}>{list(ext.extended_key_usage, t('templates.module.none'))}</Section>
+            {templateValidationType(open) && (
+              <Section title={t('templates.validation.title')}>
+                <Facts items={[[t('templates.validation.type'), templateValidationType(open) === 'conflict'
+                  ? t('templates.validation.conflictOption') : t(`templates.validation.types.${templateValidationType(open)}`)]]} />
+              </Section>
+            )}
             {(ext.qc_statements || ext.certificate_policies?.length > 0) && (
               <Section title={t('templates.qc.title')}>{list([...Object.keys(ext.qc_statements || {}), ...(ext.certificate_policies || [])], t('templates.module.none'))}</Section>
             )}
@@ -565,6 +571,39 @@ function StoredExtensionsError({ error }) {
       <Icon name="warning" />
       <span>{t('customExtensions.storedInvalid')} <span className="mono" style={{ overflowWrap: 'anywhere' }}>{error}</span></span>
     </p>
+  )
+}
+
+/** CA/Browser Forum validation type: read from the policy OIDs and written back to them, never refused here. */
+function ValidationTypeFields({ formData, set }) {
+  const { t } = useTranslation()
+  const type = validationTypeOf(formData.policy_oids)
+  const options = [
+    { value: '', label: t('templates.validation.none') },
+    ...VALIDATION_TYPES.map((v) => ({ value: v.key, label: t(`templates.validation.types.${v.key}`) })),
+    ...(type === 'conflict' ? [{ value: 'conflict', label: t('templates.validation.conflictOption'), disabled: true }] : []),
+  ]
+  return (
+    <fieldset className="field full" data-testid="tpl-validation-type" aria-describedby="hint-tpl-validation">
+      <legend>{t('templates.validation.title')}</legend>
+      <small id="hint-tpl-validation">{t('templates.validation.notice')}</small>
+      <div className="form-fields">
+        <Select id="tpl-validation-type" label={t('templates.validation.type')} value={type} options={options}
+          onChange={(val) => set('policy_oids', withValidationType(formData.policy_oids, val))} />
+      </div>
+      {type === 'conflict' && (
+        <p className="notice warn" role="alert" data-testid="tpl-validation-conflict" style={{ margin: '4px 0' }}>
+          <Icon name="warning" /><span>{t('templates.validation.conflict')}</span>
+        </p>
+      )}
+      {type && type !== 'conflict' && (
+        <p className="notice" style={{ margin: '4px 0' }}><Icon name="policy" /><span>{t(`templates.validation.notices.${type}`)}</span></p>
+      )}
+      {type && !formData.extended_key_usage.includes('serverAuth') && (
+        <p className="notice warn" style={{ margin: '4px 0' }}><Icon name="warning" /><span>{t('templates.validation.noServerAuth')}</span></p>
+      )}
+      <small>{t('templates.validation.lint')}</small>
+    </fieldset>
   )
 }
 
@@ -781,6 +820,9 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
             {checkLine(formData.enforce_san_types, (v) => set('enforce_san_types', v), t('templates.enforceSanTypes'), t('templates.enforceSanTypesDescription'))}
           </fieldset>
         </fieldset>
+
+        {/* CA/Browser Forum validation type (#477), apart from the eIDAS block */}
+        <ValidationTypeFields formData={formData} set={set} />
 
         {/* qcStatements + policy OIDs */}
         <fieldset className="field full" aria-describedby="hint-tpl-qc">

@@ -1844,7 +1844,7 @@
     "pinnedCount": "已置顶 {{count}} / {{total}} 个模板",
     "qc": {
       "title": "qcStatements（ETSI EN 319 412-5）与策略 OID",
-      "hint": "为使用此模板签发的每张证书添加 qcStatements 扩展和额外的证书策略 OID。所有字段均为可选。",
+      "hint": "Adds the qcStatements extension and extra certificate policy OIDs to every certificate issued from this template, WSTEP included (EST and mTLS issue without a template). All fields are optional.",
       "legalWarning": "QcCompliance 是声明证书为 eIDAS 下合格证书的法律声明，只有合格信任服务提供商才能作出。UCM 只会添加您在此声明的内容，不会核实您的合格资质。",
       "compliance": "QcCompliance（合格证书）",
       "sscd": "QcSSCD（私钥位于合格签名创建设备中）",
@@ -1875,7 +1875,35 @@
       "pdsLanguage": "语言",
       "addPds": "添加披露声明",
       "policyOids": "证书策略 OID",
-      "policyOidsHint": "点分 OID，每行一个，添加在 CA 自身策略之后。按钮用于添加 ETSI QCP 策略。"
+      "policyOidsHint": "Dotted OIDs, one per line, added after the CA's own policy; a CA/Browser Forum validation type comes first instead. The buttons add the ETSI QCP policies."
+    },
+    "validation": {
+      "title": "Validation type (CA/Browser Forum)",
+      "type": "Validation type",
+      "none": "None",
+      "types": {
+        "dv": "DV: domain validated",
+        "ov": "OV: organization validated",
+        "iv": "IV: individual validated",
+        "ev": "EV: extended validation"
+      },
+      "short": {
+        "dv": "DV",
+        "ov": "OV",
+        "iv": "IV",
+        "ev": "EV"
+      },
+      "conflictOption": "Several (conflict)",
+      "conflict": "The policy OIDs hold more than one CA/Browser Forum validation type, and a certificate carries exactly one (BR §7.1.2.7.9): choose one, or saving is refused.",
+      "notice": "The OID asserts compliance with the CA/Browser Forum requirements; UCM adds what you declare and does not check it.",
+      "notices": {
+        "dv": "DV: the subject holds only the country (C) and the common name (CN), nothing else (BR §7.1.2.7.2).",
+        "ov": "OV: the subject needs the organization (O), the country (C) and the state (ST) or the locality (L), and no organizational unit (OU) (BR §7.1.2.7.4).",
+        "iv": "IV: the subject needs the given name, the surname, the country (C) and the state (ST) or the locality (L) (BR §7.1.2.7.3).",
+        "ev": "EV: the subject needs the organization (O), the business category, the jurisdiction of incorporation, the registration number and the address (EVG §7.1.4.2). The issue form cannot set these; a CSR can carry them. No browser gives EV treatment to a private CA."
+      },
+      "noServerAuth": "The template's extended key usage has no serverAuth: the CA/Browser Forum requirements are for TLS server certificates (BR §7.1.2.7.10).",
+      "lint": "Check an issued certificate with the conformance lint, CA/Browser Forum profile."
     },
     "activate": "激活",
     "activated": "模板已激活",
@@ -2790,6 +2818,7 @@
     "historyTotal_other": "{{count}} 张证书",
     "historyExportScope": "{{count}} 张证书，按当前搜索和筛选（最多 10000 个）。",
     "removeProfile": "移除配置 {{name}}",
+    "validationTypeNotice": "ACME only proves control of the name.",
     "boundsError": "{{min}} 到 {{max}} 之间的整数。",
     "dnsSettings": "DNS-01 检查",
     "keysAndTransport": "密钥与传输",
@@ -5761,6 +5790,7 @@
       "signature": "签名",
       "obsolete": "已过时",
       "origin": "来源 / 模板",
+      "validationType": "Validation type",
       "serial": "序列号",
       "keyHeld": "保存在 UCM 中",
       "keyNotHeld": "未保存在 UCM 中",

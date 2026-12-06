@@ -169,6 +169,8 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
         [t('common.keyAlgorithm'), certificateKeyLevelLabel(cert, t) || '—'],
         [t('inspector.cert.signature'), <>{sig || '—'}{weakSig && <> <span className="warn"><Icon name="warning" />{t('inspector.cert.obsolete')}</span></>}</>],
         [t('inspector.cert.origin'), [sourceLabel(sourceOf(cert), t), template].filter(Boolean).join(' / ')],
+        // Read from the certificate's own CA/B Forum policy OID by the API (#477)
+        cert.validation_type && [t('inspector.cert.validationType'), t(`templates.validation.types.${cert.validation_type}`)],
         // A serial longer than a short value goes under its term in a narrow panel
         serial ? { label: t('inspector.cert.serial'), value: serial, kind: 'hex', long: serial.length > 23 } : [t('inspector.cert.serial'), '—'],
         // The product's own facts, after the mockup's
