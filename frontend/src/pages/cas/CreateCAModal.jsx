@@ -309,10 +309,11 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   const parentDigest = parentDigestFor(parentKeyType)
   const suggested = childHasDigest ? strongerDigest(childDigest, parentDigest) : (parentDigest || childDigest)
   const autoDigest = allowedDigestChoices.includes(suggested) ? suggested : allowedDigestChoices[0]
-  // A duplicate's digest is resolved again for each parent picked, until the operator picks a digest
+  // A duplicate's digest is resolved again for each parent picked, against the form's current key,
+  // until the operator picks a digest
   const digestPicked = useRef(false)
   useEffect(() => {
-    if (dup && !digestPicked.current) setCreateFormDigest(resolveDuplicateDigest(dup, parentKeyType))
+    if (dup && !digestPicked.current) setCreateFormDigest(resolveDuplicateDigest(dup, parentKeyType, keyRow?.digest))
   }, [parentKeyType]) // eslint-disable-line react-hooks/exhaustive-deps
   const validityDaysValue = createFormValidity === CUSTOM_VALIDITY
     ? parseInt(createFormValidityDays) : parseInt(createFormValidity) * 365

@@ -243,6 +243,17 @@ describe('CreateCAModal prefilled from a CA', () => {
     expect(screen.getByText('cas.create.digestAutoHint {"digest":"SHA384"}')).toBeTruthy()
   })
 
+  it('a parent picked after the key changed: the digest follows the form\'s key, not the source\'s', async () => {
+    const rsaRoot = { ...PARENT, id: 6, name: 'RSA Root', key_type: 'RSA-2048' }
+    open({ ...SOURCE, key_type: 'EC-P256', hash_algorithm: 'SHA-384' }, [PARENT, rsaRoot])
+    expect(screen.getByLabelText('common.signatureAlgorithm')).toHaveValue('sha384')
+    // A P-384 key signs SHA-384 by default under an RSA parent: the source's SHA-384 is auto again
+    fireEvent.change(screen.getByLabelText('common.keySize'), { target: { value: 'secp384r1' } })
+    expect(screen.getByLabelText('common.keySize')).toHaveValue('secp384r1')
+    fireEvent.change(screen.getByLabelText('cas.parentCA'), { target: { value: '6' } })
+    expect(screen.getByLabelText('common.signatureAlgorithm')).toHaveValue('auto')
+  })
+
   it('a key that takes no digest under a picker row without key type: auto until a parent gives one', async () => {
     // A picker row (_PICKER_FIELDS) carries no key_type
     const picker = { id: 3, name: 'Example Root', has_private_key: true, status: 'Active', type: 'root' }

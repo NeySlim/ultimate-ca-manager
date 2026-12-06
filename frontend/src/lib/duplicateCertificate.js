@@ -267,10 +267,13 @@ function autoUnless(hash, keyDigest, parentKeyType) {
   return hash === auto ? 'auto' : hash
 }
 
-/** The digest of a duplicate's form once its parent (key type *parentKeyType*) is known. */
-export function resolveDuplicateDigest(initialData, parentKeyType) {
+/**
+ * The digest of a duplicate's form once its parent (key type *parentKeyType*) is known, for the
+ * form's key of digest *keyDigest* (the source's by default).
+ */
+export function resolveDuplicateDigest(initialData, parentKeyType, keyDigest = initialData?.duplicate?.key_digest) {
   const d = initialData?.duplicate
-  return d ? autoUnless(d.hash, d.key_digest, parentKeyType) : 'auto'
+  return d ? autoUnless(d.hash, keyDigest, parentKeyType) : 'auto'
 }
 
 /** `{ years }` when a preset of the form, else `{ days }` bounded to the API ceiling, and its note. */
