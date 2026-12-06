@@ -192,8 +192,9 @@ describe('CreateCAModal prefilled from a CA', () => {
       effective: { allowed_key_types: ['RSA-3072'] },
     })
     await waitFor(() => expect(screen.getByLabelText('cas.create.hsmKeyAlgorithm')).toHaveValue('RSA-3072'))
-    expect(screen.getByTestId('duplicate-ca-note'))
-      .toHaveTextContent('cas.duplicate.notes.hsmAlgorithm {"key":"EC-P384"}')
+    // A select shows its first option before the effect that replaces the refused value and says it
+    await waitFor(() => expect(screen.getByTestId('duplicate-ca-note'))
+      .toHaveTextContent('cas.duplicate.notes.hsmAlgorithm {"key":"EC-P384"}'))
   })
 
   it('an HSM key whose provider is gone and whose algorithm the policies refuse locally: both said', async () => {
