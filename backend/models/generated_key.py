@@ -40,37 +40,32 @@ def generated_key_digest(public_key) -> str:
 
 
 def remember_generated_digests(origins: dict) -> None:
-    """Records each digest of *origins* (digest: origin) not recorded yet, in ONE savepoint of the
-    caller's transaction; a key recorded meanwhile sends the batch back one key at a time."""
-    if not origins:
-        return
-    db.session.flush()
-    try:
-        with db.session.begin_nested():
-            held = {d for (d,) in db.session.query(GeneratedKeyRecord.public_key_sha256).filter(
-                GeneratedKeyRecord.public_key_sha256.in_(list(origins)))}
-            db.session.add_all(GeneratedKeyRecord(public_key_sha256=d, origin=o)
-                               for d, o in origins.items() if d not in held)
-    except IntegrityError:
-        for digest, origin in origins.items():
-            _remember_digest(digest, origin)
+    """Records each digest of *origins* (digest: origin) not recorded yet, in the caller's
+    transaction; one recorded meanwhile by another worker is kept as it is."""
+    if origins:
+        db.session.flush()
+        _insert_absent([{'public_key_sha256': d, 'origin': o} for d, o in origins.items()])
 
 
 def remember_generated_key(public_key, origin: str = 'generated') -> bool:
-    """Record *public_key* once, in a savepoint of the caller's transaction. Only a concurrent
-    insertion of the same key is absorbed; any other failure raises (fail-closed)."""
+    """Record *public_key* once, in the caller's transaction. Only a concurrent insertion of
+    the same key is absorbed; any other failure raises (fail-closed)."""
     db.session.flush()
-    return _remember_digest(generated_key_digest(public_key), origin)
+    _insert_absent([{'public_key_sha256': generated_key_digest(public_key), 'origin': origin}])
+    return True
 
 
-def _remember_digest(digest, origin) -> bool:
-    try:
-        with db.session.begin_nested():
-            if GeneratedKeyRecord.query.filter_by(public_key_sha256=digest).first() is None:
-                db.session.add(GeneratedKeyRecord(public_key_sha256=digest, origin=origin))
-        return True
-    except IntegrityError:  # recorded meanwhile by another worker
-        return True
+def _insert_absent(rows) -> None:
+    """A write before any read: on SQLite it waits for the write lock instead of failing on a
+    snapshot read meanwhile; a key already recorded is left as it is (ON CONFLICT DO NOTHING)."""
+    if db.session.connection().dialect.name == 'postgresql':
+        from sqlalchemy.dialects.postgresql import insert
+    else:
+        from sqlalchemy.dialects.sqlite import insert
+    now = utc_now()
+    db.session.execute(insert(GeneratedKeyRecord.__table__)
+                       .values([dict(row, created_at=now) for row in rows])
+                       .on_conflict_do_nothing(index_elements=['public_key_sha256']))
 
 
 def generated_key_origin(public_key):

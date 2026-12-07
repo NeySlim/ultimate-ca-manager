@@ -169,13 +169,11 @@ def test_a_key_uploaded_to_a_certificate_is_not_refused(app, auth_client, create
 def test_a_failure_other_than_a_race_is_not_swallowed(app, monkeypatch):
     """Fail-closed: a key that could not be recorded is never reported as kept."""
     from sqlalchemy.exc import OperationalError
-    from models import generated_key
 
-    class Broken:
-        def filter_by(self, **kwargs):
-            raise OperationalError('SELECT', {}, Exception('disk I/O error'))
+    def broken(statement, *args, **kwargs):
+        raise OperationalError('INSERT', {}, Exception('disk I/O error'))
     with app.app_context():
-        monkeypatch.setattr(generated_key.GeneratedKeyRecord, 'query', Broken())
+        monkeypatch.setattr(db.session, 'execute', broken)
         with pytest.raises(OperationalError):
             remember_generated_key(ec.generate_private_key(ec.SECP256R1()).public_key())
         db.session.rollback()
@@ -271,3 +269,32 @@ def test_a_single_node_presumes_no_key_uploaded_after_the_upgrade(app, auth_clie
     with app.app_context():
         assert generated_key.generated_key_origin(key.public_key()) is None
         assert SystemConfig.query.filter_by(key=generated_key.OLDER_NODES_RECORDED).count() == 1
+
+
+def test_a_key_is_remembered_after_another_writer_commits(app, tmp_path):
+    """SQLite in WAL: the record is a write first, so it waits for the other writer instead of
+    failing on the snapshot a read taken meanwhile would hold (a renewal racing the scheduler)."""
+    import sqlite3
+    import threading
+    from tests.test_backup_cross_installation import _bound_to
+
+    path = tmp_path / 'keys.db'
+    with _bound_to(app, f'sqlite:///{path}'):
+        other = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        assert other.execute('PRAGMA journal_mode=WAL').fetchone()[0] == 'wal'
+        other.execute('BEGIN IMMEDIATE')
+        other.execute("INSERT INTO generated_keys (public_key_sha256, origin) VALUES (?, 'generated')",
+                      ('f' * 64,))
+        committer = threading.Timer(0.5, other.execute, ('COMMIT',))
+        committer.start()
+        key = ec.generate_private_key(ec.SECP256R1()).public_key()
+        try:
+            with app.app_context():
+                assert remember_generated_key(key) is True
+                db.session.commit()
+                assert key_generated_by_ucm(key)
+                assert GeneratedKeyRecord.query.count() == 2
+                db.session.remove()
+        finally:
+            committer.join()
+            other.close()

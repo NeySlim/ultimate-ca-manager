@@ -114,7 +114,7 @@ def test_an_archive_without_generated_keys_presumes_the_keys_it_brings(app, tmp_
         assert generated_key_origin(keys['leaf']) == 'generated'
 
 
-def test_presuming_reads_a_v4_store_row_by_row_with_one_savepoint_per_batch(app, tmp_path, monkeypatch):
+def test_presuming_reads_a_v4_store_row_by_row_with_one_insert_per_batch(app, tmp_path, monkeypatch):
     """The certificates section is never loaded whole, and the keys are recorded by batch."""
     import datetime as dt
     from cryptography.hazmat.primitives import hashes, serialization
@@ -134,12 +134,16 @@ def test_presuming_reads_a_v4_store_row_by_row_with_one_savepoint_per_batch(app,
         keys.append(key.public_key())
         rows.append({'certificate_pem': cert.public_bytes(serialization.Encoding.PEM).decode(),
                      'private_key_pem_encrypted': 'held', 'imported_from': 'import'})
-    loaded, savepoints = [], []
+    loaded, inserts = [], []
     real_get = SectionStore.__getitem__
     monkeypatch.setattr(SectionStore, '__getitem__', lambda self, name: (loaded.append(name), real_get(self, name))[1])
+
+    def count(conn, cursor, statement, *args):
+        if statement.lstrip().upper().startswith('INSERT INTO GENERATED_KEYS'):
+            inserts.append(statement)
     with app.app_context(), SectionStore(str(tmp_path)) as store:
-        real_nested = db.session.begin_nested
-        monkeypatch.setattr(db.session, 'begin_nested', lambda: (savepoints.append(1), real_nested())[1])
+        from sqlalchemy import event
+        event.listen(db.engine, 'before_cursor_execute', count)
         store.add_part('certificate_authorities', 0, [])
         store.add_part('certificates', 0, rows[:3])
         store.add_part('certificates', 1, rows[3:])
@@ -148,9 +152,10 @@ def test_presuming_reads_a_v4_store_row_by_row_with_one_savepoint_per_batch(app,
         try:
             assert restore_core._presume_archived_keys(store) == 5
             assert 'certificates' not in loaded
-            assert len(savepoints) == 1
+            assert len(inserts) == 1
             assert {generated_key_origin(k) for k in keys} == {'presumed'}
         finally:
+            event.remove(db.engine, 'before_cursor_execute', count)
             db.session.rollback()
 
 
