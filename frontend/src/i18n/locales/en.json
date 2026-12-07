@@ -5612,6 +5612,8 @@
     "notice": "This action makes the certificate unusable.",
     "reasonLabel": "Revocation reason",
     "reason": "Reason",
+    "chooseReason": "Choose a reason",
+    "cabfNote": "The issuing CA is in CA/Browser Forum mode: only the reasons BR 7.2.2 allows are offered",
     "reasonHelp": "Recorded on the certificate and published on the CRL (RFC 5280 reason code). Revocation cannot be undone, except a certificate hold.",
     "bulkReasonHelp": "Applied to every selected certificate.",
     "confirm": "Revoke",

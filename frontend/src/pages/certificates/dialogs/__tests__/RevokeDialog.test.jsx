@@ -72,4 +72,27 @@ describe('RevokeDialog', () => {
     expect(screen.queryByRole('option', { name: 'revocation.reasons.certificateHold' })).toBeNull()
     expect(screen.getByText('revocation.reasonHelpNoHold', { exact: false })).toBeInTheDocument()
   })
+
+  it('offers under a CA in the CA/Browser Forum mode only the reasons BR 7.2.2 allows a subscriber', () => {
+    render(<RevokeCertificateModal open onClose={() => {}} onConfirm={() => {}} certificate={{ name: 'x' }}
+      issuer={{ cabf_mode: true, is_root: false }} />)
+    const values = Array.from(screen.getByTestId('revoke-reason').querySelectorAll('option')).map(o => o.value)
+    expect(values).toEqual(['unspecified', 'keyCompromise', 'affiliationChanged', 'superseded', 'cessationOfOperation',
+      'privilegeWithdrawn'])
+    expect(screen.getByText('revocation.cabfNote', { exact: false })).toBeInTheDocument()
+  })
+
+  it('asks a reason for a CA certificate under a root in the mode, cACompromise offered', () => {
+    const onConfirm = vi.fn()
+    render(<RevokeCertificateModal open onClose={() => {}} onConfirm={onConfirm} certificate={{ name: 'Sub CA' }}
+      caCertificate issuer={{ cabf_mode: true, is_root: true }} />)
+    const select = screen.getByTestId('revoke-reason')
+    expect(Array.from(select.querySelectorAll('option')).map(o => o.value)).toEqual(['', 'keyCompromise', 'cACompromise',
+      'affiliationChanged', 'superseded', 'cessationOfOperation', 'privilegeWithdrawn'])
+    const confirm = screen.getByRole('button', { name: 'revocation.confirm' })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(select, { target: { value: 'cACompromise' } })
+    fireEvent.click(confirm)
+    expect(onConfirm).toHaveBeenCalledWith('cACompromise')
+  })
 })

@@ -5612,6 +5612,8 @@
     "notice": "此操作将使证书无法使用。",
     "reasonLabel": "吊销原因",
     "reason": "原因",
+    "chooseReason": "选择原因",
+    "cabfNote": "签发 CA 处于 CA/Browser Forum 模式：仅提供 BR 7.2.2 允许的原因",
     "reasonHelp": "记录在证书上并发布到 CRL（RFC 5280 原因代码）。除证书暂停外，吊销无法撤销。",
     "bulkReasonHelp": "应用于每个选中的证书。",
     "confirm": "吊销",

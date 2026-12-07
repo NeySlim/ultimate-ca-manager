@@ -5612,6 +5612,8 @@
     "notice": "この操作により、証明書は使用できなくなります。",
     "reasonLabel": "失効理由",
     "reason": "理由",
+    "chooseReason": "理由を選択",
+    "cabfNote": "発行 CA は CA/Browser Forum モードです: BR 7.2.2 が認める理由のみ表示されます",
     "reasonHelp": "証明書に記録され、CRL に公開されます（RFC 5280 の理由コード）。失効は一時停止を除いて取り消せません。",
     "bulkReasonHelp": "選択したすべての証明書に適用されます。",
     "confirm": "失効",

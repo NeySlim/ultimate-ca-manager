@@ -5612,6 +5612,8 @@
     "notice": "Diese Aktion macht das Zertifikat unbrauchbar.",
     "reasonLabel": "Widerrufsgrund",
     "reason": "Grund",
+    "chooseReason": "Grund auswählen",
+    "cabfNote": "Die ausstellende CA ist im CA/Browser-Forum-Modus: nur die nach BR 7.2.2 zulässigen Gründe werden angeboten",
     "reasonHelp": "Wird am Zertifikat gespeichert und in der CRL veröffentlicht (RFC-5280-Grundcode). Ein Widerruf ist unumkehrbar, außer bei einer Sperre.",
     "bulkReasonHelp": "Gilt für jedes ausgewählte Zertifikat.",
     "confirm": "Widerrufen",

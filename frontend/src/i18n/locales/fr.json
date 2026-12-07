@@ -3088,6 +3088,8 @@
     "notice": "Cette action rend le certificat inutilisable.",
     "reasonLabel": "Motif de révocation",
     "reason": "Motif",
+    "chooseReason": "Choisissez une raison",
+    "cabfNote": "L’AC émettrice est en mode CA/Browser Forum : seules les raisons que les BR 7.2.2 admettent sont proposées",
     "reasonHelp": "Enregistré sur le certificat et publié dans la CRL (code de motif RFC 5280). Une révocation est irréversible, sauf la suspension.",
     "bulkReasonHelp": "Appliqué à chaque certificat sélectionné.",
     "confirm": "Révoquer",

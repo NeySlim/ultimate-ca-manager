@@ -80,6 +80,17 @@ describe('translated messages of the entity actions', () => {
     await waitFor(() => expect(notify.showError).toHaveBeenCalledWith(fr.messages.errors.revokeFailed.certificate))
   })
 
+  it('lists the violations of a revocation the CA/Browser Forum mode refuses, not one English line', async () => {
+    svc.certs.revoke.mockRejectedValue(Object.assign(new Error('Refused by the CA/Browser Forum mode'), {
+      status: 400, data: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [
+        { section: '7.2.2', code: 'cabf.revocation_reason', message: 'reason refused', params: { reason: 'x', reasons: 'y' } }] } },
+    }))
+    await revoke()
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalled())
+    expect(notify.showConfirm.mock.calls[0][1]).toMatchObject({ title: fr.cabf.refused.title })
+    expect(notify.showError).not.toHaveBeenCalled()
+  })
+
   // Renewal goes through the issue form: Configure, then Review, where alone it is sent
   const renewThroughForm = async () => {
     render(<ActionsHarness entity={CERT} permissions={ALLOW} />)

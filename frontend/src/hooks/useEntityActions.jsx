@@ -40,6 +40,7 @@ import { downloadExport } from '../lib/exportDownload'
 import { askRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
 import { showNotices } from '../lib/notices'
+import { reportFailure } from '../lib/cabfReport'
 import { duplicateCA, duplicateCertificate, isCaCertificate } from '../lib/duplicateCertificate'
 
 // Entity type -> messages.confirm.delete.* key; every locale defines these
@@ -201,7 +202,9 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       if (deleted) close()
       else await settle()
     } catch (err) {
-      showError(err.message || (isCA ? t('cas.revokeFailed', 'Failed to revoke CA') : t('messages.errors.revokeFailed.certificate')))
+      // A refusal of the CA/Browser Forum mode lists its violations in the interface's language
+      reportFailure(err, isCA ? t('cas.revokeFailed', 'Failed to revoke CA') : t('messages.errors.revokeFailed.certificate'),
+        { showError, showConfirm }, t)
     } finally {
       setRevoking(false)
     }
@@ -505,6 +508,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       {(isCert || isUserCert || isCA) && (
         <RevokeDialog
           allowHold={!isCA && !onHold}
+          caCertificate={isCA}
           open={revokeOpen}
           onClose={() => { setRevokeOpen(false); setDeleteAfterRevoke(false) }}
           onConfirm={handleRevokeConfirm}
