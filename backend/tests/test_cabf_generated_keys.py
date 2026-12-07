@@ -123,3 +123,39 @@ def test_the_callers_own_flush_failure_is_not_swallowed(app):
         with pytest.raises(IntegrityError):
             remember_generated_key(ec.generate_private_key(ec.SECP256R1()).public_key())
         db.session.rollback()
+
+
+def _key_pem(key):
+    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.NoEncryption()).decode()
+
+
+def test_a_key_uploaded_to_a_csr_is_kept(app, auth_client):
+    """BR 6.1.1.3: a key UCM holds counts as one it generated, whoever brought it."""
+    from tests.test_cabf_mode import _csr_row
+    key = ec.generate_private_key(ec.SECP256R1())
+    row_id = _csr_row(app, key, ['www.example.com'])
+    r = auth_client.post(f'/api/v2/csrs/{row_id}/key', content_type=JSON, data=json.dumps({'key': _key_pem(key)}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        assert key_generated_by_ucm(key.public_key())
+
+
+def test_a_key_uploaded_to_a_certificate_is_kept(app, auth_client, create_ca):
+    from cryptography import x509
+    from tests.fixtures.cross_pki import make_cert
+    key = ec.generate_private_key(ec.SECP256R1())
+    cert = make_cert('www.example.com', key, 'Some issuer', ec.generate_private_key(ec.SECP256R1()), ca=False)
+    with app.app_context():
+        row = Certificate(refid=str(uuid.uuid4()), descr='k7-upload', source='manual', imported_from='manual',
+                          serial_number=str(cert.serial_number),
+                          crt=base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode())
+        db.session.add(row)
+        db.session.commit()
+        row_id = row.id
+    assert isinstance(cert, x509.Certificate)
+    r = auth_client.post(f'/api/v2/certificates/{row_id}/key', content_type=JSON,
+                         data=json.dumps({'key': _key_pem(key)}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        assert key_generated_by_ucm(key.public_key())

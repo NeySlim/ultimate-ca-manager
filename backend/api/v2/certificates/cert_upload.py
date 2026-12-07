@@ -106,6 +106,9 @@ def upload_private_key(cert_id):
         # Encrypt with our key encryption if configured
         key_encoded = base64.b64encode(unencrypted_key).decode('utf-8')
         cert.prv = encrypt_private_key(key_encoded)
+        # BR 6.1.1.3: a key UCM holds counts as one it generated (migration 192)
+        from models.generated_key import remember_generated_key
+        remember_generated_key(private_key.public_key())
         username = g.current_user.username if hasattr(g, 'current_user') else 'system'
         # The bindings a keyless renewal left behind for this certificate follow it now
         from services.binding_attention import follow_key

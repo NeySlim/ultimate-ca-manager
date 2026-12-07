@@ -1,5 +1,5 @@
 """Step 192 (#483): generated_keys, filled from the certificates and CAs whose key UCM generated
-or holds without an import.
+or holds, imported keys included.
 Idempotent on both backends."""
 import base64
 import hashlib
@@ -61,14 +61,15 @@ def _rows():
         (Certificate.__tablename__, 'csr_signed', _crt(keys[7]), None, 'key'),
         (Certificate.__tablename__, 'acme_client', _crt(keys[8]), None, 'key'),
         (CA.__tablename__, None, _crt(keys[9]), None, 'key'),
-        # Imported with its key, or held by nobody here
+        # Imported with its key: held here all the same (a re-key keeps imported_from='manual')
         (Certificate.__tablename__, 'manual', _crt(keys[10]), None, 'key'),
         (Certificate.__tablename__, 'msca:forest', _crt(keys[11]), None, 'key'),
-        (Certificate.__tablename__, 'csr_signed', _crt(keys[12]), None, ''),
         (CA.__tablename__, 'opnsense', _crt(keys[13]), None, 'key'),
         (CA.__tablename__, 'smart_import', _crt(keys[14]), None, 'key'),
+        # Held by nobody here
+        (Certificate.__tablename__, 'csr_signed', _crt(keys[12]), None, ''),
     ]
-    return rows, {_digest(keys[i]) for i in (0, 1, 3, 4, 6, 7, 8, 9)}
+    return rows, {_digest(keys[i]) for i in (0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14)}
 
 
 def test_the_step_runs_after_191():

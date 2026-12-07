@@ -1101,7 +1101,10 @@ def upload_csr_private_key(csr_id):
         # Encrypt with our key encryption if configured
         key_encoded = base64.b64encode(unencrypted_key).decode('utf-8')
         csr.prv = encrypt_private_key(key_encoded)
-        
+        # BR 6.1.1.3: a key UCM holds counts as one it generated (migration 192)
+        from models.generated_key import remember_generated_key
+        remember_generated_key(private_key.public_key())
+
         ok, err = safe_commit(logger, "Failed to upload private key")
         if not ok:
             return err
