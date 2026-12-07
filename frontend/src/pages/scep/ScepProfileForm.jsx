@@ -10,7 +10,7 @@ import { extractData } from '../../lib/utils'
 const EMPTY_FORM = {
   name: '', url_slug: '', description: '', ca_id: '',
   template_id: '', challenge_password: '', auto_approve: false, enabled: true,
-  intune_enabled: false, intune_app_id: '',
+  intune_enabled: false, intune_app_id: '', ra_enabled: false,
 }
 
 // The form of a SCEP profile: a named endpoint at /scep/<slug>/pkiclient.exe, bound to its own
@@ -32,6 +32,7 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
     enabled: profile.enabled,
     intune_enabled: profile.intune_enabled || false,
     intune_app_id: profile.intune_app_id ? String(profile.intune_app_id) : '',
+    ra_enabled: Boolean(profile.ra_enabled),
   } : EMPTY_FORM))
   const [saving, setSaving] = useState(false)
   const [slugTouched, setSlugTouched] = useState(Boolean(profile))
@@ -74,6 +75,7 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
         enabled: formData.enabled,
         intune_enabled: formData.intune_enabled,
         intune_app_id: formData.intune_enabled && formData.intune_app_id ? parseInt(formData.intune_app_id) : null,
+        ra_enabled: formData.ra_enabled,
       }
       if (formData.challenge_password) payload.challenge_password = formData.challenge_password
       if (editing) {
@@ -135,6 +137,12 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
                 )}
               </>
             )}
+          </fieldset>
+          {/* Clients encrypt to the profile's own RA certificate, issued at once when saved (#481) */}
+          <fieldset className="field full">
+            <ToggleSwitch id="scep-profile-ra" checked={formData.ra_enabled} onChange={(val) => update('ra_enabled', val)}
+              label={t('scep.raEnabled')} description={t('scep.raHelp')} />
+            {formData.ra_enabled && <p className="notice warn"><Icon name="warning" /><span>{t('scep.raWarning')}</span></p>}
           </fieldset>
           <ToggleSwitch id="scep-profile-enabled" checked={formData.enabled} onChange={(val) => update('enabled', val)} label={t('common.enabled')} />
         </div>

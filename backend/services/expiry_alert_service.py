@@ -36,8 +36,9 @@ def get_expiring_certificates(days: int = 30, include_revoked: bool = False,
     query = Certificate.query.filter(
         Certificate.valid_to <= cutoff,
         Certificate.valid_to > now,
-        # EST key generators renew by themselves; a replaced one stays archived until it expires
+        # EST key generators and SCEP RAs renew by themselves; a replaced one stays archived until it expires
         Certificate.source.is_distinct_from('est_key_generator'),
+        Certificate.source.is_distinct_from('scep_ra'),
     )
     
     if not include_revoked:

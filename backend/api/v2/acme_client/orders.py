@@ -318,6 +318,10 @@ def request_certificate():
             return error_response(no_key, 400) if refusal.status == 404 else refusal.response()
         if not src_cert.prv:
             return error_response(no_key, 400)
+        from utils.kept_keys import refuse_kept_key
+        kept = refuse_kept_key(src_cert)  # its key would go into a new, exportable certificate
+        if kept:
+            return kept
         from cryptography.exceptions import UnsupportedAlgorithm
         from utils.acme_csr import load_private_key_from_certificate
         try:

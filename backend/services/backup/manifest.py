@@ -429,6 +429,14 @@ SECTIONS: Dict[str, Section] = {
         references={'template_id': 'certificate_templates',
                     'intune_app_id': 'intune_apps'},
     ),
+    'scep_ra_certs': Section(
+        model='models.scep_ra_cert:ScepRaCert',
+        # Carried, unlike the EST key generator pointer: a restore keeps the RA its clients
+        # encrypt to, the previous one included, so the requests pending under them complete
+        identity=('profile_id', 'role'),
+        exclude={**_SURROGATE},
+        references={'profile_id': 'scep_profiles', 'certificate_id': 'certificates'},
+    ),
     'ad_connector': Section(
         model='models.ad_connector:ADConnectorConfig',
         identity=('name',),

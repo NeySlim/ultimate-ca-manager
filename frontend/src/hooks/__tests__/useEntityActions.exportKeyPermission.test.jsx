@@ -189,3 +189,17 @@ describe('certificate surfaces agree on the same state', () => {
     KEY_FORMATS.forEach(label => expect(keyFormat(label)).toBeEnabled())
   })
 })
+
+describe('a key UCM keeps (#481)', () => {
+  it('leaves no key format in the detail panel of an RA certificate, even for an admin', () => {
+    render(
+      <ActionsHarness
+        entity={{ ...CERT, source: 'scep_ra' }}
+        permissions={{ ...permissionApi(['*']), canDelete: () => false }}
+      />
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: /export/i })[0])
+    KEY_FORMATS.forEach(label => expect(screen.queryByText(label)).toBeNull())
+    expect(screen.getByText('PEM')).toBeInTheDocument()
+  })
+})

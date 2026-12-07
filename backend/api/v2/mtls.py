@@ -28,6 +28,7 @@ from services.cert_service import CertificateService
 from services.certificate_parser import CertificateParser
 from utils import trusted_proxy
 from utils.key_codec import load_pem_bytes
+from utils.kept_keys import not_kept, refuse_kept_key
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
 from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_seconds
 from utils import notices as notices_mod
@@ -422,6 +423,9 @@ def download_mtls_certificate(cert_id):
             return error_response(pw_err, 400)
         if not cert.prv:
             return error_response('Private key not available for PKCS12 export', 400)
+        kept = refuse_kept_key(cert)
+        if kept:
+            return kept
 
         try:
             key_pem = load_pem_bytes(cert.prv, context=f"mTLS certificate {cert.id} for user {user.id}")
@@ -799,6 +803,7 @@ def list_available_certificates():
     query = Certificate.query.filter(
         Certificate.cert_type == 'usr_cert',
         Certificate.revoked == False,
+        not_kept(),
     )
 
     # Non-admin: only own certs (the rule `assign` enforces)
@@ -848,6 +853,9 @@ def assign_certificate():
 
     if certificate.cert_type != 'usr_cert':
         return error_response('Only user certificates can be assigned for mTLS', 400)
+    kept = refuse_kept_key(certificate)  # the PKCS#12 download of an enrolment carries its key
+    if kept:
+        return kept
     from services.cert.issued_lookup import row_revoked
     if row_revoked(certificate):  # by its row or by the record of its serial
         return error_response('This certificate has been revoked', 400)

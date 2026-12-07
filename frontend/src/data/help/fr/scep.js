@@ -37,6 +37,7 @@ export default {
           { label: 'Validation Microsoft Intune', text: 'Un profil peut se valider face au challenge SCEP propre à Intune par appareil au lieu d’un mot de passe statique : choisissez une inscription d’application dans l’onglet Inscriptions d’application Intune (permissions SCEP challenge validation + Application.Read.All), l’approbation automatique reste obligatoire ; à la mise à niveau, chaque profil existant reçoit une app nommée d’après lui, dédupliquée par locataire et client' },
           { label: 'Approbation manuelle', text: 'Une requête arrivée via un profil est approuvée avec le template de ce profil (validité, usages de clé), exactement comme l’approbation automatique l’émettrait' },
           { label: 'Usages interdits aux enrôlés', text: 'Un template lié à un profil ne peut pas porter la signature OCSP, l’horodatage, « any purpose » ou Smartcard Logon, et un renouvellement SCEP ne les reporte jamais ; Smartcard Logon est autorisé quand le profil se valide face à Intune, qui se porte garant de l’identité' },
+          { label: 'Certificat RA', text: 'Désactivé par défaut. Activé, le profil a son propre certificat d’autorité d’enregistrement, émis par son AC à l’enregistrement du profil : RSA-3072, digitalSignature et keyEncipherment, l’EKU Certificate Request Agent, 365 jours, remplacé avec une nouvelle clé 30 jours avant sa fin. GetCACert le sert avec la chaîne d’AC jusqu’à la racine, les clients chiffrent leurs requêtes pour lui et il signe les réponses. Windows en a besoin quand le profil Intune désigne l’AC racine ; les appareils Apple ne sont pas encore testés avec. Renouveler le certificat RA le remplace aussitôt, le précédent déchiffrant encore jusqu’à son expiration ; un second renouvellement révoque celui d’avant. Sa clé privée n’est jamais exportée ni utilisée pour un autre rôle. En haute disponibilité, il s’active une fois tous les nœuds en 3.7' },
         ]
       },
     ],
@@ -87,6 +88,14 @@ Chaque profil est lié à :
 - **Une politique d’approbation** : approbation automatique ou revue manuelle par profil
 
 Pointez chaque flotte d’appareils, profil MDM ou tenant vers sa propre URL de profil. L’endpoint \`/scep/pkiclient.exe\` sans segment continue de servir la configuration globale sans changement.
+
+### Certificat RA
+Désactivé par défaut. Activé, le profil reçoit son propre certificat d’autorité d’enregistrement (RA), émis par son AC à l’enregistrement du profil : une clé RSA-3072, digitalSignature et keyEncipherment, l’EKU Certificate Request Agent (1.3.6.1.4.1.311.20.2.1), 365 jours. GetCACert renvoie alors le certificat RA avec la chaîne d’AC jusqu’à la racine, les clients chiffrent leurs requêtes pour le RA, et le RA signe les réponses.
+
+- **Quand l’activer** : Windows, quand le profil SCEP Intune désigne l’AC racine comme Root Certificate. Les appareils Apple n’ont pas encore été testés avec : gardez-les sur un profil sans RA
+- **Renouvellement** : remplacé avec une nouvelle clé 30 jours avant sa fin, quand le certificat de l’AC change ou quand il est révoqué ; **Renouveler le certificat RA** dans le détail du profil le remplace aussitôt. Le RA précédent déchiffre encore jusqu’à son expiration : une requête en attente ou un client qui a lu GetCACert juste avant s’inscrit quand même. Un second renouvellement avant l’expiration du RA précédent révoque celui-ci aussitôt (superseded) : seuls le RA courant et le précédent déchiffrent. Renouveler laisse l’ancien RA déchiffrer : si sa clé est suspecte, révoquez aussi l’ancien certificat RA (keyCompromise), qui ne déchiffre alors plus rien
+- **Sa clé reste dans UCM** : l’export avec la clé, la récupération de clé, le déploiement de la clé, HTTPS, le vhost public ACME, le certificat SP SAML, la connexion mTLS et une commande du client ACME qui réutilise la clé la refusent tous ; il n’est proposé ni comme répondeur OCSP ni comme signataire TSA, et il se renouvelle depuis le profil, jamais sur place. Le certificat seul peut être exporté
+- **Haute disponibilité** : il s’active une fois tous les nœuds en 3.7
 
 ### Mots de passe de défi
 La vue **Défis des autorités** affiche les mots de passe de défi. Les appareils doivent inclure un mot de passe de défi valide dans leur requête d’inscription pour s’authentifier.

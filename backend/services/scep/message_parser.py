@@ -3,6 +3,7 @@ SCEP Message Parser - PKCS#7 message parsing, envelope decryption,
 and CMS signature verification (RFC 8894 §3.2.1, §5.4 of RFC 5652).
 """
 import logging
+from collections import namedtuple
 from typing import Dict, Any, Optional
 
 import asn1crypto.cms
@@ -349,66 +350,68 @@ def _remove_pkcs7_padding(plaintext: bytes, block_size: int) -> bytes:
     return plaintext[:-pad_len]
 
 
+# A key a request may be encrypted for; role names it for the caller ('ca' for the CA)
+Recipient = namedtuple('Recipient', 'key certificate role')
+
+
+def _rid_names(rid, cert: x509.Certificate) -> bool:
+    """Whether a KTRI recipient identifier names *cert* (RFC 5652 §6.2.1)."""
+    if rid.name == "subject_key_identifier":
+        try:
+            ski = cert.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value.digest
+            return rid.chosen.native == ski
+        except Exception:
+            return False
+    if rid.name != "issuer_and_serial_number":
+        return False
+    identifier = rid.chosen
+    named = asn1crypto.x509.Certificate.load(cert.public_bytes(serialization.Encoding.DER))
+    if identifier["serial_number"].native != named.serial_number:
+        return False
+    # Semantic comparison: embedded stacks re-encode the issuer with BER
+    # or different string types — byte-exact DER comparison rejected them
+    try:
+        return (identifier["issuer"].dump() == named.issuer.dump()
+                or identifier["issuer"].native == named.issuer.native)
+    except Exception:
+        return identifier["issuer"].dump() == named.issuer.dump()
+
+
 def decrypt_scep_envelope(
     encrypted_bytes: bytes,
     ca_key,
     recipient_cert: x509.Certificate,
 ) -> bytes:
     """Decrypt and validate a SCEP CMS EnvelopedData value."""
+    recipient = Recipient(ca_key, recipient_cert, 'ca')
+    return decrypt_for_recipients(encrypted_bytes, [recipient], fallback=recipient)[0]
+
+
+def decrypt_for_recipients(encrypted_bytes: bytes, candidates, *, fallback=None, refused=()):
+    """(plaintext, the candidate it was encrypted for) of a SCEP EnvelopedData.
+
+    The key is the first of *candidates* a KeyTransRecipientInfo names: one key is tried,
+    never several in turn (a PKCS#1 v1.5 oracle). A single KTRI naming none of them is tried
+    with *fallback* alone (legacy clients naming a stale CA certificate), unless it names one
+    of the *refused* certificates.
+    """
     envdata = asn1crypto.cms.ContentInfo.load(encrypted_bytes)
     if envdata["content_type"].native != "enveloped_data":
         raise ValueError("SCEP messageData must be CMS EnvelopedData")
 
     # asn1crypto handles both DER and BER, including indefinite-length BER.
     env = envdata["content"]
-    recipient_asn1 = asn1crypto.x509.Certificate.load(
-        recipient_cert.public_bytes(serialization.Encoding.DER)
-    )
+    ktri_list = [info.chosen for info in env["recipient_infos"] if info.name == "ktri"]
 
-    # CA cert SKI, for subjectKeyIdentifier-style rids
-    ca_ski = None
-    try:
-        ca_ski = recipient_cert.extensions.get_extension_for_class(
-            x509.SubjectKeyIdentifier
-        ).value.digest
-    except Exception:
-        pass
-
-    matching_ktri = None
-    ktri_list = []
-    for recipient_info in env["recipient_infos"]:
-        if recipient_info.name != "ktri":
-            continue
-        ktri = recipient_info.chosen
-        ktri_list.append(ktri)
-        rid = ktri["rid"]
-        if rid.name == "subject_key_identifier":
-            # RFC 5652 allows identifying the recipient by SKI
-            try:
-                if ca_ski is not None and rid.chosen.native == ca_ski:
-                    matching_ktri = ktri
-                    break
-            except Exception:
-                continue
-            continue
-        if rid.name != "issuer_and_serial_number":
-            continue
-        identifier = rid.chosen
-        # Semantic comparison: embedded stacks re-encode the issuer with BER
-        # or different string types — byte-exact DER comparison rejected them
-        serial_matches = identifier["serial_number"].native == recipient_asn1.serial_number
-        try:
-            issuer_matches = (
-                identifier["issuer"].dump() == recipient_asn1.issuer.dump()
-                or identifier["issuer"].native == recipient_asn1.issuer.native
-            )
-        except Exception:
-            issuer_matches = identifier["issuer"].dump() == recipient_asn1.issuer.dump()
-        if serial_matches and issuer_matches:
-            matching_ktri = ktri
+    matching_ktri = recipient = None
+    for candidate in candidates:
+        matching_ktri = next((k for k in ktri_list if _rid_names(k["rid"], candidate.certificate)), None)
+        if matching_ktri is not None:
+            recipient = candidate
             break
 
-    if matching_ktri is None and len(ktri_list) == 1:
+    if (matching_ktri is None and len(ktri_list) == 1 and fallback is not None
+            and not any(_rid_names(ktri_list[0]["rid"], cert) for cert in refused)):
         # Legacy clients point the rid at a stale CA cert (e.g. after a CA
         # renewal that kept the key). With a single recipient there is no
         # ambiguity — attempt it; decryption fails naturally on a key mismatch.
@@ -416,10 +419,20 @@ def decrypt_scep_envelope(
             "SCEP RecipientInfo does not identify the configured CA; "
             "attempting the single recipient present (legacy client)"
         )
-        matching_ktri = ktri_list[0]
+        matching_ktri, recipient = ktri_list[0], fallback
 
+    if matching_ktri is None and any(_rid_names(k["rid"], cert) for k in ktri_list for cert in refused):
+        # An RA of the CA this endpoint does not serve: out of service, turned off, another profile's
+        logger.warning("SCEP RecipientInfo names an RA certificate this endpoint does not serve; "
+                       "the client must fetch GetCACert from this endpoint again")
+        raise ValueError("SCEP RecipientInfo names an RA certificate this endpoint does not serve")
     if matching_ktri is None:
         raise ValueError("SCEP RecipientInfo does not identify configured CA")
+    return _open_envelope(env, matching_ktri, recipient.key), recipient
+
+
+def _open_envelope(env, matching_ktri, key) -> bytes:
+    """The content of *env*, its key unwrapped from *matching_ktri* with *key*."""
     key_algorithm = matching_ktri["key_encryption_algorithm"]
     key_algorithm_name = key_algorithm["algorithm"].native
     if key_algorithm_name == "rsaes_pkcs1v15":
@@ -436,7 +449,7 @@ def decrypt_scep_envelope(
         if env["encrypted_content_info"]["content_encryption_algorithm"]["algorithm"].dotted == _TDES_CBC:
             fips_mode.refuse("3DES content encryption")
 
-    content_encryption_key = ca_key.decrypt(
+    content_encryption_key = key.decrypt(
         matching_ktri["encrypted_key"].native,
         key_padding,
     )

@@ -1134,3 +1134,27 @@ def test_a_replace_from_a_254_archive_drops_a_binding_made_after_it(target):
     account = User.query.filter_by(username='replace-later-bound').one()
     assert UserSSOIdentity.query.filter_by(user_id=account.id).count() == 0
     assert _orphans() == []
+
+
+@pytest.mark.parametrize('archive', ['before 3.7', 'include map'])
+def test_an_archive_without_ra_pointers_removes_a_newer_profile_and_its_ra(target, archive):
+    """No scep_ra_certs in the archive (#481): a profile it removes takes its RA pointers."""
+    from models.scep import ScepProfile
+    from models.scep_ra_cert import ScepRaCert
+
+    _user('replace-admin')
+    issuer = _authority_row('replace-ra-ca')
+    blob = (_snapshot('users', 'certificate_authorities', 'certificates', 'scep_profiles')
+            if archive == 'include map' else _snapshot_without('scep_ra_certs'))
+    profile = _scep_profile('replace-ra-newer', 'replace-ra-newer', issuer[0].refid)
+    ra = _certificate_row('replace-ra-cert', issuer)
+    ra.source = 'scep_ra'
+    db.session.add(ScepRaCert(profile_id=profile.id, certificate_id=ra.id, role='current',
+                              serial_number=ra.serial_number, issuer_fingerprint='0' * 64))
+    db.session.commit()
+
+    _restore(blob)
+
+    assert ScepProfile.query.filter_by(name='replace-ra-newer').first() is None
+    assert ScepRaCert.query.count() == 0
+    assert _orphans() == []

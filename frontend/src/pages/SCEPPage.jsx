@@ -9,7 +9,7 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   Zone, Btn, Pill, PageHead, Toolbar, SearchField, IconBtn, ListView, Dock, DockBody, Section, Facts, SettingsView, SkeletonPanel,
   LoadError, LoadCause, EmptyBlock, NoMatch, AtelierDialog, Icon, useClientList, useSortParam, CodeValue, RowAction,
@@ -23,6 +23,7 @@ import { useDockParam, useDockSelection, asId } from '../components/atelier/useD
 import { stateLabel } from '../lib/stateLabel'
 import { scepPickerCas, unlistedScepPickerCas } from '../lib/caSelection'
 import { extractData } from '../lib/utils'
+import { serialHex } from '../lib/certificateDetail'
 import { dateTimeOf } from './admin/adminDates'
 import { compactAgo } from '../lib/relativeTime'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
@@ -62,6 +63,7 @@ export default function SCEPPage() {
   const { hasPermission } = usePermission()
   const auditPath = hasPermission('read:audit') ? '/audit' : undefined
   const canEdit = hasPermission('write:scep')
+  const canReadCertificates = hasPermission('read:certificates')
   const { copy } = useClipboard()
   const [searchParams, setSearchParams] = useSearchParams()
   const asked = FORMER[searchParams.get('tab')] || searchParams.get('tab')
@@ -301,6 +303,28 @@ export default function SCEPPage() {
     }
   }
 
+  // A new RA certificate now; the former one keeps decrypting until it expires, so no client breaks
+  const renewRa = async (p) => {
+    setBusy(true)
+    try {
+      await scepService.rotateProfileRa(p.id)
+      showSuccess(t('scep.raRenewed'))
+      loadData()
+    } catch (error) {
+      showError(error.message || t('common.saveFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const raTone = { valid: 'good', expired: 'muted', revoked: 'bad' }
+  const raFacts = (ra) => [
+    [t('common.subject'), ra.subject],
+    copyRow(t('common.serialNumber'), serialHex(ra.serial_number), 'hex'),
+    copyRow(t('scep.raThumbprint'), ra.thumbprint_sha256, 'hex'),
+    fact(t('common.validUntil'), dateTimeOf(ra.valid_to, locale)),
+    [t('atelier.state'), <Pill key="ra-state" label={stateLabel(t, ra.status)} tone={raTone[ra.status] || 'muted'} />],
+  ]
+
   // The old challenge stops working at once; the new value is shown once, whatever the clipboard does
   const confirmRotate = async () => {
     const p = rotate
@@ -510,10 +534,33 @@ crypto ca enroll UCM-CA`}</pre>
               fact(t('scep.columns.template'), opened.template_name, { absent: t('scep.noTemplate') }),
               { label: 'Intune', state: yesNoState(t, opened.intune_enabled) },
               { label: t('scep.autoApprove'), state: yesNoState(t, opened.auto_approve) },
+              { label: t('scep.raEnabled'), state: yesNoState(t, opened.ra_enabled) },
               [t('atelier.state'), profilePill(opened)],
             ]} />
             {opened.description && <Notice>{opened.description}</Notice>}
           </Section>
+          {opened.ra_enabled && (
+            <Section title={t('scep.sections.ra')}>
+              {!opened.ra_certificate && <Notice>{t('scep.raNotIssued')}</Notice>}
+              {(opened.ra_certificate || opened.previous_ra_certificate) && (
+                <Facts items={[
+                  ...(opened.ra_certificate ? raFacts(opened.ra_certificate) : []),
+                  opened.previous_ra_certificate && {
+                    label: t('scep.raPrevious'), value: serialHex(opened.previous_ra_certificate.serial_number), kind: 'hex',
+                    sub: t('scep.raPreviousUntil', { date: dateTimeOf(opened.previous_ra_certificate.valid_to, locale) }),
+                  },
+                ]} />
+              )}
+              <div className="actions">
+                {opened.ra_certificate && canReadCertificates && (
+                  <Link className="btn quiet" to={`/certificates?item=${opened.ra_certificate.id}`}><Icon name="cert" />{t('common.viewCertificate')}</Link>
+                )}
+                {canEdit && (
+                  <Btn icon="refresh" id="scep-ra-renew" write disabled={busy || undefined} onClick={() => renewRa(opened)}>{t('scep.raRenew')}</Btn>
+                )}
+              </div>
+            </Section>
+          )}
         </div>
       </DockBody>
     </Dock>

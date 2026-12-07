@@ -646,6 +646,8 @@ def _seed_source():
     secret(scep, 'scep_profiles', 'challenge_password')
     add('scep_requests', transaction_id='xinst-scep-tx', ca_refid='xinst-ca-b', csr='x',
         profile_id=scep.id)
+    add('scep_ra_certs', profile_id=scep.id, certificate_id=leaves[1].id, role='current',
+        serial_number=str(issued['xinst-cert-b'].serial_number), issuer_fingerprint='xinst-ra-ca')
 
     deploy_targets = [add('deploy_targets', name=f'xinst-deploy-{suffix}',
                           host=f'deploy-{suffix}.example.test', username='ucm',
@@ -776,7 +778,7 @@ RESTORABLE_SECTIONS = tuple(
         'acme_domains', 'acme_local_domains', 'acme_client_accounts',
         'acme_client_orders', 'acme_dns_update_keys',
         'ssh_cas', 'ssh_certificates', 'ssh_hosts', 'microsoft_cas', 'msca_requests',
-        'scep_profiles', 'scep_requests', 'deploy_targets', 'scan_profiles', 'scan_runs',
+        'scep_profiles', 'scep_ra_certs', 'scep_requests', 'deploy_targets', 'scan_profiles', 'scan_runs',
         'intune_apps',
         'discovered_certificates', 'smtp_config', 'ad_connector',
         'windows_enrollment_profiles', 'windows_profile_templates',
@@ -1118,6 +1120,16 @@ class TestEveryReferenceLandsOnTheRowTheArchiveNames:
         with restored_on_sqlite.open(app):
             request = SCEPRequest.query.filter_by(transaction_id='xinst-scep-tx').one()
             assert db.session.get(ScepProfile, request.profile_id).name == 'xinst-scep'
+
+    def test_the_ra_of_a_scep_profile_is_the_certificate_the_archive_names(self, app, restored_on_sqlite):
+        from models import Certificate
+        from models.scep import ScepProfile
+        from models.scep_ra_cert import ScepRaCert
+        with restored_on_sqlite.open(app):
+            (link,) = ScepRaCert.query.all()
+            assert db.session.get(ScepProfile, link.profile_id).name == 'xinst-scep'
+            assert db.session.get(Certificate, link.certificate_id).refid == 'xinst-cert-b'
+            assert (link.role, link.issuer_fingerprint) == ('current', 'xinst-ra-ca')
 
     def test_an_hsm_ssh_ca_lands_on_the_key_the_archive_names_on_sqlite(self, app, restored_on_sqlite):
         _assert_ssh_ca_on_its_hsm_key(app, restored_on_sqlite)

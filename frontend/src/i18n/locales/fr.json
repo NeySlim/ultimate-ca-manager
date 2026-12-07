@@ -967,7 +967,10 @@
       "template_create": "Modèle créé",
       "template_delete": "Modèle supprimé",
       "truststore_add": "Ancre de confiance ajoutée",
-      "truststore_remove": "Ancre de confiance retirée"
+      "truststore_remove": "Ancre de confiance retirée",
+      "scep_ra_issued": "Certificat RA SCEP émis",
+      "scep_ra_rotated": "Certificat RA SCEP renouvelé",
+      "scep_ra_rotate_now": "Certificat RA SCEP renouvelé à la demande"
     },
     "format_csv": "Une ligne par événement",
     "format_json": "Données structurées",
@@ -2124,7 +2127,8 @@
       "hint": "{{name}} a été révoquée le {{date}}",
       "hintNoDate": "{{name}} a été révoquée",
       "brokenHint": "La chaîne d’AC boucle ou est trop profonde pour être parcourue"
-    }
+    },
+    "sourceScepRa": "RA SCEP"
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -3745,7 +3749,8 @@
     },
     "sections": {
       "enrollment": "Enrôlement",
-      "issuance": "Émission"
+      "issuance": "Émission",
+      "ra": "Certificat RA"
     },
     "enrollmentUrl": "URL d’enrôlement",
     "copyUrl": "Copier l’URL",
@@ -3786,7 +3791,16 @@
     "newIntuneAppShort": "Nouvelle application",
     "deletedProfile": "Profil supprimé (n° {{id}})",
     "approvedAuto": "Automatiquement",
-    "searchChallenges": "Rechercher des autorités..."
+    "searchChallenges": "Rechercher des autorités...",
+    "raEnabled": "Certificat RA",
+    "raHelp": "Les clients chiffrent leurs requêtes pour un certificat d’autorité d’enregistrement (RA) propre à ce profil, émis par son AC à l’enregistrement, au lieu de l’AC. À activer pour Windows quand le profil Intune désigne l’AC racine.",
+    "raWarning": "Windows en a besoin quand Intune désigne l’AC racine. Les appareils Apple n’ont pas encore été testés avec : gardez-les sur un profil sans RA.",
+    "raThumbprint": "Empreinte SHA-256",
+    "raPrevious": "RA précédent",
+    "raPreviousUntil": "Déchiffre encore jusqu’au {{date}}",
+    "raNotIssued": "Aucun certificat RA utilisable : un nouveau est émis à la prochaine requête, ou avec Renouveler le certificat RA.",
+    "raRenew": "Renouveler le certificat RA",
+    "raRenewed": "Certificat RA renouvelé"
   },
   "session": {
     "expiring": "Session en cours d’expiration",
@@ -6888,6 +6902,7 @@
     "includeKey": "Inclure la clé privée",
     "pkcs12Note": "PKCS#12 inclut toujours la clé privée",
     "noKeyPermission": "L’export de la clé privée nécessite des permissions élevées",
+    "keyKept": "La clé privée d’un certificat RA ne quitte jamais UCM : seul le certificat peut être exporté",
     "formatPemDesc": "Texte Base64",
     "formatDerDesc": "Binaire ASN.1",
     "formatP7bDesc": "Certificats seuls",

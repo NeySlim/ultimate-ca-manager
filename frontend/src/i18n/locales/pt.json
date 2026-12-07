@@ -1284,7 +1284,8 @@
       "hint": "{{name}} foi revogada em {{date}}",
       "hintNoDate": "{{name}} foi revogada",
       "brokenHint": "A cadeia de CA forma um ciclo ou é profunda demais para ser percorrida"
-    }
+    },
+    "sourceScepRa": "RA SCEP"
   },
   "cas": {
     "chainRevoked": "Revogada a montante",
@@ -3094,7 +3095,8 @@
     },
     "sections": {
       "enrollment": "Inscrição",
-      "issuance": "Emissão"
+      "issuance": "Emissão",
+      "ra": "Certificado RA"
     },
     "enrollmentUrl": "URL de inscrição",
     "copyUrl": "Copiar o URL",
@@ -3135,7 +3137,16 @@
     "newIntuneAppShort": "Novo aplicativo",
     "deletedProfile": "Perfil excluído (nº {{id}})",
     "approvedAuto": "Automaticamente",
-    "searchChallenges": "Pesquisar autoridades..."
+    "searchChallenges": "Pesquisar autoridades...",
+    "raEnabled": "Certificado RA",
+    "raHelp": "Os clientes cifram os seus pedidos para um certificado de autoridade de registo (RA) próprio deste perfil, emitido pela sua CA ao guardar, em vez de para a CA. Ative-o para Windows quando o perfil do Intune indica a CA raiz.",
+    "raWarning": "O Windows precisa dele quando o Intune indica a CA raiz. Os dispositivos Apple ainda não foram testados com ele: mantenha-os num perfil sem RA.",
+    "raThumbprint": "Impressão digital SHA-256",
+    "raPrevious": "RA anterior",
+    "raPreviousUntil": "Ainda decifra até {{date}}",
+    "raNotIssued": "Nenhum certificado RA utilizável: um novo é emitido no próximo pedido, ou com Renovar certificado RA.",
+    "raRenew": "Renovar certificado RA",
+    "raRenewed": "Certificado RA renovado"
   },
   "crlOcsp": {
     "crl": "Lista de revogação de certificados",
@@ -3802,7 +3813,10 @@
       "template_create": "Modelo criado",
       "template_delete": "Modelo excluído",
       "truststore_add": "Âncora de confiança adicionada",
-      "truststore_remove": "Âncora de confiança removida"
+      "truststore_remove": "Âncora de confiança removida",
+      "scep_ra_issued": "Certificado RA SCEP emitido",
+      "scep_ra_rotated": "Certificado RA SCEP renovado",
+      "scep_ra_rotate_now": "Certificado RA SCEP renovado a pedido"
     },
     "format_csv": "Uma linha por evento",
     "format_json": "Dados estruturados",
@@ -6888,6 +6902,7 @@
     "includeKey": "Incluir chave privada",
     "pkcs12Note": "PKCS#12 sempre inclui a chave privada",
     "noKeyPermission": "A exportação da chave privada requer permissões elevadas",
+    "keyKept": "A chave privada de um certificado RA nunca sai do UCM: apenas o certificado pode ser exportado",
     "formatPemDesc": "Texto Base64",
     "formatDerDesc": "ASN.1 binário",
     "formatP7bDesc": "Somente certificados",

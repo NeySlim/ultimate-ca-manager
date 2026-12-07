@@ -136,8 +136,9 @@ class NotificationSchedulerMixin:
             query = query.filter(Certificate.revoked.isnot(True))
         if config.exclude_acme:
             query = query.filter(Certificate.source.is_distinct_from('acme'))
-        # EST key generators renew by themselves; a replaced one stays archived until it expires
-        query = query.filter(Certificate.source.is_distinct_from('est_key_generator'))
+        # EST key generators and SCEP RAs renew by themselves; a replaced one stays archived until it expires
+        query = query.filter(Certificate.source.is_distinct_from('est_key_generator'),
+                             Certificate.source.is_distinct_from('scep_ra'))
 
         from utils.ca_pointer_extensions import short_lived_window
         expiring = []

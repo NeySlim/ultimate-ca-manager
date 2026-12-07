@@ -324,6 +324,10 @@ def apply_https_cert():
     # Verify cert has private key
     if not cert.prv:
         return error_response("Certificate has no private key - cannot use for HTTPS", 400)
+    from utils.kept_keys import refuse_kept_key
+    kept = refuse_kept_key(cert)
+    if kept:
+        return kept
     if not cert.crt:
         return error_response("Certificate has not been issued - cannot use for HTTPS", 400)
     if cert.revoked:
