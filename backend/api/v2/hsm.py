@@ -648,7 +648,7 @@ def sign_data(key_id):
     if key.purpose not in ('signing', 'all'):
         return error_response('This key is not authorized for signing', 400)
     # An authority's key signs through it, where a CA in the CA/Browser Forum mode checks first
-    held = key_binding.holders(key_id=key_id)
+    held = key_binding.token_key_holders(key)
     if held:
         return _refused_sign(key, f"Cannot sign with this key: it backs the {key_binding.summary(held)}")
 

@@ -754,8 +754,8 @@ class HsmService:
             raise ValueError(f"Key {key.label} is not for signing")
         if not _AUTHORITY_SIGNING.get():
             # An authority's key signs through it, where a CA in the CA/Browser Forum mode checks first
-            from services.hsm.key_binding import HsmKeyBound, holders, summary
-            held = holders(key_id=key_id)
+            from services.hsm.key_binding import HsmKeyBound, summary, token_key_holders
+            held = token_key_holders(key)
             if held:
                 raise HsmKeyBound(f"HSM key '{key.label}' backs the {summary(held)}: it signs through it only")
         # The HSM signs, not the module: a key bound before the switch or restored after it

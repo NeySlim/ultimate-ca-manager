@@ -52,6 +52,23 @@ def holders(key_id=None, provider_id=None):
             + [_ssh(t, d) for t, d in ssh.order_by(SSHCertificateAuthority.id)])
 
 
+def token_key_holders(key):
+    """holders of *key* and of every other bound row naming the same token key (same public key,
+    as refuse_same_token_key reads it): one token key, whichever row names it."""
+    held = holders(key_id=key.id)
+    pem = key.public_key_pem
+    try:
+        spki = _spki(serialization.load_pem_public_key(pem.encode() if isinstance(pem, str) else pem)) if pem else None
+    except ValueError:
+        spki = None
+    if spki is None:
+        return held
+    for other_id, other_spki in sorted(_bound_spki().items()):
+        if other_id != key.id and other_spki == spki:
+            held += [name for name in holders(key_id=other_id) if name not in held]
+    return held
+
+
 def bound_key_ids():
     """Ids of every key an X.509 or an SSH CA holds."""
     ids = {r[0] for r in db.session.query(CA.hsm_key_id).filter(CA.hsm_key_id.isnot(None))}

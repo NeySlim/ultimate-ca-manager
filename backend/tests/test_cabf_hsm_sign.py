@@ -56,3 +56,30 @@ def test_the_service_refuses_it_outside_the_authority_and_signs_for_it(app):
             with app.app_context():
                 db.session.delete(db.session.get(CA, ca_id))
                 db.session.commit()
+
+
+def test_a_second_row_of_the_same_token_key_is_refused_too(app, auth_client):
+    """Two key rows naming one token key (same public key) are one key: the unbound row signs nothing."""
+    from models.hsm import HsmKey
+    with _hsm_ec_key(app, 'EC-P256', raw=True) as (key_id, _public_key, _digest):
+        ca_id = _bind(app, key_id)
+        with app.app_context():
+            bound = db.session.get(HsmKey, key_id)
+            twin = HsmKey(provider_id=bound.provider_id, key_identifier=f'{bound.key_identifier}-twin',
+                          label=f'{bound.label}-twin', algorithm=bound.algorithm, key_type='asymmetric',
+                          purpose='signing', public_key_pem=bound.public_key_pem)
+            db.session.add(twin)
+            db.session.commit()
+            twin_id = twin.id
+        try:
+            r = auth_client.post(f'/api/v2/hsm/keys/{twin_id}/sign', json={'data': base64.b64encode(b'tbs').decode()})
+            assert r.status_code == 409 and 'X.509 CA' in r.get_json()['message'], r.get_json()
+            from services.hsm import HsmService
+            from services.hsm.key_binding import HsmKeyBound
+            with app.app_context(), pytest.raises(HsmKeyBound):
+                HsmService.sign(twin_id, b'tbs')
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(CA, ca_id))
+                db.session.query(HsmKey).filter_by(id=twin_id).delete()
+                db.session.commit()
