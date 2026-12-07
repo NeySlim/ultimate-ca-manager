@@ -76,7 +76,7 @@ def test_a_ca_restored_into_the_mode_is_refused_while_an_older_node_runs_and_aud
         _service().restore_backup(blob, PASSWORD, mode='merge')
         row = CA.query.filter_by(refid=refid).one()
         assert row.cabf_mode is True
-        assert AuditLog.query.filter(AuditLog.details.like('%cabf_mode restored off -> on%')).count() == 1
+        assert AuditLog.query.filter(AuditLog.details.like('%restored: cabf_mode off -> on%')).count() == 1
 
 
 def _without_generated_keys(payload):

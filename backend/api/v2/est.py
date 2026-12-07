@@ -185,8 +185,8 @@ def update_est_config():
             cleaned[label] = refid
         set_config('est_labels', json.dumps(cleaned))
 
-    # Decision D2: under a CA in CA/Browser Forum mode, the default's or a label's, a duration
-    # beyond the maximum is not saved
+    # BR 6.3.2: under a CA in CA/Browser Forum mode, the default's or a label's duration beyond
+    # the maximum is not saved
     from services.cabf.profile import configured_validity_refusal
     est_cas = [CA.query.filter_by(refid=refid).first()
                for refid in {get_config('est_ca_refid', ''), *_est_label_map().values()} if refid]

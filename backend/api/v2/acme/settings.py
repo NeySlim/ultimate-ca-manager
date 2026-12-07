@@ -321,7 +321,7 @@ def update_acme_settings():
             if stale and stale.value and stale.value not in profiles_value:
                 stale.value = ''
 
-    # Decision D2: under a CA in CA/Browser Forum mode, a profile beyond the maximum is not saved
+    # BR 6.3.2: under a CA in CA/Browser Forum mode, a profile beyond the maximum is not saved
     db.session.flush()
     from services.cabf.profile import acme_cas_that_may_sign, configured_validity_refusal
     issuing = acme_cas_that_may_sign()

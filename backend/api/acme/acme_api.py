@@ -1927,8 +1927,8 @@ def revoke_cert():
 
         # RFC 8555 §7.6: a reason the issuing CA's CA/Browser Forum mode refuses (BR 7.2.2)
         from services.cabf.revocation import subscriber_reason_violations
-        refused = subscriber_reason_violations(CA.query.filter_by(refid=cert.caref).first() if cert.caref else None,
-                                    REASON_BY_CODE.get(reason, 'unspecified'))
+        issuer = CA.query.filter_by(refid=cert.caref).first() if cert.caref else None
+        refused = subscriber_reason_violations(issuer, REASON_BY_CODE.get(reason, 'unspecified'))
         if refused:
             return acme_error('badRevocationReason', '; '.join(str(v) for v in refused), 400)
 

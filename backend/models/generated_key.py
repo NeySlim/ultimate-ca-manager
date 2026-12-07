@@ -112,15 +112,17 @@ _GENERATED_ROWS = (('Certificate', ('generated', 'csr_generated')), ('CA', ('gen
 def record_older_node_keys() -> None:
     """Once no node older than 3.7 runs: the keys such a node generated after step 192 ran (HA
     rolling update) were never recorded. Rows created since then that hold a key UCM made (no
-    import source, or one saying UCM generated it) are recorded as step 192 does. Done once."""
+    import source, or one saying UCM generated it) are recorded as step 192 does. Done once.
+    A single node ran step 192 itself, so no older node wrote after it: nothing to presume."""
     import base64
+    from utils.ha import ha_enabled
     from cryptography import x509
     from sqlalchemy import or_
     import models
     from models import SystemConfig
     if SystemConfig.query.filter_by(key=OLDER_NODES_RECORDED).first() is not None:
         return
-    began = recording_began_at()
+    began = recording_began_at() if ha_enabled() else None
     found = {}
     for name, values in _GENERATED_ROWS if began is not None else ():
         model = getattr(models, name)
@@ -139,7 +141,11 @@ def record_older_node_keys() -> None:
     digests = sorted(found)
     for start in range(0, len(digests), 500):
         remember_generated_digests({d: found[d] for d in digests[start:start + 500]})
-    db.session.add(SystemConfig(key=OLDER_NODES_RECORDED, value=utc_isoformat(utc_now())))
+    try:
+        with db.session.begin_nested():
+            db.session.add(SystemConfig(key=OLDER_NODES_RECORDED, value=utc_isoformat(utc_now())))
+    except IntegrityError:  # a concurrent first entry set it: the same keys are recorded
+        pass
 
 
 def remember_held_hsm_key(hsm_key, public_key) -> None:

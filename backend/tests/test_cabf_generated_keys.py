@@ -221,6 +221,7 @@ def test_a_key_an_older_node_generated_during_the_update_is_recorded_on_entry(ap
     import models.generated_key as generated_key
     from utils.datetime_utils import utc_now
     monkeypatch.setattr(generated_key, 'recording_began_at', lambda: utc_now() - timedelta(days=1))
+    monkeypatch.setattr('utils.ha.ha_enabled', lambda: True)
     plain = create_ca(cn=f'Older node {uuid.uuid4().hex[:6]}')
     r = auth_client.post('/api/v2/certificates', content_type=JSON, data=json.dumps({
         'cn': 'www.example.com', 'ca_id': plain['id'], 'validity_days': 90, 'key_type': 'EC',
@@ -243,4 +244,30 @@ def test_a_key_an_older_node_generated_during_the_update_is_recorded_on_entry(ap
         _issuing_ca(app, auth_client, create_ca)
     with app.app_context():
         assert generated_key.generated_key_origin(key.public_key()) == 'presumed'
+        assert SystemConfig.query.filter_by(key=generated_key.OLDER_NODES_RECORDED).count() == 1
+
+
+def test_a_single_node_presumes_no_key_uploaded_after_the_upgrade(app, auth_client, create_ca, monkeypatch):
+    """Without HA no older node ran after step 192: a subscriber key uploaded since stays unrecorded."""
+    from datetime import timedelta
+    import models.generated_key as generated_key
+    from utils.datetime_utils import utc_now
+    monkeypatch.setattr(generated_key, 'recording_began_at', lambda: utc_now() - timedelta(days=1))
+    plain = create_ca(cn=f'Single node {uuid.uuid4().hex[:6]}')
+    r = auth_client.post('/api/v2/certificates', content_type=JSON, data=json.dumps({
+        'cn': 'upload.example.com', 'ca_id': plain['id'], 'validity_days': 90, 'key_type': 'EC',
+        'curve': 'P-256', 'san_dns': ['upload.example.com']}))
+    assert r.status_code in (200, 201), r.get_json()
+    key = _private_key(app, r.get_json()['data']['id'])
+    with app.app_context():
+        from models import SystemConfig
+        from utils.spki_digest import public_key_sha256
+        SystemConfig.query.filter_by(key=generated_key.OLDER_NODES_RECORDED).delete()
+        GeneratedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key.public_key())).delete()
+        db.session.commit()
+    target = create_ca(cn=f'Enters {uuid.uuid4().hex[:6]}')
+    r = auth_client.patch(f"/api/v2/cas/{target['id']}", content_type=JSON, data=json.dumps({'cabfMode': True}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        assert generated_key.generated_key_origin(key.public_key()) is None
         assert SystemConfig.query.filter_by(key=generated_key.OLDER_NODES_RECORDED).count() == 1

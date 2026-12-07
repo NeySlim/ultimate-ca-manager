@@ -1,4 +1,4 @@
-"""What issues from a CA, listed by the preflight of its CA/Browser Forum mode (#483, ETUDE 2.3, 4.4):
+"""What issues from a CA, listed by the preflight of its CA/Browser Forum mode (#483):
 the protocols bound to it with what they would produce, and its certificates the mode would refuse."""
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def binding_findings(ca) -> list:
 
 
 def issued_before_activation(ca, limit: int = NONCONFORM_SAMPLE) -> dict:
-    """The CA's active certificates the mode would refuse, counted by the linter (ETUDE 4.4): it
+    """The CA's active certificates the mode would refuse, counted by the linter: it
     changes nothing issued; ``checked`` is the sample, newest first, ``truncated`` when larger."""
     from models import Certificate
     from utils.datetime_utils import utc_now

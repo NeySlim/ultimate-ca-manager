@@ -226,7 +226,8 @@ def _list_rows(backup_data, name):
 
 def _presume_archived_keys(backup_data) -> int:
     """An archive silent on the keys UCM generated (3.6, or the section left out): each key it brings
-    (SSH keys of SSH CAs and deployment targets included) is recorded as step 192 records a held one, 'generated' when its row says so, else 'presumed'
+    (SSH keys of SSH CAs and deployment targets included) is recorded as step 192 records a held
+    one, 'generated' when its row says so, else 'presumed'
     (BR 6.1.1.3); a key already recorded keeps its origin, the first row naming a key gives it."""
     from cryptography import x509
     from cryptography.hazmat.primitives import serialization
@@ -286,6 +287,8 @@ def _refuse_mode_beside_older_nodes(changed) -> None:
             f"Cannot restore: CA '{entering[0].descr}' comes back in CA/Browser Forum mode while node(s) "
             f"{', '.join(older)} run a version older than {MIN_NODE_VERSION} and would sign for it without "
             "the checks. Update every node first; nothing has been changed.")
+    from models.generated_key import record_older_node_keys
+    record_older_node_keys()  # as a CA turned on: what an older node generated is recorded
 
 
 def _carries(backup_data, name: str) -> bool:
@@ -691,7 +694,7 @@ class RestoreCoreMixin:
             change = 'off -> on' if ca.cabf_mode else 'on -> off'
             AuditService.log_action(action='ca_updated', resource_type='ca', resource_id=ca.id,
                                     resource_name=ca.descr, username='system', success=True,
-                                    details=f'CA {ca.descr} restored: cabf_mode restored {change}')
+                                    details=f'CA {ca.descr} restored: cabf_mode {change}')
 
         if aligned:
             from services.audit_service import AuditService
