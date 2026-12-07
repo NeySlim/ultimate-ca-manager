@@ -102,14 +102,17 @@ def refuse_unpublished(base_url) -> None:
         raise CabfRefused(missing)
 
 
-def enter_published(ca, base_url) -> None:
-    """Points the CRL distribution point of *ca*, created in the mode, at *base_url*, then refuses
-    it as the preflight would (the row is not committed yet)."""
+def enter_published(ca, base_url, keep_http_cdp: bool = False) -> None:
+    """Points the CRL distribution point of *ca*, created in the mode, at *base_url* (*keep_http_cdp*:
+    unless the operator already set it in http), then refuses it as the preflight would (the row
+    is not committed yet)."""
     from .preflight import activation_findings, blockers
-    if not base_url:
-        raise CabfRefused([PROTOCOL_BASE_URL_MISSING])
+    urls = ca.get_cdp_urls() if keep_http_cdp else []
+    if not (urls and all(url.lower().startswith('http://') for url in urls)):
+        if not base_url:
+            raise CabfRefused([PROTOCOL_BASE_URL_MISSING])
+        ca.set_cdp_urls([f"{base_url}/cdp/{ca.url_ref}.crl"])
     ca.cdp_enabled = True
-    ca.set_cdp_urls([f"{base_url}/cdp/{ca.url_ref}.crl"])
     found = blockers(activation_findings(ca))
     if found:
         raise CabfRefused([Requirement(f['section'], f['code'], f['message']) for f in found])
@@ -184,4 +187,4 @@ def key_arrived(ca, had_key) -> None:
     blockers (enter_published), as one created with it; CabfRefused leaves the caller to roll back."""
     if ca.cabf_mode and not had_key and ca.has_private_key:
         from utils.protocol_url import get_protocol_base_url
-        enter_published(ca, get_protocol_base_url())
+        enter_published(ca, get_protocol_base_url(), keep_http_cdp=True)

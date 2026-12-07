@@ -374,6 +374,21 @@ def test_a_key_imported_on_a_keyless_ca_in_the_mode_publishes_its_crl(app, auth_
     _assert_in_mode(app, ca_id)
 
 
+def test_a_key_on_a_keyless_ca_keeps_the_http_cdp_the_operator_set(app, auth_client, create_ca, monkeypatch):
+    """The operator's http CRL distribution point stays, whatever the protocol base URL."""
+    ca_id, _cert, key, _root_id = _keyless_sub(app, auth_client, create_ca)
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        row.set_cdp_urls(['http://crl.example.com/operator.crl'])
+        db.session.commit()
+    _https_base(monkeypatch)
+    r = _post_key(auth_client, ca_id, key)
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        assert row.cdp_enabled and row.get_cdp_urls() == ['http://crl.example.com/operator.crl']
+
+
 def test_a_key_the_mode_refuses_is_not_stored(app, auth_client, create_ca, monkeypatch):
     ca_id, _cert, key, _root_id = _keyless_sub(app, auth_client, create_ca)
     _https_base(monkeypatch)
