@@ -86,9 +86,16 @@ PROTOCOL_BASE_URL_MISSING = Requirement(
 
 def refuse_unpublished(base_url) -> None:
     """CabfRefused, before any key is generated, when a CA created in the mode could not publish its
-    CRL (BR 4.9.7) or tell whether CAA records name it (BR 4.2.2.1)."""
+    CRL (BR 4.9.7) in http (BR 7.1.2.11.2, as enter_published's preflight) or tell whether CAA
+    records name it (BR 4.2.2.1)."""
+    from urllib.parse import urlsplit
     from .issuance import caa_identity_violations
-    missing = ([] if base_url else [PROTOCOL_BASE_URL_MISSING]) + caa_identity_violations()
+    missing = [] if base_url else [PROTOCOL_BASE_URL_MISSING]
+    if base_url and urlsplit(str(base_url)).scheme.lower() != 'http':
+        missing.append(Requirement('7.1.2.11.2', 'cabf.cdp_not_http',
+                                   f'CRL distribution point {base_url}/cdp/... is not http: the protocol base '
+                                   'URL a CA created in the mode publishes its CRL on is in http'))
+    missing += caa_identity_violations()
     if missing:
         raise CabfRefused(missing)
 

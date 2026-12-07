@@ -643,7 +643,7 @@ withdraw it.
 ### Creating a CA in the mode
 
 A root created with `cabfMode`, and a TLS subordinate of a CA in the mode (which is in it), enter the
-mode at their creation. Before any key is generated, UCM requires a protocol base URL
+mode at their creation. Before any key is generated, UCM requires a protocol base URL in http
 (`protocol_base_url`, or the HTTP protocol port with the server's name) and a CAA issuer domain name
 of the CA's own (below): the CA publishes its CRL from the start (BR 4.9.7), at
 `<protocol base URL>/cdp/<CA>.crl`, with automatic regeneration on.

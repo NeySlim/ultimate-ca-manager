@@ -494,16 +494,19 @@ def test_a_ca_created_in_the_mode_publishes_its_crl(app, auth_client, create_ca,
 @pytest.mark.parametrize('kind', ['root', 'subordinate'])
 @pytest.mark.parametrize('missing,code,section', [
     ('base_url', 'cabf.protocol_base_url_missing', 'BR 4.9.7'),
+    ('https_base_url', 'cabf.cdp_not_http', 'BR 7.1.2.11.2'),
     ('caa_identity', 'cabf.caa_identity_missing', 'BR 4.2.2.1'),
 ])
 def test_a_ca_is_not_created_in_the_mode_unpublished(app, auth_client, create_ca, signatures, monkeypatch,
                                                       kind, missing, code, section):
-    """Refused before any key or signature: no CRL to publish, or no CAA name of its own."""
+    """Refused before any key or signature: no CRL to publish, one not in http, or no CAA name of its own."""
     import services.acme.caa_identities as identities
     import utils.protocol_url as protocol_url
     parent = _mode_ca(app, create_ca) if kind == 'subordinate' else None
     if missing == 'base_url':
         monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: None)
+    elif missing == 'https_base_url':
+        monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com')
     else:
         monkeypatch.setattr(identities, 'configured_caa_identities', lambda: [])
     with app.app_context():
