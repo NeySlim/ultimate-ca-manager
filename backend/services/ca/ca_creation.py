@@ -549,10 +549,10 @@ class CACreationMixin:
                 ca.sia_enabled = True
                 ca.set_sia_urls(sia_urls)
 
+            if not hsm_key_id:  # generated here (an existing HSM key is recorded where it was generated)
+                from models.generated_key import remember_generated_key
+                remember_generated_key(cert.public_key())
             db.session.add(ca)
-            # A CA key UCM holds: no CA in CA/Browser Forum mode certifies it for TLS (BR 6.1.1.3)
-            from models.generated_key import remember_generated_key
-            remember_generated_key(cert.public_key())
             if cabf_on:
                 # BR 4.9.7: in the mode from its creation, it publishes its CRL past the preflight's blockers
                 try:
@@ -764,10 +764,10 @@ class CACreationMixin:
                 compliance_profile=compliance_profile,
             )
 
+            if not hsm_key_id:  # generated here (an existing HSM key is recorded where it was generated)
+                from models.generated_key import remember_generated_key
+                remember_generated_key(private_key.public_key())
             db.session.add(ca)
-            # A CA key UCM holds: no CA in CA/Browser Forum mode certifies it for TLS (BR 6.1.1.3)
-            from models.generated_key import remember_generated_key
-            remember_generated_key(private_key.public_key())
             try:
                 db.session.commit()
             except Exception as e:

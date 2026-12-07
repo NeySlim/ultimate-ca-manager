@@ -184,6 +184,8 @@ def key_generator(ca, ca_cert):
     if current is not None:
         return current
     key = key_algorithms.generate(delegate_key_label(ca_cert.public_key()))
+    from models.generated_key import remember_generated_key
+    remember_generated_key(key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
     cert, not_after = _issue(ca, ca_cert, key)
     previous_id = link.certificate_id if link is not None else None
     previous = db.session.get(Certificate, previous_id) if previous_id is not None else None

@@ -21,7 +21,24 @@ logger = logging.getLogger(__name__)
 
 class HTTPSManager:
     """Manages HTTPS certificates for the application"""
-    
+
+    # Keys generated before the database is up, recorded once it is (BR 6.1.1.3)
+    _generated_public_keys: list = []
+
+    @classmethod
+    def note_generated_key(cls, public_key) -> None:
+        cls._generated_public_keys.append(public_key)
+
+    @classmethod
+    def record_generated_keys(cls) -> None:
+        """Record the keys noted so far in generated_keys, each committed before it leaves the list."""
+        from models import db
+        from models.generated_key import remember_generated_key
+        while cls._generated_public_keys:
+            remember_generated_key(cls._generated_public_keys[0])
+            db.session.commit()
+            cls._generated_public_keys.pop(0)
+
     @staticmethod
     def generate_self_signed_cert(
         cert_path: Path,
@@ -45,7 +62,8 @@ class HTTPSManager:
         """
         # Generate private key
         private_key = key_algorithms.generate('RSA-2048')
-        
+        HTTPSManager.note_generated_key(private_key.public_key())
+
         # Get hostname for CN
         if common_name is None:
             try:

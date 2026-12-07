@@ -689,6 +689,9 @@ class DeployService:
             public_key = deploy_ssh.public_key_from_private(provided_key)
         else:
             private_key, public_key = deploy_ssh.generate_keypair()
+            from cryptography.hazmat.primitives.serialization import load_ssh_public_key
+            from models.generated_key import remember_generated_key
+            remember_generated_key(load_ssh_public_key(public_key.encode()))  # BR 6.1.1.3
 
         target = DeployTarget(
             **fields,

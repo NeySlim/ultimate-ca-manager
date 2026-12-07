@@ -162,6 +162,8 @@ def create_acme_account():
 
         # The JWK describes the key actually generated, never the requested label.
         private_key = key_algorithms.generate(key_type)
+        from models.generated_key import remember_generated_key
+        remember_generated_key(private_key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
         jwk_dict = _public_jwk(private_key)
 
         # The same RFC 7638 canonicalization the ACME service and the proxy

@@ -819,9 +819,11 @@ def _issue_approved_certificate(approval):
     from utils.ca_pointer_extensions import apply_short_lived
     builder = apply_short_lived(builder, ca)
 
-    # Sign with the digest resolved against the policies above
-    new_cert = builder.sign(ca_key, _sign_hash, default_backend(),
-                            rsa_padding=rsa_padding_for(ca_key, _sign_hash))
+    # Sign with the digest resolved against the policies above; the key is one UCM generated (BR 6.1.1.3)
+    from services.cabf import ucm_generated_keys
+    with ucm_generated_keys(new_key.public_key()):
+        new_cert = builder.sign(ca_key, _sign_hash, default_backend(),
+                                rsa_padding=rsa_padding_for(ca_key, _sign_hash))
     # Same CT policy as the direct issue form (raises ValueError when
     # ct_required cannot be met: the approval stays pending with the reason)
     from utils.ct_client import apply_ct_policy

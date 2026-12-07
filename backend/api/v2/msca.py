@@ -1431,6 +1431,9 @@ def _generate_rekey_csr(cert):
         san_uri=_san(cert.san_uri),
         san_upn=cert.san_upn_list,
     )
+    # A key pair UCM generated (BR 6.1.1.3)
+    from models.generated_key import remember_generated_key
+    remember_generated_key(cx509.load_pem_x509_csr(csr_pem_bytes).public_key())
     cert.csr = base64.b64encode(csr_pem_bytes).decode('utf-8')
     cert.prv = store_pem_bytes(key_pem_bytes)
     return csr_pem_bytes.decode('utf-8')

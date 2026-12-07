@@ -189,6 +189,7 @@ tests/test_migration_189*.py
 tests/test_migration_191*.py
 tests/test_migration_192*.py
 tests/test_cabf_generated_keys.py
+tests/test_cabf_generated_key_paths.py
 tests/test_validity_seconds.py
 tests/test_no_rev_avail.py
 tests/test_short_lived_expiring.py

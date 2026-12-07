@@ -1756,6 +1756,7 @@ def init_database(app):
             # Generate private key
             from utils import key_algorithms
             private_key = key_algorithms.generate('RSA-2048')
+            HTTPSManager.note_generated_key(private_key.public_key())
             
             # Create certificate
             subject = issuer = x509.Name([
@@ -1797,6 +1798,7 @@ def init_database(app):
             app.logger.info(f"✓ Self-signed HTTPS certificate created (CN={hostname}, 10 years)")
         else:
             app.logger.info("✓ HTTPS certificate already exists")
+        HTTPSManager.record_generated_keys()
     except Exception as e:
         app.logger.error(f"Failed to generate HTTPS certificate: {e}")
     

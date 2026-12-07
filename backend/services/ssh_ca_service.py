@@ -201,6 +201,8 @@ class SSHCAService:
         # Generate key pair
         private_key = SSHCAService._generate_key(key_type)
         public_key = private_key.public_key()
+        from models.generated_key import remember_generated_key
+        remember_generated_key(public_key)  # a key pair UCM generated (BR 6.1.1.3)
 
         # Serialize
         pub_openssh = ssh_serialization.serialize_ssh_public_key(public_key).decode('utf-8')

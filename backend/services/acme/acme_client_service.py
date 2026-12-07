@@ -607,6 +607,8 @@ class AcmeClientService:
         acct_alg = self.account.account_key_algorithm if self.account.account_key_algorithm in ACCOUNT_KEY_TYPES else 'ES256'
         key_info = ACCOUNT_KEY_TYPES[acct_alg]
         self.account_key = key_info['generate']()
+        from models.generated_key import remember_generated_key
+        remember_generated_key(self.account_key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
 
         pem = self.account_key.private_bytes(
             encoding=Encoding.PEM,
@@ -2009,7 +2011,10 @@ class AcmeClientService:
         refusal = fips_key_type_refusal(key_type)
         if refusal:
             return None, refusal
-        return generator(), None
+        key = generator()
+        from models.generated_key import remember_generated_key
+        remember_generated_key(key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
+        return key, None
 
     @staticmethod
     def _build_csr_b64(cert_key, domains: List[str], primary_domain: str) -> str:

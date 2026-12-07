@@ -229,6 +229,10 @@ def regenerate_https_cert():
     try:
         # Generate private key
         private_key = key_algorithms.generate(BASELINE_ISSUE_KEY)
+        # A key pair UCM generated (BR 6.1.1.3), committed before any later rollback
+        from models.generated_key import remember_generated_key
+        remember_generated_key(private_key.public_key())
+        db.session.commit()
 
         # Build certificate
         subject = issuer = x509.Name([

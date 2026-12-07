@@ -505,6 +505,10 @@ class HsmService:
                 )
 
                 try:
+                    if key_info.public_key_pem:  # a key pair UCM generated (BR 6.1.1.3)
+                        from cryptography.hazmat.primitives.serialization import load_pem_public_key
+                        from models.generated_key import remember_generated_key
+                        remember_generated_key(load_pem_public_key(key_info.public_key_pem.encode()))
                     db.session.add(key)
                     db.session.commit()
                 except Exception:

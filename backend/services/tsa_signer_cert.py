@@ -150,6 +150,8 @@ def issue_tsa_signer_certificate(*, ca, cn=None, validity_days=None,
         raise TsaSignerIssueError(f'Failed to load CA signing key: {exc}', 500)
 
     new_key = _generate_key(key_type, key_size, curve, ca.id)
+    from models.generated_key import remember_generated_key
+    remember_generated_key(new_key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
     # The operator did not choose the validity in the one-click flow, so clamp
     # to the CA's own expiry instead of refusing (cert_create.py 400s here).
     not_after = clamp_not_after(now + timedelta(days=validity_days), ca_cert)
