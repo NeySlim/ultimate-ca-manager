@@ -185,20 +185,40 @@ describe('SSL Checker: import', () => {
     expect(calls.addTrusted.mock.calls.map(([body]) => body.name)).toEqual(['Example Issuing CA', 'Example Root CA'])
   })
 
-  it('shows each refusal next to its certificate and goes on with the others', async () => {
-    calls.importCert = vi.fn().mockRejectedValue(new Error('Certificate with subject "tls.example.com" already exists (ID: 7)'))
-    calls.addTrusted = vi.fn().mockRejectedValueOnce(new Error('Certificate already in trust store')).mockResolvedValue({ data: {} })
+  it('shows each refusal next to its certificate in the page language and goes on with the others', async () => {
+    const refusal = (status, detail, details) => Object.assign(new Error(detail), { status, data: { detail, message: detail, details } })
+    calls.importCert = vi.fn().mockRejectedValue(refusal(409, 'Certificate with subject "tls.example.com" already exists (ID: 7)'))
+    calls.addTrusted = vi.fn().mockRejectedValueOnce(refusal(403, 'Forbidden')).mockResolvedValue({ data: {} })
     await check()
     includeChain()
     fireEvent.click(importButton())
     const results = await screen.findByRole('list', { name: t.importResults })
     await waitFor(() => expect(results.querySelectorAll('li')).toHaveLength(3))
     const rows = [...results.querySelectorAll('li')]
-    expect(rows[0]).toHaveTextContent('already exists (ID: 7)')
+    expect(rows[0]).toHaveTextContent(`${t.importRefusedConflict}: Certificate with subject "tls.example.com" already exists (ID: 7)`)
     expect(rows[0]).toHaveTextContent(t.notImported)
-    expect(rows[1]).toHaveTextContent('Certificate already in trust store')
+    expect(rows[1]).toHaveTextContent(`${t.importRefusedForbidden}: Forbidden`)
     expect(rows[2]).toHaveTextContent(en.common.imported)
     expect(calls.error).toHaveBeenCalled()
+  })
+
+  it('says a refusal that carries a code in its own words, the server text left out', async () => {
+    calls.importCert = vi.fn().mockRejectedValue(Object.assign(new Error('Certificate re-certifies the key of CA "X"'), {
+      status: 409, data: { detail: 'Certificate re-certifies the key of CA "X"', details: { code: 'cross_certificate_detected' } },
+    }))
+    await check()
+    fireEvent.click(importButton())
+    const results = await screen.findByRole('list', { name: t.importResults })
+    expect(results).toHaveTextContent(t.importRefusedCrossCertificate)
+    expect(results).not.toHaveTextContent('re-certifies')
+  })
+
+  it('names a failure without a status in the page language, with what the browser said', async () => {
+    calls.importCert = vi.fn().mockRejectedValue(new TypeError('Network error'))
+    await check()
+    fireEvent.click(importButton())
+    const results = await screen.findByRole('list', { name: t.importResults })
+    expect(results).toHaveTextContent(`${t.importRefused}: Network error`)
   })
 
   it('offers no import without write:certificates, the download still', async () => {
