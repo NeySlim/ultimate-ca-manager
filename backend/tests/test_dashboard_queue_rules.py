@@ -161,3 +161,19 @@ def test_blocked_waits_for_the_last_third_of_the_lifetime(app, auth_client, rule
         db.session.commit()
         assert _kinds(auth_client, fresh.id) == []
         assert _kinds(auth_client, late.id) == ['auto_renewal_blocked']
+
+
+def test_a_revoked_ca_on_a_served_cross_path_only_leaves_a_manual_renewal(app, auth_client, rules):
+    """Renewal signs under the CA's own chain: a revoked CA seen only on the path a served
+    cross-certificate presents does not stop it, so the certificate stays due."""
+    from tests.fixtures.cross_world import build_world
+    w = build_world(app, auth_client, served=True)
+    with app.app_context():
+        root_a = db.session.get(CA, w.a_id)
+        root_a.revoked, root_a.revoked_at, root_a.revoke_reason = True, utc_now(), 'keyCompromise'
+        leaf = db.session.get(Certificate, w.leaf_id)
+        leaf.prv, leaf.source = None, 'msca'
+        leaf.valid_from, leaf.valid_to = utc_now() - timedelta(days=300), utc_now() + timedelta(days=10)
+        db.session.commit()
+        assert not db.session.get(CA, w.int_id).revoked_in_chain
+        assert _kinds(auth_client, w.leaf_id) == ['manual_renewal_due']

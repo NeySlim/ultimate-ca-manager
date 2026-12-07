@@ -396,11 +396,10 @@ def _manual_renewal_conditions(now, config):
     one under a revoked chain."""
     skipped = [_no_key(), Certificate.source.is_(None), Certificate.source.notin_(config['renewal_sources'] or [''])]
     from utils.cert_status import short_lived_early_condition
-    from services.cert.chain_revocation import chain_revoked_condition
     return [
         *_live_until(now, EXPIRY_WINDOW_DAYS),
         ~short_lived_early_condition(now),  # D7: a short-lived certificate is due in its last third (#477)
-        ~chain_revoked_condition(),  # Renewal refuses it under a revoked CA (#479)
+        ~_under_refusing_ca(),  # Renewal refuses it under a revoked CA (#479)
         true() if not config['enabled'] else or_(*skipped),
         ~_renewed_by_acme_client(),
         ~_client_renewed(),
@@ -416,6 +415,14 @@ def _auto_renewed(config):
         return false()
     return and_(~_no_key(), Certificate.source.isnot(None),
                 Certificate.source.in_(config['renewal_sources'] or ['']))
+
+
+def _under_refusing_ca():
+    """Its CA, by caref, has a revoked or broken own chain (CA.revoked_in_chain), which renewal
+    refuses; never NULL, so its negation keeps the certificates without caref."""
+    from services.cert.chain_revocation import own_chain_revoked_refids
+    refids = sorted(own_chain_revoked_refids())
+    return and_(Certificate.caref.isnot(None), Certificate.caref.in_(refids)) if refids else false()
 
 
 def _issuer_cannot_sign(now):
