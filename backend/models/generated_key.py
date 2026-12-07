@@ -38,7 +38,7 @@ def remember_generated_key(public_key) -> bool:
         digest = public_key_sha256(public_key)
     except Exception as exc:
         logger.error("Generated key not recorded: %s", exc)
-        return False
+        raise
     try:
         with db.session.begin_nested():
             if GeneratedKeyRecord.query.filter_by(public_key_sha256=digest).first() is None:

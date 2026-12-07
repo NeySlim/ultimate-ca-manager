@@ -201,3 +201,11 @@ def test_a_key_ucm_generates_is_recorded_as_generated(app):
         remember_generated_key(key)
         db.session.commit()
         assert GeneratedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key)).one().origin == 'generated'
+
+
+def test_an_unreadable_key_fails_the_caller(app):
+    """Fail-closed: a key whose digest cannot be computed is never reported as kept."""
+    with app.app_context():
+        with pytest.raises(Exception):
+            remember_generated_key(object())
+        db.session.rollback()
