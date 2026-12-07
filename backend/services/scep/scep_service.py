@@ -28,7 +28,6 @@ from services.crl_service import CRLService
 from utils.dn_parse import subject_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
-from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.csr_extensions import csr_extensions
 from utils.ca_serial_counter import next_ca_serial
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject, successor_holder
@@ -222,12 +221,16 @@ class SCEPService:
         self.ca_cert = x509.load_pem_x509_certificate(
             base64.b64decode(self.ca.crt), default_backend()
         )
-        ca_key_pem = load_pem_bytes(self.ca.prv, context=f"SCEP CA {self.ca.id}")
-        refuse_eddsa_key(ca_key_pem, f"CA '{self.ca.descr}'")
-        from services.hsm.ca_key_loader import bind_signature_scheme
-        self.ca_key = bind_signature_scheme(serialization.load_pem_private_key(
-            ca_key_pem, password=None, backend=default_backend(),
-        ), self.ca.signature_scheme)
+        self._ca_key = None
+
+    @property
+    def ca_key(self):
+        """The CA key as every issuance path loads it (a revoked CA refused, a CA in CA/B Forum mode
+        gated), at its first use: GetCACaps, GetCACert and an approval closing a request need none."""
+        if self._ca_key is None:
+            from services.hsm.ca_key_loader import get_ca_signing_key
+            self._ca_key = get_ca_signing_key(self.ca)
+        return self._ca_key
 
     # ------------------------------------------------------------------
     # Public protocol methods
