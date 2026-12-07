@@ -803,6 +803,15 @@ does not make the CA auditable or publicly trusted (domain and identity validati
 audits, CP and CPS stay the operator's). Information: the subordinates not in the mode, which
 turning it on does not switch.
 
+The preflight also lists what issues from the CA: ACME (`cabf.bound_acme`, and each profile's
+duration, `cabf.bound_acme_profile`), EST (`cabf.bound_est`: `/serverkeygen` is refused in the
+mode; `cabf.bound_est_validity`), SCEP (`cabf.bound_scep`), Windows enrollment profiles
+(`cabf.bound_wstep`, refused in the mode) and the TSA or mTLS settings (refused in the mode); a
+duration beyond the SHOULD of BR 6.3.2 is a warning. `issued_before_activation` counts the CA's
+active certificates (issued before `cabf_enabled_at` when the mode is on) that pkilint refuses:
+`{"active", "checked", "nonconform", "nonconform_ids", "truncated"}`, the 200 newest checked. The
+mode changes none of them.
+
 **CA/Browser Forum refusals.** A certificate a CA in the mode refuses answers `400` with
 `type` `urn:ucm:problem:cabf-refused` and `details` `{"br_version": "2.3.2", "violations":
 [{"section", "code", "message"}]}`, one entry per requirement broken (the code is UCM's
@@ -811,6 +820,28 @@ turning it on does not switch.
 TLS server certificate for a key UCM generated, the issue form's included (BR 6.1.1.3): send a
 CSR. A finding the Baseline Requirements only advise against (a SHOULD NOT, such as a subscriber
 SKI) comes back in `meta.notices` of `POST /api/v2/csrs/{id}/sign`.
+
+Under a CA in the mode, UCM also builds what the profile requires: the reserved policy OID of the
+template, else the CA's `cabf_validation_type`, with or without a CPS URI; no subscriber SKI;
+`digitalSignature` alone for an RSA key unless the template or CSR asks for more; CRL and OCSP
+pointers kept on a certificate of 7 days or less, never noRevAvail. A duration from a template, a
+profile or a setting is capped at 199 days (99 from 2027-03-15, 46 from 2029-03-15) with a notice;
+one the requester asked (`validity_days` or `validity_seconds` of the CSR signing or renewal
+routes, an ACME `notAfter`) is refused beyond 200 days (100, 47). Saving an EST validity beyond
+that maximum is refused (`400`) while the default EST CA is in the mode, and an ACME profile while
+the default ACME CA or the CA of an ACME domain is.
+The CA's key also refuses: a key revoked as compromised (BR 6.1.1.3), a CSR whose key UCM
+generated or a renewal with a new key, a dNSName whose CAA records do not name the CA, a CAA
+lookup that fails included (BR 4.2.2.1), an onion name, an extension outside the subscriber
+profile (custom, Microsoft template or SID, RFC 9763, noRevAvail), a subscriber `notBefore` more
+than 48 hours from the signature; a root signs only CA and OCSP responder certificates, and only
+from an operator's session, never an API key, a protocol or the scheduler (BR 4.3.1.1, 6.1.7).
+A subordinate created under a CA in the mode gets serverAuth and anyPolicy by default; a CA out of
+the mode cannot be cross-certified by one in it (BR 7.1.2.2). ACME refuses at newOrder an
+identifier the mode refuses (`rejectedIdentifier`, one subproblem each), a `notBefore` beyond 48
+hours or a `notAfter` beyond the maximum (`malformed`); at finalize a refused key is
+`badPublicKey`, a CAA refusal `caa`, anything else `badCSR`. EST answers a refusal `400` with the
+requirement.
 
 With the option on, `POST /api/v2/certificates` and `POST /api/v2/csrs/{id}/sign` answer `409`
 when the subject is taken, with `details` `{"subject", "serial_number", "override_field":
