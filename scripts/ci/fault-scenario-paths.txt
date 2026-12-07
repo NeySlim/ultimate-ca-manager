@@ -9,6 +9,7 @@ backend/tests/package_leftover_chaos.py
 backend/tests/__init__.py
 backend/tests/conftest.py
 backend/tests/acme_accounts_support.py
+backend/tests/cabf_weak_key_lists_support.py
 backend/tests/header_guard.py
 backend/tests/optional_backends.py
 backend/tests/pg_app_harness.py
