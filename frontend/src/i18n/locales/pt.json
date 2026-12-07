@@ -4899,8 +4899,6 @@
       "hint": "Aplica-se a toda conta que não escolheu um tema próprio e à página de login. Um tema distinto permite reconhecer à primeira vista um servidor de laboratório.",
       "family": "Tema",
       "mode": "Modo",
-      "save": "Salvar o tema da instância",
-      "saved": "Tema da instância salvo",
       "following": "Tema da instância ({{theme}})"
     }
   },

@@ -311,28 +311,36 @@ describe('Appearance: the instance theme (#485)', () => {
     expect(mocks.theme.followInstance).toHaveBeenCalledTimes(1)
   })
 
-  it('says whom the default applies to, and saves family and mode with write:settings', async () => {
-    render(<AppearanceSettings canWrite={() => true} />)
-    await act(async () => {})
+  it('says whom the default applies to, and hands family and mode to the page draft with write:settings', () => {
+    const updateSetting = vi.fn()
+    render(<AppearanceSettings canWrite={() => true} updateSetting={updateSetting}
+      settings={{ instance_theme_family: 'aurore', instance_theme_mode: 'dark' }} />)
     const group = screen.getByTestId('instance-theme')
     expect(within(group).getByText('settings.instanceTheme.hint')).toBeInTheDocument()
-    const save = within(group).getByRole('button', { name: 'settings.instanceTheme.save' })
-    expect(save).toBeDisabled()
-    fireEvent.change(within(group).getByLabelText('settings.instanceTheme.family'), { target: { value: 'aurore' } })
-    fireEvent.click(within(within(group).getByRole('group', { name: 'settings.instanceTheme.mode' })).getByRole('button', { name: 'shell.theme.dark' }))
+    expect(within(group).queryByRole('button', { name: 'settings.instanceTheme.save' })).toBeNull()
+    expect(within(group).getByLabelText('settings.instanceTheme.family')).toHaveValue('aurore')
     expect(within(group).getByRole('img')).toHaveAttribute('data-theme-preview', 'aurore')
-    expect(save).toBeEnabled()
-    await act(async () => { fireEvent.click(save) })
-    expect(mocks.updateBulk).toHaveBeenCalledWith({ instance_theme_family: 'aurore', instance_theme_mode: 'dark' })
-    expect(mocks.theme.setInstanceTheme).toHaveBeenLastCalledWith({ family: 'aurore', mode: 'dark' })
-    expect(mocks.notify.showSuccess).toHaveBeenCalledWith('settings.instanceTheme.saved')
+    fireEvent.change(within(group).getByLabelText('settings.instanceTheme.family'), { target: { value: 'atelier' } })
+    fireEvent.click(within(within(group).getByRole('group', { name: 'settings.instanceTheme.mode' })).getByRole('button', { name: 'shell.theme.light' }))
+    expect(updateSetting.mock.calls).toEqual([['instance_theme_family', 'atelier'], ['instance_theme_mode', 'light']])
+    // Nothing applied nor stored by the section itself
+    expect(mocks.updateBulk).not.toHaveBeenCalled()
+    expect(mocks.theme.setInstanceTheme).not.toHaveBeenCalled()
   })
 
   it('without write:settings the default is shown, not changed', () => {
-    render(<AppearanceSettings canWrite={() => false} />)
+    render(<AppearanceSettings canWrite={() => false} updateSetting={vi.fn()}
+      settings={{ instance_theme_family: 'aurore', instance_theme_mode: 'dark' }} />)
     const group = screen.getByTestId('instance-theme')
     expect(within(group).getByLabelText('settings.instanceTheme.family')).toBeDisabled()
-    expect(within(group).queryByRole('button', { name: 'settings.instanceTheme.save' })).toBeNull()
+  })
+
+  it('without read:settings the public default of the theme is shown, read-only', () => {
+    mocks.theme.instanceTheme = { family: 'aurore', mode: 'light' }
+    render(<AppearanceSettings canWrite={() => true} updateSetting={vi.fn()} settings={{}} />)
+    const group = screen.getByTestId('instance-theme')
+    expect(within(group).getByLabelText('settings.instanceTheme.family')).toHaveValue('aurore')
+    expect(within(group).getByLabelText('settings.instanceTheme.family')).toBeDisabled()
   })
 })
 

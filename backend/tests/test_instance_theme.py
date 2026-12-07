@@ -151,3 +151,14 @@ def test_both_rows_travel_with_a_backup(app):
         BackupService()._restore_settings({'configuration': {'settings': carried}}, {'settings': 0})
         db.session.commit()
     assert _stored(app) == {'instance_theme_family': 'sunset', 'instance_theme_mode': 'dark'}
+
+
+def test_a_later_save_of_the_page_keeps_the_stored_theme(app, auth_client):
+    """The settings page saves its whole read-back object: after a theme save, that object carries the new theme."""
+    assert _patch(auth_client, {'instance_theme_family': 'encre', 'instance_theme_mode': 'dark'}).status_code == 200
+    page = auth_client.get(URL).get_json()['data']
+    page['system_name'] = 'lab-after-theme'
+    assert page['instance_theme_family'] == 'encre'
+    r = _patch(auth_client, page)
+    assert r.status_code == 200, r.data
+    assert _stored(app) == {'instance_theme_family': 'encre', 'instance_theme_mode': 'dark'}

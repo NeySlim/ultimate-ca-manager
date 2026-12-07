@@ -4899,8 +4899,6 @@
       "hint": "The theme of every account that has not chosen its own, and of the sign-in page. A theme of its own tells a lab server from production at a glance.",
       "family": "Theme",
       "mode": "Mode",
-      "save": "Save the instance theme",
-      "saved": "Instance theme saved",
       "following": "Instance theme ({{theme}})"
     }
   },

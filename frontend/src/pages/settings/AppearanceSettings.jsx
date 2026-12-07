@@ -3,7 +3,6 @@
  * choices, the desktop layout as a check line, the language, and what is in force; then the
  * instance's default theme, which an account without a choice and the sign-in page take (#485).
  */
-import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Facts } from '../../components/atelier'
 import { Select, ToggleSwitch, SegmentedField } from '../../components/atelier/Form'
@@ -11,9 +10,8 @@ import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { Icon } from '../../components/atelier/Icon'
 import { chooseLanguage } from '../../lib/chooseLanguage'
 import { languages } from '../../i18n'
-import { useMobile, useNotification } from '../../contexts'
+import { useMobile } from '../../contexts'
 import { useTheme } from '../../contexts/ThemeContext'
-import { settingsService } from '../../services'
 
 const INSTANCE = 'instance'
 
@@ -32,72 +30,34 @@ function ThemePreview({ family, mode, label }) {
   )
 }
 
-function InstanceThemeSettings({ canWrite }) {
+// The draft is the page's: it counts in the save bar and goes out with its save; read without
+// read:settings, the public default of the theme context is shown, not changed
+function InstanceThemeSettings({ canWrite, settings, updateSetting }) {
   const { t } = useTranslation()
-  const { themes, themeFamilies, instanceTheme, setInstanceTheme } = useTheme()
-  const { showSuccess, showError } = useNotification()
-  const [draft, setDraft] = useState(instanceTheme)
-  const [busy, setBusy] = useState(false)
-  // A choice made before the read arrives is kept
-  const touched = useRef(false)
-  const edit = (change) => { touched.current = true; setDraft((d) => ({ ...d, ...change })) }
-  const writable = typeof canWrite === 'function' && canWrite('settings')
-  // The saved value read with the settings, so the screen never shows a cached default as saved
-  useEffect(() => {
-    let live = true
-    Promise.resolve().then(() => settingsService.getAll({ reuse: true })).then((res) => {
-      const family = res?.data?.instance_theme_family
-      const mode = res?.data?.instance_theme_mode
-      if (live && family && mode) {
-        setInstanceTheme({ family, mode })
-        if (!touched.current) setDraft({ family, mode })
-      }
-    }).catch(() => {})
-    return () => { live = false }
-  }, [setInstanceTheme])
+  const { themeFamilies, themes, instanceTheme } = useTheme()
+  const readable = typeof settings?.instance_theme_family === 'string' && typeof settings?.instance_theme_mode === 'string'
+  const value = readable ? { family: settings.instance_theme_family, mode: settings.instance_theme_mode } : instanceTheme
+  const writable = readable && typeof updateSetting === 'function' && typeof canWrite === 'function' && canWrite('settings')
 
-  const modeOptions = ['system', 'dark', 'light'].map((value) => ({ value, label: t(`shell.theme.${value}`) }))
-  const changed = draft.family !== instanceTheme.family || draft.mode !== instanceTheme.mode
-  const family = themeFamilies[draft.family]
-  const save = async () => {
-    setBusy(true)
-    try {
-      await settingsService.updateBulk({ instance_theme_family: draft.family, instance_theme_mode: draft.mode })
-      setInstanceTheme(draft)
-      showSuccess(t('settings.instanceTheme.saved'))
-    } catch (e) {
-      showError(e.message || t('messages.errors.updateFailed.settings'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const modeOptions = ['system', 'dark', 'light'].map((m) => ({ value: m, label: t(`shell.theme.${m}`) }))
+  const family = themeFamilies[value.family]
   return (
     <SettingsGroup legend={t('settings.instanceTheme.title')} hint={t('settings.instanceTheme.hint')} data-testid="instance-theme">
-      <Select id="set-instance_theme_family" label={t('settings.instanceTheme.family')} value={draft.family} disabled={!writable}
+      <Select id="set-instance_theme_family" label={t('settings.instanceTheme.family')} value={value.family} disabled={!writable}
         options={themes.map((th) => ({ value: th.id, label: t(th.nameKey) }))}
-        onChange={(value) => edit({ family: value })} />
+        onChange={(v) => updateSetting('instance_theme_family', v)} />
       <SegmentedField id="set-instance_theme_mode" label={t('settings.instanceTheme.mode')} options={modeOptions} disabled={!writable}
-        pressed={(value) => draft.mode === value} onPick={(value) => edit({ mode: value })} />
+        pressed={(m) => value.mode === m} onPick={(m) => updateSetting('instance_theme_mode', m)} />
       <div className="field full">
         <span>{t('settings.preview')}</span>
-        <ThemePreview family={family} mode={draft.mode}
-          label={`${t(family?.nameKey)}, ${t(`shell.theme.${draft.mode}`).toLowerCase()}`} />
+        <ThemePreview family={family} mode={value.mode}
+          label={`${t(family?.nameKey)}, ${t(`shell.theme.${value.mode}`).toLowerCase()}`} />
       </div>
-      {writable && (
-        <div className="field full">
-          <div className="actions">
-            <button type="button" className="btn primary" id="save-instance-theme" disabled={!changed || busy || undefined} onClick={save}>
-              <Icon name="check" />{t('settings.instanceTheme.save')}
-            </button>
-          </div>
-        </div>
-      )}
     </SettingsGroup>
   )
 }
 
-export default function AppearanceSettings({ canWrite }) {
+export default function AppearanceSettings({ canWrite, settings, updateSetting }) {
   const { t, i18n } = useTranslation()
   const { themeFamily, setThemeFamily, mode, setMode, themes, ownFamily, followInstance } = useTheme()
   const { forceDesktop, setForceDesktop, screenWidth, breakpoints } = useMobile()
@@ -153,7 +113,7 @@ export default function AppearanceSettings({ canWrite }) {
         {forceDesktop && <p className="group-hint">{t('settings.settingSavedInBrowser')}</p>}
       </SettingsGroup>
 
-      <InstanceThemeSettings canWrite={canWrite} />
+      <InstanceThemeSettings canWrite={canWrite} settings={settings} updateSetting={updateSetting} />
     </>
   )
 }

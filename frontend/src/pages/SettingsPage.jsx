@@ -16,6 +16,7 @@ import { holdSignOut } from '../services/apiClient'
 import { ssoTestPassed } from './settings/sso/ssoTestVerdict'
 import { useInFlight } from '../hooks/useInFlight'
 import { useAuth, useNotification, useMobile } from '../contexts'
+import { useTheme } from '../contexts/ThemeContext'
 import { useServiceReconnect } from '../hooks'
 import { usePermission, useJob, isTransientError, jobPercent } from '../hooks'
 import { acceptedJob } from '../services/jobs.service'
@@ -113,7 +114,7 @@ const SETTINGS_GROUPS = [
 ]
 
 // Sections drawn from the page's settings: their body waits for the first read of them
-const SETTINGS_SECTIONS = new Set(['general', 'email', 'security', 'backup', 'audit'])
+const SETTINGS_SECTIONS = new Set(['general', 'appearance', 'email', 'security', 'backup', 'audit'])
 // The section of each part of a draft kept for the tab, loaded with the page so the save bar counts it
 const KEPT_SECTIONS = { oauthDirty: 'email', expiry: 'email', syslog: 'audit', mtls: 'security', ct: 'ct', ar: 'autoRenewal' }
 
@@ -180,6 +181,7 @@ export default function SettingsPage() {
   const { showSuccess, showError, showInfo, showConfirm, showPrompt, showWarning } = useNotification()
   const { canWrite, hasPermission } = usePermission()
   const { isMobile } = useMobile()
+  const { setInstanceTheme } = useTheme()
   // A wide screen holds the save state in the page head; a phone keeps the bar under the form
   const phone = usePhoneWidth()
   useSaveBarFocus(phone)
@@ -195,6 +197,7 @@ export default function SettingsPage() {
   savedSettingsRef.current = savedSettings
   // Section whose field last changed a key: a bulk save in error points at it
   const keyOrigin = useRef({})
+  const originOf = (key) => keyOrigin.current[key] || 'general'
   const [sectionErrors, setSectionErrors] = useState({})
   // Fields out of the bounds the interface knows: marked on the field, nothing sent
   const [fieldErrors, setFieldErrors] = useState({})
@@ -1428,6 +1431,10 @@ export default function SettingsPage() {
       if (settings.timezone) setAppTimezone(settings.timezone)
       if (settings.date_format) setDateFormat(settings.date_format)
       if (settings.show_time !== undefined) setShowTime(settings.show_time !== 'false' && settings.show_time !== false)
+      // The stored default applies to this page at once, never a draft before its save
+      if (section !== 'email' && settings.instance_theme_family && !ignoredKeys.includes('instance_theme_family')) {
+        setInstanceTheme?.({ family: settings.instance_theme_family, mode: settings.instance_theme_mode })
+      }
       if (reload) {
         // The other route's drafts were not stored: they survive the reload
         await loadSettings({ keepPending: true, stored: section === 'email' ? EMAIL_KEYS : bulkKeys(settings, savedSettings) })
@@ -1909,7 +1916,7 @@ export default function SettingsPage() {
   // The bulk route stores every section's keys at once: its count goes to each origin section
   const bulkBySection = {}
   for (const key of bulkChanged) {
-    const sectionId = keyOrigin.current[key] || 'general'
+    const sectionId = originOf(key)
     bulkBySection[sectionId] = (bulkBySection[sectionId] || 0) + 1
   }
   const allParts = [
@@ -1922,7 +1929,7 @@ export default function SettingsPage() {
   // Each changed field with its section, for the save bar to name it
   const changedOf = (prefix, now, saved, keys) => changedKeys(now, saved, keys).map((k) => `${prefix}.${k}`)
   const pendingFields = [
-    ...bulkChanged.map((key) => ({ key, section: keyOrigin.current[key] || 'general' })),
+    ...bulkChanged.map((key) => ({ key, section: originOf(key) })),
     ...emailChanged.map((key) => ({ key, section: 'email' })),
     ...changedOf('expiry', expiryAlerts, savedExpiryAlerts, Object.keys({ ...savedExpiryAlerts, ...expiryAlerts })).map((key) => ({ key, section: 'email' })),
     ...changedOf('syslog', syslogConfig, savedSyslog, Object.keys({ ...savedSyslog, ...syslogConfig })).map((key) => ({ key, section: 'audit' })),
@@ -2069,7 +2076,7 @@ export default function SettingsPage() {
         )
 
       case 'appearance':
-        return <AppearanceSettings canWrite={canWrite} />
+        return <AppearanceSettings canWrite={canWrite} settings={settings} updateSetting={updateSettingFrom('appearance')} />
 
       case 'email':
         return (

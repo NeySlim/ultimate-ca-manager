@@ -4899,8 +4899,6 @@
       "hint": "Se aplica a toda cuenta que no haya elegido su propio tema y a la página de inicio de sesión. Un tema propio permite reconocer de un vistazo un servidor de laboratorio.",
       "family": "Tema",
       "mode": "Modo",
-      "save": "Guardar el tema de la instancia",
-      "saved": "Tema de la instancia guardado",
       "following": "Tema de la instancia ({{theme}})"
     }
   },

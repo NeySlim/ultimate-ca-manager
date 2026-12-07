@@ -4899,8 +4899,6 @@
       "hint": "Gilt für jedes Konto, das kein eigenes Design gewählt hat, und für die Anmeldeseite. Ein eigenes Design macht einen Laborserver auf einen Blick erkennbar.",
       "family": "Design",
       "mode": "Modus",
-      "save": "Instanz-Design speichern",
-      "saved": "Instanz-Design gespeichert",
       "following": "Instanz-Design ({{theme}})"
     }
   },

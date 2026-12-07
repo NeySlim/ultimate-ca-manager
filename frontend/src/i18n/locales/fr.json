@@ -4887,8 +4887,6 @@
       "hint": "S'applique à tout compte qui n'a pas choisi son propre thème, et à la page de connexion. Un thème distinct fait reconnaître d'un coup d'œil un serveur de laboratoire.",
       "family": "Thème",
       "mode": "Mode",
-      "save": "Enregistrer le thème de l'instance",
-      "saved": "Thème de l'instance enregistré",
       "following": "Thème de l'instance ({{theme}})"
     }
   },

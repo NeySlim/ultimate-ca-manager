@@ -251,6 +251,9 @@ vi.mock('../../contexts', () => ({
     // ResponsiveLayout gates its content area on screenWidth >= 768; without
     // it the mock rendered every page down the mobile menu-only path.
     screenWidth: 1280,
+    breakpoints: { lg: 1024 },
+    forceDesktop: false,
+    setForceDesktop: vi.fn(),
     sidebarOpen: true,
     setSidebarOpen: vi.fn(),
   }),
@@ -268,14 +271,23 @@ vi.mock('../../contexts', () => ({
   InspectorProvider: ({ children }) => children,
 }))
 
+// The theme every page sees, with what the Appearance section reads (#485): a test can read the spies
+const themeSwatch = { dark: { surface: 'var(--raised)', accent: 'var(--accent)' }, light: { surface: 'var(--raised)', accent: 'var(--accent)' } }
+export const themeSpies = {
+  theme: 'dark',
+  setTheme: vi.fn(),
+  resolvedTheme: 'dark',
+  themes: [{ id: 'atelier', nameKey: 'themes.atelier', accent: 'var(--accent)' }, { id: 'aurore', nameKey: 'themes.aurore', accent: 'var(--accent)' }],
+  themeFamilies: {
+    atelier: { id: 'atelier', nameKey: 'themes.atelier', swatch: themeSwatch },
+    aurore: { id: 'aurore', nameKey: 'themes.aurore', swatch: themeSwatch },
+  },
+  colors: {},
+  themeFamily: 'atelier', setThemeFamily: vi.fn(), mode: 'system', setMode: vi.fn(), ownFamily: null, followInstance: vi.fn(),
+  instanceTheme: { family: 'atelier', mode: 'system' }, setInstanceTheme: vi.fn(),
+}
 vi.mock('../../contexts/ThemeContext', () => ({
-  useTheme: () => ({
-    theme: 'dark',
-    setTheme: vi.fn(),
-    resolvedTheme: 'dark',
-    themes: [],
-    colors: {},
-  }),
+  useTheme: () => themeSpies,
   ThemeProvider: ({ children }) => children,
 }))
 
