@@ -170,18 +170,21 @@ for (const [name, sources, roomy] of [
       return route.fulfill({ response, json: body })
     })
     await page.setViewportSize({ width: 820, height: 1000 })
+    const stats = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v2/certificates/stats')
     await page.goto('/certificates')
+    await stats  // « All sources » is there before the stats: wait for them, not for the option count alone
     const toolbar = page.locator('.atl .page-content .toolbar:has(> .search)').first()
     // Measured once the filters hold their options: an empty select is narrower than a loaded one
     await expect(toolbar.locator('#source-filter option')).toHaveCount(1 + sources.length)
     await expect(toolbar.locator('#ca-filter option', { hasText: 'named at length' })).toHaveCount(1)
     await expect.poll(() => toolbar.evaluate((el, cap) => {
-      const c = getComputedStyle(el)
       const kids = [...el.children].filter((k) => k.getBoundingClientRect().width > 0)
       const field = el.querySelector(':scope > .search')!.getBoundingClientRect().width
-      const slack = el.getBoundingClientRect().right - parseFloat(c.paddingRight) - kids[kids.length - 1].getBoundingClientRect().right
-      // under its cap the field leaves no room after the last tool, and nothing passes the toolbar
-      return (field >= cap - 1 || Math.abs(slack) <= 1) && el.scrollWidth <= el.clientWidth
+      const tools = kids.filter((k) => k.matches('.tools-divider, .btn, .icon-btn'))
+      // The divider's auto margin pins the tools right: room left shows between them and the filters
+      const room = tools.length ? tools[0].getBoundingClientRect().x - kids[kids.indexOf(tools[0]) - 1].getBoundingClientRect().right : 0
+      // under its cap the field leaves no room before the tools, and nothing passes the toolbar
+      return (field >= cap - 1 || room <= 8 + 3 + 1) && el.scrollWidth <= el.clientWidth
     }, SEARCH_MAX)).toBe(true)
     const field = (await toolbar.locator('> .search').boundingBox())!
     expect(field.width).toBeGreaterThanOrEqual(SEARCH_FLOOR)
