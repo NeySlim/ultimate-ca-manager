@@ -303,7 +303,7 @@ class TestPkiOperation:
         assert (attrs[PKI_STATUS_OID], attrs[FAIL_INFO_OID]) == (FAILURE, BAD_MESSAGE_CHECK)
         # Its name is known: no attempt with the CA key (v1.5 would answer at random)
         assert not any('legacy client' in r.getMessage() for r in caplog.records)
-        assert any('RA certificate out of service' in r.getMessage() for r in caplog.records)
+        assert any('RA certificate this endpoint does not serve' in r.getMessage() for r in caplog.records)
         current = _current_ra(app, pid)
         assert current.serial_number != revoked.serial_number
         assert _signed_by(response.data, current)
@@ -357,6 +357,8 @@ class TestPkiOperation:
         attrs = _response_attributes(response.data)
         assert (attrs[PKI_STATUS_OID], attrs[FAIL_INFO_OID]) == (FAILURE, BAD_MESSAGE_CHECK)
         assert not any('legacy client' in r.getMessage() for r in caplog.records)
+        # A valid RA, not one out of service: the log says this endpoint does not serve it
+        assert any('RA certificate this endpoint does not serve' in r.getMessage() for r in caplog.records)
 
     def test_fips_refuses_pkcs1v15_to_the_ra(self, app, client, ra_profile, monkeypatch):
         _pid, slug = ra_profile
