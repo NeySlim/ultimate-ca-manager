@@ -130,6 +130,7 @@ def test_the_presented_chain_comes_back_with_each_pem(auth_client, serve, pki):
     assert [c['is_ca'] for c in chain] == [False, True, True]
     assert [c['self_signed'] for c in chain] == [False, False, True]
     assert [c['presented_index'] for c in chain] == [0, 1, 2]
+    assert [c['on_path'] for c in chain] == [True, True, True]
     assert all(c['not_valid_before'] and c['not_valid_after'] for c in chain)
     assert_contract('tools_check_ssl', data)
 
@@ -148,6 +149,8 @@ def test_a_chain_sent_out_of_order_comes_back_in_issuance_order(auth_client, ser
     chain = _check(auth_client, server.port)['chain']
     assert [c['pem'] for c in chain] == [_pem(leaf), _pem(inter), _pem(root), _pem(other)]
     assert [c['presented_index'] for c in chain] == [0, 3, 2, 1]
+    # The issuance path, matched on whole names, is flagged: the client never matches names again
+    assert [c['on_path'] for c in chain] == [True, True, True, False]
 
 
 def test_a_server_sending_its_certificate_alone(auth_client, serve, pki):

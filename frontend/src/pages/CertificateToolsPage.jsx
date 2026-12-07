@@ -39,17 +39,14 @@ const PEM_ROWS = 6
 const ANY_FILE = '.pem,.crt,.cer,.der,.p12,.pfx,.p7b,.p7c,.key,.csr'
 const keyOutput = (format) => format === 'pkcs12' || format === 'jks'
 
-const nameKey = (name) => JSON.stringify(Object.entries(name || {}).sort(([a], [b]) => a.localeCompare(b)))
-// The CAs on the issuance path from the server certificate, each the issuer of the one before;
-// whatever else the server sent stays out of the bundle and of the trust store
+// The CAs on the issuance path from the server certificate, as the server flagged them by exact
+// name equality (on_path); a non-CA stops it, and whatever else was sent stays out of the bundle
 const issuancePath = (chain) => {
   const path = []
-  const rest = chain.slice(1)
-  for (let current = chain[0]; current && !current.self_signed;) {
-    const issuer = rest.find((c) => c.is_ca && !path.includes(c) && nameKey(c.subject) === nameKey(current.issuer))
-    if (!issuer) break
-    path.push(issuer)
-    current = issuer
+  for (const c of chain.slice(1)) {
+    if (!c.on_path || !c.is_ca) break
+    path.push(c)
+    if (c.self_signed) break
   }
   return path
 }

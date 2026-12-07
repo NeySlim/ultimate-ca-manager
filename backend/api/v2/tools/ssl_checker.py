@@ -63,20 +63,21 @@ def _connect(addresses, port, deadline):
     raise last
 
 
-def _chain_entry(cert, presented_index):
+def _chain_entry(cert, presented_index, on_path):
     facts = cert_to_dict(cert)
     entry = {key: facts[key] for key in (
         'subject', 'issuer', 'serial_number', 'not_valid_before', 'not_valid_after',
         'status', 'days_until_expiry', 'is_ca', 'fingerprints')}
     entry.update(pem=cert.public_bytes(Encoding.PEM).decode('ascii'),
-                 self_signed=cert.subject == cert.issuer, presented_index=presented_index)
+                 self_signed=cert.subject == cert.issuer, presented_index=presented_index, on_path=on_path)
     return entry
 
 
 def _presented_chain(leaf, presented_ders):
     """The certificates the server sent, the leaf first, then each one that names the previous
     one's issuer as subject (RFC 8446 §4.4.2 order, the server's own order not trusted), then
-    the rest in the order sent. Read from the handshake already made: no other connection."""
+    the rest in the order sent, on_path telling them apart (whole Names compared, never the lossy
+    dict of format_name). Read from the handshake already made: no other connection."""
     leaf_der = leaf.public_bytes(Encoding.DER)
     others, seen = [], {leaf_der}
     for index, der in enumerate(presented_ders or ()):
@@ -96,7 +97,8 @@ def _presented_chain(leaf, presented_ders):
         others.remove(parent)
         ordered.append(parent)
         current = parent[1]
-    return [_chain_entry(cert, index) for index, cert in ordered + others]
+    return ([_chain_entry(cert, index, True) for index, cert in ordered]
+            + [_chain_entry(cert, index, False) for index, cert in others])
 
 
 def _unverified_chain_ders(ssock):

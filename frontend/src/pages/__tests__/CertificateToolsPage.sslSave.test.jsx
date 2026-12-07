@@ -48,6 +48,7 @@ const fakePem = (tag) => `-----BEGIN CERTIFICATE-----\n${btoa(tag)}\n-----END CE
 const entry = (cn, issuer, isCa, index) => ({
   ...INTER, subject: { commonName: cn }, issuer: { commonName: issuer }, is_ca: isCa,
   self_signed: cn === issuer, presented_index: index, pem: fakePem(cn), fingerprints: { sha256: cn },
+  on_path: false,
 })
 // Sent beside the path: a CA the root also signed, a server certificate and an unrelated root
 const STRAY_CA = entry('Stray Issuing CA', 'Example Root CA', true, 3)
@@ -132,6 +133,15 @@ describe('SSL Checker: download', () => {
 
   it('stops the path at a certificate that names the issuer but is no CA', async () => {
     await check({ ...CHECK, chain: [LEAF, { ...INTER, is_ca: false }, ROOT] })
+    includeChain()
+    download()
+    expect(await readText(calls.download.mock.calls[0][0])).toBe(LEAF.pem)
+  })
+
+  it('takes the path the server flagged, never a CA whose name only reads the same', async () => {
+    // format_name keeps one value per attribute: a CA off the path can read as the issuer's name
+    const LOOKALIKE = entry('Example Issuing CA', 'Example Root CA', true, 1)
+    await check({ ...CHECK, chain: [LEAF, LOOKALIKE] })
     includeChain()
     download()
     expect(await readText(calls.download.mock.calls[0][0])).toBe(LEAF.pem)

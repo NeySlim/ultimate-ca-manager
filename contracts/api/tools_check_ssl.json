@@ -65,7 +65,8 @@
         },
         "pem": "-----BEGIN CERTIFICATE-----\nMIIBZTCCAQugAwIBAgIUFPZh4AhKru+MF5fufSUD2xpAzPswCgYIKoZIzj0EAwIw\nHTEbMBkGA1UEAwwSRXhhbXBsZSBJc3N1aW5nIENBMB4XDTI2MTEwMTAwMDAwMFoX\nDTI3MDIwMTAwMDAwMFowGjEYMBYGA1UEAwwPdGxzLmV4YW1wbGUuY29tMFkwEwYH\nKoZIzj0CAQYIKoZIzj0DAQcDQgAE42HaOt921jXejj92KKAdRb331s3eeVKcUNo0\nDtQiezcyuLyZ4vawZ2pc5JSxxSFEZ2SR8Z5gKcnNybVkvrtIFaMsMCowDAYDVR0T\nAQH/BAIwADAaBgNVHREEEzARgg90bHMuZXhhbXBsZS5jb20wCgYIKoZIzj0EAwID\nSAAwRQIgEeKf1OiWtl96yvMmWh48d9HXMo6XYaJHPzvUlEOlHbMCIQDGs5ld/VjM\nqMARnUT5n5PR59lI+19mPb9ZxrZLdgAxpQ==\n-----END CERTIFICATE-----\n",
         "self_signed": false,
-        "presented_index": 0
+        "presented_index": 0,
+        "on_path": true
       },
       {
         "subject": {
@@ -86,7 +87,8 @@
         },
         "pem": "-----BEGIN CERTIFICATE-----\nMIIBSzCB8qADAgECAhRHcugGyasyHUXhFWutrtoiFbvGsDAKBggqhkjOPQQDAjAa\nMRgwFgYDVQQDDA9FeGFtcGxlIFJvb3QgQ0EwHhcNMjYxMTAxMDAwMDAwWhcNMzEx\nMTAxMDAwMDAwWjAdMRswGQYDVQQDDBJFeGFtcGxlIElzc3VpbmcgQ0EwWTATBgcq\nhkjOPQIBBggqhkjOPQMBBwNCAASerfZgiE+WOAc/B7M1df1FvNH83J7yWNHJGBiP\nlu8lRyYwkBAJHV4vYC4nXNJNRGNyjBq8cbJ46GP1Qpf9MKB5oxMwETAPBgNVHRMB\nAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIFIgxhcyPWsqD2YB85PWMUu/yz3A\nVWeZYGaVqyb/7ws0AiEAh6JI/3/ii9nqjXDJGt1IJeAsFyx2AQzJhUUcIB5x9Xc=\n-----END CERTIFICATE-----\n",
         "self_signed": false,
-        "presented_index": 1
+        "presented_index": 1,
+        "on_path": true
       },
       {
         "subject": {
@@ -107,7 +109,8 @@
         },
         "pem": "-----BEGIN CERTIFICATE-----\nMIIBSTCB76ADAgECAhRAr6abO6ufRl7pUmU5lvuX1qYw9zAKBggqhkjOPQQDAjAa\nMRgwFgYDVQQDDA9FeGFtcGxlIFJvb3QgQ0EwHhcNMjYxMTAxMDAwMDAwWhcNMzYx\nMTAxMDAwMDAwWjAaMRgwFgYDVQQDDA9FeGFtcGxlIFJvb3QgQ0EwWTATBgcqhkjO\nPQIBBggqhkjOPQMBBwNCAATp8hB+P2yre6pvfc0eRGa7ntScccOkNuEyCyRXkVwT\nHntFVxJr1c4hvIh0Ibk38sAfRvwoI/TaPGKnVz1TrtQ4oxMwETAPBgNVHRMBAf8E\nBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQDNkYq0rqYP9hkf+D+R1fLjeL592tEL\ntYgq3IZIa/aEIAIhAP1TNM4lXPS/TQvWnT8eWVchuqaBJnGo3C63FcskXmTb\n-----END CERTIFICATE-----\n",
         "self_signed": true,
-        "presented_index": 2
+        "presented_index": 2,
+        "on_path": true
       }
     ],
     "hostname_match": true,
