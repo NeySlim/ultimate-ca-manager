@@ -101,3 +101,31 @@ def test_outside_the_mode_acme_still_falls_back_to_the_request_host(app):
     with app.test_request_context('/acme/directory', base_url='https://acme.example.org'):
         assert REAL_CONFIGURED() == []
         assert caa_identities() == ['acme.example.org']
+
+
+@pytest.fixture
+def acme_default_ca(app):
+    """Sets the default ACME issuing CA, put back after the test."""
+    with app.app_context():
+        row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+        before = row.value if row else None
+    yield lambda refid: _set(app, 'acme.issuing_ca_id', refid)
+    with app.app_context():
+        row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+        if before is None and row is not None:
+            db.session.delete(row)
+        elif row is not None:
+            row.value = before
+        db.session.commit()
+
+
+def test_the_directory_never_names_the_host_when_the_default_ca_is_in_the_mode(app, client, auth_client,
+                                                                               create_ca, acme_default_ca):
+    from models import CA
+    _set(app, 'acme_caa_identifiers', 'ucm.example.com')
+    ca = _issuing_ca(app, auth_client, create_ca)
+    with app.app_context():
+        acme_default_ca(db.session.get(CA, ca['id']).refid)
+    assert client.get('/acme/directory').get_json()['meta']['caaIdentities'] == ['ucm.example.com']
+    _no_caa_name(app)
+    assert client.get('/acme/directory').get_json()['meta']['caaIdentities'] == []

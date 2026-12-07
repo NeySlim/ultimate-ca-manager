@@ -17,7 +17,7 @@ from services.acme.account_requests import (
     consume_eab,
     require_valid_account,
 )
-from services.acme.caa_identities import caa_identities
+from services.acme.caa_identities import directory_caa_identities
 from services.acme.mixins.issuance import SERVER_FAILURE_DETAIL
 from services.acme.jws_problems import BAD_NONCE, UNKNOWN_ACCOUNT, jws_problem
 from models.acme_models import (
@@ -494,7 +494,7 @@ def directory():
     directory_data['meta'] = {
         'termsOfService': f'{service.base_url}/acme/terms',
         'website': 'https://github.com/NeySlim/ultimate-ca-manager',
-        'caaIdentities': caa_identities(request),
+        'caaIdentities': directory_caa_identities(request),
         'externalAccountRequired': eab_required
     }
 

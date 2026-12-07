@@ -44,3 +44,21 @@ def caa_identities(req=None) -> list:
         return [get_acme_public_host(req if req is not None else request)]
     except Exception:
         return []
+
+
+def directory_caa_identities(req=None) -> list:
+    """``caaIdentities`` of the ACME directory: ``configured_caa_identities`` alone while a CA ACME
+    issues from is in CA/Browser Forum mode, never the request's Host (BR 4.2.2.1)."""
+    try:
+        from services.cabf.profile import acme_issuing_cas
+        from services.cabf.revocation import any_ca_in_mode
+        from models import SystemConfig
+        cas = acme_issuing_cas()
+        row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+        default_set = bool(row and (row.value or '').strip())
+        # No default chosen: ACME may sign with any CA, one in the mode included
+        in_mode = any(ca.cabf_mode for ca in cas) or (not default_set and any_ca_in_mode())
+    except Exception as exc:  # noqa: BLE001 - unknown: the strict answer
+        logger.warning(f"Could not read the mode of the ACME CAs: {exc}")
+        in_mode = True
+    return configured_caa_identities() if in_mode else caa_identities(req)
