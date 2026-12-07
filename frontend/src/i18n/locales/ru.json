@@ -1805,6 +1805,53 @@
       "failed": "Не удалось перевыпустить сертификат ЦС",
       "previousTitle": "Сертификаты, замещённые перевыпуском:",
       "previousRow": "серийный номер {{serial}}, замещён {{date}}"
+    },
+    "cabf": {
+      "title": "Режим CA/Browser Forum",
+      "markTitle": "Режим CA/Browser Forum: выпуск по Baseline Requirements для TLS",
+      "state": "Состояние",
+      "help": "В этом режиме всё, что подписывает УЦ, следует профилям сертификатов Baseline Requirements CA/Browser Forum для серверных сертификатов TLS; любой другой запрос отклоняется до подписи. Проверка доменов и личности, CP и CPS и аудиты остаются обязанностью оператора.",
+      "on": "Включён",
+      "off": "Выключен",
+      "validationType": "Тип проверки по умолчанию",
+      "validationTypeHint": "Для сертификатов, шаблон которых не задаёт тип проверки (ACME без профиля, EST, SCEP). UCM не проверяет личность: OV, IV и EV опираются на вашу собственную проверку.",
+      "enabledAt": "Включён",
+      "turnOn": "Включить",
+      "turnOff": "Выключить",
+      "changeType": "Изменить тип",
+      "turnOnTitle": "Включить режим CA/Browser Forum",
+      "intro": "УЦ будет подписывать только серверные сертификаты TLS, соответствующие Baseline Requirements: любой другой запрос отклоняется до подписи. Уже выпущенное не меняется.",
+      "checking": "Проверка УЦ. Первая проверка загружает списки слабых ключей Debian и может занять минуту.",
+      "checkFailed": "Проверка УЦ не удалась",
+      "ready": "Готов",
+      "blocked": "Заблокирован",
+      "brVersion": "Baseline Requirements, версия {{version}}",
+      "issuedBefore": "Действующих сертификатов, выпущенных ранее: {{active}}; режим отклонил бы {{nonconform}} из {{checked}} проверенных. Он их не изменяет и не отзывает.",
+      "issuedBeforeSample": "Проверены только {{checked}} самых новых.",
+      "turnedOn": "Режим CA/Browser Forum включён",
+      "turnedOff": "Режим CA/Browser Forum выключен",
+      "typeChanged": "Тип проверки по умолчанию изменён",
+      "changeFailed": "Не удалось изменить режим CA/Browser Forum",
+      "turnOffConfirm": "Выключить режим CA/Browser Forum? УЦ будет подписывать без проверок Baseline Requirements.",
+      "keptByParent": "Остаётся включённым, пока родительский УЦ {{name}} находится в режиме (BR 1.1).",
+      "fix": {
+        "generalSettings": "Общие настройки",
+        "caaIdentity": "Идентификатор CAA",
+        "distribution": "Точки распространения",
+        "crlPublication": "Публикация CRL",
+        "ocsp": "Настройки OCSP",
+        "certificates": "Сертификаты",
+        "guide": "Руководство",
+        "acme": "Настройки ACME",
+        "est": "Настройки EST",
+        "scep": "Настройки SCEP",
+        "wstep": "Настройки WSTEP",
+        "tsa": "Настройки TSA"
+      },
+      "createRoot": "Режим CA/Browser Forum (Baseline Requirements для TLS)",
+      "createRootHint": "Нужны базовый URL протоколов в http и доменное имя издателя CAA; загружает списки слабых ключей Debian.",
+      "inherited": "Подчинённый TLS-УЦ для {{name}}, который находится в режиме CA/Browser Forum, тоже находится в режиме (BR 1.1).",
+      "outOfScope": "Без serverAuth этот УЦ выпускает вне Baseline Requirements: он не наследует режим {{name}} (BR 7.1.2.3)."
     }
   },
   "csrs": {
@@ -9923,5 +9970,11 @@
     "maximize": "Развернуть окно",
     "restore": "Восстановить размер окна",
     "close": "Закрыть окно {{name}}"
+  },
+  "cabf": {
+    "refused": {
+      "head": "Отклонено режимом CA/Browser Forum выпускающего УЦ (Baseline Requirements {{version}}):",
+      "title": "Отклонено режимом CA/Browser Forum"
+    }
   }
 }

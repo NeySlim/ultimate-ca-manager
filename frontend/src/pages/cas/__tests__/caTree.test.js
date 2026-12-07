@@ -128,4 +128,10 @@ describe('caMarks', () => {
     expect(flagged.find((m) => m.id === 'nonconforming')).toMatchObject({ label: 'cas.serial.mark', tone: 'warn' })
     expect(caMarks(ca(2, { conformity_issues: [] }), t).some((m) => m.id === 'nonconforming')).toBe(false)
   })
+
+  it('marks a CA in the CA/Browser Forum mode CA/B, and no other', () => {
+    const t = (key) => key
+    expect(caMarks(ca(1, { cabf_mode: true }), t).find((m) => m.id === 'cabf')).toMatchObject({ label: 'CA/B', title: 'cas.cabf.markTitle' })
+    expect(caMarks(ca(2, { cabf_mode: false }), t).some((m) => m.id === 'cabf')).toBe(false)
+  })
 })

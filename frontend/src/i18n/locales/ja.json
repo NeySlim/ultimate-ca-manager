@@ -1745,6 +1745,53 @@
       "failed": "認証局の証明書を再発行できませんでした",
       "previousTitle": "再発行で置き換えられた証明書:",
       "previousRow": "シリアル番号 {{serial}}、{{date}} に置き換え"
+    },
+    "cabf": {
+      "title": "CA/Browser Forum モード",
+      "markTitle": "CA/Browser Forum モード: TLS の Baseline Requirements に従って発行",
+      "state": "状態",
+      "help": "このモードでは、この CA が署名するものは TLS サーバー証明書向けの CA/Browser Forum Baseline Requirements の証明書プロファイルに従います。それ以外の要求は署名前に拒否されます。ドメインと身元の確認、CP と CPS、監査は引き続き運用者の責任です。",
+      "on": "有効",
+      "off": "無効",
+      "validationType": "既定の検証タイプ",
+      "validationTypeHint": "テンプレートが検証タイプを指定しない証明書 (プロファイルなしの ACME、EST、SCEP) に適用されます。UCM は身元を確認しません: OV、IV、EV はご自身の検証に基づきます。",
+      "enabledAt": "有効化日時",
+      "turnOn": "有効にする",
+      "turnOff": "無効にする",
+      "changeType": "タイプを変更",
+      "turnOnTitle": "CA/Browser Forum モードを有効にする",
+      "intro": "この CA は Baseline Requirements に適合する TLS サーバー証明書のみを署名します。それ以外の要求は署名前に拒否されます。発行済みのものは変わりません。",
+      "checking": "CA を確認しています。初回の確認では Debian の弱い鍵のリストをダウンロードするため、1 分ほどかかる場合があります。",
+      "checkFailed": "CA の確認に失敗しました",
+      "ready": "準備完了",
+      "blocked": "ブロック",
+      "brVersion": "Baseline Requirements {{version}}",
+      "issuedBefore": "以前に発行された有効な証明書: {{active}}。確認した {{checked}} 件のうち {{nonconform}} 件はこのモードで拒否されます。変更も失効もしません。",
+      "issuedBeforeSample": "最新の {{checked}} 件のみ確認しました。",
+      "turnedOn": "CA/Browser Forum モードを有効にしました",
+      "turnedOff": "CA/Browser Forum モードを無効にしました",
+      "typeChanged": "既定の検証タイプを変更しました",
+      "changeFailed": "CA/Browser Forum モードを変更できませんでした",
+      "turnOffConfirm": "CA/Browser Forum モードを無効にしますか? この CA は Baseline Requirements の確認なしで署名します。",
+      "keptByParent": "親 CA {{name}} がこのモードにある間は有効のままです (BR 1.1)。",
+      "fix": {
+        "generalSettings": "一般設定",
+        "caaIdentity": "CAA 識別子",
+        "distribution": "配布ポイント",
+        "crlPublication": "CRL の公開",
+        "ocsp": "OCSP 設定",
+        "certificates": "証明書",
+        "guide": "ガイド",
+        "acme": "ACME 設定",
+        "est": "EST 設定",
+        "scep": "SCEP 設定",
+        "wstep": "WSTEP 設定",
+        "tsa": "TSA 設定"
+      },
+      "createRoot": "CA/Browser Forum モード (TLS の Baseline Requirements)",
+      "createRootHint": "http のプロトコルベース URL と CAA 発行者ドメイン名が必要です。Debian の弱い鍵のリストをダウンロードします。",
+      "inherited": "CA/Browser Forum モードにある {{name}} の TLS 下位 CA も、このモードになります (BR 1.1)。",
+      "outOfScope": "serverAuth がないため、この CA は Baseline Requirements の範囲外で発行します: {{name}} のモードを引き継ぎません (BR 7.1.2.3)。"
     }
   },
   "csrs": {
@@ -9333,5 +9380,11 @@
     "maximize": "ウィンドウを最大化",
     "restore": "ウィンドウを元に戻す",
     "close": "ウィンドウ {{name}} を閉じる"
+  },
+  "cabf": {
+    "refused": {
+      "head": "発行 CA の CA/Browser Forum モードにより拒否されました (Baseline Requirements {{version}}):",
+      "title": "CA/Browser Forum モードにより拒否"
+    }
   }
 }

@@ -478,6 +478,36 @@ def test_a_refused_certificate_is_never_submitted_as_a_precertificate(app, auth_
     assert len(ct_on) >= 1
 
 
+def test_a_scep_approval_the_mode_refuses_names_each_violation(app, auth_client, create_ca, signatures):
+    """The SCEP queue's approval answers the mode's problem with its violations, as the direct routes."""
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.x509.oid import NameOID
+    from models.scep import SCEPRequest
+    ca = _issuing_ca(app, auth_client, create_ca)
+    csr = (x509.CertificateSigningRequestBuilder()
+           .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'printer.local')]))
+           .add_extension(x509.SubjectAlternativeName([x509.DNSName('printer.local')]), critical=False)
+           .sign(ec.generate_private_key(ec.SECP256R1()), hashes.SHA256()))
+    with app.app_context():
+        req = SCEPRequest(transaction_id=uuid.uuid4().hex, ca_refid=db.session.get(CA, ca['id']).refid,
+                          csr=base64.b64encode(csr.public_bytes(serialization.Encoding.DER)).decode(),
+                          status='pending', subject=csr.subject.rfc4514_string())
+        db.session.add(req)
+        db.session.commit()
+        req_id = req.id
+    try:
+        signatures.clear()
+        r = auth_client.post(f'/api/v2/scep/{req_id}/approve', json={})
+        body = r.get_json()
+        assert r.status_code == 409 and body['type'] == 'urn:ucm:problem:cabf-refused', body
+        assert 'cabf.internal_domain_name' in {v['code'] for v in body['details']['violations']}, body
+        assert signatures == []
+    finally:
+        with app.app_context():
+            SCEPRequest.query.filter_by(id=req_id).delete()
+            db.session.commit()
+
+
 # ---- Approval: the approved request replays the path, under the gate ------------------------
 
 @pytest.mark.parametrize('name,issued', [('www.example.com', True), ('printer.local', False)],
@@ -503,6 +533,10 @@ def test_an_approved_csr_signing_is_issued_through_the_gate(app, auth_client, cr
         else:
             assert cert is None and signatures == [], r.get_json()
             assert '4.2.2' in json.dumps(r.get_json()), r.get_json()
+            # The approver sees each violation, as the direct route's problem lists them
+            refusal = r.get_json()['data']['issue_refusal']
+            assert refusal['type'] == 'urn:ucm:problem:cabf-refused', refusal
+            assert 'cabf.internal_domain_name' in {v['code'] for v in refusal['details']['violations']}, refusal
     finally:
         _drop_policy(app, pid)
 

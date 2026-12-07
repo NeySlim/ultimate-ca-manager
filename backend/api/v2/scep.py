@@ -300,6 +300,10 @@ def approve_scep_request(request_id):
         # constraints...): the approver needs the reason
         db.session.rollback()
         logger.warning(f"SCEP approve: issuance refused for request {request_id}: {e}")
+        from services.cabf.errors import CabfRefused, PROBLEM_TYPE as CABF_PROBLEM
+        if isinstance(e, CabfRefused):
+            # Each violation, as the direct routes name them (#483)
+            return error_response(str(e), 409, details=e.as_details(), problem_type=CABF_PROBLEM)
         return error_response(str(e), 409)
     except Exception as e:
         logger.error(f"SCEP approve: issuance failed for request {request_id}: {e}", exc_info=True)

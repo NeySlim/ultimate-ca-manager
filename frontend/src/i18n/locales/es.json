@@ -1745,6 +1745,53 @@
       "failed": "No se pudo reemitir el certificado de la CA",
       "previousTitle": "Certificados reemplazados por una reemisión:",
       "previousRow": "serie {{serial}}, reemplazado el {{date}}"
+    },
+    "cabf": {
+      "title": "Modo CA/Browser Forum",
+      "markTitle": "Modo CA/Browser Forum: emite según los Baseline Requirements de TLS",
+      "state": "Estado",
+      "help": "En este modo, lo que firma esta CA sigue los perfiles de certificado de los Baseline Requirements del CA/Browser Forum para certificados de servidor TLS; cualquier otra solicitud se rechaza antes de firmar. La validación de dominios e identidades, la CP y la CPS y las auditorías siguen a cargo del operador.",
+      "on": "Activado",
+      "off": "Desactivado",
+      "validationType": "Tipo de validación por defecto",
+      "validationTypeHint": "Para los certificados cuya plantilla no indica tipo de validación (ACME sin perfil, EST, SCEP). UCM no verifica ninguna identidad: OV, IV y EV dependen de su propia validación.",
+      "enabledAt": "Activado el",
+      "turnOn": "Activar",
+      "turnOff": "Desactivar",
+      "changeType": "Cambiar el tipo",
+      "turnOnTitle": "Activar el modo CA/Browser Forum",
+      "intro": "Esta CA solo firmará certificados de servidor TLS conformes a los Baseline Requirements: cualquier otra solicitud se rechaza antes de firmar. Nada de lo ya emitido cambia.",
+      "checking": "Comprobando la CA. La primera comprobación descarga las listas Debian de claves débiles y puede tardar un minuto.",
+      "checkFailed": "La comprobación de la CA ha fallado",
+      "ready": "Lista",
+      "blocked": "Bloqueada",
+      "brVersion": "Baseline Requirements {{version}}",
+      "issuedBefore": "Certificados activos emitidos antes: {{active}}; el modo rechazaría {{nonconform}} de los {{checked}} comprobados. No los modifica ni los revoca.",
+      "issuedBeforeSample": "Solo se comprobaron los {{checked}} más recientes.",
+      "turnedOn": "Modo CA/Browser Forum activado",
+      "turnedOff": "Modo CA/Browser Forum desactivado",
+      "typeChanged": "Tipo de validación por defecto cambiado",
+      "changeFailed": "No se pudo cambiar el modo CA/Browser Forum",
+      "turnOffConfirm": "¿Desactivar el modo CA/Browser Forum? Esta CA firmará entonces sin los controles de los Baseline Requirements.",
+      "keptByParent": "Sigue activado mientras su CA principal {{name}} esté en el modo (BR 1.1).",
+      "fix": {
+        "generalSettings": "Ajustes generales",
+        "caaIdentity": "Identidad CAA",
+        "distribution": "Puntos de distribución",
+        "crlPublication": "Publicación de la CRL",
+        "ocsp": "Ajustes OCSP",
+        "certificates": "Certificados",
+        "guide": "Guía",
+        "acme": "Ajustes ACME",
+        "est": "Ajustes EST",
+        "scep": "Ajustes SCEP",
+        "wstep": "Ajustes WSTEP",
+        "tsa": "Ajustes TSA"
+      },
+      "createRoot": "Modo CA/Browser Forum (Baseline Requirements de TLS)",
+      "createRootHint": "Requiere una URL base de protocolos en http y un nombre de dominio de emisor CAA; descarga las listas Debian de claves débiles.",
+      "inherited": "Una CA subordinada TLS de {{name}}, que está en el modo CA/Browser Forum, también está en el modo (BR 1.1).",
+      "outOfScope": "Sin serverAuth esta CA emite fuera de los Baseline Requirements: no toma el modo de {{name}} (BR 7.1.2.3)."
     }
   },
   "csrs": {
@@ -9333,5 +9380,11 @@
     "maximize": "Maximizar la ventana",
     "restore": "Restaurar la ventana",
     "close": "Cerrar la ventana {{name}}"
+  },
+  "cabf": {
+    "refused": {
+      "head": "Rechazado por el modo CA/Browser Forum de la CA emisora (Baseline Requirements {{version}}):",
+      "title": "Rechazado por el modo CA/Browser Forum"
+    }
   }
 }

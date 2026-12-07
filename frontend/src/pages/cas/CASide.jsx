@@ -27,6 +27,7 @@ import { ParentConfirmationSection } from '../../components/cas/ParentConfirmati
 import { SerialConformitySection } from '../../components/cas/SerialConformitySection'
 import { CrossCertificatesSection } from '../../components/cas/CrossCertificatesSection'
 import { ChainUsageSection } from '../../components/cas/ChainUsageSection'
+import { CabfModeSection } from '../../components/cas/CabfModeSection'
 import { SideAction } from '../../components/cas/SideField'
 import { UploadCRLModal } from './UploadCRLModal'
 import { CASideDetails } from './CASideDetails'
@@ -280,6 +281,9 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
           )}
         </div>
       </FactsGroup>
+
+      {/* The product's own section, on the panel's whole width: the four of the mockup keep their two columns */}
+      <CabfModeSection ca={ca} parent={parent} canWrite={canWrite('cas')} onChanged={setDetail} />
 
       <div className="ca-actions">
         {readCerts && (

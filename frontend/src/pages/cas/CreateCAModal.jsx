@@ -27,6 +27,8 @@ import {
 } from '../../lib/keyAlgorithms'
 import { COMPLIANCE_PROFILE_NAMES, limitsWithProfile, useComplianceDefault, useComplianceProfiles } from '../../lib/complianceProfiles'
 import { resolveDuplicateDigest, resolveDuplicateHsm, resolveDuplicateParent } from '../../lib/duplicateCertificate'
+import { VALIDATION_TYPES, cabfRefusalOf } from '../../lib/cabf'
+import { CabfRefusal } from '../../components/cabf/CabfRefusal'
 
 const CA_FAMILY_OPTIONS = keyFamilyOptions('ca')
 const [DEFAULT_KEY_ALGO, DEFAULT_KEY_SIZE] = findAlgorithm(CA_DEFAULT_LABELS[0]).ca
@@ -37,6 +39,8 @@ const SHORT_RSA_BITS = 3072
 const SHORT_RSA_HORIZON = Date.UTC(2031, 0, 1)
 // The API ceiling: 50 years
 const MAX_CA_VALIDITY_DAYS = 18250
+// serverAuth and anyExtendedKeyUsage: a CA certificate with either may issue TLS server certificates
+const TLS_EKUS = ['1.3.6.1.5.5.7.3.1', '2.5.29.37.0']
 
 const ROOT_KEY_USAGE = ['keyCertSign', 'cRLSign']
 const INTERMEDIATE_KEY_USAGE = ['digitalSignature', 'keyCertSign', 'cRLSign']
@@ -150,6 +154,10 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   // A ref, not state: state updates don't apply before React re-renders, so a
   // fast second click would slip through a state-closure guard.
   const [creating, setCreating] = useState(false)
+  // CA/Browser Forum mode (#483): asked for a root, inherited by a TLS subordinate of a CA in it
+  const [createFormCabf, setCreateFormCabf] = useState(false)
+  const [createFormCabfType, setCreateFormCabfType] = useState('dv')
+  const [cabfRefusal, setCabfRefusal] = useState(null)
   const creatingRef = useRef(false)
 
   // HSM key storage state
@@ -368,6 +376,12 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
     && Date.now() + validityDaysValue * 86400000 > Date.parse(profileHorizon) + 86400000
   // An intermediate is signed by a parent: without one the server refuses it
   const missingParent = createFormType === 'intermediate' && !createFormParentCAId
+  const parentCa = createFormType === 'intermediate' && createFormParentCAId
+    ? (cas || []).find((c) => String(c.id) === String(createFormParentCAId)) : null
+  // No EKU, serverAuth or anyExtendedKeyUsage: the subordinate may issue TLS server certificates
+  const tlsSubordinate = createFormEkuServerAuth || !ekuKept.length || ekuKept.some((o) => TLS_EKUS.includes(o))
+  const cabfInherited = !!parentCa?.cabf_mode && tlsSubordinate
+  const cabfOn = (createFormType === 'root' && createFormCabf) || cabfInherited
   const policyBlocksCreate = noDigestAllowed || noSchemeAllowed || (keyStorage === 'local'
     ? noKeyAllowed
     : createFormHsmKeyMode === 'generate' && hsmAlgorithmOptions.length === 0)
@@ -459,6 +473,8 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
         ...(ncExcluded.length && { nameConstraintsExcluded: ncExcluded }),
         // A duplicate's policy settings without a field here; an external signer sets its own
         ...(createFormType !== 'external' && carried),
+        ...(createFormType === 'root' && createFormCabf && { cabfMode: true }),
+        ...(cabfOn && { cabfValidationType: createFormCabfType }),
       }
 
       // HSM key storage — replaces local key fields
@@ -492,6 +508,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
       }
 
       setHsmRefusal('')
+      setCabfRefusal(null)
       muteToasts()
       const response = await casService.create(data)
       const created = extractData(response)
@@ -506,7 +523,10 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
       onClose()
       onSuccess(created)
     } catch (error) {
-      showError(error.message || t('cas.createFailed'))
+      // A refusal of the mode lists its violations in the form, the entry kept for a correction
+      const refusal = cabfRefusalOf(error)
+      if (refusal) setCabfRefusal(refusal)
+      else showError(error.message || t('cas.createFailed'))
       if (keyStorage === 'hsm' && (error?.status === 403 || error?.status === 409)) {
         setHsmRefusal(error.message || t('cas.createFailed'))
       }
@@ -603,6 +623,26 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
             ...COMPLIANCE_PROFILE_NAMES.map((n) => ({ value: n, label: profiles[n] ? `${profiles[n].title} (${profiles[n].reference})` : n })),
           ], { 'aria-describedby': 'hint-ca-profile' }), { full: true, text: profileHint })}
           {requireHsm && warn(t('cas.create.profileRequiresHsm'))}
+
+          {createFormType === 'root' && (
+            <label className="checkbox-line field full">
+              <input type="checkbox" checked={createFormCabf} onChange={(e) => setCreateFormCabf(e.target.checked)} data-testid="ca-cabf" />
+              <span>{t('cas.cabf.createRoot')}<small className="muted"> {t('cas.cabf.createRootHint')}</small></span>
+            </label>
+          )}
+          {cabfInherited && (
+            <p className="notice" role="note" data-testid="cabf-inherited">
+              <Icon name="shield" /><span>{t('cas.cabf.inherited', { name: parentCa.name || parentCa.descr || parentCa.common_name || '' })}</span>
+            </p>
+          )}
+          {!!parentCa?.cabf_mode && !tlsSubordinate && (
+            <p className="notice" role="note" data-testid="cabf-out-of-scope">
+              <Icon name="help" /><span>{t('cas.cabf.outOfScope', { name: parentCa.name || parentCa.descr || parentCa.common_name || '' })}</span>
+            </p>
+          )}
+          {cabfOn && field('ca-cabf-type', t('cas.cabf.validationType'), select('ca-cabf-type', createFormCabfType, setCreateFormCabfType,
+            VALIDATION_TYPES.map((v) => ({ value: v, label: t(`templates.validation.types.${v}`) })),
+            { 'aria-describedby': 'hint-ca-cabf-type' }), { full: true, text: t('cas.cabf.validationTypeHint') })}
 
           <fieldset className="field full">
             <legend>{t('cas.create.keyStorage')}</legend>
@@ -748,6 +788,7 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
             </div>
           </div>
         </div>
+        {cabfRefusal && <CabfRefusal refusal={cabfRefusal} t={t} />}
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
           <button type="submit" className="btn primary" data-write=""

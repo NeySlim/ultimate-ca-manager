@@ -6,6 +6,7 @@
  * its « ⋯ » menu, and a further dock tab.
  */
 import { showNotices } from '../lib/notices'
+import { reportFailure } from '../lib/cabfReport'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useSearchParams, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -474,7 +475,8 @@ export default function CSRsPage() {
         const result = signed?.data
         openEntity(signCertType === 'intermediate_ca' ? 'ca' : 'certificate', result?.id)
       } catch (error) {
-        showError(error.message || t('csrs.signFailed'))
+        // A refusal of the CA/Browser Forum mode lists its violations (#483)
+        reportFailure(error, t('csrs.signFailed'), { showError, showConfirm }, t)
       }
     } else {
       // MS CA signing

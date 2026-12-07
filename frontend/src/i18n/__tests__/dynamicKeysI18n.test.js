@@ -13,6 +13,9 @@ const DYNAMIC_KEYS = [
   ...['rfc5280', 'cabf', 'etsi'].map((p) => `lint.profile_${p}`),
   ...['csv', 'json'].flatMap((f) => [`audit.format_${f}`, `userCertificates.module.format_${f}`]),
   ...KEY_ALGORITHMS.map((a) => a.csrKey).filter((k) => k && k.startsWith('csrs.')),
+  // The CA/Browser Forum mode (#483): validation types and the pages a preflight finding opens
+  ...['generalSettings', 'caaIdentity', 'distribution', 'crlPublication', 'ocsp', 'certificates', 'guide',
+    'acme', 'est', 'scep', 'wstep', 'tsa'].map((k) => `cas.cabf.fix.${k}`),
 ]
 
 const lookup = (tree, key) => key.split('.').reduce((node, part) => (node == null ? undefined : node[part]), tree)

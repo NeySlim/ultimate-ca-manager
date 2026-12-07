@@ -114,6 +114,22 @@ export default {
           { label: "Flujo de trabajo", text: "Revoque en la raíz desconectada, genere la CRL de la raíz en el entorno aislado (air-gap), súbala aquí: la clave de la raíz nunca se conecta" },
         ]
       },
+      {
+        title: "Modo CA/Browser Forum",
+        content: "Una CA en este modo solo firma certificados de servidor TLS conformes a los Baseline Requirements 2.3.2 del CA/Browser Forum: cada certificado que firma su clave, por cualquier vía, se comprueba y se analiza con pkilint antes, y el que incumple un requisito se rechaza con ese requisito, sin firmar nada.",
+        items: [
+          { label: "Activar", text: "En el panel de la CA, Modo CA/Browser Forum › Activar ejecuta primero la comprobación previa: bloqueos, advertencias e información, cada uno con su sección de los BR y un enlace al ajuste que hay que corregir (URL base de protocolos, identidad CAA, puntos de distribución, CRL, OCSP). Solo confirma sin bloqueos; la lista y el panel marcan entonces la CA CA/B" },
+          { label: "Tipo de validación", text: "DV, OV, IV o EV, DV propuesto, para los certificados cuya plantilla no indica ninguno (ACME sin perfil, EST, SCEP); el tipo de la plantilla prevalece. UCM no verifica ninguna identidad: elija OV, IV o EV solo para lo que haya validado usted" },
+          { label: "Lo que rechaza", text: "Los certificados que no son de servidor TLS (mTLS, S/MIME, firma de código, sellado de tiempo), la inscripción de Windows (WSTEP), una clave generada por UCM (clave del formulario de emisión, renovación con clave nueva, serverkeygen de EST: envíe un CSR), los nombres internos y .onion, y una validez pedida por encima del máximo de los BR" },
+          { label: "Rechazos y avisos", text: "El formulario de emisión, la firma de CSR, las renovaciones, las aprobaciones y Crear CA listan cada infracción con su sección, su texto y su código; una duración limitada por debajo del máximo y las advertencias de pkilint llegan como avisos tras la emisión" },
+          { label: "Claves débiles de Debian", text: "Las listas no se distribuyen: UCM las descarga cuando una CA entra en el modo, en un commit fijo, comprueba su SHA-256 y las guarda en su directorio de datos. Sin acceso HTTPS saliente, copie allí los siete archivos a mano (guía de administración); sin ellas el modo se rechaza" },
+          { label: "CAA", text: "La CA comprueba CAA con sus propios nombres de dominio de emisor (los identificadores CAA de ACME, si no el host ACME público), nunca el host que indica una solicitud; sin ninguno, el modo no puede activarse" },
+          { label: "CRL y OCSP", text: "La regeneración automática de la CRL sigue activa; solo CRL completas, válidas 10 días como máximo (ARL de una raíz que solo certifica CA: 12 meses), una nueva cada 94 horas como máximo, nunca certificateHold; respuestas OCSP válidas 8 horas como mínimo" },
+          { label: "Creación", text: "Crear CA ofrece el modo para una raíz; una CA subordinada TLS de una CA en el modo también está en él. Ambas necesitan una URL base de protocolos en http y un nombre de dominio de emisor CAA, y pasan los bloqueos de la comprobación previa" },
+          { label: "Desactivar y lo anterior", text: "Desactivar se rechaza para una CA subordinada TLS de una CA en el modo (BR 1.1). Nada de lo emitido antes de la activación cambia: la comprobación previa cuenta los certificados activos que el modo rechazaría" },
+          { label: "Alta disponibilidad", text: "El modo no puede activarse mientras funcione un nodo anterior a 3.7, y ningún nodo debe volver a una versión anterior una vez que una CA está en el modo" },
+        ]
+      },
     ],
     tips: [
       "Las CA con un icono de llave (🔑) tienen una clave privada y pueden firmar certificados",
@@ -128,6 +144,7 @@ export default {
       "Las contraseñas del modo desconectado NO son recuperables: guárdelas en su gestor de contraseñas o bóveda antes de confirmar",
       "Un certificado cruzado nunca reemplaza el certificado propio de una CA: una intermedia que se recertificara bajo otro emisor se rechaza (409) salvo que la adjunte como certificado cruzado o reemplace la actual; un cambio de raíz bajo el mismo nombre de emisor la reemplaza",
       "Una raíz autofirmada sobrescrita o eliminada no se recupera con Convertir en certificado cruzado: restáurela desde una copia de seguridad, o entregue su certificado a Restaurar como principal",
+      "El modo CA/Browser Forum hace que los certificados cumplan los perfiles; la validación de dominios e identidades, la CP y la CPS, las auditorías y la protección de la clave siguen a cargo del operador: estar en el modo no hace que una CA sea de confianza pública",
     ],
   },
   helpGuides: {
@@ -351,6 +368,39 @@ La contraseña sigue la política estándar de complejidad de contraseñas de UC
 | Eliminar la CA | Permitido | Permitido |
 
 > ⚠ Las contraseñas del modo desconectado **no son recuperables**. Guárdelas en su gestor de contraseñas o bóveda antes de confirmar. Contraseña perdida = CA inutilizable = reemisión completa de la jerarquía subordinada.
+
+## Modo CA/Browser Forum
+
+Una CA en el modo CA/Browser Forum solo firma certificados de servidor TLS conformes a los Baseline Requirements (versión 2.3.2). Cada certificado que firma su clave, por cualquier vía (formulario de emisión, firma de CSR, renovación, aprobación, ACME, EST, SCEP, certificado cruzado, respondedor OCSP), se comprueba y se analiza con pkilint antes de la firma; el que incumple un requisito se rechaza con ese requisito y su sección, y no se firma nada.
+
+### Lo que el modo rechaza
+- Los certificados que no son de servidor TLS: solo cliente (mTLS), S/MIME, firma de código, sellado de tiempo, sin EKU
+- La inscripción de Windows (WSTEP): la extensión de plantilla de Microsoft queda fuera del perfil de suscriptor
+- Una clave generada por UCM: la clave del formulario de emisión, una renovación con clave nueva, \`/serverkeygen\` de EST. Envíe un CSR cuya clave haya generado el solicitante
+- Las claves débiles, los nombres internos, los nombres \`.onion\` y los nombres cuyos registros CAA no nombran la CA
+- Una validez pedida por encima del máximo de BR 6.3.2; una duración tomada de una plantilla, un perfil o un valor por defecto se limita a un día menos, con un aviso
+
+El modo hace que los certificados cumplan; la validación de dominios fuera de ACME y de identidades (OV, IV, EV), la CP y la CPS, las auditorías y la protección de la clave de la CA siguen a cargo del operador.
+
+### Activarlo
+1. Abra la CA, sección **Modo CA/Browser Forum**, **Activar**
+2. Lea la comprobación previa: bloqueos, advertencias e información, cada uno con su sección de los BR, su código y un enlace al ajuste que lo corrige (ajustes generales para la URL base de protocolos, ajustes ACME para la identidad CAA, página CRL/OCSP para los puntos de distribución, la CRL y el OCSP)
+3. Corrija los bloqueos y vuelva a abrir **Activar**
+4. Elija el tipo de validación por defecto (DV propuesto) y confirme
+
+La lista de CA y el panel marcan entonces la CA **CA/B**. El tipo de validación por defecto se aplica a los certificados cuya plantilla no indica ninguno (ACME sin perfil, EST, SCEP). **Desactivar** se rechaza para una CA subordinada TLS de una CA en el modo (BR 1.1). Activar el modo no modifica ni revoca nada de lo ya emitido: la comprobación previa cuenta los certificados activos que el modo rechazaría, y su revocación (BR 4.9.1.1) es decisión del operador.
+
+### Rechazos
+El formulario de emisión, la firma de CSR, las renovaciones, las aprobaciones (SCEP incluido) y Crear CA listan cada infracción con su sección, su texto y su código. Una duración limitada y las advertencias de pkilint se muestran como avisos tras la emisión.
+
+### Listas Debian de claves débiles
+UCM no las distribuye (su fuente no declara licencia): descarga los siete archivos de un commit fijo cuando una CA entra en el modo, comprueba el SHA-256 de cada uno y guarda el resultado en su directorio de datos. La primera comprobación previa puede tardar un minuto. Sin acceso HTTPS saliente (se respeta un proxy), descargue los archivos en otro lugar, compruébelos con la tabla de la guía de administración y cópielos en \`cabf/debian_weak_keys/\` del directorio de datos; luego active el modo. Sin las listas la activación se rechaza, y una CA en el modo no firma nada.
+
+### CAA, CRL y OCSP
+La CA comprueba CAA con sus propios nombres de dominio de emisor (identificadores CAA de ACME, si no el host ACME público), nunca el host que indica una solicitud. La regeneración automática de la CRL sigue activa, solo CRL completas, válidas 10 días como máximo (12 meses para la ARL de una raíz que solo certifica CA), una nueva cada 94 horas como máximo, nunca certificateHold. Las respuestas OCSP son válidas 8 horas como mínimo.
+
+### Crear una CA en el modo
+**Crear CA** ofrece el modo para una raíz; una CA subordinada TLS de una CA en el modo también está en él, y el formulario lo indica. La CA necesita una URL base de protocolos en http y un nombre de dominio de emisor CAA, publica su CRL desde el principio y pasa los bloqueos de la comprobación previa; si no, no se crea nada. Durante una actualización escalonada en alta disponibilidad, el modo espera a que no funcione ningún nodo anterior a 3.7.
 `
   }
 }

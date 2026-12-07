@@ -1745,6 +1745,53 @@
       "failed": "Das CA-Zertifikat konnte nicht neu ausgestellt werden",
       "previousTitle": "Durch eine Neuausstellung ersetzte Zertifikate:",
       "previousRow": "Seriennummer {{serial}}, ersetzt am {{date}}"
+    },
+    "cabf": {
+      "title": "CA/Browser-Forum-Modus",
+      "markTitle": "CA/Browser-Forum-Modus: stellt nach den Baseline Requirements für TLS aus",
+      "state": "Status",
+      "help": "In diesem Modus folgt, was diese CA signiert, den Zertifikatsprofilen der Baseline Requirements des CA/Browser Forum für TLS-Serverzertifikate; jede andere Anfrage wird vor dem Signieren abgelehnt. Die Validierung von Domains und Identitäten, CP und CPS sowie die Audits bleiben Aufgabe des Betreibers.",
+      "on": "Aktiv",
+      "off": "Inaktiv",
+      "validationType": "Standard-Validierungstyp",
+      "validationTypeHint": "Für Zertifikate, deren Vorlage keinen Validierungstyp nennt (ACME ohne Profil, EST, SCEP). UCM prüft keine Identität: OV, IV und EV beruhen auf Ihrer eigenen Validierung.",
+      "enabledAt": "Aktiviert am",
+      "turnOn": "Aktivieren",
+      "turnOff": "Deaktivieren",
+      "changeType": "Typ ändern",
+      "turnOnTitle": "CA/Browser-Forum-Modus aktivieren",
+      "intro": "Diese CA signiert dann nur noch TLS-Serverzertifikate, die den Baseline Requirements entsprechen: jede andere Anfrage wird vor dem Signieren abgelehnt. Bereits Ausgestelltes bleibt unverändert.",
+      "checking": "Die CA wird geprüft. Die erste Prüfung lädt die Debian-Listen schwacher Schlüssel herunter und kann eine Minute dauern.",
+      "checkFailed": "Die Prüfung der CA ist fehlgeschlagen",
+      "ready": "Bereit",
+      "blocked": "Blockiert",
+      "brVersion": "Baseline Requirements {{version}}",
+      "issuedBefore": "Zuvor ausgestellte aktive Zertifikate: {{active}}; der Modus würde {{nonconform}} der {{checked}} geprüften ablehnen. Er ändert oder widerruft sie nicht.",
+      "issuedBeforeSample": "Nur die {{checked}} neuesten wurden geprüft.",
+      "turnedOn": "CA/Browser-Forum-Modus aktiviert",
+      "turnedOff": "CA/Browser-Forum-Modus deaktiviert",
+      "typeChanged": "Standard-Validierungstyp geändert",
+      "changeFailed": "Der CA/Browser-Forum-Modus konnte nicht geändert werden",
+      "turnOffConfirm": "CA/Browser-Forum-Modus deaktivieren? Diese CA signiert dann ohne die Prüfungen der Baseline Requirements.",
+      "keptByParent": "Bleibt aktiv, solange die übergeordnete CA {{name}} im Modus ist (BR 1.1).",
+      "fix": {
+        "generalSettings": "Allgemeine Einstellungen",
+        "caaIdentity": "CAA-Identität",
+        "distribution": "Verteilungspunkte",
+        "crlPublication": "CRL-Veröffentlichung",
+        "ocsp": "OCSP-Einstellungen",
+        "certificates": "Zertifikate",
+        "guide": "Handbuch",
+        "acme": "ACME-Einstellungen",
+        "est": "EST-Einstellungen",
+        "scep": "SCEP-Einstellungen",
+        "wstep": "WSTEP-Einstellungen",
+        "tsa": "TSA-Einstellungen"
+      },
+      "createRoot": "CA/Browser-Forum-Modus (Baseline Requirements für TLS)",
+      "createRootHint": "Erfordert eine Protokoll-Basis-URL in http und einen CAA-Ausstellernamen; lädt die Debian-Listen schwacher Schlüssel herunter.",
+      "inherited": "Eine TLS-Unter-CA von {{name}}, die im CA/Browser-Forum-Modus ist, ist ebenfalls im Modus (BR 1.1).",
+      "outOfScope": "Ohne serverAuth stellt diese CA außerhalb der Baseline Requirements aus: sie übernimmt den Modus von {{name}} nicht (BR 7.1.2.3)."
     }
   },
   "csrs": {
@@ -9333,5 +9380,11 @@
     "maximize": "Fenster maximieren",
     "restore": "Fenster wiederherstellen",
     "close": "Fenster {{name}} schließen"
+  },
+  "cabf": {
+    "refused": {
+      "head": "Vom CA/Browser-Forum-Modus der ausstellenden CA abgelehnt (Baseline Requirements {{version}}):",
+      "title": "Vom CA/Browser-Forum-Modus abgelehnt"
+    }
   }
 }

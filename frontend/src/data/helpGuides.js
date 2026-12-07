@@ -292,6 +292,39 @@ The password follows the standard UCM password complexity policy: minimum length
 | Delete CA | Allowed | Allowed |
 
 > ⚠ Offline-mode passwords are **not recoverable**. Store them in your password manager / vault before confirming. Lost password = unusable CA = full re-issuance of subordinate hierarchy.
+
+## CA/Browser Forum mode
+
+A CA in the CA/Browser Forum mode signs only TLS server certificates that conform to the Baseline Requirements (version 2.3.2). Every certificate its key signs, on every path (issue form, CSR signing, renewal, approval, ACME, EST, SCEP, cross-certificate, OCSP responder), is checked and linted with pkilint before the signature; one that breaks a requirement is refused with that requirement and its section, and nothing is signed.
+
+### What the mode refuses
+- Certificates other than TLS server ones: client only (mTLS), S/MIME, code signing, time stamping, no EKU
+- Windows enrollment (WSTEP): the Microsoft template extension is outside the subscriber profile
+- A key UCM generated: the key of the issue form, a renewal with a new key, EST \`/serverkeygen\`. Send a CSR whose key the requester generated
+- Weak keys, internal names, \`.onion\` names, and names whose CAA records do not name the CA
+- A validity asked beyond the maximum of BR 6.3.2; a duration from a template, a profile or a default is capped one day under it, with a notice
+
+The mode makes certificates conform; validating domains outside ACME and identities (OV, IV, EV), the CP and CPS, the audits and the protection of the CA key remain the operator's duties.
+
+### Turning it on
+1. Open the CA, section **CA/Browser Forum mode**, **Turn on**
+2. Read the preflight: blockers, warnings and information, each with its BR section, its code and a link to the setting that corrects it (general settings for the protocol base URL, ACME settings for the CAA identity, the CRL/OCSP page for distribution points, CRL and OCSP)
+3. Correct the blockers and open **Turn on** again
+4. Choose the default validation type (DV proposed), then confirm
+
+The CA list and the panel then mark the CA **CA/B**. The default validation type applies to the certificates whose template names none (ACME without profile, EST, SCEP). **Turn off** is refused for a TLS subordinate of a CA in the mode (BR 1.1). Turning the mode on changes and revokes nothing already issued: the preflight counts the active certificates the mode would refuse, and their revocation (BR 4.9.1.1) is the operator's decision.
+
+### Refusals
+The issue form, CSR signing, renewals, approvals (SCEP included) and Create CA list each violation with its section, its text and its code. A duration capped and pkilint's warnings are shown as notices after the issuance.
+
+### Debian weak key lists
+UCM does not ship them (their source declares no licence): it downloads the seven files of a pinned commit when a CA enters the mode, checks the SHA-256 of each, and keeps the result in its data directory. The first preflight can take a minute. Without outbound HTTPS (a proxy is honoured), download the files elsewhere, check them against the table of the administration guide and copy them into \`cabf/debian_weak_keys/\` of the data directory, then turn the mode on. Without the lists the activation is refused, and a CA in the mode signs nothing.
+
+### CAA, CRL and OCSP
+The CA checks CAA against its own issuer domain names (ACME CAA identifiers, else the public ACME host), never the host a request names. Automatic CRL regeneration stays on, complete CRLs only, valid 10 days at most (12 months for an ARL of a root that certifies CAs only), a new one every 94 hours at most, never certificateHold. OCSP responses are valid 8 hours at least.
+
+### Creating a CA in the mode
+**Create CA** offers the mode for a root; a TLS subordinate of a CA in the mode is in it, and the form says so. The CA needs a protocol base URL in http and a CAA issuer domain name, publishes its CRL from the start and passes the blockers of the preflight, else nothing is created. During an HA rolling update the mode waits until no node older than 3.7 runs.
 `
   },
 

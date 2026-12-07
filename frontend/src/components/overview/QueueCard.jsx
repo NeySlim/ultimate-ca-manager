@@ -15,6 +15,8 @@ import { compactAgo, compactDue, dueTone } from '../../lib/relativeTime'
 import { DAY_MS, countdownShare } from '../../lib/overviewQueue'
 import { formatDate } from '../../lib/utils'
 import { serverMs } from '../../lib/serverTime'
+import { cabfRefusalOf } from '../../lib/cabf'
+import { showCabfRefusal } from '../../lib/cabfReport'
 import { CardEmpty, OverviewCard, OverviewContext, num, useCardData } from './shared'
 
 const VISIBLE = 6
@@ -45,6 +47,12 @@ function useRowActions(reload) {
       try {
         await work()
       } catch (error) {
+        // A renewal the CA/Browser Forum mode refused lists its violations (#483)
+        const refusal = cabfRefusalOf(error)
+        if (refusal && notify.showConfirm) {
+          showCabfRefusal(refusal, notify, t)
+          return
+        }
         const message = error?.message || t('overview.queue.actionFailed')
         // Only an operation the user may start again by hand offers to (the server keeps its own guards)
         notify.showError(message, again ? { action: { label: t('overview.queue.again'), onClick: () => go() } } : undefined)

@@ -1745,6 +1745,53 @@
       "failed": "无法重新签发 CA 证书",
       "previousTitle": "已被重新签发替换的证书：",
       "previousRow": "序列号 {{serial}}，于 {{date}} 被替换"
+    },
+    "cabf": {
+      "title": "CA/Browser Forum 模式",
+      "markTitle": "CA/Browser Forum 模式: 按 TLS 的 Baseline Requirements 签发",
+      "state": "状态",
+      "help": "在此模式下，该 CA 签署的内容遵循 CA/Browser Forum 针对 TLS 服务器证书的 Baseline Requirements 证书配置；其他请求在签名前即被拒绝。域名和身份验证、CP 与 CPS 以及审计仍由运营者负责。",
+      "on": "已启用",
+      "off": "已停用",
+      "validationType": "默认验证类型",
+      "validationTypeHint": "用于模板未指定验证类型的证书 (无配置的 ACME、EST、SCEP)。UCM 不验证任何身份: OV、IV 和 EV 依赖您自己的验证。",
+      "enabledAt": "启用时间",
+      "turnOn": "启用",
+      "turnOff": "停用",
+      "changeType": "更改类型",
+      "turnOnTitle": "启用 CA/Browser Forum 模式",
+      "intro": "该 CA 此后只签署符合 Baseline Requirements 的 TLS 服务器证书: 其他请求在签名前即被拒绝。已签发的内容不变。",
+      "checking": "正在检查 CA。首次检查会下载 Debian 弱密钥列表，可能需要一分钟。",
+      "checkFailed": "CA 检查失败",
+      "ready": "就绪",
+      "blocked": "已阻止",
+      "brVersion": "Baseline Requirements {{version}}",
+      "issuedBefore": "此前签发的有效证书: {{active}}；在检查的 {{checked}} 张中，该模式会拒绝 {{nonconform}} 张。模式不会修改或吊销它们。",
+      "issuedBeforeSample": "仅检查了最新的 {{checked}} 张。",
+      "turnedOn": "已启用 CA/Browser Forum 模式",
+      "turnedOff": "已停用 CA/Browser Forum 模式",
+      "typeChanged": "默认验证类型已更改",
+      "changeFailed": "无法更改 CA/Browser Forum 模式",
+      "turnOffConfirm": "停用 CA/Browser Forum 模式？该 CA 将在不进行 Baseline Requirements 检查的情况下签名。",
+      "keptByParent": "只要其父 CA {{name}} 处于该模式，此模式就保持启用 (BR 1.1)。",
+      "fix": {
+        "generalSettings": "常规设置",
+        "caaIdentity": "CAA 标识",
+        "distribution": "分发点",
+        "crlPublication": "CRL 发布",
+        "ocsp": "OCSP 设置",
+        "certificates": "证书",
+        "guide": "指南",
+        "acme": "ACME 设置",
+        "est": "EST 设置",
+        "scep": "SCEP 设置",
+        "wstep": "WSTEP 设置",
+        "tsa": "TSA 设置"
+      },
+      "createRoot": "CA/Browser Forum 模式 (TLS 的 Baseline Requirements)",
+      "createRootHint": "需要 http 的协议基础 URL 和 CAA 签发者域名；会下载 Debian 弱密钥列表。",
+      "inherited": "处于 CA/Browser Forum 模式的 {{name}} 的 TLS 下级 CA 也处于该模式 (BR 1.1)。",
+      "outOfScope": "没有 serverAuth，该 CA 在 Baseline Requirements 范围外签发: 不继承 {{name}} 的模式 (BR 7.1.2.3)。"
     }
   },
   "csrs": {
@@ -9333,5 +9380,11 @@
     "maximize": "最大化窗口",
     "restore": "还原窗口",
     "close": "关闭窗口 {{name}}"
+  },
+  "cabf": {
+    "refused": {
+      "head": "被签发 CA 的 CA/Browser Forum 模式拒绝 (Baseline Requirements {{version}}):",
+      "title": "被 CA/Browser Forum 模式拒绝"
+    }
   }
 }

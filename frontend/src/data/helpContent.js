@@ -282,6 +282,23 @@ export const helpContent = {
           { label: 'Workflow', text: 'Revoke at the offline root, generate the root CRL in the air-gapped environment, upload it here, the root key never goes online' },
         ]
       },
+      {
+        title: "CA/Browser Forum mode",
+        icon: ShieldCheck,
+        content: "A CA in the mode signs only TLS server certificates that conform to the CA/Browser Forum Baseline Requirements 2.3.2: every certificate its key signs, on every path, is checked and linted with pkilint first, and one that breaks a requirement is refused with that requirement, nothing signed.",
+        items: [
+          { label: "Turn on", text: "In the CA panel, CA/Browser Forum mode › Turn on runs the preflight first: blockers, warnings and information, each with its BR section and a link to the setting to correct (protocol base URL, CAA identity, distribution points, CRL, OCSP). It confirms only without blockers; the list and the panel then mark the CA CA/B" },
+          { label: "Validation type", text: "DV, OV, IV or EV, DV proposed, for the certificates whose template names none (ACME without profile, EST, SCEP); a template's type wins. UCM checks no identity: choose OV, IV or EV only for what you validated yourself" },
+          { label: "What it refuses", text: "Certificates other than TLS server ones (mTLS, S/MIME, code signing, time stamping), Windows enrollment (WSTEP), a key UCM generated (issue form key, renewal with a new key, EST serverkeygen: send a CSR), internal and .onion names, and a validity asked beyond the BR maximum" },
+          { label: "Refusals and notices", text: "The issue form, CSR signing, renewals, approvals and Create CA list each violation with its section, text and code; a duration capped under the maximum and pkilint's warnings come as notices after the issuance" },
+          { label: "Debian weak keys", text: "The lists are not shipped: UCM downloads them when a CA enters the mode, at a pinned commit, checks their SHA-256 and keeps them in its data directory. Without outbound HTTPS, copy the seven files there by hand (administration guide); without them the mode is refused" },
+          { label: "CAA", text: "The CA checks CAA against its own issuer domain names (the ACME CAA identifiers, else the public ACME host), never the host a request names; without one the mode cannot be turned on" },
+          { label: "CRL and OCSP", text: "Automatic CRL regeneration stays on; complete CRLs only, valid 10 days at most (an ARL of a root certifying CAs only: 12 months), a new one every 94 hours at most, never certificateHold; OCSP responses valid 8 hours at least" },
+          { label: "Creation", text: "Create CA offers the mode for a root; a TLS subordinate of a CA in the mode is in it. Both need a protocol base URL in http and a CAA issuer domain name, and pass the blockers of the preflight" },
+          { label: "Turn off and the past", text: "Turn off is refused for a TLS subordinate of a CA in the mode (BR 1.1). Nothing issued before the activation changes: the preflight counts the active certificates the mode would refuse" },
+          { label: "High availability", text: "The mode cannot be turned on while a node older than 3.7 runs, and a node must not be rolled back once a CA is in the mode" },
+        ]
+      },
     ],
     tips: [
       'CAs with a key icon (🔑) have a private key and can sign certificates',
@@ -296,6 +313,7 @@ export const helpContent = {
       'Offline-mode passwords are NOT recoverable: store them in your password manager / vault before confirming',
       'A cross-certificate never replaces a CA\'s own certificate: an intermediate that would be re-certified under another issuer is refused (409) unless you attach it as a cross certificate or replace the current one; a root rollover under the same issuer name replaces it',
       'A self-signed root that was overwritten or deleted is not recovered by Convert to cross-certificate: restore it from a backup, or give its certificate to Restore as primary',
+      "The CA/Browser Forum mode makes certificates conform to the profiles; domain and identity validation, the CP and CPS, audits and the protection of the key remain the operator's: being in the mode does not make a CA publicly trusted",
     ],
     related: ['Certificates', 'Templates', 'CRL/OCSP']
   },

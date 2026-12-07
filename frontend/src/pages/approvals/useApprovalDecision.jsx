@@ -13,6 +13,8 @@ import { approvalsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { showNotices } from '../../lib/notices'
+import { cabfRefusalOf } from '../../lib/cabf'
+import { reportFailure, showCabfRefusal } from '../../lib/cabfReport'
 import { approvedLocalOnlyRevocationWarning } from '../../lib/revocationOutcome'
 import { requestTitle, requesterOf } from './approvalModel'
 
@@ -32,7 +34,7 @@ export const REASON_MAX = 200
 /** onDone reloads after a decision; refocus places the focus once the dialog is gone (else it goes back where it was). */
 export function useApprovalDecision({ onDone, refocus } = {}) {
   const { t } = useTranslation()
-  const { showSuccess, showError, showWarning } = useNotification()
+  const { showSuccess, showError, showWarning, showConfirm } = useNotification()
   const openEntity = useOpenEntity()
   const [ask, setAsk] = useState(null) // { kind: 'approve'|'reject', requests }
   const [comment, setComment] = useState('')
@@ -79,6 +81,9 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
     } else if (d?.deferred) {
       // Approved: the protocol issues when its client comes back
       showSuccess(t('approvals.work.toast.approvedOne', { id: req.id }))
+    } else if (cabfRefusalOf(result)) {
+      // The CA/Browser Forum mode refused what the request asks: each violation, not one line (#483)
+      showCabfRefusal(cabfRefusalOf(result), { showConfirm }, t)
     } else if (approvalFailure(result, t)) {
       showError(approvalFailure(result, t))
     } else {
@@ -106,7 +111,7 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
           await decideOne(kind, requests[0])
         } catch (err) {
           // The server says why (already closed by someone else, expired...)
-          showError(err?.message || t('approvals.actionFailed'))
+          reportFailure(err, t('approvals.actionFailed'), { showError, showConfirm }, t)
         }
         close()
       } else {
