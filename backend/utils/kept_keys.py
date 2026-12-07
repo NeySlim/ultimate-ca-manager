@@ -15,6 +15,13 @@ def key_kept(row) -> bool:
     return getattr(row, 'source', None) in KEPT_SOURCES
 
 
+def not_kept():
+    """SQL criterion of the certificates whose key may serve outside UCM's own use."""
+    from sqlalchemy import or_
+    from models import Certificate
+    return or_(Certificate.source.is_(None), Certificate.source.notin_(KEPT_SOURCES))
+
+
 def refuse_kept_key(row):
     """A 403 response when *row*'s key never leaves UCM, else None."""
     if not key_kept(row):

@@ -193,3 +193,47 @@ class TestDeploy:
             target = SimpleNamespace(url='https://h.example.test/cert', body_template='{{key_pem}}')
             with pytest.raises(ValueError, match=KEPT):
                 DeployService.validate_http_binding(target, row, {})
+
+
+class TestMtls:
+    """The RA is no sign-in certificate: never assigned, never offered, its key never in a PKCS#12."""
+
+    def test_assigning_it_is_a_403(self, app, auth_client, ra_id):
+        from models.auth_certificate import AuthCertificate
+        try:
+            r = auth_client.post('/api/v2/mtls/assign', data=json.dumps({
+                'cert_id': ra_id, 'password': 'changeme123'}), content_type=JSON)
+            _refused(r)
+        finally:
+            with app.app_context():
+                serial = db.session.get(Certificate, ra_id).serial_number
+                AuthCertificate.query.filter_by(cert_serial=serial).delete()
+                db.session.commit()
+
+    def test_it_is_not_offered_for_assignment(self, auth_client, ra_id):
+        r = auth_client.get('/api/v2/mtls/available-certificates')
+        assert r.status_code == 200, r.data
+        assert ra_id not in {c['id'] for c in r.get_json()['data']}
+
+    def test_an_enrolment_of_it_downloads_no_pkcs12(self, app, auth_client, ra_id):
+        from models.auth_certificate import AuthCertificate
+        with app.app_context():
+            row = db.session.get(Certificate, ra_id)
+            admin = User.query.filter_by(username='admin').first()
+            enrolment = AuthCertificate(
+                user_id=admin.id, cert_serial=row.serial_number, cert_pem=base64.b64decode(row.crt),
+                cert_subject=row.subject, cert_issuer=row.issuer, cert_fingerprint='',
+                name='kept-mtls', enabled=True)
+            db.session.add(enrolment)
+            db.session.commit()
+            eid = enrolment.id
+        try:
+            _refused(auth_client.post(f'/api/v2/mtls/certificates/{eid}/download', data=json.dumps({
+                'format': 'pkcs12', 'password': 'ra-export-pass-1'}), content_type=JSON))
+            r = auth_client.post(f'/api/v2/mtls/certificates/{eid}/download',
+                                 data=json.dumps({'format': 'pem'}), content_type=JSON)
+            assert r.status_code == 200 and b'PRIVATE KEY' not in r.data
+        finally:
+            with app.app_context():
+                AuthCertificate.query.filter_by(id=eid).delete()
+                db.session.commit()
