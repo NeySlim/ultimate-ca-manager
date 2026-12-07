@@ -666,7 +666,7 @@ A CA in the mode keeps automatic CRL regeneration on and publishes complete CRLs
 A CRL covering subscriber certificates is valid 10 days at most; a root that certifies CAs only
 publishes an ARL valid up to 12 months, and a root still holding a valid subscriber certificate, under
 any record of its key, publishes the CRL of 10 days. Every CA in the mode, a root included, publishes
-a new CRL every 72 hours when it sets no cadence, and every 94 hours at most whatever it sets. An entry
+a new CRL every 72 hours when it sets no cadence; a cadence above 94 hours is refused. An entry
 carries one of the reasons of BR 7.2.2 or none, never `certificateHold`, never an invalidityDate (a
 known compromise date becomes its revocationDate); a CA certificate's entry always carries its reason,
 `cACompromise` included on the CRL of its root. A certificate on hold left by a restore keeps the CRL

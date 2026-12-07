@@ -195,7 +195,7 @@ def crl_setting_violations(ca, validity_days: Optional[int], publish_hours: Opti
         out.append(Requirement('7.2', 'cabf.crl_validity',
                                f'nextUpdate is at most {limit} days after thisUpdate on a CRL of this CA: '
                                f'its validity is {validity} days'))
-    if publish_hours and publish_hours > MAX_PUBLISH_HOURS and not authority_only(ca):
+    if publish_hours and publish_hours > MAX_PUBLISH_HOURS:  # an ARL as a CRL
         out.append(Requirement('4.9.7', 'cabf.crl_publish_interval',
                                f'a new CRL at least every 4 days: publish every {MAX_PUBLISH_HOURS} hours '
                                f'at most, not {publish_hours}'))

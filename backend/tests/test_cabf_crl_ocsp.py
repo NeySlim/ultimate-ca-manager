@@ -389,6 +389,19 @@ def test_a_crl_cadence_keeps_a_margin_under_four_days(app, auth_client, chain):
                             data=json.dumps({'publish_interval_hours': 94})).status_code == 200
 
 
+def test_a_root_cadence_beyond_94_hours_is_refused_not_capped(app, auth_client, chain):
+    """BR 4.9.7 for an ARL as for a CRL: the setting is refused, never kept and silently capped."""
+    from services.cabf import revocation
+    _update(app, chain['root'], cabf_mode=True)
+    with app.app_context():
+        assert revocation.authority_only(db.session.get(CA, chain['root']))
+    url = f'/api/v2/crl/{chain["root"]}/config'
+    assert 'cabf.crl_publish_interval' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'publish_interval_hours': 95})))
+    assert auth_client.post(url, content_type=JSON,
+                            data=json.dumps({'publish_interval_hours': 94})).status_code == 200
+
+
 def test_a_delta_crl_is_refused_in_the_mode(app, auth_client, chain):
     from services.crl_service import CRLService
     _update(app, chain['sub'], cabf_mode=True)

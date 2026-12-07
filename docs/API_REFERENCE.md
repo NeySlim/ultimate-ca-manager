@@ -875,9 +875,9 @@ is lifted, listed in the work queue as `crl_refused` (BR 4.9.13). A root's CRL i
 allowed) only while no subscriber certificate it issued is still valid and unrevoked; until then it
 is a CRL of 10 days at most, published every 4 days, and the preflight counts those certificates
 (`cabf.root_subscriber_certificates`, warning, BR 7.2). A CRL cadence
-(`publish_interval_hours`) above 94 hours is refused (`cabf.crl_publish_interval`), leaving a
-margin under the 4 days of BR 4.9.7; a CA in the mode, an ARL root included, publishes every 72 hours
-without one and every 94 hours at most whatever its own. The entry of a CA certificate keeps
+(`publish_interval_hours`) above 94 hours is refused (`cabf.crl_publish_interval`), an ARL root's
+included, leaving a margin under the 4 days of BR 4.9.7; a CA in the mode publishes every 72 hours
+without one, and a row restored above 94 hours publishes every 94 hours. The entry of a CA certificate keeps
 cACompromise on its root's CRL of 10 days too. Subscriber certificates under any record of the
 root's key count.
 
