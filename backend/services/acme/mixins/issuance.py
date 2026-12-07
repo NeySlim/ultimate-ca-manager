@@ -109,10 +109,14 @@ class IssuanceMixin:
             return self._refuse_order(order, 'rejectedIdentifier', refusal, approval)
 
         order_domains = [i['value'] for i in json.loads(order.identifiers) if i.get('type') == 'dns']
+        # A CA in CA/Browser Forum mode never takes a failed CAA lookup for a permission (BR 4.2.2.1)
+        cabf_ca = self.order_issuing_ca(json.loads(order.identifiers), ca_refid)
+        cabf_mode = bool(cabf_ca is not None and cabf_ca.cabf_mode)
+        caa_passed = []
 
         # CAA record check (RFC 6844 + RFC 8555 §8.1) - only for DNS identifiers
         if order_domains:
-            caa_enforce = False
+            caa_enforce = cabf_mode
             try:
                 from utils.caa_checker import check_caa_for_domains
                 from models import SystemConfig
@@ -126,7 +130,7 @@ class IssuanceMixin:
                 # acme_caa_enforce=true restores strict semantics.
                 try:
                     enforce_cfg = SystemConfig.query.filter_by(key='acme_caa_enforce').first()
-                    caa_enforce = bool(enforce_cfg and str(enforce_cfg.value).lower() == 'true')
+                    caa_enforce = cabf_mode or bool(enforce_cfg and str(enforce_cfg.value).lower() == 'true')
                 except Exception:
                     pass
 
@@ -142,6 +146,8 @@ class IssuanceMixin:
                     logger.warning(f"CAA check failed for order {order_id}: {caa_reason}")
                     return self._caa_refusal(f"CAA check failed: {caa_reason}")
                 logger.debug(f"CAA check passed for {order_domains}: {caa_reason}")
+                if caa_enforce:
+                    caa_passed = order_domains
             except ImportError:
                 if caa_enforce:
                     logger.error("CAA check unavailable: dns.resolver import failed")
@@ -181,14 +187,25 @@ class IssuanceMixin:
 
         # Sign certificate with UCM CA
         self._last_signing_exception = None
-        success, cert_id, error = self._sign_certificate_with_ca(
-            order=order,
-            csr_pem=csr_pem,
-            ca_refid=ca_refid
-        )
+        # CAA checked strictly above, with the account and methods (RFC 8657): the gate does not redo it
+        from services.cabf import CabfRefused
+        from services.cabf.context import caa_checked
+        with caa_checked(*caa_passed):
+            success, cert_id, error = self._sign_certificate_with_ca(
+                order=order,
+                csr_pem=csr_pem,
+                ca_refid=ca_refid
+            )
 
         if not success:
             exc = getattr(self, '_last_signing_exception', None)
+            if isinstance(exc, CabfRefused):
+                from services.cabf.acme import error_type
+                kind = error_type(exc)
+                if kind == 'rejectedIdentifier':  # the order's own names: no CSR can be issued on it
+                    return self._refuse_order(order, kind, error, approval)
+                self._last_finalize_error_type = kind
+                return False, error
             if not self._is_request_failure(exc):
                 # Nothing wrong with the request (CA offline or outside its
                 # window, signing key unavailable...): the caller invalidates
@@ -353,6 +370,16 @@ class IssuanceMixin:
         db.session.commit()
         logger.info("ACME order %s held for approval #%s", order.order_id, approval.id)
         return approval, None
+
+    def order_issuing_ca(self, identifiers, ca_refid=None):
+        """The CA that would sign an order for *identifiers*; None when none could."""
+        if not ca_refid:
+            try:
+                ca_refid = self._resolve_ca_for_domains(
+                    [i.get('value') for i in identifiers if i.get('type') == 'dns'])
+            except Exception:  # noqa: BLE001 - an unusable CA refuses the order at finalize
+                return None
+        return self._select_signing_ca(ca_refid, warn=False)
 
     def _select_signing_ca(self, ca_refid, warn=True):
         """The CA *ca_refid* names, else the first CA able to sign."""

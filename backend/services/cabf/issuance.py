@@ -102,10 +102,8 @@ def _extension_violations(certificate) -> List[Requirement]:
 
 
 def _onion_violations(certificate) -> List[Requirement]:
-    # Decision D7: UCM has no Appendix B validation, so no onion name
-    return [Requirement('7.1.2.7.12', 'cabf.onion_name',
-                        f'{name}: an onion name needs the validation of Appendix B, which UCM does not run')
-            for name in _dns_names(certificate) if name.lower().rstrip('.').endswith('.onion')]
+    from .names import onion_violations
+    return [v for name in _dns_names(certificate) for v in onion_violations(name)]
 
 
 def compromised_key_violations(public_key) -> List[Requirement]:

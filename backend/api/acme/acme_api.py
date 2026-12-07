@@ -943,6 +943,36 @@ def _order_wire_dict(service, order) -> Dict[str, Any]:
     return data
 
 
+def _cabf_order_refusal(service, identifiers, not_before, not_after):
+    """A CA in CA/Browser Forum mode refuses at newOrder the names and dates it would refuse at
+    finalize: rejectedIdentifier per name (RFC 8555 6.7.1), malformed for the dates; None otherwise."""
+    ca = service.order_issuing_ca(identifiers)
+    if ca is None or not ca.cabf_mode:
+        return None
+    from services.cabf import names, schedule
+    from services.cabf.issuance import SUBSCRIBER_NOT_BEFORE_WINDOW
+    from utils.datetime_utils import utc_now
+    subproblems = []
+    for identifier in identifiers:
+        found = names.identifier_violations(identifier)
+        if found:
+            subproblems.append(_identifier_subproblem(identifier, 'rejectedIdentifier', '; '.join(map(str, found))))
+    if subproblems:
+        if len(subproblems) == 1:
+            return acme_error('rejectedIdentifier', subproblems[0]['detail'], subproblems=subproblems)
+        return acme_error('compound', 'Identifiers are refused by the CA/Browser Forum mode of the issuing CA',
+                          subproblems=subproblems)
+    now = utc_now()
+    if not_before is not None and abs(not_before - now) > SUBSCRIBER_NOT_BEFORE_WINDOW:
+        return acme_error('malformed', 'BR 7.1.2.7: notBefore is within 48 hours of the signature')
+    if not_after is not None:
+        limit = schedule.validity_excess(not_before or now, not_after, now)
+        if limit is not None:
+            return acme_error('malformed', f'BR 6.3.2: a certificate issued today lasts at most {limit} days, '
+                                           'notBefore and notAfter included')
+    return None
+
+
 @acme_bp.route('/new-order', methods=['POST'])
 def new_order():
     """Create new certificate order (RFC 8555 Section 7.4)
@@ -1128,6 +1158,9 @@ def new_order():
                                at_order=True)
         if refusal:
             return acme_error('malformed', refusal)
+        refused = _cabf_order_refusal(service, identifiers, not_before, not_after)
+        if refused is not None:
+            return refused
 
         # Create order
         order = service.create_order(
