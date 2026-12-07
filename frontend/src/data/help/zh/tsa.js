@@ -76,6 +76,7 @@ export default {
 - RFC 3161 §2.3 要求签名者唯一且关键的 EKU 为 **id-kp-timeStamping**（OID 1.3.6.1.5.5.7.3.8），而 CA 证书若带有它就会失去其他用途。由 CA 证书签署的令牌会被严格校验器拒绝：\`openssl ts -verify\` 报“unsuitable certificate purpose”，jarsigner 报“Certificate is not valid for timestamping”。CA 证书签名期间，配置会给出警告：请在那里为这些客户端**生成专用签名证书**
 - 确保 CA 证书有**足够的有效期**：时间戳必须在数年内保持可验证。超出有效期的 CA 不会签名：\`/tsa\` 应答 503
 - 保持**要求专用 TSA 证书**开启，在签名时强制执行此要求
+- 处于 CA/Browser Forum 模式的 CA 从不使用自己的密钥签署时间戳令牌 (BR 7.1.2.3)：在设置专用签名证书之前，\`/tsa\` 返回 503
 
 ### 策略 OID
 

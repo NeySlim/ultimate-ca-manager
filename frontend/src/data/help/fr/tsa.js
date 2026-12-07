@@ -76,6 +76,7 @@ La clé privée de l’AC de signature est utilisée pour signer chaque jeton d�
 - La RFC 3161 §2.3 exige un signeur dont la seule EKU, critique, est **id-kp-timeStamping** (OID 1.3.6.1.5.5.7.3.8), qu’un certificat d’AC ne peut pas porter sans perdre ses autres usages. Les jetons signés par le certificat de l’AC sont refusés par les vérificateurs stricts : \`openssl ts -verify\` échoue avec « unsuitable certificate purpose » et jarsigner avec « Certificate is not valid for timestamping ». La configuration avertit tant que le certificat de l’AC signe : **générez-y un certificat de signature dédié** pour ces clients
 - Assurez-vous que le certificat de l’AC a une **validité suffisante** : les horodatages doivent rester vérifiables pendant des années. Une AC hors de sa période de validité ne signe pas : \`/tsa\` répond 503
 - Laissez **Exiger un certificat TSA dédié** activé pour l’imposer au moment de la signature
+- Une AC dans le mode CA/Browser Forum ne signe jamais un jeton d’horodatage avec sa propre clé (BR 7.1.2.3) : \`/tsa\` répond 503 tant qu’aucun certificat de signature dédié n’est défini
 
 ### OID de politique
 

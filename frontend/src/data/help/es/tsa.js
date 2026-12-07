@@ -76,6 +76,7 @@ La clave privada de la CA de firma se usa para firmar cada token de sellado de t
 - La RFC 3161 §2.3 exige un firmante cuya única EKU, crítica, sea **id-kp-timeStamping** (OID 1.3.6.1.5.5.7.3.8), algo que un certificado de CA no puede llevar sin perder sus demás usos. Los tokens firmados por el certificado de la CA son rechazados por los verificadores estrictos: \`openssl ts -verify\` falla con "unsuitable certificate purpose" y jarsigner con "Certificate is not valid for timestamping". La configuración avisa mientras firma el certificado de la CA: **generar un certificado de firma dedicado** allí para estos clientes
 - Asegurar que el certificado de la CA tenga **validez suficiente**: las marcas de tiempo deben seguir siendo verificables durante años. Una CA fuera de su período de validez no firma: \`/tsa\` responde 503
 - Mantener activado **Requerir un certificado TSA dedicado** para imponerlo en el momento de la firma
+- Una CA en el modo CA/Browser Forum nunca firma un token de sellado de tiempo con su propia clave (BR 7.1.2.3): \`/tsa\` responde 503 hasta que se defina un certificado de firma dedicado
 
 ### OID de política
 

@@ -178,6 +178,8 @@ Azure Key Vault 和 AWS CloudHSM 提供商不持有 ML-DSA 密钥，FIPS 模式�
 
 一个 HSM 密钥只能用于一个认证机构，X.509 或 SSH。在 HSM 密钥上创建 CA 除 \`write:cas\`（SSH CA 为 \`write:ssh_cas\`）外还需要 \`read:hsm\` 权限，被 CA 持有的密钥无法删除。
 
+\`POST /api/v2/hsm/keys/{id}/sign\` 对 X.509 或 SSH CA 持有的密钥，或同一令牌密钥的另一行，返回 \`409\`：该密钥只能通过其 CA 签名，处于 CA/Browser Forum 模式的 CA 会先行检查。拒绝会记入审计日志。
+
 > ⚠ 在 HSM 上生成的密钥无法导出。如果您失去对 HSM 的访问权限，将丢失密钥。
 
 > 💡 在部署物理 HSM 前，使用 SoftHSM 进行开发和测试。

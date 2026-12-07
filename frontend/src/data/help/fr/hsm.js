@@ -178,6 +178,8 @@ Lors de la création d’une AC, sélectionnez un fournisseur HSM et une clé au
 
 Une clé HSM sert une seule autorité, X.509 ou SSH. Créer une AC sur une clé HSM exige la permission \`read:hsm\` en plus de \`write:cas\` (\`write:ssh_cas\` pour une AC SSH), et une clé qu’une AC tient ne peut pas être supprimée.
 
+\`POST /api/v2/hsm/keys/{id}/sign\` répond \`409\` pour une clé que détient une AC X.509 ou SSH, ou une autre ligne de la même clé du jeton : cette clé ne signe que par son AC, où une AC dans le mode CA/Browser Forum contrôle d’abord. Le refus est journalisé.
+
 > ⚠ Les clés générées sur un HSM ne peuvent pas être exportées. Si vous perdez l’accès au HSM, vous perdez les clés.
 
 > 💡 Utilisez SoftHSM pour le développement et les tests avant le déploiement avec des HSM physiques.

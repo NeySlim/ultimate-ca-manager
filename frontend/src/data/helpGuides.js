@@ -303,6 +303,9 @@ A CA in the CA/Browser Forum mode signs only TLS server certificates that confor
 - A key UCM generated, whatever path brings it: the key of the issue form, a renewal with a new key, a CSR created in UCM, a CA or HSM key, EST \`/serverkeygen\`. Send a CSR whose key the requester generated. A private key imported or uploaded is the subscriber's own and is not refused. A key UCM already held when upgrading to 3.7 is presumed generated, its origin not recorded before: the subscriber then sends a CSR with a new key
 - Weak keys, internal names, \`.onion\` names, and names whose CAA records do not name the CA
 - A validity asked beyond the maximum of BR 6.3.2; a duration from a template, a profile or a default is capped one day under it, with a notice
+- Signatures outside the certificate profiles of the BR: no timestamp token signed by the key of a CA in the mode, no SCEP RA certificate under it, and \`POST /api/v2/hsm/keys/{id}/sign\` answers \`409\` for the HSM key of a CA, which signs through its CA only
+- A TLS subordinate left out of the mode: one signed from a CSR, imported, or whose pending certificate is installed under a CA in the mode is in it too, and publishes its CRL once it holds its key; one that cannot publish is refused
+- The activation over a CA certificate or a cross-certificate revoked without a reason its CRL would publish: revoking it again with its reason (\`POST /api/v2/cas/{id}/revoke\`, or \`POST /api/v2/cas/{id}/cross-certificates/{xid}/revoke\` from the CA a cross-certificate certifies) gives it that reason, its revocation date kept, under the same approval policies
 
 The mode makes certificates conform; validating domains outside ACME and identities (OV, IV, EV), the CP and CPS, the audits and the protection of the CA key remain the operator's duties.
 
@@ -967,6 +970,7 @@ Off by default. Turned on, the profile gets its own registration authority (RA) 
 - **Renewal**: replaced with a new key 30 days before its end, when the CA certificate changes or when it is revoked; **Renew RA certificate** in the profile's detail replaces it at once. The previous RA keeps decrypting until it expires, so a pending request or a client that read GetCACert just before still enrolls. A second renewal before the previous RA expires revokes it at once (superseded): only the current and the previous RA ever decrypt. Renewing leaves the former RA decrypting: if its key is suspected, revoke the former RA certificate as well (keyCompromise), after which it decrypts nothing
 - **Its key stays in UCM**: export with the key, key recovery, deployment of the key, HTTPS, the ACME public vhost, the SAML SP certificate, mTLS sign-in and an ACME client order reusing the key all refuse it; it is offered as no OCSP responder or TSA signer, and it is renewed from the profile, never in place. The certificate alone can be exported
 - **High availability**: it can be turned on once every node runs 3.7
+- **CA/Browser Forum mode**: the RA certificate is no certificate profile of the Baseline Requirements (BR 7.1.2), so it cannot be turned on for a profile whose CA is in the mode, and the preflight names a profile that already has it; SCEP without RA keeps serving
 
 ### Challenge Passwords
 The **Challenges of the authorities** view shows the challenge passwords. Devices must include a valid challenge password in their enrollment request to authenticate.
@@ -1629,6 +1633,7 @@ The signing CA's private key is used to sign every timestamp token. Best practic
 - RFC 3161 §2.3 requires a signer whose only, critical EKU is **id-kp-timeStamping** (OID 1.3.6.1.5.5.7.3.8), which a CA certificate cannot carry without losing its other uses. Tokens signed by the CA certificate are refused by strict verifiers: \`openssl ts -verify\` fails with "unsuitable certificate purpose" and jarsigner with "Certificate is not valid for timestamping". The configuration warns while the CA certificate signs: **generate a dedicated signing certificate** there for these clients
 - Ensure the CA certificate has **sufficient validity**: timestamps must remain verifiable for years. A CA outside its validity period does not sign: \`/tsa\` answers 503
 - Keep **Require a dedicated TSA certificate** on to enforce this at signing time
+- A CA in the CA/Browser Forum mode never signs a timestamp token with its own key (BR 7.1.2.3): \`/tsa\` answers 503 until a dedicated signing certificate is set
 
 ### Policy OID
 
@@ -2880,6 +2885,8 @@ The message gives the counts, the number of keys kept because a CA uses them, th
 When creating a CA, select an HSM provider and key instead of generating a software key. The CA's signing operations are performed on the HSM.
 
 An HSM key backs one authority, X.509 or SSH. Creating a CA on an HSM key needs the \`read:hsm\` permission besides \`write:cas\` (\`write:ssh_cas\` for an SSH CA), and a key a CA holds cannot be deleted.
+
+\`POST /api/v2/hsm/keys/{id}/sign\` answers \`409\` for a key an X.509 or SSH CA holds, or another row of the same token key: that key signs through its CA only, where a CA in the CA/Browser Forum mode checks first. The refusal is audited.
 
 > ⚠ Keys generated on an HSM cannot be exported. If you lose access to the HSM, you lose the keys.
 

@@ -179,6 +179,8 @@ Al crear una CA, seleccione un proveedor HSM y una clave en lugar de generar una
 
 Una clave de HSM respalda una sola autoridad, X.509 o SSH. Crear una CA sobre una clave de HSM requiere el permiso \`read:hsm\` además de \`write:cas\` (\`write:ssh_cas\` para una CA SSH), y no se puede eliminar una clave que tiene una CA.
 
+\`POST /api/v2/hsm/keys/{id}/sign\` responde \`409\` para una clave que tiene una CA X.509 o SSH, u otra fila de la misma clave del token: esa clave solo firma a través de su CA, donde una CA en el modo CA/Browser Forum comprueba primero. El rechazo queda auditado.
+
 > ⚠ Las claves generadas en un HSM no pueden exportarse. Si pierde el acceso al HSM, pierde las claves.
 
 > 💡 Use SoftHSM para desarrollo y pruebas antes de desplegar con HSM físicos.
