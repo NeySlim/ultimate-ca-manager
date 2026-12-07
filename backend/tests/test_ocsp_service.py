@@ -279,10 +279,13 @@ class TestGenerateResponse:
                 key='ocsp_response_validity_hours', value='6'
             ))
             db.session.commit()
-
-            der, status = OCSPService().generate_response(
-                _ca_model(ca), _load_x509(_cert_model(cert)).serial_number
-            )
+            try:
+                der, status = OCSPService().generate_response(
+                    _ca_model(ca), _load_x509(_cert_model(cert)).serial_number
+                )
+            finally:  # a setting left behind changes what later tests of the worker see
+                SystemConfig.query.filter_by(key='ocsp_response_validity_hours').delete()
+                db.session.commit()
 
             assert status == 'good'
             response = ocsp.load_der_ocsp_response(der)
