@@ -16,6 +16,7 @@ import { extractData, formatDate, downloadBlob } from '../../lib/utils'
 import { certificateFileToPem, commonNameOf, crossStateOf } from '../../lib/crossCertificates'
 import { signingCas } from '../../lib/caSelection'
 import { sanitizeDownloadName } from '../../lib/filename'
+import { reportFailure } from '../../lib/cabfReport'
 
 const STATE_TONE = { revoked: 'bad', expired: 'bad', notYetValid: 'warn' }
 
@@ -77,7 +78,7 @@ function AttachModal({ open, onClose, ca, onDone }) {
 
 function CrossSignModal({ open, onClose, ca, onDone }) {
   const { t } = useTranslation()
-  const { showSuccess, showError, showWarning } = useNotification()
+  const { showSuccess, showError, showWarning, showConfirm } = useNotification()
   const [issuers, setIssuers] = useState([])
   const [unlistedIssuers, setUnlistedIssuers] = useState(0)
   const [issuerId, setIssuerId] = useState('')
@@ -112,7 +113,7 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
       onDone()
       onClose()
     } catch (err) {
-      showError(err?.message || t('crossCerts.signFailed'))
+      reportFailure(err, t('crossCerts.signFailed'), { showError, showConfirm }, t)
     } finally {
       setBusy(false)
     }

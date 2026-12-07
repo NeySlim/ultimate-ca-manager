@@ -207,6 +207,19 @@ describe('the CRL / OCSP dock', () => {
     expect(within(dock).getByRole('button', { name: 'common.download' })).toBeInTheDocument()
   })
 
+  it('lists the violations of a CRL the mode refuses to sign, not one English line', async () => {
+    svc.regenerate.mockRejectedValueOnce(Object.assign(new Error('Refused by the CA/Browser Forum mode'), {
+      status: 400, data: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [
+        { section: '4.9.13', code: 'cabf.certificate_hold', message: 'a CRL of the mode suspends nothing' }] } },
+    }))
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Services CA' }))
+    const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
+    fireEvent.click(within(dock).getByRole('button', { name: 'crlOcsp.regenerateCRL' }))
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalled())
+    expect(notify.showError).not.toHaveBeenCalled()
+  })
+
   it('keeps the regeneration and the switches from an operator without write:crl', async () => {
     perms.crl = false
     page()

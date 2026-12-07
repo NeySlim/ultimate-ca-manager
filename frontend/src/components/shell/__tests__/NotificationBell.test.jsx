@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { ROLES, canFor, tStub } from './shellTestUtils'
 
 const m = vi.hoisted(() => ({
-  getQueue: vi.fn(), getLogs: vi.fn(), persistPreference: vi.fn(),
+  getQueue: vi.fn(), getLogs: vi.fn(), persistPreference: vi.fn(), regenerate: vi.fn(),
   prefs: {}, listeners: new Set(), lastEvent: null, extraLogs: [],
 }))
 
@@ -16,6 +16,7 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('../../../services/dashboard.service', () => ({ dashboardService: { getQueue: m.getQueue } }))
 vi.mock('../../../services/audit.service', () => ({ default: { getLogs: m.getLogs } }))
+vi.mock('../../../services/crl.service', () => ({ crlService: { regenerate: m.regenerate } }))
 vi.mock('../../../hooks/useWebSocket', () => ({ useWebSocket: () => ({ lastEvent: m.lastEvent }) }))
 vi.mock('../../../stores/userPreferencesStore', () => ({
   getPreferences: () => m.prefs,
@@ -267,6 +268,23 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(bell()).toHaveAccessibleName(/\|1/))
     await user.click(bell())
     expect(document.querySelector('.notif-title')).toHaveTextContent('shell.bell.crlTitle|Services CA')
+  })
+
+  it('says each violation of a CRL the mode refuses to publish, not the one English line', async () => {
+    m.getQueue.mockResolvedValue({ data: { counts: {}, items: [
+      { kind: 'crl_due', tier: 'critical', id: 5, label: 'Services CA', due_at: null, href_hint: '/crl-ocsp' }] } })
+    m.getLogs.mockResolvedValue({ data: [] })
+    m.regenerate.mockRejectedValue(Object.assign(new Error('Refused by the CA/Browser Forum mode'), {
+      status: 400, data: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [
+        { section: '4.9.13', code: 'cabf.certificate_hold', message: 'a CRL of the mode suspends nothing' }] } },
+    }))
+    const user = setup()
+    await waitFor(() => expect(bell()).toHaveAccessibleName(/\|1/))
+    await user.click(bell())
+    await user.click(screen.getByRole('button', { name: 'shell.bell.publishLabel|Services CA' }))
+    const said = () => document.querySelector('p.sr-only[role="status"]')
+    await waitFor(() => expect(said()).toHaveTextContent('a CRL of the mode suspends nothing'))
+    expect(said()).not.toHaveTextContent('Refused by')
   })
 
   it('makes the rest of the shell inert behind the full-screen panel of a phone, and only there', async () => {

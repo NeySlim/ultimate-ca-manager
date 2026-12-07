@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { formatDate } from '../../lib/utils'
+import { cabfRefusalOf, findingLabel } from '../../lib/cabf'
 import { serverMs } from '../../lib/serverTime'
 import { getAppTimezone } from '../../stores/timezoneStore'
 import { acmeService, crlService, settingsService } from '../../services'
@@ -159,7 +160,10 @@ export function NotificationBell({ can }) {
       window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: item.kind.startsWith('crl') ? 'ca' : 'certificate' } }))
       refresh()
     } catch (error) {
-      setSaid(error?.message || t('overview.queue.actionFailed'))
+      // A refusal of the CA/Browser Forum mode says each violation in the interface's language
+      const refusal = cabfRefusalOf(error)
+      setSaid(refusal ? refusal.violations.map((v) => findingLabel(v, t)).join('; ')
+        : error?.message || t('overview.queue.actionFailed'))
     } finally {
       setBusy(null)
     }

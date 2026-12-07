@@ -15,6 +15,7 @@ import { SetupEmptyBlock } from '../components/shell/SetupEmptyBlock'
 import { CRLDeploySection } from '../components/CRLDeploySection'
 import { casService, crlService } from '../services'
 import { useNotification } from '../contexts'
+import { reportFailure } from '../lib/cabfReport'
 import { usePermission } from '../hooks'
 import { useLinkedId } from '../hooks/useLinkedId'
 import { useDockParam, asId } from '../components/atelier/useDockParam'
@@ -166,7 +167,7 @@ export default function CRLOCSPPage() {
       loadCRLForCA(open.id)
       loadData()
     } catch (error) {
-      showError(error.message || t('messages.errors.loadFailed.crl'))
+      reportFailure(error, t('messages.errors.loadFailed.crl'), { showError, showConfirm }, t)
     } finally {
       setRegenerating(false)
     }
@@ -184,7 +185,7 @@ export default function CRLOCSPPage() {
       showSuccess(t(updated.cdp_enabled ? 'crlOcsp.autoRegenEnabled' : 'crlOcsp.autoRegenDisabled', { name: ca.descr }))
       patchCa(ca.id, updated)
     } catch (error) {
-      showError(error.message || t('crlOcsp.toggleAutoRegenFailed'))
+      reportFailure(error, t('crlOcsp.toggleAutoRegenFailed'), { showError, showConfirm }, t)
     }
   }
 
@@ -195,7 +196,7 @@ export default function CRLOCSPPage() {
       showSuccess(t(enabled ? 'crlOcsp.deltaCrlEnabled' : 'crlOcsp.deltaCrlDisabled'))
       loadData()
     } catch (error) {
-      showError(error.message || t('crlOcsp.deltaCrlToggleFailed'))
+      reportFailure(error, t('crlOcsp.deltaCrlToggleFailed'), { showError, showConfirm }, t)
     }
   }
 
@@ -206,7 +207,7 @@ export default function CRLOCSPPage() {
       showSuccess(t('crlOcsp.deltaCrlGenerated'))
       loadData()
     } catch (error) {
-      showError(error.message || t('crlOcsp.deltaCrlGenerateFailed'))
+      reportFailure(error, t('crlOcsp.deltaCrlGenerateFailed'), { showError, showConfirm }, t)
     } finally {
       setDeltaRegenerating(false)
     }
@@ -218,7 +219,7 @@ export default function CRLOCSPPage() {
       showSuccess(t('crlOcsp.crlScheduleUpdated'))
       await loadData()
     } catch (error) {
-      showError(error.message || t('crlOcsp.crlScheduleFailed'))
+      reportFailure(error, t('crlOcsp.crlScheduleFailed'), { showError, showConfirm }, t)
     }
   }
 
@@ -228,7 +229,7 @@ export default function CRLOCSPPage() {
       showSuccess(t('crlOcsp.deltaIntervalUpdated'))
       loadData()
     } catch (error) {
-      showError(error.message || t('crlOcsp.deltaIntervalFailed'))
+      reportFailure(error, t('crlOcsp.deltaIntervalFailed'), { showError, showConfirm }, t)
     }
   }
 
@@ -240,7 +241,7 @@ export default function CRLOCSPPage() {
       patchCa(ca.id, result.data || result)
       loadData()
     } catch (error) {
-      showError(error.message || t(failKey))
+      reportFailure(error, t(failKey), { showError, showConfirm }, t)
     }
   }
   const handleToggleOcsp = (ca) => toggleCaFlag(ca, 'ocsp_enabled', 'crlOcsp.ocspEnabled', 'crlOcsp.ocspDisabled', 'crlOcsp.toggleOcspFailed')
@@ -260,7 +261,7 @@ export default function CRLOCSPPage() {
       patchCa(open.id, updated)
       loadData()
     } catch (error) {
-      showError(error.message || t('messages.errors.saveFailed.generic'))
+      reportFailure(error, t('messages.errors.saveFailed.generic'), { showError, showConfirm }, t)
     } finally {
       setSavingUrls(false)
     }
@@ -274,7 +275,7 @@ export default function CRLOCSPPage() {
       setAdding({ type: null, value: '' })
       await loadData()
     } catch (error) {
-      showError(error.message || t('messages.errors.saveFailed.generic'))
+      reportFailure(error, t('messages.errors.saveFailed.generic'), { showError, showConfirm }, t)
     } finally {
       setSavingUrls(false)
     }
@@ -294,7 +295,7 @@ export default function CRLOCSPPage() {
       showSuccess(t('common.saved'))
       await loadData()
     } catch (error) {
-      showError(error.message || t('messages.errors.saveFailed.generic'))
+      reportFailure(error, t('messages.errors.saveFailed.generic'), { showError, showConfirm }, t)
     } finally {
       setSavingUrls(false)
     }
@@ -307,7 +308,7 @@ export default function CRLOCSPPage() {
       const res = await crlService.getOcspResponder(open.id)
       setOcspResponder(res.data?.responder || null)
     } catch (error) {
-      showError(error.message || t('crlOcsp.delegatedResponderFailed'))
+      reportFailure(error, t('crlOcsp.delegatedResponderFailed'), { showError, showConfirm }, t)
     }
   }
 
@@ -323,7 +324,7 @@ export default function CRLOCSPPage() {
       showSuccess(t('crlOcsp.delegatedResponderRemoved'))
       setOcspResponder(null)
     } catch (error) {
-      showError(error.message || t('crlOcsp.delegatedResponderRemoveFailed'))
+      reportFailure(error, t('crlOcsp.delegatedResponderRemoveFailed'), { showError, showConfirm }, t)
     }
   }
 

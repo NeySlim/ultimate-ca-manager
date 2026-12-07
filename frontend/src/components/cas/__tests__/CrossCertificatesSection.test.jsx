@@ -139,6 +139,22 @@ describe('CrossCertificatesSection', () => {
       1, { subjectCaId: 9, validityDays: 90, pathLength: undefined }))
   })
 
+  it('lists the violations of a cross-certification the mode refuses, not one English line', async () => {
+    mocks.getAll.mockResolvedValue({ data: [{ id: 1, name: 'Root A', status: 'Active', has_private_key: true, crt: 'x' }] })
+    mocks.crossSign.mockRejectedValue(Object.assign(new Error('Refused by the CA/Browser Forum mode'), {
+      status: 400, data: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [
+        { section: '7.1.2.2', code: 'cabf.cross_subject_not_in_mode', message: 'Root B is not in the mode', params: { ca: 'Root B' } }] } },
+    }))
+    render(<CrossCertificatesSection ca={ca} canWrite />)
+    fireEvent.click(await screen.findByText('crossCerts.sign'))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.querySelectorAll('option')).toHaveLength(2))
+    fireEvent.change(dialog.querySelector('select'), { target: { value: '1' } })
+    fireEvent.submit(dialog.querySelector('form'))
+    await waitFor(() => expect(mocks.showConfirm).toHaveBeenCalled())
+    expect(mocks.showError).not.toHaveBeenCalled()
+  })
+
   it('says how many CAs cannot sign the cross-certificate, a CA under a revoked one included (#426)', async () => {
     mocks.getAll.mockResolvedValue({ data: [
       { id: 1, name: 'Root A', status: 'Active', has_private_key: true },
