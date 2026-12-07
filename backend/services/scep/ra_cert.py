@@ -91,6 +91,7 @@ def _issue(ca, ca_cert, key, common_name, ca_key=None):
     """An RA certificate for *key* signed by *ca* through its signing key, HSM included."""
     from services.est_key_generator import delegate_subject
     from services.policy_service import PolicyEvaluationService, PolicyViolation
+    from utils.ca_pointer_extensions import add_ca_pointer_extensions
     from utils.ca_signing_window import clamp_not_after
     from utils.signing_hash import rsa_padding_for
     from utils.x509_aki import authority_key_identifier_from_issuer
@@ -115,6 +116,8 @@ def _issue(ca, ca_cert, key, common_name, ca_key=None):
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
         .add_extension(authority_key_identifier_from_issuer(ca_cert), critical=False)
     )
+    # CDP, AIA and CPS as on every certificate the CA issues: a client checks the RA's status
+    builder = add_ca_pointer_extensions(builder, ca)
     # The CA key's own digest and signature rules; no issuance policy scopes an internal signer
     sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
         [], ca_key, None, explicit=True, key_type=KEY_LABEL,

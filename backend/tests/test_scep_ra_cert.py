@@ -110,6 +110,31 @@ class TestTheCertificate:
             (entry,) = _audits(profile_id, 'scep_ra.issued')
             assert entry.username == 'system:scep-ra' and entry.success
 
+    def test_it_carries_the_cdp_and_aia_of_its_ca(self, app, ca_id, profile_id):
+        fields = ('cdp_enabled', 'cdp_url', 'ocsp_enabled', 'ocsp_url',
+                  'aia_ca_issuers_enabled', 'aia_ca_issuers_url')
+        with app.app_context():
+            ca = db.session.get(CA, ca_id)
+            kept = {f: getattr(ca, f) for f in fields}
+            ca.cdp_enabled = ca.ocsp_enabled = ca.aia_ca_issuers_enabled = True
+            ca.set_cdp_urls(['http://pki.example.test/crl/{ca_refid}.crl'])
+            ca.set_ocsp_urls(['http://pki.example.test/ocsp'])
+            ca.set_aia_urls(['http://pki.example.test/ca/{ca_refid}.crt'])
+            db.session.commit()
+            try:
+                cert = _ra(profile_id)[1]
+            finally:
+                ca = db.session.get(CA, ca_id)
+                for f, v in kept.items():
+                    setattr(ca, f, v)
+                db.session.commit()
+            (point,) = cert.extensions.get_extension_for_class(x509.CRLDistributionPoints).value
+            assert point.full_name[0].value == f'http://pki.example.test/crl/{ca.url_ref}.crl'
+            aia = {(d.access_method._name, d.access_location.value) for d in
+                   cert.extensions.get_extension_for_class(x509.AuthorityInformationAccess).value}
+            assert aia == {('OCSP', 'http://pki.example.test/ocsp'),
+                           ('caIssuers', f'http://pki.example.test/ca/{ca.url_ref}.crt')}
+
     def test_the_key_is_encrypted_at_rest(self, app, profile_id, encryption_enabled):
         with app.app_context():
             key, cert = _ra(profile_id)
