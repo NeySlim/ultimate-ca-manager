@@ -154,8 +154,8 @@ def _load(row):
 
 
 class DelegateRenewedMeanwhile(RuntimeError):
-    """The delegate being replaced was renewed in place since it was read: this replacement
-    loses, and the request is answered 409 (a retry replaces the renewed row)."""
+    """The delegate being replaced changed serial in place since it was read (an import updating
+    its row; renewal in place is refused): this replacement loses, answered 409, a retry replaces it."""
 
 
 def _archive(previous, serial) -> bool:
