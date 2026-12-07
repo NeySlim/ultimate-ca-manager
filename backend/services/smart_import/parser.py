@@ -107,8 +107,9 @@ _SEALED_LABEL = re.compile(rb'BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY')
 
 # Every PEM header, whatever its label: each one gives an object, an error or a warning (#482)
 _PEM_BEGIN = re.compile(r'-----BEGIN\s+([^\r\n]*?)-----')
-_READ_LABELS = frozenset({'CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE', 'PRIVATE KEY', 'RSA PRIVATE KEY', 'EC PRIVATE KEY',
-                          'ENCRYPTED PRIVATE KEY', 'CERTIFICATE REQUEST', 'NEW CERTIFICATE REQUEST', 'PKCS7'})
+_PEM_END = re.compile(r'-----END\s+([^\r\n]*?)-----')
+_READ_LABELS = frozenset({'CERTIFICATE', 'X509 CERTIFICATE', 'X.509 CERTIFICATE', 'TRUSTED CERTIFICATE',
+                          'PRIVATE KEY', 'RSA PRIVATE KEY', 'EC PRIVATE KEY', 'ENCRYPTED PRIVATE KEY', 'CERTIFICATE REQUEST', 'NEW CERTIFICATE REQUEST', 'PKCS7'})
 # The wrappers the import form puts binary files in
 _BINARY_LABELS = frozenset({'PKCS12', 'DER CERTIFICATE', 'DER KEY', 'BINARY DATA'})
 NOTHING_FOUND = 'no certificate, private key, CSR, PKCS#7 or PKCS#12 found'
@@ -118,6 +119,7 @@ PKCS12_NEEDS_PASSWORD = 'the PKCS#12 needs its password'
 NOT_IMPORTED = 'is not imported: Smart Import reads certificates, private keys, CSRs, PKCS#7 and PKCS#12'
 TRUSTED_UNREAD = ('an OpenSSL TRUSTED CERTIFICATE whose certificate does not decode '
                   'before its trust settings')
+LEGACY_LABEL = 'read as CERTIFICATE for backwards compatibility'
 UNINSPECTED_KEY = 'Password not tried: the encrypted private key could not be inspected'
 
 
@@ -393,12 +395,13 @@ class SmartParser:
     """
     
     # PEM patterns
-    # X509 CERTIFICATE is read as CERTIFICATE (RFC 7468 section 5.1); TRUSTED CERTIFICATE is
-    # OpenSSL's certificate followed by its trust settings, which are not imported
+    # RFC 7468 5.1: X509 and X.509 CERTIFICATE are read only as its backwards-compatibility exception,
+    # with a warning; TRUSTED CERTIFICATE is OpenSSL's certificate followed by its trust settings.
+    # The END label repeats the BEGIN one, or the block is not read.
     PEM_CERT_PATTERN = re.compile(
-        r'-----BEGIN\s+(X509\s+|TRUSTED\s+)?CERTIFICATE-----\s*\n'
+        r'-----BEGIN\s+(?P<label>(X509\s+|X\.509\s+|TRUSTED\s+)?CERTIFICATE)-----\s*\n'
         r'([A-Za-z0-9+/=\s]+)'
-        r'-----END\s+(?:X509\s+|TRUSTED\s+)?CERTIFICATE-----',
+        r'-----END\s+(?P=label)-----',
         re.MULTILINE
     )
     
@@ -452,6 +455,7 @@ class SmartParser:
         for name, content in parts:
             self._read_at: Dict[int, None] = {}
             self._reasons: Dict[int, str] = {}
+            self._notes: Dict[int, str] = {}
             self._reason: Optional[str] = None
             found = self._parse_content(content, password)
             self.problems.extend(self._unread(name, found))
@@ -473,16 +477,19 @@ class SmartParser:
     def _unread(self, name: Optional[str], objects: List[ParsedObject]) -> List[Tuple[str, str]]:
         """The errors and warnings of one part: its blocks that gave no object, or the part itself."""
         problems = []
-        for n, match in enumerate(_PEM_BEGIN.finditer(self._text), 1):
-            if match.start() in self._read_at:
-                continue
+        begins = list(_PEM_BEGIN.finditer(self._text))
+        for n, match in enumerate(begins, 1):
             label = ' '.join(match.group(1).split())
-            reason = self._reasons.get(match.start())
+            where = f'{name}, block {n} ({label})' if name else f'Block {n} ({label})'
+            if match.start() in self._read_at:
+                if match.start() in self._notes:
+                    problems.append(('warning', f'{where} {self._notes[match.start()]}'))
+                continue
+            reason = self._reasons.get(match.start()) or self._label_mismatch(match, begins[n:n + 1], label)
             if label in _BINARY_LABELS:
                 where = name or f'Block {n} (binary content)'
                 problems.append(('error', f'{where} could not be read: {reason or NOT_BINARY_OBJECT}'))
                 continue
-            where = f'{name}, block {n} ({label})' if name else f'Block {n} ({label})'
             if label in _READ_LABELS:
                 problems.append(('error', f'{where} could not be read' + (f': {reason}' if reason else '')))
             else:
@@ -491,6 +498,14 @@ class SmartParser:
             found = self._reason or NOTHING_FOUND
             problems.append(('error', f'{name}: {found}' if name else found[0].upper() + found[1:]))
         return problems
+
+    def _label_mismatch(self, begin, following, label: str) -> Optional[str]:
+        """Why a block is unread when its END line, before the next BEGIN, names another label."""
+        stop = following[0].start() if following else len(self._text)
+        end = _PEM_END.search(self._text, begin.end(), stop)
+        if end and ' '.join(end.group(1).split()) != label:
+            return f"its BEGIN and END labels differ (END {' '.join(end.group(1).split())})"
+        return None
 
     def _parse_content(self, content: str | bytes, password=None) -> List[ParsedObject]:
         objects: List[ParsedObject] = []
@@ -665,12 +680,14 @@ class SmartParser:
         objects = []
         for match in self.PEM_CERT_PATTERN.finditer(content):
             pem_block = match.group(0)
-            legacy = (match.group(1) or '').strip()
+            legacy = (match.group(2) or '').strip()
             try:
                 if legacy:
-                    der = base64.b64decode(''.join(match.group(2).split()))
+                    der = base64.b64decode(''.join(match.group(3).split()))
                     cert = x509.load_der_x509_certificate(
                         _first_der_value(der) if legacy == 'TRUSTED' else der, default_backend())
+                    if legacy != 'TRUSTED':
+                        self._notes[match.start()] = LEGACY_LABEL
                     pem_block = cert.public_bytes(serialization.Encoding.PEM).decode()
                 else:
                     cert = x509.load_pem_x509_certificate(pem_block.encode(), default_backend())

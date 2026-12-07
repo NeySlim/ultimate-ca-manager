@@ -134,6 +134,9 @@ class TestEddsaKeyName:
                 .sign(key, None if name else hashes.SHA256()))
         assert eddsa_key_name(cert.public_bytes(serialization.Encoding.PEM)) == name
         assert eddsa_key_name(cert.public_bytes(serialization.Encoding.DER)) == name
+        pem = cert.public_bytes(serialization.Encoding.PEM)
+        for label in (b'X509 CERTIFICATE', b'X.509 CERTIFICATE', b'TRUSTED CERTIFICATE'):
+            assert eddsa_key_name(pem.replace(b'CERTIFICATE', label)) == name
 
     def test_a_malformed_certificate_does_not_hide_the_key_after_it(self):
         key = ed25519.Ed25519PrivateKey.generate()

@@ -166,17 +166,47 @@ def test_a_pkcs12_sent_without_its_password_asks_for_it(auth_client, label):
 _TRUST_AUX = bytes.fromhex('300c300a06082b06010505070301')
 
 
-@pytest.mark.parametrize('label, tail', [('X509 CERTIFICATE', b''), ('TRUSTED CERTIFICATE', _TRUST_AUX)])
-def test_legacy_certificate_labels_are_read(auth_client, label, tail):
-    """RFC 7468 section 5.1 reads X509 CERTIFICATE as CERTIFICATE; OpenSSL's TRUSTED CERTIFICATE
-    is the certificate followed by its trust settings."""
+@pytest.mark.parametrize('label', ['X509 CERTIFICATE', 'X.509 CERTIFICATE'])
+def test_legacy_certificate_labels_are_read_with_a_warning(auth_client, label):
+    """RFC 7468 section 5.1: parsers SHOULD NOT treat these labels as CERTIFICATE, with a valid
+    exception for backwards compatibility, potentially together with a warning."""
     _key, cert = _p521_root(f'Legacy {uuid.uuid4().hex[:8]}')
     der = cert.public_bytes(serialization.Encoding.DER)
     data = _analyze(auth_client, include_pem=True,
-                    parts=[{'name': 'root.pem', 'content': _wrapped(label, der + tail)}])
+                    parts=[{'name': 'root.pem', 'content': _wrapped(label, der)}])
     assert [o['type'] for o in data['objects']] == ['certificate']
     assert data['objects'][0]['pem'].startswith('-----BEGIN CERTIFICATE-----')
-    assert data['validation']['errors'] == [] and data['validation']['warnings'] == []
+    assert data['validation']['errors'] == []
+    assert data['validation']['warnings'] == [
+        f'root.pem, block 1 ({label}) read as CERTIFICATE for backwards compatibility']
+    unnamed = _analyze(auth_client, content=_wrapped(label, der))
+    assert unnamed['validation']['warnings'] == [
+        f'Block 1 ({label}) read as CERTIFICATE for backwards compatibility']
+
+
+@pytest.mark.parametrize('begin, end', [('X509 CERTIFICATE', 'CERTIFICATE'),
+                                        ('CERTIFICATE', 'X509 CERTIFICATE'),
+                                        ('TRUSTED CERTIFICATE', 'X.509 CERTIFICATE')])
+def test_a_block_whose_begin_and_end_labels_differ_is_an_error(auth_client, begin, end):
+    _key, cert = _p521_root(f'Mismatch {uuid.uuid4().hex[:8]}')
+    body = base64.b64encode(cert.public_bytes(serialization.Encoding.DER)).decode()
+    data = _analyze(auth_client, parts=[{'name': 'root.pem',
+                                         'content': f'-----BEGIN {begin}-----\n{body}\n-----END {end}-----\n'}])
+    assert data['objects'] == []
+    assert data['validation']['errors'] == [
+        f'root.pem, block 1 ({begin}) could not be read: its BEGIN and END labels differ (END {end})']
+    assert data['validation']['warnings'] == []
+
+
+def test_a_trusted_certificate_is_read(auth_client):
+    """OpenSSL's TRUSTED CERTIFICATE is the certificate followed by its trust settings."""
+    _key, cert = _p521_root(f'Trusted {uuid.uuid4().hex[:8]}')
+    der = cert.public_bytes(serialization.Encoding.DER)
+    data = _analyze(auth_client, include_pem=True,
+                    parts=[{'name': 'root.pem', 'content': _wrapped('TRUSTED CERTIFICATE', der + _TRUST_AUX)}])
+    assert [o['type'] for o in data['objects']] == ['certificate']
+    assert data['objects'][0]['pem'].startswith('-----BEGIN CERTIFICATE-----')
+    assert data['validation']['errors'] == []
 
 
 def test_a_trusted_certificate_that_does_not_decode_says_why(auth_client):
