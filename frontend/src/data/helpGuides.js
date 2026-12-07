@@ -932,7 +932,7 @@ Off by default. Turned on, the profile gets its own registration authority (RA) 
 
 - **When to turn it on**: Windows, when the Intune SCEP profile names the root CA as its Root Certificate. Apple devices have not been tested with it yet: keep them on a profile without RA
 - **Renewal**: replaced with a new key 30 days before its end, when the CA certificate changes or when it is revoked; **Renew RA certificate** in the profile's detail replaces it at once. The previous RA keeps decrypting until it expires, so a pending request or a client that read GetCACert just before still enrolls. A second renewal before the previous RA expires revokes it at once (superseded): only the current and the previous RA ever decrypt. Renewing leaves the former RA decrypting: if its key is suspected, revoke the former RA certificate as well (keyCompromise), after which it decrypts nothing
-- **Its key stays in UCM**: export, key recovery and deployment refuse its private key; the certificate alone can be exported
+- **Its key stays in UCM**: export with the key, key recovery, deployment of the key, HTTPS, the ACME public vhost, the SAML SP certificate, mTLS sign-in and an ACME client order reusing the key all refuse it; it is offered as no OCSP responder or TSA signer, and it is renewed from the profile, never in place. The certificate alone can be exported
 - **High availability**: it can be turned on once every node runs 3.7
 
 ### Challenge Passwords

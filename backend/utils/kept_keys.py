@@ -1,6 +1,10 @@
-"""Certificates whose private key never leaves UCM (#481): the RA certificate of a SCEP profile
-decrypts that profile's requests and carries the Certificate Request Agent EKU, so no export,
-recovery or deployment hands its key out; the certificate alone stays exportable."""
+"""Certificates whose private key never leaves UCM nor serves another role (#481): the RA
+certificate of a SCEP profile decrypts that profile's requests and carries the Certificate Request
+Agent EKU. Answered 403 KEY_KEPT: the export with its key (certificate and user certificate
+routes), key recovery, a deploy binding sending the key (key path or HTTP template), the HTTPS
+certificate, the ACME public vhost certificate, the SAML SP certificate, an mTLS assignment and
+PKCS#12 download, and ACME client orders reusing the key. Left out of the SAML SP, mTLS, OCSP
+responder and TSA signer candidates; the certificate alone stays exportable."""
 
 KEPT_SOURCES = frozenset({'scep_ra'})
 KEY_KEPT = ('The private key of a SCEP RA certificate never leaves UCM: it decrypts the requests '

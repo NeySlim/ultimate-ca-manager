@@ -588,8 +588,11 @@ revoked; **Renew RA certificate** replaces it at once. Nothing changes on the
 Intune side: no setting names the RA certificate, and the previous one keeps
 decrypting until it expires. A second renewal before the previous one expires
 revokes it at once (superseded). Renewing leaves the former RA decrypting: if
-its key is suspected, revoke the former RA certificate as well (keyCompromise). Its private key never leaves UCM: export, key
-recovery and deployment refuse it.
+its key is suspected, revoke the former RA certificate as well (keyCompromise).
+Its private key never leaves UCM and serves no other role: export with the key,
+key recovery, deployment of the key, HTTPS, the ACME public vhost, the SAML SP
+certificate, mTLS sign-in and an ACME client order reusing the key all refuse it
+(`403`), and an in-place renewal is refused (`409`).
 
 > **Apple devices have not been tested against an RA profile yet.** Keep the
 > iOS/iPadOS profile on a UCM profile without RA, with its own URL, and the
