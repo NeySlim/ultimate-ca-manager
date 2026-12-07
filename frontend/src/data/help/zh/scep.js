@@ -37,7 +37,7 @@ export default {
           { label: 'Microsoft Intune 验证', text: '配置文件可以针对 Intune 自己的按设备 SCEP 质询进行验证，而不使用静态密码：在配置文件中从 Intune 应用注册选项卡选择一个应用注册（SCEP challenge validation 和 Application.Read.All 权限），自动批准仍为必需；升级时，每个现有配置文件会自动获得一个以其命名的应用，按租户和客户端去重' },
           { label: '手动审批', text: '通过配置文件提交的请求会以该配置文件的模板（有效期、密钥用法）批准，与自动批准签发的结果完全一致' },
           { label: '注册者不得持有的用途', text: '绑定到配置文件的模板不能包含 OCSP 签名、时间戳、任意用途或智能卡登录，SCEP 续期也绝不会沿用这些用途；当配置文件针对 Intune 验证时允许智能卡登录，因为 Intune 为身份作担保' },
-          { label: 'RA 证书', text: '默认关闭。开启后，配置文件拥有自己的注册机构证书，在保存配置文件时由其 CA 签发：RSA-3072，digitalSignature 和 keyEncipherment，Certificate Request Agent EKU，有效期 365 天，在到期前 30 天以新密钥替换。GetCACert 连同直至根的 CA 链一起返回它，客户端为它加密请求，并由它签名响应。当 Intune 配置文件指定根 CA 时，Windows 需要它；Apple 设备尚未经过测试。“续订 RA 证书”会立即替换它，上一个证书在到期前仍可解密。其私钥永不导出。在高可用模式下，所有节点运行 3.7 后才能开启' },
+          { label: 'RA 证书', text: '默认关闭。开启后，配置文件拥有自己的注册机构证书，在保存配置文件时由其 CA 签发：RSA-3072，digitalSignature 和 keyEncipherment，Certificate Request Agent EKU，有效期 365 天，在到期前 30 天以新密钥替换。GetCACert 连同直至根的 CA 链一起返回它，客户端为它加密请求，并由它签名响应。当 Intune 配置文件指定根 CA 时，Windows 需要它；Apple 设备尚未经过测试。“续订 RA 证书”会立即替换它，上一个证书在到期前仍可解密；再次续订会吊销更早的那个。其私钥永不导出。在高可用模式下，所有节点运行 3.7 后才能开启' },
         ]
       },
     ],
@@ -93,7 +93,7 @@ https://your-server:8443/scep/<profile>/pkiclient.exe
 默认关闭。开启后，配置文件获得自己的注册机构 (RA) 证书，在保存配置文件时由其 CA 签发：RSA-3072 密钥，digitalSignature 和 keyEncipherment，Certificate Request Agent EKU (1.3.6.1.4.1.311.20.2.1)，有效期 365 天。此后 GetCACert 返回 RA 证书及直至根的 CA 链，客户端为 RA 加密请求，并由 RA 签名响应。
 
 - **何时开启**：Windows，当 Intune SCEP 配置文件将根 CA 指定为 Root Certificate 时。Apple 设备尚未经过测试：请让它们继续使用不带 RA 的配置文件
-- **续订**：在到期前 30 天、CA 证书变更或被吊销时以新密钥替换；配置文件详情中的 **续订 RA 证书** 会立即替换它。上一个 RA 在到期前仍可解密，因此待处理的请求或刚读取过 GetCACert 的客户端仍能完成注册
+- **续订**：在到期前 30 天、CA 证书变更或被吊销时以新密钥替换；配置文件详情中的 **续订 RA 证书** 会立即替换它。上一个 RA 在到期前仍可解密，因此待处理的请求或刚读取过 GetCACert 的客户端仍能完成注册。在上一个 RA 到期前再次续订会立即吊销它（superseded）：只有当前 RA 和上一个 RA 可以解密。续订后旧 RA 仍可解密：如果怀疑其密钥泄露，请同时吊销旧的 RA 证书（keyCompromise），此后它不再解密任何内容
 - **密钥留在 UCM 中**：导出、密钥恢复和部署都会拒绝其私钥；只能导出证书本身
 - **高可用**：所有节点运行 3.7 后才能开启
 

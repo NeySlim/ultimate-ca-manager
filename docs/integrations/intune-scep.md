@@ -586,7 +586,9 @@ thumbprint, end of validity) and the previous one. UCM replaces it with a new
 key 30 days before its end, when the CA certificate changes or when it is
 revoked; **Renew RA certificate** replaces it at once. Nothing changes on the
 Intune side: no setting names the RA certificate, and the previous one keeps
-decrypting until it expires. Its private key never leaves UCM: export, key
+decrypting until it expires. A second renewal before the previous one expires
+revokes it at once (superseded). Renewing leaves the former RA decrypting: if
+its key is suspected, revoke the former RA certificate as well (keyCompromise). Its private key never leaves UCM: export, key
 recovery and deployment refuse it.
 
 > **Apple devices have not been tested against an RA profile yet.** Keep the
