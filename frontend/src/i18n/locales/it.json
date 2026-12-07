@@ -9488,6 +9488,7 @@
       "protocol_base_url_missing": "Nessun URL di base dei protocolli è configurato: una CA creata in modalità CA/Browser Forum pubblica la sua CRL dall’inizio, in un punto di distribuzione costruito su quell’URL",
       "revocation_reason": "Motivo di revoca {{reason}}: una CA in modalità CA/Browser Forum revoca per {{reasons}} o senza motivo (unspecified)",
       "revocation_reason_required": "Un certificato di CA revocato da una CA in modalità CA/Browser Forum riporta il suo motivo: {{reasons}}",
+      "subscriber_privilege_withdrawn": "privilegeWithdrawn è un motivo che determina la CA: non è offerto al sottoscrittore",
       "root_signs_subscriber": "La chiave di una CA radice firma solo certificati di CA e di responder OCSP: i certificati dei sottoscrittori provengono da una CA subordinata",
       "root_subscriber_certificates": "Certificati dei sottoscrittori di questa radice né scaduti né revocati: {{count}}. Fino ad allora la sua CRL è valida al massimo {{days}} giorni ed è pubblicata ogni 4 giorni, non una ARL di 12 mesi",
       "root_without_operator": "Una CA radice firma solo su comando diretto di un operatore: non tramite una chiave API, un protocollo o lo scheduler",

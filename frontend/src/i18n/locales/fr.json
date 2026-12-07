@@ -9488,6 +9488,7 @@
       "protocol_base_url_missing": "Aucune URL de base des protocoles n’est configurée : une AC créée en mode CA/Browser Forum publie sa CRL dès le départ, à un point de distribution construit sur cette URL",
       "revocation_reason": "Raison de révocation {{reason}} : une AC en mode CA/Browser Forum révoque pour {{reasons}} ou sans raison (unspecified)",
       "revocation_reason_required": "Un certificat d’AC révoqué par une AC en mode CA/Browser Forum porte sa raison : {{reasons}}",
+      "subscriber_privilege_withdrawn": "privilegeWithdrawn est une raison que l’AC détermine : elle n’est pas proposée à l’abonné",
       "root_signs_subscriber": "La clé d’une AC racine ne signe que des certificats d’AC et de répondeur OCSP : les certificats d’abonnés viennent d’une AC subordonnée",
       "root_subscriber_certificates": "Certificats d’abonnés de cette racine ni expirés ni révoqués : {{count}}. D’ici là sa CRL est valide {{days}} jours au plus et publiée tous les 4 jours, pas une ARL de 12 mois",
       "root_without_operator": "Une AC racine ne signe que sur ordre direct d’un opérateur : ni par clé d’API, ni par un protocole, ni par le planificateur",

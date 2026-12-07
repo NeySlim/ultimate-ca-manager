@@ -9488,6 +9488,7 @@
       "protocol_base_url_missing": "No protocol base URL is configured: a CA created in CA/Browser Forum mode publishes its CRL from the start, at a CRL distribution point built on that URL",
       "revocation_reason": "Revocation reason {{reason}}: a CA in CA/Browser Forum mode revokes for {{reasons}} or no reason (unspecified)",
       "revocation_reason_required": "A CA certificate revoked by a CA in CA/Browser Forum mode carries its reason: {{reasons}}",
+      "subscriber_privilege_withdrawn": "privilegeWithdrawn is a reason the CA determines: it is not offered to the subscriber",
       "root_signs_subscriber": "A root CA key signs CA and OCSP responder certificates only: subscriber certificates come from a subordinate CA",
       "root_subscriber_certificates": "Subscriber certificates of this root neither expired nor revoked: {{count}}. Until then its CRL is valid {{days}} days at most and published every 4 days, not an ARL of 12 months",
       "root_without_operator": "A root CA signs on the direct command of an operator only: not through an API key, a protocol or the scheduler",

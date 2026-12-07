@@ -123,6 +123,16 @@ def reason_violations(ca, reason, ca_certificate: bool = False) -> List[Requirem
     return []
 
 
+def subscriber_reason_violations(ca, reason) -> List[Requirement]:
+    """``reason_violations`` for a revocation the subscriber asks (ACME): privilegeWithdrawn is
+    the CA's to use, not offered to the subscriber (BR 7.2.2)."""
+    from utils.revocation_reasons import normalize_revocation_reason
+    if in_mode(ca) and normalize_revocation_reason(reason) == 'privilegeWithdrawn':
+        return [Requirement('7.2.2', 'cabf.subscriber_privilege_withdrawn',
+                            'privilegeWithdrawn is a reason the CA determines: it is not offered to the subscriber')]
+    return reason_violations(ca, reason)
+
+
 def refuse_reason(ca, reason, ca_certificate: bool = False) -> None:
     violations = reason_violations(ca, reason, ca_certificate)
     if violations:

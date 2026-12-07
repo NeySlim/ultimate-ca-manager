@@ -343,8 +343,10 @@ def test_a_reason_the_mode_refuses_revokes_nothing(app, auth_client, chain, reas
     assert r.status_code == 200, r.get_json()
 
 
-def test_acme_answers_bad_revocation_reason_for_a_suspension(app, client, chain):
-    """RFC 8555 §7.6 with BR 7.2.2: the reason is refused, the certificate stays valid."""
+@pytest.mark.parametrize('code', [6, 9], ids=['certificateHold', 'privilegeWithdrawn'])
+def test_acme_answers_bad_revocation_reason_for_a_suspension(app, client, chain, code):
+    """RFC 8555 §7.6 with BR 7.2.2: the reason is refused, the certificate stays valid; privilegeWithdrawn
+    is the CA's reason, not offered to the subscriber."""
     from tests.test_acme_security_paths import _build_jws, _int_to_b64, _nonce, _post_jws
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'cabf-revoke.example.com')])
@@ -365,7 +367,7 @@ def test_acme_answers_bad_revocation_reason_for_a_suspension(app, client, chain)
     jwk = {'kty': 'RSA', 'n': _int_to_b64(pub.n), 'e': _int_to_b64(pub.e)}
     path = '/acme/revoke-cert'
     der = base64.urlsafe_b64encode(cert.public_bytes(serialization.Encoding.DER)).rstrip(b'=').decode()
-    r = _post_jws(client, path, _build_jws(f'http://localhost{path}', {'certificate': der, 'reason': 6},
+    r = _post_jws(client, path, _build_jws(f'http://localhost{path}', {'certificate': der, 'reason': code},
                                            key, jwk=jwk, nonce=_nonce(client)))
     assert r.status_code == 400 and 'badRevocationReason' in r.get_json()['type'], r.get_json()
     with app.app_context():

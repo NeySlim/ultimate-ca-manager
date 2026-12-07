@@ -9488,6 +9488,7 @@
       "protocol_base_url_missing": "Keine Protokoll-Basis-URL ist konfiguriert: eine im CA/Browser-Forum-Modus erstellte CA veröffentlicht ihre CRL von Anfang an, an einem auf dieser URL aufgebauten Verteilungspunkt",
       "revocation_reason": "Widerrufsgrund {{reason}}: eine CA im CA/Browser-Forum-Modus widerruft aus {{reasons}} oder ohne Grund (unspecified)",
       "revocation_reason_required": "Ein von einer CA im CA/Browser-Forum-Modus widerrufenes CA-Zertifikat trägt seinen Grund: {{reasons}}",
+      "subscriber_privilege_withdrawn": "privilegeWithdrawn ist ein Grund, den die CA festlegt: er wird dem Antragsteller nicht angeboten",
       "root_signs_subscriber": "Der Schlüssel einer Root-CA signiert nur CA- und OCSP-Responder-Zertifikate: Teilnehmerzertifikate kommen von einer untergeordneten CA",
       "root_subscriber_certificates": "Weder abgelaufene noch widerrufene Teilnehmerzertifikate dieser Root: {{count}}. Bis dahin ist ihre CRL höchstens {{days}} Tage gültig und wird alle 4 Tage veröffentlicht, keine ARL von 12 Monaten",
       "root_without_operator": "Eine Root-CA signiert nur auf direkten Befehl eines Operators: nicht über einen API-Schlüssel, ein Protokoll oder den Planer",

@@ -9488,6 +9488,7 @@
       "protocol_base_url_missing": "プロトコルのベース URL が設定されていません。CA/Browser Forum モードで作成された CA は、最初からその URL に基づく配布ポイントで CRL を公開します",
       "revocation_reason": "失効理由 {{reason}}: CA/Browser Forum モードの CA は {{reasons}} または理由なし (unspecified) でのみ失効させます",
       "revocation_reason_required": "CA/Browser Forum モードの CA が失効させる CA 証明書には理由が必要です: {{reasons}}",
+      "subscriber_privilege_withdrawn": "privilegeWithdrawn は CA が決める理由です: 利用者には提示されません",
       "root_signs_subscriber": "ルート CA の鍵は CA 証明書と OCSP レスポンダー証明書にのみ署名します。加入者証明書は下位 CA から発行されます",
       "root_subscriber_certificates": "このルートの期限切れでも失効済みでもない加入者証明書: {{count}}。それまでの間、CRL の有効期間は最大 {{days}} 日で 4 日ごとに公開され、12 か月の ARL にはなりません",
       "root_without_operator": "ルート CA はオペレーターの直接の指示でのみ署名します。API キー、プロトコル、スケジューラーからは署名しません",

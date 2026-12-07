@@ -9488,6 +9488,7 @@
       "protocol_base_url_missing": "未配置协议基础 URL：以 CA/Browser Forum 模式创建的 CA 从一开始就在基于该 URL 的分发点发布其 CRL",
       "revocation_reason": "吊销原因 {{reason}}：处于 CA/Browser Forum 模式的 CA 仅以 {{reasons}} 吊销，或不注明原因 (unspecified)",
       "revocation_reason_required": "由 CA/Browser Forum 模式的 CA 吊销的 CA 证书须注明原因：{{reasons}}",
+      "subscriber_privilege_withdrawn": "privilegeWithdrawn 是由 CA 决定的原因：不向订户提供",
       "root_signs_subscriber": "根 CA 密钥只签署 CA 和 OCSP 响应者证书：订户证书由下级 CA 签发",
       "root_subscriber_certificates": "此根下既未过期也未吊销的订户证书：{{count}}。在此之前其 CRL 有效期最多 {{days}} 天并每 4 天发布一次，而不是 12 个月的 ARL",
       "root_without_operator": "根 CA 只在操作员直接命令下签名：不能通过 API 密钥、协议或调度器",

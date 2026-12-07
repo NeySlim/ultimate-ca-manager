@@ -1926,8 +1926,8 @@ def revoke_cert():
             return acme_error('unauthorized', 'Not authorized to revoke this certificate', 403)
 
         # RFC 8555 §7.6: a reason the issuing CA's CA/Browser Forum mode refuses (BR 7.2.2)
-        from services.cabf.revocation import reason_violations
-        refused = reason_violations(CA.query.filter_by(refid=cert.caref).first() if cert.caref else None,
+        from services.cabf.revocation import subscriber_reason_violations
+        refused = subscriber_reason_violations(CA.query.filter_by(refid=cert.caref).first() if cert.caref else None,
                                     REASON_BY_CODE.get(reason, 'unspecified'))
         if refused:
             return acme_error('badRevocationReason', '; '.join(str(v) for v in refused), 400)
