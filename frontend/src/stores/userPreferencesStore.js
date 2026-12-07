@@ -26,9 +26,10 @@ let _loaded = false
 let _pendingKeys = new Set()
 const _listeners = new Set()
 
-function _notify() {
+// `event.signedOut`: a session that was open has just ended (not a check that found none)
+function _notify(event = {}) {
   for (const cb of _listeners) {
-    try { cb(_prefs) } catch { /* swallow listener errors */ }
+    try { cb(_prefs, event) } catch { /* swallow listener errors */ }
   }
 }
 
@@ -46,12 +47,13 @@ export function subscribePreferences(cb) {
 }
 
 export function setAuthenticated(value) {
+  const wasSignedIn = _authenticated
   _authenticated = !!value
   if (!_authenticated) {
     _prefs = {}
     _loaded = false
     _pendingKeys = new Set()
-    _notify()
+    _notify({ signedOut: wasSignedIn })
   }
 }
 

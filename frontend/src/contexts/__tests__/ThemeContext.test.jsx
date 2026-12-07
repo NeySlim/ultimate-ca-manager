@@ -6,6 +6,8 @@ const listeners = new Set()
 const persistPreference = vi.fn()
 vi.mock('../../stores/userPreferencesStore', () => ({
   getPreferences: () => prefs.value,
+  // The account's copy is not loaded here: ThemeContext.session.test.jsx drives the real store
+  arePreferencesLoaded: () => false,
   subscribePreferences: (cb) => { listeners.add(cb); return () => listeners.delete(cb) },
   persistPreference: (...a) => persistPreference(...a),
 }))

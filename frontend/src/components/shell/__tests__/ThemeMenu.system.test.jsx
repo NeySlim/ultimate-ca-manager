@@ -14,6 +14,7 @@ vi.mock('react-i18next', () => ({
 const persistPreference = vi.fn()
 vi.mock('../../../stores/userPreferencesStore', () => ({
   getPreferences: () => ({}),
+  arePreferencesLoaded: () => false,
   subscribePreferences: () => () => {},
   persistPreference: (...a) => persistPreference(...a),
 }))

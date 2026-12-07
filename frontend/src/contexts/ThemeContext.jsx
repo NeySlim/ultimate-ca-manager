@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { subscribePreferences, persistPreference, getPreferences } from '../stores/userPreferencesStore'
+import { subscribePreferences, persistPreference, getPreferences, arePreferencesLoaded } from '../stores/userPreferencesStore'
 import { cacheInstanceTheme, loadInstanceTheme, readCachedInstanceTheme, validInstanceTheme } from '../lib/instanceTheme'
 
 // Colours live in styles/tokens.css, selected by data-theme / data-mode on <html>.
@@ -93,14 +93,26 @@ export function ThemeProvider({ children }) {
 
   // Server-side preferences (issue #73): on each prefs change, sync local
   // theme state. Triggered when AuthContext applies values from the server.
+  // Once the account's copy is loaded, a value it lacks follows the instance; before that (a reload
+  // waiting for /auth/verify) the stored choice stays. A sign-out leaves the sign-in page to the instance.
   useEffect(() => {
-    const apply = (prefs) => {
+    const apply = (prefs, event = {}) => {
+      if (event.signedOut) {
+        setOwnFamily(null)
+        setOwnMode(null)
+        return
+      }
+      const loaded = arePreferencesLoaded()
       if (typeof prefs.theme_family === 'string' && prefs.theme_family) {
         const chosen = normalizeFamily(prefs.theme_family)
         setOwnFamily(prev => prev !== chosen ? chosen : prev)
+      } else if (loaded) {
+        setOwnFamily(null)
       }
       if (prefs.theme_mode && MODES.includes(prefs.theme_mode)) {
         setOwnMode(prev => prev !== prefs.theme_mode ? prefs.theme_mode : prev)
+      } else if (loaded) {
+        setOwnMode(null)
       }
     }
     apply(getPreferences())
