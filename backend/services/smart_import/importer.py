@@ -194,9 +194,12 @@ class SmartImporter:
         return objects
     
     def _parse_fresh(self, content, password) -> List[ParsedObject]:
+        """Objects of *content*: one text, or the (file name, text) parts the import form sends."""
+        parts = content if isinstance(content, list) else [(None, content)]
         # Before any parsing, as the other imports: the FIPS provider cannot load an EdDSA key
-        refuse_eddsa_key(content, 'the imported file')
-        objects = self.parser.parse(content, password)
+        for _name, text in parts:
+            refuse_eddsa_key(text, 'the imported file')
+        objects = self.parser.parse_parts(parts, password)
         key_algorithms.refuse_unapproved_mldsa((o.key_algorithm for o in objects), 'the imported file')
         return objects
 
@@ -205,7 +208,7 @@ class SmartImporter:
         Analyze content without importing.
         
         Args:
-            content: PEM/DER/PKCS12 content
+            content: PEM/DER/PKCS12 content, or a list of (file name or None, content)
             password: Optional password for encrypted content, or a list tried in turn
             include_pem: add `pem` to each certificate and private key (what the caller gave, opened)
             
@@ -235,8 +238,12 @@ class SmartImporter:
                         and 'ENCRYPTED' not in obj.raw_pem):
                     entry['pem'] = obj.raw_pem
         
-        # Validate
+        # Validate; what the parse could not read comes first
         validation = self.validator.validate_all(objects, chains)
+        errors = [message for kind, message in self.parser.problems if kind == 'error']
+        validation.errors[:0] = errors
+        validation.warnings[:0] = [message for kind, message in self.parser.problems if kind == 'warning']
+        validation.is_valid = validation.is_valid and not errors
         result.validation = validation.to_dict()
         
         # Summary
@@ -310,8 +317,9 @@ class SmartImporter:
         self._attached_cross = []
 
         try:
-            # Parse
+            # Parse; a block or a file that gave no object is reported, never skipped in silence
             objects = self._parse(content, password)
+            result.warnings.extend(message for _kind, message in self.parser.problems)
             labels, labels_error = _ca_labels(objects, options)
             if labels_error:
                 result.success = False

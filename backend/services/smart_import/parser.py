@@ -102,6 +102,17 @@ def _sealed_key_algorithm(data) -> Optional[bytes]:
 
 
 _SEALED_LABEL = re.compile(rb'BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY')
+
+# Every PEM header, whatever its label: each one gives an object, an error or a warning (#482)
+_PEM_BEGIN = re.compile(r'-----BEGIN\s+([^\r\n]*?)-----')
+_READ_LABELS = frozenset({'CERTIFICATE', 'PRIVATE KEY', 'RSA PRIVATE KEY', 'EC PRIVATE KEY',
+                          'ENCRYPTED PRIVATE KEY', 'CERTIFICATE REQUEST', 'NEW CERTIFICATE REQUEST', 'PKCS7'})
+# The wrappers the import form puts binary files in
+_BINARY_LABELS = frozenset({'PKCS12', 'DER CERTIFICATE', 'DER KEY', 'BINARY DATA'})
+NOTHING_FOUND = 'no certificate, private key, CSR, PKCS#7 or PKCS#12 found'
+NOT_BINARY_OBJECT = 'not a certificate, private key, PKCS#7 or PKCS#12'
+PKCS12_NOT_OPENED = 'the PKCS#12 could not be opened with the password given'
+NOT_IMPORTED = 'is not imported: Smart Import reads certificates, private keys, CSRs, PKCS#7 and PKCS#12'
 UNINSPECTED_KEY = 'Password not tried: the encrypted private key could not be inspected'
 
 
@@ -401,20 +412,66 @@ class SmartParser:
                 built with ``shared_budget``
 
         Returns:
-            List of ParsedObject instances
+            List of ParsedObject instances; what gave none is in ``problems``
         """
+        return self.parse_parts([(None, content)], password)
+
+    def parse_parts(self, parts, password=None) -> List[ParsedObject]:
+        """``parse`` of each (file name or None, content) in turn, under one password budget.
+        ``problems`` lists ('error' or 'warning', message) for each block or part that gave no object."""
         if not self._shared:
             self._attempts = _Attempts()
         # The format probes below swallow their errors: an unreadable certificate is raised once they are done
         self._unreadable: List[UnreadableCertificate] = []
-        objects = self._parse_content(content, password)
+        self.problems: List[Tuple[str, str]] = []
+        objects: List[ParsedObject] = []
+        for name, content in parts:
+            self._read_at: Dict[int, None] = {}
+            self._reasons: Dict[int, str] = {}
+            self._reason: Optional[str] = None
+            found = self._parse_content(content, password)
+            self.problems.extend(self._unread(name, found))
+            for obj in found:
+                obj.index = len(objects)
+                objects.append(obj)
         if self._unreadable:
             raise self._unreadable[0]
         return objects
 
+    def _read(self, position: int, found) -> None:
+        """Record that the block at *position* gave *found* (objects, or None when it gave none)."""
+        if found:
+            self._read_at[position] = None
+        elif self._reason:
+            self._reasons[position] = self._reason
+        self._reason = None
+
+    def _unread(self, name: Optional[str], objects: List[ParsedObject]) -> List[Tuple[str, str]]:
+        """The errors and warnings of one part: its blocks that gave no object, or the part itself."""
+        problems = []
+        for n, match in enumerate(_PEM_BEGIN.finditer(self._text), 1):
+            if match.start() in self._read_at:
+                continue
+            label = ' '.join(match.group(1).split())
+            reason = self._reasons.get(match.start())
+            if label in _BINARY_LABELS:
+                where = name or f'Block {n} (binary content)'
+                problems.append(('error', f'{where} could not be read: {reason or NOT_BINARY_OBJECT}'))
+                continue
+            where = f'{name}, block {n} ({label})' if name else f'Block {n} ({label})'
+            if label in _READ_LABELS:
+                problems.append(('error', f'{where} could not be read' + (f': {reason}' if reason else '')))
+            else:
+                problems.append(('warning', f'{where} {NOT_IMPORTED}'))
+        if not objects and not any(kind == 'error' for kind, _ in problems):
+            found = self._reason or NOTHING_FOUND
+            problems.append(('error', f'{name}: {found}' if name else found[0].upper() + found[1:]))
+        return problems
+
     def _parse_content(self, content: str | bytes, password=None) -> List[ParsedObject]:
         objects: List[ParsedObject] = []
 
+        self._text = ''
         # Convert bytes to string if needed (for PEM detection)
         if isinstance(content, bytes):
             # Try to decode as UTF-8 for PEM, otherwise treat as DER
@@ -425,6 +482,8 @@ class SmartParser:
                 return self._parse_binary(content, password)
         else:
             content_str = content
+        content_str = content_str.lstrip('\ufeff')
+        self._text = content_str
         
         # Check for pseudo-PEM wrappers for binary data (from frontend)
         objects.extend(self._parse_pseudo_pem_binary(content_str, password))
@@ -455,53 +514,28 @@ class SmartParser:
     def _parse_pseudo_pem_binary(self, content: str, password=None) -> List[ParsedObject]:
         """Parse pseudo-PEM wrapped binary data (PKCS12, DER) from frontend uploads"""
         objects: List[ParsedObject] = []
-        
-        # PKCS12 pattern
-        pkcs12_pattern = re.compile(
-            r'-----BEGIN\s+PKCS12-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+PKCS12-----',
-            re.MULTILINE
+        readers = (
+            (r'PKCS12', self._parse_pkcs12),
+            (r'DER\s+CERTIFICATE', lambda data, _password: self._parse_der_cert(data)),
+            (r'DER\s+KEY', self._parse_der_key),
+            (r'BINARY\s+DATA', self._parse_binary),
         )
-        for match in pkcs12_pattern.finditer(content):
-            try:
-                b64_data = match.group(1).replace('\n', '').replace('\r', '').replace(' ', '')
-                binary_data = base64.b64decode(b64_data)
-                objs = self._parse_pkcs12(binary_data, password)
-                objects.extend(objs)
-            except FipsRestricted:
-                raise
-            except Exception:
-                pass
-        
-        # DER certificate pattern
-        der_cert_pattern = re.compile(
-            r'-----BEGIN\s+DER\s+CERTIFICATE-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+DER\s+CERTIFICATE-----',
-            re.MULTILINE
-        )
-        for match in der_cert_pattern.finditer(content):
-            try:
-                b64_data = match.group(1).replace('\n', '').replace('\r', '').replace(' ', '')
-                binary_data = base64.b64decode(b64_data)
-                obj = self._parse_der_cert(binary_data)
-                if obj:
-                    objects.append(obj)
-            except Exception:
-                pass
-        
-        # DER key pattern
-        der_key_pattern = re.compile(
-            r'-----BEGIN\s+DER\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+DER\s+KEY-----',
-            re.MULTILINE
-        )
-        for match in der_key_pattern.finditer(content):
-            try:
-                b64_data = match.group(1).replace('\n', '').replace('\r', '').replace(' ', '')
-                binary_data = base64.b64decode(b64_data)
-                obj = self._parse_der_key(binary_data, password)
-                if obj:
-                    objects.append(obj)
-            except Exception:
-                pass
-        
+        for label, reader in readers:
+            pattern = re.compile(
+                rf'-----BEGIN\s+{label}-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+{label}-----', re.MULTILINE)
+            for match in pattern.finditer(content):
+                found = None
+                try:
+                    found = reader(base64.b64decode(''.join(match.group(1).split())), password)
+                except FipsRestricted:
+                    raise
+                except Exception:
+                    pass
+                found = [found] if isinstance(found, ParsedObject) else found or []
+                for obj in found:  # in the order of the content, after the objects before the block
+                    obj.index += match.start()
+                self._read(match.start(), found)
+                objects.extend(found)
         return objects
     
     def _looks_like_base64(self, content: str) -> bool:
@@ -549,6 +583,8 @@ class SmartParser:
             raise
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
+        except pkcs12_layers.WrongPassword:
+            self._reason = PKCS12_NOT_OPENED
         except Exception:
             pass
 
@@ -604,6 +640,7 @@ class SmartParser:
                 obj.raw_pem = pem_block
                 obj.index = match.start()
                 objects.append(obj)
+                self._read(match.start(), True)
             except Exception:
                 continue
         return objects
@@ -620,6 +657,7 @@ class SmartParser:
                 if match.start() in seen_positions:
                     continue
                 seen_positions.add(match.start())
+                self._read(match.start(), True)  # read, or shown with its error
                 
                 pem_block = match.group(0)
                 is_encrypted = 'ENCRYPTED' in pem_block
@@ -691,6 +729,7 @@ class SmartParser:
                         pass
                         
                     objects.append(obj)
+                    self._read(match.start(), True)
                 except Exception:
                     continue
                     
@@ -708,6 +747,7 @@ class SmartParser:
                     obj = self._parse_x509_cert(cert)
                     obj.index = match.start()
                     objects.append(obj)
+                self._read(match.start(), certs)
             except Exception:
                 continue
                 
@@ -826,6 +866,8 @@ class SmartParser:
             raise
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
+        except pkcs12_layers.WrongPassword:
+            self._reason = PKCS12_NOT_OPENED
         except Exception:
             pass
         return objects

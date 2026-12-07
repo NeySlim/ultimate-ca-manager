@@ -1,0 +1,204 @@
+"""Smart Import names what it could not read (#482): a block or a file that gives no object is an
+error of the analysis, with the file name the form sends (`parts`) or the block position, never
+skipped in silence. A PEM with text around it, as OpenSSL writes it, is read."""
+import base64
+import datetime as dt
+import uuid
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import PrivateFormat, pkcs12
+from cryptography.x509.oid import NameOID
+
+from models import CA, db
+from services.smart_import import parser as parser_mod
+from services.smart_import.parser import MAX_PASSWORD_ATTEMPTS, SmartParser
+from tests.conftest import get_json
+
+ANALYZE = '/api/v2/import/analyze'
+EXECUTE = '/api/v2/import/execute'
+GARBAGE_CERT = '-----BEGIN CERTIFICATE-----\nTUlJQm5vdCBhIGNlcnRpZmljYXRl\n-----END CERTIFICATE-----\n'
+
+
+def _p521_root(cn):
+    """A P-521 root signed with ecdsa-with-SHA512, without SKI nor AKI (the reported one)."""
+    key = ec.generate_private_key(ec.SECP521R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(dt.datetime(2026, 1, 1)).not_valid_after(dt.datetime(2046, 1, 1))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False),
+                           critical=True)
+            .sign(key, hashes.SHA512()))
+    assert cert.signature_algorithm_oid == x509.oid.SignatureAlgorithmOID.ECDSA_WITH_SHA512
+    return key, cert
+
+
+def _key_pem(key, form):
+    fmt = PrivateFormat.PKCS8 if form == 'pkcs8' else PrivateFormat.TraditionalOpenSSL
+    return key.private_bytes(serialization.Encoding.PEM, fmt, serialization.NoEncryption()).decode()
+
+
+def _cert_pem(cert):
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+def _analyze(auth_client, **body):
+    r = auth_client.post(ANALYZE, json=body)
+    assert r.status_code == 200, r.data
+    return get_json(r)['data']
+
+
+def _wrapped(label, data: bytes):
+    return f'-----BEGIN {label}-----\n{base64.b64encode(data).decode()}\n-----END {label}-----'
+
+
+# What `openssl x509 -text`, `openssl pkcs12 -nokeys` and `openssl x509 -subject` put around the PEM
+TEXT_BEFORE = ('Bag Attributes\n    localKeyID: 01 02 03\nsubject=CN=Shown root\n'
+               'issuer=CN=Shown root\nCertificate:\n    Data:\n        Version: 3 (0x2)\n\n')
+
+
+@pytest.mark.parametrize('form', ['pkcs8', 'sec1'])
+@pytest.mark.parametrize('layout', ['plain', 'text-around', 'parts'])
+def test_a_p521_root_without_key_identifiers_is_found_with_its_key(auth_client, form, layout):
+    key, cert = _p521_root(f'P521 Root {uuid.uuid4().hex[:8]}')
+    cert_pem, key_pem = _cert_pem(cert), _key_pem(key, form)
+    if layout == 'plain':
+        data = _analyze(auth_client, content=cert_pem + key_pem)
+    elif layout == 'text-around':
+        data = _analyze(auth_client, content='﻿' + TEXT_BEFORE + cert_pem + '\nsome trailing note\n' + key_pem)
+    else:
+        data = _analyze(auth_client, parts=[{'name': 'root.crt', 'content': TEXT_BEFORE + cert_pem},
+                                            {'name': 'root.key', 'content': key_pem}])
+    root, found_key = data['objects']
+    assert (root['type'], root['is_ca'], found_key['type']) == ('certificate', True, 'private_key')
+    assert found_key['key_algorithm'] == 'EC secp521r1'
+    assert root['matched_key_index'] == 1 and found_key['matched_cert_index'] == 0
+    assert data['validation']['errors'] == [] and data['validation']['warnings'] == []
+
+
+def test_an_unreadable_certificate_block_is_an_analysis_error(auth_client):
+    key, _ = _p521_root('unused')
+    data = _analyze(auth_client, content=GARBAGE_CERT + _key_pem(key, 'pkcs8'))
+    assert [o['type'] for o in data['objects']] == ['private_key']
+    assert data['validation']['errors'] == ['Block 1 (CERTIFICATE) could not be read']
+    assert data['summary']['error_count'] == 1 and data['summary']['is_valid'] is False
+
+
+def test_the_file_that_gave_nothing_is_named(auth_client):
+    key, cert = _p521_root(f'Named {uuid.uuid4().hex[:8]}')
+    data = _analyze(auth_client, parts=[
+        {'name': None, 'content': _cert_pem(cert)},
+        {'name': 'notes.pem', 'content': 'subject=CN=only text, no PEM block here'},
+        {'name': 'broken.cer', 'content': _wrapped('BINARY DATA', b'\x30\x03\x02\x01\x01')},
+        {'name': 'chain.pem', 'content': _cert_pem(cert) + GARBAGE_CERT},
+    ])
+    assert len(data['objects']) == 2
+    assert data['validation']['errors'] == [
+        'notes.pem: no certificate, private key, CSR, PKCS#7 or PKCS#12 found',
+        'broken.cer could not be read: not a certificate, private key, PKCS#7 or PKCS#12',
+        'chain.pem, block 2 (CERTIFICATE) could not be read',
+    ]
+
+
+def test_content_with_no_object_is_an_error(auth_client):
+    data = _analyze(auth_client, content='hello, this is not a certificate')
+    assert data['objects'] == []
+    assert data['validation']['errors'] == ['No certificate, private key, CSR, PKCS#7 or PKCS#12 found']
+
+
+def test_a_der_file_sent_as_binary_data_is_read(auth_client):
+    key, cert = _p521_root(f'Der {uuid.uuid4().hex[:8]}')
+    der_key = key.private_bytes(serialization.Encoding.DER, PrivateFormat.PKCS8, serialization.NoEncryption())
+    data = _analyze(auth_client, parts=[
+        {'name': 'root.cer', 'content': _wrapped('BINARY DATA', cert.public_bytes(serialization.Encoding.DER))},
+        {'name': 'root.der', 'content': _wrapped('BINARY DATA', der_key)}])
+    assert [o['type'] for o in data['objects']] == ['certificate', 'private_key']
+    assert data['objects'][0]['matched_key_index'] == 1
+    assert data['validation']['errors'] == []
+
+
+def test_a_block_of_a_type_not_imported_is_a_warning(auth_client):
+    key = ec.generate_private_key(ec.SECP521R1())
+    params = '-----BEGIN EC PARAMETERS-----\nBgUrgQQAIw==\n-----END EC PARAMETERS-----\n'
+    data = _analyze(auth_client, parts=[{'name': 'ecparam.pem', 'content': params + _key_pem(key, 'sec1')}])
+    assert [o['type'] for o in data['objects']] == ['private_key']
+    assert data['validation']['errors'] == []
+    assert data['validation']['warnings'] == [
+        'ecparam.pem, block 1 (EC PARAMETERS) is not imported: Smart Import reads certificates, '
+        'private keys, CSRs, PKCS#7 and PKCS#12']
+
+
+def test_a_file_with_only_a_type_not_imported_is_also_an_error(auth_client):
+    public = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    data = _analyze(auth_client, parts=[{'name': 'pub.pem', 'content': public}])
+    assert data['validation']['warnings'] == [
+        'pub.pem, block 1 (PUBLIC KEY) is not imported: Smart Import reads certificates, '
+        'private keys, CSRs, PKCS#7 and PKCS#12']
+    assert data['validation']['errors'] == ['pub.pem: no certificate, private key, CSR, PKCS#7 or PKCS#12 found']
+
+
+def test_a_pkcs12_the_password_does_not_open_says_so(auth_client):
+    key, cert = _p521_root(f'P12 {uuid.uuid4().hex[:8]}')
+    p12 = pkcs12.serialize_key_and_certificates(b'x', key, cert, None,
+                                                serialization.BestAvailableEncryption(b'right'))
+    data = _analyze(auth_client, password='wrong', parts=[{'name': 'root.p12', 'content': _wrapped('PKCS12', p12)}])
+    assert data['objects'] == []
+    assert data['validation']['errors'] == [
+        'root.p12 could not be read: the PKCS#12 could not be opened with the password given']
+
+
+@pytest.mark.parametrize('body, status', [
+    ({'parts': 'x'}, 400),
+    ({'parts': []}, 400),
+    ({'parts': [{'name': 'a.pem'}]}, 400),
+    ({'parts': [{'name': 3, 'content': 'x'}]}, 400),
+    ({'parts': [{'name': 'n' * 256, 'content': 'x'}]}, 400),
+    ({'parts': [{'name': 'a.pem', 'content': 'x'}], 'content': 'x'}, 400),
+    ({'parts': [{'name': None, 'content': 'x'}] * 65}, 400),
+    ({'parts': [{'name': f'{i}.pem', 'content': 'A' * (2 * 1024 * 1024)} for i in range(3)]}, 413),
+])
+@pytest.mark.parametrize('route', [ANALYZE, EXECUTE])
+def test_parts_are_checked(auth_client, route, body, status):
+    assert auth_client.post(route, json=body).status_code == status
+
+
+def test_execute_reads_the_parts_and_reports_the_unread_block(app, auth_client):
+    cn = f'Exec P521 {uuid.uuid4().hex[:8]}'
+    key, cert = _p521_root(cn)
+    parts = [{'name': 'root.key', 'content': _key_pem(key, 'sec1')},
+             {'name': 'root.pem', 'content': TEXT_BEFORE + _cert_pem(cert) + GARBAGE_CERT}]
+    analysed = _analyze(auth_client, parts=parts)
+    assert [o['type'] for o in analysed['objects']] == ['private_key', 'certificate']
+    r = auth_client.post(EXECUTE, json={'parts': parts, 'options': {'selected_indices': [0, 1]}})
+    assert r.status_code == 200, r.data
+    result = get_json(r)['data']
+    assert result['cas_imported'] == 1, result
+    assert 'root.pem, block 2 (CERTIFICATE) could not be read' in result['warnings']
+    with app.app_context():
+        ca = CA.query.filter(CA.subject.contains(cn)).one()
+        assert ca.prv
+        db.session.delete(ca)
+        db.session.commit()
+
+
+def test_the_password_budget_spans_the_parts(monkeypatch):
+    """Each part is parsed apart, under one budget: more parts do not buy more key derivations."""
+    tries = []
+
+    def refused(data, password=None):
+        if password is not None:
+            tries.append(password)
+            raise ValueError('Bad decrypt. Incorrect password?')
+        raise TypeError('Password was not given but private key is encrypted')
+    monkeypatch.setattr(parser_mod, 'load_private_key_any', refused)
+    sealed = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+        serialization.Encoding.PEM, PrivateFormat.PKCS8, serialization.BestAvailableEncryption(b'right')).decode()
+    passwords = [f'wrong-{i}' for i in range(32)]
+    objects = SmartParser().parse_parts([(f'{i}.key', sealed) for i in range(3)], passwords)
+    assert len(objects) == 3
+    assert len(tries) == MAX_PASSWORD_ATTEMPTS

@@ -26,6 +26,9 @@ bp = Blueprint('smart_import', __name__)
 MAX_IMPORT_CONTENT_BYTES = 5 * 1024 * 1024
 # Each password costs a key derivation per encrypted object
 MAX_IMPORT_PASSWORDS = 32
+# Files of one import form; each is parsed apart, under the request's one password budget
+MAX_IMPORT_PARTS = 64
+MAX_PART_NAME = 255
 
 
 def _passwords(data):
@@ -42,9 +45,38 @@ def _passwords(data):
 
 def _content_too_large(content) -> bool:
     """True if content exceeds the smart-import size cap (measured in bytes)."""
+    if isinstance(content, list):
+        return sum(len(text.encode('utf-8', errors='ignore')) for _name, text in content) > MAX_IMPORT_CONTENT_BYTES
     if isinstance(content, str):
         return len(content.encode('utf-8', errors='ignore')) > MAX_IMPORT_CONTENT_BYTES
     return len(content) > MAX_IMPORT_CONTENT_BYTES
+
+
+def _content(data, missing):
+    """(content, error response): `content`, or `parts` as [(file name or None, text)].
+    The import form sends one part per file, so what a file gave no object of is named."""
+    parts = data.get('parts')
+    if parts is None:
+        content = data.get('content')
+        if not content:
+            return None, error_response(missing, 400)
+    else:
+        if 'content' in data:
+            return None, error_response('Give content or parts, not both', 400)
+        if not isinstance(parts, list) or not parts or len(parts) > MAX_IMPORT_PARTS:
+            return None, error_response(f'parts must list 1 to {MAX_IMPORT_PARTS} files', 400)
+        content = []
+        for part in parts:
+            name = part.get('name') if isinstance(part, dict) else None
+            text = part.get('content') if isinstance(part, dict) else None
+            if not isinstance(text, str) or not text or (name is not None and (
+                    not isinstance(name, str) or len(name) > MAX_PART_NAME)):
+                return None, error_response(
+                    f'Each part needs a content and a name of at most {MAX_PART_NAME} characters, or none', 400)
+            content.append((name or None, text))
+    if _content_too_large(content):
+        return None, error_response("Content exceeds maximum import size", 413)
+    return content, None
 
 
 @bp.route('/api/v2/import/analyze', methods=['POST'])
@@ -53,13 +85,17 @@ def analyze_import():
     """
     Analyze content for import without actually importing.
 
-    Request body: `content` (PEM/PKCS#12/JKS text or base64), an optional
+    Request body: `content` (PEM/PKCS#12/JKS text or base64), or `parts`, a
+    list of `name` (a file name, or null) and `content` read one after the
+    other, so an error names the file that gave no object; an optional
     `password` for encrypted content and optional `file_passwords` (an object
     or a list of passwords, each tried in turn on every encrypted object), and
     `include_pem` (true: each certificate and private key object also carries its `pem`).
 
     Response `data` carries `objects`, `chains`, `matching`, `validation`
-    and `summary`.
+    and `summary`. A block or a file that gave no object is an entry of
+    `validation.errors`, one of a type the import does not read (a public
+    key, EC parameters) one of `validation.warnings`.
 
     Written as prose, without a PEM header or a JSON example. flasgger
     builds /api/docs/apispec.json by treating a run of three dashes in a
@@ -73,11 +109,9 @@ def analyze_import():
     if not data:
         return error_response("No data provided", 400)
     
-    content = data.get('content')
-    if not content:
-        return error_response("No content to analyze", 400)
-    if _content_too_large(content):
-        return error_response("Content exceeds maximum import size", 413)
+    content, refusal = _content(data, "No content to analyze")
+    if refusal:
+        return refusal
 
     password = _passwords(data)
     if len(password) > MAX_IMPORT_PASSWORDS:
@@ -104,15 +138,16 @@ def execute_import():
     """
     Execute the smart import.
 
-    Request body: `content`, an optional `password` and `file_passwords` (as
-    for the analysis), and `options` with
+    Request body: `content` or `parts`, an optional `password` and
+    `file_passwords` (as for the analysis), and `options` with
     `import_cas`, `import_certs`, `import_csrs`, `import_keys`, `skip_duplicates`,
     `description_prefix` and `selected_indices` (positions in the analysis
     `objects` list; all of them when absent).
 
     Response `data` carries the counts (`certificates_imported`,
     `cas_imported`, `keys_matched`, `csrs_imported`), plus `errors`,
-    `warnings` and `imported_ids`.
+    `warnings` (the blocks and files that gave no object come first) and
+    `imported_ids`.
 
     Prose rather than a JSON example, for the reason given on
     `analyze_import` above.
@@ -122,11 +157,9 @@ def execute_import():
     if not data:
         return error_response("No data provided", 400)
     
-    content = data.get('content')
-    if not content:
-        return error_response("No content to import", 400)
-    if _content_too_large(content):
-        return error_response("Content exceeds maximum import size", 413)
+    content, refusal = _content(data, "No content to import")
+    if refusal:
+        return refusal
 
     password = _passwords(data)
     if len(password) > MAX_IMPORT_PASSWORDS:
