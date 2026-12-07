@@ -239,6 +239,11 @@ def _ca_revocation_scope(parent, ca):
     return tuple(dict.fromkeys(issuer_scope(parent) + (ca.id,)))
 
 
+def _reason_only_comment(comment, reason_only, cn):
+    """The default comment of a reason given to a revoked CA or cross-certificate: not a revocation."""
+    return comment or (f'Revocation reason request: {cn}' if reason_only else None)
+
+
 def queue_ca_revocation(user, ca, parent, *, reason: str, invalidity_at=None,
                         comment: Optional[str] = None, reason_only: bool = False
                         ) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
@@ -249,7 +254,8 @@ def queue_ca_revocation(user, ca, parent, *, reason: str, invalidity_at=None,
     from utils.datetime_utils import utc_isoformat
     return queue_if_approval_required(
         user, ca_id=_ca_revocation_scope(parent, ca), template_id=None, cn=ca.common_name, san_list=[],
-        request_type='ca_revocation', operation='revocation', comment=comment,
+        request_type='ca_revocation', operation='revocation',
+        comment=_reason_only_comment(comment, reason_only, ca.common_name),
         request_data={'target_ca_id': ca.id, 'serial_number': ca_certificate_serial(ca),
                       'ca_id': parent.id, 'cn': ca.common_name, 'reason': reason,
                       'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None,
@@ -265,7 +271,8 @@ def queue_cross_revocation(user, row, issuer, *, reason: str, invalidity_at=None
     from utils.datetime_utils import utc_isoformat
     return queue_if_approval_required(
         user, ca_id=issuer_scope(issuer), template_id=None, cn=row.ca.common_name, san_list=[],
-        request_type='cross_revocation', operation='revocation', comment=comment,
+        request_type='cross_revocation', operation='revocation',
+        comment=_reason_only_comment(comment, reason_only, row.ca.common_name),
         request_data={'cross_certificate_id': row.id, 'serial_number': row.serial_number,
                       'ca_id': issuer.id, 'cn': row.ca.common_name, 'reason': reason,
                       'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None,
