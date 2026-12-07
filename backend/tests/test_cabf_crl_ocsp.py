@@ -551,3 +551,86 @@ def test_crl_publication_is_required_to_turn_the_mode_on_and_stays_on(app, auth_
     with app.app_context():
         row = db.session.get(CA, chain['sub'])
         assert (row.cabf_mode, row.cdp_enabled) == (False, False)
+
+
+def _cross_of_root(app, root_id, certified_id, recorded):
+    """A revoked cross-certificate the root signed for *certified_id* (cACompromise), with the root's
+    record of it or, as a restore without records leaves it, the flag of its row alone."""
+    from models.ca_cross_certificate import CACrossCertificate
+    from models.revoked_serial import RevokedSerial
+    from tests.fixtures.cross_pki import make_cert, new_key
+    cert = make_cert(f'cross {uuid.uuid4().hex[:6]}', new_key(), 'some root', new_key())
+    with app.app_context():
+        root = db.session.get(CA, root_id)
+        crt = base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode()
+        db.session.add(CACrossCertificate(
+            ca_id=certified_id, crt=crt, fingerprint_sha256=cert.fingerprint(hashes.SHA256()).hex(),
+            subject=cert.subject.rfc4514_string(), issuer=root.subject, issuer_caref=root.refid,
+            serial_number=str(cert.serial_number), valid_from=utc_now() - timedelta(days=1),
+            valid_to=utc_now() + timedelta(days=300), revoked=True, revoked_at=utc_now(),
+            revoke_reason='cACompromise'))
+        if recorded:
+            db.session.add(RevokedSerial(caref=root.refid, serial_number=str(cert.serial_number),
+                                         revoked_at=utc_now(), revoke_reason='cACompromise',
+                                         valid_to=utc_now() + timedelta(days=300)))
+        db.session.commit()
+    return cert.serial_number
+
+
+def _deleted_sub_of_root(app, auth_client, create_ca, root_id):
+    """A subordinate of the root revoked for cACompromise before the mode, then deleted: its record stays."""
+    from services.ca_service import CAService
+    gone = create_ca(cn=f'CABF gone sub {uuid.uuid4().hex[:6]}', type='intermediate', parentCAId=root_id)
+    with app.app_context():
+        serial = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, gone['id']).crt)).serial_number
+    r = auth_client.post(f'/api/v2/cas/{gone["id"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'cACompromise'}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        assert CAService.delete_ca(gone['id'])
+    return serial
+
+
+def test_a_crl_of_ten_days_keeps_ca_compromise_of_crosses_and_deleted_cas(app, auth_client, chain, create_ca,
+                                                                          create_cert):
+    """BR 7.2.2: a CA certificate's entry carries its reason, a cross-certificate or a deleted
+    subordinate's as a stored subordinate's, on the root's CRL of 10 days."""
+    gone = _deleted_sub_of_root(app, auth_client, create_ca, chain['root'])
+    cross = _cross_of_root(app, chain['root'], chain['sub'], recorded=True)
+    create_cert(cn=f'live-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])
+    _update(app, chain['root'], cabf_mode=True)
+    crl = _new_crl(app, chain['root'])
+    assert crl.next_update_utc - crl.last_update_utc <= timedelta(days=10)
+    entries = {e.serial_number: e for e in crl}
+    for serial in (gone, cross):
+        assert entries[serial].extensions.get_extension_for_class(x509.CRLReason).value.reason == \
+            x509.ReasonFlags.ca_compromise
+
+
+def test_ocsp_answers_ca_compromise_of_crosses_and_deleted_cas(app, auth_client, chain, create_ca, create_cert,
+                                                              ocsp_validity):
+    """BR 7.3 with 7.2.2: OCSP answers what the CRL lists, from the cross row alone too."""
+    ocsp_validity(24)
+    gone = _deleted_sub_of_root(app, auth_client, create_ca, chain['root'])
+    cross = _cross_of_root(app, chain['root'], chain['sub'], recorded=False)
+    create_cert(cn=f'live-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])
+    _update(app, chain['root'], cabf_mode=True)
+    for serial in (gone, cross):
+        _, response = _ocsp(app, chain['root'], serial)
+        assert response.certificate_status == ocsp.OCSPCertStatus.REVOKED
+        assert response.revocation_reason == x509.ReasonFlags.ca_compromise, serial
+
+
+def test_a_deleted_subscriber_revoked_for_ca_compromise_stays_without_reason(app, chain, create_cert):
+    """The record of a subscriber certificate (it names its key) never reads as a CA's."""
+    from services.cert_service import CertificateService
+    leaf = create_cert(cn=f'old-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])['id']
+    serial = _serial(app, leaf)
+    _revoke(app, leaf, 'cACompromise')  # before the mode
+    with app.app_context():
+        CertificateService.delete_certificate(leaf, username='test')
+    create_cert(cn=f'live-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])
+    _update(app, chain['root'], cabf_mode=True)
+    entries = {e.serial_number: e for e in _new_crl(app, chain['root'])}
+    with pytest.raises(x509.ExtensionNotFound):
+        entries[serial].extensions.get_extension_for_class(x509.CRLReason)

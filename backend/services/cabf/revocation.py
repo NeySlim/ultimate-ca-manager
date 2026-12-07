@@ -131,16 +131,33 @@ def ca_compromise_listed(ca) -> bool:
 
 
 def ca_certificate_serials(ca) -> set:
-    """Serials of the CA certificates stored under every record of *ca*'s key."""
+    """Serials of the CA certificates issued under every record of *ca*'s key: stored CAs,
+    cross-certificates, and the cACompromise records of a CA since deleted (BR 7.2.2)."""
     from cryptography import x509
-    from models import CA
+    from models import CA, Certificate
+    from models.ca_cross_certificate import CACrossCertificate
+    from models.revoked_serial import RevokedSerial
     from utils.cert_issuer import same_key_refids
+    from utils.serial_format import serial_to_int
+    refids = same_key_refids(ca)
     out = set()
-    for (crt,) in CA.query.with_entities(CA.crt).filter(CA.caref.in_(same_key_refids(ca)), CA.crt.isnot(None)):
+    stored = CA.query.with_entities(CA.crt).filter(CA.caref.in_(refids), CA.crt.isnot(None)).all()
+    crosses = CACrossCertificate.query.with_entities(CACrossCertificate.crt).filter(
+        CACrossCertificate.issuer_caref.in_(refids)).all()
+    for (crt,) in stored + crosses:
         try:
             out.add(x509.load_pem_x509_certificate(base64.b64decode(crt)).serial_number)
         except Exception:  # noqa: BLE001 - unreadable: no serial to name
             continue
+    # A CA or cross revocation writes no key digest, a subscriber's always does; a serial
+    # still held by a certificate row is that certificate's
+    for (column,) in RevokedSerial.query.with_entities(RevokedSerial.serial_number).filter(
+            RevokedSerial.caref.in_(refids), RevokedSerial.revoke_reason == 'cACompromise',
+            RevokedSerial.public_key_sha256.is_(None), RevokedSerial.certificate_id.is_(None)):
+        held = Certificate.query.filter(Certificate.caref.in_(refids), Certificate.serial_number == column).first()
+        serial = serial_to_int(column)
+        if held is None and serial is not None:
+            out.add(serial)
     return out
 
 
