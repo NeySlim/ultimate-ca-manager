@@ -756,6 +756,62 @@ carry noRevAvail (RFC 9608, see Issue Certificate). The CA object reads it back 
 `short_lived_revocation`: `true` on every CA that existed before 3.7, `false` on a CA created since.
 It binds the certificates signed from then on, and the change is audited.
 
+`cabfMode` (`true` or `false`, also `cabf_mode`) puts the CA in CA/Browser Forum mode: every
+certificate its key signs from then on, on every path (form, CSR signing, ACME, EST, SCEP,
+WSTEP, renewals, approvals), is checked against the TLS Baseline Requirements 2.3.2 and linted
+with pkilint before the key signs; a certificate that breaks a requirement is not signed (see
+CA/Browser Forum refusals below). Turning it on runs the preflight of
+`GET /api/v2/cas/{ca_id}/cabf-preflight` on the CA as the request leaves it: a blocker answers
+`409` with `details.findings` and changes nothing. Turning it off is refused (`409`) on a TLS
+subordinate whose parent is in the mode (BR 1.1). `cabfValidationType` (`dv`, `ov`, `iv`, `ev`;
+`null` or `""` clears it) is the CA/Browser Forum type of the CA, `dv` when the mode is turned on
+without one. The CA object reads back `cabf_mode`, `cabf_validation_type` and `cabf_enabled_at`
+(when the mode was turned on, `null` when off); each change is audited (`cabf_mode off -> on`).
+`POST /api/v2/cas` takes the same two fields: a root created with `cabfMode: true` has its own
+certificate checked the same way (a refusal creates nothing); a subordinate of a CA in the mode
+is in it unless its certificate excludes serverAuth, and `cabfMode: false` is then refused;
+`cabfMode: true` under a parent outside the mode is refused (`400`): create the subordinate,
+then turn the mode on. While a running node of the cluster is older than 3.7, turning the mode
+on or creating a CA in it is refused.
+
+### CA/Browser Forum Preflight
+```http
+GET /api/v2/cas/{ca_id}/cabf-preflight
+```
+
+Read-only (`read:cas`), answers what turning the mode on would meet:
+
+```json
+{
+  "ca_id": 3, "cabf_mode": false, "br_version": "2.3.2", "can_enable": false,
+  "findings": [
+    {"severity": "blocker", "section": "7.1.2.11.2", "code": "cabf.cdp_not_http",
+     "message": "CRL distribution point https://pki.example.com/ca.crl is not http"},
+    {"severity": "warning", "section": "1.1", "code": "cabf.operator_duties", "message": "..."}
+  ]
+}
+```
+
+Blockers: a CA key other than RSA of 2048 bits or more in whole bytes or ECDSA P-256, P-384,
+P-521 (`cabf.ca_key_*`); a CA certificate without SKI, excluding serverAuth
+(`cabf.non_tls_ca`), or whose pkilint finds an ERROR at its profile (root or TLS subordinate);
+a CRL distribution point, OCSP or caIssuers URL not in http, a CPS URI not in http or https;
+a running node older than 3.7 (`cabf.cluster_node_version`). Warnings: the linter's warnings on
+the CA certificate, a parent outside the mode (`cabf.parent_not_in_mode`), and
+`cabf.operator_duties`, always present: the mode makes certificates conform to the profiles, it
+does not make the CA auditable or publicly trusted (domain and identity validation outside ACME,
+audits, CP and CPS stay the operator's). Information: the subordinates not in the mode, which
+turning it on does not switch.
+
+**CA/Browser Forum refusals.** A certificate a CA in the mode refuses answers `400` with
+`type` `urn:ucm:problem:cabf-refused` and `details` `{"br_version": "2.3.2", "violations":
+[{"section", "code", "message"}]}`, one entry per requirement broken (the code is UCM's
+`cabf.*` or pkilint's). Nothing is signed or stored. A certificate other than a TLS server one
+(client only, S/MIME, code signing, time stamping, no EKU) is refused (BR 7.1.2), and so is a
+TLS server certificate for a key UCM generated, the issue form's included (BR 6.1.1.3): send a
+CSR. A finding the Baseline Requirements only advise against (a SHOULD NOT, such as a subscriber
+SKI) comes back in `meta.notices` of `POST /api/v2/csrs/{id}/sign`.
+
 With the option on, `POST /api/v2/certificates` and `POST /api/v2/csrs/{id}/sign` answer `409`
 when the subject is taken, with `details` `{"subject", "serial_number", "override_field":
 "override_unique_subject"}`. Sending the request again with `"override_unique_subject": true`

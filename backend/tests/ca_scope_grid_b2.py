@@ -49,6 +49,7 @@ B2_GRID = {
     ('GET', '/api/v2/cas'): SCOPED,
     ('POST', '/api/v2/cas'): GLOBAL_ONLY,
     ('GET', '/api/v2/cas/<int:ca_id>'): SCOPED,
+    ('GET', '/api/v2/cas/<int:ca_id>/cabf-preflight'): SCOPED,
     ('PATCH', '/api/v2/cas/<int:ca_id>'): GLOBAL_ONLY,
     ('DELETE', '/api/v2/cas/<int:ca_id>'): GLOBAL_ONLY,
     ('POST', '/api/v2/cas/<int:ca_id>/revoke'): GLOBAL_ONLY,

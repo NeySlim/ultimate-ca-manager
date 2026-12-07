@@ -299,6 +299,8 @@ class CACreationMixin:
         digest_explicit: bool = True,
         signature_scheme: str = 'pkcs1v15',
         compliance_profile: Optional[str] = None,
+        cabf_mode: Optional[bool] = None,
+        cabf_validation_type: Optional[str] = None,
     ) -> CA:
         """
         Create an internal Certificate Authority.
@@ -320,6 +322,9 @@ class CACreationMixin:
                 then yields to the digests the issuance policies allow
             signature_scheme: 'pkcs1v15' or 'pss' for what this CA signs; a
                 root's own certificate already follows it
+            cabf_mode: CA/Browser Forum mode (#483); a root in it has its own certificate
+                checked, a TLS subordinate of a CA in it is in it (services.cabf.activation)
+            cabf_validation_type: dv, ov, iv or ev, DV when the mode is on and none is given
 
         Returns:
             CA model instance
@@ -330,6 +335,8 @@ class CACreationMixin:
         from utils.issuance_defaults import default_issue_key_id
 
         parent = CA.query.filter_by(refid=caref).first() if caref else None
+        from services.cabf import activation as cabf_activation
+        cabf_root = cabf_activation.requested_for_new_ca(parent, cabf_mode, extended_key_usage) and not caref
         key_type = key_type or default_issue_key_id(parent.id if parent else None, compliance_profile)
         if digest is None:  # nobody chose: the signer key's own, yielding to the policies
             digest, digest_explicit = _default_ca_digest(
@@ -432,6 +439,10 @@ class CACreationMixin:
             use_hsm = hsm_key is not None
             if not caref:
                 private_key = bind_signature_scheme(private_key, signature_scheme)
+            if cabf_root:
+                # Its self-signed certificate passes the check its leaves will
+                from services.cabf import gate_root_key
+                private_key = gate_root_key(private_key, descr)
             subject = TrustStoreService.build_subject(dn)
             if caref:
                 next_ca_serial(parent_ca)
@@ -474,6 +485,7 @@ class CACreationMixin:
 
             # Parse certificate for details
             cert = x509.load_pem_x509_certificate(cert_pem, default_backend())
+            cabf_on = cabf_activation.mode_of_new_ca(parent, cabf_mode, cert)
 
             # Encrypt private key if encryption is enabled (local keys only)
             prv_encoded = CACreationMixin._encode_private_key(key_pem)
@@ -510,6 +522,10 @@ class CACreationMixin:
                 hsm_key_id=hsm_key.id if hsm_key else None,
                 signature_scheme=signature_scheme,
                 compliance_profile=compliance_profile,
+                cabf_mode=cabf_on,
+                cabf_validation_type=(cabf_activation.default_validation_type(cabf_validation_type)
+                                      if cabf_on else cabf_validation_type),
+                cabf_enabled_at=utc_now() if cabf_on else None,
             )
 
             # Store JSON-serialized constraints

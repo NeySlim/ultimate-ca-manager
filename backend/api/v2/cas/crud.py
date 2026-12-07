@@ -446,6 +446,19 @@ def create_ca():
         else:
             compliance_profile = compliance_profiles.default_profile()
 
+        # CA/Browser Forum mode (#483): absent follows the parent (services.cabf.activation)
+        cabf_mode = data.get('cabfMode', data.get('cabf_mode'))
+        if cabf_mode is not None and not isinstance(cabf_mode, bool):
+            return error_response('cabfMode must be true or false', 400)
+        from services.cabf.activation import normalize_validation_type
+        cabf_validation_type, cabf_type_err = normalize_validation_type(
+            data.get('cabfValidationType', data.get('cabf_validation_type')))
+        if cabf_type_err:
+            return error_response(cabf_type_err, 400)
+        if cabf_mode and data.get('type') == 'external':
+            return error_response('cabfMode: a CA awaiting its certificate from another CA is turned on '
+                                  'once it has it', 400)
+
         # Registry sizes and curves only: no huge RSA keys, no unknown curves
         key_type, key_err = _resolve_local_key_type(data, compliance_profile)
         if key_err:
@@ -752,6 +765,8 @@ def create_ca():
             digest_explicit=digest_explicit,
             signature_scheme=signature_scheme,
             compliance_profile=compliance_profile,
+            cabf_mode=cabf_mode,
+            cabf_validation_type=cabf_validation_type,
         )
 
         # Single lifecycle event — bus fans out to webhook + email + WebSocket.
@@ -867,6 +882,9 @@ def update_ca(ca_id):
         cdp_url: string - CRL Distribution Point URL
         shortLivedRevocation (short_lived_revocation): bool - leaves of 7 days or less keep
             CDP and OCSP instead of carrying noRevAvail (RFC 9608)
+        cabfMode (cabf_mode): bool - CA/Browser Forum mode (#483); turning it on runs the
+            preflight of GET /cabf-preflight, a blocker answers 409 with its findings
+        cabfValidationType (cabf_validation_type): dv, ov, iv or ev; null clears it
     """
 
     ca = db.session.get(CA, ca_id)
@@ -924,6 +942,25 @@ def update_ca(ca_id):
         new_short_lived = data.get('shortLivedRevocation', data.get('short_lived_revocation'))
         if not isinstance(new_short_lived, bool):
             return error_response('shortLivedRevocation must be true or false', 400)
+
+    # CA/Browser Forum mode (#483): turned on after its preflight, kept on a TLS subordinate of a CA in it
+    from services.cabf import activation as cabf_activation, preflight as cabf_preflight
+    new_cabf = None
+    if 'cabfMode' in data or 'cabf_mode' in data:
+        new_cabf = data.get('cabfMode', data.get('cabf_mode'))
+        if not isinstance(new_cabf, bool):
+            return error_response('cabfMode must be true or false', 400)
+    cabf_type_given = 'cabfValidationType' in data or 'cabf_validation_type' in data
+    new_cabf_type = None
+    if cabf_type_given:
+        new_cabf_type, cabf_type_err = cabf_activation.normalize_validation_type(
+            data.get('cabfValidationType', data.get('cabf_validation_type')))
+        if cabf_type_err:
+            return error_response(cabf_type_err, 400)
+    if new_cabf is False and ca.cabf_mode:
+        refusal = cabf_preflight.deactivation_refusal(ca)
+        if refusal:
+            return error_response(refusal, 409)
 
     label_error = ('name' in data and ca_labels.name_error(data['name'])) or \
         ('description' in data and ca_labels.description_error(data['description']))
@@ -1071,6 +1108,28 @@ def update_ca(ca_id):
         ca.short_lived_revocation = new_short_lived
         changed.append('revocation published for short-lived certificates' if new_short_lived
                        else 'short-lived certificates issued with noRevAvail')
+    if new_cabf is True and not ca.cabf_mode:
+        # Judged on the CA as this request leaves it; a blocker leaves it as it was
+        findings = cabf_preflight.activation_findings(ca)
+        if cabf_preflight.blockers(findings):
+            db.session.rollback()
+            return error_response('The CA/Browser Forum mode cannot be turned on: '
+                                  + '; '.join(f"BR {f['section']}: {f['message']}"
+                                              for f in cabf_preflight.blockers(findings)),
+                                  409, details={'findings': findings})
+        from utils.datetime_utils import utc_now
+        ca.cabf_mode = True
+        ca.cabf_enabled_at = utc_now()
+        changed.append('cabf_mode off -> on')
+    elif new_cabf is False and ca.cabf_mode:
+        ca.cabf_mode = False
+        ca.cabf_enabled_at = None
+        changed.append('cabf_mode on -> off')
+    if cabf_type_given and new_cabf_type != ca.cabf_validation_type:
+        changed.append(f'cabf_validation_type {ca.cabf_validation_type or "none"} -> {new_cabf_type or "none"}')
+        ca.cabf_validation_type = new_cabf_type
+    if ca.cabf_mode and not ca.cabf_validation_type:
+        ca.cabf_validation_type = cabf_activation.default_validation_type(None)
     for forbidden in ('offline', 'offline_reason', 'offline_mode'):
         if forbidden in data:
             logger.warning(
@@ -1112,6 +1171,19 @@ def update_ca(ca_id):
         db.session.rollback()
         logger.error(f"Failed to update CA: {e}")
         return error_response('Failed to update CA', 500)
+
+
+@bp.route('/api/v2/cas/<int:ca_id>/cabf-preflight', methods=['GET'])
+@require_auth(['read:cas'], ca_scoped=True)
+def cabf_preflight(ca_id):
+    """What turning the CA/Browser Forum mode on for this CA would break (#483); changes nothing."""
+    from services.cabf import BR_VERSION
+    from services.cabf.preflight import activation_findings, blockers
+    ca = ca_scope.usable_ca(ca_id, 'read:cas')
+    findings = activation_findings(ca)
+    return success_response(data={
+        'ca_id': ca.id, 'cabf_mode': bool(ca.cabf_mode), 'br_version': BR_VERSION,
+        'can_enable': not blockers(findings), 'findings': findings})
 
 
 @bp.route('/api/v2/cas/<int:ca_id>', methods=['DELETE'])

@@ -501,6 +501,26 @@ def fresh_node_ids(wake_interval) -> set:
     return {n.node_id for n in ClusterNode.query.all() if not _is_stale(n, wake_interval, now)}
 
 
+def _release_numbers(version):
+    """(3, 7) for '3.7', '3.7-dev', 'v3.7-rc2': a pre-release carries the code of its release."""
+    head = str(version).strip().lstrip('v').split('-')[0]
+    return tuple(int(part) for part in head.split('.') if part.isdigit())
+
+
+def cluster_nodes_below(version, wake_interval=None) -> list:
+    """Node ids of the running nodes (fresh heartbeat, not stopped) whose code is older than
+    *version*; a running node that has not written its version yet counts as older."""
+    from models import ClusterNode
+    if wake_interval is None:
+        from services.scheduler_service import WAKE_INTERVAL_SECONDS
+        wake_interval = WAKE_INTERVAL_SECONDS
+    floor = _release_numbers(version)
+    now = cluster_utc_now()
+    return sorted(n.node_id for n in ClusterNode.query.all()
+                  if n.instance_token is not None and not _is_stale(n, wake_interval, now)
+                  and (not n.version or _release_numbers(n.version) < floor))
+
+
 _PRUNE_SQL = text("DELETE FROM cluster_nodes WHERE heartbeat_at < :gone_from AND node_id <> :me"
                   ).bindparams(bindparam('gone_from', type_=DateTime))
 

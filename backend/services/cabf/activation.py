@@ -1,0 +1,81 @@
+"""Turning the CA/Browser Forum mode on and off, and the mode of a new CA (#483)."""
+from __future__ import annotations
+
+from typing import Optional
+
+from .errors import CabfRefused, Requirement
+from .mode import DEFAULT_VALIDATION_TYPE, MIN_NODE_VERSION, VALIDATION_TYPES
+
+
+def normalize_validation_type(value):
+    """(type, error): dv, ov, iv or ev; None or '' clears it."""
+    if value in (None, ''):
+        return None, None
+    if isinstance(value, str) and value.strip().lower() in VALIDATION_TYPES:
+        return value.strip().lower(), None
+    return None, f'cabfValidationType must be one of {", ".join(VALIDATION_TYPES)}'
+
+
+def refuse_older_nodes() -> None:
+    """CabfRefused while a running node is older than the mode: it would sign unchecked (HA)."""
+    from services.scheduler_leader import cluster_nodes_below
+    older = cluster_nodes_below(MIN_NODE_VERSION)
+    if older:
+        raise CabfRefused([Requirement(
+            '-', 'cabf.cluster_node_version',
+            f'node(s) {", ".join(older)} run a version older than {MIN_NODE_VERSION} and would ignore '
+            'the mode: update every node first')])
+
+
+def _tls_ekus(extended_key_usage) -> bool:
+    """A CA certificate built with these EKU names or OIDs may issue TLS server certificates."""
+    if not extended_key_usage:
+        return True
+    from utils.eku_validation import normalize_extra_ekus
+    oids, _err = normalize_extra_ekus(extended_key_usage)
+    return bool(set(oids or ()) & {'1.3.6.1.5.5.7.3.1', '2.5.29.37.0'})
+
+
+def requested_for_new_ca(parent, requested: Optional[bool], extended_key_usage=None) -> bool:
+    """Whether a new CA's own signature or its parent's is gated; refuses, before any signature,
+    what cannot be created in the mode."""
+    if parent is None:
+        if requested:
+            refuse_older_nodes()
+        return bool(requested)
+    if requested and not parent.cabf_mode:
+        raise ValueError('cabfMode: the parent CA is not in CA/Browser Forum mode; create the subordinate, '
+                         'then turn the mode on, which runs its preflight')
+    if parent.cabf_mode:
+        tls = _tls_ekus(extended_key_usage)
+        if tls and requested is False:
+            raise ValueError(f'BR 1.1: a TLS subordinate of {parent.descr}, which is in CA/Browser Forum mode, '
+                             'is in the mode too')
+        if not tls and requested:
+            raise ValueError('BR 7.1.2.3: a CA whose certificate excludes serverAuth issues out of scope of '
+                             'the Baseline Requirements and cannot be in CA/Browser Forum mode')
+        refuse_older_nodes()
+    return bool(parent.cabf_mode)
+
+
+def mode_of_new_ca(parent, requested: Optional[bool], certificate) -> bool:
+    """The mode of a CA created with *certificate*: a TLS subordinate of a CA in the mode is in it
+    (BR 1.1, flowed down), a non-TLS one is out of scope (BR 7.1.2.3)."""
+    from .preflight import _is_non_tls_ca
+    if parent is None:
+        return bool(requested)
+    if not parent.cabf_mode:
+        return False
+    if _is_non_tls_ca(certificate):
+        if requested:
+            raise ValueError('BR 7.1.2.3: a CA whose certificate excludes serverAuth issues out of scope of '
+                             'the Baseline Requirements and cannot be in CA/Browser Forum mode')
+        return False
+    if requested is False:
+        raise ValueError(f'BR 1.1: a TLS subordinate of {parent.descr}, which is in CA/Browser Forum mode, '
+                         'is in the mode too')
+    return True
+
+
+def default_validation_type(current) -> str:
+    return current or DEFAULT_VALIDATION_TYPE
