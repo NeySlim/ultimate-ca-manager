@@ -790,10 +790,10 @@ class OCSPService:
             next_update = self._bound_next_update(next_update, signing_cert, use_delegated)
             single_responses = []
             statuses = []
-            for item in request_items:
-                _, status, revoked_at, revoked_reason = self._status_for_serial(
-                    ca, item.serial_number
-                )
+            from services.cabf.revocation import serials_read_once
+            with serials_read_once():  # one read of the CA serials per response
+                looked_up = [self._status_for_serial(ca, item.serial_number) for item in request_items]
+            for item, (_, status, revoked_at, revoked_reason) in zip(request_items, looked_up):
                 single_responses.append(asn1_ocsp.SingleResponse({
                     'cert_id': asn1_ocsp.CertId.load(
                         item.cert_id_der, strict=True

@@ -7,6 +7,8 @@ the validity of an OCSP response. Outside the mode every function leaves things 
 from __future__ import annotations
 
 import base64
+import contextvars
+from contextlib import contextmanager
 from functools import lru_cache
 from typing import List, Optional
 
@@ -161,6 +163,29 @@ def ca_certificate_serials(ca) -> set:
     return out
 
 
+_SERIALS = contextvars.ContextVar('cabf_ca_certificate_serials', default=None)
+
+
+@contextmanager
+def serials_read_once():
+    """Inside the block (one CRL, one OCSP response), ca_certificate_serials is read once per CA."""
+    token = _SERIALS.set({})
+    try:
+        yield
+    finally:
+        _SERIALS.reset(token)
+
+
+def _ca_serials(ca) -> set:
+    memo = _SERIALS.get()
+    if memo is None:
+        return ca_certificate_serials(ca)
+    key = getattr(ca, 'refid', None) or id(ca)
+    if key not in memo:
+        memo[key] = ca_certificate_serials(ca)
+    return memo[key]
+
+
 def published_entry(ca, revoked_at, reason, invalidity_at, serial: Optional[int] = None):
     """``(revocationDate, reason or None, invalidityDate or None)`` a CRL entry or an OCSP answer of
     *ca* carries for *serial*. In the mode (D12): a reason outside the table is omitted, no
@@ -171,7 +196,7 @@ def published_entry(ca, revoked_at, reason, invalidity_at, serial: Optional[int]
     from utils.revocation_reasons import HOLD_REASONS, normalize_revocation_reason
     name = normalize_revocation_reason(reason)
     of_a_ca = (name == 'cACompromise' and serial is not None and ca_compromise_listed(ca)
-               and serial in ca_certificate_serials(ca))
+               and serial in _ca_serials(ca))
     if name not in HOLD_REASONS and name not in permitted_reasons(ca) and not of_a_ca:
         name = None  # a hold stays visible: the gate refuses the CRL rather than publish it as revoked
     # BR 7.2.2 note: the compromise date, of a subscriber key or (SHOULD) of a CA key on an ARL

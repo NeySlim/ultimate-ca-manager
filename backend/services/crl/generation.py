@@ -257,24 +257,25 @@ class CRLGenerationMixin:
             builder = builder.next_update(now + timedelta(days=validity_days))
 
             entries = 0
-            for cert in revoked_certs:
-                serial_int = _parse_revoked_serial(cert, context='CRL')
-                if serial_int is None:
-                    continue
+            with cabf_revocation.serials_read_once():  # one read of the CA serials per CRL
+                for cert in revoked_certs:
+                    serial_int = _parse_revoked_serial(cert, context='CRL')
+                    if serial_int is None:
+                        continue
 
-                revoked_at, reason, invalidity_at = cabf_revocation.published_entry(
-                    ca, cert.revoked_at or now, cert.revoke_reason, getattr(cert, 'invalidity_at', None),
-                    serial=serial_int)
-                revoked_builder = x509.RevokedCertificateBuilder()
-                revoked_builder = revoked_builder.serial_number(serial_int)
-                revoked_builder = revoked_builder.revocation_date(revoked_at)
-                revoked_builder = _apply_revoke_reason(
-                    revoked_builder, reason, is_delta=False
-                )
-                if invalidity_at is not None:
-                    revoked_builder = _apply_invalidity_date(revoked_builder, cert)
-                builder = builder.add_revoked_certificate(revoked_builder.build())
-                entries += 1
+                    revoked_at, reason, invalidity_at = cabf_revocation.published_entry(
+                        ca, cert.revoked_at or now, cert.revoke_reason, getattr(cert, 'invalidity_at', None),
+                        serial=serial_int)
+                    revoked_builder = x509.RevokedCertificateBuilder()
+                    revoked_builder = revoked_builder.serial_number(serial_int)
+                    revoked_builder = revoked_builder.revocation_date(revoked_at)
+                    revoked_builder = _apply_revoke_reason(
+                        revoked_builder, reason, is_delta=False
+                    )
+                    if invalidity_at is not None:
+                        revoked_builder = _apply_invalidity_date(revoked_builder, cert)
+                    builder = builder.add_revoked_certificate(revoked_builder.build())
+                    entries += 1
 
             builder = builder.add_extension(x509.CRLNumber(crl_number), critical=False)
             builder = builder.add_extension(

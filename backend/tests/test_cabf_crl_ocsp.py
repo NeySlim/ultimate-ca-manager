@@ -663,3 +663,30 @@ def test_a_deleted_subscriber_revoked_for_ca_compromise_stays_without_reason(app
     entries = {e.serial_number: e for e in _new_crl(app, chain['root'])}
     with pytest.raises(x509.ExtensionNotFound):
         entries[serial].extensions.get_extension_for_class(x509.CRLReason)
+
+
+def test_the_ca_certificate_serials_are_read_once_per_crl_and_per_ocsp_response(
+        app, auth_client, chain, create_ca, create_cert, ocsp_validity, monkeypatch):
+    from asn1crypto import ocsp as asn1_ocsp
+    from services.cabf import revocation
+    from services.ocsp_service import OCSPService
+    from tests.test_ocsp_service import _build_asn1_request, _cert_id
+    ocsp_validity(24)
+    gone = _deleted_sub_of_root(app, auth_client, create_ca, chain['root'])
+    cross = _cross_of_root(app, chain['root'], chain['sub'], recorded=True)
+    _update(app, chain['root'], cabf_mode=True)
+    real, calls = revocation.ca_certificate_serials, []
+    monkeypatch.setattr(revocation, 'ca_certificate_serials', lambda ca: calls.append(ca.id) or real(ca))
+    assert {gone, cross} <= {e.serial_number for e in _new_crl(app, chain['root'])}
+    assert len(calls) == 1
+    calls.clear()
+    with app.app_context():
+        ca = db.session.get(CA, chain['root'])
+        ca_cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
+        base = _cert_id(ca_cert, ca_cert, hashes.SHA1())
+        ids = [asn1_ocsp.CertId({'hash_algorithm': base['hash_algorithm'], 'issuer_name_hash': base['issuer_name_hash'],
+                                 'issuer_key_hash': base['issuer_key_hash'], 'serial_number': s}) for s in (gone, cross)]
+        parsed = OCSPService().parse_request_details(_build_asn1_request(ids))
+        _, statuses = OCSPService().generate_multi_response(ca=ca, request_items=parsed.requests)
+    assert list(statuses) == ['revoked', 'revoked']
+    assert len(calls) == 1
