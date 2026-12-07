@@ -171,9 +171,11 @@ def test_a_pss_bound_key_keeps_its_scheme_behind_the_gate(frozen):
 
 
 def test_what_is_not_a_certificate_is_signed_as_it_is(signer):
-    """CRL, OCSP response, CMS attributes: the mode's lot 4 checks CRLs; here they pass."""
+    """OCSP response, CMS attributes: signed as they are; a conform CRL too (test_cabf_crl_gate.py)."""
     crl = (x509.CertificateRevocationListBuilder().issuer_name(CA_NAME)
            .last_update(NOW).next_update(NOW + datetime.timedelta(days=1))
+           .add_extension(x509.CRLNumber(1), critical=False)
+           .add_extension(x509.AuthorityKeyIdentifier(signer['ski'].digest, None, None), critical=False)
            .sign(signer['key'], hashes.SHA256()))
     assert crl.is_signature_valid(signer['spy'].public_key())
     if isinstance(signer['spy'].key, rsa.RSAPrivateKey):

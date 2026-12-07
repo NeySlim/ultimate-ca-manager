@@ -280,6 +280,11 @@ def update_general_settings():
             return error_response('ocsp_response_validity_hours must be an integer', 400)
         if hours < 1 or hours > 168:
             return error_response('ocsp_response_validity_hours must be between 1 and 168', 400)
+        # BR 4.9.9: 8 hours at least while a CA is in CA/Browser Forum mode (#483)
+        from services.cabf import CabfRefused, revocation as cabf_revocation
+        refused = cabf_revocation.ocsp_validity_violations(hours)
+        if refused and cabf_revocation.any_ca_in_mode():
+            raise CabfRefused(refused)
         data['ocsp_response_validity_hours'] = str(hours)
 
     if 'ocsp_responder_renew_days' in data:

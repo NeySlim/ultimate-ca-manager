@@ -455,6 +455,9 @@ class LifecycleMixin:
             raise ValueError("Certificate already revoked")
 
         ca = CA.query.filter_by(refid=certificate.caref).first() if certificate.caref else None
+        # BR 7.2.2: a CA in CA/Browser Forum mode neither suspends nor revokes outside its table
+        from services.cabf.revocation import refuse_reason
+        refuse_reason(ca, reason)
         is_hold = reason in HOLD_REASONS
         now = utc_now()
         # Staged in a savepoint (PostgreSQL): a deadlock (40P01, a key import taking the CA rows the

@@ -1,0 +1,330 @@
+"""CRL and OCSP of a CA in CA/Browser Forum mode (#483): R1 to R5 of the study, D12.
+
+What such a CA publishes passes ``lint_crl --profile BR`` and ``lint_ocsp_response``; the
+settings that would break BR 4.9.7, 4.9.9 or 7.2 are refused, at activation and afterwards, and
+so are a suspension and a reason outside the table of BR 7.2.2.
+"""
+import base64
+import json
+import uuid
+from datetime import timedelta
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509 import ocsp
+
+from models import CA, Certificate, SystemConfig, db
+from models.crl import CRLMetadata
+from services.cabf import CabfRefused, PROBLEM_TYPE, lint
+from utils.datetime_utils import utc_now
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
+
+JSON = 'application/json'
+
+
+def _problem(response):
+    body = response.get_json()
+    assert response.status_code == 400 and body['type'] == PROBLEM_TYPE, body
+    return {v['code'] for v in body['details']['violations']}
+
+
+def _update(app, ca_id, **columns):
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        for name, value in columns.items():
+            setattr(row, name, value)
+        db.session.commit()
+
+
+def _publishing(app, ca_id, **columns):
+    """*ca_id* publishing its CRL in http, with *columns* set."""
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        row.cdp_enabled = True
+        row.set_cdp_urls(['http://pki.example.com/{ca_refid}.crl'])
+        for name, value in columns.items():
+            setattr(row, name, value)
+        db.session.commit()
+
+
+@pytest.fixture
+def chain(app, create_ca, create_cert):
+    """A root and a subordinate publishing CRLs, and three leaves of the subordinate, before the mode."""
+    root = create_ca(cn=f'CABF CRL root {uuid.uuid4().hex[:6]}')
+    sub = create_ca(cn=f'CABF CRL sub {uuid.uuid4().hex[:6]}', type='intermediate', parentCAId=root['id'])
+    _publishing(app, root['id'])
+    _publishing(app, sub['id'])
+    leaves = [create_cert(cn=f'{n}-{uuid.uuid4().hex[:6]}.example.com', ca_id=sub['id'])['id'] for n in 'abc']
+    return {'root': root['id'], 'sub': sub['id'], 'leaves': leaves}
+
+
+@pytest.fixture
+def ocsp_validity(app):
+    """The global OCSP response validity, put back after the test."""
+    with app.app_context():
+        row = SystemConfig.query.filter_by(key='ocsp_response_validity_hours').first()
+        before = row.value if row else None
+
+    def set_hours(hours):
+        with app.app_context():
+            row = SystemConfig.query.filter_by(key='ocsp_response_validity_hours').first()
+            if row is None:
+                db.session.add(SystemConfig(key='ocsp_response_validity_hours', value=str(hours)))
+            else:
+                row.value = str(hours)
+            db.session.commit()
+    yield set_hours
+    with app.app_context():
+        row = SystemConfig.query.filter_by(key='ocsp_response_validity_hours').first()
+        if before is None and row is not None:
+            db.session.delete(row)
+        elif row is not None:
+            row.value = before
+        db.session.commit()
+
+
+def _revoke(app, cert_id, reason, **kwargs):
+    from services.cert_service import CertificateService
+    with app.app_context():
+        CertificateService.revoke_certificate(cert_id, reason=reason, username='test', **kwargs)
+
+
+def _serial(app, cert_id):
+    with app.app_context():
+        crt = db.session.get(Certificate, cert_id).crt
+    return x509.load_pem_x509_certificate(base64.b64decode(crt)).serial_number
+
+
+def _new_crl(app, ca_id):
+    from services.crl_service import CRLService
+    with app.app_context():
+        return x509.load_der_x509_crl(CRLService.generate_crl(ca_id).crl_der)
+
+
+def _lint_ocsp_response(der):
+    """ERROR and FATAL findings of pkilint's ``lint_ocsp_response``."""
+    from pkilint import loader, pkix
+    from pkilint.pkix import extension, name, ocsp as pkilint_ocsp
+    validator = pkilint_ocsp.create_pkix_ocsp_response_validator_container(
+        [pkilint_ocsp.create_response_decoder(), pkix.create_attribute_decoder(name.ATTRIBUTE_TYPE_MAPPINGS),
+         pkix.create_extension_decoder(extension.EXTENSION_MAPPINGS)], [])
+    results = validator.validate(loader.RFC6960OCSPResponseDocumentLoader().load_der_document(der, 'ocsp').root)
+    return [fd.finding.code for r in results for fd in r.finding_descriptions
+            if fd.finding.severity.name in ('ERROR', 'FATAL')]
+
+
+def _ocsp(app, ca_id, serial):
+    from services.ocsp_service import OCSPService
+    with app.app_context():
+        der, _ = OCSPService().generate_response(db.session.get(CA, ca_id), serial)
+    return der, ocsp.load_der_ocsp_response(der)
+
+
+# ---- what the CA publishes ------------------------------------------------------------------
+
+def test_the_crl_of_a_ca_in_the_mode_passes_the_br_linter(app, chain):
+    """R2, R3, R4 and D12 on a row left out of bounds (a restore): 10 days, no delta pointer, no
+    invalidityDate, the compromise date in revocationDate, a reason outside the table omitted."""
+    compromised, superseded, other = chain['leaves']
+    since = (utc_now() - timedelta(days=2)).replace(microsecond=0)
+    _revoke(app, compromised, 'keyCompromise', invalidity_at=since)
+    _revoke(app, superseded, 'superseded', invalidity_at=since)
+    _revoke(app, other, 'cACompromise')  # before the mode
+    _update(app, chain['sub'], cabf_mode=True, crl_validity_days=30, delta_crl_enabled=True)
+
+    crl = _new_crl(app, chain['sub'])
+    assert lint.lint_crl(crl.public_bytes(serialization.Encoding.DER))[0] == []
+    assert crl.next_update_utc - crl.last_update_utc == timedelta(days=10)
+    with pytest.raises(x509.ExtensionNotFound):
+        crl.extensions.get_extension_for_class(x509.FreshestCRL)
+    entries = {e.serial_number: e for e in crl}
+    for entry in entries.values():
+        with pytest.raises(x509.ExtensionNotFound):
+            entry.extensions.get_extension_for_class(x509.InvalidityDate)
+    assert entries[_serial(app, compromised)].revocation_date_utc.replace(tzinfo=None) == since
+    assert entries[_serial(app, superseded)].revocation_date_utc.replace(tzinfo=None) > since
+    with pytest.raises(x509.ExtensionNotFound):
+        entries[_serial(app, other)].extensions.get_extension_for_class(x509.CRLReason)
+    with app.app_context():
+        assert CRLMetadata.query.filter_by(ca_id=chain['sub'], is_delta=True).count() == 0
+
+
+def test_a_root_in_the_mode_publishes_a_ca_compromise_on_its_arl(app, auth_client, chain):
+    """A root certifies CAs only: its CRL is an ARL (cACompromise allowed, aACompromise not)."""
+    _update(app, chain['root'], cabf_mode=True)
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'aACompromise'}))
+    assert 'cabf.revocation_reason' in _problem(r)
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'cACompromise'}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        latest = CRLMetadata.query.filter_by(ca_id=chain['root'], is_delta=False).order_by(
+            CRLMetadata.crl_number.desc()).first()
+        crl = x509.load_der_x509_crl(latest.crl_der)
+    assert lint.lint_crl(latest.crl_der, authority_only=True)[0] == []
+    [entry] = list(crl)
+    assert entry.extensions.get_extension_for_class(x509.CRLReason).value.reason == x509.ReasonFlags.ca_compromise
+
+
+def test_the_ocsp_response_of_a_ca_in_the_mode_passes_the_linter(app, chain, ocsp_validity):
+    """R5 (BR 4.9.9): 8 hours at least even when the setting was left at 4; the answer says what
+    the CRL says (compromise date, no reason outside the table)."""
+    compromised, other, _ = chain['leaves']
+    since = (utc_now() - timedelta(days=2)).replace(microsecond=0)
+    _revoke(app, compromised, 'keyCompromise', invalidity_at=since)
+    _revoke(app, other, 'cACompromise')
+    ocsp_validity(4)
+    _update(app, chain['sub'], cabf_mode=True)
+
+    der, response = _ocsp(app, chain['sub'], _serial(app, compromised))
+    assert _lint_ocsp_response(der) == []
+    assert response.next_update_utc - response.this_update_utc >= timedelta(hours=8)
+    assert response.revocation_time_utc.replace(tzinfo=None) == since
+    assert response.revocation_reason == x509.ReasonFlags.key_compromise
+    der, response = _ocsp(app, chain['sub'], _serial(app, other))
+    assert _lint_ocsp_response(der) == []
+    assert response.certificate_status == ocsp.OCSPCertStatus.REVOKED and response.revocation_reason is None
+
+
+# ---- R4: revocation -------------------------------------------------------------------------
+
+@pytest.mark.parametrize('reason,code', [('certificateHold', 'cabf.certificate_hold'),
+                                         ('cACompromise', 'cabf.revocation_reason')])
+def test_a_reason_the_mode_refuses_revokes_nothing(app, auth_client, chain, reason, code):
+    leaf = chain['leaves'][0]
+    _update(app, chain['sub'], cabf_mode=True)
+    r = auth_client.post(f'/api/v2/certificates/{leaf}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': reason}))
+    assert code in _problem(r)
+    with pytest.raises(CabfRefused):
+        _revoke(app, leaf, reason)
+    with app.app_context():
+        assert db.session.get(Certificate, leaf).revoked is not True
+    r = auth_client.post(f'/api/v2/certificates/{leaf}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'keyCompromise'}))
+    assert r.status_code == 200, r.get_json()
+
+
+def test_acme_answers_bad_revocation_reason_for_a_suspension(app, client, chain):
+    """RFC 8555 §7.6 with BR 7.2.2: the reason is refused, the certificate stays valid."""
+    from tests.test_acme_security_paths import _build_jws, _int_to_b64, _nonce, _post_jws
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'cabf-revoke.example.com')])
+    now = utc_now()
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=30)).sign(key, hashes.SHA256()))
+    with app.app_context():
+        row = Certificate(refid=uuid.uuid4().hex[:13], descr='cabf-revoke.example.com',
+                          caref=db.session.get(CA, chain['sub']).refid,
+                          serial_number=format(cert.serial_number, 'X'),
+                          crt=base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode())
+        db.session.add(row)
+        db.session.commit()
+        cert_id = row.id
+    _update(app, chain['sub'], cabf_mode=True)
+    pub = key.public_key().public_numbers()
+    jwk = {'kty': 'RSA', 'n': _int_to_b64(pub.n), 'e': _int_to_b64(pub.e)}
+    path = '/acme/revoke-cert'
+    der = base64.urlsafe_b64encode(cert.public_bytes(serialization.Encoding.DER)).rstrip(b'=').decode()
+    r = _post_jws(client, path, _build_jws(f'http://localhost{path}', {'certificate': der, 'reason': 6},
+                                           key, jwk=jwk, nonce=_nonce(client)))
+    assert r.status_code == 400 and 'badRevocationReason' in r.get_json()['type'], r.get_json()
+    with app.app_context():
+        assert db.session.get(Certificate, cert_id).revoked is not True
+
+
+# ---- R1, R2, R3: CRL settings ---------------------------------------------------------------
+
+def test_crl_settings_beyond_the_br_are_refused(app, auth_client, chain):
+    _update(app, chain['sub'], cabf_mode=True)
+    url = f'/api/v2/crl/{chain["sub"]}/config'
+    assert 'cabf.crl_validity' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'validity_days': 30})))
+    assert 'cabf.crl_publish_interval' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'publish_interval_hours': 120})))
+    r = auth_client.post(url, content_type=JSON, data=json.dumps({'validity_days': 10,
+                                                                  'publish_interval_hours': 72}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        assert db.session.get(CA, chain['sub']).crl_validity_days == 10
+    # A root certifies CAs only: 12 months
+    _update(app, chain['root'], cabf_mode=True)
+    url = f'/api/v2/crl/{chain["root"]}/config'
+    assert auth_client.post(url, content_type=JSON, data=json.dumps({'validity_days': 365})).status_code == 200
+    assert 'cabf.crl_validity' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'validity_days': 366})))
+
+
+def test_a_delta_crl_is_refused_in_the_mode(app, auth_client, chain):
+    from services.crl_service import CRLService
+    _update(app, chain['sub'], cabf_mode=True)
+    assert 'cabf.delta_crl' in _problem(auth_client.post(
+        f'/api/v2/crl/{chain["sub"]}/delta-config', content_type=JSON, data=json.dumps({'enabled': True})))
+    _update(app, chain['sub'], delta_crl_enabled=True)
+    _new_crl(app, chain['sub'])
+    assert 'cabf.delta_crl' in _problem(auth_client.post(f'/api/v2/crl/{chain["sub"]}/delta/regenerate'))
+    with app.app_context(), pytest.raises(CabfRefused):
+        CRLService.generate_delta_crl(chain['sub'])
+
+
+def test_the_scheduler_publishes_a_subordinate_in_the_mode_every_three_days(app, chain):
+    """R1 (BR 4.9.7): a new CRL every 4 days at least, without a cadence set."""
+    from services.crl_scheduler_task import CRLSchedulerTask
+    _new_crl(app, chain['sub'])
+    with app.app_context():
+        latest = CRLMetadata.query.filter_by(ca_id=chain['sub'], is_delta=False).order_by(
+            CRLMetadata.crl_number.desc()).first()
+        latest.this_update = utc_now() - timedelta(hours=73)
+        db.session.commit()
+        assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is False
+    _update(app, chain['sub'], cabf_mode=True)
+    with app.app_context():
+        assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is True
+
+
+# ---- R5: OCSP setting -----------------------------------------------------------------------
+
+def test_an_ocsp_validity_below_eight_hours_is_refused_in_the_mode(app, auth_client, chain, ocsp_validity):
+    _update(app, chain['sub'], cabf_mode=True)
+    r = auth_client.patch('/api/v2/settings/general', content_type=JSON,
+                          data=json.dumps({'ocsp_response_validity_hours': 4}))
+    assert 'cabf.ocsp_validity' in _problem(r)
+    r = auth_client.patch('/api/v2/settings/general', content_type=JSON,
+                          data=json.dumps({'ocsp_response_validity_hours': 8}))
+    assert r.status_code == 200, r.get_json()
+
+
+# ---- activation -----------------------------------------------------------------------------
+
+def _findings(auth_client, ca_id):
+    r = auth_client.get(f'/api/v2/cas/{ca_id}/cabf-preflight')
+    assert r.status_code == 200, r.get_json()
+    return {f['code']: f['severity'] for f in r.get_json()['data']['findings']}
+
+
+def test_an_ocsp_validity_of_four_hours_refuses_the_activation(app, auth_client, chain, ocsp_validity):
+    ocsp_validity(4)
+    r = auth_client.patch(f'/api/v2/cas/{chain["root"]}', content_type=JSON, data=json.dumps({'cabfMode': True}))
+    assert r.status_code == 409, r.get_json()
+    assert 'cabf.ocsp_validity' in {f['code'] for f in r.get_json()['details']['findings']}
+    with app.app_context():
+        assert db.session.get(CA, chain['root']).cabf_mode is False
+
+
+def test_the_crl_settings_and_a_suspension_block_the_activation(app, auth_client, chain):
+    assert not {'cabf.crl_validity', 'cabf.delta_crl', 'cabf.certificate_hold',
+                'cabf.crl_publish_interval'} & set(_findings(auth_client, chain['sub']))
+    _update(app, chain['sub'], crl_validity_days=30, delta_crl_enabled=True, crl_publish_interval_hours=120)
+    _revoke(app, chain['leaves'][0], 'certificateHold')
+    found = _findings(auth_client, chain['sub'])
+    for code in ('cabf.crl_validity', 'cabf.delta_crl', 'cabf.certificate_hold', 'cabf.crl_publish_interval'):
+        assert found.get(code) == 'blocker', found
+    # A root's CRL may last 12 months; automatic regeneration off is a warning
+    _update(app, chain['root'], crl_validity_days=30, cdp_enabled=False)
+    found = _findings(auth_client, chain['root'])
+    assert 'cabf.crl_validity' not in found and found.get('cabf.crl_not_published') == 'warning'

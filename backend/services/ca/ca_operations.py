@@ -63,6 +63,8 @@ class CAOperationsMixin:
                 "The issuing CA is not held in UCM: revoke this CA at that root "
                 "(its CRL can then be served from UCM)"
             )
+        from services.cabf.revocation import refuse_reason
+        refuse_reason(parent, reason)  # CabfRefused, a ValueError, for a reason its mode refuses
         return parent
 
     @staticmethod

@@ -195,3 +195,4 @@ tests/test_cabf_mode.py
 tests/test_cabf_issuance.py
 tests/test_cabf_paths.py
 tests/test_cabf_acme.py
+tests/test_cabf_crl_ocsp.py

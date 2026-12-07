@@ -99,6 +99,8 @@ def activation_findings(ca) -> list:
         out += _url_findings(ca.get_aia_urls(), ('http',), '7.1.2.7.7', 'cabf.aia_not_http', 'caIssuers URL')
     if ca.cps_enabled and ca.cps_uri:
         out += _url_findings([ca.cps_uri], ('http', 'https'), '7.1.2.7.9', 'cabf.cps_not_http', 'CPS URI')
+    from . import revocation
+    out += revocation.activation_findings(ca)
     from services.scheduler_leader import cluster_nodes_below
     older = cluster_nodes_below(MIN_NODE_VERSION)
     if older:
