@@ -138,6 +138,11 @@ class CA(db.Model):
     # set on every CA that existed before 3.7 (migration 188), off for a new one
     short_lived_revocation = db.Column(db.Boolean, nullable=False, default=False,
                                        server_default=db.false())
+    # CA/Browser Forum mode (#483, migration 191): its key checks what it signs against the TLS
+    # Baseline Requirements (services.cabf); validation type dv, ov, iv or ev; when it was turned on
+    cabf_mode = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    cabf_validation_type = db.Column(db.String(2), nullable=True)
+    cabf_enabled_at = db.Column(db.DateTime, nullable=True)
     
     # OCSP (Online Certificate Status Protocol)
     ocsp_enabled = db.Column(db.Boolean, default=False)
@@ -816,6 +821,9 @@ class CA(db.Model):
             "issuance_hidden": bool(self.issuance_hidden),
             "enforce_unique_subject": bool(self.enforce_unique_subject),
             "short_lived_revocation": bool(self.short_lived_revocation),
+            "cabf_mode": bool(self.cabf_mode),
+            "cabf_validation_type": self.cabf_validation_type,
+            "cabf_enabled_at": utc_isoformat(self.cabf_enabled_at),
             # CRL/CDP configuration
             "cdp_enabled": self.cdp_enabled,
             "cdp_url": self.get_primary_cdp_url(),
