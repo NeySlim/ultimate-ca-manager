@@ -8,6 +8,7 @@ import { DurationField } from '../../components/atelier/DurationField'
 import { daysDuration, durationBody, durationErrorText, durationFromStored, durationSeconds } from '../../lib/duration'
 import { windowsProfilesService, adConnectorsService, templatesService } from '../../services'
 import { useNotification } from '../../contexts'
+import { noticesOf, showNotices } from '../../lib/notices'
 import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
 import {
   realmProblem, realmOfBaseDn, groupEntriesByRealm, foreignRealms, profileChecklist,
@@ -58,7 +59,7 @@ export function KeytabEntries({ entries, profileRealm }) {
 export default function WindowsProfileEditor({ profile, cas, canWrite, canUploadKeytab, onSaved, onCancel }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { showSuccess, showError, showInfo } = useNotification()
+  const { showSuccess, showError, showInfo, showWarning } = useNotification()
   const isNew = !profile?.id
   const [detail, setDetail] = useState(null)
   const [form, setForm] = useState({ ...EMPTY })
@@ -69,6 +70,8 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
   const [keytabPreview, setKeytabPreview] = useState(null)
   const [keytabError, setKeytabError] = useState(null)
   const [touched, setTouched] = useState(false)
+  // The offered templates the hour floor raises, as the server names them (#477)
+  const [floorNotices, setFloorNotices] = useState([])
   // Offered only while the server says no profile is the default; unknown counts as one existing
   const [noDefault, setNoDefault] = useState(false)
 
@@ -89,6 +92,7 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
           const response = await windowsProfilesService.get(profile.id)
           if (cancelled) return
           setDetail(response.data)
+          setFloorNotices(noticesOf(response))
           const p = response.data
           setForm({
             name: p.name, realm: p.realm || '', enabled: p.enabled, connector_id: p.connector_id,
@@ -206,6 +210,7 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
         await windowsProfilesService.uploadKeytab(saved.id, keytabFile)
       }
       showSuccess(t('messages.success.update.settings'))
+      showNotices(response, showWarning)
       // The TLS listener reloads the former CAs it trusts on a restart
       if (saved?.restart_message) showInfo(saved.restart_message)
       onSaved(saved)
@@ -282,6 +287,7 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
         <fieldset className="field full" aria-describedby="hint-wp-templates">
           <legend>{t('xcepWstep.templates')}</legend>
           <small id="hint-wp-templates">{t('xcepWstep.templatesHelp')}</small>
+          {floorNotices.map(notice => <Notice key={notice} tone="warn" role="status">{notice}</Notice>)}
           {templates.length === 0
             ? <p className="muted small">{t('xcepWstep.noTemplates')}</p>
             : (

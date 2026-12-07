@@ -188,6 +188,40 @@ def test_validity_in_seconds_down_to_an_hour(app, auth_client):
         assert (row.validity_days, row.validity_seconds) == (1, 3600)
 
 
+def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, create_ca):
+    """#477: the hour floor of the Windows door is said on read and on save, per offered template."""
+    from models.certificate_template import CertificateTemplate
+    from tests.fixtures.templates import delete_templates
+    refid = _refid(app, _signer(create_ca))
+    with app.app_context():
+        short = CertificateTemplate(name=f'wp-15m-{uuid.uuid4().hex[:5]}', template_type='client_auth',
+                                    validity_days=1, validity_seconds=900, is_active=True, extensions_template='{}')
+        long_ = CertificateTemplate(name=f'wp-6h-{uuid.uuid4().hex[:5]}', template_type='client_auth',
+                                    validity_days=1, validity_seconds=6 * 3600, is_active=True,
+                                    extensions_template='{}')
+        db.session.add_all([short, long_])
+        db.session.commit()
+        ids, names = [short.id, long_.id], (short.name, long_.name)
+    try:
+        r = _new(auth_client, issuing_ca_refid=refid, template_ids=ids)
+        assert r.status_code == 201, r.data
+        pid = r.get_json()['data']['id']
+        for got in (r, auth_client.get(f'{URL}/{pid}'),
+                    auth_client.patch(f'{URL}/{pid}', json={'validity_days': 30})):
+            notices = (got.get_json().get('meta') or {}).get('notices') or []
+            assert [n for n in notices if names[0] in n] == [
+                f'Template "{names[0]}" lasts 15 minute(s): Windows enrolment announces and issues it '
+                f'for 1 hour(s), its floor.'], notices
+            assert not [n for n in notices if names[1] in n], notices
+        # Only the long template offered: nothing to say
+        r = auth_client.patch(f'{URL}/{pid}', json={'template_ids': [ids[1]]})
+        assert r.status_code == 200 and not (r.get_json().get('meta') or {}).get('notices'), r.get_json()
+    finally:
+        with app.app_context():
+            delete_templates(ids)
+            db.session.commit()
+
+
 def _seed(app, n):
     with app.app_context():
         for i in range(n):

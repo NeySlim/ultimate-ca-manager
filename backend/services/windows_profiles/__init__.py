@@ -297,6 +297,32 @@ def profile_template_ids(profile):
                                   .where(WindowsProfileTemplate.profile_id == profile.id)))
 
 
+def floor_notice(name, seconds):
+    """What the Windows door does with a template of *seconds* under its floor (#477)."""
+    from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS, format_duration
+    return (f'Template "{name}" lasts {format_duration(seconds)}: Windows enrolment announces and issues it '
+            f'for {format_duration(WINDOWS_MIN_VALIDITY_SECONDS)}, its floor.')
+
+
+def floor_notices(profile):
+    """One notice per template *profile* offers (its list, else its policy CA's) lasting under the
+    floor that XCEP and WSTEP raise it to (#477)."""
+    from models import CertificateTemplate
+    from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS, stored_validity
+    if profile is None or profile.id is None:
+        return []
+    active = CertificateTemplate.query.filter_by(is_active=True).order_by(CertificateTemplate.name).all()
+    ca = policy_ca(profile)
+    if ca is not None:
+        from services.xcep.policy_builder import _resolve_templates_for_ca
+        offered = _resolve_templates_for_ca(ca, active, profile=profile)
+    else:
+        listed = profile_template_ids(profile)
+        offered = [t for t in active if t.id in listed]
+    return [floor_notice(t.name, stored_validity(t)) for t in offered
+            if (stored_validity(t) or WINDOWS_MIN_VALIDITY_SECONDS) < WINDOWS_MIN_VALIDITY_SECONDS]
+
+
 def profile_group(profile):
     """The AD group *profile* requires in place of the template's, None when unset (A3)."""
     group = (profile.allowed_ad_group or '').strip() if profile is not None else ''

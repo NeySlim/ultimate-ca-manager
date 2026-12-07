@@ -169,6 +169,12 @@ def _render_one(profile, detail=False):
                    binding_reason=_binding_reason_for_caller())
 
 
+def _floor_meta(profile):
+    """``meta.notices`` naming the offered templates the hour floor raises (#477), or None."""
+    from utils.notices import meta_with_notices
+    return meta_with_notices(windows_profiles.floor_notices(profile))
+
+
 def _render_page(profiles):
     names, connectors = _ca_names(profiles), _connectors(profiles)
     failing, templates = _failing_connector_ids(), _template_ids(profiles)
@@ -583,7 +589,7 @@ def get_windows_profile(profile_id):
     profile = db.session.get(WindowsEnrollmentProfile, profile_id)
     if profile is None:
         return error_response('Profile not found', 404)
-    return success_response(data=_render_one(profile, detail=True))
+    return success_response(data=_render_one(profile, detail=True), meta=_floor_meta(profile))
 
 
 @bp.route('/api/v2/windows-profiles', methods=['POST'])
@@ -607,7 +613,7 @@ def create_windows_profile():
     if not ok:
         return err
     _audit('windows_profile_create', profile, f'Created Windows enrollment profile {profile.name}')
-    return success_response(data=_render_one(profile),
+    return success_response(data=_render_one(profile), meta=_floor_meta(profile),
                             message='Profile created', status=201)
 
 
@@ -644,7 +650,7 @@ def update_windows_profile(profile_id):
            f"{_renewal_change_details(profile)}")
     data = _render_one(profile, detail=True)
     data['needs_restart'], data['restart_message'] = listener_restart
-    return success_response(data=data, message='Profile updated')
+    return success_response(data=data, message='Profile updated', meta=_floor_meta(profile))
 
 
 @bp.route('/api/v2/windows-profiles/<int:profile_id>', methods=['DELETE'])

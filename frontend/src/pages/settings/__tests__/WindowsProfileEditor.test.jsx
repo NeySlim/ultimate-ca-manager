@@ -481,3 +481,24 @@ describe('duration (#477)', () => {
     expect(mocks.update.mock.calls[0][1]).toMatchObject({ validity_seconds: 3600 })
   })
 })
+
+describe('templates under the hour floor (#477)', () => {
+  const NOTICE = 'Template "Kiosk" lasts 15 minute(s): Windows enrolment announces and issues it for 1 hour(s), its floor.'
+
+  it('shows the server notices beside the templates', async () => {
+    mocks.get.mockResolvedValue({ data: PROFILE, meta: { notices: [NOTICE] } })
+    renderEditor()
+    await loaded()
+    const templates = screen.getByText('xcepWstep.templates').closest('fieldset')
+    expect(await within(templates).findByText(NOTICE)).toBeInTheDocument()
+  })
+
+  it('warns with the notices of a save', async () => {
+    mocks.update.mockResolvedValue({ data: PROFILE, meta: { notices: [NOTICE] } })
+    renderEditor()
+    await loaded()
+    await waitFor(() => expect(realmInput()).toHaveValue('CORP.EXAMPLE'))
+    fireEvent.click(screen.getByText('common.save'))
+    await waitFor(() => expect(mocks.notify.showWarning).toHaveBeenCalledWith(NOTICE))
+  })
+})
