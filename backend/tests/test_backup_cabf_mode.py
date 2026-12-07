@@ -1,8 +1,12 @@
 """#483: a CA's CA/Browser Forum mode travels in the archive; one written before 3.7 leaves it out."""
+import base64
 import hashlib
 import json
 import uuid
 from datetime import datetime
+
+import pytest
+from cryptography import x509
 
 from models import CA, db
 from tests.backup_v3 import as_v3
@@ -42,3 +46,38 @@ def test_the_mode_comes_back_and_a_36_archive_leaves_it_off(app, tmp_path):
         db.session.expire_all()
         row = CA.query.filter_by(refid=refid).one()
         assert (row.cabf_mode, row.cabf_validation_type, row.cabf_enabled_at) == (False, None, None)
+
+
+def _without_generated_keys(payload):
+    """An archive that says nothing of the keys UCM generated (3.6, or the section left out)."""
+    payload.pop('generated_keys', None)
+    for announced in ('section_digests', 'sections'):
+        if isinstance(payload['metadata'].get(announced), dict):
+            payload['metadata'][announced].pop('generated_keys', None)
+
+
+@pytest.mark.parametrize('mode', ['merge', 'replace'])
+def test_an_archive_without_generated_keys_presumes_the_keys_it_brings(app, tmp_path, mode):
+    """BR 6.1.1.3: as step 192 does at the upgrade, a key held is presumed generated, unless the row says so."""
+    from models import Certificate
+    from models.generated_key import generated_key_origin, remember_generated_key
+    from tests.test_restore_replace_dependents import _certificate_row
+    include = _only('certificate_authorities', 'certificates', 'generated_keys')
+    refid = f'cabf-keys-{uuid.uuid4().hex[:6]}'
+    with _installation(app, f"sqlite:///{tmp_path / 'source.db'}", Keys(tmp_path, 'source')), \
+            app.app_context():
+        issuer = _authority_row(refid)
+        leaf = _certificate_row(f'{refid}-leaf', issuer)
+        leaf_row = leaf[0] if isinstance(leaf, tuple) else leaf
+        leaf_row.imported_from = 'generated'
+        keys = {'ca': issuer[1].public_key(), 'leaf': Certificate.query.filter_by(refid=f'{refid}-leaf').one()}
+        keys['leaf'] = x509.load_pem_x509_certificate(base64.b64decode(keys['leaf'].crt)).public_key()
+        for key in keys.values():
+            remember_generated_key(key)
+        db.session.commit()
+        blob = _service().create_backup(PASSWORD, include=include)
+    with _installation(app, f"sqlite:///{tmp_path / 'target.db'}", Keys(tmp_path, 'target')), \
+            app.app_context():
+        _service().restore_backup(as_v3(blob, PASSWORD, edit=_without_generated_keys), PASSWORD, mode=mode)
+        assert generated_key_origin(keys['ca']) == 'presumed'
+        assert generated_key_origin(keys['leaf']) == 'generated'
