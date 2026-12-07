@@ -459,6 +459,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     existing_ca.path_length = path_length_of(cert)
     # Deleted after its revocation and imported again, or renewed into a serial its parent revoked (#343)
     CAService.apply_persisted_revocation(existing_ca)
+    from services.cabf import activation as cabf_activation
+    cabf_activation.key_arrived(existing_ca, had_key=any(decided_on))
     return key_dropped
 
 
@@ -648,6 +650,7 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
     from services.webhook_service import emit_ca_updated
     from services.audit_service import AuditService
     from services.ca import labels as ca_labels
+    had_key = ca.has_private_key
     if encrypted_prv and not ca.prv and not ca.hsm_key_id:
         ca.prv = encrypted_prv
     # The labels go in the certificate's own commit: a refused certificate rolls them back with it
@@ -656,7 +659,7 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
     ca.description = description or ca.description
     changed = ca_labels.changes(old_name, old_description, ca)
     ca, warnings, superseded = CAService.complete_external_ca(
-        ca, cert_pem, username=username, replace_cross=replace_cross)
+        ca, cert_pem, username=username, replace_cross=replace_cross, had_key=had_key)
     if changed:
         AuditService.log_action(action='ca_updated', resource_type='ca', resource_id=ca.id,
                                 resource_name=ca.descr, success=True,

@@ -217,9 +217,12 @@ def attach(ca_id, provider_id, key_identifier):
         key_binding.refuse_same_token_key(key_row, cert.public_key())
         _refuse_signing(ca, cert, provider, key_row.algorithm)
         HsmService.refuse_signing_in_fips_mode(key_row, fetch=False)
+        had_key = ca.has_private_key
+        ca.hsm_key_id = key_row.id
+        from services.cabf import activation as cabf_activation
+        cabf_activation.key_arrived(ca, had_key)
     except Exception:
         db.session.rollback()
         raise
-    ca.hsm_key_id = key_row.id
     db.session.commit()
     return ca, key_row

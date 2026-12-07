@@ -798,6 +798,7 @@ class CACreationMixin:
         cert_pem: bytes,
         username: str = 'system',
         replace_cross: bool = False,
+        had_key: bool = True,
     ) -> Tuple[CA, List[str]]:
         """Install the externally signed certificate on an external-CSR CA.
 
@@ -934,10 +935,12 @@ class CACreationMixin:
         ca.valid_to = cert.not_valid_after_utc
         ca.path_length = new_path_length
         ca.csr = None  # the outstanding CSR is fulfilled
+        from services.cabf import activation as cabf_activation
         if was_pending:
             # BR 1.1: a first certificate from a CA in the mode puts it in the mode, published
-            from services.cabf import activation as cabf_activation
             cabf_activation.flow_down_linked([ca])
+        else:  # a key that came with the certificate (had_key False) publishes as one imported alone
+            cabf_activation.key_arrived(ca, had_key)
 
         try:
             db.session.commit()

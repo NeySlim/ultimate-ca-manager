@@ -8,6 +8,7 @@ a CRL or be taken offline until its key is imported here.
 
 from . import bp
 from flask import request, g
+from fips_mode import FipsRestricted
 import base64
 import logging
 
@@ -104,6 +105,12 @@ def import_ca_private_key(ca_id):
         return error_response('The CA certificate changed during the key import; import the key again', 409)
     key_pem = private_key_to_pem(private_key)
     ca.prv = encrypt_private_key(base64.b64encode(key_pem).decode('utf-8'))
+    from services.cabf import activation as cabf_activation
+    try:
+        cabf_activation.key_arrived(ca, had_key=False)
+    except FipsRestricted:
+        db.session.rollback()
+        raise  # the app handler answers 400 with the CA/Browser Forum problem type
     ok, err = safe_commit(logger, "Failed to import CA private key")
     if not ok:
         return err

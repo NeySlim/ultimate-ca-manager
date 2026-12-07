@@ -174,3 +174,11 @@ def flow_down_linked(cas) -> None:
             flow_down(parent, ca, _certificate(ca))
             pending.remove(ca)
 
+
+
+def key_arrived(ca, had_key) -> None:
+    """A CA in the mode that held no key and now holds one publishes its CRL past the preflight's
+    blockers (enter_published), as one created with it; CabfRefused leaves the caller to roll back."""
+    if ca.cabf_mode and not had_key and ca.has_private_key:
+        from utils.protocol_url import get_protocol_base_url
+        enter_published(ca, get_protocol_base_url())

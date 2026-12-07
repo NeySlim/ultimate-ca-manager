@@ -331,3 +331,103 @@ def test_a_pending_ca_the_mode_refuses_stays_pending(app, auth_client, create_ca
     with app.app_context():
         row = db.session.get(CA, ca_id)
         assert row.is_pending and not row.cabf_mode
+
+
+# A CA in the mode imported without its key publishes its CRL once the key arrives (enter_published),
+# by whichever path it arrives, or the key is refused with the reason.
+
+def _keyless_sub(app, auth_client, create_ca):
+    """(id, certificate, key, root id) of a TLS subordinate imported in the mode without its key."""
+    root = _root(app, create_ca)
+    key = ec.generate_private_key(ec.SECP256R1())
+    certificate = _signed_by(app, root['id'], key)
+    r = auth_client.post('/api/v2/cas/import', data={'pem_content': _pem(certificate).decode()},
+                         content_type='multipart/form-data')
+    assert r.status_code == 201, r.get_json()
+    ca_id = r.get_json()['data']['id']
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        assert row.cabf_mode is True and not row.has_private_key and not row.cdp_enabled
+    return ca_id, certificate, key, root['id']
+
+
+def _https_base(monkeypatch):
+    import utils.protocol_url as protocol_url
+    monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com')
+
+
+def _key_pem(key):
+    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.NoEncryption()).decode()
+
+
+def _post_key(auth_client, ca_id, key):
+    return auth_client.post(f'/api/v2/cas/{ca_id}/key', content_type=JSON, data=json.dumps({'key': _key_pem(key)}))
+
+
+def test_a_key_imported_on_a_keyless_ca_in_the_mode_publishes_its_crl(app, auth_client, create_ca):
+    ca_id, _cert, key, _root_id = _keyless_sub(app, auth_client, create_ca)
+    r = _post_key(auth_client, ca_id, key)
+    assert r.status_code == 200, r.get_json()
+    _assert_in_mode(app, ca_id)
+
+
+def test_a_key_the_mode_refuses_is_not_stored(app, auth_client, create_ca, monkeypatch):
+    ca_id, _cert, key, _root_id = _keyless_sub(app, auth_client, create_ca)
+    _https_base(monkeypatch)
+    assert 'cabf.cdp_not_http' in _problem(_post_key(auth_client, ca_id, key))
+    with app.app_context():
+        assert not db.session.get(CA, ca_id).has_private_key
+
+
+def test_a_certificate_imported_again_with_its_key_publishes_the_crl(app, auth_client, create_ca):
+    ca_id, cert, key, _root_id = _keyless_sub(app, auth_client, create_ca)
+    r = _import(auth_client, cert, key)
+    assert r.status_code in (200, 201), r.get_json()
+    _assert_in_mode(app, ca_id)
+
+
+def test_a_certificate_imported_again_with_a_key_the_mode_refuses_is_refused(app, auth_client, create_ca,
+                                                                            monkeypatch):
+    ca_id, cert, key, _root_id = _keyless_sub(app, auth_client, create_ca)
+    _https_base(monkeypatch)
+    assert 'cabf.cdp_not_http' in _problem(_import(auth_client, cert, key))
+    with app.app_context():
+        assert not db.session.get(CA, ca_id).has_private_key
+
+
+def test_a_renewal_installed_with_its_key_publishes_the_crl(app, auth_client, create_ca):
+    """A keyless CA holding a renewal request gets its key with the renewed certificate."""
+    ca_id, cert, key, root_id = _keyless_sub(app, auth_client, create_ca)
+    csr = (x509.CertificateSigningRequestBuilder().subject_name(cert.subject).sign(key, hashes.SHA256()))
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        row.csr = base64.b64encode(csr.public_bytes(serialization.Encoding.PEM)).decode()
+        db.session.commit()
+    root_cert, root_key = _root_material(app, root_id)
+    renewed = _sub_under(root_cert, root_key, key, path_length=0, subject=cert.subject)
+    r = _import(auth_client, renewed, key)
+    assert r.status_code in (200, 201), r.get_json()
+    _assert_in_mode(app, ca_id)
+
+
+def test_an_hsm_key_attached_to_a_keyless_ca_in_the_mode_publishes_its_crl(app, auth_client, create_ca):
+    from tests.test_ca_hsm_key_attach import _Token, _attach, _token, provider  # noqa: F401
+    from models.hsm import HsmKey, HsmProvider
+    ca_id, _cert, key, _root_id = _keyless_sub(app, auth_client, create_ca)
+    with app.app_context():
+        row = HsmProvider(name=f'cabf-{uuid.uuid4().hex[:8]}', type='pkcs11', config='{}')
+        db.session.add(row)
+        db.session.commit()
+        provider_id = row.id
+    try:
+        with _token(_Token({'k1': key})):
+            r = _attach(auth_client, ca_id, provider_id, 'k1')
+        assert r.status_code == 200, r.get_json()
+        _assert_in_mode(app, ca_id)
+    finally:
+        with app.app_context():
+            CA.query.filter_by(id=ca_id).update({'hsm_key_id': None})
+            HsmKey.query.filter_by(provider_id=provider_id).delete()
+            HsmProvider.query.filter_by(id=provider_id).delete()
+            db.session.commit()
