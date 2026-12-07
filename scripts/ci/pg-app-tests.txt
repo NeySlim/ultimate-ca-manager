@@ -200,3 +200,4 @@ tests/test_cabf_acme.py
 tests/test_cabf_crl_ocsp.py
 tests/test_cabf_weak_keys.py
 tests/test_cabf_weak_key_lists.py
+tests/test_cabf_caa_identity.py
