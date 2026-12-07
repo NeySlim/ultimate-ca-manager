@@ -205,5 +205,6 @@ tests/test_cabf_caa_identity.py
 tests/test_cabf_flow_down.py
 tests/test_cabf_hsm_sign.py
 tests/test_cabf_tsa.py
+tests/test_cabf_scep_ra.py
 tests/test_migration_190*.py
 tests/test_scep_ra_cert*.py

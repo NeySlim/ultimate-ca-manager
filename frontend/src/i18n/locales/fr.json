@@ -9414,6 +9414,7 @@
       "bound_est_validity_capped": "EST émet pour {{days}} jours : plafonné à {{capped}} jours dans le mode (au plus {{limit}} jours aujourd’hui)",
       "bound_mtls": "Des certificats clients mTLS viennent de cette AC : refusés dans le mode, utilisez une AC subordonnée non TLS",
       "bound_scep": "SCEP émet depuis cette AC : seuls des certificats de serveur TLS sont signés",
+      "bound_scep_ra": "Profils SCEP de cette AC qui utilisent un certificat RA, que le mode n’émet pas : {{count}}. Désactivez leur RA, sinon ils cessent de servir quand il doit être renouvelé",
       "bound_tsa": "Le signataire d’horodatage (TSA) vient de cette AC : refusé dans le mode, utilisez une AC subordonnée non TLS",
       "bound_wstep": "Profils d’inscription Windows qui émettent depuis cette AC : {{count}}. Ils sont refusés dans le mode, leur extension de modèle Microsoft est hors du profil d’abonné",
       "ca_certificate_missing": "L’AC n’a pas de certificat lisible",

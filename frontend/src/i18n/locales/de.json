@@ -9414,6 +9414,7 @@
       "bound_est_validity_capped": "EST stellt für {{days}} Tage aus: im Modus auf {{capped}} Tage begrenzt (heute höchstens {{limit}} Tage)",
       "bound_mtls": "mTLS-Clientzertifikate stammen von dieser CA: im Modus abgelehnt, verwenden Sie eine untergeordnete Nicht-TLS-CA",
       "bound_scep": "SCEP stellt von dieser CA aus: nur TLS-Serverzertifikate werden signiert",
+      "bound_scep_ra": "SCEP-Profile dieser CA mit einem RA-Zertifikat, das der Modus nicht ausstellt: {{count}}. Schalten Sie deren RA aus, sonst stellen sie den Dienst ein, wenn es erneuert werden muss",
       "bound_tsa": "Der Zeitstempel-Signierer (TSA) stammt von dieser CA: im Modus abgelehnt, verwenden Sie eine untergeordnete Nicht-TLS-CA",
       "bound_wstep": "Windows-Registrierungsprofile, die von dieser CA ausstellen: {{count}}. Sie werden im Modus abgelehnt, ihre Microsoft-Vorlagenerweiterung liegt außerhalb des Teilnehmerprofils",
       "ca_certificate_missing": "Die CA hat kein lesbares Zertifikat",

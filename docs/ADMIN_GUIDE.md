@@ -651,7 +651,8 @@ signed. In particular the mode refuses:
 - certificates other than TLS server ones: client only, S/MIME, code signing, time stamping, no EKU
   (BR 7.1.2), hence the mTLS and TSA certificates of a CA in the mode; nor does its key sign
   timestamp tokens itself: `/tsa` answers `503` and the TSA settings refuse it without a dedicated
-  signer from a CA outside the mode;
+  signer from a CA outside the mode; and the SCEP RA certificate (Certificate Request Agent EKU):
+  a SCEP profile of a CA in the mode serves without RA, and the preflight names those that have one;
 - Windows enrollment (WSTEP), whose Microsoft template extension is outside the subscriber profile;
 - a key UCM generated, whatever path brings it (BR 6.1.1.3): the issue form, a renewal with a new
   key, a CSR created in UCM, a CA or HSM key, EST `/serverkeygen`; send a CSR whose key the

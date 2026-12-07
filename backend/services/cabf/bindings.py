@@ -68,6 +68,12 @@ def binding_findings(ca) -> list:
     if scep:
         out.append(_finding(INFO, '7.1.2', 'cabf.bound_scep',
                             'SCEP issues from this CA: only TLS server certificates are signed'))
+    with_ra = ScepProfile.query.filter_by(ca_refid=ca.refid, ra_enabled=True).count()
+    if with_ra:
+        out.append(_finding(WARNING, '7.1.2', 'cabf.bound_scep_ra',
+                            f'{with_ra} SCEP profile(s) of this CA use an RA certificate, which the mode does not '
+                            'issue: turn their RA off, or they stop serving when it must be renewed',
+                            {'count': with_ra}))
     windows = WindowsEnrollmentProfile.query.filter_by(issuing_ca_refid=ca.refid).count()
     if windows:
         out.append(_finding(WARNING, '7.1.2.11.5', 'cabf.bound_wstep',

@@ -9414,6 +9414,7 @@
       "bound_est_validity_capped": "EST は {{days}} 日間で発行します。このモードでは {{capped}} 日に制限されます (現在の上限は {{limit}} 日)",
       "bound_mtls": "mTLS クライアント証明書はこの CA から発行されています。このモードでは拒否されます。TLS 以外の下位 CA を使用してください",
       "bound_scep": "SCEP はこの CA から発行します。TLS サーバー証明書のみ署名されます",
+      "bound_scep_ra": "モードが発行しない RA 証明書を使うこの CA の SCEP プロファイル: {{count}}。RA をオフにしてください。さもないと更新が必要になった時点で提供を停止します",
       "bound_tsa": "タイムスタンプ (TSA) の署名者はこの CA から発行されています。このモードでは拒否されます。TLS 以外の下位 CA を使用してください",
       "bound_wstep": "この CA から発行する Windows 登録プロファイル: {{count}}。このモードでは拒否されます。Microsoft テンプレート拡張が加入者プロファイルの範囲外です",
       "ca_certificate_missing": "この CA には読み取り可能な証明書がありません",

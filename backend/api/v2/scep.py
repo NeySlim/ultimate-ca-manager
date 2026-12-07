@@ -787,6 +787,17 @@ def _ra_refused_by_cluster():
         {'nodes': behind})
 
 
+def _ra_refused_by_mode(ca_refid):
+    """400 when the profile's CA is in CA/Browser Forum mode, which issues no RA certificate, else None."""
+    ca = CA.query.filter_by(refid=ca_refid).first() if ca_refid else None
+    if ca is None or not ca.cabf_mode:
+        return None
+    return error_response(
+        f'BR 7.1.2: {ca.descr} is in CA/Browser Forum mode, and an RA certificate (Certificate Request Agent '
+        'EKU) is no certificate profile of the Baseline Requirements: serve this profile without RA, or '
+        'from a CA outside the mode', 400)
+
+
 def _ra_unavailable(error):
     logger.warning(f'SCEP RA certificate not issued: {error}')
     # The cause alone: RaUnavailable already says the RA could not be issued
@@ -871,7 +882,7 @@ def create_scep_profile():
         return _profile_error(err)
     with_ra = data.get('ra_enabled') is True
     if with_ra:
-        refused = _ra_refused_by_cluster()
+        refused = _ra_refused_by_mode(data.get('ca_refid')) or _ra_refused_by_cluster()
         if refused:
             return refused
 
@@ -971,6 +982,10 @@ def update_scep_profile(profile_id):
     ra_change = None
     if 'ra_enabled' in data and data['ra_enabled'] != bool(profile.ra_enabled):
         ra_change = 'on' if data['ra_enabled'] else 'off'
+    if data.get('ra_enabled', profile.ra_enabled) is True:  # an RA the profile keeps or turns on
+        refused = _ra_refused_by_mode(data.get('ca_refid', profile.ca_refid))
+        if refused:
+            return refused
     if ra_change == 'on':
         refused = _ra_refused_by_cluster()
         if refused:

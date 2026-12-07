@@ -9414,6 +9414,7 @@
       "bound_est_validity_capped": "EST emette per {{days}} giorni: limitato a {{capped}} giorni nella modalità (al massimo {{limit}} giorni oggi)",
       "bound_mtls": "I certificati client mTLS provengono da questa CA: rifiutati nella modalità, usare una CA subordinata non TLS",
       "bound_scep": "SCEP emette da questa CA: vengono firmati solo certificati server TLS",
+      "bound_scep_ra": "Profili SCEP di questa CA che usano un certificato RA, che la modalità non emette: {{count}}. Disattivate la loro RA, altrimenti smettono di servire quando va rinnovato",
       "bound_tsa": "Il firmatario di marcatura temporale (TSA) proviene da questa CA: rifiutato nella modalità, usare una CA subordinata non TLS",
       "bound_wstep": "Profili di registrazione Windows che emettono da questa CA: {{count}}. Sono rifiutati nella modalità, la loro estensione di modello Microsoft è fuori dal profilo del sottoscrittore",
       "ca_certificate_missing": "La CA non ha un certificato leggibile",

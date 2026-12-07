@@ -9414,6 +9414,7 @@
       "bound_est_validity_capped": "EST issues for {{days}} days: capped at {{capped}} days in the mode (at most {{limit}} days today)",
       "bound_mtls": "mTLS client certificates come from this CA: refused in the mode, use a non-TLS subordinate CA",
       "bound_scep": "SCEP issues from this CA: only TLS server certificates are signed",
+      "bound_scep_ra": "SCEP profiles of this CA using an RA certificate, which the mode does not issue: {{count}}. Turn their RA off, or they stop serving when it must be renewed",
       "bound_tsa": "The timestamping (TSA) signer comes from this CA: refused in the mode, use a non-TLS subordinate CA",
       "bound_wstep": "Windows enrollment profiles issuing from this CA: {{count}}. They are refused in the mode, their Microsoft template extension is outside the subscriber profile",
       "ca_certificate_missing": "The CA has no readable certificate",

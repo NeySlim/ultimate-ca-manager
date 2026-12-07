@@ -9414,6 +9414,7 @@
       "bound_est_validity_capped": "EST 的签发有效期为 {{days}} 天：在该模式下限制为 {{capped}} 天 (目前最多 {{limit}} 天)",
       "bound_mtls": "mTLS 客户端证书来自此 CA：在该模式下被拒绝，请使用非 TLS 下级 CA",
       "bound_scep": "SCEP 从此 CA 签发：只签署 TLS 服务器证书",
+      "bound_scep_ra": "此 CA 中使用 RA 证书（本模式不签发）的 SCEP 配置文件：{{count}}。请关闭其 RA，否则在需要续期时将停止服务",
       "bound_tsa": "时间戳 (TSA) 签名者来自此 CA：在该模式下被拒绝，请使用非 TLS 下级 CA",
       "bound_wstep": "从此 CA 签发的 Windows 注册配置文件：{{count}}。它们在该模式下被拒绝，其 Microsoft 模板扩展不在订户配置文件内",
       "ca_certificate_missing": "该 CA 没有可读取的证书",
