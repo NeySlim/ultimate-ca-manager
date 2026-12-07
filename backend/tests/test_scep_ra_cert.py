@@ -253,6 +253,43 @@ class TestFailures:
                 with pytest.raises(ra_cert.RaUnavailable):
                     _ra(profile_id, force=True, username='alice')
 
+    @pytest.fixture
+    def offline_ca(self, app, ca_id):
+        with app.app_context():
+            db.session.get(CA, ca_id).offline = True
+            db.session.commit()
+        yield
+        with app.app_context():
+            db.session.get(CA, ca_id).offline = False
+            db.session.commit()
+
+    def test_no_key_is_generated_for_a_ca_that_cannot_sign(self, app, profile_id, offline_ca):
+        with app.app_context(), patch.object(ra_cert.key_algorithms, 'generate') as generate:
+            with pytest.raises(ra_cert.RaUnavailable, match='offline'):
+                _ra(profile_id)
+            generate.assert_not_called()
+
+    def test_automatic_failures_are_audited_once_an_hour(self, app, profile_id, offline_ca):
+        later = utc_now() + datetime.timedelta(hours=2)
+        with app.app_context():
+            for _ in range(3):
+                with pytest.raises(ra_cert.RaUnavailable):
+                    _ra(profile_id)
+            assert len(_audits(profile_id, 'scep_ra.issued')) == 1
+            with patch.object(ra_cert, 'utc_now', return_value=later):
+                with pytest.raises(ra_cert.RaUnavailable):
+                    _ra(profile_id)
+            assert len(_audits(profile_id, 'scep_ra.issued')) == 2
+
+    def test_every_failed_forced_rotation_is_audited(self, app, profile_id):
+        with app.app_context():
+            _ra(profile_id)
+            with patch.object(ra_cert, '_issue', side_effect=ValueError('CA offline')):
+                for _ in range(2):
+                    with pytest.raises(ra_cert.RaUnavailable):
+                        _ra(profile_id, force=True, username='alice')
+            assert [e.success for e in _audits(profile_id, 'scep_ra.rotate_now')] == [False, False]
+
     def test_an_offline_ca_issues_no_ra(self, app):
         key = rsa.generate_private_key(65537, 2048)
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'offline RA CA')])
@@ -279,7 +316,7 @@ class TestConcurrency:
         original = ra_cert._issue
         competitor = {}
 
-        def racing_issue(ca, issuer, key, cn):
+        def racing_issue(ca, issuer, key, cn, ca_key=None):
             # Another worker stores its RA and pointer between our read and our insert
             from sqlalchemy import insert
             other_key = rsa.generate_private_key(65537, 3072)
@@ -293,7 +330,7 @@ class TestConcurrency:
                     profile_id=profile_id, certificate_id=cert_id, serial_number=row.serial_number,
                     issuer_fingerprint=ra_cert._fingerprint(issuer), role='current', created_at=utc_now()))
             competitor['cert'] = other
-            competitor['ours'] = original(ca, issuer, key, cn)
+            competitor['ours'] = original(ca, issuer, key, cn, ca_key=ca_key)
             return competitor['ours']
 
         with app.app_context():
@@ -311,7 +348,7 @@ class TestConcurrency:
         original = ra_cert._issue
         competitor = {}
 
-        def racing_issue(ca, issuer, key, cn):
+        def racing_issue(ca, issuer, key, cn, ca_key=None):
             # Another worker rotates the RA between our read and our write
             from sqlalchemy import insert, update
             other_key = rsa.generate_private_key(65537, 3072)
@@ -328,7 +365,7 @@ class TestConcurrency:
                     profile_id=profile_id, certificate_id=cert_id, serial_number=row.serial_number,
                     issuer_fingerprint=ra_cert._fingerprint(issuer), role='current', created_at=utc_now()))
             competitor['cert'] = other
-            competitor['ours'] = original(ca, issuer, key, cn)
+            competitor['ours'] = original(ca, issuer, key, cn, ca_key=ca_key)
             return competitor['ours']
 
         with app.app_context():
@@ -355,8 +392,8 @@ class TestConcurrency:
         original = ra_cert._issue
         both_read, outcome = threading.Barrier(2, timeout=30), {}
 
-        def issue_after_both_read(*args):
-            issued = original(*args)
+        def issue_after_both_read(*args, **kwargs):
+            issued = original(*args, **kwargs)
             both_read.wait()
             return issued
 

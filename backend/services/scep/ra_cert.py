@@ -72,19 +72,27 @@ def _profile_ca(profile):
     return ca, x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
 
 
-def _issue(ca, ca_cert, key, common_name):
-    """An RA certificate for *key* signed by *ca* through its signing key, HSM included."""
+def _signer(ca, ca_cert):
+    """The signing key of *ca*, once it is known to be able to sign now."""
     from services.ca.ca_signing import CASigningMixin
-    from services.est_key_generator import delegate_subject
     from services.hsm.ca_key_loader import get_ca_signing_key
-    from services.policy_service import PolicyEvaluationService, PolicyViolation
-    from utils.ca_signing_window import check_issuer_window, clamp_not_after
-    from utils.signing_hash import rsa_padding_for
-    from utils.x509_aki import authority_key_identifier_from_issuer
+    from utils.ca_signing_window import check_issuer_window
 
     CASigningMixin._check_ca_offline(ca)
     check_issuer_window(ca_cert)
-    ca_key = get_ca_signing_key(ca)
+    return get_ca_signing_key(ca)
+
+
+def _issue(ca, ca_cert, key, common_name, ca_key=None):
+    """An RA certificate for *key* signed by *ca* through its signing key, HSM included."""
+    from services.est_key_generator import delegate_subject
+    from services.policy_service import PolicyEvaluationService, PolicyViolation
+    from utils.ca_signing_window import clamp_not_after
+    from utils.signing_hash import rsa_padding_for
+    from utils.x509_aki import authority_key_identifier_from_issuer
+
+    if ca_key is None:
+        ca_key = _signer(ca, ca_cert)
     not_after = clamp_not_after(utc_now() + timedelta(days=LIFETIME_DAYS), ca_cert)
     builder = (
         x509.CertificateBuilder()
@@ -237,8 +245,10 @@ def ra_for_profile(profile, *, force=False, username=None):
             return pair
     common_name = subject_cn(profile)
     try:
+        # A CA that cannot sign costs no RSA-3072 key generation per request
+        ca_key = _signer(ca, ca_cert)
         key = key_algorithms.generate(KEY_LABEL)
-        cert, not_after = _issue(ca, ca_cert, key, common_name)
+        cert, not_after = _issue(ca, ca_cert, key, common_name, ca_key=ca_key)
     except Exception as e:
         return _keep_serving(profile, link, reason, e, force, username)
     previous = _named_row(link)
@@ -291,16 +301,27 @@ def _keep_serving(profile, link, reason, error, force, username):
     what = f"SCEP RA of profile '{profile.name}' could not be issued: {error}"
     kept = '; the current one keeps serving' if pair is not None else ''
     logger.warning('%s%s', what, kept)
+    action = 'scep_ra.issued' if link is None else 'scep_ra.rotate_now' if force else 'scep_ra.rotated'
     try:
-        _audit('scep_ra.issued' if link is None else 'scep_ra.rotate_now' if force else 'scep_ra.rotated',
-               profile, what + kept, success=False, username=(username or ACTOR) if force else ACTOR)
-        db.session.commit()
+        if force or not _failure_audited_lately(profile, action):
+            _audit(action, profile, what + kept, success=False,
+                   username=(username or ACTOR) if force else ACTOR)
+            db.session.commit()
     except Exception:
         db.session.rollback()
         logger.warning('The failed SCEP RA issuance of profile %s was not audited', profile.id, exc_info=True)
     if pair is None:
         raise RaUnavailable(what) from error
     return pair
+
+
+def _failure_audited_lately(profile, action):
+    """An automatic failure is audited once an hour per profile, not on every request."""
+    from models import AuditLog
+    return db.session.query(AuditLog.id).filter(
+        AuditLog.action == action, AuditLog.resource_type == 'scep',
+        AuditLog.resource_id == str(profile.id), AuditLog.success.is_(False),
+        AuditLog.timestamp >= utc_now() - timedelta(hours=1)).first() is not None
 
 
 def decrypt_candidates(profile, ca=None):
