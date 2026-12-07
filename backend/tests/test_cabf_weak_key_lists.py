@@ -304,6 +304,8 @@ def test_turning_the_mode_on_fetches_the_lists_or_is_refused_with_what_to_do(
     assert r.status_code == 409, r.get_json()
     found = [f for f in r.get_json()['details']['findings'] if f['code'] == UNAVAILABLE]
     assert len(found) == 1 and found[0]['severity'] == 'blocker' and str(lists_dir) in found[0]['message']
+    # The diagnosis travels as a value too, worded around in the interface's language
+    assert found[0]['params'] == {'variant': 'detail', 'detail': found[0]['message']}, found[0]
     preflight = auth_client.get(f'/api/v2/cas/{ca["id"]}/cabf-preflight').get_json()['data']
     assert preflight['can_enable'] is False and UNAVAILABLE in {f['code'] for f in preflight['findings']}
     with app.app_context():
@@ -324,6 +326,8 @@ def test_a_root_is_not_created_in_the_mode_without_the_lists(app, auth_client, t
         'country': 'US', 'keyAlgo': 'EC-P256', 'validityYears': 10, 'cabfMode': True}))
     assert _problem(r) == {UNAVAILABLE}
     assert str(lists_dir) in r.get_json()['detail']
+    [violation] = r.get_json()['details']['violations']
+    assert violation['params']['variant'] == 'detail' and str(lists_dir) in violation['params']['detail']
     with app.app_context():
         assert CA.query.count() == before
 

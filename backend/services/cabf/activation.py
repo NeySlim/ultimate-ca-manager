@@ -37,7 +37,8 @@ def require_weak_key_lists() -> None:
     try:
         weak_key_lists.ensure_lists()
     except weak_key_lists.ListsUnavailable as exc:
-        raise CabfRefused([Requirement('6.1.1.3', 'cabf.weak_key_list_unavailable', str(exc))]) from exc
+        raise CabfRefused([Requirement('6.1.1.3', 'cabf.weak_key_list_unavailable', str(exc),
+                                       {'variant': 'detail', 'detail': str(exc)})]) from exc
 
 
 def _tls_ekus(extended_key_usage) -> bool:

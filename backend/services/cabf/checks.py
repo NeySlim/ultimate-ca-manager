@@ -283,7 +283,8 @@ def _inspect(tbs_der: bytes, tbs, issuer: IssuerFacts, signer_public_key, now):
         from . import issuance
         violations += issuance.violations(certificate, issuer, now, self_signed)
     except ValueError as exc:
-        return [Requirement('7.1', 'cabf.unreadable_certificate', f'the certificate does not parse: {exc}')], []
+        return [Requirement('7.1', 'cabf.unreadable_certificate', f'the certificate does not parse: {exc}',
+                            {'detail': str(exc)})], []
     errors, notices = lint.lint(der)
     if self_signed:
         # The linter proves self-signature by verifying it, which a static signature cannot pass

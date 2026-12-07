@@ -9472,7 +9472,7 @@
       "key_rsa_exponent": "El exponente público RSA {{exponent}} no es un número impar mayor o igual que 3",
       "key_rsa_modulus_factorable": "Cualquiera puede factorizar el módulo RSA (BR 6.1.6: ningún factor menor que 752, ninguna potencia perfecta)",
       "key_rsa_size": "Clave RSA-{{bits}}: al menos 2048 bits, múltiplo de 8",
-      "lint_failed": "El linter (pkilint) no pudo verificarlo: no se firma nada sin verificar",
+      "lint_failed": "El linter (pkilint) no pudo verificarlo: no se firma nada sin verificar. Causa: {{detail}}",
       "lint_unavailable": "El linter (pkilint) no está instalado: no se firma nada sin verificar",
       "non_tls_ca": "El certificado de la CA excluye serverAuth: lo que emite queda fuera del ámbito de los Baseline Requirements",
       "not_a_certificate": "Los bytes a firmar no son un certificado",
@@ -9498,9 +9498,10 @@
       "serial_number": "El número de serie es positivo, inferior a 2^159, con 64 bits de un CSPRNG",
       "spki_rsa_encoding": "La clave pública RSA no está codificada como se exige (rsaEncryption con parámetros NULL)",
       "subordinates_not_in_mode": "CA subordinadas fuera del modo, que esta no cambia: {{cas}}",
-      "unreadable_certificate": "El certificado no se puede leer",
+      "unreadable_certificate": "El certificado no se puede leer. Causa: {{detail}}",
       "validity_period": "Un certificado de suscriptor emitido el {{date}} dura como máximo {{limit}} días, notBefore y notAfter incluidos",
-      "weak_key_list_unavailable": "Las listas de claves débiles de Debian no se pueden leer ni obtener en este nodo: no se admite ninguna clave sin comprobar (consulte el modo CA/Browser Forum en la guía de administración)"
+      "weak_key_list_unavailable": "Las listas de claves débiles de Debian no se pueden leer ni obtener en este nodo: no se admite ninguna clave sin comprobar (consulte el modo CA/Browser Forum en la guía de administración)",
+      "weak_key_list_unavailable_detail": "Las listas de claves débiles de Debian no se pueden leer ni obtener en este nodo: no se admite ninguna clave sin comprobar (consulte el modo CA/Browser Forum en la guía de administración). Causa: {{detail}}"
     },
     "pkilint": {
       "finding": "Control de pkilint: {{text}}",

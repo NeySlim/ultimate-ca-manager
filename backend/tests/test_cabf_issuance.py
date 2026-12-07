@@ -278,3 +278,10 @@ def test_the_reason_of_a_caa_refusal_and_of_an_invalid_name_is_a_param(monkeypat
     assert caa.params == {'name': 'www.example.com', 'reason': 'lookup timed out'}
     [invalid] = [v for v in names.dns_name_violations('exämple.com') if v.code == 'cabf.invalid_dns_name']
     assert invalid.params['name'] == 'exämple.com' and invalid.params['reason']
+
+
+def test_a_certificate_that_cannot_be_linted_carries_the_cause_as_a_param():
+    from services.cabf import lint
+    errors, _notices = lint.lint(b'not a certificate')
+    [failed] = [e for e in errors if e.code == 'cabf.lint_failed']
+    assert failed.params and failed.params['detail'], failed

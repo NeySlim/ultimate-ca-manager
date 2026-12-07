@@ -30,6 +30,17 @@ describe('findingLabel: a code of UCM in the language of the interface', () => {
       .toBe('a_b.example n’est pas un nom DNS valide (bad label)')
   })
 
+  it('shows the diagnosis the server gave beside the translated sentence', () => {
+    const detail = 'sha256_modulus_2048.csv has SHA-256 x, not y'
+    expect(findingLabel({ code: 'cabf.weak_key_list_unavailable', message: detail,
+      params: { variant: 'detail', detail } }, t)).toMatch(/^Les listes de clés faibles Debian .*Cause : sha256_modulus/)
+    expect(findingLabel({ code: 'cabf.weak_key_list_unavailable', message: 'the lists cannot be read' }, t))
+      .toMatch(/^Les listes de clés faibles Debian .*administration\)$/)
+    expect(findingLabel({ code: 'cabf.lint_failed', message: 'the certificate could not be linted: boom',
+      params: { detail: 'boom' } }, t)).toBe('Le linter (pkilint) n’a pas pu le contrôler : rien n’est signé sans '
+      + 'contrôle. Cause : boom')
+  })
+
   it('keeps the server message for an unknown code, or a wording whose values are missing', () => {
     expect(findingLabel({ code: 'cabf.something_new', message: 'a new rule' }, t)).toBe('a new rule')
     expect(findingLabel({ code: 'cabf.cdp_not_http', message: 'CRL distribution point x is not http' }, t))

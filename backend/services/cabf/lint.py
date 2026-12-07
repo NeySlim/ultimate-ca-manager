@@ -85,7 +85,8 @@ def lint(certificate_der: bytes):
             serverauth.create_serverauth_finding_filters(cert_type), validator.validate(doc.root))
     except Exception as exc:  # noqa: BLE001
         logger.warning('CA/B Forum mode: lint failed: %s', exc)
-        return [Requirement(LINT_SECTION, 'cabf.lint_failed', f'the certificate could not be linted: {exc}')], []
+        return [Requirement(LINT_SECTION, 'cabf.lint_failed', f'the certificate could not be linted: {exc}',
+                            {'detail': str(exc)})], []
     errors, notices = [], []
     for result in results:
         for fd in result.finding_descriptions:
@@ -130,7 +131,8 @@ def lint_crl(crl_der: bytes, authority_only: bool = False, ca_compromise: bool =
         results = validator.validate(doc.root)
     except Exception as exc:  # noqa: BLE001
         logger.warning('CA/B Forum mode: CRL lint failed: %s', exc)
-        return [Requirement(LINT_SECTION, 'cabf.lint_failed', f'the CRL could not be linted: {exc}')], []
+        return [Requirement(LINT_SECTION, 'cabf.lint_failed', f'the CRL could not be linted: {exc}',
+                            {'detail': str(exc)})], []
     errors, notices = [], []
     for result in results:
         for fd in result.finding_descriptions:

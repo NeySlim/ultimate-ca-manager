@@ -9472,7 +9472,7 @@
       "key_rsa_exponent": "The RSA public exponent {{exponent}} is not an odd number of 3 or more",
       "key_rsa_modulus_factorable": "Anyone can factor the RSA modulus (BR 6.1.6: no factor below 752, no perfect power)",
       "key_rsa_size": "RSA-{{bits}} key: at least 2048 bits, a multiple of 8",
-      "lint_failed": "The linter (pkilint) could not check it: nothing is signed unlinted",
+      "lint_failed": "The linter (pkilint) could not check it: nothing is signed unlinted. Cause: {{detail}}",
       "lint_unavailable": "The linter (pkilint) is not installed: nothing is signed unlinted",
       "non_tls_ca": "The CA certificate excludes serverAuth: what it issues is out of scope of the Baseline Requirements",
       "not_a_certificate": "The bytes to sign are not a certificate",
@@ -9498,9 +9498,10 @@
       "serial_number": "The serial number is positive, below 2^159, with 64 bits from a CSPRNG",
       "spki_rsa_encoding": "The RSA public key is not encoded as required (rsaEncryption with NULL parameters)",
       "subordinates_not_in_mode": "Subordinate CAs not in the mode, not switched by this one: {{cas}}",
-      "unreadable_certificate": "The certificate cannot be read",
+      "unreadable_certificate": "The certificate cannot be read. Cause: {{detail}}",
       "validity_period": "A subscriber certificate issued on {{date}} lasts at most {{limit}} days, notBefore and notAfter included",
-      "weak_key_list_unavailable": "The Debian weak key lists cannot be read or obtained on this node: no key is admitted unchecked (see CA/Browser Forum mode in the administration guide)"
+      "weak_key_list_unavailable": "The Debian weak key lists cannot be read or obtained on this node: no key is admitted unchecked (see CA/Browser Forum mode in the administration guide)",
+      "weak_key_list_unavailable_detail": "The Debian weak key lists cannot be read or obtained on this node: no key is admitted unchecked (see CA/Browser Forum mode in the administration guide). Cause: {{detail}}"
     },
     "pkilint": {
       "finding": "pkilint check: {{text}}",

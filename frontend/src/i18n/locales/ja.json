@@ -9472,7 +9472,7 @@
       "key_rsa_exponent": "RSA 公開指数 {{exponent}} は 3 以上の奇数ではありません",
       "key_rsa_modulus_factorable": "誰でも RSA モジュラスを因数分解できます (BR 6.1.6: 752 未満の因数を持たず、完全累乗でないこと)",
       "key_rsa_size": "RSA-{{bits}} の鍵: 2048 ビット以上で 8 の倍数が必要です",
-      "lint_failed": "リンター (pkilint) が検査できませんでした。検査なしでは何も署名しません",
+      "lint_failed": "リンター (pkilint) が検査できませんでした。検査なしでは何も署名しません。原因: {{detail}}",
       "lint_unavailable": "リンター (pkilint) がインストールされていません。検査なしでは何も署名しません",
       "non_tls_ca": "CA 証明書は serverAuth を除外しています。発行するものは Baseline Requirements の対象外です",
       "not_a_certificate": "署名対象のバイト列は証明書ではありません",
@@ -9498,9 +9498,10 @@
       "serial_number": "シリアル番号は正で 2^159 未満、CSPRNG による 64 ビットを含みます",
       "spki_rsa_encoding": "RSA 公開鍵のエンコードが要件 (NULL パラメーター付きの rsaEncryption) を満たしていません",
       "subordinates_not_in_mode": "このモードになく、この CA では切り替わらない下位 CA: {{cas}}",
-      "unreadable_certificate": "証明書を読み取れません",
+      "unreadable_certificate": "証明書を読み取れません。原因: {{detail}}",
       "validity_period": "{{date}} に発行される加入者証明書の有効期間は notBefore と notAfter を含めて最大 {{limit}} 日です",
-      "weak_key_list_unavailable": "このノードでは Debian の弱い鍵リストを読み取りも取得もできません。検査されていない鍵は受け付けません (管理ガイドの CA/Browser Forum モードを参照)"
+      "weak_key_list_unavailable": "このノードでは Debian の弱い鍵リストを読み取りも取得もできません。検査されていない鍵は受け付けません (管理ガイドの CA/Browser Forum モードを参照)",
+      "weak_key_list_unavailable_detail": "このノードでは Debian の弱い鍵リストを読み取りも取得もできません。検査されていない鍵は受け付けません (管理ガイドの CA/Browser Forum モードを参照)。原因: {{detail}}"
     },
     "pkilint": {
       "finding": "pkilint チェック: {{text}}",

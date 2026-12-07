@@ -9472,7 +9472,7 @@
       "key_rsa_exponent": "L’exposant public RSA {{exponent}} n’est pas un nombre impair supérieur ou égal à 3",
       "key_rsa_modulus_factorable": "N’importe qui peut factoriser le module RSA (BR 6.1.6 : aucun facteur inférieur à 752, pas de puissance parfaite)",
       "key_rsa_size": "Clé RSA-{{bits}} : au moins 2048 bits, un multiple de 8",
-      "lint_failed": "Le linter (pkilint) n’a pas pu le contrôler : rien n’est signé sans contrôle",
+      "lint_failed": "Le linter (pkilint) n’a pas pu le contrôler : rien n’est signé sans contrôle. Cause : {{detail}}",
       "lint_unavailable": "Le linter (pkilint) n’est pas installé : rien n’est signé sans contrôle",
       "non_tls_ca": "Le certificat de l’AC exclut serverAuth : ce qu’elle émet sort du champ des Baseline Requirements",
       "not_a_certificate": "Les octets à signer ne sont pas un certificat",
@@ -9498,9 +9498,10 @@
       "serial_number": "Le numéro de série est positif, inférieur à 2^159, avec 64 bits issus d’un CSPRNG",
       "spki_rsa_encoding": "La clé publique RSA n’est pas encodée comme exigé (rsaEncryption avec paramètres NULL)",
       "subordinates_not_in_mode": "AC subordonnées hors du mode, que celle-ci ne bascule pas : {{cas}}",
-      "unreadable_certificate": "Le certificat ne peut pas être lu",
+      "unreadable_certificate": "Le certificat ne peut pas être lu. Cause : {{detail}}",
       "validity_period": "Un certificat d’abonné émis le {{date}} dure au plus {{limit}} jours, notBefore et notAfter compris",
-      "weak_key_list_unavailable": "Les listes de clés faibles Debian ne peuvent être ni lues ni obtenues sur ce nœud : aucune clé n’est admise sans vérification (voir le mode CA/Browser Forum dans le guide d’administration)"
+      "weak_key_list_unavailable": "Les listes de clés faibles Debian ne peuvent être ni lues ni obtenues sur ce nœud : aucune clé n’est admise sans vérification (voir le mode CA/Browser Forum dans le guide d’administration)",
+      "weak_key_list_unavailable_detail": "Les listes de clés faibles Debian ne peuvent être ni lues ni obtenues sur ce nœud : aucune clé n’est admise sans vérification (voir le mode CA/Browser Forum dans le guide d’administration). Cause : {{detail}}"
     },
     "pkilint": {
       "finding": "Contrôle pkilint : {{text}}",

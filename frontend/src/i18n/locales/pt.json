@@ -9472,7 +9472,7 @@
       "key_rsa_exponent": "O expoente público RSA {{exponent}} não é um número ímpar maior ou igual a 3",
       "key_rsa_modulus_factorable": "Qualquer pessoa pode fatorizar o módulo RSA (BR 6.1.6: nenhum fator inferior a 752, nenhuma potência perfeita)",
       "key_rsa_size": "Chave RSA-{{bits}}: pelo menos 2048 bits, múltiplo de 8",
-      "lint_failed": "O linter (pkilint) não o conseguiu verificar: nada é assinado sem verificação",
+      "lint_failed": "O linter (pkilint) não o conseguiu verificar: nada é assinado sem verificação. Causa: {{detail}}",
       "lint_unavailable": "O linter (pkilint) não está instalado: nada é assinado sem verificação",
       "non_tls_ca": "O certificado da CA exclui serverAuth: o que emite fica fora do âmbito dos Baseline Requirements",
       "not_a_certificate": "Os bytes a assinar não são um certificado",
@@ -9498,9 +9498,10 @@
       "serial_number": "O número de série é positivo, inferior a 2^159, com 64 bits de um CSPRNG",
       "spki_rsa_encoding": "A chave pública RSA não está codificada como exigido (rsaEncryption com parâmetros NULL)",
       "subordinates_not_in_mode": "CA subordinadas fora do modo, que esta não altera: {{cas}}",
-      "unreadable_certificate": "O certificado não pode ser lido",
+      "unreadable_certificate": "O certificado não pode ser lido. Causa: {{detail}}",
       "validity_period": "Um certificado de assinante emitido em {{date}} dura no máximo {{limit}} dias, notBefore e notAfter incluídos",
-      "weak_key_list_unavailable": "As listas de chaves fracas do Debian não podem ser lidas nem obtidas neste nó: nenhuma chave é aceite sem verificação (veja o modo CA/Browser Forum no guia de administração)"
+      "weak_key_list_unavailable": "As listas de chaves fracas do Debian não podem ser lidas nem obtidas neste nó: nenhuma chave é aceite sem verificação (veja o modo CA/Browser Forum no guia de administração)",
+      "weak_key_list_unavailable_detail": "As listas de chaves fracas do Debian não podem ser lidas nem obtidas neste nó: nenhuma chave é aceite sem verificação (veja o modo CA/Browser Forum no guia de administração). Causa: {{detail}}"
     },
     "pkilint": {
       "finding": "Verificação do pkilint: {{text}}",

@@ -74,7 +74,7 @@ def _weak_key_lists_finding():
     try:
         weak_key_lists.ensure_lists()
     except weak_key_lists.ListsUnavailable as exc:
-        return _finding(BLOCKER, '6.1.1.3', UNAVAILABLE, str(exc))
+        return _finding(BLOCKER, '6.1.1.3', UNAVAILABLE, str(exc), {'variant': 'detail', 'detail': str(exc)})
     return None
 
 

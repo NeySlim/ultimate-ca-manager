@@ -9472,7 +9472,7 @@
       "key_rsa_exponent": "L’esponente pubblico RSA {{exponent}} non è un numero dispari maggiore o uguale a 3",
       "key_rsa_modulus_factorable": "Chiunque può fattorizzare il modulo RSA (BR 6.1.6: nessun fattore inferiore a 752, nessuna potenza perfetta)",
       "key_rsa_size": "Chiave RSA-{{bits}}: almeno 2048 bit, multiplo di 8",
-      "lint_failed": "Il linter (pkilint) non ha potuto controllarlo: nulla viene firmato senza controllo",
+      "lint_failed": "Il linter (pkilint) non ha potuto controllarlo: nulla viene firmato senza controllo. Causa: {{detail}}",
       "lint_unavailable": "Il linter (pkilint) non è installato: nulla viene firmato senza controllo",
       "non_tls_ca": "Il certificato della CA esclude serverAuth: ciò che emette è fuori dall’ambito dei Baseline Requirements",
       "not_a_certificate": "I byte da firmare non sono un certificato",
@@ -9498,9 +9498,10 @@
       "serial_number": "Il numero di serie è positivo, inferiore a 2^159, con 64 bit da un CSPRNG",
       "spki_rsa_encoding": "La chiave pubblica RSA non è codificata come richiesto (rsaEncryption con parametri NULL)",
       "subordinates_not_in_mode": "CA subordinate fuori dalla modalità, che questa non cambia: {{cas}}",
-      "unreadable_certificate": "Il certificato non può essere letto",
+      "unreadable_certificate": "Il certificato non può essere letto. Causa: {{detail}}",
       "validity_period": "Un certificato del sottoscrittore emesso il {{date}} dura al massimo {{limit}} giorni, notBefore e notAfter inclusi",
-      "weak_key_list_unavailable": "Gli elenchi Debian di chiavi deboli non possono essere letti né ottenuti su questo nodo: nessuna chiave è ammessa senza verifica (vedere la modalità CA/Browser Forum nella guida di amministrazione)"
+      "weak_key_list_unavailable": "Gli elenchi Debian di chiavi deboli non possono essere letti né ottenuti su questo nodo: nessuna chiave è ammessa senza verifica (vedere la modalità CA/Browser Forum nella guida di amministrazione)",
+      "weak_key_list_unavailable_detail": "Gli elenchi Debian di chiavi deboli non possono essere letti né ottenuti su questo nodo: nessuna chiave è ammessa senza verifica (vedere la modalità CA/Browser Forum nella guida di amministrazione). Causa: {{detail}}"
     },
     "pkilint": {
       "finding": "Controllo pkilint: {{text}}",

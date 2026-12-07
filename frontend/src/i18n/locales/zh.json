@@ -9472,7 +9472,7 @@
       "key_rsa_exponent": "RSA 公钥指数 {{exponent}} 不是大于等于 3 的奇数",
       "key_rsa_modulus_factorable": "任何人都能分解该 RSA 模数 (BR 6.1.6：不得有小于 752 的因子，不得为完全幂)",
       "key_rsa_size": "RSA-{{bits}} 密钥：至少 2048 位，且为 8 的倍数",
-      "lint_failed": "检查工具 (pkilint) 无法检查：未经检查不签署任何内容",
+      "lint_failed": "检查工具 (pkilint) 无法检查：未经检查不签署任何内容。原因：{{detail}}",
       "lint_unavailable": "未安装检查工具 (pkilint)：未经检查不签署任何内容",
       "non_tls_ca": "CA 证书排除了 serverAuth：其签发的内容不在 Baseline Requirements 范围内",
       "not_a_certificate": "待签名的字节不是证书",
@@ -9498,9 +9498,10 @@
       "serial_number": "序列号为正数，小于 2^159，并含 64 位来自 CSPRNG 的随机位",
       "spki_rsa_encoding": "RSA 公钥的编码不符合要求 (rsaEncryption 且参数为 NULL)",
       "subordinates_not_in_mode": "不在该模式中且不会随此 CA 切换的下级 CA：{{cas}}",
-      "unreadable_certificate": "无法读取该证书",
+      "unreadable_certificate": "无法读取该证书。原因：{{detail}}",
       "validity_period": "{{date}} 签发的订户证书有效期最多 {{limit}} 天（含 notBefore 和 notAfter）",
-      "weak_key_list_unavailable": "无法在此节点读取或获取 Debian 弱密钥列表：未经检查不接受任何密钥 (参见管理指南中的 CA/Browser Forum 模式)"
+      "weak_key_list_unavailable": "无法在此节点读取或获取 Debian 弱密钥列表：未经检查不接受任何密钥 (参见管理指南中的 CA/Browser Forum 模式)",
+      "weak_key_list_unavailable_detail": "无法在此节点读取或获取 Debian 弱密钥列表：未经检查不接受任何密钥 (参见管理指南中的 CA/Browser Forum 模式)。原因：{{detail}}"
     },
     "pkilint": {
       "finding": "pkilint 检查：{{text}}",
