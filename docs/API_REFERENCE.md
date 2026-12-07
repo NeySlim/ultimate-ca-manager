@@ -876,7 +876,10 @@ allowed) only while no subscriber certificate it issued is still valid and unrev
 is a CRL of 10 days at most, published every 4 days, and the preflight counts those certificates
 (`cabf.root_subscriber_certificates`, warning, BR 7.2). A CRL cadence
 (`publish_interval_hours`) above 94 hours is refused (`cabf.crl_publish_interval`), leaving a
-margin under the 4 days of BR 4.9.7; a subordinate in the mode without one publishes every 72 hours.
+margin under the 4 days of BR 4.9.7; a CA in the mode, an ARL root included, publishes every 72 hours
+without one and every 94 hours at most whatever its own. The entry of a CA certificate keeps
+cACompromise on its root's CRL of 10 days too. Subscriber certificates under any record of the
+root's key count.
 
 With the option on, `POST /api/v2/certificates` and `POST /api/v2/csrs/{id}/sign` answer `409`
 when the subject is taken, with `details` `{"subject", "serial_number", "override_field":
