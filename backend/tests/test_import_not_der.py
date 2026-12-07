@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from models import CA, Certificate
+from models import CA, Certificate, db
 from models.truststore import TrustedCertificate
 from services.smart_import.parser import SmartParser
 from tests.conftest import get_json
@@ -252,3 +252,20 @@ def test_a_trusted_certificate_that_is_not_der_says_why():
     assert parser.problems == [('error', 'root.pem, block 1 (TRUSTED CERTIFICATE) could not be read: an OpenSSL '
                                          'TRUSTED CERTIFICATE whose certificate does not decode before its trust '
                                          f'settings ({_not_der("issuer")})')]
+
+
+@pytest.mark.parametrize('form', ['pem_content', 'der_file'])
+def test_installing_a_ca_certificate_that_is_not_der_says_why(app, auth_client, form):
+    with app.app_context():
+        ca = CA(refid=uuid.uuid4().hex, descr='External not DER', crt='', prv=None, serial=0)
+        db.session.add(ca)
+        db.session.commit()
+        ca_id = ca.id
+    try:
+        r = _post(auth_client, f'/api/v2/cas/{ca_id}/certificate', _multi_rdn_root('External bad'), form)
+        assert r.status_code == 400, r.data
+        assert get_json(r)['message'] == f'The certificate cannot be imported: {_not_der("issuer")}'
+    finally:
+        with app.app_context():
+            CA.query.filter_by(id=ca_id).delete()
+            db.session.commit()
