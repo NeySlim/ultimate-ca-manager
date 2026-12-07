@@ -319,7 +319,7 @@ A test signs nobody in: no session, no account created or updated, no identity b
 
 **Settings** > **Appearance & Language** > **Instance theme** sets the theme family (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore) and mode (System, Dark, Light) of every account that has not chosen its own, and of the sign-in page. Give a lab or test server a theme of its own (Sunset or Phosphore, say) and it is told from production at a glance, before signing in. A user who picks a family or a mode in the theme menu keeps it; **Instance theme** in that menu follows the default again.
 
-Changing it needs `write:settings`, as the other general settings, and is recorded in the audit log (`instance_theme_update`, before and after). It is stored in the database: every node of a cluster serves the same one, and it travels with a backup. The sign-in page reads it from `GET /api/v2/instance-theme`, which needs no session and gives these two values only.
+Changing it needs `write:settings`, as the instance name and the other general settings: the built-in Operator role holds it and can change the instance theme, Viewer and Auditor cannot. It is saved with the page's **Save** button and recorded in the audit log (`instance_theme_update`, before and after). It is stored in the database: every node of a cluster serves the same one, and it travels with a backup. The sign-in page reads it from `GET /api/v2/instance-theme`, which needs no session and gives these two values only.
 
 ---
 
