@@ -640,6 +640,62 @@ withdraw it.
 
 ## CA/Browser Forum mode
 
+### What the mode does
+
+A CA in the mode signs only what the CA/Browser Forum Baseline Requirements for TLS server
+certificates (version 2.3.2) allow: every certificate its key signs, on every path (issue form, CSR
+signing, renewal, approval, ACME, EST, SCEP, cross-certificate, OCSP responder), is checked and
+linted with pkilint before the signature, and one that breaks a requirement is refused, nothing
+signed. In particular the mode refuses:
+
+- certificates other than TLS server ones: client only, S/MIME, code signing, time stamping, no EKU
+  (BR 7.1.2), hence the mTLS and TSA certificates of a CA in the mode;
+- Windows enrollment (WSTEP), whose Microsoft template extension is outside the subscriber profile;
+- a key UCM generated, for a new certificate or a renewal with a new key (BR 6.1.1.3): send a CSR
+  whose key the requester generated; EST `/serverkeygen` is refused for the same reason;
+- weak keys (below), internal names and `.onion` names, and a name whose CAA records do not name
+  the CA (below);
+- a requested validity beyond the maximum of BR 6.3.2; a duration taken from a template, a profile
+  or a default is capped one day under it instead, with a notice.
+
+What the profile only discourages goes through with notices, shown as warnings after the
+issuance: the duration capped, and pkilint's warnings (a common name in a DV certificate, for
+instance).
+Validating domains outside ACME, identities (OV, IV, EV), the CP and CPS, the audits and the
+protection of the CA key remain the operator's duties: a CA is not publicly trusted by being in
+the mode.
+
+### Turning the mode on and off
+
+In the CA panel, the **CA/Browser Forum mode** section gives the state, the default validation type
+and when the mode was turned on; the CA list and the panel mark a CA in the mode **CA/B**.
+**Turn on** runs the preflight (`GET /api/v2/cas/{id}/cabf-preflight`) first and lists its findings
+by severity, each with its section of the Baseline Requirements and a link to the setting that
+corrects it (general settings for the protocol base URL, the ACME settings for the CAA issuer
+domain name, the CRL/OCSP page for the distribution points, the CRL and OCSP): the mode cannot be
+turned on while a blocker remains. The first preflight downloads the Debian weak key lists (below).
+
+The default validation type (DV, OV, IV or EV, DV proposed) applies to the certificates whose
+template names none, such as ACME without profile, EST and SCEP; a template's type wins. UCM checks
+no identity, so choose OV, IV or EV only for what you validated yourself.
+
+**Turn off** is refused for a TLS subordinate of a CA in the mode (BR 1.1): turn the parent's off
+first. Turning the mode on or off is audited (`cabf_mode off -> on`).
+
+### Certificates issued before the mode
+
+Turning the mode on changes and revokes nothing already issued. The preflight counts the CA's
+active certificates and lints the 200 most recent: the ones the mode would refuse are listed as
+issued before the activation. A CA that already claimed to follow the Baseline Requirements must
+revoke within 5 days a certificate not issued in accordance with them (BR 4.9.1.1, item 12): that
+decision is the operator's, UCM does not take it.
+
+### Refusals in the interface
+
+A refusal of the mode reads `urn:ucm:problem:cabf-refused` with one entry per requirement. The
+issue form, CSR signing, renewal, approvals (including SCEP), the overview's renewals and CA
+creation list each violation with its section, its text and its code, instead of a single message.
+
 ### Creating a CA in the mode
 
 A root created with `cabfMode`, and a TLS subordinate of a CA in the mode (which is in it), enter the
@@ -710,6 +766,13 @@ restore onto a new server, a new HA node, a deleted directory), the node downloa
 first check; if it cannot, it refuses every certificate of the CAs in the mode, and waits five
 minutes before the next attempt. Each HA node has its own data directory and fetches its own copy: give each
 node outbound access, or copy the files onto each before it serves a CA in the mode.
+
+### High availability
+
+The mode cannot be turned on, nor a CA created in it, while a node older than 3.7 runs
+(`cabf.cluster_node_version`): such a node would sign for the CA without the checks. Finish the
+rolling update first, and do not roll a node back to an older version once a CA is in the mode: UCM
+does not detect it.
 
 ---
 
