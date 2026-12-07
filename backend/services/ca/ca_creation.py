@@ -549,8 +549,10 @@ class CACreationMixin:
                 ca.sia_enabled = True
                 ca.set_sia_urls(sia_urls)
 
-            if not hsm_key_id:  # generated here (an existing HSM key is recorded where it was generated)
-                from models.generated_key import remember_generated_key
+            from models.generated_key import remember_generated_key, remember_held_hsm_key
+            if hsm_key_id:  # an existing HSM key: recorded where UCM generated it, else presumed if older
+                remember_held_hsm_key(hsm_key, cert.public_key())
+            else:
                 remember_generated_key(cert.public_key())
             db.session.add(ca)
             if cabf_on:
@@ -764,8 +766,10 @@ class CACreationMixin:
                 compliance_profile=compliance_profile,
             )
 
-            if not hsm_key_id:  # generated here (an existing HSM key is recorded where it was generated)
-                from models.generated_key import remember_generated_key
+            from models.generated_key import remember_generated_key, remember_held_hsm_key
+            if hsm_key_id:  # an existing HSM key: recorded where UCM generated it, else presumed if older
+                remember_held_hsm_key(hsm_key, private_key.public_key())
+            else:
                 remember_generated_key(private_key.public_key())
             db.session.add(ca)
             try:

@@ -2,6 +2,7 @@
 at the place it is generated (#483). An imported or uploaded key is never recorded."""
 import base64
 import uuid
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import CA, Certificate, db
 from models.generated_key import key_generated_by_ucm
+from tests.test_ca_service_hsm import hsm_provider_and_key  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
 
@@ -159,6 +161,105 @@ def test_a_boot_https_key_is_recorded_once_the_database_is_up(app, tmp_path):
         HTTPSManager.record_generated_keys()
     assert HTTPSManager._generated_public_keys == []
     assert _recorded(app, key.public_key())
+
+
+@pytest.fixture
+def step_192_applied_at(app):
+    """Sets when step 192 ran on this database; the registry put back after."""
+    from sqlalchemy import inspect, text
+    from migrations._from_2_254 import recorded
+    name = recorded('192_generated_keys')
+    with app.app_context():
+        created = '_migrations' not in inspect(db.engine).get_table_names()
+        if created:
+            serial = 'SERIAL' if db.engine.dialect.name == 'postgresql' else 'INTEGER'
+            db.session.execute(text(f"CREATE TABLE _migrations (id {serial} PRIMARY KEY, name VARCHAR(255) "
+                                    "NOT NULL UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"))
+        before = db.session.execute(text("SELECT applied_at FROM _migrations WHERE name = :n"),
+                                    {'n': name}).fetchall()
+        db.session.commit()
+
+    def applied_at(when):
+        with app.app_context():
+            db.session.execute(text("DELETE FROM _migrations WHERE name = :n"), {'n': name})
+            db.session.execute(text("INSERT INTO _migrations (name, applied_at) VALUES (:n, :a)"),
+                               {'n': name, 'a': when})
+            db.session.commit()
+    yield applied_at
+    with app.app_context():
+        db.session.rollback()
+        if created:
+            db.session.execute(text("DROP TABLE _migrations"))
+        else:
+            db.session.execute(text("DELETE FROM _migrations WHERE name = :n"), {'n': name})
+            for (when,) in before:
+                db.session.execute(text("INSERT INTO _migrations (name, applied_at) VALUES (:n, :a)"),
+                                   {'n': name, 'a': when})
+        db.session.commit()
+
+
+def _hsm_ca(app, fx, external):
+    """A CA created on the existing HSM key of *fx*; its public key."""
+    from services.ca_service import CAService
+    from tests.test_ca_service_hsm import _patch_hsm
+    patches = _patch_hsm(fx['real_key'], fx['pub_pem'])
+    for p in patches:
+        p.start()
+    try:
+        with app.app_context():
+            name = f'BR 6.1.1.3 hsm {uuid.uuid4().hex[:6]}'
+            if external:
+                CAService.create_external_ca(descr=name, dn={'CN': name}, username='tester',
+                                             hsm_key_id=fx['hsm_key_id'])
+            else:
+                CAService.create_internal_ca(descr=name, dn={'CN': name}, validity_days=365,
+                                             username='tester', hsm_key_id=fx['hsm_key_id'])
+    finally:
+        for p in patches:
+            p.stop()
+    return fx['real_key'].public_key()
+
+
+def _hsm_key_created_at(app, fx, when):
+    from models.hsm import HsmKey
+    with app.app_context():
+        db.session.get(HsmKey, fx['hsm_key_id']).created_at = when
+        db.session.commit()
+
+
+def _origin(app, public_key):
+    from models.generated_key import generated_key_origin
+    with app.app_context():
+        db.session.expire_all()
+        return generated_key_origin(public_key)
+
+
+@pytest.mark.parametrize('external', [False, True])
+def test_an_hsm_key_held_before_37_is_presumed_on_the_ca_bound_to_it(app, hsm_provider_and_key,
+                                                                    step_192_applied_at, external):
+    step_192_applied_at(datetime(2026, 12, 1))
+    _hsm_key_created_at(app, hsm_provider_and_key, datetime(2025, 6, 1))
+    assert _origin(app, _hsm_ca(app, hsm_provider_and_key, external)) == 'presumed'
+
+
+@pytest.mark.parametrize('external', [False, True])
+def test_an_hsm_key_ucm_generated_stays_generated_on_the_ca_bound_to_it(app, hsm_provider_and_key,
+                                                                       step_192_applied_at, external):
+    from models.generated_key import remember_generated_key
+    step_192_applied_at(datetime(2026, 12, 1))
+    _hsm_key_created_at(app, hsm_provider_and_key, datetime(2025, 6, 1))
+    with app.app_context():
+        remember_generated_key(hsm_provider_and_key['real_key'].public_key())
+        db.session.commit()
+    assert _origin(app, _hsm_ca(app, hsm_provider_and_key, external)) == 'generated'
+
+
+@pytest.mark.parametrize('external', [False, True])
+def test_a_token_key_read_since_37_is_not_recorded_on_the_ca_bound_to_it(app, hsm_provider_and_key,
+                                                                        step_192_applied_at, external):
+    step_192_applied_at(datetime(2026, 12, 1))
+    _hsm_key_created_at(app, hsm_provider_and_key, datetime(2026, 12, 2))
+    assert _origin(app, _hsm_ca(app, hsm_provider_and_key, external)) is None
 
 
 def test_a_failed_record_of_the_https_key_leaves_startup_going(app, monkeypatch, caplog):

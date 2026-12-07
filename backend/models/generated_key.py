@@ -29,7 +29,7 @@ class GeneratedKeyRecord(db.Model):
                 'created_at': utc_isoformat(self.created_at)}
 
 
-def remember_generated_key(public_key) -> bool:
+def remember_generated_key(public_key, origin: str = 'generated') -> bool:
     """Record *public_key* once, in a savepoint of the caller's transaction. Only a concurrent
     insertion of the same key is absorbed; any other failure raises (fail-closed)."""
     from utils.spki_digest import public_key_sha256
@@ -42,7 +42,7 @@ def remember_generated_key(public_key) -> bool:
     try:
         with db.session.begin_nested():
             if GeneratedKeyRecord.query.filter_by(public_key_sha256=digest).first() is None:
-                db.session.add(GeneratedKeyRecord(public_key_sha256=digest, origin='generated'))
+                db.session.add(GeneratedKeyRecord(public_key_sha256=digest, origin=origin))
         return True
     except IntegrityError:  # recorded meanwhile by another worker
         return True
@@ -57,3 +57,32 @@ def generated_key_origin(public_key):
 
 def key_generated_by_ucm(public_key) -> bool:
     return generated_key_origin(public_key) is not None
+
+
+def recording_began_at():
+    """When step 192 ran on this database (naive UTC), None where it never ran."""
+    from datetime import datetime
+    from sqlalchemy import text
+    from migrations._from_2_254 import recorded
+    try:
+        with db.session.begin_nested():
+            applied = db.session.execute(text("SELECT applied_at FROM _migrations WHERE name = :n"),
+                                         {'n': recorded('192_generated_keys')}).scalar()
+    except Exception:  # noqa: BLE001 - no registry: nothing was held before the recording
+        return None
+    if applied is None or isinstance(applied, datetime):
+        return applied.replace(tzinfo=None) if applied is not None else None
+    try:
+        return datetime.fromisoformat(str(applied)).replace(tzinfo=None)
+    except ValueError:
+        return None
+
+
+def remember_held_hsm_key(hsm_key, public_key) -> None:
+    """An existing HSM key bound to a new CA: a recorded origin stays; a row older than step 192,
+    whose origin went unrecorded, is 'presumed'; a key read from the token since is not UCM's."""
+    if generated_key_origin(public_key) is not None:
+        return
+    began = recording_began_at()
+    if began is not None and hsm_key.created_at is not None and hsm_key.created_at < began:
+        remember_generated_key(public_key, origin='presumed')

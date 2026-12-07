@@ -1,5 +1,5 @@
-"""Step 192 (#483): generated_keys, filled from the certificates and CAs whose key UCM generated
-('generated') or held at the upgrade, its origin unrecorded before 3.7 ('presumed').
+"""Step 192 (#483): generated_keys, filled from the certificates, CAs and HSM keys whose key UCM
+generated ('generated') or held at the upgrade, its origin unrecorded before 3.7 ('presumed').
 Idempotent on both backends."""
 import base64
 import hashlib
@@ -47,7 +47,7 @@ def _csr(key):
 
 def _rows():
     """(table, imported_from, crt, csr, prv) and {digest: origin} the step keeps from them."""
-    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(16)]
+    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(19)]
     rows = [
         (Certificate.__tablename__, 'generated', _crt(keys[0]), None, None),
         (Certificate.__tablename__, 'csr_generated', None, _csr(keys[1]), None),
@@ -72,8 +72,17 @@ def _rows():
         (Certificate.__tablename__, 'generated', _crt(keys[15]), None, 'key'),
     ]
     wanted = {_digest(keys[i]): 'generated' for i in (0, 1, 3, 4, 15)}
-    wanted.update({_digest(keys[i]): 'presumed' for i in (6, 7, 8, 9, 10, 11, 13, 14)})
-    return rows, wanted
+    wanted.update({_digest(keys[i]): 'presumed' for i in (6, 7, 8, 9, 10, 11, 13, 14, 16)})
+    return rows, wanted, keys
+
+
+def _hsm_rows(keys):
+    """public_key_pem of hsm_keys rows: a key held, one bound to a CA UCM made (generated wins),
+    one without a cached public key, one unreadable."""
+    def pem(key):
+        return key.public_key().public_bytes(serialization.Encoding.PEM,
+                                             serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    return [pem(keys[16]), pem(keys[3]), None, 'not a key']
 
 
 def test_the_step_runs_after_191():
@@ -93,13 +102,15 @@ def test_the_model_is_the_table():
 
 
 def test_sqlite_keeps_the_keys_ucm_generated_idempotently():
-    rows, wanted = _rows()
+    rows, wanted, keys = _rows()
     conn = sqlite3.connect(':memory:')
     for table in (Certificate.__tablename__, CA.__tablename__):
         conn.execute(f'CREATE TABLE {table} (id INTEGER PRIMARY KEY, imported_from TEXT, crt TEXT, csr TEXT, '
                      'prv TEXT)')
     for row in rows:
         conn.execute(f'INSERT INTO {row[0]} (imported_from, crt, csr, prv) VALUES (?, ?, ?, ?)', row[1:])
+    conn.execute('CREATE TABLE hsm_keys (id INTEGER PRIMARY KEY, public_key_pem TEXT)')
+    conn.executemany('INSERT INTO hsm_keys (public_key_pem) VALUES (?)', [(p,) for p in _hsm_rows(keys)])
     conn.commit()
     _step().upgrade(conn)
     _step().upgrade(conn)
@@ -117,7 +128,7 @@ def test_sqlite_without_the_source_tables_creates_the_table_alone():
 @pytest.mark.skipif(not PG_URL, reason='no PostgreSQL URL set')
 def test_postgres_keeps_the_keys_ucm_generated_idempotently():
     from tests.conftest import pg_bench_exclusive
-    rows, wanted = _rows()
+    rows, wanted, keys = _rows()
     schema = f"migtest_192_{os.getenv('PYTEST_XDIST_WORKER', 'main')}"
     engine = create_engine(PG_URL)
     with pg_bench_exclusive():
@@ -132,6 +143,9 @@ def test_postgres_keeps_the_keys_ucm_generated_idempotently():
             for table, imported_from, crt, csr, prv in rows:
                 conn.execute(text(f'INSERT INTO {table} (imported_from, crt, csr, prv) VALUES (:i, :c, :s, :p)'),
                              {'i': imported_from, 'c': crt, 's': csr, 'p': prv})
+            conn.execute(text('CREATE TABLE hsm_keys (id SERIAL PRIMARY KEY, public_key_pem TEXT)'))
+            for pem in _hsm_rows(keys):
+                conn.execute(text('INSERT INTO hsm_keys (public_key_pem) VALUES (:p)'), {'p': pem})
             _step().upgrade(conn)
             _step().upgrade(conn)
             got = dict(conn.execute(text('SELECT public_key_sha256, origin FROM generated_keys')).fetchall())
