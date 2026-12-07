@@ -112,7 +112,7 @@ _READ_LABELS = frozenset({'CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICAT
 # The wrappers the import form puts binary files in
 _BINARY_LABELS = frozenset({'PKCS12', 'DER CERTIFICATE', 'DER KEY', 'BINARY DATA'})
 NOTHING_FOUND = 'no certificate, private key, CSR, PKCS#7 or PKCS#12 found'
-NOT_BINARY_OBJECT = 'not a certificate, private key, PKCS#7 or PKCS#12'
+NOT_BINARY_OBJECT = 'not a certificate, private key, CSR, PKCS#7 or PKCS#12'
 PKCS12_NOT_OPENED = 'the PKCS#12 could not be opened with the password given'
 PKCS12_NEEDS_PASSWORD = 'the PKCS#12 needs its password'
 NOT_IMPORTED = 'is not imported: Smart Import reads certificates, private keys, CSRs, PKCS#7 and PKCS#12'
@@ -639,6 +639,13 @@ class SmartParser:
         except Exception:
             pass
         
+        # Try DER CSR, kept as PEM as the import reads it
+        try:
+            csr = x509.load_der_x509_csr(data, default_backend())
+            return [self._csr_object(csr, csr.public_bytes(serialization.Encoding.PEM).decode())]
+        except Exception:
+            pass
+
         # Try PKCS7
         try:
             certs = pkcs7.load_der_pkcs7_certificates(data)
@@ -730,44 +737,41 @@ class SmartParser:
     def _parse_pem_csrs(self, content: str) -> List[ParsedObject]:
         """Extract all PEM CSRs"""
         objects = []
-        
         for pattern in self.PEM_CSR_PATTERNS:
             for match in pattern.finditer(content):
                 pem_block = match.group(0)
                 try:
-                    csr = x509.load_pem_x509_csr(pem_block.encode(), default_backend())
-                    obj = ParsedObject(
-                        type=ObjectType.CSR,
-                        raw_pem=pem_block,
-                        index=match.start(),
-                        subject=csr.subject.rfc4514_string(),
-                        subject_cn=most_specific_common_name(csr.subject),
-                    )
-                    
-                    # Extract key info from CSR
-                    obj.key_algorithm, obj.key_size = self._public_key_info(csr)
-                    
-                    # Extract SANs if present
-                    try:
-                        san_ext = csr_extensions(csr).get_extension_for_oid(ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
-                        for name in san_ext.value:
-                            if isinstance(name, x509.DNSName):
-                                obj.san_dns.append(name.value)
-                            elif isinstance(name, x509.IPAddress):
-                                obj.san_ip.append(str(name.value))
-                            elif isinstance(name, x509.RFC822Name):
-                                obj.san_email.append(name.value)
-                            elif isinstance(name, x509.UniformResourceIdentifier):
-                                obj.san_uri.append(name.value)
-                    except x509.ExtensionNotFound:
-                        pass
-                        
-                    objects.append(obj)
-                    self._read(match.start(), True)
+                    obj = self._csr_object(x509.load_pem_x509_csr(pem_block.encode(), default_backend()), pem_block)
                 except Exception:
                     continue
-                    
+                obj.index = match.start()
+                objects.append(obj)
+                self._read(match.start(), True)
         return objects
+
+    def _csr_object(self, csr: x509.CertificateSigningRequest, pem_block: str) -> ParsedObject:
+        """The CSR object of *csr*, its subject, key and SANs, kept as *pem_block*."""
+        obj = ParsedObject(
+            type=ObjectType.CSR,
+            raw_pem=pem_block,
+            subject=csr.subject.rfc4514_string(),
+            subject_cn=most_specific_common_name(csr.subject),
+        )
+        obj.key_algorithm, obj.key_size = self._public_key_info(csr)
+        try:
+            san_ext = csr_extensions(csr).get_extension_for_oid(ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
+            for name in san_ext.value:
+                if isinstance(name, x509.DNSName):
+                    obj.san_dns.append(name.value)
+                elif isinstance(name, x509.IPAddress):
+                    obj.san_ip.append(str(name.value))
+                elif isinstance(name, x509.RFC822Name):
+                    obj.san_email.append(name.value)
+                elif isinstance(name, x509.UniformResourceIdentifier):
+                    obj.san_uri.append(name.value)
+        except x509.ExtensionNotFound:
+            pass
+        return obj
     
     def _parse_pem_pkcs7(self, content: str) -> List[ParsedObject]:
         """Extract certificates from PKCS7 PEM blocks"""

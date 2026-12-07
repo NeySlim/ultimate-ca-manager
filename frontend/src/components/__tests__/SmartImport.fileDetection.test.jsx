@@ -106,10 +106,10 @@ describe('SmartImport file detection', () => {
 
   it('shows what the server could not read', async () => {
     post.mockResolvedValue({ data: { objects: [], chains: [], matching: {}, validation: {
-      errors: ['root.cer could not be read: not a certificate, private key, PKCS#7 or PKCS#12'], warnings: [], infos: [] } } })
+      errors: ['root.cer could not be read: not a certificate, private key, CSR, PKCS#7 or PKCS#12'], warnings: [], infos: [] } } })
     const dialog = await drop(fileOf(DER, 'root.cer'))
     await analyzedParts(dialog, ['root.cer'])
-    expect(await within(dialog).findByText('root.cer could not be read: not a certificate, private key, PKCS#7 or PKCS#12')).toBeTruthy()
+    expect(await within(dialog).findByText('root.cer could not be read: not a certificate, private key, CSR, PKCS#7 or PKCS#12')).toBeTruthy()
   })
 
   it('sends up to 1000 parts, and refuses more before sending, in words the user reads', async () => {

@@ -101,7 +101,7 @@ test('a P-521 root whose file starts with a line of text is read with its key; a
   await dialog.getByRole('button', { name: 'Analyze' }).click()
   await expect(dialog.getByText('CA Certificate').first()).toBeVisible()
   await expect(dialog.getByText('Has matching key').first()).toBeVisible()
-  await expect(dialog.getByText('broken.cer could not be read: not a certificate, private key, PKCS#7 or PKCS#12')).toBeVisible()
+  await expect(dialog.getByText('broken.cer could not be read: not a certificate, private key, CSR, PKCS#7 or PKCS#12')).toBeVisible()
   await dialog.getByRole('button', { name: /^Import 2 objects/ }).click()
   await expect(dialog.getByText('Import Complete')).toBeVisible()
 

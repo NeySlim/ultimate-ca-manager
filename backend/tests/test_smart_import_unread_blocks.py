@@ -99,7 +99,7 @@ def test_the_file_that_gave_nothing_is_named(auth_client):
     assert len(data['objects']) == 2
     assert data['validation']['errors'] == [
         'notes.pem: no certificate, private key, CSR, PKCS#7 or PKCS#12 found',
-        'broken.cer could not be read: not a certificate, private key, PKCS#7 or PKCS#12',
+        'broken.cer could not be read: not a certificate, private key, CSR, PKCS#7 or PKCS#12',
         'chain.pem, block 2 (CERTIFICATE) could not be read',
     ]
 
@@ -200,6 +200,19 @@ def test_a_key_encrypted_with_pem_headers_is_read_with_its_password(auth_client,
     assert opened['validation']['errors'] == []
     wrong = _analyze(auth_client, password='wrong', parts=part)
     assert [o['error'] for o in wrong['objects']] == [parser_mod.WRONG_PASSWORD]
+
+
+@pytest.mark.parametrize('wrap', [lambda der: _wrapped('BINARY DATA', der), lambda der: base64.b64encode(der).decode()])
+def test_a_der_csr_is_read(auth_client, wrap):
+    """A CSR file in DER, as the form sends it or as bare base64, is read as the PEM one is."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    csr = (x509.CertificateSigningRequestBuilder()
+           .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'der-csr.example')]))
+           .add_extension(x509.SubjectAlternativeName([x509.DNSName('der-csr.example')]), critical=False)
+           .sign(key, hashes.SHA256()))
+    data = _analyze(auth_client, parts=[{'name': 'req.csr', 'content': wrap(csr.public_bytes(serialization.Encoding.DER))}])
+    assert [(o['type'], o['san_dns']) for o in data['objects']] == [('csr', ['der-csr.example'])]
+    assert data['validation']['errors'] == []
 
 
 @pytest.mark.parametrize('body, status', [
