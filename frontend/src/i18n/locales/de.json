@@ -1284,7 +1284,8 @@
       "hint": "{{name}} wurde am {{date}} widerrufen",
       "hintNoDate": "{{name}} wurde widerrufen",
       "brokenHint": "Die CA-Kette bildet eine Schleife oder ist zu tief, um sie zu durchlaufen"
-    }
+    },
+    "sourceScepRa": "SCEP-RA"
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -3094,7 +3095,8 @@
     },
     "sections": {
       "enrollment": "Registrierung",
-      "issuance": "Ausstellung"
+      "issuance": "Ausstellung",
+      "ra": "RA-Zertifikat"
     },
     "enrollmentUrl": "Registrierungs-URL",
     "copyUrl": "URL kopieren",
@@ -3135,7 +3137,16 @@
     "newIntuneAppShort": "Neue App",
     "deletedProfile": "Gelöschtes Profil (Nr. {{id}})",
     "approvedAuto": "Automatisch",
-    "searchChallenges": "Zertifizierungsstellen suchen..."
+    "searchChallenges": "Zertifizierungsstellen suchen...",
+    "raEnabled": "RA-Zertifikat",
+    "raHelp": "Clients verschlüsseln ihre Anfragen für ein Zertifikat der Registrierungsstelle (RA) dieses Profils, das seine CA beim Speichern ausstellt, statt für die CA. Für Windows aktivieren, wenn das Intune-Profil die Stamm-CA angibt.",
+    "raWarning": "Windows benötigt es, wenn Intune die Stamm-CA angibt. Apple-Geräte wurden damit noch nicht getestet: Belassen Sie sie auf einem Profil ohne RA.",
+    "raThumbprint": "SHA-256-Fingerabdruck",
+    "raPrevious": "Vorherige RA",
+    "raPreviousUntil": "Entschlüsselt noch bis {{date}}",
+    "raNotIssued": "Kein verwendbares RA-Zertifikat: Ein neues wird bei der nächsten Anfrage ausgestellt, oder mit RA-Zertifikat erneuern.",
+    "raRenew": "RA-Zertifikat erneuern",
+    "raRenewed": "RA-Zertifikat erneuert"
   },
   "crlOcsp": {
     "crl": "Zertifikatssperrliste",
@@ -3798,7 +3809,10 @@
       "template_create": "Vorlage erstellt",
       "template_delete": "Vorlage gelöscht",
       "truststore_add": "Vertrauensanker hinzugefügt",
-      "truststore_remove": "Vertrauensanker entfernt"
+      "truststore_remove": "Vertrauensanker entfernt",
+      "scep_ra_issued": "SCEP-RA-Zertifikat ausgestellt",
+      "scep_ra_rotated": "SCEP-RA-Zertifikat erneuert",
+      "scep_ra_rotate_now": "SCEP-RA-Zertifikat auf Anforderung erneuert"
     },
     "format_csv": "Eine Zeile pro Ereignis",
     "format_json": "Strukturierte Daten",

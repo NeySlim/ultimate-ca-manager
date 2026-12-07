@@ -50,6 +50,7 @@ Fill in the profile fields:
 | **Description** | Optional |
 | **Certificate Authority** | Your issuing CA, e.g. `Issuing CA 2036` |
 | **Certificate template** | e.g. `Client Certificate` — when set, the template's key usage, extended key usage and validity govern every certificate issued through this profile |
+| **RA certificate** | Off, unless the Windows profile names the root CA: see [With an RA certificate](#with-an-ra-certificate-the-root-as-root-certificate) |
 | **Enabled** | On |
 
 ![New SCEP profile dialog](img/intune-scep-new-profile.png)
@@ -557,6 +558,42 @@ Four of those rows are worth a second look:
 > top-level root. The field takes a single profile; the others stay deployed,
 > they are simply not the one referenced here.
 
+#### With an RA certificate: the root as Root Certificate
+
+Microsoft documents the Root Certificate as the root CA, as with NDES. A Windows
+profile that names the root needs a registration authority (RA) certificate
+among the certificates GetCACert returns, or the device fails with
+`CRYPT_E_NOT_FOUND` ("server certs ''"). Turn on **RA certificate** in the UCM
+profile (UCM 3.7 or later) to use that configuration:
+
+1. **Protocols → SCEP → Profiles**, edit the profile, turn on **RA certificate**
+   and save. UCM issues the RA certificate from the profile's CA at once: an
+   RSA-3072 key, digitalSignature and keyEncipherment, the Certificate Request
+   Agent EKU (`1.3.6.1.4.1.311.20.2.1`), 365 days. A CA that cannot sign (offline,
+   ending) refuses the save with the reason.
+2. GetCACert on that profile now answers the RA certificate with the whole CA
+   chain, issuing CA and root (`application/x-x509-ca-ra-cert`), whatever the
+   global **GetCACert chain** setting. Devices encrypt their requests to the RA
+   certificate and UCM signs its replies with it.
+3. In the Intune SCEP profile, set **Root Certificate** to the trusted certificate
+   profile of the **root CA**. Windows compares that certificate's thumbprint
+   with the chain it receives: check that it is the SHA-1 thumbprint shown on the
+   root CA in UCM. Keep deploying both trusted certificate profiles, root and
+   issuing CA.
+
+The profile's detail shows the RA certificate (subject, serial number, SHA-256
+thumbprint, end of validity) and the previous one. UCM replaces it with a new
+key 30 days before its end, when the CA certificate changes or when it is
+revoked; **Renew RA certificate** replaces it at once. Nothing changes on the
+Intune side: no setting names the RA certificate, and the previous one keeps
+decrypting until it expires. Its private key never leaves UCM: export, key
+recovery and deployment refuse it.
+
+> **Apple devices have not been tested against an RA profile yet.** Keep the
+> iOS/iPadOS profile on a UCM profile without RA, with its own URL, and the
+> issuing CA as Root Certificate. In high availability, UCM refuses to turn the
+> RA on (`409`) until every node runs 3.7.
+
 #### Windows 10 and later
 
 > **Windows needs UCM v2.232 or later.** Earlier releases refused the Windows
@@ -686,6 +723,7 @@ request** — no certificate is issued.
 - [ ] Confirm the connection test passes
 - [ ] Confirm the SCEP URL is reachable from the device network
 - [ ] Confirm the trusted certificate profiles (root *and* issuing CA) deploy before the SCEP profile
+- [ ] Windows fails with `CRYPT_E_NOT_FOUND` or "server certs ''": the profile names the root CA as Root Certificate without an RA certificate. Either name the issuing CA, or turn on **RA certificate** on the UCM profile
 - [ ] Confirm the profile is still assigned to the device
 - [ ] Check UCM logs for the returned Intune error code
 

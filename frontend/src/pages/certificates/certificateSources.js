@@ -17,6 +17,7 @@ const SOURCE_ICONS = {
   'acme-renewal': RefreshIcon,
   letsencrypt: RefreshIcon,
   scep: Globe,
+  scep_ra: Globe,
   est: Globe,
   msca: Buildings,
   wstep: Buildings,

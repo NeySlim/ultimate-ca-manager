@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from utils.export_options import BOOL, PASSWORD, read_export_options
 from utils.pkcs12_export import pkcs12_encryption
 from utils.algorithm_refusal import refuse_unexportable_key
+from utils.kept_keys import refuse_kept_key
 import fips_mode
 from fips_mode import FipsRestricted
 
@@ -133,6 +134,9 @@ def request_key_recovery(cert_id):
     """Open a recovery request for a certificate's archived private key."""
     # Held on every CA: any certificate, as before; limited: one it reads on a covered CA (#464)
     cert = ca_scope.certificate_for(cert_id, 'write:key_recovery')
+    kept = refuse_kept_key(cert)
+    if kept:
+        return kept
     if not cert.prv:
         return error_response('Certificate has no archived private key to recover', 400)
 
@@ -311,6 +315,9 @@ def recover_key(rid):
     cert = _requested_certificate(req)
     if not cert or not cert.prv:
         return error_response('The certificate or its archived key no longer exists', 410)
+    kept = refuse_kept_key(cert)
+    if kept:
+        return kept
 
     # One download per approval: the request is claimed and committed before the key is read
     if not _claim(rid, STATUS_APPROVED, STATUS_RECOVERED,

@@ -16,6 +16,7 @@ from utils.response import (success_response, error_response, created_response, 
                             test_verdict_response, connection_failure_reason)
 from utils.pagination import parse_request_limit
 from utils.db_transaction import safe_commit
+from utils.kept_keys import KEY_KEPT, key_kept
 from models import (
     db, CA, Certificate, DeployTarget, DeployBinding, CRLDeployBinding,
     DeployDelivery,
@@ -258,6 +259,8 @@ def create_binding():
         if fields.get('key_path') and not certificate.prv:
             return error_response(
                 'This certificate has no private key in UCM: remove the key path', 400)
+        if fields.get('key_path') and key_kept(certificate):
+            return error_response(KEY_KEPT, 403)
 
     if DeployBinding.query.filter_by(
             target_id=target.id, certificate_id=certificate.id).first():
@@ -344,6 +347,9 @@ def update_binding(binding_id):
             db.session.rollback()
             return error_response(
                 'This certificate has no private key in UCM: remove the key path', 400)
+        if binding.key_path and key_kept(binding.certificate):
+            db.session.rollback()
+            return error_response(KEY_KEPT, 403)
 
     delivery = DeployService.deploy_binding_update_now(
         binding, DeployDelivery.BINDING_CERTIFICATE, actor=_actor())

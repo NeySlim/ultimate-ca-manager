@@ -20,6 +20,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.serialization import pkcs12
 from utils.pkcs12_export import legacy_flag, pkcs12_encryption
 from utils.algorithm_refusal import refuse_unexportable_key
+from utils.kept_keys import refuse_kept_key
 from utils.p7b import p7b_from_pems
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
 import fips_mode
@@ -412,6 +413,9 @@ def export_certificate(cert_id):
         # Held on some CAs: the key of a certificate of one of them only
         if not covers_certificate(certificate, 'read:private_keys'):
             return error_response(NOT_IN_SCOPE, 403)
+        kept = refuse_kept_key(certificate)
+        if kept:
+            return kept
 
     try:
         cert_pem = base64.b64decode(certificate.crt)

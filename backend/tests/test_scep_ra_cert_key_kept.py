@@ -1,0 +1,165 @@
+"""The private key of a SCEP RA certificate never leaves UCM (#481): every route that hands
+out a certificate's key refuses it with 403, while the certificate alone stays exportable."""
+import base64
+import json
+import uuid
+
+import pytest
+
+from models import CA, Certificate, User, db
+from models.scep import ScepProfile
+from services.scep import ra_cert
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+JSON = 'application/json'
+KEPT = 'never leaves UCM'
+
+
+@pytest.fixture(scope='module')
+def ra_id(app, create_ca):
+    ca = create_ca(cn='SCEP RA key kept root')
+    with app.app_context():
+        tag = uuid.uuid4().hex[:8]
+        profile = ScepProfile(name=f'kept-{tag}', url_slug=f'kept-{tag}',
+                              ca_refid=db.session.get(CA, ca['id']).refid, ra_enabled=True)
+        db.session.add(profile)
+        db.session.commit()
+        ra_cert.ra_for_profile(profile)
+        row = Certificate.query.filter_by(source='scep_ra', caref=profile.ca_refid).one()
+        rid = row.id
+        db.session.remove()
+    return rid
+
+
+def _export(client, cert_id, **body):
+    return client.post(f'/api/v2/certificates/{cert_id}/export', data=json.dumps(body),
+                       content_type=JSON)
+
+
+def _refused(r):
+    assert r.status_code == 403, r.data
+    assert KEPT in r.get_json()['message']
+
+
+@pytest.mark.parametrize('body', [
+    {'format': 'key'},
+    {'format': 'pem', 'include_key': True},
+    {'format': 'pkcs12', 'password': 'ra-export-pass-1'},
+    {'format': 'pfx', 'password': 'ra-export-pass-1'},
+    {'format': 'jks', 'password': 'ra-export-pass-1'},
+])
+def test_the_certificate_export_refuses_its_key(auth_client, ra_id, body):
+    _refused(_export(auth_client, ra_id, **body))
+
+
+@pytest.mark.parametrize('fmt', ['pem', 'der', 'p7b'])
+def test_the_certificate_alone_is_still_exported(auth_client, ra_id, fmt):
+    r = _export(auth_client, ra_id, format=fmt)
+    assert r.status_code == 200, r.data
+    assert b'PRIVATE KEY' not in r.data
+
+
+def test_an_ordinary_certificate_keeps_its_key_export(auth_client, create_cert):
+    cert = create_cert(cn=f'kept-control-{uuid.uuid4().hex[:6]}.example.test')
+    r = _export(auth_client, cert['id'], format='key')
+    assert r.status_code == 200 and b'PRIVATE KEY' in r.data
+
+
+def test_no_key_recovery_request_opens_for_it(auth_client, ra_id):
+    r = auth_client.post(f'/api/v2/certificates/{ra_id}/key-recovery',
+                         data=json.dumps({'reason': 'need it'}), content_type=JSON)
+    _refused(r)
+
+
+def test_an_approved_recovery_still_hands_out_nothing(app, auth_client, ra_id):
+    from models.key_recovery import KeyRecoveryRequest
+    with app.app_context():
+        row = db.session.get(Certificate, ra_id)
+        req = KeyRecoveryRequest(cert_id=ra_id, cert_refid=row.refid, cert_cn='ra', requested_by='admin',
+                                 reason='kept', status='approved')
+        db.session.add(req)
+        db.session.commit()
+        rid = req.id
+    try:
+        r = auth_client.post(f'/api/v2/key-recovery/{rid}/recover',
+                             data=json.dumps({'password': 'ra-recover-pass-1'}), content_type=JSON)
+        _refused(r)
+        with app.app_context():
+            assert db.session.get(KeyRecoveryRequest, rid).status == 'approved'
+    finally:
+        with app.app_context():
+            KeyRecoveryRequest.query.filter_by(id=rid).delete()
+            db.session.commit()
+
+
+def test_a_user_certificate_bound_to_it_exports_no_key(app, auth_client, ra_id):
+    from models.auth_certificate import AuthCertificate
+    with app.app_context():
+        row = db.session.get(Certificate, ra_id)
+        admin = User.query.filter_by(username='admin').first()
+        enrolment = AuthCertificate(
+            user_id=admin.id, cert_serial=row.serial_number, cert_pem=base64.b64decode(row.crt),
+            cert_subject=row.subject, cert_issuer=row.issuer, cert_fingerprint='',
+            name='kept-enrolment', enabled=True)
+        db.session.add(enrolment)
+        db.session.commit()
+        eid = enrolment.id
+    try:
+        for body in ({'format': 'key'}, {'format': 'pkcs12', 'password': 'ra-export-pass-1'},
+                     {'format': 'pem', 'include_key': True}):
+            r = auth_client.post(f'/api/v2/user-certificates/{eid}/export', data=json.dumps(body),
+                                 content_type=JSON)
+            _refused(r)
+    finally:
+        with app.app_context():
+            AuthCertificate.query.filter_by(id=eid).delete()
+            db.session.commit()
+
+
+class TestDeploy:
+
+    @pytest.fixture
+    def target_id(self, auth_client):
+        r = auth_client.post('/api/v2/deploy/targets', data=json.dumps({
+            'name': f'kept-{uuid.uuid4().hex[:6]}', 'host': 'h.example.test', 'username': 'u'}),
+            content_type=JSON)
+        assert r.status_code in (200, 201), r.data
+        return r.get_json()['data']['id']
+
+    def test_a_binding_never_sends_its_key(self, auth_client, target_id, ra_id):
+        r = auth_client.post('/api/v2/deploy/bindings', data=json.dumps({
+            'target_id': target_id, 'certificate_id': ra_id,
+            'cert_path': '/etc/ssl/ra.crt', 'key_path': '/etc/ssl/ra.key'}), content_type=JSON)
+        _refused(r)
+
+    def test_a_binding_cannot_start_sending_it(self, app, auth_client, target_id, ra_id, monkeypatch):
+        from services.deploy.service import DeployService
+        monkeypatch.setattr(DeployService, 'deploy_binding_update_now', staticmethod(lambda *a, **k: None))
+        r = auth_client.post('/api/v2/deploy/bindings', data=json.dumps({
+            'target_id': target_id, 'certificate_id': ra_id, 'cert_path': '/etc/ssl/ra.crt'}),
+            content_type=JSON)
+        assert r.status_code in (200, 201), r.data
+        bid = r.get_json()['data']['id']
+        r = auth_client.patch(f'/api/v2/deploy/bindings/{bid}', data=json.dumps({'key_path': '/etc/ssl/ra.key'}),
+                              content_type=JSON)
+        _refused(r)
+
+    def test_a_delivery_never_reads_it(self, app, ra_id):
+        """A binding written before, or a target whose template changes later: the push itself refuses."""
+        from types import SimpleNamespace
+        from services.deploy.service import DeployService
+        with app.app_context():
+            row = db.session.get(Certificate, ra_id)
+            binding = SimpleNamespace(cert_path='/etc/ssl/ra.crt', key_path='/etc/ssl/ra.key',
+                                      fullchain_path=None, include_root=False, chain_variant='auto')
+            with pytest.raises(ValueError, match=KEPT):
+                DeployService.resolve_files(binding, row)
+            # An HTTP push leaves key_pem absent: a template naming it fails loudly
+            http = SimpleNamespace(include_root=False, chain_variant='auto',
+                                   target=SimpleNamespace(allow_private_key=True))
+            variables = DeployService.resolve_variables(http, row)
+            assert 'key_pem' not in variables and variables['cert_pem']
+            target = SimpleNamespace(url='https://h.example.test/cert', body_template='{{key_pem}}')
+            with pytest.raises(ValueError, match=KEPT):
+                DeployService.validate_http_binding(target, row, {})

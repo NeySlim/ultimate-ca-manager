@@ -981,6 +981,11 @@ describe('scepService', () => {
     const call = mockApiClient.post.mock.calls[0]
     expect(call[0]).toContain('/scep/challenge/2/regenerate')
   })
+
+  it('rotateProfileRa → POST /scep/profiles/:id/ra/rotate', async () => {
+    await scepService.rotateProfileRa(4)
+    expect(mockApiClient.post).toHaveBeenCalledWith('/scep/profiles/4/ra/rotate')
+  })
 })
 
 // ============================================================
