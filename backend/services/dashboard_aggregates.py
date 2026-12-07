@@ -106,13 +106,25 @@ def _not_archived(model=Certificate):
     return or_(model.archived.is_(False), model.archived.is_(None))
 
 
-def _same_key_pairs():
-    """(refid, other refid) of the CA records publishing a CRL that share their subject and key with
+def _crl_rows(kinds):
+    """(CA records publishing a CRL that share their subject, CAs in the mode): the rows the CRL kinds
+    judge in Python, taken from the CA list the queue reads once per request."""
+    from collections import Counter
+    from services.cert.chain_revocation import every_ca_of_request
+    pairs_asked, mode_asked = bool({'crl_due', 'crl_missing'} & set(kinds)), 'crl_refused' in kinds
+    if not (pairs_asked or mode_asked):
+        return [], []
+    every = every_ca_of_request()
+    subjects = Counter(ca.subject for ca in every if ca.subject is not None)
+    return ([ca for ca in every if pairs_asked and ca.cdp_enabled is True and subjects[ca.subject] > 1],
+            [ca for ca in every if mode_asked and ca.cabf_mode is True])
+
+
+def _same_key_pairs(publishing):
+    """(refid, other refid) of the CA records *publishing* that share their subject and key with
     another record (same_key_refids), few enough to correlate in SQL."""
     from utils.cert_issuer import same_key_refids
-    shared = select(CA.subject).group_by(CA.subject).having(func.count(CA.id) > 1)
-    return [(ca.refid, other) for ca in CA.query.filter(CA.subject.in_(shared), CA.cdp_enabled.is_(True))
-            for other in same_key_refids(ca) if other != ca.refid]
+    return [(ca.refid, other) for ca in publishing for other in same_key_refids(ca) if other != ca.refid]
 
 
 def _active_ca(now):
@@ -234,10 +246,10 @@ def _scope_conditions(kind, ca_ids, held):
     return [scope_condition(frozenset(ca_ids))]
 
 
-def _holds_a_suspension():
-    """The CA's CRL lists an entry on hold, as the gate reads it; the CAs in the mode, read once."""
+def _holds_a_suspension(in_mode):
+    """The CA's CRL lists an entry on hold, as the gate reads it, among the CAs *in_mode*."""
     from services.cabf.revocation import cas_refusing_their_crl
-    return CA.id.in_(cas_refusing_their_crl())
+    return CA.id.in_(cas_refusing_their_crl(in_mode))
 
 
 def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
@@ -251,6 +263,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
     scoped = scoped or {}
     held = aliased(Certificate)
     parts = []
+    publishing, in_mode = _crl_rows(kinds)
 
     def add(kind, statement):
         if kind in kinds:
@@ -302,7 +315,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
                                               RevokedSerial.revoked_at > latest.c.this_update).exists()
     # Every record of the CA's key, as the scheduler reads them (CRLSchedulerTask.revoked_since)
     missed = [revoked_after_crl(CA.refid)] + [and_(CA.refid == refid, revoked_after_crl(literal(other)))
-                                              for refid, other in _same_key_pairs()]
+                                              for refid, other in _same_key_pairs(publishing)]
     stale = or_(latest.c.next_update.is_(None), latest.c.next_update < now,
                 # BR 4.9.7: a CA in CA/Browser Forum mode past its cadence, an offline one too (the scheduler skips it)
                 and_(CA.cabf_mode.is_(True), latest.c.this_update < now - timedelta(hours=MAX_PUBLISH_HOURS)),
@@ -327,7 +340,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
         add('crl_refused', select(
             _const('crl_refused').label('kind'), _CRITICAL.label('rank'),
             CA.id.label('id'), text_label(CA.descr).label('label'), due(literal(now, DateTime)).label('due_at'),
-        ).where(_active_ca(now), CA.cabf_mode.is_(True), _holds_a_suspension()))
+        ).where(_active_ca(now), CA.cabf_mode.is_(True), _holds_a_suspension(in_mode)))
 
     add('manual_renewal_due', select(
         _const('manual_renewal_due').label('kind'),

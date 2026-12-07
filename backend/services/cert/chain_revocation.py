@@ -16,6 +16,7 @@ _CACHE = '_ucm_chain_revocation_by_refid'
 _ALL = object()
 _SERVED = object()
 _OWN = object()
+_EVERY = object()
 
 
 def revoked_ca_facts(ca):
@@ -99,13 +100,24 @@ def revoked_chain_refids():
     return found
 
 
+def every_ca_of_request():
+    """Every CA record, read once per request: the rows the dashboard queue judges in Python."""
+    cache = _request_cache(_CACHE)
+    if cache is not None and _EVERY in cache:
+        return cache[_EVERY]
+    every_ca = CA.query.order_by(CA.id).all()
+    if cache is not None:
+        cache[_EVERY] = every_ca
+    return every_ca
+
+
 def own_chain_revoked_refids():
     """The refids of the CAs whose own chain is revoked or broken (CA.revoked_in_chain), the
     refusal of renewal (services/cert/renewal.py): a served cross path does not count."""
     cache = _request_cache(_CACHE)
     if cache is not None and _OWN in cache:
         return cache[_OWN]
-    every_ca = CA.query.all()
+    every_ca = every_ca_of_request()
     from services.ca.list_prefetch import prime_chains
     prime_chains(every_ca, every_ca)
     found = {ca.refid for ca in every_ca if ca.refid is not None and ca.revoked_in_chain}

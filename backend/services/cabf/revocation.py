@@ -299,9 +299,9 @@ def _held_entries(ca) -> int:
     return sum(1 for e in entries if getattr(e, 'revoke_reason', None) in HOLD_REASONS)
 
 
-def cas_refusing_their_crl() -> list:
-    """Ids of the CAs in the mode whose CRL lists an entry on hold, which the gate refuses to sign;
-    judged on the entries the CRL carries, after a cheap look for any hold under the same key."""
+def cas_refusing_their_crl(cas=None) -> list:
+    """Ids of the CAs in the mode (among *cas* when given) whose CRL lists an entry on hold, which the
+    gate refuses to sign; judged on the entries the CRL carries, after a cheap look for any hold."""
     from models import CA, Certificate, db
     from models.revoked_serial import RevokedSerial
     from utils.cert_issuer import same_key_refids
@@ -309,7 +309,7 @@ def cas_refusing_their_crl() -> list:
     # A lift in progress (removeFromCRL) is still its hold on a full CRL (answered_revocation)
     held_or_lifting = (*HOLD_REASONS, 'removeFromCRL')
     out = []
-    for ca in CA.query.filter(CA.cabf_mode.is_(True)).all():
+    for ca in (CA.query.filter(CA.cabf_mode.is_(True)).all() if cas is None else cas):
         refids = same_key_refids(ca)
         held = (db.session.query(Certificate.id).filter(
                     Certificate.caref.in_(refids), Certificate.revoked.is_(True),
