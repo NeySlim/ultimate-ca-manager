@@ -130,18 +130,24 @@ def _key_pem(key):
                              serialization.NoEncryption()).decode()
 
 
-def test_a_key_uploaded_to_a_csr_is_kept(app, auth_client):
-    """BR 6.1.1.3: a key UCM holds counts as one it generated, whoever brought it."""
+def _not_refused(app, key):
+    from services.cabf.issuance import generated_key_violations
+    with app.app_context():
+        assert not key_generated_by_ucm(key.public_key())
+        assert generated_key_violations(key.public_key()) == []
+
+
+def test_a_key_uploaded_to_a_csr_is_not_refused(app, auth_client):
+    """BR 6.1.1.3 forbids keys the CA generated: a key the subscriber uploads is its own."""
     from tests.test_cabf_mode import _csr_row
     key = ec.generate_private_key(ec.SECP256R1())
     row_id = _csr_row(app, key, ['www.example.com'])
     r = auth_client.post(f'/api/v2/csrs/{row_id}/key', content_type=JSON, data=json.dumps({'key': _key_pem(key)}))
     assert r.status_code == 200, r.get_json()
-    with app.app_context():
-        assert key_generated_by_ucm(key.public_key())
+    _not_refused(app, key)
 
 
-def test_a_key_uploaded_to_a_certificate_is_kept(app, auth_client, create_ca):
+def test_a_key_uploaded_to_a_certificate_is_not_refused(app, auth_client, create_ca):
     from cryptography import x509
     from tests.fixtures.cross_pki import make_cert
     key = ec.generate_private_key(ec.SECP256R1())
@@ -157,8 +163,7 @@ def test_a_key_uploaded_to_a_certificate_is_kept(app, auth_client, create_ca):
     r = auth_client.post(f'/api/v2/certificates/{row_id}/key', content_type=JSON,
                          data=json.dumps({'key': _key_pem(key)}))
     assert r.status_code == 200, r.get_json()
-    with app.app_context():
-        assert key_generated_by_ucm(key.public_key())
+    _not_refused(app, key)
 
 
 def test_a_failure_other_than_a_race_is_not_swallowed(app, monkeypatch):
