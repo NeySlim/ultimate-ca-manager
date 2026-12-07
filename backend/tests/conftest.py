@@ -273,6 +273,15 @@ def _restore_releases_cache():
         yield
 
 
+@pytest.fixture(autouse=True, scope='session')
+def _synthetic_debian_weak_key_lists(tmp_path_factory):
+    """The Debian weak key lists are not in the repository (#483): every test reads neutral synthetic ones."""
+    from tests import cabf_weak_key_lists_support as support
+    with pytest.MonkeyPatch.context() as mp:
+        support.use(mp, support.write_lists(tmp_path_factory.mktemp('debian-weak-keys')))
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _deterministic_dns(monkeypatch):
     """Make the SSRF guards' hostname resolution deterministic.

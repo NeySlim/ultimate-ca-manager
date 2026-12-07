@@ -793,7 +793,7 @@ Read-only (`read:cas`), answers what turning the mode on would meet:
 ```
 
 Blockers: a CA key other than RSA of 2048 bits or more in whole bytes or ECDSA P-256, P-384,
-P-521 (`cabf.ca_key_*`); a CA certificate without SKI, excluding serverAuth
+P-521, or a weak one as below (`cabf.ca_key_*`); a CA certificate without SKI, excluding serverAuth
 (`cabf.non_tls_ca`), or whose pkilint finds an ERROR at its profile (root or TLS subordinate);
 a CRL distribution point, OCSP or caIssuers URL not in http, a CPS URI not in http or https;
 a running node older than 3.7 (`cabf.cluster_node_version`). Warnings: the linter's warnings on
@@ -809,7 +809,15 @@ turning it on does not switch.
 `cabf.*` or pkilint's). Nothing is signed or stored. A certificate other than a TLS server one
 (client only, S/MIME, code signing, time stamping, no EKU) is refused (BR 7.1.2), and so is a
 TLS server certificate for a key UCM generated, the issue form's included (BR 6.1.1.3): send a
-CSR. A finding the Baseline Requirements only advise against (a SHOULD NOT, such as a subscriber
+CSR. Weak keys are refused in the CSR, in the certificate and as the CA's own key (then on each
+certificate it would sign): an RSA exponent that is even or below 3 (`cabf.key_rsa_exponent`, BR
+6.1.6); a modulus with a factor below 752 or a perfect power (`cabf.key_rsa_modulus_factorable`);
+a Debian weak key of github.com/cabforum/Debian-weak-keys, RSA-2048, 3072, 4096, 8192 and P-256,
+P-384, P-521, whatever the RSA exponent (`cabf.key_debian_weak`); a subscriber RSA key of 8192
+bits or less of another size, which those lists cannot clear (`cabf.key_debian_unchecked_size`);
+the ROCA fingerprint (`cabf.key_roca`); primes Fermat's method finds within 100 rounds
+(`cabf.key_close_primes`), all BR 6.1.1.3. The CA's key carries `cabf.ca_key_*` codes instead.
+Lists that cannot be read refuse every key (`cabf.weak_key_list_unavailable`). A finding the Baseline Requirements only advise against (a SHOULD NOT, such as a subscriber
 SKI) comes back in `meta.notices` of `POST /api/v2/csrs/{id}/sign`.
 
 With the option on, `POST /api/v2/certificates` and `POST /api/v2/csrs/{id}/sign` answer `409`
