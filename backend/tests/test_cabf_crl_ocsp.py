@@ -773,3 +773,33 @@ def test_an_offline_ca_in_the_mode_past_its_crl_cadence_is_in_the_work_queue(app
     assert _due_in_queue(auth_client, chain['sub']) == ['critical']
     _update(app, chain['sub'], cabf_mode=False)
     assert _due_in_queue(auth_client, chain['sub']) == []
+
+
+def test_a_revocation_its_crl_missed_is_regenerated_by_the_scheduler_and_queued(app, auth_client, chain,
+                                                                                  monkeypatch):
+    """BR 4.9.7: a new CRL within 24 hours of a revocation, even when the one at revocation failed."""
+    from services.crl_scheduler_task import CRLSchedulerTask
+    from services.crl_service import CRLService
+    _update(app, chain['sub'], cabf_mode=True)
+    _new_crl(app, chain['sub'])
+    real = CRLService.generate_crl
+
+    def failing(*args, **kwargs):
+        raise RuntimeError('HSM unavailable')
+    monkeypatch.setattr(CRLService, 'generate_crl', staticmethod(failing))
+    _revoke(app, chain['leaves'][0], 'keyCompromise')
+    monkeypatch.setattr(CRLService, 'generate_crl', staticmethod(real))
+    with app.app_context():
+        assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is True
+    assert _due_in_queue(auth_client, chain['sub']) == ['critical']
+    with app.app_context():
+        CRLSchedulerTask.execute()
+        assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is False
+    assert _serial(app, chain['leaves'][0]) in {e.serial_number for e in _latest_crl(app, chain['sub'])}
+    assert _due_in_queue(auth_client, chain['sub']) == []
+
+
+def _latest_crl(app, ca_id):
+    with app.app_context():
+        row = CRLMetadata.query.filter_by(ca_id=ca_id, is_delta=False).order_by(CRLMetadata.crl_number.desc()).first()
+        return x509.load_der_x509_crl(row.crl_der)

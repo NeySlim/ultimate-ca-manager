@@ -30,6 +30,16 @@ class CRLSchedulerTask:
     REGENERATION_THRESHOLD_HOURS = 24
     
     @staticmethod
+    def revoked_since(ca, this_update) -> bool:
+        """Whether a revocation the CRL of *ca* lists was recorded after *this_update* (BR 4.9.7)."""
+        from models.revoked_serial import RevokedSerial
+        from sqlalchemy import func
+        from utils.cert_issuer import same_key_refids
+        last = db.session.query(func.max(RevokedSerial.revoked_at)).filter(
+            RevokedSerial.caref.in_(same_key_refids(ca)), RevokedSerial.valid_to > utc_now()).scalar()
+        return last is not None and this_update is not None and last > this_update
+
+    @staticmethod
     def should_regenerate_crl(ca_id: int) -> tuple[bool, Optional[str]]:
         """
         Check if a CA's CRL should be regenerated
@@ -65,6 +75,10 @@ class CRLSchedulerTask:
             # Check if CRL is stale (past next_update)
             if latest_crl.is_stale:
                 return True, f"CRL is stale for CA '{ca.descr}' - needs regeneration"
+
+            # A revocation the served CRL misses (its regeneration failed): published at the next pass
+            if CRLSchedulerTask.revoked_since(ca, latest_crl.this_update):
+                return True, f"A revocation is not on the CRL of CA '{ca.descr}' yet"
             
             # Publish cadence decoupled from validity (#207): when configured,
             # republish once the latest CRL is older than the interval, well

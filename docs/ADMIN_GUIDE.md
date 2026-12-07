@@ -732,7 +732,8 @@ carries one of the reasons of BR 7.2.2 or none, never `certificateHold`, never a
 known compromise date becomes its revocationDate); a CA certificate's entry always carries its reason,
 `cACompromise` included on the CRL of its root. A CA certificate revoked before the mode without a
 reason its CRL would publish blocks the activation: revoke it again with its reason, which keeps the
-revocation date. An offline CA in the mode still owes a CRL every 4 days: past 94 hours it appears
+revocation date. A revocation whose CRL could not be regenerated at once is published at the
+scheduler's next pass, the CA shown as **CRL due** until then. An offline CA in the mode still owes a CRL every 4 days: past 94 hours it appears
 as **CRL due** in the work queue, and a CRL uploaded for it, signed outside UCM, is checked and linted
 as one UCM signs. A certificate on hold left by a restore keeps the CRL
 from being signed: the CA appears as **CRL refused** in the work queue until the hold becomes a final

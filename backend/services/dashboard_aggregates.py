@@ -287,8 +287,14 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
     # Critical once stale or missing; a warning within min(24 h, half the CA's CRL validity)
     from services.cabf.revocation import MAX_PUBLISH_HOURS
     # BR 4.9.7: a CA in CA/Browser Forum mode past its cadence, an offline one too, which the scheduler skips
+    from models.revoked_serial import RevokedSerial
+    # A revocation recorded after the CRL served: its regeneration failed, the scheduler catches up
+    revoked = (select(RevokedSerial.caref.label('caref'), func.max(RevokedSerial.revoked_at).label('last'))
+               .where(RevokedSerial.valid_to > now).group_by(RevokedSerial.caref).subquery())
     stale = or_(latest.c.next_update.is_(None), latest.c.next_update < now,
-                and_(CA.cabf_mode.is_(True), latest.c.this_update < now - timedelta(hours=MAX_PUBLISH_HOURS)))
+                and_(CA.cabf_mode.is_(True), latest.c.this_update < now - timedelta(hours=MAX_PUBLISH_HOURS)),
+                select(revoked.c.last).where(revoked.c.caref == CA.refid,
+                                             revoked.c.last > latest.c.this_update).exists())
     add('crl_due' if 'crl_due' in kinds else 'crl_missing', select(
         case((latest.c.next_update.is_(None), _const('crl_missing')),
              else_=_const('crl_due')).label('kind'),
