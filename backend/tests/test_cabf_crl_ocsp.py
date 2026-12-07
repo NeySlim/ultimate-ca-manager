@@ -969,7 +969,11 @@ def test_the_reason_of_a_revoked_ca_waits_for_its_approval(app, auth_client, cha
         assert r.status_code == 200 and r.get_json()['data']['approval_required'] is True, r.get_json()
         with app.app_context():
             assert db.session.get(CA, chain['sub']).revoke_reason == 'unspecified'
-        r = _json(auth_client, 'post', f"/api/v2/approvals/{r.get_json()['data']['approval_id']}/approve", {})
+        approval_id = r.get_json()['data']['approval_id']
+        # The approver reads a reason for a CA already revoked, not a revocation
+        summary = auth_client.get(f'/api/v2/approvals/{approval_id}').get_json()['data']['request_summary']
+        assert summary['reason_only'] is True and summary['reason'] == 'cessationOfOperation', summary
+        r = _json(auth_client, 'post', f"/api/v2/approvals/{approval_id}/approve", {})
         assert r.status_code == 200, r.get_json()
         with app.app_context():
             db.session.expire_all()

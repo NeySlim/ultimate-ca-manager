@@ -50,6 +50,13 @@ const show = (req, section = 'request', props = {}) => render(
 beforeEach(() => { vi.clearAllMocks(); stable.canWrite = true; stable.scoped = false; stable.approvesSomewhere = true })
 
 describe('ApprovalDetail', () => {
+  it('says a request that only gives a reason to a revoked CA is that, not a revocation', () => {
+    show({ ...PROTOCOL, id: 52, request_type: 'ca_revocation', requester_username: 'alice',
+      request_summary: { cn: 'Sub CA', ca_id: 1, reason: 'cessationOfOperation', reason_only: true } })
+    expect(screen.getByRole('heading', { level: 2, name: 'Raison d’une AC révoquée : Sub CA' })).toBeInTheDocument()
+    expect(screen.getByText(/^Déjà révoqué : approuver donne cette raison/)).toBeInTheDocument()
+  })
+
   it('shows the protocol, its identity and the CSR of a held enrolment', () => {
     show(PROTOCOL)
     expect(screen.getByRole('heading', { level: 2, name: 'Enrôlement EST : device.example' })).toBeInTheDocument()

@@ -23,8 +23,14 @@ export function requestDeadline(req) {
 }
 
 /** The type's wording ("CSR to sign"), the raw type when it is not known. */
-export const typeLabel = (req, t) => (REQUEST_TYPES.includes(req?.request_type)
-  ? t(`approvals.work.what.${req.request_type}`) : (req?.request_type || ''))
+// A reason given to a CA or cross-certificate already revoked reads as such, not as a revocation
+const REASON_ONLY_TYPES = ['ca_revocation', 'cross_revocation']
+
+export const typeLabel = (req, t) => {
+  if (!REQUEST_TYPES.includes(req?.request_type)) return req?.request_type || ''
+  const reasonOnly = req.request_summary?.reason_only === true && REASON_ONLY_TYPES.includes(req.request_type)
+  return t(`approvals.work.what.${req.request_type}${reasonOnly ? '_reason' : ''}`)
+}
 
 export const subjectOf = (req) => req?.request_summary?.cn || `#${req?.id}`
 

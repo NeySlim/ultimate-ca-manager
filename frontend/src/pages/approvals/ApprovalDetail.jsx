@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, Dock, DockBody, Facts, Pill, RecordList, RecordRow, Section } from '../../components/atelier'
+import { Btn, Dock, DockBody, Facts, Icon, Pill, RecordList, RecordRow, Section } from '../../components/atelier'
 import { usePermission } from '../../hooks'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { formatDate } from '../../lib/utils'
@@ -84,6 +84,9 @@ export function ApprovalRequestPanel({ req }) {
           s.key_usage?.length > 0 && { label: t('approvals.summaryKeyUsage'), value: <span className="mono">{s.key_usage.join(', ')}</span>, long: true },
           s.extra_ekus?.length > 0 && { label: t('approvals.summaryExtraEkus'), value: <span className="mono">{s.extra_ekus.join(', ')}</span>, long: true },
         ]} />
+        {s.reason_only === true && (
+          <p className="notice" data-testid="approval-reason-only"><Icon name="help" /><span>{t('approvals.work.detail.reasonOnly')}</span></p>
+        )}
       </Section>
       {s.csr && <Section title={t('approvals.summaryCsr')}><pre className="code-preview">{s.csr}</pre></Section>}
       {!pending && (

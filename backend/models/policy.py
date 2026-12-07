@@ -248,6 +248,8 @@ class ApprovalRequest(db.Model):
                     'serial_number': rd.get('serial_number'),
                     'target_ca_id': rd.get('target_ca_id'),
                     'reason': rd.get('reason'),
+                    # A reason for a CA or cross-certificate already revoked, nothing revoked anew
+                    'reason_only': rd.get('reason_only') is True,
                     'invalidity_at': rd.get('invalidity_at'),
                     'trigger': rd.get('trigger'),
                     # Enrolment protocols: who asked, through which protocol, with which CSR
