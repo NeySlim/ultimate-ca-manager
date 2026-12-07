@@ -33,6 +33,7 @@ from utils.response import success_response, error_response
 from utils.datetime_utils import utc_now
 from utils.revocation_reasons import normalize_revocation_reason, invalid_reason_message, revocable
 from . import bp
+from fips_mode import FipsRestricted
 
 logger = logging.getLogger(__name__)
 
@@ -234,6 +235,10 @@ def bulk_renew_certificates():
             db.session.rollback()
             logger.info("Bulk renewal of certificate %s refused: %s", cert_id, refusal.message)
             results['failed'].append({'id': cert_id, 'error': refusal.message})
+        except FipsRestricted as refusal:  # the CA/Browser Forum mode's text names each requirement
+            db.session.rollback()
+            logger.info("Bulk renewal of certificate %s refused: %s", cert_id, refusal)
+            results['failed'].append({'id': cert_id, 'error': str(refusal)})
         except Exception as e:
             db.session.rollback()
             logger.error("Bulk renewal of certificate %s failed: %s", cert_id, e, exc_info=True)

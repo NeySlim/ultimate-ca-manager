@@ -12,6 +12,7 @@ from utils import notices as notices_mod
 from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days, requested_seconds,
                             validity_days_in_range)
 from . import bp
+from fips_mode import FipsRestricted
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +112,9 @@ def renew_certificate(cert_id):
     except RenewalError as refusal:
         db.session.rollback()
         return error_response(refusal.message, refusal.status, problem_type=refusal.problem_type)
+    except FipsRestricted:
+        db.session.rollback()
+        raise  # the app handler answers 400 with its problem type and, for the CA/Browser Forum mode, each violation
     except Exception as e:
         db.session.rollback()
         logger.error(f"Failed to renew certificate {cert_id}: {e}", exc_info=True)

@@ -199,6 +199,20 @@ def test_k7_a_renewal_with_a_key_ucm_generated_is_refused(app, auth_client, crea
     assert _issued(app, cert_id).serial_number == before.serial_number
 
 
+def test_a_renewal_the_mode_refuses_answers_its_violations(app, auth_client, create_ca, signatures):
+    """The renew route and bulk renewal name the refusal (BR 6.1.1.3: the route renews with a new key)."""
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert_id = _signed_leaf(app, ca)
+    signatures.clear()
+    r = auth_client.post(f'/api/v2/certificates/{cert_id}/renew', content_type=JSON, data=json.dumps({}))
+    assert 'cabf.ca_generated_key' in _problem(r)
+    r = auth_client.post('/api/v2/certificates/bulk/renew', content_type=JSON, data=json.dumps({'ids': [cert_id]}))
+    assert r.status_code == 200, r.get_json()
+    (failed,) = r.get_json()['data']['failed']
+    assert failed['id'] == cert_id and 'BR 6.1.1.3' in failed['error'], failed
+    assert signatures == []
+
+
 def test_d2_a_renewal_is_capped_under_the_should(app, auth_client, create_ca):
     from services.cert.renewal import renew_certificate_in_place
     ca = _issuing_ca(app, auth_client, create_ca)
