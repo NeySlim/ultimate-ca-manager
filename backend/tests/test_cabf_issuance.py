@@ -1,8 +1,8 @@
 """CA/Browser Forum mode (#483): what the gate checks beyond the bytes it signs.
 
-The clock (B4, B5), who commands a root (E4, D8) and what a root signs (E5), the closed list of
-subscriber extensions (D5), onion names (D7), compromised keys (K6) and CAA (E1, no tolerance of a
-lookup failure). Each refusal leaves the CA's real key unused.
+The clock (BR 7.1.2.7, 7.1.2.10.1), who commands a root and what it signs (BR 4.3.1.1, 6.1.7), the
+closed list of subscriber extensions (BR 7.1.2.11.5), onion names (BR Appendix B), compromised keys
+(BR 6.1.1.3) and CAA (BR 4.2.2.1, no tolerance of a lookup failure). Each refusal leaves the CA's real key unused.
 """
 import datetime
 import uuid
@@ -90,7 +90,7 @@ def test_b5_a_ca_certificate_dated_after_its_signature_is_refused(signer):
     assert 'cabf.not_before_after_signing' in _codes(refusal) and '7.1.2.10.1' in _sections(refusal)
 
 
-# ---- D5, D7: extensions and onion names ---------------------------------------------------
+# ---- BR 7.1.2.11.5, Appendix B: extensions and onion names ---------------------------------------------------
 
 @pytest.mark.parametrize('oid', [
     '1.2.3.4.5',  # a template's free extension
@@ -119,7 +119,7 @@ def test_n5_an_onion_name_is_refused(signer):
     assert 'cabf.onion_name' in _codes(refusal) and '7.1.2.7.12' in _sections(refusal)
 
 
-# ---- E4, E5: a root -----------------------------------------------------------------------
+# ---- BR 4.3.1.1, 6.1.7: a root -----------------------------------------------------------------------
 
 def test_e5_a_root_never_signs_a_subscriber_certificate(app, frozen):
     signer = _root_signer(frozen)
@@ -151,7 +151,7 @@ def test_e4_a_root_signs_on_an_operator_session_only(app, frozen, auth_method):
             assert 'cabf.root_without_operator' not in _codes(exc)
 
 
-# ---- K6, E1: with the database and the DNS ------------------------------------------------
+# ---- BR 6.1.1.3, 4.2.2.1: with the database and the DNS ------------------------------------------------
 
 def test_k6_a_key_revoked_as_compromised_is_refused(app, signer, caa):
     from models import db

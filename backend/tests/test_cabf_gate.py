@@ -466,7 +466,7 @@ def test_n4_name_syntax(signer, name, code):
     assert any(code in c for c in _codes(refusal)) and '7.1.2.7.12' in _sections(refusal)
 
 
-# ---- A7: certificates the Baseline Requirements have no profile for ------------------------
+# ---- BR 7.1.2: certificates the Baseline Requirements have no profile for ------------------------
 
 @pytest.mark.parametrize('eku', [(EKU.TIME_STAMPING,), (EKU.EMAIL_PROTECTION,), (EKU.CLIENT_AUTH,), None],
                          ids=['tsa-signer', 'smime', 'mtls-client', 'est-keygen-no-eku'])

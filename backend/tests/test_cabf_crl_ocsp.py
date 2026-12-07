@@ -1,4 +1,4 @@
-"""CRL and OCSP of a CA in CA/Browser Forum mode (#483): R1 to R5 of the study, D12.
+"""CRL and OCSP of a CA in CA/Browser Forum mode (#483): BR 4.9.7, 4.9.9, 7.2 and 7.3.
 
 What such a CA publishes passes ``lint_crl --profile BR`` and ``lint_ocsp_response``; the
 settings that would break BR 4.9.7, 4.9.9 or 7.2 are refused, at activation and afterwards, and
@@ -126,7 +126,7 @@ def _ocsp(app, ca_id, serial):
 # ---- what the CA publishes ------------------------------------------------------------------
 
 def test_the_crl_of_a_ca_in_the_mode_passes_the_br_linter(app, chain):
-    """R2, R3, R4 and D12 on a row left out of bounds (a restore): 10 days, no delta pointer, no
+    """BR 7.2 and 7.2.2 on a row left out of bounds (a restore): 10 days, no delta pointer, no
     invalidityDate, the compromise date in revocationDate, a reason outside the table omitted."""
     compromised, superseded, other = chain['leaves']
     since = (utc_now() - timedelta(days=2)).replace(microsecond=0)

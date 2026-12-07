@@ -2,7 +2,7 @@
 
 The gate hands the bytes it is asked to sign here when they are no TBSCertificate: a TBSCertList
 is checked natively for what the linter cannot see (issuer bytes, the AKI against the CA's SKI,
-the entries D12 keeps out), then linted with ``lint_crl --profile BR`` under a static signature.
+the entry extensions BR 7.2.2 keeps out), then linted with ``lint_crl --profile BR`` under a static signature.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ INVALIDITY_DATE = '2.5.29.24'
 CERTIFICATE_ISSUER = '2.5.29.29'
 HOLD_INSTRUCTION = '2.5.29.23'
 
-# Extensions the mode never puts in a CRL (BR 7.2.2 NOT RECOMMENDED, refused by D12 and 7.2.2)
+# Extensions the mode never puts in a CRL (BR 7.2.2: NOT RECOMMENDED, refused here)
 _REFUSED_CRL_EXTENSIONS = {
     DELTA_CRL_INDICATOR: ('cabf.crl_delta', 'a CA in the mode publishes complete CRLs only, no delta CRL', None),
     FRESHEST_CRL: ('cabf.crl_freshest_crl', 'freshestCRL points to a delta CRL, which the mode does not publish', None),

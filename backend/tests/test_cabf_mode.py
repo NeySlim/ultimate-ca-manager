@@ -23,7 +23,7 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_
 
 JSON = 'application/json'
 DV = '2.23.140.1.2.1'
-# WARNINGs a certificate of these paths may carry: CN in DV when asked (D6). Any other fails (ETUDE 5.1).
+# WARNINGs a certificate of these paths may carry: CN in DV when asked (BR 7.1.4.2). Any other fails (ETUDE 5.1).
 ALLOWED_WARNINGS = {
     'cabf.serverauth.dv.common_name_attribute_present',
 }
@@ -240,7 +240,7 @@ def test_the_sign_csr_route_answers_a_refusal_with_its_requirements(app, auth_cl
 
 
 def test_an_rsa_pss_key_is_refused_as_the_csr_encodes_it(app, auth_client, create_ca, signatures, dv_template):
-    """K4 (BR 7.1.3.1.1): the certificate would re-encode the key as rsaEncryption, so the CSR is read."""
+    """BR 7.1.3.1.1: the certificate would re-encode the key as rsaEncryption, so the CSR is read."""
     from asn1crypto import csr as asn1_csr, keys
     from services.cabf import CabfRefused
     from services.cert_service import CertificateService
@@ -278,13 +278,13 @@ def test_the_sign_csr_route_issues_a_conform_certificate(app, auth_client, creat
         {'ca_id': ca['id'], 'validity_days': 90, 'template_id': dv_template}))
     assert r.status_code in (200, 201), r.get_json()
     _assert_conform(_issued(app, cert_id))
-    # Decision D4: no subscriber SKI, so no notice for it
+    # No subscriber SKI (BR 7.1.2.7.6 NOT RECOMMENDED), so no notice for it
     assert not any('7.1.2.11.4' in n for n in r.get_json()['meta'].get('notices') or ())
 
 
 def test_a_creation_with_a_key_ucm_generates_is_refused_for_that_alone(app, auth_client, create_ca, signatures,
                                                                        dv_template):
-    """K7 (BR 6.1.1.3): the creation form's certificate is otherwise conform, so K7 is all it breaks."""
+    """BR 6.1.1.3: the creation form's certificate is otherwise conform, so the generated key is all it breaks."""
     ca = _issuing_ca(app, auth_client, create_ca)
     signatures.clear()
     with app.app_context():

@@ -145,7 +145,7 @@ def test_a_reason_outside_the_table_is_refused(make_key, reason):
     ({'issuer': _name('Somebody Else')}, 'cabf.crl_issuer_name_bytes'),
 ], ids=['invalidity-date', 'indirect', 'delta', 'freshest', 'aki-other', 'aki-absent', 'issuer'])
 def test_what_the_mode_keeps_out_of_a_crl_is_refused(make_key, kwargs, code):
-    """D12 and BR 7.2.2: no delta, freshestCRL or invalidityDate; AKI is the CA's SKI."""
+    """BR 7.2.2: no delta, freshestCRL or invalidityDate; AKI is the CA's SKI."""
     assert code in _refused(_signer(make_key), **kwargs)
 
 

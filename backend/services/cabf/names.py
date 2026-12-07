@@ -48,7 +48,7 @@ def _probe(general_name) -> bytes:
 
 
 def onion_violations(name: str) -> List[Requirement]:
-    """Decision D7: UCM has no validation of Appendix B, so no onion name."""
+    """UCM has no validation of BR Appendix B, so no onion name."""
     bare = name.lower().rstrip('.')
     if bare.endswith('.onion') or bare == 'onion':
         return [Requirement('7.1.2.7.12', 'cabf.onion_name',

@@ -1,6 +1,6 @@
 """What the issuance trunk builds for a CA in the CA/Browser Forum mode (#483), so the gate signs it:
-the reserved policy (D1), no subscriber SKI and an RSA key usage of digitalSignature (D4), a
-configured duration capped under the SHOULD of BR 6.3.2 (D2)."""
+the reserved policy (BR 7.1.2.7.9), no subscriber SKI and an RSA key usage of digitalSignature
+(BR 7.1.2.7.6, 7.1.2.7.11), a configured duration capped under the SHOULD of BR 6.3.2."""
 from __future__ import annotations
 
 from typing import List, Optional
@@ -19,7 +19,7 @@ def in_mode(ca_private_key) -> bool:
 
 def subscriber_policy_oids(validation_type, template_oids) -> List[str]:
     """The template's policy OIDs, the reserved one of the CA's validation type first when the
-    template names none (D1: the template wins; OV, IV and EV only when the operator set them on the CA)."""
+    template names none (the template wins; OV, IV and EV only when the operator set them on the CA)."""
     from utils.qc_statements import RESERVED_POLICY_OIDS
     oids = list(template_oids or ())
     if any(o in RESERVED_POLICY_OIDS for o in oids):
@@ -30,7 +30,7 @@ def subscriber_policy_oids(validation_type, template_oids) -> List[str]:
 
 def configured_duration(ca_private_key, duration: int, skew_seconds: int, notices: Optional[list]) -> int:
     """*duration* (seconds) from a template, a profile or a default, capped under the SHOULD of
-    BR 6.3.2 with a notice (D2); a duration the requester asked for is left to the gate, which refuses it."""
+    BR 6.3.2 with a notice; a duration the requester asked for is left to the gate, which refuses it."""
     if not in_mode(ca_private_key) or context.validity_is_explicit():
         return duration
     from .checks import _utc_now
@@ -47,7 +47,7 @@ def configured_duration(ca_private_key, duration: int, skew_seconds: int, notice
 
 
 def configured_validity_refusal(cas, seconds, what: str) -> Optional[str]:
-    """Why a configuration of *seconds* cannot be saved for any of *cas* in the mode (decision D2:
+    """Why a configuration of *seconds* cannot be saved for any of *cas* in the mode (BR 6.3.2:
     beyond the maximum in force, refused; up to it, capped at issuance), else None."""
     in_mode_cas = [ca for ca in cas if ca is not None and getattr(ca, 'cabf_mode', False) is True]
     if not in_mode_cas or seconds is None:

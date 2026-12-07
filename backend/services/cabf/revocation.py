@@ -1,7 +1,7 @@
 """What a CA in the CA/Browser Forum mode publishes about revocation (#483, BR 4.9.7, 4.9.9, 7.2).
 
 CRL validity and publication cadence, the reasons a revocation may carry, the entries a CRL and
-an OCSP response show (D12: no invalidityDate, the compromise date goes in revocationDate) and
+an OCSP response show (BR 7.2.2: no invalidityDate, the compromise date goes in revocationDate) and
 the validity of an OCSP response. Outside the mode every function leaves things as they are.
 """
 from __future__ import annotations
@@ -201,7 +201,7 @@ def _ca_serials(ca) -> set:
 
 def published_entry(ca, revoked_at, reason, invalidity_at, serial: Optional[int] = None):
     """``(revocationDate, reason or None, invalidityDate or None)`` a CRL entry or an OCSP answer of
-    *ca* carries for *serial*. In the mode (D12): a reason outside the table is omitted, no
+    *ca* carries for *serial*. In the mode: a reason outside the table is omitted, no
     invalidityDate, and a known compromise date, of a key or a CA, goes in revocationDate (BR 7.2.2)."""
     if not in_mode(ca):
         return revoked_at, reason, invalidity_at

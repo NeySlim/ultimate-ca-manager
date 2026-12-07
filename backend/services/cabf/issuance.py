@@ -20,7 +20,7 @@ CA_NOT_BEFORE_BACKDATE = timedelta(days=1)  # BR 7.1.2.8.1, 7.1.2.10.1
 SCT_LIST = x509.ObjectIdentifier('1.3.6.1.4.1.11129.2.4.2')
 PRECERT_POISON = x509.ObjectIdentifier('1.3.6.1.4.1.11129.2.4.3')
 QC_STATEMENTS = x509.ObjectIdentifier('1.3.6.1.5.5.7.1.3')
-# Decision D5: the extensions a subscriber certificate may carry; any other is refused (BR 7.1.2.11.5)
+# The extensions a subscriber certificate may carry; any other is refused (BR 7.1.2.11.5)
 SUBSCRIBER_EXTENSIONS = frozenset({
     ExtensionOID.SUBJECT_ALTERNATIVE_NAME, ExtensionOID.KEY_USAGE, ExtensionOID.EXTENDED_KEY_USAGE,
     ExtensionOID.BASIC_CONSTRAINTS, ExtensionOID.AUTHORITY_KEY_IDENTIFIER, ExtensionOID.SUBJECT_KEY_IDENTIFIER,
@@ -60,7 +60,7 @@ def _dns_names(certificate) -> List[str]:
 
 
 def operator_command() -> bool:
-    """An operator's session is behind this signature: not an API key, a protocol or the scheduler (D8)."""
+    """An operator's session is behind this signature: not an API key, a protocol or the scheduler (BR 4.3.1.1)."""
     try:
         from flask import g, has_request_context
     except Exception:  # noqa: BLE001

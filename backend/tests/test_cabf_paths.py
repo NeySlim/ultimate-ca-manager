@@ -45,7 +45,7 @@ def _period_seconds(certificate):
                                      certificate.not_valid_after_utc.replace(tzinfo=None))
 
 
-# ---- D1, D4: what a certificate without template carries -----------------------------------
+# ---- BR 7.1.2.7: what a certificate without template carries -----------------------------------
 
 @pytest.mark.parametrize('make', [lambda: ec.generate_private_key(ec.SECP256R1()),
                                   lambda: rsa.generate_private_key(65537, 2048)], ids=['p256', 'rsa2048'])
@@ -80,7 +80,7 @@ def test_d3_a_short_lived_certificate_keeps_its_pointers_and_no_norevavail(app, 
     _assert_conform(cert)
 
 
-# ---- D2: a configured duration is capped, an asked one refused -----------------------------
+# ---- BR 6.3.2: a configured duration is capped, an asked one refused -----------------------------
 
 def test_d2_a_configured_duration_is_capped_under_the_should_with_a_notice(app, auth_client, create_ca):
     ca = _issuing_ca(app, auth_client, create_ca)
@@ -131,7 +131,7 @@ def test_d2_a_profile_of_180_days_is_capped_from_2027_03_15(app, auth_client, cr
         assert not any('6.3.2' in n for n in notices), notices
 
 
-# ---- K7: every path where UCM generates the key ------------------------------------------
+# ---- BR 6.1.1.3: every path where UCM generates the key ------------------------------------------
 
 def test_k7_a_csr_created_in_ucm_is_refused(app, auth_client, create_ca, signatures):
     from services.cabf import CabfRefused
@@ -304,7 +304,7 @@ def test_est_refuses_an_internal_name_with_its_section(app, client, est_ca, sign
     assert signatures == []
 
 
-# ---- A4: cross-certificate; A5 and E4: OCSP responder ---------------------------------------
+# ---- BR 7.1.2.2: cross-certificate; BR 7.1.2.8, 4.3.1.1: OCSP responder ---------------------------------------
 
 def test_a4_a_ca_out_of_the_mode_is_not_cross_certified(app, auth_client, create_ca, signatures):
     from services.cabf import CabfRefused
@@ -376,7 +376,7 @@ def test_a5_an_ocsp_responder_renewed_in_the_mode_takes_its_profile(app, auth_cl
 
 
 def test_e4_the_scheduler_never_renews_the_responder_of_a_root(app, create_ca, signatures):
-    """Decision D8: a root's responder is renewed by an operator; the scheduler is refused."""
+    """BR 4.3.1.1: a root's responder is renewed by an operator; the scheduler is refused."""
     from services import ocsp_responder_renewal
     from services.cabf import CabfRefused
     root = _mode_ca(app, create_ca)
@@ -434,7 +434,7 @@ def test_scep_refuses_an_internal_name(app, auth_client, create_ca, signatures):
 
 
 def test_wstep_is_refused_for_its_microsoft_template_extension(app, auth_client, create_ca, signatures):
-    """Decision D5: the certificate template extension WSTEP always sets is outside the profile."""
+    """BR 7.1.2.11.5: the certificate template extension WSTEP always sets is outside the profile."""
     from services.cabf import CabfRefused
     from services.ca_service import CAService
     ca = _issuing_ca(app, auth_client, create_ca)
@@ -594,7 +594,7 @@ def test_an_approved_renewal_with_a_typed_duration_is_judged_as_typed(app, auth_
         _drop_policy(app, pid)
 
 
-# ---- D2: a configuration beyond the maximum is not saved; the preflight lists what issues ----
+# ---- BR 6.3.2: a configuration beyond the maximum is not saved; the preflight lists what issues ----
 
 def test_d2_an_est_validity_beyond_the_maximum_is_not_saved_under_the_mode(app, auth_client, est_ca):
     from models.system_config import SystemConfig

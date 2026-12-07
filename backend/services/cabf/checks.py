@@ -88,8 +88,8 @@ def is_tbs_certificate(data: bytes) -> bool:
 # ---- the CA's own key and the signature it is asked for ---------------------------------------
 
 def ca_key_violations(public_key) -> List[Requirement]:
-    """K1, K2, K5 and K9 on the CA's key: RSA of 2048 bits or more in whole bytes, or P-256, P-384,
-    P-521, and no known weak key."""
+    """The CA's key (BR 6.1.5, 6.1.6, 6.1.1.3): RSA of 2048 bits or more in whole bytes, or P-256,
+    P-384, P-521, and no known weak key."""
     if isinstance(public_key, rsa.RSAPublicKey):
         bits = public_key.key_size
         if bits < MIN_RSA_BITS or bits % 8:
@@ -108,7 +108,7 @@ def ca_key_violations(public_key) -> List[Requirement]:
 
 
 def signature_violations(public_key, padding_alg, algorithm) -> List[Requirement]:
-    """K8: the digest and padding the CA key is asked to sign with."""
+    """The digest and padding the CA key is asked to sign with (BR 7.1.3.2)."""
     if isinstance(public_key, ec.EllipticCurvePublicKey):
         digest = getattr(getattr(algorithm, 'algorithm', None), 'name', None)
         wanted = CURVE_DIGESTS.get(public_key.curve.name)
@@ -148,7 +148,7 @@ def _ec_x(point: bytes) -> Optional[int]:
 
 
 def _subject_key_violations(spki_der: bytes, subscriber: bool = True) -> List[Requirement]:
-    """K1, K2, K4 and K5 on the certified key, from its encoded SubjectPublicKeyInfo; the key is
+    """The certified key (BR 6.1.5, 6.1.6, 7.1.3.1, 6.1.1.3), from its encoded SubjectPublicKeyInfo; the key is
     read from the bytes, since pyca refuses to load an RSA exponent BR 6.1.6 refuses."""
     from pyasn1.codec.der import decoder
     from pyasn1.type import univ
@@ -215,8 +215,9 @@ def _self_signed(tbs, signer_public_key) -> bool:
 
 def certificate_violations(certificate: x509.Certificate, tbs, issuer: IssuerFacts,
                            now: datetime, self_signed: bool = False) -> List[Requirement]:
-    """What pkilint cannot see in a certificate: serial (B2), issuer bytes (B3), AKI (X1),
-    validity by date of issuance (B6), a key UCM generated (K7), a profile the BR lack (A7)."""
+    """What pkilint cannot see in a certificate: serial (BR 7.1), issuer bytes (BR 7.1.4.1), AKI
+    (BR 7.1.2.11.1), validity by date of issuance (BR 6.3.2), a key UCM generated (BR 6.1.1.3), a
+    certificate the BR have no profile for (BR 7.1.2)."""
     # The Debian lists bound the RSA sizes of a subscriber's key (BR 6.1.1.3), not a CA's
     out = _subject_key_violations(tbs['subject_public_key_info'].dump(), subscriber=not _is_ca(certificate))
     serial = certificate.serial_number
@@ -314,7 +315,8 @@ def inspect_signature(data: bytes, issuer: IssuerFacts, signer_public_key, paddi
 
 
 def request_key_violations(csr: x509.CertificateSigningRequest) -> List[Requirement]:
-    """K1, K2, K4 and K5 on the key of a CSR, as encoded there (an RSA-PSS key would be re-encoded otherwise)."""
+    """The key of a CSR (BR 6.1.5, 6.1.6, 7.1.3.1, 6.1.1.3), as encoded there (an RSA-PSS key would be
+    re-encoded otherwise)."""
     from asn1crypto import csr as asn1_csr
     from cryptography.hazmat.primitives import serialization
     request = asn1_csr.CertificationRequest.load(csr.public_bytes(serialization.Encoding.DER))

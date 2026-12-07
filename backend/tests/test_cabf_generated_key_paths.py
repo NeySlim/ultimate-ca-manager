@@ -46,7 +46,7 @@ def test_a_certificate_the_service_creates_is_recorded(app, create_ca):
     ca_id = _ca_row(app, create_ca)
     with app.app_context():
         row = CertificateService.create_certificate(
-            descr='k7-service', caref=db.session.get(CA, ca_id).refid, dn={'CN': 'svc.example.test'},
+            descr='genkey-service', caref=db.session.get(CA, ca_id).refid, dn={'CN': 'svc.example.test'},
             san_dns=['svc.example.test'], validity_days=30)
         key = _crt_key(row)
     assert _recorded(app, key)
@@ -100,7 +100,7 @@ def test_an_acme_account_key_ucm_creates_is_recorded(app, auth_client):
     from models import SystemConfig
     from security.encryption import decrypt_text
     r = auth_client.post('/api/v2/acme/accounts',
-                         json={'email': f'k7-{uuid.uuid4().hex[:6]}@example.com', 'agree_tos': True})
+                         json={'email': f'genkey-{uuid.uuid4().hex[:6]}@example.com', 'agree_tos': True})
     assert r.status_code in (200, 201), r.get_json()
     account_id = r.get_json()['data']['account_id']
     with app.app_context():
@@ -123,7 +123,7 @@ def test_a_tsa_signer_key_is_recorded(app, create_ca):
     from services import tsa_signer_cert
     ca_id = _ca_row(app, create_ca)
     with app.app_context():
-        row = tsa_signer_cert.issue_tsa_signer_certificate(ca=db.session.get(CA, ca_id), cn='k7-tsa.example.test')
+        row = tsa_signer_cert.issue_tsa_signer_certificate(ca=db.session.get(CA, ca_id), cn='genkey-tsa.example.test')
         key = _crt_key(row)
     assert _recorded(app, key)
 
@@ -297,7 +297,7 @@ def test_ssh_ca_and_certificate_keys_are_recorded(app):
 
 def test_a_deploy_target_key_is_recorded(app, auth_client):
     r = auth_client.post('/api/v2/deploy/targets', json={
-        'name': f'k7-{uuid.uuid4().hex[:6]}', 'host': 'h.example.test', 'username': 'u'})
+        'name': f'genkey-{uuid.uuid4().hex[:6]}', 'host': 'h.example.test', 'username': 'u'})
     assert r.status_code in (200, 201), r.get_json()
     key = serialization.load_ssh_public_key(r.get_json()['data']['public_key'].encode())
     assert _recorded(app, key)
@@ -329,7 +329,7 @@ def test_an_hsm_key_ucm_generates_is_recorded(app, monkeypatch):
         db.session.add(provider)
         db.session.commit()
         try:
-            HsmService.generate_key(provider.id, f'k7-{suffix}', 'EC-P256')
+            HsmService.generate_key(provider.id, f'genkey-{suffix}', 'EC-P256')
             assert key_generated_by_ucm(public_key)
         finally:
             HsmKey.query.filter_by(provider_id=provider.id).delete()
@@ -349,7 +349,7 @@ def test_est_serverkeygen_records_the_key_it_delivers(app, client, create_ca):
                      ('est_username', EST_USER), ('est_password', EST_PASSWORD), ('est_validity_days', '30')):
             _set_config(k, v)
     try:
-        csr, _ = _make_csr(common_name='k7-keygen.example.test')
+        csr, _ = _make_csr(common_name='genkey-keygen.example.test')
         r = _post_csr(client, 'serverkeygen', csr, headers=_basic_auth())
         assert r.status_code == 200, r.data
         key = serialization.load_der_private_key(_multipart_parts(r)[1].get_payload(decode=True), password=None)
@@ -372,7 +372,7 @@ def test_an_imported_certificate_key_is_not_recorded(app, auth_client):
     cert = make_cert('imported.example.test', key, 'Some issuer', ec.generate_private_key(ec.SECP256R1()), ca=False)
     pem = cert.public_bytes(serialization.Encoding.PEM).decode() + key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
-    r = auth_client.post('/api/v2/certificates/import', data={'pem_content': pem, 'name': 'k7-import'},
+    r = auth_client.post('/api/v2/certificates/import', data={'pem_content': pem, 'name': 'genkey-import'},
                          content_type='multipart/form-data')
     assert r.status_code in (200, 201), r.data
     assert not _recorded(app, key.public_key())

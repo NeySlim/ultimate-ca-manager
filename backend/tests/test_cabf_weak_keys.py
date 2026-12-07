@@ -1,4 +1,4 @@
-"""Weak keys under the CA/Browser Forum mode (#483): K2 (BR 6.1.6) and K5 (BR 6.1.1.3 item 5).
+"""Weak keys under the CA/Browser Forum mode (#483): BR 6.1.6 and BR 6.1.1.3 item 5.
 
 Known vectors are refused as a CSR's key, as a certificate's key at the gate and as the CA's
 own key; sound keys pass. Each check has its cost measured and bounded.
@@ -206,7 +206,7 @@ def _refused_everywhere(signer, spki):
     return at_request
 
 
-# ---- K5: the Debian weak key lists ------------------------------------------------------------
+# ---- BR 6.1.1.3: the Debian weak key lists ------------------------------------------------------------
 
 @pytest.mark.parametrize('name', lists_support.NAMES)
 def test_a_debian_weak_key_of_each_list_is_refused(signer, debian_lists, name):
@@ -254,7 +254,7 @@ def test_a_missing_list_refuses_instead_of_admitting(signer, monkeypatch, tmp_pa
     assert _codes(_request_refusal(signer, spki)) == {'cabf.weak_key_list_unavailable'}
 
 
-# ---- K5: ROCA and close primes ------------------------------------------------------------------
+# ---- BR 6.1.1.3: ROCA and close primes ------------------------------------------------------------------
 
 def test_the_roca_masks_are_those_of_the_reference_detector():
     """The first masks of github.com/crocs-muni/roca (detect.py, ``prints``)."""
@@ -281,7 +281,7 @@ def test_primes_fermat_needs_101_rounds_for_are_signed(signer):
     assert signer['spy'].signed == 1
 
 
-# ---- K2: the exponent and a modulus anyone factors --------------------------------------------
+# ---- BR 6.1.6: the exponent and a modulus anyone factors --------------------------------------------
 
 @pytest.mark.parametrize('e', [1, 2, 4, 65536], ids=['one', 'two', 'four', 'even'])
 def test_an_exponent_that_is_even_or_below_3_is_refused(signer, e):
@@ -315,7 +315,7 @@ def _modulus(kind):
         return 751 * _without_small_factors((1 << 2038) + 1)
     if kind == 'square':
         return rsa.generate_private_key(65537, 2048).private_numbers().p ** 2
-    while True:  # the cube of a 688-bit prime has 2063 or 2064 bits; K1 wants the latter
+    while True:  # the cube of a 688-bit prime has 2063 or 2064 bits; BR 6.1.5 wants the latter
         n = rsa.generate_private_key(65537, 1376).private_numbers().p ** 3
         if n.bit_length() == 2064:
             return n
@@ -352,7 +352,7 @@ def test_a_weak_ca_key_blocks_the_activation_and_signs_nothing(frozen, debian_li
 
 
 def test_a_ca_key_of_a_size_the_lists_lack_is_admitted():
-    """The size rule is the subscriber's (BR 6.1.1.3); a CA key is held to K1, K2 and the vectors."""
+    """The size rule is the subscriber's (BR 6.1.1.3); a CA key is held to BR 6.1.5, 6.1.6 and the vectors."""
     assert checks.ca_key_violations(rsa.generate_private_key(65537, 2056).public_key()) == []
 
 

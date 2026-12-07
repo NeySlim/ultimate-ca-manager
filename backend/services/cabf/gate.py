@@ -28,7 +28,7 @@ class _GatedKey:
         self._cabf_key = key
         self._cabf_issuer = issuer
         self._cabf_label = label
-        # The reserved policy a certificate without template carries (BR 7.1.2.7.9, decision D1)
+        # The reserved policy a certificate without template carries (BR 7.1.2.7.9)
         self.cabf_validation_type = validation_type or DEFAULT_VALIDATION_TYPE
 
     @property

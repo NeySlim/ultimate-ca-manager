@@ -1,4 +1,4 @@
-"""K7 (BR 6.1.1.3, last paragraph): a CA in CA/Browser Forum mode never accepts a request for a key
+"""BR 6.1.1.3, last paragraph: a CA in CA/Browser Forum mode never accepts a request for a key
 UCM generated, whatever row held it since and whatever path brings the request (#483)."""
 import base64
 import json
@@ -40,7 +40,7 @@ def _refused_in_mode(app, ca, key):
 
 def test_a_key_replaced_by_a_rekey_is_still_refused(app, auth_client, create_ca, signatures):
     from services.cert.renewal import renew_certificate_in_place
-    plain = create_ca(cn=f'K7 plain {uuid.uuid4().hex[:6]}')
+    plain = create_ca(cn=f'Generated key plain {uuid.uuid4().hex[:6]}')
     r = auth_client.post('/api/v2/certificates', content_type=JSON, data=json.dumps({
         'cn': 'www.example.com', 'ca_id': plain['id'], 'validity_days': 90, 'key_type': 'EC',
         'curve': 'P-256', 'san_dns': ['www.example.com']}))
@@ -59,7 +59,7 @@ def test_a_key_replaced_by_a_rekey_is_still_refused(app, auth_client, create_ca,
 def test_a_csr_created_in_ucm_and_deleted_is_still_refused(app, auth_client, create_ca, signatures):
     from services.cert_service import CertificateService
     with app.app_context():
-        row = CertificateService.generate_csr(descr='k7-deleted', dn={'CN': 'www.example.com'},
+        row = CertificateService.generate_csr(descr='genkey-deleted', dn={'CN': 'www.example.com'},
                                               key_type='prime256v1', san_dns=['www.example.com'])
         row_id = row.id
     key = _private_key(app, row_id)
@@ -85,7 +85,7 @@ def test_every_key_handed_to_the_issuing_context_is_kept(app):
 
 def test_a_ca_key_ucm_generated_is_kept(app, create_ca):
     from cryptography import x509
-    ca = create_ca(cn=f'K7 CA {uuid.uuid4().hex[:6]}')
+    ca = create_ca(cn=f'Generated key CA {uuid.uuid4().hex[:6]}')
     with app.app_context():
         certificate = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca['id']).crt))
         assert key_generated_by_ucm(certificate.public_key())
@@ -153,7 +153,7 @@ def test_a_key_uploaded_to_a_certificate_is_not_refused(app, auth_client, create
     key = ec.generate_private_key(ec.SECP256R1())
     cert = make_cert('www.example.com', key, 'Some issuer', ec.generate_private_key(ec.SECP256R1()), ca=False)
     with app.app_context():
-        row = Certificate(refid=str(uuid.uuid4()), descr='k7-upload', source='manual', imported_from='manual',
+        row = Certificate(refid=str(uuid.uuid4()), descr='genkey-upload', source='manual', imported_from='manual',
                           serial_number=str(cert.serial_number),
                           crt=base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode())
         db.session.add(row)

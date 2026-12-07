@@ -87,7 +87,7 @@ _EXPLICIT_VALIDITY = contextvars.ContextVar('cabf_explicit_validity', default=Fa
 @contextmanager
 def requested_validity(explicit: bool = True):
     """Inside the block, the duration was asked by the requester (form, API): a CA in the mode
-    refuses it beyond the maximum instead of capping it (BR 6.3.2, decision D2)."""
+    refuses it beyond the maximum instead of capping it (BR 6.3.2)."""
     token = _EXPLICIT_VALIDITY.set(bool(explicit))
     try:
         yield
