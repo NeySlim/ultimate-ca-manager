@@ -227,6 +227,8 @@ def user_certificates(app, create_cert):
                 cert.revoked = state == 'revoked'
                 cert.valid_to = {'expired': now - timedelta(days=1),
                                  'expiring': now + timedelta(days=5)}.get(state, cert.valid_to)
+                if state == 'expiring':  # not short-lived, so expiring from 30 days out (D7, #477)
+                    cert.valid_from = now - timedelta(days=60)
                 serial, issuer = cert.serial_number, cert.issuer
                 db.session.commit()
         with app.app_context():

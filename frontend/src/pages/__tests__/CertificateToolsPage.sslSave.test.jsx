@@ -44,6 +44,16 @@ import CertificateToolsPage from '../CertificateToolsPage'
 const CHECK = apiContract('tools_check_ssl')
 const [LEAF, INTER, ROOT] = CHECK.chain
 const t = en.tools
+const fakePem = (tag) => `-----BEGIN CERTIFICATE-----\n${btoa(tag)}\n-----END CERTIFICATE-----\n`
+const entry = (cn, issuer, isCa, index) => ({
+  ...INTER, subject: { commonName: cn }, issuer: { commonName: issuer }, is_ca: isCa,
+  self_signed: cn === issuer, presented_index: index, pem: fakePem(cn), fingerprints: { sha256: cn },
+})
+// Sent beside the path: a CA the root also signed, a server certificate and an unrelated root
+const STRAY_CA = entry('Stray Issuing CA', 'Example Root CA', true, 3)
+const NON_CA = entry('other.example.com', 'Example Issuing CA', false, 4)
+const OTHER_ROOT = entry('Unrelated Root CA', 'Unrelated Root CA', true, 5)
+const CROWDED = { ...CHECK, chain: [LEAF, INTER, ROOT, STRAY_CA, NON_CA, OTHER_ROOT] }
 
 const readText = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsText(blob) })
 const readBytes = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(new Uint8Array(f.result)); f.readAsArrayBuffer(blob) })
@@ -113,6 +123,20 @@ describe('SSL Checker: download', () => {
     expect(await readText(blob)).toBe(LEAF.pem + INTER.pem)
   })
 
+  it('keeps only the CAs on the issuance path, never what the server sent beside it', async () => {
+    await check(CROWDED)
+    includeChain()
+    download()
+    expect(await readText(calls.download.mock.calls[0][0])).toBe(LEAF.pem + INTER.pem)
+  })
+
+  it('stops the path at a certificate that names the issuer but is no CA', async () => {
+    await check({ ...CHECK, chain: [LEAF, { ...INTER, is_ca: false }, ROOT] })
+    includeChain()
+    download()
+    expect(await readText(calls.download.mock.calls[0][0])).toBe(LEAF.pem)
+  })
+
   it('saves the server certificate alone in DER, chain or not', async () => {
     await check()
     includeChain()
@@ -151,20 +175,50 @@ describe('SSL Checker: import', () => {
     expect(calls.importCert).toHaveBeenCalledTimes(1)
   })
 
-  it('shows each refusal next to its certificate and goes on with the others', async () => {
-    calls.importCert = vi.fn().mockRejectedValue(new Error('Certificate with subject "tls.example.com" already exists (ID: 7)'))
-    calls.addTrusted = vi.fn().mockRejectedValueOnce(new Error('Certificate already in trust store')).mockResolvedValue({ data: {} })
+  it('adds to the trust store only the CAs on the issuance path, the root among them', async () => {
+    await check(CROWDED)
+    includeChain()
+    fireEvent.click(importButton())
+    await waitFor(() => expect(calls.addTrusted).toHaveBeenCalledTimes(2))
+    const results = await screen.findByRole('list', { name: t.importResults })
+    expect(results.querySelectorAll('li')).toHaveLength(3)
+    expect(calls.addTrusted.mock.calls.map(([body]) => body.name)).toEqual(['Example Issuing CA', 'Example Root CA'])
+  })
+
+  it('shows each refusal next to its certificate in the page language and goes on with the others', async () => {
+    const refusal = (status, detail, details) => Object.assign(new Error(detail), { status, data: { detail, message: detail, details } })
+    calls.importCert = vi.fn().mockRejectedValue(refusal(409, 'Certificate with subject "tls.example.com" already exists (ID: 7)'))
+    calls.addTrusted = vi.fn().mockRejectedValueOnce(refusal(403, 'Forbidden')).mockResolvedValue({ data: {} })
     await check()
     includeChain()
     fireEvent.click(importButton())
     const results = await screen.findByRole('list', { name: t.importResults })
     await waitFor(() => expect(results.querySelectorAll('li')).toHaveLength(3))
     const rows = [...results.querySelectorAll('li')]
-    expect(rows[0]).toHaveTextContent('already exists (ID: 7)')
+    expect(rows[0]).toHaveTextContent(`${t.importRefusedConflict}: Certificate with subject "tls.example.com" already exists (ID: 7)`)
     expect(rows[0]).toHaveTextContent(t.notImported)
-    expect(rows[1]).toHaveTextContent('Certificate already in trust store')
+    expect(rows[1]).toHaveTextContent(`${t.importRefusedForbidden}: Forbidden`)
     expect(rows[2]).toHaveTextContent(en.common.imported)
     expect(calls.error).toHaveBeenCalled()
+  })
+
+  it('says a refusal that carries a code in its own words, the server text left out', async () => {
+    calls.importCert = vi.fn().mockRejectedValue(Object.assign(new Error('Certificate re-certifies the key of CA "X"'), {
+      status: 409, data: { detail: 'Certificate re-certifies the key of CA "X"', details: { code: 'cross_certificate_detected' } },
+    }))
+    await check()
+    fireEvent.click(importButton())
+    const results = await screen.findByRole('list', { name: t.importResults })
+    expect(results).toHaveTextContent(t.importRefusedCrossCertificate)
+    expect(results).not.toHaveTextContent('re-certifies')
+  })
+
+  it('names a failure without a status in the page language, with what the browser said', async () => {
+    calls.importCert = vi.fn().mockRejectedValue(new TypeError('Network error'))
+    await check()
+    fireEvent.click(importButton())
+    const results = await screen.findByRole('list', { name: t.importResults })
+    expect(results).toHaveTextContent(`${t.importRefused}: Network error`)
   })
 
   it('offers no import without write:certificates, the download still', async () => {

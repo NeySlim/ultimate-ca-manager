@@ -15,6 +15,7 @@ from utils.datetime_utils import utc_isoformat, utc_now
 _CACHE = '_ucm_chain_revocation_by_refid'
 _ALL = object()
 _SERVED = object()
+_OWN = object()
 
 
 def revoked_ca_facts(ca):
@@ -95,6 +96,21 @@ def revoked_chain_refids():
             found.add(ca.refid)
     if cache is not None:
         cache[_ALL] = found
+    return found
+
+
+def own_chain_revoked_refids():
+    """The refids of the CAs whose own chain is revoked or broken (CA.revoked_in_chain), the
+    refusal of renewal (services/cert/renewal.py): a served cross path does not count."""
+    cache = _request_cache(_CACHE)
+    if cache is not None and _OWN in cache:
+        return cache[_OWN]
+    every_ca = CA.query.all()
+    from services.ca.list_prefetch import prime_chains
+    prime_chains(every_ca, every_ca)
+    found = {ca.refid for ca in every_ca if ca.refid is not None and ca.revoked_in_chain}
+    if cache is not None:
+        cache[_OWN] = found
     return found
 
 

@@ -39,11 +39,36 @@ const PEM_ROWS = 6
 const ANY_FILE = '.pem,.crt,.cer,.der,.p12,.pfx,.p7b,.p7c,.key,.csr'
 const keyOutput = (format) => format === 'pkcs12' || format === 'jks'
 
-// A server's bundle (RFC 8446 §4.4.2): its certificate, then the others it sent in the API's issuance
-// order; a self-signed root is left out, the peer already holds its trust anchors (RFC 5246 §7.4.2)
-const sslBundle = (d, withChain) => (withChain ? d.chain.filter((c, i) => i === 0 || !c.self_signed) : d.chain.slice(0, 1))
+const nameKey = (name) => JSON.stringify(Object.entries(name || {}).sort(([a], [b]) => a.localeCompare(b)))
+// The CAs on the issuance path from the server certificate, each the issuer of the one before;
+// whatever else the server sent stays out of the bundle and of the trust store
+const issuancePath = (chain) => {
+  const path = []
+  const rest = chain.slice(1)
+  for (let current = chain[0]; current && !current.self_signed;) {
+    const issuer = rest.find((c) => c.is_ca && !path.includes(c) && nameKey(c.subject) === nameKey(current.issuer))
+    if (!issuer) break
+    path.push(issuer)
+    current = issuer
+  }
+  return path
+}
+// A server's bundle (RFC 8446 §4.4.2): its certificate, then the CAs of its issuance path; the
+// self-signed root is left out, the peer already holds its trust anchors
+const sslBundle = (d, withChain) => [d.chain[0], ...(withChain ? issuancePath(d.chain).filter((c) => !c.self_signed) : [])]
 const pemToDer = (pem) => Uint8Array.from(atob(pem.replace(/-----[A-Z ]+-----|\s/g, '')), (c) => c.charCodeAt(0))
 const certName = (c) => c.subject?.commonName || c.subject?.organizationName || c.serial_number
+// A refusal in the page language: its code when the answer carries a known one, else a label
+// for its status followed by the server's own text
+const REFUSAL_CODES = { cross_certificate_detected: 'tools.importRefusedCrossCertificate' }
+const REFUSAL_STATUSES = { 403: 'tools.importRefusedForbidden', 409: 'tools.importRefusedConflict' }
+const refusalText = (t, error) => {
+  const coded = REFUSAL_CODES[error?.data?.details?.code]
+  if (coded) return t(coded)
+  const detail = error?.data?.detail || error?.message
+  const label = t(REFUSAL_STATUSES[error?.status] || 'tools.importRefused')
+  return detail ? `${label}: ${detail}` : label
+}
 
 export default function CertificateToolsPage() {
   const { t } = useTranslation()
@@ -249,7 +274,8 @@ export default function CertificateToolsPage() {
     showSuccess(t('tools.downloaded', { filename }))
   }
 
-  // The usual import routes: the certificate never replaces a stored one, the chain's CAs go to the trust store
+  // The usual import routes: the certificate never replaces a stored one, the CAs of its issuance
+  // path go to the trust store, the root included
   const importSsl = async (d) => {
     setSslImport({ busy: true, items: [] })
     const items = []
@@ -258,7 +284,7 @@ export default function CertificateToolsPage() {
         await call()
         items.push({ name, target, ok: true })
       } catch (error) {
-        items.push({ name, target, ok: false, message: error.message })
+        items.push({ name, target, ok: false, message: refusalText(t, error) })
       }
     }
     const form = new FormData()
@@ -268,7 +294,7 @@ export default function CertificateToolsPage() {
     form.append('update_existing', 'false')
     await attempt(certName(d.chain[0]), 'certificates', () => certificatesService.import(form))
     if (sslWithChain && hasPermission('write:truststore')) {
-      for (const c of d.chain.slice(1).filter((entry) => entry.is_ca)) {
+      for (const c of issuancePath(d.chain)) {
         await attempt(certName(c), 'truststore', () => truststoreService.add({
           name: certName(c), certificate_pem: c.pem, purpose: c.self_signed ? 'root_ca' : 'intermediate_ca',
         }))
