@@ -222,7 +222,8 @@ class TestGetCACert:
             response = (client.get(_url(slug, operation)) if operation == 'GetCACert'
                         else _post(client, slug, b'0'))
             assert response.status_code == 503, (operation, response.data)
-            assert b'could not be issued' in response.data
+            assert b'has no RA certificate available' in response.data
+            assert b'offline' not in response.data
         assert client.get(_url(slug, 'GetCACaps')).status_code == 200
 
 

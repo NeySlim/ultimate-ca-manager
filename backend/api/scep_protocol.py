@@ -214,7 +214,9 @@ def get_scep_service(profile_slug=None, with_ra=False):
         try:
             service.serve_ra(profile)
         except RaUnavailable as e:
-            return _reject(str(e))
+            # The cause (CA offline, issuance error) stays in the log, not in the client's answer
+            logger.warning("SCEP: %s", e)
+            return _reject(f"SCEP profile {profile.name!r} has no RA certificate available")
     return service, None
 
 
