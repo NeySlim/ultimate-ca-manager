@@ -84,7 +84,7 @@ def test_an_unreadable_certificate_block_is_an_analysis_error(auth_client):
     key, _ = _p521_root('unused')
     data = _analyze(auth_client, content=GARBAGE_CERT + _key_pem(key, 'pkcs8'))
     assert [o['type'] for o in data['objects']] == ['private_key']
-    assert data['validation']['errors'] == ['Block 1 (CERTIFICATE) could not be read']
+    assert data['validation']['errors'] == ['Block 1 (CERTIFICATE) could not be read: not DER: short data']
     assert data['summary']['error_count'] == 1 and data['summary']['is_valid'] is False
 
 
@@ -100,7 +100,7 @@ def test_the_file_that_gave_nothing_is_named(auth_client):
     assert data['validation']['errors'] == [
         'notes.pem: no certificate, private key, CSR, PKCS#7 or PKCS#12 found',
         'broken.cer could not be read: not a certificate, private key, CSR, PKCS#7 or PKCS#12',
-        'chain.pem, block 2 (CERTIFICATE) could not be read',
+        'chain.pem, block 2 (CERTIFICATE) could not be read: not DER: short data',
     ]
 
 
@@ -276,7 +276,7 @@ def test_a_trusted_certificate_that_does_not_decode_says_why(auth_client):
     assert data['objects'] == []
     assert data['validation']['errors'] == [
         'root.pem, block 1 (TRUSTED CERTIFICATE) could not be read: an OpenSSL TRUSTED CERTIFICATE '
-        'whose certificate does not decode before its trust settings']
+        'whose certificate does not decode before its trust settings (not DER: short data)']
 
 
 @pytest.mark.parametrize('make', [lambda: rsa.generate_private_key(65537, 2048), lambda: ec.generate_private_key(ec.SECP256R1())])
@@ -344,7 +344,7 @@ def test_execute_reads_the_parts_and_reports_the_unread_block(app, auth_client):
     assert r.status_code == 200, r.data
     result = get_json(r)['data']
     assert result['cas_imported'] == 1, result
-    assert 'root.pem, block 2 (CERTIFICATE) could not be read' in result['warnings']
+    assert 'root.pem, block 2 (CERTIFICATE) could not be read: not DER: short data' in result['warnings']
     with app.app_context():
         ca = CA.query.filter(CA.subject.contains(cn)).one()
         assert ca.prv

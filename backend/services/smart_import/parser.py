@@ -22,7 +22,7 @@ from cryptography.x509.oid import ExtensionOID
 
 from utils.cert_issuer import is_self_signed
 from utils.dn_parse import most_specific_common_name
-from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
+from utils.certificate_readability import UnreadableCertificate, not_der_reason, require_readable_extensions
 
 from fips_mode import FipsRestricted
 from utils.csr_extensions import csr_extensions
@@ -704,13 +704,14 @@ class SmartParser:
             pass
 
         # Try DER certificate
+        not_der = None
         try:
             cert = x509.load_der_x509_certificate(data, default_backend())
             obj = self._parse_x509_cert(cert)
             obj.raw_der = data
             return [obj]
-        except Exception:
-            pass
+        except Exception as e:  # said only when nothing else reads the bytes
+            not_der = not_der_reason(e, labelled=False)
         
         # Try DER private key
         try:
@@ -748,7 +749,9 @@ class SmartParser:
                 return objects
         except Exception:
             pass
-        
+
+        if not objects and not_der and not self._reason:
+            self._reason = not_der
         return objects
     
     def _parse_pem_certificates(self, content: str) -> List[ParsedObject]:
@@ -765,9 +768,12 @@ class SmartParser:
                     pem_block = cert.public_bytes(serialization.Encoding.PEM).decode()
                 else:
                     cert = x509.load_pem_x509_certificate(pem_block.encode(), default_backend())
-            except Exception:
+            except Exception as e:
+                reason = not_der_reason(e)
                 if legacy == 'TRUSTED':
-                    self._reason = TRUSTED_UNREAD
+                    reason = f'{TRUSTED_UNREAD} ({reason})' if reason else TRUSTED_UNREAD
+                if reason:
+                    self._reason = reason
                     self._read(match.start(), None)
                 continue
             try:
@@ -1032,7 +1038,8 @@ class SmartParser:
             obj = self._parse_x509_cert(cert)
             obj.raw_der = data
             return obj
-        except Exception:
+        except Exception as e:
+            self._reason = not_der_reason(e) or self._reason
             return None
     
     def _parse_der_key(self, data: bytes, password=None) -> Optional[ParsedObject]:

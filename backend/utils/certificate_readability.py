@@ -1,9 +1,66 @@
-"""Refusal of a certificate that loads but whose extensions cannot be read."""
+"""Refusal of a certificate that does not load as DER, or loads but whose extensions cannot be read."""
+import re
+from typing import Optional
+
 from cryptography import x509
+
+CANNOT_IMPORT = 'The certificate cannot be imported: '
+# pyca's ASN.1 error: ParseError { kind: X { ... }, location: ["Type::field", ..., 0, 2] }
+_PARSE_ERROR = re.compile(r'ParseError \{ kind: (\w+)(?:.*?location: \[([^\]]*)\])?')
+_LOCATION_FIELD = re.compile(r'"(\w+)::(\w+)"')
+# pyca's field names, as RFC 5280 4.1 names them
+_RFC5280_FIELDS = {
+    'Certificate::tbs_cert': 'tbsCertificate', 'Certificate::signature_alg': 'signatureAlgorithm',
+    'Certificate::signature': 'signatureValue', 'TbsCertificate::signature_alg': 'signature',
+    'TbsCertificate::serial': 'serialNumber', 'TbsCertificate::spki': 'subjectPublicKeyInfo',
+    'TbsCertificate::raw_extensions': 'extensions', 'TbsCertificate::issuer_unique_id': 'issuerUniqueID',
+    'TbsCertificate::subject_unique_id': 'subjectUniqueID', 'Validity::not_before': 'notBefore',
+    'Validity::not_after': 'notAfter',
+}
 
 
 class UnreadableCertificate(ValueError):
-    """The certificate's extensions cannot be read: the message names the defect."""
+    """The certificate is not DER or its extensions cannot be read: the message names the defect."""
+
+
+def not_der_reason(exc, labelled: bool = True) -> Optional[str]:
+    """Why pyca refused a certificate's encoding ("not DER: ..."), read from its ASN.1 ParseError;
+    None for any other error. Bytes no CERTIFICATE label names are a certificate only when the
+    whole Certificate parsed (ExtraData) or the failure lies inside its TbsCertificate."""
+    match = _PARSE_ERROR.search(str(exc))
+    if not match:
+        return None
+    kind = match.group(1)
+    if not labelled and kind != 'ExtraData' and '"TbsCertificate::' not in (match.group(2) or ''):
+        return None
+    fields = _LOCATION_FIELD.findall(match.group(2) or '')
+    field = None
+    if fields:  # the deepest field of the certificate's own structure
+        x509_fields = [(t, f) for t, f in fields if t in ('Certificate', 'TbsCertificate', 'Validity')]
+        t, f = (x509_fields or fields)[-1]
+        field = _RFC5280_FIELDS.get(f'{t}::{f}', f.removeprefix('raw_'))
+    if kind == 'InvalidSetOrdering' and field in ('issuer', 'subject'):
+        return (f'not DER: the attributes of a multi-valued RDN in its {field} are not in DER order '
+                '(X.690 11.6); the tool that made it must be fixed or the certificate regenerated')
+    words = re.sub(r'(?<!^)(?=[A-Z])', ' ', kind).lower()
+    return f'not DER: {words} at {field}' if field else f'not DER: {words}'
+
+
+def load_certificate(data: bytes, der: bool = False):
+    """The certificate in *data* (PEM, or DER when *der*); one that is not DER raises
+    UnreadableCertificate naming the defect, any other failure pyca's own error."""
+    try:
+        return (x509.load_der_x509_certificate if der else x509.load_pem_x509_certificate)(data)
+    except ValueError as e:
+        raise_if_not_der(e, labelled=not der)
+        raise
+
+
+def raise_if_not_der(exc, labelled: bool = True) -> None:
+    """Raise UnreadableCertificate when *exc* is pyca's refusal of an encoding that is not DER."""
+    reason = not_der_reason(exc, labelled)
+    if reason:
+        raise UnreadableCertificate(CANNOT_IMPORT + reason) from exc
 
 
 def require_readable_extensions(cert):
