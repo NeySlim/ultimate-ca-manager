@@ -162,6 +162,31 @@ def test_a_pkcs12_sent_without_its_password_asks_for_it(auth_client, label):
     assert data['validation']['errors'] == ['root.p12 could not be read: the PKCS#12 needs its password']
 
 
+# OpenSSL's trust settings (X509_CERT_AUX) after the certificate: trusted for serverAuth
+_TRUST_AUX = bytes.fromhex('300c300a06082b06010505070301')
+
+
+@pytest.mark.parametrize('label, tail', [('X509 CERTIFICATE', b''), ('TRUSTED CERTIFICATE', _TRUST_AUX)])
+def test_legacy_certificate_labels_are_read(auth_client, label, tail):
+    """RFC 7468 section 5.1 reads X509 CERTIFICATE as CERTIFICATE; OpenSSL's TRUSTED CERTIFICATE
+    is the certificate followed by its trust settings."""
+    _key, cert = _p521_root(f'Legacy {uuid.uuid4().hex[:8]}')
+    der = cert.public_bytes(serialization.Encoding.DER)
+    data = _analyze(auth_client, include_pem=True,
+                    parts=[{'name': 'root.pem', 'content': _wrapped(label, der + tail)}])
+    assert [o['type'] for o in data['objects']] == ['certificate']
+    assert data['objects'][0]['pem'].startswith('-----BEGIN CERTIFICATE-----')
+    assert data['validation']['errors'] == [] and data['validation']['warnings'] == []
+
+
+def test_a_trusted_certificate_that_does_not_decode_says_why(auth_client):
+    data = _analyze(auth_client, parts=[{'name': 'root.pem', 'content': _wrapped('TRUSTED CERTIFICATE', b'0' * 40)}])
+    assert data['objects'] == []
+    assert data['validation']['errors'] == [
+        'root.pem, block 1 (TRUSTED CERTIFICATE) could not be read: an OpenSSL TRUSTED CERTIFICATE '
+        'whose certificate does not decode before its trust settings']
+
+
 @pytest.mark.parametrize('body, status', [
     ({'parts': 'x'}, 400),
     ({'parts': []}, 400),

@@ -105,7 +105,7 @@ _SEALED_LABEL = re.compile(rb'BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY')
 
 # Every PEM header, whatever its label: each one gives an object, an error or a warning (#482)
 _PEM_BEGIN = re.compile(r'-----BEGIN\s+([^\r\n]*?)-----')
-_READ_LABELS = frozenset({'CERTIFICATE', 'PRIVATE KEY', 'RSA PRIVATE KEY', 'EC PRIVATE KEY',
+_READ_LABELS = frozenset({'CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE', 'PRIVATE KEY', 'RSA PRIVATE KEY', 'EC PRIVATE KEY',
                           'ENCRYPTED PRIVATE KEY', 'CERTIFICATE REQUEST', 'NEW CERTIFICATE REQUEST', 'PKCS7'})
 # The wrappers the import form puts binary files in
 _BINARY_LABELS = frozenset({'PKCS12', 'DER CERTIFICATE', 'DER KEY', 'BINARY DATA'})
@@ -114,7 +114,20 @@ NOT_BINARY_OBJECT = 'not a certificate, private key, PKCS#7 or PKCS#12'
 PKCS12_NOT_OPENED = 'the PKCS#12 could not be opened with the password given'
 PKCS12_NEEDS_PASSWORD = 'the PKCS#12 needs its password'
 NOT_IMPORTED = 'is not imported: Smart Import reads certificates, private keys, CSRs, PKCS#7 and PKCS#12'
+TRUSTED_UNREAD = ('an OpenSSL TRUSTED CERTIFICATE whose certificate does not decode '
+                  'before its trust settings')
 UNINSPECTED_KEY = 'Password not tried: the encrypted private key could not be inspected'
+
+
+def _first_der_value(der: bytes) -> bytes:
+    """The first DER value of *der*, definite length: the certificate of a TRUSTED CERTIFICATE."""
+    if len(der) < 2:
+        raise ValueError('Too short')
+    count = der[1] & 0x7f if der[1] & 0x80 else 0
+    if der[1] == 0x80 or count > 4 or len(der) < 2 + count:
+        raise ValueError('Not a definite-length DER value')
+    length = int.from_bytes(der[2:2 + count], 'big') if count else der[1]
+    return der[:2 + count + length]
 
 
 def inspected_key(data, password):
@@ -378,10 +391,12 @@ class SmartParser:
     """
     
     # PEM patterns
+    # X509 CERTIFICATE is read as CERTIFICATE (RFC 7468 section 5.1); TRUSTED CERTIFICATE is
+    # OpenSSL's certificate followed by its trust settings, which are not imported
     PEM_CERT_PATTERN = re.compile(
-        r'-----BEGIN\s+CERTIFICATE-----\s*\n'
+        r'-----BEGIN\s+(X509\s+|TRUSTED\s+)?CERTIFICATE-----\s*\n'
         r'([A-Za-z0-9+/=\s]+)'
-        r'-----END\s+CERTIFICATE-----',
+        r'-----END\s+(?:X509\s+|TRUSTED\s+)?CERTIFICATE-----',
         re.MULTILINE
     )
     
@@ -640,14 +655,24 @@ class SmartParser:
         objects = []
         for match in self.PEM_CERT_PATTERN.finditer(content):
             pem_block = match.group(0)
+            legacy = (match.group(1) or '').strip()
             try:
-                cert = x509.load_pem_x509_certificate(pem_block.encode(), default_backend())
+                if legacy:
+                    der = base64.b64decode(''.join(match.group(2).split()))
+                    cert = x509.load_der_x509_certificate(
+                        _first_der_value(der) if legacy == 'TRUSTED' else der, default_backend())
+                    pem_block = cert.public_bytes(serialization.Encoding.PEM).decode()
+                else:
+                    cert = x509.load_pem_x509_certificate(pem_block.encode(), default_backend())
                 obj = self._parse_x509_cert(cert)
                 obj.raw_pem = pem_block
                 obj.index = match.start()
                 objects.append(obj)
                 self._read(match.start(), True)
             except Exception:
+                if legacy == 'TRUSTED':
+                    self._reason = TRUSTED_UNREAD
+                    self._read(match.start(), None)
                 continue
         return objects
     
