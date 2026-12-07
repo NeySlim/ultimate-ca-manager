@@ -640,6 +640,40 @@ withdraw it.
 
 ## CA/Browser Forum mode
 
+### Creating a CA in the mode
+
+A root created with `cabfMode`, and a TLS subordinate of a CA in the mode (which is in it), enter the
+mode at their creation. Before any key is generated, UCM requires a protocol base URL
+(`protocol_base_url`, or the HTTP protocol port with the server's name) and a CAA issuer domain name
+of the CA's own (below): the CA publishes its CRL from the start (BR 4.9.7), at
+`<protocol base URL>/cdp/<CA>.crl`, with automatic regeneration on.
+The new CA then passes the blockers of the mode's preflight (an HTTP distribution point, an OCSP
+validity of 8 hours at least, the CA key) before it is stored. A creation refused answers `400`
+(`urn:ucm:problem:cabf-refused`) with each requirement and its section, and stores nothing.
+
+### CAA issuer domain name
+
+A CA in the mode checks CAA (BR 4.2.2.1, RFC 8659) against its own issuer domain names:
+`acme_caa_identifiers`, else the configured `acme_public_vhost`, never the host a request names. Without
+either, the mode cannot be turned on, a CA cannot be created in it, and a TLS certificate is refused
+(`cabf.caa_identity_missing`). While a CA ACME issues from is in the mode (the default ACME CA, an ACME
+domain's, or any CA when no default is set), the ACME directory lists those names alone in
+`caaIdentities`, empty when none is set.
+
+### CRL and OCSP
+
+A CA in the mode keeps automatic CRL regeneration on and publishes complete CRLs only, no delta CRL.
+A CRL covering subscriber certificates is valid 10 days at most; a root that certifies CAs only
+publishes an ARL valid up to 12 months, and a root still holding a valid subscriber certificate, under
+any record of its key, publishes the CRL of 10 days. Every CA in the mode, a root included, publishes
+a new CRL every 72 hours when it sets no cadence, and every 94 hours at most whatever it sets. An entry
+carries one of the reasons of BR 7.2.2 or none, never `certificateHold`, never an invalidityDate (a
+known compromise date becomes its revocationDate); a CA certificate's entry always carries its reason,
+`cACompromise` included on the CRL of its root. A certificate on hold left by a restore keeps the CRL
+from being signed: the CA appears as **CRL refused** in the work queue until the hold becomes a final
+revocation or is lifted. OCSP responses are valid 8 hours at least (the global setting cannot go
+lower while a CA is in the mode) and never say a certificate is suspended.
+
 ### Debian weak key lists
 
 A CA in CA/Browser Forum mode refuses the Debian weak keys (CVE-2008-0166, BR 6.1.1.3 item 5),
