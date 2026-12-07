@@ -245,14 +245,14 @@ class SCEPService:
 
     def _recipients(self):
         """(candidates, fallback, refused) for decrypt_for_recipients: the CA alone without RA;
-        with one, the profile's RAs in service then the CA, and no blind attempt on an RA
-        certificate out of service."""
+        with one, the profile's RAs in service then the CA. A rid naming another RA of this CA
+        (out of service, of a profile without RA, or on the global endpoint) is never tried."""
         from services.scep.message_parser import Recipient
-        ca = Recipient(self.ca_key, self.ca_cert, 'ca')
-        if self._ra_profile is None:
-            return [ca], ca, ()
         from services.scep.ra_cert import SOURCE, decrypt_candidates
-        candidates = decrypt_candidates(self._ra_profile, self.ca)
+        if self._ra_profile is None:
+            candidates = [Recipient(self.ca_key, self.ca_cert, 'ca')]
+        else:
+            candidates = decrypt_candidates(self._ra_profile, self.ca)
         held = {c.certificate.serial_number for c in candidates}
         refused = []
         for row in Certificate.query.filter_by(source=SOURCE, caref=self.ca.refid).all():

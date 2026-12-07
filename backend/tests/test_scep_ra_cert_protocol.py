@@ -9,6 +9,7 @@ import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import asn1crypto.cms
 import asn1crypto.core
@@ -329,6 +330,33 @@ class TestPkiOperation:
         attrs = _response_attributes(response.data)
         assert (attrs[PKI_STATUS_OID], attrs[FAIL_INFO_OID]) == (FAILURE, BAD_MESSAGE_CHECK)
         assert _signed_by(response.data, ra)
+
+    @pytest.mark.parametrize('endpoint', ['ra turned off', 'global'])
+    def test_an_ra_of_the_ca_is_never_tried_with_the_ca_key(self, app, client, ra_profile,
+                                                            chain, endpoint, caplog):
+        pid, slug = ra_profile
+        ra = _current_ra(app, pid)
+        with app.app_context():
+            db.session.get(ScepProfile, pid).ra_enabled = False
+            db.session.commit()
+            saved = {k: (SystemConfig.query.filter_by(key=k).first() or SimpleNamespace(value=None)).value
+                     for k in ('scep_ca_id', 'scep_enabled')}
+            if endpoint == 'global':
+                _set_config('scep_ca_id', str(chain[1]))
+                _set_config('scep_enabled', 'true')
+        url = f'/scep/{slug}/pkiclient.exe' if endpoint != 'global' else '/scep/pkiclient.exe'
+        try:
+            with caplog.at_level(logging.WARNING):
+                response = client.post(f'{url}?operation=PKIOperation',
+                                       data=_pkcs_req(ra, _client_identity('off')),
+                                       content_type='application/x-pki-message')
+        finally:
+            with app.app_context():
+                for k, v in saved.items():
+                    _set_config(k, v)
+        attrs = _response_attributes(response.data)
+        assert (attrs[PKI_STATUS_OID], attrs[FAIL_INFO_OID]) == (FAILURE, BAD_MESSAGE_CHECK)
+        assert not any('legacy client' in r.getMessage() for r in caplog.records)
 
     def test_fips_refuses_pkcs1v15_to_the_ra(self, app, client, ra_profile, monkeypatch):
         _pid, slug = ra_profile
