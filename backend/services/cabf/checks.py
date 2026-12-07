@@ -15,7 +15,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
 
-from . import context, lint, schedule
+from . import context, lint, schedule, weak_keys
 from .errors import Requirement
 
 RSA_ENCRYPTION = '1.2.840.113549.1.1.1'
@@ -75,18 +75,19 @@ def is_tbs_certificate(data: bytes) -> bool:
 # ---- the CA's own key and the signature it is asked for ---------------------------------------
 
 def ca_key_violations(public_key) -> List[Requirement]:
-    """K1 and K9 on the CA's key: RSA of 2048 bits or more in whole bytes, or P-256, P-384, P-521."""
+    """K1, K2, K5 and K9 on the CA's key: RSA of 2048 bits or more in whole bytes, or P-256, P-384,
+    P-521, and no known weak key."""
     if isinstance(public_key, rsa.RSAPublicKey):
         bits = public_key.key_size
         if bits < MIN_RSA_BITS or bits % 8:
             return [Requirement('6.1.5', 'cabf.ca_key_rsa_size',
                                 f'the CA key is RSA-{bits}: at least 2048 bits, a multiple of 8')]
-        return []
+        return weak_keys.public_key_violations(public_key, 'ca_key')
     if isinstance(public_key, ec.EllipticCurvePublicKey):
         if public_key.curve.name not in CURVE_DIGESTS:
             return [Requirement('6.1.5', 'cabf.ca_key_curve',
                                 f'the CA key is on curve {public_key.curve.name}: P-256, P-384 or P-521 only')]
-        return []
+        return weak_keys.public_key_violations(public_key, 'ca_key')
     return [Requirement('6.1.5', 'cabf.ca_key_algorithm',
                         f'the CA key is {type(public_key).__name__}: RSA or ECDSA (P-256, P-384, P-521) only')]
 
@@ -120,11 +121,21 @@ def signature_violations(public_key, padding_alg, algorithm) -> List[Requirement
 
 # ---- the certificate ------------------------------------------------------------------------
 
-def _subject_key_violations(spki_der: bytes) -> List[Requirement]:
-    """K1 and K4 on the certified key, from its encoded SubjectPublicKeyInfo."""
+def _ec_x(point: bytes) -> Optional[int]:
+    """The x-coordinate of an encoded EC point (uncompressed or compressed), None if malformed."""
+    if point[:1] == b'\x04' and len(point) % 2:
+        return int.from_bytes(point[1:1 + len(point) // 2], 'big')
+    if point[:1] in (b'\x02', b'\x03') and len(point) > 1:
+        return int.from_bytes(point[1:], 'big')
+    return None
+
+
+def _subject_key_violations(spki_der: bytes, subscriber: bool = True) -> List[Requirement]:
+    """K1, K2, K4 and K5 on the certified key, from its encoded SubjectPublicKeyInfo; the key is
+    read from the bytes, since pyca refuses to load an RSA exponent BR 6.1.6 refuses."""
     from pyasn1.codec.der import decoder
     from pyasn1.type import univ
-    from pyasn1_alt_modules import rfc5280
+    from pyasn1_alt_modules import rfc3279, rfc5280
     spki, _ = decoder.decode(spki_der, asn1Spec=rfc5280.SubjectPublicKeyInfo())
     oid = str(spki['algorithm']['algorithm'])
     params = spki['algorithm']['parameters']
@@ -132,12 +143,16 @@ def _subject_key_violations(spki_der: bytes) -> List[Requirement]:
     if oid == RSA_ENCRYPTION:
         if params != b'\x05\x00':
             return [Requirement('7.1.3.1.1', 'cabf.spki_rsa_encoding', 'rsaEncryption takes NULL parameters')]
-        from cryptography.hazmat.primitives.serialization import load_der_public_key
-        bits = load_der_public_key(spki_der).key_size
+        try:
+            numbers, _ = decoder.decode(spki['subjectPublicKey'].asOctets(), asn1Spec=rfc3279.RSAPublicKey())
+            n, e = int(numbers['modulus']), int(numbers['publicExponent'])
+        except Exception:  # noqa: BLE001
+            return [Requirement('7.1.3.1.1', 'cabf.spki_rsa_encoding', 'the RSA public key does not parse')]
+        bits = n.bit_length()
         if bits < MIN_RSA_BITS or bits % 8:
             return [Requirement('6.1.5', 'cabf.key_rsa_size',
                                 f'RSA-{bits} key: at least 2048 bits, a multiple of 8')]
-        return []
+        return weak_keys.rsa_violations(n, e, 'key', subscriber)
     if oid == EC_PUBLIC_KEY:
         try:
             curve = str(decoder.decode(params, asn1Spec=univ.ObjectIdentifier())[0])
@@ -146,7 +161,8 @@ def _subject_key_violations(spki_der: bytes) -> List[Requirement]:
         if curve not in CURVE_OIDS:
             return [Requirement('7.1.3.1.2', 'cabf.key_curve',
                                 'ECDSA keys are on P-256, P-384 or P-521, named by their OID')]
-        return []
+        x = _ec_x(spki['subjectPublicKey'].asOctets())
+        return [] if x is None else weak_keys.ec_violations(x, CURVE_OIDS[curve])
     return [Requirement('6.1.5', 'cabf.key_algorithm',
                         f'key algorithm {oid}: RSA (rsaEncryption) or ECDSA (P-256, P-384, P-521) only')]
 
@@ -183,7 +199,8 @@ def certificate_violations(certificate: x509.Certificate, tbs, issuer: IssuerFac
                            now: datetime, self_signed: bool = False) -> List[Requirement]:
     """What pkilint cannot see in a certificate: serial (B2), issuer bytes (B3), AKI (X1),
     validity by date of issuance (B6), a key UCM generated (K7), a profile the BR lack (A7)."""
-    out = _subject_key_violations(tbs['subject_public_key_info'].dump())
+    # The Debian lists bound the RSA sizes of a subscriber's key (BR 6.1.1.3), not a CA's
+    out = _subject_key_violations(tbs['subject_public_key_info'].dump(), subscriber=not _is_ca(certificate))
     serial = certificate.serial_number
     if serial < 2 ** (SERIAL_MIN_BITS - 1) or serial >= SERIAL_LIMIT:
         out.append(Requirement('7.1.2.7', 'cabf.serial_number',
@@ -271,11 +288,13 @@ def inspect_signature(data: bytes, issuer: IssuerFacts, signer_public_key, paddi
     if tbs is None:
         return None, None
     violations, notices = _inspect(data, tbs, issuer, signer_public_key, now)
-    return signature_violations(signer_public_key, padding_alg, algorithm) + violations, notices
+    # The CA's own key, weak or not, is checked at each signature: a restore skips the activation
+    return (signature_violations(signer_public_key, padding_alg, algorithm)
+            + weak_keys.public_key_violations(signer_public_key) + violations), notices
 
 
 def request_key_violations(csr: x509.CertificateSigningRequest) -> List[Requirement]:
-    """K1 and K4 on the key of a CSR, as encoded there (an RSA-PSS key would be re-encoded otherwise)."""
+    """K1, K2, K4 and K5 on the key of a CSR, as encoded there (an RSA-PSS key would be re-encoded otherwise)."""
     from asn1crypto import csr as asn1_csr
     from cryptography.hazmat.primitives import serialization
     request = asn1_csr.CertificationRequest.load(csr.public_bytes(serialization.Encoding.DER))

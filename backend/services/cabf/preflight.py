@@ -10,10 +10,11 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
 
 from services.preflight_core import BLOCKER, INFO, WARNING
 
-from . import checks, lint
+from . import checks, lint, weak_key_lists
 from .mode import MIN_NODE_VERSION
 
 
+UNAVAILABLE = 'cabf.weak_key_list_unavailable'
 OPERATOR_DUTIES = (
     'The mode makes what this CA signs conform to the certificate profiles of the Baseline Requirements. '
     'Domain validation outside ACME, identity validation (OV, IV, EV), multi-perspective corroboration, '
@@ -67,9 +68,20 @@ def parent_of(ca):
     return CA.query.filter_by(refid=ca.caref).first()
 
 
+def _weak_key_lists_finding():
+    """A blocker when the Debian weak key lists are not in place and cannot be put there (BR 6.1.1.3)."""
+    try:
+        weak_key_lists.ensure_lists()
+    except weak_key_lists.ListsUnavailable as exc:
+        return _finding(BLOCKER, '6.1.1.3', UNAVAILABLE, str(exc))
+    return None
+
+
 def activation_findings(ca) -> list:
-    """Findings of turning the mode on for *ca*, blockers first."""
-    out = []
+    """Findings of turning the mode on for *ca*, blockers first; the Debian weak key lists are
+    fetched if missing."""
+    lists = _weak_key_lists_finding()
+    out = [lists] if lists else []
     certificate = _certificate(ca) if ca.crt else None
     if certificate is None:
         out.append(_finding(BLOCKER, '7.1.2', 'cabf.ca_certificate_missing',
@@ -77,7 +89,9 @@ def activation_findings(ca) -> list:
     if not ca.has_private_key:
         out.append(_finding(BLOCKER, '6.1.5', 'cabf.ca_key_missing', 'the CA holds no signing key'))
     if certificate is not None:
-        out += _from(checks.ca_key_violations(certificate.public_key()), BLOCKER)
+        # Missing lists are named once, with what to do
+        out += _from([r for r in checks.ca_key_violations(certificate.public_key())
+                      if not (lists and r.code == UNAVAILABLE)], BLOCKER)
         try:
             certificate.extensions.get_extension_for_oid(ExtensionOID.SUBJECT_KEY_IDENTIFIER)
         except x509.ExtensionNotFound:

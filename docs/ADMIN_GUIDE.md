@@ -638,6 +638,47 @@ withdraw it.
 
 ---
 
+## CA/Browser Forum mode
+
+### Debian weak key lists
+
+A CA in CA/Browser Forum mode refuses the Debian weak keys (CVE-2008-0166, BR 6.1.1.3 item 5),
+checked against the lists of github.com/CVE-2008-0166/dwk_blocklists, the source cited by
+github.com/cabforum/Debian-weak-keys. Those lists carry no licence, so UCM does not ship them: it puts
+them in the data directory, under `cabf/debian_weak_keys/` (`/opt/ucm/data/cabf/debian_weak_keys/`
+for the DEB, the RPM and the container image), when a CA enters the mode: turning the mode on, its
+preflight, creating a root in it, or a subordinate of a CA in it. UCM downloads the seven files of a
+pinned commit, checks the SHA-256 of each against the value fixed in the code, converts them (about
+16 MB) and keeps only the result. A download that fails, or a file with another SHA-256, refuses the
+activation (`cabf.weak_key_list_unavailable`) with what to do, and installs nothing of that file.
+The download goes out over HTTPS to raw.githubusercontent.com and honours the `HTTPS_PROXY` and
+`NO_PROXY` environment variables of the service.
+
+Without outbound access, download the seven files elsewhere, check their SHA-256 and copy them, under
+these names, into that directory (readable by the service user), then turn the mode on: UCM checks
+and converts them without the network. They can be deleted once the mode is on.
+
+Commit `38b221be821e79475bd07063b16d841a7bf4b3cc`, each file at
+`https://raw.githubusercontent.com/CVE-2008-0166/dwk_blocklists/38b221be821e79475bd07063b16d841a7bf4b3cc/<file>`:
+
+| File | SHA-256 |
+|------|---------|
+| `sha256_modulus_2048.csv` | `f034520b265645397a81e068434655758680ac540876c0905555afff64c15c33` |
+| `sha256_modulus_3072.csv` | `6406dc95ee84ea5eb6470ad98e50e6af530e75d6145f523a13794787defb98ea` |
+| `sha256_modulus_4096.csv` | `12c135281a583e51630a7bafd92beb9fcb74a1fc9eedd6f06cabb9815ed6cae2` |
+| `sha256_modulus_8192.csv` | `45ee3fcfb2dc0660a6bfaa9974e135186404c237d8d07416a184f5d4f25b0825` |
+| `sha256_xcoord_secp256r1.csv` | `88b7fbe141277cf574e91535676d19111819a01e0ffae12fcbbdee3fac29c752` |
+| `sha256_xcoord_secp384r1.csv` | `7fb43df053fec7c572c32fdb65c830fd438faa67f0a44a9b80ef94b32ac1a09b` |
+| `sha256_xcoord_secp521r1.csv` | `718cdd86993bcaabbe6ed67d0d9e4683fbd6b5c04fc8a7e7d1eca9c3156c6c47` |
+
+A CA in the mode never signs unchecked: when the lists are missing or unreadable at a signature (a
+restore onto a new server, a new HA node, a deleted directory), the node downloads them at that
+first check; if it cannot, it refuses every certificate of the CAs in the mode, and waits five
+minutes before the next attempt. Each HA node has its own data directory and fetches its own copy: give each
+node outbound access, or copy the files onto each before it serves a CA in the mode.
+
+---
+
 ## Short-lived Certificates
 
 ### Durations in seconds

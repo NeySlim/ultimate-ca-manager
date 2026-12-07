@@ -27,6 +27,16 @@ def refuse_older_nodes() -> None:
             'the mode: update every node first')])
 
 
+def require_weak_key_lists() -> None:
+    """CabfRefused when the Debian weak key lists are not in place and cannot be put there:
+    no CA enters the mode without them (BR 6.1.1.3)."""
+    from . import weak_key_lists
+    try:
+        weak_key_lists.ensure_lists()
+    except weak_key_lists.ListsUnavailable as exc:
+        raise CabfRefused([Requirement('6.1.1.3', 'cabf.weak_key_list_unavailable', str(exc))]) from exc
+
+
 def _tls_ekus(extended_key_usage) -> bool:
     """A CA certificate built with these EKU names or OIDs may issue TLS server certificates."""
     if not extended_key_usage:
@@ -42,6 +52,7 @@ def requested_for_new_ca(parent, requested: Optional[bool], extended_key_usage=N
     if parent is None:
         if requested:
             refuse_older_nodes()
+            require_weak_key_lists()
         return bool(requested)
     if requested and not parent.cabf_mode:
         raise ValueError('cabfMode: the parent CA is not in CA/Browser Forum mode; create the subordinate, '
@@ -55,6 +66,7 @@ def requested_for_new_ca(parent, requested: Optional[bool], extended_key_usage=N
             raise ValueError('BR 7.1.2.3: a CA whose certificate excludes serverAuth issues out of scope of '
                              'the Baseline Requirements and cannot be in CA/Browser Forum mode')
         refuse_older_nodes()
+        require_weak_key_lists()
     return bool(parent.cabf_mode)
 
 

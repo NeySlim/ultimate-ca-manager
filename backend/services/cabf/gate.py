@@ -50,7 +50,7 @@ class _GatedKey:
             context.record_notices(notices)
 
     def cabf_check_request(self, csr: x509.CertificateSigningRequest) -> None:
-        """Refuse a CSR whose key encoding the certificate could not keep (BR 7.1.3.1)."""
+        """Refuse a CSR whose key the mode refuses: size, encoding, exponent, known weak key (BR 6.1, 7.1.3.1)."""
         violations = checks.request_key_violations(csr)
         if violations:
             raise CabfRefused(violations)
