@@ -1798,9 +1798,14 @@ def init_database(app):
             app.logger.info(f"✓ Self-signed HTTPS certificate created (CN={hostname}, 10 years)")
         else:
             app.logger.info("✓ HTTPS certificate already exists")
-        HTTPSManager.record_generated_keys()
     except Exception as e:
         app.logger.error(f"Failed to generate HTTPS certificate: {e}")
+    # Apart: a failed record of the key (BR 6.1.1.3) leaves the session usable for what follows
+    try:
+        HTTPSManager.record_generated_keys()
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Failed to record the generated HTTPS key: {e}")
     
     # ===== INITIALIZE DEFAULT DATA =====
     try:

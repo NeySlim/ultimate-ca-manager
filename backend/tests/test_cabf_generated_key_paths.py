@@ -161,6 +161,26 @@ def test_a_boot_https_key_is_recorded_once_the_database_is_up(app, tmp_path):
     assert _recorded(app, key.public_key())
 
 
+def test_a_failed_record_of_the_https_key_leaves_startup_going(app, monkeypatch, caplog):
+    """The recording fails on its own: rolled back and named, the default data that follows still seeds."""
+    import logging
+    from app import init_database
+    from config.https_manager import HTTPSManager
+    from models import SystemConfig
+
+    def failing_record():
+        db.session.add(SystemConfig(key=None, value='x'))
+        db.session.flush()
+    monkeypatch.setattr(HTTPSManager, 'record_generated_keys', failing_record)
+    with app.app_context(), caplog.at_level(logging.WARNING):
+        init_database(app)
+        db.session.rollback()
+    messages = [r.getMessage() for r in caplog.records]
+    assert any(m.startswith('Failed to record the generated HTTPS key') for m in messages), messages
+    assert not any('Failed to generate HTTPS certificate' in m for m in messages), messages
+    assert not any('Failed to initialize Pro default data' in m for m in messages), messages
+
+
 def test_ssh_ca_and_certificate_keys_are_recorded(app):
     from services.ssh_ca_service import SSHCAService
     from services.ssh_cert import SSHCertificateService
