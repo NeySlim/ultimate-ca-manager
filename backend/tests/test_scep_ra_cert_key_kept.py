@@ -119,6 +119,21 @@ def test_a_user_certificate_bound_to_it_exports_no_key(app, auth_client, ra_id):
             db.session.commit()
 
 
+
+def test_no_related_cert_request_is_signed_with_it(app, auth_client, ra_id):
+    """RFC 9763: related_to signs the attribute with the stored key of the certificate it names."""
+    before = _csr_count(app)
+    r = auth_client.post('/api/v2/csrs', data=json.dumps({
+        'cn': f'kept-related-{uuid.uuid4().hex[:6]}.example.test', 'related_to': ra_id}),
+        content_type=JSON)
+    _refused(r)
+    assert _csr_count(app) == before
+
+
+def _csr_count(app):
+    with app.app_context():
+        return Certificate.query.filter(Certificate.csr.isnot(None)).count()
+
 class TestDeploy:
 
     @pytest.fixture
