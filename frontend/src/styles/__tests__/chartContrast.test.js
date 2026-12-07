@@ -1,5 +1,5 @@
 /**
- * The chart tokens of tokens.css on the four palettes: the three series stand out from the card
+ * The chart tokens of tokens.css on every family and mode: the three series stand out from the card
  * (3:1, WCAG 1.4.11) and from each other for every colour vision (CIEDE2000 after simulation), and
  * the gauges of the overview (styles/dataviz.css) keep their fill apart from their track.
  */

@@ -1,6 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test'
 
-/** The four palettes, Atelier dark first: the one the others are measured against. */
+/** Every family in both modes, Atelier dark first: the one the others are measured against. */
 export const PALETTES = [['atelier', 'dark'], ['atelier', 'light'], ['aurore', 'dark'], ['aurore', 'light']] as const
 
 /**

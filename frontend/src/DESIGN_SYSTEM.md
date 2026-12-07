@@ -69,7 +69,7 @@ instance's; the mode likewise, each on its own. The browser keeps only its own c
 
 | Token | Role |
 |-------|------|
-| `--s1` `--s2` `--s3` | Series (ACME, SCEP, EST and any three-series chart), one value per mode |
+| `--s1` `--s2` `--s3` | Series (ACME, SCEP, EST and any three-series chart), one value per mode; in light mode `--s2` and `--s3` are adjusted per family to hold the floors of chartContrast |
 | `--s0` | Retreat grey (`--control`): past values, the manual series, a neutral gauge |
 | `--grid` | Chart grid line, solid on the card |
 | `--h0` … `--h4` | One-hue heat ramp derived from the accent, palest to strongest |
