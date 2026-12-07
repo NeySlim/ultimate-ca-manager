@@ -504,3 +504,72 @@ def test_an_approved_csr_signing_is_issued_through_the_gate(app, auth_client, cr
             assert '4.2.2' in json.dumps(r.get_json()), r.get_json()
     finally:
         _drop_policy(app, pid)
+
+
+# ---- D2: a configuration beyond the maximum is not saved; the preflight lists what issues ----
+
+def test_d2_an_est_validity_beyond_the_maximum_is_not_saved_under_the_mode(app, auth_client, est_ca):
+    from models.system_config import SystemConfig
+    r = auth_client.patch('/api/v2/est/config', content_type=JSON, data=json.dumps({'validity_days': 365}))
+    assert r.status_code == 400 and 'BR 6.3.2' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        assert SystemConfig.query.filter_by(key='est_validity_days').first().value == '30'
+    assert auth_client.patch('/api/v2/est/config', content_type=JSON,
+                             data=json.dumps({'validity_days': 199})).status_code == 200
+
+
+def test_d2_an_acme_profile_beyond_the_maximum_is_not_saved_under_the_mode(app, auth_client, create_ca):
+    from models.system_config import SystemConfig
+    from services.acme import profiles as acme_profiles
+    ca = _issuing_ca(app, auth_client, create_ca)
+    with app.app_context():
+        refid = db.session.get(CA, ca['id']).refid
+        before = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None)
+                  for k in ('acme.issuing_ca_id', acme_profiles.CONFIG_KEY)}
+    try:
+        r = auth_client.patch('/api/v2/acme/settings', content_type=JSON, data=json.dumps({
+            'issuing_ca_id': refid, 'profiles': {'long': {'validity_days': 300}}}))
+        assert r.status_code == 400 and 'BR 6.3.2' in r.get_json()['message'], r.get_json()
+        with app.app_context():
+            assert getattr(SystemConfig.query.filter_by(key='acme.issuing_ca_id').first(), 'value', None) \
+                == before['acme.issuing_ca_id']
+        r = auth_client.patch('/api/v2/acme/settings', content_type=JSON, data=json.dumps({
+            'issuing_ca_id': refid, 'profiles': {'short': {'validity_days': 90}}}))
+        assert r.status_code == 200, r.get_json()
+    finally:
+        with app.app_context():
+            for key, value in before.items():
+                row = SystemConfig.query.filter_by(key=key).first()
+                if row is not None:
+                    if value is None:
+                        db.session.delete(row)
+                    else:
+                        row.value = value
+            db.session.commit()
+
+
+def test_the_preflight_lists_what_issues_and_counts_what_the_mode_would_refuse(app, auth_client, est_ca):
+    """ETUDE 2.3 and 4.4: EST bound to the CA, and a certificate it signed out of the mode."""
+    from cryptography.hazmat.primitives import serialization
+    from services.cabf import lint as cabf_lint
+    with app.app_context():
+        row = db.session.get(CA, est_ca['id'])
+        enabled = row.cabf_enabled_at
+        row.cabf_mode, row.cabf_enabled_at = False, None
+        db.session.commit()
+    try:
+        cert_id = _csr_row(app, ec.generate_private_key(ec.SECP256R1()), ['printer.local'])
+        _sign(app, est_ca, cert_id, validity_days=90)  # out of the mode: signed as before
+        assert cabf_lint.lint(_issued(app, cert_id).public_bytes(serialization.Encoding.DER))[0]
+        r = auth_client.get(f"/api/v2/cas/{est_ca['id']}/cabf-preflight")
+        assert r.status_code == 200, r.get_json()
+        data = r.get_json()['data']
+        codes = {f['code'] for f in data['findings']}
+        assert {'cabf.bound_est', 'cabf.bound_est_validity'} <= codes, codes
+        counted = data['issued_before_activation']
+        assert counted['nonconform'] >= 1 and cert_id in counted['nonconform_ids'], counted
+    finally:
+        with app.app_context():
+            row = db.session.get(CA, est_ca['id'])
+            row.cabf_mode, row.cabf_enabled_at = True, enabled
+            db.session.commit()

@@ -115,6 +115,8 @@ def activation_findings(ca) -> list:
     if children:
         out.append(_finding(INFO, '1.1', 'cabf.subordinates_not_in_mode',
                             f'subordinate CA(s) not in the mode, not switched by this one: {", ".join(children)}'))
+    from .bindings import binding_findings
+    out += binding_findings(ca)
     out.append(_finding(WARNING, '1.1', 'cabf.operator_duties', OPERATOR_DUTIES))
     order = {BLOCKER: 0, WARNING: 1, INFO: 2}
     return sorted(out, key=lambda f: order[f['severity']])

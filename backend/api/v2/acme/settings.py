@@ -321,6 +321,16 @@ def update_acme_settings():
             if stale and stale.value and stale.value not in profiles_value:
                 stale.value = ''
 
+    # Decision D2: under a CA in CA/Browser Forum mode, a profile beyond the maximum is not saved
+    db.session.flush()
+    from services.cabf.profile import acme_issuing_cas, configured_validity_refusal
+    issuing = acme_issuing_cas()
+    for name, spec in acme_profiles.get_profiles().items():
+        refusal = configured_validity_refusal(issuing, spec.get('validity_seconds'), f'the ACME profile {name}')
+        if refusal:
+            db.session.rollback()
+            return error_response(refusal, 400)
+
     ok, _err = safe_commit(logger, "Failed to update ACME settings")
     if not ok:
         return _err

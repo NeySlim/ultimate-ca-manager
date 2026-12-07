@@ -1178,12 +1178,15 @@ def update_ca(ca_id):
 def cabf_preflight(ca_id):
     """What turning the CA/Browser Forum mode on for this CA would break (#483); changes nothing."""
     from services.cabf import BR_VERSION
+    from services.cabf.bindings import issued_before_activation
     from services.cabf.preflight import activation_findings, blockers
     ca = ca_scope.usable_ca(ca_id, 'read:cas')
     findings = activation_findings(ca)
     return success_response(data={
         'ca_id': ca.id, 'cabf_mode': bool(ca.cabf_mode), 'br_version': BR_VERSION,
-        'can_enable': not blockers(findings), 'findings': findings})
+        'can_enable': not blockers(findings), 'findings': findings,
+        # ETUDE 4.4: what the CA issued that the mode would refuse; the mode changes none of it
+        'issued_before_activation': issued_before_activation(ca)})
 
 
 @bp.route('/api/v2/cas/<int:ca_id>', methods=['DELETE'])

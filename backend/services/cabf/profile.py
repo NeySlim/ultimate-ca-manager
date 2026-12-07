@@ -44,3 +44,35 @@ def configured_duration(ca_private_key, duration: int, skew_seconds: int, notice
         notices.append(f'BR 6.3.2: validity capped to {days} days, under the maximum of '
                        f'{days + 1} days for a certificate issued on {now:%Y-%m-%d}')
     return ceiling
+
+
+def configured_validity_refusal(cas, seconds, what: str) -> Optional[str]:
+    """Why a configuration of *seconds* cannot be saved for any of *cas* in the mode (decision D2:
+    beyond the maximum in force, refused; up to it, capped at issuance), else None."""
+    in_mode_cas = [ca for ca in cas if ca is not None and getattr(ca, 'cabf_mode', False) is True]
+    if not in_mode_cas or seconds is None:
+        return None
+    from .checks import _utc_now
+    now = _utc_now()
+    limit = schedule.max_validity_days(now)
+    if int(seconds) <= limit * schedule.SECONDS_PER_DAY:
+        return None
+    return (f'BR 6.3.2: {what} lasts {int(seconds) / schedule.SECONDS_PER_DAY:g} days, beyond the {limit} days a '
+            f'certificate issued on {now:%Y-%m-%d} may last under {in_mode_cas[0].descr}, which is in '
+            'CA/Browser Forum mode')
+
+
+def acme_issuing_cas() -> list:
+    """The CAs ACME issues from: the default one and those of the ACME domains."""
+    from models import CA, SystemConfig
+    from models.acme_models import AcmeDomain, AcmeLocalDomain
+    out = []
+    row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+    value = (row.value or '').strip() if row else ''
+    if value:
+        out.append(CA.query.filter_by(refid=value).first() or (
+            CA.query.get(int(value)) if value.isdigit() else None))
+    ids = {d.issuing_ca_id for d in AcmeDomain.query.all() if d.issuing_ca_id}
+    ids |= {d.issuing_ca_id for d in AcmeLocalDomain.query.all() if d.issuing_ca_id}
+    out += [CA.query.get(i) for i in sorted(ids)]
+    return [ca for ca in out if ca is not None]

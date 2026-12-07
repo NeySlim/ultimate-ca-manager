@@ -146,6 +146,13 @@ def update_est_config():
             set_config('est_validity_seconds', '')
         if vd is not None:
             set_config('est_validity_days', str(vd))
+    # Decision D2: under a CA in CA/Browser Forum mode, a duration beyond the maximum is not saved
+    from services.cabf.profile import configured_validity_refusal
+    est_ca = CA.query.filter_by(refid=get_config('est_ca_refid', '')).first()
+    refusal = configured_validity_refusal([est_ca], est_validity()[1], 'the EST validity')
+    if refusal:
+        db.session.rollback()
+        return error_response(refusal, 400)
     for field in ('response_include_chain', 'csrattrs_legacy_encoding', 'allow_empty_username',
                   'ignore_challenge_password'):
         if field in data:
