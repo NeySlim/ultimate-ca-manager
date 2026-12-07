@@ -631,12 +631,12 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
             </label>
           )}
           {cabfInherited && (
-            <p className="notice field full" role="note" data-testid="cabf-inherited">
+            <p className="notice" role="note" data-testid="cabf-inherited">
               <Icon name="shield" /><span>{t('cas.cabf.inherited', { name: parentCa.name || parentCa.descr || parentCa.common_name || '' })}</span>
             </p>
           )}
           {!!parentCa?.cabf_mode && !tlsSubordinate && (
-            <p className="notice field full" role="note" data-testid="cabf-out-of-scope">
+            <p className="notice" role="note" data-testid="cabf-out-of-scope">
               <Icon name="help" /><span>{t('cas.cabf.outOfScope', { name: parentCa.name || parentCa.descr || parentCa.common_name || '' })}</span>
             </p>
           )}

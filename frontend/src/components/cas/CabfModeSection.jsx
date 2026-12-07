@@ -10,7 +10,7 @@ import { AtelierDialog, Icon, Pill, RecordList, RecordRow, Facts, FactRow, RowAc
 import { casService } from '../../services'
 import { useNotification } from '../../contexts/NotificationContext'
 import { formatDate } from '../../lib/utils'
-import { VALIDATION_TYPES, brSection, cabfRefusalOf } from '../../lib/cabf'
+import { VALIDATION_TYPES, brSection, cabfRefusalOf, findingText } from '../../lib/cabf'
 
 const SEVERITIES = [['blocker', 'bad'], ['warning', 'warn'], ['info', 'muted']]
 
@@ -105,13 +105,14 @@ export function CabfModeSection({ ca, parent = null, canWrite = false, onChanged
 }
 
 /** One finding of the preflight: its text, section and code, and the page that corrects it. */
-function FindingRow({ finding, caId, tone, onFix }) {
+function FindingRow({ finding, caId, onFix }) {
   const { t } = useTranslation()
   const fix = FIXES[finding.code]
+  // The heading names the severity; a finding that is only its code shows it once, as its title
+  const text = findingText(finding)
   return (
-    <RecordRow title={finding.message}
-      meta={<>{brSection(finding.section) && <span className="mono cabf-section">{brSection(finding.section)}</span>}<span className="mono">{finding.code}</span></>}
-      badge={<Pill tone={tone} label={t(`settings.fipsPreflight.severity.${finding.severity}`)} />}
+    <RecordRow title={text || <span className="mono">{finding.code}</span>}
+      meta={<>{brSection(finding.section) && <span className="mono cabf-section">{brSection(finding.section)}</span>}{text && <span className="mono">{finding.code}</span>}</>}
       action={fix ? <button type="button" className="text-link" onClick={() => onFix(fix[1](caId))}>{t(`cas.cabf.fix.${fix[0]}`)}</button> : null} />
   )
 }
@@ -119,14 +120,14 @@ function FindingRow({ finding, caId, tone, onFix }) {
 /** The findings grouped by severity, blockers first, as the server sorted them. */
 export function CabfFindings({ findings, caId, onFix }) {
   const { t } = useTranslation()
-  return SEVERITIES.map(([severity, tone]) => {
+  return SEVERITIES.map(([severity]) => {
     const list = findings.filter((f) => f.severity === severity)
     if (!list.length) return null
     return (
       <section key={severity} className="cabf-findings" style={{ marginTop: 16 }}>
         <h3 className="section-title">{t(`settings.fipsPreflight.severity.${severity}`)}</h3>
         <RecordList>
-          {list.map((f, i) => <FindingRow key={`${f.code}-${i}`} finding={f} caId={caId} tone={tone} onFix={onFix} />)}
+          {list.map((f, i) => <FindingRow key={`${f.code}-${i}`} finding={f} caId={caId} onFix={onFix} />)}
         </RecordList>
       </section>
     )

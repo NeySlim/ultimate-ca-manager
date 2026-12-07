@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CABF_PROBLEM, cabfRefusalOf } from '../cabf'
+import { CABF_PROBLEM, cabfRefusalOf, findingText } from '../cabf'
 import { reportFailure } from '../cabfReport'
 
 const VIOLATION = { section: '6.3.2', code: 'cabf.validity', message: 'at most 199 days' }
@@ -43,5 +43,13 @@ describe('reportFailure', () => {
     reportFailure({}, 'fallback', notify, t)
     expect(notify.showError).toHaveBeenLastCalledWith('fallback')
     expect(notify.showConfirm).not.toHaveBeenCalled()
+  })
+})
+
+describe('findingText', () => {
+  it('drops the code pkilint puts before its text, and a text that is only the code', () => {
+    expect(findingText({ code: 'cabf.serverauth.x', message: 'cabf.serverauth.x: Validity too short' })).toBe('Validity too short')
+    expect(findingText({ code: 'cabf.serverauth.y', message: 'cabf.serverauth.y' })).toBe('')
+    expect(findingText({ code: 'cabf.caa', message: 'www.example.com: CAA forbids' })).toBe('www.example.com: CAA forbids')
   })
 })

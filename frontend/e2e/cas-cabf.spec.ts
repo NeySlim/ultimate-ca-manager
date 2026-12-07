@@ -22,10 +22,12 @@ async function inMode(page: Page, id: number, on: { at: string | null }) {
   const patch = (ca: any) => (ca?.id === id && on.at ? { ...ca, cabf_mode: true, cabf_validation_type: 'dv', cabf_enabled_at: on.at } : ca)
   await page.route(/\/api\/v2\/cas(\/\d+)?(\?.*)?$/, async (route: Route) => {
     if (route.request().method() !== 'GET') return route.fallback()
-    const response = await route.fetch()
-    const body = await response.json()
-    const data = Array.isArray(body?.data) ? body.data.map(patch) : patch(body?.data)
-    await route.fulfill({ response, json: { ...body, data } })
+    try {
+      const response = await route.fetch()
+      const body = await response.json()
+      const data = Array.isArray(body?.data) ? body.data.map(patch) : patch(body?.data)
+      await route.fulfill({ response, json: { ...body, data } })
+    } catch { /* the page went on while the read was out */ }
   })
 }
 
@@ -77,4 +79,6 @@ test('the mode is turned on through its preflight: blocked, then on', async ({ p
   await expect(section).toContainText('DV')
   await expect(side.locator('[data-mark="cabf"]').first()).toHaveText('CA/B')
   await expect(section.getByRole('button', { name: 'Turn off' })).toBeVisible()
+  // Reads still out when the test ends are left alone
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })

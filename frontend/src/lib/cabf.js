@@ -19,5 +19,12 @@ export function cabfRefusalOf(source) {
   return fromProblem(body) || fromProblem(body?.issue_refusal)
 }
 
+/** The text of a violation or finding without the code pkilint puts first ("code: text"); '' when it is only the code. */
+export function findingText({ code, message }) {
+  const text = String(message || '')
+  if (code && text === code) return ''
+  return code && text.startsWith(`${code}: `) ? text.slice(code.length + 2) : text
+}
+
 /** "BR 6.3.2"; a requirement of UCM itself (section "-") has none. */
 export const brSection = (section) => (section && section !== '-' ? `BR ${section}` : '')
