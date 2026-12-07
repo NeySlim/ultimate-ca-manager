@@ -4,7 +4,7 @@
  * Colours, reflections and shadows are tokens (tokens.css); Atelier and Aurore are untouched.
  */
 
-/* ============ Sunset : crépuscule chaud, formes arrondies, ciel dans la barre du haut ============ */
+/* ============ Sunset: warm dusk, rounded shapes, a sky in the top bar ============ */
 :root[data-theme="sunset"] .atl .masthead{background:linear-gradient(90deg,var(--x-masthead-a),var(--x-masthead-b));border-bottom-color:transparent}
 :root[data-theme="sunset"] .atl .masthead:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--grad-a),var(--grad-b) 60%,transparent);pointer-events:none}
 :root[data-theme="sunset"] .atl .statusbar{background:linear-gradient(90deg,var(--x-masthead-b),var(--x-masthead-a));border-top-color:transparent}
@@ -20,7 +20,7 @@
 :root[data-theme="sunset"] .atl :is(.view-btn.active,.detail-tabs button[aria-selected=true]){border-bottom:3px solid;border-image:linear-gradient(90deg,var(--grad-a),var(--grad-b)) 1}
 :root[data-theme="sunset"] .atl .notif-count{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:var(--on-accent)}
 
-/* ============ Métal : graphite et acier brossé, reflets fins, rayons serrés ============ */
+/* ============ Metal: graphite and brushed steel, fine reflections, tight corners ============ */
 :root[data-theme="metal"] .atl :is(.masthead,.statusbar){background:var(--brush),linear-gradient(180deg,var(--x-acier-haut),var(--x-acier-bas));box-shadow:inset 0 1px 0 var(--hl)}
 :root[data-theme="metal"] .atl .masthead{border-bottom:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl),0 1px 0 var(--sh)}
 :root[data-theme="metal"] .atl .main-nav .active{background:transparent;box-shadow:inset 0 2px 5px var(--sh),inset 0 -1px 0 var(--hl)}
@@ -38,19 +38,24 @@
 :root[data-theme="metal"] .atl :is(.view-btn.active,.detail-tabs button[aria-selected=true]){font-weight:600}
 :root[data-theme="metal"] .atl :is(.counter,.badge,kbd,.segmented button){border-radius:2px}
 
-/* ============ Verre : panneaux dépolis sur un fond coloré qui bouge peu, bordures lumineuses ============ */
+/* ============ Verre: frosted panels over a slowly drifting coloured ground, light rims ============ */
 :root[data-theme="verre"] body{isolation:isolate;background:var(--bg)}
 :root[data-theme="verre"] body:before{content:'';position:fixed;inset:-8%;z-index:-1;pointer-events:none;
   background:radial-gradient(42% 50% at 14% 22%,var(--x-blob-1),transparent 72%),radial-gradient(40% 48% at 86% 24%,var(--x-blob-2),transparent 72%),radial-gradient(52% 58% at 58% 96%,var(--x-blob-3),transparent 74%);
   animation:verre-drift 140s ease-in-out infinite alternate}
 @keyframes verre-drift{from{transform:translate3d(-1.5%,-1%,0)}to{transform:translate3d(1.5%,1%,0)}}
-:root[data-theme="verre"] .atl :is(.masthead,.statusbar){background:color-mix(in srgb,var(--panel) var(--glass-m),transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border-color:var(--rim)}
-:root[data-theme="verre"] .atl :is(.table-container,.panel,.notice){background:color-mix(in srgb,var(--panel) var(--glass-a),transparent);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid var(--rim);border-radius:16px;box-shadow:inset 0 1px 0 var(--rim-top),0 24px 60px -30px var(--drop)}
+:root[data-theme="verre"] .atl :is(.masthead,.statusbar){background:color-mix(in srgb,var(--panel) var(--glass-m),transparent);border-color:var(--rim)}
+:root[data-theme="verre"] .atl :is(.table-container,.panel,.notice){background:color-mix(in srgb,var(--panel) var(--glass-a),transparent);border:1px solid var(--rim);border-radius:16px;box-shadow:inset 0 1px 0 var(--rim-top),0 24px 60px -30px var(--drop)}
+/* Deviation, measured (#485): blurring six surfaces halved the frame rate of a scrolled list with the CPU slowed
+   four times; only the top bar and the cards are frosted, the list, the status bar and the notes stay translucent */
+:root[data-theme="verre"] .atl .masthead{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+:root[data-theme="verre"] .atl .panel{-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
 :root[data-theme="verre"] .atl .table-footer{background:transparent;border-top-color:var(--rim)}
 :root[data-theme="verre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet),.search,select,input:not([type=checkbox])):where(:not(td *)){background:color-mix(in srgb,var(--panel) var(--glass-r),transparent);border-color:var(--rim);border-radius:10px;box-shadow:inset 0 1px 0 var(--rim-top)}
 :root[data-theme="verre"] .atl .search input:not([type=checkbox]){background:transparent;box-shadow:none;border:0}
-/* les contrôles gardent leur bordure --control (3:1, WCAG 1.4.11) ; le liseré lumineux passe en reflet intérieur */
-:root[data-theme="verre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet),.search,select):where(:not(td *)){border-color:var(--control)}
+/* Controls keep their --control border (3:1, WCAG 1.4.11), the light rim becomes an inner reflection; deviation:
+   the product's fields (input, textarea) too, which the white rim left borderless in light mode */
+:root[data-theme="verre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet),.search,select,input:not([type=checkbox]),textarea):where(:not(td *)){border-color:var(--control)}
 :root[data-theme="verre"] .atl .btn.primary{color:var(--on-accent);background:linear-gradient(135deg,var(--grad-a),var(--grad-b));border:1px solid var(--rim-top);border-radius:10px;box-shadow:inset 0 1px 0 var(--rim-primary),0 10px 28px -10px var(--grad-a)}
 :root[data-theme="verre"] .atl th{background:transparent;border-bottom-color:var(--rim)}
 :root[data-theme="verre"] .atl td{border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
@@ -64,7 +69,7 @@
 :root[data-theme="verre"] .atl .segmented{border-radius:10px;border-color:var(--rim)}
 :root[data-theme="verre"] .atl .segmented button{border-radius:8px}
 :root[data-theme="verre"] .atl .notif-count{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:var(--on-accent)}
-/* Repli opaque : sans flou pris en charge, ou quand l'utilisateur réduit la transparence */
+/* Opaque fallback: no blur supported, or the user asks for reduced transparency */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   :root[data-theme="verre"][data-mode]{--glass-a:100%;--glass-r:100%;--glass-m:100%}
   :root[data-theme="verre"] body:before{display:none}
@@ -72,10 +77,11 @@
 @media (prefers-reduced-transparency:reduce){
   :root[data-theme="verre"][data-mode]{--glass-a:100%;--glass-r:100%;--glass-m:100%}
   :root[data-theme="verre"] body:before{display:none}
+  :root[data-theme="verre"] .atl :is(.masthead,.panel){-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media (prefers-reduced-motion:reduce){:root[data-theme="verre"] body:before{animation:none}}
 
-/* ============ Encre : papier et encre, typographie de livre, filets, aucun arrondi ============ */
+/* ============ Encre: paper and ink, book type, rules, no rounded corner ============ */
 :root[data-theme="encre"] .atl :is(h1,.brand strong,.panel-heading h2){font-family:'IBM Plex Serif',Georgia,'Liberation Serif',serif;letter-spacing:0}
 :root[data-theme="encre"] .atl h1{font-size:30px;font-weight:600}
 :root[data-theme="encre"] .atl .brand strong{font-size:24px}
@@ -97,7 +103,7 @@
 :root[data-theme="encre"] .atl .notice{background:transparent;border-left:3px solid var(--text);font-style:italic;color:var(--text)}
 :root[data-theme="encre"] .atl .table-footer{background:transparent;border-top:1px solid var(--text)}
 
-/* ============ Phosphore : terminal, chasse fixe, vidéo inverse ; en clair, papier listing ============ */
+/* ============ Phosphore: a terminal, monospaced, reverse video; listing paper in light mode ============ */
 :root[data-theme="phosphore"] .atl{font-family:'Fira Code',monospace}
 :root[data-theme="phosphore"] .atl :is(.btn,.icon-btn,.search,select,input,.table-container,.panel,.notice,.counter,.badge,kbd,.segmented,.segmented button,.avatar){border-radius:0}
 :root[data-theme="phosphore"][data-mode="dark"] .atl{text-shadow:0 0 5px color-mix(in srgb,var(--accent) 30%,transparent)}

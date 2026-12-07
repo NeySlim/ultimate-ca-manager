@@ -365,6 +365,20 @@ describe('the five families of #485', () => {
               expect(rules.some((r) => r.sel === ':root[data-theme="verre"][data-mode]'), media).toBe(true)
               expect(rules.some((r) => /body:before/.test(r.sel) && /display:none/.test(r.body)), media).toBe(true)
             }
+            // opaque, nothing left to blur under reduced transparency
+            const reduced = fallbacks.filter((r) => r.media.includes('prefers-reduced-transparency'))
+            expect(reduced.some((r) => /\.masthead/.test(r.sel) && /\.panel/.test(r.sel) && /(^|;)backdrop-filter:none/.test(r.body))).toBe(true)
+          })
+          it('keeps the --control border (3:1) on its buttons, selects and fields, never the light rim alone', () => {
+            const control = FAMILY_RULES.filter((r) => !r.media && /(^|;)border-color:var\(--control\)/.test(r.body) && r.sel.startsWith(':root[data-theme="verre"]'))
+            const sel = control.map((r) => r.sel).join(' ')
+            for (const kind of ['.btn:not(.primary)', 'select', 'input:not([type=checkbox])', 'textarea']) expect(sel, kind).toContain(kind)
+          })
+          // the scroll cost measured on a list of 200 rows, CPU slowed four times: the top bar and the cards only
+          it('blurs the top bar and the cards only', () => {
+            const blurred = FAMILY_RULES.filter((r) => !r.media && /(^|;)backdrop-filter:blur/.test(r.body))
+              .flatMap((r) => splitSelectors(r.sel)).filter((sel) => sel.startsWith(':root[data-theme="verre"]'))
+            expect(blurred.sort()).toEqual([':root[data-theme="verre"] .atl .masthead', ':root[data-theme="verre"] .atl .panel'])
           })
         }
       })
