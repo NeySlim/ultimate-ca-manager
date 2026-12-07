@@ -83,7 +83,7 @@ class TestTheProducersAgree:
 
             row = db.session.get(Certificate, cert['id'])
             row.valid_to = utc_now() + timedelta(hours=12)
-            # A long certificate at its end: a short-lived one gets no e-mail (D7, #477)
+            # A long certificate at its end: a short-lived one gets no e-mail (#477)
             row.valid_from = utc_now() - timedelta(days=90)
             db.session.commit()
 

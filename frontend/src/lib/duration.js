@@ -1,13 +1,13 @@
 /**
  * A certificate duration typed as an amount and a unit (#477): seconds, minutes, hours, days or
  * years (365 days), never months. Days go to the API as `validity_days`, every other unit as the
- * exact `validity_seconds`; the unit is not stored, it is read back from the value (D10).
+ * exact `validity_seconds`; the unit is not stored, it is read back from the value.
  */
 import { durationLong } from './relativeTime'
 import { formatDate } from './utils'
 
 export const DURATION_UNITS = ['seconds', 'minutes', 'hours', 'days', 'years']
-// Authorities and service certificates stay in whole days (D8)
+// Authorities and service certificates stay in whole days
 export const DAY_UNITS = ['days', 'years']
 export const UNIT_SECONDS = { seconds: 1, minutes: 60, hours: 3600, days: 86400, years: 365 * 86400 }
 export const DAY_SECONDS = 86400
@@ -112,5 +112,5 @@ export function durationErrorText(value, t, { maxDays = 3650 } = {}) {
   return problem === 'tooLong' ? t('common.duration.tooLong', { max: maxDays }) : t(`common.duration.${problem}`)
 }
 
-/** `id` while the reminder of a count of *days* is drawn (the fields that stay in days, D8); undefined otherwise. */
+/** `id` while the reminder of a count of *days* is drawn (the fields that stay in days); undefined otherwise. */
 export const validityHintId = (days, id) => durationHintId(daysDuration(days), id)

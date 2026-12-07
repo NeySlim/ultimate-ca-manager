@@ -120,7 +120,7 @@ class Clock:
         return self.t
 
 
-# ---------------------------------------------------------------- K7
+# ---------------------------------------------------------------- key material
 
 def test_K7_valid_secret_gives_material_pos(env):
     from services.acme.dns_update.keys import KeyStore
@@ -151,7 +151,7 @@ def test_K7_disallowed_algorithm_is_skipped_neg(env):
     assert KeyStore().lookup(_n(k.name)) is None
 
 
-# ---------------------------------------------------------------- K8
+# ---------------------------------------------------------------- credential scope
 
 def _scope_for(env, cred_id):
     from services.acme.dns_update.keys import KeyStore
@@ -220,7 +220,7 @@ def test_K8_unbound_key_allows_any_client_account_of_proxy_account_pos(env):
     assert not s.allows(6, 'x')
 
 
-# ---------------------------------------------------------------- K9
+# ---------------------------------------------------------------- active keys
 
 def test_K9_active_key_of_enabled_account_pos(env):
     from services.acme.dns_update.keys import KeyStore
@@ -1101,7 +1101,7 @@ def test_N11_no_secret_in_logs_neg(audit_env, caplog):
     assert repr(store.lookup(_n(good.name))).find(B64_SECRET) == -1
 
 
-# ---------------------------------------------------------------- D5
+# ---------------------------------------------------------------- audit column limits
 
 def test_D5_long_key_name_is_truncated_to_column_limits_pos(audit_env):
     from services.acme.dns_update.audit import AuditSink

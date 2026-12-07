@@ -1088,7 +1088,7 @@ class CSROperationsMixin:
                 # `openssl req -new` shape) got this TLS pair. The profile
                 # split must not silently drop the extension — a leaf with no
                 # KeyUsage is unrestricted (RFC 5280 §4.2.1.3).
-                # Decision D4: a CA in CA/Browser Forum mode gives RSA digitalSignature alone
+                # A CA in CA/Browser Forum mode gives RSA digitalSignature alone
                 builder = builder.add_extension(
                     x509.KeyUsage(
                         digital_signature=True, key_encipherment=not cabf_leaf,
@@ -1274,7 +1274,7 @@ class CSROperationsMixin:
             qc_tpl_ext = template_extensions(qualification_template) \
                 if qualification_template is not None else {}
         policy_oids = template_policy_oids(qc_tpl_ext)
-        if cabf_leaf:  # decision D1: the reserved policy of the CA's type, with or without a CPS URI
+        if cabf_leaf:  # the reserved policy of the CA's type, with or without a CPS URI
             policy_oids = cabf_profile.subscriber_policy_oids(
                 getattr(ca_private_key, 'cabf_validation_type', None), policy_oids)
         if cps_uri or policy_oids:
@@ -1284,7 +1284,7 @@ class CSROperationsMixin:
         builder = add_custom_extensions(builder, custom_extensions)
 
         # SubjectKeyIdentifier from the CSR subject public key; none on a subscriber certificate
-        # of a CA in CA/Browser Forum mode (BR 7.1.2.7.6: NOT RECOMMENDED, decision D4)
+        # of a CA in CA/Browser Forum mode (BR 7.1.2.7.6: NOT RECOMMENDED)
         if not cabf_leaf:
             builder = builder.add_extension(
                 x509.SubjectKeyIdentifier.from_public_key(csr.public_key()),

@@ -13,7 +13,7 @@ from auth.unified import AuthManager
 from tests.ca_scope_support import World
 from tests.conftest import ca_factory
 
-D4 = sorted(CA_SCOPABLE_PERMISSIONS)
+SCOPABLE = sorted(CA_SCOPABLE_PERMISSIONS)
 
 
 @dataclass
@@ -94,12 +94,12 @@ def build(app, auth_client):
     for row in (cert2, signed2):
         _ok(auth_client.patch(f'/api/v2/certificates/{row}', json={'comment': marker}))
     world = World(app)
-    role = world.role(scoped=D4, ca_ids=[ca1])
+    role = world.role(scoped=SCOPABLE, ca_ids=[ca1])
     user = world.user(custom_role=role)
     client, _ = world.login(user)
     pending_own = new_csr(client, f'scope-own-pending-{tag}.example.test')
     with app.app_context():
-        key = AuthManager().create_api_key(user, 'scope-grid', D4)['key']
+        key = AuthManager().create_api_key(user, 'scope-grid', SCOPABLE)['key']
     return Scene(marker=marker, ca1=ca1, ca2=ca2, cert1=cert1, cert2=cert2, signed1=signed1,
                  signed2=signed2, pending_other=pending_other, pending_own=pending_own,
                  user=user, key=key, world=world, extra={'client': client, 'keyed': KeyClient(app, key)})

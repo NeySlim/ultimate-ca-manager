@@ -509,7 +509,7 @@ def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=No
         etree.SubElement(attributes, '{%s}policySchema' % XCEP_NS).text = '3' if schema3 else '2'
 
         validity = etree.SubElement(attributes, '{%s}certificateValidity' % XCEP_NS)
-        # The exact duration WSTEP issues for the template (#477), an hour at least (D9)
+        # The exact duration WSTEP issues for the template (#477), an hour at least
         from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS
         validity_seconds = max(WINDOWS_MIN_VALIDITY_SECONDS,
                                stored_validity(template) or DEFAULT_TEMPLATE_VALIDITY_DAYS * SECONDS_PER_DAY)

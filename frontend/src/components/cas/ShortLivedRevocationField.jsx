@@ -1,5 +1,5 @@
 /**
- * The CA option short_lived_revocation (decision D3, #477): off, a certificate of 7 days or less
+ * The CA option short_lived_revocation (#477): off, a certificate of 7 days or less
  * this CA issues carries noRevAvail (RFC 9608) without CRL or OCSP pointer; on, it keeps both.
  */
 import { useState } from 'react'

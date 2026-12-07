@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import event
 
 from models import Certificate, db
-from tests.ca_scope_scene import D4, issue, new_csr, scene  # noqa: F401 (fixture)
+from tests.ca_scope_scene import SCOPABLE, issue, new_csr, scene  # noqa: F401 (fixture)
 from tests.dashboard_pem import self_signed
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
@@ -28,7 +28,7 @@ def limited(scene):  # noqa: F811
 def reader(scene):  # noqa: F811
     """Every limitable permission on AC1, and reading AC2 (CA and certificates) without writing."""
     world = scene.world
-    role = world.role(scoped=D4, ca_ids=[scene.ca1])
+    role = world.role(scoped=SCOPABLE, ca_ids=[scene.ca1])
     user = world.user(custom_role=role)
     world.group(scoped=['read:cas', 'read:certificates', 'read:csrs'], ca_ids=[scene.ca2], members=[user])
     client, _ = world.login(user)

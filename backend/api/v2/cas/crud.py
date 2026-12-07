@@ -1236,7 +1236,7 @@ def cabf_preflight(ca_id):
     return success_response(data={
         'ca_id': ca.id, 'cabf_mode': bool(ca.cabf_mode), 'br_version': BR_VERSION,
         'can_enable': not blockers(findings), 'findings': findings,
-        # ETUDE 4.4: what the CA issued that the mode would refuse; the mode changes none of it
+        # What the CA issued that the mode would refuse; the mode changes none of it
         'issued_before_activation': issued_before_activation(ca)})
 
 

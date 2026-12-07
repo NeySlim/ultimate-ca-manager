@@ -451,7 +451,7 @@ def _manual_renewal_conditions(now, config):
     from utils.cert_status import short_lived_early_condition
     return [
         *_live_until(now, EXPIRY_WINDOW_DAYS),
-        ~short_lived_early_condition(now),  # D7: a short-lived certificate is due in its last third (#477)
+        ~short_lived_early_condition(now),  # A short-lived certificate is due in its last third (#477)
         ~_under_refusing_ca(),  # Renewal refuses it under a revoked CA (#479)
         true() if not config['enabled'] else or_(*skipped),
         ~_renewed_by_acme_client(),

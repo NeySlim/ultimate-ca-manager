@@ -96,7 +96,7 @@ def _cert_status(certificate, now):
         return 'revoked'
     if certificate.valid_to and certificate.valid_to <= now:
         return 'expired'
-    # A certificate of 7 days or less is expiring in its last third only (D7, #477)
+    # A certificate of 7 days or less is expiring in its last third only (#477)
     if (certificate.valid_to and certificate.valid_to <= now + timedelta(days=30)
             and not is_short_lived_early(certificate.valid_from, certificate.valid_to, now)):
         return 'expiring'

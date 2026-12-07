@@ -1,7 +1,7 @@
 """CA/Browser Forum mode (#483): what each issuance path builds and signs under a CA in the mode.
 
-ETUDE 5.1: a certificate the mode lets through passes pkilint's serverauth profile without ERROR;
-ETUDE 5.2: a refusal names its requirement and the CA's real key never signed.
+A certificate the mode lets through passes pkilint's serverauth profile without ERROR;
+a refusal names its requirement and the CA's real key never signed.
 """
 import base64
 import datetime
@@ -695,7 +695,7 @@ def test_an_acme_profile_is_judged_for_any_ca_when_no_default_is_chosen(app, aut
 
 
 def test_the_preflight_lists_what_issues_and_counts_what_the_mode_would_refuse(app, auth_client, est_ca):
-    """ETUDE 2.3 and 4.4: EST bound to the CA, and a certificate it signed out of the mode."""
+    """EST bound to the CA, and a certificate it signed out of the mode."""
     from cryptography.hazmat.primitives import serialization
     from services.cabf import lint as cabf_lint
     with app.app_context():

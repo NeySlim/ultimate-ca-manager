@@ -1,6 +1,6 @@
 """Every route that reaches certificates, CAs, approvals or key recovery, classed for the CA scope (#464).
 
-A route is in the grid when its ``require_auth`` names a limitable permission (D4) or is declared
+A route is in the grid when its ``require_auth`` names a limitable permission or is declared
 ``ca_scoped``, or when its module imports ``Certificate``, ``CA``, ``ApprovalRequest`` or
 ``KeyRecoveryRequest`` (MODULES, checked against the imports themselves). Each one has a class:
 
@@ -9,10 +9,10 @@ A route is in the grid when its ``require_auth`` names a limitable permission (D
 * REFERENCE: fixed data, no certificate: the limited holder reaches it, nothing to filter; a
   probe calls each GET one and looks for AC2's marker.
 * NOT_LIMITABLE: names no limitable permission (another resource, the audit log): out of #464.
-* PROTOCOL: no ``require_auth``, its own authentication (D10: ACME, SCEP, EST, OCSP, ...).
+* PROTOCOL: no ``require_auth``, its own authentication (ACME, SCEP, EST, OCSP, ...).
 
 A route without a row fails, which is what catches the next parallel path. In a listed module a
-route whose decorator names permissions outside D4 is NOT_LIMITABLE, one without any decorator in
+route whose decorator names permissions outside SCOPABLE is NOT_LIMITABLE, one without any decorator in
 a protocol module is PROTOCOL; every other route needs its row.
 
 The rows of lot B2 (CAs, dashboard, reports, approvals, key recovery) come from
@@ -66,7 +66,7 @@ MODULES = frozenset({
     'api.v2.templates', 'api.v2.truststore', 'api.v2.tsa', 'api.v2.user_certificates',
     'api.v2.users.crud', 'api.v2.users.mtls', 'api.v2.windows_profiles',
 })
-# Authenticated by their protocol, never by an account of UCM (D10), or sign-in flows
+# Authenticated by their protocol, never by an account of UCM, or sign-in flows
 PROTOCOL_MODULES = frozenset({
     'api.acme.acme_api', 'api.acme.acme_proxy_api', 'api.aia_routes', 'api.cdp_routes',
     'api.est_protocol', 'api.ocsp_routes', 'api.scep_protocol', 'api.tsa_protocol',
@@ -397,11 +397,11 @@ def _clients(app, scene, extra):  # noqa: F811
     cache = scene.extra.setdefault('with_pages', {})
     if extra not in cache:
         from auth.unified import AuthManager
-        from tests.ca_scope_scene import D4, KeyClient
-        user = scene.world.user(custom_role=scene.world.role(permissions=sorted(extra), scoped=D4,
+        from tests.ca_scope_scene import SCOPABLE, KeyClient
+        user = scene.world.user(custom_role=scene.world.role(permissions=sorted(extra), scoped=SCOPABLE,
                                                               ca_ids=[scene.ca1]))
         with app.app_context():
-            key = AuthManager().create_api_key(user, 'scope-grid-pages', D4 + sorted(extra))['key']
+            key = AuthManager().create_api_key(user, 'scope-grid-pages', SCOPABLE + sorted(extra))['key']
         cache[extra] = (scene.world.login(user)[0], KeyClient(app, key))
     return cache[extra]
 

@@ -86,8 +86,8 @@ def test_bulk_delete_of_requests(app, scene, auth_client):  # noqa: F811
 def test_a_readable_certificate_not_writable_says_so(app, scene, batch):  # noqa: F811
     """Read on AC2 without write there: the caller knows the id, the batch says why."""
     world = scene.world
-    from tests.ca_scope_scene import D4
-    user = world.user(custom_role=world.role(scoped=D4, ca_ids=[scene.ca1]))
+    from tests.ca_scope_scene import SCOPABLE
+    user = world.user(custom_role=world.role(scoped=SCOPABLE, ca_ids=[scene.ca1]))
     world.group(scoped=['read:certificates'], ca_ids=[scene.ca2], members=[user])
     client, _ = world.login(user)
     _in_ca, out_ca = batch

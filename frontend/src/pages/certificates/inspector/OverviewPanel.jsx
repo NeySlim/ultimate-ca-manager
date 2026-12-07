@@ -109,7 +109,7 @@ function Validity({ cert }) {
   const hours = !revoked && !expired && leftMs !== null && leftMs > 0 && leftMs < 2 * 86400000
   const big = revoked ? t('common.revoked') : f.days === null ? '—' : expired ? t('common.expired')
     : hours ? relativeShort(f.to, t) : t('inspector.cert.days', { count: f.days })
-  // Amber under 30 days, as the mockup draws it; a short-lived certificate in the last third of its life (D7)
+  // Amber under 30 days, as the mockup draws it; a short-lived certificate in the last third of its life
   const short = isShortLived(cert)
   const due = short ? inLastThird(cert) : f.short
   const warn = short ? due : f.days !== null && f.days < 30
@@ -128,7 +128,7 @@ function Validity({ cert }) {
         <span>{formatDate(f.from, { time: short })}</span>
         <span>{formatDate(f.to, { time: short })}</span>
       </div>
-      {/* noRevAvail: no CRL lists its revocation; OCSP answers it only under a CA UCM signs for (D5) */}
+      {/* noRevAvail: no CRL lists its revocation; OCSP answers it only under a CA UCM signs for */}
       {revoked ? <p className="mini-notice">{t(cert.no_rev_avail !== true ? 'inspector.cert.revokedNotice'
         : cert.ocsp_answers_revocation === false ? 'inspector.cert.revokedLocalUnansweredNotice' : 'inspector.cert.revokedLocalNotice')}</p>
         : chain ? <p className="mini-notice bad" data-testid="chain-revoked-notice"><Icon name="warning" />{t('inspector.cert.chainRevokedWarning')} {chainRevocationText(chain, t)}</p>

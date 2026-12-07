@@ -279,7 +279,7 @@ def _state(records, ca, copies=(), serial=None) -> str:
     no_rev_avail = bool(copies) and all(row.no_rev_avail for row in copies)
     if (publishes_revocations(ca) or any(r.published is True for r in records)
             or _in_a_signed_crl(records, ca)):
-        # noRevAvail: no CRL lists it, but the responder UCM signs for answers revoked (D5)
+        # noRevAvail: no CRL lists it, but the responder UCM signs for answers revoked
         return _ANSWERED if no_rev_avail else _PUBLISHED
     # RFC 9608: elsewhere a noRevAvail serial is never listed, its revocation stays local (#477)
     if no_rev_avail:

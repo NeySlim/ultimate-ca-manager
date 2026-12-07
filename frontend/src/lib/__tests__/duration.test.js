@@ -60,7 +60,7 @@ describe('durationBody', () => {
   })
 })
 
-describe('durationFromStored: the unit is read back from the value (D10)', () => {
+describe('durationFromStored: the unit is read back from the value', () => {
   it.each([
     [[1, 3600], d(1, 'hours')], [[1, 5400], d(90, 'minutes')], [[1, 61], d(61, 'seconds')], [[2, 172800], d(2, 'days')],
     [[730, null], d(730, 'days')], [[30, undefined], d(30, 'days')], [[397, ''], d(397, 'days')],

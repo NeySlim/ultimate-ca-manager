@@ -298,7 +298,7 @@ class CSRMixin:
 
         if ca.revoked_in_chain:
             raise ValueError("CA is revoked and can no longer sign")
-        # Decision D8, for an approval replayed too: a CA is issued in whole days
+        # For an approval replayed too, a CA is issued in whole days
         if cert_type == 'intermediate_ca' and validity_seconds and validity_seconds % 86400:
             raise ValueError("An intermediate CA is issued for a whole number of days")
 

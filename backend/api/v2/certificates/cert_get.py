@@ -45,7 +45,7 @@ def certificate_detail(cert):
     # Whether a revocation reaches relying parties, and what an administrator may lift (#450)
     from services.cert.local_revocation import issuer_publishes, local_lift_state, responder_answers
     data['revocation_published'] = issuer_publishes(cert)
-    # A noRevAvail revocation reaches no CRL, but the responder of a CA UCM signs for answers it (D5)
+    # A noRevAvail revocation reaches no CRL, but the responder of a CA UCM signs for answers it
     data['ocsp_answers_revocation'] = responder_answers(cert)
     data['local_revocation_lift'] = local_lift_state(cert)
 

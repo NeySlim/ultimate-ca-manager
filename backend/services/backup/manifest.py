@@ -459,7 +459,7 @@ SECTIONS: Dict[str, Section] = {
         model='models.windows_profile:WindowsEnrollmentProfile',
         identity=('name',),
         exclude={**_SURROGATE},
-        # A1/A7: the keytab travels like the connector's bind password, re-encrypted on restore
+        # The keytab travels like the connector's bind password, re-encrypted on restore
         secrets=('keytab',),
         stored={'keytab': 'master'},
         references={'connector_id': 'ad_connector'},

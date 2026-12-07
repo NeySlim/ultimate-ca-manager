@@ -103,7 +103,7 @@ def backend(request, app):
 def _make_ca(*, delta=False):
     tag = uuid.uuid4().hex[:10]
     ca_key = _key()
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f'B6 CA {tag}')])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f'Persist CA {tag}')])
     now = datetime.now(timezone.utc)
     ca_cert = (x509.CertificateBuilder()
                .subject_name(name).issuer_name(name)
@@ -115,7 +115,7 @@ def _make_ca(*, delta=False):
                .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()),
                               critical=False)
                .sign(ca_key, hashes.SHA256()))
-    ca = CA(refid=f'b6-ca-{tag}', descr=f'B6 CA {tag}', serial=0,
+    ca = CA(refid=f'persist-ca-{tag}', descr=f'Persist CA {tag}', serial=0,
             prv=base64.b64encode(ca_key.private_bytes(
                 serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                 serialization.NoEncryption())).decode(),
@@ -146,7 +146,7 @@ def _store(ca, leaf, column=None, *, revoked=False, reason='keyCompromise',
     # A spelling other than the canonical one is a row migration 144 left pending: raw SQL
     legacy = column is not None and column != str(leaf.serial_number)
     row = Certificate(
-        refid=f'b6-cert-{uuid.uuid4().hex[:10]}', descr='b6', caref=ca.refid,
+        refid=f'persist-cert-{uuid.uuid4().hex[:10]}', descr='persist', caref=ca.refid,
         crt=base64.b64encode(leaf.public_bytes(serialization.Encoding.PEM)).decode(),
         serial_number=None if legacy else str(leaf.serial_number),
         subject=leaf.subject.rfc4514_string(), issuer=leaf.issuer.rfc4514_string(),
@@ -683,7 +683,7 @@ class TestAutoDeleteEndToEnd:
             return True
         monkeypatch.setattr(CertificateService, 'delete_certificate', staticmethod(_delete))
 
-        ca = create_ca(cn=f'B6 Auto Delete {uuid.uuid4().hex[:6]}')
+        ca = create_ca(cn=f'Persist Auto Delete {uuid.uuid4().hex[:6]}')
         with app.app_context():
             _CREATED_CA_REFIDS.append(db.session.get(CA, ca['id']).refid)
         cert = create_cert(ca_id=ca['id'])
@@ -800,7 +800,7 @@ class TestMigratedRows:
 def _twin_of(ca):
     """A second record of *ca*'s certificate and key, as a duplicate import leaves it."""
     tag = uuid.uuid4().hex[:10]
-    twin = CA(refid=f'b6-twin-{tag}', descr=f'{ca.descr} twin', serial=0, prv=ca.prv, crt=ca.crt,
+    twin = CA(refid=f'persist-twin-{tag}', descr=f'{ca.descr} twin', serial=0, prv=ca.prv, crt=ca.crt,
               subject=ca.subject, issuer=ca.issuer, ocsp_enabled=True, cdp_enabled=True)
     db.session.add(twin)
     db.session.commit()

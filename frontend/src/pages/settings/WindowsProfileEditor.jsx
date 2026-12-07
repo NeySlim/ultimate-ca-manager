@@ -13,7 +13,7 @@ import {
   realmProblem, realmOfBaseDn, groupEntriesByRealm, foreignRealms, profileChecklist,
 } from '../../lib/windowsProfile'
 
-// Windows enrollment is not validated below an hour yet (decision D9): the API refuses less
+// Windows enrollment is not validated below an hour yet: the API refuses less
 const WINDOWS_MIN_SECONDS = 3600
 const validityError = (value, t) => {
   const seconds = durationSeconds(value)

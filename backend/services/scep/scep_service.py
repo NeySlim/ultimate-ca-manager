@@ -1587,8 +1587,8 @@ class SCEPService:
                 tpl_ext = {}
 
         validity_seconds = self._policy_validity(csr, validity_seconds)
-        # A CA in CA/Browser Forum mode: a configured duration capped under BR 6.3.2 (D2), the reserved
-        # policy of its type, no subscriber SKI, digitalSignature alone for RSA (D1, D4)
+        # A CA in CA/Browser Forum mode: a configured duration capped under BR 6.3.2, the reserved
+        # policy of its type, no subscriber SKI, digitalSignature alone for RSA
         from services.cabf import profile as cabf_profile
         cabf_leaf = cabf_profile.in_mode(self.ca_key)
         cabf_notices = []

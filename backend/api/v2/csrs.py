@@ -239,7 +239,7 @@ def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=(), 
         requested = validity_seconds
         policies = PolicyEvaluationService.applicable_policies(ca.id, template_id, csr_cn, csr_dns)
         advisories = []
-        # A CA is judged in days (decision D8): a cap under one day is refused, never applied
+        # A CA is judged in days: a cap under one day is refused, never applied
         unit = {'validity_days': validity_seconds // SECONDS_PER_DAY} if whole_days else {
             'validity_seconds': validity_seconds}
         violations, granted, capped_by = PolicyEvaluationService.enforce_rules(
@@ -1244,7 +1244,7 @@ def sign_csr(csr_id):
     ca_refusal = _ca_signing_refusal(backend_cert_type, extra_san)
     if ca_refusal:
         return error_response(*ca_refusal)
-    # Decision D8: a CA is issued in whole days
+    # A CA is issued in whole days
     signs_ca = backend_cert_type in _CA_CERT_TYPES
     if signs_ca and validity_seconds % SECONDS_PER_DAY:
         return error_response('An intermediate CA is issued for a whole number of days: '

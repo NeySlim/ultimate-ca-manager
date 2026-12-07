@@ -189,7 +189,7 @@ class TestCsrDoors:
         assert r.status_code == 400 and 'disagree' in r.get_json()['message']
 
     def test_an_intermediate_ca_is_signed_in_whole_days(self, app, auth_client, create_ca):
-        """Decision D8: a CA stays in whole days, one day at least."""
+        """A CA stays in whole days, one day at least."""
         ca = create_ca(cn='Seconds sign sub CA')
         csr_id = _csr_row(app, f'sec-sign-sub-{ca["id"]}.example.test')
         r = _json(auth_client, 'post', f'/api/v2/csrs/{csr_id}/sign',

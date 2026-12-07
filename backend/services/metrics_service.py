@@ -52,7 +52,7 @@ def _certificates(doc):
     expired = certs.filter(expired_condition(now)).count()
     # Lifecycle state: the expiry windows below overlap the valid ones on
     # purpose, they answer "what needs renewing", not "what state is it in";
-    # a certificate of 7 days or less needs it in its last third only (D7, #477)
+    # a certificate of 7 days or less needs it in its last third only (#477)
     valid = certs.filter(valid_condition(now, exclude_expiring=False)).count()
     exp30 = certs.filter(expiring_condition(now, days=30)).count()
     exp7 = certs.filter(expiring_condition(now, days=7)).count()

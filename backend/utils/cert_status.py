@@ -213,7 +213,7 @@ def short_lived_condition():
 
 
 def short_lived_early_condition(now):
-    """Decision D7 (#477): a short-lived certificate before the last third of its life, which is
+    """A short-lived (#477) certificate before the last third of its life, which is
     not « expiring » yet. Never NULL."""
     from sqlalchemy import DateTime, literal
     lifetime = _seconds_between(Certificate.valid_to, Certificate.valid_from)
@@ -231,7 +231,7 @@ def is_short_lived_early(valid_from, valid_to, now) -> bool:
 
 
 def expiring_condition(now=None, days: int = EXPIRY_WINDOW_DAYS):
-    """Inside the window and not yet expired; a short-lived certificate in its last third only (D7)."""
+    """Inside the window and not yet expired; a short-lived certificate in its last third only."""
     now = now or utc_now()
     return and_(
         Certificate.revoked == False,  # noqa: E712
@@ -256,7 +256,7 @@ def valid_condition(now=None, days: int = EXPIRY_WINDOW_DAYS, exclude_expiring: 
     floor = now + timedelta(days=days) if exclude_expiring else now
     beyond = [Certificate.valid_to.is_(None), Certificate.valid_to > floor]
     if exclude_expiring:
-        # Inside the window, a short-lived certificate before its last third stays valid (D7)
+        # Inside the window, a short-lived certificate before its last third stays valid
         beyond.append(and_(Certificate.valid_to > now, short_lived_early_condition(now)))
     return and_(
         Certificate.revoked == False,  # noqa: E712

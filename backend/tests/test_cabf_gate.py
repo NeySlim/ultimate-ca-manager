@@ -139,7 +139,7 @@ def _lint_of(certificate):
 
 # ---- what is signed ------------------------------------------------------------------------
 
-# WARNINGs a conform DV certificate may carry; any other fails (ETUDE 5.1)
+# WARNINGs a conform DV certificate may carry; any other fails
 ALLOWED_WARNINGS = {'cabf.serverauth.dv.common_name_attribute_present'}
 
 

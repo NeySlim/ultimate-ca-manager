@@ -124,7 +124,7 @@ export default function CSRsPage() {
     email: ['1.3.6.1.5.5.7.3.4'],
   }
   const [validity, setValidity] = useState(() => daysDuration(VALIDITY.DEFAULT_DAYS))
-  // An authority stays in whole days (D8): its units are days and years
+  // An authority stays in whole days: its units are days and years
   const signUnits = signCertType === 'intermediate_ca' ? DAY_UNITS : DURATION_UNITS
   const [signMode, setSignMode] = useState('local') // 'local' or 'msca'
   const [mscaConnections, setMscaConnections] = useState([])

@@ -1,7 +1,7 @@
 /**
  * Short-lived certificates (#477): a validity period of 7 days at most, notBefore to notAfter
  * inclusive (CA/Browser Forum BR 1.6.1), the backend's SHORT_LIVED_MAX_SECONDS. Such a
- * certificate is « expiring » only in the last third of its life (D7), not all its life long.
+ * certificate is « expiring » only in the last third of its life, not all its life long.
  */
 import { serverMs } from './serverTime'
 

@@ -106,7 +106,7 @@ def _lookup(app, name):
         return key_store.lookup(dns.name.from_text(name))
 
 
-# ------------------------------------------------------------------- K1
+# ------------------------------------------------------------------- secret length
 
 @pytest.mark.parametrize('algorithm,size', [
     ('hmac-sha256', 32), ('hmac-sha384', 48), ('hmac-sha512', 64)])
@@ -127,7 +127,7 @@ def test_K1_secrets_are_not_reused_neg(auth_client, env):
     assert len(secrets_seen) == 20
 
 
-# ------------------------------------------------------------------- K3
+# ------------------------------------------------------------------- secret returned once
 
 def test_K3_post_returns_secret_pos(auth_client, env):
     acct = env.make_account()
@@ -155,7 +155,7 @@ def test_K3_list_unknown_account_neg(auth_client, env):
     assert _post(auth_client, 99999999).status_code == 404
 
 
-# ------------------------------------------------------------------- K4
+# ------------------------------------------------------------------- algorithms
 
 @pytest.mark.parametrize('algorithm', ['hmac-sha256', 'HMAC-SHA384', 'hmac-sha512'])
 def test_K4_allowed_algorithms_pos(auth_client, env, algorithm):
@@ -174,7 +174,7 @@ def test_K4_other_algorithms_neg(auth_client, env, algorithm):
         assert AcmeDnsUpdateKey.query.count() == 0
 
 
-# ------------------------------------------------------------------- K5
+# ------------------------------------------------------------------- key name
 
 def test_K5_named_key_is_normalized_pos(auth_client, env):
     r = _post(auth_client, env.make_account(), {'name': 'My-Key.Example'})
@@ -859,7 +859,7 @@ def test_no_secret_in_logs_neg(auth_client, env, caplog):
         assert rows and all(secret not in (row.details or '') for row in rows)
 
 
-# ------------------------------------------------------------------- D1 (API)
+# ------------------------------------------------------------------- EAB binding (API)
 
 def test_D1_create_with_eab_sets_bound_pos(auth_client, env):
     acct = env.make_account()
@@ -874,7 +874,7 @@ def test_D1_create_without_eab_is_not_bound_neg(auth_client, env):
     assert r.status_code == 201 and _data(r)['eab_bound'] is False
 
 
-# ------------------------------------------------------------------- D4
+# ------------------------------------------------------------------- restart required
 
 def test_D4a_restart_required_compares_with_running_port_pos(auth_client, env, monkeypatch):
     from services.acme.dns_update import status

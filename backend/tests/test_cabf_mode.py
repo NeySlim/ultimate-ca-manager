@@ -23,7 +23,7 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_
 
 JSON = 'application/json'
 DV = '2.23.140.1.2.1'
-# WARNINGs a certificate of these paths may carry: CN in DV when asked (BR 7.1.4.2). Any other fails (ETUDE 5.1).
+# WARNINGs a certificate of these paths may carry: CN in DV when asked (BR 7.1.4.2). Any other fails.
 ALLOWED_WARNINGS = {
     'cabf.serverauth.dv.common_name_attribute_present',
 }

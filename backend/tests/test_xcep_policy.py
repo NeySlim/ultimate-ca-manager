@@ -454,7 +454,7 @@ def test_get_policies_announces_a_duration_in_seconds_exactly(client, app, creat
 
 
 def test_a_template_under_an_hour_is_announced_for_an_hour(client, app, create_ca, xcep_config):
-    """Decision D9: Windows enrolment issues an hour at least, the floor of its profiles."""
+    """Windows enrolment issues an hour at least, the floor of its profiles."""
     from services.wstep.wstep_service import _template_seconds
     ca_data = create_ca(cn='XCEP Minute CA')
     with app.app_context():

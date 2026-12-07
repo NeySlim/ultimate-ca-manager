@@ -143,7 +143,7 @@ class NotificationSchedulerMixin:
         from utils.ca_pointer_extensions import short_lived_window
         expiring = []
         for cert in query.all():
-            # D7 (#477): a certificate of 7 days or less renews through its protocol, no e-mail
+            # A certificate of 7 days or less renews through its protocol, no e-mail
             if cert.valid_from is not None and short_lived_window(cert.valid_from, cert.valid_to):
                 continue
             days_remaining = compute_days_remaining(cert.valid_to, now)

@@ -226,7 +226,7 @@ function ActivateDialog({ ca, onClose, onDone }) {
   )
 }
 
-/** The validation type of a CA in the mode, for certificates whose template names none (D1). */
+/** The validation type of a CA in the mode, for certificates whose template names none. */
 function TypeDialog({ ca, onClose, onDone }) {
   const { t } = useTranslation()
   const { showSuccess } = useNotification()

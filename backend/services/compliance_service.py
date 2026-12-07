@@ -220,7 +220,7 @@ def _score_validity(cert_dict):
     if status == 'expired':
         return {'score': 0, 'max': max_points, 'reason': 'expired'}
 
-    # D7 (#477): a short-lived certificate is not penalised for the little time it has
+    # A short-lived (#477) certificate is not penalised for the little time it has
     if days_remaining is not None and days_remaining > 0 and _short_lived(cert_dict):
         return {'score': max_points, 'max': max_points, 'reason': 'valid'}
 

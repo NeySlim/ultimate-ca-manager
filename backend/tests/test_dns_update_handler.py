@@ -1779,7 +1779,7 @@ def test_A3_zone_prefilter_uses_the_snapshot_zones_neg():
 
 
 # =============================================================================
-# K6, R5: scope
+# Scope
 # =============================================================================
 
 def test_K6_key_without_rows_changes_nothing_neg(h):

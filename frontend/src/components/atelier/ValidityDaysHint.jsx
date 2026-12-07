@@ -1,5 +1,5 @@
 /**
- * The reminder under a validity that stays in whole days (#477, D8: authorities, cross and serial
+ * The reminder under a validity that stays in whole days (#477: authorities, cross and serial
  * reissues, the TSA signer): the DurationField's own reminder, read in days.
  */
 import { DurationHint } from './DurationField'

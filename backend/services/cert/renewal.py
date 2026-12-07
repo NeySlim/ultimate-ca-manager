@@ -535,7 +535,7 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     sign_hash, granted, notices = _apply_policies(cert, ca, ca_key, original, seconds,
                                                   pq_hybrid=related_to is not None)
     from services.cabf import profile as cabf_profile, ucm_generated_keys
-    if not _is_ca_certificate(original):  # BR 6.3.2: a configured duration capped in the mode (D2)
+    if not _is_ca_certificate(original):  # BR 6.3.2: a configured duration capped in the mode
         granted = cabf_profile.configured_duration(ca_key, granted, int(CERT_NOT_BEFORE_SKEW.total_seconds()),
                                                    notices)
     now = utc_now()
@@ -867,7 +867,7 @@ def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
                 f'certificate: {e}', 400) from e
     builder = add_custom_extensions(builder, template_extensions)
     policy_oids = carried_policy_oids(original, ca.cps_oid if ca.cps_enabled else None, template_oids)
-    # A CA in CA/Browser Forum mode: the reserved policy of its type, no subscriber SKI (D1, D4)
+    # A CA in CA/Browser Forum mode: the reserved policy of its type, no subscriber SKI
     cabf_leaf = getattr(ca, 'cabf_mode', False) is True and not _is_ca_certificate(original)
     if cabf_leaf:
         from services.cabf.profile import subscriber_policy_oids

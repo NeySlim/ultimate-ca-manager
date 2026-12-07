@@ -85,7 +85,7 @@ def _durable_or_ca(extensions) -> bool:
 def short_lived_unrevocable(builder: x509.CertificateBuilder, ca) -> bool:
     """Whether the leaf *builder* signs gets noRevAvail: short-lived, neither a CA nor a durable
     signature, under a CA that does not publish revocation for such leaves too."""
-    # A CA in CA/Browser Forum mode keeps the pointers and never sets noRevAvail (decision D3)
+    # A CA in CA/Browser Forum mode keeps the pointers and never sets noRevAvail
     if ca is not None and (getattr(ca, 'short_lived_revocation', False) or getattr(ca, 'cabf_mode', False) is True):
         return False
     return (short_lived_window(builder._not_valid_before, builder._not_valid_after)
@@ -104,7 +104,7 @@ def apply_short_lived(builder: x509.CertificateBuilder, ca) -> x509.CertificateB
     Short-lived (``short_lived_unrevocable``): noRevAvail added last, CRL Distribution Points and
     Freshest CRL dropped, id-ad-ocsp dropped from the AIA (caIssuers kept, the AIA dropped once
     empty) (RFC 9608 §3); OCSP Must-Staple refused, no OCSP response being published for it
-    (RFC 7633, decision D6). Otherwise unchanged, a noRevAvail removed."""
+    (RFC 7633). Otherwise unchanged, a noRevAvail removed."""
     extensions = list(builder._extensions)
     if not short_lived_unrevocable(builder, ca):
         if any(e.oid == NO_REV_AVAIL_OID for e in extensions):

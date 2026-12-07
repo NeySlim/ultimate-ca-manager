@@ -1,4 +1,4 @@
-"""Decision D7 (#477): a short-lived certificate (7 days or less, notBefore to notAfter inclusive) is
+"""A short-lived (#477) certificate (7 days or less, notBefore to notAfter inclusive) is
 « expiring » in the last third of its life only, in the row, the status filter, the stats and the
 dashboard, on both engines; the buckets still partition."""
 import uuid
@@ -78,7 +78,7 @@ def test_the_overview_queue_asks_for_renewal_in_the_last_third_only(auth_client,
 
 
 def test_no_expiry_e_mail_for_a_short_certificate(app, certificates):
-    """D7: a certificate of 7 days or less renews through its protocol, never through an alert."""
+    """A certificate of 7 days or less renews through its protocol, never through an alert."""
     import json
     from models.email_notification import NotificationConfig
     from services.notification.scheduler import NotificationSchedulerMixin
@@ -109,7 +109,7 @@ def test_no_expiry_e_mail_for_a_short_certificate(app, certificates):
 
 
 def test_the_validity_score_does_not_penalise_a_short_certificate(app, certificates):
-    """D7: a short-lived certificate gets the whole validity score, in Python and in SQL."""
+    """A short-lived certificate gets the whole validity score, in Python and in SQL."""
     from sqlalchemy import select
     from services import compliance_sql
     from services.compliance_service import calculate_compliance_score
@@ -134,7 +134,7 @@ def _expiring_gauges(app):
 
 
 def test_the_expiring_gauges_count_a_short_certificate_in_its_last_third_only(app):
-    """D7 holds for the Prometheus gauges too: they count what needs renewing."""
+    """The rule holds for the Prometheus gauges too: they count what needs renewing."""
     before = _expiring_gauges(app)
     _row(app, 'gauge-hour-new', 15 * 60, HOUR)
     assert _expiring_gauges(app) == before

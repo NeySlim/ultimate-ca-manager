@@ -1,7 +1,7 @@
 /**
  * A short-lived certificate in the list and the inspector (#477): what is left in hours and minutes,
- * the end with its hour, « expiring » only in the last third of its life (D7), the « No revocation »
- * mark of a noRevAvail certificate, and a revocation said to stay in UCM (D4).
+ * the end with its hour, « expiring » only in the last third of its life, the « No revocation »
+ * mark of a noRevAvail certificate, and a revocation said to stay in UCM.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -104,7 +104,7 @@ describe('the revocation of a noRevAvail certificate', () => {
   })
 })
 
-describe('what a noRevAvail revocation reaches (D5)', () => {
+describe('what a noRevAvail revocation reaches', () => {
   it('the English texts say the responder answers revoked', () => {
     for (const key of ['revokeLocalOnly', 'noRevocationHint']) expect(en.certificates[key]).toMatch(/answers revoked if asked/)
     expect(en.inspector.cert.revokedLocalNotice).toMatch(/answers revoked if asked/)

@@ -56,7 +56,7 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, count = 
       <>
         <div className="notice warn"><Icon name="warning" /><span>{warning || t('revocation.notice')}{certificate?.source === 'msca' && <> {t('certificates.revokeMscaWarning')}</>}</span></div>
         {name && <p style={{ marginBottom: 20, overflowWrap: 'anywhere' }}>{name}</p>}
-        {/* noRevAvail (RFC 9608): never in a CRL; OCSP answers it only under a CA UCM signs for (#477, D5) */}
+        {/* noRevAvail (RFC 9608): never in a CRL; OCSP answers it only under a CA UCM signs for (#477) */}
         {certificate?.no_rev_avail === true && (
           <div className="notice" data-testid="revoke-local-only"><Icon name="clock" /><span>{t(certificate.ocsp_answers_revocation === false ? 'certificates.revokeLocalOnlyUnanswered' : 'certificates.revokeLocalOnly')}</span></div>
         )}

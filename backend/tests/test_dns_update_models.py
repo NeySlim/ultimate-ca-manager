@@ -84,7 +84,7 @@ def _row(order, value='v' * 43, name='_acme-challenge.x.example.com.', acct=None
     return row
 
 
-# --- K2 / K7 ---
+# --- secret at rest ---
 
 def test_K2_secret_encrypted_at_rest_pos(app):
     with app.app_context():
@@ -133,7 +133,7 @@ def test_K7_empty_secret_cannot_be_stored_neg(app):
             key.secret = ''
 
 
-# --- K5 ---
+# --- name normalization ---
 
 def test_K5_normalize_name_accepts_pos():
     assert AcmeDnsUpdateKey.normalize_name('Key1.Example.COM') == 'key1.example.com.'
@@ -183,7 +183,7 @@ def test_K5_unique_name_pos_neg(app):
         db.session.rollback()
 
 
-# --- K3 ---
+# --- to_dict ---
 
 def test_K3_to_dict_has_metadata_pos(app):
     with app.app_context():
@@ -203,7 +203,7 @@ def test_K3_to_dict_has_no_secret_neg(app):
         assert B64 not in json.dumps(d) and key._secret not in json.dumps(d)
 
 
-# --- K8 ---
+# --- EAB deletion ---
 
 @pytest.mark.parametrize('status', ['used', 'revoked'])
 def test_K8_eab_delete_removes_linked_key_pos(app, auth_client, status):
@@ -244,7 +244,7 @@ def test_K8_eab_delete_keeps_other_keys_neg(app, auth_client):
         assert db.session.get(AcmeDnsUpdateKey, no_eab_id) is not None
 
 
-# --- K9 ---
+# --- account deletion ---
 
 def test_K9_account_delete_removes_keys_and_rows_pos(app, auth_client):
     with app.app_context():

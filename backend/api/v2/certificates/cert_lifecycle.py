@@ -172,7 +172,7 @@ def revoke_certificate(cert_id):
 # RFC 9608 §2: what a revocation of a noRevAvail certificate reaches (#477)
 NO_REV_AVAIL_REVOKED = ('Certificate revoked in UCM only: it carries noRevAvail (RFC 9608), so no CRL lists '
                         'this revocation and it is not published')
-# Under a CA UCM signs for, its responder still answers for the serial (D5)
+# Under a CA UCM signs for, its responder still answers for the serial
 NO_REV_AVAIL_ANSWERED = ('Certificate revoked: it carries noRevAvail (RFC 9608), so no CRL lists this revocation '
                          'and no OCSP pointer is published; the OCSP responder answers revoked if asked')
 

@@ -1,6 +1,6 @@
 /**
  * Short-lived certificates (#477): 7 days at most from notBefore to notAfter inclusive (BR 1.6.1),
- * and « expiring » only in the last third of their life (D7).
+ * and « expiring » only in the last third of their life.
  */
 import { describe, it, expect } from 'vitest'
 import { inLastThird, isShortLived, lifetimeSeconds, shortLivedStatus } from '../shortLived'

@@ -12,7 +12,7 @@ export const GRADE_TONES = { 'A+': 'good', A: 'good', B: 'good', C: 'warn', D: '
 // The mockup's icon per source; anything else is a certificate
 export const SOURCE_ICONS = { acme: 'refresh', acme_client: 'refresh', 'acme-renewal': 'refresh', letsencrypt: 'refresh', scep: 'globe', est: 'globe', import: 'upload', imported: 'upload', upload: 'upload' }
 
-// A short-lived certificate is expiring in the last third of its life only (#477, D7)
+// A short-lived certificate is expiring in the last third of its life only (#477)
 export const stateOf = (row) => {
   if (row?.revoked) return 'revoked'
   const status = shortLivedStatus(row)

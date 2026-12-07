@@ -1,5 +1,5 @@
 /**
- * The CA option short_lived_revocation (decision D3, #477): off, a certificate of 7 days or less
+ * The CA option short_lived_revocation (#477): off, a certificate of 7 days or less
  * carries noRevAvail without CRL or OCSP pointer; on, the CA keeps both. Switched with write:cas.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'

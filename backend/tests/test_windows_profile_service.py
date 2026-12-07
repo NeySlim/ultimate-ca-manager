@@ -623,7 +623,7 @@ ARCHIVED_KEYTAB, TARGET_KEYTAB = b'\x05\x02keytab-of-the-archive', b'\x05\x02key
 @pytest.mark.parametrize('target', ['other-keytab', 'fresh'])
 def test_the_keytab_of_a_restored_profile_is_served(app, clean_slate, no_shared_keytab, monkeypatch,
                                                     tmp_path, target):
-    """The profile is the source (A7): its restored keytab becomes the shared file, this node's
+    """The profile is the source: its restored keytab becomes the shared file, this node's
     file, and a reload for the other nodes."""
     from config.settings import Config
     from models import ClusterCommand

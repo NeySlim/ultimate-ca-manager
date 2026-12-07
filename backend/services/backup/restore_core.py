@@ -732,7 +732,7 @@ class RestoreCoreMixin:
     @staticmethod
     def _publish_restored_keytab(backup_data, plan) -> bool:
         """The profiles' section restored: the keytab file every node writes is rebuilt from
-        them (A7) and the other nodes reload it, in the restore's transaction."""
+        them and the other nodes reload it, in the restore's transaction."""
         if section_kind(backup_data, 'windows_enrollment_profiles') != 'list':
             return False
         from services import cluster_commands, windows_profiles

@@ -4,19 +4,19 @@
 state that is injected into it. It opens no socket and makes no outgoing call.
 The processing order of ``_handle`` is:
 
-1. short message or QR set: no response (M1, M2)
-2. size and header counts: no response (N9)
-3. opcode other than QUERY and UPDATE: NOTIMP, header only (M3)
-4. parse; any error: FORMERR, header only (M4, S1, E2)
-5. TSIG (RFC 8945 §5.2); errors are answered here (S2 to S9)
-6. replay cache for verified requests (S15)
-7. EDNS version above 0: BADVERS (E3)
+1. short message or QR set: no response
+2. size and header counts: no response
+3. opcode other than QUERY and UPDATE: NOTIMP, header only
+4. parse; any error: FORMERR, header only
+5. TSIG (RFC 8945 §5.2); errors are answered here
+6. replay cache for verified requests
+7. EDNS version above 0: BADVERS
 8. QUERY (only SOA discovery is answered, every other query is REFUSED) or UPDATE
    (checked and answered; nothing is written to DNS)
-9. flags of the response (M6 to M8, E1, E4, E5)
-10. rendering and size limits (T1, T2, S12)
+9. flags of the response
+10. rendering and size limits
 11. side effects and audit, after the response is decided
-12. any unexpected exception: SERVFAIL (N10), signed when the TSIG was verified
+12. any unexpected exception: SERVFAIL, signed when the TSIG was verified
     (RFC 8945 §5.3), header only otherwise
 
 The handler never logs packet bytes, MACs, TXT values or keys.

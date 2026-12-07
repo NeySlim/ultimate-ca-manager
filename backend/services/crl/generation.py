@@ -119,7 +119,7 @@ def _entry_reason(entry: x509.RevokedCertificate) -> Optional[x509.ReasonFlags]:
 
 def _add_freshest_crl(builder: x509.CertificateRevocationListBuilder, ca: CA):
     """RFC 5280 §5.2.6 — non-critical pointer to the delta CRL (complete CRLs only).
-    A CA in CA/Browser Forum mode publishes no delta (#483, D12)."""
+    A CA in CA/Browser Forum mode publishes no delta (#483)."""
     if not ca.delta_crl_enabled or cabf_revocation.in_mode(ca):
         return builder
 
