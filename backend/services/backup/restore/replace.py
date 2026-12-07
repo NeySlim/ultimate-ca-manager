@@ -237,6 +237,8 @@ DEPENDENT_TABLES: Dict[str, str] = {
     # Not in an archive before 3.5: removed with their role, group or CA, a narrower scope
     'custom_role_ca_scopes': 'not in an archive before 3.5; removed with the role or CA it names',
     'group_ca_scopes': 'not in an archive before 3.5; removed with the group or CA it names',
+    # Not in an archive before 3.7, or left out by an include map (#481)
+    'scep_ra_certs': 'not in an archive before 3.7; removed with the profile or certificate it names',
 }
 
 # Links the schema holds without a foreign key, handled as if it had one: SQLite
