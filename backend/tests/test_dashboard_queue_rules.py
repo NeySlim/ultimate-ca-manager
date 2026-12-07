@@ -10,6 +10,9 @@ from tests.conftest import get_json
 from tests.test_dashboard_queue import SETTINGS, URL, _ca, _cert, _find, _set, _uncapped_listing  # noqa: F401
 from utils.datetime_utils import utc_now
 
+# The served cross world below is not in the rules fixture's rows: it goes at the end of the module
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
 
 @pytest.fixture
 def rules(app):
