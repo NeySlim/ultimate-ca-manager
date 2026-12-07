@@ -293,7 +293,7 @@ def ra_for_profile(profile, *, force=False, username=None):
             else:
                 details += f', replacing certificate {link.certificate_id}: {REASONS[reason]}'
                 _stage_entry('scep_ra.rotate_now' if force else 'scep_ra.rotated', profile, details,
-                       username=(username or ACTOR) if force else ACTOR)
+                             username=(username or ACTOR) if force else ACTOR)
         db.session.commit()
     except IntegrityError:  # the savepoint goes, the caller's transaction stays
         logger.info('SCEP RA of profile %s replaced by a concurrent request', profile.id)
@@ -340,7 +340,7 @@ def _keep_serving(profile, link, reason, error, force, username):
     try:
         if force or not _failure_audited_lately(profile, action):
             _stage_entry(action, profile, what + kept, success=False,
-                   username=(username or ACTOR) if force else ACTOR)
+                         username=(username or ACTOR) if force else ACTOR)
             db.session.commit()
     except Exception:
         db.session.rollback()
