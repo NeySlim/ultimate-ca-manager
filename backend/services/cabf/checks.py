@@ -52,13 +52,26 @@ class IssuerFacts:
 SELF_SIGNED = IssuerFacts(None, None)
 
 
+def der_parser():
+    """(pyasn1 DER decoder, rfc5280 module); CabfRefused when either is missing: a SEQUENCE that
+    cannot be parsed may be a certificate or a CRL, and is never signed unchecked."""
+    try:
+        from pyasn1.codec.der import decoder
+        from pyasn1_alt_modules import rfc5280
+    except ImportError as exc:
+        from .errors import CabfRefused
+        raise CabfRefused([Requirement(lint.LINT_SECTION, 'cabf.lint_unavailable',
+                                       f'the DER parser of the certificate linter is not installed ({exc}): '
+                                       'nothing is signed unchecked')]) from exc
+    return decoder, rfc5280
+
+
 def _parse_tbs(data: bytes):
     """(pyasn1 TBSCertificate, asn1crypto TbsCertificate) when *data* is exactly one, else None."""
     if not data or data[0] != 0x30:
         return None
+    decoder, rfc5280 = der_parser()
     try:
-        from pyasn1.codec.der import decoder
-        from pyasn1_alt_modules import rfc5280
         decoded, rest = decoder.decode(data, asn1Spec=rfc5280.TBSCertificate())
     except Exception:  # noqa: BLE001 - not a TBSCertificate: a CRL, an OCSP response, CMS attributes
         return None

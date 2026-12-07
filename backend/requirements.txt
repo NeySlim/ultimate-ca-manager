@@ -125,11 +125,11 @@ lxml>=6.2
 # relies on it explicitly rather than incidentally.
 xmlsec>=1.3.18
 
-# Certificate conformance linting (RFC 5280 / CA-Browser Forum).
-# Pure-python wheel; its deps (pyasn1, pyasn1-modules, cryptography) are
-# already pulled in above. Optional at runtime — the linting feature
-# degrades gracefully (reports "linter unavailable") if it is not installed.
+# Certificate conformance linting (RFC 5280 / CA-Browser Forum), pure-python
+# wheels. Required by the CA/Browser Forum mode: without pkilint or the DER
+# parser it brings (pyasn1-alt-modules), a CA in the mode signs nothing.
 pkilint>=0.13.4
+pyasn1-alt-modules>=0.4.10
 
 # MS-XCEP / MS-WSTEP Kerberos binding (Phase 3, GH #229/#230):
 # ADPolicyProvider_CEP_Kerberos / ADCertificateService_CES_Kerberos

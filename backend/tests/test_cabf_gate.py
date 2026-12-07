@@ -185,6 +185,24 @@ def test_what_is_not_a_certificate_is_signed_as_it_is(signer):
     assert signer['spy'].signed == 2
 
 
+@pytest.mark.parametrize('what', ['certificate', 'crl'])
+def test_without_the_der_parser_what_may_be_a_certificate_or_a_crl_is_refused(signer, monkeypatch, what):
+    """pyasn1-alt-modules missing: nothing beginning as a SEQUENCE is signed unchecked (BR 4.3.1.2)."""
+    import sys
+    monkeypatch.setitem(sys.modules, 'pyasn1_alt_modules', None)
+    if what == 'certificate':
+        builder = _leaf(signer, eku=(EKU.CODE_SIGNING,), days=3650, serial=5)
+    else:
+        builder = (x509.CertificateRevocationListBuilder().issuer_name(CA_NAME)
+                   .last_update(NOW).next_update(NOW + datetime.timedelta(days=400)))
+    assert 'cabf.lint_unavailable' in _codes(_refused(signer, builder))
+    if isinstance(signer['spy'].key, rsa.RSAPrivateKey):  # CMS attributes (a SET) are not a certificate
+        signer['key'].sign(b'\x31\x00', padding.PKCS1v15(), hashes.SHA256())
+    else:
+        signer['key'].sign(b'\x31\x00', ec.ECDSA(hashes.SHA256()))
+    assert signer['spy'].signed == 1
+
+
 def test_a_tls_notice_reaches_the_collector(signer):
     from services.cabf import collect_notices
     with collect_notices() as notices:

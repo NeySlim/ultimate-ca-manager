@@ -40,9 +40,8 @@ def _parse(data: bytes):
     """The asn1crypto TbsCertList when *data* is exactly one, else None."""
     if not data or data[0] != 0x30:
         return None
+    decoder, rfc5280 = checks.der_parser()
     try:
-        from pyasn1.codec.der import decoder
-        from pyasn1_alt_modules import rfc5280
         _, rest = decoder.decode(data, asn1Spec=rfc5280.TBSCertList())
     except Exception:  # noqa: BLE001 - an OCSP ResponseData, CMS attributes: not a CRL
         return None
