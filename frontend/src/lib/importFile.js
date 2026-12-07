@@ -3,6 +3,9 @@
  * mark dropped, text around it kept), DER or PKCS#12 when its bytes are one DER value, else nothing.
  */
 
+// Files and pasted text of one import, as the server bounds its `parts`
+export const MAX_IMPORT_PARTS = 1000
+
 // A DER (or BER, indefinite length) SEQUENCE that fills the file: a certificate, key, PKCS#7 or PKCS#12
 export function looksLikeDer(bytes) {
   if (bytes.length < 2 || bytes[0] !== 0x30) return false

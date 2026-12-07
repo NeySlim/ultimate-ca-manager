@@ -5966,6 +5966,7 @@
     "complete": "Завершено",
     "incomplete": "Неповний",
     "pleaseAddFiles": "Будь ласка, додайте файли або вставте вміст PEM",
+    "tooManyFiles": "At most {{max}} files and pasted texts per import",
     "unsupportedFormat": "Непідтримуваний файл: {{name}}. Прийняті формати: {{formats}}",
     "analyzeFailed": "Не вдалося проаналізувати вміст",
     "successImported_one": "Успішно імпортовано {{count}} об'єкт",

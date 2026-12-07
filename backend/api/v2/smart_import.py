@@ -28,7 +28,7 @@ MAX_IMPORT_CONTENT_BYTES = 5 * 1024 * 1024
 # Each password costs a key derivation per encrypted object
 MAX_IMPORT_PASSWORDS = 32
 # Files of one import form; each is parsed apart, under the request's one password budget
-MAX_IMPORT_PARTS = 64
+MAX_IMPORT_PARTS = 1000
 MAX_PART_NAME = 255
 
 

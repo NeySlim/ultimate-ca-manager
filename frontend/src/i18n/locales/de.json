@@ -5714,6 +5714,7 @@
     "complete": "Vollständig",
     "incomplete": "Unvollständig",
     "pleaseAddFiles": "Bitte Dateien hinzufügen oder PEM-Inhalt einfügen",
+    "tooManyFiles": "At most {{max}} files and pasted texts per import",
     "unsupportedFormat": "Nicht unterstützte Datei: {{name}}. Akzeptierte Formate: {{formats}}",
     "analyzeFailed": "Fehler beim Analysieren des Inhalts",
     "successImported_one": "{{count}} Objekt erfolgreich importiert",

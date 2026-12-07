@@ -17,7 +17,7 @@ import { useNotification } from '../contexts/NotificationContext'
 import { formatDate } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
 import { crossSummary } from '../lib/importResult'
-import { readImportFile } from '../lib/importFile'
+import { MAX_IMPORT_PARTS, readImportFile } from '../lib/importFile'
 
 // Supported file formats
 const SUPPORTED_FORMATS = {
@@ -319,6 +319,10 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     const parts = buildParts()
     if (!parts.length) {
       showError(t('import.pleaseAddFiles'))
+      return
+    }
+    if (parts.length > MAX_IMPORT_PARTS) {
+      showError(t('import.tooManyFiles', { max: MAX_IMPORT_PARTS }))
       return
     }
     

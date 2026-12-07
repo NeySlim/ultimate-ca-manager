@@ -5966,6 +5966,7 @@
     "complete": "Полная",
     "incomplete": "Неполная",
     "pleaseAddFiles": "Добавьте файлы или вставьте содержимое PEM",
+    "tooManyFiles": "At most {{max}} files and pasted texts per import",
     "unsupportedFormat": "Неподдерживаемый файл: {{name}}. Допустимые форматы: {{formats}}",
     "analyzeFailed": "Не удалось проанализировать содержимое",
     "successImported_one": "Импортирован {{count}} объект",

@@ -159,7 +159,7 @@ def test_a_pkcs12_the_password_does_not_open_says_so(auth_client):
     ({'parts': [{'name': 3, 'content': 'x'}]}, 400),
     ({'parts': [{'name': 'n' * 256, 'content': 'x'}]}, 400),
     ({'parts': [{'name': 'a.pem', 'content': 'x'}], 'content': 'x'}, 400),
-    ({'parts': [{'name': None, 'content': 'x'}] * 65}, 400),
+    ({'parts': [{'name': None, 'content': 'x'}] * 1001}, 400),
     ({'parts': [{'name': f'{i}.pem', 'content': 'A' * (2 * 1024 * 1024)} for i in range(3)]}, 413),
     # content is one text: a list would pass the checks of parts by
     ({'content': ['a']}, 400),
@@ -170,6 +170,12 @@ def test_a_pkcs12_the_password_does_not_open_says_so(auth_client):
 @pytest.mark.parametrize('route', [ANALYZE, EXECUTE])
 def test_parts_are_checked(auth_client, route, body, status):
     assert auth_client.post(route, json=body).status_code == status
+
+
+def test_a_thousand_files_are_analysed(auth_client):
+    """The import form sent any number of files in one content before parts: 1000 still pass."""
+    data = _analyze(auth_client, parts=[{'name': f'{i}.pem', 'content': 'x'} for i in range(1000)])
+    assert len(data['validation']['errors']) == 1000
 
 
 def test_execute_reads_the_parts_and_reports_the_unread_block(app, auth_client):

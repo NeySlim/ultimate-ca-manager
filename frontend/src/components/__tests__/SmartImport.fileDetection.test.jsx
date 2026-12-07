@@ -111,4 +111,18 @@ describe('SmartImport file detection', () => {
     await analyzedParts(dialog, ['root.cer'])
     expect(await within(dialog).findByText('root.cer could not be read: not a certificate, private key, PKCS#7 or PKCS#12')).toBeTruthy()
   })
+
+  it('sends up to 1000 parts, and refuses more before sending, in words the user reads', async () => {
+    const files = Array.from({ length: 1000 }, (_, i) => fileOf(utf8(PEM), `${i}.pem`))
+    const dialog = await drop(...files)
+    await within(dialog).findByText('999.pem')
+    fireEvent.change(within(dialog).getByPlaceholderText('import.pastePemPlaceholder'), { target: { value: PEM } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'import.analyze' }))
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('import.tooManyFiles'))
+    expect(post).not.toHaveBeenCalled()
+    fireEvent.change(within(dialog).getByPlaceholderText('import.pastePemPlaceholder'), { target: { value: '' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'import.analyze' }))
+    await waitFor(() => expect(post).toHaveBeenCalled())
+    expect(post.mock.calls[0][1].parts).toHaveLength(1000)
+  }, 30000)
 })
