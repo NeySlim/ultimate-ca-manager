@@ -47,14 +47,14 @@ def delegate_key_label(ca_public_key):
     return label
 
 
-def delegate_subject(ca_subject):
+def delegate_subject(ca_subject, common_name=SUBJECT_CN):
     """Every RDN of the CA subject but its CN, in order, then the CN: dirName constraints hold."""
     rdns = []
     for rdn in ca_subject.rdns:
         kept = [a for a in rdn if a.oid != NameOID.COMMON_NAME]
         if kept:
             rdns.append(x509.RelativeDistinguishedName(kept))
-    rdns.append(x509.RelativeDistinguishedName([x509.NameAttribute(NameOID.COMMON_NAME, SUBJECT_CN)]))
+    rdns.append(x509.RelativeDistinguishedName([x509.NameAttribute(NameOID.COMMON_NAME, common_name)]))
     return x509.Name(rdns)
 
 

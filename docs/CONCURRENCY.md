@@ -23,6 +23,7 @@ PostgreSQL (`UCM_TEST_PG_URL`); SQLite serializes writers on its own.
 | SSH CA serials unique | Counter row `FOR UPDATE` | `services/ssh_ca_service.py` |
 | A Microsoft CA certificate never replaces one from another source on a CSR row | Row rewritten only while it holds no certificate or one a Microsoft CA issued (rowcount 1); otherwise the request is closed as `superseded` and the certificate enters through the inventory as a separate row | `api/v2/msca.py` `_import_signed_cert`, `services/msca/ca_control.py` `complete_request` |
 | A due discovery profile starts one scan | `next_scan_at` moved only while still due and the schedule enabled (rowcount 1) | `services/discovery_scheduler_task.py` |
+| A SCEP profile has one current RA certificate (#481) | Unique `(profile_id, role)` on `scep_ra_certs`: the current pointer is demoted and the new one inserted in a savepoint, and the loser of two rotations reads the winner's | `services/scep/ra_cert.py` `ra_for_profile` |
 | A delegated OCSP responder is renewed once | Binding rebound only if it still names the old certificate | `services/ocsp_responder_renewal.py` |
 | An HA backup archive is listed only once whole | Row and chunks in one transaction, read back before the commit | `services/backup/shared_store.py` `store_archive` |
 | HA backup retention and deletions run one at a time across nodes | Transaction advisory lock keyed by schema | `services/backup/shared_store.py` `_take_lock` |

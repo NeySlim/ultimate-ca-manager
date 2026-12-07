@@ -1132,6 +1132,17 @@ def delete_scep_profile(profile_id):
             f'Cannot delete: {pending} pending request(s) came through this profile; '
             f'approve or reject them first', 409)
 
+    # Its RA certificates stop serving with it (RFC 5280 §5.3.1); a failure keeps the profile
+    from services.scep.ra_cert import revoke_for_removal
+    try:
+        revoke_for_removal(profile, getattr(g.current_user, 'username', None) or 'system')
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f'SCEP profile {profile_id}: an RA certificate was not revoked: {e}')
+        return error_response('The RA certificate of this profile could not be revoked, so the '
+                              'profile was not deleted. Check that its CA can sign, then try again', 500)
+
+    profile = db.session.get(ScepProfile, profile_id)
     name = profile.name
     try:
         db.session.delete(profile)

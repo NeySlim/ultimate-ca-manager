@@ -2312,6 +2312,7 @@ POST /api/v2/scep/profiles/{profile_id}/challenge/regenerate
 ```
 - Writable fields: `name` (required, 100 characters at most, unique), `url_slug` (1 to 64 lowercase letters, digits and hyphens, unique; derived from `name` when omitted), `description` (255 at most), `enabled` (default true), `ca_id` or `ca_refid` (required; the CA must be able to serve SCEP), `template_id` (not a CA template, not disabled), `auto_approve` (default false), `challenge_password`, `intune_enabled` and `intune_app_id`. `PATCH` and `PUT` are the same partial update. Each list item adds `ca_name` and `template_name`.
 - `DELETE` answers `409` while requests that came through the profile are pending.
+- Each profile carries `ra_enabled` (false by default): the profile has its own RA certificate. `DELETE` first revokes its RA certificates still valid (reason `cessationOfOperation`), and answers `500` without deleting the profile when one cannot be revoked.
 - `challenge/regenerate` returns a fresh `challenge` once.
 - A profile issues for its template's duration, to the second when the template has `validity_seconds`, else 365 days; its notBefore is 15 minutes back, like every UCM certificate.
 - `400` carries the reason for an invalid field; `409` an Intune configuration conflict.
