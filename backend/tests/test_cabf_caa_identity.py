@@ -129,3 +129,27 @@ def test_the_directory_never_names_the_host_when_the_default_ca_is_in_the_mode(a
     assert client.get('/acme/directory').get_json()['meta']['caaIdentities'] == ['ucm.example.com']
     _no_caa_name(app)
     assert client.get('/acme/directory').get_json()['meta']['caaIdentities'] == []
+
+
+def test_dns_persist_never_names_the_host_when_the_default_ca_is_in_the_mode(app, auth_client, create_ca,
+                                                                             acme_default_ca):
+    """BR 4.2.2.1 for dns-persist-01 as for caaIdentities: the issuer domain names are the CA's own."""
+    from models import CA
+    from services.acme.dns_persist import get_issuer_domain_names
+    import uuid
+    plain = create_ca(cn=f'CAA plain {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        acme_default_ca(db.session.get(CA, plain['id']).refid)
+    _no_caa_name(app)
+    with app.app_context():
+        assert get_issuer_domain_names(fallback_host='acme.example.org') == ['acme.example.org']
+    _set(app, 'acme_caa_identifiers', 'ucm.example.com')
+    ca = _issuing_ca(app, auth_client, create_ca)
+    with app.app_context():
+        acme_default_ca(db.session.get(CA, ca['id']).refid)
+    _no_caa_name(app)
+    with app.app_context():
+        assert get_issuer_domain_names(fallback_host='acme.example.org') == []
+    _set(app, 'acme_public_vhost', 'Pki.Example.com')
+    with app.app_context():
+        assert get_issuer_domain_names(fallback_host='acme.example.org') == ['pki.example.com']

@@ -658,7 +658,7 @@ A CA in the mode checks CAA (BR 4.2.2.1, RFC 8659) against its own issuer domain
 either, the mode cannot be turned on, a CA cannot be created in it, and a TLS certificate is refused
 (`cabf.caa_identity_missing`). While a CA ACME issues from is in the mode (the default ACME CA, an ACME
 domain's, or any CA when no default is set), the ACME directory lists those names alone in
-`caaIdentities`, empty when none is set.
+`caaIdentities`, and a dns-persist-01 challenge in `issuer-domain-names`, empty when none is set.
 
 ### CRL and OCSP
 

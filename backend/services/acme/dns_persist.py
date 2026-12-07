@@ -69,6 +69,11 @@ def get_issuer_domain_names(fallback_host: str = None) -> list:
     Always normalized per draft §3.1 (lowercase, no trailing dot) and capped
     at 10 entries.
     """
+    from services.acme.caa_identities import acme_issues_in_mode, configured_caa_identities
+    if acme_issues_in_mode():
+        # BR 4.2.2.1: the CA's own names, never the Host a client chose
+        domains = [d for d in (normalize_domain(n) for n in configured_caa_identities()) if d]
+        return domains[:_MAX_ISSUER_DOMAINS]
     try:
         from models import SystemConfig
         row = SystemConfig.query.filter_by(key=CAA_IDENTIFIERS_KEY).first()

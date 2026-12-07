@@ -46,9 +46,8 @@ def caa_identities(req=None) -> list:
         return []
 
 
-def directory_caa_identities(req=None) -> list:
-    """``caaIdentities`` of the ACME directory: ``configured_caa_identities`` alone while a CA ACME
-    issues from is in CA/Browser Forum mode, never the request's Host (BR 4.2.2.1)."""
+def acme_issues_in_mode() -> bool:
+    """Whether a CA ACME issues from is in CA/Browser Forum mode; True when it cannot be read."""
     try:
         from services.cabf.profile import acme_issuing_cas
         from services.cabf.revocation import any_ca_in_mode
@@ -61,4 +60,10 @@ def directory_caa_identities(req=None) -> list:
     except Exception as exc:  # noqa: BLE001 - unknown: the strict answer
         logger.warning(f"Could not read the mode of the ACME CAs: {exc}")
         in_mode = True
-    return configured_caa_identities() if in_mode else caa_identities(req)
+    return in_mode
+
+
+def directory_caa_identities(req=None) -> list:
+    """``caaIdentities`` of the ACME directory: ``configured_caa_identities`` alone while a CA ACME
+    issues from is in CA/Browser Forum mode, never the request's Host (BR 4.2.2.1)."""
+    return configured_caa_identities() if acme_issues_in_mode() else caa_identities(req)
