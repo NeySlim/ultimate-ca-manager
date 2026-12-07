@@ -5,6 +5,8 @@ import json
 import uuid
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
 
 from models import CA, Certificate, User, db
 from models.scep import ScepProfile
@@ -264,3 +266,81 @@ class TestAcmeClientReuse:
             assert (key, csr, keep) == (None, None, False) and KEPT in error
             pem, error = service.held_finalize_key(order)
             assert pem is None and KEPT in error
+
+
+class TestServedByUcm:
+    """No TLS or SAML role takes the RA: its key would sign or decrypt outside SCEP."""
+
+    def test_https_does_not_apply_it(self, auth_client, ra_id, monkeypatch):
+        import services.https_binding as https_binding
+
+        def never(*_a, **_k):
+            raise AssertionError('the RA certificate was written as the HTTPS certificate')
+        monkeypatch.setattr(https_binding, 'materialize_https_cert', never)
+        _refused(auth_client.post('/api/v2/system/https/apply', data=json.dumps({'cert_id': ra_id}),
+                                  content_type=JSON))
+
+    def test_the_acme_public_vhost_does_not_take_it(self, app, auth_client, ra_id):
+        from models import SystemConfig
+        try:
+            _refused(auth_client.patch('/api/v2/settings/general', data=json.dumps({
+                'acme_public_tls_cert_id': ra_id}), content_type=JSON))
+        finally:
+            with app.app_context():
+                SystemConfig.query.filter_by(key='acme_public_tls_cert_id').delete()
+                db.session.commit()
+
+    def test_a_saml_provider_does_not_take_it_as_sp_certificate(self, app, auth_client, ra_id):
+        from models.sso import SSOProvider
+        name = f'kept-saml-{uuid.uuid4().hex[:6]}'
+        try:
+            _refused(auth_client.post('/api/v2/sso/providers', data=json.dumps({
+                'name': name, 'provider_type': 'saml', 'saml_sp_cert_source': str(ra_id)}),
+                content_type=JSON))
+        finally:
+            with app.app_context():
+                SSOProvider.query.filter_by(name=name).delete()
+                db.session.commit()
+        with app.app_context():
+            row = SSOProvider(name=f'kept-saml-{uuid.uuid4().hex[:6]}', provider_type='ldap')
+            db.session.add(row)
+            db.session.commit()
+            pid = row.id
+        try:
+            _refused(auth_client.put(f'/api/v2/sso/providers/{pid}', data=json.dumps({
+                'saml_sp_cert_source': str(ra_id)}), content_type=JSON))
+        finally:
+            with app.app_context():
+                SSOProvider.query.filter_by(id=pid).delete()
+                db.session.commit()
+
+    def test_a_provider_saved_with_it_signs_with_the_https_certificate(self, app, ra_id, tmp_path,
+                                                                       monkeypatch):
+        from types import SimpleNamespace
+        from api.v2.sso import saml_sp
+        from config.settings import Config
+        https = tmp_path / 'https.pem'
+        https.write_bytes(_self_signed().public_bytes(serialization.Encoding.PEM))
+        monkeypatch.setattr(Config, 'HTTPS_CERT_PATH', str(https))
+        with app.app_context():
+            ra_pem = base64.b64decode(db.session.get(Certificate, ra_id).crt).decode()
+            cert_pem, _ = saml_sp.load_sp_credentials(SimpleNamespace(saml_sp_cert_source=str(ra_id)))
+        assert cert_pem == https.read_text() and cert_pem != ra_pem
+
+    def test_it_is_no_saml_sp_candidate(self, auth_client, ra_id):
+        r = auth_client.get('/api/v2/sso/saml/certificates')
+        assert r.status_code == 200, r.data
+        assert str(ra_id) not in {c['id'] for c in r.get_json()['data']}
+
+
+def _self_signed():
+    import datetime
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'https.example.test')])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(1).not_valid_before(now).not_valid_after(now + datetime.timedelta(days=1))
+            .sign(key, hashes.SHA256()))

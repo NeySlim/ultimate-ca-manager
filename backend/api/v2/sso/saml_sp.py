@@ -18,6 +18,7 @@ from config.settings import Config
 from models import Certificate, db
 from models.sso import SAMLMessageId
 from utils.key_codec import load_pem_bytes
+from utils.kept_keys import key_kept
 from utils.datetime_utils import utc_now
 from utils.public_endpoints import get_admin_base_url, get_admin_canonical_origin
 
@@ -119,6 +120,8 @@ def load_sp_credentials(provider, with_key=False):
             ).first()
         except (TypeError, ValueError):
             pass
+        if row is not None and key_kept(row):  # its key decrypts SCEP requests, never signs SAML
+            row = None
         if row is None:
             logger.warning("SAML SP certificate #%s unusable, falling back to the HTTPS certificate", source)
             source = 'https'

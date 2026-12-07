@@ -50,10 +50,12 @@ def list_saml_certificates():
 
     # Option 2+: Valid certificates from database
     try:
+        from utils.kept_keys import not_kept
         db_certs = Certificate.query.filter(
             Certificate.revoked == False,
             Certificate.valid_to > utc_now(),
-            Certificate.crt.isnot(None)
+            Certificate.crt.isnot(None),
+            not_kept(),
         ).order_by(Certificate.subject_cn).all()
 
         for c in db_certs:
