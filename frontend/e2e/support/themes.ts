@@ -17,7 +17,8 @@ export async function usePalette(page: Page, family: string, mode: string) {
       if (prefs && typeof prefs === 'object') Object.assign(prefs, { theme_family: family, theme_mode: mode })
       await route.fulfill({ response, json: body })
     } catch {
-      // the page went away meanwhile (a test ending, a navigation): nothing left to answer
+      // fetch or parse failed: let the request through rather than leave it pending (a closed page throws again)
+      await route.continue().catch(() => {})
     }
   }
   await page.route('**/api/v2/account/preferences', (route) => own(route, (body) => body?.data))
