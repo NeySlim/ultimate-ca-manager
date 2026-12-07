@@ -206,7 +206,8 @@ class TestRenewNow:
         monkeypatch.setattr(ra_cert, '_issue', lambda *a, **k: (_ for _ in ()).throw(RuntimeError('CA offline')))
         r = auth_client.post(f'/api/v2/scep/profiles/{pid}/ra/rotate')
         assert r.status_code == 503
-        assert 'CA offline' in get_json(r)['message']
+        message = get_json(r)['message']
+        assert 'CA offline' in message and message.count('could not be issued') == 1, message
         assert _links(app, pid) == before
 
 

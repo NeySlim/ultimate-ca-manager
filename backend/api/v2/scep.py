@@ -785,7 +785,8 @@ def _ra_refused_by_cluster():
 
 def _ra_unavailable(error):
     logger.warning(f'SCEP RA certificate not issued: {error}')
-    return error_response(f'The RA certificate could not be issued: {error}', 503)
+    # The cause alone: RaUnavailable already says the RA could not be issued
+    return error_response(f'The RA certificate could not be issued: {error.__cause__ or error}', 503)
 
 
 def _ra_certificate(profile, role):
