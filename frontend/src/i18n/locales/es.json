@@ -1780,7 +1780,7 @@
         "caaIdentity": "Identidad CAA",
         "distribution": "Puntos de distribución",
         "crlPublication": "Publicación de la CRL",
-        "ocsp": "Ajustes OCSP",
+        "securitySettings": "Ajustes de seguridad",
         "certificates": "Certificados",
         "guide": "Guía",
         "acme": "Ajustes ACME",

@@ -1840,7 +1840,7 @@
         "caaIdentity": "Идентификатор CAA",
         "distribution": "Точки распространения",
         "crlPublication": "Публикация CRL",
-        "ocsp": "Настройки OCSP",
+        "securitySettings": "Настройки безопасности",
         "certificates": "Сертификаты",
         "guide": "Руководство",
         "acme": "Настройки ACME",

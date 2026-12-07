@@ -1780,7 +1780,7 @@
         "caaIdentity": "CAA 識別子",
         "distribution": "配布ポイント",
         "crlPublication": "CRL の公開",
-        "ocsp": "OCSP 設定",
+        "securitySettings": "セキュリティ設定",
         "certificates": "証明書",
         "guide": "ガイド",
         "acme": "ACME 設定",

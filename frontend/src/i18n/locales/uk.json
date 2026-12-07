@@ -1840,7 +1840,7 @@
         "caaIdentity": "Ідентифікатор CAA",
         "distribution": "Точки розповсюдження",
         "crlPublication": "Публікація CRL",
-        "ocsp": "Налаштування OCSP",
+        "securitySettings": "Налаштування безпеки",
         "certificates": "Сертифікати",
         "guide": "Посібник",
         "acme": "Налаштування ACME",

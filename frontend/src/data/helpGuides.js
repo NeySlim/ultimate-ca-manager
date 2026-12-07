@@ -311,7 +311,7 @@ The mode makes certificates conform; validating domains outside ACME and identit
 
 ### Turning it on
 1. Open the CA, section **CA/Browser Forum mode**, **Turn on**
-2. Read the preflight: blockers, warnings and information, each with its BR section, its code and a link to the setting that corrects it (general settings for the protocol base URL, ACME settings for the CAA identity, the CRL/OCSP page for distribution points, CRL and OCSP)
+2. Read the preflight: blockers, warnings and information, each with its BR section, its code and a link to the setting that corrects it (general settings for the protocol base URL, ACME settings for the CAA identity, the CRL/OCSP page for distribution points and the CRL, the security settings for the OCSP response validity)
 3. Correct the blockers and open **Turn on** again
 4. Choose the default validation type (DV proposed), then confirm
 

@@ -387,7 +387,7 @@ El modo hace que los certificados cumplan; la validación de dominios fuera de A
 
 ### Activarlo
 1. Abra la CA, sección **Modo CA/Browser Forum**, **Activar**
-2. Lea la comprobación previa: bloqueos, advertencias e información, cada uno con su sección de los BR, su código y un enlace al ajuste que lo corrige (ajustes generales para la URL base de protocolos, ajustes ACME para la identidad CAA, página CRL/OCSP para los puntos de distribución, la CRL y el OCSP)
+2. Lea la comprobación previa: bloqueos, advertencias e información, cada uno con su sección de los BR, su código y un enlace al ajuste que lo corrige (ajustes generales para la URL base de protocolos, ajustes ACME para la identidad CAA, página CRL/OCSP para los puntos de distribución y la CRL, ajustes de seguridad para la validez de las respuestas OCSP)
 3. Corrija los bloqueos y vuelva a abrir **Activar**
 4. Elija el tipo de validación por defecto (DV propuesto) y confirme
 

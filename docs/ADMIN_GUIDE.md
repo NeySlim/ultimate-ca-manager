@@ -678,7 +678,8 @@ and when the mode was turned on; the CA list and the panel mark a CA in the mode
 **Turn on** runs the preflight (`GET /api/v2/cas/{id}/cabf-preflight`) first and lists its findings
 by severity, each with its section of the Baseline Requirements and a link to the setting that
 corrects it (general settings for the protocol base URL, the ACME settings for the CAA issuer
-domain name, the CRL/OCSP page for the distribution points, the CRL and OCSP): the mode cannot be
+domain name, the CRL/OCSP page for the distribution points and the CRL, the security settings for the
+OCSP response validity): the mode cannot be
 turned on while a blocker remains. The first preflight downloads the Debian weak key lists (below).
 
 The default validation type (DV, OV, IV or EV, DV proposed) applies to the certificates whose

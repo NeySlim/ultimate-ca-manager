@@ -99,6 +99,25 @@ describe('CabfModeSection', () => {
     expect(mocks.showError).toHaveBeenCalledWith('BR 1.1: Issuing is a TLS subordinate of Root')
   })
 
+  it('does not offer to turn off a CA its parent keeps in the mode, and says why', () => {
+    render(<CabfModeSection ca={{ ...CA, cabf_mode: true, cabf_validation_type: 'dv' }} parent={{ descr: 'Root', cabf_mode: true }} canWrite />)
+    const off = screen.getByText('cas.cabf.turnOff')
+    expect(off).toBeDisabled()
+    expect(off.getAttribute('title')).toBe('cas.cabf.keptByParent {"name":"Root"}')
+    fireEvent.click(off)
+    expect(mocks.showConfirm).not.toHaveBeenCalled()
+  })
+
+  it('sends the OCSP validity blocker to the security settings, where that setting is', async () => {
+    mocks.cabfPreflight.mockResolvedValue(report({ findings: [{ severity: 'blocker', section: '4.9.9',
+      code: 'cabf.ocsp_validity', message: '4 hours is too short', params: { min: 8, hours: 4 } }] }))
+    render(<CabfModeSection ca={CA} canWrite />)
+    const dialog = await openDialog()
+    const row = (await within(dialog).findByText(/^cabf\.codes\.ocsp_validity/)).closest('li')
+    fireEvent.click(within(row).getByText('cas.cabf.fix.securitySettings'))
+    expect(mocks.navigate).toHaveBeenCalledWith('/settings?tab=security')
+  })
+
   it('offers no action without the right to change the CA', () => {
     render(<CabfModeSection ca={CA} />)
     expect(screen.queryByText('cas.cabf.turnOn')).toBeNull()

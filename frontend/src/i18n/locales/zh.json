@@ -1780,7 +1780,7 @@
         "caaIdentity": "CAA 标识",
         "distribution": "分发点",
         "crlPublication": "CRL 发布",
-        "ocsp": "OCSP 设置",
+        "securitySettings": "安全设置",
         "certificates": "证书",
         "guide": "指南",
         "acme": "ACME 设置",

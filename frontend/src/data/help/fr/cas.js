@@ -387,7 +387,7 @@ Le mode rend les certificats conformes ; la validation des domaines hors ACME et
 
 ### L’activer
 1. Ouvrez l’AC, section **Mode CA/Browser Forum**, **Activer**
-2. Lisez le contrôle préalable : blocages, avertissements et informations, chacun avec sa section des BR, son code et un lien vers le réglage qui le corrige (réglages généraux pour l’URL de base des protocoles, réglages ACME pour l’identité CAA, page CRL/OCSP pour les points de distribution, la CRL et l’OCSP)
+2. Lisez le contrôle préalable : blocages, avertissements et informations, chacun avec sa section des BR, son code et un lien vers le réglage qui le corrige (réglages généraux pour l’URL de base des protocoles, réglages ACME pour l’identité CAA, page CRL/OCSP pour les points de distribution et la CRL, réglages de sécurité pour la validité des réponses OCSP)
 3. Corrigez les blocages et rouvrez **Activer**
 4. Choisissez le type de validation par défaut (DV proposé), puis confirmez
 

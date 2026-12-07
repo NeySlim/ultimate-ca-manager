@@ -25,7 +25,8 @@ const FIXES = {
   'cabf.crl_publish_interval': ['crlPublication', (id) => `/crl-ocsp?item=${id}&section=publication`],
   'cabf.delta_crl': ['crlPublication', (id) => `/crl-ocsp?item=${id}&section=publication`],
   'cabf.crl_not_published': ['crlPublication', (id) => `/crl-ocsp?item=${id}&section=publication`],
-  'cabf.ocsp_validity': ['ocsp', (id) => `/crl-ocsp?item=${id}&section=ocsp`],
+  // The OCSP response validity is a global setting, in the security settings
+  'cabf.ocsp_validity': ['securitySettings', () => '/settings?tab=security'],
   'cabf.certificate_hold': ['certificates', (id) => `/certificates?ca_id=${id}`],
   'cabf.weak_key_list_unavailable': ['guide', () => '/guide/cas#cas-debian-weak-key-lists'],
   'cabf.bound_acme': ['acme', () => '/acme?tab=config'],
@@ -71,10 +72,15 @@ export function CabfModeSection({ ca, parent = null, canWrite = false, onChanged
     }
   }
 
+  // BR 1.1: the server refuses to turn off a TLS subordinate of a CA in the mode
+  const keptByParent = on && parent?.cabf_mode
+    ? t('cas.cabf.keptByParent', { name: parent.descr || parent.name || '' }) : null
   const action = !canWrite || ca.revoked ? null : on ? (
     <>
       <RowAction onClick={() => setDialog('type')} disabled={saving}>{t('cas.cabf.changeType')}</RowAction>
-      <RowAction onClick={turnOff} disabled={saving}>{t('cas.cabf.turnOff')}</RowAction>
+      <RowAction onClick={turnOff} disabled={saving || !!keptByParent} title={keptByParent || undefined}>
+        {t('cas.cabf.turnOff')}
+      </RowAction>
     </>
   ) : <RowAction onClick={() => setDialog('on')}>{t('cas.cabf.turnOn')}</RowAction>
 
@@ -95,8 +101,8 @@ export function CabfModeSection({ ca, parent = null, canWrite = false, onChanged
             {...(ca.cabf_enabled_at ? { value: formatDate(ca.cabf_enabled_at) } : { absent: '—' })} />
         )}
       </Facts>
-      {on && parent?.cabf_mode && (
-        <p className="notice"><Icon name="help" /><span>{t('cas.cabf.keptByParent', { name: parent.descr || parent.name || '' })}</span></p>
+      {keptByParent && (
+        <p className="notice"><Icon name="help" /><span>{keptByParent}</span></p>
       )}
       {dialog === 'on' && <ActivateDialog ca={ca} onClose={() => setDialog(null)} onDone={changed} />}
       {dialog === 'type' && <TypeDialog ca={ca} onClose={() => setDialog(null)} onDone={changed} />}
