@@ -323,8 +323,8 @@ def update_acme_settings():
 
     # Decision D2: under a CA in CA/Browser Forum mode, a profile beyond the maximum is not saved
     db.session.flush()
-    from services.cabf.profile import acme_issuing_cas, configured_validity_refusal
-    issuing = acme_issuing_cas()
+    from services.cabf.profile import acme_cas_that_may_sign, configured_validity_refusal
+    issuing = acme_cas_that_may_sign()
     for name, spec in acme_profiles.get_profiles().items():
         refusal = configured_validity_refusal(issuing, spec.get('validity_seconds'), f'the ACME profile {name}')
         if refusal:

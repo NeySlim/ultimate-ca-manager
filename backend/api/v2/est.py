@@ -146,13 +146,6 @@ def update_est_config():
             set_config('est_validity_seconds', '')
         if vd is not None:
             set_config('est_validity_days', str(vd))
-    # Decision D2: under a CA in CA/Browser Forum mode, a duration beyond the maximum is not saved
-    from services.cabf.profile import configured_validity_refusal
-    est_ca = CA.query.filter_by(refid=get_config('est_ca_refid', '')).first()
-    refusal = configured_validity_refusal([est_ca], est_validity()[1], 'the EST validity')
-    if refusal:
-        db.session.rollback()
-        return error_response(refusal, 400)
     for field in ('response_include_chain', 'csrattrs_legacy_encoding', 'allow_empty_username',
                   'ignore_challenge_password'):
         if field in data:
@@ -191,6 +184,16 @@ def update_est_config():
                 return error_response(f"Label '{label}': {signing_ca_problem(ca)}", 400)
             cleaned[label] = refid
         set_config('est_labels', json.dumps(cleaned))
+
+    # Decision D2: under a CA in CA/Browser Forum mode, the default's or a label's, a duration
+    # beyond the maximum is not saved
+    from services.cabf.profile import configured_validity_refusal
+    est_cas = [CA.query.filter_by(refid=refid).first()
+               for refid in {get_config('est_ca_refid', ''), *_est_label_map().values()} if refid]
+    refusal = configured_validity_refusal(est_cas, est_validity()[1], 'the EST validity')
+    if refusal:
+        db.session.rollback()
+        return error_response(refusal, 400)
 
     ok, _err = safe_commit(logger, "Failed to update EST configuration")
     if not ok:

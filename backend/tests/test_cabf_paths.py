@@ -636,6 +636,64 @@ def test_d2_an_acme_profile_beyond_the_maximum_is_not_saved_under_the_mode(app, 
             db.session.commit()
 
 
+def test_an_est_validity_is_judged_for_the_ca_of_each_label(app, auth_client, est_ca, create_ca):
+    """A label is an EST CA as the default is (RFC 7030 3.2.2): its mode refuses the duration too."""
+    from models.system_config import SystemConfig
+    plain = create_ca(cn=f'Plain EST {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        plain_refid, mode_refid = db.session.get(CA, plain['id']).refid, db.session.get(CA, est_ca['id']).refid
+        default = SystemConfig.query.filter_by(key='est_ca_refid').first()
+        default.value = plain_refid
+        labels = SystemConfig.query.filter_by(key='est_labels').first()
+        saved_labels = labels.value if labels else None
+        db.session.commit()
+    try:
+        r = auth_client.patch('/api/v2/est/config', content_type=JSON,
+                              data=json.dumps({'validity_days': 365, 'labels': {'web': mode_refid}}))
+        assert r.status_code == 400 and 'BR 6.3.2' in r.get_json()['message'], r.get_json()
+        assert auth_client.patch('/api/v2/est/config', content_type=JSON, data=json.dumps(
+            {'validity_days': 199, 'labels': {'web': mode_refid}})).status_code == 200
+        r = auth_client.patch('/api/v2/est/config', content_type=JSON, data=json.dumps({'validity_days': 365}))
+        assert r.status_code == 400 and 'BR 6.3.2' in r.get_json()['message'], r.get_json()
+    finally:
+        with app.app_context():
+            row = SystemConfig.query.filter_by(key='est_labels').first()
+            if row is not None:
+                if saved_labels is None:
+                    db.session.delete(row)
+                else:
+                    row.value = saved_labels
+            db.session.commit()
+
+
+def test_an_acme_profile_is_judged_for_any_ca_when_no_default_is_chosen(app, auth_client, create_ca):
+    """Without a default ACME CA any CA may sign (_select_signing_ca): one in the mode refuses the profile."""
+    from models.system_config import SystemConfig
+    from services.acme import profiles as acme_profiles
+    _issuing_ca(app, auth_client, create_ca)
+    keys = ('acme.issuing_ca_id', acme_profiles.CONFIG_KEY)
+    with app.app_context():
+        before = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in keys}
+        row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+        if row is not None:
+            row.value = ''
+            db.session.commit()
+    try:
+        r = auth_client.patch('/api/v2/acme/settings', content_type=JSON, data=json.dumps({
+            'profiles': {'long': {'validity_days': 300}}}))
+        assert r.status_code == 400 and 'BR 6.3.2' in r.get_json()['message'], r.get_json()
+    finally:
+        with app.app_context():
+            for key, value in before.items():
+                row = SystemConfig.query.filter_by(key=key).first()
+                if row is not None:
+                    if value is None:
+                        db.session.delete(row)
+                    else:
+                        row.value = value
+            db.session.commit()
+
+
 def test_the_preflight_lists_what_issues_and_counts_what_the_mode_would_refuse(app, auth_client, est_ca):
     """ETUDE 2.3 and 4.4: EST bound to the CA, and a certificate it signed out of the mode."""
     from cryptography.hazmat.primitives import serialization

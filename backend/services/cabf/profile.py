@@ -76,3 +76,14 @@ def acme_issuing_cas() -> list:
     ids |= {d.issuing_ca_id for d in AcmeLocalDomain.query.all() if d.issuing_ca_id}
     out += [CA.query.get(i) for i in sorted(ids)]
     return [ca for ca in out if ca is not None]
+
+
+def acme_cas_that_may_sign() -> list:
+    """``acme_issuing_cas``, and every CA in the mode while no default is chosen: ACME then
+    signs with the first CA able to."""
+    from models import CA, SystemConfig
+    out = acme_issuing_cas()
+    row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+    if not (row and (row.value or '').strip()):
+        out += [ca for ca in CA.query.filter_by(cabf_mode=True).all() if ca not in out]
+    return out
