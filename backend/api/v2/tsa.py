@@ -310,13 +310,16 @@ def list_signer_candidates():
     """Certificates eligible to be the dedicated TSA signer (#312).
 
     A candidate is a non-revoked, non-archived, unexpired certificate whose
-    private key UCM holds locally and that carries the timeStamping EKU.
+    private key UCM holds locally, may use outside its own role (#481), and
+    that carries the timeStamping EKU.
     """
+    from utils.kept_keys import not_kept
     rows = (
         Certificate.query
         .filter(Certificate.crt.isnot(None), Certificate.prv.isnot(None))
         .filter(Certificate.revoked.isnot(True))
         .filter(Certificate.archived.isnot(True))
+        .filter(not_kept())
         .all()
     )
     candidates = [v for v in (_signer_candidate_view(c) for c in rows) if v]

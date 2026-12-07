@@ -344,3 +344,34 @@ def _self_signed():
     return (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
             .serial_number(1).not_valid_before(now).not_valid_after(now + datetime.timedelta(days=1))
             .sign(key, hashes.SHA256()))
+
+
+class TestCandidates:
+    """A kept key is no candidate for a signing role, even under an EKU that would qualify it."""
+
+    @staticmethod
+    def _kept(app, cert_id):
+        with app.app_context():
+            db.session.get(Certificate, cert_id).source = 'scep_ra'
+            db.session.commit()
+
+    def test_not_an_ocsp_responder_candidate(self, app, auth_client, create_ca):
+        ca = create_ca(cn='Kept OCSP CA')
+        r = auth_client.post('/api/v2/certificates', data=json.dumps({
+            'cn': 'kept-ocsp.example.test', 'ca_id': ca['id'], 'validity_days': 60, 'key_type': 'RSA 2048',
+            'cert_type': 'server', 'extra_ekus': ['1.3.6.1.5.5.7.3.9']}), content_type=JSON)
+        assert r.status_code in (200, 201), r.data
+        cert_id = r.get_json()['data']['id']
+        url = f"/api/v2/cas/{ca['id']}/eligible-ocsp-responders"
+        assert cert_id in {c['id'] for c in auth_client.get(url).get_json()['data']}
+        self._kept(app, cert_id)
+        assert cert_id not in {c['id'] for c in auth_client.get(url).get_json()['data']}
+
+    def test_not_a_tsa_signer_candidate(self, app, auth_client, create_cert):
+        cert = create_cert(cn='kept-tsa-signer', extra_ekus=['1.3.6.1.5.5.7.3.8'])
+
+        def listed():
+            return {c['refid'] for c in auth_client.get('/api/v2/tsa/signer-candidates').get_json()['data']}
+        assert cert['refid'] in listed()
+        self._kept(app, cert['id'])
+        assert cert['refid'] not in listed()
