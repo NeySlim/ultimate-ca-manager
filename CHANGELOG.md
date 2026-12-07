@@ -19,6 +19,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
+- SCEP: a profile can have its own RA certificate, issued by its CA with digitalSignature, keyEncipherment and the Certificate Request Agent EKU (RSA-3072, 365 days) and replaced with a new key 30 days before its end, when the CA certificate changes or when it is revoked, the replaced one kept for decryption until it expires; it is revoked when its profile is deleted, carried by backups and sends no expiry alert (#481).
 - Certificates: **Duplicate** opens the issue form prefilled from a certificate (subject, names, key type and size, validity, key usage, EKUs, extensions, CA and template); a new key is always generated, and a notice lists what was not carried over (#474).
 - Certificates: **Create template from certificate** opens the template editor seeded from a certificate; nothing is saved before Create (#474).
 - CAs: **Duplicate** opens Create CA prefilled from a root or intermediate CA, with the common name left empty to enter a new one; a new key is always generated, and a notice lists what was not carried over (#474).
