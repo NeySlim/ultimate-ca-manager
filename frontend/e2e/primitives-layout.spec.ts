@@ -1,7 +1,7 @@
 import { test, expect, createCA, issueCert } from './support/fixtures'
 
 // Base components at the Atelier geometry: 32 px buttons with a 4 px radius (6 px in Aurore), 36 px fields,
-// 16 px check boxes, the 760 px dialog and the 220 px theme menu
+// 16 px check boxes, the 760 px dialog and the 220 px theme menu (eight family items, three modes)
 const EPS = 1
 type Box = { x: number; y: number; width: number; height: number }
 const box = async (locator): Promise<Box> => {
@@ -50,7 +50,11 @@ test('the export dialog is the 760 px dialog with translated actions', async ({ 
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
 })
 
-test('the theme menu is 220 px: the family and the mode, two groups of choices', async ({ page, api }) => {
+// The family group: the instance's default first, then the seven families; the mode group: three modes
+const FAMILY_ITEMS = ['Instance theme', 'Atelier', 'Aurore', 'Sunset', 'Métal', 'Verre', 'Encre', 'Phosphore']
+const MODE_ITEMS = ['System', 'Dark', 'Light']
+
+test('the theme menu is 220 px: the instance theme and seven families, then the three modes', async ({ page, api }) => {
   await page.goto('/certificates')
   await page.getByRole('button', { name: /^Theme: / }).click()
   const menu = page.getByRole('menu', { name: 'Theme' })
@@ -58,13 +62,41 @@ test('the theme menu is 220 px: the family and the mode, two groups of choices',
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   near((await box(menu)).width, 220)
   await expect(menu.getByRole('group')).toHaveCount(2)
-  for (const name of ['Atelier', 'Aurore']) {
-    await expect(menu.getByRole('group', { name: 'Theme' }).getByRole('menuitemradio', { name, exact: true })).toBeVisible()
-  }
-  for (const name of ['System', 'Dark', 'Light']) {
-    await expect(menu.getByRole('group', { name: 'Mode' }).getByRole('menuitemradio', { name: new RegExp(`^${name}`) })).toBeVisible()
-  }
-  await expect(menu.getByRole('menuitemradio')).toHaveCount(5)
+  const families = menu.getByRole('group', { name: 'Theme' }).getByRole('menuitemradio')
+  await expect(families).toHaveCount(FAMILY_ITEMS.length)
+  for (const [i, name] of FAMILY_ITEMS.entries()) await expect(families.nth(i).locator('.pop-label')).toHaveText(new RegExp(`^${name}`))
+  const modes = menu.getByRole('group', { name: 'Mode' }).getByRole('menuitemradio')
+  await expect(modes).toHaveCount(MODE_ITEMS.length)
+  for (const [i, name] of MODE_ITEMS.entries()) await expect(modes.nth(i).locator('.pop-label')).toHaveText(new RegExp(`^${name}`))
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(FAMILY_ITEMS.length + MODE_ITEMS.length)
   const item = await box(menu.getByRole('menuitemradio', { name: 'Dark', exact: true }))
   near(item.height, 36)
 })
+
+for (const lng of ['en', 'fr', 'de', 'ru']) {
+  test(`the theme menu keeps 220 px in ${lng}: every label and its note on one line, nothing cut`, async ({ page, api }) => {
+    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lng)
+    await page.goto('/certificates')
+    await expect(page.locator('html')).toHaveAttribute('lang', lng)
+    await page.locator('#theme-button').click()
+    const menu = page.locator('#theme-menu')
+    await expect(menu).toBeVisible()
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    near((await box(menu)).width, 220)
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(FAMILY_ITEMS.length + MODE_ITEMS.length)
+    // A wrapped text node has two client rects; a cut one overflows its button
+    const faults = await menu.evaluate((el) => [...el.querySelectorAll('[role="menuitemradio"]')].flatMap((b) => {
+      const out: string[] = []
+      if (b.scrollWidth > b.clientWidth) out.push(`${b.textContent}: overflows`)
+      const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT)
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.textContent?.trim()) continue
+        const range = document.createRange()
+        range.selectNodeContents(n)
+        if (range.getClientRects().length > 1) out.push(`${n.textContent}: wraps`)
+      }
+      return out
+    }))
+    expect(faults).toEqual([])
+  })
+}
