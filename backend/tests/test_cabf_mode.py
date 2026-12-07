@@ -23,11 +23,9 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_
 
 JSON = 'application/json'
 DV = '2.23.140.1.2.1'
-# WARNINGs a certificate of these paths may carry: the subscriber SKI until CABF-2 drops it (D4),
-# CN in DV when asked (D6). Any other fails (ETUDE 5.1).
+# WARNINGs a certificate of these paths may carry: CN in DV when asked (D6). Any other fails (ETUDE 5.1).
 ALLOWED_WARNINGS = {
     'cabf.serverauth.dv.common_name_attribute_present',
-    'cabf.serverauth.subscriber.subject_key_identifier_extension_present',
 }
 
 
@@ -213,7 +211,7 @@ def test_a_csr_signed_in_the_mode_passes_the_linter(app, auth_client, create_ca,
                                     validity_days=90, notices=notices, template_id=dv_template)
     _assert_conform(_issued(app, cert_id))
     assert len(signatures) == 1
-    assert any('7.1.2.11.4' in n for n in notices), notices  # the SKI notice reaches the caller
+    assert any('7.1.4.3' in n for n in notices), notices  # the CN notice of DV reaches the caller
 
 
 def test_the_sign_csr_route_answers_a_refusal_with_its_requirements(app, auth_client, create_ca, signatures,
@@ -266,7 +264,8 @@ def test_the_sign_csr_route_issues_a_conform_certificate(app, auth_client, creat
         {'ca_id': ca['id'], 'validity_days': 90, 'template_id': dv_template}))
     assert r.status_code in (200, 201), r.get_json()
     _assert_conform(_issued(app, cert_id))
-    assert any('7.1.2.11.4' in n for n in r.get_json()['meta']['notices'])  # the subscriber SKI
+    # Decision D4: no subscriber SKI, so no notice for it
+    assert not any('7.1.2.11.4' in n for n in r.get_json()['meta'].get('notices') or ())
 
 
 def test_a_creation_with_a_key_ucm_generates_is_refused_for_that_alone(app, auth_client, create_ca, signatures,

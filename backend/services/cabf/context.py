@@ -64,3 +64,21 @@ def caa_checked(*names):
 
 def is_caa_checked(name: str) -> bool:
     return name.lower().rstrip('.') in _CAA_CHECKED.get()
+
+
+_EXPLICIT_VALIDITY = contextvars.ContextVar('cabf_explicit_validity', default=False)
+
+
+@contextmanager
+def requested_validity(explicit: bool = True):
+    """Inside the block, the duration was asked by the requester (form, API): a CA in the mode
+    refuses it beyond the maximum instead of capping it (BR 6.3.2, decision D2)."""
+    token = _EXPLICIT_VALIDITY.set(bool(explicit))
+    try:
+        yield
+    finally:
+        _EXPLICIT_VALIDITY.reset(token)
+
+
+def validity_is_explicit() -> bool:
+    return _EXPLICIT_VALIDITY.get()

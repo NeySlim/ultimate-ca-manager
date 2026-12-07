@@ -85,7 +85,8 @@ def _durable_or_ca(extensions) -> bool:
 def short_lived_unrevocable(builder: x509.CertificateBuilder, ca) -> bool:
     """Whether the leaf *builder* signs gets noRevAvail: short-lived, neither a CA nor a durable
     signature, under a CA that does not publish revocation for such leaves too."""
-    if ca is not None and getattr(ca, 'short_lived_revocation', False):
+    # A CA in CA/Browser Forum mode keeps the pointers and never sets noRevAvail (decision D3)
+    if ca is not None and (getattr(ca, 'short_lived_revocation', False) or getattr(ca, 'cabf_mode', False) is True):
         return False
     return (short_lived_window(builder._not_valid_before, builder._not_valid_after)
             and not _durable_or_ca(builder._extensions))

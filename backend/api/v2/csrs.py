@@ -27,6 +27,7 @@ from utils.request_names import RequestRejected
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import content_disposition
 from models import db, Certificate, CA
+from services.cabf.context import requested_validity
 from services.cert_service import CertificateService
 from services.cert.mixins.csr import RelatedSignerError
 from services.deletion_blockers import parse_bulk_ids
@@ -1314,25 +1315,27 @@ def sign_csr(csr_id):
     try:
         # Sign the CSR - use CA refid
         sign_notices = []
-        signed_result = CertificateService.sign_csr(
-            cert_id=csr_id,
-            caref=ca.refid,
-            validity_days=days_view(validity_seconds),
-            validity_seconds=validity_seconds,
-            cert_type=backend_cert_type,
-            extra_ekus=extra_ekus,
-            # An operator explicitly signing a CSR may issue delegated
-            # OCSP/timestamping certs (the documented responder workflow);
-            # protocol enrollees (ACME/EST) never get these EKUs
-            allow_sensitive_ekus=True,
-            username=getattr(g.current_user, 'username', 'system'),
-            extra_san=general_names_from_buckets(extra_san) if extra_san else None,
-            policy_template_id=data.get('template_id'),
-            notices=sign_notices,
-            custom_extensions=custom_extensions,
-            override_unique_subject=override,
-            source='csr',
-        )
+        # A duration the operator typed is refused beyond the CA/Browser Forum maximum, not capped
+        with requested_validity('validity_days' in data or 'validity_seconds' in data):
+            signed_result = CertificateService.sign_csr(
+                cert_id=csr_id,
+                caref=ca.refid,
+                validity_days=days_view(validity_seconds),
+                validity_seconds=validity_seconds,
+                cert_type=backend_cert_type,
+                extra_ekus=extra_ekus,
+                # An operator explicitly signing a CSR may issue delegated
+                # OCSP/timestamping certs (the documented responder workflow);
+                # protocol enrollees (ACME/EST) never get these EKUs
+                allow_sensitive_ekus=True,
+                username=getattr(g.current_user, 'username', 'system'),
+                extra_san=general_names_from_buckets(extra_san) if extra_san else None,
+                policy_template_id=data.get('template_id'),
+                notices=sign_notices,
+                custom_extensions=custom_extensions,
+                override_unique_subject=override,
+                source='csr',
+            )
         
         # Determine if result is a CA or Certificate
         is_ca_result = isinstance(signed_result, CA)
@@ -1486,12 +1489,14 @@ def bulk_sign_csrs():
                 continue
 
             item_notices = []
-            signed_cert = CertificateService.sign_csr(
-                cert_id=csr_id, caref=ca.refid, validity_days=days_view(item_validity),
-                validity_seconds=item_validity,
-                allow_sensitive_ekus=True,
-                username=getattr(g.current_user, 'username', 'system'),
-                policy_template_id=data.get('template_id'), notices=item_notices)
+            # A duration the operator typed is refused beyond the CA/Browser Forum maximum, not capped
+            with requested_validity('validity_days' in data or 'validity_seconds' in data):
+                signed_cert = CertificateService.sign_csr(
+                    cert_id=csr_id, caref=ca.refid, validity_days=days_view(item_validity),
+                    validity_seconds=item_validity,
+                    allow_sensitive_ekus=True,
+                    username=getattr(g.current_user, 'username', 'system'),
+                    policy_template_id=data.get('template_id'), notices=item_notices)
             results['success'].append(csr_id)
             signed_notices += [f'CSR {csr_id}: {n}' for n in item_notices if n]
         except PolicyViolation as e:

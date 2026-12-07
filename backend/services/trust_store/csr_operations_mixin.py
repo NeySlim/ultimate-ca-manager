@@ -890,6 +890,12 @@ class CSROperationsMixin:
             if count_refused and not window_refused:
                 raise DnsNameCountRefused('; '.join(violations), policies)
             raise (RequestedValidityRefused if window_refused else PolicyViolation)('; '.join(violations))
+        from services.cabf import profile as cabf_profile
+        cabf_leaf = cabf_profile.in_mode(ca_private_key) and cert_type != 'intermediate_ca'
+        if cabf_leaf and not_after is None:
+            duration = cabf_profile.configured_duration(
+                ca_private_key, duration, int(CERT_NOT_BEFORE_SKEW.total_seconds()) if not_before is None else 0,
+                notices)
 
         # Build certificate from CSR
         builder = x509.CertificateBuilder()
@@ -1082,9 +1088,10 @@ class CSROperationsMixin:
                 # `openssl req -new` shape) got this TLS pair. The profile
                 # split must not silently drop the extension — a leaf with no
                 # KeyUsage is unrestricted (RFC 5280 §4.2.1.3).
+                # Decision D4: a CA in CA/Browser Forum mode gives RSA digitalSignature alone
                 builder = builder.add_extension(
                     x509.KeyUsage(
-                        digital_signature=True, key_encipherment=True,
+                        digital_signature=True, key_encipherment=not cabf_leaf,
                         content_commitment=False, data_encipherment=False,
                         key_agreement=False, key_cert_sign=False, crl_sign=False,
                         encipher_only=False, decipher_only=False,
@@ -1266,18 +1273,22 @@ class CSROperationsMixin:
             from services.template_service import template_extensions
             qc_tpl_ext = template_extensions(qualification_template) \
                 if qualification_template is not None else {}
-        if cps_uri or template_policy_oids(qc_tpl_ext):
+        policy_oids = template_policy_oids(qc_tpl_ext)
+        if cabf_leaf:  # decision D1: the reserved policy of the CA's type, with or without a CPS URI
+            policy_oids = cabf_profile.subscriber_policy_oids(ca_private_key, policy_oids)
+        if cps_uri or policy_oids:
             if not _sub_ca_csr_supplied(ExtensionOID.CERTIFICATE_POLICIES):
-                builder = add_certificate_policies(
-                    builder, cps_uri, cps_oid, template_policy_oids(qc_tpl_ext))
+                builder = add_certificate_policies(builder, cps_uri, cps_oid, policy_oids)
         builder = add_qc_statements(builder, qc_tpl_ext)
         builder = add_custom_extensions(builder, custom_extensions)
 
-        # SubjectKeyIdentifier — always from the CSR subject public key
-        builder = builder.add_extension(
-            x509.SubjectKeyIdentifier.from_public_key(csr.public_key()),
-            critical=False
-        )
+        # SubjectKeyIdentifier from the CSR subject public key; none on a subscriber certificate
+        # of a CA in CA/Browser Forum mode (BR 7.1.2.7.6: NOT RECOMMENDED, decision D4)
+        if not cabf_leaf:
+            builder = builder.add_extension(
+                x509.SubjectKeyIdentifier.from_public_key(csr.public_key()),
+                critical=False
+            )
 
         # AuthorityKeyIdentifier — always from the issuing CA's SKI
         builder = builder.add_extension(
