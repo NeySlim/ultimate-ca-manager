@@ -4,7 +4,8 @@
 the rows whose imported_from says UCM generated the key, 'presumed' for every other row holding a
 private key. A presumption: before 3.7 the origin of a held key was not recorded (a re-key of an
 imported certificate keeps imported_from='manual'), so a key held at the upgrade is refused by
-default, an HSM key whose public key is cached included. Both backends; idempotent.
+default, an HSM key whose public key is cached included, and the SSH keys of the SSH CAs and the
+deployment targets. Both backends; idempotent.
 """
 import base64
 import hashlib
@@ -77,6 +78,27 @@ def _hsm_origins(found, rows):
         found.setdefault(digest, 'presumed')
 
 
+# SSH keys UCM held: an SSH CA's, a deployment target's (OpenSSH public key text)
+SSH_SOURCES = ('ssh_cas', 'deploy_targets')
+
+
+def _ssh_select(table):
+    return f"SELECT public_key FROM {table} WHERE public_key IS NOT NULL AND public_key <> ''"
+
+
+def _ssh_origins(found, rows):
+    """Adds each readable OpenSSH public key of *rows* as 'presumed', unless already 'generated'."""
+    from cryptography.hazmat.primitives import serialization
+    for (text_key,) in rows:
+        try:
+            key = serialization.load_ssh_public_key(text_key.strip().encode())
+            digest = hashlib.sha256(key.public_bytes(
+                serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).hexdigest()
+        except Exception:  # noqa: BLE001 - unreadable: nothing to keep
+            continue
+        found.setdefault(digest, 'presumed')
+
+
 def _upgrade_sqlite(conn):
     conn.execute(TABLE.format(serial='INTEGER', timestamp='DATETIME'))
     conn.execute(INDEX)
@@ -87,6 +109,9 @@ def _upgrade_sqlite(conn):
             _origins(found, conn.execute(_select(table, values)).fetchall())
     if 'hsm_keys' in tables:
         _hsm_origins(found, conn.execute(HSM_SELECT).fetchall())
+    for table in SSH_SOURCES:
+        if table in tables:
+            _ssh_origins(found, conn.execute(_ssh_select(table)).fetchall())
     conn.executemany("INSERT OR IGNORE INTO generated_keys (public_key_sha256, origin, created_at) "
                      "VALUES (?, ?, CURRENT_TIMESTAMP)", sorted(found.items()))
     conn.commit()
@@ -104,9 +129,14 @@ def _upgrade_pg(conn):
             _origins(found, conn.execute(text(_select(table, values))).fetchall())
     if 'hsm_keys' in tables:
         _hsm_origins(found, conn.execute(text(HSM_SELECT)).fetchall())
+    for table in SSH_SOURCES:
+        if table in tables:
+            _ssh_origins(found, conn.execute(text(_ssh_select(table))).fetchall())
+    # Naive UTC as everywhere else, whatever the server's time zone
     for digest, origin in sorted(found.items()):
         conn.execute(text("INSERT INTO generated_keys (public_key_sha256, origin, created_at) "
-                          "VALUES (:d, :o, CURRENT_TIMESTAMP) ON CONFLICT (public_key_sha256) DO NOTHING"),
+                          "VALUES (:d, :o, CURRENT_TIMESTAMP AT TIME ZONE 'UTC') "
+                          "ON CONFLICT (public_key_sha256) DO NOTHING"),
                      {'d': digest, 'o': origin})
     logger.info(f"[192] generated_keys, {len(found)} key(s) found (PostgreSQL)")
 

@@ -121,3 +121,26 @@ def test_presuming_reads_a_v4_store_row_by_row_with_one_savepoint_per_batch(app,
             assert {generated_key_origin(k) for k in keys} == {'presumed'}
         finally:
             db.session.rollback()
+
+
+def test_an_archive_without_generated_keys_presumes_its_ssh_keys(app, tmp_path):
+    """The SSH keys of SSH CAs and deployment targets are presumed too, as step 192 presumes them."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from models.generated_key import generated_key_origin
+    from services.backup import restore_core
+    from services.backup.section_store import SectionStore
+    keys = [ec.generate_private_key(ec.SECP256R1()).public_key() for _ in range(2)]
+    openssh = [k.public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH).decode()
+               for k in keys]
+    with app.app_context(), SectionStore(str(tmp_path)) as store:
+        for name in ('certificate_authorities', 'certificates', 'hsm_keys'):
+            store.add_part(name, 0, [])
+        store.add_part('ssh_cas', 0, [{'public_key': openssh[0]}])
+        store.add_part('deploy_targets', 0, [{'public_key': openssh[1]}, {'public_key': ''}])
+        store.seal()
+        try:
+            assert restore_core._presume_archived_keys(store) == 2
+            assert [generated_key_origin(k) for k in keys] == ['presumed', 'presumed']
+        finally:
+            db.session.rollback()

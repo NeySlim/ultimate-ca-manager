@@ -1,5 +1,6 @@
-"""Step 192 (#483): generated_keys, filled from the certificates, CAs and HSM keys whose key UCM
-generated ('generated') or held at the upgrade, its origin unrecorded before 3.7 ('presumed').
+"""Step 192 (#483): generated_keys, filled from the certificates, CAs, HSM keys, SSH CAs and deployment
+targets whose key UCM generated ('generated') or held at the upgrade, its origin unrecorded before 3.7
+('presumed').
 Idempotent on both backends."""
 import base64
 import hashlib
@@ -85,6 +86,18 @@ def _hsm_rows(keys):
     return [pem(keys[16]), pem(keys[3]), None, 'not a key']
 
 
+def _ssh_rows(keys):
+    """public_key of ssh_cas and deploy_targets rows (OpenSSH text): two keys held, one blank, one unreadable."""
+    def openssh(key):
+        return key.public_key().public_bytes(serialization.Encoding.OpenSSH,
+                                             serialization.PublicFormat.OpenSSH).decode()
+    return [openssh(keys[17]), ''], [openssh(keys[18]), 'not a key']
+
+
+def _with_ssh(wanted, keys):
+    return {**wanted, _digest(keys[17]): 'presumed', _digest(keys[18]): 'presumed'}
+
+
 def test_the_step_runs_after_191():
     from migrations._from_2_254 import STEPS
     assert STEPS.index(STEP) > STEPS.index('191_ca_cabf_mode')
@@ -111,11 +124,14 @@ def test_sqlite_keeps_the_keys_ucm_generated_idempotently():
         conn.execute(f'INSERT INTO {row[0]} (imported_from, crt, csr, prv) VALUES (?, ?, ?, ?)', row[1:])
     conn.execute('CREATE TABLE hsm_keys (id INTEGER PRIMARY KEY, public_key_pem TEXT)')
     conn.executemany('INSERT INTO hsm_keys (public_key_pem) VALUES (?)', [(p,) for p in _hsm_rows(keys)])
+    for table, values in zip(('ssh_cas', 'deploy_targets'), _ssh_rows(keys)):
+        conn.execute(f'CREATE TABLE {table} (id INTEGER PRIMARY KEY, public_key TEXT)')
+        conn.executemany(f'INSERT INTO {table} (public_key) VALUES (?)', [(v,) for v in values])
     conn.commit()
     _step().upgrade(conn)
     _step().upgrade(conn)
     got = dict(conn.execute('SELECT public_key_sha256, origin FROM generated_keys').fetchall())
-    assert got == wanted
+    assert got == _with_ssh(wanted, keys)
 
 
 def test_sqlite_without_the_source_tables_creates_the_table_alone():
@@ -146,10 +162,19 @@ def test_postgres_keeps_the_keys_ucm_generated_idempotently():
             conn.execute(text('CREATE TABLE hsm_keys (id SERIAL PRIMARY KEY, public_key_pem TEXT)'))
             for pem in _hsm_rows(keys):
                 conn.execute(text('INSERT INTO hsm_keys (public_key_pem) VALUES (:p)'), {'p': pem})
+            for table, values in zip(('ssh_cas', 'deploy_targets'), _ssh_rows(keys)):
+                conn.execute(text(f'CREATE TABLE {table} (id SERIAL PRIMARY KEY, public_key TEXT)'))
+                for value in values:
+                    conn.execute(text(f'INSERT INTO {table} (public_key) VALUES (:k)'), {'k': value})
+            # created_at is naive UTC, whatever the server's time zone
+            conn.execute(text("SET TIME ZONE 'Pacific/Kiritimati'"))
             _step().upgrade(conn)
             _step().upgrade(conn)
             got = dict(conn.execute(text('SELECT public_key_sha256, origin FROM generated_keys')).fetchall())
-            assert got == wanted
+            assert got == _with_ssh(wanted, keys)
+            from utils.datetime_utils import utc_now
+            stamps = [r[0] for r in conn.execute(text('SELECT created_at FROM generated_keys')).fetchall()]
+            assert all(abs(stamp - utc_now()) < timedelta(minutes=5) for stamp in stamps), stamps
         finally:
             conn.rollback()
             conn.execute(text(f'DROP SCHEMA IF EXISTS {schema} CASCADE'))

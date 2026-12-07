@@ -226,7 +226,7 @@ def _list_rows(backup_data, name):
 
 def _presume_archived_keys(backup_data) -> int:
     """An archive silent on the keys UCM generated (3.6, or the section left out): each key it brings
-    is recorded as step 192 records a held one, 'generated' when its row says so, else 'presumed'
+    (SSH keys of SSH CAs and deployment targets included) is recorded as step 192 records a held one, 'generated' when its row says so, else 'presumed'
     (BR 6.1.1.3); a key already recorded keeps its origin, the first row naming a key gives it."""
     from cryptography import x509
     from cryptography.hazmat.primitives import serialization
@@ -260,6 +260,14 @@ def _presume_archived_keys(backup_data) -> int:
             continue
         keep(key, 'presumed')
         found += 1
+    for section in ('ssh_cas', 'deploy_targets'):
+        for row in _list_rows(backup_data, section):
+            try:
+                key = serialization.load_ssh_public_key((row.get('public_key') or '').strip().encode())
+            except Exception:  # noqa: BLE001 - no readable SSH public key: nothing to record
+                continue
+            keep(key, 'presumed')
+            found += 1
     remember_generated_digests(batch)
     return found
 
