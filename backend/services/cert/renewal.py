@@ -165,6 +165,14 @@ def resolve_issuing_ca(cert: Certificate) -> 'CA | None':
     return verified[0][0]
 
 
+INTERNAL_SIGNERS = {
+    'scep_ra': 'An RA certificate is renewed from its SCEP profile (Renew RA certificate), '
+               'with a new key, not in place',
+    'est_key_generator': 'The EST key generator certificate is replaced by UCM with a new key '
+                         'when needed, not renewed in place',
+}
+
+
 def check_renewable(cert: Certificate, trigger: str = 'manual') -> None:
     """Raise :class:`RenewalError` when ``cert`` cannot be renewed at all
     (no certificate, revoked, issued by a Microsoft CA, key not held by the
@@ -182,6 +190,9 @@ def check_renewable(cert: Certificate, trigger: str = 'manual') -> None:
     _refuse_recorded_revocation(cert, None, trigger)
     if cert.source == 'msca':
         raise RenewalError('Microsoft CA certificates must be renewed through the AD CS connector', 400)
+    # Replaced by UCM with a new key and its pointer moved: an in-place renewal would bypass both
+    if cert.source in INTERNAL_SIGNERS:
+        raise RenewalError(INTERNAL_SIGNERS[cert.source], 409)
 
     if not cert.prv:
         # The key lives on the device (SCEP, EST, WSTEP, ACME enrolment,

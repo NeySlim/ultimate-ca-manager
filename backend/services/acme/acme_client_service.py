@@ -45,6 +45,7 @@ from services.acme.dns_txt_lock import txt_record_lock
 from services.acme.single_txt_value import apex_and_wildcard_refusal, keep_for_another_order, txt_lock_name
 from services.acme.order_lease import LEASE_LOST
 from services.acme import compromised_keys
+from utils.kept_keys import KEY_KEPT, key_kept
 
 if TYPE_CHECKING:
     from models.acme_client_account import AcmeClientAccount
@@ -1648,6 +1649,8 @@ class AcmeClientService:
             src_cert = db.session.get(Certificate, src_id)
             if src_cert is None or not src_cert.prv:
                 return None, 'The certificate holding the key to reuse no longer exists'
+            if key_kept(src_cert):
+                return None, KEY_KEPT
             from utils.key_codec import load_pem_bytes
             return load_pem_bytes(src_cert.prv, context=f'certificate {src_id}').decode(), None
         return None, ('The key this order was finalized with was not kept: '
@@ -1684,6 +1687,8 @@ class AcmeClientService:
             src_cert = db.session.get(Certificate, src_id) if src_id else None
             if src_id and src_cert is None:
                 return None, None, False, 'The certificate holding the key to reuse no longer exists'
+            if src_cert is not None and key_kept(src_cert):  # an order stored before the refusal
+                return None, None, False, KEY_KEPT
             if src_cert is not None and not self._revoked_as_compromised(src_cert):
                 try:
                     cert_key = load_private_key_from_certificate(src_cert)

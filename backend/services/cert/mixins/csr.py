@@ -85,6 +85,9 @@ def _related_signer(cert_id):
         raise RelatedSignerError('The related certificate is revoked')
     if not row.prv:
         raise RelatedSignerError('The server does not hold the key of the related certificate')
+    from utils.kept_keys import KEY_KEPT_RELATED, key_kept
+    if key_kept(row):
+        raise RelatedSignerError(KEY_KEPT_RELATED)
     cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
     key = serialization.load_pem_private_key(
         load_pem_bytes(row.prv, context=f'certificate {row.id}'), password=None)

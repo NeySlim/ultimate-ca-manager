@@ -1284,7 +1284,8 @@
       "hint": "{{name}} è stata revocata il {{date}}",
       "hintNoDate": "{{name}} è stata revocata",
       "brokenHint": "La catena di CA forma un ciclo o è troppo profonda per essere percorsa"
-    }
+    },
+    "sourceScepRa": "RA SCEP"
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -3141,7 +3142,8 @@
     },
     "sections": {
       "enrollment": "Iscrizione",
-      "issuance": "Emissione"
+      "issuance": "Emissione",
+      "ra": "Certificato RA"
     },
     "enrollmentUrl": "URL di iscrizione",
     "copyUrl": "Copia l'URL",
@@ -3182,7 +3184,16 @@
     "newIntuneAppShort": "Nuova app",
     "deletedProfile": "Profilo eliminato (n. {{id}})",
     "approvedAuto": "Automaticamente",
-    "searchChallenges": "Cerca autorità..."
+    "searchChallenges": "Cerca autorità...",
+    "raEnabled": "Certificato RA",
+    "raHelp": "I client cifrano le richieste per un certificato di autorità di registrazione (RA) proprio di questo profilo, emesso dalla sua CA al salvataggio, invece che per la CA. Attivarlo per Windows quando il profilo Intune indica la CA radice.",
+    "raWarning": "Windows ne ha bisogno quando Intune indica la CA radice. I dispositivi Apple non sono ancora stati testati: lasciateli su un profilo senza RA.",
+    "raThumbprint": "Impronta SHA-256",
+    "raPrevious": "RA precedente",
+    "raPreviousUntil": "Decifra ancora fino al {{date}}",
+    "raNotIssued": "Nessun certificato RA utilizzabile: uno nuovo viene emesso alla prossima richiesta, o con Rinnova certificato RA.",
+    "raRenew": "Rinnova certificato RA",
+    "raRenewed": "Certificato RA rinnovato"
   },
   "crlOcsp": {
     "crl": "Elenco di revoche di certificati (CRL)",
@@ -3849,7 +3860,10 @@
       "template_create": "Modello creato",
       "template_delete": "Modello eliminato",
       "truststore_add": "Ancora di fiducia aggiunta",
-      "truststore_remove": "Ancora di fiducia rimossa"
+      "truststore_remove": "Ancora di fiducia rimossa",
+      "scep_ra_issued": "Certificato RA SCEP emesso",
+      "scep_ra_rotated": "Certificato RA SCEP rinnovato",
+      "scep_ra_rotate_now": "Certificato RA SCEP rinnovato su richiesta"
     },
     "format_csv": "Una riga per evento",
     "format_json": "Dati strutturati",
@@ -5761,6 +5775,7 @@
     "complete": "Completato",
     "incomplete": "Incompleto",
     "pleaseAddFiles": "Aggiungi file o incolla contenuto PEM",
+    "tooManyFiles": "Al massimo {{max}} file e testi incollati per importazione",
     "unsupportedFormat": "File non supportato: {{name}}. Formati accettati: {{formats}}",
     "analyzeFailed": "Analisi contenuto fallita",
     "successImported_one": "Importato con successo {{count}} oggetto",
@@ -5808,7 +5823,8 @@
     "unverifiableParentsTitle": "CA padre da confermare nella pagina della CA",
     "unverifiableParent": "{{ca}} è rimasta senza CA padre: CA padre probabile {{parent}}, firma non verificabile qui ({{algorithm}})",
     "filePasswordFor": "Password di {{name}}",
-    "readFailed": "Impossibile leggere {{name}}"
+    "readFailed": "Impossibile leggere {{name}}",
+    "notRecognized": "{{name}} non è né testo PEM né un file DER o PKCS#12: non è stato aggiunto"
   },
   "webhooks": {
     "eventLabels": {
@@ -6933,6 +6949,7 @@
     "includeKey": "Includi chiave privata",
     "pkcs12Note": "PKCS#12 include sempre la chiave privata",
     "noKeyPermission": "L'esportazione della chiave privata richiede permessi elevati",
+    "keyKept": "La chiave privata di un certificato RA non lascia mai UCM: si può esportare solo il certificato",
     "formatPemDesc": "Testo Base64",
     "formatDerDesc": "ASN.1 binario",
     "formatP7bDesc": "Solo certificati",

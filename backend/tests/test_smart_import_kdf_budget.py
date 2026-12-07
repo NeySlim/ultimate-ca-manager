@@ -341,12 +341,12 @@ def test_a_layer_that_cannot_be_opened_here_is_not_handed_on(p12_tries):
 
 def test_execute_without_write_cas_parses_once(app, auth_client, monkeypatch):
     calls = []
-    real = SmartParser.parse
+    real = SmartParser.parse_parts
 
-    def counted(self, content, password=None):
+    def counted(self, parts, password=None):
         calls.append(1)
-        return real(self, content, password)
-    monkeypatch.setattr(SmartParser, 'parse', counted)
+        return real(self, parts, password)
+    monkeypatch.setattr(SmartParser, 'parse_parts', counted)
     r = auth_client.post('/api/v2/account/apikeys', data=json.dumps(
         {'password': 'changeme123', 'name': 'kdf-cap-no-cas', 'permissions': ['read:certificates', 'write:certificates']}),
         content_type='application/json')

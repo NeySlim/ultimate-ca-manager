@@ -642,6 +642,9 @@ def _validate_profile_payload(data, *, partial=False, profile_id=None):
                     + ('' if intune_on else ' (Smartcard Logon requires Intune validation)')
                 )
 
+    if 'ra_enabled' in data and not isinstance(data['ra_enabled'], bool):
+        return False, 'ra_enabled must be true or false'
+
     saved = db.session.get(ScepProfile, profile_id) if profile_id else None
     bound = saved.intune_app if saved is not None else None
     if bound is not None and 'intune_app_id' not in data and _moves_bound_secret(data, bound):
@@ -768,6 +771,63 @@ def _profile_error(err):
     return error_response(err, 400)
 
 
+# The first version whose nodes serve the RA: an older node in HA answers without it
+RA_FROM = '3.7-dev'
+
+
+def _ra_refused_by_cluster():
+    """409 while another node older than 3.7 beats (it would ignore ra_enabled), else None."""
+    from auth.api_key_networks import nodes_not_enforcing
+    behind = nodes_not_enforcing(RA_FROM)
+    if not behind:
+        return None
+    return error_response(
+        'The RA certificate can be turned on only once every node runs 3.7 or later; still on an '
+        f'older version: {", ".join(behind)}. Turn it on once the upgrade is complete.', 409,
+        {'nodes': behind})
+
+
+def _ra_unavailable(error):
+    logger.warning(f'SCEP RA certificate not issued: {error}')
+    # The cause alone: RaUnavailable already says the RA could not be issued
+    return error_response(f'The RA certificate could not be issued: {error.__cause__ or error}', 503)
+
+
+def _ra_certificate(profile, role):
+    """What the profile's detail shows of its RA in *role*, or None. The pointer's serial must
+    match: SQLite hands a deleted row's id to the next certificate."""
+    from models import Certificate
+    from models.scep_ra_cert import ScepRaCert
+    from services.cert.issued_lookup import row_revoked
+    from services.scep.ra_cert import SOURCE
+    from utils.datetime_utils import utc_now, utc_isoformat
+    link = ScepRaCert.query.filter_by(profile_id=profile.id, role=role).first()
+    row = db.session.get(Certificate, link.certificate_id) if link is not None else None
+    if row is None or row.source != SOURCE or row.serial_number != link.serial_number:
+        return None
+    status = ('revoked' if row_revoked(row)
+              else 'expired' if row.valid_to is not None and row.valid_to <= utc_now() else 'valid')
+    return {
+        'id': row.id,
+        'serial_number': row.serial_number,
+        'subject': row.subject,
+        'thumbprint_sha256': row.thumbprint_sha256,
+        'thumbprint_sha1': row.thumbprint_sha1,
+        'valid_from': utc_isoformat(row.valid_from),
+        'valid_to': utc_isoformat(row.valid_to),
+        'status': status,
+    }
+
+
+def _profile_dict(profile):
+    """A profile as the API answers it: its fields, then its current and previous RA."""
+    from models.scep_ra_cert import CURRENT, PREVIOUS
+    data = profile.to_dict()
+    data['ra_certificate'] = _ra_certificate(profile, CURRENT)
+    data['previous_ra_certificate'] = _ra_certificate(profile, PREVIOUS)
+    return data
+
+
 def _apply_challenge(profile, raw_challenge):
     """Encrypt and store a challenge; blank clears it."""
     from utils.datetime_utils import utc_now
@@ -793,7 +853,7 @@ def list_scep_profiles():
     tpl_names = {t.id: t.name for t in CertificateTemplate.query.all()}
     data = []
     for p in profiles:
-        d = p.to_dict()
+        d = _profile_dict(p)
         d['ca_name'] = ca_names.get(p.ca_refid)
         d['template_name'] = tpl_names.get(p.template_id)
         data.append(d)
@@ -809,6 +869,11 @@ def create_scep_profile():
     ok, err = _validate_profile_payload(data)
     if not ok:
         return _profile_error(err)
+    with_ra = data.get('ra_enabled') is True
+    if with_ra:
+        refused = _ra_refused_by_cluster()
+        if refused:
+            return refused
 
     profile = ScepProfile(
         name=data['name'],
@@ -822,29 +887,72 @@ def create_scep_profile():
         created_by=getattr(g.current_user, 'username', None),
     )
     _apply_challenge(profile, (data.get('challenge_password') or '').strip())
+    new_app = None
     if profile.intune_enabled or data.get('intune_app_id'):
         try:
+            known, _ = _intune_app_for(data, None, dry_run=True)
             app, err = _intune_app_for(data, None)
         except IntuneAppConflict as conflict:
             return error_response(str(conflict), 409)
         if err:
             return error_response(err, 400)
         profile.intune_app = app
+        new_app = app.id if app is not None and known is None else None
     db.session.add(profile)
     ok, _err = safe_commit(logger, "Failed to create SCEP profile")
     if not ok:
         return _err
+
+    if with_ra:
+        # Issued before the profile is announced: an RA that cannot be issued leaves no profile
+        from services.scep.ra_cert import RaUnavailable, ra_for_profile
+        try:
+            ra_for_profile(profile)
+        except RaUnavailable as e:
+            db.session.rollback()
+            db.session.delete(db.session.get(ScepProfile, profile.id))
+            if new_app is not None:  # created for this profile alone
+                from models import IntuneApp
+                db.session.delete(db.session.get(IntuneApp, new_app))
+            safe_commit(logger, "Failed to drop the SCEP profile whose RA was not issued")
+            return _ra_unavailable(e)
+        profile.ra_enabled = True
+        ok, _err = safe_commit(logger, "Failed to turn the RA certificate on")
+        if not ok:
+            return _err
 
     AuditService.log_action(
         action='scep_profile_create',
         resource_type='scep',
         resource_id=str(profile.id),
         resource_name=profile.name,
-        details=f'Created SCEP profile {profile.name} (/scep/{profile.url_slug}/)',
+        details=f'Created SCEP profile {profile.name} (/scep/{profile.url_slug}/)'
+                + (', RA certificate on' if with_ra else ''),
         success=True,
     )
-    return success_response(data=profile.to_dict(),
+    return success_response(data=_profile_dict(profile),
                             message='SCEP profile created')
+
+
+def _patched_intune_app(data, profile, dry_run=False):
+    """(whether the update sets the profile's app, error response or None, the app). Before the
+    payload is applied, *dry_run* reads the Intune switch the update will leave."""
+    intune_enabled = profile.intune_enabled
+    if dry_run and 'intune_enabled' in data:
+        intune_enabled = bool(data['intune_enabled'])
+    names_app = any(key in data for key in (
+        'intune_app_id', 'intune_tenant_id', 'intune_client_id', 'intune_client_secret'))
+    if not (names_app or (intune_enabled and profile.intune_app is None)):
+        return False, None, None
+    if 'intune_app_id' in data and not data.get('intune_app_id') and not intune_enabled:
+        return True, None, None
+    try:
+        app, err = _intune_app_for(data, profile, dry_run=dry_run)
+    except IntuneAppConflict as conflict:
+        return False, error_response(str(conflict), 409), None
+    if err:
+        return False, error_response(err, 400), None
+    return True, None, app
 
 
 @bp.route('/api/v2/scep/profiles/<int:profile_id>', methods=['PUT', 'PATCH'])
@@ -859,6 +967,26 @@ def update_scep_profile(profile_id):
     ok, err = _validate_profile_payload(data, partial=True, profile_id=profile_id)
     if not ok:
         return _profile_error(err)
+
+    ra_change = None
+    if 'ra_enabled' in data and data['ra_enabled'] != bool(profile.ra_enabled):
+        ra_change = 'on' if data['ra_enabled'] else 'off'
+    if ra_change == 'on':
+        refused = _ra_refused_by_cluster()
+        if refused:
+            return refused
+        # Issued once the rest is known to pass, for the name and CA the profile will have
+        refused = _patched_intune_app(data, profile, dry_run=True)[1]
+        if refused:
+            return refused
+        from types import SimpleNamespace
+        from services.scep.ra_cert import RaUnavailable, ra_for_profile
+        try:
+            ra_for_profile(SimpleNamespace(id=profile.id, name=data.get('name', profile.name),
+                                           ca_refid=data.get('ca_refid', profile.ca_refid)))
+        except RaUnavailable as e:
+            db.session.rollback()
+            return _ra_unavailable(e)
 
     if 'name' in data:
         profile.name = data['name']
@@ -878,19 +1006,13 @@ def update_scep_profile(profile_id):
         _apply_challenge(profile, (data.get('challenge_password') or '').strip())
     if 'intune_enabled' in data:
         profile.intune_enabled = bool(data['intune_enabled'])
-    names_app = any(key in data for key in (
-        'intune_app_id', 'intune_tenant_id', 'intune_client_id', 'intune_client_secret'))
-    if names_app or (profile.intune_enabled and profile.intune_app is None):
-        if 'intune_app_id' in data and not data.get('intune_app_id') and not profile.intune_enabled:
-            profile.intune_app = None
-        else:
-            try:
-                app, err = _intune_app_for(data, profile)
-            except IntuneAppConflict as conflict:
-                return error_response(str(conflict), 409)
-            if err:
-                return error_response(err, 400)
-            profile.intune_app = app
+    if ra_change:
+        profile.ra_enabled = ra_change == 'on'
+    changed, refused, app = _patched_intune_app(data, profile)
+    if refused:
+        return refused
+    if changed:
+        profile.intune_app = app
     profile.updated_by = getattr(g.current_user, 'username', None)
 
     ok, _err = safe_commit(logger, "Failed to update SCEP profile")
@@ -902,10 +1024,11 @@ def update_scep_profile(profile_id):
         resource_type='scep',
         resource_id=str(profile.id),
         resource_name=profile.name,
-        details=f'Updated SCEP profile {profile.name}',
+        details=f'Updated SCEP profile {profile.name}'
+                + (f', RA certificate turned {ra_change}' if ra_change else ''),
         success=True,
     )
-    return success_response(data=profile.to_dict(),
+    return success_response(data=_profile_dict(profile),
                             message='SCEP profile updated')
 
 
@@ -1136,6 +1259,17 @@ def delete_scep_profile(profile_id):
             f'Cannot delete: {pending} pending request(s) came through this profile; '
             f'approve or reject them first', 409)
 
+    # Its RA certificates stop serving with it (RFC 5280 §5.3.1); a failure keeps the profile
+    from services.scep.ra_cert import revoke_for_removal
+    try:
+        revoke_for_removal(profile, getattr(g.current_user, 'username', None) or 'system')
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f'SCEP profile {profile_id}: an RA certificate was not revoked: {e}')
+        return error_response('The RA certificate of this profile could not be revoked, so the '
+                              'profile was not deleted. Check that its CA can sign, then try again', 500)
+
+    profile = db.session.get(ScepProfile, profile_id)
     name = profile.name
     try:
         db.session.delete(profile)
@@ -1182,3 +1316,23 @@ def regenerate_scep_profile_challenge(profile_id):
     )
     return success_response(data={'challenge': new_challenge},
                             message='Challenge password regenerated')
+
+
+@bp.route('/api/v2/scep/profiles/<int:profile_id>/ra/rotate', methods=['POST'])
+@require_auth(['write:scep'])
+def rotate_scep_profile_ra(profile_id):
+    """Replace the profile's RA certificate now, with a new key; the former one stays the
+    previous RA, accepted for decryption until it expires. Audited as scep_ra.rotate_now."""
+    from models import ScepProfile
+    from services.scep.ra_cert import RaUnavailable, ra_for_profile
+    profile = db.session.get(ScepProfile, profile_id)
+    if not profile:
+        return error_response('Profile not found', 404)
+    if not profile.ra_enabled:
+        return error_response('This profile does not use an RA certificate: turn it on first', 409)
+    try:
+        ra_for_profile(profile, force=True, username=getattr(g.current_user, 'username', None))
+    except RaUnavailable as e:
+        db.session.rollback()
+        return _ra_unavailable(e)
+    return success_response(data=_profile_dict(profile), message='RA certificate renewed')

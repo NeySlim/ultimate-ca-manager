@@ -244,4 +244,6 @@ B2_GRID = {
     ('POST', '/api/v2/scep/profiles/test-intune-connection'): GLOBAL_ONLY,
     ('DELETE', '/api/v2/scep/profiles/<int:profile_id>'): GLOBAL_ONLY,
     ('POST', '/api/v2/scep/profiles/<int:profile_id>/challenge/regenerate'): GLOBAL_ONLY,
+    # A profile write: no CA limits it, so a holder limited to any CA cannot rotate its RA
+    ('POST', '/api/v2/scep/profiles/<int:profile_id>/ra/rotate'): GLOBAL_ONLY,
 }

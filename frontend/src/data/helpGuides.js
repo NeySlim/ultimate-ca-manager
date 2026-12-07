@@ -960,6 +960,14 @@ Each profile is bound to:
 
 Point each device fleet, MDM profile, or tenant at its own profile URL. The unlabelled \`/scep/pkiclient.exe\` endpoint keeps serving the global configuration unchanged.
 
+### RA certificate
+Off by default. Turned on, the profile gets its own registration authority (RA) certificate, issued by its CA when the profile is saved: an RSA-3072 key, digitalSignature and keyEncipherment, the Certificate Request Agent EKU (1.3.6.1.4.1.311.20.2.1), 365 days. GetCACert then answers the RA certificate with the CA chain up to the root, clients encrypt their requests to the RA, and the RA signs the replies.
+
+- **When to turn it on**: Windows, when the Intune SCEP profile names the root CA as its Root Certificate. Apple devices have not been tested with it yet: keep them on a profile without RA
+- **Renewal**: replaced with a new key 30 days before its end, when the CA certificate changes or when it is revoked; **Renew RA certificate** in the profile's detail replaces it at once. The previous RA keeps decrypting until it expires, so a pending request or a client that read GetCACert just before still enrolls. A second renewal before the previous RA expires revokes it at once (superseded): only the current and the previous RA ever decrypt. Renewing leaves the former RA decrypting: if its key is suspected, revoke the former RA certificate as well (keyCompromise), after which it decrypts nothing
+- **Its key stays in UCM**: export with the key, key recovery, deployment of the key, HTTPS, the ACME public vhost, the SAML SP certificate, mTLS sign-in and an ACME client order reusing the key all refuse it; it is offered as no OCSP responder or TSA signer, and it is renewed from the profile, never in place. The certificate alone can be exported
+- **High availability**: it can be turned on once every node runs 3.7
+
 ### Challenge Passwords
 The **Challenges of the authorities** view shows the challenge passwords. Devices must include a valid challenge password in their enrollment request to authenticate.
 
@@ -2561,10 +2569,12 @@ Import certificates from external sources and export your PKI data for backup or
 The Smart Import wizard auto-detects file types and processes them:
 
 ### Supported Formats
-- **PEM**: Single or bundled certificates, CAs, and keys
-- **DER**: Binary certificate or key
+- **PEM**: Single or bundled certificates, CAs, and keys; text before or after the blocks (as \`openssl x509 -text\` writes) and a byte order mark are ignored
+- **DER**: Binary certificate, key or CSR
 - **PKCS#12 (P12/PFX)**: Certificate + key + chain (requires password)
 - **PKCS#7 (P7B)**: Certificate chain without keys
+
+A file is refused when it is added unless it holds a PEM block, one DER value (spaces, line ends or zero bytes after it are ignored) or that value in base64 without a header line. One import takes up to 1000 files and pasted texts. A file or a block that gives nothing is shown as an error naming the file, or the block's position in the pasted text, and its reason when known (a PKCS#12 sent without its password, for instance).
 
 ### How It Works
 1. Click **Import** or drag files onto the drop zone

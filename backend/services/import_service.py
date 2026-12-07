@@ -14,7 +14,8 @@ from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
 from utils import key_algorithms
 from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_pem, refuse_eddsa_key
 from utils.pkcs12_import import refuse_pkcs12_import
-from utils.certificate_readability import UnreadableCertificate, require_readable_extensions  # noqa: F401  # re-exported for the routes
+from utils.certificate_readability import (UnreadableCertificate, load_certificate, raise_if_not_der,  # noqa: F401  # re-exported for the routes
+                                            require_readable_extensions)
 from services.smart_import.parser import PasswordNotTried, inspected_key, open_pkcs12
 
 
@@ -85,7 +86,7 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
                 pass
         
         if not cert:
-            cert = x509.load_pem_x509_certificate(pem_data, default_backend())
+            cert = load_certificate(pem_data)
         
         # Try to extract private key
         if import_key and b'PRIVATE KEY' in file_data:
@@ -109,6 +110,7 @@ def parse_certificate_file(file_data, filename, password=None, import_key=True):
                 if certs:
                     cert = certs[0]
             except Exception:
+                raise_if_not_der(der_err, labelled=False)
                 raise der_err
         
     elif format_type == 'pkcs12':

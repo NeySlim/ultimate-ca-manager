@@ -29,7 +29,7 @@ import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useLatestLocation, useLatestNavigate } from '../components/atelier/useLatestLocation'
 import { IssueCertificateDialog } from './certificates/IssueCertificateDialog'
 import { certificateColumns, certificateCard, issuerOf, SORT_FIELDS } from './certificates/certificateRows'
-import { sourceLabel, sourceOf } from './certificates/certificateSources'
+import { keyKept, sourceLabel, sourceOf } from './certificates/certificateSources'
 import { CertificateInspector } from './certificates/inspector/CertificateInspector'
 import { ExportDialog } from './certificates/dialogs/ExportDialog'
 import { BulkExportDialog } from './certificates/dialogs/BulkExportDialog'
@@ -564,6 +564,7 @@ export default function CertificatesPage() {
         entityName={exportRowCert?.common_name || exportRowCert?.cn || exportRowCert?.subject || ''} hasPrivateKey={!!exportRowCert?.has_private_key}
         keyAlgorithm={exportRowCert?.key_algorithm || exportRowCert?.key_type} relatedCertificateId={exportRowCert?.related_certificate_id ?? null}
         canExportKey={canExportPrivateKey('certificate', { hasPermission: (p) => (canOnCa ? canOnCa(p, caIdOf(exportRowCert, cas)) : hasPermission(p)), canWrite })}
+        keyKept={keyKept(exportRowCert)}
         onExport={handleExportRow} chainVariantsFor={exportRowCert ? { type: 'certificate', id: exportRowCert.id } : undefined} />
       {(dialog === 'bulk' || dialog === 'bulk-all') && (
         <BulkExportDialog all={dialog === 'bulk-all' || selectAll} count={dialog === 'bulk-all' ? total : selCount} pageCount={rows.length} query={searchValue.trim()}

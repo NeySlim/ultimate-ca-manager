@@ -34,6 +34,7 @@ import { ENTITY_RESOURCE, entityService, entityTitle } from '../lib/entityDetail
 import { isOnHold, downloadBlob } from '../lib/utils'
 import { holdsNoKey } from '../lib/caSelection'
 import { canExportPrivateKey } from '../lib/exportPermissions'
+import { keyKept } from '../pages/certificates/certificateSources'
 import { localOnlyRevocationWarning } from '../lib/revocationOutcome'
 import { downloadExport } from '../lib/exportDownload'
 import { askRenewal } from '../lib/renewalPrompt'
@@ -424,7 +425,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       onClick: () => setLintOpen(true), visible: lintable }),
     row({ id: 'keyRecovery', label: t('keyRecovery.requestShort', 'Recover key'), icon: Vault,
       onClick: () => setKeyRecoveryOpen(true),
-      visible: lintable && hasPrivateKey && hasPermission('write:key_recovery') }),
+      visible: lintable && hasPrivateKey && !keyKept(data) && hasPermission('write:key_recovery') }),
     row({ id: 'pins', label: t('templates.managePins', 'Manage Pins'), icon: PushPin,
       onClick: handleManagePins,
       visible: isCA && canWrite('cas') && canWrite('templates') && !data.pending }),
@@ -496,6 +497,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
         onExport={handleExport}
         chainVariantsFor={isCA || isCert ? { type: isCA ? 'ca' : 'certificate', id } : undefined}
         relatedCertificateId={isCert ? (data.related_certificate_id ?? null) : null}
+        keyKept={isCert && keyKept(data)}
       />
       {lintable && (
         <CertificateLintModal certId={id} certName={title} open={lintOpen} onClose={() => setLintOpen(false)} />

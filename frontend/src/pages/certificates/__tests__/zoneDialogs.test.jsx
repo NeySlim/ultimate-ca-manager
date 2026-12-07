@@ -62,6 +62,14 @@ describe('ExportDialog (exportDialog)', () => {
     expect(dialog().querySelectorAll('.format-option')[2]).toHaveTextContent('export.unavailableForKeyAlgorithm:ML-DSA-65')
   })
 
+  it('hides the key formats and the key option of a key kept by UCM', () => {
+    render(<Zone><ExportDialog {...base} hasPrivateKey canExportKey keyKept onExport={vi.fn()} /></Zone>)
+    const radios = within(dialog().querySelector('.format-grid')).getAllByRole('radio')
+    expect(radios.map((r) => r.value)).toEqual(['pem', 'der', 'pkcs7'])
+    expect(within(dialog()).queryByRole('checkbox', { name: 'export.includeKey' })).toBeNull()
+    expect(dialog()).toHaveTextContent('export.keyKept')
+  })
+
   it('offers the hybrid bundle only for a pair member', () => {
     mocks.getById.mockResolvedValue({ data: { has_private_key: true } })
     render(<Zone><ExportDialog {...base} relatedCertificateId={12} onExport={vi.fn()} /></Zone>)

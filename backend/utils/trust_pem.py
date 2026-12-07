@@ -16,14 +16,16 @@ REMOVED_ACTION = 'truststore_private_key_removed'
 # (four dashes and a space), and the PuTTY file header; the label is A-Z0-9 and spaces of any length,
 # or up to 64 printable characters on the line (ML-DSA-65, X9.42 DH): the bound keeps the scan linear
 _PRIVATE_KEY = re.compile(rb'-{4,5} ?BEGIN (?:[A-Z0-9 ]*|[\x20-\x7e]{0,64}?)PRIVATE KEY|PuTTY-User-Key-File-\d')
-# A block body is base64 and whitespace only, so no other armour can hide inside one. 2.x also stored
-# the `X509 CERTIFICATE` label: read here, never handed out (RFC 7468 5.1, generators MUST NOT)
-_CERTIFICATE_BLOCK = re.compile(rb'-----BEGIN (?P<label>(?:X509 )?CERTIFICATE)-----[A-Za-z0-9+/=\s]*?'
+# A block body is base64 and whitespace only, so no other armour can hide inside one. `X509 CERTIFICATE`
+# (2.x stored it) and `X.509 CERTIFICATE` are read under RFC 7468 5.1's backwards-compatibility
+# exception, END repeating BEGIN, and never handed out (generators MUST NOT)
+_CERTIFICATE_BLOCK = re.compile(rb'-----BEGIN (?P<label>(?:X\.?509 )?CERTIFICATE)-----[A-Za-z0-9+/=\s]*?'
                                 rb'-----END (?P=label)-----(?:\r?\n)?')
+_LEGACY_LABEL = re.compile(rb'-----BEGIN (X\.?509) CERTIFICATE-----([^-]*?)-----END \1 CERTIFICATE-----')
 
 
 # The opening line alone: a block cryptography loads may carry RFC 1421 headers the pattern above refuses
-_CERTIFICATE_OPENING = re.compile(rb'-----BEGIN (?:X509 )?CERTIFICATE-----')
+_CERTIFICATE_OPENING = re.compile(rb'-----BEGIN (?:X\.?509 )?CERTIFICATE-----')
 
 
 class PrivateKeyInEntry(ValueError):
@@ -35,6 +37,11 @@ class PrivateKeyInEntry(ValueError):
 
 def _bytes(data):
     return data.encode('utf-8', errors='replace') if isinstance(data, str) else bytes(data or b'')
+
+
+def _relabelled(data: bytes) -> bytes:
+    """*data* with each legacy-labelled block whose END repeats its BEGIN put under `CERTIFICATE`."""
+    return _LEGACY_LABEL.sub(rb'-----BEGIN CERTIFICATE-----\2-----END CERTIFICATE-----', data)
 
 
 def holds_private_key(data) -> bool:
@@ -63,12 +70,11 @@ def certificate_blocks(data) -> bytes:
     carry RFC 1421 headers gives the certificates cryptography reads in it, or its plain blocks if none."""
     data = _bytes(data)
     found = list(_CERTIFICATE_BLOCK.finditer(data))
-    blocks = b''.join(m.group(0) if m.group('label') == b'CERTIFICATE'
-                      else m.group(0).replace(b'X509 CERTIFICATE', b'CERTIFICATE') for m in found)
+    blocks = b''.join(_relabelled(m.group(0)) for m in found)
     if len(found) == len(_CERTIFICATE_OPENING.findall(data)):
         return blocks
     try:
-        certs = x509.load_pem_x509_certificates(data)
+        certs = x509.load_pem_x509_certificates(_relabelled(data))
     except Exception:
         return blocks
     return b''.join(c.public_bytes(serialization.Encoding.PEM) for c in certs)
@@ -82,7 +88,7 @@ def canonical_certificates(data):
     """
     if holds_private_key(data):
         raise PrivateKeyInEntry()
-    certs = x509.load_pem_x509_certificates(_bytes(data))
+    certs = x509.load_pem_x509_certificates(_relabelled(_bytes(data)))
     if len(_CERTIFICATE_OPENING.findall(_bytes(data))) > len(certs):
         raise ValueError('a certificate block is left open')
     pem = b''.join(c.public_bytes(serialization.Encoding.PEM) for c in certs)

@@ -107,6 +107,11 @@ class ScepProfile(db.Model):
     intune_last_test_at = db.Column(db.DateTime)
     intune_last_test_result = db.Column(db.String(255))
 
+    # Encrypt to and sign with an RA certificate of the profile instead of the CA (#481)
+    ra_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Deleted with the profile by the ORM: SQLite runs no ON DELETE CASCADE
+    ra_certs = db.relationship("ScepRaCert", cascade="all, delete-orphan", lazy="select")
+
     created_at = db.Column(db.DateTime, default=utc_now)
     created_by = db.Column(db.String(80))
     updated_at = db.Column(db.DateTime, onupdate=utc_now)
@@ -133,6 +138,7 @@ class ScepProfile(db.Model):
             "intune_client_secret_set": bool(self.intune_app and self.intune_app.client_secret),
             "intune_last_test_at": utc_isoformat(self.intune_app.last_test_at) if self.intune_app else None,
             "intune_last_test_result": self.intune_app.last_test_result if self.intune_app else None,
+            "ra_enabled": bool(self.ra_enabled),
             "created_at": utc_isoformat(self.created_at),
             "created_by": self.created_by,
             "updated_at": utc_isoformat(self.updated_at),

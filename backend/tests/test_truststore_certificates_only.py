@@ -196,8 +196,10 @@ def test_a_key_after_a_truncated_certificate_block_is_never_taken_for_its_body()
     assert certificate_blocks(held) == _pem(cert)
 
 
-def test_the_legacy_x509_certificate_label_is_read_as_a_certificate():
-    """2.x stored what cryptography loads, the `X509 CERTIFICATE` armour included."""
+@pytest.mark.parametrize('label', ['X509 CERTIFICATE', 'X.509 CERTIFICATE'])
+def test_the_legacy_x509_certificate_label_is_read_as_a_certificate(label):
+    """2.x stored what cryptography loads, the `X509 CERTIFICATE` armour included; RFC 7468 5.1
+    allows reading both legacy labels for backwards compatibility."""
     from cryptography import x509
     from utils.export_pems import readable_pems
     from utils.trust_pem import certificate_blocks, first_fingerprint
@@ -212,7 +214,7 @@ def test_the_legacy_x509_certificate_label_is_read_as_a_certificate():
             .serial_number(x509.random_serial_number()).not_valid_before(now)
             .not_valid_after(now + datetime.timedelta(days=1)).sign(key, hashes.SHA256()))
     pem = cert.public_bytes(serialization.Encoding.PEM).decode()
-    legacy = pem.replace('BEGIN CERTIFICATE', 'BEGIN X509 CERTIFICATE').replace('END CERTIFICATE', 'END X509 CERTIFICATE')
+    legacy = pem.replace('BEGIN CERTIFICATE', f'BEGIN {label}').replace('END CERTIFICATE', f'END {label}')
     key_pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                 serialization.NoEncryption()).decode()
     assert certificate_blocks(key_pem + legacy).decode() == pem  # RFC 7468 5.1: never generated
@@ -220,18 +222,19 @@ def test_the_legacy_x509_certificate_label_is_read_as_a_certificate():
     pems, skipped = readable_pems([(1, key_pem + legacy)], load=x509.load_pem_x509_certificate)
     assert skipped == [] and pems == [pem.encode()]
     # A block opened under one label and closed under the other is not one
-    assert certificate_blocks(legacy.replace('END X509 CERTIFICATE', 'END CERTIFICATE')) == b''
+    assert certificate_blocks(legacy.replace(f'END {label}', 'END CERTIFICATE')) == b''
 
 
-def _legacy(pem):
-    return pem.replace(b'BEGIN CERTIFICATE', b'BEGIN X509 CERTIFICATE').replace(b'END CERTIFICATE', b'END X509 CERTIFICATE')
+def _legacy(pem, label=b'X509 CERTIFICATE'):
+    return pem.replace(b'BEGIN CERTIFICATE', b'BEGIN ' + label).replace(b'END CERTIFICATE', b'END ' + label)
 
 
+@pytest.mark.parametrize('label', [b'X509 CERTIFICATE', b'X.509 CERTIFICATE'])
 @pytest.mark.parametrize('write', sorted(WRITES))
-def test_a_legacy_label_is_accepted_and_stored_as_a_certificate(app, auth_client, drop, write):
-    _, cert = _issue(f'legacy-{write}')
+def test_a_legacy_label_is_accepted_and_stored_as_a_certificate(app, auth_client, drop, write, label):
+    _, cert = _issue(f'legacy-{write}-{label[:4].decode()}')
     drop(cert)
-    r = WRITES[write](auth_client, _legacy(_pem(cert)))
+    r = WRITES[write](auth_client, _legacy(_pem(cert), label))
     assert r.status_code == 201, r.get_data(as_text=True)
     with app.app_context():
         row = TrustedCertificate.query.filter_by(fingerprint_sha256=cert.fingerprint(hashes.SHA256()).hex()).one()

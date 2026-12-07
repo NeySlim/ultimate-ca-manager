@@ -150,12 +150,14 @@ def list_eligible_ocsp_responders(ca_id):
     """
     ca = ca_scope.usable_ca(ca_id, 'read:cas')
 
+    from utils.kept_keys import not_kept
     now = datetime.utcnow()
     certs = Certificate.query.filter(
         Certificate.caref == ca.refid,
         holds_certificate(),
         Certificate.prv.isnot(None),
-        Certificate.revoked == False
+        Certificate.revoked == False,
+        not_kept(),  # a key kept for one role (an RA's) signs nothing else (#481)
     ).all()
 
     eligible = []

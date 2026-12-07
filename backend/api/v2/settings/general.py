@@ -404,6 +404,10 @@ def update_general_settings():
                 return error_response('ACME public TLS certificate not found', 404)
             if not cert.prv:
                 return error_response('ACME public TLS certificate must include a private key', 400)
+            from utils.kept_keys import refuse_kept_key
+            kept = refuse_kept_key(cert)
+            if kept:
+                return kept
             data['acme_public_tls_cert_id'] = str(cert_id)
 
     # The backup schedule is validated by the same contract as PATCH

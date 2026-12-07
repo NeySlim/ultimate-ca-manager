@@ -1284,7 +1284,8 @@
       "hint": "{{name}} 已于 {{date}} 吊销",
       "hintNoDate": "{{name}} 已吊销",
       "brokenHint": "CA 链存在循环或层级过深，无法遍历"
-    }
+    },
+    "sourceScepRa": "SCEP RA"
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -3141,7 +3142,8 @@
     },
     "sections": {
       "enrollment": "注册",
-      "issuance": "签发"
+      "issuance": "签发",
+      "ra": "RA 证书"
     },
     "enrollmentUrl": "注册 URL",
     "copyUrl": "复制 URL",
@@ -3182,7 +3184,16 @@
     "newIntuneAppShort": "新建应用",
     "deletedProfile": "已删除的配置文件（编号 {{id}}）",
     "approvedAuto": "自动",
-    "searchChallenges": "搜索证书颁发机构…"
+    "searchChallenges": "搜索证书颁发机构…",
+    "raEnabled": "RA 证书",
+    "raHelp": "客户端为本配置文件专属的注册机构 (RA) 证书加密请求，而不是为 CA 加密；该证书在保存时由其 CA 签发。当 Intune 配置文件指定根 CA 时，请为 Windows 启用。",
+    "raWarning": "当 Intune 指定根 CA 时，Windows 需要它。Apple 设备尚未经过测试：请让它们继续使用不带 RA 的配置文件。",
+    "raThumbprint": "SHA-256 指纹",
+    "raPrevious": "上一个 RA",
+    "raPreviousUntil": "在 {{date}} 前仍可解密",
+    "raNotIssued": "没有可用的 RA 证书：下次请求时或点击“续订 RA 证书”时会签发新证书。",
+    "raRenew": "续订 RA 证书",
+    "raRenewed": "RA 证书已续订"
   },
   "crlOcsp": {
     "crl": "证书吊销列表",
@@ -3849,7 +3860,10 @@
       "template_create": "已创建模板",
       "template_delete": "已删除模板",
       "truststore_add": "已添加信任锚",
-      "truststore_remove": "已移除信任锚"
+      "truststore_remove": "已移除信任锚",
+      "scep_ra_issued": "已签发 SCEP RA 证书",
+      "scep_ra_rotated": "已续订 SCEP RA 证书",
+      "scep_ra_rotate_now": "已按需续订 SCEP RA 证书"
     },
     "format_csv": "每个事件一行",
     "format_json": "结构化数据",
@@ -5761,6 +5775,7 @@
     "complete": "完成",
     "incomplete": "不完整",
     "pleaseAddFiles": "请添加文件或粘贴 PEM 内容",
+    "tooManyFiles": "每次导入最多 {{max}} 个文件和粘贴的文本",
     "unsupportedFormat": "不支持的文件：{{name}}。接受的格式：{{formats}}",
     "analyzeFailed": "分析内容失败",
     "successImported_one": "成功导入 {{count}} 个对象",
@@ -5808,7 +5823,8 @@
     "unverifiableParentsTitle": "需在 CA 页面确认的父 CA",
     "unverifiableParent": "{{ca}} 未关联父 CA：可能的父 CA 为 {{parent}}，此处无法验证其签名（{{algorithm}}）",
     "filePasswordFor": "{{name}} 的密码",
-    "readFailed": "无法读取 {{name}}"
+    "readFailed": "无法读取 {{name}}",
+    "notRecognized": "{{name}} 既不是 PEM 文本，也不是 DER 或 PKCS#12 文件：未添加"
   },
   "webhooks": {
     "eventLabels": {
@@ -6933,6 +6949,7 @@
     "includeKey": "包含私钥",
     "pkcs12Note": "PKCS#12 始终包含私钥",
     "noKeyPermission": "导出私钥需要更高权限",
+    "keyKept": "RA 证书的私钥绝不离开 UCM：只能导出证书",
     "formatPemDesc": "Base64 文本",
     "formatDerDesc": "二进制 ASN.1",
     "formatP7bDesc": "仅证书",

@@ -83,6 +83,11 @@ export const scepService = {
     return apiClient.post(`/scep/profiles/${id}/challenge/regenerate`)
   },
 
+  // A new RA certificate for the profile now, the former one kept as its previous RA (#481)
+  async rotateProfileRa(id) {
+    return apiClient.post(`/scep/profiles/${id}/ra/rotate`)
+  },
+
   testIntuneConnection: connectionTest(async (data) => {
     return apiClient.post('/scep/profiles/test-intune-connection', data)
   }),

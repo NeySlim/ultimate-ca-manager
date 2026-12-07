@@ -4,6 +4,7 @@ UCM, their PKCS#12, CSRs and SCEP PKCSReq messages. One JSON object on stdout pe
     pki.py leaf <cn> <password>         a leaf of a throwaway root: cert_pem, p12 (base64)
     pki.py csr <cn>                     an EC P-256 CSR naming <cn> in its CN and SAN: csr_der (base64)
     pki.py scep <ca_pem_file> <cn>      a PKCSReq to the CA (RFC 8894 §3.3.1): message (base64), transaction_id
+    pki.py p521root <cn>                a P-521 root signed with SHA-512, no SKI nor AKI: cert_pem, key_pem (SEC1)
 """
 import base64
 import datetime
@@ -107,6 +108,19 @@ def scep(ca_pem_file, cn):
     return {'message': b64(message), 'transaction_id': transaction_id}
 
 
+def p521root(cn):
+    key = ec.generate_private_key(ec.SECP521R1())
+    cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(name(cn)).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(NOW - datetime.timedelta(minutes=5)).not_valid_after(NOW + datetime.timedelta(days=3650))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False), critical=True)
+            .sign(key, hashes.SHA512()))
+    key_pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                serialization.NoEncryption())
+    return {'cert_pem': cert.public_bytes(serialization.Encoding.PEM).decode(), 'key_pem': key_pem.decode()}
+
+
 if __name__ == '__main__':
     command, *args = sys.argv[1:]
-    print(json.dumps({'leaf': leaf, 'csr': csr, 'scep': scep}[command](*args)))
+    print(json.dumps({'leaf': leaf, 'csr': csr, 'scep': scep, 'p521root': p521root}[command](*args)))

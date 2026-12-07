@@ -26,7 +26,7 @@ bp = Blueprint('truststore_v2', __name__)
 import logging
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
-from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
+from utils.certificate_readability import UnreadableCertificate, raise_if_not_der, require_readable_extensions
 from utils.trust_pem import (PrivateKeyInEntry, canonical_certificates, certificate_blocks, holds_private_key,
                              is_der_certificate, opens_a_pem_certificate)
 
@@ -86,6 +86,7 @@ def parse_entry(pem_data):
     except PrivateKeyInEntry:
         raise
     except Exception as e:
+        raise_if_not_der(e)
         raise ValueError(f'Invalid certificate: {type(e).__name__}')
     return pem, parse_certificate(pem)
 
@@ -99,6 +100,7 @@ def parse_der_certificate(der_data):
     except UnreadableCertificate:
         raise
     except Exception as e:
+        raise_if_not_der(e, labelled=False)
         raise ValueError(f'Invalid DER certificate: {str(e)}')
 
 

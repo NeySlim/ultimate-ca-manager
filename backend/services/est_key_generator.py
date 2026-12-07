@@ -47,14 +47,14 @@ def delegate_key_label(ca_public_key):
     return label
 
 
-def delegate_subject(ca_subject):
+def delegate_subject(ca_subject, common_name=SUBJECT_CN):
     """Every RDN of the CA subject but its CN, in order, then the CN: dirName constraints hold."""
     rdns = []
     for rdn in ca_subject.rdns:
         kept = [a for a in rdn if a.oid != NameOID.COMMON_NAME]
         if kept:
             rdns.append(x509.RelativeDistinguishedName(kept))
-    rdns.append(x509.RelativeDistinguishedName([x509.NameAttribute(NameOID.COMMON_NAME, SUBJECT_CN)]))
+    rdns.append(x509.RelativeDistinguishedName([x509.NameAttribute(NameOID.COMMON_NAME, common_name)]))
     return x509.Name(rdns)
 
 
@@ -154,8 +154,8 @@ def _load(row):
 
 
 class DelegateRenewedMeanwhile(RuntimeError):
-    """The delegate being replaced was renewed in place since it was read: this replacement
-    loses, and the request is answered 409 (a retry replaces the renewed row)."""
+    """The delegate being replaced changed serial in place since it was read (an import updating
+    its row; renewal in place is refused): this replacement loses, answered 409, a retry replaces it."""
 
 
 def _archive(previous, serial) -> bool:

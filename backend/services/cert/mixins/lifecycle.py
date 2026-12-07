@@ -660,9 +660,11 @@ class LifecycleMixin:
             cert_snapshots = request_snapshots(closed_cert)
             ApprovalRequest.query.filter(ApprovalRequest.certificate_id == cert_id).delete(
                 synchronize_session='fetch')
-            # SQLite runs no ON DELETE CASCADE: the EST key generator pointer goes explicitly
+            # SQLite runs no ON DELETE CASCADE: the EST key generator and SCEP RA pointers go explicitly
             from models.est_signer_cert import EstSignerCert
+            from models.scep_ra_cert import ScepRaCert
             EstSignerCert.query.filter_by(certificate_id=cert_id).delete(synchronize_session='fetch')
+            ScepRaCert.query.filter_by(certificate_id=cert_id).delete(synchronize_session='fetch')
 
             from services.binding_attention import forget_successor
             forget_successor(certificate)

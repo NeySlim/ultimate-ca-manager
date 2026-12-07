@@ -144,7 +144,7 @@ _EDDSA_SSH_TYPES = {
     b'sk-ssh-ed25519@openssh.com': 'Ed25519', b'sk-ssh-ed25519-cert-v01@openssh.com': 'Ed25519',
     b'ssh-ed448': 'Ed448', b'ssh-ed448-cert-v01@openssh.com': 'Ed448',
 }
-_PEM_BLOCK = re.compile(rb'-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \1-----', re.S)
+_PEM_BLOCK = re.compile(rb'-----BEGIN ([A-Z0-9 .]+)-----(.*?)-----END \1-----', re.S)
 
 
 def _der_tlv(buf: bytes, pos: int):
@@ -211,7 +211,7 @@ def _pem_block_eddsa(label: bytes, body: bytes) -> Optional[str]:
         return _ssh_blob_eddsa(der)
     if label in (b'PRIVATE KEY', b'PUBLIC KEY'):
         return _der_eddsa(der)
-    if label in (b'CERTIFICATE', b'X509 CERTIFICATE', b'TRUSTED CERTIFICATE'):
+    if label in (b'CERTIFICATE', b'X509 CERTIFICATE', b'X.509 CERTIFICATE', b'TRUSTED CERTIFICATE'):
         return _cert_eddsa(der)
     if b'ED448' in label:
         return 'Ed448'

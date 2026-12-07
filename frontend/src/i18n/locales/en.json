@@ -1284,7 +1284,8 @@
       "hint": "{{name}} was revoked on {{date}}",
       "hintNoDate": "{{name}} was revoked",
       "brokenHint": "The CA chain loops or is too deep to walk"
-    }
+    },
+    "sourceScepRa": "SCEP RA"
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -3141,7 +3142,8 @@
     },
     "sections": {
       "enrollment": "Enrollment",
-      "issuance": "Issuance"
+      "issuance": "Issuance",
+      "ra": "RA certificate"
     },
     "enrollmentUrl": "Enrollment URL",
     "copyUrl": "Copy the URL",
@@ -3182,7 +3184,16 @@
     "newIntuneAppShort": "New app",
     "deletedProfile": "Deleted profile (no. {{id}})",
     "approvedAuto": "Automatically",
-    "searchChallenges": "Search authorities..."
+    "searchChallenges": "Search authorities...",
+    "raEnabled": "RA certificate",
+    "raHelp": "Clients encrypt their requests to a registration authority (RA) certificate of this profile, issued by its CA when you save, instead of to the CA. Turn it on for Windows when the Intune profile names the root CA.",
+    "raWarning": "Windows needs it when Intune names the root CA. Apple devices have not been tested with it yet: keep them on a profile without RA.",
+    "raThumbprint": "SHA-256 thumbprint",
+    "raPrevious": "Previous RA",
+    "raPreviousUntil": "Still decrypts until {{date}}",
+    "raNotIssued": "No usable RA certificate: a new one is issued at the next request, or with Renew RA certificate.",
+    "raRenew": "Renew RA certificate",
+    "raRenewed": "RA certificate renewed"
   },
   "crlOcsp": {
     "crl": "Certificate Revocation List",
@@ -3849,7 +3860,10 @@
       "template_create": "Template created",
       "template_delete": "Template deleted",
       "truststore_add": "Trust anchor added",
-      "truststore_remove": "Trust anchor removed"
+      "truststore_remove": "Trust anchor removed",
+      "scep_ra_issued": "SCEP RA certificate issued",
+      "scep_ra_rotated": "SCEP RA certificate renewed",
+      "scep_ra_rotate_now": "SCEP RA certificate renewed on demand"
     },
     "format_csv": "One row per event",
     "format_json": "Structured data",
@@ -5761,6 +5775,7 @@
     "complete": "Complete",
     "incomplete": "Incomplete",
     "pleaseAddFiles": "Please add files or paste PEM content",
+    "tooManyFiles": "At most {{max}} files and pasted texts per import",
     "unsupportedFormat": "Unsupported file: {{name}}. Accepted formats: {{formats}}",
     "analyzeFailed": "Failed to analyze content",
     "successImported_one": "Successfully imported {{count}} object",
@@ -5808,7 +5823,8 @@
     "unverifiableParentsTitle": "Parents to confirm on the CA page",
     "unverifiableParent": "{{ca}} left without a parent: probable parent {{parent}}, signature not verifiable here ({{algorithm}})",
     "filePasswordFor": "Password of {{name}}",
-    "readFailed": "Could not read {{name}}"
+    "readFailed": "Could not read {{name}}",
+    "notRecognized": "{{name}} is neither PEM text nor a DER or PKCS#12 file: it was not added"
   },
   "webhooks": {
     "eventLabels": {
@@ -6933,6 +6949,7 @@
     "includeKey": "Include private key",
     "pkcs12Note": "PKCS#12 always includes the private key",
     "noKeyPermission": "Private key export requires elevated permissions",
+    "keyKept": "The private key of an RA certificate never leaves UCM: only the certificate can be exported",
     "formatPemDesc": "Base64 text",
     "formatDerDesc": "Binary ASN.1",
     "formatP7bDesc": "Certificates only",

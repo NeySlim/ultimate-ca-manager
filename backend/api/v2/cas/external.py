@@ -11,8 +11,6 @@ from flask import request, g, Response
 import base64
 import logging
 
-from cryptography import x509
-from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
 from auth import ca_scope
@@ -23,7 +21,7 @@ from utils.sanitize import content_disposition
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
 from services.import_service import CrossCertificateImport, cross_mode_from
-from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
+from utils.certificate_readability import UnreadableCertificate, load_certificate, require_readable_extensions
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
 from utils import key_algorithms, notices as notices_mod
@@ -44,9 +42,11 @@ def _actor_username():
 def _load_certificate_pem(data: bytes):
     """Parse an uploaded certificate (PEM or DER) and return PEM bytes."""
     try:
-        cert = x509.load_pem_x509_certificate(data, default_backend())
+        cert = load_certificate(data)
+    except UnreadableCertificate:
+        raise
     except Exception:
-        cert = x509.load_der_x509_certificate(data, default_backend())
+        cert = load_certificate(data, der=True)
     return require_readable_extensions(cert).public_bytes(serialization.Encoding.PEM)
 
 

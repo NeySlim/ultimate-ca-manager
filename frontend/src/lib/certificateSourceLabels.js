@@ -10,6 +10,7 @@ export const SOURCE_LABEL_KEYS = {
   issued: 'sourceIssued',
   letsencrypt: 'sourceLetsencrypt',
   scep: 'sourceScep',
+  scep_ra: 'sourceScepRa',
   est: 'sourceEst',
   msca: 'sourceMsca',
   wstep: 'sourceWstep',

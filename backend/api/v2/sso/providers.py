@@ -3,7 +3,7 @@ from flask import g, request
 from auth.unified import has_permission, require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
-from models import db, UserSSOIdentity
+from models import Certificate, db, UserSSOIdentity
 from models.sso import SAMLMessageId, SSOProvider, SSOSession, SSOSignInTest
 from services.audit_service import AuditService
 import json
@@ -13,6 +13,7 @@ from utils.ssrf_protection import validate_url_not_cloud_metadata
 from utils.secret_target import MASKS, keeps_saved_secret, retarget_error
 from services.oidc_id_token import clear_oidc_cache, has_tenants, normalize_tenants, provider_tenants, OIDCValidationError
 from utils.dn_parse import parse_dn
+from utils.kept_keys import refuse_kept_key
 from . import saml_sp
 
 
@@ -89,6 +90,18 @@ def _sp_signing_error(provider):
         logger.warning(f"SAML SP key for provider {provider.name} cannot be loaded: {e}")
         return "Cannot sign SAML requests: the SP certificate or its private key cannot be loaded"
     return None
+
+
+def _kept_sp_certificate(data):
+    """403 when the payload names, as SAML SP certificate, one whose key never leaves UCM."""
+    source = data.get('saml_sp_cert_source')
+    if source in (None, '', 'https'):
+        return None
+    try:
+        row = db.session.get(Certificate, int(source))
+    except (TypeError, ValueError):
+        return None
+    return refuse_kept_key(row) if row is not None else None
 
 
 def _group_base_dn(value):
@@ -174,6 +187,9 @@ def create_provider():
         return error_response("Provider type is required", 400)
     if data['provider_type'] not in SSOProvider.TYPES:
         return error_response("Invalid provider type. Must be: saml, oauth2, ldap", 400)
+    kept = _kept_sp_certificate(data)
+    if kept:
+        return kept
 
     # Check name uniqueness
     if SSOProvider.query.filter_by(name=data['name']).first():
@@ -370,7 +386,8 @@ def update_provider(provider_id=None, provider_type_name=None):
     data = request.get_json()
 
     # SSRF guard on URLs the backend will dereference
-    err = _validate_sso_outbound_urls(data) or _sso_retarget_error(provider, data)
+    err = (_validate_sso_outbound_urls(data) or _sso_retarget_error(provider, data)
+           or _kept_sp_certificate(data))
     if err:
         return err
 
