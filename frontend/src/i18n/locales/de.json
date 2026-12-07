@@ -1027,6 +1027,8 @@
       "keySource": "Schlüsselquelle",
       "keyGenerate": "Schlüssel in UCM erzeugen",
       "keyGenerateHint": "Der private Schlüssel bleibt in UCM.",
+      "keyGenerateCabfHint": "Von einer CA im CA/Browser-Forum-Modus abgelehnt: sie zertifiziert nie ein von UCM erzeugtes Schlüsselpaar (BR 6.1.1.3). Senden Sie die CSR des Antragstellers",
+      "renewCabfNotice": "Diese CA ist im CA/Browser-Forum-Modus: eine Erneuerung erzeugt ein neues Schlüsselpaar in UCM, das der Modus ablehnt (BR 6.1.1.3). Erneuern Sie das Zertifikat, indem Sie eine neue CSR des Antragstellers signieren",
       "keyGenerateRenewHint": "Ein neuer Schlüssel, in UCM aufbewahrt.",
       "keyCsr": "CSR bereitstellen",
       "keyCsrHint": "Der private Schlüssel bleibt beim Antragsteller.",

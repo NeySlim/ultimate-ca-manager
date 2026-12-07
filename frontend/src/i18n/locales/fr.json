@@ -1917,6 +1917,8 @@
       "keySource": "Source de la clé",
       "keyGenerate": "Générer la clé dans UCM",
       "keyGenerateHint": "La clé privée reste dans UCM.",
+      "keyGenerateCabfHint": "Refusé par une AC en mode CA/Browser Forum : elle ne certifie jamais une paire de clés générée par UCM (BR 6.1.1.3). Fournissez la CSR de l’abonné",
+      "renewCabfNotice": "Cette AC est en mode CA/Browser Forum : un renouvellement génère une nouvelle paire de clés dans UCM, que le mode refuse (BR 6.1.1.3). Renouvelez le certificat en signant une nouvelle CSR de l’abonné",
       "keyGenerateRenewHint": "Une nouvelle clé, gardée dans UCM.",
       "keyCsr": "Fournir une CSR",
       "keyCsrHint": "La clé privée reste chez le demandeur.",

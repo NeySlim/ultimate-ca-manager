@@ -1027,6 +1027,8 @@
       "keySource": "Key source",
       "keyGenerate": "Generate the key in UCM",
       "keyGenerateHint": "The private key stays in UCM.",
+      "keyGenerateCabfHint": "Refused by a CA in CA/Browser Forum mode: it never certifies a key pair UCM generated (BR 6.1.1.3). Send the subscriber's CSR",
+      "renewCabfNotice": "This CA is in CA/Browser Forum mode: a renewal generates a new key pair in UCM, which the mode refuses (BR 6.1.1.3). Renew the certificate by signing a new CSR from the subscriber",
       "keyGenerateRenewHint": "A new key, kept in UCM.",
       "keyCsr": "Provide a CSR",
       "keyCsrHint": "The private key stays with the requester.",

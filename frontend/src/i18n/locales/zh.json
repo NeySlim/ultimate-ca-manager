@@ -1027,6 +1027,8 @@
       "keySource": "密钥来源",
       "keyGenerate": "在 UCM 中生成密钥",
       "keyGenerateHint": "私钥保留在 UCM 中。",
+      "keyGenerateCabfHint": "CA/Browser Forum 模式的 CA 会拒绝：它从不认证 UCM 生成的密钥对 (BR 6.1.1.3)。请提交订户的 CSR",
+      "renewCabfNotice": "此 CA 处于 CA/Browser Forum 模式：续订会在 UCM 中生成新的密钥对，该模式会拒绝 (BR 6.1.1.3)。请通过签署订户的新 CSR 来续订证书",
       "keyGenerateRenewHint": "新密钥，保存在 UCM 中。",
       "keyCsr": "提供 CSR",
       "keyCsrHint": "私钥保留在申请者处。",

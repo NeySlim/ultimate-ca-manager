@@ -658,7 +658,9 @@ signed. In particular the mode refuses:
   key, a CSR created in UCM, a CA or HSM key, EST `/serverkeygen`; send a CSR whose key the
   requester generated. A private key imported or uploaded is the subscriber's own and is not
   refused. A key UCM already held when upgrading to 3.7 is presumed generated, its origin not
-  recorded before: the subscriber then sends a CSR with a new key;
+  recorded before: the subscriber then sends a CSR with a new key. **Renew** generates a new key in
+  UCM and is refused: a certificate of a CA in the mode is renewed by signing a new CSR of the
+  subscriber, and the issue form selects the CSR when the CA chosen is in the mode;
 - weak keys (below), internal names and `.onion` names, and a name whose CAA records do not name
   the CA (below);
 - a requested validity beyond the maximum of BR 6.3.2; a duration taken from a template, a profile

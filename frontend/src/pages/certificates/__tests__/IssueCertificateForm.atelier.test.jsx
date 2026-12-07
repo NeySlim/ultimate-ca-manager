@@ -68,6 +68,24 @@ describe('IssueCertificateForm against the Atelier', () => {
     expect(field(LABEL.ca).value).toBe('3')
   })
 
+  it('turns to a CSR under a CA in the CA/Browser Forum mode, and says why a generated key is refused', () => {
+    const modeCas = [...CAS, { id: 9, descr: 'Public CA', has_private_key: true, parent_id: 1, cabf_mode: true }]
+    render(<IssueCertificateForm cas={modeCas} onCancel={() => {}} t={t} onSubmit={vi.fn()} canUseCsr />)
+    expect(screen.getByLabelText(new RegExp(`${P}keyGenerate`)).checked).toBe(true)
+    choose(LABEL.ca, '9')
+    expect(screen.getByLabelText(new RegExp(`${P}keyCsr`)).checked).toBe(true)
+    expect(screen.getByLabelText(new RegExp(`${P}keyGenerate`)).closest('label').textContent)
+      .toContain(`${P}keyGenerateCabfHint`)
+  })
+
+  it('says a certificate of a CA in the mode is renewed by signing a new CSR', () => {
+    const modeCas = [...CAS, { id: 9, refid: 'pub', descr: 'Public CA', has_private_key: true, parent_id: 1, cabf_mode: true }]
+    render(<IssueCertificateForm cas={modeCas} onCancel={() => {}} t={t} onSubmit={vi.fn()} mode="renew"
+      certificate={{ id: 4, caref: 'pub', cn: 'www.example.com', valid_from: '2026-01-01T00:00:00Z',
+        valid_to: '2026-04-01T00:00:00Z' }} />)
+    expect(screen.getByTestId('issue-cabf-renew')).toHaveTextContent(`${P}renewCabfNotice`)
+  })
+
   it('drops key usage from the folded Advanced line in CSR mode', () => {
     renderForm({ canUseCsr: true })
     expect(advancedToggle().textContent).toContain(`${P}advancedHint`)

@@ -1027,6 +1027,8 @@
       "keySource": "Origen de la clave",
       "keyGenerate": "Generar la clave en UCM",
       "keyGenerateHint": "La clave privada permanece en UCM.",
+      "keyGenerateCabfHint": "Rechazado por una CA en modo CA/Browser Forum: nunca certifica un par de claves generado por UCM (BR 6.1.1.3). Envíe la CSR del suscriptor",
+      "renewCabfNotice": "Esta CA está en modo CA/Browser Forum: una renovación genera un nuevo par de claves en UCM, que el modo rechaza (BR 6.1.1.3). Renueve el certificado firmando una nueva CSR del suscriptor",
       "keyGenerateRenewHint": "Una clave nueva, conservada en UCM.",
       "keyCsr": "Aportar una CSR",
       "keyCsrHint": "La clave privada permanece en poder del solicitante.",

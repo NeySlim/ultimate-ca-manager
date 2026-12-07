@@ -1027,6 +1027,8 @@
       "keySource": "鍵の入手元",
       "keyGenerate": "UCMで鍵を生成",
       "keyGenerateHint": "秘密鍵はUCMに保管されます。",
+      "keyGenerateCabfHint": "CA/Browser Forum モードの CA は拒否します: UCM が生成した鍵ペアは証明しません (BR 6.1.1.3)。利用者の CSR を送ってください",
+      "renewCabfNotice": "この CA は CA/Browser Forum モードです: 更新は UCM で新しい鍵ペアを生成し、モードはそれを拒否します (BR 6.1.1.3)。利用者の新しい CSR に署名して証明書を更新してください",
       "keyGenerateRenewHint": "新しい鍵をUCMに保管します。",
       "keyCsr": "CSRを指定",
       "keyCsrHint": "秘密鍵は申請者の手元に残ります。",

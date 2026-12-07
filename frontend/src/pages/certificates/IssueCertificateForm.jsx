@@ -328,6 +328,13 @@ export function IssueCertificateForm({
   }
   const limit = caLimit(d.ca_id)
   const selectedCa = limit.ca
+  // BR 6.1.1.3: a CA in the CA/Browser Forum mode never certifies a key UCM generates, a renewal's included
+  const issuingCa = renew ? cas.find((c) => certificate?.caref && c.refid === certificate.caref) || selectedCa : selectedCa
+  const cabfCa = !!issuingCa?.cabf_mode
+  useEffect(() => {
+    if (cabfCa && canUseCsr && !renew) set({ keySource: 'csr' })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabfCa, issuingCa?.id])
   const caExpiry = limit.expiry
   const maxDays = renew ? MAX_DAYS : limit.max
   const today = useMemo(() => new Date().toISOString().split('T')[0], [])
@@ -974,13 +981,16 @@ export function IssueCertificateForm({
             <small id={id('hint-description')}>{t(renew ? `${P}descriptionRenewHint` : csrMode ? `${P}descriptionCsrHint` : `${P}descriptionHint`)}</small>
           </div>
 
+          {renew && cabfCa && (
+            <p className="notice warn full" data-testid="issue-cabf-renew"><Icon name="warning" /><span>{t(`${P}renewCabfNotice`)}</span></p>
+          )}
           <fieldset className="field full">
             <legend>{t(`${P}keySource`)}</legend>
             <div className="choice-grid">
               <label className="format-option">
                 <input type="radio" name={id('keySource')} value="generate" checked={renew || !csrMode}
                   onChange={() => set({ keySource: 'generate' })} />
-                <span>{t(`${P}keyGenerate`)}<small>{t(renew ? `${P}keyGenerateRenewHint` : `${P}keyGenerateHint`)}</small></span>
+                <span>{t(`${P}keyGenerate`)}<small>{t(cabfCa ? `${P}keyGenerateCabfHint` : renew ? `${P}keyGenerateRenewHint` : `${P}keyGenerateHint`)}</small></span>
               </label>
               {(renew || canUseCsr) && (
                 <label className="format-option">
