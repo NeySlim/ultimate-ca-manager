@@ -431,3 +431,35 @@ def test_an_hsm_key_attached_to_a_keyless_ca_in_the_mode_publishes_its_crl(app, 
             HsmKey.query.filter_by(provider_id=provider_id).delete()
             HsmProvider.query.filter_by(id=provider_id).delete()
             db.session.commit()
+
+
+def test_a_template_bound_to_a_sub_ca_signature_changes_neither_its_ekus_nor_its_mode(app, create_ca):
+    """The mode a CSR signed as a sub-CA gets is forecast from the EKUs it will carry: a bound
+    template's KU/EKU apply to leaves only, so a clientAuth template leaves a serverAuth sub-CA TLS."""
+    from models import CertificateTemplate
+    from services.cert_service import CertificateService
+    from tests.test_acme_profile_template import _drop_template
+    root = _root(app, create_ca)
+    cert_id = _ca_csr_row(app, ec.generate_private_key(ec.SECP256R1()))
+    with app.app_context():
+        tpl = CertificateTemplate(name=f'cabf-client-{uuid.uuid4().hex[:8]}', template_type='custom',
+                                  key_type='EC-P256', validity_days=90, digest='sha256',
+                                  extensions_template=json.dumps({'extended_key_usage': ['clientAuth']}))
+        db.session.add(tpl)
+        db.session.commit()
+        tpl_id = tpl.id
+    try:
+        before = _cas(app)
+        from flask import g
+        with app.test_request_context():
+            g.auth_method = 'session'  # an operator's command, as a root signs only (BR 4.3.1.1)
+            signed = CertificateService.sign_csr(cert_id, db.session.get(CA, root['id']).refid,
+                                                 cert_type='intermediate_ca', validity_days=1825,
+                                                 template_id=tpl_id, allow_sensitive_ekus=True)
+            issued = x509.load_pem_x509_certificate(base64.b64decode(signed.crt))
+        ekus = list(issued.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value)
+        assert ekus == [ExtendedKeyUsageOID.SERVER_AUTH]
+        (new,) = _cas(app) - before
+        _assert_in_mode(app, new)
+    finally:
+        _drop_template(app, tpl_id)
