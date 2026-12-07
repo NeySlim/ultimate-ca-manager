@@ -334,6 +334,16 @@ class CSRMixin:
         except Exception as e:
             raise ValueError(f"Failed to verify CSR signature: {e}")
 
+        if cert_type == 'intermediate_ca' and ca.cabf_mode:
+            # BR 1.1: refused before the signature as POST /cas refuses a TLS subordinate it cannot publish
+            from services.cabf import activation as cabf_activation
+            try:
+                csr_ekus = [o.dotted_string for o in
+                            csr_obj.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value]
+            except x509.ExtensionNotFound:
+                csr_ekus = []
+            cabf_activation.refuse_unpublished_subordinate(ca, csr_ekus + list(extra_ekus or ()))
+
         # RFC 9763: A is found before signing; linking refuses only an A renewed since
         from services.cert.related_pair import link_issued, named_by, record_request_key, requested_by_csr
         related_a = requested_by_csr(csr_obj.public_bytes(serialization.Encoding.DER))
@@ -544,6 +554,13 @@ class CSRMixin:
                 created_by=username,
             )
             db.session.add(new_ca)
+            # BR 1.1: a TLS subordinate of a CA in the mode is in it, published as a creation is
+            from services.cabf import activation as cabf_activation
+            try:
+                cabf_activation.flow_down(ca, new_ca, cert)
+            except Exception:
+                db.session.rollback()
+                raise
 
             # Remove the certificate record — it's now a CA
             db.session.delete(certificate)

@@ -133,3 +133,27 @@ def mode_of_new_ca(parent, requested: Optional[bool], certificate) -> bool:
 
 def default_validation_type(current) -> str:
     return current or DEFAULT_VALIDATION_TYPE
+
+
+def refuse_unpublished_subordinate(parent, extended_key_usage) -> None:
+    """Before *parent* signs a CA certificate outside create_internal_ca (CSR signed as a CA): the
+    refusals a creation in the mode gives before any signature (requested_for_new_ca, refuse_unpublished)."""
+    requested_for_new_ca(parent, None, extended_key_usage)
+    if enters_mode(parent, None, extended_key_usage):
+        from utils.protocol_url import get_protocol_base_url
+        refuse_unpublished(get_protocol_base_url())
+
+
+def flow_down(parent, ca, certificate) -> bool:
+    """Puts *ca*, made under *parent* outside create_internal_ca (CSR signed, import), in the mode it
+    inherits (BR 1.1); one holding a key publishes its CRL past the preflight's blockers (enter_published)."""
+    if parent is None or not mode_of_new_ca(parent, None, certificate):
+        return False
+    from utils.datetime_utils import utc_now
+    ca.cabf_mode = True
+    ca.cabf_validation_type = default_validation_type(ca.cabf_validation_type)
+    ca.cabf_enabled_at = utc_now()
+    if ca.has_private_key:
+        from utils.protocol_url import get_protocol_base_url
+        enter_published(ca, get_protocol_base_url())
+    return True
