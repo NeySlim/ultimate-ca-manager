@@ -190,3 +190,5 @@ tests/test_validity_seconds.py
 tests/test_no_rev_avail.py
 tests/test_short_lived_expiring.py
 tests/test_protocol_validity_seconds.py
+tests/test_migration_190*.py
+tests/test_scep_ra_cert*.py

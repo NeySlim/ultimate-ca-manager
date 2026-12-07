@@ -140,6 +140,7 @@ GENERIC_SECTIONS = (
     'crl_deploy_bindings',
     'intune_apps',
     'scep_profiles',
+    'scep_ra_certs',
     'windows_enrollment_profiles',
     'windows_profile_templates',
     'ca_template_pins',
