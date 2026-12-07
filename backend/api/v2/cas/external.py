@@ -122,6 +122,9 @@ def install_ca_certificate(ca_id):
     except CrossCertificateImport as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details)
+    except FipsRestricted:
+        db.session.rollback()
+        raise  # the app handler answers 400 with the FIPS or CA/Browser Forum problem type
     except ValueError as e:
         db.session.rollback()
         logger.info(f"Certificate install refused for CA {ca_id}: {e}")

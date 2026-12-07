@@ -115,6 +115,13 @@ class ImportMixin:
                     x509.load_pem_x509_certificate(base64.b64decode(ca.crt)), None, exclude_ca_id=ca.id)
             except ValueError:
                 continue
+        # BR 1.1: a refusal (CabfRefused) refuses the whole import
+        from services.cabf import activation as cabf_activation
+        try:
+            cabf_activation.flow_down_linked(created)
+        except Exception:
+            db.session.rollback()
+            raise
         # Left without a parent whose signature cannot be checked here: the one proposed
         from services.ca import parent_confirmation
         stats['unverifiable_parents'] = parent_confirmation.notices(

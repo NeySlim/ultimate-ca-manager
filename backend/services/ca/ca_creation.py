@@ -934,6 +934,10 @@ class CACreationMixin:
         ca.valid_to = cert.not_valid_after_utc
         ca.path_length = new_path_length
         ca.csr = None  # the outstanding CSR is fulfilled
+        if was_pending:
+            # BR 1.1: a first certificate from a CA in the mode puts it in the mode, published
+            from services.cabf import activation as cabf_activation
+            cabf_activation.flow_down_linked([ca])
 
         try:
             db.session.commit()

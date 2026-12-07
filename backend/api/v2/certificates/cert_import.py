@@ -264,6 +264,9 @@ def import_certificate():
             )
             # Deleted after its revocation and imported again: still revoked (#343)
             CAService.apply_persisted_revocation(ca)
+            # BR 1.1: a TLS subordinate of a CA in the mode is in it, published as a creation is
+            from services.cabf import activation as cabf_activation
+            cabf_activation.flow_down_linked([ca])
 
             fulfilled = None
             if pending_request is not None:

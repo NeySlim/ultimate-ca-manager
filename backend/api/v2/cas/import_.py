@@ -142,6 +142,8 @@ def import_ca():
                 except CrossCertificateImport as e:
                     db.session.rollback()
                     return error_response(str(e), 409, e.details)
+                except FipsRestricted:
+                    raise  # rolled back by the outer handler, answered with its problem type
                 except ValueError as e:
                     db.session.rollback()
                     return error_response(str(e), 400)
@@ -216,9 +218,8 @@ def import_ca():
         # Deleted after its revocation and imported again: still revoked (#343)
         CAService.apply_persisted_revocation(ca)
         # BR 1.1: a TLS subordinate of a CA in the mode is in it, published as a creation is
-        if ca.caref:
-            from services.cabf import activation as cabf_activation
-            cabf_activation.flow_down(CA.query.filter_by(refid=ca.caref).first(), ca, cert)
+        from services.cabf import activation as cabf_activation
+        cabf_activation.flow_down_linked([ca])
 
         fulfilled = None
         if pending_request is not None:

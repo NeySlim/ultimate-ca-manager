@@ -17,6 +17,7 @@ from models import db, CA, Certificate
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.key_codec import store_pem_bytes
+from fips_mode import FipsRestricted
 from utils.key_type import weak_ca_key_refusal
 from utils.certificate_readability import stored_pem_refusal
 from utils.safe_requests import create_session
@@ -737,6 +738,9 @@ def import_items():
         db.session.flush()
         for ca in created_cas:
             ca.caref = _signing_parent(ca)
+        # BR 1.1: a refusal (CabfRefused) refuses the whole import
+        from services.cabf import activation as cabf_activation
+        cabf_activation.flow_down_linked(created_cas)
         from services.ca import parent_confirmation
         unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas if not ca.caref])
 
@@ -862,6 +866,9 @@ def import_items():
             "certificate (self-signed)' or install a certificate trusted "
             "by UCM on the OPNsense GUI.", 400)
 
+    except FipsRestricted:
+        db.session.rollback()
+        raise  # the app handler answers 400 with the FIPS or CA/Browser Forum problem type
     except Exception as e:
         db.session.rollback()
         logger.exception(f"OpnSense import failed: {str(e)}")

@@ -157,3 +157,20 @@ def flow_down(parent, ca, certificate) -> bool:
         from utils.protocol_url import get_protocol_base_url
         enter_published(ca, get_protocol_base_url())
     return True
+
+
+def flow_down_linked(cas) -> None:
+    """flow_down for each CA of *cas*, new records of one import, once its caref is set: parents
+    before children, so a chain imported under a CA in the mode is in it to its last subordinate."""
+    from models import CA
+    from .preflight import _certificate
+    pending = [ca for ca in cas if ca.caref and not ca.cabf_mode]
+    while pending:
+        ready = [(parent, ca) for ca in pending
+                 if (parent := CA.query.filter_by(refid=ca.caref).first()) is not None and parent.cabf_mode]
+        if not ready:
+            return
+        for parent, ca in ready:
+            flow_down(parent, ca, _certificate(ca))
+            pending.remove(ca)
+

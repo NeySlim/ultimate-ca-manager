@@ -163,3 +163,171 @@ def test_a_tls_subordinate_imported_unpublished_is_refused(app, auth_client, cre
     r = _import(auth_client, _signed_by(app, root['id'], key), key)
     assert 'cabf.cdp_not_http' in _problem(r)
     assert _cas(app) == before
+
+
+# Every other import that makes a CA under one in the mode (BR 1.1): one path each, a chain whose
+# subordinate is listed before its parent, so the mode flows down past the end of batch relink.
+
+def _root_material(app, root_id):
+    from security.encryption import decrypt_private_key
+    with app.app_context():
+        row = db.session.get(CA, root_id)
+        return (x509.load_pem_x509_certificate(base64.b64decode(row.crt)),
+                serialization.load_pem_private_key(base64.b64decode(decrypt_private_key(row.prv)), None))
+
+
+def _sub_under(issuer_cert, issuer_key, key, path_length=None, subject=None, public_key=None):
+    now = datetime.datetime.now(datetime.timezone.utc)
+    public_key = public_key or key.public_key()
+    return (x509.CertificateBuilder().subject_name(subject or _name(f'CABF chain sub {uuid.uuid4().hex[:6]}'))
+            .issuer_name(issuer_cert.subject).public_key(public_key)
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(minutes=5)).not_valid_after(now + datetime.timedelta(days=1500))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=path_length), critical=True)
+            .add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False, key_encipherment=False,
+                                         data_encipherment=False, key_agreement=False, key_cert_sign=True,
+                                         crl_sign=True, encipher_only=False, decipher_only=False), critical=True)
+            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(public_key), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_key.public_key()),
+                           critical=False)
+            .add_extension(x509.CRLDistributionPoints([x509.DistributionPoint(
+                [x509.UniformResourceIdentifier('http://pki.example.com/up.crl')], None, None, None)]),
+                critical=False)
+            .add_extension(x509.CertificatePolicies([x509.PolicyInformation(
+                x509.ObjectIdentifier('2.5.29.32.0'), None)]), critical=False)
+            .sign(issuer_key, hashes.SHA256()))
+
+
+def _chain(app, create_ca):
+    """(root id, [(certificate, key) of the grandchild, of the child]): the grandchild comes first."""
+    root = _root(app, create_ca)
+    root_cert, root_key = _root_material(app, root['id'])
+    child_key, grand_key = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+    child = _sub_under(root_cert, root_key, child_key, path_length=1)
+    grand = _sub_under(child, child_key, grand_key, path_length=0)
+    return root['id'], [(grand, grand_key), (child, child_key)]
+
+
+def _pem(certificate, key=None):
+    out = certificate.public_bytes(serialization.Encoding.PEM)
+    if key is not None:
+        out += key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                 serialization.NoEncryption())
+    return out
+
+
+def _ids_of(app, pairs):
+    """The CA records holding these certificates (an importer may store neither serial nor subject)."""
+    from services.cabf.preflight import _certificate
+    with app.app_context():
+        stored = [(_certificate(ca), ca.id) for ca in CA.query.all() if ca.crt]
+    held = {cert.serial_number: ca_id for cert, ca_id in stored if cert is not None}
+    return [held[c.serial_number] for c, _ in pairs]
+
+
+def test_a_tls_subordinate_imported_as_a_certificate_is_in_the_mode(app, auth_client, create_ca):
+    """POST /api/v2/certificates/import stores a CA certificate in the CA table."""
+    root = _root(app, create_ca)
+    key = ec.generate_private_key(ec.SECP256R1())
+    r = auth_client.post('/api/v2/certificates/import', data={
+        'pem_content': _pem(_signed_by(app, root['id'], key), key).decode()}, content_type='multipart/form-data')
+    assert r.status_code == 201, r.get_json()
+    _assert_in_mode(app, r.get_json()['data']['id'])
+
+
+def test_a_chain_smart_imported_under_a_ca_in_the_mode_is_in_it(app, auth_client, create_ca):
+    _root_id, pairs = _chain(app, create_ca)
+    content = b''.join(_pem(c, k) for c, k in pairs).decode()
+    r = auth_client.post('/api/v2/import/execute', content_type=JSON, data=json.dumps({'content': content}))
+    assert r.status_code == 200 and r.get_json()['data']['cas_imported'] == 2, r.get_json()
+    for ca_id in _ids_of(app, pairs):
+        _assert_in_mode(app, ca_id)
+
+
+def test_a_smart_import_the_mode_refuses_stores_nothing(app, auth_client, create_ca, monkeypatch):
+    import utils.protocol_url as protocol_url
+    _root_id, pairs = _chain(app, create_ca)
+    monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com')
+    before = _cas(app)
+    content = b''.join(_pem(c, k) for c, k in pairs).decode()
+    r = auth_client.post('/api/v2/import/execute', content_type=JSON, data=json.dumps({'content': content}))
+    assert 'cabf.cdp_not_http' in _problem(r)
+    assert _cas(app) == before
+
+
+def _opnsense_rows(pairs):
+    return [{'uuid': str(uuid.uuid4()), 'refid': uuid.uuid4().hex[:13], 'descr': f'OPN {c.serial_number}',
+             'crt': base64.b64encode(_pem(c)).decode(), 'prv': base64.b64encode(_pem(c, k)[len(_pem(c)):]).decode()}
+            for c, k in pairs]
+
+
+def _opnsense(auth_client, monkeypatch, rows):
+    from api.v2 import import_opnsense
+    from tests.test_opnsense_import import _Session
+    monkeypatch.setattr(import_opnsense, 'create_session', lambda verify_ssl=True: _Session(rows, []))
+    return auth_client.post('/api/v2/import/opnsense/import', json={
+        'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's', 'verify_ssl': False, 'items': []})
+
+
+def test_a_chain_imported_from_opnsense_under_a_ca_in_the_mode_is_in_it(app, auth_client, create_ca, monkeypatch):
+    _root_id, pairs = _chain(app, create_ca)
+    r = _opnsense(auth_client, monkeypatch, _opnsense_rows(pairs))
+    assert r.status_code == 200 and r.get_json()['data']['imported']['cas'] == 2, r.get_json()
+    for ca_id in _ids_of(app, pairs):
+        _assert_in_mode(app, ca_id)
+
+
+def test_an_opnsense_import_the_mode_refuses_stores_nothing(app, auth_client, create_ca, monkeypatch):
+    import utils.protocol_url as protocol_url
+    _root_id, pairs = _chain(app, create_ca)
+    monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com')
+    before = _cas(app)
+    r = _opnsense(auth_client, monkeypatch, _opnsense_rows(pairs))
+    assert 'cabf.cdp_not_http' in _problem(r)
+    assert _cas(app) == before
+
+
+def test_a_chain_the_opnsense_service_imports_under_a_ca_in_the_mode_is_in_it(app, create_ca):
+    from services.opnsense import importer
+    _root_id, pairs = _chain(app, create_ca)
+    with app.app_context():
+        rows = [dict(row, is_root=False, subject=c.subject.rfc4514_string(), issuer=c.issuer.rfc4514_string())
+                for row, (c, _k) in zip(_opnsense_rows(pairs), pairs)]  # as parse_trust_data reads them
+        stats = importer.ImportMixin().import_cas(rows)
+    assert stats['imported'] == 2, stats
+    for ca_id in _ids_of(app, pairs):
+        _assert_in_mode(app, ca_id)
+
+
+def _install_on_pending(app, auth_client, create_ca, before_install=lambda: None):
+    """(pending CA id, response): a CA waiting for its certificate gets the one the root signed outside UCM."""
+    root = _root(app, create_ca)
+    root_cert, root_key = _root_material(app, root['id'])
+    r = auth_client.post('/api/v2/cas', content_type=JSON, data=json.dumps({
+        'type': 'external', 'commonName': f'CABF pending {uuid.uuid4().hex[:6]}', 'organization': 'Test Org',
+        'country': 'US', 'keyAlgo': 'RSA', 'keySize': 2048}))
+    assert r.status_code == 201, r.get_json()
+    pending = r.get_json()['data']
+    csr = x509.load_pem_x509_csr(pending['csr_pem'].encode())
+    cert = _sub_under(root_cert, root_key, None, path_length=0, subject=csr.subject, public_key=csr.public_key())
+    before_install()
+    return pending['id'], auth_client.post(f'/api/v2/cas/{pending["id"]}/certificate',
+                                           data={'pem_content': _pem(cert).decode()},
+                                           content_type='multipart/form-data')
+
+
+def test_a_pending_ca_installed_under_a_ca_in_the_mode_is_in_it(app, auth_client, create_ca):
+    ca_id, r = _install_on_pending(app, auth_client, create_ca)
+    assert r.status_code == 200, r.get_json()
+    _assert_in_mode(app, ca_id)
+
+
+def test_a_pending_ca_the_mode_refuses_stays_pending(app, auth_client, create_ca, monkeypatch):
+    import utils.protocol_url as protocol_url
+    ca_id, r = _install_on_pending(app, auth_client, create_ca, lambda: monkeypatch.setattr(
+        protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com'))
+    assert 'cabf.cdp_not_http' in _problem(r)
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        assert row.is_pending and not row.cabf_mode

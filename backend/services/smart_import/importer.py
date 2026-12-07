@@ -536,6 +536,9 @@ class SmartImporter:
         for ca in unlinked:
             ca.caref = relink_parent_caref(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)), None,
                                            exclude_ca_id=ca.id)
+        # BR 1.1: once every parent is known; a refusal (CabfRefused) refuses the whole import
+        from services.cabf import activation as cabf_activation
+        cabf_activation.flow_down_linked(CA.query.filter(CA.id.in_(result.imported_ids["cas"])).all())
         db.session.flush()
         from services.ca import parent_confirmation
         result.unverifiable_parents = parent_confirmation.notices([ca for ca in unlinked if not ca.caref])
