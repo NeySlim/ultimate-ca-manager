@@ -851,10 +851,14 @@ routes, an ACME `notAfter`) is refused beyond 200 days (100, 47). Saving an EST 
 that maximum is refused (`400`) while the default EST CA is in the mode, and an ACME profile while
 the default ACME CA or the CA of an ACME domain is.
 The CA's key also refuses: a key revoked as compromised (BR 6.1.1.3), a key UCM generated (a
-certificate or CSR created in UCM, a CA key, a re-key, EST `/serverkeygen`) or holds (a private key
-imported or uploaded), whatever row held it
-since and whatever path sends it, a renewal with a new key, a dNSName whose CAA records do not name the CA, a CAA
-lookup that fails included (BR 4.2.2.1), an onion name, an extension outside the subscriber
+certificate, an approved request or a CSR created in UCM, a CA or HSM key, a re-key or renewal with a
+new key, EST `/serverkeygen` and its key generator, the ACME client's certificate and account keys,
+an ACME account created in UCM, a Microsoft CA renewal with a new key, a TSA signer, the HTTPS
+certificate UCM generates, SSH CA, SSH certificate and deploy target keys), whatever row held it
+since and whatever path sends it; a private key imported or uploaded is the subscriber's own and is
+not refused, except a key UCM already held when upgrading to 3.7, whose origin was not recorded and
+is presumed generated (`generated_keys.origin` `presumed`, said in the refusal); a renewal with
+a new key, a dNSName whose CAA records do not name the CA, a CAA lookup that fails included (BR 4.2.2.1), an onion name, an extension outside the subscriber
 profile (custom, Microsoft template or SID, RFC 9763, noRevAvail), a subscriber `notBefore` more
 than 48 hours from the signature; a root signs only CA and OCSP responder certificates, and only
 from an operator's session, never an API key, a protocol or the scheduler (BR 4.3.1.1, 6.1.7).
