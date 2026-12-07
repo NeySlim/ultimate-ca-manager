@@ -10,7 +10,7 @@ import { AtelierDialog, Icon, Pill, RecordList, RecordRow, Facts, FactRow, RowAc
 import { casService } from '../../services'
 import { useNotification } from '../../contexts/NotificationContext'
 import { formatDate } from '../../lib/utils'
-import { VALIDATION_TYPES, brSection, cabfRefusalOf, findingText } from '../../lib/cabf'
+import { VALIDATION_TYPES, brSection, cabfRefusalOf, findingLabel } from '../../lib/cabf'
 
 const SEVERITIES = [['blocker', 'bad'], ['warning', 'warn'], ['info', 'muted']]
 
@@ -104,15 +104,13 @@ export function CabfModeSection({ ca, parent = null, canWrite = false, onChanged
   )
 }
 
-/** One finding of the preflight: its text, section and code, and the page that corrects it. */
+/** One finding of the preflight: its sentence, section and code, and the page that corrects it. */
 function FindingRow({ finding, caId, onFix }) {
   const { t } = useTranslation()
   const fix = FIXES[finding.code]
-  // The heading names the severity; a finding that is only its code shows it once, as its title
-  const text = findingText(finding)
   return (
-    <RecordRow title={text || <span className="mono">{finding.code}</span>}
-      meta={<>{brSection(finding.section) && <span className="mono cabf-section">{brSection(finding.section)}</span>}{text && <span className="mono">{finding.code}</span>}</>}
+    <RecordRow title={findingLabel(finding, t)}
+      meta={<>{brSection(finding.section) && <span className="mono cabf-section">{brSection(finding.section)}</span>}<span className="mono">{finding.code}</span></>}
       action={fix ? <button type="button" className="text-link" onClick={() => onFix(fix[1](caId))}>{t(`cas.cabf.fix.${fix[0]}`)}</button> : null} />
   )
 }

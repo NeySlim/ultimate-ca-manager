@@ -75,7 +75,9 @@ describe('CreateCAModal CA/Browser Forum mode', () => {
     fireEvent.click(screen.getByText('common.createCA'))
     const refusal = await screen.findByTestId('cabf-refusal')
     expect(refusal.textContent).toContain('BR 4.9.7')
-    expect(refusal.textContent).toContain('no protocol base URL is configured')
+    // The code worded in the interface's language (this mock returns the key), not the server's English
+    expect(refusal.textContent).toContain('cabf.codes.protocol_base_url_missing')
+    expect(refusal.textContent).not.toContain('no protocol base URL is configured')
     expect(refusal.textContent).toContain('cabf.protocol_base_url_missing')
     expect(mocks.showError).not.toHaveBeenCalled()
   })
