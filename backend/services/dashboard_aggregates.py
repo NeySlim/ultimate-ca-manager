@@ -224,16 +224,10 @@ def _scope_conditions(kind, ca_ids, held):
     return [scope_condition(frozenset(ca_ids))]
 
 
-def _holds_a_suspension(now):
-    """The CA has an unexpired certificate or revocation record on hold; uncorrelated, read once."""
-    from models.revoked_serial import RevokedSerial
-    from utils.revocation_reasons import HOLD_REASONS
-    held = select(Certificate.caref).where(
-        Certificate.caref.isnot(None), Certificate.revoked.is_(True), Certificate.revoke_reason.in_(HOLD_REASONS),
-        or_(Certificate.valid_to.is_(None), Certificate.valid_to > now))
-    recorded = select(RevokedSerial.caref).where(
-        RevokedSerial.caref.isnot(None), RevokedSerial.revoke_reason.in_(HOLD_REASONS), RevokedSerial.valid_to > now)
-    return or_(CA.refid.in_(held), CA.refid.in_(recorded))
+def _holds_a_suspension():
+    """The CA's CRL lists an entry on hold, as the gate reads it; the CAs in the mode, read once."""
+    from services.cabf.revocation import cas_refusing_their_crl
+    return CA.id.in_(cas_refusing_their_crl())
 
 
 def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
@@ -303,10 +297,11 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
                             _within_half_validity(latest.c.next_update, now, dialect)))))
 
     # A CA in CA/Browser Forum mode whose CRL the gate refuses: an entry still on hold (BR 4.9.13)
-    add('crl_refused', select(
-        _const('crl_refused').label('kind'), _CRITICAL.label('rank'),
-        CA.id.label('id'), text_label(CA.descr).label('label'), due(literal(now, DateTime)).label('due_at'),
-    ).where(_active_ca(now), CA.cabf_mode.is_(True), _holds_a_suspension(now)))
+    if 'crl_refused' in kinds:
+        add('crl_refused', select(
+            _const('crl_refused').label('kind'), _CRITICAL.label('rank'),
+            CA.id.label('id'), text_label(CA.descr).label('label'), due(literal(now, DateTime)).label('due_at'),
+        ).where(_active_ca(now), CA.cabf_mode.is_(True), _holds_a_suspension()))
 
     add('manual_renewal_due', select(
         _const('manual_renewal_due').label('kind'),

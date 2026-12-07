@@ -266,6 +266,49 @@ def test_a_crl_the_mode_refuses_for_a_suspension_is_in_the_work_queue(app, auth_
     assert not [i for i in data['items'] if i['kind'] == 'crl_refused' and i['id'] == chain['sub']]
 
 
+def _refused_in_queue(auth_client, ca_id):
+    data = auth_client.get('/api/v2/dashboard/queue?limit=200').get_json()['data']
+    return [i for i in data['items'] if i['kind'] == 'crl_refused' and i['id'] == ca_id]
+
+
+@pytest.mark.parametrize('unlisted_by', ['no_rev_avail', 'final_record'])
+def test_a_hold_the_crl_does_not_list_is_not_in_the_work_queue(app, auth_client, chain, unlisted_by):
+    """The queue reads the entries the CRL carries: the gate signs it, nothing is refused."""
+    from models.revoked_serial import RevokedSerial
+    leaf = _held_in_the_mode(app, chain)
+    with app.app_context():
+        row = db.session.get(Certificate, leaf)
+        if unlisted_by == 'no_rev_avail':
+            row.no_rev_avail = True  # RFC 9608: never on a CRL
+        else:
+            db.session.add(RevokedSerial(caref=row.caref, serial_number=row.serial_number, revoked_at=utc_now(),
+                                         revoke_reason='keyCompromise', valid_to=row.valid_to,
+                                         certificate_id=row.id))
+        db.session.commit()
+    _new_crl(app, chain['sub'])
+    assert not _refused_in_queue(auth_client, chain['sub'])
+
+
+def test_a_hold_under_a_record_of_the_same_key_is_in_the_work_queue(app, auth_client, chain):
+    """A second record of the subordinate's key (a cross-certificate) lists its holds on the same CRL."""
+    with app.app_context():
+        sub = db.session.get(CA, chain['sub'])
+        twin = CA(refid=str(uuid.uuid4()), descr=f'{sub.descr} twin', crt=sub.crt, subject=sub.subject,
+                  issuer=sub.issuer, serial_number=sub.serial_number, caref=sub.caref, valid_from=sub.valid_from,
+                  valid_to=sub.valid_to, imported_from='manual')
+        db.session.add(twin)
+        db.session.add(Certificate(refid=str(uuid.uuid4()), descr='held under the twin', caref=twin.refid,
+                                   serial_number=format(x509.random_serial_number(), 'X'), revoked=True,
+                                   revoke_reason='certificateHold', revoked_at=utc_now(),
+                                   valid_to=utc_now() + timedelta(days=30)))
+        sub.cabf_mode = True
+        db.session.commit()
+    with app.app_context(), pytest.raises(CabfRefused):
+        from services.crl_service import CRLService
+        CRLService.generate_crl(chain['sub'])
+    assert [i['tier'] for i in _refused_in_queue(auth_client, chain['sub'])] == ['critical']
+
+
 # ---- R4: revocation -------------------------------------------------------------------------
 
 @pytest.mark.parametrize('reason,code', [('certificateHold', 'cabf.certificate_hold'),

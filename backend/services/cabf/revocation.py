@@ -212,6 +212,28 @@ def _held_entries(ca) -> int:
     return sum(1 for e in entries if getattr(e, 'revoke_reason', None) in HOLD_REASONS)
 
 
+def cas_refusing_their_crl() -> list:
+    """Ids of the CAs in the mode whose CRL lists an entry on hold, which the gate refuses to sign;
+    judged on the entries the CRL carries, after a cheap look for any hold under the same key."""
+    from models import CA, Certificate, db
+    from models.revoked_serial import RevokedSerial
+    from utils.cert_issuer import same_key_refids
+    from utils.revocation_reasons import HOLD_REASONS
+    out = []
+    for ca in CA.query.filter(CA.cabf_mode.is_(True)).all():
+        refids = same_key_refids(ca)
+        held = (db.session.query(Certificate.id).filter(
+                    Certificate.caref.in_(refids), Certificate.revoked.is_(True),
+                    Certificate.revoke_reason.in_(HOLD_REASONS)).first()
+                or db.session.query(RevokedSerial.id).filter(
+                    RevokedSerial.caref.in_(refids), RevokedSerial.revoke_reason.in_(HOLD_REASONS)).first()
+                or db.session.query(CA.id).filter(
+                    CA.caref == ca.refid, CA.revoked.is_(True), CA.revoke_reason.in_(HOLD_REASONS)).first())
+        if held and _held_entries(ca):
+            out.append(ca.id)
+    return out
+
+
 def activation_findings(ca) -> list:
     """Findings of the CRL and OCSP settings of *ca* for the mode (R1 to R5)."""
     from services.preflight_core import BLOCKER, WARNING
