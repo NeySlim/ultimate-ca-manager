@@ -46,6 +46,8 @@ REASONS = {
     'ca_changed': 'the CA certificate changed',
     'revoked': 'it was revoked',
     'expiring': f'less than {RENEW_DAYS} days remain',
+    'expired': 'it has expired',
+    'not_yet_valid': 'it is not yet valid',
     'unreadable': 'its key cannot be read',
 }
 
@@ -189,10 +191,15 @@ def _current(link, ca, fingerprint, ca_cert):
         return None, 'ca_changed'
     if row_revoked(row):
         return None, 'revoked'
-    if row.valid_to is None or row.valid_to - utc_now() < timedelta(days=RENEW_DAYS):
+    now = utc_now()
+    if row.valid_to is not None and row.valid_to <= now:
+        return None, 'expired'
+    if row.valid_from is not None and row.valid_from > now:
+        return None, 'not_yet_valid'
+    if row.valid_to is None or row.valid_to - now < timedelta(days=RENEW_DAYS):
         # Replaced only if a new one would outlive it: not under a CA ending as soon
         if row.valid_to is None or \
-                clamp_not_after(utc_now() + timedelta(days=LIFETIME_DAYS), ca_cert) > row.valid_to:
+                clamp_not_after(now + timedelta(days=LIFETIME_DAYS), ca_cert) > row.valid_to:
             return None, 'expiring'
     pair = _in_service(row)
     return (pair, None) if pair is not None else (None, 'unreadable')

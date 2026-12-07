@@ -176,6 +176,19 @@ class TestRotation:
             db.session.commit()
             self._rotated(profile_id, first)
 
+    @pytest.mark.parametrize('field, shift, said', [
+        ('valid_to', -1, 'it has expired'),
+        ('valid_from', 1, 'it is not yet valid'),
+    ])
+    def test_out_of_its_validity_says_so(self, app, profile_id, field, shift, said):
+        with app.app_context():
+            first = _ra(profile_id)[1]
+            row = _row(profile_id)
+            setattr(row, field, utc_now() + datetime.timedelta(minutes=shift))
+            db.session.commit()
+            self._rotated(profile_id, first)
+            assert said in _audits(profile_id, 'scep_ra.rotated')[0].details
+
     def test_a_second_rotation_keeps_only_the_last_previous(self, app, profile_id):
         with app.app_context():
             first = _ra(profile_id)[1]
