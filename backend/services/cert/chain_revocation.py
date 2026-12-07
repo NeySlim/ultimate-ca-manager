@@ -5,6 +5,8 @@ validation fails under a revoked CA (RFC 5280 section 6): the API says so in ``c
 and the certificates neither revoked nor expired under one form the ``chain_revoked`` bucket,
 out of valid and expiring, so the buckets still partition (utils/cert_status).
 """
+import logging
+
 from sqlalchemy import and_, false, not_, or_
 
 from models import CA, Certificate, db
@@ -17,6 +19,8 @@ _ALL = object()
 _SERVED = object()
 _OWN = object()
 _EVERY = object()
+_UNREADABLE_LOGGED = set()
+logger = logging.getLogger(__name__)
 
 
 def revoked_ca_facts(ca):
@@ -42,11 +46,19 @@ def _any_served_cross():
 
 
 def _served_path_culprit(ca):
-    """The first revoked CA of the chain *ca* presents through a served cross-certificate, or None."""
+    """The first revoked CA of the chain *ca* presents through a served cross-certificate, or None.
+    A chain holding an unreadable certificate is left out (logged once per CA), never a failed request."""
     if not _any_served_cross():
         return None
     from utils.ca_chain import issuer_chain
-    return next((link.ca for link in issuer_chain(ca) if link.ca.is_revoked), None)
+    try:
+        links = issuer_chain(ca)
+    except (TypeError, ValueError) as exc:  # binascii.Error is a ValueError
+        if ca.refid not in _UNREADABLE_LOGGED:
+            _UNREADABLE_LOGGED.add(ca.refid)
+            logger.warning("Served chain of CA %s not walked, a certificate on it is unreadable: %s", ca.descr, exc)
+        return None
+    return next((link.ca for link in links if link.ca.is_revoked), None)
 
 
 def ca_chain_revocation(ca):
