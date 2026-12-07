@@ -38,6 +38,8 @@ RENEW_DAYS = 30
 CERTIFICATE_REQUEST_AGENT = ObjectIdentifier('1.3.6.1.4.1.311.20.2.1')
 # RFC 5280 §5.3.1: the profile the RA served is gone
 REMOVAL_REASON = 'cessationOfOperation'
+# RFC 5280 §5.3.1: a second rotation replaced the previous RA, no pointer names it any more
+DROPPED_REASON = 'superseded'
 
 # Why a current RA is replaced, as the audit entry names it
 REASONS = {
@@ -217,8 +219,9 @@ def _archive(row, serial) -> bool:
 
 
 def _demote(profile_id, link):
-    """The current pointer becomes the previous one, replacing it. A concurrent rotation's
-    current fails the unique (profile, role) at the insert that follows, and its savepoint goes."""
+    """The current pointer becomes the previous one, replacing it (that RA is revoked once the
+    rotation commits). A concurrent rotation's current fails the unique (profile, role) at the
+    insert that follows, and its savepoint goes."""
     db.session.execute(delete(ScepRaCert).where(
         ScepRaCert.profile_id == profile_id, ScepRaCert.role == PREVIOUS)
         .execution_options(synchronize_session=False))
@@ -260,6 +263,8 @@ def ra_for_profile(profile, *, force=False, username=None):
         return _keep_serving(profile, link, reason, e, force, username)
     previous = _named_row(link)
     previous_serial = previous.serial_number if previous is not None else None
+    dropped = _named_row(ScepRaCert.query.filter_by(profile_id=profile.id, role=PREVIOUS).first()) \
+        if link is not None else None
     try:
         with db.session.begin_nested():
             row = _certificate_row(ca, cert, key, not_after, common_name)
@@ -292,11 +297,29 @@ def ra_for_profile(profile, *, force=False, username=None):
         if pair is None:
             raise RaUnavailable(f"SCEP profile '{profile.name}': the concurrent RA is not usable")
         return pair
+    if dropped is not None:
+        _revoke_dropped(profile, dropped)
     from services.webhook_service import emit_cert_issued, emit_cert_renewed
     announce = emit_cert_renewed if link is not None else emit_cert_issued
     announce(row.to_dict(), ca_refid=ca.refid, actor=ACTOR)
     logger.info('SCEP RA of profile %s issued, valid until %s', profile.id, not_after)
     return key, cert
+
+
+def _revoke_dropped(profile, row):
+    """No pointer names *row* any more: revoked while it is valid, so no RA of a profile stays
+    valid out of its reach (a failure is logged, the new RA serves anyway)."""
+    from services.cert.issued_lookup import row_revoked
+    from services.cert_service import CertificateService
+    if row_revoked(row) or (row.valid_to is not None and row.valid_to <= utc_now()):
+        return
+    try:
+        CertificateService.revoke_certificate(cert_id=row.id, reason=DROPPED_REASON,
+                                              username=ACTOR, revoke_related=False)
+    except Exception:
+        db.session.rollback()
+        logger.warning('SCEP RA certificate %s of profile %s, replaced, was not revoked',
+                       row.id, profile.id, exc_info=True)
 
 
 def _keep_serving(profile, link, reason, error, force, username):
@@ -368,8 +391,9 @@ def _ca_decrypting(ca):
 
 
 def revoke_for_removal(profile, username):
-    """Revoke every RA certificate of *profile* still valid (cessationOfOperation), before the
-    profile goes; raises on the first that cannot be, the profile then stays."""
+    """Revoke the RA certificates *profile* points at that are still valid (cessationOfOperation),
+    before the profile goes; raises on the first that cannot be, the profile then stays. An RA
+    no pointer names was revoked by the rotation that dropped it."""
     from services.cert.issued_lookup import row_revoked
     from services.cert_service import CertificateService
     now = utc_now()

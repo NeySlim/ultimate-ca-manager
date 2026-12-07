@@ -201,6 +201,18 @@ class TestRotation:
                 int(link.serial_number) for link in ScepRaCert.query.filter_by(profile_id=profile_id)}
             assert first.serial_number not in {third.serial_number, second.serial_number}
 
+    def test_a_second_rotation_revokes_the_ra_it_drops(self, app, profile_id):
+        with app.app_context():
+            _ra(profile_id)
+            first_id = _row(profile_id).id
+            _near_end(profile_id)
+            _ra(profile_id)
+            assert not db.session.get(Certificate, first_id).revoked
+            _ra(profile_id, force=True, username='alice')
+            first = db.session.get(Certificate, first_id, populate_existing=True)
+            assert first.revoked and first.revoke_reason == 'superseded'
+            assert not _row(profile_id, 'previous').revoked and not _row(profile_id).revoked
+
     def test_forced_rotation_is_audited_under_its_requester(self, app, profile_id):
         with app.app_context():
             first = _ra(profile_id)[1]
@@ -519,6 +531,17 @@ class TestRemoval:
             for cert_id in ids:
                 row = db.session.get(Certificate, cert_id)
                 assert row.revoked and row.revoke_reason == 'cessationOfOperation', cert_id
+
+    def test_deleting_the_profile_leaves_none_of_its_ras_valid(self, app, auth_client, profile_id):
+        with app.app_context():
+            ids = []
+            for _ in range(3):
+                _ra(profile_id, force=bool(ids), username='alice')
+                ids.append(_row(profile_id).id)
+        r = auth_client.delete(f'/api/v2/scep/profiles/{profile_id}')
+        assert r.status_code == 200, r.data
+        with app.app_context():
+            assert all(db.session.get(Certificate, i).revoked for i in ids), ids
 
     def test_a_revocation_that_fails_keeps_the_profile(self, app, auth_client, profile_id):
         from services.cert_service import CertificateService
