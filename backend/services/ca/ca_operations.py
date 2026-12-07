@@ -76,8 +76,12 @@ class CAOperationsMixin:
         ca = db.session.get(CA, ca_id)
         if not ca or not ca.revoked:
             raise ValueError('CA is not revoked')
-        record = RevokedSerial.query.filter(RevokedSerial.serial_number == ca.serial_number,
-                                            RevokedSerial.certificate_id.is_(None)).first()
+        from utils.cert_issuer import same_key_refids
+        # A serial is unique per issuer only: the record is the parent's (any record of its key)
+        parent = CA.query.filter_by(refid=ca.caref).first() if ca.caref else None
+        record = RevokedSerial.query.filter(RevokedSerial.caref.in_(same_key_refids(parent)),
+                                            RevokedSerial.serial_number == ca.serial_number,
+                                            RevokedSerial.certificate_id.is_(None)).first() if parent else None
         issuer = CA.query.filter_by(refid=record.caref).first() if record else None
         if issuer is None:
             raise ValueError('CA is already revoked')

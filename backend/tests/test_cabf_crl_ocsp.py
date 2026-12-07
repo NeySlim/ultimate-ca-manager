@@ -893,3 +893,25 @@ def test_the_reason_of_a_revoked_cross_certificate_waits_for_its_approval(app, a
                 'cessationOfOperation'
     finally:
         _drop_policy(app, pid)
+
+
+def test_the_reason_goes_to_the_record_of_the_parent_not_to_a_namesake_serial(app, auth_client, chain, create_ca):
+    """A serial is unique per issuer only (RFC 5280 4.1.2.2): another issuer's record of the same number stays."""
+    from models.revoked_serial import RevokedSerial
+    from services.ca_service import CAService
+    other = create_ca(cn=f'CABF other issuer {uuid.uuid4().hex[:6]}')
+    serial = _ca_serial(app, chain['sub'])
+    with app.app_context():
+        column = db.session.get(CA, chain['sub']).serial_number
+        other_refid = db.session.get(CA, other['id']).refid
+        db.session.add(RevokedSerial(caref=other_refid, serial_number=column, revoked_at=utc_now(),
+                                     revoke_reason='unspecified', valid_to=utc_now() + timedelta(days=30)))
+        db.session.commit()
+        CAService.revoke_ca(chain['sub'], reason='unspecified', username='test')
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'cessationOfOperation'}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        reasons = {rec.caref: rec.revoke_reason for rec in RevokedSerial.query.filter_by(serial_number=column)}
+        root_refid = db.session.get(CA, chain['root']).refid
+    assert reasons == {other_refid: 'unspecified', root_refid: 'cessationOfOperation'}, serial
