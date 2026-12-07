@@ -539,3 +539,45 @@ def test_a_template_of_capped_ekus_only_is_refused(client, app, wstep_config, _c
     assert _fault(r.data)[0] == ("Template 'OCSP Signing' configures only Extended Key Usages "
                                  'this service does not issue')
     assert _fault_code(r.data) == 's:Sender'
+
+
+def test_the_audit_says_the_hour_floor_raised_the_template(client, app, wstep_config):
+    """#477: a template under an hour is issued for the hour floor, and the issuance entry says so."""
+    import json
+    from datetime import datetime, timezone
+    from models.audit_log import AuditLog
+    names = ('WSTEP Floor 15m', 'WSTEP Floor 6h')
+    with app.app_context():
+        delete_templates(template_ids_named(*names))
+        for name, seconds in zip(names, (900, 6 * 3600)):
+            db.session.add(CertificateTemplate(
+                name=name, template_type='custom', key_type='RSA-2048', is_active=True,
+                validity_days=1, validity_seconds=seconds,
+                extensions_template=json.dumps({'extended_key_usage': ['serverAuth']})))
+        db.session.commit()
+        floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+    try:
+        details = []
+        for name, cn, seconds in zip(names, ('floor-15m.example.test', 'floor-6h.example.test'), (3600, 6 * 3600)):
+            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            csr = (x509.CertificateSigningRequestBuilder()
+                   .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)]))
+                   .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+                   .add_extension(_naming(name), critical=False)
+                   .sign(key, hashes.SHA256()))
+            r = client.post(ISSUE_URL, data=_build_rst(csr), headers=_basic_auth())
+            assert r.status_code == 200, r.data
+            cert = _issued_cert_from_rstr(r.data)
+            left = (cert.not_valid_after_utc - datetime.now(timezone.utc)).total_seconds()
+            assert abs(left - seconds) <= 5, left
+            with app.app_context():
+                row = AuditLog.query.filter(AuditLog.id > floor, AuditLog.action == 'certificate.issued',
+                                            AuditLog.resource_name == f'CN={cn}').one()
+                details.append(row.details)
+        assert details[0].endswith(f'; template "{names[0]}" asks 15 minute(s), raised to the 1 hour(s) '
+                                   'floor of Windows enrolment'), details[0]
+        assert 'floor' not in details[1], details[1]
+    finally:
+        with app.app_context():
+            delete_templates(template_ids_named(*names))
+            db.session.commit()

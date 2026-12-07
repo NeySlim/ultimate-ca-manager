@@ -185,6 +185,19 @@ def _request_id_for(cert):
     return db_cert.id if db_cert else None
 
 
+def _floor_details(cert):
+    """'; template "T" asks …' when the template of the issued *cert* lasts under the hour that
+    XCEP and WSTEP raise it to (#477), else ''."""
+    from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS, format_duration
+    row = Certificate.query.filter_by(serial_number=str(cert.serial_number)).first()
+    template = row.template if row is not None and row.template_id else None
+    asked = stored_validity(template) if template is not None else None
+    if not asked or asked >= WINDOWS_MIN_VALIDITY_SECONDS:
+        return ''
+    return (f'; template "{template.name}" asks {format_duration(asked)}, raised to the '
+            f'{format_duration(WINDOWS_MIN_VALIDITY_SECONDS)} floor of Windows enrolment')
+
+
 def _cmc_response_der_for(ca, cert, parsed):
     """CMC full PKI response DER for build_issue_response's cmc_response_der,
     which MS-WSTEP 3.1.4.1.3.2 requires for every request. A PKCS#10 outside a
@@ -358,6 +371,7 @@ def _issue_and_respond(ca, parsed, username, *, profile, kerberos_principal=None
     else:
         action = 'certificate.issued'
         details = f'WSTEP enrollment from {client_ip()}: serial {cert.serial_number} ({served})'
+    details += _floor_details(cert)
     _audit_issuance(action, cert.subject.rfc4514_string(), username,
                     resource_id=str(request_id) if request_id else None, details=details)
     return Response(response_body, status=200, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
@@ -609,6 +623,7 @@ def renew_certificate_bound():
         'certificate.renewed', new_cert.subject.rfc4514_string(), username,
         resource_id=str(request_id) if request_id else None,
         details=(f'WSTEP renewal from {client_ip()}: old serial {cert.serial_number}, '
-                 f'new serial {new_cert.serial_number} ({served}{former})'),
+                 f'new serial {new_cert.serial_number} ({served}{former})'
+                 f'{_floor_details(new_cert)}'),
     )
     return Response(response_body, status=200, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
