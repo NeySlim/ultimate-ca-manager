@@ -57,7 +57,7 @@ def test_in_window_out_of_window_expired(app, anchors):
 def test_expired_anchors_come_after_every_other_critical_entry(app, anchors):
     import uuid as _uuid
     with app.app_context():
-        ca = CA(refid=str(_uuid.uuid4()), descr='ts-order-ca', crt='placeholder', cdp_enabled=True,
+        ca = CA(refid=str(_uuid.uuid4()), descr='ts-order-ca', crt='placeholder', prv='k', cdp_enabled=True,
                 valid_to=utc_now() + timedelta(days=3650))
         db.session.add(ca)
         db.session.commit()
