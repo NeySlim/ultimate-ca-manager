@@ -275,6 +275,9 @@ def ra_for_profile(profile, *, force=False, username=None):
             row = _certificate_row(ca, cert, key, not_after, common_name)
             db.session.add(row)
             db.session.flush()
+            # A key pair UCM generated (BR 6.1.1.3); a lost race rolls it back with its row
+            from models.generated_key import remember_generated_key
+            remember_generated_key(key.public_key())
             if link is not None:
                 _demote(profile.id, link)
             db.session.add(ScepRaCert(profile_id=profile.id, certificate_id=row.id,
