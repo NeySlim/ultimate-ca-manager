@@ -45,8 +45,9 @@ describe('French wording of the certification authority', () => {
     ...strings(entries.filter((e) => e.lang === 'fr').map((e) => e.page)),
   ]
   // The French acronym is "AC"; "CA" stays only in these English technical terms, in code
-  // and in the example CA name of the import placeholder, kept as the English one.
-  const ENGLISH_TERMS = /CA\/Browser Forum|CA:(?:TRUE|FALSE)|CA Issuers|Global Root CA|Corp-Root-CA/g
+  // and in the example CA name of the import placeholder, kept as the English one. "CA/B" is
+  // the mark of the CA/Browser Forum mode, the same in every language (#483).
+  const ENGLISH_TERMS = /CA\/Browser Forum|CA\/B(?![\p{L}\p{N}])|CA:(?:TRUE|FALSE)|CA Issuers|Global Root CA|Corp-Root-CA/gu
   // In a fenced block only the translated comments and the "(note)" after an address are French.
   const prose = (block) => block.split('\n').map((l) => (l.match(/#.*$|\s{2,}\(.*\)$/) || [''])[0]).join('\n')
   const uncoded = (s) => s.replace(/```[\s\S]*?```/g, prose).replace(/`[^`]*`/g, ' ').replace(ENGLISH_TERMS, ' ')

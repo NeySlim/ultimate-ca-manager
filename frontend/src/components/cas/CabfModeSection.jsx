@@ -27,7 +27,7 @@ const FIXES = {
   'cabf.crl_not_published': ['crlPublication', (id) => `/crl-ocsp?item=${id}&section=publication`],
   'cabf.ocsp_validity': ['ocsp', (id) => `/crl-ocsp?item=${id}&section=ocsp`],
   'cabf.certificate_hold': ['certificates', (id) => `/certificates?ca_id=${id}`],
-  'cabf.weak_key_list_unavailable': ['guide', () => '/guide/cas'],
+  'cabf.weak_key_list_unavailable': ['guide', () => '/guide/cas#cas-debian-weak-key-lists'],
   'cabf.bound_acme': ['acme', () => '/acme?tab=config'],
   'cabf.bound_acme_profile': ['acme', () => '/acme?tab=config'],
   'cabf.bound_est': ['est', () => '/est-config'],

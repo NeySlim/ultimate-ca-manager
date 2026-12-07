@@ -114,6 +114,22 @@ export default {
           { label: 'Flux de travail', text: "Révoquez auprès de la racine hors ligne, générez la CRL de la racine dans l’environnement isolé (air-gap), puis téléversez-la ici, la clé de la racine ne passe jamais en ligne" },
         ]
       },
+      {
+        title: "Mode CA/Browser Forum",
+        content: "Une AC dans ce mode ne signe que des certificats de serveur TLS conformes aux Baseline Requirements 2.3.2 du CA/Browser Forum : chaque certificat que signe sa clé, par toutes les voies, est contrôlé puis analysé par pkilint, et celui qui enfreint une exigence est refusé avec cette exigence, rien n’est signé.",
+        items: [
+          { label: "Activer", text: "Dans le panneau de l’AC, Mode CA/Browser Forum › Activer lance d’abord le contrôle préalable : blocages, avertissements et informations, chacun avec sa section des BR et un lien vers le réglage à corriger (URL de base des protocoles, identité CAA, points de distribution, CRL, OCSP). La confirmation n’est possible que sans blocage ; la liste et le panneau marquent alors l’AC CA/B" },
+          { label: "Type de validation", text: "DV, OV, IV ou EV, DV proposé, pour les certificats dont le modèle n’en nomme aucun (ACME sans profil, EST, SCEP) ; le type du modèle l’emporte. UCM ne vérifie aucune identité : ne choisissez OV, IV ou EV que pour ce que vous avez validé vous-même" },
+          { label: "Ce qu’il refuse", text: "Les certificats autres que de serveur TLS (mTLS, S/MIME, signature de code, horodatage), l’inscription Windows (WSTEP), une clé générée par UCM (clé du formulaire d’émission, renouvellement avec nouvelle clé, serverkeygen d’EST : envoyez un CSR), les noms internes et .onion, et une validité demandée au-delà du maximum des BR" },
+          { label: "Refus et notices", text: "Le formulaire d’émission, la signature de CSR, les renouvellements, les approbations et Créer une AC listent chaque violation avec sa section, son texte et son code ; une durée plafonnée sous le maximum et les avertissements de pkilint arrivent en notices après l’émission" },
+          { label: "Clés faibles Debian", text: "Les listes ne sont pas livrées : UCM les télécharge quand une AC entre dans le mode, à un commit fixé, vérifie leur SHA-256 et les garde dans son dossier de données. Sans accès HTTPS sortant, copiez-y les sept fichiers à la main (guide d’administration) ; sans elles le mode est refusé" },
+          { label: "CAA", text: "L’AC vérifie CAA contre ses propres noms de domaine d’émetteur (les identifiants CAA d’ACME, sinon l’hôte ACME public), jamais l’hôte que nomme une demande ; sans aucun, le mode ne peut pas être activé" },
+          { label: "CRL et OCSP", text: "La régénération automatique de la CRL reste active ; CRL complètes seulement, valides 10 jours au plus (ARL d’une racine qui ne certifie que des AC : 12 mois), une nouvelle toutes les 94 heures au plus, jamais certificateHold ; réponses OCSP valides 8 heures au moins" },
+          { label: "Création", text: "Créer une AC propose le mode pour une racine ; une AC subordonnée TLS d’une AC dans le mode y est aussi. Les deux exigent une URL de base des protocoles en http et un nom de domaine d’émetteur CAA, et passent les blocages du contrôle préalable" },
+          { label: "Désactiver et le passé", text: "Désactiver est refusé pour une AC subordonnée TLS d’une AC dans le mode (BR 1.1). Rien de ce qui a été émis avant l’activation ne change : le contrôle préalable compte les certificats actifs que le mode refuserait" },
+          { label: "Haute disponibilité", text: "Le mode ne peut pas être activé tant qu’un nœud antérieur à 3.7 tourne, et aucun nœud ne doit revenir à une version antérieure une fois une AC dans le mode" },
+        ]
+      },
     ],
     tips: [
       'Les AC avec une icône de clé (🔑) possèdent une clé privée et peuvent signer des certificats',
@@ -128,6 +144,7 @@ export default {
       'Les mots de passe du mode hors ligne ne sont PAS récupérables : stockez-les dans votre coffre-fort avant de confirmer',
       'Un certificat croisé ne remplace jamais le certificat propre d’une AC : une intermédiaire qui serait re-certifiée sous un autre émetteur est refusée (409) sauf si vous la rattachez comme certificat croisé ou remplacez le certificat actuel ; un roulement de racine sous le même nom d’émetteur le remplace',
       'Une racine auto-signée écrasée ou supprimée n’est pas récupérée par Convertir en certificat croisé : restaurez-la depuis une sauvegarde, ou fournissez son certificat à Restaurer comme principal',
+      "Le mode CA/Browser Forum rend les certificats conformes aux profils ; la validation des domaines et des identités, la PC et la DPC, les audits et la protection de la clé restent à la charge de l’opérateur : être dans le mode ne rend pas une AC publiquement reconnue",
     ],
   },
   helpGuides: {
@@ -351,6 +368,39 @@ Le mot de passe suit la politique de complexité standard UCM : longueur minimal
 | Supprimer l’AC | Autorisé | Autorisé |
 
 > ⚠ Les mots de passe du mode hors ligne ne sont **pas récupérables**. Stockez-les dans votre coffre-fort avant de confirmer. Mot de passe perdu = AC inutilisable = réémission complète de la hiérarchie subordonnée.
+
+## Mode CA/Browser Forum
+
+Une AC dans le mode CA/Browser Forum ne signe que des certificats de serveur TLS conformes aux Baseline Requirements (version 2.3.2). Chaque certificat que signe sa clé, par toutes les voies (formulaire d’émission, signature de CSR, renouvellement, approbation, ACME, EST, SCEP, certificat croisé, répondeur OCSP), est contrôlé puis analysé par pkilint avant la signature ; celui qui enfreint une exigence est refusé avec cette exigence et sa section, et rien n’est signé.
+
+### Ce que le mode refuse
+- Les certificats autres que de serveur TLS : client seul (mTLS), S/MIME, signature de code, horodatage, sans EKU
+- L’inscription Windows (WSTEP) : l’extension de modèle Microsoft sort du profil des certificats d’abonné
+- Une clé générée par UCM : la clé du formulaire d’émission, un renouvellement avec nouvelle clé, \`/serverkeygen\` d’EST. Envoyez un CSR dont le demandeur a généré la clé
+- Les clés faibles, les noms internes, les noms \`.onion\`, et les noms dont les enregistrements CAA ne nomment pas l’AC
+- Une validité demandée au-delà du maximum de BR 6.3.2 ; une durée venue d’un modèle, d’un profil ou d’une valeur par défaut est plafonnée un jour en dessous, avec une notice
+
+Le mode rend les certificats conformes ; la validation des domaines hors ACME et des identités (OV, IV, EV), la PC et la DPC, les audits et la protection de la clé de l’AC restent à la charge de l’opérateur.
+
+### L’activer
+1. Ouvrez l’AC, section **Mode CA/Browser Forum**, **Activer**
+2. Lisez le contrôle préalable : blocages, avertissements et informations, chacun avec sa section des BR, son code et un lien vers le réglage qui le corrige (réglages généraux pour l’URL de base des protocoles, réglages ACME pour l’identité CAA, page CRL/OCSP pour les points de distribution, la CRL et l’OCSP)
+3. Corrigez les blocages et rouvrez **Activer**
+4. Choisissez le type de validation par défaut (DV proposé), puis confirmez
+
+La liste des AC et le panneau marquent alors l’AC **CA/B**. Le type de validation par défaut s’applique aux certificats dont le modèle n’en nomme aucun (ACME sans profil, EST, SCEP). **Désactiver** est refusé pour une AC subordonnée TLS d’une AC dans le mode (BR 1.1). Activer le mode ne modifie ni ne révoque rien de ce qui a été émis : le contrôle préalable compte les certificats actifs que le mode refuserait, et leur révocation (BR 4.9.1.1) est une décision de l’opérateur.
+
+### Refus
+Le formulaire d’émission, la signature de CSR, les renouvellements, les approbations (SCEP compris) et Créer une AC listent chaque violation avec sa section, son texte et son code. Une durée plafonnée et les avertissements de pkilint s’affichent en notices après l’émission.
+
+### Listes Debian de clés faibles
+UCM ne les livre pas (leur source ne déclare aucune licence) : il télécharge les sept fichiers d’un commit fixé quand une AC entre dans le mode, vérifie le SHA-256 de chacun et garde le résultat dans son dossier de données. Le premier contrôle préalable peut prendre une minute. Sans accès HTTPS sortant (un proxy est pris en compte), téléchargez les fichiers ailleurs, vérifiez-les avec le tableau du guide d’administration et copiez-les dans \`cabf/debian_weak_keys/\` du dossier de données, puis activez le mode. Sans les listes, l’activation est refusée, et une AC dans le mode ne signe rien.
+
+### CAA, CRL et OCSP
+L’AC vérifie CAA contre ses propres noms de domaine d’émetteur (identifiants CAA d’ACME, sinon l’hôte ACME public), jamais l’hôte que nomme une demande. La régénération automatique de la CRL reste active, CRL complètes seulement, valides 10 jours au plus (12 mois pour l’ARL d’une racine qui ne certifie que des AC), une nouvelle toutes les 94 heures au plus, jamais certificateHold. Les réponses OCSP sont valides 8 heures au moins.
+
+### Créer une AC dans le mode
+**Créer une AC** propose le mode pour une racine ; une AC subordonnée TLS d’une AC dans le mode y est aussi, et le formulaire le dit. L’AC exige une URL de base des protocoles en http et un nom de domaine d’émetteur CAA, publie sa CRL dès le départ et passe les blocages du contrôle préalable, sinon rien n’est créé. Pendant une mise à jour progressive en haute disponibilité, le mode attend qu’aucun nœud antérieur à 3.7 ne tourne.
 `
   }
 }
