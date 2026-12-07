@@ -104,7 +104,7 @@ def seeded(app):
         # validity 1 day, just regenerated: half its life is still ahead
         crl_daily = _ca('queue-crl-daily', cdp_enabled=True, crl_validity_days=1, valid_to=now + timedelta(days=3650))
         _crl(crl_daily, now + timedelta(hours=24))
-        crl_stale = _ca('queue-crl-stale', cdp_enabled=True, valid_to=now + timedelta(days=3650))
+        crl_stale = _ca('queue-crl-stale', cdp_enabled=True, prv='k', valid_to=now + timedelta(days=3650))
         _crl(crl_stale, now - timedelta(hours=1))
         crl_6h = _ca('queue-crl-6h', cdp_enabled=True, crl_validity_days=7, valid_to=now + timedelta(days=3650))
         _crl(crl_6h, now + timedelta(hours=6))
@@ -113,7 +113,7 @@ def seeded(app):
         crl_renewed = _ca('queue-crl-renewed', cdp_enabled=True, valid_to=now + timedelta(days=3650))
         _crl(crl_renewed, now + timedelta(hours=12), crl_number=1)  # superseded by number 2
         _crl(crl_renewed, now + timedelta(days=7), crl_number=2)
-        crl_none = _ca('queue-crl-none', cdp_enabled=True, valid_to=now + timedelta(days=3650))
+        crl_none = _ca('queue-crl-none', cdp_enabled=True, prv='k', valid_to=now + timedelta(days=3650))  # a key: the scheduler could sign it
         # Offline CAs publish uploaded CRLs; the CDP serves the newest full one by number, uploads included
         crl_offline = _ca('queue-crl-offline', cdp_enabled=True, valid_to=now + timedelta(days=3650))
         _crl(crl_offline, now + timedelta(hours=12), crl_number=1)

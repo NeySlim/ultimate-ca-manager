@@ -106,6 +106,15 @@ def _not_archived(model=Certificate):
     return or_(model.archived.is_(False), model.archived.is_(None))
 
 
+def _same_key_pairs():
+    """(refid, other refid) of the CA records publishing a CRL that share their subject and key with
+    another record (same_key_refids), few enough to correlate in SQL."""
+    from utils.cert_issuer import same_key_refids
+    shared = select(CA.subject).group_by(CA.subject).having(func.count(CA.id) > 1)
+    return [(ca.refid, other) for ca in CA.query.filter(CA.subject.in_(shared), CA.cdp_enabled.is_(True))
+            for other in same_key_refids(ca) if other != ca.refid]
+
+
 def _active_ca(now):
     """A CA that holds its certificate, is not revoked and has not expired."""
     return and_(CA.crt.isnot(None), CA.crt != '', or_(CA.revoked.is_(False), CA.revoked.is_(None)),
@@ -284,21 +293,28 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
     ).where(KeyRecoveryRequest.status == STATUS_PENDING))
 
     latest = latest_full_crl()
-    # Critical once stale or missing; a warning within min(24 h, half the CA's CRL validity)
     from services.cabf.revocation import MAX_PUBLISH_HOURS
-    # BR 4.9.7: a CA in CA/Browser Forum mode past its cadence, an offline one too, which the scheduler skips
     from models.revoked_serial import RevokedSerial
-    # A revocation recorded after the CRL served: its regeneration failed, the scheduler catches up
-    revoked = (select(RevokedSerial.caref.label('caref'), func.max(RevokedSerial.revoked_at).label('last'))
-               .where(RevokedSerial.valid_to > now).group_by(RevokedSerial.caref).subquery())
+
+    def revoked_after_crl(caref):
+        # A lookup on the caref index for each CA, never a scan of the records
+        return select(RevokedSerial.id).where(RevokedSerial.caref == caref, RevokedSerial.valid_to > now,
+                                              RevokedSerial.revoked_at > latest.c.this_update).exists()
+    # Every record of the CA's key, as the scheduler reads them (CRLSchedulerTask.revoked_since)
+    missed = [revoked_after_crl(CA.refid)] + [and_(CA.refid == refid, revoked_after_crl(literal(other)))
+                                              for refid, other in _same_key_pairs()]
     stale = or_(latest.c.next_update.is_(None), latest.c.next_update < now,
+                # BR 4.9.7: a CA in CA/Browser Forum mode past its cadence, an offline one too (the scheduler skips it)
                 and_(CA.cabf_mode.is_(True), latest.c.this_update < now - timedelta(hours=MAX_PUBLISH_HOURS)),
-                select(revoked.c.last).where(revoked.c.caref == CA.refid,
-                                             revoked.c.last > latest.c.this_update).exists())
+                # A revocation recorded after the CRL served: its regeneration failed, the scheduler catches up
+                *missed)
+    # Critical once stale or missing, unless no key is held to sign it (no pass can); a warning
+    # within min(24 h, half the CA's CRL validity)
+    holds_key = or_(and_(CA.prv.isnot(None), CA.prv != ''), CA.hsm_key_id.isnot(None), CA.offline.is_(True))
     add('crl_due' if 'crl_due' in kinds else 'crl_missing', select(
         case((latest.c.next_update.is_(None), _const('crl_missing')),
              else_=_const('crl_due')).label('kind'),
-        case((stale, _CRITICAL), else_=_WARNING).label('rank'),
+        case((and_(stale, holds_key), _CRITICAL), else_=_WARNING).label('rank'),
         CA.id.label('id'), text_label(CA.descr).label('label'),
         due(func.coalesce(latest.c.next_update, literal(now, DateTime))).label('due_at'),
     ).select_from(CA).outerjoin(latest, latest.c.ca_id == CA.id)

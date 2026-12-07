@@ -946,3 +946,31 @@ def test_the_reason_of_a_revoked_ca_waits_for_its_approval(app, auth_client, cha
             assert db.session.get(CA, chain['sub']).revoke_reason == 'cessationOfOperation'
     finally:
         _drop_policy(app, pid)
+
+
+def test_a_revocation_under_another_record_of_the_key_makes_the_crl_due(app, auth_client, chain):
+    """The work queue reads the records of the CA's key, as the scheduler regenerating the CRL does."""
+    from models.revoked_serial import RevokedSerial
+    from services.crl_scheduler_task import CRLSchedulerTask
+    _new_crl(app, chain['sub'])
+    with app.app_context():
+        sub = db.session.get(CA, chain['sub'])
+        twin = CA(refid=str(uuid.uuid4()), descr='twin record', crt=sub.crt, subject=sub.subject,
+                  issuer=sub.issuer, serial=0, imported_from='import')
+        db.session.add(twin)
+        db.session.add(RevokedSerial(caref=twin.refid, serial_number='12345', revoked_at=utc_now() + timedelta(seconds=2),
+                                     revoke_reason='keyCompromise', valid_to=utc_now() + timedelta(days=30)))
+        db.session.commit()
+        assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is True
+    assert _due_in_queue(auth_client, chain['sub']) == ['critical']
+
+
+def test_a_keyless_ca_is_never_a_critical_crl_due(app, auth_client, chain):
+    """The scheduler cannot regenerate the CRL of a CA holding no key: listed, as a warning."""
+    _new_crl(app, chain['sub'])
+    with app.app_context():
+        row = CRLMetadata.query.filter_by(ca_id=chain['sub']).order_by(CRLMetadata.crl_number.desc()).first()
+        row.next_update = utc_now() - timedelta(hours=1)
+        db.session.get(CA, chain['sub']).prv = None
+        db.session.commit()
+    assert _due_in_queue(auth_client, chain['sub']) == ['warning']
