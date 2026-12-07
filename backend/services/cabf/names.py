@@ -70,7 +70,8 @@ def dns_name_violations(name: str) -> List[Requirement]:
         general_name = x509.DNSName(name)
         errors, _notices = lint.lint(_probe(general_name))
     except ValueError as exc:
-        return out + [Requirement('7.1.2.7.12', 'cabf.invalid_dns_name', f'{name}: {exc}', {'name': name})]
+        return out + [Requirement('7.1.2.7.12', 'cabf.invalid_dns_name', f'{name}: {exc}',
+                                  {'name': name, 'reason': str(exc)})]
     return out + [e for e in errors if e.section in NAME_SECTIONS]
 
 

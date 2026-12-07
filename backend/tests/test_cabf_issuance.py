@@ -265,3 +265,16 @@ def test_a5_an_ocsp_responder_without_nocheck_is_refused(signer):
     assert 'cabf.serverauth.ocsp_responder.ocsp_nocheck_extension_absent' in _codes(refusal)
     builder.add_extension(x509.OCSPNoCheck(), False).sign(signer['key'], hashes.SHA256())
     assert signer['spy'].signed == 1
+
+
+def test_the_reason_of_a_caa_refusal_and_of_an_invalid_name_is_a_param(monkeypatch):
+    """The server's diagnosis travels as a value, for the interface to word the rest in its language."""
+    import utils.caa_checker as caa_checker
+    from services.acme import caa_identities
+    from services.cabf import issuance, names
+    monkeypatch.setattr(caa_identities, 'configured_caa_identities', lambda: ['ucm.example.net'])
+    monkeypatch.setattr(caa_checker, 'check_caa', lambda name, issuers, fail_hard: (False, 'lookup timed out'))
+    [caa] = issuance.caa_violations(['www.example.com'])
+    assert caa.params == {'name': 'www.example.com', 'reason': 'lookup timed out'}
+    [invalid] = [v for v in names.dns_name_violations('exämple.com') if v.code == 'cabf.invalid_dns_name']
+    assert invalid.params['name'] == 'exämple.com' and invalid.params['reason']

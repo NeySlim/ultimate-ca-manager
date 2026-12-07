@@ -160,7 +160,7 @@ def caa_violations(names) -> List[Requirement]:
         except Exception as exc:  # noqa: BLE001 - resolver missing or broken: no permission
             allowed, reason = False, f'CAA lookup failed: {exc}'
         if not allowed:
-            out.append(Requirement('4.2.2.1', 'cabf.caa', f'{name}: {reason}', {'name': name}))
+            out.append(Requirement('4.2.2.1', 'cabf.caa', f'{name}: {reason}', {'name': name, 'reason': str(reason)}))
     return out
 
 

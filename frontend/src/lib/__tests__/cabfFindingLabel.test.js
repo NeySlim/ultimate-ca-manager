@@ -20,6 +20,16 @@ describe('findingLabel: a code of UCM in the language of the interface', () => {
       params: { variant: 'held', count: 2 } }, t)).toMatch(/^Certificats suspendus \(certificateHold\) : 2\./)
   })
 
+  it('words a CAA refusal and an invalid name with the reason the server gave', () => {
+    expect(findingLabel({ code: 'cabf.caa', message: 'www.example.com: lookup timed out',
+      params: { name: 'www.example.com', reason: 'lookup timed out' } }, t))
+      .toBe('www.example.com : ses enregistrements CAA ne nomment pas cette AC, ou leur recherche a échoué '
+        + '(lookup timed out)')
+    expect(findingLabel({ code: 'cabf.invalid_dns_name', message: 'a_b.example: bad label',
+      params: { name: 'a_b.example', reason: 'bad label' } }, t))
+      .toBe('a_b.example n’est pas un nom DNS valide (bad label)')
+  })
+
   it('keeps the server message for an unknown code, or a wording whose values are missing', () => {
     expect(findingLabel({ code: 'cabf.something_new', message: 'a new rule' }, t)).toBe('a new rule')
     expect(findingLabel({ code: 'cabf.cdp_not_http', message: 'CRL distribution point x is not http' }, t))
