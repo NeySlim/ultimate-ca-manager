@@ -189,6 +189,9 @@ def import_certificate():
                     except CrossCertificateImport as e:
                         db.session.rollback()
                         return error_response(str(e), 409, e.details)
+                    except FipsRestricted:
+                        db.session.rollback()
+                        raise  # the app handler answers with its problem type (cabf-refused, violations)
                     except ValueError as e:
                         db.session.rollback()
                         return error_response(str(e), 400)

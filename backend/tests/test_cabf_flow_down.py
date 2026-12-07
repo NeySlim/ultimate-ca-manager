@@ -300,7 +300,7 @@ def test_a_chain_the_opnsense_service_imports_under_a_ca_in_the_mode_is_in_it(ap
         _assert_in_mode(app, ca_id)
 
 
-def _install_on_pending(app, auth_client, create_ca, before_install=lambda: None):
+def _install_on_pending(app, auth_client, create_ca, before_install=lambda: None, route=None):
     """(pending CA id, response): a CA waiting for its certificate gets the one the root signed outside UCM."""
     root = _root(app, create_ca)
     root_cert, root_key = _root_material(app, root['id'])
@@ -312,7 +312,7 @@ def _install_on_pending(app, auth_client, create_ca, before_install=lambda: None
     csr = x509.load_pem_x509_csr(pending['csr_pem'].encode())
     cert = _sub_under(root_cert, root_key, None, path_length=0, subject=csr.subject, public_key=csr.public_key())
     before_install()
-    return pending['id'], auth_client.post(f'/api/v2/cas/{pending["id"]}/certificate',
+    return pending['id'], auth_client.post(route or f'/api/v2/cas/{pending["id"]}/certificate',
                                            data={'pem_content': _pem(cert).decode()},
                                            content_type='multipart/form-data')
 
@@ -323,10 +323,12 @@ def test_a_pending_ca_installed_under_a_ca_in_the_mode_is_in_it(app, auth_client
     _assert_in_mode(app, ca_id)
 
 
-def test_a_pending_ca_the_mode_refuses_stays_pending(app, auth_client, create_ca, monkeypatch):
+@pytest.mark.parametrize('route', [None, '/api/v2/certificates/import'], ids=['ca-upload', 'certificate-import'])
+def test_a_pending_ca_the_mode_refuses_stays_pending(app, auth_client, create_ca, monkeypatch, route):
+    """Refused with the violations (problem type cabf-refused), by either import route."""
     import utils.protocol_url as protocol_url
     ca_id, r = _install_on_pending(app, auth_client, create_ca, lambda: monkeypatch.setattr(
-        protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com'))
+        protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com'), route)
     assert 'cabf.cdp_not_http' in _problem(r)
     with app.app_context():
         row = db.session.get(CA, ca_id)
