@@ -5447,7 +5447,7 @@
     "chainSentAt": "envoyé en position {{position}}",
     "saveCertificate": "Enregistrer le certificat",
     "includeChain": "Inclure la chaîne",
-    "includeChainHint": "Téléchargement (PEM) : le certificat du serveur, puis les certificats d’AC qu’il a présentés, jamais une racine. Import : les certificats d’AC de la chaîne vont aussi dans le magasin de confiance.",
+    "includeChainHint": "Téléchargement (PEM) : le certificat du serveur, puis les certificats d’AC de son chemin d’émission, sans la racine auto-signée. Import : les certificats d’AC de ce chemin, racine comprise, vont aussi dans le magasin de confiance. Les autres certificats envoyés par le serveur sont laissés de côté.",
     "derLeafOnly": "Le DER ne contient que le certificat du serveur.",
     "importIntoUcm": "Importer dans UCM",
     "chainNeedsTruststore": "Ajouter la chaîne au magasin de confiance demande la permission write:truststore : seul le certificat du serveur sera importé.",

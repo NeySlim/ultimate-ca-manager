@@ -65,8 +65,8 @@ Les résultats incluent :
 La chaîne présentée par le serveur suit, à partir de son certificat, chacun suivi de son émetteur quel que soit l’ordre d’envoi ; elle est montrée telle que présentée, sans être vérifiée.
 
 **Enregistrer le certificat** garde ce qui a été lu, sans nouvelle connexion :
-- **Télécharger** : PEM ou DER du certificat du serveur ; avec **Inclure la chaîne**, le PEM contient aussi les certificats d’AC présentés par le serveur, dans l’ordre d’émission, jamais une racine (le pair possède déjà ses ancres de confiance)
-- **Importer dans UCM** (permission **write:certificates**) : le certificat du serveur va dans les Certificats par l’import habituel, qui ne remplace jamais un certificat déjà enregistré ; avec **Inclure la chaîne**, les certificats d’AC de la chaîne vont dans le magasin de confiance (permission **write:truststore**). Un refus (doublon, permission) s’affiche à côté de son certificat
+- **Télécharger** : PEM ou DER du certificat du serveur ; avec **Inclure la chaîne**, le PEM contient aussi les certificats d’AC de son chemin d’émission, dans cet ordre, sans la racine auto-signée (le pair possède déjà ses ancres de confiance, RFC 8446 §4.4.2)
+- **Importer dans UCM** (permission **write:certificates**) : le certificat du serveur va dans les Certificats par l’import habituel, qui ne remplace jamais un certificat déjà enregistré ; avec **Inclure la chaîne**, les certificats d’AC de ce chemin, racine comprise, vont dans le magasin de confiance (permission **write:truststore**). Les autres certificats envoyés par le serveur ne sont ni enregistrés ni importés. Un refus (doublon, permission) s’affiche à côté de son certificat
 
 ## Décodeur de CSR
 

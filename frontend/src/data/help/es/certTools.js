@@ -65,8 +65,8 @@ Los resultados incluyen:
 A continuación se muestra la cadena que presentó el servidor, desde su certificado, cada uno seguido de su emisor sea cual sea el orden de envío; se muestra tal como se presentó, sin verificarla.
 
 **Guardar el certificado** conserva lo leído, sin volver a conectarse:
-- **Descargar**: PEM o DER del certificado del servidor; con **Incluir la cadena**, el PEM contiene también los certificados de CA que presentó el servidor, en orden de emisión, nunca una raíz (el otro extremo ya tiene sus anclas de confianza)
-- **Importar en UCM** (permiso **write:certificates**): el certificado del servidor va a Certificados mediante la importación habitual, que nunca reemplaza uno ya guardado; con **Incluir la cadena**, los certificados de CA de la cadena van al almacén de confianza (permiso **write:truststore**). Un rechazo (duplicado, permiso) se muestra junto a su certificado
+- **Descargar**: PEM o DER del certificado del servidor; con **Incluir la cadena**, el PEM contiene también los certificados de CA de su ruta de emisión, en ese orden, sin la raíz autofirmada (el otro extremo ya tiene sus anclas de confianza, RFC 8446 §4.4.2)
+- **Importar en UCM** (permiso **write:certificates**): el certificado del servidor va a Certificados mediante la importación habitual, que nunca reemplaza uno ya guardado; con **Incluir la cadena**, los certificados de CA de esa ruta, raíz incluida, van al almacén de confianza (permiso **write:truststore**). Los demás certificados que envió el servidor no se guardan ni se importan. Un rechazo (duplicado, permiso) se muestra junto a su certificado
 
 ## Decodificador CSR
 

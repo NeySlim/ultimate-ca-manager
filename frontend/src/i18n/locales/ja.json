@@ -3587,7 +3587,7 @@
     "chainSentAt": "{{position}} 番目に送信",
     "saveCertificate": "証明書を保存",
     "includeChain": "チェーンを含める",
-    "includeChainHint": "ダウンロード (PEM): サーバー証明書の後に、サーバーが提示した CA 証明書を含めます (ルートは含めません)。インポート: チェーンの CA 証明書もトラストストアに追加されます。",
+    "includeChainHint": "ダウンロード (PEM): サーバー証明書の後に、その発行パス上の CA 証明書を含めます (自己署名ルートは含めません)。インポート: そのパス上の CA 証明書 (ルートを含む) もトラストストアに追加されます。サーバーが送信したその他の証明書は対象外です。",
     "derLeafOnly": "DER にはサーバー証明書のみが含まれます。",
     "importIntoUcm": "UCM にインポート",
     "chainNeedsTruststore": "チェーンをトラストストアに追加するには write:truststore 権限が必要です。サーバー証明書のみがインポートされます。",

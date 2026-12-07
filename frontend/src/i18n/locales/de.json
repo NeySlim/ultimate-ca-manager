@@ -3587,7 +3587,7 @@
     "chainSentAt": "an Position {{position}} gesendet",
     "saveCertificate": "Zertifikat speichern",
     "includeChain": "Kette einschließen",
-    "includeChainHint": "Download (PEM): das Serverzertifikat, dann die vorgelegten CA-Zertifikate, nie eine Stamm-CA. Import: Die CA-Zertifikate der Kette kommen auch in den Vertrauensspeicher.",
+    "includeChainHint": "Download (PEM): das Serverzertifikat, dann die CA-Zertifikate seines Ausstellungspfads, ohne die selbstsignierte Stamm-CA. Import: Die CA-Zertifikate dieses Pfads, die Stamm-CA eingeschlossen, kommen auch in den Vertrauensspeicher. Andere vom Server gesendete Zertifikate bleiben außen vor.",
     "derLeafOnly": "DER enthält nur das Serverzertifikat.",
     "importIntoUcm": "In UCM importieren",
     "chainNeedsTruststore": "Die Kette in den Vertrauensspeicher aufzunehmen erfordert die Berechtigung write:truststore: Nur das Serverzertifikat wird importiert.",

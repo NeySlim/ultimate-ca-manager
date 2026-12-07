@@ -3587,7 +3587,7 @@
     "chainSentAt": "inviato in posizione {{position}}",
     "saveCertificate": "Salva il certificato",
     "includeChain": "Includi la catena",
-    "includeChainHint": "Download (PEM): il certificato del server, poi i certificati CA che ha presentato, mai una radice. Importazione: anche i certificati CA della catena vanno nell'archivio attendibilità.",
+    "includeChainHint": "Download (PEM): il certificato del server, poi i certificati CA del suo percorso di emissione, senza la radice autofirmata. Importazione: anche i certificati CA di quel percorso, radice compresa, vanno nell'archivio attendibilità. Gli altri certificati inviati dal server vengono esclusi.",
     "derLeafOnly": "Il DER contiene solo il certificato del server.",
     "importIntoUcm": "Importa in UCM",
     "chainNeedsTruststore": "Aggiungere la catena all'archivio attendibilità richiede il permesso write:truststore: verrà importato solo il certificato del server.",

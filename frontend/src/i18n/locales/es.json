@@ -3587,7 +3587,7 @@
     "chainSentAt": "enviado en la posición {{position}}",
     "saveCertificate": "Guardar el certificado",
     "includeChain": "Incluir la cadena",
-    "includeChainHint": "Descarga (PEM): el certificado del servidor y luego los certificados de CA que presentó, nunca una raíz. Importación: los certificados de CA de la cadena también van al almacén de confianza.",
+    "includeChainHint": "Descarga (PEM): el certificado del servidor y luego los certificados de CA de su ruta de emisión, sin la raíz autofirmada. Importación: los certificados de CA de esa ruta, raíz incluida, también van al almacén de confianza. Los demás certificados que envió el servidor se dejan de lado.",
     "derLeafOnly": "DER contiene solo el certificado del servidor.",
     "importIntoUcm": "Importar en UCM",
     "chainNeedsTruststore": "Añadir la cadena al almacén de confianza requiere el permiso write:truststore: solo se importará el certificado del servidor.",

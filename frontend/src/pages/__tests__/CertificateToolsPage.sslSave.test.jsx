@@ -44,6 +44,16 @@ import CertificateToolsPage from '../CertificateToolsPage'
 const CHECK = apiContract('tools_check_ssl')
 const [LEAF, INTER, ROOT] = CHECK.chain
 const t = en.tools
+const fakePem = (tag) => `-----BEGIN CERTIFICATE-----\n${btoa(tag)}\n-----END CERTIFICATE-----\n`
+const entry = (cn, issuer, isCa, index) => ({
+  ...INTER, subject: { commonName: cn }, issuer: { commonName: issuer }, is_ca: isCa,
+  self_signed: cn === issuer, presented_index: index, pem: fakePem(cn), fingerprints: { sha256: cn },
+})
+// Sent beside the path: a CA the root also signed, a server certificate and an unrelated root
+const STRAY_CA = entry('Stray Issuing CA', 'Example Root CA', true, 3)
+const NON_CA = entry('other.example.com', 'Example Issuing CA', false, 4)
+const OTHER_ROOT = entry('Unrelated Root CA', 'Unrelated Root CA', true, 5)
+const CROWDED = { ...CHECK, chain: [LEAF, INTER, ROOT, STRAY_CA, NON_CA, OTHER_ROOT] }
 
 const readText = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsText(blob) })
 const readBytes = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(new Uint8Array(f.result)); f.readAsArrayBuffer(blob) })
@@ -113,6 +123,20 @@ describe('SSL Checker: download', () => {
     expect(await readText(blob)).toBe(LEAF.pem + INTER.pem)
   })
 
+  it('keeps only the CAs on the issuance path, never what the server sent beside it', async () => {
+    await check(CROWDED)
+    includeChain()
+    download()
+    expect(await readText(calls.download.mock.calls[0][0])).toBe(LEAF.pem + INTER.pem)
+  })
+
+  it('stops the path at a certificate that names the issuer but is no CA', async () => {
+    await check({ ...CHECK, chain: [LEAF, { ...INTER, is_ca: false }, ROOT] })
+    includeChain()
+    download()
+    expect(await readText(calls.download.mock.calls[0][0])).toBe(LEAF.pem)
+  })
+
   it('saves the server certificate alone in DER, chain or not', async () => {
     await check()
     includeChain()
@@ -149,6 +173,16 @@ describe('SSL Checker: import', () => {
       { name: 'Example Root CA', certificate_pem: ROOT.pem, purpose: 'root_ca' },
     ])
     expect(calls.importCert).toHaveBeenCalledTimes(1)
+  })
+
+  it('adds to the trust store only the CAs on the issuance path, the root among them', async () => {
+    await check(CROWDED)
+    includeChain()
+    fireEvent.click(importButton())
+    await waitFor(() => expect(calls.addTrusted).toHaveBeenCalledTimes(2))
+    const results = await screen.findByRole('list', { name: t.importResults })
+    expect(results.querySelectorAll('li')).toHaveLength(3)
+    expect(calls.addTrusted.mock.calls.map(([body]) => body.name)).toEqual(['Example Issuing CA', 'Example Root CA'])
   })
 
   it('shows each refusal next to its certificate and goes on with the others', async () => {

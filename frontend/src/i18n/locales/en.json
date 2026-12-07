@@ -3587,7 +3587,7 @@
     "chainSentAt": "sent in position {{position}}",
     "saveCertificate": "Save the certificate",
     "includeChain": "Include the chain",
-    "includeChainHint": "Download (PEM): the server certificate, then the CA certificates it presented, never a root. Import: the CA certificates of the chain also go to the trust store.",
+    "includeChainHint": "Download (PEM): the server certificate, then the CA certificates of its issuance path, without the self-signed root. Import: the CA certificates of that path, the root included, also go to the trust store. Other certificates the server sent are left out.",
     "derLeafOnly": "DER holds the server certificate alone.",
     "importIntoUcm": "Import into UCM",
     "chainNeedsTruststore": "Adding the chain to the trust store needs the write:truststore permission: only the server certificate will be imported.",

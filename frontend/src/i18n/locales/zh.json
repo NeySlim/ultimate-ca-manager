@@ -3587,7 +3587,7 @@
     "chainSentAt": "在第 {{position}} 位发送",
     "saveCertificate": "保存证书",
     "includeChain": "包含证书链",
-    "includeChainHint": "下载 (PEM)：服务器证书，然后是它提供的 CA 证书，从不包含根证书。导入：证书链中的 CA 证书也会加入信任存储。",
+    "includeChainHint": "下载 (PEM)：服务器证书，然后是其签发路径上的 CA 证书，不含自签名根证书。导入：该路径上的 CA 证书（包括根证书）也会加入信任存储。服务器发送的其他证书不予处理。",
     "derLeafOnly": "DER 仅包含服务器证书。",
     "importIntoUcm": "导入到 UCM",
     "chainNeedsTruststore": "将证书链加入信任存储需要 write:truststore 权限：只会导入服务器证书。",
