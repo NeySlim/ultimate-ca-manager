@@ -6,17 +6,30 @@
 // Files and pasted text of one import, as the server bounds its `parts`
 export const MAX_IMPORT_PARTS = 1000
 
-// A DER (or BER, indefinite length) SEQUENCE that fills the file: a certificate, key, PKCS#7 or PKCS#12
-export function looksLikeDer(bytes) {
-  if (bytes.length < 2 || bytes[0] !== 0x30) return false
+// Bytes an editor or a transfer may leave after the DER value: spaces, tabs, line ends, zeros
+const PADDING = new Set([0x00, 0x09, 0x0a, 0x0d, 0x20])
+
+// End of the DER (or BER, indefinite length) SEQUENCE that fills the file but for trailing padding, else 0
+function derEnd(bytes) {
+  if (bytes.length < 2 || bytes[0] !== 0x30) return 0
   const first = bytes[1]
-  if (first === 0x80) return true
-  if (first < 0x80) return 2 + first === bytes.length
-  const count = first & 0x7f
-  if (count > 4 || bytes.length < 2 + count) return false
-  let length = 0
-  for (let i = 0; i < count; i++) length = length * 256 + bytes[2 + i]
-  return 2 + count + length === bytes.length
+  if (first === 0x80) return bytes.length
+  let end = 2 + first
+  if (first >= 0x80) {
+    const count = first & 0x7f
+    if (count > 4 || bytes.length < 2 + count) return 0
+    let length = 0
+    for (let i = 0; i < count; i++) length = length * 256 + bytes[2 + i]
+    end = 2 + count + length
+  }
+  if (end > bytes.length) return 0
+  for (let i = end; i < bytes.length; i++) if (!PADDING.has(bytes[i])) return 0
+  return end
+}
+
+// A certificate, key, PKCS#7 or PKCS#12 in DER: one SEQUENCE, followed by padding at most
+export function looksLikeDer(bytes) {
+  return derEnd(bytes) > 0
 }
 
 // The file as text: UTF-16 when its byte order mark says so, else UTF-8, an invalid byte replaced
@@ -37,7 +50,8 @@ function toBase64(bytes) {
 /** { type: 'text', data } for PEM or base64 text, { type: 'binary', data: base64 } for DER or PKCS#12, null otherwise. */
 export async function readImportFile(file) {
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (looksLikeDer(bytes)) return { type: 'binary', data: toBase64(bytes) }
+  const end = derEnd(bytes)
+  if (end) return { type: 'binary', data: toBase64(bytes.subarray(0, end)) }
   const text = decodeText(bytes)
   if (text.includes('-----BEGIN')) return { type: 'text', data: text }
   // DER saved as base64 without a header, which the server decodes
