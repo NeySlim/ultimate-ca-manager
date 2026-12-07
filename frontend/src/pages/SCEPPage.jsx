@@ -63,6 +63,7 @@ export default function SCEPPage() {
   const { hasPermission } = usePermission()
   const auditPath = hasPermission('read:audit') ? '/audit' : undefined
   const canEdit = hasPermission('write:scep')
+  const canReadCertificates = hasPermission('read:certificates')
   const { copy } = useClipboard()
   const [searchParams, setSearchParams] = useSearchParams()
   const asked = FORMER[searchParams.get('tab')] || searchParams.get('tab')
@@ -551,7 +552,7 @@ crypto ca enroll UCM-CA`}</pre>
                 ]} />
               )}
               <div className="actions">
-                {opened.ra_certificate && (
+                {opened.ra_certificate && canReadCertificates && (
                   <Link className="btn quiet" to={`/certificates?item=${opened.ra_certificate.id}`}><Icon name="cert" />{t('common.viewCertificate')}</Link>
                 )}
                 {canEdit && (

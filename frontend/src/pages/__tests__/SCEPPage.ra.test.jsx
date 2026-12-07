@@ -105,6 +105,13 @@ describe('the RA certificate of a SCEP profile', () => {
     expect(within(d).queryByRole('button', { name: 'scep.raRenew' })).toBeNull()
   })
 
+  it('no link to the certificate without read:certificates', async () => {
+    perms.readCertificates = false
+    const d = await open('Windows')
+    const section = within(d).getByRole('heading', { name: 'scep.sections.ra' }).closest('section')
+    expect(within(section).queryByRole('link', { name: 'common.viewCertificate' })).toBeNull()
+  })
+
   it('a profile without RA has no RA section and nothing to renew', async () => {
     const d = await open('Routers')
     expect(within(d).queryByRole('heading', { name: 'scep.sections.ra' })).toBeNull()
