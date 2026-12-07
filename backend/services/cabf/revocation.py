@@ -126,7 +126,7 @@ def refuse_reason(ca, reason, ca_certificate: bool = False) -> None:
 def published_entry(ca, revoked_at, reason, invalidity_at):
     """``(revocationDate, reason or None, invalidityDate or None)`` a CRL entry or an OCSP answer of
     *ca* carries. In the mode (D12): a reason outside the table is omitted, no invalidityDate, and a
-    known compromise date goes in revocationDate (BR 7.2.2)."""
+    known compromise date, of a key or a CA, goes in revocationDate (BR 7.2.2)."""
     if not in_mode(ca):
         return revoked_at, reason, invalidity_at
     from utils.datetime_utils import to_naive_utc
@@ -134,7 +134,8 @@ def published_entry(ca, revoked_at, reason, invalidity_at):
     name = normalize_revocation_reason(reason)
     if name not in HOLD_REASONS and name not in permitted_reasons(ca):
         name = None  # a hold stays visible: the gate refuses the CRL rather than publish it as revoked
-    if name == 'keyCompromise' and invalidity_at is not None and revoked_at is not None \
+    # BR 7.2.2 note: the compromise date, of a subscriber key or (SHOULD) of a CA key on an ARL
+    if name in ('keyCompromise', 'cACompromise') and invalidity_at is not None and revoked_at is not None \
             and to_naive_utc(invalidity_at) < to_naive_utc(revoked_at):
         revoked_at = invalidity_at
     return revoked_at, name, None

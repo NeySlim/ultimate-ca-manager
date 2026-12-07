@@ -868,7 +868,8 @@ requirement.
 and a reason outside BR 7.2.2 is refused (`cabf.revocation_reason`). A subscriber certificate may
 be revoked without reason; a CA certificate (`POST /api/v2/cas/{id}/revoke`, a cross-certificate)
 may not, and its reason is published on the CRL and answered by OCSP
-(`cabf.revocation_reason_required`, BR 7.2.2, 7.3). OCSP never answers a certificate suspended: one left on hold by a
+(`cabf.revocation_reason_required`, BR 7.2.2, 7.3). No entry carries invalidityDate: the compromise
+date given with keyCompromise or cACompromise becomes its revocationDate (BR 7.2.2). OCSP never answers a certificate suspended: one left on hold by a
 restore is answered revoked without reason, and its CRL is refused until the hold becomes final or
 is lifted, listed in the work queue as `crl_refused` (BR 4.9.13). A root's CRL is an ARL (12 months, cACompromise
 allowed) only while no subscriber certificate it issued is still valid and unrevoked; until then it

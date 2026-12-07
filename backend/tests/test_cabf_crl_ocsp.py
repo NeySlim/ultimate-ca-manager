@@ -199,6 +199,20 @@ def test_a_subscriber_revoked_without_reason_stays_allowed(app, chain):
         assert db.session.get(Certificate, chain['leaves'][0]).revoked is True
 
 
+def test_a_ca_compromise_puts_its_date_in_the_revocation_date_of_the_arl(app, auth_client, chain):
+    """BR 7.2.2 (note on revocationDate): a known compromise date backdates the entry, for a CA key too."""
+    _update(app, chain['root'], cabf_mode=True)
+    since = (utc_now() - timedelta(days=2)).replace(microsecond=0)
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'cACompromise', 'invalidity_date': since.isoformat() + 'Z'}))
+    assert r.status_code == 200, r.get_json()
+    crl = _new_crl(app, chain['root'])
+    [entry] = list(crl)
+    assert entry.revocation_date_utc.replace(tzinfo=None) == since
+    with pytest.raises(x509.ExtensionNotFound):
+        entry.extensions.get_extension_for_class(x509.InvalidityDate)
+
+
 def test_the_ocsp_response_of_a_ca_in_the_mode_passes_the_linter(app, chain, ocsp_validity):
     """R5 (BR 4.9.9): 8 hours at least even when the setting was left at 4; the answer says what
     the CRL says (compromise date, no reason outside the table)."""
