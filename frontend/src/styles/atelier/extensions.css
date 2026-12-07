@@ -544,7 +544,7 @@
 .atl .cabf-violations{margin:8px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 12px;line-height:1.6}
 .atl .cabf-violations li{display:contents}
 /* A list of technical entries, not prose: the whole width of the notice */
-:root .atl .notice>span:has(>.cabf-violations){max-width:none}
+.atl .notice>span:has(>ul.cabf-violations){max-width:none}
 .atl .cabf-violations .cabf-text{display:block}
 .atl .cabf-violations .cabf-code{display:block;font-size:11px;opacity:.8;overflow-wrap:anywhere}
 .atl .cabf-section{white-space:nowrap;font-weight:500}
