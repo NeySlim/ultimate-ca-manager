@@ -1284,7 +1284,8 @@
       "hint": "{{name}} は {{date}} に失効しました",
       "hintNoDate": "{{name}} は失効しました",
       "brokenHint": "CA チェーンがループしているか、たどるには深すぎます"
-    }
+    },
+    "sourceScepRa": "SCEP RA"
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -3094,7 +3095,8 @@
     },
     "sections": {
       "enrollment": "登録",
-      "issuance": "発行"
+      "issuance": "発行",
+      "ra": "RA 証明書"
     },
     "enrollmentUrl": "登録URL",
     "copyUrl": "URLをコピー",
@@ -3135,7 +3137,16 @@
     "newIntuneAppShort": "新規アプリ",
     "deletedProfile": "削除されたプロファイル（No. {{id}}）",
     "approvedAuto": "自動",
-    "searchChallenges": "認証局を検索..."
+    "searchChallenges": "認証局を検索...",
+    "raEnabled": "RA 証明書",
+    "raHelp": "クライアントは CA ではなく、このプロファイル専用の登録機関 (RA) 証明書に対して要求を暗号化します。RA 証明書は保存時にプロファイルの CA が発行します。Intune プロファイルがルート CA を指定する Windows で有効にしてください。",
+    "raWarning": "Intune がルート CA を指定する場合、Windows には必要です。Apple デバイスではまだテストされていません。RA なしのプロファイルを使い続けてください。",
+    "raThumbprint": "SHA-256 拇印",
+    "raPrevious": "以前の RA",
+    "raPreviousUntil": "{{date}} まで復号に使用",
+    "raNotIssued": "使用できる RA 証明書がありません。次の要求時、または「RA 証明書を更新」で新しい証明書が発行されます。",
+    "raRenew": "RA 証明書を更新",
+    "raRenewed": "RA 証明書を更新しました"
   },
   "crlOcsp": {
     "crl": "証明書失効リスト",
@@ -3798,7 +3809,10 @@
       "template_create": "テンプレートを作成",
       "template_delete": "テンプレートを削除",
       "truststore_add": "トラストアンカーを追加",
-      "truststore_remove": "トラストアンカーを削除"
+      "truststore_remove": "トラストアンカーを削除",
+      "scep_ra_issued": "SCEP RA 証明書を発行",
+      "scep_ra_rotated": "SCEP RA 証明書を更新",
+      "scep_ra_rotate_now": "SCEP RA 証明書を要求により更新"
     },
     "format_csv": "イベントごとに1行",
     "format_json": "構造化データ",

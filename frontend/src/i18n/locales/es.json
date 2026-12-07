@@ -1284,7 +1284,8 @@
       "hint": "{{name}} fue revocada el {{date}}",
       "hintNoDate": "{{name}} fue revocada",
       "brokenHint": "La cadena de CA forma un bucle o es demasiado profunda para recorrerla"
-    }
+    },
+    "sourceScepRa": "RA de SCEP"
   },
   "cas": {
     "chainRevoked": "Revocada aguas arriba",
@@ -3094,7 +3095,8 @@
     },
     "sections": {
       "enrollment": "Inscripción",
-      "issuance": "Emisión"
+      "issuance": "Emisión",
+      "ra": "Certificado RA"
     },
     "enrollmentUrl": "URL de inscripción",
     "copyUrl": "Copiar la URL",
@@ -3135,7 +3137,16 @@
     "newIntuneAppShort": "Nueva aplicación",
     "deletedProfile": "Perfil eliminado (n.º {{id}})",
     "approvedAuto": "Automáticamente",
-    "searchChallenges": "Buscar autoridades..."
+    "searchChallenges": "Buscar autoridades...",
+    "raEnabled": "Certificado RA",
+    "raHelp": "Los clientes cifran sus solicitudes para un certificado de autoridad de registro (RA) propio de este perfil, emitido por su CA al guardar, en lugar de para la CA. Actívelo para Windows cuando el perfil de Intune indica la CA raíz.",
+    "raWarning": "Windows lo necesita cuando Intune indica la CA raíz. Los dispositivos Apple aún no se han probado con él: manténgalos en un perfil sin RA.",
+    "raThumbprint": "Huella SHA-256",
+    "raPrevious": "RA anterior",
+    "raPreviousUntil": "Sigue descifrando hasta el {{date}}",
+    "raNotIssued": "Ningún certificado RA utilizable: se emite uno nuevo en la próxima solicitud, o con Renovar certificado RA.",
+    "raRenew": "Renovar certificado RA",
+    "raRenewed": "Certificado RA renovado"
   },
   "crlOcsp": {
     "crl": "Lista de revocación de certificados",
@@ -3798,7 +3809,10 @@
       "template_create": "Plantilla creada",
       "template_delete": "Plantilla eliminada",
       "truststore_add": "Ancla de confianza añadida",
-      "truststore_remove": "Ancla de confianza retirada"
+      "truststore_remove": "Ancla de confianza retirada",
+      "scep_ra_issued": "Certificado RA de SCEP emitido",
+      "scep_ra_rotated": "Certificado RA de SCEP renovado",
+      "scep_ra_rotate_now": "Certificado RA de SCEP renovado a petición"
     },
     "format_csv": "Una fila por evento",
     "format_json": "Datos estructurados",
