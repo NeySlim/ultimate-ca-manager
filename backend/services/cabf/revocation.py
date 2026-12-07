@@ -258,12 +258,14 @@ def cas_refusing_their_crl() -> list:
     from models.revoked_serial import RevokedSerial
     from utils.cert_issuer import same_key_refids
     from utils.revocation_reasons import HOLD_REASONS
+    # A lift in progress (removeFromCRL) is still its hold on a full CRL (answered_revocation)
+    held_or_lifting = (*HOLD_REASONS, 'removeFromCRL')
     out = []
     for ca in CA.query.filter(CA.cabf_mode.is_(True)).all():
         refids = same_key_refids(ca)
         held = (db.session.query(Certificate.id).filter(
                     Certificate.caref.in_(refids), Certificate.revoked.is_(True),
-                    Certificate.revoke_reason.in_(HOLD_REASONS)).first()
+                    Certificate.revoke_reason.in_(held_or_lifting)).first()
                 or db.session.query(RevokedSerial.id).filter(
                     RevokedSerial.caref.in_(refids), RevokedSerial.revoke_reason.in_(HOLD_REASONS)).first()
                 or db.session.query(CA.id).filter(

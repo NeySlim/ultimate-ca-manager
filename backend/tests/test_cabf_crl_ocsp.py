@@ -289,6 +289,21 @@ def test_a_hold_the_crl_does_not_list_is_not_in_the_work_queue(app, auth_client,
     assert not _refused_in_queue(auth_client, chain['sub'])
 
 
+def test_a_lift_in_progress_without_record_is_in_the_work_queue(app, auth_client, chain):
+    """A row staged removeFromCRL is still its hold on a full CRL (RFC 5280 5.3.1): refused, and queued."""
+    from models.revoked_serial import RevokedSerial
+    leaf = _held_in_the_mode(app, chain)
+    with app.app_context():
+        row = db.session.get(Certificate, leaf)
+        row.revoke_reason = 'removeFromCRL'
+        RevokedSerial.query.filter_by(caref=row.caref, serial_number=row.serial_number).delete()
+        db.session.commit()
+    with app.app_context(), pytest.raises(CabfRefused):
+        from services.crl_service import CRLService
+        CRLService.generate_crl(chain['sub'])
+    assert [i['tier'] for i in _refused_in_queue(auth_client, chain['sub'])] == ['critical']
+
+
 def test_a_hold_under_a_record_of_the_same_key_is_in_the_work_queue(app, auth_client, chain):
     """A second record of the subordinate's key (a cross-certificate) lists its holds on the same CRL."""
     with app.app_context():
