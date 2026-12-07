@@ -145,6 +145,36 @@ class TestDeploy:
                               content_type=JSON)
         _refused(r)
 
+    @pytest.fixture
+    def http_target_id(self, auth_client):
+        r = auth_client.post('/api/v2/deploy/targets', data=json.dumps({
+            'name': f'kept-http-{uuid.uuid4().hex[:6]}', 'kind': 'http',
+            'url': 'https://fw.example.test/api/cert', 'allow_private_key': True,
+            'body_template': '{"cert": {{cert_pem|json}}, "key": {{key_pem|json}}}'}),
+            content_type=JSON)
+        assert r.status_code in (200, 201), r.data
+        return r.get_json()['data']['id']
+
+    def test_an_http_binding_whose_template_sends_the_key_is_a_403(self, auth_client, http_target_id,
+                                                                   target_id, ra_id, monkeypatch):
+        from services.deploy.service import DeployService
+        monkeypatch.setattr(DeployService, 'deploy_binding_update_now', staticmethod(lambda *a, **k: None))
+        _refused(auth_client.post('/api/v2/deploy/bindings', data=json.dumps({
+            'target_id': http_target_id, 'certificate_id': ra_id}), content_type=JSON))
+        # An update re-validates against the template too
+        r = auth_client.post('/api/v2/deploy/bindings', data=json.dumps({
+            'target_id': target_id, 'certificate_id': ra_id, 'cert_path': '/etc/ssl/ra.crt'}),
+            content_type=JSON)
+        assert r.status_code in (200, 201), r.data
+        from models.deploy import DeployBinding
+        bid = r.get_json()['data']['id']
+        with auth_client.application.app_context():
+            binding = db.session.get(DeployBinding, bid)
+            binding.target_id, binding.cert_path = http_target_id, None
+            db.session.commit()
+        _refused(auth_client.patch(f'/api/v2/deploy/bindings/{bid}', data=json.dumps({'chain_variant': 'auto'}),
+                                   content_type=JSON))
+
     def test_a_delivery_never_reads_it(self, app, ra_id):
         """A binding written before, or a target whose template changes later: the push itself refuses."""
         from types import SimpleNamespace

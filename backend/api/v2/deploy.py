@@ -16,7 +16,7 @@ from utils.response import (success_response, error_response, created_response, 
                             test_verdict_response, connection_failure_reason)
 from utils.pagination import parse_request_limit
 from utils.db_transaction import safe_commit
-from utils.kept_keys import KEY_KEPT, key_kept
+from utils.kept_keys import KEY_KEPT, KeyKeptError, key_kept
 from models import (
     db, CA, Certificate, DeployTarget, DeployBinding, CRLDeployBinding,
     DeployDelivery,
@@ -251,6 +251,8 @@ def create_binding():
         else:
             DeployService.ensure_distinct_paths(
                 fields.get('cert_path'), fields.get('key_path'), fields.get('fullchain_path'))
+    except KeyKeptError as e:
+        return error_response(str(e), 403)
     except ValueError as e:
         return error_response(str(e), 400)
     if not target.is_http:
@@ -325,6 +327,8 @@ def update_binding(binding_id):
             DeployService.check_chain_variant(binding.certificate, fields['chain_variant'])
         if http_target:
             DeployService.validate_http_binding(binding.target, binding.certificate, fields)
+    except KeyKeptError as e:
+        return error_response(str(e), 403)
     except ValueError as e:
         return error_response(str(e), 400)
     changed_fields = [key for key, value in fields.items()

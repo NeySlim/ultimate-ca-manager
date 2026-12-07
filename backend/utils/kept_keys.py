@@ -7,6 +7,10 @@ KEY_KEPT = ('The private key of a SCEP RA certificate never leaves UCM: it decry
             'of its profile. Export the certificate without its key')
 
 
+class KeyKeptError(ValueError):
+    """A service asked for a key that never leaves UCM: the API answers 403."""
+
+
 def key_kept(row) -> bool:
     return getattr(row, 'source', None) in KEPT_SOURCES
 

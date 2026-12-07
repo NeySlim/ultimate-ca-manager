@@ -22,7 +22,7 @@ from security.encryption import encrypt_text, decrypt_text
 from services.scheduler_leader import cluster_utc_now
 from utils.export_options import json_boolean
 from utils.key_codec import load_pem_bytes
-from utils.kept_keys import KEY_KEPT, key_kept
+from utils.kept_keys import KEY_KEPT, KeyKeptError, key_kept
 from services.deploy import ssh as deploy_ssh
 from services.deploy import http as deploy_http
 from fips_mode import FipsRestricted
@@ -674,7 +674,7 @@ class DeployService:
             raise ValueError("This certificate has no private key in UCM, "
                              "but the target's body template sends one")
         if 'key_pem' in deploy_http.template_names(target) and key_kept(certificate):
-            raise ValueError(KEY_KEPT)
+            raise KeyKeptError(KEY_KEPT)
 
     @staticmethod
     def create_target(data: dict, username: str) -> DeployTarget:
