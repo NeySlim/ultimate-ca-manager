@@ -578,7 +578,8 @@ class SmartParser:
         """Why a block is unread when its END line, before the next BEGIN, names another label."""
         stop = following[0].start() if following else len(self._text)
         end = _PEM_END.search(self._text, begin.end(), stop)
-        if end and ' '.join(end.group(1).split()) != label:
+        # Raw text, as PEM_CERT_PATTERN's backreference compares it (spacing included)
+        if end and end.group(1) != begin.group(1):
             return f"its BEGIN and END labels differ (END {' '.join(end.group(1).split())})"
         return None
 

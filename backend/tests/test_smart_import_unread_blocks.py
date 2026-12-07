@@ -186,7 +186,8 @@ def test_legacy_certificate_labels_are_read_with_a_warning(auth_client, label):
 
 @pytest.mark.parametrize('begin, end', [('X509 CERTIFICATE', 'CERTIFICATE'),
                                         ('CERTIFICATE', 'X509 CERTIFICATE'),
-                                        ('TRUSTED CERTIFICATE', 'X.509 CERTIFICATE')])
+                                        ('TRUSTED CERTIFICATE', 'X.509 CERTIFICATE'),
+                                        ('X509  CERTIFICATE', 'X509 CERTIFICATE')])
 def test_a_block_whose_begin_and_end_labels_differ_is_an_error(auth_client, begin, end):
     _key, cert = _p521_root(f'Mismatch {uuid.uuid4().hex[:8]}')
     body = base64.b64encode(cert.public_bytes(serialization.Encoding.DER)).decode()
@@ -194,7 +195,8 @@ def test_a_block_whose_begin_and_end_labels_differ_is_an_error(auth_client, begi
                                          'content': f'-----BEGIN {begin}-----\n{body}\n-----END {end}-----\n'}])
     assert data['objects'] == []
     assert data['validation']['errors'] == [
-        f'root.pem, block 1 ({begin}) could not be read: its BEGIN and END labels differ (END {end})']
+        f"root.pem, block 1 ({' '.join(begin.split())}) could not be read: its BEGIN and END labels "
+        f'differ (END {end})']
     assert data['validation']['warnings'] == []
 
 
