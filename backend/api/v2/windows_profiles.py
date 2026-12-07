@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 bp = Blueprint('windows_profiles_v2', __name__)
 
 MAX_PER_PAGE = 200
-# Windows auto-enrolment is not measured below an hour yet (#477): the floor of this door
+# The floor of this door (#477): Windows holds a certificate with less than an hour left as expired
 MIN_PROFILE_VALIDITY_SECONDS = WINDOWS_MIN_VALIDITY_SECONDS
 # Spelled apart from the column names: the 2.x setting keys are not named in code (tested)
 SERVICES = ('xcep', 'wstep')

@@ -7539,7 +7539,7 @@
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "サイレントな GPO 自動登録に使用される Kerberos 認証済み XCEP/WSTEP エンドポイントをバインドし、マシンとユーザーが資格情報プロンプトの代わりに Kerberos チケットで認証されるようにします。",
     "validityTooShort": "Windows 登録で発行する証明書は 1 時間以上です",
-    "validityMinHint": "1 時間以上: それ未満では Windows クライアントは検証されていません。",
+    "validityMinHint": "1 時間以上。自動登録は約 5 時間未満の証明書を更新しません。",
     "kerberosLibraryWarningTitle": "Kerberos ライブラリが利用できません",
     "kerberosLibraryWarningDesc": "サーバー側の SPNEGO ライブラリがインストールされていないか、読み込めませんでした。ここで有効にしていても、この問題が解決されるまで Kerberos 認証は機能しません。",
     "kerberosLibraryWarningFix": "システムの Kerberos ヘッダーとオプションの Python エクストラをインストールし、サービスを再起動してください:",

@@ -70,7 +70,8 @@ MIN_VALIDITY_SECONDS = 60
 MAX_VALIDITY_SECONDS = MAX_VALIDITY_DAYS * SECONDS_PER_DAY
 # CA/Browser Forum BR 1.6.1 "Short-lived Subscriber Certificate", issued from 2026-03-15
 SHORT_LIVED_MAX_SECONDS = 7 * SECONDS_PER_DAY
-# Windows enrolment (XCEP, WSTEP) is not measured below an hour yet (#477)
+# Floor of Windows enrolment (XCEP, WSTEP): Windows holds a certificate with less than an hour
+# left as expired, so a shorter one is never renewed (measured, #477)
 WINDOWS_MIN_VALIDITY_SECONDS = 3600
 
 

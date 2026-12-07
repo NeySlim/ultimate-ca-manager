@@ -7539,7 +7539,7 @@
     "kerberosTitle": "Kerberos / SPNEGO",
     "kerberosDescription": "Associa gli endpoint XCEP/WSTEP autenticati tramite Kerberos utilizzati per l'iscrizione automatica GPO silenziosa, in modo che macchine e utenti vengano autenticati tramite il proprio ticket Kerberos anziché con una richiesta di credenziali.",
     "validityTooShort": "La registrazione Windows emette certificati di almeno un'ora",
-    "validityMinHint": "Almeno un'ora: al di sotto i client Windows non sono convalidati.",
+    "validityMinHint": "Almeno un'ora. La registrazione automatica non rinnova un certificato di meno di circa 5 ore.",
     "kerberosLibraryWarningTitle": "Libreria Kerberos non disponibile",
     "kerberosLibraryWarningDesc": "La libreria SPNEGO lato server non è installata o non è stato possibile caricarla. L'autenticazione Kerberos non funzionerà finché il problema non sarà risolto, anche se abilitata qui.",
     "kerberosLibraryWarningFix": "Installa gli header Kerberos di sistema e l'estensione Python opzionale, quindi riavvia il servizio:",

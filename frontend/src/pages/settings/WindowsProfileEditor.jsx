@@ -14,7 +14,8 @@ import {
   realmProblem, realmOfBaseDn, groupEntriesByRealm, foreignRealms, profileChecklist,
 } from '../../lib/windowsProfile'
 
-// Windows enrollment is not validated below an hour yet: the API refuses less
+// The floor of Windows enrollment, which the API enforces: Windows holds a certificate with
+// less than an hour left as expired (measured, #477)
 const WINDOWS_MIN_SECONDS = 3600
 const validityError = (value, t) => {
   const seconds = durationSeconds(value)

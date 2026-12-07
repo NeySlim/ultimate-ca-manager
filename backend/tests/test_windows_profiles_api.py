@@ -166,7 +166,7 @@ def test_cas_are_checked_as_the_legacy_routes_do(app, auth_client, create_ca):
 
 
 def test_validity_in_seconds_down_to_an_hour(app, auth_client):
-    """#477: a profile takes validity_seconds, at least an hour until Windows is measured below it."""
+    """#477: a profile takes validity_seconds, an hour at least, the floor of Windows enrolment."""
     p = _created(auth_client, validity_seconds=4 * 3600)
     assert (p['validity_seconds'], p['validity_days']) == (4 * 3600, 1)
     url = f"{URL}/{p['id']}"
