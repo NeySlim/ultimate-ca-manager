@@ -35,6 +35,21 @@ def _set(app, key, value):
         db.session.commit()
 
 
+@pytest.fixture(autouse=True)
+def settings_put_back(app):
+    """The CAA names and public hosts a test sets would follow every later test of the worker."""
+    with app.app_context():
+        before = {row.key: row.value for row in SystemConfig.query.filter(SystemConfig.key.in_(KEYS))}
+    yield
+    with app.app_context():
+        for row in SystemConfig.query.filter(SystemConfig.key.in_(KEYS)).all():
+            if row.key in before:
+                row.value = before[row.key]
+            else:
+                db.session.delete(row)
+        db.session.commit()
+
+
 @pytest.fixture
 def caa_names(monkeypatch):
     """CAA records of example.com naming *issuers*; every other name has none."""
