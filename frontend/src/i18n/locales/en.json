@@ -9429,6 +9429,7 @@
       "ca_key_rsa_exponent": "The RSA public exponent {{exponent}} is not an odd number of 3 or more",
       "ca_key_rsa_modulus_factorable": "Anyone can factor the RSA modulus (BR 6.1.6: no factor below 752, no perfect power)",
       "ca_key_rsa_size": "The CA key is RSA-{{bits}}: at least 2048 bits, a multiple of 8",
+      "ca_revocation_reason_missing": "CA certificates revoked without a reason the mode publishes: {{cas}}. Revoke each again with its reason first",
       "ca_ski_missing": "The CA certificate has no subjectKeyIdentifier for its certificates to name",
       "caa": "{{name}}: its CAA records do not name this CA, or their lookup failed",
       "caa_identity_missing": "No CAA issuer domain name is configured (acme_caa_identifiers or acme_public_vhost): the CA cannot tell whether CAA records name it",

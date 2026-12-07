@@ -1254,8 +1254,6 @@ def revoke_ca(ca_id):
     ca = db.session.get(CA, ca_id)
     if not ca:
         return error_response('CA not found', 404)
-    if ca.revoked:
-        return error_response('CA is already revoked', 409)
 
     # A malformed body must not become an "unspecified" revocation
     data = request.get_json(silent=True)
@@ -1265,6 +1263,21 @@ def revoke_ca(ca_id):
         data = {}
     if not isinstance(data, dict):
         return error_response('JSON body must be an object', 400)
+    if ca.revoked:
+        reason = normalize_revocation_reason(data.get('reason')) if data.get('reason') else None
+        if reason is None:
+            return error_response('CA is already revoked', 409)
+        # BR 7.2.2: a CA revoked without a reason the mode publishes is given one, nothing else changes
+        from services.cabf import CabfRefused
+        try:
+            ca = CAService.give_revocation_reason(
+                ca_id, reason, username=g.current_user.username if hasattr(g, 'current_user') else 'system')
+        except CabfRefused:
+            raise
+        except ValueError as e:
+            db.session.rollback()
+            return error_response(str(e), 409)
+        return success_response(data=ca.to_dict(), message=f'Revocation reason of CA "{ca.descr}" set')
     reason = normalize_revocation_reason(data.get('reason', 'unspecified'))
     if reason is None:
         return error_response(invalid_reason_message(data.get('reason')), 400)

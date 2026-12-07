@@ -690,3 +690,32 @@ def test_the_ca_certificate_serials_are_read_once_per_crl_and_per_ocsp_response(
         _, statuses = OCSPService().generate_multi_response(ca=ca, request_items=parsed.requests)
     assert list(statuses) == ['revoked', 'revoked']
     assert len(calls) == 1
+
+
+def _ca_serial(app, ca_id):
+    with app.app_context():
+        return x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca_id).crt)).serial_number
+
+
+def test_a_ca_certificate_revoked_without_a_reason_blocks_the_mode_until_it_has_one(app, auth_client, chain):
+    """BR 7.2.2 reasonCode, 7.3 revocationReason: a CA certificate's entry carries its reason; one revoked
+    before the mode without a reason its CRL would publish is given one first."""
+    from services.ca_service import CAService
+    with app.app_context():
+        CAService.revoke_ca(chain['sub'], reason='unspecified', username='test')
+    assert _findings(auth_client, chain['root']).get('cabf.ca_revocation_reason_missing') == 'blocker'
+    url = f'/api/v2/cas/{chain["sub"]}/revoke'
+    assert auth_client.post(url, content_type=JSON, data=json.dumps({})).status_code == 409
+    assert 'cabf.revocation_reason_required' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'reason': 'unspecified'})))
+    r = auth_client.post(url, content_type=JSON, data=json.dumps({'reason': 'cessationOfOperation'}))
+    assert r.status_code == 200, r.get_json()
+    assert 'cabf.ca_revocation_reason_missing' not in _findings(auth_client, chain['root'])
+    # A reason its CRL publishes stays: the revocation is not restated
+    assert auth_client.post(url, content_type=JSON, data=json.dumps({'reason': 'superseded'})).status_code == 409
+    _update(app, chain['root'], cabf_mode=True)
+    (entry,) = [e for e in _new_crl(app, chain['root']) if e.serial_number == _ca_serial(app, chain['sub'])]
+    assert entry.extensions.get_extension_for_class(x509.CRLReason).value.reason == \
+        x509.ReasonFlags.cessation_of_operation
+    _der, response = _ocsp(app, chain['root'], _ca_serial(app, chain['sub']))
+    assert response.revocation_reason == x509.ReasonFlags.cessation_of_operation

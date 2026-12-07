@@ -9429,6 +9429,7 @@
       "ca_key_rsa_exponent": "RSA 公钥指数 {{exponent}} 不是大于等于 3 的奇数",
       "ca_key_rsa_modulus_factorable": "任何人都能分解该 RSA 模数 (BR 6.1.6：不得有小于 752 的因子，不得为完全幂)",
       "ca_key_rsa_size": "CA 密钥为 RSA-{{bits}}：至少 2048 位，且为 8 的倍数",
+      "ca_revocation_reason_missing": "已吊销但没有本模式会发布的原因的 CA 证书：{{cas}}。请先为每个证书附上原因再次吊销",
       "ca_ski_missing": "CA 证书没有供其签发证书引用的 subjectKeyIdentifier",
       "caa": "{{name}}：其 CAA 记录未指定此 CA，或查询失败",
       "caa_identity_missing": "未配置 CAA 签发者域名 (acme_caa_identifiers 或 acme_public_vhost)：CA 无法判断 CAA 记录是否指定了它",

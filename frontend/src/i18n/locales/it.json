@@ -9429,6 +9429,7 @@
       "ca_key_rsa_exponent": "L’esponente pubblico RSA {{exponent}} non è un numero dispari maggiore o uguale a 3",
       "ca_key_rsa_modulus_factorable": "Chiunque può fattorizzare il modulo RSA (BR 6.1.6: nessun fattore inferiore a 752, nessuna potenza perfetta)",
       "ca_key_rsa_size": "La chiave della CA è RSA-{{bits}}: almeno 2048 bit, multiplo di 8",
+      "ca_revocation_reason_missing": "Certificati CA revocati senza un motivo che la modalità pubblichi: {{cas}}. Revocate prima ciascuno di nuovo con il suo motivo",
       "ca_ski_missing": "Il certificato della CA non ha un subjectKeyIdentifier che i suoi certificati possano indicare",
       "caa": "{{name}}: i suoi record CAA non nominano questa CA, oppure la loro ricerca non è riuscita",
       "caa_identity_missing": "Nessun nome di dominio emittente CAA è configurato (acme_caa_identifiers o acme_public_vhost): la CA non può sapere se i record CAA la nominano",

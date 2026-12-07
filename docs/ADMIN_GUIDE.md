@@ -730,7 +730,9 @@ any record of its key, publishes the CRL of 10 days. Every CA in the mode, a roo
 a new CRL every 72 hours when it sets no cadence; a cadence above 94 hours is refused. An entry
 carries one of the reasons of BR 7.2.2 or none, never `certificateHold`, never an invalidityDate (a
 known compromise date becomes its revocationDate); a CA certificate's entry always carries its reason,
-`cACompromise` included on the CRL of its root. A certificate on hold left by a restore keeps the CRL
+`cACompromise` included on the CRL of its root. A CA certificate revoked before the mode without a
+reason its CRL would publish blocks the activation: revoke it again with its reason, which keeps the
+revocation date. A certificate on hold left by a restore keeps the CRL
 from being signed: the CA appears as **CRL refused** in the work queue until the hold becomes a final
 revocation or is lifted. OCSP responses are valid 8 hours at least (the global setting cannot go
 lower while a CA is in the mode) and never say a certificate is suspended.

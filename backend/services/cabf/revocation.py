@@ -302,6 +302,36 @@ def cas_refusing_their_crl() -> list:
     return out
 
 
+def unpublished_ca_entries(ca) -> list:
+    """Names of the CA certificates the CRL of *ca* lists with no reason it would publish in the mode:
+    revoked before it without one, or with one it drops (BR 7.2.2 reasonCode, 7.3 revocationReason)."""
+    from services.cert.serial_resolution import resolve_record_serial
+    from services.crl.query import CRLQueryMixin
+    try:
+        entries = CRLQueryMixin.get_revoked_certificates(ca.id)
+    except Exception:  # noqa: BLE001 - a CA the query cannot read is caught by the other findings
+        return []
+    probe, out = _Probe(ca), []
+    with serials_read_once():
+        serials = _ca_serials(probe)
+        for entry in entries:
+            serial = resolve_record_serial(entry)
+            if serial in serials and published_entry(
+                    probe, getattr(entry, 'revoked_at', None), entry.revoke_reason, None, serial)[1] is None:
+                out.append(getattr(entry, 'descr', None) or f'serial {serial:x}')
+    return out
+
+
+def reason_to_publish(issuer, record, reason) -> None:
+    """Refuses giving *reason* to *record*, the revocation of a CA certificate by *issuer*, unless its
+    entry has no reason the mode publishes and *reason* is one (ValueError, CabfRefused)."""
+    from services.cert.serial_resolution import resolve_record_serial
+    probe, serial = _Probe(issuer), resolve_record_serial(record)
+    if serial is None or published_entry(probe, record.revoked_at, record.revoke_reason, None, serial)[1]:
+        raise ValueError('CA is already revoked')
+    refuse_reason(probe, reason, ca_certificate=True)
+
+
 def activation_findings(ca) -> list:
     """Findings of the CRL and OCSP settings of *ca* for the mode (R1 to R5)."""
     from services.preflight_core import BLOCKER, WARNING
@@ -318,6 +348,12 @@ def activation_findings(ca) -> list:
             '7.2.2', 'cabf.certificate_hold',
             f'{held} certificate(s) on hold (certificateHold): revoke them for good or lift the hold first',
             {'variant': 'held', 'count': held})))
+    unpublished = unpublished_ca_entries(ca)
+    if unpublished:
+        out.append(finding(BLOCKER, Requirement(
+            '7.2.2', 'cabf.ca_revocation_reason_missing',
+            f'CA certificate(s) revoked without a reason the mode publishes: {", ".join(unpublished)}; '
+            'revoke each again with its reason first', {'cas': ', '.join(unpublished)})))
     from services.ocsp_service import OCSPService
     out += [finding(BLOCKER, r) for r in ocsp_validity_violations(OCSPService._configured_validity_hours())]
     if _self_signed(getattr(ca, 'crt', None) or ''):

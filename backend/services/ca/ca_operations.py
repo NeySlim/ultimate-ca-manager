@@ -68,6 +68,41 @@ class CAOperationsMixin:
         return parent
 
     @staticmethod
+    def give_revocation_reason(ca_id: int, reason: str, username: str = 'system'):
+        """Gives a revoked CA certificate whose entry has no reason the mode publishes the *reason* it
+        will carry (BR 7.2.2, 7.3); its revocation date stays. ValueError for any other revoked CA."""
+        from models import RevokedSerial
+        from services.cabf.revocation import reason_to_publish
+        ca = db.session.get(CA, ca_id)
+        if not ca or not ca.revoked:
+            raise ValueError('CA is not revoked')
+        record = RevokedSerial.query.filter(RevokedSerial.serial_number == ca.serial_number,
+                                            RevokedSerial.certificate_id.is_(None)).first()
+        issuer = CA.query.filter_by(refid=record.caref).first() if record else None
+        if issuer is None:
+            raise ValueError('CA is already revoked')
+        reason_to_publish(issuer, record, reason)
+        ca.revoke_reason = record.revoke_reason = reason
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        from services.audit_service import AuditService
+        AuditService.log_ca('ca_revocation_reason_set', ca,
+                            f'Revocation reason of CA {ca.descr} set to {reason} (issuer: {issuer.descr})',
+                            username=username)
+        if issuer.cdp_enabled:
+            from services.crl_service import CRLService
+            try:
+                CRLService.generate_crl(issuer.id, username=username)
+            except Exception as e:  # noqa: BLE001 - the next scheduled CRL carries it
+                logger.warning(f"CRL of CA {issuer.descr} not regenerated after the reason of {ca.descr}: {e}")
+        from services.ocsp_service import OCSPService
+        OCSPService.invalidate_cached_responses(record.serial_number, ca_id=issuer.id)
+        return ca
+
+    @staticmethod
     def revoke_ca(
         ca_id: int,
         reason: str = 'unspecified',

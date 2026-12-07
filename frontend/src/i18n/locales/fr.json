@@ -9429,6 +9429,7 @@
       "ca_key_rsa_exponent": "L’exposant public RSA {{exponent}} n’est pas un nombre impair supérieur ou égal à 3",
       "ca_key_rsa_modulus_factorable": "N’importe qui peut factoriser le module RSA (BR 6.1.6 : aucun facteur inférieur à 752, pas de puissance parfaite)",
       "ca_key_rsa_size": "La clé de l’AC est RSA-{{bits}} : au moins 2048 bits, un multiple de 8",
+      "ca_revocation_reason_missing": "Certificats d’AC révoqués sans motif que le mode publie : {{cas}}. Révoquez d’abord chacun de nouveau avec son motif",
       "ca_ski_missing": "Le certificat de l’AC n’a pas de subjectKeyIdentifier que ses certificats puissent désigner",
       "caa": "{{name}} : ses enregistrements CAA ne nomment pas cette AC, ou leur recherche a échoué",
       "caa_identity_missing": "Aucun nom de domaine d’émetteur CAA n’est configuré (acme_caa_identifiers ou acme_public_vhost) : l’AC ne peut pas savoir si des enregistrements CAA la nomment",
