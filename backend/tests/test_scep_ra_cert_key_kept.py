@@ -119,7 +119,6 @@ def test_a_user_certificate_bound_to_it_exports_no_key(app, auth_client, ra_id):
             db.session.commit()
 
 
-
 def test_no_related_cert_request_is_signed_with_it(app, auth_client, ra_id):
     """RFC 9763: related_to signs the attribute with the stored key of the certificate it names."""
     before = _csr_count(app)
@@ -127,12 +126,51 @@ def test_no_related_cert_request_is_signed_with_it(app, auth_client, ra_id):
         'cn': f'kept-related-{uuid.uuid4().hex[:6]}.example.test', 'related_to': ra_id}),
         content_type=JSON)
     _refused(r)
+    assert 'relatedCertRequest' in r.get_json()['message']
     assert _csr_count(app) == before
+
+
+def test_the_related_signer_never_hands_out_its_key(app, ra_id):
+    """The service refuses too, whatever route calls it."""
+    from services.cert.mixins.csr import RelatedSignerError, _related_signer
+    with app.app_context():
+        with pytest.raises(RelatedSignerError, match='relatedCertRequest'):
+            _related_signer(ra_id)
+
+
+def test_an_import_does_not_replace_it(app, auth_client, ra_id):
+    """Same subject and issuer with update_existing: an outside key never lands under the RA."""
+    import base64
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from datetime import datetime, timedelta, timezone
+    with app.app_context():
+        row = db.session.get(Certificate, ra_id)
+        before = (row.crt, row.prv)
+        ra = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    now = datetime.now(timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(ra.subject).issuer_name(ra.issuer)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
+            .sign(key, hashes.SHA256()))
+    pem = (cert.public_bytes(serialization.Encoding.PEM).decode()
+           + key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                               serialization.NoEncryption()).decode())
+    r = auth_client.post('/api/v2/certificates/import', data={'pem_content': pem, 'update_existing': 'true'},
+                         content_type='multipart/form-data')
+    assert r.status_code == 409, r.data
+    assert KEPT in r.get_json()['message']
+    with app.app_context():
+        row = db.session.get(Certificate, ra_id)
+        assert (row.crt, row.prv) == before
 
 
 def _csr_count(app):
     with app.app_context():
         return Certificate.query.filter(Certificate.csr.isnot(None)).count()
+
 
 class TestDeploy:
 

@@ -10,6 +10,10 @@ responder and TSA signer candidates; the certificate alone stays exportable."""
 KEPT_SOURCES = frozenset({'scep_ra'})
 KEY_KEPT = ('The private key of a SCEP RA certificate never leaves UCM: it decrypts the requests '
             'of its profile. Export the certificate without its key')
+KEY_KEPT_RELATED = ('The private key of a SCEP RA certificate never leaves UCM: it signs no '
+                    'relatedCertRequest')
+KEY_KEPT_IMPORT = ('The private key of a SCEP RA certificate never leaves UCM: an import does not '
+                   'replace an RA certificate, which its profile rotates')
 
 
 class KeyKeptError(ValueError):

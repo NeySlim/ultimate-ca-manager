@@ -513,10 +513,9 @@ def create_csr():
                 return error_response(NOT_IN_SCOPE, 403)
         # A kept key (an RA's) signs nothing outside its own use, relatedCertRequest included
         if related_to is not None:
-            from utils.kept_keys import refuse_kept_key
-            kept = refuse_kept_key(db.session.get(Certificate, related_to))
-            if kept:
-                return kept
+            from utils.kept_keys import KEY_KEPT_RELATED, key_kept
+            if key_kept(db.session.get(Certificate, related_to)):
+                return error_response(KEY_KEPT_RELATED, 403)
 
         # Parse SANs - frontend sends ["DNS:example.com", "IP:1.2.3.4", ...]
         from utils.san_parse import parse_csr_san_entries

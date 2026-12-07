@@ -331,13 +331,21 @@ class TestPkiOperation:
         assert (attrs[PKI_STATUS_OID], attrs[FAIL_INFO_OID]) == (FAILURE, BAD_MESSAGE_CHECK)
         assert _signed_by(response.data, ra)
 
-    @pytest.mark.parametrize('endpoint', ['ra turned off', 'global'])
+    @pytest.mark.parametrize('endpoint', ['ra turned off', 'global', 'another profile'])
     def test_an_ra_of_the_ca_is_never_tried_with_the_ca_key(self, app, client, ra_profile,
                                                             chain, endpoint, caplog):
         pid, slug = ra_profile
         ra = _current_ra(app, pid)
         with app.app_context():
-            db.session.get(ScepProfile, pid).ra_enabled = False
+            if endpoint == 'another profile':
+                # Same CA, its own profile without RA: the first profile's RA is not its own
+                tag = uuid.uuid4().hex[:8]
+                other = ScepProfile(name=f'other-{tag}', url_slug=f'other-{tag}',
+                                    ca_refid=db.session.get(ScepProfile, pid).ca_refid)
+                db.session.add(other)
+                slug = other.url_slug
+            else:
+                db.session.get(ScepProfile, pid).ra_enabled = False
             db.session.commit()
             saved = {k: (SystemConfig.query.filter_by(key=k).first() or SimpleNamespace(value=None)).value
                      for k in ('scep_ca_id', 'scep_enabled')}
