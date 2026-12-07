@@ -109,3 +109,17 @@ def test_a_key_is_kept_once(app):
         db.session.commit()
         from utils.spki_digest import public_key_sha256
         assert GeneratedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key.public_key())).count() == 1
+
+
+def test_the_callers_own_flush_failure_is_not_swallowed(app):
+    """Only the savepoint's insertion may lose a race: the caller's pending rows fail as the caller's."""
+    from sqlalchemy.exc import IntegrityError
+    from utils.spki_digest import public_key_sha256
+    taken = ec.generate_private_key(ec.SECP256R1()).public_key()
+    with app.app_context():
+        assert remember_generated_key(taken)
+        db.session.commit()
+        db.session.add(GeneratedKeyRecord(public_key_sha256=public_key_sha256(taken)))  # the caller's duplicate
+        with pytest.raises(IntegrityError):
+            remember_generated_key(ec.generate_private_key(ec.SECP256R1()).public_key())
+        db.session.rollback()

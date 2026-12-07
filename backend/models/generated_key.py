@@ -27,10 +27,16 @@ class GeneratedKeyRecord(db.Model):
 
 
 def remember_generated_key(public_key) -> bool:
-    """Record *public_key* once, in a savepoint of the caller's transaction; never raises."""
+    """Record *public_key* once, in a savepoint of the caller's transaction. A failure of the
+    caller's own pending rows, flushed first, is the caller's and raises; the record never does."""
     from utils.spki_digest import public_key_sha256
+    db.session.flush()
     try:
         digest = public_key_sha256(public_key)
+    except Exception as exc:
+        logger.error("Generated key not recorded: %s", exc)
+        return False
+    try:
         with db.session.begin_nested():
             if GeneratedKeyRecord.query.filter_by(public_key_sha256=digest).first() is None:
                 db.session.add(GeneratedKeyRecord(public_key_sha256=digest))
