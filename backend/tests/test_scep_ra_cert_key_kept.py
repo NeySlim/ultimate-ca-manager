@@ -375,3 +375,18 @@ class TestCandidates:
         assert cert['refid'] in listed()
         self._kept(app, cert['id'])
         assert cert['refid'] not in listed()
+
+
+@pytest.mark.parametrize('source', ['scep_ra', 'est_key_generator'])
+def test_an_internal_signer_is_not_renewed_in_place(app, auth_client, create_cert, source):
+    """UCM replaces it itself (a new key, its pointer moved): an in-place renewal would bypass that."""
+    cert_id = create_cert(cn=f'kept-renew-{uuid.uuid4().hex[:6]}.example.test')['id']
+    with app.app_context():
+        row = db.session.get(Certificate, cert_id)
+        row.source = source
+        serial = row.serial_number
+        db.session.commit()
+    r = auth_client.post(f'/api/v2/certificates/{cert_id}/renew', data=json.dumps({}), content_type=JSON)
+    assert r.status_code == 409, r.data
+    with app.app_context():
+        assert db.session.get(Certificate, cert_id).serial_number == serial
