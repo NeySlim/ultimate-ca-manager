@@ -29,16 +29,41 @@ class GeneratedKeyRecord(db.Model):
                 'created_at': utc_isoformat(self.created_at)}
 
 
-def remember_generated_key(public_key, origin: str = 'generated') -> bool:
-    """Record *public_key* once, in a savepoint of the caller's transaction. Only a concurrent
-    insertion of the same key is absorbed; any other failure raises (fail-closed)."""
+def generated_key_digest(public_key) -> str:
+    """The SPKI digest a key is recorded under; raises when it cannot be computed (fail-closed)."""
     from utils.spki_digest import public_key_sha256
-    db.session.flush()
     try:
-        digest = public_key_sha256(public_key)
+        return public_key_sha256(public_key)
     except Exception as exc:
         logger.error("Generated key not recorded: %s", exc)
         raise
+
+
+def remember_generated_digests(origins: dict) -> None:
+    """Records each digest of *origins* (digest: origin) not recorded yet, in ONE savepoint of the
+    caller's transaction; a key recorded meanwhile sends the batch back one key at a time."""
+    if not origins:
+        return
+    db.session.flush()
+    try:
+        with db.session.begin_nested():
+            held = {d for (d,) in db.session.query(GeneratedKeyRecord.public_key_sha256).filter(
+                GeneratedKeyRecord.public_key_sha256.in_(list(origins)))}
+            db.session.add_all(GeneratedKeyRecord(public_key_sha256=d, origin=o)
+                               for d, o in origins.items() if d not in held)
+    except IntegrityError:
+        for digest, origin in origins.items():
+            _remember_digest(digest, origin)
+
+
+def remember_generated_key(public_key, origin: str = 'generated') -> bool:
+    """Record *public_key* once, in a savepoint of the caller's transaction. Only a concurrent
+    insertion of the same key is absorbed; any other failure raises (fail-closed)."""
+    db.session.flush()
+    return _remember_digest(generated_key_digest(public_key), origin)
+
+
+def _remember_digest(digest, origin) -> bool:
     try:
         with db.session.begin_nested():
             if GeneratedKeyRecord.query.filter_by(public_key_sha256=digest).first() is None:

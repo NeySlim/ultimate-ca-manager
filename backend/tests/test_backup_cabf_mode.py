@@ -81,3 +81,43 @@ def test_an_archive_without_generated_keys_presumes_the_keys_it_brings(app, tmp_
         _service().restore_backup(as_v3(blob, PASSWORD, edit=_without_generated_keys), PASSWORD, mode=mode)
         assert generated_key_origin(keys['ca']) == 'presumed'
         assert generated_key_origin(keys['leaf']) == 'generated'
+
+
+def test_presuming_reads_a_v4_store_row_by_row_with_one_savepoint_per_batch(app, tmp_path, monkeypatch):
+    """The certificates section is never loaded whole, and the keys are recorded by batch."""
+    import datetime as dt
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    from models.generated_key import generated_key_origin
+    from services.backup import restore_core
+    from services.backup.section_store import SectionStore
+    now = dt.datetime.now(dt.timezone.utc)
+    keys, rows = [], []
+    for n in range(5):
+        key = ec.generate_private_key(ec.SECP256R1())
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f'presumed-{n}')])
+        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                .serial_number(x509.random_serial_number()).not_valid_before(now)
+                .not_valid_after(now + dt.timedelta(days=1)).sign(key, hashes.SHA256()))
+        keys.append(key.public_key())
+        rows.append({'certificate_pem': cert.public_bytes(serialization.Encoding.PEM).decode(),
+                     'private_key_pem_encrypted': 'held', 'imported_from': 'import'})
+    loaded, savepoints = [], []
+    real_get = SectionStore.__getitem__
+    monkeypatch.setattr(SectionStore, '__getitem__', lambda self, name: (loaded.append(name), real_get(self, name))[1])
+    with app.app_context(), SectionStore(str(tmp_path)) as store:
+        real_nested = db.session.begin_nested
+        monkeypatch.setattr(db.session, 'begin_nested', lambda: (savepoints.append(1), real_nested())[1])
+        store.add_part('certificate_authorities', 0, [])
+        store.add_part('certificates', 0, rows[:3])
+        store.add_part('certificates', 1, rows[3:])
+        store.add_part('hsm_keys', 0, [])
+        store.seal()
+        try:
+            assert restore_core._presume_archived_keys(store) == 5
+            assert 'certificates' not in loaded
+            assert len(savepoints) == 1
+            assert {generated_key_origin(k) for k in keys} == {'presumed'}
+        finally:
+            db.session.rollback()

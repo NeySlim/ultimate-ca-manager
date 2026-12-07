@@ -213,16 +213,36 @@ _GENERATED_BY = (('certificates', ('generated', 'csr_generated')),
                  ('certificate_authorities', ('generated', 'external_csr')))
 
 
+# Keys recorded per savepoint by _presume_archived_keys
+_PRESUME_BATCH = 500
+
+
+def _list_rows(backup_data, name):
+    """The rows of a list section, one at a time from a v4 store (never loaded whole)."""
+    if section_kind(backup_data, name) != 'list':
+        return ()
+    return backup_data.iter_rows(name) if isinstance(backup_data, SectionStore) else backup_data[name]
+
+
 def _presume_archived_keys(backup_data) -> int:
     """An archive silent on the keys UCM generated (3.6, or the section left out): each key it brings
     is recorded as step 192 records a held one, 'generated' when its row says so, else 'presumed'
-    (BR 6.1.1.3); a key already recorded keeps its origin."""
+    (BR 6.1.1.3); a key already recorded keeps its origin, the first row naming a key gives it."""
     from cryptography import x509
     from cryptography.hazmat.primitives import serialization
-    from models.generated_key import remember_generated_key
-    found = 0
+    from models.generated_key import generated_key_digest, remember_generated_digests
+    found, batch = 0, {}
+
+    def keep(key, origin):
+        batch.setdefault(generated_key_digest(key), origin)
+        if len(batch) >= _PRESUME_BATCH:
+            remember_generated_digests(batch)
+            batch.clear()
+
     for section, generated in _GENERATED_BY:
-        for row in backup_data.get(section) or []:
+        for row in ticking(_list_rows(backup_data, section)):
+            if not isinstance(row, dict):
+                continue
             pem = row.get('certificate_pem') or row.get('csr_pem')
             if not pem or not (row.get('private_key_pem_encrypted') or row.get('imported_from') in generated):
                 continue
@@ -231,15 +251,16 @@ def _presume_archived_keys(backup_data) -> int:
                 key = load(pem.encode()).public_key()
             except Exception:  # noqa: BLE001 - unreadable here: nothing to record
                 continue
-            remember_generated_key(key, 'generated' if row.get('imported_from') in generated else 'presumed')
+            keep(key, 'generated' if row.get('imported_from') in generated else 'presumed')
             found += 1
-    for row in backup_data.get('hsm_keys') or []:
+    for row in _list_rows(backup_data, 'hsm_keys'):
         try:
             key = serialization.load_pem_public_key(row['public_key_pem'].encode())
         except Exception:  # noqa: BLE001 - no cached public key: nothing to record
             continue
-        remember_generated_key(key, 'presumed')
+        keep(key, 'presumed')
         found += 1
+    remember_generated_digests(batch)
     return found
 
 
