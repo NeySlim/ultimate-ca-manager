@@ -422,6 +422,34 @@ def test_clearing_the_validation_type_in_the_mode_audits_what_is_stored(app, aut
         assert 'cabf_validation_type' not in entry.details, entry.details
 
 
+def test_a_ca_created_in_the_mode_refused_by_its_preflight_carries_the_params(app, auth_client):
+    """The refusal of a creation names its values (params), for the interface to word it in its language."""
+    from models import SystemConfig
+    with app.app_context():
+        row = SystemConfig.query.filter_by(key='ocsp_response_validity_hours').first()
+        before = row.value if row else None
+        if row is None:
+            db.session.add(SystemConfig(key='ocsp_response_validity_hours', value='4'))
+        else:
+            row.value = '4'
+        db.session.commit()
+    try:
+        r = auth_client.post('/api/v2/cas', content_type=JSON, data=json.dumps({
+            'type': 'root', 'commonName': f'CABF params {uuid.uuid4().hex[:6]}', 'organization': 'Test Org',
+            'country': 'US', 'keyAlgo': 'EC-P256', 'validityYears': 10, 'cabfMode': True}))
+        assert 'cabf.ocsp_validity' in _problem(r)
+        [violation] = [v for v in r.get_json()['details']['violations'] if v['code'] == 'cabf.ocsp_validity']
+        assert violation.get('params', {}).get('hours') == 4, violation
+    finally:
+        with app.app_context():
+            row = SystemConfig.query.filter_by(key='ocsp_response_validity_hours').first()
+            if before is None:
+                db.session.delete(row)
+            else:
+                row.value = before
+            db.session.commit()
+
+
 def test_the_mode_is_refused_while_an_older_node_runs(app, auth_client, create_ca, older_node):
     """HA: a 3.6 node shares the database and would sign without the check."""
     ca = create_ca(cn=f'CABF HA {uuid.uuid4().hex[:6]}')

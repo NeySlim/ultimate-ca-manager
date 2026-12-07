@@ -115,7 +115,7 @@ def enter_published(ca, base_url, keep_http_cdp: bool = False) -> None:
     ca.cdp_enabled = True
     found = blockers(activation_findings(ca))
     if found:
-        raise CabfRefused([Requirement(f['section'], f['code'], f['message']) for f in found])
+        raise CabfRefused([Requirement(f['section'], f['code'], f['message'], f.get('params')) for f in found])
 
 
 def mode_of_new_ca(parent, requested: Optional[bool], certificate) -> bool:
