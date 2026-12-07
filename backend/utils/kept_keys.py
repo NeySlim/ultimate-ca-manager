@@ -4,7 +4,7 @@ Agent EKU. Answered 403 KEY_KEPT: the export with its key (certificate and user 
 routes), key recovery, a deploy binding sending the key (key path or HTTP template), the HTTPS
 certificate, the ACME public vhost certificate, the SAML SP certificate, an mTLS assignment and
 PKCS#12 download, ACME client orders reusing the key, and a
-relatedCertRequest (RFC 9763) signed with it. Left out of the SAML SP, mTLS, OCSP
+relatedCertRequest (RFC 9763) signed with it; an import replacing it answers 409. Left out of the SAML SP, mTLS, OCSP
 responder and TSA signer candidates; the certificate alone stays exportable."""
 
 KEPT_SOURCES = frozenset({'scep_ra'})
