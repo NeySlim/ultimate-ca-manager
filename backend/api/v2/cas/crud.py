@@ -1146,10 +1146,13 @@ def update_ca(ca_id):
 
     try:
         db.session.commit()
-        if any(c.startswith('signature_scheme ') for c in changed):
-            # A cached OCSP answer would keep the previous scheme until it expires
+        turned_on = 'cabf_mode off -> on' in changed
+        if turned_on or any(c.startswith('signature_scheme ') for c in changed):
+            # A cached OCSP answer would keep the previous scheme, or answer as before the mode
             from services.ocsp_service import OCSPService
             OCSPService.invalidate_ca_cache(ca_id)
+        if turned_on:
+            _publish_crl_in_mode(ca)
 
         # Audit log
         AuditService.log_action(
@@ -1177,6 +1180,22 @@ def update_ca(ca_id):
         db.session.rollback()
         logger.error(f"Failed to update CA: {e}")
         return error_response('Failed to update CA', 500)
+
+
+def _publish_crl_in_mode(ca):
+    """A CA entering the mode serves a CRL it signed in the mode, not the one of before (BR 7.2);
+    a failure is audited and the scheduler or the work queue takes it up."""
+    if not ca.cdp_enabled or not ca.has_private_key or ca.offline:
+        return
+    from services.crl_service import CRLService
+    try:
+        CRLService.generate_crl(ca.id, username=getattr(getattr(g, 'current_user', None), 'username', 'system'))
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        logger.warning(f"CRL of CA {ca.descr} not regenerated after turning the CA/Browser Forum mode on: {e}")
+        AuditService.log_ca('crl_auto_generation_failed', ca,
+                            f'Failed to generate the CRL of {ca.descr} after turning the CA/Browser Forum mode on',
+                            success=False)
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/cabf-preflight', methods=['GET'])

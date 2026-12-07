@@ -360,6 +360,29 @@ def test_turning_the_mode_on_records_it(app, auth_client, create_ca):
     assert r.status_code == 200 and r.get_json()['data']['cabf_enabled_at'] is None
 
 
+def test_turning_the_mode_on_publishes_a_crl_and_drops_the_ocsp_cache(app, auth_client, create_ca):
+    """What was published before the mode is not served on: a new CRL, no cached OCSP answer (BR 4.9.9, 7.2)."""
+    from models.crl import CRLMetadata
+    from models.ocsp import OCSPResponse
+    from services.crl_service import CRLService
+    ca = create_ca(cn=f'CABF fresh {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        row.cdp_enabled = True
+        row.set_cdp_urls(['http://pki.example.com/{ca_refid}.crl'])
+        db.session.commit()
+        before = CRLService.generate_crl(ca['id']).crl_number
+        db.session.add(OCSPResponse(ca_id=ca['id'], cert_serial='0a:sha256', response_der=b'cached',
+                                    status='good', this_update=utc_now(), next_update=utc_now()))
+        db.session.commit()
+    r = _patch(auth_client, ca['id'], cabfMode=True)
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        assert OCSPResponse.query.filter_by(ca_id=ca['id']).count() == 0
+        latest = CRLMetadata.query.filter_by(ca_id=ca['id']).order_by(CRLMetadata.crl_number.desc()).first()
+        assert latest.crl_number > before
+
+
 def test_the_mode_is_refused_while_an_older_node_runs(app, auth_client, create_ca, older_node):
     """HA: a 3.6 node shares the database and would sign without the check."""
     ca = create_ca(cn=f'CABF HA {uuid.uuid4().hex[:6]}')
