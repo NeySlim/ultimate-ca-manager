@@ -153,14 +153,40 @@ for (const width of [1280, 1600, 1920, 2560]) {
   })
 }
 
-// Guard against regression only: at 820 px the search held 398 px on the base too, so this proves nothing of the cap
-test('at 820px the search of a list keeps the room its toolbar leaves, under 540 px', async ({ page, api: _api }) => {
-  await page.setViewportSize({ width: 820, height: 1000 })
-  await page.goto('/certificates')
-  const toolbar = page.locator('.atl .page-content .toolbar:has(> .search)').first()
-  const field = (await toolbar.locator('> .search').boundingBox())!
-  expect(field.width).toBeGreaterThan(170)
-  expect(field.width).toBeLessThanOrEqual(SEARCH_MAX + 1)
-  const over = await toolbar.evaluate((el) => el.scrollWidth - el.clientWidth)
-  expect(over).toBeLessThanOrEqual(0)
-})
+// At 820 px the field takes the room the toolbar leaves, between its 170 px floor and the 540 px cap. That room
+// follows the data: the source filter is as wide as its longest option (« Approval workflow » once another file
+// approved an issuance), so each case pins the sources the server lists, the long CA name loaded
+const SEARCH_FLOOR = 170
+for (const [name, sources, roomy] of [
+  ['the sources of an empty list', [], true],
+  ['the sources an approved issuance adds', ['approval', 'import', 'manual', 'upload'], false],
+] as const) {
+  test(`at 820px the search of a list keeps the room its toolbar leaves, under 540 px, with ${name}`, async ({ page, api }) => {
+    await seedOnce('lists-layout-long-ca', () => createCA(api, { commonName: 'A certification authority named at length for the filter' }))
+    await page.route((url) => url.pathname === '/api/v2/certificates/stats', async (route) => {
+      const response = await route.fetch()
+      const body = await response.json()
+      body.data = { ...(body.data || {}), sources }
+      return route.fulfill({ response, json: body })
+    })
+    await page.setViewportSize({ width: 820, height: 1000 })
+    await page.goto('/certificates')
+    const toolbar = page.locator('.atl .page-content .toolbar:has(> .search)').first()
+    // Measured once the filters hold their options: an empty select is narrower than a loaded one
+    await expect(toolbar.locator('#source-filter option')).toHaveCount(1 + sources.length)
+    await expect(toolbar.locator('#ca-filter option', { hasText: 'named at length' })).toHaveCount(1)
+    await expect.poll(() => toolbar.evaluate((el, cap) => {
+      const c = getComputedStyle(el)
+      const kids = [...el.children].filter((k) => k.getBoundingClientRect().width > 0)
+      const field = el.querySelector(':scope > .search')!.getBoundingClientRect().width
+      const slack = el.getBoundingClientRect().right - parseFloat(c.paddingRight) - kids[kids.length - 1].getBoundingClientRect().right
+      // under its cap the field leaves no room after the last tool, and nothing passes the toolbar
+      return (field >= cap - 1 || Math.abs(slack) <= 1) && el.scrollWidth <= el.clientWidth
+    }, SEARCH_MAX)).toBe(true)
+    const field = (await toolbar.locator('> .search').boundingBox())!
+    expect(field.width).toBeGreaterThanOrEqual(SEARCH_FLOOR)
+    expect(field.width).toBeLessThanOrEqual(SEARCH_MAX + 1)
+    // Short filters leave the field more than its floor
+    if (roomy) expect(field.width).toBeGreaterThan(SEARCH_FLOOR)
+  })
+}
