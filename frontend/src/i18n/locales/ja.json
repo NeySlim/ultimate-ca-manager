@@ -5714,7 +5714,7 @@
     "complete": "完了",
     "incomplete": "不完全",
     "pleaseAddFiles": "ファイルを追加するか、PEMコンテンツを貼り付けてください",
-    "tooManyFiles": "At most {{max}} files and pasted texts per import",
+    "tooManyFiles": "1 回のインポートにつきファイルと貼り付けたテキストは最大 {{max}} 件です",
     "unsupportedFormat": "サポートされていないファイル: {{name}}。対応形式: {{formats}}",
     "analyzeFailed": "コンテンツの解析に失敗しました",
     "successImported_one": "{{count}} 個のオブジェクトを正常にインポートしました",

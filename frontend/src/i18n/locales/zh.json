@@ -5714,7 +5714,7 @@
     "complete": "完成",
     "incomplete": "不完整",
     "pleaseAddFiles": "请添加文件或粘贴 PEM 内容",
-    "tooManyFiles": "At most {{max}} files and pasted texts per import",
+    "tooManyFiles": "每次导入最多 {{max}} 个文件和粘贴的文本",
     "unsupportedFormat": "不支持的文件：{{name}}。接受的格式：{{formats}}",
     "analyzeFailed": "分析内容失败",
     "successImported_one": "成功导入 {{count}} 个对象",
