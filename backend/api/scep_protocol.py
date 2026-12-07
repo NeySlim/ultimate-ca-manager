@@ -85,12 +85,13 @@ def _profile_challenge_state(profile):
     return challenge, utc_now() > age_limit
 
 
-def get_scep_service(profile_slug=None):
+def get_scep_service(profile_slug=None, with_ra=False):
     """Get a configured SCEP service instance.
 
     Without ``profile_slug``: the global SystemConfig-based endpoint
     (unchanged pre-profiles behaviour). With a slug: the named profile's CA,
-    challenge, approval policy and template (issue #228).
+    challenge, approval policy and template (issue #228). *with_ra*: a profile
+    with ``ra_enabled`` serves its RA certificate (#481), refused when none can.
     """
     # Get SCEP configuration
     enabled = get_config('scep_enabled', 'true') == 'true'
@@ -208,6 +209,12 @@ def get_scep_service(profile_slug=None):
     # After the FIPS refusal, which names the key more precisely
     if not str(ca.key_type).startswith('RSA'):
         return _reject(f"CA {ca.descr!r} key is {ca.key_type}: SCEP clients encrypt their request to an RSA key")
+    if with_ra and profile is not None and profile.ra_enabled:
+        from services.scep.ra_cert import RaUnavailable
+        try:
+            service.serve_ra(profile)
+        except RaUnavailable as e:
+            return _reject(str(e))
     return service, None
 
 
@@ -278,7 +285,7 @@ def handle_get_ca_caps(profile_slug=None):
 
 def handle_get_ca_cert(profile_slug=None):
     """Handle GetCACert operation - return CA certificate (RFC 8894 §3.2)"""
-    service, error = get_scep_service(profile_slug)
+    service, error = get_scep_service(profile_slug, with_ra=True)
 
     if error:
         return refusal_response(error)
@@ -297,7 +304,11 @@ def handle_get_ca_cert(profile_slug=None):
         except Exception:
             pass
 
-        if service.ca.caref and chain_enabled:
+        if service.ra_cert is not None:
+            # A profile's RA (#481): the RA, then the CA up to the root, whatever the setting
+            ca_data = create_degenerate_pkcs7([service.ra_cert, *service.get_ca_chain()])
+            content_type = 'application/x-x509-ca-ra-cert'
+        elif service.ca.caref and chain_enabled:
             ca_data = create_degenerate_pkcs7(service.get_ca_chain())
             content_type = 'application/x-x509-ca-ra-cert'
         else:
@@ -374,7 +385,7 @@ def _rollover_certificate(ca, ca_cert):
 
 def handle_pki_operation(profile_slug=None):
     """Handle PKIOperation - certificate enrollment"""
-    service, error = get_scep_service(profile_slug)
+    service, error = get_scep_service(profile_slug, with_ra=True)
 
     if error:
         return refusal_response(error)
