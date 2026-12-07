@@ -21,10 +21,13 @@ _RFC5280_FIELDS = {
 # pyca's ParseError kinds: a DER-only rule broken, or an element missing or of another type
 _DER_KINDS = frozenset({'InvalidSetOrdering', 'EncodedDefault', 'InvalidLength', 'InvalidValue', 'ExtraData'})
 _STRUCTURE_KINDS = frozenset({'UnexpectedTag', 'ShortData'})
+# A constructed string type: BER allows it, DER does not (X.690 10.2)
+_CONSTRUCTED_STRING = re.compile(r'actual: Tag \{ value: (3|4|12|18|19|20|21|22|25|26|27|28|30), '
+                                 r'constructed: true, class: Universal \}')
 
 
 class UnreadableCertificate(ValueError):
-    """The certificate is not DER or its extensions cannot be read: the message names the defect."""
+    """The certificate is not DER, is not a certificate, or its extensions cannot be read: the message names the defect."""
 
 
 def not_der_reason(exc, labelled: bool = True) -> Optional[str]:
@@ -35,7 +38,10 @@ def not_der_reason(exc, labelled: bool = True) -> Optional[str]:
     if not match:
         return None
     kind = match.group(1)
-    if kind in _STRUCTURE_KINDS:
+    if kind == 'UnexpectedTag' and _CONSTRUCTED_STRING.search(str(exc)):
+        kind = 'ConstructedString'
+        prefix = 'not DER'
+    elif kind in _STRUCTURE_KINDS:
         prefix = 'not a certificate' if labelled else None
     elif kind in _DER_KINDS:
         prefix = 'not DER'
@@ -59,8 +65,8 @@ def not_der_reason(exc, labelled: bool = True) -> Optional[str]:
 
 
 def load_certificate(data: bytes, der: bool = False):
-    """The certificate in *data* (PEM, or DER when *der*); one that is not DER raises
-    UnreadableCertificate naming the defect, any other failure pyca's own error."""
+    """The certificate in *data* (PEM, or DER when *der*); one that is not DER, or a CERTIFICATE block holding
+    another structure, raises UnreadableCertificate naming the defect; any other failure is pyca's own error."""
     try:
         return (x509.load_der_x509_certificate if der else x509.load_pem_x509_certificate)(data)
     except ValueError as e:
@@ -69,7 +75,8 @@ def load_certificate(data: bytes, der: bool = False):
 
 
 def raise_if_not_der(exc, labelled: bool = True) -> None:
-    """Raise UnreadableCertificate when *exc* is pyca's refusal of an encoding that is not DER."""
+    """Raise UnreadableCertificate when *exc* is pyca's refusal of an encoding that is not DER, or of a
+    CERTIFICATE block that holds another structure."""
     reason = not_der_reason(exc, labelled)
     if reason:
         raise UnreadableCertificate(CANNOT_IMPORT + reason) from exc

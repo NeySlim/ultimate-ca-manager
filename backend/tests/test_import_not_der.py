@@ -227,7 +227,21 @@ def test_an_import_refuses_the_certificate_and_says_why(app, auth_client, route,
 @pytest.mark.parametrize('route', ['/api/v2/certificates/import', '/api/v2/cas/import', '/api/v2/truststore/import'])
 def test_an_import_does_not_call_other_der_not_der(auth_client, route, kind):
     r = _post(auth_client, route, _other_der_objects()[kind], 'der_file')
-    assert 'not DER' not in (get_json(r) or {}).get('message', ''), r.data
+    assert r.status_code == 400, r.data
+    assert get_json(r)['message'] == _GENERAL_REASON[route], r.data
+
+
+_GENERAL_REASON = {'/api/v2/certificates/import': 'Invalid input', '/api/v2/cas/import': 'Invalid CA data',
+                   '/api/v2/truststore/import': 'Invalid certificate data'}
+
+
+def test_a_constructed_string_is_not_der():
+    """X.690 10.2: DER encodes a string primitive; a constructed BIT STRING is BER only."""
+    from utils.certificate_readability import UnreadableCertificate, load_certificate
+    der = bytearray(_plain_der())
+    der[_signature_value_offset(bytes(der))] = 0x23
+    with pytest.raises(UnreadableCertificate, match='not DER: constructed string at signatureValue'):
+        load_certificate(bytes(der), der=True)
 
 
 @pytest.mark.parametrize('route, form', _ROUTES)
@@ -269,3 +283,28 @@ def test_installing_a_ca_certificate_that_is_not_der_says_why(app, auth_client, 
         with app.app_context():
             CA.query.filter_by(id=ca_id).delete()
             db.session.commit()
+
+
+def _plain_der() -> bytes:
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Constructed')])
+    now = dt.datetime.now(dt.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(7).not_valid_before(now).not_valid_after(now + dt.timedelta(days=1))
+            .sign(key, hashes.SHA256()))
+    return cert.public_bytes(serialization.Encoding.DER)
+
+
+def _signature_value_offset(der: bytes) -> int:
+    """Offset of the signatureValue tag: the third element of the outer SEQUENCE."""
+    def header(at):
+        length = der[at + 1]
+        if length < 0x80:
+            return at + 2, length
+        size = length & 0x7f
+        return at + 2 + size, int.from_bytes(der[at + 2:at + 2 + size], 'big')
+    at, _ = header(0)
+    for _ in range(2):
+        start, length = header(at)
+        at = start + length
+    return at
