@@ -927,6 +927,14 @@ Each profile is bound to:
 
 Point each device fleet, MDM profile, or tenant at its own profile URL. The unlabelled \`/scep/pkiclient.exe\` endpoint keeps serving the global configuration unchanged.
 
+### RA certificate
+Off by default. Turned on, the profile gets its own registration authority (RA) certificate, issued by its CA when the profile is saved: an RSA-3072 key, digitalSignature and keyEncipherment, the Certificate Request Agent EKU (1.3.6.1.4.1.311.20.2.1), 365 days. GetCACert then answers the RA certificate with the CA chain up to the root, clients encrypt their requests to the RA, and the RA signs the replies.
+
+- **When to turn it on**: Windows, when the Intune SCEP profile names the root CA as its Root Certificate. Apple devices have not been tested with it yet: keep them on a profile without RA
+- **Renewal**: replaced with a new key 30 days before its end, when the CA certificate changes or when it is revoked; **Renew RA certificate** in the profile's detail replaces it at once. The previous RA keeps decrypting until it expires, so a pending request or a client that read GetCACert just before still enrolls
+- **Its key stays in UCM**: export, key recovery and deployment refuse its private key; the certificate alone can be exported
+- **High availability**: it can be turned on once every node runs 3.7
+
 ### Challenge Passwords
 The **Challenges of the authorities** view shows the challenge passwords. Devices must include a valid challenge password in their enrollment request to authenticate.
 
