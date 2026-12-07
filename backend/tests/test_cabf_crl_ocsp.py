@@ -322,6 +322,16 @@ def test_crl_settings_beyond_the_br_are_refused(app, auth_client, chain):
         auth_client.post(url, content_type=JSON, data=json.dumps({'validity_days': 366})))
 
 
+def test_a_crl_cadence_keeps_a_margin_under_four_days(app, auth_client, chain):
+    """BR 4.9.7 (4 days): 94 hours at most, the hourly scheduler pass adding one hour at most."""
+    _update(app, chain['sub'], cabf_mode=True)
+    url = f'/api/v2/crl/{chain["sub"]}/config'
+    assert 'cabf.crl_publish_interval' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'publish_interval_hours': 95})))
+    assert auth_client.post(url, content_type=JSON,
+                            data=json.dumps({'publish_interval_hours': 94})).status_code == 200
+
+
 def test_a_delta_crl_is_refused_in_the_mode(app, auth_client, chain):
     from services.crl_service import CRLService
     _update(app, chain['sub'], cabf_mode=True)

@@ -18,8 +18,9 @@ SUBSCRIBER_REASONS = ('keyCompromise', 'affiliationChanged', 'superseded', 'cess
 AUTHORITY_REASONS = SUBSCRIBER_REASONS + ('cACompromise',)
 MAX_CRL_VALIDITY_DAYS = 10
 MAX_ARL_VALIDITY_DAYS = 365
-# BR 4.9.7: a new CRL every 4 days at least; the hourly scheduler pass may add one hour
-MAX_PUBLISH_HOURS = 95
+# BR 4.9.7: a new CRL every 4 days (96 hours) at least; the hourly scheduler pass may add one
+# hour, and one more is kept as a margin
+MAX_PUBLISH_HOURS = 94
 # The cadence of a CA in the mode that sets none: a failed pass still leaves a day
 DEFAULT_PUBLISH_HOURS = 72
 MIN_OCSP_VALIDITY_HOURS = 8
