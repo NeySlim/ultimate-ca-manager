@@ -383,6 +383,27 @@ def test_turning_the_mode_on_publishes_a_crl_and_drops_the_ocsp_cache(app, auth_
         assert latest.crl_number > before
 
 
+def test_crl_regeneration_switched_off_during_the_activation_is_seen(app, auth_client, create_ca, monkeypatch):
+    """The activation judges the row as a concurrent switch-off left it, not as it read it (BR 4.9.7)."""
+    from services.cabf import preflight
+    from tests.test_cabf_crl_ocsp import _commit_elsewhere
+    ca = create_ca(cn=f'CABF race {uuid.uuid4().hex[:6]}')
+    real, calls = preflight._weak_key_lists_finding, []
+
+    def concurrent_switch_off():
+        if not calls:
+            _commit_elsewhere(app, 'UPDATE certificate_authorities SET cdp_enabled = false WHERE id = :id', ca['id'])
+        calls.append(1)
+        return real()
+    monkeypatch.setattr(preflight, '_weak_key_lists_finding', concurrent_switch_off)
+    r = _patch(auth_client, ca['id'], cabfMode=True)
+    assert r.status_code == 409, r.get_json()
+    assert 'cabf.crl_not_published' in {f['code'] for f in r.get_json()['details']['findings']}
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        assert (row.cabf_mode, row.cdp_enabled) == (False, False)
+
+
 def test_the_mode_is_refused_while_an_older_node_runs(app, auth_client, create_ca, older_node):
     """HA: a 3.6 node shares the database and would sign without the check."""
     ca = create_ca(cn=f'CABF HA {uuid.uuid4().hex[:6]}')

@@ -175,13 +175,21 @@ def toggle_auto_regen(ca_id):
     
     data = request.get_json() or {}
     enabled = data.get('enabled', not ca.cdp_enabled)  # Toggle if not specified
-    from services.cabf.revocation import cdp_off_refusal
-    refusal = cdp_off_refusal(ca, enabled)
+    from services.cabf import revocation as cabf_revocation
+    refusal = cabf_revocation.cdp_off_refusal(ca, enabled)
     if refusal:
         return error_response(refusal, 409)
 
     try:
         ca.cdp_enabled = enabled
+        if not enabled:
+            # Written, then judged on the mode as a concurrent activation committed it (BR 4.9.7)
+            db.session.flush()
+            db.session.refresh(ca, ['cabf_mode'])
+            refusal = cabf_revocation.cdp_off_refusal(ca, enabled)
+            if refusal:
+                db.session.rollback()
+                return error_response(refusal, 409)
         
         # Auto-generate CDP URL if enabling and no URLs configured
         primary_cdp = ca.get_primary_cdp_url()

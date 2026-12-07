@@ -945,6 +945,7 @@ def update_ca(ca_id):
 
     # CA/Browser Forum mode (#483): turned on after its preflight, kept on a TLS subordinate of a CA in it
     from services.cabf import activation as cabf_activation, preflight as cabf_preflight
+    from services.cabf.revocation import cdp_off_refusal
     new_cabf = None
     if 'cabfMode' in data or 'cabf_mode' in data:
         new_cabf = data.get('cabfMode', data.get('cabf_mode'))
@@ -962,7 +963,6 @@ def update_ca(ca_id):
         if refusal:
             return error_response(refusal, 409)
     if 'cdp_enabled' in data:
-        from services.cabf.revocation import cdp_off_refusal
         refusal = cdp_off_refusal(ca, bool(data['cdp_enabled']),
                                   bool(ca.cabf_mode) if new_cabf is None else new_cabf)
         if refusal:
@@ -1119,10 +1119,7 @@ def update_ca(ca_id):
         findings = cabf_preflight.activation_findings(ca)
         if cabf_preflight.blockers(findings):
             db.session.rollback()
-            return error_response('The CA/Browser Forum mode cannot be turned on: '
-                                  + '; '.join(f"BR {f['section']}: {f['message']}"
-                                              for f in cabf_preflight.blockers(findings)),
-                                  409, details={'findings': findings})
+            return _activation_refused(findings)
         from utils.datetime_utils import utc_now
         ca.cabf_mode = True
         ca.cabf_enabled_at = utc_now()
@@ -1144,9 +1141,20 @@ def update_ca(ca_id):
                 forbidden, ca_id
             )
 
+    turned_on = 'cabf_mode off -> on' in changed
+    if turned_on or ('cdp_enabled' in data and not data['cdp_enabled']):
+        # Written, then judged again on the row as other requests left it: a concurrent change
+        # of the mode or of CRL regeneration waits for this write or is seen here (BR 4.9.7)
+        db.session.flush()
+        db.session.refresh(ca)
+        refusal = cdp_off_refusal(ca, ca.cdp_enabled) if 'cdp_enabled' in data else None
+        findings = cabf_preflight.activation_findings(ca) if turned_on and not refusal else []
+        if refusal or cabf_preflight.blockers(findings):
+            db.session.rollback()
+            return error_response(refusal, 409) if refusal else _activation_refused(findings)
+
     try:
         db.session.commit()
-        turned_on = 'cabf_mode off -> on' in changed
         if turned_on or any(c.startswith('signature_scheme ') for c in changed):
             # A cached OCSP answer would keep the previous scheme, or answer as before the mode
             from services.ocsp_service import OCSPService
@@ -1180,6 +1188,13 @@ def update_ca(ca_id):
         db.session.rollback()
         logger.error(f"Failed to update CA: {e}")
         return error_response('Failed to update CA', 500)
+
+
+def _activation_refused(findings):
+    from services.cabf.preflight import blockers
+    return error_response('The CA/Browser Forum mode cannot be turned on: '
+                          + '; '.join(f"BR {f['section']}: {f['message']}" for f in blockers(findings)),
+                          409, details={'findings': findings})
 
 
 def _publish_crl_in_mode(ca):

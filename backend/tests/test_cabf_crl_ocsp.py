@@ -803,6 +803,38 @@ def _latest_crl(app, ca_id):
         return x509.load_der_x509_crl(row.crl_der)
 
 
+def _commit_elsewhere(app, sql, ca_id):
+    """*sql* committed on a connection of its own, as a concurrent request would."""
+    from sqlalchemy import text
+    with db.engine.connect() as conn:
+        conn.execute(text(sql), {'id': ca_id})
+        conn.commit()
+
+
+def test_a_switch_off_racing_the_activation_sees_the_mode(app, auth_client, chain, monkeypatch):
+    """The switch-off judges the mode as the activation committed it."""
+    from services.cabf import revocation
+    real, calls = revocation.cdp_off_refusal, []
+
+    def concurrent_activation(ca, enabled, mode_after=None):
+        if not calls:
+            _commit_elsewhere(app, 'UPDATE certificate_authorities SET cabf_mode = true WHERE id = :id',
+                              chain['sub'])
+        calls.append(1)
+        return real(ca, enabled, mode_after)
+    monkeypatch.setattr(revocation, 'cdp_off_refusal', concurrent_activation)
+    r = auth_client.post(f'/api/v2/crl/{chain["sub"]}/auto-regen', content_type=JSON,
+                         data=json.dumps({'enabled': False}))
+    assert r.status_code == 409 and '4.9.7' in r.get_json()['message'], r.get_json()
+    calls.clear()
+    _update(app, chain['sub'], cabf_mode=False)
+    r = auth_client.patch(f'/api/v2/cas/{chain["sub"]}', content_type=JSON, data=json.dumps({'cdp_enabled': False}))
+    assert r.status_code == 409 and '4.9.7' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        row = db.session.get(CA, chain['sub'])
+        assert row.cdp_enabled is True
+
+
 @pytest.mark.parametrize('mode', [True, False], ids=['in-mode', 'out-of-mode'])
 @pytest.mark.parametrize('validity,age,fresh_in_mode', [
     (24, 15, True), (24, 17, False),     # 16 hours or more: at least 8 hours before nextUpdate
