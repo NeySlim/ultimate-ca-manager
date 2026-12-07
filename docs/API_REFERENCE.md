@@ -2396,6 +2396,9 @@ The list is newest first and paged: `page` and `per_page` (default 50, 100 at mo
 ```http
 POST /api/v2/scep/{request_id}/approve
 ```
+An issuance the CA refuses answers `409` with its reason and the request stays pending; a refusal
+of the CA/Browser Forum mode has the type `urn:ucm:problem:cabf-refused` and lists its violations
+in `details`, as on the direct routes.
 
 ### Reject Request
 ```http
@@ -5785,6 +5788,12 @@ Content-Type: application/json
   "comment": "Approved for production use"
 }
 ```
+
+A vote that completes the approvals issues the request. When the issuance is refused, the answer
+is `200` with `certificate_issued` `false` and the reason in `issue_error`, the vote not kept and the
+request still pending; a refusal of the CA/Browser Forum mode also carries `issue_refusal`, the problem the
+direct route would answer: `{"type": "urn:ucm:problem:cabf-refused", "details": {"br_version",
+"violations": [{"section", "code", "message"}]}}`.
 
 ### Reject Request
 ```http
