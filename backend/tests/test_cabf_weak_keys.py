@@ -417,9 +417,9 @@ JSON = 'application/json'
 
 
 @pytest.fixture
-def mode_ca(app, create_ca):
-    from tests.test_cabf_mode import _mode_ca
-    return _mode_ca(app, create_ca)
+def mode_ca(app, auth_client, create_ca):
+    from tests.test_cabf_mode import _issuing_ca
+    return _issuing_ca(app, auth_client, create_ca)  # a root signs no subscriber certificate (BR 6.1.7)
 
 
 @pytest.fixture
