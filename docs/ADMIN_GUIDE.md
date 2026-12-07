@@ -651,8 +651,11 @@ signed. In particular the mode refuses:
 - certificates other than TLS server ones: client only, S/MIME, code signing, time stamping, no EKU
   (BR 7.1.2), hence the mTLS and TSA certificates of a CA in the mode;
 - Windows enrollment (WSTEP), whose Microsoft template extension is outside the subscriber profile;
-- a key UCM generated, for a new certificate or a renewal with a new key (BR 6.1.1.3): send a CSR
-  whose key the requester generated; EST `/serverkeygen` is refused for the same reason;
+- a key UCM generated, whatever path brings it (BR 6.1.1.3): the issue form, a renewal with a new
+  key, a CSR created in UCM, a CA or HSM key, EST `/serverkeygen`; send a CSR whose key the
+  requester generated. A private key imported or uploaded is the subscriber's own and is not
+  refused. A key UCM already held when upgrading to 3.7 is presumed generated, its origin not
+  recorded before: the subscriber then sends a CSR with a new key;
 - weak keys (below), internal names and `.onion` names, and a name whose CAA records do not name
   the CA (below);
 - a requested validity beyond the maximum of BR 6.3.2; a duration taken from a template, a profile

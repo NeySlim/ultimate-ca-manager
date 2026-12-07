@@ -300,7 +300,7 @@ A CA in the CA/Browser Forum mode signs only TLS server certificates that confor
 ### What the mode refuses
 - Certificates other than TLS server ones: client only (mTLS), S/MIME, code signing, time stamping, no EKU
 - Windows enrollment (WSTEP): the Microsoft template extension is outside the subscriber profile
-- A key UCM generated: the key of the issue form, a renewal with a new key, EST \`/serverkeygen\`. Send a CSR whose key the requester generated
+- A key UCM generated, whatever path brings it: the key of the issue form, a renewal with a new key, a CSR created in UCM, a CA or HSM key, EST \`/serverkeygen\`. Send a CSR whose key the requester generated. A private key imported or uploaded is the subscriber's own and is not refused. A key UCM already held when upgrading to 3.7 is presumed generated, its origin not recorded before: the subscriber then sends a CSR with a new key
 - Weak keys, internal names, \`.onion\` names, and names whose CAA records do not name the CA
 - A validity asked beyond the maximum of BR 6.3.2; a duration from a template, a profile or a default is capped one day under it, with a notice
 
