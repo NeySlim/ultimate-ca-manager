@@ -31,6 +31,16 @@ ALLOWED_WARNINGS = {
 }
 
 
+@pytest.fixture(autouse=True)
+def no_caa(monkeypatch):
+    """No CAA record anywhere: the gate checks CAA on every TLS certificate (BR 4.2.2.1)."""
+    import dns.resolver
+
+    def resolve(name, rdtype):
+        raise dns.resolver.NXDOMAIN()
+    monkeypatch.setattr(dns.resolver, 'resolve', resolve)
+
+
 class _SpyKey:
     def __init__(self, key, calls):
         self._key, self._calls = key, calls
@@ -82,6 +92,30 @@ def _mode_ca(app, create_ca, **kwargs):
         row.set_aia_urls(['http://pki.example.com/{ca_refid}.crt'])
         db.session.commit()
     return ca
+
+
+def _issuing_ca(app, auth_client, create_ca, key_algo='EC-P256'):
+    """A TLS subordinate in the mode under a root in it: a root signs no subscriber certificate (BR 6.1.7)."""
+    root = _mode_ca(app, create_ca)
+    with app.app_context():
+        row = db.session.get(CA, root['id'])
+        row.cps_enabled, row.cps_uri = True, 'http://pki.example.com/cps'
+        db.session.commit()
+    r = auth_client.post('/api/v2/cas', content_type=JSON, data=json.dumps({
+        'type': 'intermediate', 'parentCAId': root['id'], 'commonName': f'CABF Issuing {uuid.uuid4().hex[:6]}',
+        'organization': 'Test Org', 'country': 'US', 'keyAlgo': key_algo, 'validityYears': 5,
+        'extendedKeyUsage': ['serverAuth']}))
+    assert r.status_code == 201, r.get_json()
+    sub = r.get_json()['data']
+    with app.app_context():
+        row = db.session.get(CA, sub['id'])
+        row.cdp_enabled = True
+        row.set_cdp_urls(['http://pki.example.com/{ca_refid}.crl'])
+        row.aia_ca_issuers_enabled = True
+        row.set_aia_urls(['http://pki.example.com/{ca_refid}.crt'])
+        db.session.commit()
+        assert row.cabf_mode
+    return sub
 
 
 @pytest.fixture
@@ -168,9 +202,9 @@ def test_a_root_its_profile_refuses_is_not_created(app, auth_client):
 
 @pytest.mark.parametrize('make', [lambda: ec.generate_private_key(ec.SECP256R1()),
                                   lambda: rsa.generate_private_key(65537, 2048)], ids=['p256', 'rsa2048'])
-def test_a_csr_signed_in_the_mode_passes_the_linter(app, create_ca, make, signatures, dv_template):
+def test_a_csr_signed_in_the_mode_passes_the_linter(app, auth_client, create_ca, make, signatures, dv_template):
     from services.cert_service import CertificateService
-    ca = _mode_ca(app, create_ca)
+    ca = _issuing_ca(app, auth_client, create_ca)
     signatures.clear()
     cert_id = _csr_row(app, make(), ['www.example.com'], cn='www.example.com')
     with app.app_context():
@@ -184,7 +218,7 @@ def test_a_csr_signed_in_the_mode_passes_the_linter(app, create_ca, make, signat
 
 def test_the_sign_csr_route_answers_a_refusal_with_its_requirements(app, auth_client, create_ca, signatures,
                                                                     dv_template):
-    ca = _mode_ca(app, create_ca)
+    ca = _issuing_ca(app, auth_client, create_ca)
     signatures.clear()
     cert_id = _csr_row(app, ec.generate_private_key(ec.SECP256R1()), ['printer.local'])
     r = auth_client.post(f'/api/v2/csrs/{cert_id}/sign', content_type=JSON, data=json.dumps(
@@ -193,12 +227,12 @@ def test_the_sign_csr_route_answers_a_refusal_with_its_requirements(app, auth_cl
     assert signatures == [] and _issued(app, cert_id) is None
 
 
-def test_an_rsa_pss_key_is_refused_as_the_csr_encodes_it(app, create_ca, signatures, dv_template):
+def test_an_rsa_pss_key_is_refused_as_the_csr_encodes_it(app, auth_client, create_ca, signatures, dv_template):
     """K4 (BR 7.1.3.1.1): the certificate would re-encode the key as rsaEncryption, so the CSR is read."""
     from asn1crypto import csr as asn1_csr, keys
     from services.cabf import CabfRefused
     from services.cert_service import CertificateService
-    ca = _mode_ca(app, create_ca)
+    ca = _issuing_ca(app, auth_client, create_ca)
     signatures.clear()
     key = rsa.generate_private_key(65537, 2048)
     csr = x509.CertificateSigningRequestBuilder().subject_name(x509.Name([])).add_extension(
@@ -226,7 +260,7 @@ def test_an_rsa_pss_key_is_refused_as_the_csr_encodes_it(app, create_ca, signatu
 
 
 def test_the_sign_csr_route_issues_a_conform_certificate(app, auth_client, create_ca, dv_template):
-    ca = _mode_ca(app, create_ca)
+    ca = _issuing_ca(app, auth_client, create_ca)
     cert_id = _csr_row(app, ec.generate_private_key(ec.SECP384R1()), ['api.example.com'])
     r = auth_client.post(f'/api/v2/csrs/{cert_id}/sign', content_type=JSON, data=json.dumps(
         {'ca_id': ca['id'], 'validity_days': 90, 'template_id': dv_template}))
@@ -238,7 +272,7 @@ def test_the_sign_csr_route_issues_a_conform_certificate(app, auth_client, creat
 def test_a_creation_with_a_key_ucm_generates_is_refused_for_that_alone(app, auth_client, create_ca, signatures,
                                                                        dv_template):
     """K7 (BR 6.1.1.3): the creation form's certificate is otherwise conform, so K7 is all it breaks."""
-    ca = _mode_ca(app, create_ca)
+    ca = _issuing_ca(app, auth_client, create_ca)
     signatures.clear()
     with app.app_context():
         before = Certificate.query.count()
@@ -252,7 +286,7 @@ def test_a_creation_with_a_key_ucm_generates_is_refused_for_that_alone(app, auth
 
 
 def test_a_client_certificate_is_refused_under_the_mode(app, auth_client, create_ca, signatures):
-    ca = _mode_ca(app, create_ca)
+    ca = _issuing_ca(app, auth_client, create_ca)
     signatures.clear()
     r = auth_client.post('/api/v2/certificates', content_type=JSON, data=json.dumps({
         'cn': 'www.example.com', 'ca_id': ca['id'], 'validity_days': 90, 'cert_type': 'client',

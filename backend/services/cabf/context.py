@@ -46,3 +46,21 @@ def record_notices(notices) -> None:
             text = str(notice)
             if text not in sink:
                 sink.append(text)
+
+
+_CAA_CHECKED = contextvars.ContextVar('cabf_caa_checked', default=frozenset())
+
+
+@contextmanager
+def caa_checked(*names):
+    """Inside the block, CAA was already checked strictly for these DNS names (ACME, with its
+    accounturi and validationmethods, RFC 8657): the gate does not check them again."""
+    token = _CAA_CHECKED.set(_CAA_CHECKED.get() | {n.lower().rstrip('.') for n in names if n})
+    try:
+        yield
+    finally:
+        _CAA_CHECKED.reset(token)
+
+
+def is_caa_checked(name: str) -> bool:
+    return name.lower().rstrip('.') in _CAA_CHECKED.get()

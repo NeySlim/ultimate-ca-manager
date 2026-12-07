@@ -1,0 +1,208 @@
+"""CA/Browser Forum mode (#483): what the gate checks beyond the bytes it signs.
+
+The clock (B4, B5), who commands a root (E4, D8) and what a root signs (E5), the closed list of
+subscriber extensions (D5), onion names (D7), compromised keys (K6) and CAA (E1, no tolerance of a
+lookup failure). Each refusal leaves the CA's real key unused.
+"""
+import datetime
+import uuid
+
+import dns.exception
+import dns.resolver
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import ExtendedKeyUsageOID as EKU, NameOID
+
+from services.cabf import checks
+from services.cabf.gate import gate
+from tests.test_cabf_gate import (  # noqa: F401 - fixtures
+    CA_NAME, NOW, SpyEC, _ca, _codes, _leaf, _refused, _sections, frozen, signer,
+)
+
+
+class _CAA:
+    def __init__(self, tag='issue', value='other-ca.example', flags=0):
+        self.flags, self.tag, self.value = flags, tag.encode(), value.encode()
+
+
+@pytest.fixture
+def caa(monkeypatch):
+    """The DNS as a dict of zone -> CAA records; an exception instance is raised for that zone."""
+    zones = {}
+
+    def resolve(name, rdtype):
+        assert rdtype == 'CAA'
+        records = zones.get(str(name).rstrip('.'))
+        if records is None:
+            raise dns.resolver.NXDOMAIN()
+        if isinstance(records, Exception):
+            raise records
+        return records
+    monkeypatch.setattr(dns.resolver, 'resolve', resolve)
+    return zones
+
+
+def _root_signer(frozen):
+    key = ec.generate_private_key(ec.SECP256R1())
+    cert, ski = _ca(key)
+    facts = checks.IssuerFacts.of_certificate(cert)
+    spy = SpyEC(key)
+    return {'spy': spy, 'ski': ski,
+            'key': gate(spy, checks.IssuerFacts(facts.subject_der, facts.ski, root=True), 'root')}
+
+
+def _sub_ca(signer, not_before=None):
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COUNTRY_NAME, 'US'),
+                      x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Example Org'),
+                      x509.NameAttribute(NameOID.COMMON_NAME, 'Example Sub')])
+    return (x509.CertificateBuilder().subject_name(name).issuer_name(CA_NAME).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(not_before or NOW - datetime.timedelta(minutes=15))
+            .not_valid_after(NOW + datetime.timedelta(days=1800))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+            .add_extension(x509.KeyUsage(True, False, False, False, False, True, True, False, False), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier(signer['ski'].digest, None, None), critical=False)
+            .add_extension(x509.ExtendedKeyUsage([EKU.SERVER_AUTH]), critical=False)
+            .add_extension(x509.CertificatePolicies([x509.PolicyInformation(
+                x509.ObjectIdentifier('2.5.29.32.0'), None)]), critical=False)
+            .add_extension(x509.CRLDistributionPoints([x509.DistributionPoint(
+                [x509.UniformResourceIdentifier('http://pki.example.com/ca.crl')], None, None, None)]),
+                critical=False))
+
+
+# ---- B4, B5: notBefore against the signature ----------------------------------------------
+
+@pytest.mark.parametrize('shift', [datetime.timedelta(days=3), -datetime.timedelta(days=3)], ids=['ahead', 'behind'])
+def test_b4_a_subscriber_not_before_beyond_48_hours_is_refused(signer, shift):
+    refusal = _refused(signer, _leaf(signer, not_before=NOW + shift))
+    assert 'cabf.not_before_window' in _codes(refusal) and '7.1.2.7' in _sections(refusal)
+    _leaf(signer, not_before=NOW + datetime.timedelta(hours=47)).sign(signer['key'], hashes.SHA256())
+    assert signer['spy'].signed == 1
+
+
+def test_b5_a_ca_certificate_dated_after_its_signature_is_refused(signer):
+    refusal = _refused(signer, _sub_ca(signer, not_before=NOW + datetime.timedelta(hours=1)))
+    assert 'cabf.not_before_after_signing' in _codes(refusal) and '7.1.2.10.1' in _sections(refusal)
+
+
+# ---- D5, D7: extensions and onion names ---------------------------------------------------
+
+@pytest.mark.parametrize('oid', [
+    '1.2.3.4.5',  # a template's free extension
+    '1.3.6.1.4.1.311.21.7',  # Microsoft certificate template
+    '1.3.6.1.4.1.311.25.2',  # Microsoft SID
+    '2.5.29.56',  # noRevAvail (RFC 9608)
+    '1.3.6.1.5.5.7.1.36',  # RFC 9763 relatedCertificate
+], ids=['free', 'ms-template', 'ms-sid', 'norevavail', 'rfc9763'])
+def test_d5_an_extension_outside_the_subscriber_profile_is_refused(signer, oid):
+    extension = (x509.MSCertificateTemplate(x509.ObjectIdentifier('1.2.3.4'), None, None)
+                 if oid == '1.3.6.1.4.1.311.21.7'
+                 else x509.UnrecognizedExtension(x509.ObjectIdentifier(oid), b'\x05\x00'))
+    refusal = _refused(signer, _leaf(signer, extra=[(extension, False)]))
+    assert 'cabf.extension_not_allowed' in _codes(refusal) and '7.1.2.11.5' in _sections(refusal)
+
+
+def test_d5_tls_feature_stays_allowed(signer):
+    _leaf(signer, extra=[(x509.TLSFeature([x509.TLSFeatureType.status_request]), False)]).sign(
+        signer['key'], hashes.SHA256())
+    assert signer['spy'].signed == 1
+
+
+def test_n5_an_onion_name_is_refused(signer):
+    onion = 'pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion'
+    refusal = _refused(signer, _leaf(signer, san=[x509.DNSName(onion)]))
+    assert 'cabf.onion_name' in _codes(refusal) and '7.1.2.7.12' in _sections(refusal)
+
+
+# ---- E4, E5: a root -----------------------------------------------------------------------
+
+def test_e5_a_root_never_signs_a_subscriber_certificate(app, frozen):
+    signer = _root_signer(frozen)
+    with app.test_request_context():
+        from flask import g
+        g.auth_method = 'session'
+        refusal = _refused(signer, _leaf(signer))
+    assert 'cabf.root_signs_subscriber' in _codes(refusal) and '6.1.7' in _sections(refusal)
+    assert 'cabf.root_without_operator' not in _codes(refusal)
+
+
+@pytest.mark.parametrize('auth_method', [None, 'api_key'], ids=['scheduler-or-protocol', 'api-key'])
+def test_e4_a_root_signs_on_an_operator_session_only(app, frozen, auth_method):
+    signer = _root_signer(frozen)
+    with app.test_request_context():
+        from flask import g
+        if auth_method:
+            g.auth_method = auth_method
+        refusal = _refused(signer, _sub_ca(signer))
+    assert 'cabf.root_without_operator' in _codes(refusal) and '4.3.1.1' in _sections(refusal)
+    # Outside any request: the scheduler
+    assert 'cabf.root_without_operator' in _codes(_refused(signer, _sub_ca(signer)))
+    with app.test_request_context():
+        from flask import g
+        g.auth_method = 'session'
+        try:
+            _sub_ca(signer).sign(signer['key'], hashes.SHA256())
+        except Exception as exc:  # noqa: BLE001 - only the root rules matter here
+            assert 'cabf.root_without_operator' not in _codes(exc)
+
+
+# ---- K6, E1: with the database and the DNS ------------------------------------------------
+
+def test_k6_a_key_revoked_as_compromised_is_refused(app, signer, caa):
+    from models import db
+    from models.compromised_key import CompromisedKeyRecord
+    from utils.spki_digest import public_key_sha256
+    leaf_key = ec.generate_private_key(ec.SECP256R1())
+    with app.app_context():
+        row = CompromisedKeyRecord(public_key_sha256=public_key_sha256(leaf_key.public_key()), source='local')
+        db.session.add(row)
+        db.session.commit()
+        try:
+            refusal = _refused(signer, _leaf(signer, key=leaf_key))
+        finally:
+            db.session.delete(row)
+            db.session.commit()
+    assert 'cabf.compromised_key' in _codes(refusal) and '6.1.1.3' in _sections(refusal)
+
+
+@pytest.mark.parametrize('records', [
+    [_CAA('issue', 'other-ca.example')],
+    [_CAA('tbs', 'unknown', flags=128)],
+    dns.resolver.NoNameservers(),
+    dns.exception.Timeout(),
+], ids=['other-ca', 'unknown-critical', 'servfail', 'timeout'])
+def test_e1_caa_refuses_and_a_lookup_failure_never_permits(app, signer, caa, records):
+    caa['example.com'] = records
+    with app.app_context():
+        refusal = _refused(signer, _leaf(signer))
+    assert 'cabf.caa' in _codes(refusal) and '4.2.2.1' in _sections(refusal)
+
+
+def test_e1_caa_naming_ucm_or_absent_permits(app, signer, caa, monkeypatch):
+    monkeypatch.setattr('services.acme.caa_identities.caa_identities', lambda req=None: ['ucm.example.net'])
+    caa['example.com'] = [_CAA('issue', 'ucm.example.net')]
+    with app.app_context():
+        _leaf(signer).sign(signer['key'], hashes.SHA256())
+        _leaf(signer, san=[x509.DNSName(f'{uuid.uuid4().hex[:8]}.example.org')]).sign(signer['key'], hashes.SHA256())
+    assert signer['spy'].signed == 2
+
+
+def test_e1_caa_checked_by_acme_is_not_checked_again(app, signer, caa):
+    from services.cabf.context import caa_checked
+    caa['example.com'] = dns.resolver.NoNameservers()
+    with app.app_context(), caa_checked('WWW.example.com.'):
+        _leaf(signer).sign(signer['key'], hashes.SHA256())
+    assert signer['spy'].signed == 1
+
+
+def test_e1_the_lint_and_caa_see_the_same_certificate(app, signer, caa):
+    """A conform certificate under the database: no finding beyond the allowed notices."""
+    from services.cabf import lint
+    with app.app_context():
+        cert = _leaf(signer).sign(signer['key'], hashes.SHA256())
+    errors, _notices = lint.lint(cert.public_bytes(serialization.Encoding.DER))
+    assert errors == []

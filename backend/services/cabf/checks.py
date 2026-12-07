@@ -31,9 +31,11 @@ SERIAL_LIMIT = 2 ** 159
 
 @dataclass(frozen=True)
 class IssuerFacts:
-    """The issuing CA as the check needs it: its subject bytes and SKI (None: a root signing itself)."""
+    """The issuing CA as the check needs it: its subject bytes and SKI (None: a root signing itself);
+    *root*: the issuing CA is a root, whose key signs on an operator's command only (BR 4.3.1.1, 6.1.7)."""
     subject_der: Optional[bytes]
     ski: Optional[bytes]
+    root: bool = False
 
     @classmethod
     def of_certificate(cls, certificate: x509.Certificate) -> 'IssuerFacts':
@@ -240,7 +242,10 @@ def _inspect(tbs_der: bytes, tbs, issuer: IssuerFacts, signer_public_key, now):
     self_signed = _self_signed(tbs, signer_public_key)
     try:
         certificate = x509.load_der_x509_certificate(der)
-        violations = certificate_violations(certificate, tbs, issuer, now or _utc_now(), self_signed)
+        now = now or _utc_now()
+        violations = certificate_violations(certificate, tbs, issuer, now, self_signed)
+        from . import issuance
+        violations += issuance.violations(certificate, issuer, now, self_signed)
     except ValueError as exc:
         return [Requirement('7.1', 'cabf.unreadable_certificate', f'the certificate does not parse: {exc}')], []
     errors, notices = lint.lint(der)

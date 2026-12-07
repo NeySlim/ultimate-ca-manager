@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 from . import checks, context
 from .errors import CabfRefused
+from .mode import DEFAULT_VALIDATION_TYPE
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +22,12 @@ logger = logging.getLogger(__name__)
 class _GatedKey:
     cabf_gated = True
 
-    def __init__(self, key, issuer: checks.IssuerFacts, label: str):
+    def __init__(self, key, issuer: checks.IssuerFacts, label: str, validation_type=None):
         self._cabf_key = key
         self._cabf_issuer = issuer
         self._cabf_label = label
+        # The reserved policy a certificate without template carries (BR 7.1.2.7.9, decision D1)
+        self.cabf_validation_type = validation_type or DEFAULT_VALIDATION_TYPE
 
     @property
     def cabf_wrapped_key(self):
@@ -82,7 +85,7 @@ def is_gated(key) -> bool:
     return getattr(key, 'cabf_gated', False) is True
 
 
-def gate(key, issuer: checks.IssuerFacts, label: str):
+def gate(key, issuer: checks.IssuerFacts, label: str, validation_type=None):
     """*key* behind the check; CabfRefused when its algorithm cannot be in the mode at all (BR 6.1.5)."""
     public_key = key.public_key()
     if isinstance(public_key, rsa.RSAPublicKey):
@@ -91,7 +94,7 @@ def gate(key, issuer: checks.IssuerFacts, label: str):
         cls = CabfGatedECKey
     else:
         raise CabfRefused(checks.ca_key_violations(public_key))
-    return cls(key, issuer, label)
+    return cls(key, issuer, label, validation_type)
 
 
 def issuer_facts(ca) -> checks.IssuerFacts:
@@ -100,7 +103,9 @@ def issuer_facts(ca) -> checks.IssuerFacts:
         certificate = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
     except Exception:  # noqa: BLE001
         return checks.IssuerFacts(b'', None)
-    return checks.IssuerFacts.of_certificate(certificate)
+    facts = checks.IssuerFacts.of_certificate(certificate)
+    root = certificate.issuer.public_bytes() == certificate.subject.public_bytes()
+    return checks.IssuerFacts(facts.subject_der, facts.ski, root=root)
 
 
 def gate_ca_key(ca, key):
@@ -108,7 +113,7 @@ def gate_ca_key(ca, key):
     if not getattr(ca, 'cabf_mode', False):
         return key
     label = getattr(ca, 'descr', None) or getattr(ca, 'refid', None) or str(getattr(ca, 'id', ''))
-    return gate(key, issuer_facts(ca), label)
+    return gate(key, issuer_facts(ca), label, getattr(ca, 'cabf_validation_type', None))
 
 
 def gate_root_key(key, label: str):
