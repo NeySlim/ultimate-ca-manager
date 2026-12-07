@@ -6025,7 +6025,8 @@
     "unverifiableParentsTitle": "Родители для подтверждения на странице ЦС",
     "unverifiableParent": "{{ca}} остался без родителя: вероятный родитель {{parent}}, подпись здесь проверить нельзя ({{algorithm}})",
     "filePasswordFor": "Пароль файла {{name}}",
-    "readFailed": "Не удалось прочитать {{name}}"
+    "readFailed": "Не удалось прочитать {{name}}",
+    "notRecognized": "{{name}} не является ни текстом PEM, ни файлом DER или PKCS#12: он не добавлен"
   },
   "webhooks": {
     "eventLabels": {

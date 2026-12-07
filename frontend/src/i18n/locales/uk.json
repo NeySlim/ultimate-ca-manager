@@ -6025,7 +6025,8 @@
     "unverifiableParentsTitle": "Батьківські ЦС для підтвердження на сторінці ЦС",
     "unverifiableParent": "{{ca}} залишився без батьківського ЦС: імовірний батьківський {{parent}}, підпис тут неможливо перевірити ({{algorithm}})",
     "filePasswordFor": "Пароль для {{name}}",
-    "readFailed": "Не вдалося прочитати {{name}}"
+    "readFailed": "Не вдалося прочитати {{name}}",
+    "notRecognized": "{{name}} не є ні текстом PEM, ні файлом DER або PKCS#12: його не додано"
   },
   "webhooks": {
     "eventLabels": {

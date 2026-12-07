@@ -12,9 +12,9 @@ import { Input, Select, Textarea, Notice, SegmentedField } from './atelier/Form'
 import { certificateLabel } from '../lib/utils'
 import { fetchAllPages } from '../lib/fetchAllPages'
 import { apiClient as api, certificatesService } from '../services'
+import { readImportFile } from '../lib/importFile'
 
 const ACCEPT_FORMATS = '.pem,.crt,.cer,.key,.csr,.der,.p12,.pfx,.p7b,.p7c'
-const BINARY_EXTS = ['.der', '.p12', '.pfx']
 
 // Server-side cap on /certificates, and the ceiling the dropdown pages up to
 const MANAGED_PER_PAGE = 100
@@ -71,21 +71,13 @@ export function CertificateInput({
   // File upload + auto-parse via SmartImport analyze API
   const handleFile = useCallback(async (file, password = '') => {
     const ext = '.' + file.name.split('.').pop().toLowerCase()
-    const isBinary = BINARY_EXTS.includes(ext)
 
     setUploading(true)
     try {
-      let content
-      if (isBinary) {
-        const bytes = new Uint8Array(await file.arrayBuffer())
-        let binary = ''
-        for (let i = 0; i < bytes.length; i += 0x8000) {
-          binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-        }
-        content = btoa(binary)
-      } else {
-        content = await file.text()
-      }
+      // PEM wherever its header stands, DER or PKCS#12 as base64, as Smart Import reads a file
+      const read = await readImportFile(file)
+      if (!read) throw new Error(t('import.notRecognized', { name: file.name }))
+      const content = read.data
 
       // The route reads `content` (text or base64) and returns each `pem` only on request
       const payload = { content, include_pem: true }
@@ -113,7 +105,7 @@ export function CertificateInput({
           setUploadedFile(file)
           return
         }
-        throw new Error(t('certInput.parseError'))
+        throw new Error(result.data?.validation?.errors?.[0] || t('certInput.parseError'))
       }
 
       const newValue = {

@@ -5761,7 +5761,8 @@
     "unverifiableParentsTitle": "Parents to confirm on the CA page",
     "unverifiableParent": "{{ca}} left without a parent: probable parent {{parent}}, signature not verifiable here ({{algorithm}})",
     "filePasswordFor": "Password of {{name}}",
-    "readFailed": "Could not read {{name}}"
+    "readFailed": "Could not read {{name}}",
+    "notRecognized": "{{name}} is neither PEM text nor a DER or PKCS#12 file: it was not added"
   },
   "webhooks": {
     "eventLabels": {

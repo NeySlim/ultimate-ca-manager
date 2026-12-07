@@ -5761,7 +5761,8 @@
     "unverifiableParentsTitle": "Pais a confirmar na página da CA",
     "unverifiableParent": "{{ca}} ficou sem pai: provável pai {{parent}}, assinatura não verificável aqui ({{algorithm}})",
     "filePasswordFor": "Senha de {{name}}",
-    "readFailed": "Não foi possível ler {{name}}"
+    "readFailed": "Não foi possível ler {{name}}",
+    "notRecognized": "{{name}} não é texto PEM nem um ficheiro DER ou PKCS#12: não foi adicionado"
   },
   "webhooks": {
     "eventLabels": {

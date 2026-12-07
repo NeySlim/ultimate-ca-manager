@@ -5761,7 +5761,8 @@
     "unverifiableParentsTitle": "需在 CA 页面确认的父 CA",
     "unverifiableParent": "{{ca}} 未关联父 CA：可能的父 CA 为 {{parent}}，此处无法验证其签名（{{algorithm}}）",
     "filePasswordFor": "{{name}} 的密码",
-    "readFailed": "无法读取 {{name}}"
+    "readFailed": "无法读取 {{name}}",
+    "notRecognized": "{{name}} 既不是 PEM 文本，也不是 DER 或 PKCS#12 文件：未添加"
   },
   "webhooks": {
     "eventLabels": {

@@ -5761,7 +5761,8 @@
     "unverifiableParentsTitle": "CA ページで承認が必要な親CA",
     "unverifiableParent": "{{ca}} は親CAなし: 親CAの候補は {{parent}}、署名はここでは検証できません（{{algorithm}}）",
     "filePasswordFor": "{{name}} のパスワード",
-    "readFailed": "{{name}} を読み込めませんでした"
+    "readFailed": "{{name}} を読み込めませんでした",
+    "notRecognized": "{{name}} は PEM テキストでも DER または PKCS#12 ファイルでもないため、追加されませんでした"
   },
   "webhooks": {
     "eventLabels": {

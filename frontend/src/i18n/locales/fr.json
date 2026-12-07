@@ -3371,7 +3371,8 @@
     "unverifiableParentsTitle": "Parentes à confirmer sur la page de l’AC",
     "unverifiableParent": "{{ca}} reste sans parente : parente probable {{parent}}, signature non vérifiable ici ({{algorithm}})",
     "filePasswordFor": "Mot de passe de {{name}}",
-    "readFailed": "Impossible de lire {{name}}"
+    "readFailed": "Impossible de lire {{name}}",
+    "notRecognized": "{{name}} n’est ni un texte PEM ni un fichier DER ou PKCS#12 : il n’a pas été ajouté"
   },
   "importExport": {
     "exportCerts": "Exporter les certificats",

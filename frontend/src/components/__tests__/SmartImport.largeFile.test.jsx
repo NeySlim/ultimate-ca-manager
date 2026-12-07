@@ -14,8 +14,10 @@ vi.mock('../../services', () => ({ apiClient: { post: vi.fn() } }))
 import { SmartImportModal } from '../SmartImport'
 
 const dropped = (files) => ({ dataTransfer: { types: ['Files'], files } })
+// One DER SEQUENCE filling the file, its length on three bytes
 const binary = (size, name) => {
   const bytes = new Uint8Array(size).map((_, i) => (i * 7 + 0x30) & 0xff)
+  bytes.set([0x30, 0x83, ((size - 5) >> 16) & 0xff, ((size - 5) >> 8) & 0xff, (size - 5) & 0xff])
   const f = new File([bytes], name)
   f.arrayBuffer = async () => bytes.buffer
   return f

@@ -17,6 +17,7 @@ import { useNotification } from '../contexts/NotificationContext'
 import { formatDate } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
 import { crossSummary } from '../lib/importResult'
+import { readImportFile } from '../lib/importFile'
 
 // Supported file formats
 const SUPPORTED_FORMATS = {
@@ -227,9 +228,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     setCaLabels({})
   }, [])
   
-  // Read a single file
-  // Always reads as ArrayBuffer first, then detects PEM vs DER by content
-  // because .crt/.cer files can be either PEM or DER format
+  // Read a single file: PEM text wherever its header stands, DER or PKCS#12 bytes, or refused by name
   const readFile = async (file) => {
     const ext = '.' + file.name.split('.').pop().toLowerCase()
     const allFormats = [...SUPPORTED_FORMATS.text, ...SUPPORTED_FORMATS.binary]
@@ -240,24 +239,12 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     }
     
     try {
-      const buffer = await file.arrayBuffer()
-      const bytes = new Uint8Array(buffer)
-      // Detect PEM by checking for "-----BEGIN" header in content
-      const header = String.fromCharCode(...bytes.slice(0, 11))
-      const isPem = header.startsWith('-----BEGIN')
-      
-      if (isPem) {
-        const text = new TextDecoder().decode(bytes)
-        return { name: file.name, type: 'text', data: text, size: file.size, ext }
-      } else {
-        // Spread by blocks: one call over the whole file passes the engine's argument limit
-        let binary = ''
-        for (let i = 0; i < bytes.length; i += 0x8000) {
-          binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-        }
-        const base64 = btoa(binary)
-        return { name: file.name, type: 'binary', data: base64, size: file.size, ext }
+      const read = await readImportFile(file)
+      if (!read) {
+        showError(t('import.notRecognized', { name: file.name }))
+        return null
       }
+      return { name: file.name, ...read, size: file.size, ext }
     } catch {
       showError(t('import.readFailed', { name: file.name }))
       return null
@@ -288,29 +275,20 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     setFiles(prev => prev.filter((_, i) => i !== index))
   }
   
-  // Build content for API
-  const buildContent = () => {
+  // One part per file, named, and one for the pasted text: what gave no object is named back
+  const buildParts = () => {
     const parts = []
-    
-    // Add pasted PEM content
-    if (pemContent.trim()) {
-      parts.push(pemContent.trim())
-    }
-    
-    // Add files
+    if (pemContent.trim()) parts.push({ name: null, content: pemContent.trim() })
     for (const file of files) {
       if (file.type === 'text') {
-        parts.push(file.data)
+        parts.push({ name: file.name.slice(0, 255), content: file.data })
       } else {
-        // Binary files: wrap in pseudo-PEM for transport
-        const typeMarker = file.ext === '.p12' || file.ext === '.pfx' ? 'PKCS12' 
-          : file.ext === '.der' ? 'DER CERTIFICATE' 
-          : 'BINARY DATA'
-        parts.push(`-----BEGIN ${typeMarker}-----\n${file.data}\n-----END ${typeMarker}-----`)
+        // Binary files: wrapped in pseudo-PEM for transport
+        const marker = file.ext === '.p12' || file.ext === '.pfx' ? 'PKCS12' : 'BINARY DATA'
+        parts.push({ name: file.name.slice(0, 255), content: `-----BEGIN ${marker}-----\n${file.data}\n-----END ${marker}-----` })
       }
     }
-    
-    return parts.join('\n\n')
+    return parts
   }
   
   // Get effective password for API call
@@ -338,8 +316,8 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
   
   // Analyze content
   const handleAnalyze = async () => {
-    const content = buildContent()
-    if (!content) {
+    const parts = buildParts()
+    if (!parts.length) {
       showError(t('import.pleaseAddFiles'))
       return
     }
@@ -347,7 +325,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     setIsAnalyzing(true)
     try {
       const response = await api.post('/import/analyze', { 
-        content, 
+        parts, 
         password: getEffectivePassword(),
         file_passwords: getFilePasswords()
       })
@@ -379,7 +357,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     setStep('importing')
     try {
       const response = await api.post('/import/execute', {
-        content: buildContent(),
+        parts: buildParts(),
         password: getEffectivePassword(),
         file_passwords: getFilePasswords(),
         options: { ...importOptions, selected_indices: Array.from(selectedObjects), ...labelsOption() }

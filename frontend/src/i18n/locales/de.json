@@ -5761,7 +5761,8 @@
     "unverifiableParentsTitle": "Übergeordnete CAs zur Bestätigung auf der CA-Seite",
     "unverifiableParent": "{{ca}} ohne übergeordnete CA: wahrscheinlich {{parent}}, Signatur hier nicht prüfbar ({{algorithm}})",
     "filePasswordFor": "Passwort von {{name}}",
-    "readFailed": "{{name}} konnte nicht gelesen werden"
+    "readFailed": "{{name}} konnte nicht gelesen werden",
+    "notRecognized": "{{name}} ist weder PEM-Text noch eine DER- oder PKCS#12-Datei: Sie wurde nicht hinzugefügt"
   },
   "webhooks": {
     "eventLabels": {
