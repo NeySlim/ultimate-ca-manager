@@ -237,3 +237,30 @@ class TestMtls:
             with app.app_context():
                 AuthCertificate.query.filter_by(id=eid).delete()
                 db.session.commit()
+
+
+class TestAcmeClientReuse:
+    """key_source=reuse would copy the RA's key into a new, exportable certificate."""
+
+    def test_an_order_reusing_its_key_is_a_403(self, auth_client, ra_id, monkeypatch):
+        from services.acme.acme_client_service import AcmeClientService
+
+        class Stub:
+            def create_order(self, **_kw):
+                return False, 'order stub reached', None
+        monkeypatch.setattr(AcmeClientService, 'for_issuance', classmethod(lambda cls, **_kw: Stub()))
+        _refused(auth_client.post('/api/v2/acme/client/request', json={
+            'domains': ['reuse-ra.example.com'], 'email': 'ops@example.test', 'challenge_type': 'http-01',
+            'environment': 'staging', 'key_source': 'reuse', 'source_certificate_id': ra_id}))
+
+    def test_a_stored_order_never_finalizes_with_it(self, app, ra_id):
+        from types import SimpleNamespace
+        from services.acme.acme_client_service import AcmeClientService
+        order = SimpleNamespace(id=0, key_source='reuse', source_certificate_id=ra_id, certificate_id=None,
+                                pending_key=None, csr_pem=None, key_type=None)
+        service = AcmeClientService.__new__(AcmeClientService)
+        with app.app_context():
+            key, csr, keep, error = service._finalize_key(order, ['reuse-ra.example.com'], 'reuse-ra.example.com')
+            assert (key, csr, keep) == (None, None, False) and KEPT in error
+            pem, error = service.held_finalize_key(order)
+            assert pem is None and KEPT in error
