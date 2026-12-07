@@ -33,10 +33,12 @@ def _leaf(app, cert_id):
 
 
 def _assert_issued_for(cert, seconds):
-    """notAfter - now is the duration to 2 s, notBefore is now less the 15 min of backdating."""
-    now = datetime.now(timezone.utc)
-    assert abs((cert.not_valid_after_utc - now).total_seconds() - seconds) <= 2, cert.not_valid_after_utc
-    assert abs((now - cert.not_valid_before_utc).total_seconds() - SKEW) <= 2, cert.not_valid_before_utc
+    """The duration counts from issuance, 15 min after the backdated notBefore, to the second; issuance
+    itself happened in the last two minutes (a slow runner may take seconds to sign)."""
+    not_before, not_after = cert.not_valid_before_utc, cert.not_valid_after_utc
+    assert abs((not_after - not_before).total_seconds() - (seconds + SKEW)) <= 1, (not_before, not_after)
+    issued = (datetime.now(timezone.utc) - not_before).total_seconds() - SKEW
+    assert -1 <= issued <= 120, not_before
 
 
 def _policy(app, ca_id, rules, approval=False):
