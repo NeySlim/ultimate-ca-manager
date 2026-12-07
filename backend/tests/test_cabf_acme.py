@@ -159,7 +159,9 @@ def test_acme_finalize_issues_a_certificate_that_passes_the_linter(app, mode_ca,
             cert.extensions.get_extension_for_class(x509.CertificatePolicies).value] == ['2.23.140.1.2.1']
 
 
-def test_k6_a_compromised_key_is_bad_public_key_at_finalize(app, mode_ca, account, signatures):
+def test_k6_a_compromised_key_is_bad_csr_at_finalize(app, mode_ca, account, signatures):
+    """RFC 8555 6.7, 7.4: a CSR refused for its key is badCSR, the order left ready for another CSR;
+    badPublicKey names the key of the JWS."""
     from models.compromised_key import CompromisedKeyRecord
     from utils.spki_digest import public_key_sha256
     key = ec.generate_private_key(ec.SECP256R1())
@@ -174,7 +176,24 @@ def test_k6_a_compromised_key_is_bad_public_key_at_finalize(app, mode_ca, accoun
             CompromisedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key.public_key())).delete()
             db.session.commit()
     assert not success and cert is None and signatures == []
-    assert kind == 'badPublicKey' and '6.1.1.3' in error, (kind, error)
+    assert kind == 'badCSR' and '6.1.1.3' in error, (kind, error)
+
+
+@pytest.mark.parametrize('code,section,kind', [
+    ('cabf.key_rsa_size', '6.1.5', 'badCSR'),
+    ('cabf.key_curve', '6.1.5', 'badCSR'),
+    ('cabf.key_algorithm', '6.1.5', 'badCSR'),
+    ('cabf.spki_rsa_encoding', '7.1.3.1.1', 'badCSR'),
+    ('cabf.compromised_key', '6.1.1.3', 'badCSR'),
+    ('cabf.key_debian_weak', '6.1.1.3', 'badCSR'),
+    ('cabf.weak_key_list_unavailable', '6.1.1.3', 'serverInternal'),
+    ('cabf.cluster_node_version', '-', 'serverInternal'),
+    ('cabf.lint_unavailable', '4.3.1.2', 'serverInternal'),
+])
+def test_the_acme_error_of_a_refusal(code, section, kind):
+    from services.cabf.acme import error_type
+    from services.cabf.errors import CabfRefused, Requirement
+    assert error_type(CabfRefused([Requirement(section, code, 'x')])) == kind
 
 
 def test_e1_a_failed_caa_lookup_refuses_under_the_mode(app, mode_ca, account, signatures, monkeypatch):

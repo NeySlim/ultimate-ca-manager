@@ -869,9 +869,10 @@ from an operator's session, never an API key, a protocol or the scheduler (BR 4.
 A subordinate created under a CA in the mode gets serverAuth and anyPolicy by default; a CA out of
 the mode cannot be cross-certified by one in it (BR 7.1.2.2). ACME refuses at newOrder an
 identifier the mode refuses (`rejectedIdentifier`, one subproblem each), a `notBefore` beyond 48
-hours or a `notAfter` beyond the maximum (`malformed`); at finalize a refused key is
-`badPublicKey`, a CAA refusal `caa`, anything else `badCSR`. EST answers a refusal `400` with the
-requirement.
+hours or a `notAfter` beyond the maximum (`malformed`); at finalize a CAA refusal is `caa`, a
+failure of the server (linter, weak key lists, an older node) `serverInternal`, and anything else,
+a refused key included, `badCSR`, the order staying ready for another CSR (RFC 8555 §7.4). EST
+answers a refusal `400` with the requirement.
 
 **Revocation under a CA in the mode.** No certificate is put on hold (`cabf.certificate_hold`),
 and a reason outside BR 7.2.2 is refused (`cabf.revocation_reason`). A subscriber certificate may
