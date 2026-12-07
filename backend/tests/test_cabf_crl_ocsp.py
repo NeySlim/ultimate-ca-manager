@@ -719,3 +719,57 @@ def test_a_ca_certificate_revoked_without_a_reason_blocks_the_mode_until_it_has_
         x509.ReasonFlags.cessation_of_operation
     _der, response = _ocsp(app, chain['root'], _ca_serial(app, chain['sub']))
     assert response.revocation_reason == x509.ReasonFlags.cessation_of_operation
+
+
+def _signed_outside(app, ca_id, *, days, hold_serial=None, number=999):
+    """A CRL of *ca_id* signed with its key outside UCM (the key of an offline CA)."""
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    from security.encryption import decrypt_private_key
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
+        key = load_pem_private_key(base64.b64decode(decrypt_private_key(row.prv)), None)
+    now = utc_now()
+    builder = (x509.CertificateRevocationListBuilder().issuer_name(cert.subject)
+               .last_update(now).next_update(now + timedelta(days=days))
+               .add_extension(x509.CRLNumber(number), critical=False)
+               .add_extension(x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
+                   cert.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value), critical=False))
+    if hold_serial is not None:
+        builder = builder.add_revoked_certificate(
+            x509.RevokedCertificateBuilder().serial_number(hold_serial).revocation_date(now)
+            .add_extension(x509.CRLReason(x509.ReasonFlags.certificate_hold), critical=False).build())
+    return builder.sign(key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM).decode()
+
+
+def test_a_crl_signed_outside_ucm_for_an_offline_ca_in_the_mode_is_checked(app, auth_client, chain):
+    """BR 4.9.13, 7.2: an uploaded CRL is refused as the gate refuses one it would sign."""
+    _update(app, chain['sub'], cabf_mode=True)
+    refused = _signed_outside(app, chain['sub'], days=30, hold_serial=_serial(app, chain['leaves'][0]))
+    conform = _signed_outside(app, chain['sub'], days=7, number=1000)
+    _update(app, chain['sub'], offline=True, offline_mode='password_protected')
+    url = f'/api/v2/cas/{chain["sub"]}/crl'
+    codes = _problem(auth_client.post(url, content_type=JSON, data=json.dumps({'pem_content': refused})))
+    assert 'cabf.certificate_hold' in codes, codes
+    with app.app_context():
+        assert not CRLMetadata.query.filter_by(ca_id=chain['sub'], is_external=True).count()
+    r = auth_client.post(url, content_type=JSON, data=json.dumps({'pem_content': conform}))
+    assert r.status_code == 200, r.get_json()
+
+
+def _due_in_queue(auth_client, ca_id):
+    data = auth_client.get('/api/v2/dashboard/queue?limit=200').get_json()['data']
+    return [i['tier'] for i in data['items'] if i['kind'] == 'crl_due' and i['id'] == ca_id]
+
+
+def test_an_offline_ca_in_the_mode_past_its_crl_cadence_is_in_the_work_queue(app, auth_client, chain):
+    """BR 4.9.7: a new CRL every 4 days stays due while the CA is offline, which the scheduler skips."""
+    _new_crl(app, chain['sub'])
+    _update(app, chain['sub'], cabf_mode=True, offline=True, offline_mode='password_protected')
+    with app.app_context():
+        latest = CRLMetadata.query.filter_by(ca_id=chain['sub']).order_by(CRLMetadata.crl_number.desc()).first()
+        latest.this_update = utc_now() - timedelta(hours=95)
+        db.session.commit()
+    assert _due_in_queue(auth_client, chain['sub']) == ['critical']
+    _update(app, chain['sub'], cabf_mode=False)
+    assert _due_in_queue(auth_client, chain['sub']) == []

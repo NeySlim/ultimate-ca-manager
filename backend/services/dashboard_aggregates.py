@@ -203,7 +203,8 @@ def latest_full_crl():
     full_crl = or_(CRLMetadata.is_delta.is_(False), CRLMetadata.is_delta.is_(None))
     newest = (select(CRLMetadata.ca_id.label('ca_id'), func.max(CRLMetadata.crl_number).label('number'))
               .where(full_crl).group_by(CRLMetadata.ca_id).subquery())
-    return (select(CRLMetadata.ca_id.label('ca_id'), CRLMetadata.next_update.label('next_update'))
+    return (select(CRLMetadata.ca_id.label('ca_id'), CRLMetadata.next_update.label('next_update'),
+                   CRLMetadata.this_update.label('this_update'))
             .join(newest, and_(newest.c.ca_id == CRLMetadata.ca_id, newest.c.number == CRLMetadata.crl_number))
             .subquery())
 
@@ -284,7 +285,10 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
 
     latest = latest_full_crl()
     # Critical once stale or missing; a warning within min(24 h, half the CA's CRL validity)
-    stale = or_(latest.c.next_update.is_(None), latest.c.next_update < now)
+    from services.cabf.revocation import MAX_PUBLISH_HOURS
+    # BR 4.9.7: a CA in CA/Browser Forum mode past its cadence, an offline one too, which the scheduler skips
+    stale = or_(latest.c.next_update.is_(None), latest.c.next_update < now,
+                and_(CA.cabf_mode.is_(True), latest.c.this_update < now - timedelta(hours=MAX_PUBLISH_HOURS)))
     add('crl_due' if 'crl_due' in kinds else 'crl_missing', select(
         case((latest.c.next_update.is_(None), _const('crl_missing')),
              else_=_const('crl_due')).label('kind'),

@@ -107,6 +107,17 @@ def crl_violations(tbs, issuer: checks.IssuerFacts):
     return out, notices
 
 
+def signed_crl_violations(crl_der: bytes, tbs_der: bytes, issuer: checks.IssuerFacts,
+                          authority_only: bool = False) -> List[Requirement]:
+    """What a CRL signed outside UCM breaks, checked as the gate checks one before signing it."""
+    tbs = _parse(tbs_der)
+    if tbs is None:
+        raise ValueError('the CRL holds no TBSCertList')
+    violations, _notices = crl_violations(tbs, issuer)
+    errors, _lint_notices = lint.lint_crl(crl_der, authority_only, ca_compromise=issuer.root)
+    return violations + errors
+
+
 def inspect_signature(data: bytes, issuer: checks.IssuerFacts, signer_public_key, padding_alg, algorithm,
                       authority_only: bool = False):
     """(violations, notices) of a signature over the TBSCertList *data*; (None, None) for other bytes."""

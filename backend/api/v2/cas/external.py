@@ -7,6 +7,7 @@ offline root) and installed here. The private key never leaves UCM.
 """
 
 from . import bp
+from fips_mode import FipsRestricted
 from flask import request, g, Response
 import base64
 import logging
@@ -185,6 +186,9 @@ def upload_external_crl(ca_id):
         db.session.rollback()
         logger.info(f"External CRL refused for CA {ca_id}: {e}")
         return error_response(str(e), 409)
+    except FipsRestricted:
+        db.session.rollback()
+        raise  # the app handler answers 400 with its problem type (CA/Browser Forum mode included)
     except ValueError as e:
         db.session.rollback()
         logger.info(f"External CRL rejected for CA {ca_id}: {e}")

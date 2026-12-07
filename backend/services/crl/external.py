@@ -118,6 +118,17 @@ class ExternalCRLMixin:
         except x509.ExtensionNotFound:
             pass
 
+        from services.cabf import revocation as cabf_revocation
+        if cabf_revocation.in_mode(ca):
+            # BR 4.9.13, 7.2: what an offline CA in the CA/Browser Forum mode publishes passes the gate's checks
+            from services.cabf import CabfRefused
+            from services.cabf.crl_checks import signed_crl_violations
+            from services.cabf.gate import issuer_facts
+            violations = signed_crl_violations(crl.public_bytes(serialization.Encoding.DER), crl.tbs_certlist_bytes,
+                                               issuer_facts(ca), cabf_revocation.authority_only(ca))
+            if violations:
+                raise CabfRefused(violations)
+
         this_update = _naive_utc(crl.last_update_utc)
         next_update = _naive_utc(crl.next_update_utc)
         if not next_update:
