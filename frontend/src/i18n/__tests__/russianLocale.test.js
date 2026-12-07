@@ -114,7 +114,7 @@ describe('locale file guards', () => {
   // of the keys, ukrainian 3.8%). Placeholders carry examples and commands and are left alone.
   const SAME_AS_ENGLISH = new Set([
   "ACL", "ACME", "AD", "AES", "API", "AWS CloudHSM", "Active Directory", "Active Directory, OpenLDAP",
-  "Atelier", "Aurore", "Azure AD, Google, GitHub, OIDC", "Azure Key Vault", "Base DN", "Bind DN",
+  "Atelier", "Aurore", "Sunset", "Métal", "Verre", "Encre", "Phosphore", "Azure AD, Google, GitHub, OIDC", "Azure Key Vault", "Base DN", "Bind DN",
   "Brainpool (RFC 5639)", "CA/Browser Forum", "CRL/OCSP", "DV", "EV", "IV", "OV", "CSR", "CSR PEM", "CSR-{{id}}", "CT", "Common Criteria EAL 4+",
   "DNS", "ECDSA P-256", "ECDSA P-384", "ECDSA P-521", "EST", "ETSI (EN 319 412)", "Ed25519", "Ed448",
   "EdDSA", "Entity ID", "GitHub", "Gmail", "Google Cloud KMS", "Google Workspace", "HSM",
