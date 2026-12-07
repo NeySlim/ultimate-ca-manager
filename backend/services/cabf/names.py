@@ -57,13 +57,21 @@ def onion_violations(name: str) -> List[Requirement]:
     return []
 
 
+def is_single_label(name: str) -> bool:
+    """True when *name*, without its leading wildcard labels, has one label: no registered TLD."""
+    labels = name.rstrip('.').split('.')
+    while labels and labels[0] in ('*', ''):
+        labels.pop(0)
+    return len(labels) < 2
+
+
 def dns_name_violations(name: str) -> List[Requirement]:
     """N1 to N5 on one dNSName (a wildcard included)."""
     onion = onion_violations(name)
     if onion:
         return onion
     out = []
-    if '.' not in name.lstrip('*.').rstrip('.'):
+    if is_single_label(name):
         out.append(Requirement('4.2.2', 'cabf.internal_domain_name',
                                f'{name} is an Internal Name: it does not end with a registered TLD', {'name': name}))
     try:

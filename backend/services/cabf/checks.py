@@ -17,6 +17,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
 
 from . import context, lint, schedule, weak_keys
 from .errors import Requirement
+from .names import is_single_label
 
 RSA_ENCRYPTION = '1.2.840.113549.1.1.1'
 EC_PUBLIC_KEY = '1.2.840.10045.2.1'
@@ -255,7 +256,7 @@ def certificate_violations(certificate: x509.Certificate, tbs, issuer: IssuerFac
                                'the subscriber generates its key and sends a CSR'))
     # A one-label name ends with no registered TLD: an Internal Name the linter lets through
     for name in _dns_names(certificate):
-        if '.' not in name.lstrip('*.').rstrip('.'):
+        if is_single_label(name):
             out.append(Requirement('4.2.2', 'cabf.internal_domain_name',
                                    f'{name} is an Internal Name: it does not end with a registered TLD',
                                    {'name': name}))

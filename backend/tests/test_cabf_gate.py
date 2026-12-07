@@ -445,6 +445,15 @@ def test_n1_an_internal_name_is_refused(signer, name):
     assert 'cabf.internal_domain_name' in _codes(refusal) and '4.2.2' in _sections(refusal)
 
 
+@pytest.mark.parametrize('name,single', [
+    ('host', True), ('host.', True), ('*.host', True), ('*.*.host', True), ('.host', True),
+    ('example.com', False), ('*.example.com', False), ('*.*.example.com', False), ('example.com.', False),
+])
+def test_n1_one_label_is_read_past_the_leading_wildcards(name, single):
+    from services.cabf.names import is_single_label
+    assert is_single_label(name) is single
+
+
 @pytest.mark.parametrize('address', ['10.0.0.1', '192.0.2.1', '::1', 'fc00::1', '100.64.0.1'])
 def test_n2_a_reserved_address_is_refused(signer, address):
     refusal = _refused(signer, _leaf(signer, san=[x509.IPAddress(ipaddress.ip_address(address))]))
