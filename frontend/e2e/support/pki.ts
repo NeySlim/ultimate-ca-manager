@@ -18,6 +18,12 @@ export function externalLeaf(cn: string, password: string): { certPem: string, p
   return { certPem: r.cert_pem, p12: Buffer.from(r.p12, 'base64'), serial: r.serial_number }
 }
 
+/** A P-521 root signed with ecdsa-with-SHA512, without SKI nor AKI, and its SEC1 key (PEM). */
+export function p521Root(cn: string): { certPem: string, keyPem: string } {
+  const r = pki('p521root', cn)
+  return { certPem: r.cert_pem, keyPem: r.key_pem }
+}
+
 /** An EC P-256 CSR naming `cn` in its subject and as its DNS name (DER). */
 export function csrDer(cn: string): Buffer {
   return Buffer.from(pki('csr', cn).csr_der, 'base64')

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { test, expect, createCA, issueCert, strongPassword, uid, pemBody, type Api } from './support/fixtures'
 import { readPkcs12 } from './support/pkcs12'
-import { externalLeaf } from './support/pki'
+import { externalLeaf, p521Root } from './support/pki'
 
 // Smart Import and the export dialog against the real server: the objects come from the API
 // (issued, exported, then removed), the dialog reads them back in, the API says what was stored.
@@ -81,6 +81,33 @@ test('a CA imported on the authorities page from its PKCS#12 keeps its key and o
   // A new row, never the id of the one removed, the key imported with it
   expect(ca).toMatchObject({ has_private_key: true })
   expect(ca.id).not.toBe(made.id)
+})
+
+test('a P-521 root whose file starts with a line of text is read with its key; a file it cannot read is named (#482)', async ({ page, api }) => {
+  const cn = uid('p521-root')
+  const made = p521Root(cn)
+
+  const dialog = await openSmartImport(page, '/cas')
+  await dialog.locator('input[type="file"]').setInputFiles([
+    { name: 'note.pem', mimeType: 'text/plain', buffer: Buffer.from('just a note, no certificate') },
+  ])
+  await expect(page.getByText('note.pem is neither PEM text nor a DER or PKCS#12 file: it was not added')).toBeVisible()
+  await dialog.locator('input[type="file"]').setInputFiles([
+    { name: 'root.crt', mimeType: 'application/x-x509-ca-cert', buffer: Buffer.from(`\ufeffsubject=CN=${cn}\nissuer=CN=${cn}\n${made.certPem}`) },
+    { name: 'root.key', mimeType: 'application/octet-stream', buffer: Buffer.from(made.keyPem) },
+    { name: 'broken.cer', mimeType: 'application/pkix-cert', buffer: Buffer.from([0x30, 0x03, 0x02, 0x01, 0x01]) },
+  ])
+  await expect(dialog.getByText('note.pem')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Analyze' }).click()
+  await expect(dialog.getByText('CA Certificate').first()).toBeVisible()
+  await expect(dialog.getByText('Has matching key').first()).toBeVisible()
+  await expect(dialog.getByText('broken.cer could not be read: not a certificate, private key, PKCS#7 or PKCS#12')).toBeVisible()
+  await dialog.getByRole('button', { name: /^Import 2 objects/ }).click()
+  await expect(dialog.getByText('Import Complete')).toBeVisible()
+
+  const [ca] = items(await api.get(`/cas?search=${encodeURIComponent(cn)}`)).filter((c) => c.common_name === cn)
+  expect(ca).toMatchObject({ has_private_key: true })
+  await api.del(`/cas/${ca.id}`)
 })
 
 test('a PKCS#12 exported from the inspector opens with the password typed, certificate and key', async ({ page, api }) => {
