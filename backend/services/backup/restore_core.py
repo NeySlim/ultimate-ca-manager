@@ -127,6 +127,7 @@ def _archived_timestamps(row, where: str, data: Dict[str, Any]) -> None:
 # its group, a binding needs its target and its certificate.
 GENERIC_SECTIONS = (
     'compromised_keys',
+    'generated_keys',
     'role_permissions',
     'group_members',
     'user_sso_identities',

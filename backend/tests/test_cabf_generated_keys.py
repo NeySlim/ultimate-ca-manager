@@ -1,0 +1,109 @@
+"""K7 (BR 6.1.1.3, last paragraph): a CA in CA/Browser Forum mode never accepts a request for a key
+UCM generated, whatever row held it since and whatever path brings the request (#483)."""
+import base64
+import json
+import uuid
+
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+from models import CA, Certificate, db
+from models.generated_key import GeneratedKeyRecord, key_generated_by_ucm, remember_generated_key
+from tests.test_cabf_mode import JSON, _csr_row, _issuing_ca, no_caa, signatures  # noqa: F401 - fixtures
+from tests.test_cabf_paths import _est_csr, _est_post, est_ca  # noqa: F401 - fixture
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
+
+
+def _private_key(app, cert_id):
+    from security.encryption import decrypt_private_key
+    with app.app_context():
+        pem = base64.b64decode(decrypt_private_key(db.session.get(Certificate, cert_id).prv))
+    return serialization.load_pem_private_key(pem, None)
+
+
+def _refused_in_mode(app, ca, key):
+    """The codes a CA in the mode answers a CSR of *key* with, uploaded as the subscriber's own."""
+    from services.cabf import CabfRefused
+    from services.cert_service import CertificateService
+    cert_id = _csr_row(app, key, ['www.example.com'])
+    with app.app_context():
+        with pytest.raises(CabfRefused) as caught:
+            CertificateService.sign_csr(cert_id=cert_id, caref=db.session.get(CA, ca['id']).refid,
+                                        validity_days=90)
+        db.session.rollback()
+    return {v.code for v in caught.value.violations}
+
+
+def test_a_key_replaced_by_a_rekey_is_still_refused(app, auth_client, create_ca, signatures):
+    from services.cert.renewal import renew_certificate_in_place
+    plain = create_ca(cn=f'K7 plain {uuid.uuid4().hex[:6]}')
+    r = auth_client.post('/api/v2/certificates', content_type=JSON, data=json.dumps({
+        'cn': 'www.example.com', 'ca_id': plain['id'], 'validity_days': 90, 'key_type': 'EC',
+        'curve': 'P-256', 'san_dns': ['www.example.com']}))
+    assert r.status_code in (200, 201), r.get_json()
+    cert_id = r.get_json()['data']['id']
+    first = _private_key(app, cert_id)
+    with app.app_context():
+        renew_certificate_in_place(db.session.get(Certificate, cert_id), rekey=True, trigger='manual')
+    assert _private_key(app, cert_id).public_key() != first.public_key()
+    ca = _issuing_ca(app, auth_client, create_ca)
+    signatures.clear()
+    assert 'cabf.ca_generated_key' in _refused_in_mode(app, ca, first)
+    assert signatures == []
+
+
+def test_a_csr_created_in_ucm_and_deleted_is_still_refused(app, auth_client, create_ca, signatures):
+    from services.cert_service import CertificateService
+    with app.app_context():
+        row = CertificateService.generate_csr(descr='k7-deleted', dn={'CN': 'www.example.com'},
+                                              key_type='prime256v1', san_dns=['www.example.com'])
+        row_id = row.id
+    key = _private_key(app, row_id)
+    with app.app_context():
+        db.session.delete(db.session.get(Certificate, row_id))
+        db.session.commit()
+    ca = _issuing_ca(app, auth_client, create_ca)
+    signatures.clear()
+    assert 'cabf.ca_generated_key' in _refused_in_mode(app, ca, key)
+    assert signatures == []
+
+
+def test_every_key_handed_to_the_issuing_context_is_kept(app):
+    from services.cabf import ucm_generated_keys
+    key = ec.generate_private_key(ec.SECP256R1())
+    with app.app_context():
+        with ucm_generated_keys(key.public_key()):
+            pass
+        db.session.commit()
+    with app.app_context():
+        assert key_generated_by_ucm(key.public_key())
+
+
+def test_a_ca_key_ucm_generated_is_kept(app, create_ca):
+    from cryptography import x509
+    ca = create_ca(cn=f'K7 CA {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        certificate = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca['id']).crt))
+        assert key_generated_by_ucm(certificate.public_key())
+
+
+def test_est_simpleenroll_with_a_key_ucm_generated_is_refused(app, client, est_ca, signatures):
+    key = ec.generate_private_key(ec.SECP256R1())
+    with app.app_context():
+        assert remember_generated_key(key.public_key())
+        db.session.commit()
+    signatures.clear()
+    r = _est_post(client, 'simpleenroll', _est_csr(key))
+    assert r.status_code == 400 and b'6.1.1.3' in r.data, r.data
+    assert signatures == []
+
+
+def test_a_key_is_kept_once(app):
+    key = ec.generate_private_key(ec.SECP256R1())
+    with app.app_context():
+        assert remember_generated_key(key.public_key()) and remember_generated_key(key.public_key())
+        db.session.commit()
+        from utils.spki_digest import public_key_sha256
+        assert GeneratedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key.public_key())).count() == 1

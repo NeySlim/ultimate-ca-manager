@@ -16,12 +16,27 @@ def spki_der(public_key) -> bytes:
 
 @contextmanager
 def ucm_generated_keys(*public_keys):
-    """Inside the block, a certificate for one of these keys is one for a key UCM generated (BR 6.1.1.3)."""
-    token = _GENERATED.set(_GENERATED.get() | {spki_der(k) for k in public_keys if k is not None})
+    """Inside the block, a certificate for one of these keys is one for a key UCM generated; each is
+    also kept in generated_keys, so a later request for it is refused too (BR 6.1.1.3)."""
+    keys = [k for k in public_keys if k is not None]
+    _remember(keys)
+    token = _GENERATED.set(_GENERATED.get() | {spki_der(k) for k in keys})
     try:
         yield
     finally:
         _GENERATED.reset(token)
+
+
+def _remember(public_keys) -> None:
+    try:
+        from flask import has_app_context
+    except Exception:  # noqa: BLE001
+        return
+    if not has_app_context():
+        return
+    from models.generated_key import remember_generated_key
+    for key in public_keys:
+        remember_generated_key(key)
 
 
 def is_ucm_generated(spki: bytes) -> bool:

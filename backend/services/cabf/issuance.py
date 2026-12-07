@@ -114,6 +114,18 @@ def compromised_key_violations(public_key) -> List[Requirement]:
     return []
 
 
+def generated_key_violations(public_key) -> List[Requirement]:
+    """BR 6.1.1.3: no request for a key pair the CA generated, whatever row held it since."""
+    from models.generated_key import key_generated_by_ucm
+    if context.is_ucm_generated(context.spki_der(public_key)):
+        return []  # already named by the check of the bytes (checks.certificate_violations)
+    if key_generated_by_ucm(public_key):
+        return [Requirement('6.1.1.3', 'cabf.ca_generated_key',
+                            'a TLS server certificate never certifies a key pair the CA generated: '
+                            'the subscriber generates its key and sends a CSR')]
+    return []
+
+
 def caa_violations(names) -> List[Requirement]:
     """E1 for each name (RFC 8659), a lookup failure included: in the mode it never permits."""
     from services.acme.caa_identities import caa_identities
@@ -151,6 +163,8 @@ def violations(certificate: x509.Certificate, issuer, now: datetime, self_signed
     out += compromised_key_violations(certificate.public_key())
     precertificate = any(ext.oid == PRECERT_POISON for ext in certificate.extensions)
     # The pre-certificate repeats the names of the certificate signed just before it (utils.ct_client)
+    if kind == 'subscriber' and _is_tls(certificate):
+        out += generated_key_violations(certificate.public_key())
     if kind == 'subscriber' and _is_tls(certificate) and not precertificate:
         out += caa_violations([n for n in _dns_names(certificate) if not n.lower().endswith('.onion')])
     return out

@@ -627,6 +627,22 @@ def test_a_compromised_key_known_here_survives_a_replacement(target):
     assert 'compromised_keys' not in results.get('removed', {})
 
 
+def test_a_key_ucm_generated_here_survives_a_replacement(target):
+    from models.generated_key import GeneratedKeyRecord
+
+    _user('replace-admin')
+    db.session.add(GeneratedKeyRecord(public_key_sha256='a' * 64))
+    blob = _snapshot('users', 'generated_keys')
+    GeneratedKeyRecord.query.delete()
+    db.session.add(GeneratedKeyRecord(public_key_sha256='b' * 64))
+    db.session.commit()
+
+    results = _restore(blob)
+
+    assert {r.public_key_sha256 for r in GeneratedKeyRecord.query} == {'a' * 64, 'b' * 64}
+    assert 'generated_keys' not in results.get('removed', {})
+
+
 # -- what a refusal quotes ----------------------------------------------------
 
 class _Orig(Exception):

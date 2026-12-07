@@ -545,6 +545,9 @@ class CACreationMixin:
                 ca.set_sia_urls(sia_urls)
 
             db.session.add(ca)
+            # A CA key UCM holds: no CA in CA/Browser Forum mode certifies it for TLS (BR 6.1.1.3)
+            from models.generated_key import remember_generated_key
+            remember_generated_key(cert.public_key())
             try:
                 db.session.commit()
             except Exception as e:
@@ -750,6 +753,9 @@ class CACreationMixin:
             )
 
             db.session.add(ca)
+            # A CA key UCM holds: no CA in CA/Browser Forum mode certifies it for TLS (BR 6.1.1.3)
+            from models.generated_key import remember_generated_key
+            remember_generated_key(private_key.public_key())
             try:
                 db.session.commit()
             except Exception as e:

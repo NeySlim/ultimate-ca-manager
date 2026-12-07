@@ -133,6 +133,12 @@ SECTIONS: Dict[str, Section] = {
         identity=('public_key_sha256',),
         exclude={**_SURROGATE},
     ),
+    # Keys UCM generated: a CA in CA/Browser Forum mode keeps refusing them (BR 6.1.1.3)
+    'generated_keys': Section(
+        model='models.generated_key:GeneratedKeyRecord',
+        identity=('public_key_sha256',),
+        exclude={**_SURROGATE},
+    ),
     # The CRL number reached by each issuer: a restore continues from it
     'crl_number_counters': Section(
         model='models.crl:CRLNumberCounter',

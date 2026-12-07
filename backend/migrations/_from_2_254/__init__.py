@@ -25,7 +25,7 @@ STEPS = (
     '179_ssh_krls', '180_ssh_hosts', '181_key_recovery_user_ids', '182_ca_previous_certificates',
     '183_ca_template_ids_never_reused', '184_ca_scopes', '185_api_key_parent', '186_totp_secret_width',
     '187_certificate_validation_type', '188_validity_seconds', '189_certificate_no_rev_avail',
-    '191_ca_cabf_mode',
+    '191_ca_cabf_mode', '192_generated_keys',
 )
 
 

@@ -177,6 +177,9 @@ class CSRMixin:
         )
 
         db.session.add(certificate)
+        # Kept beyond the row: no CA in CA/Browser Forum mode certifies this key for TLS (BR 6.1.1.3)
+        from models.generated_key import remember_generated_key
+        remember_generated_key(csr.public_key())
         try:
             db.session.commit()
         except Exception as _commit_err:
