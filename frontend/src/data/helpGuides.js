@@ -2118,9 +2118,10 @@ System-wide configuration organized into tabs. Changes take effect immediately u
 
 ## Appearance
 
-- **Theme**: Light, Dark, or System (follows OS preference)
-- **Accent Color**: Primary color used for buttons, links, and highlights
+- **Theme**: Instance theme, or one of seven families (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), for your account
+- **Mode**: Light, Dark, or System (follows OS preference)
 - **Force Desktop Mode**: Disable responsive mobile layout
+- **Instance theme**: The family and mode of every account that chose none, and of the sign-in page: give a lab server a theme of its own and it is told from production at a glance. Changing it needs the write:settings permission
 
 ## SMTP
 

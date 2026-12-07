@@ -120,7 +120,7 @@ export default {
         title: '类别',
         items: [
           { label: '通用', text: 'Syslog 主机名（在转发的 syslog 消息中作为 HOSTNAME 发送）、基础 URL 和全系统默认值' },
-          { label: '外观', text: '主题选择（亮色/暗色/系统）、强调色、桌面模式' },
+          { label: '外观', text: '主题系列与模式、实例主题、桌面模式' },
           { label: 'SMTP', text: 'SMTP 服务器、凭据、邮件模板编辑器和到期提醒通知。除传统密码认证外，还支持 Gmail、Outlook.com 和 Microsoft 365 的 OAuth2 (XOAUTH2)' },
           { label: '安全', text: '密码策略、会话时长、管理访问允许列表、mTLS、私钥加密；不活动超时和账户锁定在“通用”下' },
           { label: 'SSO', text: 'SAML 2.0、OAuth2/OIDC 和 LDAP 单点登录集成' },
@@ -238,9 +238,10 @@ export default {
 
 ## 外观
 
-- **主题**: 亮色、暗色或系统（跟随操作系统偏好）
-- **强调色**: 按钮、链接和高亮使用的主色
+- **主题**: 实例主题，或七个系列之一（Atelier、Aurore、Sunset、Métal、Verre、Encre、Phosphore），适用于您的账户
+- **模式**: 亮色、暗色或系统（跟随操作系统偏好）
 - **强制桌面模式**: 禁用响应式移动布局
+- **实例主题**: 所有未自行选择系列和模式的账户以及登录页面使用的系列和模式：为实验环境服务器设置专属主题，即可一眼将其与生产环境区分开。修改它需要 write:settings 权限
 
 ## SMTP
 

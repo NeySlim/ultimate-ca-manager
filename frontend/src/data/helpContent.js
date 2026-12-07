@@ -99,7 +99,8 @@ export const helpContent = {
         title: 'Theme menu',
         icon: Stack,
         items: [
-          { label: 'Choose', text: 'The theme button offers two groups chosen apart: the theme, Atelier or Aurore, and the mode, System, Dark or Light, the current ones checked; System follows your device in either theme, the icon shows the mode applied (sparkles for Aurore)' },
+          { label: 'Choose', text: 'The theme button offers two groups chosen apart: the theme, Instance theme or one of seven families (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), and the mode, System, Dark or Light, the current ones checked; System follows your device in any theme, the icon shows the mode applied (a sun or a moon)' },
+          { label: 'Instance theme', text: 'Follows the theme an administrator set for this server, which the sign-in page shows too, so a lab server is told from production at a glance; a family or a mode you choose yourself always wins over it. Administrators set it under Settings, Appearance and Language, Instance theme' },
           { label: 'Keyboard', text: 'Up Arrow and Down Arrow loop over the options; Escape or Tab closes the menu and returns to the button' },
           { label: 'Saved', text: 'The choice is the one under Settings, Appearance, and follows you to every browser' },
         ]
@@ -1372,7 +1373,7 @@ export const helpContent = {
         icon: Gear,
         items: [
           { label: 'General', text: 'Syslog hostname (sent as HOSTNAME in forwarded syslog messages), base URLs, and system-wide defaults' },
-          { label: 'Appearance', text: 'Theme selection (light/dark/system), accent color, desktop mode' },
+          { label: 'Appearance', text: 'Theme family and mode, instance theme, desktop mode' },
           { label: 'SMTP', text: 'SMTP server, credentials, email template editor, and expiry alert notifications. Supports OAuth2 (XOAUTH2) for Gmail, Outlook.com & Microsoft 365 in addition to legacy password auth' },
           { label: 'Security', text: 'Password policy, session duration, admin access allowlist, mTLS, private key encryption; the inactivity timeout and account lockout are under General' },
           { label: 'SSO', text: 'SAML 2.0, OAuth2/OIDC, and LDAP single sign-on integration' },

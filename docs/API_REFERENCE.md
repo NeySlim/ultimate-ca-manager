@@ -576,7 +576,7 @@ Content-Type: application/json
 
 { "language": "fr", "theme_mode": "dark" }
 ```
-Any authenticated user, for their own account. `PUT` replaces the stored preferences with the object sent; keys the server does not know are dropped and the persisted object is returned. `400` for a body that is not JSON, a `pins` list that is not at most 3 distinct module ids, a `notifications_read` list that is not distinct item keys, or an invalid `inspector` value.
+Any authenticated user, for their own account. Without `theme_family` or `theme_mode` the account follows the instance theme for that value (see Instance Theme). `PUT` replaces the stored preferences with the object sent; keys the server does not know are dropped and the persisted object is returned. `400` for a body that is not JSON, a `pins` list that is not at most 3 distinct module ids, a `notifications_read` list that is not distinct item keys, or an invalid `inspector` value.
 
 ### Sessions
 
@@ -3551,6 +3551,20 @@ Content-Type: application/json
 ```
 
 Some keys need `admin:settings`: `enforce_2fa`, `session_timeout`, `session_max_lifetime`, `max_login_attempts`, `lockout_duration`, `metrics_token`, `key_recovery_dual_control`, the password policy (`min_password_length`, `max_password_length`, `password_require_uppercase`, `password_require_lowercase`, `password_require_numbers`, `password_require_special`), `hsts_enabled`, `hsts_include_subdomains`, `hsts_max_age`, the public addresses (`base_url`, `protocol_base_url`, `acme_public_vhost`, `acme_public_port`, `acme_public_tls_cert_id`), the whole backup schedule (`auto_backup_enabled`, `backup_frequency`, `backup_retention_days`, `backup_max_total_mb`, `backup_password`, `backup_kdf`, `clear_backup_password`), OCSP responder renewal (`ocsp_responder_auto_renew`, `ocsp_responder_renew_days`), the CRL housekeeping (`crl_auto_delete_expired_revoked`, `crl_auto_purge_stale_serials`), `audit_retention_days`, `admin_allowed_networks` and `compliance_profile_default`. Without it they are dropped, and the response lists them in `data.ignored_keys` (empty when nothing was dropped); a body made only of such keys is refused with 403. `base_url` changes only in a signed-in session: an API key that sends a value other than the stored one gets 403 naming it, whatever its scopes.
+
+### Instance Theme
+```http
+# Public, no session: the sign-in page reads it
+GET /api/v2/instance-theme
+
+# Set it (write:settings), audited as instance_theme_update
+PATCH /api/v2/settings/general
+Content-Type: application/json
+
+{ "instance_theme_family": "sunset", "instance_theme_mode": "dark" }
+```
+
+The theme of every account that has not chosen its own family or mode, and of the sign-in page. `GET /api/v2/instance-theme` answers `{"theme_family": ..., "theme_mode": ...}` and nothing else; unset, it is `atelier` and `system`. `instance_theme_family` is one of `atelier`, `aurore`, `sunset`, `metal`, `verre`, `encre`, `phosphore`, `instance_theme_mode` one of `system`, `dark`, `light`; any other value is refused with `400` and nothing is saved. `GET /api/v2/settings/general` returns both. An account's own `theme_family` and `theme_mode` (Preferences) win over it, each on its own; an account without them follows it.
 
 ### Email Settings
 ```http

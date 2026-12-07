@@ -43,7 +43,8 @@ export default {
       {
         title: 'Menu du thème',
         items: [
-          { label: 'Choisir', text: 'Le bouton du thème propose deux groupes choisis à part : le thème, Atelier ou Aurore, et le mode, Système, Sombre ou Clair, les choix courants cochés ; Système suit votre appareil dans l’un ou l’autre thème, l’icône montre le mode appliqué (des étincelles pour Aurore)' },
+          { label: 'Choisir', text: 'Le bouton du thème propose deux groupes choisis à part : le thème, Thème de l’instance ou l’une des sept familles (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), et le mode, Système, Sombre ou Clair, les choix courants cochés ; Système suit votre appareil dans tous les thèmes, l’icône montre le mode appliqué (un soleil ou une lune)' },
+          { label: 'Thème de l’instance', text: 'Suit le thème qu’un administrateur a fixé pour ce serveur, que la page de connexion montre aussi : un serveur de laboratoire se reconnaît d’un coup d’œil. Une famille ou un mode que vous choisissez vous-même l’emporte toujours. Les administrateurs le fixent dans Paramètres, Apparence et langue, Thème de l’instance' },
           { label: 'Clavier', text: 'Les flèches Haut et Bas parcourent les options en boucle ; Échap ou Tab ferme le menu et revient au bouton' },
           { label: 'Enregistré', text: 'Le choix est celui de Paramètres, Apparence, et vous suit dans tous les navigateurs' },
         ]

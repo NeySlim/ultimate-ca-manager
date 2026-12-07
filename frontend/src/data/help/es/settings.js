@@ -120,7 +120,7 @@ export default {
         title: 'Categorías',
         items: [
           { label: 'General', text: 'Nombre de host de syslog (enviado como HOSTNAME en los mensajes syslog reenviados), URL base y valores predeterminados del sistema' },
-          { label: 'Apariencia', text: 'Selección de tema (claro/oscuro/sistema), color de acento, modo escritorio' },
+          { label: 'Apariencia', text: 'Familia y modo del tema, tema de la instancia, modo escritorio' },
           { label: 'SMTP', text: 'Servidor SMTP, credenciales, editor de plantillas de correo y notificaciones de alerta de expiración. Admite OAuth2 (XOAUTH2) para Gmail, Outlook.com y Microsoft 365 además de la autenticación heredada por contraseña' },
           { label: 'Seguridad', text: 'Política de contraseñas, duración de sesión, lista de acceso de administración, mTLS, cifrado de claves privadas; el tiempo de inactividad y el bloqueo de cuenta están en General' },
           { label: 'SSO', text: 'Integración de inicio de sesión único con SAML 2.0, OAuth2/OIDC y LDAP' },
@@ -237,9 +237,10 @@ Configuración de todo el sistema organizada en pestañas. Los cambios surten ef
 
 ## Apariencia
 
-- **Tema**: Claro, Oscuro o Sistema (sigue la preferencia del SO)
-- **Color de acento**: Color principal usado para botones, enlaces y resaltados
+- **Tema**: Tema de la instancia, o una de las siete familias (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), para su cuenta
+- **Modo**: Claro, Oscuro o Sistema (sigue la preferencia del SO)
 - **Forzar modo escritorio**: Desactivar el diseño responsivo para móviles
+- **Tema de la instancia**: La familia y el modo de toda cuenta que no eligió los suyos, y de la página de inicio de sesión: con un tema propio, un servidor de laboratorio se reconoce de un vistazo. Cambiarlo requiere el permiso write:settings
 
 ## SMTP
 

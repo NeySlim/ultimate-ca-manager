@@ -13,15 +13,38 @@
 Colors are **not** hardcoded. `ThemeContext.jsx` sets `data-theme` and
 `data-mode` on `<html>`; `styles/tokens.css` holds one block per
 `[data-theme][data-mode]` pair (bare `:root` = Atelier dark, the fallback).
-There are **2 theme families** × **2 modes**; the theme menu picks the family (Atelier, Aurore) and the mode (System, Dark, Light) apart, System resolving to dark or light in either family:
+There are **7 theme families** × **2 modes**; the theme menu picks the family and the mode (System, Dark, Light) apart, System resolving to dark or light in any family:
 
-| Family | `id` | Accent | Modes |
-|--------|------|--------|-------|
-| Atelier (default) | `atelier` | `#4F8EF7` | dark / light |
-| Aurore | `aurore` | `#6b78e0` | dark / light |
+| Family | `id` | Accent (dark / light) | Rules | Character |
+|--------|------|-----------------------|-------|-----------|
+| Atelier (default) | `atelier` | `#86b8ff` / `#1d55bc` | `maquette.css`, `adjust.css` | flat, luminance steps |
+| Aurore | `aurore` | `#a5b4ff` / `#3742bd` | `maquette.css`, `adjust.css`, `shell.css` | glow behind glass, gradients |
+| Sunset | `sunset` | `#ffa15a` / `#a8410a` | `styles/families.css` | dusk sky bars, pills, warm shadows |
+| Métal | `metal` | `#d2dbe4` / `#2b3640` | `styles/families.css` | monochrome steel, brushed, tight corners |
+| Verre | `verre` | `#7fe6f2` / `#0a6378` | `styles/families.css` | frosted glass over drifting blobs |
+| Encre | `encre` | `#aac0f6` / `#1f3a8a` | `styles/families.css` | paper and ink, IBM Plex Serif titles |
+| Phosphore | `phosphore` | `#5dff8f` / `#0f6a2e` | `styles/families.css` | terminal, Fira Code, reverse video |
 
-A stored family that no longer exists (`gray`, `purple`, `sunset` or any other, in localStorage or
+Every rule of a family starts with `:root[data-theme="<id>"]` and changes no markup. Its colours,
+reflections and shadows are tokens of its blocks in `tokens.css`: the family's own surfaces `--x-*`
+(Sunset `--x-masthead-a/b`, Métal `--x-acier-haut/bas`, Verre `--x-blob-1..3`, Phosphore
+`--x-bande`), reflections `--hl`, `--sh`, `--hl-primary`, `--brush`, `--rim`, `--rim-top`,
+`--rim-primary`, `--drop`, `--warm-shadow`, `--scan`, and Verre's glass opacities `--glass-a`,
+`--glass-r`, `--glass-m`. The primary button's text is the family's token (`--on-accent`, `--panel`
+for Encre), never the Atelier literal of `maquette.css`. Verre falls back to opaque surfaces under
+`@supports not (backdrop-filter)` and `prefers-reduced-transparency: reduce` (the fallback is written
+`:root[data-theme="verre"][data-mode]`, the weight of the token block, loaded after it).
+
+Fallback: a stored family that no longer exists (`gray`, `purple` or any other, in localStorage or
 the server preference) reads as `atelier` in the stored mode; nothing is sent back to the server.
+`sunset`, kept from 2.x, is Sunset again.
+
+**Instance theme** (#485): the family and mode an administrator sets (`instance_theme_family`,
+`instance_theme_mode`, read without a session from `GET /api/v2/instance-theme`, cached in the
+browser as `ucm-instance-theme`). The family is the account's own when it chose one, else the
+instance's; the mode likewise, each on its own. The browser keeps only its own choice
+(`ucm-theme-family`, `ucm-theme-mode`, format `ucm-theme-v` = `2`); before format 2 the defaults
+`atelier` and `system` were written unchosen, so they read as no choice.
 
 ### The 21 tokens
 
@@ -49,7 +72,7 @@ its figures always written beside it), apart from each other for every colour vi
 (CIEDE2000 after simulation), and each gauge fill 3:1 on its track. The overview's widgets and the
 one tooltip are in `styles/dataviz.css` and `components/overview/viz.jsx`.
 
-`themeContrast.test.js` enforces WCAG on all 4 palettes: 4.5:1 for text pairs,
+`themeContrast.test.js` enforces WCAG on all 14 palettes: 4.5:1 for text pairs,
 3:1 for `--accent`, `--control` and `--warn-fill` on `--bg`. All text is 4.5:1, `--on-accent`
 included (on the accent, good and bad gradients, and on `--grad-a`/`--grad-b` for Aurore), as is
 `--text-tertiary` on `--bg` and `--panel`. `--line` is
@@ -101,6 +124,7 @@ below 12px. Inline `fontSize` styles are not covered.
 
 ### Font Families
 - `font-sans` — IBM Plex Sans (UI text, line height `normal`), self-hosted (`/fonts/plex-*.woff2`)
+- IBM Plex Serif — the titles of Encre only (h1, the brand, panel headings), self-hosted (`/fonts/IBMPlexSerif-*.woff2`)
 - `font-mono` — Fira Code (code, serials, hashes), self-hosted. `.font-mono`
   also applies `font-size: 0.92em; letter-spacing: -0.01em` (Fira runs wide).
 
@@ -284,6 +308,9 @@ Aurore (`:root[data-theme="aurore"]`) adds a drifting glow behind the page and
 glass on the bars and popovers, built from `--grad-a`, `--grad-b`, `--bg` and
 `--panel` with `color-mix`. `prefers-reduced-motion` stops the drift and
 `prefers-reduced-transparency` replaces the glass with opaque panels.
+`atelierContrast.test.js` holds the five families of #485 to their mockup's measures: own surfaces,
+the primary button's text on each end of its ground, Métal's brushing stacked at worst, Phosphore's
+scan lines, and Verre's glass composed over the bare ground, each blob and each pair of blobs.
 
 ## Responsive Breakpoints
 

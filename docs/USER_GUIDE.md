@@ -390,7 +390,17 @@ Pages that ask for your current password (password change, turning off the secur
 
 ## Themes
 
-The theme button in the top bar opens the theme menu, two groups picked apart: the theme, **Atelier** or **Aurore**, and the **Mode**, **System** (follows your OS light/dark preference), **Dark** or **Light**, the current choices checked. System follows the OS in either theme. An account set to a theme of an earlier version (Purple Night, Orange Sunset, Gray) opens in Atelier with its light, dark or system mode kept. Atelier is flat, its state pills on a tinted ground; Aurore adds a drifting aurora along the top of the page and its right edge, seen through glass panels, its gradient under the active tab, the sorted column and beside the open row, a glow around the focus ring and module icons coloured by family. Both place everything at the same spot.
+The theme button in the top bar opens the theme menu, two groups picked apart: the theme, **Instance theme** or one of seven families, and the **Mode**, **System** (follows your OS light/dark preference), **Dark** or **Light**, the current choices checked. System follows the OS in any theme. The families place everything at the same spot:
+
+- **Atelier**: flat, its state pills on a tinted ground.
+- **Aurore**: a drifting aurora along the top of the page and its right edge, seen through glass panels, its gradient under the active tab, the sorted column and beside the open row, a glow around the focus ring and module icons coloured by family.
+- **Sunset**: warm dusk, a sky from plum to brick in the top and status bars, rounded buttons and fields, the selection in an orange gradient.
+- **Métal**: graphite and brushed steel, monochrome, buttons and table headers in a steel gradient, tight corners.
+- **Verre**: frosted glass panels over a slowly drifting coloured ground. Where the browser cannot blur, or when the system asks to reduce transparency, the panels are opaque.
+- **Encre**: paper and ink, serif titles, double rules, no rounded corner, the selection as a highlighter.
+- **Phosphore**: a terminal, monospaced type, reverse video for the active tab and the primary button; in light mode, listing paper.
+
+**Instance theme** follows the theme an administrator set for this server (Settings, Appearance & Language, **Instance theme**), which the sign-in page shows too; choosing a family or a mode yourself always wins over it. An account set to Orange Sunset in an earlier version opens in Sunset; Purple Night and Gray open in Atelier, with the light, dark or system mode kept.
 
 The choice is saved with your account and follows you to every browser.
 

@@ -43,7 +43,8 @@ export default {
       {
         title: 'Menú de tema',
         items: [
-          { label: 'Elegir', text: 'El botón de tema ofrece dos grupos que se eligen por separado: el tema, Atelier o Aurore, y el modo, Sistema, Oscuro o Claro, con los actuales marcados; Sistema sigue el dispositivo en cualquiera de los temas, el icono muestra el modo aplicado (destellos para Aurore)' },
+          { label: 'Elegir', text: 'El botón de tema ofrece dos grupos que se eligen por separado: el tema, Tema de la instancia o una de las siete familias (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), y el modo, Sistema, Oscuro o Claro, con los actuales marcados; Sistema sigue el dispositivo en cualquier tema, el icono muestra el modo aplicado (un sol o una luna)' },
+          { label: 'Tema de la instancia', text: 'Sigue el tema que un administrador fijó para este servidor, que también muestra la página de inicio de sesión: un servidor de laboratorio se reconoce de un vistazo. Una familia o un modo que usted elija siempre prevalece. Los administradores lo fijan en Configuración, Apariencia e idioma, Tema de la instancia' },
           { label: 'Teclado', text: 'Las flechas Arriba y Abajo recorren las opciones en bucle; Esc o Tab cierra el menú y vuelve al botón' },
           { label: 'Guardado', text: 'La elección es la de Configuración, Apariencia, y sigue a la cuenta en todos los navegadores' },
         ]

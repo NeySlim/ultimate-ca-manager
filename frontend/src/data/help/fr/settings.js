@@ -120,7 +120,7 @@ export default {
         title: 'Catégories',
         items: [
           { label: 'Général', text: 'Nom d’hôte syslog (envoyé comme HOSTNAME dans les messages syslog transmis), URL de base et valeurs par défaut à l’échelle du système' },
-          { label: 'Apparence', text: 'Sélection du thème (clair/sombre/système), couleur d’accentuation, mode bureau' },
+          { label: 'Apparence', text: 'Famille et mode du thème, thème de l’instance, mode bureau' },
           { label: 'SMTP', text: 'Serveur SMTP, identifiants, éditeur de modèle d’e-mail et notifications d’alerte d’expiration. Prend en charge OAuth2 (XOAUTH2) pour Gmail, Outlook.com et Microsoft 365 en plus de l’authentification historique par mot de passe' },
           { label: 'Sécurité', text: 'Politique de mot de passe, durée de session, liste d’accès administrateur, mTLS, chiffrement des clés privées ; le délai d’inactivité et le verrouillage de compte sont sous Général' },
           { label: 'SSO', text: 'Intégration d’authentification unique SAML 2.0, OAuth2/OIDC et LDAP' },
@@ -238,9 +238,10 @@ Configuration à l’échelle du système organisée en onglets. Les modificatio
 
 ## Apparence
 
-- **Thème** : Clair, Sombre ou Système (suit la préférence du système d’exploitation)
-- **Couleur d’accentuation** : Couleur principale utilisée pour les boutons, liens et mises en évidence
+- **Thème** : Thème de l’instance, ou l’une des sept familles (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), pour votre compte
+- **Mode** : Clair, Sombre ou Système (suit la préférence du système d’exploitation)
 - **Forcer le mode bureau** : Désactiver la disposition mobile responsive
+- **Thème de l’instance** : La famille et le mode de tout compte qui n’a pas choisi les siens, et de la page de connexion : donnez à un serveur de laboratoire un thème à lui, il se reconnaît d’un coup d’œil. Le modifier demande la permission write:settings
 
 ## SMTP
 
