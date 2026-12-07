@@ -716,6 +716,15 @@ The new CA then passes the blockers of the mode's preflight (an HTTP distributio
 validity of 8 hours at least, the CA key) before it is stored. A creation refused answers `400`
 (`urn:ucm:problem:cabf-refused`) with each requirement and its section, and stores nothing.
 
+A CA that arrives by another way follows the same rule. An import (Import CA, a certificate import
+that finds a CA, Smart Import, OPNsense, a certificate installed on a CA awaiting it) puts a TLS
+subordinate of a CA in the mode into it, as does a CSR signed as an intermediate CA; one that holds its
+key publishes its CRL and passes the preflight's blockers, or the import is refused with the reasons.
+A Smart Import or OPNsense batch is refused whole when one of its CAs cannot enter the mode. A CA in
+the mode imported without its key gets one later only when it can publish its CRL: its distribution
+point keeps the one an operator set in http, else takes the protocol base URL, and the key is
+refused, with the reason, when neither works.
+
 ### CAA issuer domain name
 
 A CA in the mode checks CAA (BR 4.2.2.1, RFC 8659) against its own issuer domain names:
