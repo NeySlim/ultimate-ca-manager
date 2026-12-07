@@ -1148,7 +1148,12 @@ def update_ca(ca_id):
     if turned_on or ('cdp_enabled' in data and not data['cdp_enabled']):
         # Written, then judged again on the row as other requests left it: a concurrent change
         # of the mode or of CRL regeneration waits for this write or is seen here (BR 4.9.7)
-        db.session.flush()
+        try:
+            db.session.flush()
+        except Exception as e:  # noqa: BLE001 - the same answer as a failed commit
+            db.session.rollback()
+            logger.error(f"Failed to update CA: {e}")
+            return error_response('Failed to update CA', 500)
         db.session.refresh(ca)
         refusal = cdp_off_refusal(ca, ca.cdp_enabled) if 'cdp_enabled' in data else None
         findings = cabf_preflight.activation_findings(ca) if turned_on and not refusal else []
