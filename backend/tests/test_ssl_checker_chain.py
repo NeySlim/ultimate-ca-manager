@@ -164,3 +164,25 @@ def test_a_self_signed_server_certificate_is_its_own_chain(auth_client, serve):
     chain = _check(auth_client, server.port)['chain']
     assert [c['pem'] for c in chain] == [_pem(cert)]
     assert chain[0]['self_signed'] is True
+
+
+def test_the_chain_is_read_without_the_public_method_of_python_3_13(auth_client, serve, pki, monkeypatch):
+    """Python 3.12 (Debian, EL9, Ubuntu 24.04) has no SSLSocket.get_unverified_chain: the
+    checker still answers, with the chain read from the private SSL object."""
+    monkeypatch.delattr(ssl.SSLSocket, 'get_unverified_chain', raising=False)
+    leaf, inter, root = pki['leaf'][0], pki['inter'][0], pki['root'][0]
+    server = serve(pki['leaf'][1], [leaf, inter, root])
+    chain = _check(auth_client, server.port)['chain']
+    assert [c['pem'] for c in chain] == [_pem(leaf), _pem(inter), _pem(root)]
+
+
+class _Bare:
+    """A TLS socket exposing neither chain reader: only the leaf can be read."""
+    _sslobj = object()
+
+
+def test_without_any_chain_reader_the_leaf_alone_is_returned(pki):
+    from api.v2.tools.ssl_checker import _presented_chain, _unverified_chain_ders
+    assert _unverified_chain_ders(_Bare()) == []
+    leaf = pki['leaf'][0]
+    assert [c['pem'] for c in _presented_chain(leaf, _unverified_chain_ders(_Bare()))] == [_pem(leaf)]

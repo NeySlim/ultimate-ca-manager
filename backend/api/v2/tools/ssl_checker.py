@@ -99,6 +99,18 @@ def _presented_chain(leaf, presented_ders):
     return [_chain_entry(cert, index) for index, cert in ordered + others]
 
 
+def _unverified_chain_ders(ssock):
+    """DER certificates the peer sent. SSLSocket.get_unverified_chain is Python 3.13+; on 3.10-3.12
+    the private SSL object has it (Certificate objects); without either, the leaf stands alone."""
+    public = getattr(ssock, 'get_unverified_chain', None)
+    if public is not None:
+        return public() or []
+    private = getattr(getattr(ssock, '_sslobj', None), 'get_unverified_chain', None)
+    if private is None:
+        return []
+    return [c.public_bytes(ssl._ssl.ENCODING_DER) for c in (private() or [])]
+
+
 @tools_bp.route('/check-ssl', methods=['POST'])
 @require_auth(['admin:system'])
 def check_ssl():
@@ -154,7 +166,7 @@ def check_ssl():
                 }
                 cert_info['tls_version'] = tls_version
                 cert_info['pem'] = cert.public_bytes(Encoding.PEM).decode('ascii')
-                cert_info['chain'] = _presented_chain(cert, ssock.get_unverified_chain())
+                cert_info['chain'] = _presented_chain(cert, _unverified_chain_ders(ssock))
 
                 # Check hostname match
                 san = get_extension_value(cert, ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
