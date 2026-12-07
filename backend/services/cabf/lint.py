@@ -97,3 +97,46 @@ def lint(certificate_der: bytes):
             elif severity == 'WARNING':
                 notices.append(Requirement(section_for(code), code, text))
     return errors, notices
+
+
+def _crl_section(code: str) -> str:
+    return '7.2.2' if 'reason' in code or 'extension' in code else '7.2'
+
+
+def lint_crl(crl_der: bytes, authority_only: bool = False):
+    """(errors, notices) of pkilint's ``lint_crl --profile BR`` on *crl_der*: an ARL when the CA
+    certifies CAs only (12 months, cACompromise allowed), else a CRL. Fails closed, as ``lint``."""
+    try:
+        from pkilint import loader, pkix
+        from pkilint.cabf import cabf_crl
+        from pkilint.pkix import crl, extension, name
+    except Exception as exc:  # noqa: BLE001
+        logger.error('CA/B Forum mode: pkilint unavailable: %s', exc)
+        return [Requirement(LINT_SECTION, 'cabf.lint_unavailable',
+                            'the CRL linter (pkilint) is not installed: nothing is signed unlinted')], []
+    try:
+        crl_type = crl.CertificateRevocationListType.ARL if authority_only \
+            else crl.CertificateRevocationListType.CRL
+        validator = crl.create_pkix_crl_validator_container(
+            [pkix.create_attribute_decoder(name.ATTRIBUTE_TYPE_MAPPINGS),
+             pkix.create_extension_decoder(extension.EXTENSION_MAPPINGS)],
+            [crl.create_issuer_validator_container([]),
+             crl.create_validity_validator_container([cabf_crl.create_validity_period_validator(crl_type)]),
+             crl.create_extensions_validator_container([]),
+             cabf_crl.CabfCrlReasonCodeAllowlistValidator(crl_type)])
+        doc = loader.RFC5280CertificateListDocumentLoader().load_der_document(crl_der, 'crl')
+        results = validator.validate(doc.root)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning('CA/B Forum mode: CRL lint failed: %s', exc)
+        return [Requirement(LINT_SECTION, 'cabf.lint_failed', f'the CRL could not be linted: {exc}')], []
+    errors, notices = [], []
+    for result in results:
+        for fd in result.finding_descriptions:
+            severity = fd.finding.severity.name.upper()
+            code = fd.finding.code
+            text = code + (f': {fd.message}' if fd.message else '')
+            if severity in ('FATAL', 'ERROR'):
+                errors.append(Requirement(_crl_section(code), code, text))
+            elif severity == 'WARNING':
+                notices.append(Requirement(_crl_section(code), code, text))
+    return errors, notices

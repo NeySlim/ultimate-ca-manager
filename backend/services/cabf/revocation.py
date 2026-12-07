@@ -1,0 +1,212 @@
+"""What a CA in the CA/Browser Forum mode publishes about revocation (#483, BR 4.9.7, 4.9.9, 7.2).
+
+CRL validity and publication cadence, the reasons a revocation may carry, the entries a CRL and
+an OCSP response show (D12: no invalidityDate, the compromise date goes in revocationDate) and
+the validity of an OCSP response. Outside the mode every function leaves things as they are.
+"""
+from __future__ import annotations
+
+import base64
+from functools import lru_cache
+from typing import List, Optional
+
+from .errors import CabfRefused, Requirement
+
+SUBSCRIBER_REASONS = ('keyCompromise', 'affiliationChanged', 'superseded', 'cessationOfOperation',
+                      'privilegeWithdrawn')
+# An ARL also says a CA was compromised (pkilint's BR profile)
+AUTHORITY_REASONS = SUBSCRIBER_REASONS + ('cACompromise',)
+MAX_CRL_VALIDITY_DAYS = 10
+MAX_ARL_VALIDITY_DAYS = 365
+# BR 4.9.7: a new CRL every 4 days at least; the hourly scheduler pass may add one hour
+MAX_PUBLISH_HOURS = 95
+# The cadence of a CA in the mode that sets none: a failed pass still leaves a day
+DEFAULT_PUBLISH_HOURS = 72
+MIN_OCSP_VALIDITY_HOURS = 8
+
+
+def in_mode(ca) -> bool:
+    return getattr(ca, 'cabf_mode', False) is True
+
+
+def authority_only(ca) -> bool:
+    """A self-signed CA: in the mode it certifies CAs only (BR 6.1.7), so its CRL is an ARL."""
+    return _self_signed(getattr(ca, 'crt', None) or '')
+
+
+@lru_cache(maxsize=64)
+def _self_signed(crt: str) -> bool:
+    try:
+        from cryptography import x509
+        certificate = x509.load_pem_x509_certificate(base64.b64decode(crt))
+    except Exception:  # noqa: BLE001
+        return False
+    if certificate.issuer != certificate.subject:
+        return False
+    from utils.cert_issuer import verify_certificate_signature
+    try:
+        verify_certificate_signature(certificate, certificate.public_key())
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
+def max_validity_days(ca) -> int:
+    return MAX_ARL_VALIDITY_DAYS if authority_only(ca) else MAX_CRL_VALIDITY_DAYS
+
+
+def permitted_reasons(ca) -> tuple:
+    return AUTHORITY_REASONS if authority_only(ca) else SUBSCRIBER_REASONS
+
+
+# ---- revocation ------------------------------------------------------------------------------
+
+def reason_violations(ca, reason) -> List[Requirement]:
+    """Why *ca*, in the mode, refuses a revocation for *reason*; unspecified is left out of the CRL."""
+    if not in_mode(ca):
+        return []
+    from utils.revocation_reasons import HOLD_REASONS, normalize_revocation_reason
+    name = normalize_revocation_reason(reason)
+    if name == 'unspecified':
+        return []
+    if name in HOLD_REASONS:
+        return [Requirement('7.2.2', 'cabf.certificate_hold',
+                            'a CA in CA/Browser Forum mode does not suspend certificates (certificateHold): '
+                            'revocation is final')]
+    allowed = permitted_reasons(ca)
+    if name not in allowed:
+        return [Requirement('7.2.2', 'cabf.revocation_reason',
+                            f'revocation reason {reason}: a CA in CA/Browser Forum mode revokes for '
+                            f'{", ".join(allowed)} or no reason (unspecified)')]
+    return []
+
+
+def refuse_reason(ca, reason) -> None:
+    violations = reason_violations(ca, reason)
+    if violations:
+        raise CabfRefused(violations)
+
+
+def published_entry(ca, revoked_at, reason, invalidity_at):
+    """``(revocationDate, reason or None, invalidityDate or None)`` a CRL entry or an OCSP answer of
+    *ca* carries. In the mode (D12): a reason outside the table is omitted, no invalidityDate, and a
+    known compromise date goes in revocationDate (BR 7.2.2)."""
+    if not in_mode(ca):
+        return revoked_at, reason, invalidity_at
+    from utils.datetime_utils import to_naive_utc
+    from utils.revocation_reasons import HOLD_REASONS, normalize_revocation_reason
+    name = normalize_revocation_reason(reason)
+    if name not in HOLD_REASONS and name not in permitted_reasons(ca):
+        name = None  # a hold stays visible: the gate refuses the CRL rather than publish it as revoked
+    if name == 'keyCompromise' and invalidity_at is not None and revoked_at is not None \
+            and to_naive_utc(invalidity_at) < to_naive_utc(revoked_at):
+        revoked_at = invalidity_at
+    return revoked_at, name, None
+
+
+# ---- CRL schedule ----------------------------------------------------------------------------
+
+def crl_setting_violations(ca, validity_days: Optional[int], publish_hours: Optional[int],
+                           delta_enabled: bool) -> List[Requirement]:
+    """What the CRL settings of *ca* break in the mode (R1, R2, R3); [] outside it."""
+    if not in_mode(ca):
+        return []
+    out = []
+    limit = max_validity_days(ca)
+    validity = validity_days or 7
+    if validity > limit:
+        out.append(Requirement('7.2', 'cabf.crl_validity',
+                               f'nextUpdate is at most {limit} days after thisUpdate on a CRL of this CA: '
+                               f'its validity is {validity} days'))
+    if publish_hours and publish_hours > MAX_PUBLISH_HOURS and not authority_only(ca):
+        out.append(Requirement('4.9.7', 'cabf.crl_publish_interval',
+                               f'a new CRL at least every 4 days: publish every {MAX_PUBLISH_HOURS} hours '
+                               f'at most, not {publish_hours}'))
+    if delta_enabled:
+        out.append(Requirement('7.2.2', 'cabf.delta_crl',
+                               'a CA in CA/Browser Forum mode publishes no delta CRL (deltaCRLIndicator and '
+                               'freshestCRL are NOT RECOMMENDED)'))
+    return out
+
+
+def crl_validity_days(ca, validity_days: int) -> int:
+    """*validity_days* within the mode's bound: a row restored or repaired past it still publishes."""
+    return min(validity_days, max_validity_days(ca)) if in_mode(ca) else validity_days
+
+
+def publish_interval_hours(ca) -> Optional[int]:
+    """The CRL cadence the scheduler keeps for *ca*: its own, else the mode's for a subscriber CA."""
+    if ca.crl_publish_interval_hours:
+        return ca.crl_publish_interval_hours
+    if in_mode(ca) and not authority_only(ca):
+        return DEFAULT_PUBLISH_HOURS
+    return None
+
+
+# ---- OCSP ------------------------------------------------------------------------------------
+
+def any_ca_in_mode() -> bool:
+    from models import CA
+    return CA.query.filter_by(cabf_mode=True).first() is not None
+
+
+def ocsp_validity_violations(hours: int) -> List[Requirement]:
+    if hours < MIN_OCSP_VALIDITY_HOURS:
+        return [Requirement('4.9.9', 'cabf.ocsp_validity',
+                            f'an OCSP response is valid {MIN_OCSP_VALIDITY_HOURS} hours to 10 days: '
+                            f'{hours} hours is too short')]
+    return []
+
+
+def ocsp_validity_hours(ca, hours: int) -> int:
+    """*hours* raised to the mode's floor for *ca*: a setting restored below it still conforms."""
+    return max(hours, MIN_OCSP_VALIDITY_HOURS) if in_mode(ca) else hours
+
+
+# ---- activation ------------------------------------------------------------------------------
+
+def _held_entries(ca) -> int:
+    from services.crl.query import CRLQueryMixin
+    from utils.revocation_reasons import HOLD_REASONS
+    try:
+        entries = CRLQueryMixin.get_revoked_certificates(ca.id)
+    except Exception:  # noqa: BLE001 - a CA the query cannot read is caught by the other findings
+        return 0
+    return sum(1 for e in entries if getattr(e, 'revoke_reason', None) in HOLD_REASONS)
+
+
+def activation_findings(ca) -> list:
+    """Findings of the CRL and OCSP settings of *ca* for the mode (R1 to R5)."""
+    from services.preflight_core import BLOCKER, WARNING
+
+    def finding(severity, requirement):
+        return {'severity': severity, 'section': requirement.section, 'code': requirement.code,
+                'message': requirement.message}
+
+    probe = _Probe(ca)
+    out = [finding(BLOCKER, r) for r in crl_setting_violations(
+        probe, ca.crl_validity_days, ca.crl_publish_interval_hours, bool(ca.delta_crl_enabled))]
+    held = _held_entries(ca)
+    if held:
+        out.append(finding(BLOCKER, Requirement(
+            '7.2.2', 'cabf.certificate_hold',
+            f'{held} certificate(s) on hold (certificateHold): revoke them for good or lift the hold first')))
+    from services.ocsp_service import OCSPService
+    out += [finding(BLOCKER, r) for r in ocsp_validity_violations(OCSPService._configured_validity_hours())]
+    if not ca.cdp_enabled:
+        out.append(finding(WARNING, Requirement(
+            '4.9.7', 'cabf.crl_not_published',
+            'automatic CRL regeneration is off: UCM does not publish a new CRL every 4 days (12 months for a '
+            'root) and within 24 hours of a revocation')))
+    return out
+
+
+class _Probe:
+    """*ca* as it would be in the mode, for the checks that read the mode from it."""
+    cabf_mode = True
+
+    def __init__(self, ca):
+        self._ca = ca
+
+    def __getattr__(self, name):
+        return getattr(self._ca, name)

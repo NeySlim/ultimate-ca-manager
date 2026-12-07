@@ -1,4 +1,4 @@
-"""The key of a CA in CA/Browser Forum mode: every certificate it signs is checked first (#483).
+"""The key of a CA in CA/Browser Forum mode: every certificate and CRL it signs is checked first (#483).
 
 ``get_ca_signing_key`` hands out a gated key for such a CA, so every issuance path, present
 or future, goes through the check without calling it: a refused certificate raises
@@ -12,7 +12,7 @@ import logging
 from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
-from . import checks, context
+from . import checks, context, crl_checks
 from .errors import CabfRefused
 
 logger = logging.getLogger(__name__)
@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 
 class _GatedKey:
     cabf_gated = True
+    # A CA that certifies CAs only signs ARLs (BR 4.9.7, 7.2: 12 months, cACompromise allowed)
+    _cabf_authority_only = False
 
     def __init__(self, key, issuer: checks.IssuerFacts, label: str):
         self._cabf_key = key
@@ -33,8 +35,12 @@ class _GatedKey:
     def _cabf_check(self, data, padding_alg, algorithm):
         violations, notices = checks.inspect_signature(
             data, self._cabf_issuer, self._cabf_key.public_key(), padding_alg, algorithm)
+        if violations is None:
+            violations, notices = crl_checks.inspect_signature(
+                data, self._cabf_issuer, self._cabf_key.public_key(), padding_alg, algorithm,
+                self._cabf_authority_only)
         if violations:
-            logger.warning('CA/B Forum mode of CA %s refused a certificate: %s', self._cabf_label,
+            logger.warning('CA/B Forum mode of CA %s refused to sign: %s', self._cabf_label,
                            ', '.join(v.code for v in violations))
             raise CabfRefused(violations)
         if notices:
@@ -108,7 +114,10 @@ def gate_ca_key(ca, key):
     if not getattr(ca, 'cabf_mode', False):
         return key
     label = getattr(ca, 'descr', None) or getattr(ca, 'refid', None) or str(getattr(ca, 'id', ''))
-    return gate(key, issuer_facts(ca), label)
+    gated = gate(key, issuer_facts(ca), label)
+    from .revocation import authority_only
+    gated._cabf_authority_only = authority_only(ca)
+    return gated
 
 
 def gate_root_key(key, label: str):
