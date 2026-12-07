@@ -9454,6 +9454,7 @@
       "crl_not_published": "CRL の自動再生成がオフです。UCM は 4 日ごと、および失効から 24 時間以内に新しい CRL を公開しません",
       "crl_publish_interval": "新しい CRL は少なくとも 4 日ごとです。{{hours}} 時間ではなく最大 {{max}} 時間ごとに公開してください",
       "crl_validity": "この CA の CRL では nextUpdate は thisUpdate から最大 {{limit}} 日後です。有効期間は {{days}} 日です",
+      "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} は CA/Browser Forum モードではありません。このモードの CA は、証明書が Baseline Requirements の対象となる CA のみを相互認証します",
       "delta_crl": "CA/Browser Forum モードの CA は差分 CRL を公開しません",
       "ecdsa_digest": "{{curve}} の CA 鍵は {{digest}} ではなく {{wanted}} で署名します",

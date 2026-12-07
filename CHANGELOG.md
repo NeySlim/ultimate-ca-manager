@@ -59,6 +59,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Revocation: a certificate carrying noRevAvail is never listed on a CRL or its delta and OCSP still answers revoked if asked; its revocation may be lifted, and the revoked certificate deleted before it expires, only under a CA UCM does not sign for. OCSP Must-Staple on such a certificate is refused with `400` (see UPGRADE.md) (#477).
 - SCEP: certificates are now backdated 15 minutes like those of every other path (#477).
 - CAs: revoking again a CA revoked without a reason its parent's CRL would publish under the CA/Browser Forum mode now gives it that reason, its revocation date kept, instead of `409` (#483).
+- Cross-certificates: one revoked without a reason its issuer's CRL would publish under the CA/Browser Forum mode is given it by revoking it again, its date kept; the preflight names it and that route (#483).
 - HSM: `POST /api/v2/hsm/keys/{key_id}/sign` answers `409` for a key that backs an X.509 or SSH CA, which signs through its CA only (#483).
 - Auto-renewal: the 12-hour pass no longer renews certificates shorter than 36 hours, which it could miss; they renew through their protocol and a run counts them as `too_short` (#477).
 

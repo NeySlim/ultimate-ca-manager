@@ -175,6 +175,8 @@ def revoke_cross_certificate(ca_id, xid):
             return error_response('invalidity_date cannot be in the future', 400)
     if reason in ('certificateHold', 'certificate_hold'):
         return error_response('A cross-certificate cannot be put on hold: revocation is permanent', 400)
+    if row.revoked and data.get('reason'):
+        return _give_reason(ca, row, reason, data)
     if not row.revoked:
         issuer = cross_certs.issuer_of(row)
         if issuer is not None:
@@ -201,6 +203,33 @@ def revoke_cross_certificate(ca_id, xid):
         return error_response(e.message, e.status, details={'code': e.code})
     cross_certs.announce(ca, 'revoked', row, _username(), {'reason': reason})
     return success_response(data={**row.to_dict(), 'warnings': warnings}, message='Cross-certificate revoked')
+
+
+def _give_reason(ca, row, reason, data):
+    """BR 7.2.2: a cross-certificate revoked without a reason the mode publishes is given one, under
+    the approval policies of its revocation; nothing else changes."""
+    try:
+        issuer, _record = cross_certs.reason_record(row, reason)  # CabfRefused: the app handler answers 400
+    except CrossCertError as e:
+        return error_response(e.message, e.status, details={'code': e.code})
+    try:
+        from services.approval_gate import approval_payload, queue_cross_revocation
+        policy, approval = queue_cross_revocation(g.current_user, row, issuer, reason=reason, reason_only=True,
+                                                  comment=data.get('approval_comment'))
+    except Exception as e:
+        logger.error(f"Policy evaluation failed for cross-certificate {row.id}: {e}", exc_info=True)
+        return error_response('Policy evaluation failed; the revocation reason was not set', 500)
+    if approval is not None:
+        return success_response(data=approval_payload(policy, approval),
+                                message='Revocation reason submitted for approval')
+    try:
+        warnings = cross_certs.give_reason(row, reason, _username())
+    except CrossCertError as e:
+        db.session.rollback()
+        return error_response(e.message, e.status, details={'code': e.code})
+    cross_certs.announce(ca, 'revocation_reason_set', row, _username(), {'reason': reason})
+    return success_response(data={**row.to_dict(), 'warnings': warnings},
+                            message='Revocation reason of the cross-certificate set')
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/cross-certificates/<int:xid>/export', methods=['GET'])

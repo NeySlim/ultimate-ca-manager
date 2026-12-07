@@ -9454,6 +9454,7 @@
       "crl_not_published": "CRL 自动重新生成已关闭：UCM 将无法每 4 天以及在吊销后 24 小时内发布新 CRL",
       "crl_publish_interval": "至少每 4 天发布一次新 CRL：发布间隔最多 {{max}} 小时，而不是 {{hours}}",
       "crl_validity": "此 CA 的 CRL 中 nextUpdate 最多在 thisUpdate 之后 {{limit}} 天：其有效期为 {{days}} 天",
+      "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} 不处于 CA/Browser Forum 模式：处于该模式的 CA 只交叉认证其证书受 Baseline Requirements 约束的 CA",
       "delta_crl": "处于 CA/Browser Forum 模式的 CA 不发布增量 CRL",
       "ecdsa_digest": "{{curve}} CA 密钥使用 {{wanted}} 签名，而不是 {{digest}}",

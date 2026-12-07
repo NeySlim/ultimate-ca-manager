@@ -1060,6 +1060,10 @@ POST   /api/v2/cas/{ca_id}/cross-sign
 **Revoke** (`POST .../revoke`): `{"reason": "superseded", "invalidity_date": "2026-10-01T00:00:00Z"}`.
 The serial is published on the issuer's CRL and OCSP; the CA it certifies is not revoked.
 A revocation under an approval policy answers with the approval request instead.
+A cross-certificate revoked without a reason its issuer's CRL would publish in the CA/Browser Forum mode
+is given the `reason` sent, one the mode accepts, its revocation date unchanged, under the same approval
+policies; the issuer's preflight blocks the mode until then (`cabf.cross_revocation_reason_missing`).
+`409` for any other cross-certificate already revoked.
 
 **Chain variants** (`GET .../chain-variants`): the chains the CA can present, `primary` and one per
 cross-certificate on its path. Each entry has `id` (`primary` or `cross:<id>`), `ca_id`, `ca_name`,

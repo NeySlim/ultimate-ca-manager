@@ -10044,6 +10044,7 @@
       "crl_not_published": "Автоматическое обновление CRL выключено: UCM не публиковал бы новый CRL каждые 4 дня и в течение 24 часов после отзыва",
       "crl_publish_interval": "Новый CRL не реже чем раз в 4 дня: публикуйте не реже чем каждые {{max}} часов, а не {{hours}}",
       "crl_validity": "nextUpdate не позже чем через {{limit}} дней после thisUpdate в CRL этого УЦ: её срок действия {{days}} дней",
+      "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} не в режиме CA/Browser Forum: УЦ в этом режиме перекрёстно сертифицирует только УЦ, сертификаты которого подпадают под Baseline Requirements",
       "delta_crl": "УЦ в режиме CA/Browser Forum не публикует дельта-CRL",
       "ecdsa_digest": "Ключ УЦ {{curve}} подписывает с {{wanted}}, а не {{digest}}",

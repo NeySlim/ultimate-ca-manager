@@ -312,24 +312,36 @@ def cas_refusing_their_crl() -> list:
     return out
 
 
-def unpublished_ca_entries(ca) -> list:
-    """Names of the CA certificates the CRL of *ca* lists with no reason it would publish in the mode:
-    revoked before it without one, or with one it drops (BR 7.2.2 reasonCode, 7.3 revocationReason)."""
+def unpublished_ca_entries(ca) -> tuple:
+    """(CA names, cross-certificate rows): the CA certificates the CRL of *ca* lists with no reason it
+    would publish in the mode, revoked before it without one or with one it drops (BR 7.2.2
+    reasonCode, 7.3 revocationReason); a cross-certificate gets its reason through its own route."""
+    from models.ca_cross_certificate import CACrossCertificate
     from services.cert.serial_resolution import resolve_record_serial
     from services.crl.query import CRLQueryMixin
+    from utils.cert_issuer import same_key_refids
     try:
         entries = CRLQueryMixin.get_revoked_certificates(ca.id)
     except Exception:  # noqa: BLE001 - a CA the query cannot read is caught by the other findings
-        return []
-    probe, out = _Probe(ca), []
+        return [], []
+    probe, names, crosses = _Probe(ca), [], []
+    crosses_by_serial = {}
+    for row in CACrossCertificate.query.filter(CACrossCertificate.issuer_caref.in_(same_key_refids(ca))):
+        try:
+            crosses_by_serial.setdefault(int(row.serial_number), row)
+        except (TypeError, ValueError):
+            continue
     with serials_read_once():
         serials = _ca_serials(probe)
         for entry in entries:
             serial = resolve_record_serial(entry)
             if serial in serials and published_entry(
                     probe, getattr(entry, 'revoked_at', None), entry.revoke_reason, None, serial)[1] is None:
-                out.append(getattr(entry, 'descr', None) or f'serial {serial:x}')
-    return out
+                if not getattr(entry, 'descr', None) and serial in crosses_by_serial:
+                    crosses.append(crosses_by_serial[serial])
+                else:
+                    names.append(getattr(entry, 'descr', None) or f'serial {serial:x}')
+    return names, crosses
 
 
 def reason_to_publish(issuer, record, reason) -> None:
@@ -358,12 +370,20 @@ def activation_findings(ca) -> list:
             '7.2.2', 'cabf.certificate_hold',
             f'{held} certificate(s) on hold (certificateHold): revoke them for good or lift the hold first',
             {'variant': 'held', 'count': held})))
-    unpublished = unpublished_ca_entries(ca)
+    unpublished, crosses = unpublished_ca_entries(ca)
     if unpublished:
         out.append(finding(BLOCKER, Requirement(
             '7.2.2', 'cabf.ca_revocation_reason_missing',
             f'CA certificate(s) revoked without a reason the mode publishes: {", ".join(unpublished)}; '
             'revoke each again with its reason first', {'cas': ', '.join(unpublished)})))
+    if crosses:
+        named = ', '.join(f'{row.subject} (CA {row.ca.descr})' for row in crosses)
+        routes = ', '.join(f'POST /api/v2/cas/{row.ca_id}/cross-certificates/{row.id}/revoke' for row in crosses)
+        out.append(finding(BLOCKER, Requirement(
+            '7.2.2', 'cabf.cross_revocation_reason_missing',
+            f'cross-certificate(s) revoked without a reason the mode publishes: {named}; revoke each again '
+            f'with its reason from the cross-certificates of the CA it certifies ({routes})',
+            {'crosses': named})))
     from services.ocsp_service import OCSPService
     out += [finding(BLOCKER, r) for r in ocsp_validity_violations(OCSPService._configured_validity_hours())]
     if _self_signed(getattr(ca, 'crt', None) or ''):

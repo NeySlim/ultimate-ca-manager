@@ -9454,6 +9454,7 @@
       "crl_not_published": "A regeneração automática da CRL está desativada: o UCM não publicaria uma nova CRL a cada 4 dias e nas 24 horas após uma revogação",
       "crl_publish_interval": "Uma nova CRL pelo menos a cada 4 dias: publique no máximo a cada {{max}} horas, não {{hours}}",
       "crl_validity": "nextUpdate é no máximo {{limit}} dias após thisUpdate numa CRL desta CA: a sua validade é de {{days}} dias",
+      "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} não está em modo CA/Browser Forum: uma CA no modo só certifica cruzadamente uma CA cujos certificados estão sujeitos aos Baseline Requirements",
       "delta_crl": "Uma CA em modo CA/Browser Forum não publica CRL delta",
       "ecdsa_digest": "Uma chave de CA {{curve}} assina com {{wanted}}, não com {{digest}}",

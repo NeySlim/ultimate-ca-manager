@@ -341,6 +341,37 @@ def revoke(row: CACrossCertificate, reason: str = 'unspecified', username: str =
     return _publish_revocation(issuer, row, username)
 
 
+def reason_record(row: CACrossCertificate, reason: str):
+    """(issuer, record) of a revoked cross-certificate whose entry has no reason the mode publishes,
+    *reason* being one (BR 7.2.2, 7.3); CrossCertError for any other, CabfRefused for the reason."""
+    from services.cabf import CabfRefused
+    from services.cabf.revocation import reason_to_publish
+    issuer = issuer_of(row)
+    if issuer is None:
+        raise CrossCertError('The issuing CA is not held here: revoke it at that issuer', 400, 'issuer_not_held')
+    record = published_record(row, issuer) if row.revoked else None
+    if record is None:
+        raise CrossCertError('Cross-certificate is already revoked', 409, 'already_revoked')
+    try:
+        reason_to_publish(issuer, record, reason)
+    except CabfRefused:
+        raise
+    except ValueError:
+        raise CrossCertError('Cross-certificate is already revoked', 409, 'already_revoked')
+    return issuer, record
+
+
+def give_reason(row: CACrossCertificate, reason: str, username: str = 'system') -> List[str]:
+    """Gives a cross-certificate revoked without a reason the mode publishes its *reason*; the
+    revocation date stays (reason_record refuses any other)."""
+    issuer, record = reason_record(row, reason)
+    row.revoke_reason = record.revoke_reason = reason
+    db.session.commit()
+    from models.ca import clear_request_caches
+    clear_request_caches()
+    return _publish_revocation(issuer, row, username)
+
+
 def _publish_revocation(issuer, row, username):
     warnings = []
     if issuer.cdp_enabled:

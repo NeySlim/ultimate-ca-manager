@@ -492,6 +492,16 @@ def _revoke_approved_cross_certificate(approval, data):
     row = _row(CACrossCertificate, data.get('cross_certificate_id'))
     if row is None:
         raise ValueError('The cross-certificate to revoke no longer exists')
+    if row.revoked and data.get('reason_only'):
+        reason, _ = _approved_revocation_params(data)
+        username = _requester_name(approval, data)
+        try:
+            warnings = cross_certs.give_reason(row, reason, username)
+        except cross_certs.CrossCertError as e:
+            raise ValueError(e.message) from e
+        cross_certs.announce(row.ca, 'revocation_reason_set', row, username, {'reason': reason})
+        return {'id': None, 'ca_id': row.ca_id, 'cn': data.get('cn'), 'revoked': True, 'reason': reason,
+                'warnings': warnings}
     if row.revoked:
         return {'id': None, 'ca_id': row.ca_id, 'cn': data.get('cn'), 'revoked': True, 'already_revoked': True}
     reason, invalidity_at = _approved_revocation_params(data)

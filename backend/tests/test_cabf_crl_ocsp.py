@@ -829,3 +829,67 @@ def test_a_cached_ocsp_response_is_renewed_when_the_br_say(app, chain, mode, val
             OCSPResponse.query.filter_by(cert_serial=f'{serial}:sha256').delete()
             db.session.commit()
     assert cached == (b'cached' if fresh_in_mode or not mode else None)
+
+
+def _unreasoned_cross(app, root_id, certified_id):
+    """(xid, serial, revocation date): a cross-certificate the root signed, revoked before the mode
+    without a reason its CRL would publish."""
+    from models.ca_cross_certificate import CACrossCertificate
+    from models.revoked_serial import RevokedSerial
+    serial = _cross_of_root(app, root_id, certified_id, recorded=True)
+    with app.app_context():
+        row = CACrossCertificate.query.filter_by(serial_number=str(serial)).one()
+        record = RevokedSerial.query.filter_by(serial_number=str(serial)).one()
+        row.revoke_reason = record.revoke_reason = 'unspecified'
+        db.session.commit()
+        return row.id, serial, record.revoked_at
+
+
+def test_a_cross_certificate_revoked_without_a_reason_blocks_the_mode_until_it_has_one(app, auth_client, chain):
+    """BR 7.2.2, 7.3: a cross-certificate's entry carries its reason, given through its own revoke route."""
+    from models.revoked_serial import RevokedSerial
+    xid, serial, revoked_at = _unreasoned_cross(app, chain['root'], chain['sub'])
+    r = auth_client.get(f'/api/v2/cas/{chain["root"]}/cabf-preflight')
+    (finding,) = [f for f in r.get_json()['data']['findings'] if f['code'] == 'cabf.cross_revocation_reason_missing']
+    assert finding['severity'] == 'blocker'
+    assert f'/api/v2/cas/{chain["sub"]}/cross-certificates/{xid}/revoke' in finding['message']
+    assert 'cabf.ca_revocation_reason_missing' not in _findings(auth_client, chain['root'])
+    url = f'/api/v2/cas/{chain["sub"]}/cross-certificates/{xid}/revoke'
+    assert auth_client.post(url, content_type=JSON, data=json.dumps({})).status_code == 409
+    assert 'cabf.revocation_reason_required' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'reason': 'unspecified'})))
+    r = auth_client.post(url, content_type=JSON, data=json.dumps({'reason': 'cessationOfOperation'}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        record = RevokedSerial.query.filter_by(serial_number=str(serial)).one()
+        assert record.revoke_reason == 'cessationOfOperation' and record.revoked_at == revoked_at
+    assert 'cabf.cross_revocation_reason_missing' not in _findings(auth_client, chain['root'])
+    assert auth_client.post(url, content_type=JSON, data=json.dumps({'reason': 'superseded'})).status_code == 409
+    _update(app, chain['root'], cabf_mode=True)  # its other blockers (CAA, profile) are not this test's
+    (entry,) = [e for e in _new_crl(app, chain['root']) if e.serial_number == serial]
+    assert entry.extensions.get_extension_for_class(x509.CRLReason).value.reason == \
+        x509.ReasonFlags.cessation_of_operation
+
+
+def test_the_reason_of_a_revoked_cross_certificate_waits_for_its_approval(app, auth_client, chain, create_user,
+                                                                         drop_new_users):
+    """The revocation policies of the issuer hold a reason given afterwards as they hold the revocation."""
+    from models.revoked_serial import RevokedSerial
+    from tests.test_approval_revoke_renew import _drop_policy, _json, _login, _policy
+    xid, serial, _revoked_at = _unreasoned_cross(app, chain['root'], chain['sub'])
+    pid = _policy(app, chain['root'], 'xc-reason', ['revocation'])
+    try:
+        operator, _ = _login(app, create_user)
+        url = f'/api/v2/cas/{chain["sub"]}/cross-certificates/{xid}/revoke'
+        r = _json(operator, 'post', url, {'reason': 'cessationOfOperation'})
+        assert r.status_code == 200 and r.get_json()['data']['approval_required'] is True, r.get_json()
+        with app.app_context():
+            assert RevokedSerial.query.filter_by(serial_number=str(serial)).one().revoke_reason == 'unspecified'
+        r = _json(auth_client, 'post', f"/api/v2/approvals/{r.get_json()['data']['approval_id']}/approve", {})
+        assert r.status_code == 200, r.get_json()
+        with app.app_context():
+            db.session.expire_all()
+            assert RevokedSerial.query.filter_by(serial_number=str(serial)).one().revoke_reason == \
+                'cessationOfOperation'
+    finally:
+        _drop_policy(app, pid)
