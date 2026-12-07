@@ -153,7 +153,7 @@ def ca_certificate_serials(ca) -> set:
             continue
     # A CA or cross revocation writes no key digest, a subscriber's always does; a serial
     # still held by a certificate row is that certificate's. Rare case read as a CA's: a subscriber
-    # record older than step 176 (no digest), cACompromise, its certificate deleted
+    # record written without its digest (before step 128), cACompromise, its certificate deleted
     for (column,) in RevokedSerial.query.with_entities(RevokedSerial.serial_number).filter(
             RevokedSerial.caref.in_(refids), RevokedSerial.revoke_reason == 'cACompromise',
             RevokedSerial.public_key_sha256.is_(None), RevokedSerial.certificate_id.is_(None)):
