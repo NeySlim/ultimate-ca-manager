@@ -232,7 +232,9 @@ def _demote(profile_id, link):
                        .values(role=PREVIOUS).execution_options(synchronize_session=False))
 
 
-def _audit(action, profile, details, success=True, username=ACTOR):
+def _stage_entry(action, profile, details, success=True, username=ACTOR):
+    """Stage the audit entry in the caller's transaction: it commits or rolls back with the
+    change it describes (named apart from the committing `_audit` helpers of the routes)."""
     from services.audit.staging import stage_audit_entry
     stage_audit_entry(action=action, resource_type='scep', resource_id=str(profile.id),
                       resource_name=profile.name, details=details, success=success,
@@ -287,10 +289,10 @@ def ra_for_profile(profile, *, force=False, username=None):
             details = (f'SCEP RA certificate {row.id} (serial {cert.serial_number}) issued, '
                        f'valid to {not_after}')
             if link is None:
-                _audit('scep_ra.issued', profile, details)
+                _stage_entry('scep_ra.issued', profile, details)
             else:
                 details += f', replacing certificate {link.certificate_id}: {REASONS[reason]}'
-                _audit('scep_ra.rotate_now' if force else 'scep_ra.rotated', profile, details,
+                _stage_entry('scep_ra.rotate_now' if force else 'scep_ra.rotated', profile, details,
                        username=(username or ACTOR) if force else ACTOR)
         db.session.commit()
     except IntegrityError:  # the savepoint goes, the caller's transaction stays
@@ -337,7 +339,7 @@ def _keep_serving(profile, link, reason, error, force, username):
     action = 'scep_ra.issued' if link is None else 'scep_ra.rotate_now' if force else 'scep_ra.rotated'
     try:
         if force or not _failure_audited_lately(profile, action):
-            _audit(action, profile, what + kept, success=False,
+            _stage_entry(action, profile, what + kept, success=False,
                    username=(username or ACTOR) if force else ACTOR)
             db.session.commit()
     except Exception:
