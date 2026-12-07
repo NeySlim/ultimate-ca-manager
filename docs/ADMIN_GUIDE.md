@@ -738,7 +738,10 @@ as **CRL due** in the work queue, and a CRL uploaded for it, signed outside UCM,
 as one UCM signs. A certificate on hold left by a restore keeps the CRL
 from being signed: the CA appears as **CRL refused** in the work queue until the hold becomes a final
 revocation or is lifted. OCSP responses are valid 8 hours at least (the global setting cannot go
-lower while a CA is in the mode) and never say a certificate is suspended.
+lower while a CA is in the mode) and never say a certificate is suspended. A cached response is
+signed afresh 8 hours before its nextUpdate and 4 days after its thisUpdate at the latest, or at half
+its validity when that is under 16 hours (BR 4.9.10); a revocation drops the cached responses of the
+certificate at once.
 
 ### Debian weak key lists
 

@@ -803,3 +803,29 @@ def _latest_crl(app, ca_id):
     with app.app_context():
         row = CRLMetadata.query.filter_by(ca_id=ca_id, is_delta=False).order_by(CRLMetadata.crl_number.desc()).first()
         return x509.load_der_x509_crl(row.crl_der)
+
+
+@pytest.mark.parametrize('mode', [True, False], ids=['in-mode', 'out-of-mode'])
+@pytest.mark.parametrize('validity,age,fresh_in_mode', [
+    (24, 15, True), (24, 17, False),     # 16 hours or more: at least 8 hours before nextUpdate
+    (168, 95, True), (168, 97, False),   # and 4 days after thisUpdate at the latest
+    (12, 5, True), (12, 7, False),       # under 16 hours: before half of the validity
+])
+def test_a_cached_ocsp_response_is_renewed_when_the_br_say(app, chain, mode, validity, age, fresh_in_mode):
+    """BR 4.9.10: a CA in the mode provides an updated OCSP response before nextUpdate."""
+    from models.ocsp import OCSPResponse
+    from services.ocsp_service import OCSPService
+    _update(app, chain['sub'], cabf_mode=mode)
+    serial = f'{uuid.uuid4().int:x}'[:20]
+    this_update = utc_now() - timedelta(hours=age)
+    with app.app_context():
+        db.session.add(OCSPResponse(ca_id=chain['sub'], cert_serial=f'{serial}:sha256', response_der=b'cached',
+                                    status='good', this_update=this_update,
+                                    next_update=this_update + timedelta(hours=validity)))
+        db.session.commit()
+        try:
+            cached = OCSPService().get_cached_response(chain['sub'], serial)
+        finally:
+            OCSPResponse.query.filter_by(cert_serial=f'{serial}:sha256').delete()
+            db.session.commit()
+    assert cached == (b'cached' if fresh_in_mode or not mode else None)

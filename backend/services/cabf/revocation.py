@@ -261,6 +261,16 @@ def ocsp_validity_violations(hours: int) -> List[Requirement]:
     return []
 
 
+def ocsp_refresh_at(this_update, next_update):
+    """When a CA in the mode provides an updated OCSP response (BR 4.9.10): before half its validity
+    under 16 hours, else 8 hours before nextUpdate and 4 days after thisUpdate at the latest."""
+    from datetime import timedelta
+    validity = next_update - this_update
+    if validity < timedelta(hours=16):
+        return this_update + validity / 2
+    return min(next_update - timedelta(hours=8), this_update + timedelta(days=4))
+
+
 def ocsp_validity_hours(ca, hours: int) -> int:
     """*hours* raised to the mode's floor for *ca*: a setting restored below it still conforms."""
     return max(hours, MIN_OCSP_VALIDITY_HOURS) if in_mode(ca) else hours

@@ -1202,6 +1202,10 @@ class OCSPService:
             if cached.next_update and cached.next_update < utc_now():
                 logger.debug(f"Cached OCSP response expired for serial {cert_serial}")
                 return None
+            from services.cabf.revocation import in_mode, ocsp_refresh_at
+            if cached.this_update and cached.next_update and in_mode(db.session.get(CA, ca_id)) \
+                    and ocsp_refresh_at(cached.this_update, cached.next_update) <= utc_now():
+                return None  # signed afresh: the mode's update deadline has come
             
             logger.debug(f"Using cached OCSP response for serial {cert_serial}")
             return cached.response_der
