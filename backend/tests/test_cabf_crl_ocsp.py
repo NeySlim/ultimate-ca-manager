@@ -494,24 +494,20 @@ def test_a_root_in_the_mode_publishes_every_94_hours_at_most(app, chain, own, ex
 
 
 def test_a_ca_compromise_keeps_its_reason_on_a_crl_of_ten_days(app, auth_client, chain, create_cert):
-    """BR 7.2.2: the entry of a CA certificate says cACompromise, on the root's ARL as on its CRL."""
-    leaf = create_cert(cn=f'later-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])['id']
-    _set_revoked(app, leaf, True)  # the root certifies CAs only while the sub is revoked
+    """BR 7.2.2: the entry of a CA certificate says cACompromise, on the root's ARL as on its CRL;
+    a root still covering a subscriber certificate takes it for the CA certificate too."""
+    from services.cabf import revocation
+    create_cert(cn=f'later-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])
     _update(app, chain['root'], cabf_mode=True)
+    with app.app_context():
+        assert not revocation.authority_only(db.session.get(CA, chain['root']))
     r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
                          data=json.dumps({'reason': 'cACompromise'}))
     assert r.status_code == 200, r.get_json()
-    _set_revoked(app, leaf, False)  # a live subscriber certificate again: a CRL of 10 days
     crl = _new_crl(app, chain['root'])
     assert crl.next_update_utc - crl.last_update_utc <= timedelta(days=10)
     [entry] = list(crl)
     assert entry.extensions.get_extension_for_class(x509.CRLReason).value.reason == x509.ReasonFlags.ca_compromise
-
-
-def _set_revoked(app, cert_id, revoked):
-    with app.app_context():
-        db.session.get(Certificate, cert_id).revoked = revoked
-        db.session.commit()
 
 
 # ---- R5: OCSP setting -----------------------------------------------------------------------

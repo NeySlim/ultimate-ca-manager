@@ -103,17 +103,18 @@ def reason_violations(ca, reason, ca_certificate: bool = False) -> List[Requirem
         return []
     from utils.revocation_reasons import HOLD_REASONS, normalize_revocation_reason
     name = normalize_revocation_reason(reason)
+    # A root lists cACompromise for a CA certificate on its CRL as on its ARL (ca_compromise_listed)
+    allowed = AUTHORITY_REASONS if ca_certificate and ca_compromise_listed(ca) else permitted_reasons(ca)
     if name in (None, 'unspecified') and ca_certificate:
         return [Requirement('7.2.2', 'cabf.revocation_reason_required',
                             'a CA certificate revoked by a CA in CA/Browser Forum mode carries its reason: '
-                            + ', '.join(permitted_reasons(ca)), {'reasons': ', '.join(permitted_reasons(ca))})]
+                            + ', '.join(allowed), {'reasons': ', '.join(allowed)})]
     if name == 'unspecified':
         return []
     if name in HOLD_REASONS:
         return [Requirement('7.2.2', 'cabf.certificate_hold',
                             'a CA in CA/Browser Forum mode does not suspend certificates (certificateHold): '
                             'revocation is final')]
-    allowed = permitted_reasons(ca)
     if name not in allowed:
         return [Requirement('7.2.2', 'cabf.revocation_reason',
                             f'revocation reason {reason}: a CA in CA/Browser Forum mode revokes for '
