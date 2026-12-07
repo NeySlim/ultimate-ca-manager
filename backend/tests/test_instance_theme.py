@@ -153,7 +153,22 @@ def test_both_rows_travel_with_a_backup(app):
     assert _stored(app) == {'instance_theme_family': 'sunset', 'instance_theme_mode': 'dark'}
 
 
-def test_a_later_save_of_the_page_keeps_the_stored_theme(app, auth_client):
+@pytest.fixture
+def every_setting_restored(app):
+    """The whole page save writes every setting it read: put them all back as they were."""
+    with app.app_context():
+        before = {row.key: (row.value, row.encrypted) for row in SystemConfig.query.all()}
+    yield
+    with app.app_context():
+        for row in SystemConfig.query.all():
+            if row.key not in before:
+                db.session.delete(row)
+            else:
+                row.value, row.encrypted = before[row.key]
+        db.session.commit()
+
+
+def test_a_later_save_of_the_page_keeps_the_stored_theme(app, auth_client, every_setting_restored):
     """The settings page saves its whole read-back object: after a theme save, that object carries the new theme."""
     assert _patch(auth_client, {'instance_theme_family': 'encre', 'instance_theme_mode': 'dark'}).status_code == 200
     page = auth_client.get(URL).get_json()['data']
