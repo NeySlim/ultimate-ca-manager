@@ -19,7 +19,7 @@ from tests.test_cabf_mode import (  # noqa: F401 - fixtures
     JSON, _assert_conform, _csr_row, _issued, _issuing_ca, _mode_ca, _problem, dv_template, no_caa, signatures,
 )
 
-pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows', 'drop_new_users')
 
 DV = '2.23.140.1.2.1'
 NO_REV_AVAIL = '2.5.29.56'
@@ -430,3 +430,77 @@ def test_wstep_is_refused_for_its_microsoft_template_extension(app, auth_client,
                                            source='wstep', ms_certificate_template_oid='1.3.6.1.4.1.311.21.8.1.2')
         db.session.rollback()
     assert 'cabf.extension_not_allowed' in {v.code for v in caught.value.violations} and signatures == []
+
+
+# ---- Certificate Transparency: a refused certificate never reaches a log -------------------
+
+@pytest.fixture
+def ct_on(app, monkeypatch):
+    """CT with embedded SCTs on; every pre-certificate submission recorded, none answered."""
+    from models.system_config import SystemConfig
+    from utils import ct_client
+    submitted = []
+
+    def submit(log_url, chain, *args, **kwargs):
+        submitted.append(chain)
+        raise RuntimeError('no log in tests')
+    monkeypatch.setattr(ct_client, 'submit_precert_to_ct_log', submit)
+    values = {'ct_enabled': 'true', 'ct_embed_sct': 'true', 'ct_log_urls': json.dumps(['https://ct.example.com/'])}
+    with app.app_context():
+        previous = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in values}
+        for key, value in values.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if row is None:
+                db.session.add(SystemConfig(key=key, value=value))
+            else:
+                row.value = value
+        db.session.commit()
+    yield submitted
+    with app.app_context():
+        for key, value in previous.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if value is None and row is not None:
+                db.session.delete(row)
+            elif row is not None:
+                row.value = value
+        db.session.commit()
+
+
+def test_a_refused_certificate_is_never_submitted_as_a_precertificate(app, auth_client, create_ca, ct_on):
+    from services.cabf import CabfRefused
+    ca = _issuing_ca(app, auth_client, create_ca)
+    with pytest.raises(CabfRefused):
+        _sign(app, ca, _csr_row(app, ec.generate_private_key(ec.SECP256R1()), ['printer.local']), validity_days=90)
+    assert ct_on == []
+    # The same flow with a conform certificate does submit: the spy sees what a log would
+    _sign(app, ca, _csr_row(app, ec.generate_private_key(ec.SECP256R1()), ['www.example.com']), validity_days=90)
+    assert len(ct_on) >= 1
+
+
+# ---- Approval: the approved request replays the path, under the gate ------------------------
+
+@pytest.mark.parametrize('name,issued', [('www.example.com', True), ('printer.local', False)],
+                         ids=['conform', 'internal-name'])
+def test_an_approved_csr_signing_is_issued_through_the_gate(app, auth_client, create_ca, create_user, signatures,
+                                                           dv_template, name, issued):
+    from tests.test_approval_on_sign_and_renew import _drop_policy, _json, _operator, _policy
+    ca = _issuing_ca(app, auth_client, create_ca)
+    pid = _policy(app, ca['id'], f'cabf-approval-{uuid.uuid4().hex[:6]}')
+    cert_id = _csr_row(app, ec.generate_private_key(ec.SECP256R1()), [name])
+    try:
+        operator = _operator(app, create_user)
+        r = _json(operator, 'post', f'/api/v2/csrs/{cert_id}/sign',
+                  {'ca_id': ca['id'], 'validity_days': 90, 'template_id': dv_template})
+        assert r.status_code == 200 and r.get_json()['data'].get('approval_required') is True, r.get_json()
+        signatures.clear()
+        r = _json(auth_client, 'post', f"/api/v2/approvals/{r.get_json()['data']['approval_id']}/approve",
+                  {'comment': 'ok'})
+        cert = _issued(app, cert_id)
+        if issued:
+            assert r.status_code == 200 and r.get_json()['data']['certificate_issued'] is True, r.get_json()
+            _assert_conform(cert)
+        else:
+            assert cert is None and signatures == [], r.get_json()
+            assert '4.2.2' in json.dumps(r.get_json()), r.get_json()
+    finally:
+        _drop_policy(app, pid)
