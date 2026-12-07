@@ -30,6 +30,10 @@ def test_the_sign_route_refuses_the_key_of_an_authority(app, auth_client, cabf_m
                                  json={'data': base64.b64encode(b'tbs').decode()})
             assert r.status_code == 409, r.get_json()
             assert 'X.509 CA' in r.get_json()['message']
+            from models import AuditLog
+            with app.app_context():
+                (entry,) = AuditLog.query.filter_by(action='hsm_key_used_sign', resource_id=str(key_id)).all()
+                assert entry.success is False and 'X.509 CA' in entry.details
         finally:
             with app.app_context():
                 db.session.delete(db.session.get(CA, ca_id))

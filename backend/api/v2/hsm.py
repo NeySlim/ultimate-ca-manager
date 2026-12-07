@@ -622,6 +622,15 @@ def get_public_key(key_id):
         return error_response('Failed to get public key', 500)
 
 
+def _refused_sign(key, message):
+    """409 for the key of an authority, audited as every refused signature of the route."""
+    user_id, username = _audit_user()
+    AuditService.log_action(action='hsm_key_used_sign', resource_type='hsm_key', resource_id=key.id,
+                            resource_name=key.label, details=f'Sign refused: {message}', success=False,
+                            user_id=user_id, username=username)
+    return error_response(message, 409)
+
+
 @bp.route('/api/v2/hsm/keys/<int:key_id>/sign', methods=['POST'])
 @require_auth(['write:hsm'])
 def sign_data(key_id):
@@ -641,7 +650,7 @@ def sign_data(key_id):
     # An authority's key signs through it, where a CA in the CA/Browser Forum mode checks first
     held = key_binding.holders(key_id=key_id)
     if held:
-        return error_response(f"Cannot sign with this key: it backs the {key_binding.summary(held)}", 409)
+        return _refused_sign(key, f"Cannot sign with this key: it backs the {key_binding.summary(held)}")
 
     data = request.get_json()
     if not data:
@@ -711,7 +720,7 @@ def sign_data(key_id):
         )
         raise
     except key_binding.HsmKeyBound as e:  # bound since the check above
-        return error_response(str(e), 409)
+        return _refused_sign(key, str(e))
     except HsmError as e:
         logger.error(f"HSM signing error: {e}")
         AuditService.log_action(
