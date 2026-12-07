@@ -343,3 +343,34 @@ class TestWstep:
         assert _validity_seconds(WindowsEnrollmentProfile(validity_days=1, validity_seconds=4 * HOUR)) == 4 * HOUR
         assert _validity_seconds(WindowsEnrollmentProfile(validity_days=30)) == 30 * DAY
         assert _validity_seconds(None) == 365 * DAY
+
+    def test_a_policy_cap_applies_after_the_hour_floor(self, app, smartcard_template_config):  # noqa: F811
+        """#477: the floor raises 15 minutes to an hour, a policy capping at 30 minutes still wins."""
+        from models.policy import CertificatePolicy
+        _set_template_validity(app, 1, 15 * 60)
+        with app.app_context():
+            pol = CertificatePolicy(name='wstep-floor-cap', policy_type='issuance',
+                                    ca_id=smartcard_template_config['id'], is_active=True, priority=100)
+            pol.set_rules({'max_validity_seconds': 30 * 60})
+            db.session.add(pol)
+            db.session.commit()
+            pid = pol.id
+        try:
+            _assert_issued_for(_wstep_issue(app, smartcard_template_config['id'], validity_days=30), 30 * 60)
+        finally:
+            _set_template_validity(app, 365, None)
+            with app.app_context():
+                db.session.delete(db.session.get(CertificatePolicy, pid))
+                db.session.commit()
+
+    def test_the_issuing_ca_expiry_applies_after_the_hour_floor(self, app, smartcard_template_config,  # noqa: F811
+                                                                monkeypatch):
+        """#477: a CA certificate ending in 40 minutes ends the hour the floor gives."""
+        from utils import ca_signing_window
+        end = utc_now() + timedelta(minutes=40)
+        monkeypatch.setattr(ca_signing_window, 'clamp_not_after', lambda wanted, _ca: min(wanted, end))
+        _set_template_validity(app, 1, 15 * 60)
+        try:
+            _assert_issued_for(_wstep_issue(app, smartcard_template_config['id'], validity_days=30), 40 * 60)
+        finally:
+            _set_template_validity(app, 365, None)
