@@ -15,6 +15,7 @@ from models.crl import CRLMetadata
 from services.crl_service import CRLService
 from services.crl import CRLSigningKeyMismatch
 from services.audit_service import AuditService
+from services.cabf import CabfRefused, revocation as cabf_revocation
 from datetime import timedelta
 import logging
 
@@ -27,12 +28,11 @@ CRL_ALLOWED_DIGESTS = ('sha256', 'sha384', 'sha512')
 
 def _next_publish(ca, crl):
     """Next scheduled publication (#207) — None when no cadence is configured."""
-    if not ca or not ca.crl_publish_interval_hours or not crl:
+    interval = cabf_revocation.publish_interval_hours(ca) if ca else None
+    if not interval or not crl:
         return None
     from utils.datetime_utils import utc_isoformat
-    return utc_isoformat(
-        crl.this_update + timedelta(hours=ca.crl_publish_interval_hours)
-    )
+    return utc_isoformat(crl.this_update + timedelta(hours=interval))
 
 
 @bp.route('/api/v2/crl', methods=['GET'])
@@ -244,7 +244,9 @@ def regenerate_delta_crl(ca_id):
         return error_response('CDP is not enabled for this CA', 400)
     if not ca.delta_crl_enabled:
         return error_response('Delta CRL is not enabled for this CA', 400)
-    
+    if cabf_revocation.in_mode(ca):
+        raise CabfRefused(cabf_revocation.crl_setting_violations(ca, None, None, True))
+
     try:
         username = getattr(g, 'user', {}).get('username', 'admin') if hasattr(g, 'user') else 'admin'
         crl_metadata = CRLService.generate_delta_crl(ca.id, username=username)
@@ -340,6 +342,13 @@ def configure_crl(ca_id):
             else:
                 ca.crl_digest = digest
 
+        # R1, R2 of a CA in CA/Browser Forum mode (BR 4.9.7, 7.2)
+        refused = cabf_revocation.crl_setting_violations(
+            ca, ca.crl_validity_days, ca.crl_publish_interval_hours, False)
+        if refused:
+            db.session.rollback()
+            raise CabfRefused(refused)
+
         effective_validity = ca.crl_validity_days or 7
         if (ca.crl_publish_interval_hours
                 and ca.crl_publish_interval_hours > effective_validity * 24):
@@ -384,6 +393,8 @@ def configure_crl(ca_id):
             },
             message='CRL schedule updated'
         )
+    except CabfRefused:
+        raise  # the app handler answers 400 with the requirements
     except (ValueError, TypeError):
         db.session.rollback()
         return error_response('Invalid CRL schedule values', 400)
@@ -403,6 +414,8 @@ def configure_delta_crl(ca_id):
     
     data = request.get_json() or {}
     
+    if data.get('enabled') and cabf_revocation.in_mode(ca):
+        raise CabfRefused(cabf_revocation.crl_setting_violations(ca, None, None, True))
     try:
         if 'enabled' in data:
             ca.delta_crl_enabled = bool(data['enabled'])

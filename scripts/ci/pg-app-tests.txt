@@ -192,3 +192,4 @@ tests/test_no_rev_avail.py
 tests/test_short_lived_expiring.py
 tests/test_protocol_validity_seconds.py
 tests/test_cabf_mode.py
+tests/test_cabf_crl_ocsp.py

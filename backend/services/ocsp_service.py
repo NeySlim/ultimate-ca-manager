@@ -256,6 +256,17 @@ _REASON_MAP = {
 }
 
 
+def _answered(ca: CA, row):
+    """``(revocationTime, reason)`` the responder answers for the revoked *row*: as the CRL of *ca*
+    lists it, which in CA/Browser Forum mode omits a reason outside the BR table (#483)."""
+    from services.cabf.revocation import in_mode, published_entry
+    revoked_at, reason, _ = published_entry(
+        ca, row.revoked_at or utc_now(), row.revoke_reason, getattr(row, 'invalidity_at', None))
+    if in_mode(ca):
+        return revoked_at, _REASON_MAP.get(reason) if reason else None
+    return revoked_at, _REASON_MAP.get(reason, x509.ReasonFlags.unspecified)
+
+
 class OCSPSigningUnavailable(ValueError):
     """No usable signing identity for this CA (no key, no delegated responder).
 
@@ -575,7 +586,14 @@ class OCSPService:
             raise ValueError('Unsupported delegated responder issuer key type') from e
 
     @staticmethod
-    def _response_validity_hours() -> int:
+    def _response_validity_hours(ca: Optional[CA] = None) -> int:
+        """The configured validity of a response, 8 hours at least for a CA in CA/Browser Forum
+        mode (BR 4.9.9)."""
+        from services.cabf.revocation import ocsp_validity_hours
+        return ocsp_validity_hours(ca, OCSPService._configured_validity_hours())
+
+    @staticmethod
+    def _configured_validity_hours() -> int:
         config = SystemConfig.query.filter_by(
             key='ocsp_response_validity_hours'
         ).first()
@@ -626,8 +644,7 @@ class OCSPService:
         row = persisted_revocation(ca, cert_serial)
         if row is None:
             return None
-        reason = _REASON_MAP.get(row.revoke_reason, x509.ReasonFlags.unspecified)
-        return row.revoked_at or utc_now(), reason
+        return _answered(ca, row)
 
     @staticmethod
     def _status_for_serial(ca: CA, cert_serial: int):
@@ -641,14 +658,7 @@ class OCSPService:
             from services.cert.issued_lookup import answered_revocation
             # A held row under a final record of its serial answers the graver reason, as the CRL
             holder = answered_revocation(certificate, ca)
-            return (
-                certificate,
-                'revoked',
-                holder.revoked_at or utc_now(),
-                _REASON_MAP.get(
-                    holder.revoke_reason, x509.ReasonFlags.unspecified
-                ),
-            )
+            return (certificate, 'revoked', *_answered(ca, holder))
         if not certificate:
             # The certificate of a CA signed by this issuer lives in the CA
             # table, not with the end-entity certificates (#344): answer for
@@ -657,25 +667,13 @@ class OCSPService:
             child_ca = _child_ca_for_serial(ca, cert_serial, variants)
             if child_ca is not None:
                 if child_ca.revoked:
-                    return (
-                        child_ca,
-                        'revoked',
-                        child_ca.revoked_at or utc_now(),
-                        _REASON_MAP.get(
-                            child_ca.revoke_reason, x509.ReasonFlags.unspecified
-                        ),
-                    )
+                    return (child_ca, 'revoked', *_answered(ca, child_ca))
                 certificate = child_ca
             else:
                 # A cross-certificate of another CA's key lives in its own table (#400)
                 cross = _cross_certificate_for_serial(ca, cert_serial, variants)
                 if cross is not None and cross.revoked:
-                    return (
-                        cross,
-                        'revoked',
-                        cross.revoked_at or utc_now(),
-                        _REASON_MAP.get(cross.revoke_reason, x509.ReasonFlags.unspecified),
-                    )
+                    return (cross, 'revoked', *_answered(ca, cross))
                 certificate = cross
         # Persistent revocation table: deleted certificates, a CA deleted after
         # its revocation and imported again, and a non-revoked row holding a
@@ -785,7 +783,7 @@ class OCSPService:
 
             this_update = utc_now().replace(microsecond=0)
             next_update = this_update + timedelta(
-                hours=self._response_validity_hours()
+                hours=self._response_validity_hours(ca)
             )
             next_update = self._bound_next_update(next_update, signing_cert, use_delegated)
             single_responses = []
@@ -922,7 +920,7 @@ class OCSPService:
             # Build OCSP response
             this_update = utc_now()
             next_update = this_update + timedelta(
-                hours=self._response_validity_hours()
+                hours=self._response_validity_hours(ca)
             )
             next_update = self._bound_next_update(next_update, signing_cert, use_delegated)
             

@@ -315,6 +315,8 @@ def revoke(row: CACrossCertificate, reason: str = 'unspecified', username: str =
         raise CrossCertError('Cross-certificate is already revoked', 409, 'already_revoked')
     if reason in ('certificateHold', 'certificate_hold'):
         raise CrossCertError('A cross-certificate cannot be put on hold: revocation is permanent')
+    from services.cabf.revocation import refuse_reason
+    refuse_reason(issuer, reason)
     from models.revoked_serial import RevokedSerial
     existing = published_record(row, issuer)
     if existing:

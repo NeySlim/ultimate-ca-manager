@@ -88,6 +88,9 @@ def revoke_certificate(cert_id):
 
     if not revocable(cert, reason):
         return error_response('Certificate already revoked', 400)
+    # Before a policy queues it: the issuing CA's CA/Browser Forum mode refuses it (BR 7.2.2)
+    from services.cabf.revocation import refuse_reason
+    refuse_reason(CA.query.filter_by(refid=cert.caref).first() if cert.caref else None, reason)
 
     # The other member of a related pair falls with it unless the request says otherwise
     try:

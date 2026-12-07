@@ -1275,8 +1275,11 @@ def revoke_ca(ca_id):
     # policy requires approval for revocations under the parent (fail closed).
     # A CA the parent already revoked is left to revoke_ca (409, flag restored)
     if not ca.is_revoked:
+        from services.cabf import CabfRefused
         try:
             parent = CAService.revocation_issuer(ca, reason)
+        except CabfRefused:
+            raise  # the app handler answers 400 with the requirements
         except ValueError as e:
             return error_response(str(e), 400)
         try:

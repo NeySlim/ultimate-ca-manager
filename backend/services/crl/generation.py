@@ -17,6 +17,7 @@ from utils.x509_aki import authority_key_identifier_from_issuer
 from ._constants import REASON_MAP
 from .numbering import allocate_crl_number
 from .query import CRLQueryMixin
+from services.cabf import revocation as cabf_revocation
 
 logger = logging.getLogger(__name__)
 
@@ -117,8 +118,9 @@ def _entry_reason(entry: x509.RevokedCertificate) -> Optional[x509.ReasonFlags]:
 
 
 def _add_freshest_crl(builder: x509.CertificateRevocationListBuilder, ca: CA):
-    """RFC 5280 §5.2.6 — non-critical pointer to the delta CRL (complete CRLs only)."""
-    if not ca.delta_crl_enabled:
+    """RFC 5280 §5.2.6 — non-critical pointer to the delta CRL (complete CRLs only).
+    A CA in CA/Browser Forum mode publishes no delta (#483, D12)."""
+    if not ca.delta_crl_enabled or cabf_revocation.in_mode(ca):
         return builder
 
     primary_cdp = ca.get_primary_cdp_url()
@@ -225,6 +227,7 @@ class CRLGenerationMixin:
 
         if validity_days is None:
             validity_days = ca.crl_validity_days or CRLGenerationMixin.DEFAULT_VALIDITY_DAYS
+        validity_days = cabf_revocation.crl_validity_days(ca, validity_days)
 
         if not ca.has_private_key:
             raise ValueError(f"CA {ca.descr} does not have a private key - cannot sign CRL")
@@ -259,13 +262,16 @@ class CRLGenerationMixin:
                 if serial_int is None:
                     continue
 
+                revoked_at, reason, invalidity_at = cabf_revocation.published_entry(
+                    ca, cert.revoked_at or now, cert.revoke_reason, getattr(cert, 'invalidity_at', None))
                 revoked_builder = x509.RevokedCertificateBuilder()
                 revoked_builder = revoked_builder.serial_number(serial_int)
-                revoked_builder = revoked_builder.revocation_date(cert.revoked_at or now)
+                revoked_builder = revoked_builder.revocation_date(revoked_at)
                 revoked_builder = _apply_revoke_reason(
-                    revoked_builder, cert.revoke_reason, is_delta=False
+                    revoked_builder, reason, is_delta=False
                 )
-                revoked_builder = _apply_invalidity_date(revoked_builder, cert)
+                if invalidity_at is not None:
+                    revoked_builder = _apply_invalidity_date(revoked_builder, cert)
                 builder = builder.add_revoked_certificate(revoked_builder.build())
                 entries += 1
 
@@ -334,7 +340,7 @@ class CRLGenerationMixin:
         )
 
         # A delta on the new base right away: the one served must never be older than it
-        if ca.delta_crl_enabled and ca.cdp_enabled:
+        if ca.delta_crl_enabled and ca.cdp_enabled and not cabf_revocation.in_mode(ca):
             try:
                 CRLGenerationMixin.generate_delta_crl(
                     ca_id, validity_hours=min(720, (ca.delta_crl_interval or 4) * 2),
@@ -361,6 +367,9 @@ class CRLGenerationMixin:
             raise ValueError("CDP is not enabled for this CA")
         if not ca.delta_crl_enabled:
             raise ValueError("Delta CRL is not enabled for this CA")
+        if cabf_revocation.in_mode(ca):
+            from services.cabf import CabfRefused
+            raise CabfRefused(cabf_revocation.crl_setting_violations(ca, None, None, True))
         if validity_hours < 1 or validity_hours > 720:
             raise ValueError("validity_hours must be between 1 and 720")
 

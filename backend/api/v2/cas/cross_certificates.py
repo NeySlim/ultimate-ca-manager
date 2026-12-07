@@ -177,6 +177,9 @@ def revoke_cross_certificate(ca_id, xid):
         return error_response('A cross-certificate cannot be put on hold: revocation is permanent', 400)
     if not row.revoked:
         issuer = cross_certs.issuer_of(row)
+        if issuer is not None:
+            from services.cabf.revocation import refuse_reason
+            refuse_reason(issuer, reason)  # the app handler answers 400 with the requirements
         # A serial the issuer already publishes needs no approval: only the row is brought in line
         if issuer is not None and not cross_certs.published_record(row, issuer):
             try:

@@ -69,13 +69,16 @@ class CRLSchedulerTask:
             # Publish cadence decoupled from validity (#207): when configured,
             # republish once the latest CRL is older than the interval, well
             # before nextUpdate — the validity margin is the grace period.
-            if ca.crl_publish_interval_hours:
+            # A CA in CA/Browser Forum mode that sets none keeps the mode's (BR 4.9.7)
+            from services.cabf.revocation import publish_interval_hours
+            interval = publish_interval_hours(ca)
+            if interval:
                 age_hours = (utc_now() - latest_crl.this_update).total_seconds() / 3600
-                if age_hours >= ca.crl_publish_interval_hours:
+                if age_hours >= interval:
                     return (
                         True,
                         f"CRL publish interval reached for CA '{ca.descr}' "
-                        f"(age {age_hours:.1f}h >= {ca.crl_publish_interval_hours}h)"
+                        f"(age {age_hours:.1f}h >= {interval}h)"
                     )
 
             # Check if approaching expiration
@@ -261,7 +264,7 @@ class CRLSchedulerTask:
             # NOTE: has_private_key is a @property — filter in Python
             delta_cas = [
                 ca for ca in CA.query.filter_by(cdp_enabled=True, delta_crl_enabled=True).all()
-                if ca.has_private_key and ca.crt and not ca.offline
+                if ca.has_private_key and ca.crt and not ca.offline and not ca.cabf_mode
             ]
             
             delta_count = 0
