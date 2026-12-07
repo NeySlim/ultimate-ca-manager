@@ -30,8 +30,38 @@ def in_mode(ca) -> bool:
 
 
 def authority_only(ca) -> bool:
-    """A self-signed CA: in the mode it certifies CAs only (BR 6.1.7), so its CRL is an ARL."""
-    return _self_signed(getattr(ca, 'crt', None) or '')
+    """A self-signed CA without a live subscriber certificate: in the mode it certifies CAs only
+    (BR 6.1.7), so its CRL is an ARL; one still covering subscribers publishes a CRL (BR 7.2)."""
+    return _self_signed(getattr(ca, 'crt', None) or '') and live_subscriber_certificates(ca, stop_at=1) == 0
+
+
+def live_subscriber_certificates(ca, stop_at: Optional[int] = None) -> int:
+    """Subscriber certificates *ca* issued that are neither expired nor revoked (at most *stop_at*)."""
+    try:
+        from flask import has_app_context
+    except Exception:  # noqa: BLE001
+        return 0
+    refid = getattr(ca, 'refid', None)
+    if not refid or not has_app_context():
+        return 0
+    from cryptography import x509
+    from models import Certificate
+    from utils.datetime_utils import utc_now
+    from .issuance import kind_of
+    rows = Certificate.query.with_entities(Certificate.crt).filter(
+        Certificate.caref == refid, Certificate.revoked.isnot(True), Certificate.valid_to > utc_now(),
+        Certificate.crt.isnot(None), Certificate.crt != '').yield_per(200)
+    found = 0
+    for (crt,) in rows:
+        try:
+            certificate = x509.load_pem_x509_certificate(base64.b64decode(crt))
+        except Exception:  # noqa: BLE001 - unreadable here: says nothing of what it certifies
+            continue
+        if kind_of(certificate) == 'subscriber':
+            found += 1
+            if stop_at is not None and found >= stop_at:
+                break
+    return found
 
 
 @lru_cache(maxsize=64)
@@ -198,6 +228,14 @@ def activation_findings(ca) -> list:
             f'{held} certificate(s) on hold (certificateHold): revoke them for good or lift the hold first')))
     from services.ocsp_service import OCSPService
     out += [finding(BLOCKER, r) for r in ocsp_validity_violations(OCSPService._configured_validity_hours())]
+    if _self_signed(getattr(ca, 'crt', None) or ''):
+        live = live_subscriber_certificates(ca)
+        if live:
+            out.append(finding(WARNING, Requirement(
+                '7.2', 'cabf.root_subscriber_certificates',
+                f'{live} subscriber certificate(s) of this root are neither expired nor revoked: until then '
+                f'its CRL is valid {MAX_CRL_VALIDITY_DAYS} days at most and published every 4 days, not an ARL '
+                'of 12 months')))
     if not ca.cdp_enabled:
         out.append(finding(WARNING, Requirement(
             '4.9.7', 'cabf.crl_not_published',

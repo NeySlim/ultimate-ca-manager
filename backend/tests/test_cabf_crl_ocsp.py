@@ -349,6 +349,27 @@ def test_the_scheduler_publishes_a_subordinate_in_the_mode_every_three_days(app,
         assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is True
 
 
+def test_a_root_with_live_subscriber_certificates_publishes_a_crl_of_ten_days(app, auth_client, chain,
+                                                                              create_cert):
+    """BR 7.2: an ARL covers CA certificates only; a root still holding a valid subscriber
+    certificate (issued before the mode) publishes a CRL of 10 days, and its preflight says why."""
+    leaf = create_cert(cn=f'root-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])['id']
+    found = _findings(auth_client, chain['root'])
+    assert found.get('cabf.root_subscriber_certificates') == 'warning', found
+    r = auth_client.get(f'/api/v2/cas/{chain["root"]}/cabf-preflight')
+    [warning] = [f for f in r.get_json()['data']['findings'] if f['code'] == 'cabf.root_subscriber_certificates']
+    assert warning['message'].startswith('1 ')
+    _update(app, chain['root'], cabf_mode=True)
+    url = f'/api/v2/crl/{chain["root"]}/config'
+    assert 'cabf.crl_validity' in _problem(
+        auth_client.post(url, content_type=JSON, data=json.dumps({'validity_days': 365})))
+    crl = _new_crl(app, chain['root'])
+    assert crl.next_update_utc - crl.last_update_utc <= timedelta(days=10)
+    _revoke(app, leaf, 'keyCompromise')
+    assert auth_client.post(url, content_type=JSON, data=json.dumps({'validity_days': 365})).status_code == 200
+    assert 'cabf.root_subscriber_certificates' not in _findings(auth_client, chain['root'])
+
+
 # ---- R5: OCSP setting -----------------------------------------------------------------------
 
 def test_an_ocsp_validity_below_eight_hours_is_refused_in_the_mode(app, auth_client, chain, ocsp_validity):
