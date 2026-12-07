@@ -140,6 +140,13 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     if subject.revoked_in_chain:
         raise CrossCertError('The subject CA is revoked, or sits under a revoked CA', 409, 'subject_revoked')
     _refuse_degenerate_pair(issuer, subject)
+    if issuer.cabf_mode and not subject.cabf_mode:
+        # BR 7.1.2.2: the issuer confirms the existing CA certificate is subject to the requirements
+        from services.cabf import CabfRefused, Requirement
+        raise CabfRefused([Requirement(
+            '7.1.2.2', 'cabf.cross_subject_not_in_mode',
+            f'{subject.descr} is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA '
+            'whose certificates are subject to the Baseline Requirements')])
     try:
         subject_length = subject_cert.extensions.get_extension_for_class(x509.BasicConstraints).value.path_length
     except x509.ExtensionNotFound:

@@ -404,16 +404,33 @@ def _sub(auth_client, parent_id, **extra):
 
 
 def test_a_subordinate_the_parent_profile_refuses_is_not_created(app, auth_client, create_ca, signatures):
-    """BR 7.1.2.6: a TLS subordinate carries certificatePolicies; UCM's default one has none."""
+    """BR 7.1.2.6 (A1): a TLS subordinate carries an EKU; one asked without is refused."""
     root = _mode_ca(app, create_ca)
     signatures.clear()
     with app.app_context():
         before = CA.query.count()
-    r = _sub(auth_client, root['id'])
-    assert any('polic' in code for code in _problem(r))
+    r = _sub(auth_client, root['id'], extendedKeyUsage=[])
+    assert 'cabf.serverauth.ca.extended_key_usage_extension_absent' in _problem(r)
     assert signatures == []
     with app.app_context():
         assert CA.query.count() == before
+
+
+def test_a_subordinate_gets_the_tls_profile_by_default(app, auth_client, create_ca):
+    """BR 7.1.2.6, 7.1.2.10.5: serverAuth, anyPolicy without a CPS URI, the parent's CRL pointer."""
+    root = _mode_ca(app, create_ca)
+    r = _sub(auth_client, root['id'])
+    assert r.status_code == 201, r.get_json()
+    with app.app_context():
+        crt = db.session.get(CA, r.get_json()['data']['id']).crt
+    cert = x509.load_pem_x509_certificate(base64.b64decode(crt))
+    errors, _notices = lint.lint(cert.public_bytes(serialization.Encoding.DER))
+    assert errors == []
+    assert list(cert.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value) == [
+        x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]
+    assert [p.policy_identifier.dotted_string for p in
+            cert.extensions.get_extension_for_class(x509.CertificatePolicies).value] == ['2.5.29.32.0']
+    assert r.get_json()['data']['cabf_mode'] is True
 
 
 def test_a_tls_subordinate_of_a_ca_in_the_mode_is_created_in_it(app, auth_client, create_ca, signatures):

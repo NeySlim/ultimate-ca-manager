@@ -453,6 +453,12 @@ class CACreationMixin:
                 key_type=key_label_for_public_key(private_key.public_key()),
                 context=rule_context)[1])
 
+            # BR 7.1.2.10.5, 7.1.2.6: under a CA in CA/Browser Forum mode, a subordinate gets the TLS
+            # profile unless asked otherwise: serverAuth, anyPolicy (the same organisation, an Affiliate)
+            cabf_parent = parent is not None and parent.cabf_mode
+            if cabf_parent and extended_key_usage is None:
+                extended_key_usage = ['serverAuth']
+
             # Create CA certificate
             cert_pem, generated_key_pem = TrustStoreService.create_ca_certificate(
                 subject=subject,
@@ -477,6 +483,7 @@ class CACreationMixin:
                 key_usage=key_usage,
                 extended_key_usage=extended_key_usage,
                 not_valid_after_max=parent_not_after,
+                policy_oids=['2.5.29.32.0'] if cabf_parent else None,
             )
 
             # If using local key, use the generated key PEM

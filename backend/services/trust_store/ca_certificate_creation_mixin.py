@@ -63,6 +63,7 @@ class CACertificateCreationMixin:
         subject_public_key=None,
         subject_key_identifier: Optional[x509.SubjectKeyIdentifier] = None,
         copied_extensions: Optional[List[x509.Extension]] = None,
+        policy_oids: Optional[List[str]] = None,
     ) -> Tuple[bytes, bytes]:
         """Create a CA certificate; *subject_public_key* certifies a key this call does not hold."""
         public_key = subject_public_key or private_key.public_key()
@@ -179,7 +180,10 @@ class CACertificateCreationMixin:
                 critical=False,
             )
 
-        # Certificate Policies / CPS
+        # Certificate Policies / CPS; *policy_oids* without qualifier when there is no CPS URI
+        if not cps_uri and policy_oids:
+            builder = builder.add_extension(x509.CertificatePolicies([
+                x509.PolicyInformation(x509.ObjectIdentifier(oid), None) for oid in policy_oids]), critical=False)
         if cps_uri:
             policy_oid = x509.ObjectIdentifier(cps_oid or '2.5.29.32.0')
             builder = builder.add_extension(

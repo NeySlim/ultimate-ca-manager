@@ -287,3 +287,89 @@ def test_est_refuses_an_internal_name_with_its_section(app, client, est_ca, sign
     r = _est_post(client, 'simpleenroll', _est_csr(name='printer.local'))
     assert r.status_code == 400 and b'4.2.2' in r.data, r.data
     assert signatures == []
+
+
+# ---- A4: cross-certificate; A5 and E4: OCSP responder ---------------------------------------
+
+def test_a4_a_ca_out_of_the_mode_is_not_cross_certified(app, auth_client, create_ca, signatures):
+    from services.cabf import CabfRefused
+    from services.ca.cross_signing import cross_sign
+    issuer = _issuing_ca(app, auth_client, create_ca)
+    other = create_ca(cn=f'Plain cross {uuid.uuid4().hex[:6]}')
+    signatures.clear()
+    with app.app_context():
+        with pytest.raises(CabfRefused) as caught:
+            cross_sign(db.session.get(CA, issuer['id']), db.session.get(CA, other['id']))
+    assert 'cabf.cross_subject_not_in_mode' in {v.code for v in caught.value.violations} and signatures == []
+
+
+def _responder_row(app, ca, key):
+    """A delegated OCSP responder issued before the mode: SAN and CRL pointer, no key usage restriction."""
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+    from services.hsm.ca_key_loader import get_ca_signing_key
+    from utils.datetime_utils import utc_now
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        ca_cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
+        ca_key = get_ca_signing_key(row).cabf_wrapped_key  # the setup signs outside the gate
+        now = utc_now()
+        cert = (x509.CertificateBuilder()
+                .subject_name(x509.Name([x509.NameAttribute(NameOID.COUNTRY_NAME, 'US'),
+                                         x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Test Org'),
+                                         x509.NameAttribute(NameOID.COMMON_NAME, 'CABF OCSP responder')]))
+                .issuer_name(ca_cert.subject).public_key(key.public_key())
+                .serial_number(x509.random_serial_number())
+                .not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=30))
+                .add_extension(x509.KeyUsage(True, True, False, False, False, False, False, False, False), True)
+                .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.OCSP_SIGNING]), False)
+                .add_extension(x509.SubjectAlternativeName([x509.DNSName('ocsp.example.com')]), False)
+                .add_extension(x509.CRLDistributionPoints([x509.DistributionPoint(
+                    [x509.UniformResourceIdentifier('http://pki.example.com/ca.crl')], None, None, None)]), False)
+                .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False)
+                .sign(ca_key, hashes.SHA256()))
+        prv = base64.b64encode(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                 serialization.NoEncryption())).decode()
+        cert_row = Certificate(refid=str(uuid.uuid4()), descr='CABF OCSP responder', caref=row.refid,
+                               crt=base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode(),
+                               prv=prv, cert_type='ocsp', subject_cn='CABF OCSP responder',
+                               serial_number=str(cert.serial_number), valid_from=cert.not_valid_before,
+                               valid_to=cert.not_valid_after)
+        db.session.add(cert_row)
+        db.session.commit()
+        return cert_row.id
+
+
+def test_a5_an_ocsp_responder_renewed_in_the_mode_takes_its_profile(app, auth_client, create_ca):
+    """BR 7.1.2.8: no SAN, no CRL pointer, digitalSignature alone, id-pkix-ocsp-nocheck."""
+    from cryptography.hazmat.primitives import serialization
+    from services import ocsp_responder_renewal
+    from services.cabf import lint
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert_id = _responder_row(app, ca, ec.generate_private_key(ec.SECP256R1()))
+    with app.app_context():
+        new = ocsp_responder_renewal._renew_responder_cert(db.session.get(CA, ca['id']),
+                                                           db.session.get(Certificate, cert_id))
+        renewed = x509.load_pem_x509_certificate(base64.b64decode(new.crt))
+    oids = {e.oid for e in renewed.extensions}
+    assert ExtensionOID.SUBJECT_ALTERNATIVE_NAME not in oids and ExtensionOID.CRL_DISTRIBUTION_POINTS not in oids
+    assert ExtensionOID.OCSP_NO_CHECK in oids
+    usage = renewed.extensions.get_extension_for_class(x509.KeyUsage).value
+    assert usage.digital_signature and not usage.key_encipherment
+    errors, _ = lint.lint(renewed.public_bytes(serialization.Encoding.DER))
+    assert errors == []
+
+
+def test_e4_the_scheduler_never_renews_the_responder_of_a_root(app, create_ca, signatures):
+    """Decision D8: a root's responder is renewed by an operator; the scheduler is refused."""
+    from services import ocsp_responder_renewal
+    from services.cabf import CabfRefused
+    root = _mode_ca(app, create_ca)
+    cert_id = _responder_row(app, root, ec.generate_private_key(ec.SECP256R1()))
+    signatures.clear()
+    with app.app_context():
+        with pytest.raises(CabfRefused) as caught:
+            ocsp_responder_renewal._renew_responder_cert(db.session.get(CA, root['id']),
+                                                         db.session.get(Certificate, cert_id))
+        db.session.rollback()
+    assert 'cabf.root_without_operator' in {v.code for v in caught.value.violations} and signatures == []

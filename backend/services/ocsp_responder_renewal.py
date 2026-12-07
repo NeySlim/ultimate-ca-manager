@@ -107,8 +107,17 @@ def _renew_responder_cert(ca: CA, cert: Certificate):
 
     # Copy extensions verbatim (same key => same SKI); the AKI is rebuilt from
     # the CA certificate in case the CA was re-keyed since original issuance.
+    # BR 7.1.2.8: under a CA in CA/Browser Forum mode, no SAN, CRL pointer, policy or AIA, and
+    # digitalSignature alone (A5); the responder's other extensions are carried over
+    dropped = {ExtensionOID.AUTHORITY_KEY_IDENTIFIER}
+    if ca.cabf_mode:
+        dropped |= {ExtensionOID.SUBJECT_ALTERNATIVE_NAME, ExtensionOID.CRL_DISTRIBUTION_POINTS,
+                    ExtensionOID.CERTIFICATE_POLICIES, ExtensionOID.AUTHORITY_INFORMATION_ACCESS,
+                    ExtensionOID.KEY_USAGE, ExtensionOID.FRESHEST_CRL}
+        builder = builder.add_extension(x509.KeyUsage(True, False, False, False, False, False, False, False, False),
+                                        critical=True)
     for ext in old_cert.extensions:
-        if ext.oid == ExtensionOID.AUTHORITY_KEY_IDENTIFIER:
+        if ext.oid in dropped:
             continue
         builder = builder.add_extension(ext.value, critical=ext.critical)
     # A responder issued before id-pkix-ocsp-nocheck was emitted gets it on
