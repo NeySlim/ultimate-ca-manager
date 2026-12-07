@@ -9,20 +9,42 @@ export const MAX_IMPORT_PARTS = 1000
 // Bytes an editor or a transfer may leave after the DER value: spaces, tabs, line ends, zeros
 const PADDING = new Set([0x00, 0x09, 0x0a, 0x0d, 0x20])
 
-// End of the DER (or BER, indefinite length) SEQUENCE that fills the file but for trailing padding, else 0
+// [header length, value length or -1 when indefinite] of the element at pos, null when its length is malformed
+function header(bytes, pos) {
+  if (pos + 2 > bytes.length) return null
+  const first = bytes[pos + 1]
+  if (first === 0x80) return [2, -1]
+  if (first < 0x80) return [2, first]
+  const count = first & 0x7f
+  if (count > 4 || pos + 2 + count > bytes.length) return null
+  let length = 0
+  for (let i = 0; i < count; i++) length = length * 256 + bytes[pos + 2 + i]
+  return [2 + count, length]
+}
+
+// What a certificate, key, CSR, PKCS#7 or PKCS#12 opens its SEQUENCE with: a version, an OID, a SEQUENCE
+const FIRST_TAGS = new Set([0x02, 0x06, 0x30])
+
+// End of the DER (or BER, indefinite length) SEQUENCE that fills the file but for trailing padding, else 0.
+// Its content must open on a plausible element and, definite, be whole elements: "0", a length byte
+// and blanks is text
 function derEnd(bytes) {
-  if (bytes.length < 2 || bytes[0] !== 0x30) return 0
-  const first = bytes[1]
-  if (first === 0x80) return bytes.length
-  let end = 2 + first
-  if (first >= 0x80) {
-    const count = first & 0x7f
-    if (count > 4 || bytes.length < 2 + count) return 0
-    let length = 0
-    for (let i = 0; i < count; i++) length = length * 256 + bytes[2 + i]
-    end = 2 + count + length
-  }
+  if (bytes[0] !== 0x30) return 0
+  const outer = header(bytes, 0)
+  if (!outer) return 0
+  const [start, length] = outer
+  const opening = header(bytes, start)
+  if (!opening || !FIRST_TAGS.has(bytes[start])) return 0
+  if (length < 0) return opening[1] < 0 || start + opening[0] + opening[1] <= bytes.length ? bytes.length : 0
+  const end = start + length
   if (end > bytes.length) return 0
+  for (let pos = start; pos < end;) {
+    const element = header(bytes, pos)
+    if (!element || bytes[pos] === 0x00) return 0
+    if (element[1] < 0) break  // BER: an indefinite element is not sized without its content
+    pos += element[0] + element[1]
+    if (pos > end) return 0
+  }
   for (let i = end; i < bytes.length; i++) if (!PADDING.has(bytes[i])) return 0
   return end
 }

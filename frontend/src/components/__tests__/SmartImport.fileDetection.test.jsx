@@ -30,8 +30,8 @@ const concat = (...chunks) => {
   chunks.reduce((at, c) => { out.set(c, at); return at + c.length }, 0)
   return out
 }
-// A DER SEQUENCE of 300 bytes of content, its length in the long form
-const DER = concat(new Uint8Array([0x30, 0x82, 0x01, 0x2c]), new Uint8Array(300).fill(0x05))
+// A DER SEQUENCE of 300 bytes of content, one INTEGER, lengths in the long form
+const DER = concat(new Uint8Array([0x30, 0x82, 0x01, 0x2c, 0x02, 0x82, 0x01, 0x28]), new Uint8Array(296).fill(0x05))
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes))
 
 async function drop(...files) {
