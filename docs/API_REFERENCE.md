@@ -857,6 +857,12 @@ hours or a `notAfter` beyond the maximum (`malformed`); at finalize a refused ke
 `badPublicKey`, a CAA refusal `caa`, anything else `badCSR`. EST answers a refusal `400` with the
 requirement.
 
+**Revocation under a CA in the mode.** No certificate is put on hold (`cabf.certificate_hold`),
+and a reason outside BR 7.2.2 is refused (`cabf.revocation_reason`). A subscriber certificate may
+be revoked without reason; a CA certificate (`POST /api/v2/cas/{id}/revoke`, a cross-certificate)
+may not, and its reason is published on the CRL and answered by OCSP
+(`cabf.revocation_reason_required`, BR 7.2.2, 7.3).
+
 With the option on, `POST /api/v2/certificates` and `POST /api/v2/csrs/{id}/sign` answer `409`
 when the subject is taken, with `details` `{"subject", "serial_number", "override_field":
 "override_unique_subject"}`. Sending the request again with `"override_unique_subject": true`

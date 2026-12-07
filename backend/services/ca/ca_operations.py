@@ -64,7 +64,7 @@ class CAOperationsMixin:
                 "(its CRL can then be served from UCM)"
             )
         from services.cabf.revocation import refuse_reason
-        refuse_reason(parent, reason)  # CabfRefused, a ValueError, for a reason its mode refuses
+        refuse_reason(parent, reason, ca_certificate=True)  # CabfRefused, a ValueError, for a reason its mode refuses
         return parent
 
     @staticmethod

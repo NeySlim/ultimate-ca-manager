@@ -170,6 +170,35 @@ def test_a_root_in_the_mode_publishes_a_ca_compromise_on_its_arl(app, auth_clien
     assert entry.extensions.get_extension_for_class(x509.CRLReason).value.reason == x509.ReasonFlags.ca_compromise
 
 
+@pytest.mark.parametrize('body', [{}, {'reason': 'unspecified'}], ids=['no-reason', 'unspecified'])
+def test_a_ca_revoked_by_a_ca_in_the_mode_carries_its_reason(app, auth_client, chain, ocsp_validity, body):
+    """BR 7.2.2 (reasonCode of a CA certificate's entry), 7.3: the reason is required and OCSP answers it."""
+    from services.ca_service import CAService
+    ocsp_validity(24)
+    _update(app, chain['root'], cabf_mode=True)
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON, data=json.dumps(body))
+    assert 'cabf.revocation_reason_required' in _problem(r)
+    with app.app_context(), pytest.raises(CabfRefused):
+        CAService.revoke_ca(chain['sub'])
+    with app.app_context():
+        assert db.session.get(CA, chain['sub']).revoked is not True
+        sub_serial = x509.load_pem_x509_certificate(
+            base64.b64decode(db.session.get(CA, chain['sub']).crt)).serial_number
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'superseded'}))
+    assert r.status_code == 200, r.get_json()
+    der, response = _ocsp(app, chain['root'], sub_serial)
+    assert response.certificate_status == ocsp.OCSPCertStatus.REVOKED
+    assert response.revocation_reason == x509.ReasonFlags.superseded
+
+
+def test_a_subscriber_revoked_without_reason_stays_allowed(app, chain):
+    _update(app, chain['sub'], cabf_mode=True)
+    _revoke(app, chain['leaves'][0], 'unspecified')
+    with app.app_context():
+        assert db.session.get(Certificate, chain['leaves'][0]).revoked is True
+
+
 def test_the_ocsp_response_of_a_ca_in_the_mode_passes_the_linter(app, chain, ocsp_validity):
     """R5 (BR 4.9.9): 8 hours at least even when the setting was left at 4; the answer says what
     the CRL says (compromise date, no reason outside the table)."""

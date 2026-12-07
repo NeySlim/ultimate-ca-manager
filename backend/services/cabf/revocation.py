@@ -61,12 +61,17 @@ def permitted_reasons(ca) -> tuple:
 
 # ---- revocation ------------------------------------------------------------------------------
 
-def reason_violations(ca, reason) -> List[Requirement]:
-    """Why *ca*, in the mode, refuses a revocation for *reason*; unspecified is left out of the CRL."""
+def reason_violations(ca, reason, ca_certificate: bool = False) -> List[Requirement]:
+    """Why *ca*, in the mode, refuses a revocation for *reason*; unspecified is left out of the CRL,
+    except for a CA certificate, whose entry carries its reason (BR 7.2.2 reasonCode, 7.3)."""
     if not in_mode(ca):
         return []
     from utils.revocation_reasons import HOLD_REASONS, normalize_revocation_reason
     name = normalize_revocation_reason(reason)
+    if name in (None, 'unspecified') and ca_certificate:
+        return [Requirement('7.2.2', 'cabf.revocation_reason_required',
+                            'a CA certificate revoked by a CA in CA/Browser Forum mode carries its reason: '
+                            + ', '.join(permitted_reasons(ca)))]
     if name == 'unspecified':
         return []
     if name in HOLD_REASONS:
@@ -81,8 +86,8 @@ def reason_violations(ca, reason) -> List[Requirement]:
     return []
 
 
-def refuse_reason(ca, reason) -> None:
-    violations = reason_violations(ca, reason)
+def refuse_reason(ca, reason, ca_certificate: bool = False) -> None:
+    violations = reason_violations(ca, reason, ca_certificate)
     if violations:
         raise CabfRefused(violations)
 
