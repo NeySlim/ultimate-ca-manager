@@ -1,7 +1,8 @@
 """Upgrade step 192: the keys UCM generated, kept beyond the row that holds them (#483, BR 6.1.1.3).
 
 ``generated_keys`` holds the SHA-256 of each SubjectPublicKeyInfo; filled from the certificates
-and CAs whose key UCM generated (imported_from). Both backends; idempotent, a second run adds nothing.
+and CAs whose key UCM generated (imported_from), and from those holding a private key nobody imported
+(re-keys, EST serverkeygen, a CSR UCM generated then signed). Both backends; idempotent.
 """
 import base64
 import hashlib
@@ -43,9 +44,16 @@ def _digests(rows):
     return {d for d in (_digest(crt, csr) for crt, csr in rows) if d}
 
 
+# imported_from of a row whose key came from outside UCM, with msca:<name>
+IMPORTS = ('manual', 'import', 'imported', 'opnsense', 'smart_import')
+
+
 def _select(table, values):
     marks = ', '.join(f"'{v}'" for v in values)
-    return f"SELECT crt, csr FROM {table} WHERE imported_from IN ({marks})"
+    imports = ', '.join(f"'{v}'" for v in IMPORTS)
+    return (f"SELECT crt, csr FROM {table} WHERE imported_from IN ({marks}) "
+            f"OR (prv IS NOT NULL AND prv <> '' AND (imported_from IS NULL "
+            f"OR (imported_from NOT IN ({imports}) AND imported_from NOT LIKE 'msca:%')))")
 
 
 def _upgrade_sqlite(conn):

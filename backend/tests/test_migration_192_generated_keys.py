@@ -1,4 +1,5 @@
-"""Step 192 (#483): generated_keys, filled from the certificates and CAs whose key UCM generated.
+"""Step 192 (#483): generated_keys, filled from the certificates and CAs whose key UCM generated
+or holds without an import.
 Idempotent on both backends."""
 import base64
 import hashlib
@@ -45,18 +46,29 @@ def _csr(key):
 
 
 def _rows():
-    """(table, imported_from, crt, csr) and the digests the step keeps from them."""
-    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(6)]
+    """(table, imported_from, crt, csr, prv) and the digests the step keeps from them."""
+    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(15)]
     rows = [
-        (Certificate.__tablename__, 'generated', _crt(keys[0]), None),
-        (Certificate.__tablename__, 'csr_generated', None, _csr(keys[1])),
-        (Certificate.__tablename__, 'manual', _crt(keys[2]), None),  # the subscriber's own key
-        (CA.__tablename__, 'generated', _crt(keys[3]), None),
-        (CA.__tablename__, 'external_csr', '', _csr(keys[4])),
-        (CA.__tablename__, 'imported', _crt(keys[5]), None),
-        (Certificate.__tablename__, 'generated', 'not base64', None),
+        (Certificate.__tablename__, 'generated', _crt(keys[0]), None, None),
+        (Certificate.__tablename__, 'csr_generated', None, _csr(keys[1]), None),
+        (Certificate.__tablename__, 'manual', _crt(keys[2]), None, None),  # the subscriber's own key
+        (CA.__tablename__, 'generated', _crt(keys[3]), None, None),
+        (CA.__tablename__, 'external_csr', '', _csr(keys[4]), None),
+        (CA.__tablename__, 'imported', _crt(keys[5]), None, None),
+        (Certificate.__tablename__, 'generated', 'not base64', None, None),
+        # A key UCM holds and nobody imported: a re-key, EST serverkeygen, a CSR UCM generated and signed
+        (Certificate.__tablename__, None, _crt(keys[6]), None, 'key'),
+        (Certificate.__tablename__, 'csr_signed', _crt(keys[7]), None, 'key'),
+        (Certificate.__tablename__, 'acme_client', _crt(keys[8]), None, 'key'),
+        (CA.__tablename__, None, _crt(keys[9]), None, 'key'),
+        # Imported with its key, or held by nobody here
+        (Certificate.__tablename__, 'manual', _crt(keys[10]), None, 'key'),
+        (Certificate.__tablename__, 'msca:forest', _crt(keys[11]), None, 'key'),
+        (Certificate.__tablename__, 'csr_signed', _crt(keys[12]), None, ''),
+        (CA.__tablename__, 'opnsense', _crt(keys[13]), None, 'key'),
+        (CA.__tablename__, 'smart_import', _crt(keys[14]), None, 'key'),
     ]
-    return rows, {_digest(keys[i]) for i in (0, 1, 3, 4)}
+    return rows, {_digest(keys[i]) for i in (0, 1, 3, 4, 6, 7, 8, 9)}
 
 
 def test_the_step_runs_after_191():
@@ -79,9 +91,10 @@ def test_sqlite_keeps_the_keys_ucm_generated_idempotently():
     rows, wanted = _rows()
     conn = sqlite3.connect(':memory:')
     for table in (Certificate.__tablename__, CA.__tablename__):
-        conn.execute(f'CREATE TABLE {table} (id INTEGER PRIMARY KEY, imported_from TEXT, crt TEXT, csr TEXT)')
-    for table, imported_from, crt, csr in rows:
-        conn.execute(f'INSERT INTO {table} (imported_from, crt, csr) VALUES (?, ?, ?)', (imported_from, crt, csr))
+        conn.execute(f'CREATE TABLE {table} (id INTEGER PRIMARY KEY, imported_from TEXT, crt TEXT, csr TEXT, '
+                     'prv TEXT)')
+    for row in rows:
+        conn.execute(f'INSERT INTO {row[0]} (imported_from, crt, csr, prv) VALUES (?, ?, ?, ?)', row[1:])
     conn.commit()
     _step().upgrade(conn)
     _step().upgrade(conn)
@@ -110,10 +123,10 @@ def test_postgres_keeps_the_keys_ucm_generated_idempotently():
             conn.execute(text(f'SET search_path TO {schema}'))
             for table in (Certificate.__tablename__, CA.__tablename__):
                 conn.execute(text(f'CREATE TABLE {table} (id SERIAL PRIMARY KEY, imported_from TEXT, crt TEXT, '
-                                  'csr TEXT)'))
-            for table, imported_from, crt, csr in rows:
-                conn.execute(text(f'INSERT INTO {table} (imported_from, crt, csr) VALUES (:i, :c, :s)'),
-                             {'i': imported_from, 'c': crt, 's': csr})
+                                  'csr TEXT, prv TEXT)'))
+            for table, imported_from, crt, csr, prv in rows:
+                conn.execute(text(f'INSERT INTO {table} (imported_from, crt, csr, prv) VALUES (:i, :c, :s, :p)'),
+                             {'i': imported_from, 'c': crt, 's': csr, 'p': prv})
             _step().upgrade(conn)
             _step().upgrade(conn)
             got = [r[0] for r in conn.execute(text('SELECT public_key_sha256 FROM generated_keys')).fetchall()]
