@@ -883,14 +883,17 @@ def create_scep_profile():
         created_by=getattr(g.current_user, 'username', None),
     )
     _apply_challenge(profile, (data.get('challenge_password') or '').strip())
+    new_app = None
     if profile.intune_enabled or data.get('intune_app_id'):
         try:
+            known, _ = _intune_app_for(data, None, dry_run=True)
             app, err = _intune_app_for(data, None)
         except IntuneAppConflict as conflict:
             return error_response(str(conflict), 409)
         if err:
             return error_response(err, 400)
         profile.intune_app = app
+        new_app = app.id if app is not None and known is None else None
     db.session.add(profile)
     ok, _err = safe_commit(logger, "Failed to create SCEP profile")
     if not ok:
@@ -904,6 +907,9 @@ def create_scep_profile():
         except RaUnavailable as e:
             db.session.rollback()
             db.session.delete(db.session.get(ScepProfile, profile.id))
+            if new_app is not None:  # created for this profile alone
+                from models import IntuneApp
+                db.session.delete(db.session.get(IntuneApp, new_app))
             safe_commit(logger, "Failed to drop the SCEP profile whose RA was not issued")
             return _ra_unavailable(e)
         profile.ra_enabled = True
@@ -922,6 +928,27 @@ def create_scep_profile():
     )
     return success_response(data=_profile_dict(profile),
                             message='SCEP profile created')
+
+
+def _patched_intune_app(data, profile, dry_run=False):
+    """(whether the update sets the profile's app, error response or None, the app). Before the
+    payload is applied, *dry_run* reads the Intune switch the update will leave."""
+    intune_enabled = profile.intune_enabled
+    if dry_run and 'intune_enabled' in data:
+        intune_enabled = bool(data['intune_enabled'])
+    names_app = any(key in data for key in (
+        'intune_app_id', 'intune_tenant_id', 'intune_client_id', 'intune_client_secret'))
+    if not (names_app or (intune_enabled and profile.intune_app is None)):
+        return False, None, None
+    if 'intune_app_id' in data and not data.get('intune_app_id') and not intune_enabled:
+        return True, None, None
+    try:
+        app, err = _intune_app_for(data, profile, dry_run=dry_run)
+    except IntuneAppConflict as conflict:
+        return False, error_response(str(conflict), 409), None
+    if err:
+        return False, error_response(err, 400), None
+    return True, None, app
 
 
 @bp.route('/api/v2/scep/profiles/<int:profile_id>', methods=['PUT', 'PATCH'])
@@ -944,7 +971,10 @@ def update_scep_profile(profile_id):
         refused = _ra_refused_by_cluster()
         if refused:
             return refused
-        # Issued first, for the name and CA the profile will have: a failure changes nothing
+        # Issued once the rest is known to pass, for the name and CA the profile will have
+        refused = _patched_intune_app(data, profile, dry_run=True)[1]
+        if refused:
+            return refused
         from types import SimpleNamespace
         from services.scep.ra_cert import RaUnavailable, ra_for_profile
         try:
@@ -974,19 +1004,11 @@ def update_scep_profile(profile_id):
         profile.intune_enabled = bool(data['intune_enabled'])
     if ra_change:
         profile.ra_enabled = ra_change == 'on'
-    names_app = any(key in data for key in (
-        'intune_app_id', 'intune_tenant_id', 'intune_client_id', 'intune_client_secret'))
-    if names_app or (profile.intune_enabled and profile.intune_app is None):
-        if 'intune_app_id' in data and not data.get('intune_app_id') and not profile.intune_enabled:
-            profile.intune_app = None
-        else:
-            try:
-                app, err = _intune_app_for(data, profile)
-            except IntuneAppConflict as conflict:
-                return error_response(str(conflict), 409)
-            if err:
-                return error_response(err, 400)
-            profile.intune_app = app
+    changed, refused, app = _patched_intune_app(data, profile)
+    if refused:
+        return refused
+    if changed:
+        profile.intune_app = app
     profile.updated_by = getattr(g.current_user, 'username', None)
 
     ok, _err = safe_commit(logger, "Failed to update SCEP profile")

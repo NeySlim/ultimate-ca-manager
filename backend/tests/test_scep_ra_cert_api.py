@@ -130,6 +130,24 @@ class TestTurningItOn:
         with app.app_context():
             assert ScepProfile.query.filter_by(name=name).first() is None
 
+    def test_a_profile_whose_ra_cannot_be_issued_leaves_no_intune_app(self, app, auth_client,
+                                                                      ca_id, issuance_fails):
+        from models import IntuneApp
+        tenant = f'tenant-{uuid.uuid4().hex[:8]}'
+        r = _create(auth_client, ca_id, ra_enabled=True, intune_enabled=True,
+                    intune_tenant_id=tenant, intune_client_id='client', intune_client_secret='secret')
+        assert r.status_code == 503
+        with app.app_context():
+            assert IntuneApp.query.filter_by(tenant_id=tenant).count() == 0
+
+    def test_an_update_refused_after_the_ra_check_issues_no_ra(self, app, auth_client, ca_id):
+        pid = get_json(_create(auth_client, ca_id))['data']['id']
+        r = _patch(auth_client, pid, ra_enabled=True, intune_app_id=999999)
+        assert r.status_code == 400 and 'app registration not found' in get_json(r)['message']
+        assert _links(app, pid) == {}
+        with app.app_context():
+            assert db.session.get(ScepProfile, pid).ra_enabled is False
+
     @pytest.mark.parametrize('value', ['yes', 1, None])
     def test_ra_enabled_must_be_a_boolean(self, auth_client, ca_id, value):
         r = _create(auth_client, ca_id, ra_enabled=value)
