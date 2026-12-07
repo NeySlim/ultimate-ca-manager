@@ -50,17 +50,20 @@ def _served_path_culprit(ca):
 
 
 def ca_chain_revocation(ca):
-    """``{'status': 'revoked' | 'broken', 'revoked_ca': facts or None}`` for what *ca* signs, or None.
-    The primary chain and the path presented through a served cross-certificate both count."""
+    """``{'status': 'revoked' | 'broken', 'revoked_ca': facts or None, 'own_chain': bool}`` for what
+    *ca* signs, or None. The primary chain and the path presented through a served cross-certificate
+    both count; own_chain says the primary chain fails, which alone stops renewal under *ca*."""
     if ca is None:
         return None
     state, culprit = ca.chain_revocation_cause()
+    own_chain = state is not None
     if state is None:
         culprit = _served_path_culprit(ca)
         state = 'revoked' if culprit is not None else None
     if state is None:
         return None
-    return {'status': state, 'revoked_ca': revoked_ca_facts(culprit) if culprit is not None else None}
+    return {'status': state, 'revoked_ca': revoked_ca_facts(culprit) if culprit is not None else None,
+            'own_chain': own_chain}
 
 
 def chain_revocation_of(caref):

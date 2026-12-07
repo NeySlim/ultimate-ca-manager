@@ -77,6 +77,8 @@ class TestDetail:
         data = _data(auth_client, f'{CERTS}/{leaf["id"]}')
         chain = data['chain_status']
         assert chain['status'] == 'revoked'
+        # On the issuing CA's own chain: renewal refuses it
+        assert chain['own_chain'] is True
         # The path itself is still whole: the anchor is held
         assert chain['completeness'] == 'complete'
         culprit = chain['revoked_ca']
@@ -112,6 +114,7 @@ class TestList:
         assert row['chain_status']['status'] == 'revoked'
         assert row['chain_status']['revoked_ca']['refid'] == sub['refid']
         assert row['chain_status']['revoked_ca']['revoke_reason'] == 'cACompromise'
+        assert row['chain_status']['own_chain'] is True
         assert row['status'] == 'valid' and row['revoked'] is False
         assert _row(auth_client, other['id'])['chain_status'] is None
 
@@ -206,7 +209,7 @@ class TestHandBuiltChains:
         chain = _data(auth_client, f'{CERTS}/{leaf_id}')['chain_status']
         assert chain['status'] == 'broken' and chain['revoked_ca'] is None
         row = _row(auth_client, leaf_id)
-        assert row['chain_status'] == {'status': 'broken', 'revoked_ca': None}
+        assert row['chain_status'] == {'status': 'broken', 'revoked_ca': None, 'own_chain': True}
         assert _row(auth_client, leaf_id, chain_revoked='true') is not None
 
     def test_a_ca_outside_ucm_names_no_revocation(self, app, auth_client, hierarchy):
@@ -298,11 +301,14 @@ class TestServedCrossCertificate:
         chain = _data(auth_client, f'{CERTS}/{w.leaf_id}')['chain_status']
         assert chain['status'] == 'revoked'
         assert chain['revoked_ca']['refid'] == refid_a
+        # Only on the served path: the issuing CA's own chain is sound, so renewal still works
+        assert chain['own_chain'] is False
         marked = [link['name'] for link in chain['chain'] if link['revoked']]
         assert marked == [chain['revoked_ca']['name']]
         row = _row(auth_client, w.leaf_id)
         assert row['chain_status']['status'] == 'revoked'
         assert row['chain_status']['revoked_ca']['refid'] == refid_a
+        assert row['chain_status']['own_chain'] is False
         assert _row(auth_client, w.leaf_id, chain_revoked='true') is not None
 
 

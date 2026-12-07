@@ -446,9 +446,10 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       onClick: handleTemplateFromCert, visible: isCert && canWrite('templates') && !isCaCertificate(data) }),
     row({ id: 'renew', label: t('common.renew', 'Renew'), icon: ArrowsClockwise, tone: 'success',
       onClick: handleRenew,
-      // Under a revoked or broken chain the server refuses it; Duplicate issues from another CA
+      // Under a revoked or broken own chain the server refuses it; a revoked CA only on a served
+      // cross path does not stop it. Duplicate issues from another CA
       visible: isCert && canWrite('certificates') && !data.revoked
-        && !['revoked', 'broken'].includes(data.chain_status?.status)
+        && !(['revoked', 'broken'].includes(data.chain_status?.status) && data.chain_status?.own_chain)
         && (data.has_private_key || data.source === 'msca') }),
     row({ id: 'revoke', label: isCA ? t('cas.revoke', 'Revoke CA') : t('common.revoke', 'Revoke'), icon: X, iconWeight: 'bold', tone: 'warning',
       onClick: () => setRevokeOpen(true),

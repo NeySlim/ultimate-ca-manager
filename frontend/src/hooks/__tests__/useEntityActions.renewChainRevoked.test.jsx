@@ -1,4 +1,5 @@
-/** Renew is not offered under a revoked or broken chain: the server refuses it every time (#479). */
+/** Renew is not offered under a revoked or broken own chain, which the server refuses; a revoked CA seen
+ * only on a served cross path leaves it, as the overview does (#479). */
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import en from '../../i18n/locales/en.json'
@@ -31,10 +32,15 @@ describe('renew under a revoked chain', () => {
     expect(screen.queryByText(en.common.renew)).not.toBeNull()
   })
 
-  it.each(['revoked', 'broken'])('is not offered when the chain is %s', (status) => {
-    render(<ActionsHarness entity={cert({ status, revoked_ca: null })} permissions={ALLOW} />)
+  it.each(['revoked', 'broken'])('is not offered when the own chain is %s', (status) => {
+    render(<ActionsHarness entity={cert({ status, revoked_ca: null, own_chain: true })} permissions={ALLOW} />)
     expect(screen.queryByText(en.common.renew)).toBeNull()
     // Duplicate, which issues from another CA, stays
     expect(screen.queryByText(en.certificates.duplicate.action)).not.toBeNull()
+  })
+
+  it('is offered when the revoked CA is only on the served cross path', () => {
+    render(<ActionsHarness entity={cert({ status: 'revoked', revoked_ca: null, own_chain: false })} permissions={ALLOW} />)
+    expect(screen.queryByText(en.common.renew)).not.toBeNull()
   })
 })

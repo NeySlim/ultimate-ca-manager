@@ -161,6 +161,7 @@ def _validate_cert_chain(cert):
         'status': revocation['status'] if revocation else status,
         'completeness': status,  # complete, incomplete, partial, unknown
         'revoked_ca': revocation['revoked_ca'] if revocation else None,
+        'own_chain': bool(revocation and revocation['own_chain']),
         'trust_source': trust_source,
         'trust_anchor': trust_anchor,
         'chain': chain,
