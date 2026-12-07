@@ -404,6 +404,24 @@ def test_crl_regeneration_switched_off_during_the_activation_is_seen(app, auth_c
         assert (row.cabf_mode, row.cdp_enabled) == (False, False)
 
 
+def test_clearing_the_validation_type_in_the_mode_audits_what_is_stored(app, auth_client, create_ca):
+    """In the mode the type falls back to dv: the audit line says dv, as the answer and the row do."""
+    from models import AuditLog
+    ca = create_ca(cn=f'CABF type {uuid.uuid4().hex[:6]}')
+    assert _patch(auth_client, ca['id'], cabfMode=True, cabfValidationType='ev').status_code == 200
+    r = _patch(auth_client, ca['id'], cabfValidationType=None)
+    assert r.status_code == 200 and r.get_json()['data']['cabf_validation_type'] == 'dv', r.get_json()
+    with app.app_context():
+        entry = AuditLog.query.filter_by(action='ca_updated', resource_name=ca['descr']).order_by(
+            AuditLog.id.desc()).first()
+        assert 'cabf_validation_type ev -> dv' in entry.details, entry.details
+    r = _patch(auth_client, ca['id'], cabfValidationType='dv')
+    with app.app_context():
+        entry = AuditLog.query.filter_by(action='ca_updated', resource_name=ca['descr']).order_by(
+            AuditLog.id.desc()).first()
+        assert 'cabf_validation_type' not in entry.details, entry.details
+
+
 def test_the_mode_is_refused_while_an_older_node_runs(app, auth_client, create_ca, older_node):
     """HA: a 3.6 node shares the database and would sign without the check."""
     ca = create_ca(cn=f'CABF HA {uuid.uuid4().hex[:6]}')

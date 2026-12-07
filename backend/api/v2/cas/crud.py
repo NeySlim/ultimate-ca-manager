@@ -1128,11 +1128,14 @@ def update_ca(ca_id):
         ca.cabf_mode = False
         ca.cabf_enabled_at = None
         changed.append('cabf_mode on -> off')
-    if cabf_type_given and new_cabf_type != ca.cabf_validation_type:
-        changed.append(f'cabf_validation_type {ca.cabf_validation_type or "none"} -> {new_cabf_type or "none"}')
-        ca.cabf_validation_type = new_cabf_type
-    if ca.cabf_mode and not ca.cabf_validation_type:
-        ca.cabf_validation_type = cabf_activation.default_validation_type(None)
+    # A CA in the mode always has a type: cleared, it falls back to the default, audited as stored
+    final_type = new_cabf_type if cabf_type_given else ca.cabf_validation_type
+    if ca.cabf_mode and not final_type:
+        final_type = cabf_activation.default_validation_type(None)
+    if final_type != ca.cabf_validation_type:
+        if cabf_type_given:
+            changed.append(f'cabf_validation_type {ca.cabf_validation_type or "none"} -> {final_type or "none"}')
+        ca.cabf_validation_type = final_type
     for forbidden in ('offline', 'offline_reason', 'offline_mode'):
         if forbidden in data:
             logger.warning(

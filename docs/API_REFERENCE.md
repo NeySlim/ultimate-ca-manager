@@ -764,8 +764,8 @@ CA/Browser Forum refusals below). Turning it on runs the preflight of
 `GET /api/v2/cas/{ca_id}/cabf-preflight` on the CA as the request leaves it: a blocker answers
 `409` with `details.findings` and changes nothing. Turning it off is refused (`409`) on a TLS
 subordinate whose parent is in the mode (BR 1.1). `cabfValidationType` (`dv`, `ov`, `iv`, `ev`;
-`null` or `""` clears it) is the CA/Browser Forum type of the CA, `dv` when the mode is turned on
-without one. The CA object reads back `cabf_mode`, `cabf_validation_type` and `cabf_enabled_at`
+`null` or `""` clears it outside the mode, and sets it back to `dv` in the mode) is the CA/Browser
+Forum type of the CA, `dv` when the mode is turned on without one. The CA object reads back `cabf_mode`, `cabf_validation_type` and `cabf_enabled_at`
 (when the mode was turned on, `null` when off); each change is audited (`cabf_mode off -> on`).
 `POST /api/v2/cas` takes the same two fields: a root created with `cabfMode: true` has its own
 certificate checked the same way (a refusal creates nothing); a subordinate of a CA in the mode
