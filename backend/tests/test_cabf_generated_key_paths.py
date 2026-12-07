@@ -1,4 +1,4 @@
-"""K7 (BR 6.1.1.3): every path where UCM generates a key pair records it in generated_keys,
+"""BR 6.1.1.3: every path where UCM generates a key pair records it in generated_keys,
 at the place it is generated (#483). An imported or uploaded key is never recorded."""
 import base64
 import uuid
@@ -26,7 +26,7 @@ def _crt_key(row):
 
 
 def _ca_row(app, create_ca):
-    ca = create_ca(cn=f'K7 path {uuid.uuid4().hex[:6]}')
+    ca = create_ca(cn=f'BR 6.1.1.3 path {uuid.uuid4().hex[:6]}')
     with app.app_context():
         return ca['id']
 
@@ -34,7 +34,7 @@ def _ca_row(app, create_ca):
 def test_an_external_ca_key_is_recorded(app):
     from services.ca.ca_service import CAService
     with app.app_context():
-        ca = CAService.create_external_ca(descr=f'K7 ext {uuid.uuid4().hex[:6]}', dn={'CN': 'K7 ext'})
+        ca = CAService.create_external_ca(descr=f'BR 6.1.1.3 ext {uuid.uuid4().hex[:6]}', dn={'CN': 'BR 6.1.1.3 ext'})
         key = x509.load_pem_x509_csr(base64.b64decode(ca.csr)).public_key()
     assert _recorded(app, key)
 
@@ -53,7 +53,7 @@ def test_a_certificate_the_service_creates_is_recorded(app, create_ca):
 def test_a_renewal_with_a_new_key_records_it(app, auth_client, create_ca):
     from services.cert.renewal import renew_certificate_in_place
     from security.encryption import decrypt_private_key
-    ca = create_ca(cn=f'K7 renew {uuid.uuid4().hex[:6]}')
+    ca = create_ca(cn=f'BR 6.1.1.3 renew {uuid.uuid4().hex[:6]}')
     r = auth_client.post('/api/v2/certificates', json={
         'cn': 'renew.example.test', 'ca_id': ca['id'], 'validity_days': 30, 'key_type': 'EC', 'curve': 'P-256',
         'san_dns': ['renew.example.test']})
@@ -130,7 +130,7 @@ def test_an_approved_request_key_is_recorded(app, create_ca):
     from api.v2.policies import _issue_approved_certificate
     from models.policy import ApprovalRequest
     from tests.test_approval_template_issuance import _mk_approval_id, _requester_id
-    ca = create_ca(cn=f'K7 approval {uuid.uuid4().hex[:6]}')
+    ca = create_ca(cn=f'BR 6.1.1.3 approval {uuid.uuid4().hex[:6]}')
     with app.app_context():
         approval = db.session.get(ApprovalRequest, _mk_approval_id(app, _requester_id(app), {
             'cn': 'approved.example.test', 'ca_id': ca['id'], 'cert_type': 'server', 'validity_days': 30}))
@@ -165,7 +165,7 @@ def test_ssh_ca_and_certificate_keys_are_recorded(app):
     from services.ssh_ca_service import SSHCAService
     from services.ssh_cert import SSHCertificateService
     with app.app_context():
-        ca = SSHCAService.create_ca(descr=f'K7 ssh {uuid.uuid4().hex[:6]}', ca_type='user', key_type='ed25519',
+        ca = SSHCAService.create_ca(descr=f'BR 6.1.1.3 ssh {uuid.uuid4().hex[:6]}', ca_type='user', key_type='ed25519',
                                     username='t', allow_any_principal=True)
         ca_key = serialization.load_ssh_public_key(ca.public_key.encode())
         issued = SSHCertificateService.generate_and_sign(ca_id=ca.id, cert_type='user', principals=['k7'],
