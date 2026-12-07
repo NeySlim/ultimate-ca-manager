@@ -163,6 +163,30 @@ def test_blocked_waits_for_the_last_third_of_the_lifetime(app, auth_client, rule
         assert _kinds(auth_client, late.id) == ['auto_renewal_blocked']
 
 
+def _root_and_sub(rules, tag, **sub_kw):
+    """A revoked root and its sub CA, real certificates so the sub's walk up finds the root."""
+    from tests.test_certificates_chain_revoked import _sign
+    from cryptography.hazmat.primitives.asymmetric import ec
+    kr, ks = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+    r, s = f'Rules Root {tag}', f'Rules Sub {tag}'
+    root = rules.ca(r, revoked=True, revoked_at=utc_now(), revoke_reason='keyCompromise', prv='k')
+    root.crt, root.subject, root.issuer = _sign(r, kr, r, kr), f'CN={r}', f'CN={r}'
+    sub = rules.ca(s, caref=root.refid, prv='k', **sub_kw)
+    sub.crt, sub.subject, sub.issuer = _sign(s, ks, r, kr), f'CN={s}', f'CN={r}'
+    db.session.flush()
+    return root, sub
+
+
+def test_a_certificate_under_a_revoked_ancestor_is_a_blocked_renewal(app, auth_client, rules):
+    """Renewal refuses a CA under a revoked ancestor (revoked_in_chain), not only a revoked CA."""
+    with app.app_context():
+        _root, sub = _root_and_sub(rules, 'blocked')
+        assert sub.revoked_in_chain and not sub.revoked
+        cert = rules.cert('rules-under-revoked-root', 10, prv='k', caref=sub.refid)
+        db.session.commit()
+        assert _kinds(auth_client, cert.id) == ['auto_renewal_blocked']
+
+
 def test_a_revoked_ca_on_a_served_cross_path_only_leaves_a_manual_renewal(app, auth_client, rules):
     """Renewal signs under the CA's own chain: a revoked CA seen only on the path a served
     cross-certificate presents does not stop it, so the certificate stays due."""

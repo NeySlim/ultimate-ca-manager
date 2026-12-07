@@ -426,13 +426,13 @@ def _under_refusing_ca():
 
 
 def _issuer_cannot_sign(now):
-    """Its CA, by refid, is offline, revoked, expired, awaiting its certificate or without
-    a key (local or HSM): renewal refuses it (services/cert/renewal.py, _signing_ca)."""
+    """Its CA, by refid, is offline, under a revoked chain, expired, awaiting its certificate or
+    without a key (local or HSM): renewal refuses it (services/cert/renewal.py, _signing_ca)."""
     no_ca_key = and_(or_(CA.prv.is_(None), CA.prv == ''), CA.hsm_key_id.is_(None))
-    return select(CA.id).where(
+    return or_(_under_refusing_ca(), select(CA.id).where(
         CA.refid == Certificate.caref,
         or_(CA.offline.is_(True), CA.revoked.is_(True), CA.crt.is_(None), CA.crt == '', no_ca_key,
-            CA.valid_to <= now)).exists()
+            CA.valid_to <= now)).exists())
 
 
 def _renewal_declined(config, auto_only=False):
