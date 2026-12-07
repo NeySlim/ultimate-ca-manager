@@ -12,6 +12,9 @@ from utils import caa_checker
 
 logger = logging.getLogger(__name__)
 
+# Refusals of the CA/Browser Forum mode that an order's notBefore or notAfter alone causes
+_ORDER_DATE_CODES = frozenset({'cabf.validity_period', 'cabf.not_before_window'})
+
 # What a client reads of a failure on the server; the cause stays in the logs and the audit
 SERVER_FAILURE_DETAIL = 'Certificate signing failed on the server; retry later'
 
@@ -209,6 +212,8 @@ class IssuanceMixin:
                 kind = error_type(exc)
                 if kind == 'rejectedIdentifier':  # the order's own names: no CSR can be issued on it
                     return self._refuse_order(order, kind, error, approval)
+                if (order.not_before or order.not_after) and {v.code for v in exc.violations} & _ORDER_DATE_CODES:
+                    return self._refuse_order(order, 'malformed', error, approval)  # the order's own dates
                 self._last_finalize_error_type = kind
                 return False, error
             if not self._is_request_failure(exc):

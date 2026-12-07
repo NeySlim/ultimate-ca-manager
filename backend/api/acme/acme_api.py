@@ -966,7 +966,9 @@ def _cabf_order_refusal(service, identifiers, not_before, not_after):
     if not_before is not None and abs(not_before - now) > SUBSCRIBER_NOT_BEFORE_WINDOW:
         return acme_error('malformed', 'BR 7.1.2.7: notBefore is within 48 hours of the signature')
     if not_after is not None:
-        limit = schedule.validity_excess(not_before or now, not_after, now)
+        # Without notBefore the certificate starts backdated, as sign_csr signs it
+        from utils.datetime_utils import CERT_NOT_BEFORE_SKEW
+        limit = schedule.validity_excess(not_before or now - CERT_NOT_BEFORE_SKEW, not_after, now)
         if limit is not None:
             return acme_error('malformed', f'BR 6.3.2: a certificate issued today lasts at most {limit} days, '
                                            'notBefore and notAfter included')

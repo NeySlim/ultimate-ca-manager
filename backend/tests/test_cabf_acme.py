@@ -110,6 +110,17 @@ def test_b6_a_not_after_beyond_the_maximum_is_refused_at_new_order(app, client, 
     assert r.status_code == 400 and 'BR 6.3.2' in r.get_json()['detail'], r.get_json()
 
 
+def test_a_not_after_at_the_maximum_counts_the_backdated_start(app, client, mode_ca, account, monkeypatch):
+    """The signature starts 15 minutes back: newOrder judges notAfter from there, as finalize does."""
+    from services.acme import profiles
+    real = profiles.issuance_params
+    monkeypatch.setattr(profiles, 'issuance_params',
+                        lambda name: {**real(name), 'validity_days': 300, 'validity_seconds': 300 * 86400})
+    edge = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=200, seconds=-300))
+    r = _new_order(client, account, _dns('www.example.com'), notAfter=edge.strftime('%Y-%m-%dT%H:%M:%SZ'))
+    assert r.status_code == 400 and 'BR 6.3.2' in r.get_json()['detail'], r.get_json()
+
+
 def test_a_public_name_is_ordered(app, client, mode_ca, account):
     assert _new_order(client, account, _dns('www.example.com')).status_code == 201
 
@@ -124,7 +135,7 @@ def test_a_ca_out_of_the_mode_orders_internal_names_as_before(app, client, creat
 
 # ---- finalize -----------------------------------------------------------------------------
 
-def _finalize(app, account, key, name='www.example.com'):
+def _finalize(app, account, key, name='www.example.com', **order_fields):
     """finalize_order on a ready order for *name*: (success, error, error type, certificate or None)."""
     csr = (x509.CertificateSigningRequestBuilder()
            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
@@ -132,7 +143,7 @@ def _finalize(app, account, key, name='www.example.com'):
            .sign(key, hashes.SHA256()))
     with app.app_context():
         order = AcmeOrder(account_id=account['id'], status='ready',
-                          identifiers=json.dumps([{'type': 'dns', 'value': name}]))
+                          identifiers=json.dumps([{'type': 'dns', 'value': name}]), **order_fields)
         db.session.add(order)
         db.session.commit()
         service = AcmeService(base_url='http://localhost')
@@ -177,6 +188,21 @@ def test_k6_a_compromised_key_is_bad_csr_at_finalize(app, mode_ca, account, sign
             db.session.commit()
     assert not success and cert is None and signatures == []
     assert kind == 'badCSR' and '6.1.1.3' in error, (kind, error)
+
+
+def test_dates_of_the_order_beyond_the_maximum_invalidate_it_at_finalize(app, mode_ca, account, monkeypatch):
+    """No CSR satisfies the order's own notAfter: malformed, the order invalid (RFC 8555 7.1.6), not badCSR."""
+    from services.acme import profiles
+    from utils.datetime_utils import utc_now
+    real = profiles.issuance_params
+    monkeypatch.setattr(profiles, 'issuance_params',
+                        lambda name: {**real(name), 'validity_days': 300, 'validity_seconds': 300 * 86400})
+    success, error, kind, cert = _finalize(app, account, ec.generate_private_key(ec.SECP256R1()),
+                                           not_after=utc_now() + datetime.timedelta(days=250))
+    assert not success and cert is None and kind == 'malformed' and '6.3.2' in error, (kind, error)
+    with app.app_context():
+        order = AcmeOrder.query.order_by(AcmeOrder.id.desc()).first()
+        assert order.status == 'invalid' and 'malformed' in order.error
 
 
 @pytest.mark.parametrize('code,section,kind', [
