@@ -225,15 +225,15 @@ def _scope_conditions(kind, ca_ids, held):
 
 
 def _holds_a_suspension(now):
-    """The CA has an unexpired certificate or revocation record on hold."""
+    """The CA has an unexpired certificate or revocation record on hold; uncorrelated, read once."""
     from models.revoked_serial import RevokedSerial
     from utils.revocation_reasons import HOLD_REASONS
-    held = select(Certificate.id).where(
-        Certificate.caref == CA.refid, Certificate.revoked.is_(True), Certificate.revoke_reason.in_(HOLD_REASONS),
+    held = select(Certificate.caref).where(
+        Certificate.caref.isnot(None), Certificate.revoked.is_(True), Certificate.revoke_reason.in_(HOLD_REASONS),
         or_(Certificate.valid_to.is_(None), Certificate.valid_to > now))
-    recorded = select(RevokedSerial.id).where(
-        RevokedSerial.caref == CA.refid, RevokedSerial.revoke_reason.in_(HOLD_REASONS), RevokedSerial.valid_to > now)
-    return or_(held.exists(), recorded.exists())
+    recorded = select(RevokedSerial.caref).where(
+        RevokedSerial.caref.isnot(None), RevokedSerial.revoke_reason.in_(HOLD_REASONS), RevokedSerial.valid_to > now)
+    return or_(CA.refid.in_(held), CA.refid.in_(recorded))
 
 
 def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
