@@ -91,7 +91,9 @@ def _presented_chain(leaf, presented_ders):
     ordered = [(0, leaf)]
     current = leaf
     while current.subject != current.issuer:
-        parent = next((item for item in others if item[1].subject == current.issuer), None)
+        named = [item for item in others if item[1].subject == current.issuer]
+        # A CA certificate wins over a non-CA sent with the issuer's exact name.
+        parent = next((item for item in named if _is_ca(item[1])), named[0] if named else None)
         if parent is None:
             break
         others.remove(parent)
@@ -99,6 +101,13 @@ def _presented_chain(leaf, presented_ders):
         current = parent[1]
     return ([_chain_entry(cert, index, True) for index, cert in ordered]
             + [_chain_entry(cert, index, False) for index, cert in others])
+
+
+def _is_ca(cert):
+    try:
+        return cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    except x509.ExtensionNotFound:
+        return False
 
 
 def _unverified_chain_ders(ssock):

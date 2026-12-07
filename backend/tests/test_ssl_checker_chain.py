@@ -189,3 +189,12 @@ def test_without_any_chain_reader_the_leaf_alone_is_returned(pki):
     assert _unverified_chain_ders(_Bare()) == []
     leaf = pki['leaf'][0]
     assert [c['pem'] for c in _presented_chain(leaf, _unverified_chain_ders(_Bare()))] == [_pem(leaf)]
+
+
+def test_a_non_ca_bearing_the_issuers_name_does_not_take_its_place(pki):
+    from api.v2.tools.ssl_checker import _presented_chain
+    leaf, inter, root = pki['leaf'][0], pki['inter'][0], pki['root'][0]
+    impostor = _issue('Chain Test Intermediate', issuer=pki['other'])[0]
+    ders = [c.public_bytes(serialization.Encoding.DER) for c in (leaf, impostor, inter, root)]
+    path = [c['pem'] for c in _presented_chain(leaf, ders) if c['on_path']]
+    assert path == [_pem(leaf), _pem(inter), _pem(root)]
