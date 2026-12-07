@@ -240,19 +240,20 @@ def _ca_revocation_scope(parent, ca):
 
 
 def queue_ca_revocation(user, ca, parent, *, reason: str, invalidity_at=None,
-                        comment: Optional[str] = None
+                        comment: Optional[str] = None, reason_only: bool = False
                         ) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
     """Queue the revocation of an intermediate CA, held by the policies of the
     ``parent`` whose CRL will carry it and by those scoped on the CA itself
     (every certificate it issued falls with it); ``(None, None)`` when none
-    requires approval."""
+    requires approval. ``reason_only``: the reason of one already revoked (give_revocation_reason)."""
     from utils.datetime_utils import utc_isoformat
     return queue_if_approval_required(
         user, ca_id=_ca_revocation_scope(parent, ca), template_id=None, cn=ca.common_name, san_list=[],
         request_type='ca_revocation', operation='revocation', comment=comment,
         request_data={'target_ca_id': ca.id, 'serial_number': ca_certificate_serial(ca),
                       'ca_id': parent.id, 'cn': ca.common_name, 'reason': reason,
-                      'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None})
+                      'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None,
+                      **({'reason_only': True} if reason_only else {})})
 
 
 def queue_cross_revocation(user, row, issuer, *, reason: str, invalidity_at=None,

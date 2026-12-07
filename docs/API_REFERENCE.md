@@ -1171,7 +1171,7 @@ Content-Type: application/json
 
 { "reason": "keyCompromise", "invalidity_date": "2026-01-01T00:00:00Z" }
 ```
-Permission `write:cas`. Revokes an intermediate CA from its parent. `reason` defaults to `unspecified`; `invalidity_date` (or `invalidity_at`) may not be in the future. `409` when the CA is already revoked, `400` for an invalid reason or date. A CA revoked without a reason its parent's CRL would publish in the CA/Browser Forum mode (unspecified, or one the mode drops) is given the `reason` sent, one the mode accepts, its revocation date unchanged; the parent's preflight blocks the mode until then (`cabf.ca_revocation_reason_missing`, BR 7.2.2). When an approval policy applies, the answer carries `approval_required: true` and the approval instead (see [Certificate Policies & Approvals](#certificate-policies--approvals)).
+Permission `write:cas`. Revokes an intermediate CA from its parent. `reason` defaults to `unspecified`; `invalidity_date` (or `invalidity_at`) may not be in the future. `409` when the CA is already revoked, `400` for an invalid reason or date. A CA revoked without a reason its parent's CRL would publish in the CA/Browser Forum mode (unspecified, or one the mode drops) is given the `reason` sent, one the mode accepts, its revocation date unchanged, under the same approval policies as its revocation (`400` for an invalid reason); the parent's preflight blocks the mode until then (`cabf.ca_revocation_reason_missing`, BR 7.2.2). When an approval policy applies, the answer carries `approval_required: true` and the approval instead (see [Certificate Policies & Approvals](#certificate-policies--approvals)).
 
 ### Delegated OCSP Responder
 ```http

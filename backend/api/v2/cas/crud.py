@@ -1264,20 +1264,12 @@ def revoke_ca(ca_id):
     if not isinstance(data, dict):
         return error_response('JSON body must be an object', 400)
     if ca.revoked:
-        reason = normalize_revocation_reason(data.get('reason')) if data.get('reason') else None
-        if reason is None:
+        if not data.get('reason'):
             return error_response('CA is already revoked', 409)
-        # BR 7.2.2: a CA revoked without a reason the mode publishes is given one, nothing else changes
-        from services.cabf import CabfRefused
-        try:
-            ca = CAService.give_revocation_reason(
-                ca_id, reason, username=g.current_user.username if hasattr(g, 'current_user') else 'system')
-        except CabfRefused:
-            raise
-        except ValueError as e:
-            db.session.rollback()
-            return error_response(str(e), 409)
-        return success_response(data=ca.to_dict(), message=f'Revocation reason of CA "{ca.descr}" set')
+        reason = normalize_revocation_reason(data.get('reason'))
+        if reason is None:
+            return error_response(invalid_reason_message(data.get('reason')), 400)
+        return _give_revocation_reason(ca, reason, data)
     reason = normalize_revocation_reason(data.get('reason', 'unspecified'))
     if reason is None:
         return error_response(invalid_reason_message(data.get('reason')), 400)
@@ -1337,6 +1329,35 @@ def revoke_ca(ca_id):
     return success_response(data={**ca_dict, 'warnings': warnings,
                                   'warning_codes': list(getattr(ca, 'revocation_warning_codes', []) or [])},
                             message=message)
+
+
+def _give_revocation_reason(ca, reason, data):
+    """BR 7.2.2: a CA revoked without a reason the mode publishes is given one, under the approval
+    policies of its revocation; nothing else changes."""
+    from services.cabf import CabfRefused
+    try:
+        issuer, _record = CAService.revocation_reason_record(ca, reason)
+    except CabfRefused:
+        raise  # the app handler answers 400 with the requirements
+    except ValueError as e:
+        return error_response(str(e), 409)
+    try:
+        from services.approval_gate import approval_payload, queue_ca_revocation
+        policy, approval = queue_ca_revocation(g.current_user, ca, issuer, reason=reason, reason_only=True,
+                                               comment=data.get('approval_comment'))
+    except Exception as e:
+        logger.error(f"Policy evaluation failed for the revocation reason of CA {ca.id}: {e}", exc_info=True)
+        return error_response('Policy evaluation failed; the revocation reason was not set', 500)
+    if approval is not None:
+        return success_response(data=approval_payload(policy, approval),
+                                message='Revocation reason submitted for approval')
+    try:
+        ca = CAService.give_revocation_reason(
+            ca.id, reason, username=g.current_user.username if hasattr(g, 'current_user') else 'system')
+    except ValueError as e:
+        db.session.rollback()
+        return error_response(str(e), 409)
+    return success_response(data=ca.to_dict(), message=f'Revocation reason of CA "{ca.descr}" set')
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/offline', methods=['POST'])

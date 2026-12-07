@@ -915,3 +915,34 @@ def test_the_reason_goes_to_the_record_of_the_parent_not_to_a_namesake_serial(ap
         reasons = {rec.caref: rec.revoke_reason for rec in RevokedSerial.query.filter_by(serial_number=column)}
         root_refid = db.session.get(CA, chain['root']).refid
     assert reasons == {other_refid: 'unspecified', root_refid: 'cessationOfOperation'}, serial
+
+
+def test_an_invalid_reason_for_a_revoked_ca_is_a_bad_request(app, auth_client, chain):
+    from services.ca_service import CAService
+    with app.app_context():
+        CAService.revoke_ca(chain['sub'], reason='unspecified', username='test')
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'noSuchReason'}))
+    assert r.status_code == 400 and 'noSuchReason' in r.get_json()['message'], r.get_json()
+
+
+def test_the_reason_of_a_revoked_ca_waits_for_its_approval(app, auth_client, chain, create_user, drop_new_users):
+    """The policies that hold the revocation of a CA hold a reason given afterwards."""
+    from services.ca_service import CAService
+    from tests.test_approval_revoke_renew import _drop_policy, _json, _login, _policy
+    with app.app_context():
+        CAService.revoke_ca(chain['sub'], reason='unspecified', username='test')
+    pid = _policy(app, chain['root'], 'ca-reason', ['revocation'])
+    try:
+        operator, _ = _login(app, create_user)
+        r = _json(operator, 'post', f'/api/v2/cas/{chain["sub"]}/revoke', {'reason': 'cessationOfOperation'})
+        assert r.status_code == 200 and r.get_json()['data']['approval_required'] is True, r.get_json()
+        with app.app_context():
+            assert db.session.get(CA, chain['sub']).revoke_reason == 'unspecified'
+        r = _json(auth_client, 'post', f"/api/v2/approvals/{r.get_json()['data']['approval_id']}/approve", {})
+        assert r.status_code == 200, r.get_json()
+        with app.app_context():
+            db.session.expire_all()
+            assert db.session.get(CA, chain['sub']).revoke_reason == 'cessationOfOperation'
+    finally:
+        _drop_policy(app, pid)

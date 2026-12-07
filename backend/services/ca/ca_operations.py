@@ -68,12 +68,11 @@ class CAOperationsMixin:
         return parent
 
     @staticmethod
-    def give_revocation_reason(ca_id: int, reason: str, username: str = 'system'):
-        """Gives a revoked CA certificate whose entry has no reason the mode publishes the *reason* it
-        will carry (BR 7.2.2, 7.3); its revocation date stays. ValueError for any other revoked CA."""
+    def revocation_reason_record(ca, reason: str):
+        """(issuer, record) of revoked *ca* whose entry has no reason the mode publishes, *reason*
+        being one (BR 7.2.2, 7.3); ValueError for any other CA, CabfRefused for the reason."""
         from models import RevokedSerial
         from services.cabf.revocation import reason_to_publish
-        ca = db.session.get(CA, ca_id)
         if not ca or not ca.revoked:
             raise ValueError('CA is not revoked')
         from utils.cert_issuer import same_key_refids
@@ -86,6 +85,14 @@ class CAOperationsMixin:
         if issuer is None:
             raise ValueError('CA is already revoked')
         reason_to_publish(issuer, record, reason)
+        return issuer, record
+
+    @staticmethod
+    def give_revocation_reason(ca_id: int, reason: str, username: str = 'system'):
+        """Gives revoked CA *ca_id* the *reason* its entry will carry; its revocation date stays
+        (revocation_reason_record refuses any other)."""
+        ca = db.session.get(CA, ca_id)
+        issuer, record = CAOperationsMixin.revocation_reason_record(ca, reason)
         ca.revoke_reason = record.revoke_reason = reason
         try:
             db.session.commit()

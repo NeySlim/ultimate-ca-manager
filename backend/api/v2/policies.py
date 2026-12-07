@@ -470,6 +470,10 @@ def _revoke_approved_ca(approval, data):
           if ca_ref is not None and str(ca_ref).isdecimal() else None)
     if ca is None:
         raise ValueError('The CA to revoke no longer exists')
+    if ca.revoked and data.get('reason_only'):
+        reason, _ = _approved_revocation_params(data)
+        ca = CAService.give_revocation_reason(ca.id, reason, username=_requester_name(approval, data))
+        return {'id': None, 'ca_id': ca.id, 'cn': data.get('cn'), 'revoked': True, 'reason': reason}
     if ca.is_revoked:
         return {'id': None, 'ca_id': ca.id, 'cn': data.get('cn'),
                 'revoked': True, 'already_revoked': True}
