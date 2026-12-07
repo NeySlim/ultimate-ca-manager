@@ -203,5 +203,6 @@ tests/test_cabf_weak_keys.py
 tests/test_cabf_weak_key_lists.py
 tests/test_cabf_caa_identity.py
 tests/test_cabf_flow_down.py
+tests/test_cabf_hsm_sign.py
 tests/test_migration_190*.py
 tests/test_scep_ra_cert*.py

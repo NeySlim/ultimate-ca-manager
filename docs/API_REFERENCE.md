@@ -5550,6 +5550,9 @@ In FIPS mode only an RSA key of an even length from 2048 to 16384 bits or an ECD
 with the `urn:ucm:problem:fips-restricted` problem type, as do certificate issuance and CRL
 regeneration for a CA on such a key; its OCSP responder answers `unauthorized`.
 
+A key that backs an X.509 or SSH CA answers `409`: it signs through its CA only, where a CA in the
+CA/Browser Forum mode checks what it signs first.
+
 ### List Provider Types
 ```http
 GET /api/v2/hsm/provider-types

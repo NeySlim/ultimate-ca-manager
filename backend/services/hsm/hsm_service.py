@@ -3,6 +3,8 @@ HSM Service - Main service layer for HSM operations
 Factory pattern for provider instantiation and database operations.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Dict, List, Optional, Any, Type
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +35,18 @@ from utils.process_lock import LockBusyError, process_lock
 from utils import hsm_check, pkcs11_config
 
 logger = logging.getLogger(__name__)
+
+# Set while an authority's own key wrapper signs: any other caller is refused a key an authority holds
+_AUTHORITY_SIGNING = ContextVar('hsm_authority_signing', default=False)
+
+
+@contextmanager
+def authority_signing():
+    token = _AUTHORITY_SIGNING.set(True)
+    try:
+        yield
+    finally:
+        _AUTHORITY_SIGNING.reset(token)
 
 # Seconds a key generation waits for another on the same provider (RSA-4096 on a device is slow)
 GENERATE_LOCK_TIMEOUT = 60
@@ -726,6 +740,8 @@ class HsmService:
             hash_algorithm: Digest to sign with ('sha256', 'sha384', 'sha512'),
                 the one the signature's AlgorithmIdentifier names
             padding: 'pss' for RSASSA-PSS, refused by a provider that cannot
+
+        A key an authority holds signs inside authority_signing() only (HsmKeyBound otherwise).
             
         Returns:
             Signature bytes
@@ -736,6 +752,12 @@ class HsmService:
         
         if key.purpose not in ('signing', 'all'):
             raise ValueError(f"Key {key.label} is not for signing")
+        if not _AUTHORITY_SIGNING.get():
+            # An authority's key signs through it, where a CA in the CA/Browser Forum mode checks first
+            from services.hsm.key_binding import HsmKeyBound, holders, summary
+            held = holders(key_id=key_id)
+            if held:
+                raise HsmKeyBound(f"HSM key '{key.label}' backs the {summary(held)}: it signs through it only")
         # The HSM signs, not the module: a key bound before the switch or restored after it
         # signs in FIPS mode only if every module approves its algorithm
         cls.refuse_signing_in_fips_mode(key)

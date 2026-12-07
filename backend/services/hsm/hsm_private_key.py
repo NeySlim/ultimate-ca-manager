@@ -43,6 +43,13 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from models import db
 from utils import key_algorithms
 
+
+def _authority():
+    """The context of this wrapper's signatures: its authority's key, refused to other callers."""
+    from services.hsm.hsm_service import authority_signing
+    return authority_signing()
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -125,8 +132,9 @@ class HsmRSAPrivateKey:
         # The digest cryptography asked for is what the AlgorithmIdentifier
         # will name: the provider must hash with it, not with a digest of its
         # own choosing (self-review of #347)
-        return HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
-                               hash_algorithm=_required_hash_name(algorithm))
+        with _authority():
+            return HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
+                                   hash_algorithm=_required_hash_name(algorithm))
 
     def _sign_pss(self, data: bytes, padding_alg, algorithm) -> bytes:
         """PSS through the provider, checked here: a provider that picked
@@ -136,8 +144,9 @@ class HsmRSAPrivateKey:
         salt = getattr(padding_alg, '_salt_length', None)
         if salt not in (padding.PSS.DIGEST_LENGTH, getattr(algorithm, 'digest_size', None)):
             raise UnsupportedAlgorithm('HSM RSA-PSS signs with a salt as long as the digest only')
-        signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
-                                    hash_algorithm=_required_hash_name(algorithm), padding='pss')
+        with _authority():
+            signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
+                                        hash_algorithm=_required_hash_name(algorithm), padding='pss')
         try:
             self._public_key.verify(signature, data, padding.PSS(
                 mgf=padding.MGF1(algorithm), salt_length=algorithm.digest_size), algorithm)
@@ -202,8 +211,9 @@ class HsmECPrivateKey:
         if not isinstance(signature_algorithm, ec.ECDSA):
             raise UnsupportedAlgorithm(
                 f"HSM EC signing supports ECDSA only, not {type(signature_algorithm).__name__}")
-        return HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
-                               hash_algorithm=_required_hash_name(signature_algorithm.algorithm))
+        with _authority():
+            return HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
+                                   hash_algorithm=_required_hash_name(signature_algorithm.algorithm))
 
     def signing_hash(self, requested):
         """The digest the provider will sign with when *requested* is asked for."""
@@ -243,7 +253,8 @@ class HsmMLDSAPrivateKey:
 
         if context:
             raise UnsupportedAlgorithm('HSM ML-DSA signing takes no context')
-        signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm)
+        with _authority():
+            signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm)
         try:
             self._public_key.verify(signature, data)
         except InvalidSignature:
