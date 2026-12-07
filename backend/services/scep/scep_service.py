@@ -44,7 +44,7 @@ from services.scep.crypto_helpers import (
 )
 from services.scep.message_parser import (
     UnsupportedScepAlgorithm,
-    decrypt_scep_envelope,
+    decrypt_for_recipients,
     extract_scep_attributes,
     extract_signer_certificate,
     request_digest_name,
@@ -228,6 +228,42 @@ class SCEPService:
         self.ca_key = bind_signature_scheme(serialization.load_pem_private_key(
             ca_key_pem, password=None, backend=default_backend(),
         ), self.ca.signature_scheme)
+        # (key, certificate) signing CertRep: the request's recipient once decrypted, else the
+        # current RA of a profile serving one, else the CA (set by serve_ra)
+        self._ra_profile = None
+        self.ra_cert = None
+        self._default_responder = self._responder = (self.ca_key, self.ca_cert)
+
+    def serve_ra(self, profile):
+        """Serve the RA certificate of *profile*, issued or replaced as needed.
+        Raises RaUnavailable when none can serve."""
+        from services.scep.ra_cert import ra_for_profile
+        key, cert = ra_for_profile(profile)
+        self._ra_profile = profile
+        self.ra_cert = cert
+        self._default_responder = self._responder = (key, cert)
+
+    def _recipients(self):
+        """(candidates, fallback, refused) for decrypt_for_recipients: the CA alone without RA;
+        with one, the profile's RAs in service then the CA, and no blind attempt on an RA
+        certificate out of service."""
+        from services.scep.message_parser import Recipient
+        ca = Recipient(self.ca_key, self.ca_cert, 'ca')
+        if self._ra_profile is None:
+            return [ca], ca, ()
+        from services.scep.ra_cert import SOURCE, decrypt_candidates
+        candidates = decrypt_candidates(self._ra_profile, self.ca)
+        held = {c.certificate.serial_number for c in candidates}
+        refused = []
+        for row in Certificate.query.filter_by(source=SOURCE, caref=self.ca.refid).all():
+            try:
+                cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
+            except Exception:
+                continue
+            if cert.serial_number not in held:
+                refused.append(cert)
+        fallback = next((c for c in candidates if c.role == 'ca'), None)
+        return candidates, fallback, refused
 
     # ------------------------------------------------------------------
     # Public protocol methods
@@ -277,6 +313,7 @@ class SCEPService:
         sender_nonce = None
         challenge_pwd = None
         response_encryption_algorithm = AES128_CBC
+        self._responder = self._default_responder
         try:
             content_info = asn1crypto.cms.ContentInfo.load(pkcs7_data)
             if content_info["content_type"].native != "signed_data":
@@ -419,9 +456,14 @@ class SCEPService:
                 self._response_key_transport = select_response_key_transport(
                     encrypted_bytes
                 )
-                message_data = decrypt_scep_envelope(
-                    encrypted_bytes, self.ca_key, self.ca_cert
-                )
+                candidates, fallback, refused = self._recipients()
+                message_data, recipient = decrypt_for_recipients(
+                    encrypted_bytes, candidates, fallback=fallback, refused=refused)
+                # CertRep is signed by whom the request was encrypted to
+                self._responder = (recipient.key, recipient.certificate)
+                if self._ra_profile is not None and recipient.role == 'ca':
+                    logger.warning("SCEP profile %r: client encrypted to the CA, not the RA "
+                                   "(txn_id=%s)", self._ra_profile.name, transaction_id)
             except (FipsRestricted, UnsupportedScepAlgorithm) as e:
                 return self._create_error_response(
                     self.FAIL_BAD_ALG, str(e),
@@ -1916,8 +1958,8 @@ class SCEPService:
             transaction_id,
             sender_nonce,
             recipient_cert,
-            self.ca_cert,
-            self.ca_key,
+            self._responder[1],
+            self._responder[0],
             challenge_password=challenge_password,
             content_encryption_algorithm=content_encryption_algorithm,
             key_transport=self._response_key_transport,
@@ -1938,8 +1980,8 @@ class SCEPService:
             transaction_id,
             sender_nonce,
             recipient_cert,
-            self.ca_cert,
-            self.ca_key,
+            self._responder[1],
+            self._responder[0],
             challenge_password=challenge_password,
             content_encryption_algorithm=content_encryption_algorithm,
             key_transport=self._response_key_transport,
@@ -1950,7 +1992,7 @@ class SCEPService:
         self, transaction_id: str, sender_nonce
     ) -> bytes:
         return build_cert_rep_pending(
-            transaction_id, sender_nonce, self.ca_key, self.ca_cert,
+            transaction_id, sender_nonce, *self._responder,
             request_digest=self._request_digest,
         )
 
@@ -1962,7 +2004,7 @@ class SCEPService:
         recipient_nonce=None,
     ) -> bytes:
         return build_error_response(
-            fail_info, message, self.ca_key, self.ca_cert,
+            fail_info, message, *self._responder,
             transaction_id=transaction_id,
             recipient_nonce=recipient_nonce,
             request_digest=self._request_digest,
