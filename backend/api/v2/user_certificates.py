@@ -348,6 +348,11 @@ def export_user_certificate(cert_id):
     # route, or the approval-gated Key Recovery flow is bypassable (#232).
     # Your own key stays: that is what the account page is for.
     wants_key = include_key or export_format in ('pkcs12', 'p12', 'pfx', 'jks', 'key')
+    if wants_key:
+        from utils.kept_keys import refuse_kept_key
+        kept = refuse_kept_key(cert)
+        if kept:
+            return kept
     if wants_key and auth_cert.user_id != user.id:
         if not has_permission('read:private_keys', g.permissions):
             return error_response(
