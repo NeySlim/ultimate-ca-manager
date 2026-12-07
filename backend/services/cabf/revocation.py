@@ -47,10 +47,12 @@ def live_subscriber_certificates(ca, stop_at: Optional[int] = None) -> int:
         return 0
     from cryptography import x509
     from models import Certificate
+    from utils.cert_issuer import same_key_refids
     from utils.datetime_utils import utc_now
     from .issuance import kind_of
+    # Every record of the key issues under the one CRL (CRLQueryMixin.get_revoked_certificates)
     rows = Certificate.query.with_entities(Certificate.crt).filter(
-        Certificate.caref == refid, Certificate.revoked.isnot(True), Certificate.valid_to > utc_now(),
+        Certificate.caref.in_(same_key_refids(ca)), Certificate.revoked.isnot(True), Certificate.valid_to > utc_now(),
         Certificate.crt.isnot(None), Certificate.crt != '').yield_per(200)
     found = 0
     for (crt,) in rows:
@@ -123,16 +125,37 @@ def refuse_reason(ca, reason, ca_certificate: bool = False) -> None:
         raise CabfRefused(violations)
 
 
-def published_entry(ca, revoked_at, reason, invalidity_at):
+def ca_compromise_listed(ca) -> bool:
+    """A root's CRL says cACompromise for a CA certificate it issued, ARL or CRL of 10 days (BR 7.2.2)."""
+    return _self_signed(getattr(ca, 'crt', None) or '')
+
+
+def ca_certificate_serials(ca) -> set:
+    """Serials of the CA certificates stored under every record of *ca*'s key."""
+    from cryptography import x509
+    from models import CA
+    from utils.cert_issuer import same_key_refids
+    out = set()
+    for (crt,) in CA.query.with_entities(CA.crt).filter(CA.caref.in_(same_key_refids(ca)), CA.crt.isnot(None)):
+        try:
+            out.add(x509.load_pem_x509_certificate(base64.b64decode(crt)).serial_number)
+        except Exception:  # noqa: BLE001 - unreadable: no serial to name
+            continue
+    return out
+
+
+def published_entry(ca, revoked_at, reason, invalidity_at, serial: Optional[int] = None):
     """``(revocationDate, reason or None, invalidityDate or None)`` a CRL entry or an OCSP answer of
-    *ca* carries. In the mode (D12): a reason outside the table is omitted, no invalidityDate, and a
-    known compromise date, of a key or a CA, goes in revocationDate (BR 7.2.2)."""
+    *ca* carries for *serial*. In the mode (D12): a reason outside the table is omitted, no
+    invalidityDate, and a known compromise date, of a key or a CA, goes in revocationDate (BR 7.2.2)."""
     if not in_mode(ca):
         return revoked_at, reason, invalidity_at
     from utils.datetime_utils import to_naive_utc
     from utils.revocation_reasons import HOLD_REASONS, normalize_revocation_reason
     name = normalize_revocation_reason(reason)
-    if name not in HOLD_REASONS and name not in permitted_reasons(ca):
+    of_a_ca = (name == 'cACompromise' and serial is not None and ca_compromise_listed(ca)
+               and serial in ca_certificate_serials(ca))
+    if name not in HOLD_REASONS and name not in permitted_reasons(ca) and not of_a_ca:
         name = None  # a hold stays visible: the gate refuses the CRL rather than publish it as revoked
     # BR 7.2.2 note: the compromise date, of a subscriber key or (SHOULD) of a CA key on an ARL
     if name in ('keyCompromise', 'cACompromise') and invalidity_at is not None and revoked_at is not None \
@@ -172,12 +195,11 @@ def crl_validity_days(ca, validity_days: int) -> int:
 
 
 def publish_interval_hours(ca) -> Optional[int]:
-    """The CRL cadence the scheduler keeps for *ca*: its own, else the mode's for a subscriber CA."""
-    if ca.crl_publish_interval_hours:
-        return ca.crl_publish_interval_hours
-    if in_mode(ca) and not authority_only(ca):
-        return DEFAULT_PUBLISH_HOURS
-    return None
+    """The CRL cadence the scheduler keeps for *ca*: its own; in the mode, 94 hours at most and the
+    mode's when it sets none, an ARL as a CRL (BR 4.9.7)."""
+    if not in_mode(ca):
+        return ca.crl_publish_interval_hours or None
+    return min(ca.crl_publish_interval_hours or DEFAULT_PUBLISH_HOURS, MAX_PUBLISH_HOURS)
 
 
 # ---- OCSP ------------------------------------------------------------------------------------

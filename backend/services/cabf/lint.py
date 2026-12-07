@@ -103,9 +103,10 @@ def _crl_section(code: str) -> str:
     return '7.2.2' if 'reason' in code or 'extension' in code else '7.2'
 
 
-def lint_crl(crl_der: bytes, authority_only: bool = False):
+def lint_crl(crl_der: bytes, authority_only: bool = False, ca_compromise: bool = False):
     """(errors, notices) of pkilint's ``lint_crl --profile BR`` on *crl_der*: an ARL when the CA
-    certifies CAs only (12 months, cACompromise allowed), else a CRL. Fails closed, as ``lint``."""
+    certifies CAs only (12 months, cACompromise allowed), else a CRL. *ca_compromise*: a root's CRL
+    of 10 days, whose CA certificate entries may still say cACompromise (BR 7.2.2). Fails closed."""
     try:
         from pkilint import loader, pkix
         from pkilint.cabf import cabf_crl
@@ -123,7 +124,8 @@ def lint_crl(crl_der: bytes, authority_only: bool = False):
             [crl.create_issuer_validator_container([]),
              crl.create_validity_validator_container([cabf_crl.create_validity_period_validator(crl_type)]),
              crl.create_extensions_validator_container([]),
-             cabf_crl.CabfCrlReasonCodeAllowlistValidator(crl_type)])
+             cabf_crl.CabfCrlReasonCodeAllowlistValidator(
+                 crl.CertificateRevocationListType.ARL if ca_compromise else crl_type)])
         doc = loader.RFC5280CertificateListDocumentLoader().load_der_document(crl_der, 'crl')
         results = validator.validate(doc.root)
     except Exception as exc:  # noqa: BLE001

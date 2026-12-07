@@ -263,7 +263,8 @@ class CRLGenerationMixin:
                     continue
 
                 revoked_at, reason, invalidity_at = cabf_revocation.published_entry(
-                    ca, cert.revoked_at or now, cert.revoke_reason, getattr(cert, 'invalidity_at', None))
+                    ca, cert.revoked_at or now, cert.revoke_reason, getattr(cert, 'invalidity_at', None),
+                    serial=serial_int)
                 revoked_builder = x509.RevokedCertificateBuilder()
                 revoked_builder = revoked_builder.serial_number(serial_int)
                 revoked_builder = revoked_builder.revocation_date(revoked_at)

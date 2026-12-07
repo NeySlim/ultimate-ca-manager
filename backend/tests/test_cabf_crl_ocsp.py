@@ -437,6 +437,55 @@ def test_a_root_with_live_subscriber_certificates_publishes_a_crl_of_ten_days(ap
     assert 'cabf.root_subscriber_certificates' not in _findings(auth_client, chain['root'])
 
 
+def test_a_live_subscriber_under_a_record_of_the_root_key_counts(app, chain, create_cert):
+    """BR 7.2: a second record of the root's key (a cross-certificate) issues under the same CRL."""
+    from services.cabf import revocation
+    leaf = create_cert(cn=f'twin-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])['id']
+    with app.app_context():
+        root = db.session.get(CA, chain['root'])
+        twin = CA(refid=str(uuid.uuid4()), descr=f'{root.descr} twin', crt=root.crt, subject=root.subject,
+                  issuer=root.issuer, serial_number=root.serial_number, valid_from=root.valid_from,
+                  valid_to=root.valid_to, imported_from='manual')
+        db.session.add(twin)
+        db.session.get(Certificate, leaf).caref = twin.refid
+        root.cabf_mode = True
+        db.session.commit()
+        assert revocation.live_subscriber_certificates(root) == 1
+        assert revocation.max_validity_days(root) == revocation.MAX_CRL_VALIDITY_DAYS
+
+
+@pytest.mark.parametrize('own,expected', [(None, 72), (200, 94), (24, 24)])
+def test_a_root_in_the_mode_publishes_every_94_hours_at_most(app, chain, own, expected):
+    """BR 4.9.7: the cadence is capped in the mode, an ARL of a root as a CRL."""
+    from services.cabf import revocation
+    _update(app, chain['root'], cabf_mode=True, crl_publish_interval_hours=own)
+    with app.app_context():
+        root = db.session.get(CA, chain['root'])
+        assert revocation.authority_only(root)
+        assert revocation.publish_interval_hours(root) == expected
+
+
+def test_a_ca_compromise_keeps_its_reason_on_a_crl_of_ten_days(app, auth_client, chain, create_cert):
+    """BR 7.2.2: the entry of a CA certificate says cACompromise, on the root's ARL as on its CRL."""
+    leaf = create_cert(cn=f'later-leaf-{uuid.uuid4().hex[:6]}.example.com', ca_id=chain['root'])['id']
+    _set_revoked(app, leaf, True)  # the root certifies CAs only while the sub is revoked
+    _update(app, chain['root'], cabf_mode=True)
+    r = auth_client.post(f'/api/v2/cas/{chain["sub"]}/revoke', content_type=JSON,
+                         data=json.dumps({'reason': 'cACompromise'}))
+    assert r.status_code == 200, r.get_json()
+    _set_revoked(app, leaf, False)  # a live subscriber certificate again: a CRL of 10 days
+    crl = _new_crl(app, chain['root'])
+    assert crl.next_update_utc - crl.last_update_utc <= timedelta(days=10)
+    [entry] = list(crl)
+    assert entry.extensions.get_extension_for_class(x509.CRLReason).value.reason == x509.ReasonFlags.ca_compromise
+
+
+def _set_revoked(app, cert_id, revoked):
+    with app.app_context():
+        db.session.get(Certificate, cert_id).revoked = revoked
+        db.session.commit()
+
+
 # ---- R5: OCSP setting -----------------------------------------------------------------------
 
 def test_an_ocsp_validity_below_eight_hours_is_refused_in_the_mode(app, auth_client, chain, ocsp_validity):

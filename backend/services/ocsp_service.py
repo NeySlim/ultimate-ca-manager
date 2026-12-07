@@ -256,12 +256,12 @@ _REASON_MAP = {
 }
 
 
-def _answered(ca: CA, row):
-    """``(revocationTime, reason)`` the responder answers for the revoked *row*: as the CRL of *ca*
-    lists it, which in CA/Browser Forum mode omits a reason outside the BR table (#483)."""
+def _answered(ca: CA, row, serial=None):
+    """``(revocationTime, reason)`` the responder answers for the revoked *row* of *serial*: as the
+    CRL of *ca* lists it, which in CA/Browser Forum mode omits a reason outside the BR table (#483)."""
     from services.cabf.revocation import in_mode, published_entry
     revoked_at, reason, _ = published_entry(
-        ca, row.revoked_at or utc_now(), row.revoke_reason, getattr(row, 'invalidity_at', None))
+        ca, row.revoked_at or utc_now(), row.revoke_reason, getattr(row, 'invalidity_at', None), serial=serial)
     if in_mode(ca):
         # BR 4.9.13, 7.3: never "suspended"; a hold left by a restore is answered revoked, no reason
         from utils.revocation_reasons import HOLD_REASONS
@@ -646,7 +646,7 @@ class OCSPService:
         row = persisted_revocation(ca, cert_serial)
         if row is None:
             return None
-        return _answered(ca, row)
+        return _answered(ca, row, cert_serial)
 
     @staticmethod
     def _status_for_serial(ca: CA, cert_serial: int):
@@ -660,7 +660,7 @@ class OCSPService:
             from services.cert.issued_lookup import answered_revocation
             # A held row under a final record of its serial answers the graver reason, as the CRL
             holder = answered_revocation(certificate, ca)
-            return (certificate, 'revoked', *_answered(ca, holder))
+            return (certificate, 'revoked', *_answered(ca, holder, cert_serial))
         if not certificate:
             # The certificate of a CA signed by this issuer lives in the CA
             # table, not with the end-entity certificates (#344): answer for
@@ -669,13 +669,13 @@ class OCSPService:
             child_ca = _child_ca_for_serial(ca, cert_serial, variants)
             if child_ca is not None:
                 if child_ca.revoked:
-                    return (child_ca, 'revoked', *_answered(ca, child_ca))
+                    return (child_ca, 'revoked', *_answered(ca, child_ca, cert_serial))
                 certificate = child_ca
             else:
                 # A cross-certificate of another CA's key lives in its own table (#400)
                 cross = _cross_certificate_for_serial(ca, cert_serial, variants)
                 if cross is not None and cross.revoked:
-                    return (cross, 'revoked', *_answered(ca, cross))
+                    return (cross, 'revoked', *_answered(ca, cross, cert_serial))
                 certificate = cross
         # Persistent revocation table: deleted certificates, a CA deleted after
         # its revocation and imported again, and a non-revoked row holding a

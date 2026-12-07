@@ -116,6 +116,6 @@ def inspect_signature(data: bytes, issuer: checks.IssuerFacts, signer_public_key
         return None, None
     violations, notices = crl_violations(tbs, issuer)
     der = lint.certificate_with_static_signature(data, tbs['signature'].dump(), signer_public_key)
-    errors, lint_notices = lint.lint_crl(der, authority_only)
+    errors, lint_notices = lint.lint_crl(der, authority_only, ca_compromise=issuer.root)
     return (checks.signature_violations(signer_public_key, padding_alg, algorithm) + violations + errors,
             notices + lint_notices)
