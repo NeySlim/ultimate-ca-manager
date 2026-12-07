@@ -28,6 +28,7 @@ const NAMED_JS = new RegExp(`\\b(?:fill|stroke|stop-color|flood-color|background
 // rules copied from the Atelier mockup, which atelierLiteral.test.js holds to the mockup's own values.
 export const EXCEPTIONS = [
   { file: 'styles/tokens.css', all: true, reason: 'the token definitions themselves' },
+  { file: 'styles/tokens.system.css', all: true, reason: 'generated from tokens.css (systemModeFallbacks.test.js)' },
   { file: 'styles/atelier/maquette.css', all: true, reason: 'literal copy of the mockup\'s style.css (atelierLiteral.test.js)' },
   { file: 'components/ProviderIcons.jsx', all: true, reason: 'third-party brand colours' },
   {
@@ -105,10 +106,10 @@ describe('no hardcoded colours', () => {
     expect(offenders).toEqual([])
   })
 
-  it('exempts no source file as a whole except the token file, the brand icons and literal copies of the mockup', () => {
+  it('exempts no source file as a whole except the token files, the brand icons and literal copies of the mockup', () => {
     const whole = EXCEPTIONS.filter((e) => e.all).map((e) => e.file)
     const copies = whole.filter((f) => f.startsWith('styles/atelier/'))
-    expect(whole.filter((f) => !copies.includes(f)).sort()).toEqual(['components/ProviderIcons.jsx', 'styles/tokens.css'])
+    expect(whole.filter((f) => !copies.includes(f)).sort()).toEqual(['components/ProviderIcons.jsx', 'styles/tokens.css', 'styles/tokens.system.css'])
     // a copy keeps the mockup's literals only: every one of its rules is the mockup's
     for (const f of copies) expect(checkCopy(fs.readFileSync(path.join(SRC, f), 'utf8')), f).toEqual([])
   })

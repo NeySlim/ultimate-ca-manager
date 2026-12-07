@@ -29,7 +29,7 @@ GUIDE_LANGUAGES = ('en', 'es', 'fr', 'ru', 'zh')
 # The interface's languages: the browser's choice among them, as the client makes it
 UI_LANGUAGES = ('en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja')
 _CHAPTER = re.compile(r'^[A-Za-z][A-Za-z0-9-]{0,63}$')
-# The modes a drawn page can carry; system is the browser's, resolved by the client
+# The modes a drawn page can carry; without one, tokens.system.css follows the browser
 _THEME_MODES = ('light', 'dark')
 
 logger = logging.getLogger(__name__)

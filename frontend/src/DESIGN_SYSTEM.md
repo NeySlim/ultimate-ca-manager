@@ -13,6 +13,9 @@
 Colors are **not** hardcoded. `ThemeContext.jsx` sets `data-theme` and
 `data-mode` on `<html>`; `styles/tokens.css` holds one block per
 `[data-theme][data-mode]` pair (bare `:root` = Atelier dark, the fallback).
+`styles/tokens.system.css` repeats each block under `prefers-color-scheme` for a page
+drawn by the server in System mode (no `data-mode`): after editing `tokens.css`, run
+`node scripts/theme-system-fallbacks.js` (`systemModeFallbacks.test.js` fails otherwise).
 There are **7 theme families** × **2 modes**; the theme menu picks the family and the mode (System, Dark, Light) apart, System resolving to dark or light in any family:
 
 | Family | `id` | Accent (dark / light) | Rules | Character |
