@@ -851,7 +851,8 @@ routes, an ACME `notAfter`) is refused beyond 200 days (100, 47). Saving an EST 
 that maximum is refused (`400`) while the default EST CA is in the mode, and an ACME profile while
 the default ACME CA or the CA of an ACME domain is.
 The CA's key also refuses: a key revoked as compromised (BR 6.1.1.3), a key UCM generated (a
-certificate or CSR created in UCM, a CA key, a re-key, EST `/serverkeygen`), whatever row held it
+certificate or CSR created in UCM, a CA key, a re-key, EST `/serverkeygen`) or holds (a private key
+imported or uploaded), whatever row held it
 since and whatever path sends it, a renewal with a new key, a dNSName whose CAA records do not name the CA, a CAA
 lookup that fails included (BR 4.2.2.1), an onion name, an extension outside the subscriber
 profile (custom, Microsoft template or SID, RFC 9763, noRevAvail), a subscriber `notBefore` more
