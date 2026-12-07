@@ -175,6 +175,38 @@ def test_the_accounts_theme_is_on_the_page(app, dist, reader):
     assert '<html lang="en" data-theme="atelier">' in page
 
 
+@pytest.fixture
+def instance_theme(app):
+    """Sets the instance's default theme rows, removed afterwards."""
+    from models import SystemConfig
+    keys = ('instance_theme_family', 'instance_theme_mode')
+
+    def _set(**values):
+        with app.app_context():
+            SystemConfig.query.filter(SystemConfig.key.in_(keys)).delete(synchronize_session=False)
+            for key, value in values.items():
+                db.session.add(SystemConfig(key=f'instance_theme_{key}', value=value))
+            db.session.commit()
+    yield _set
+    _set()
+
+
+def test_without_a_choice_of_its_own_the_account_reads_the_instance_theme(app, dist, reader, instance_theme):
+    instance_theme(family='sunset', mode='dark')
+    page = _text(_signed_in(app, reader.id).get('/guide/cas'))
+    assert '<html lang="en" data-theme="sunset" data-mode="dark">' in page
+    # the account's own family and mode win, each on its own
+    reader.set(prefs={'theme_family': 'aurore'})
+    page = _text(_signed_in(app, reader.id).get('/guide/cas'))
+    assert '<html lang="en" data-theme="aurore" data-mode="dark">' in page
+    reader.set(prefs={'theme_mode': 'light'})
+    page = _text(_signed_in(app, reader.id).get('/guide/cas'))
+    assert '<html lang="en" data-theme="sunset" data-mode="light">' in page
+    reader.set(prefs={'theme_family': 'metal', 'theme_mode': 'system'})
+    page = _text(_signed_in(app, reader.id).get('/guide/cas'))
+    assert '<html lang="en" data-theme="metal">' in page
+
+
 @pytest.mark.parametrize('path', [
     '/guide/nothing', '/guide/cas/more', '/guide/..%2f..%2felsewhere', '/guide/%2e%2e%2f%2e%2e%2felsewhere',
     '/guide/%2e%2e', '/guide', '/guide/',

@@ -70,6 +70,8 @@ UNGATED = {
     'GET /api/v2/auth/verify', 'POST /api/v2/auth/lock', 'POST /api/v2/auth/logout',
     # Sign-in, unlock and password recovery flows
     'GET /api/v2/auth/email-configured', 'GET /api/v2/auth/methods', 'GET /api/v2/sso/available',
+    # The instance's default theme, which the sign-in page takes (#485)
+    'GET /api/v2/instance-theme',
     'GET /api/v2/sso/callback/<provider_type>', 'GET /api/v2/sso/login/<provider_type>',
     'GET /api/v2/sso/saml/metadata', 'POST /api/v2/auth/forgot-password', 'POST /api/v2/auth/login',
     'POST /api/v2/auth/login/2fa', 'POST /api/v2/auth/login/2fa/webauthn/options',

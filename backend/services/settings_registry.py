@@ -42,6 +42,11 @@ _FALSE_WORDS = frozenset({'false', '0', 'no', 'off'})
 # shows no selection at all. So the row may only hold one of them.
 DATE_FORMATS = ('short', 'iso', 'eu', 'us', 'long')
 
+# The interface's theme families and modes (frontend ThemeContext.jsx); the
+# instance default and the guide's drawn pages accept these and nothing else.
+THEME_FAMILIES = ('atelier', 'aurore', 'sunset', 'metal', 'verre', 'encre', 'phosphore')
+THEME_MODES = ('system', 'dark', 'light')
+
 
 def as_boolean_word(value) -> Optional[str]:
     """`'true'` / `'false'` for anything that reads as a boolean, else None.
@@ -166,6 +171,14 @@ SETTINGS = {
             raw if raw in DATE_FORMATS else default),
         'stores/dateFormatStore.js honours these five names and ignores '
         'anything else, so a word outside the list is the default here too'),
+
+    # --- the theme of whoever chose none, sign-in page included (#485) ------
+    'instance_theme_family': Setting(
+        'atelier', lambda raw, default: raw if raw in THEME_FAMILIES else default,
+        'the interface reads a family outside its list as Atelier'),
+    'instance_theme_mode': Setting(
+        'system', lambda raw, default: raw if raw in THEME_MODES else default,
+        'system follows the browser, as an account that chose nothing does'),
 
     # --- absent means "off" ------------------------------------------------
     'mtls_enabled': Setting(

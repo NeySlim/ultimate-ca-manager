@@ -29,7 +29,7 @@ GUIDE_LANGUAGES = ('en', 'es', 'fr', 'ru', 'zh')
 # The interface's languages: the browser's choice among them, as the client makes it
 UI_LANGUAGES = ('en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja')
 _CHAPTER = re.compile(r'^[A-Za-z][A-Za-z0-9-]{0,63}$')
-_THEME_FAMILIES = ('atelier', 'aurore')
+# The modes a drawn page can carry; system is the browser's, resolved by the client
 _THEME_MODES = ('light', 'dark')
 
 logger = logging.getLogger(__name__)
@@ -80,13 +80,22 @@ def _guide_language(prefs):
 
 
 def _theme_attributes(prefs):
-    """The account's theme on <html>, as the console sets it: no repaint when React takes the page over."""
+    """The account's theme on <html>, as the console sets it: no repaint when React takes the page over.
+    A family or a mode the account did not choose is the instance's (#485)."""
+    from services.settings_registry import THEME_FAMILIES, effective
+    chosen = prefs.get('theme_family')
+    chosen = chosen if isinstance(chosen, str) and chosen else None
+    family = chosen or effective('instance_theme_family')
+    family = family if family in THEME_FAMILIES else 'atelier'
+    mode = prefs.get('theme_mode')
+    if mode not in ('light', 'dark', 'system'):
+        mode = effective('instance_theme_mode')
+    # Nothing to say for Atelier left to the browser's mode: the page's own default
     attrs = ''
-    family = prefs.get('theme_family')
-    if isinstance(family, str) and family:
-        attrs += f' data-theme="{family if family in _THEME_FAMILIES else "atelier"}"'
-    if prefs.get('theme_mode') in _THEME_MODES:
-        attrs += f' data-mode="{prefs["theme_mode"]}"'
+    if chosen or family != 'atelier' or mode in _THEME_MODES:
+        attrs += f' data-theme="{family}"'
+    if mode in _THEME_MODES:
+        attrs += f' data-mode="{mode}"'
     return attrs
 
 

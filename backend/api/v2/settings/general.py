@@ -4,7 +4,7 @@ Settings - General settings + Certificate Transparency routes
 
 from flask import g, request
 from auth.unified import has_permission, require_auth
-from services.settings_registry import DATE_FORMATS, as_boolean_word, effective
+from services.settings_registry import DATE_FORMATS, THEME_FAMILIES, THEME_MODES, as_boolean_word, effective
 from utils.response import success_response, error_response
 from models import db, Certificate
 from services.audit_service import AuditService
@@ -110,7 +110,7 @@ _GENERAL_READ_KEYS = (
     'password_require_special', 'enforce_2fa', 'hsts_enabled', 'hsts_include_subdomains', 'hsts_max_age',
     'key_recovery_dual_control', 'ocsp_response_validity_hours', 'ocsp_responder_auto_renew',
     'ocsp_responder_renew_days', 'crl_auto_delete_expired_revoked', 'crl_auto_purge_stale_serials',
-    compliance_profiles.DEFAULT_SETTING,
+    compliance_profiles.DEFAULT_SETTING, 'instance_theme_family', 'instance_theme_mode',
 )
 
 
@@ -183,6 +183,9 @@ def _general_settings_response():
         'admin_allowlist_disabled': admin_allowlist.disabled_by_env(),
         'admin_client_ip': request.remote_addr or '',
         'compliance_profile_default': compliance_profiles.default_profile() or '',
+        # The theme of whoever chose none, sign-in page included (#485)
+        'instance_theme_family': effective('instance_theme_family'),
+        'instance_theme_mode': effective('instance_theme_mode'),
     })
 
 
@@ -258,6 +261,8 @@ def update_general_settings():
         # Audit log retention in days, 0 keeps every log
         'audit_retention_days',
         'compliance_profile_default',
+        # The instance's default theme (#485)
+        'instance_theme_family', 'instance_theme_mode',
     ]
 
     if 'max_login_attempts' in data:
@@ -479,6 +484,18 @@ def update_general_settings():
             return error_response(
                 'date_format must be one of: ' + ', '.join(DATE_FORMATS), 400)
 
+    # The interface knows these families and modes only: anything else is refused, not stored
+    theme_change = None
+    theme_keys = (('instance_theme_family', THEME_FAMILIES), ('instance_theme_mode', THEME_MODES))
+    for key, known in theme_keys:
+        if key in data and data[key] not in known:
+            return error_response(f'{key} must be one of: ' + ', '.join(known), 400)
+    if any(key in data for key, _ in theme_keys):
+        before = tuple(effective(key) for key, _ in theme_keys)
+        after = tuple(data.get(key, was) for (key, _), was in zip(theme_keys, before))
+        if after != before:
+            theme_change = (before, after)
+
     profile_change = None
     if 'compliance_profile_default' in data:
         profile, err = compliance_profiles.normalize(data['compliance_profile_default'])
@@ -588,6 +605,16 @@ def update_general_settings():
             resource_name='Default compliance profile',
             details=f"Default compliance profile changed from {profile_change[0] or 'none'} "
                     f"to {profile_change[1] or 'none'}",
+            success=True,
+        )
+
+    if theme_change is not None:
+        (family_was, mode_was), (family, mode) = theme_change
+        AuditService.log_action(
+            action='instance_theme_update',
+            resource_type='settings',
+            resource_name='Instance theme',
+            details=f'Instance theme changed from {family_was}, {mode_was} to {family}, {mode}',
             success=True,
         )
 
