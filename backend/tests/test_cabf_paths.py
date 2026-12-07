@@ -555,6 +555,45 @@ def test_an_approved_csr_signing_is_issued_through_the_gate(app, auth_client, cr
         _drop_policy(app, pid)
 
 
+def test_an_approved_duration_the_operator_typed_is_refused_beyond_the_maximum(app, auth_client, create_ca,
+                                                                              create_user, signatures, dv_template):
+    """The approval replays the request as the direct route judged it: a typed 365 days is refused, not capped."""
+    from tests.test_approval_on_sign_and_renew import _drop_policy, _json, _operator, _policy
+    ca = _issuing_ca(app, auth_client, create_ca)
+    pid = _policy(app, ca['id'], f'cabf-approval-days-{uuid.uuid4().hex[:6]}')
+    cert_id = _csr_row(app, ec.generate_private_key(ec.SECP256R1()), ['www.example.com'])
+    try:
+        operator = _operator(app, create_user)
+        r = _json(operator, 'post', f'/api/v2/csrs/{cert_id}/sign',
+                  {'ca_id': ca['id'], 'validity_days': 365, 'template_id': dv_template})
+        assert r.get_json()['data'].get('approval_required') is True, r.get_json()
+        signatures.clear()
+        r = _json(auth_client, 'post', f"/api/v2/approvals/{r.get_json()['data']['approval_id']}/approve",
+                  {'comment': 'ok'})
+        assert _issued(app, cert_id) is None and signatures == [], r.get_json()
+        refusal = r.get_json()['data']['issue_refusal']
+        assert 'cabf.validity_period' in {v['code'] for v in refusal['details']['violations']}, refusal
+    finally:
+        _drop_policy(app, pid)
+
+
+def test_an_approved_renewal_with_a_typed_duration_is_judged_as_typed(app, auth_client, create_ca, create_user):
+    from tests.test_approval_on_sign_and_renew import _drop_policy, _json, _operator, _policy
+    ca = _issuing_ca(app, auth_client, create_ca)
+    pid = _policy(app, ca['id'], f'cabf-approval-renew-{uuid.uuid4().hex[:6]}')
+    cert_id = _signed_leaf(app, ca)
+    try:
+        r = _json(_operator(app, create_user), 'post', f'/api/v2/certificates/{cert_id}/renew',
+                  {'validity_days': 365})
+        assert r.get_json()['data'].get('approval_required') is True, r.get_json()
+        r = _json(auth_client, 'post', f"/api/v2/approvals/{r.get_json()['data']['approval_id']}/approve",
+                  {'comment': 'ok'})
+        refusal = r.get_json()['data']['issue_refusal']
+        assert 'cabf.validity_period' in {v['code'] for v in refusal['details']['violations']}, refusal
+    finally:
+        _drop_policy(app, pid)
+
+
 # ---- D2: a configuration beyond the maximum is not saved; the preflight lists what issues ----
 
 def test_d2_an_est_validity_beyond_the_maximum_is_not_saved_under_the_mode(app, auth_client, est_ca):

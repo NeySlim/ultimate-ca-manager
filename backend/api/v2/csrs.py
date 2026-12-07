@@ -356,6 +356,8 @@ def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_e
             'custom_extensions': custom_extensions or [],
             # The duration was already capped by policy: the approver is told
             'validity_notice': validity_notice or None,
+            # A typed duration is refused beyond the CA/Browser Forum maximum on replay, as directly
+            'validity_explicit': 'validity_days' in data or 'validity_seconds' in data,
             # The requester's override of a taken unique subject, shown to the approver
             OVERRIDE_FIELD: override,
         },

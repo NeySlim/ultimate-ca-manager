@@ -283,20 +283,22 @@ def _issue_approved_csr(approval, data):
         raise ValueError('The signing CA no longer exists')
     duplicate_ids = _close_duplicate_requests(approval, 'csr_id', cert.id)
     sign_notices = []
-    signed = CertificateService.sign_csr(
-        cert_id=cert.id, caref=ca.refid,
-        validity_days=int(data.get('validity_days') or 365),
-        validity_seconds=_stored_request_seconds(data) if data.get('validity_seconds') else None,
-        cert_type=data.get('cert_type') or 'server_cert',
-        extra_ekus=data.get('extra_ekus'),
-        allow_sensitive_ekus=True,
-        username=approval.requester.username if approval.requester else 'system',
-        extra_san=general_names_from_buckets(data['extra_san']) if data.get('extra_san') else None,
-        policy_template_id=data.get('template_id'),
-        notices=sign_notices,
-        custom_extensions=data.get('custom_extensions'),
-        override_unique_subject=data.get('override_unique_subject') is True,
-    )
+    from services.cabf.context import requested_validity
+    with requested_validity(data.get('validity_explicit') is True):
+        signed = CertificateService.sign_csr(
+            cert_id=cert.id, caref=ca.refid,
+            validity_days=int(data.get('validity_days') or 365),
+            validity_seconds=_stored_request_seconds(data) if data.get('validity_seconds') else None,
+            cert_type=data.get('cert_type') or 'server_cert',
+            extra_ekus=data.get('extra_ekus'),
+            allow_sensitive_ekus=True,
+            username=approval.requester.username if approval.requester else 'system',
+            extra_san=general_names_from_buckets(data['extra_san']) if data.get('extra_san') else None,
+            policy_template_id=data.get('template_id'),
+            notices=sign_notices,
+            custom_extensions=data.get('custom_extensions'),
+            override_unique_subject=data.get('override_unique_subject') is True,
+        )
     if isinstance(signed, CA):
         # An intermediate CA request: the result lives in the CA table, the
         # approval keeps no certificate link
@@ -335,14 +337,18 @@ def _issue_approved_renewal(approval, data):
     # A renewal the scheduler queued is performed as the scheduler would
     # have: the held key pair re-signed, recorded as an automatic renewal
     scheduled = data.get('trigger') == 'auto'
-    outcome = renew_certificate_in_place(
-        cert,
-        username=_requester_name(approval, data),
-        actor_user_id=approval.requester_id,
-        rekey=not scheduled, regenerate_crl=True, trigger='auto' if scheduled else 'manual',
-        validity_days=data.get('validity_days'),
-        validity_seconds=data.get('validity_seconds'),
-    )
+    # A duration the requester typed is refused beyond the CA/Browser Forum maximum, as the renew route does
+    from services.cabf.context import requested_validity
+    typed = not scheduled and (data.get('validity_days') is not None or data.get('validity_seconds') is not None)
+    with requested_validity(typed):
+        outcome = renew_certificate_in_place(
+            cert,
+            username=_requester_name(approval, data),
+            actor_user_id=approval.requester_id,
+            rekey=not scheduled, regenerate_crl=True, trigger='auto' if scheduled else 'manual',
+            validity_days=data.get('validity_days'),
+            validity_seconds=data.get('validity_seconds'),
+        )
     _link_duplicates(duplicate_ids, cert.id)
     _link_approval(approval, cert.id)
     logger.info(f"Certificate {cert.id} renewed via approval #{approval.id}")
