@@ -15,7 +15,7 @@ vi.mock('../../../services', () => ({ casService: { cabfPreflight: mocks.cabfPre
 
 import { CabfModeSection } from '../CabfModeSection'
 
-const CA = { id: 7, descr: 'Issuing', cabf_mode: false, cabf_validation_type: null, cabf_enabled_at: null, crt: 'x' }
+const CA = { id: 7, descr: 'Issuing', cabf_mode: false, cabf_validation_type: null, cabf_enabled_at: null, pending: false }
 const BLOCKER = { severity: 'blocker', section: '4.2.2.1', code: 'cabf.caa_identity_missing', message: 'no CAA issuer domain name is configured' }
 const DUTIES = { severity: 'warning', section: '1.1', code: 'cabf.operator_duties', message: 'remain the operator duties' }
 const report = (extra = {}) => ({
@@ -34,7 +34,7 @@ describe('CabfModeSection', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('shows nothing for a CA awaiting its certificate', () => {
-    const { container } = render(<CabfModeSection ca={{ ...CA, pending: true, crt: null }} canWrite />)
+    const { container } = render(<CabfModeSection ca={{ ...CA, pending: true }} canWrite />)
     expect(container.textContent).toBe('')
   })
 

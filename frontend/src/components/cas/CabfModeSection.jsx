@@ -45,7 +45,7 @@ export function CabfModeSection({ ca, parent = null, canWrite = false, onChanged
   const [dialog, setDialog] = useState(null)
   const [saving, setSaving] = useState(false)
   // A CA awaiting its certificate has nothing to check yet
-  if (ca.pending || ca.status === 'Pending' || !ca.crt) return null
+  if (ca.pending || ca.status === 'Pending') return null
   const on = !!ca.cabf_mode
 
   const changed = (updated) => {

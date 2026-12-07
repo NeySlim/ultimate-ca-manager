@@ -279,10 +279,11 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
               )}
             </section>
           )}
-
-          <CabfModeSection ca={ca} parent={parent} canWrite={canWrite('cas')} onChanged={setDetail} />
         </div>
       </FactsGroup>
+
+      {/* The product's own section, on the panel's whole width: the four of the mockup keep their two columns */}
+      <CabfModeSection ca={ca} parent={parent} canWrite={canWrite('cas')} onChanged={setDetail} />
 
       <div className="ca-actions">
         {readCerts && (
