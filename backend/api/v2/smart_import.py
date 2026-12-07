@@ -89,9 +89,9 @@ def analyze_import():
     """
     Analyze content for import without actually importing.
 
-    Request body: `content` (PEM/PKCS#12/JKS text or base64), or `parts`, a
-    list of `name` (a file name, or null) and `content` read one after the
-    other, so an error names the file that gave no object; an optional
+    Request body: `content` (one string, PEM/PKCS#12/JKS text or base64), or
+    `parts` (not both), a list of `name` (a file name, or null) and `content`
+    read one after the other, so an error names the file that gave no object; an optional
     `password` for encrypted content and optional `file_passwords` (an object
     or a list of passwords, each tried in turn on every encrypted object), and
     `include_pem` (true: each certificate and private key object also carries its `pem`).

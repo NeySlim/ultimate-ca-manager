@@ -47,11 +47,11 @@ El asistente de importación inteligente detecta automáticamente los tipos de a
 
 ### Formatos compatibles
 - **PEM**: Certificados individuales o en paquete, CAs y claves; el texto antes o después de los bloques (como lo escribe \`openssl x509 -text\`) y una marca de orden de bytes se ignoran
-- **DER**: Certificado o clave en formato binario
+- **DER**: Certificado, clave o CSR en formato binario
 - **PKCS#12 (P12/PFX)**: Certificado + clave + cadena (requiere contraseña)
 - **PKCS#7 (P7B)**: Cadena de certificados sin claves
 
-Un archivo que no es ni PEM, ni DER, ni PKCS#12 se rechaza al añadirlo. Un archivo o un bloque que no da nada se muestra como un error que nombra el archivo, o la posición del bloque en el texto pegado.
+Un archivo se rechaza al añadirlo si no contiene un bloque PEM, un valor DER (se ignoran los espacios, saltos de línea o bytes nulos que lo siguen) ni ese valor en base64 sin línea de encabezado. Cada importación admite hasta 1000 archivos y textos pegados. Un archivo o un bloque que no da nada se muestra como un error que nombra el archivo, o la posición del bloque en el texto pegado, y su motivo cuando se conoce (un PKCS#12 enviado sin su contraseña, por ejemplo).
 
 ### Cómo funciona
 1. Haga clic en **Importar** o arrastre archivos a la zona de carga

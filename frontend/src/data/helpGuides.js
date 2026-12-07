@@ -2529,11 +2529,11 @@ The Smart Import wizard auto-detects file types and processes them:
 
 ### Supported Formats
 - **PEM**: Single or bundled certificates, CAs, and keys; text before or after the blocks (as \`openssl x509 -text\` writes) and a byte order mark are ignored
-- **DER**: Binary certificate or key
+- **DER**: Binary certificate, key or CSR
 - **PKCS#12 (P12/PFX)**: Certificate + key + chain (requires password)
 - **PKCS#7 (P7B)**: Certificate chain without keys
 
-A file that is neither PEM, DER nor PKCS#12 is refused when it is added. A file or a block that gives nothing is shown as an error naming the file, or the block's position in the pasted text.
+A file is refused when it is added unless it holds a PEM block, one DER value (spaces, line ends or zero bytes after it are ignored) or that value in base64 without a header line. One import takes up to 1000 files and pasted texts. A file or a block that gives nothing is shown as an error naming the file, or the block's position in the pasted text, and its reason when known (a PKCS#12 sent without its password, for instance).
 
 ### How It Works
 1. Click **Import** or drag files onto the drop zone
