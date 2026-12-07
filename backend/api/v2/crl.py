@@ -175,7 +175,11 @@ def toggle_auto_regen(ca_id):
     
     data = request.get_json() or {}
     enabled = data.get('enabled', not ca.cdp_enabled)  # Toggle if not specified
-    
+    from services.cabf.revocation import cdp_off_refusal
+    refusal = cdp_off_refusal(ca, enabled)
+    if refusal:
+        return error_response(refusal, 409)
+
     try:
         ca.cdp_enabled = enabled
         

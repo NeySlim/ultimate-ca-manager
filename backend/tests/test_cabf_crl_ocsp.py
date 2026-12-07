@@ -410,4 +410,28 @@ def test_the_crl_settings_and_a_suspension_block_the_activation(app, auth_client
     # A root's CRL may last 12 months; automatic regeneration off is a warning
     _update(app, chain['root'], crl_validity_days=30, cdp_enabled=False)
     found = _findings(auth_client, chain['root'])
-    assert 'cabf.crl_validity' not in found and found.get('cabf.crl_not_published') == 'warning'
+    assert 'cabf.crl_validity' not in found and found.get('cabf.crl_not_published') == 'blocker'
+
+
+def test_crl_publication_is_required_to_turn_the_mode_on_and_stays_on(app, auth_client, chain):
+    """BR 4.9.7: the CA publishes a CRL; automatic regeneration is not switched off in the mode."""
+    _update(app, chain['sub'], cdp_enabled=False)
+    r = auth_client.patch(f'/api/v2/cas/{chain["sub"]}', content_type=JSON, data=json.dumps({'cabfMode': True}))
+    assert r.status_code == 409 and 'cabf.crl_not_published' in {
+        f['code'] for f in r.get_json()['details']['findings']}, r.get_json()
+    _update(app, chain['sub'], cdp_enabled=True)
+    assert 'cabf.crl_not_published' not in _findings(auth_client, chain['sub'])
+    _update(app, chain['sub'], cabf_mode=True)
+    r = auth_client.patch(f'/api/v2/cas/{chain["sub"]}', content_type=JSON, data=json.dumps({'cdp_enabled': False}))
+    assert r.status_code == 409 and '4.9.7' in r.get_json()['message'], r.get_json()
+    r = auth_client.post(f'/api/v2/crl/{chain["sub"]}/auto-regen', content_type=JSON,
+                         data=json.dumps({'enabled': False}))
+    assert r.status_code == 409 and '4.9.7' in r.get_json()['message'], r.get_json()
+    with app.app_context():
+        assert db.session.get(CA, chain['sub']).cdp_enabled is True
+    r = auth_client.patch(f'/api/v2/cas/{chain["sub"]}', content_type=JSON,
+                          data=json.dumps({'cabfMode': False, 'cdp_enabled': False}))
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():
+        row = db.session.get(CA, chain['sub'])
+        assert (row.cabf_mode, row.cdp_enabled) == (False, False)

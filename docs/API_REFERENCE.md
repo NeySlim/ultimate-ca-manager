@@ -796,7 +796,10 @@ Blockers: a CA key other than RSA of 2048 bits or more in whole bytes or ECDSA P
 P-521, or a weak one as below (`cabf.ca_key_*`); a CA certificate without SKI, excluding serverAuth
 (`cabf.non_tls_ca`), or whose pkilint finds an ERROR at its profile (root or TLS subordinate);
 a CRL distribution point, OCSP or caIssuers URL not in http, a CPS URI not in http or https;
-a running node older than 3.7 (`cabf.cluster_node_version`); no CAA issuer domain name configured,
+automatic CRL regeneration off (`cabf.crl_not_published`, BR 4.9.7: while the mode is on,
+`cdp_enabled: false` and `POST /api/v2/crl/{id}/auto-regen` with `enabled: false` answer `409`,
+unless the same update turns the mode off); a running node older than 3.7
+(`cabf.cluster_node_version`); no CAA issuer domain name configured,
 neither `acme_caa_identifiers` nor `acme_public_vhost` (`cabf.caa_identity_missing`, BR 4.2.2.1:
 the mode never takes the Host a request names for the CA's own name, and refuses every TLS
 certificate, ACME included, while none is configured; outside the mode ACME still falls back to the

@@ -237,11 +237,21 @@ def activation_findings(ca) -> list:
                 f'its CRL is valid {MAX_CRL_VALIDITY_DAYS} days at most and published every 4 days, not an ARL '
                 'of 12 months')))
     if not ca.cdp_enabled:
-        out.append(finding(WARNING, Requirement(
+        # BR 4.9.7: the CA SHALL publish its CRL; the mode keeps regeneration on (cdp_off_refusal)
+        out.append(finding(BLOCKER, Requirement(
             '4.9.7', 'cabf.crl_not_published',
-            'automatic CRL regeneration is off: UCM does not publish a new CRL every 4 days (12 months for a '
+            'automatic CRL regeneration is off: UCM would not publish a new CRL every 4 days (12 months for a '
             'root) and within 24 hours of a revocation')))
     return out
+
+
+def cdp_off_refusal(ca, enabled, mode_after=None):
+    """Why automatic CRL regeneration of *ca* cannot be switched off, else None (BR 4.9.7)."""
+    in_mode_after = in_mode(ca) if mode_after is None else mode_after
+    if enabled or not in_mode_after:
+        return None
+    return ('BR 4.9.7: a CA in CA/Browser Forum mode publishes its CRL: automatic CRL regeneration stays on '
+            'while the mode is')
 
 
 class _Probe:

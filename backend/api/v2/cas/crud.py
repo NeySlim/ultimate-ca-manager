@@ -961,6 +961,12 @@ def update_ca(ca_id):
         refusal = cabf_preflight.deactivation_refusal(ca)
         if refusal:
             return error_response(refusal, 409)
+    if 'cdp_enabled' in data:
+        from services.cabf.revocation import cdp_off_refusal
+        refusal = cdp_off_refusal(ca, bool(data['cdp_enabled']),
+                                  bool(ca.cabf_mode) if new_cabf is None else new_cabf)
+        if refusal:
+            return error_response(refusal, 409)
 
     label_error = ('name' in data and ca_labels.name_error(data['name'])) or \
         ('description' in data and ca_labels.description_error(data['description']))
