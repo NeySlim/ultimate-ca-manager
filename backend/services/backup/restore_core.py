@@ -272,6 +272,22 @@ def _presume_archived_keys(backup_data) -> int:
     return found
 
 
+def _refuse_mode_beside_older_nodes(changed) -> None:
+    """A CA restored into the CA/Browser Forum mode is refused as turning it on is while a node
+    older than the mode runs: that node would sign for it unchecked."""
+    entering = [ca for ca in changed if ca.cabf_mode]
+    if not entering:
+        return
+    from services.cabf.preflight import MIN_NODE_VERSION
+    from services.scheduler_leader import cluster_nodes_below
+    older = cluster_nodes_below(MIN_NODE_VERSION)
+    if older:
+        raise BackupSchemaError(
+            f"Cannot restore: CA '{entering[0].descr}' comes back in CA/Browser Forum mode while node(s) "
+            f"{', '.join(older)} run a version older than {MIN_NODE_VERSION} and would sign for it without "
+            "the checks. Update every node first; nothing has been changed.")
+
+
 def _carries(backup_data, name: str) -> bool:
     """Whether a section holds anything, asked of a v4 store without loading it."""
     if isinstance(backup_data, SectionStore):
@@ -669,6 +685,13 @@ class RestoreCoreMixin:
 
         if keytab_published:
             self._write_keytab_here()
+
+        from services.audit_service import AuditService
+        for ca in results.pop('cabf_mode_restored', None) or ():
+            change = 'off -> on' if ca.cabf_mode else 'on -> off'
+            AuditService.log_action(action='ca_updated', resource_type='ca', resource_id=ca.id,
+                                    resource_name=ca.descr, username='system', success=True,
+                                    details=f'CA {ca.descr} restored: cabf_mode restored {change}')
 
         if aligned:
             from services.audit_service import AuditService
@@ -1324,6 +1347,7 @@ class RestoreCoreMixin:
 
             # Read before apply_columns writes the archive's revocation columns
             here_revocation = _kept_revocation(self, ca)
+            was_in_mode = bool(ca is not None and ca.cabf_mode)
             if ca is None:
                 # descr and crt are NOT NULL; both are overwritten below
                 ca = CA(refid=ca_data['refid'], descr=ca_data.get('descr'), crt='')
@@ -1349,7 +1373,10 @@ class RestoreCoreMixin:
             self._apply_ca_fields(ca, ca_data)
             self._apply_ca_revocation(ca, ca_data, here_revocation)
             _refuse_a_taken_key(ca, taken)
+            if bool(ca.cabf_mode) != was_in_mode:
+                results.setdefault('cabf_mode_restored', []).append(ca)
             results['cas'] += 1
+        _refuse_mode_beside_older_nodes(results.get('cabf_mode_restored') or ())
 
     def _restore_certificates(self, backup_data: Dict, results: Dict, master_key: bytes,
                               plan=None) -> None:

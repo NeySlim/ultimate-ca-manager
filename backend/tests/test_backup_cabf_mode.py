@@ -48,6 +48,37 @@ def test_the_mode_comes_back_and_a_36_archive_leaves_it_off(app, tmp_path):
         assert (row.cabf_mode, row.cabf_validation_type, row.cabf_enabled_at) == (False, None, None)
 
 
+def test_a_ca_restored_into_the_mode_is_refused_while_an_older_node_runs_and_audited(app, tmp_path):
+    """As turning the mode on: a node older than 3.7 would sign for it unchecked; the change is audited."""
+    from models import AuditLog
+    from models.cluster import ClusterNode
+    from services.backup.errors import BackupSchemaError
+    from utils.datetime_utils import utc_now
+    include = _only('certificate_authorities')
+    refid = f'cabf-ca-{uuid.uuid4().hex[:6]}'
+    with _installation(app, f"sqlite:///{tmp_path / 'source.db'}", Keys(tmp_path, 'source')), \
+            app.app_context():
+        ca, _key, _cert = _authority_row(refid)
+        ca.cabf_mode, ca.cabf_validation_type, ca.cabf_enabled_at = True, 'dv', datetime(2026, 12, 1)
+        db.session.commit()
+        blob = _service().create_backup(PASSWORD, include=include)
+    with _installation(app, f"sqlite:///{tmp_path / 'target.db'}", Keys(tmp_path, 'target')), \
+            app.app_context():
+        now = utc_now()
+        db.session.add(ClusterNode(node_id='old-node', started_at=now, heartbeat_at=now, is_leader=False,
+                                   version='3.6', instance_token='t' * 32))
+        db.session.commit()
+        with pytest.raises(BackupSchemaError, match='3.7'):
+            _service().restore_backup(blob, PASSWORD, mode='merge')
+        assert CA.query.filter_by(refid=refid).first() is None
+        ClusterNode.query.filter_by(node_id='old-node').delete()
+        db.session.commit()
+        _service().restore_backup(blob, PASSWORD, mode='merge')
+        row = CA.query.filter_by(refid=refid).one()
+        assert row.cabf_mode is True
+        assert AuditLog.query.filter(AuditLog.details.like('%cabf_mode restored off -> on%')).count() == 1
+
+
 def _without_generated_keys(payload):
     """An archive that says nothing of the keys UCM generated (3.6, or the section left out)."""
     payload.pop('generated_keys', None)
