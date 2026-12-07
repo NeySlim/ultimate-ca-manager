@@ -503,6 +503,10 @@ def test_an_approved_csr_signing_is_issued_through_the_gate(app, auth_client, cr
         else:
             assert cert is None and signatures == [], r.get_json()
             assert '4.2.2' in json.dumps(r.get_json()), r.get_json()
+            # The approver sees each violation, as the direct route's problem lists them
+            refusal = r.get_json()['data']['issue_refusal']
+            assert refusal['type'] == 'urn:ucm:problem:cabf-refused', refusal
+            assert 'cabf.internal_domain_name' in {v['code'] for v in refusal['details']['violations']}, refusal
     finally:
         _drop_policy(app, pid)
 

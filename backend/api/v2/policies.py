@@ -1527,6 +1527,7 @@ def approve_approval_request(request_id, comment=None):
     # blocked on the lock will re-read status='approved' and bail.
     issued_cert = None
     issue_error = None
+    issue_refusal = None
     if approval.status == 'approved' and approval.request_data and approval.certificate_id is None:
         try:
             issued_cert = _issue_approved_certificate(approval)
@@ -1537,7 +1538,8 @@ def approve_approval_request(request_id, comment=None):
             from services.cert.renewal import RenewalError
             from services.cert.related_pair import RelatedCertificateRefused
             from services.cert.unique_subject import SubjectTaken
-            if isinstance(e, (RelatedCertificateRefused, SubjectTaken, UnissuableRequest)) or (
+            from services.cabf.errors import CabfRefused, PROBLEM_TYPE as CABF_PROBLEM
+            if isinstance(e, (RelatedCertificateRefused, SubjectTaken, UnissuableRequest, CabfRefused)) or (
                     isinstance(e, RenewalError) and e.status < 500):
                 # A refusal the approver is told about, not a failure
                 logger.warning(f"Certificate for approval #{approval.id} refused: {e}")
@@ -1546,6 +1548,9 @@ def approve_approval_request(request_id, comment=None):
                              exc_info=True)
             from services.protocol_approval import GENERIC_ISSUE_ERROR, is_key_material_error
             from utils.custom_extensions import TemplateConfigError
+            if isinstance(e, CabfRefused):
+                # Each violation as the direct route's problem names it (#483)
+                issue_refusal = {'type': CABF_PROBLEM, 'details': e.as_details()}
             if isinstance(e, SubjectTaken):
                 issue_error = e.audited[:1].upper() + e.audited[1:]  # the approver may know the serial
             elif isinstance(e, PolicyViolation):
@@ -1629,6 +1634,8 @@ def approve_approval_request(request_id, comment=None):
     elif issue_error is not None:
         result['certificate_issued'] = False
         result['issue_error'] = issue_error
+        if issue_refusal:
+            result['issue_refusal'] = issue_refusal
 
     return success_response(
         data=result, message="Approval recorded",
