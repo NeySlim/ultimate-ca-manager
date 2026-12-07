@@ -8,7 +8,7 @@ import uuid
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.hazmat.primitives.serialization import PrivateFormat, pkcs12
 from cryptography.x509.oid import NameOID
 
@@ -185,6 +185,21 @@ def test_a_trusted_certificate_that_does_not_decode_says_why(auth_client):
     assert data['validation']['errors'] == [
         'root.pem, block 1 (TRUSTED CERTIFICATE) could not be read: an OpenSSL TRUSTED CERTIFICATE '
         'whose certificate does not decode before its trust settings']
+
+
+@pytest.mark.parametrize('make', [lambda: rsa.generate_private_key(65537, 2048), lambda: ec.generate_private_key(ec.SECP256R1())])
+def test_a_key_encrypted_with_pem_headers_is_read_with_its_password(auth_client, make):
+    """RFC 1421 encryption, Proc-Type and DEK-Info headers inside the block, as `openssl rsa -aes256` writes it."""
+    key = make()
+    pem = key.private_bytes(serialization.Encoding.PEM, PrivateFormat.TraditionalOpenSSL,
+                            serialization.BestAvailableEncryption(b'right')).decode()
+    assert 'Proc-Type: 4,ENCRYPTED' in pem
+    part = [{'name': 'legacy.key', 'content': pem}]
+    opened = _analyze(auth_client, password='right', parts=part)
+    assert [(o['type'], o['is_encrypted'], o['error']) for o in opened['objects']] == [('private_key', True, None)]
+    assert opened['validation']['errors'] == []
+    wrong = _analyze(auth_client, password='wrong', parts=part)
+    assert [o['error'] for o in wrong['objects']] == [parser_mod.WRONG_PASSWORD]
 
 
 @pytest.mark.parametrize('body, status', [

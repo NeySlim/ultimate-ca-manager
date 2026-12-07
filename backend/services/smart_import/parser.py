@@ -101,6 +101,8 @@ def _sealed_key_algorithm(data) -> Optional[bytes]:
     return _sealed_algorithm(raw)
 
 
+# A PEM block encrypted as RFC 1421 says (one MD5 round derives its key), as `openssl rsa -aes256` writes
+_PEM_ENCRYPTED = re.compile(r'Proc-Type:\s*4\s*,\s*ENCRYPTED')
 _SEALED_LABEL = re.compile(rb'BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY')
 
 # Every PEM header, whatever its label: each one gives an object, an error or a warning (#482)
@@ -242,10 +244,10 @@ def _load_key(data, password, attempts: _Attempts):
     """load_private_key_any with each candidate password; the last failure when none opens the key.
     Each password tried on an encrypted key spends an attempt; a key that is not encrypted, none."""
     sealed = _sealed_key_algorithm(data)
-    if sealed is None:
+    if sealed is None and not _PEM_ENCRYPTED.search(data if isinstance(data, str) else bytes(data).decode('latin-1')):
         return load_private_key_any(data, password=None)
     candidates = _candidates(password)
-    if candidates[0] is not None and (refusal := kdf_refusal(sealed)):
+    if sealed is not None and candidates[0] is not None and (refusal := kdf_refusal(sealed)):
         raise PasswordNotTried(refusal)
     failure = None
     for pwd in candidates:
@@ -401,8 +403,9 @@ class SmartParser:
     )
     
     PEM_KEY_PATTERNS = [
-        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
-        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
+        # RFC 1421 encryption puts Proc-Type and DEK-Info header lines before the base64
+        re.compile(r'-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----\s*\n((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+(?:RSA\s+)?PRIVATE\s+KEY-----', re.MULTILINE),
+        re.compile(r'-----BEGIN\s+EC\s+PRIVATE\s+KEY-----\s*\n((?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n)*[A-Za-z0-9+/=\s]+)-----END\s+EC\s+PRIVATE\s+KEY-----', re.MULTILINE),
         re.compile(r'-----BEGIN\s+ENCRYPTED\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+ENCRYPTED\s+PRIVATE\s+KEY-----', re.MULTILINE),
         re.compile(r'-----BEGIN\s+PRIVATE\s+KEY-----\s*\n([A-Za-z0-9+/=\s]+)-----END\s+PRIVATE\s+KEY-----', re.MULTILINE),
     ]
