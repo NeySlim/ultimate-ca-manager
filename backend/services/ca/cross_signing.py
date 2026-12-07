@@ -146,7 +146,7 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
         raise CabfRefused([Requirement(
             '7.1.2.2', 'cabf.cross_subject_not_in_mode',
             f'{subject.descr} is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA '
-            'whose certificates are subject to the Baseline Requirements')])
+            'whose certificates are subject to the Baseline Requirements', {'ca': subject.descr})])
     try:
         subject_length = subject_cert.extensions.get_extension_for_class(x509.BasicConstraints).value.path_length
     except x509.ExtensionNotFound:

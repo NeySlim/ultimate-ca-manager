@@ -52,7 +52,8 @@ def onion_violations(name: str) -> List[Requirement]:
     bare = name.lower().rstrip('.')
     if bare.endswith('.onion') or bare == 'onion':
         return [Requirement('7.1.2.7.12', 'cabf.onion_name',
-                            f'{name}: an onion name needs the validation of Appendix B, which UCM does not run')]
+                            f'{name}: an onion name needs the validation of Appendix B, which UCM does not run',
+                            {'name': name})]
     return []
 
 
@@ -64,12 +65,12 @@ def dns_name_violations(name: str) -> List[Requirement]:
     out = []
     if '.' not in name.lstrip('*.').rstrip('.'):
         out.append(Requirement('4.2.2', 'cabf.internal_domain_name',
-                               f'{name} is an Internal Name: it does not end with a registered TLD'))
+                               f'{name} is an Internal Name: it does not end with a registered TLD', {'name': name}))
     try:
         general_name = x509.DNSName(name)
         errors, _notices = lint.lint(_probe(general_name))
     except ValueError as exc:
-        return out + [Requirement('7.1.2.7.12', 'cabf.invalid_dns_name', f'{name}: {exc}')]
+        return out + [Requirement('7.1.2.7.12', 'cabf.invalid_dns_name', f'{name}: {exc}', {'name': name})]
     return out + [e for e in errors if e.section in NAME_SECTIONS]
 
 
@@ -78,7 +79,7 @@ def ip_address_violations(value: str) -> List[Requirement]:
     try:
         general_name = x509.IPAddress(ipaddress.ip_address(value))
     except ValueError as exc:
-        return [Requirement('7.1.2.7.12', 'cabf.invalid_ip_address', f'{value}: {exc}')]
+        return [Requirement('7.1.2.7.12', 'cabf.invalid_ip_address', f'{value}: {exc}', {'value': value})]
     errors, _notices = lint.lint(_probe(general_name))
     return [e for e in errors if e.section in NAME_SECTIONS]
 

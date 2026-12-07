@@ -11,6 +11,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
 from services.preflight_core import BLOCKER, INFO, WARNING
 
 from . import checks, lint, weak_key_lists
+from .errors import Requirement
 from .mode import MIN_NODE_VERSION
 
 
@@ -22,12 +23,12 @@ OPERATOR_DUTIES = (
     'remain the operator\'s duties: a CA in this mode is not publicly trusted by being in it.')
 
 
-def _finding(severity, section, code, message):
-    return {'severity': severity, 'section': section, 'code': code, 'message': message}
+def _finding(severity, section, code, message, params=None):
+    return Requirement(section, code, message, params).as_finding(severity)
 
 
 def _from(requirements, severity):
-    return [_finding(severity, r.section, r.code, r.message) for r in requirements]
+    return [r.as_finding(severity) for r in requirements]
 
 
 def _certificate(ca):
@@ -57,7 +58,7 @@ def _url_findings(urls, allowed, section, code, what):
         scheme = urlsplit(str(url)).scheme.lower()
         if scheme not in allowed:
             out.append(_finding(BLOCKER, section, code,
-                                f'{what} {url} is not {" or ".join(allowed)}'))
+                                f'{what} {url} is not {" or ".join(allowed)}', {'url': str(url)}))
     return out
 
 
@@ -122,17 +123,19 @@ def activation_findings(ca) -> list:
     if older:
         out.append(_finding(BLOCKER, '-', 'cabf.cluster_node_version',
                             f'node(s) {", ".join(older)} run a version older than {MIN_NODE_VERSION} and '
-                            'would ignore the mode: update every node first'))
+                            'would ignore the mode: update every node first',
+                            {'nodes': ', '.join(older), 'version': MIN_NODE_VERSION}))
     parent = parent_of(ca)
     if parent is not None and not parent.cabf_mode:
         out.append(_finding(WARNING, '1.1', 'cabf.parent_not_in_mode',
                             f'the parent CA {parent.descr} is not in the mode: the chain does not conform '
-                            'from its root'))
+                            'from its root', {'ca': parent.descr}))
     from models import CA
     children = [c.descr for c in CA.query.filter_by(caref=ca.refid).all() if not c.cabf_mode]
     if children:
         out.append(_finding(INFO, '1.1', 'cabf.subordinates_not_in_mode',
-                            f'subordinate CA(s) not in the mode, not switched by this one: {", ".join(children)}'))
+                            f'subordinate CA(s) not in the mode, not switched by this one: {", ".join(children)}',
+                            {'cas': ', '.join(children)}))
     from .bindings import binding_findings
     out += binding_findings(ca)
     out.append(_finding(WARNING, '1.1', 'cabf.operator_duties', OPERATOR_DUTIES))

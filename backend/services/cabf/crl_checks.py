@@ -23,16 +23,16 @@ HOLD_INSTRUCTION = '2.5.29.23'
 
 # Extensions the mode never puts in a CRL (BR 7.2.2 NOT RECOMMENDED, refused by D12 and 7.2.2)
 _REFUSED_CRL_EXTENSIONS = {
-    DELTA_CRL_INDICATOR: ('cabf.crl_delta', 'a CA in the mode publishes complete CRLs only, no delta CRL'),
-    FRESHEST_CRL: ('cabf.crl_freshest_crl', 'freshestCRL points to a delta CRL, which the mode does not publish'),
+    DELTA_CRL_INDICATOR: ('cabf.crl_delta', 'a CA in the mode publishes complete CRLs only, no delta CRL', None),
+    FRESHEST_CRL: ('cabf.crl_freshest_crl', 'freshestCRL points to a delta CRL, which the mode does not publish', None),
     ISSUING_DISTRIBUTION_POINT: ('cabf.crl_issuing_distribution_point',
-                                 'issuingDistributionPoint is for a partitioned CRL, which UCM does not publish'),
+                                 'issuingDistributionPoint is for a partitioned CRL, which UCM does not publish', None),
 }
 _REFUSED_ENTRY_EXTENSIONS = {
     INVALIDITY_DATE: ('cabf.crl_invalidity_date',
-                      'no invalidityDate in the mode: the date of a key compromise goes in revocationDate'),
-    CERTIFICATE_ISSUER: ('cabf.crl_indirect', 'an indirect CRL (certificateIssuer) is not allowed'),
-    HOLD_INSTRUCTION: ('cabf.certificate_hold', 'a CRL never says a certificate is suspended'),
+                      'no invalidityDate in the mode: the date of a key compromise goes in revocationDate', None),
+    CERTIFICATE_ISSUER: ('cabf.crl_indirect', 'an indirect CRL (certificateIssuer) is not allowed', None),
+    HOLD_INSTRUCTION: ('cabf.certificate_hold', 'a CRL never says a certificate is suspended', {'variant': 'crl'}),
 }
 
 
@@ -89,7 +89,7 @@ def crl_violations(tbs, issuer: checks.IssuerFacts):
             out.append(Requirement('7.2.2', *_REFUSED_CRL_EXTENSIONS[oid]))
         elif oid != CRL_NUMBER:
             notices.append(Requirement('7.2.2', 'cabf.crl_extension_not_recommended',
-                                       f'CRL extension {oid} is NOT RECOMMENDED'))
+                                       f'CRL extension {oid} is NOT RECOMMENDED', {'oid': oid}))
     out += _aki_violations(aki, issuer)
     refused = {}
     for entry in tbs['revoked_certificates']:
@@ -98,13 +98,13 @@ def crl_violations(tbs, issuer: checks.IssuerFacts):
             if oid == REASON_CODE:
                 if extension['extn_value'].parsed.native == 'certificate_hold':
                     refused[oid] = ('cabf.certificate_hold', 'a CRL never says a certificate is suspended '
-                                    '(certificateHold): the Repository MUST NOT include such entries')
+                                    '(certificateHold): the Repository MUST NOT include such entries', {'variant': 'crl'})
             elif oid in _REFUSED_ENTRY_EXTENSIONS:
                 refused[oid] = _REFUSED_ENTRY_EXTENSIONS[oid]
             else:
                 notices.append(Requirement('7.2.2', 'cabf.crl_entry_extension_not_recommended',
-                                           f'CRL entry extension {oid} is NOT RECOMMENDED'))
-    out += [Requirement('7.2.2', code, message) for code, message in refused.values()]
+                                           f'CRL entry extension {oid} is NOT RECOMMENDED', {'oid': oid}))
+    out += [Requirement('7.2.2', code, message, params) for code, message, params in refused.values()]
     return out, notices
 
 

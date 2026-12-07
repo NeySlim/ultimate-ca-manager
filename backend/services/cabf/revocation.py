@@ -106,7 +106,7 @@ def reason_violations(ca, reason, ca_certificate: bool = False) -> List[Requirem
     if name in (None, 'unspecified') and ca_certificate:
         return [Requirement('7.2.2', 'cabf.revocation_reason_required',
                             'a CA certificate revoked by a CA in CA/Browser Forum mode carries its reason: '
-                            + ', '.join(permitted_reasons(ca)))]
+                            + ', '.join(permitted_reasons(ca)), {'reasons': ', '.join(permitted_reasons(ca))})]
     if name == 'unspecified':
         return []
     if name in HOLD_REASONS:
@@ -117,7 +117,8 @@ def reason_violations(ca, reason, ca_certificate: bool = False) -> List[Requirem
     if name not in allowed:
         return [Requirement('7.2.2', 'cabf.revocation_reason',
                             f'revocation reason {reason}: a CA in CA/Browser Forum mode revokes for '
-                            f'{", ".join(allowed)} or no reason (unspecified)')]
+                            f'{", ".join(allowed)} or no reason (unspecified)',
+                            {'reason': str(reason), 'reasons': ', '.join(allowed)})]
     return []
 
 
@@ -220,11 +221,11 @@ def crl_setting_violations(ca, validity_days: Optional[int], publish_hours: Opti
     if validity > limit:
         out.append(Requirement('7.2', 'cabf.crl_validity',
                                f'nextUpdate is at most {limit} days after thisUpdate on a CRL of this CA: '
-                               f'its validity is {validity} days'))
+                               f'its validity is {validity} days', {'limit': limit, 'days': validity}))
     if publish_hours and publish_hours > MAX_PUBLISH_HOURS:  # an ARL as a CRL
         out.append(Requirement('4.9.7', 'cabf.crl_publish_interval',
                                f'a new CRL at least every 4 days: publish every {MAX_PUBLISH_HOURS} hours '
-                               f'at most, not {publish_hours}'))
+                               f'at most, not {publish_hours}', {'max': MAX_PUBLISH_HOURS, 'hours': publish_hours}))
     if delta_enabled:
         out.append(Requirement('7.2.2', 'cabf.delta_crl',
                                'a CA in CA/Browser Forum mode publishes no delta CRL (deltaCRLIndicator and '
@@ -256,7 +257,7 @@ def ocsp_validity_violations(hours: int) -> List[Requirement]:
     if hours < MIN_OCSP_VALIDITY_HOURS:
         return [Requirement('4.9.9', 'cabf.ocsp_validity',
                             f'an OCSP response is valid {MIN_OCSP_VALIDITY_HOURS} hours to 10 days: '
-                            f'{hours} hours is too short')]
+                            f'{hours} hours is too short', {'min': MIN_OCSP_VALIDITY_HOURS, 'hours': hours})]
     return []
 
 
@@ -306,8 +307,7 @@ def activation_findings(ca) -> list:
     from services.preflight_core import BLOCKER, WARNING
 
     def finding(severity, requirement):
-        return {'severity': severity, 'section': requirement.section, 'code': requirement.code,
-                'message': requirement.message}
+        return requirement.as_finding(severity)
 
     probe = _Probe(ca)
     out = [finding(BLOCKER, r) for r in crl_setting_violations(
@@ -316,7 +316,8 @@ def activation_findings(ca) -> list:
     if held:
         out.append(finding(BLOCKER, Requirement(
             '7.2.2', 'cabf.certificate_hold',
-            f'{held} certificate(s) on hold (certificateHold): revoke them for good or lift the hold first')))
+            f'{held} certificate(s) on hold (certificateHold): revoke them for good or lift the hold first',
+            {'variant': 'held', 'count': held})))
     from services.ocsp_service import OCSPService
     out += [finding(BLOCKER, r) for r in ocsp_validity_violations(OCSPService._configured_validity_hours())]
     if _self_signed(getattr(ca, 'crt', None) or ''):
@@ -326,7 +327,7 @@ def activation_findings(ca) -> list:
                 '7.2', 'cabf.root_subscriber_certificates',
                 f'{live} subscriber certificate(s) of this root are neither expired nor revoked: until then '
                 f'its CRL is valid {MAX_CRL_VALIDITY_DAYS} days at most and published every 4 days, not an ARL '
-                'of 12 months')))
+                'of 12 months', {'count': live, 'days': MAX_CRL_VALIDITY_DAYS})))
     if not ca.cdp_enabled:
         # BR 4.9.7: the CA SHALL publish its CRL; the mode keeps regeneration on (cdp_off_refusal)
         out.append(finding(BLOCKER, Requirement(

@@ -1,7 +1,8 @@
 """Refusals of the CA/Browser Forum mode of a CA (#483)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Optional
 
 import fips_mode
 
@@ -16,9 +17,17 @@ class Requirement:
     section: str
     code: str
     message: str
+    # The values the message names, for an interface that words the code in its own language
+    params: Optional[dict] = field(default=None, compare=False, hash=False)
 
     def as_dict(self) -> dict:
-        return {'section': self.section, 'code': self.code, 'message': self.message}
+        out = {'section': self.section, 'code': self.code, 'message': self.message}
+        if self.params:
+            out['params'] = dict(self.params)
+        return out
+
+    def as_finding(self, severity) -> dict:
+        return {'severity': severity, **self.as_dict()}
 
     def __str__(self) -> str:
         return f'BR {self.section}: {self.message}'

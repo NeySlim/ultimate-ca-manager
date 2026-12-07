@@ -786,7 +786,8 @@ Read-only (`read:cas`), answers what turning the mode on would meet:
   "ca_id": 3, "cabf_mode": false, "br_version": "2.3.2", "can_enable": false,
   "findings": [
     {"severity": "blocker", "section": "7.1.2.11.2", "code": "cabf.cdp_not_http",
-     "message": "CRL distribution point https://pki.example.com/ca.crl is not http"},
+     "message": "CRL distribution point https://pki.example.com/ca.crl is not http",
+     "params": {"url": "https://pki.example.com/ca.crl"}},
     {"severity": "warning", "section": "1.1", "code": "cabf.operator_duties", "message": "..."}
   ]
 }
@@ -826,7 +827,9 @@ mode changes none of them.
 **CA/Browser Forum refusals.** A certificate a CA in the mode refuses answers `400` with
 `type` `urn:ucm:problem:cabf-refused` and `details` `{"br_version": "2.3.2", "violations":
 [{"section", "code", "message"}]}`, one entry per requirement broken (the code is UCM's
-`cabf.*` or pkilint's). Nothing is signed or stored. A certificate other than a TLS server one
+`cabf.*` or pkilint's). A code of UCM may add `params`, the values its English message names
+(a name, a URL, a duration), and a `variant` among them when one code has several wordings; a
+finding of the preflight has them too. Nothing is signed or stored. A certificate other than a TLS server one
 (client only, S/MIME, code signing, time stamping, no EKU) is refused (BR 7.1.2), and so is a
 TLS server certificate for a key UCM generated, the issue form's included (BR 6.1.1.3): send a
 CSR. Weak keys are refused in the CSR, in the certificate and as the CA's own key (then on each

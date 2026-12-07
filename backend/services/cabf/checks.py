@@ -81,15 +81,17 @@ def ca_key_violations(public_key) -> List[Requirement]:
         bits = public_key.key_size
         if bits < MIN_RSA_BITS or bits % 8:
             return [Requirement('6.1.5', 'cabf.ca_key_rsa_size',
-                                f'the CA key is RSA-{bits}: at least 2048 bits, a multiple of 8')]
+                                f'the CA key is RSA-{bits}: at least 2048 bits, a multiple of 8', {'bits': bits})]
         return weak_keys.public_key_violations(public_key, 'ca_key')
     if isinstance(public_key, ec.EllipticCurvePublicKey):
         if public_key.curve.name not in CURVE_DIGESTS:
             return [Requirement('6.1.5', 'cabf.ca_key_curve',
-                                f'the CA key is on curve {public_key.curve.name}: P-256, P-384 or P-521 only')]
+                                f'the CA key is on curve {public_key.curve.name}: P-256, P-384 or P-521 only',
+                                {'curve': public_key.curve.name})]
         return weak_keys.public_key_violations(public_key, 'ca_key')
     return [Requirement('6.1.5', 'cabf.ca_key_algorithm',
-                        f'the CA key is {type(public_key).__name__}: RSA or ECDSA (P-256, P-384, P-521) only')]
+                        f'the CA key is {type(public_key).__name__}: RSA or ECDSA (P-256, P-384, P-521) only',
+                        {'algorithm': type(public_key).__name__})]
 
 
 def signature_violations(public_key, padding_alg, algorithm) -> List[Requirement]:
@@ -99,13 +101,15 @@ def signature_violations(public_key, padding_alg, algorithm) -> List[Requirement
         wanted = CURVE_DIGESTS.get(public_key.curve.name)
         if wanted and digest != wanted:
             return [Requirement('7.1.3.2.2', 'cabf.ecdsa_digest',
-                                f'a {public_key.curve.name} CA key signs with {wanted}, not {digest}')]
+                                f'a {public_key.curve.name} CA key signs with {wanted}, not {digest}',
+                                {'curve': public_key.curve.name, 'wanted': str(wanted), 'digest': str(digest)})]
         return []
     if isinstance(public_key, rsa.RSAPublicKey):
         digest = getattr(algorithm, 'name', None)
         if digest not in RSA_DIGESTS:
             return [Requirement('7.1.3.2.1', 'cabf.rsa_digest',
-                                f'an RSA CA key signs with SHA-256, SHA-384 or SHA-512, not {digest}')]
+                                f'an RSA CA key signs with SHA-256, SHA-384 or SHA-512, not {digest}',
+                                {'digest': str(digest)})]
         if isinstance(padding_alg, padding.PSS):
             mgf = getattr(padding_alg, '_mgf', None)
             mgf_digest = getattr(getattr(mgf, '_algorithm', None), 'name', None)
@@ -151,7 +155,7 @@ def _subject_key_violations(spki_der: bytes, subscriber: bool = True) -> List[Re
         bits = n.bit_length()
         if bits < MIN_RSA_BITS or bits % 8:
             return [Requirement('6.1.5', 'cabf.key_rsa_size',
-                                f'RSA-{bits} key: at least 2048 bits, a multiple of 8')]
+                                f'RSA-{bits} key: at least 2048 bits, a multiple of 8', {'bits': bits})]
         return weak_keys.rsa_violations(n, e, 'key', subscriber)
     if oid == EC_PUBLIC_KEY:
         try:
@@ -164,7 +168,8 @@ def _subject_key_violations(spki_der: bytes, subscriber: bool = True) -> List[Re
         x = _ec_x(spki['subjectPublicKey'].asOctets())
         return [] if x is None else weak_keys.ec_violations(x, CURVE_OIDS[curve])
     return [Requirement('6.1.5', 'cabf.key_algorithm',
-                        f'key algorithm {oid}: RSA (rsaEncryption) or ECDSA (P-256, P-384, P-521) only')]
+                        f'key algorithm {oid}: RSA (rsaEncryption) or ECDSA (P-256, P-384, P-521) only',
+                        {'oid': str(oid)})]
 
 
 def _ekus(certificate: x509.Certificate):
@@ -238,14 +243,15 @@ def certificate_violations(certificate: x509.Certificate, tbs, issuer: IssuerFac
     for name in _dns_names(certificate):
         if '.' not in name.lstrip('*.').rstrip('.'):
             out.append(Requirement('4.2.2', 'cabf.internal_domain_name',
-                                   f'{name} is an Internal Name: it does not end with a registered TLD'))
+                                   f'{name} is an Internal Name: it does not end with a registered TLD',
+                                   {'name': name}))
     not_before = certificate.not_valid_before_utc.replace(tzinfo=None)
     not_after = certificate.not_valid_after_utc.replace(tzinfo=None)
     limit = schedule.validity_excess(not_before, not_after, now)
     if limit is not None:
         out.append(Requirement('6.3.2', 'cabf.validity_period',
                                f'a subscriber certificate issued on {now:%Y-%m-%d} lasts at most {limit} days, '
-                               'notBefore and notAfter included'))
+                               'notBefore and notAfter included', {'date': f'{now:%Y-%m-%d}', 'limit': limit}))
     return out
 
 

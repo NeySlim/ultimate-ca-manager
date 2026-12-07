@@ -583,3 +583,33 @@ def test_cluster_nodes_below_counts_the_running_older_nodes(app):
         finally:
             ClusterNode.query.filter(ClusterNode.node_id.like(f'{tag}-%')).delete(synchronize_session=False)
             db.session.commit()
+
+
+def test_a_finding_carries_the_values_its_message_names(app, auth_client, create_ca):
+    """The interface words a code in its own language from these values, the URL here."""
+    ca = create_ca(cn=f'CABF params {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        row.cdp_enabled = True
+        row.set_cdp_urls(['https://pki.example.com/params.crl'])
+        db.session.commit()
+    r = auth_client.get(f'/api/v2/cas/{ca["id"]}/cabf-preflight')
+    assert r.status_code == 200, r.get_json()
+    findings = {f['code']: f for f in r.get_json()['data']['findings']}
+    assert findings['cabf.cdp_not_http']['params'] == {'url': 'https://pki.example.com/params.crl'}
+    assert 'params' not in findings['cabf.operator_duties']
+
+
+def test_a_refusal_carries_the_values_of_each_violation():
+    from services.cabf.names import dns_name_violations
+    from services.cabf.errors import CabfRefused
+    details = CabfRefused(dns_name_violations('printer')).as_details()
+    internal = next(v for v in details['violations'] if v['code'] == 'cabf.internal_domain_name')
+    assert internal['params'] == {'name': 'printer'}
+
+
+def test_a_capped_duration_is_a_variant_of_its_code():
+    from services.cabf.bindings import _duration
+    capped = _duration(398 * 86400, 200, 'EST', 'cabf.bound_est_validity')
+    assert capped['params'] == {'days': '398', 'variant': 'capped', 'capped': 199, 'limit': 200}
+    assert _duration(90 * 86400, 200, 'EST', 'cabf.bound_est_validity')['params'] == {'days': '90'}

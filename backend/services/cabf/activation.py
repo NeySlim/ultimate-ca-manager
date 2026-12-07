@@ -24,7 +24,7 @@ def refuse_older_nodes() -> None:
         raise CabfRefused([Requirement(
             '-', 'cabf.cluster_node_version',
             f'node(s) {", ".join(older)} run a version older than {MIN_NODE_VERSION} and would ignore '
-            'the mode: update every node first')])
+            'the mode: update every node first', {'nodes': ', '.join(older), 'version': MIN_NODE_VERSION})])
 
 
 def require_weak_key_lists() -> None:
@@ -92,7 +92,7 @@ def refuse_unpublished(base_url) -> None:
     from .preflight import _url_findings
     missing = [] if base_url else [PROTOCOL_BASE_URL_MISSING]
     if base_url:  # the preflight's finding, on the URL the CA would get (its name not chosen yet)
-        missing += [Requirement(f['section'], f['code'], f['message']) for f in _url_findings(
+        missing += [Requirement(f['section'], f['code'], f['message'], f.get('params')) for f in _url_findings(
             [f'{base_url}/cdp/<CA>.crl'], ('http',), '7.1.2.11.2', 'cabf.cdp_not_http', 'CRL distribution point')]
     missing += caa_identity_violations()
     if missing:

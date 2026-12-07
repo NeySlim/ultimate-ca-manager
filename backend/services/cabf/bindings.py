@@ -15,16 +15,20 @@ from . import lint, schedule
 NONCONFORM_SAMPLE = 200  # certificates linted per preflight, newest first
 
 
-def _finding(severity, section, code, message):
-    return {'severity': severity, 'section': section, 'code': code, 'message': message}
+def _finding(severity, section, code, message, params=None):
+    from .errors import Requirement
+    return Requirement(section, code, message, params).as_finding(severity)
 
 
-def _duration(seconds, limit, what, code):
+def _duration(seconds, limit, what, code, params=None):
     days = seconds / schedule.SECONDS_PER_DAY
+    params = {**(params or {}), 'days': f'{days:g}'}
     if seconds > (limit - 1) * schedule.SECONDS_PER_DAY:
+        # variant: the interface words a capped duration apart
         return _finding(WARNING, '6.3.2', code, f'{what} issues for {days:g} days: capped at {limit - 1} days '
-                                                 f'in the mode (at most {limit} days today)')
-    return _finding(INFO, '6.3.2', code, f'{what} issues for {days:g} days')
+                                                 f'in the mode (at most {limit} days today)',
+                        {**params, 'variant': 'capped', 'capped': limit - 1, 'limit': limit})
+    return _finding(INFO, '6.3.2', code, f'{what} issues for {days:g} days', params)
 
 
 def binding_findings(ca) -> list:
@@ -49,7 +53,7 @@ def binding_findings(ca) -> list:
                             'ACME issues from this CA: names the mode refuses are refused at newOrder'))
         for name, spec in acme_profiles.get_profiles().items():
             out.append(_duration(spec.get('validity_seconds') or spec.get('validity_days', 0) * 86400, limit,
-                                 f'the ACME profile {name}', 'cabf.bound_acme_profile'))
+                                 f'the ACME profile {name}', 'cabf.bound_acme_profile', {'name': name}))
     try:
         labels = json.loads(settings.get('est_labels') or '{}')
     except ValueError:
@@ -68,7 +72,8 @@ def binding_findings(ca) -> list:
     if windows:
         out.append(_finding(WARNING, '7.1.2.11.5', 'cabf.bound_wstep',
                             f'{windows} Windows enrollment profile(s) issue from this CA: refused in the mode, '
-                            'their Microsoft template extension is outside the subscriber profile'))
+                            'their Microsoft template extension is outside the subscriber profile',
+                            {'count': windows}))
     for key, what in (('tsa_ca_refid', 'the timestamping (TSA) signer'),
                       ('mtls_trusted_ca_id', 'mTLS client certificates')):
         if setting_names_ca(settings.get(key), ca, by_number=key != 'tsa_ca_refid'):
