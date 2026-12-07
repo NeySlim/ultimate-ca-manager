@@ -57,7 +57,8 @@ def remember_generated_key(public_key, origin: str = 'generated') -> bool:
 
 def _insert_absent(rows) -> None:
     """A write before any read: on SQLite it waits for the write lock instead of failing on a
-    snapshot read meanwhile; a key already recorded is left as it is (ON CONFLICT DO NOTHING)."""
+    snapshot read meanwhile, provided the caller read nothing earlier in the same transaction;
+    a key already recorded is left as it is (ON CONFLICT DO NOTHING)."""
     if db.session.connection().dialect.name == 'postgresql':
         from sqlalchemy.dialects.postgresql import insert
     else:
