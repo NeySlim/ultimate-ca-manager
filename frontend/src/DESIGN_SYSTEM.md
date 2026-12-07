@@ -33,7 +33,11 @@ reflections and shadows are tokens of its blocks in `tokens.css`: the family's o
 `--glass-r`, `--glass-m`. The primary button's text is the family's token (`--on-accent`, `--panel`
 for Encre), never the Atelier literal of `maquette.css`. Verre falls back to opaque surfaces under
 `@supports not (backdrop-filter)` and `prefers-reduced-transparency: reduce` (the fallback is written
-`:root[data-theme="verre"][data-mode]`, the weight of the token block, loaded after it).
+`:root[data-theme="verre"][data-mode]`, the weight of the token block, loaded after it), and blurs
+nothing there. Only the top bar and the cards (`.masthead`, `.panel`) are blurred: blurring every
+surface the mockup frosts halved the frame rate of a scrolled list of 200 rows with the CPU slowed
+four times; the list, the status bar and the notes stay translucent without blur. Verre's fields
+keep the `--control` border, like its buttons.
 
 Fallback: a stored family that no longer exists (`gray`, `purple` or any other, in localStorage or
 the server preference) reads as `atelier` in the stored mode; nothing is sent back to the server.
