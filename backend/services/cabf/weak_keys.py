@@ -20,7 +20,6 @@ from .errors import Requirement
 from .weak_key_lists import PREFIX
 
 FERMAT_ROUNDS = 100
-EXPONENT_MIN, EXPONENT_MAX = 2 ** 16 + 1, 2 ** 256 - 1
 SMALL_FACTOR_BOUND = 752
 # RSA sizes and curves github.com/cabforum/Debian-weak-keys lists; other RSA sizes up to 8192 bits
 # cannot be checked, so they are refused (BR 6.1.1.3 item 5.1)
@@ -242,14 +241,6 @@ def _unavailable(exc) -> Requirement:
     return _req('6.1.1.3', 'cabf.weak_key_list_unavailable',
                 'the Debian weak key lists cannot be read or obtained on this node: no key is admitted unchecked '
                 '(see "CA/Browser Forum mode" in the administration guide)')
-
-
-def rsa_exponent_notices(e: int) -> List[Requirement]:
-    """BR 6.1.6 SHOULD: an exponent between 2^16+1 and 2^256-1."""
-    if 3 <= e and e % 2 and not EXPONENT_MIN <= e <= EXPONENT_MAX:
-        return [_req('6.1.6', 'cabf.rsa_exponent_out_of_range',
-                     f'the RSA public exponent {e} is outside the recommended 2^16+1 to 2^256-1')]
-    return []
 
 
 def public_key_violations(public_key, prefix: str = 'ca_key') -> List[Requirement]:
