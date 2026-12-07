@@ -4883,11 +4883,11 @@
     "anomalySource": "Source",
     "anomalySeverity": "Gravité",
     "instanceTheme": {
-      "title": "Thème de l'instance",
-      "hint": "S'applique à tout compte qui n'a pas choisi son propre thème, et à la page de connexion. Un thème distinct fait reconnaître d'un coup d'œil un serveur de laboratoire.",
+      "title": "Thème de l’instance",
+      "hint": "S’applique à tout compte qui n’a pas choisi son propre thème, et à la page de connexion. Un thème distinct fait reconnaître d’un coup d’œil un serveur de laboratoire.",
       "family": "Thème",
       "mode": "Mode",
-      "following": "Thème de l'instance ({{theme}})"
+      "following": "Thème de l’instance ({{theme}})"
     }
   },
   "sso": {
@@ -8509,7 +8509,7 @@
       "light": "Clair",
       "family": "Thème",
       "mode": "Mode",
-      "instance": "Thème de l'instance"
+      "instance": "Thème de l’instance"
     },
     "bell": {
       "title": "Notifications",
