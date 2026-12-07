@@ -105,7 +105,12 @@ DELIBERATE = set()
 # change staged before the call is settled by the time the entry is written;
 # `_audit` in the Microsoft CA routes only records. Reading both as a bare
 # audit reported the first for something it had just made safe.
+# Keyed by (module, name): a homonym in another module is another function, which neither
+# becomes an audit nor lends its commit (a `_audit` that only formats a line is no audit).
 AUDIT_WRAPPERS = {}
+# The module whose functions `_kind` is reading, its from-imports and module aliases, and
+# every (module, name) defined: how a call is resolved to the wrapper it reaches.
+_SCOPE = {'module': None, 'imports': {}, 'aliases': {}, 'defined': set()}
 
 # Stage an entry into the caller's transaction and never commit: the entry rides the
 # caller's commit, which is the order this rule asks for. Followed by name, a homonym
@@ -118,10 +123,9 @@ def _kind(call):
     func = call.func
     if isinstance(func, ast.Attribute) and func.attr in AUDIT_CALLS:
         return 'audit'
-    if isinstance(func, ast.Name) and func.id in AUDIT_WRAPPERS:
-        return 'commit+audit' if AUDIT_WRAPPERS[func.id] else 'audit'
-    if isinstance(func, ast.Attribute) and func.attr in AUDIT_WRAPPERS:
-        return 'commit+audit' if AUDIT_WRAPPERS[func.attr] else 'audit'
+    settles = _wrapper_settles(func)
+    if settles is not None:
+        return 'commit+audit' if settles else 'audit'
     if isinstance(func, ast.Name) and func.id in COMMITS:
         return 'commit'
     if isinstance(func, ast.Attribute) and (func.attr == 'commit' or func.attr in COMMITS):
@@ -142,6 +146,71 @@ def _kind(call):
         if isinstance(owner, ast.Name) and owner.id == 'session':
             return 'write'
     return None
+
+
+def _module_of(rel):
+    """'services/b.py' -> 'services.b', a package's __init__ -> the package."""
+    module = rel[:-3].replace(os.sep, '.').replace('/', '.')
+    return module[:-len('.__init__')] if module.endswith('.__init__') else module
+
+
+def _imports_of(module, rel, tree):
+    """(local name -> (module, name) of each from-import, local name -> module of each import)."""
+    names, aliases = {}, {}
+    package = module.split('.') if rel.endswith('__init__.py') else module.split('.')[:-1]
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            base = node.module or ''
+            if node.level:
+                parts = package[:len(package) - (node.level - 1)]
+                base = '.'.join(parts + ([node.module] if node.module else []))
+            for alias in node.names:
+                names[alias.asname or alias.name] = (base, alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                aliases[alias.asname or alias.name.split('.')[0]] = alias.name if alias.asname else alias.name.split('.')[0]
+    return names, aliases
+
+
+def _target(func, module, imports, aliases, defined):
+    """The (module, name) a call reaches when it can be told, else None (read by name)."""
+    if isinstance(func, ast.Name):
+        if (module, func.id) in defined:
+            return (module, func.id)
+        imported = imports.get(func.id)
+        return imported if imported in defined else None
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+        owner = func.value.id
+        if owner in ('self', 'cls') and (module, func.attr) in defined:
+            return (module, func.attr)
+        if owner in aliases and (aliases[owner], func.attr) in defined:
+            return (aliases[owner], func.attr)
+        if owner in imports and ('.'.join(imports[owner]), func.attr) in defined:
+            return ('.'.join(imports[owner]), func.attr)
+    return None
+
+
+def _called_name(func):
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def _wrapper_settles(func):
+    """Whether the audit wrapper this call reaches commits first; None when it reaches none.
+    A call resolved to its module is judged by that function alone; one that cannot be is read
+    by name, and settles only when every wrapper of that name does."""
+    name = _called_name(func)
+    if name is None:
+        return None
+    key = _target(func, _SCOPE['module'], _SCOPE['imports'].get(_SCOPE['module'], {}),
+                  _SCOPE['aliases'].get(_SCOPE['module'], {}), _SCOPE['defined'])
+    if key is not None:
+        return AUDIT_WRAPPERS.get(key)
+    homonyms = [settles for (_m, n), settles in AUDIT_WRAPPERS.items() if n == name]
+    return all(homonyms) if homonyms else None
 
 
 def _stages_a_change(node):
@@ -465,47 +534,52 @@ ZONES = ('api', 'services', 'auth', 'utils', 'middleware', 'security',
          'websocket', 'models')
 
 
-def _find_audit_wrappers(trees):
-    """Function names that reach an audit call, directly or through another.
+def _find_audit_wrappers(parsed):
+    """(module, name) of the functions that reach an audit call, directly or through another,
+    mapped to whether they commit before they record. *parsed* holds trees or (path, tree) pairs.
 
     Iterated to a fixed point so a wrapper around a wrapper counts too.
     """
-    bodies = {}
-    for tree in trees:
+    parsed = [item if isinstance(item, tuple) else (f'module{i}.py', item) for i, item in enumerate(parsed)]
+    bodies, imports, aliases = {}, {}, {}
+    for rel, tree in parsed:
+        module = _module_of(rel)
+        imports[module], aliases[module] = _imports_of(module, rel, tree)
         for fn in ast.walk(tree):
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                bodies.setdefault(fn.name, []).append(fn)
+                bodies.setdefault((module, fn.name), []).append(fn)
+    defined = set(bodies)
+    _SCOPE.update(imports=imports, aliases=aliases, defined=defined)
 
-    # What each name calls, collected once. The fixed point below then reads
-    # these sets instead of walking every function again on every pass, which
-    # is what made this the slowest test in the suite: same answer, one walk.
-    attribute_calls = {}
-    plain_calls = {}
-    for name, definitions in bodies.items():
-        attrs, plains = set(), set()
+    # What each function calls, collected once: (the key it resolves to or None, the name called).
+    # The fixed point below then reads these instead of walking every function on every pass.
+    audits_itself, calls = set(), {}
+    for key, definitions in bodies.items():
+        module = key[0]
+        out = set()
         for fn in definitions:
             for call in ast.walk(fn):
                 if not isinstance(call, ast.Call):
                     continue
                 func = call.func
-                if isinstance(func, ast.Attribute):
-                    attrs.add(func.attr)
-                elif isinstance(func, ast.Name):
-                    plains.add(func.id)
-        attribute_calls[name] = attrs
-        plain_calls[name] = plains
+                if isinstance(func, ast.Attribute) and func.attr in AUDIT_CALLS:
+                    audits_itself.add(key)
+                name = _called_name(func)
+                if name is not None:
+                    out.add((_target(func, module, imports[module], aliases[module], defined), name))
+        calls[key] = out
 
-    wrappers = set()
+    wrappers = set(audits_itself) - {k for k in audits_itself if k[1] in STAGES}
     changed = True
     while changed:
         changed = False
-        for name in bodies:
-            if name in wrappers or name in STAGES:
+        names = {n for _m, n in wrappers}
+        for key in bodies:
+            if key in wrappers or key[1] in STAGES:
                 continue
-            attrs = attribute_calls[name]
-            if (attrs & AUDIT_CALLS or attrs & wrappers
-                    or plain_calls[name] & wrappers):
-                wrappers.add(name)
+            if any((target in wrappers) if target is not None else (name in names)
+                   for target, name in calls[key]):
+                wrappers.add(key)
                 changed = True
     # A route named after what it does is not a wrapper for it. Only names
     # that read as "record this" are followed; anything else would make every
@@ -514,15 +588,15 @@ def _find_audit_wrappers(trees):
     # Named like something that records an entry, not merely containing the
     # word. `create_txt_record` publishes a DNS record and matched on
     # "record", so every provider call that publishes one read as an audit.
-    named = {name for name in wrappers
-             if 'audit' in name.lower()
-             or re.match(r'_?(log|record)(_|$)', name.lower())}
+    named = {key for key in wrappers
+             if 'audit' in key[1].lower()
+             or re.match(r'_?(log|record)(_|$)', key[1].lower())}
 
     # And whether each one settles the session before it records.
     settles_first = {}
-    for name in named:
+    for key in named:
         settles = False
-        for fn in bodies.get(name, []):
+        for fn in bodies.get(key, []):
             seen_commit = False
             events = [(c.lineno, _kind_without_wrappers(c))
                       for c in ast.walk(fn) if isinstance(c, ast.Call)
@@ -533,7 +607,7 @@ def _find_audit_wrappers(trees):
                 elif kind == 'audit' and seen_commit:
                     settles = True
                     break
-        settles_first[name] = settles
+        settles_first[key] = settles
     return settles_first
 
 
@@ -551,7 +625,6 @@ def _kind_without_wrappers(call):
 
 def _offenders():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    found = []
     parsed = []
     for zone in ZONES:
         for base, _dirs, names in os.walk(os.path.join(here, zone)):
@@ -565,19 +638,24 @@ def _offenders():
                     tree = ast.parse(open(path).read())
                 except SyntaxError:
                     continue
-                parsed.append((path, tree))
+                parsed.append((os.path.relpath(path, here), tree))
+    return _scan(parsed)
 
+
+def _scan(parsed):
+    """The offenders among ``(relative path, tree)`` pairs, wrappers found among them."""
+    found = []
     AUDIT_WRAPPERS.clear()
-    AUDIT_WRAPPERS.update(_find_audit_wrappers([t for _p, t in parsed]))
+    AUDIT_WRAPPERS.update(_find_audit_wrappers(parsed))
     _EVENTS_CACHE.clear()   # `_kind` reads AUDIT_WRAPPERS, just rebuilt
 
-    for path, tree in parsed:
+    for rel, tree in parsed:
+        _SCOPE['module'] = _module_of(rel)
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             hit = _audit_out_of_order(fn)
             if hit:
-                rel = os.path.relpath(path, here)
                 if f'{rel}:{fn.name}' not in DELIBERATE:
                     found.append(f'{rel}:{hit} {fn.name}')
     return sorted(found)
@@ -641,10 +719,58 @@ def _audit_decrypted(data):
 
 class TestStagingIsNotAnAudit:
     def test_a_staging_helper_never_becomes_a_wrapper(self):
-        wrappers = _find_audit_wrappers([ast.parse(STAGING)])
+        wrappers = {name for _module, name in _find_audit_wrappers([ast.parse(STAGING)])}
         assert 'stage_audit_entry' not in wrappers
         # Any other name is still followed through the same homonym
         assert '_audit_decrypted' in wrappers
+
+
+HOMONYMS = {
+    # Two helpers named _audit: the first records, the second only formats a line
+    'services/a.py': """
+def _audit(row):
+    AuditService.log_action('changed', resource_id=row.id)
+
+
+def _record(row):
+    db.session.commit()
+    AuditService.log_action('changed', resource_id=row.id)
+""",
+    'services/b.py': """
+def _audit(row):
+    return f'row {row.id}'
+
+
+def _record(row):
+    AuditService.log_action('changed', resource_id=row.id)
+
+
+def change_then_format(row):
+    row.state = 'done'
+    _audit(row)
+    db.session.commit()
+
+
+def change_then_record(row):
+    row.state = 'done'
+    _record(row)
+    db.session.commit()
+""",
+}
+
+
+class TestWrappersAreKeyedByModule:
+    """A wrapper is a function of one module: a homonym elsewhere neither becomes an audit nor
+    lends it its commit."""
+
+    def _offenders(self, sources):
+        return [entry.split(' ', 1)[1] for entry in _scan([(rel, ast.parse(src)) for rel, src in sources.items()])]
+
+    def test_a_homonym_that_does_not_audit_is_no_audit(self):
+        assert 'change_then_format' not in self._offenders(HOMONYMS)
+
+    def test_a_homonym_that_commits_first_does_not_settle_another(self):
+        assert 'change_then_record' in self._offenders(HOMONYMS)
 
 
 class TestAuditLast:
