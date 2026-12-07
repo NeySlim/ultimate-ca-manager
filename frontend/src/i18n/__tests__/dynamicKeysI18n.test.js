@@ -14,7 +14,7 @@ const DYNAMIC_KEYS = [
   ...['csv', 'json'].flatMap((f) => [`audit.format_${f}`, `userCertificates.module.format_${f}`]),
   ...KEY_ALGORITHMS.map((a) => a.csrKey).filter((k) => k && k.startsWith('csrs.')),
   // The CA/Browser Forum mode (#483): validation types and the pages a preflight finding opens
-  ...['generalSettings', 'caaIdentity', 'distribution', 'crlPublication', 'ocsp', 'certificates', 'guide',
+  ...['generalSettings', 'caaIdentity', 'distribution', 'crlPublication', 'securitySettings', 'certificates', 'guide',
     'acme', 'est', 'scep', 'wstep', 'tsa'].map((k) => `cas.cabf.fix.${k}`),
 ]
 
