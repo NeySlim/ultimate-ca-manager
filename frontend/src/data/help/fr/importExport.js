@@ -46,10 +46,12 @@ Importez des certificats depuis des sources externes et exportez vos données PK
 L’assistant d’importation intelligente détecte automatiquement les types de fichiers et les traite :
 
 ### Formats pris en charge
-- **PEM** : Certificats, AC et clés simples ou groupés
+- **PEM** : Certificats, AC et clés simples ou groupés ; le texte avant ou après les blocs (comme l’écrit \`openssl x509 -text\`) et une marque d’ordre des octets sont ignorés
 - **DER** : Certificat ou clé binaire
 - **PKCS#12 (P12/PFX)** : Certificat + clé + chaîne (nécessite un mot de passe)
 - **PKCS#7 (P7B)** : Chaîne de certificats sans clés
+
+Un fichier qui n’est ni PEM, ni DER, ni PKCS#12 est refusé dès son ajout. Un fichier ou un bloc qui ne donne rien est signalé par une erreur qui nomme le fichier, ou la position du bloc dans le texte collé.
 
 ### Comment ça fonctionne
 1. Cliquez sur **Importer** ou glissez des fichiers sur la zone de dépôt

@@ -2528,10 +2528,12 @@ Import certificates from external sources and export your PKI data for backup or
 The Smart Import wizard auto-detects file types and processes them:
 
 ### Supported Formats
-- **PEM**: Single or bundled certificates, CAs, and keys
+- **PEM**: Single or bundled certificates, CAs, and keys; text before or after the blocks (as \`openssl x509 -text\` writes) and a byte order mark are ignored
 - **DER**: Binary certificate or key
 - **PKCS#12 (P12/PFX)**: Certificate + key + chain (requires password)
 - **PKCS#7 (P7B)**: Certificate chain without keys
+
+A file that is neither PEM, DER nor PKCS#12 is refused when it is added. A file or a block that gives nothing is shown as an error naming the file, or the block's position in the pasted text.
 
 ### How It Works
 1. Click **Import** or drag files onto the drop zone

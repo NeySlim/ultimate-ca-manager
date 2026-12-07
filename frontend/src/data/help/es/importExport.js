@@ -46,10 +46,12 @@ Importe certificados de fuentes externas y exporte sus datos PKI para copias de 
 El asistente de importación inteligente detecta automáticamente los tipos de archivo y los procesa:
 
 ### Formatos compatibles
-- **PEM**: Certificados individuales o en paquete, CAs y claves
+- **PEM**: Certificados individuales o en paquete, CAs y claves; el texto antes o después de los bloques (como lo escribe \`openssl x509 -text\`) y una marca de orden de bytes se ignoran
 - **DER**: Certificado o clave en formato binario
 - **PKCS#12 (P12/PFX)**: Certificado + clave + cadena (requiere contraseña)
 - **PKCS#7 (P7B)**: Cadena de certificados sin claves
+
+Un archivo que no es ni PEM, ni DER, ni PKCS#12 se rechaza al añadirlo. Un archivo o un bloque que no da nada se muestra como un error que nombra el archivo, o la posición del bloque en el texto pegado.
 
 ### Cómo funciona
 1. Haga clic en **Importar** o arrastre archivos a la zona de carga

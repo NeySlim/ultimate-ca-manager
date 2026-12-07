@@ -11,6 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Smart Import: a PEM file that did not start with its `-----BEGIN` line (byte order mark, blank line, text before it as OpenSSL writes) was sent as binary and dropped without a word, so only its key showed. A PEM is now found anywhere in a file, a file neither PEM, DER nor PKCS#12 is refused by name, and a block or file that gives nothing is an error of the analysis naming the file or the block (#482).
 - ACME: a newOrder whose `notAfter` left less than 60 seconds was accepted; it is now `malformed`. The ARI window of a certificate shorter than 18 hours started before it was issued, so a client renewed it at once; the window now falls inside the certificate's life (#477).
 - mTLS: a policy's validity cap was ignored by the mTLS certificates (Account and Users), issued for the duration asked; they are now capped, with a notice (#477).
 - CAs: an intermediate CA created with exactly the DN of its parent was shown as a root, outside its parent in the list, the tabs and the tree; a CA is now a root only when its own key signed its certificate (when the cryptographic module, FIPS or HSM provider, cannot check its signature, its key identifiers and recorded parent decide), in searches, reports and imports too (#475).

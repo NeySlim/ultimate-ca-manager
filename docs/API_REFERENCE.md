@@ -4727,6 +4727,8 @@ Content-Type: application/json
 
 With `"include_pem": true` each `certificate` object of `data.objects` also carries its `pem`, and each `private_key` object its unencrypted PKCS#8 `pem` once the password opened it (a key still sealed has none). Without it no object has a `pem`. The request key is `content`, never `files`.
 
+Instead of `content`, both routes take `parts`, one entry per file read one after the other: `[{"name": "root.pem", "content": "…"}, {"name": null, "content": "…"}]` (1 to 64 parts, a name of at most 255 characters or `null`, 5 MB in all). Text around a PEM block is ignored, as OpenSSL ignores it. A block or a file that gives no object is an entry of `validation.errors`, `"root.pem, block 2 (CERTIFICATE) could not be read"` or, without a name, `"Block 2 (CERTIFICATE) could not be read"`; a block of a type the import does not read (`PUBLIC KEY`, `EC PARAMETERS`) is one of `validation.warnings`. The execution lists both among its `warnings`.
+
 ### Execute Import
 ```http
 POST /api/v2/import/execute
