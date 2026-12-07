@@ -33,8 +33,8 @@ MAX_PART_NAME = 255
 
 
 def _passwords(data):
-    """`password` then the `file_passwords` the import form sends per file, tried in turn
-    on each encrypted object: the content arrives as one blob, files no longer told apart."""
+    """`password` then the `file_passwords` the import form sends per file, tried in turn on each
+    encrypted object of every part: a password is not tied to the part of its file."""
     passwords = [data.get('password')]
     per_file = data.get('file_passwords')
     if isinstance(per_file, dict):
@@ -54,8 +54,9 @@ def _content_too_large(content) -> bool:
 
 
 def _content(data, missing):
-    """(content, error response): `content`, or `parts` as [(file name or None, text)].
-    The import form sends one part per file, so what a file gave no object of is named."""
+    """(content, error response): `content` as one string, or `parts` as an ImportParts of
+    (file name or None, text). The import form sends one part per file, so what a file gave
+    no object of is named."""
     parts = data.get('parts')
     if parts is None:
         content = data.get('content')
