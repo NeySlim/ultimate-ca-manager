@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import { AuthProvider, useAuth } from '../AuthContext'
 import { authService } from '../../services/auth.service'
+import { subscribePreferences } from '../../stores/userPreferencesStore'
 
 // Mock authService
 vi.mock('../../services/auth.service', () => ({
@@ -10,6 +11,10 @@ vi.mock('../../services/auth.service', () => ({
     login: vi.fn(),
     logout: vi.fn(),
   }
+}))
+
+vi.mock('../../services/account.service', () => ({
+  accountService: { getPreferences: vi.fn().mockResolvedValue({ data: { language: 'en' } }), updatePreferences: vi.fn().mockResolvedValue({}) },
 }))
 
 // Test component that uses the hook
@@ -160,6 +165,22 @@ describe('AuthContext', () => {
       expect(authService.login).not.toHaveBeenCalled()
       expect(screen.getByTestId('authenticated').textContent).toBe('true')
       expect(screen.getByTestId('user').textContent).toBe('mtls-user')
+    })
+
+    it('tells the preferences a sign-in from a restored session (#485)', async () => {
+      const events = []
+      const stop = subscribePreferences((prefs, event) => events.push(event))
+      authService.getCurrentUser.mockResolvedValue({
+        data: { authenticated: true, user: { username: 'admin' }, permissions: [], role: 'admin', preferences: { language: 'en' } }
+      })
+      let authContext
+      render(<AuthProvider><TestComponent onRender={(auth) => { authContext = auth }} /></AuthProvider>)
+      await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'))
+      expect(events.some((e) => e.signedIn)).toBe(false)
+      await act(async () => { await authContext.logout() })
+      await act(async () => { await authContext.login('admin', null, { user: { username: 'admin' }, permissions: [], role: 'admin' }) })
+      expect(events.filter((e) => e.signedIn)).toHaveLength(1)
+      stop()
     })
 
     it('throws error on login failure', async () => {

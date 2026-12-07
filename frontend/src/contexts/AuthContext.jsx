@@ -38,8 +38,8 @@ function readsFor(who, permissions, role, caScopes) {
 }
 
 // The language to show is the merged one: a choice made while loading wins.
-function applyPreferences(prefs) {
-  applyServerPreferences(prefs)
+function applyPreferences(prefs, event) {
+  applyServerPreferences(prefs, event)
   const language = getPreferences().language
   if (language && language !== i18n.language) {
     try { Promise.resolve(i18n.changeLanguage(language)).catch(() => {}) } catch { /* noop */ }
@@ -268,7 +268,7 @@ export function AuthProvider({ children }) {
       setPrefsAuthenticated(true)
       const loadPreferences = async () => {
         const prefsResp = await accountService.getPreferences()
-        applyPreferences(prefsResp?.data || prefsResp || {})
+        applyPreferences(prefsResp?.data || prefsResp || {}, { signedIn: true })
       }
       try {
         await loadPreferences()

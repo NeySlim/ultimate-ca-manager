@@ -1,23 +1,27 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Page, type Route } from '@playwright/test'
 
 /** The four palettes, Atelier dark first: the one the others are measured against. */
 export const PALETTES = [['atelier', 'dark'], ['atelier', 'light'], ['aurore', 'dark'], ['aurore', 'light']] as const
 
 /**
- * The palette a page loads in: kept in the browser, and the account's own theme left out of its preferences
- * (other tests choose themes for the administrator).
+ * The palette a page loads in: kept in the browser for the first frame, and given as the account's own theme in
+ * the preferences it reads (other tests choose themes for the administrator; the account's choice wins, #485).
  */
 export async function usePalette(page: Page, family: string, mode: string) {
-  await page.route('**/api/v2/account/preferences', async (route) => {
+  const own = async (route: Route, holder: (body: any) => any) => {
     if (route.request().method() !== 'GET') return route.continue()
-    const response = await route.fetch()
-    const body = await response.json()
-    if (body && typeof body.data === 'object' && body.data) {
-      delete body.data.theme_family
-      delete body.data.theme_mode
+    try {
+      const response = await route.fetch()
+      const body = await response.json()
+      const prefs = holder(body)
+      if (prefs && typeof prefs === 'object') Object.assign(prefs, { theme_family: family, theme_mode: mode })
+      await route.fulfill({ response, json: body })
+    } catch {
+      // the page went away meanwhile (a test ending, a navigation): nothing left to answer
     }
-    await route.fulfill({ response, json: body })
-  })
+  }
+  await page.route('**/api/v2/account/preferences', (route) => own(route, (body) => body?.data))
+  await page.route('**/api/v2/auth/verify', (route) => own(route, (body) => body?.data?.preferences))
   await page.addInitScript(([f, m]) => {
     // format 2: both values are the browser's own choice, whatever the instance's default (#485)
     try { localStorage.setItem('ucm-theme-v', '2'); localStorage.setItem('ucm-theme-family', f); localStorage.setItem('ucm-theme-mode', m) } catch { /* noop */ }

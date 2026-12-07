@@ -28,7 +28,7 @@ async function mount() {
   await act(async () => {})
   return view
 }
-const signIn = (prefs) => act(() => { setAuthenticated(true); applyServerPreferences(prefs) })
+const signIn = (prefs) => act(() => { setAuthenticated(true); applyServerPreferences(prefs, { signedIn: true }) })
 const signOut = () => act(() => { setAuthenticated(false) })
 
 beforeEach(() => {
@@ -87,6 +87,16 @@ describe('ThemeContext across sessions (#485)', () => {
     observer.disconnect()
     expect(painted()).toEqual(['sunset', 'dark'])
     expect(seen.every((family) => family === 'sunset')).toBe(true)
+  })
+
+  it('a reload whose account lacks the choice just made (its save cut short) keeps it', async () => {
+    localStorage.setItem('ucm-theme-v', '2')
+    localStorage.setItem('ucm-theme-mode', 'dark')
+    await mount()
+    act(() => { setAuthenticated(true); applyServerPreferences({ language: 'en' }) })
+    expect(painted()).toEqual(['phosphore', 'dark'])
+    act(() => { api.setThemeFamily('encre') })
+    expect(painted()).toEqual(['encre', 'dark'])
   })
 
   it('a session check that finds no session on the sign-in page keeps the choice made there', async () => {

@@ -93,8 +93,9 @@ export function ThemeProvider({ children }) {
 
   // Server-side preferences (issue #73): on each prefs change, sync local
   // theme state. Triggered when AuthContext applies values from the server.
-  // Once the account's copy is loaded, a value it lacks follows the instance; before that (a reload
-  // waiting for /auth/verify) the stored choice stays. A sign-out leaves the sign-in page to the instance.
+  // At a sign-in, a value the account's copy lacks follows the instance; a session restored by a reload
+  // keeps the stored choice (no repaint, nor a choice lost to a save cut short). A sign-out leaves the
+  // sign-in page to the instance.
   useEffect(() => {
     const apply = (prefs, event = {}) => {
       if (event.signedOut) {
@@ -102,16 +103,16 @@ export function ThemeProvider({ children }) {
         setOwnMode(null)
         return
       }
-      const loaded = arePreferencesLoaded()
+      const atSignIn = event.signedIn === true && arePreferencesLoaded()
       if (typeof prefs.theme_family === 'string' && prefs.theme_family) {
         const chosen = normalizeFamily(prefs.theme_family)
         setOwnFamily(prev => prev !== chosen ? chosen : prev)
-      } else if (loaded) {
+      } else if (atSignIn) {
         setOwnFamily(null)
       }
       if (prefs.theme_mode && MODES.includes(prefs.theme_mode)) {
         setOwnMode(prev => prev !== prefs.theme_mode ? prefs.theme_mode : prev)
-      } else if (loaded) {
+      } else if (atSignIn) {
         setOwnMode(null)
       }
     }
