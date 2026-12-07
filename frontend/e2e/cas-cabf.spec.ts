@@ -82,3 +82,29 @@ test('the mode is turned on through its preflight: blocked, then on', async ({ p
   // Reads still out when the test ends are left alone
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
+
+test('Create CA under a parent in the mode sends the serverAuth EKU it requires', async ({ page, api }) => {
+  const root = await createCA(api)
+  await inMode(page, root.id, { at: new Date().toISOString() })
+  let sent: any = null
+  await page.route(/\/api\/v2\/cas(\?.*)?$/, async (route: Route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    sent = route.request().postDataJSON()
+    // Answered as the server refuses a subordinate without EKU (BR 7.1.2.6), so the test reads the payload
+    await route.fulfill({ status: 400, json: { type: 'urn:ucm:problem:cabf-refused', title: 'Refused', status: 400,
+      detail: 'stop', details: { br_version: '2.3.2', violations: [] } } })
+  })
+  await page.goto('/cas')
+  await page.getByRole('button', { name: 'Create CA', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Create a certificate authority' })
+  await dialog.getByLabel('Common Name (CN)').fill('CABF subordinate')
+  await dialog.getByLabel('Type', { exact: true }).selectOption('intermediate')
+  const parent = dialog.getByLabel('Parent CA')
+  await parent.selectOption({ label: (await parent.locator('option', { hasText: root.common_name }).first().textContent()) || root.common_name })
+  await expect(dialog.getByTestId('cabf-inherited')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Create CA' }).click()
+  await expect.poll(() => sent).not.toBeNull()
+  expect(sent.extendedKeyUsage).toEqual(['serverAuth'])
+  expect(String(sent.parentCAId)).toBe(String(root.id))
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})

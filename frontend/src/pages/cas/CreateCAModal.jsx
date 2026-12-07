@@ -467,7 +467,9 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
         ...(profileName ? { complianceProfile: profileName } : createFormProfile !== null && { complianceProfile: null }),
         keyUsage: createFormKeyUsage,
         ...(createFormType === 'intermediate' && {
-          extendedKeyUsage: [...(createFormEkuServerAuth ? ['serverAuth'] : []), ...ekuKept],
+          // Under a parent in the CA/Browser Forum mode a TLS subordinate carries serverAuth (BR 7.1.2.6)
+          extendedKeyUsage: createFormEkuServerAuth || ekuKept.length || !cabfInherited
+            ? [...(createFormEkuServerAuth ? ['serverAuth'] : []), ...ekuKept] : ['serverAuth'],
         }),
         ...(ncPermitted.length && { nameConstraintsPermitted: ncPermitted }),
         ...(ncExcluded.length && { nameConstraintsExcluded: ncExcluded }),

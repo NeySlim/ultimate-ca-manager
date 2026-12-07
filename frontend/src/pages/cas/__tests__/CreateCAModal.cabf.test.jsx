@@ -64,6 +64,16 @@ describe('CreateCAModal CA/Browser Forum mode', () => {
     expect(screen.queryByTestId('cabf-inherited')).toBeNull()
   })
 
+  it.each([['7', ['serverAuth']], ['8', []]])('sends the EKU the parent %s accepts by default', async (parent, eku) => {
+    open()
+    fireEvent.change(screen.getByLabelText('common.type'), { target: { value: 'intermediate' } })
+    fireEvent.change(screen.getByLabelText('cas.parentCA'), { target: { value: parent } })
+    fireEvent.click(screen.getByText('common.createCA'))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+    // Under a parent in the mode a TLS subordinate carries serverAuth (BR 7.1.2.6); elsewhere none is asked
+    expect(sent().extendedKeyUsage).toEqual(eku)
+  })
+
   it('lists the violations of a refusal of the mode in the form', async () => {
     open()
     mocks.create.mockRejectedValue(Object.assign(new Error('Refused by the CA/Browser Forum mode'), {
