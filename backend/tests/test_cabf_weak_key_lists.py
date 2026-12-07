@@ -296,7 +296,8 @@ def _patch(auth_client, ca_id, **body):
 
 @pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
 def test_turning_the_mode_on_fetches_the_lists_or_is_refused_with_what_to_do(
-        app, auth_client, create_ca, transport, sources, lists_dir):
+        app, auth_client, create_ca, transport, sources, lists_dir, monkeypatch):
+    monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', lambda: ['ucm.example.com'])
     ca = create_ca(cn=f'CABF lists {uuid.uuid4().hex[:6]}')
     transport.down = True
     r = _patch(auth_client, ca['id'], cabfMode=True)

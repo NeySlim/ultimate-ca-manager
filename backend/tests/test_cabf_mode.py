@@ -31,12 +31,16 @@ ALLOWED_WARNINGS = {
 
 @pytest.fixture(autouse=True)
 def no_caa(monkeypatch):
-    """No CAA record anywhere: the gate checks CAA on every TLS certificate (BR 4.2.2.1)."""
+    """No CAA record anywhere, the CA named: the gate checks CAA on every TLS certificate (BR 4.2.2.1)."""
     import dns.resolver
+
+    import services.acme.caa_identities as identities
 
     def resolve(name, rdtype):
         raise dns.resolver.NXDOMAIN()
     monkeypatch.setattr(dns.resolver, 'resolve', resolve)
+    # The CA's own CAA name: the mode never takes the request's Host for it (BR 4.2.2.1)
+    monkeypatch.setattr(identities, 'configured_caa_identities', lambda: ['ucm.example.com'])
 
 
 class _SpyKey:

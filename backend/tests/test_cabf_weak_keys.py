@@ -417,8 +417,15 @@ JSON = 'application/json'
 
 
 @pytest.fixture
-def mode_ca(app, auth_client, create_ca):
+def mode_ca(app, auth_client, create_ca, monkeypatch):
+    import dns.resolver
     from tests.test_cabf_mode import _issuing_ca
+
+    def no_caa(name, rdtype):
+        raise dns.resolver.NXDOMAIN()
+    # No CAA record, the CA's own CAA name configured (BR 4.2.2.1): no lookup leaves the test
+    monkeypatch.setattr(dns.resolver, 'resolve', no_caa)
+    monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', lambda: ['ucm.example.com'])
     return _issuing_ca(app, auth_client, create_ca)  # a root signs no subscriber certificate (BR 6.1.7)
 
 

@@ -196,7 +196,7 @@ def test_e1_caa_naming_another_ca_is_caa_at_finalize(app, mode_ca, account, sign
 
 def test_e1_caa_bound_to_the_account_passes_once_checked_by_acme(app, mode_ca, account, monkeypatch):
     """RFC 8657 accounturi: only ACME knows the account, so the gate takes its strict check as done."""
-    monkeypatch.setattr('services.acme.caa_identities.caa_identities', lambda req=None: ['ucm.example.net'])
+    monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', lambda: ['ucm.example.net'])
     value = f'ucm.example.net; accounturi=http://localhost/acme/acct/{account["id"]}'.encode()
 
     class Record:
@@ -208,3 +208,15 @@ def test_e1_caa_bound_to_the_account_passes_once_checked_by_acme(app, mode_ca, a
                         else (_ for _ in ()).throw(dns.resolver.NXDOMAIN()))
     success, error, _kind, cert = _finalize(app, account, ec.generate_private_key(ec.SECP256R1()))
     assert success and cert is not None, error
+
+
+def test_e1_without_a_caa_name_of_its_own_the_mode_refuses_at_finalize(app, mode_ca, account, signatures,
+                                                                       monkeypatch):
+    """BR 4.2.2.1, RFC 8659 §4.2: the request's Host is no CAA name of the CA."""
+    from tests.test_cabf_caa_identity import REAL_CONFIGURED, _no_caa_name
+    monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', REAL_CONFIGURED)
+    _no_caa_name(app)
+    signatures.clear()
+    success, error, kind, cert = _finalize(app, account, ec.generate_private_key(ec.SECP256R1()))
+    assert not success and cert is None and signatures == [] and kind == 'caa', (kind, error)
+    assert 'no CAA issuer domain name' in error

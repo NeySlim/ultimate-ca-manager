@@ -121,8 +121,13 @@ class IssuanceMixin:
                 from utils.caa_checker import check_caa_for_domains
                 from models import SystemConfig
 
-                from services.acme.caa_identities import caa_identities
-                caa_identifiers = caa_identities()
+                from services.acme.caa_identities import caa_identities, configured_caa_identities
+                # In CA/Browser Forum mode the CA's own names only, never the request's Host (BR 4.2.2.1)
+                caa_identifiers = configured_caa_identities() if cabf_mode else caa_identities()
+                if cabf_mode and not caa_identifiers:
+                    logger.warning(f"CAA check failed for order {order_id}: no CAA identity configured")
+                    return self._caa_refusal('CAA check failed: no CAA issuer domain name is configured '
+                                             '(acme_caa_identifiers or acme_public_vhost)')
 
                 # DNS lookup errors are soft-fail by default (pre-2.200
                 # behaviour): air-gapped/split-horizon deployments cannot

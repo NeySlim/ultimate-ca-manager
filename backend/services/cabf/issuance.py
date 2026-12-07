@@ -126,15 +126,25 @@ def generated_key_violations(public_key) -> List[Requirement]:
     return []
 
 
+CAA_IDENTITY_MISSING = Requirement(
+    '4.2.2.1', 'cabf.caa_identity_missing',
+    'no CAA issuer domain name is configured (acme_caa_identifiers or acme_public_vhost): the CA cannot '
+    'tell whether CAA records name it, and never takes the host a request names for its own')
+
+
 def caa_violations(names) -> List[Requirement]:
     """E1 for each name (RFC 8659), a lookup failure included: in the mode it never permits."""
-    from services.acme.caa_identities import caa_identities
+    from services.acme.caa_identities import configured_caa_identities
     from utils.caa_checker import check_caa
-    issuers = caa_identities()
+    names = [n for n in names if not context.is_caa_checked(n)]
+    if not names:
+        return []
+    # BR 4.2.2.1, RFC 8659 §4.2: the CA's own issuer domain names, never the request's Host
+    issuers = configured_caa_identities()
+    if not issuers:
+        return [CAA_IDENTITY_MISSING]
     out = []
     for name in names:
-        if context.is_caa_checked(name):
-            continue
         try:
             allowed, reason = check_caa(name, issuers, fail_hard=True)
         except Exception as exc:  # noqa: BLE001 - resolver missing or broken: no permission

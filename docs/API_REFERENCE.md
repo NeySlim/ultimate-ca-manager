@@ -796,7 +796,11 @@ Blockers: a CA key other than RSA of 2048 bits or more in whole bytes or ECDSA P
 P-521, or a weak one as below (`cabf.ca_key_*`); a CA certificate without SKI, excluding serverAuth
 (`cabf.non_tls_ca`), or whose pkilint finds an ERROR at its profile (root or TLS subordinate);
 a CRL distribution point, OCSP or caIssuers URL not in http, a CPS URI not in http or https;
-a running node older than 3.7 (`cabf.cluster_node_version`); Debian weak key lists that are not
+a running node older than 3.7 (`cabf.cluster_node_version`); no CAA issuer domain name configured,
+neither `acme_caa_identifiers` nor `acme_public_vhost` (`cabf.caa_identity_missing`, BR 4.2.2.1:
+the mode never takes the Host a request names for the CA's own name, and refuses every TLS
+certificate, ACME included, while none is configured; outside the mode ACME still falls back to the
+request's host); Debian weak key lists that are not
 in the data directory and cannot be downloaded or read from the files an administrator dropped
 there (`cabf.weak_key_list_unavailable`, its message says what to do). The preflight and the
 activation fetch the lists when they are missing, and so does `POST /api/v2/cas` for a CA created

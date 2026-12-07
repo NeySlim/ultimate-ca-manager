@@ -41,6 +41,7 @@ def caa(monkeypatch):
             raise records
         return records
     monkeypatch.setattr(dns.resolver, 'resolve', resolve)
+    monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', lambda: ['ucm.example.com'])
     return zones
 
 
@@ -183,7 +184,7 @@ def test_e1_caa_refuses_and_a_lookup_failure_never_permits(app, signer, caa, rec
 
 
 def test_e1_caa_naming_ucm_or_absent_permits(app, signer, caa, monkeypatch):
-    monkeypatch.setattr('services.acme.caa_identities.caa_identities', lambda req=None: ['ucm.example.net'])
+    monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', lambda: ['ucm.example.net'])
     caa['example.com'] = [_CAA('issue', 'ucm.example.net')]
     with app.app_context():
         _leaf(signer).sign(signer['key'], hashes.SHA256())
