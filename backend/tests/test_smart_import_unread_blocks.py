@@ -198,15 +198,75 @@ def test_a_block_whose_begin_and_end_labels_differ_is_an_error(auth_client, begi
     assert data['validation']['warnings'] == []
 
 
-def test_a_trusted_certificate_is_read(auth_client):
+def _tlv(tag, body: bytes) -> bytes:
+    n = len(body)
+    return bytes([tag]) + (bytes([n]) if n < 128 else bytes([0x81, n])) + body
+
+
+_SERVER_AUTH = bytes.fromhex('06082b06010505070301')
+_CLIENT_AUTH = bytes.fromhex('06082b06010505070302')
+_EMAIL = bytes.fromhex('06082b06010505070304')
+_ALIAS = 'secret-alias-7f3c'
+
+
+def _trusted(cn, aux: bytes):
+    _key, cert = _p521_root(cn)
+    return cert, _wrapped('TRUSTED CERTIFICATE', cert.public_bytes(serialization.Encoding.DER) + aux)
+
+
+@pytest.mark.parametrize('aux', [b'', b'\x30\x00'])
+def test_a_trusted_certificate_without_trust_settings_is_read_silently(auth_client, aux):
     """OpenSSL's TRUSTED CERTIFICATE is the certificate followed by its trust settings."""
-    _key, cert = _p521_root(f'Trusted {uuid.uuid4().hex[:8]}')
-    der = cert.public_bytes(serialization.Encoding.DER)
-    data = _analyze(auth_client, include_pem=True,
-                    parts=[{'name': 'root.pem', 'content': _wrapped('TRUSTED CERTIFICATE', der + _TRUST_AUX)}])
+    _cert, block = _trusted(f'Trusted {uuid.uuid4().hex[:8]}', aux)
+    data = _analyze(auth_client, include_pem=True, parts=[{'name': 'root.pem', 'content': block}])
     assert [o['type'] for o in data['objects']] == ['certificate']
     assert data['objects'][0]['pem'].startswith('-----BEGIN CERTIFICATE-----')
+    assert data['validation']['errors'] == [] and data['validation']['warnings'] == []
+
+
+def test_trust_settings_without_rejection_give_one_warning_for_all_blocks(auth_client):
+    """A system bundle carries trust settings on every block: one line, not one per block."""
+    blocks = [_trusted(f'Bundle {i} {uuid.uuid4().hex[:8]}', aux)[1] for i, aux in enumerate([
+        _TRUST_AUX, _tlv(0x30, _tlv(0x0c, _ALIAS.encode())), _tlv(0x30, _tlv(0x30, _SERVER_AUTH + _CLIENT_AUTH))])]
+    data = _analyze(auth_client, parts=[{'name': 'bundle.pem', 'content': '\n'.join(blocks[:2])},
+                                        {'name': 'other.pem', 'content': blocks[2]}])
+    assert [o['type'] for o in data['objects']] == ['certificate'] * 3
     assert data['validation']['errors'] == []
+    assert data['validation']['warnings'] == [
+        'The trust settings of 3 TRUSTED CERTIFICATE blocks are not imported: UCM keeps no per-usage trust settings']
+    assert _ALIAS not in str(data)
+
+
+def test_rejecting_or_unreadable_trust_settings_are_named_block_by_block(auth_client):
+    tag = uuid.uuid4().hex[:8]
+    rejecting = _tlv(0x30, _tlv(0x30, _SERVER_AUTH) + _tlv(0xa0, _EMAIL + _CLIENT_AUTH) + _tlv(0x0c, _ALIAS.encode()))
+    _c1, plain = _trusted(f'Plain {tag}', _TRUST_AUX)
+    c2, refused = _trusted(f'Refused {tag}', rejecting)
+    c3, broken = _trusted(f'Broken {tag}', b'\x30\x05\x06\x03')
+    data = _analyze(auth_client, parts=[{'name': 'bundle.pem', 'content': '\n'.join([plain, refused, broken])}])
+    assert [o['type'] for o in data['objects']] == ['certificate'] * 3
+    assert data['validation']['errors'] == []
+    assert data['validation']['warnings'] == [
+        f'The trust settings of bundle.pem, block 2 ({c2.subject.rfc4514_string()}) reject emailProtection, '
+        'clientAuth and are not imported: UCM keeps no per-usage trust settings',
+        f'The trust settings of bundle.pem, block 3 ({c3.subject.rfc4514_string()}) could not be decoded '
+        'and are not imported: UCM keeps no per-usage trust settings',
+        'The trust settings of 1 TRUSTED CERTIFICATE block are not imported: UCM keeps no per-usage trust settings']
+    assert _ALIAS not in str(data)
+    unnamed = _analyze(auth_client, content=refused)
+    assert unnamed['validation']['warnings'] == [
+        f'The trust settings of block 1 ({c2.subject.rfc4514_string()}) reject emailProtection, '
+        'clientAuth and are not imported: UCM keeps no per-usage trust settings']
+
+
+def test_a_trusted_certificate_refused_after_decoding_is_not_called_undecodable(monkeypatch):
+    def refused(self, cert):
+        raise ValueError('refused')
+    monkeypatch.setattr(SmartParser, '_parse_x509_cert', refused)
+    _cert, block = _trusted(f'Refused {uuid.uuid4().hex[:8]}', _TRUST_AUX)
+    parser = SmartParser()
+    assert parser.parse_parts([('root.pem', block)]) == []
+    assert parser.problems == [('error', 'root.pem, block 1 (TRUSTED CERTIFICATE) could not be read')]
 
 
 def test_a_trusted_certificate_that_does_not_decode_says_why(auth_client):
