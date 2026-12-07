@@ -152,6 +152,16 @@ def test_a_pkcs12_the_password_does_not_open_says_so(auth_client):
         'root.p12 could not be read: the PKCS#12 could not be opened with the password given']
 
 
+@pytest.mark.parametrize('label', ['PKCS12', 'BINARY DATA'])
+def test_a_pkcs12_sent_without_its_password_asks_for_it(auth_client, label):
+    key, cert = _p521_root(f'P12 {uuid.uuid4().hex[:8]}')
+    p12 = pkcs12.serialize_key_and_certificates(b'x', key, cert, None,
+                                                serialization.BestAvailableEncryption(b'right'))
+    data = _analyze(auth_client, parts=[{'name': 'root.p12', 'content': _wrapped(label, p12)}])
+    assert data['objects'] == []
+    assert data['validation']['errors'] == ['root.p12 could not be read: the PKCS#12 needs its password']
+
+
 @pytest.mark.parametrize('body, status', [
     ({'parts': 'x'}, 400),
     ({'parts': []}, 400),

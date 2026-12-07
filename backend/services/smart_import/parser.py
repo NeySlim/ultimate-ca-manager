@@ -112,6 +112,7 @@ _BINARY_LABELS = frozenset({'PKCS12', 'DER CERTIFICATE', 'DER KEY', 'BINARY DATA
 NOTHING_FOUND = 'no certificate, private key, CSR, PKCS#7 or PKCS#12 found'
 NOT_BINARY_OBJECT = 'not a certificate, private key, PKCS#7 or PKCS#12'
 PKCS12_NOT_OPENED = 'the PKCS#12 could not be opened with the password given'
+PKCS12_NEEDS_PASSWORD = 'the PKCS#12 needs its password'
 NOT_IMPORTED = 'is not imported: Smart Import reads certificates, private keys, CSRs, PKCS#7 and PKCS#12'
 UNINSPECTED_KEY = 'Password not tried: the encrypted private key could not be inspected'
 
@@ -589,7 +590,7 @@ class SmartParser:
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
         except pkcs12_layers.WrongPassword:
-            self._reason = PKCS12_NOT_OPENED
+            self._reason = PKCS12_NOT_OPENED if _candidates(password)[0] else PKCS12_NEEDS_PASSWORD
         except Exception:
             pass
 
@@ -872,7 +873,7 @@ class SmartParser:
         except PasswordNotTried as e:
             return [self._sealed_der_key(data, str(e))]
         except pkcs12_layers.WrongPassword:
-            self._reason = PKCS12_NOT_OPENED
+            self._reason = PKCS12_NOT_OPENED if _candidates(password)[0] else PKCS12_NEEDS_PASSWORD
         except Exception:
             pass
         return objects
