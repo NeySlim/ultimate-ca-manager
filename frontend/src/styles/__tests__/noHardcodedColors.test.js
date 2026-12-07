@@ -32,7 +32,10 @@ export const EXCEPTIONS = [
   { file: 'components/ProviderIcons.jsx', all: true, reason: 'third-party brand colours' },
   {
     file: 'contexts/ThemeContext.jsx',
-    values: ['#202c3c', '#86b8ff', '#e6edf6', '#1d55bc', '#1a2036', '#a5b4ff', '#eef0f8', '#3742bd'],
+    values: ['#202c3c', '#86b8ff', '#e6edf6', '#1d55bc', '#1a2036', '#a5b4ff', '#eef0f8', '#3742bd',
+      '#37221b', '#ffa15a', '#fbe8da', '#a8410a', '#292d32', '#d2dbe4', '#e2e6ea', '#2b3640',
+      '#152e35', '#7fe6f2', '#f1f4fc', '#0a6378', '#2e2a23', '#aac0f6', '#ece4d4', '#1f3a8a',
+      '#132618', '#5dff8f', '#e3eedc', '#0f6a2e'],
     reason: 'theme picker swatches show a theme other than the active one',
   },
   { file: 'components/atelier/icons.js', values: ['#e66c20'], reason: 'the mockup\'s brand mark, verbatim (an image of the mark)' },

@@ -66,7 +66,8 @@ describe('Aurore with the system mode', () => {
     expect(screen.getByRole('menuitemradio', { name: /^shell\.theme\.system/ })).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('reads the former System choice as Atelier with System', async () => {
+  // Before #485 the defaults were written whether chosen or not: they now read as following the instance's default
+  it('reads the former System choice as the instance default, Atelier with System unless set', async () => {
     localStorage.setItem('ucm-theme-family', 'atelier')
     localStorage.setItem('ucm-theme-mode', 'system')
     mockSystemDark(false)
@@ -75,7 +76,8 @@ describe('Aurore with the system mode', () => {
     expect(attr('data-theme')).toBe('atelier')
     expect(attr('data-mode')).toBe('light')
     await user.click(trigger())
-    expect(screen.getByRole('menuitemradio', { name: 'settings.themeFamilies.atelier' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: /^shell\.theme\.instance/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: 'settings.themeFamilies.atelier' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByRole('menuitemradio', { name: /^shell\.theme\.system/ })).toHaveAttribute('aria-checked', 'true')
     expect(persistPreference).not.toHaveBeenCalled()
   })

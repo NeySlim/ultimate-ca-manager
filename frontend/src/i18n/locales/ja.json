@@ -3880,7 +3880,12 @@
     "colorThemeDesc": "お好みの配色を選択してください",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "オーロラ"
+      "aurore": "オーロラ",
+      "sunset": "サンセット",
+      "metal": "メタル",
+      "verre": "ガラス",
+      "encre": "インク",
+      "phosphore": "フォスファー"
     },
     "appearanceMode": "外観モード",
     "appearanceModeDesc": "インターフェースの明るさの調整方法を制御",
@@ -4888,7 +4893,16 @@
     "interfaceLanguage": "表示言語",
     "anomalySearchPlaceholder": "種類、アドレス、メッセージで検索...",
     "anomalySource": "発生元",
-    "anomalySeverity": "重大度"
+    "anomalySeverity": "重大度",
+    "instanceTheme": {
+      "title": "インスタンスのテーマ",
+      "hint": "独自のテーマを選んでいないすべてのアカウントと、サインインページに適用されます。専用のテーマにすると、ラボのサーバーをひと目で見分けられます。",
+      "family": "テーマ",
+      "mode": "モード",
+      "save": "インスタンスのテーマを保存",
+      "saved": "インスタンスのテーマを保存しました",
+      "following": "インスタンスのテーマ（{{theme}}）"
+    }
   },
   "account": {
     "profile": "プロフィール",
@@ -8496,7 +8510,8 @@
       "dark": "ダーク",
       "light": "ライト",
       "family": "テーマ",
-      "mode": "モード"
+      "mode": "モード",
+      "instance": "インスタンスのテーマ"
     },
     "bell": {
       "title": "通知",

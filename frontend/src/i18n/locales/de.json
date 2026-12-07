@@ -3880,7 +3880,12 @@
     "colorThemeDesc": "Wählen Sie ein Farbschema nach Ihren Vorlieben",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "Aurore"
+      "aurore": "Aurore",
+      "sunset": "Sunset",
+      "metal": "Métal",
+      "verre": "Verre",
+      "encre": "Encre",
+      "phosphore": "Phosphore"
     },
     "appearanceMode": "Erscheinungsmodus",
     "appearanceModeDesc": "Steuern Sie, wie sich die Schnittstellenhelligkeit anpasst",
@@ -4888,7 +4893,16 @@
     "interfaceLanguage": "Sprache der Oberfläche",
     "anomalySearchPlaceholder": "Nach Typ, Adresse oder Meldung suchen...",
     "anomalySource": "Quelle",
-    "anomalySeverity": "Schweregrad"
+    "anomalySeverity": "Schweregrad",
+    "instanceTheme": {
+      "title": "Instanz-Design",
+      "hint": "Gilt für jedes Konto, das kein eigenes Design gewählt hat, und für die Anmeldeseite. Ein eigenes Design macht einen Laborserver auf einen Blick erkennbar.",
+      "family": "Design",
+      "mode": "Modus",
+      "save": "Instanz-Design speichern",
+      "saved": "Instanz-Design gespeichert",
+      "following": "Instanz-Design ({{theme}})"
+    }
   },
   "account": {
     "profile": "Profil",
@@ -8496,7 +8510,8 @@
       "dark": "Dunkel",
       "light": "Hell",
       "family": "Design",
-      "mode": "Modus"
+      "mode": "Modus",
+      "instance": "Instanz-Design"
     },
     "bell": {
       "title": "Benachrichtigungen",

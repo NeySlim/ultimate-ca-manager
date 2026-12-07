@@ -3880,7 +3880,12 @@
     "colorThemeDesc": "选择适合您偏好的配色方案",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "Aurore"
+      "aurore": "Aurore",
+      "sunset": "Sunset",
+      "metal": "Métal",
+      "verre": "Verre",
+      "encre": "Encre",
+      "phosphore": "Phosphore"
     },
     "appearanceMode": "外观模式",
     "appearanceModeDesc": "控制界面亮度的适应方式",
@@ -4888,7 +4893,16 @@
     "interfaceLanguage": "界面语言",
     "anomalySearchPlaceholder": "按类型、地址或消息搜索…",
     "anomalySource": "来源",
-    "anomalySeverity": "严重程度"
+    "anomalySeverity": "严重程度",
+    "instanceTheme": {
+      "title": "实例主题",
+      "hint": "适用于所有未自行选择主题的账户以及登录页面。使用专属主题，可以一眼认出实验环境的服务器。",
+      "family": "主题",
+      "mode": "模式",
+      "save": "保存实例主题",
+      "saved": "实例主题已保存",
+      "following": "实例主题（{{theme}}）"
+    }
   },
   "account": {
     "profile": "个人资料",
@@ -8496,7 +8510,8 @@
       "dark": "深色",
       "light": "浅色",
       "family": "主题",
-      "mode": "模式"
+      "mode": "模式",
+      "instance": "实例主题"
     },
     "bell": {
       "title": "通知",

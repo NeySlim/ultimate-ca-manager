@@ -19,7 +19,8 @@ export async function usePalette(page: Page, family: string, mode: string) {
     await route.fulfill({ response, json: body })
   })
   await page.addInitScript(([f, m]) => {
-    try { localStorage.setItem('ucm-theme-family', f); localStorage.setItem('ucm-theme-mode', m) } catch { /* noop */ }
+    // format 2: both values are the browser's own choice, whatever the instance's default (#485)
+    try { localStorage.setItem('ucm-theme-v', '2'); localStorage.setItem('ucm-theme-family', f); localStorage.setItem('ucm-theme-mode', m) } catch { /* noop */ }
   }, [family, mode])
 }
 

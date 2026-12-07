@@ -3880,7 +3880,12 @@
     "colorThemeDesc": "Scegli uno schema di colori in base alle tue preferenze",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "Aurore"
+      "aurore": "Aurore",
+      "sunset": "Sunset",
+      "metal": "Métal",
+      "verre": "Verre",
+      "encre": "Encre",
+      "phosphore": "Phosphore"
     },
     "appearanceMode": "Modalità aspetto",
     "appearanceModeDesc": "Controlla come si adatta la luminosità dell'interfaccia",
@@ -4888,7 +4893,16 @@
     "interfaceLanguage": "Lingua dell'interfaccia",
     "anomalySearchPlaceholder": "Cerca per tipo, indirizzo o messaggio...",
     "anomalySource": "Origine",
-    "anomalySeverity": "Gravità"
+    "anomalySeverity": "Gravità",
+    "instanceTheme": {
+      "title": "Tema dell'istanza",
+      "hint": "Si applica a ogni account che non ha scelto un proprio tema e alla pagina di accesso. Un tema distinto rende riconoscibile a colpo d'occhio un server di laboratorio.",
+      "family": "Tema",
+      "mode": "Modalità",
+      "save": "Salva il tema dell'istanza",
+      "saved": "Tema dell'istanza salvato",
+      "following": "Tema dell'istanza ({{theme}})"
+    }
   },
   "account": {
     "profile": "Profilo",
@@ -8496,7 +8510,8 @@
       "dark": "Scuro",
       "light": "Chiaro",
       "family": "Tema",
-      "mode": "Modalità"
+      "mode": "Modalità",
+      "instance": "Tema dell'istanza"
     },
     "bell": {
       "title": "Notifiche",

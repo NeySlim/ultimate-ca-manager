@@ -3868,7 +3868,12 @@
     "colorThemeDesc": "Choisissez un schéma de couleurs selon vos préférences",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "Aurore"
+      "aurore": "Aurore",
+      "sunset": "Sunset",
+      "metal": "Métal",
+      "verre": "Verre",
+      "encre": "Encre",
+      "phosphore": "Phosphore"
     },
     "appearanceMode": "Mode d’apparence",
     "followSystem": "Suivre le système",
@@ -4876,7 +4881,16 @@
     "interfaceLanguage": "Langue de l’interface",
     "anomalySearchPlaceholder": "Rechercher par type, adresse ou message...",
     "anomalySource": "Source",
-    "anomalySeverity": "Gravité"
+    "anomalySeverity": "Gravité",
+    "instanceTheme": {
+      "title": "Thème de l'instance",
+      "hint": "S'applique à tout compte qui n'a pas choisi son propre thème, et à la page de connexion. Un thème distinct fait reconnaître d'un coup d'œil un serveur de laboratoire.",
+      "family": "Thème",
+      "mode": "Mode",
+      "save": "Enregistrer le thème de l'instance",
+      "saved": "Thème de l'instance enregistré",
+      "following": "Thème de l'instance ({{theme}})"
+    }
   },
   "sso": {
     "subtitle": "Configurez des fournisseurs LDAP, OAuth2 ou SAML pour une authentification centralisée.",
@@ -8496,7 +8510,8 @@
       "dark": "Sombre",
       "light": "Clair",
       "family": "Thème",
-      "mode": "Mode"
+      "mode": "Mode",
+      "instance": "Thème de l'instance"
     },
     "bell": {
       "title": "Notifications",

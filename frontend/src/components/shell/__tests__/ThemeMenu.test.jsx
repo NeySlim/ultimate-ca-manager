@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 
 const theme = vi.hoisted(() => ({
-  setThemeFamily: vi.fn(), setMode: vi.fn(),
+  setThemeFamily: vi.fn(), setMode: vi.fn(), followInstance: vi.fn(),
   value: { themeFamily: 'atelier', mode: 'system', resolvedMode: 'dark' },
 }))
 
@@ -16,7 +16,7 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('../../../contexts/ThemeContext', () => ({
   useTheme: () => ({
-    ...theme.value, setThemeFamily: theme.setThemeFamily, setMode: theme.setMode,
+    ...theme.value, setThemeFamily: theme.setThemeFamily, setMode: theme.setMode, followInstance: theme.followInstance,
     // A family the context might still list never reaches the menu: the mockup's five choices only
     themes: [{ id: 'atelier', nameKey: 'themes.atelier', accent: 'x' }, { id: 'aurore', nameKey: 'themes.aurore', accent: 'y' }, { id: 'purple', nameKey: 'themes.purple', accent: 'z' }],
   }),
@@ -42,6 +42,7 @@ function setup() {
 beforeEach(() => {
   theme.setThemeFamily.mockReset()
   theme.setMode.mockReset()
+  theme.followInstance.mockReset()
   theme.value = { themeFamily: 'atelier', mode: 'system', resolvedMode: 'dark' }
 })
 
@@ -53,7 +54,10 @@ describe('ThemeMenu', () => {
     const [families, modes] = within(menu).getAllByRole('group')
     expect(families).toHaveAccessibleName('shell.theme.family')
     expect(modes).toHaveAccessibleName('shell.theme.mode')
-    expect(within(families).getAllByRole('menuitemradio').map(b => b.textContent)).toEqual(['settings.themeFamilies.atelier', 'settings.themeFamilies.aurore'])
+    // The instance's default first, named by its family and mode, then the seven families
+    expect(within(families).getAllByRole('menuitemradio').map(b => b.textContent)).toEqual([
+      'shell.theme.instancesettings.themeFamilies.atelier, shell.theme.system',
+      ...['atelier', 'aurore', 'sunset', 'metal', 'verre', 'encre', 'phosphore'].map((f) => `settings.themeFamilies.${f}`)])
     expect(within(modes).getAllByRole('menuitemradio').map(b => b.textContent)).toEqual([
       'shell.theme.system' + 'shell.theme.systemNow|shell.theme.dark', 'shell.theme.dark', 'shell.theme.light'])
     expect(within(menu).getAllByRole('separator')).toHaveLength(1)
@@ -70,7 +74,7 @@ describe('ThemeMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(trigger()).toHaveFocus()
     await user.click(trigger())
-    await user.click(screen.getByRole('menuitemradio', { name: /shell\.theme\.system/ }))
+    await user.click(screen.getByRole('menuitemradio', { name: /^shell\.theme\.system/ }))
     expect(theme.setMode).toHaveBeenLastCalledWith('system')
     expect(theme.setThemeFamily).toHaveBeenCalledTimes(1)
   })
@@ -80,7 +84,7 @@ describe('ThemeMenu', () => {
     const user = setup()
     await user.click(trigger())
     expect(screen.getByRole('menuitemradio', { name: 'settings.themeFamilies.aurore' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('menuitemradio', { name: /shell\.theme\.system/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: /^shell\.theme\.system/ })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('menuitemradio', { name: 'settings.themeFamilies.atelier' })).toHaveAttribute('aria-checked', 'false')
     expect(trigger()).toHaveAccessibleName('shell.theme.label|settings.themeFamilies.aurore, shell.theme.system (shell.theme.light)')
   })
@@ -92,7 +96,7 @@ describe('ThemeMenu', () => {
     const atelier = screen.getByRole('menuitemradio', { name: 'settings.themeFamilies.atelier' })
     expect(atelier).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('menuitemradio', { name: 'shell.theme.dark' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('menuitemradio', { name: /shell\.theme\.system/ })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('menuitemradio', { name: /^shell\.theme\.system/ })).toHaveAttribute('aria-checked', 'false')
     // The first checked item takes the focus
     expect(atelier).toHaveFocus()
   })
@@ -141,6 +145,8 @@ describe('ThemeMenu', () => {
   })
 
   it('loops the arrow keys over the options', async () => {
+    // following the instance: its entry, the first item, is the checked one that takes the focus
+    theme.value = { themeFamily: 'atelier', mode: 'system', resolvedMode: 'dark', ownFamily: null }
     const user = setup()
     await user.click(trigger())
     const items = screen.getAllByRole('menuitemradio')
@@ -157,5 +163,29 @@ describe('ThemeMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(trigger()).toHaveFocus()
     expect(trigger()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('checks the instance entry while no family of its own is chosen, and names the default it follows', async () => {
+    theme.value = { themeFamily: 'sunset', mode: 'dark', resolvedMode: 'dark', ownFamily: null, instanceTheme: { family: 'sunset', mode: 'dark' } }
+    const user = setup()
+    await user.click(trigger())
+    const instance = screen.getByRole('menuitemradio', { name: /^shell\.theme\.instance/ })
+    expect(instance).toHaveAttribute('aria-checked', 'true')
+    expect(instance).toHaveTextContent('settings.themeFamilies.sunset, shell.theme.dark')
+    // the family it draws is not checked as a choice of its own
+    expect(screen.getByRole('menuitemradio', { name: 'settings.themeFamilies.sunset' })).toHaveAttribute('aria-checked', 'false')
+    expect(instance).toHaveFocus()
+  })
+
+  it('an own family unchecks the instance entry; choosing the entry follows the default again', async () => {
+    theme.value = { themeFamily: 'metal', mode: 'light', resolvedMode: 'light', ownFamily: 'metal', instanceTheme: { family: 'sunset', mode: 'system' } }
+    const user = setup()
+    await user.click(trigger())
+    expect(screen.getByRole('menuitemradio', { name: /^shell\.theme\.instance/ })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('menuitemradio', { name: 'settings.themeFamilies.metal' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('menuitemradio', { name: /^shell\.theme\.instance/ }))
+    expect(theme.followInstance).toHaveBeenCalledTimes(1)
+    expect(theme.setThemeFamily).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 })

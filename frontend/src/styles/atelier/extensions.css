@@ -550,3 +550,9 @@
 .atl .cabf-section{white-space:nowrap;font-weight:500}
 .atl .cabf-findings .rl-meta .mono+.mono{margin-left:8px}
 .atl .cabf-refusal-dialog{margin:0}
+
+/* The instance theme's preview (#485): the family's surface and two strokes of its accent, one half per mode shown */
+.atl .theme-preview{display:flex;width:240px;max-width:100%;height:56px;border:1px solid var(--control);border-radius:4px;overflow:hidden}
+.atl .theme-preview-half{flex:1;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 14px}
+.atl .theme-preview-half i{display:block;height:6px;width:70%;border-radius:3px}
+.atl .theme-preview-half i+i{width:40%;opacity:.6}

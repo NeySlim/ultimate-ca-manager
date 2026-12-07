@@ -3880,7 +3880,12 @@
     "colorThemeDesc": "Choose a color scheme according to your preferences",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "Aurore"
+      "aurore": "Aurore",
+      "sunset": "Sunset",
+      "metal": "Métal",
+      "verre": "Verre",
+      "encre": "Encre",
+      "phosphore": "Phosphore"
     },
     "appearanceMode": "Appearance Mode",
     "appearanceModeDesc": "Control how the interface brightness adapts",
@@ -4888,7 +4893,16 @@
     "interfaceLanguage": "Interface language",
     "anomalySearchPlaceholder": "Search by type, address or message...",
     "anomalySource": "Source",
-    "anomalySeverity": "Severity"
+    "anomalySeverity": "Severity",
+    "instanceTheme": {
+      "title": "Instance theme",
+      "hint": "The theme of every account that has not chosen its own, and of the sign-in page. A theme of its own tells a lab server from production at a glance.",
+      "family": "Theme",
+      "mode": "Mode",
+      "save": "Save the instance theme",
+      "saved": "Instance theme saved",
+      "following": "Instance theme ({{theme}})"
+    }
   },
   "account": {
     "profile": "Profile",
@@ -8496,7 +8510,8 @@
       "dark": "Dark",
       "light": "Light",
       "family": "Theme",
-      "mode": "Mode"
+      "mode": "Mode",
+      "instance": "Instance theme"
     },
     "bell": {
       "title": "Notifications",

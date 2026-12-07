@@ -2069,7 +2069,7 @@ export default function SettingsPage() {
         )
 
       case 'appearance':
-        return <AppearanceSettings />
+        return <AppearanceSettings canWrite={canWrite} />
 
       case 'email':
         return (

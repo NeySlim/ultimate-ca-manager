@@ -1,8 +1,8 @@
 /**
  * Theme menu, the mockup's themeMenu(): a menu button and its radio items, the current ones checked; a
- * choice closes the menu and gives the focus back to the button. Deviation: the family (Atelier, Aurore)
- * and the mode (System, Dark, Light) are two independent groups, so System follows the OS in either
- * family. Shared with the sign-in pages.
+ * choice closes the menu and gives the focus back to the button. Deviation: the family (the instance's
+ * default, then the seven families) and the mode (System, Dark, Light) are two independent groups, so
+ * System follows the OS in either family. Shared with the sign-in pages.
  */
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,11 +10,9 @@ import { Icon } from '../atelier/Icon'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useDisclosure, moveFocus } from './useDisclosure'
 
-// The two families, each shown by its accent's swatch, as the account preferences show them
-const FAMILIES = [
-  { id: 'atelier', labelKey: 'settings.themeFamilies.atelier' },
-  { id: 'aurore', labelKey: 'settings.themeFamilies.aurore' },
-]
+// The families, each shown by its accent's swatch, as the account preferences show them
+const FAMILIES = ['atelier', 'aurore', 'sunset', 'metal', 'verre', 'encre', 'phosphore']
+  .map((id) => ({ id, labelKey: `settings.themeFamilies.${id}` }))
 const MODES = [
   { id: 'system', labelKey: 'shell.theme.system', icon: 'monitor' },
   { id: 'dark', labelKey: 'shell.theme.dark', icon: 'moon' },
@@ -23,7 +21,7 @@ const MODES = [
 
 export function ThemeMenu() {
   const { t } = useTranslation()
-  const { themeFamily, setThemeFamily, mode, setMode, resolvedMode, themes = [] } = useTheme()
+  const { themeFamily, setThemeFamily, mode, setMode, resolvedMode, themes = [], ownFamily, followInstance, instanceTheme } = useTheme()
   const { open, setOpen, close, buttonRef, rootProps } = useDisclosure()
   const panelRef = useRef(null)
   // Up arrow on the button opens on the last choice, down arrow on the current one
@@ -33,6 +31,10 @@ export function ThemeMenu() {
   const modeName = t(resolvedMode === 'light' ? 'shell.theme.light' : 'shell.theme.dark')
   const family = FAMILIES.find(f => f.id === themeFamily) || FAMILIES[0]
   const modeLabel = mode === 'system' ? `${t('shell.theme.system')} (${modeName.toLowerCase()})` : modeName
+  // The instance's default, named under its entry: its family and its mode as set
+  const instanceFamily = FAMILIES.find(f => f.id === instanceTheme?.family) || FAMILIES[0]
+  const instanceName = `${t(instanceFamily.labelKey)}, ${t(`shell.theme.${instanceTheme?.mode || 'system'}`).toLowerCase()}`
+  const followsFamily = ownFamily === null
   const currentName = `${t(family.labelKey)}, ${modeLabel}`
   // The button shows the applied mode in either family, an icon the menu itself shows (the family is the palette)
   const buttonIcon = resolvedMode === 'light' ? 'sun' : 'moon'
@@ -94,9 +96,21 @@ export function ThemeMenu() {
         <li role="none">
           <span className="pop-group-title" id="theme-family-title" aria-hidden="true">{t('shell.theme.family')}</span>
           <ul role="group" aria-labelledby="theme-family-title">
+            {/* Follow the default an administrator set for the instance; an own choice below wins */}
+            <li role="none">
+              <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={followsFamily} data-theme-family="instance"
+                onClick={() => choose(followInstance)}>
+                <Icon name="server" />
+                <span className="pop-label">
+                  {t('shell.theme.instance')}
+                  <small>{instanceName}</small>
+                </span>
+                <span className="pop-check"><Icon name="check" /></span>
+              </button>
+            </li>
             {FAMILIES.map(({ id, labelKey }) => (
               <li key={id} role="none">
-                <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={themeFamily === id} data-theme-family={id}
+                <button type="button" role="menuitemradio" tabIndex={-1} aria-checked={!followsFamily && themeFamily === id} data-theme-family={id}
                   onClick={() => choose(() => setThemeFamily(id))}>
                   <span className="swatch" style={{ background: themes.find(th => th.id === id)?.accent }} aria-hidden="true" />
                   <span className="pop-label">{t(labelKey)}</span>

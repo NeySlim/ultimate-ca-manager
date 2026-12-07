@@ -4046,7 +4046,12 @@
     "colorThemeDesc": "Виберіть кольорову схему за вашими вподобаннями",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "Aurore"
+      "aurore": "Aurore",
+      "sunset": "Sunset",
+      "metal": "Métal",
+      "verre": "Verre",
+      "encre": "Encre",
+      "phosphore": "Phosphore"
     },
     "appearanceMode": "Режим вигляду",
     "appearanceModeDesc": "Контролюйте як адаптується яскравість інтерфейсу",
@@ -5066,7 +5071,16 @@
     "interfaceLanguage": "Мова інтерфейсу",
     "anomalySearchPlaceholder": "Пошук за типом, адресою або повідомленням...",
     "anomalySource": "Джерело",
-    "anomalySeverity": "Серйозність"
+    "anomalySeverity": "Серйозність",
+    "instanceTheme": {
+      "title": "Тема екземпляра",
+      "hint": "Застосовується до всіх облікових записів, які не обрали власну тему, і до сторінки входу. Окрема тема дає змогу з першого погляду відрізнити лабораторний сервер.",
+      "family": "Тема",
+      "mode": "Режим",
+      "save": "Зберегти тему екземпляра",
+      "saved": "Тему екземпляра збережено",
+      "following": "Тема екземпляра ({{theme}})"
+    }
   },
   "account": {
     "profile": "Профіль",
@@ -8886,7 +8900,8 @@
       "dark": "Темна",
       "light": "Світла",
       "family": "Тема",
-      "mode": "Режим"
+      "mode": "Режим",
+      "instance": "Тема екземпляра"
     },
     "bell": {
       "title": "Сповіщення",

@@ -10,8 +10,14 @@ import { fireEvent, render, screen, within, waitFor, act } from '@testing-librar
 const mocks = vi.hoisted(() => ({
   getStatus: vi.fn(), testConnection: vi.fn(), migrateData: vi.fn(), switchBackend: vi.fn(), getProfile: vi.fn(),
   notify: { showError: vi.fn(), showSuccess: vi.fn(), showWarning: vi.fn(), showInfo: vi.fn() },
-  theme: { themeFamily: 'atelier', setThemeFamily: vi.fn(), mode: 'dark', setMode: vi.fn(),
-    themes: [{ id: 'atelier', nameKey: 'themes.atelier', accent: 'var(--accent)' }, { id: 'aurore', nameKey: 'themes.aurore', accent: 'var(--accent)' }] },
+  theme: { themeFamily: 'atelier', setThemeFamily: vi.fn(), mode: 'dark', setMode: vi.fn(), ownFamily: 'atelier', followInstance: vi.fn(),
+    themes: [{ id: 'atelier', nameKey: 'themes.atelier', accent: 'var(--accent)' }, { id: 'aurore', nameKey: 'themes.aurore', accent: 'var(--accent)' }],
+    themeFamilies: {
+      atelier: { id: 'atelier', nameKey: 'themes.atelier', swatch: { dark: { surface: 'var(--raised)', accent: 'var(--accent)' }, light: { surface: 'var(--raised)', accent: 'var(--accent)' } } },
+      aurore: { id: 'aurore', nameKey: 'themes.aurore', swatch: { dark: { surface: 'var(--raised)', accent: 'var(--accent)' }, light: { surface: 'var(--raised)', accent: 'var(--accent)' } } },
+    },
+    instanceTheme: { family: 'atelier', mode: 'system' }, setInstanceTheme: vi.fn() },
+  getSettings: vi.fn(), updateBulk: vi.fn(),
   mobile: { forceDesktop: false, setForceDesktop: vi.fn(), screenWidth: 1600, breakpoints: { lg: 1024 }, isMobile: false },
   chooseLanguage: vi.fn(),
   get: vi.fn(), patch: vi.fn(),
@@ -24,6 +30,7 @@ vi.mock('../../../services', () => ({
   databaseService: { getStatus: mocks.getStatus, testConnection: mocks.testConnection, migrateData: mocks.migrateData, switchBackend: mocks.switchBackend },
   accountService: { getProfile: mocks.getProfile },
   apiClient: { get: mocks.get, patch: mocks.patch },
+  settingsService: { getAll: mocks.getSettings, updateBulk: mocks.updateBulk },
 }))
 vi.mock('../../../contexts', () => ({ useNotification: () => mocks.notify, useMobile: () => mocks.mobile }))
 vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => mocks.mobile }))
@@ -275,6 +282,57 @@ describe('Appearance', () => {
     expect(mocks.chooseLanguage).toHaveBeenCalledWith(expect.anything(), 'en')
     fireEvent.click(screen.getByRole('checkbox', { name: 'settings.forceDesktopLayout' }))
     expect(mocks.mobile.setForceDesktop).toHaveBeenCalledWith(true)
+  })
+})
+
+describe('Appearance: the instance theme (#485)', () => {
+  beforeEach(() => {
+    mocks.theme.instanceTheme = { family: 'atelier', mode: 'system' }
+    mocks.theme.ownFamily = 'atelier'
+    mocks.getSettings.mockResolvedValue({ data: { instance_theme_family: 'atelier', instance_theme_mode: 'system' } })
+    mocks.updateBulk.mockResolvedValue({ data: {} })
+  })
+
+  it('offers the instance default first among the own choices, pressed while no family is chosen', () => {
+    mocks.theme.ownFamily = null
+    render(<AppearanceSettings />)
+    const family = screen.getByRole('group', { name: 'settings.colorTheme' })
+    const buttons = within(family).getAllByRole('button')
+    expect(buttons[0]).toHaveTextContent('shell.theme.instance')
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(within(family).getByRole('button', { name: 'themes.atelier' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(within(family).getByRole('button', { name: 'themes.aurore' }))
+    expect(mocks.theme.setThemeFamily).toHaveBeenCalledWith('aurore')
+  })
+
+  it('the instance entry follows the default again', () => {
+    render(<AppearanceSettings />)
+    fireEvent.click(within(screen.getByRole('group', { name: 'settings.colorTheme' })).getByRole('button', { name: /shell\.theme\.instance/ }))
+    expect(mocks.theme.followInstance).toHaveBeenCalledTimes(1)
+  })
+
+  it('says whom the default applies to, and saves family and mode with write:settings', async () => {
+    render(<AppearanceSettings canWrite={() => true} />)
+    await act(async () => {})
+    const group = screen.getByTestId('instance-theme')
+    expect(within(group).getByText('settings.instanceTheme.hint')).toBeInTheDocument()
+    const save = within(group).getByRole('button', { name: 'settings.instanceTheme.save' })
+    expect(save).toBeDisabled()
+    fireEvent.change(within(group).getByLabelText('settings.instanceTheme.family'), { target: { value: 'aurore' } })
+    fireEvent.click(within(within(group).getByRole('group', { name: 'settings.instanceTheme.mode' })).getByRole('button', { name: 'shell.theme.dark' }))
+    expect(within(group).getByRole('img')).toHaveAttribute('data-theme-preview', 'aurore')
+    expect(save).toBeEnabled()
+    await act(async () => { fireEvent.click(save) })
+    expect(mocks.updateBulk).toHaveBeenCalledWith({ instance_theme_family: 'aurore', instance_theme_mode: 'dark' })
+    expect(mocks.theme.setInstanceTheme).toHaveBeenLastCalledWith({ family: 'aurore', mode: 'dark' })
+    expect(mocks.notify.showSuccess).toHaveBeenCalledWith('settings.instanceTheme.saved')
+  })
+
+  it('without write:settings the default is shown, not changed', () => {
+    render(<AppearanceSettings canWrite={() => false} />)
+    const group = screen.getByTestId('instance-theme')
+    expect(within(group).getByLabelText('settings.instanceTheme.family')).toBeDisabled()
+    expect(within(group).queryByRole('button', { name: 'settings.instanceTheme.save' })).toBeNull()
   })
 })
 

@@ -4046,7 +4046,12 @@
     "colorThemeDesc": "Выберите цветовую схему по своему вкусу",
     "themeFamilies": {
       "atelier": "Atelier",
-      "aurore": "Aurore"
+      "aurore": "Aurore",
+      "sunset": "Sunset",
+      "metal": "Métal",
+      "verre": "Verre",
+      "encre": "Encre",
+      "phosphore": "Phosphore"
     },
     "appearanceMode": "Режим оформления",
     "appearanceModeDesc": "Определяет, как интерфейс подстраивается под яркость",
@@ -5066,7 +5071,16 @@
     "interfaceLanguage": "Язык интерфейса",
     "anomalySearchPlaceholder": "Поиск по типу, адресу или сообщению...",
     "anomalySource": "Источник",
-    "anomalySeverity": "Серьёзность"
+    "anomalySeverity": "Серьёзность",
+    "instanceTheme": {
+      "title": "Тема экземпляра",
+      "hint": "Применяется ко всем учётным записям, не выбравшим собственную тему, и к странице входа. Отдельная тема позволяет с первого взгляда отличить лабораторный сервер.",
+      "family": "Тема",
+      "mode": "Режим",
+      "save": "Сохранить тему экземпляра",
+      "saved": "Тема экземпляра сохранена",
+      "following": "Тема экземпляра ({{theme}})"
+    }
   },
   "account": {
     "profile": "Профиль",
@@ -8886,7 +8900,8 @@
       "dark": "Тёмная",
       "light": "Светлая",
       "family": "Тема",
-      "mode": "Режим"
+      "mode": "Режим",
+      "instance": "Тема экземпляра"
     },
     "bell": {
       "title": "Уведомления",
