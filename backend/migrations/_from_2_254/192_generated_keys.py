@@ -1,9 +1,10 @@
 """Upgrade step 192: the keys UCM generated, kept beyond the row that holds them (#483, BR 6.1.1.3).
 
-``generated_keys`` holds the SHA-256 of each SubjectPublicKeyInfo; filled from the certificates
-and CAs whose key UCM generated (imported_from), and from every row holding a private key.
-Broad by construction: an imported key re-keyed by UCM keeps imported_from='manual', so any key
-UCM holds counts as one it generated, imports included. Both backends; idempotent.
+``generated_keys`` holds the SHA-256 of each SubjectPublicKeyInfo and its origin: 'generated' for
+the rows whose imported_from says UCM generated the key, 'presumed' for every other row holding a
+private key. A presumption: before 3.7 the origin of a held key was not recorded (a re-key of an
+imported certificate keeps imported_from='manual'), so a key held at the upgrade is refused by
+default. Both backends; idempotent.
 """
 import base64
 import hashlib
@@ -15,9 +16,12 @@ pg_compatible = True
 
 TABLE = (
     "CREATE TABLE IF NOT EXISTS generated_keys ("
-    "id {serial} PRIMARY KEY, public_key_sha256 VARCHAR(64) NOT NULL UNIQUE, created_at {timestamp})"
+    "id {serial} PRIMARY KEY, public_key_sha256 VARCHAR(64) NOT NULL, "
+    "origin VARCHAR(16) NOT NULL DEFAULT 'generated', created_at {timestamp})"
 )
-INDEX = "CREATE INDEX IF NOT EXISTS ix_generated_keys_public_key_sha256 ON generated_keys (public_key_sha256)"
+# The model's unique=True, index=True: one unique index, as a fresh install builds it
+INDEX = ("CREATE UNIQUE INDEX IF NOT EXISTS ix_generated_keys_public_key_sha256 "
+         "ON generated_keys (public_key_sha256)")
 # (table, imported_from values whose key UCM generated)
 SOURCES = (
     ('certificates', ('generated', 'csr_generated')),
@@ -41,25 +45,31 @@ def _digest(crt, csr):
     return None
 
 
-def _digests(rows):
-    return {d for d in (_digest(crt, csr) for crt, csr in rows) if d}
-
-
 def _select(table, values):
+    """(crt, csr, generated) of each row whose key UCM generated or held."""
     marks = ', '.join(f"'{v}'" for v in values)
-    return f"SELECT crt, csr FROM {table} WHERE imported_from IN ({marks}) OR (prv IS NOT NULL AND prv <> '')"
+    return (f"SELECT crt, csr, CASE WHEN imported_from IN ({marks}) THEN 1 ELSE 0 END FROM {table} "
+            f"WHERE imported_from IN ({marks}) OR (prv IS NOT NULL AND prv <> '')")
+
+
+def _origins(found, rows):
+    """Adds {digest: origin} of *rows* to *found*; 'generated' wins over 'presumed'."""
+    for crt, csr, generated in rows:
+        digest = _digest(crt, csr)
+        if digest and found.get(digest) != 'generated':
+            found[digest] = 'generated' if generated else 'presumed'
 
 
 def _upgrade_sqlite(conn):
     conn.execute(TABLE.format(serial='INTEGER', timestamp='DATETIME'))
     conn.execute(INDEX)
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    found = set()
+    found = {}
     for table, values in SOURCES:
         if table in tables:
-            found |= _digests(conn.execute(_select(table, values)).fetchall())
-    conn.executemany("INSERT OR IGNORE INTO generated_keys (public_key_sha256, created_at) "
-                     "VALUES (?, CURRENT_TIMESTAMP)", [(d,) for d in sorted(found)])
+            _origins(found, conn.execute(_select(table, values)).fetchall())
+    conn.executemany("INSERT OR IGNORE INTO generated_keys (public_key_sha256, origin, created_at) "
+                     "VALUES (?, ?, CURRENT_TIMESTAMP)", sorted(found.items()))
     conn.commit()
     logger.info(f"[192] generated_keys, {len(found)} key(s) found (SQLite)")
 
@@ -69,14 +79,14 @@ def _upgrade_pg(conn):
     conn.execute(text(TABLE.format(serial='SERIAL', timestamp='TIMESTAMP WITHOUT TIME ZONE')))
     conn.execute(text(INDEX))
     tables = set(inspect(conn).get_table_names())
-    found = set()
+    found = {}
     for table, values in SOURCES:
         if table in tables:
-            found |= _digests(conn.execute(text(_select(table, values))).fetchall())
-    for digest in sorted(found):
-        conn.execute(text("INSERT INTO generated_keys (public_key_sha256, created_at) "
-                          "VALUES (:d, CURRENT_TIMESTAMP) ON CONFLICT (public_key_sha256) DO NOTHING"),
-                     {'d': digest})
+            _origins(found, conn.execute(text(_select(table, values))).fetchall())
+    for digest, origin in sorted(found.items()):
+        conn.execute(text("INSERT INTO generated_keys (public_key_sha256, origin, created_at) "
+                          "VALUES (:d, :o, CURRENT_TIMESTAMP) ON CONFLICT (public_key_sha256) DO NOTHING"),
+                     {'d': digest, 'o': origin})
     logger.info(f"[192] generated_keys, {len(found)} key(s) found (PostgreSQL)")
 
 

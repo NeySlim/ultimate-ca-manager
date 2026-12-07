@@ -2,6 +2,8 @@
 
 Independent of certificates and CAs (no foreign key): a re-key, a deletion or a renewal never
 forgets that UCM generated a key, so a CA in CA/Browser Forum mode keeps refusing it.
+origin: 'generated' where UCM generated it; 'presumed' for a key UCM held when upgrading to 3.7,
+whose origin was not recorded before (migration 192).
 """
 import logging
 
@@ -19,10 +21,11 @@ class GeneratedKeyRecord(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # SHA-256 of the SubjectPublicKeyInfo (utils/spki_digest.py)
     public_key_sha256 = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    origin = db.Column(db.String(16), nullable=False, default='generated', server_default='generated')
     created_at = db.Column(db.DateTime, default=utc_now)
 
     def to_dict(self):
-        return {'id': self.id, 'public_key_sha256': self.public_key_sha256,
+        return {'id': self.id, 'public_key_sha256': self.public_key_sha256, 'origin': self.origin,
                 'created_at': utc_isoformat(self.created_at)}
 
 
@@ -39,12 +42,18 @@ def remember_generated_key(public_key) -> bool:
     try:
         with db.session.begin_nested():
             if GeneratedKeyRecord.query.filter_by(public_key_sha256=digest).first() is None:
-                db.session.add(GeneratedKeyRecord(public_key_sha256=digest))
+                db.session.add(GeneratedKeyRecord(public_key_sha256=digest, origin='generated'))
         return True
     except IntegrityError:  # recorded meanwhile by another worker
         return True
 
 
-def key_generated_by_ucm(public_key) -> bool:
+def generated_key_origin(public_key):
+    """'generated' or 'presumed' for a recorded key, None otherwise."""
     from utils.spki_digest import public_key_sha256
-    return GeneratedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(public_key)).first() is not None
+    row = GeneratedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(public_key)).first()
+    return row.origin if row is not None else None
+
+
+def key_generated_by_ucm(public_key) -> bool:
+    return generated_key_origin(public_key) is not None

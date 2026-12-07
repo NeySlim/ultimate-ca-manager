@@ -1,5 +1,5 @@
 """Step 192 (#483): generated_keys, filled from the certificates and CAs whose key UCM generated
-or holds, imported keys included.
+('generated') or held at the upgrade, its origin unrecorded before 3.7 ('presumed').
 Idempotent on both backends."""
 import base64
 import hashlib
@@ -46,8 +46,8 @@ def _csr(key):
 
 
 def _rows():
-    """(table, imported_from, crt, csr, prv) and the digests the step keeps from them."""
-    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(15)]
+    """(table, imported_from, crt, csr, prv) and {digest: origin} the step keeps from them."""
+    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(16)]
     rows = [
         (Certificate.__tablename__, 'generated', _crt(keys[0]), None, None),
         (Certificate.__tablename__, 'csr_generated', None, _csr(keys[1]), None),
@@ -56,20 +56,24 @@ def _rows():
         (CA.__tablename__, 'external_csr', '', _csr(keys[4]), None),
         (CA.__tablename__, 'imported', _crt(keys[5]), None, None),
         (Certificate.__tablename__, 'generated', 'not base64', None, None),
-        # A key UCM holds and nobody imported: a re-key, EST serverkeygen, a CSR UCM generated and signed
+        # Held with no recorded origin: a re-key, EST serverkeygen, a CSR UCM generated and signed
         (Certificate.__tablename__, None, _crt(keys[6]), None, 'key'),
         (Certificate.__tablename__, 'csr_signed', _crt(keys[7]), None, 'key'),
         (Certificate.__tablename__, 'acme_client', _crt(keys[8]), None, 'key'),
         (CA.__tablename__, None, _crt(keys[9]), None, 'key'),
-        # Imported with its key: held here all the same (a re-key keeps imported_from='manual')
+        # Imported with its key: held all the same, the origin of a re-keyed one unknown
         (Certificate.__tablename__, 'manual', _crt(keys[10]), None, 'key'),
         (Certificate.__tablename__, 'msca:forest', _crt(keys[11]), None, 'key'),
         (CA.__tablename__, 'opnsense', _crt(keys[13]), None, 'key'),
         (CA.__tablename__, 'smart_import', _crt(keys[14]), None, 'key'),
         # Held by nobody here
         (Certificate.__tablename__, 'csr_signed', _crt(keys[12]), None, ''),
+        # Generated, and held: generated wins
+        (Certificate.__tablename__, 'generated', _crt(keys[15]), None, 'key'),
     ]
-    return rows, {_digest(keys[i]) for i in (0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14)}
+    wanted = {_digest(keys[i]): 'generated' for i in (0, 1, 3, 4, 15)}
+    wanted.update({_digest(keys[i]): 'presumed' for i in (6, 7, 8, 9, 10, 11, 13, 14)})
+    return rows, wanted
 
 
 def test_the_step_runs_after_191():
@@ -99,8 +103,8 @@ def test_sqlite_keeps_the_keys_ucm_generated_idempotently():
     conn.commit()
     _step().upgrade(conn)
     _step().upgrade(conn)
-    got = [r[0] for r in conn.execute('SELECT public_key_sha256 FROM generated_keys')]
-    assert sorted(got) == sorted(wanted)
+    got = dict(conn.execute('SELECT public_key_sha256, origin FROM generated_keys').fetchall())
+    assert got == wanted
 
 
 def test_sqlite_without_the_source_tables_creates_the_table_alone():
@@ -130,8 +134,8 @@ def test_postgres_keeps_the_keys_ucm_generated_idempotently():
                              {'i': imported_from, 'c': crt, 's': csr, 'p': prv})
             _step().upgrade(conn)
             _step().upgrade(conn)
-            got = [r[0] for r in conn.execute(text('SELECT public_key_sha256 FROM generated_keys')).fetchall()]
-            assert sorted(got) == sorted(wanted)
+            got = dict(conn.execute(text('SELECT public_key_sha256, origin FROM generated_keys')).fetchall())
+            assert got == wanted
         finally:
             conn.rollback()
             conn.execute(text(f'DROP SCHEMA IF EXISTS {schema} CASCADE'))
