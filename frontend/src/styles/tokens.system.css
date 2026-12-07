@@ -500,7 +500,7 @@
     --s0: var(--control);
     --s1: #2a78d6;
     --s2: #eb6834;
-    --s3: #1baf7a;
+    --s3: #1aaa76;
     --grid: color-mix(in srgb, var(--line) 55%, var(--panel));
     --h0: color-mix(in srgb, var(--text) 8%, var(--panel));
     --h1: color-mix(in srgb, var(--accent) 24%, var(--panel));
@@ -550,8 +550,8 @@
     --fam-admin: transparent;
     --s0: var(--control);
     --s1: #2a78d6;
-    --s2: #eb6834;
-    --s3: #1baf7a;
+    --s2: #e46532;
+    --s3: #19a371;
     --grid: color-mix(in srgb, var(--line) 55%, var(--panel));
     --h0: color-mix(in srgb, var(--text) 8%, var(--panel));
     --h1: color-mix(in srgb, var(--accent) 24%, var(--panel));
@@ -663,7 +663,7 @@
     --s0: var(--control);
     --s1: #2a78d6;
     --s2: #eb6834;
-    --s3: #1baf7a;
+    --s3: #1aa674;
     --grid: color-mix(in srgb, var(--line) 55%, var(--panel));
     --h0: color-mix(in srgb, var(--text) 8%, var(--panel));
     --h1: color-mix(in srgb, var(--accent) 24%, var(--panel));
@@ -711,7 +711,7 @@
     --s0: var(--control);
     --s1: #2a78d6;
     --s2: #eb6834;
-    --s3: #1baf7a;
+    --s3: #1aaa76;
     --grid: color-mix(in srgb, var(--line) 55%, var(--panel));
     --h0: color-mix(in srgb, var(--text) 8%, var(--panel));
     --h1: color-mix(in srgb, var(--accent) 24%, var(--panel));
