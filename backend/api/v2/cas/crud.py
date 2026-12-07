@@ -1155,6 +1155,9 @@ def update_ca(ca_id):
         if refusal or cabf_preflight.blockers(findings):
             db.session.rollback()
             return error_response(refusal, 409) if refusal else _activation_refused(findings)
+    if turned_on:
+        from models.generated_key import record_older_node_keys
+        record_older_node_keys()  # no older node runs (preflight): what one generated is recorded
 
     try:
         db.session.commit()

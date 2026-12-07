@@ -17,7 +17,8 @@ def normalize_validation_type(value):
 
 
 def refuse_older_nodes() -> None:
-    """CabfRefused while a running node is older than the mode: it would sign unchecked (HA)."""
+    """CabfRefused while a running node is older than the mode: it would sign unchecked (HA); else
+    the keys such a node generated during the upgrade are recorded (BR 6.1.1.3)."""
     from services.scheduler_leader import cluster_nodes_below
     older = cluster_nodes_below(MIN_NODE_VERSION)
     if older:
@@ -25,6 +26,8 @@ def refuse_older_nodes() -> None:
             '-', 'cabf.cluster_node_version',
             f'node(s) {", ".join(older)} run a version older than {MIN_NODE_VERSION} and would ignore '
             'the mode: update every node first', {'nodes': ', '.join(older), 'version': MIN_NODE_VERSION})])
+    from models.generated_key import record_older_node_keys
+    record_older_node_keys()
 
 
 def require_weak_key_lists() -> None:

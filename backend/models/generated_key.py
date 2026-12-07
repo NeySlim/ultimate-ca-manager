@@ -103,6 +103,45 @@ def recording_began_at():
         return None
 
 
+# Set once the keys older nodes generated during the upgrade to 3.7 are recorded
+OLDER_NODES_RECORDED = 'cabf.older_node_keys_recorded'
+# (model name, imported_from values whose key UCM generated), as step 192 reads them
+_GENERATED_ROWS = (('Certificate', ('generated', 'csr_generated')), ('CA', ('generated', 'external_csr')))
+
+
+def record_older_node_keys() -> None:
+    """Once no node older than 3.7 runs: the keys such a node generated after step 192 ran (HA
+    rolling update) were never recorded. Rows created since then that hold a key UCM made (no
+    import source, or one saying UCM generated it) are recorded as step 192 does. Done once."""
+    import base64
+    from cryptography import x509
+    from sqlalchemy import or_
+    import models
+    from models import SystemConfig
+    if SystemConfig.query.filter_by(key=OLDER_NODES_RECORDED).first() is not None:
+        return
+    began = recording_began_at()
+    found = {}
+    for name, values in _GENERATED_ROWS if began is not None else ():
+        model = getattr(models, name)
+        held = (model.prv.isnot(None)) & (model.prv != '') & model.imported_from.is_(None)
+        rows = model.query.with_entities(model.crt, model.csr, model.imported_from).filter(
+            model.created_at >= began, or_(model.imported_from.in_(values), held)).yield_per(200)
+        for crt, csr, imported_from in rows:
+            for value, load in ((crt, x509.load_pem_x509_certificate), (csr, x509.load_pem_x509_csr)):
+                try:
+                    digest = generated_key_digest(load(base64.b64decode(value)).public_key())
+                except Exception:  # noqa: BLE001 - absent or unreadable: the next source
+                    continue
+                if found.get(digest) != 'generated':
+                    found[digest] = 'generated' if imported_from in values else 'presumed'
+                break
+    digests = sorted(found)
+    for start in range(0, len(digests), 500):
+        remember_generated_digests({d: found[d] for d in digests[start:start + 500]})
+    db.session.add(SystemConfig(key=OLDER_NODES_RECORDED, value=utc_isoformat(utc_now())))
+
+
 def remember_held_hsm_key(hsm_key, public_key) -> None:
     """An existing HSM key bound to a new CA: a recorded origin stays; a row older than step 192,
     whose origin went unrecorded, is 'presumed'; a key read from the token since is not UCM's."""

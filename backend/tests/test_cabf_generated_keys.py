@@ -209,3 +209,38 @@ def test_an_unreadable_key_fails_the_caller(app):
         with pytest.raises(Exception):
             remember_generated_key(object())
         db.session.rollback()
+
+
+# ---- HA rolling update: keys a node older than 3.7 generated after step 192 ran -------------------
+
+@pytest.mark.parametrize('entry', ['activation', 'creation'])
+def test_a_key_an_older_node_generated_during_the_update_is_recorded_on_entry(app, auth_client, create_ca,
+                                                                               monkeypatch, entry):
+    """A 3.6 node records nothing: its generated keys since step 192 are recorded once the mode is entered."""
+    from datetime import timedelta
+    import models.generated_key as generated_key
+    from utils.datetime_utils import utc_now
+    monkeypatch.setattr(generated_key, 'recording_began_at', lambda: utc_now() - timedelta(days=1))
+    plain = create_ca(cn=f'Older node {uuid.uuid4().hex[:6]}')
+    r = auth_client.post('/api/v2/certificates', content_type=JSON, data=json.dumps({
+        'cn': 'www.example.com', 'ca_id': plain['id'], 'validity_days': 90, 'key_type': 'EC',
+        'curve': 'P-256', 'san_dns': ['www.example.com']}))
+    assert r.status_code in (200, 201), r.get_json()
+    key = _private_key(app, r.get_json()['data']['id'])
+    with app.app_context():
+        from models import SystemConfig
+        from utils.spki_digest import public_key_sha256
+        SystemConfig.query.filter_by(key=generated_key.OLDER_NODES_RECORDED).delete()
+        GeneratedKeyRecord.query.filter_by(  # as an older node left it
+            public_key_sha256=public_key_sha256(key.public_key())).delete()
+        db.session.commit()
+        assert not key_generated_by_ucm(key.public_key())
+    if entry == 'activation':
+        target = create_ca(cn=f'Enters {uuid.uuid4().hex[:6]}')
+        r = auth_client.patch(f"/api/v2/cas/{target['id']}", content_type=JSON, data=json.dumps({'cabfMode': True}))
+        assert r.status_code == 200, r.get_json()
+    else:
+        _issuing_ca(app, auth_client, create_ca)
+    with app.app_context():
+        assert generated_key.generated_key_origin(key.public_key()) == 'presumed'
+        assert SystemConfig.query.filter_by(key=generated_key.OLDER_NODES_RECORDED).count() == 1
