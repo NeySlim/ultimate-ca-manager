@@ -3564,7 +3564,7 @@ Content-Type: application/json
 { "instance_theme_family": "sunset", "instance_theme_mode": "dark" }
 ```
 
-The theme of every account that has not chosen its own family or mode, and of the sign-in page. `GET /api/v2/instance-theme` answers `{"theme_family": ..., "theme_mode": ...}` and nothing else; unset, it is `atelier` and `system`. `instance_theme_family` is one of `atelier`, `aurore`, `sunset`, `metal`, `verre`, `encre`, `phosphore`, `instance_theme_mode` one of `system`, `dark`, `light`; any other value is refused with `400` and nothing is saved. `GET /api/v2/settings/general` returns both. An account's own `theme_family` and `theme_mode` (Preferences) win over it, each on its own; an account without them follows it, whatever the browser kept from an earlier session. After a sign-out, the sign-in page shows it.
+The theme of every account that has not chosen its own family or mode, and of the sign-in page. `GET /api/v2/instance-theme` answers `{"theme_family": ..., "theme_mode": ...}` and nothing else; unset, it is `atelier` and `system`. `instance_theme_family` is one of `atelier`, `aurore`, `sunset`, `metal`, `verre`, `encre`, `phosphore`, `instance_theme_mode` one of `system`, `dark`, `light`; any other value is refused with `400` and nothing is saved. `GET /api/v2/settings/general` returns both. An account's own `theme_family` and `theme_mode` (Preferences) win over it, each on its own; an account without them follows it from each sign-in on the sign-in page (password, security key, certificate or SSO), whatever the browser kept from an earlier session. A session restored by a reload or another tab keeps the choice stored in that browser until the next sign-in. After a sign-out, the sign-in page shows it.
 
 ### Email Settings
 ```http
