@@ -649,7 +649,9 @@ linted with pkilint before the signature, and one that breaks a requirement is r
 signed. In particular the mode refuses:
 
 - certificates other than TLS server ones: client only, S/MIME, code signing, time stamping, no EKU
-  (BR 7.1.2), hence the mTLS and TSA certificates of a CA in the mode;
+  (BR 7.1.2), hence the mTLS and TSA certificates of a CA in the mode; nor does its key sign
+  timestamp tokens itself: `/tsa` answers `503` and the TSA settings refuse it without a dedicated
+  signer from a CA outside the mode;
 - Windows enrollment (WSTEP), whose Microsoft template extension is outside the subscriber profile;
 - a key UCM generated, whatever path brings it (BR 6.1.1.3): the issue form, a renewal with a new
   key, a CSR created in UCM, a CA or HSM key, EST `/serverkeygen`; send a CSR whose key the

@@ -96,7 +96,16 @@ def _tsa_policy_refusal(ca, public_key):
     return 'Policy violation: ' + '; '.join(violations) if violations else None
 
 
+def _cabf_refusal(ca):
+    if ca is not None and ca.cabf_mode:
+        return (f'BR 7.1.2.3: {ca.descr} is in CA/Browser Forum mode: it neither signs timestamp tokens nor '
+                'issues their signer; choose a dedicated signer from a CA outside the mode')
+    return None
+
+
 def _ca_signer_refusal(ca):
+    if _cabf_refusal(ca):
+        return _cabf_refusal(ca)
     from services.ca.signature_scheme import ca_public_key
     try:
         public = ca_public_key(ca)
@@ -280,6 +289,8 @@ def update_tsa_config():
             if not problem and ca is not None and not dedicated and not strict:
                 # Without a dedicated signer, the CA certificate signs the tokens
                 problem = _ca_signer_refusal(ca)
+            if not problem and not dedicated:
+                problem = _cabf_refusal(ca)
             if problem:
                 return error_response(problem, 400)
         set_config('tsa_ca_refid', new_refid)

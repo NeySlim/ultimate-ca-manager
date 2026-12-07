@@ -141,6 +141,12 @@ def timestamp_request():
                 response = make_response('TSA temporarily unavailable', 503)
                 response.headers['Content-Type'] = 'text/plain'
                 return response
+            # BR 7.1.2.3: the key of a CA in the CA/Browser Forum mode signs no timestamp token
+            if ca.cabf_mode:
+                logger.error("TSA request refused: CA '%s' is in CA/Browser Forum mode", ca.descr)
+                response = make_response('TSA configuration invalid', 503)
+                response.headers['Content-Type'] = 'text/plain'
+                return response
 
             # Load CA cert and key; a certificate that cannot be read is a configuration fault
             try:

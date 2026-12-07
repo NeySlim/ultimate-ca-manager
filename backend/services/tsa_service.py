@@ -629,7 +629,7 @@ def tsa_ca_certificate_path_ready() -> bool:
     if not refid:
         return False
     ca = CA.query.filter_by(refid=refid).first()
-    if not (ca and ca.crt and ca.prv and not ca.offline and not ca.revoked_in_chain):
+    if not (ca and ca.crt and ca.prv and not ca.offline and not ca.revoked_in_chain and not ca.cabf_mode):
         return False
     import base64
     try:
