@@ -108,7 +108,7 @@ def test_fonts_are_listed_from_dist_by_hash_with_or_without_a_registry_entry(tmp
 def test_the_repository_font_registry_covers_every_shipped_font():
     reg = json.loads((s.ROOT / 'scripts' / 'ci' / 'sbom-data' / 'fonts.json').read_text())
     shipped = sorted((s.ROOT / 'frontend' / 'public' / 'fonts').glob('*.woff2'))
-    assert len(shipped) == 7
+    assert len(shipped) == 9
     by_hash = {f['sha256']: f for f in reg['fonts']}
     for p in shipped:
         entry = by_hash[hashlib.sha256(p.read_bytes()).hexdigest()]

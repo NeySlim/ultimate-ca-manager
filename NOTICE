@@ -37,6 +37,9 @@ The web interface ships these fonts, unmodified, under frontend/dist/fonts/
 - IBM Plex Sans 3.201 (Regular, Medium, SemiBold, Bold),
   Copyright 2019 IBM Corp., https://github.com/IBM/plex,
   SIL Open Font License 1.1 (LICENSE-IBMPlexSans.txt).
+- IBM Plex Serif 3.006 (Regular, SemiBold),
+  Copyright 2020 IBM Corp., https://github.com/IBM/plex,
+  SIL Open Font License 1.1 (LICENSE-IBMPlexSerif.txt).
 - Fira Code 6.002 (Regular, Medium, SemiBold),
   Copyright 2014-2021 The Fira Code Project Authors, https://github.com/tonsky/FiraCode,
   SIL Open Font License 1.1 (LICENSE-FiraCode.txt).

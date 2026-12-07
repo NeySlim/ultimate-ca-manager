@@ -1,0 +1,129 @@
+/*
+ * The five theme families of #485 (Sunset, Metal, Verre, Encre, Phosphore), the approved mockup's rules.
+ * Every selector starts with :root[data-theme="<family>"], as Aurore's; no markup of their own.
+ * Colours, reflections and shadows are tokens (tokens.css); Atelier and Aurore are untouched.
+ */
+
+/* ============ Sunset : crépuscule chaud, formes arrondies, ciel dans la barre du haut ============ */
+:root[data-theme="sunset"] .atl .masthead{background:linear-gradient(90deg,var(--x-masthead-a),var(--x-masthead-b));border-bottom-color:transparent}
+:root[data-theme="sunset"] .atl .masthead:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--grad-a),var(--grad-b) 60%,transparent);pointer-events:none}
+:root[data-theme="sunset"] .atl .statusbar{background:linear-gradient(90deg,var(--x-masthead-b),var(--x-masthead-a));border-top-color:transparent}
+:root[data-theme="sunset"] .atl .main-nav .active{background:color-mix(in srgb,var(--grad-a) 14%,transparent);border-radius:12px 12px 0 0}
+:root[data-theme="sunset"] .atl .main-nav .active:after{height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,var(--grad-a),var(--grad-b))}
+:root[data-theme="sunset"] .atl :is(.btn,.icon-btn:not(.quiet),.search,select,input:not([type=checkbox]),.segmented,.segmented button,.counter,.badge,kbd){border-radius:999px}
+:root[data-theme="sunset"] .atl .btn.primary{color:var(--on-accent);background:linear-gradient(135deg,var(--grad-a),var(--grad-b));border-color:transparent;box-shadow:0 8px 20px -10px var(--grad-b)}
+:root[data-theme="sunset"] .atl :is(.table-container,.panel,.notice){border-radius:14px}
+:root[data-theme="sunset"][data-mode="dark"] .atl :is(.table-container,.panel){box-shadow:0 24px 48px -30px var(--warm-shadow)}
+:root[data-theme="sunset"][data-mode="light"] .atl :is(.table-container,.panel){box-shadow:0 18px 40px -28px var(--warm-shadow)}
+:root[data-theme="sunset"] .atl tbody tr.opened{background:linear-gradient(90deg,var(--selected),color-mix(in srgb,var(--selected) 45%,var(--panel)))}
+:root[data-theme="sunset"] .atl tbody tr.opened td:first-child{box-shadow:inset 3px 0 var(--grad-a)}
+:root[data-theme="sunset"] .atl :is(.view-btn.active,.detail-tabs button[aria-selected=true]){border-bottom:3px solid;border-image:linear-gradient(90deg,var(--grad-a),var(--grad-b)) 1}
+:root[data-theme="sunset"] .atl .notif-count{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:var(--on-accent)}
+
+/* ============ Métal : graphite et acier brossé, reflets fins, rayons serrés ============ */
+:root[data-theme="metal"] .atl :is(.masthead,.statusbar){background:var(--brush),linear-gradient(180deg,var(--x-acier-haut),var(--x-acier-bas));box-shadow:inset 0 1px 0 var(--hl)}
+:root[data-theme="metal"] .atl .masthead{border-bottom:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl),0 1px 0 var(--sh)}
+:root[data-theme="metal"] .atl .main-nav .active{background:transparent;box-shadow:inset 0 2px 5px var(--sh),inset 0 -1px 0 var(--hl)}
+:root[data-theme="metal"] .atl .main-nav .active:after{left:8px;right:8px;background:linear-gradient(90deg,transparent,var(--accent) 20% 80%,transparent)}
+:root[data-theme="metal"] .atl :is(.btn,.icon-btn:not(.quiet),select,.segmented):where(:not(td *)){background:linear-gradient(180deg,var(--x-acier-haut),var(--x-acier-bas));border-color:var(--control);border-radius:2px;box-shadow:inset 0 1px 0 var(--hl),0 1px 2px var(--sh)}
+:root[data-theme="metal"] .atl .btn.primary{color:var(--on-accent);background:linear-gradient(180deg,var(--grad-a),var(--grad-b));border-color:var(--grad-b);box-shadow:inset 0 1px 0 var(--hl-primary),0 1px 3px var(--sh)}
+:root[data-theme="metal"] .atl :is(.search,input:not([type=checkbox])){border-radius:2px;box-shadow:inset 0 1px 3px var(--sh)}
+:root[data-theme="metal"] .atl .search input{box-shadow:none}
+:root[data-theme="metal"] .atl :is(.table-container,.panel){border-radius:3px;background:var(--brush),var(--panel);box-shadow:inset 0 1px 0 var(--hl),0 3px 8px -2px var(--sh)}
+:root[data-theme="metal"] .atl .notice{border-radius:2px;box-shadow:inset 0 1px 2px var(--sh)}
+:root[data-theme="metal"] .atl :is(th,th button){text-transform:uppercase;letter-spacing:.06em}
+:root[data-theme="metal"] .atl th{background:linear-gradient(180deg,var(--x-acier-haut),var(--x-acier-bas));text-transform:uppercase;letter-spacing:.06em;box-shadow:inset 0 1px 0 var(--hl)}
+:root[data-theme="metal"] .atl tbody tr.opened td{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--accent) 45%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--accent) 45%,transparent)}
+:root[data-theme="metal"] .atl tbody tr.opened td:first-child{box-shadow:inset 3px 0 var(--accent),inset 0 1px 0 color-mix(in srgb,var(--accent) 45%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--accent) 45%,transparent)}
+:root[data-theme="metal"] .atl :is(.view-btn.active,.detail-tabs button[aria-selected=true]){font-weight:600}
+:root[data-theme="metal"] .atl :is(.counter,.badge,kbd,.segmented button){border-radius:2px}
+
+/* ============ Verre : panneaux dépolis sur un fond coloré qui bouge peu, bordures lumineuses ============ */
+:root[data-theme="verre"] body{isolation:isolate;background:var(--bg)}
+:root[data-theme="verre"] body:before{content:'';position:fixed;inset:-8%;z-index:-1;pointer-events:none;
+  background:radial-gradient(42% 50% at 14% 22%,var(--x-blob-1),transparent 72%),radial-gradient(40% 48% at 86% 24%,var(--x-blob-2),transparent 72%),radial-gradient(52% 58% at 58% 96%,var(--x-blob-3),transparent 74%);
+  animation:verre-drift 140s ease-in-out infinite alternate}
+@keyframes verre-drift{from{transform:translate3d(-1.5%,-1%,0)}to{transform:translate3d(1.5%,1%,0)}}
+:root[data-theme="verre"] .atl :is(.masthead,.statusbar){background:color-mix(in srgb,var(--panel) var(--glass-m),transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border-color:var(--rim)}
+:root[data-theme="verre"] .atl :is(.table-container,.panel,.notice){background:color-mix(in srgb,var(--panel) var(--glass-a),transparent);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid var(--rim);border-radius:16px;box-shadow:inset 0 1px 0 var(--rim-top),0 24px 60px -30px var(--drop)}
+:root[data-theme="verre"] .atl .table-footer{background:transparent;border-top-color:var(--rim)}
+:root[data-theme="verre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet),.search,select,input:not([type=checkbox])):where(:not(td *)){background:color-mix(in srgb,var(--panel) var(--glass-r),transparent);border-color:var(--rim);border-radius:10px;box-shadow:inset 0 1px 0 var(--rim-top)}
+:root[data-theme="verre"] .atl .search input:not([type=checkbox]){background:transparent;box-shadow:none;border:0}
+/* les contrôles gardent leur bordure --control (3:1, WCAG 1.4.11) ; le liseré lumineux passe en reflet intérieur */
+:root[data-theme="verre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet),.search,select):where(:not(td *)){border-color:var(--control)}
+:root[data-theme="verre"] .atl .btn.primary{color:var(--on-accent);background:linear-gradient(135deg,var(--grad-a),var(--grad-b));border:1px solid var(--rim-top);border-radius:10px;box-shadow:inset 0 1px 0 var(--rim-primary),0 10px 28px -10px var(--grad-a)}
+:root[data-theme="verre"] .atl th{background:transparent;border-bottom-color:var(--rim)}
+:root[data-theme="verre"] .atl td{border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+:root[data-theme="verre"] .atl tbody tr.opened{background:color-mix(in srgb,var(--selected) 88%,transparent)}
+:root[data-theme="verre"] .atl tbody tr.opened td:first-child{box-shadow:inset 3px 0 var(--grad-a)}
+:root[data-theme="verre"] .atl .main-nav .active{background:color-mix(in srgb,var(--panel) var(--glass-r),transparent);border:1px solid var(--rim);border-radius:12px;margin:9px 0;box-shadow:inset 0 1px 0 var(--rim-top),0 0 20px -6px var(--grad-a)}
+:root[data-theme="verre"] .atl .main-nav .active:after{display:none}
+:root[data-theme="verre"] .atl :is(.view-btn.active,.detail-tabs button[aria-selected=true]){border:1px solid color-mix(in srgb,var(--accent) 65%,transparent);border-radius:999px;padding-left:12px;padding-right:12px;box-shadow:0 0 14px -4px var(--grad-a)}
+:root[data-theme="verre"] .atl .views .view-btn:first-child{padding-left:12px}
+:root[data-theme="verre"] .atl :is(.counter,.badge,kbd){border-radius:999px}
+:root[data-theme="verre"] .atl .segmented{border-radius:10px;border-color:var(--rim)}
+:root[data-theme="verre"] .atl .segmented button{border-radius:8px}
+:root[data-theme="verre"] .atl .notif-count{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:var(--on-accent)}
+/* Repli opaque : sans flou pris en charge, ou quand l'utilisateur réduit la transparence */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root[data-theme="verre"][data-mode]{--glass-a:100%;--glass-r:100%;--glass-m:100%}
+  :root[data-theme="verre"] body:before{display:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  :root[data-theme="verre"][data-mode]{--glass-a:100%;--glass-r:100%;--glass-m:100%}
+  :root[data-theme="verre"] body:before{display:none}
+}
+@media (prefers-reduced-motion:reduce){:root[data-theme="verre"] body:before{animation:none}}
+
+/* ============ Encre : papier et encre, typographie de livre, filets, aucun arrondi ============ */
+:root[data-theme="encre"] .atl :is(h1,.brand strong,.panel-heading h2){font-family:'IBM Plex Serif',Georgia,'Liberation Serif',serif;letter-spacing:0}
+:root[data-theme="encre"] .atl h1{font-size:30px;font-weight:600}
+:root[data-theme="encre"] .atl .brand strong{font-size:24px}
+:root[data-theme="encre"] .atl :is(.btn,.icon-btn,.search,select,input,.table-container,.panel,.notice,.counter,.badge,kbd,.segmented,.segmented button,.avatar){border-radius:0}
+:root[data-theme="encre"] .atl .masthead{background:var(--panel);border-bottom:3px double var(--text)}
+:root[data-theme="encre"] .atl .statusbar{background:var(--panel);border-top:3px double var(--text)}
+:root[data-theme="encre"] .atl .main-nav .active{background:transparent;font-weight:600}
+:root[data-theme="encre"] .atl .main-nav .active:after{left:15px;right:15px;height:2px;background:var(--accent)}
+:root[data-theme="encre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet)){background:transparent;border-color:var(--text)}
+:root[data-theme="encre"] .atl .btn.primary{background:var(--text);color:var(--panel);border-color:var(--text);box-shadow:3px 3px 0 var(--accent)}
+:root[data-theme="encre"] .atl :is(.table-container,.panel){border-color:var(--text);box-shadow:none}
+:root[data-theme="encre"] .atl :is(th,th button){text-transform:uppercase;letter-spacing:.08em}
+:root[data-theme="encre"] .atl th{background:transparent;color:var(--text);border-bottom:2px solid var(--text);text-transform:uppercase;letter-spacing:.08em}
+:root[data-theme="encre"] .atl td{border-bottom:1px dotted var(--control)}
+:root[data-theme="encre"] .atl tbody :is(tr.opened,tr.checked){background:linear-gradient(180deg,transparent 20%,var(--selected) 22% 78%,transparent 80%)}
+:root[data-theme="encre"] .atl tbody tr.opened td:first-child{box-shadow:none}
+:root[data-theme="encre"] .atl :is(.view-btn.active,.detail-tabs button[aria-selected=true]){font-weight:600;border-bottom-width:2px}
+:root[data-theme="encre"] .atl .badge{border:1px solid currentColor;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+:root[data-theme="encre"] .atl .notice{background:transparent;border-left:3px solid var(--text);font-style:italic;color:var(--text)}
+:root[data-theme="encre"] .atl .table-footer{background:transparent;border-top:1px solid var(--text)}
+
+/* ============ Phosphore : terminal, chasse fixe, vidéo inverse ; en clair, papier listing ============ */
+:root[data-theme="phosphore"] .atl{font-family:'Fira Code',monospace}
+:root[data-theme="phosphore"] .atl :is(.btn,.icon-btn,.search,select,input,.table-container,.panel,.notice,.counter,.badge,kbd,.segmented,.segmented button,.avatar){border-radius:0}
+:root[data-theme="phosphore"][data-mode="dark"] .atl{text-shadow:0 0 5px color-mix(in srgb,var(--accent) 30%,transparent)}
+:root[data-theme="phosphore"][data-mode="dark"] .atl #app:after{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;background:repeating-linear-gradient(0deg,var(--scan) 0 1px,transparent 1px 3px)}
+:root[data-theme="phosphore"] .atl .masthead{background:var(--bg);border-bottom:1px solid var(--control)}
+:root[data-theme="phosphore"] .atl .statusbar{background:var(--bg);border-top:1px dashed var(--control)}
+:root[data-theme="phosphore"] .atl .brand strong{color:var(--accent)}
+:root[data-theme="phosphore"] .atl .brand strong:after{content:'_';animation:phosphore-blink 1.1s steps(1) infinite}
+@keyframes phosphore-blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){:root[data-theme="phosphore"] .atl .brand strong:after{animation:none}}
+:root[data-theme="phosphore"] .atl :is(.main-nav .active,.view-btn.active,.detail-tabs button[aria-selected=true],.segmented button[aria-pressed=true]){background:var(--accent);color:var(--on-accent);text-shadow:none;border-color:var(--accent)}
+:root[data-theme="phosphore"] .atl .main-nav .active:after{display:none}
+:root[data-theme="phosphore"] .atl .views .view-btn.active{padding-left:10px}
+:root[data-theme="phosphore"] .atl .view-btn.active .counter{background:transparent;border-color:var(--on-accent)}
+:root[data-theme="phosphore"] .atl :is(.btn,.icon-btn:not(.quiet)){background:transparent;border-color:var(--control);text-transform:uppercase;letter-spacing:.04em}
+:root[data-theme="phosphore"] .atl .btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);text-shadow:none}
+:root[data-theme="phosphore"] .atl .btn.primary:before{content:'['}
+:root[data-theme="phosphore"] .atl .btn.primary:after{content:']'}
+:root[data-theme="phosphore"] .atl :is(.table-container,.panel){border:3px double var(--line)}
+:root[data-theme="phosphore"] .atl :is(th,th button){text-transform:uppercase}
+:root[data-theme="phosphore"] .atl th{background:transparent;color:var(--accent);text-transform:uppercase;border-bottom:1px dashed var(--control)}
+:root[data-theme="phosphore"] .atl td{border-bottom:1px dashed var(--line)}
+:root[data-theme="phosphore"][data-mode="light"] .atl tbody tr:is(:nth-child(4n+1),:nth-child(4n+2)){background:var(--x-bande)}
+:root[data-theme="phosphore"] .atl tbody tr.opened{background:var(--selected)}
+:root[data-theme="phosphore"] .atl tbody tr.opened td:first-child{box-shadow:inset 4px 0 var(--accent)}
+:root[data-theme="phosphore"] .atl .notice{background:transparent;border:1px dashed var(--control)}
+:root[data-theme="phosphore"] .atl .table-footer{background:transparent;border-top:1px dashed var(--line)}
+:root[data-theme="phosphore"][data-mode] .atl tbody tr:is(.opened,.checked){background:var(--selected)}
+:root[data-theme="phosphore"] .atl .detail-tabs button[aria-selected=true]{padding-left:8px;padding-right:8px}

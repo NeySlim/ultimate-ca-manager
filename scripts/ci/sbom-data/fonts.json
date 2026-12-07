@@ -83,6 +83,30 @@
       "source": "https://github.com/IBM/plex",
       "license_file": "fonts/LICENSE-IBMPlexSans.txt",
       "license_name_id": 14
+    },
+    {
+      "file": "fonts/IBMPlexSerif-Regular.woff2",
+      "sha256": "024ebce13cec984b46e350dd85fa7c01105c777e116bfe95f097ad7fa93f39f2",
+      "family": "IBM Plex Serif",
+      "postscript_name": "IBMPlexSerif-Regular",
+      "version": "3.006",
+      "license": "OFL-1.1",
+      "copyright": "Copyright 2020 IBM Corp. All rights reserved.",
+      "source": "https://github.com/IBM/plex",
+      "license_file": "fonts/LICENSE-IBMPlexSerif.txt",
+      "license_name_id": 14
+    },
+    {
+      "file": "fonts/IBMPlexSerif-SemiBold.woff2",
+      "sha256": "030d808e82f99ebe5c21d50745bd06e5ce16ad9e94b360f5adcc19362beb5344",
+      "family": "IBM Plex Serif",
+      "postscript_name": "IBMPlexSerif-SemiBold",
+      "version": "3.006",
+      "license": "OFL-1.1",
+      "copyright": "Copyright 2020 IBM Corp. All rights reserved.",
+      "source": "https://github.com/IBM/plex",
+      "license_file": "fonts/LICENSE-IBMPlexSerif.txt",
+      "license_name_id": 14
     }
   ]
 }

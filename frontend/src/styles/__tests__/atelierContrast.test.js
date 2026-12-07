@@ -1,13 +1,14 @@
 /**
- * Contrast of the four palettes of tokens.css, on the pairs that tire the eye when they are weak:
+ * Contrast of the fourteen palettes of tokens.css, on the pairs that tire the eye when they are weak:
  * body text 7:1 and muted text 4.5:1 on every surface they sit on (page, panel, table header and
  * dock tabs on raised, hovered and selected rows), control borders and state colours 3:1 (WCAG 1.4.11).
- * Atelier draws its surface hierarchy by luminance alone, Aurore by gradient borders and glows.
+ * Atelier draws its surface hierarchy by luminance alone, Aurore by gradient borders and glows; the families
+ * of #485 are held to the thresholds of their approved mockup (CONTRASTES.md), on their own surfaces too.
  */
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { parseTokens, contrast, resolve, hexToRgb, FAMILIES, MODES } from '../../lib/__tests__/themeTokensParser'
+import { parseTokens, paletteDecls, contrast, resolve, hexToRgb, FAMILIES, MODES } from '../../lib/__tests__/themeTokensParser'
 import { parseRules, splitSelectors, declarations } from './atelierCopy'
 import { glowField, rgba, over, hex } from './auroreGlow'
 
@@ -24,7 +25,11 @@ const PAIRS = [
   ['good', 'goodbg', 4.5], ['warn', 'warnbg', 4.5], ['bad', 'badbg', 4.5],
 ]
 
-// Atelier only: its surfaces stand apart by luminance, its dividers show without weighing
+// The flat families (Atelier, Sunset, Metal, Encre, Phosphore): surfaces stand apart by luminance, dividers show
+// without weighing; Aurore and Verre part their surfaces by borders, glows and blur
+const STEPPED = new Set(['atelier', 'sunset', 'metal', 'encre', 'phosphore'])
+// Metal (steel) and Encre (ink on paper) are neutral grounds by design: no tint asked of them
+const NEUTRAL = new Set(['metal', 'encre'])
 const ATELIER_STEPS = [
   ['panel', 'bg', 1.15], ['raised', 'panel', 1.12], ['hover', 'panel', 1.2], ['selected', 'panel', 1.3],
   ['line', 'panel', 1.7], ['line', 'raised', 1.4],
@@ -109,7 +114,7 @@ describe('contrast of the palettes', () => {
             expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(min)
           })
         }
-        if (family === 'atelier') {
+        if (STEPPED.has(family)) {
           for (const [fg, bg, min] of ATELIER_STEPS) {
             it(`${fg} against ${bg} >= ${min}`, () => {
               expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(min)
@@ -231,13 +236,135 @@ describe('contrast of the palettes', () => {
           expect(contrast(t.muted, g)).toBeGreaterThanOrEqual(4.5)
           expect(contrast(t.accent, g)).toBeGreaterThanOrEqual(3)
         })
-        it('tints the page and the raised surfaces instead of a neutral grey', () => {
-          for (const s of ['bg', 'raised']) expect(saturation(t[s]), s).toBeGreaterThanOrEqual(0.25)
-        })
+        if (!NEUTRAL.has(family)) {
+          it('tints the page and the raised surfaces instead of a neutral grey', () => {
+            for (const s of ['bg', 'raised']) expect(saturation(t[s]), s).toBeGreaterThanOrEqual(0.25)
+          })
+        }
         if (mode === 'dark') {
           it('puts no pure white on pure black', () => {
             expect(t.text).not.toBe('#ffffff')
             for (const s of SURFACES) expect(t[s], s).not.toBe('#000000')
+          })
+        }
+      })
+    }
+  }
+})
+
+// The five families of #485 (styles/families.css): what each draws beyond the shared tokens, measured as the
+// approved mockup measured it (contrastes.js): its own surfaces, its primary button, Metal's brushing, the
+// scan lines of Phosphore, Verre's glass over each point of its coloured ground before the blur.
+const FAMILY_RULES = parseRules(read('../families.css'))
+const DECLS = paletteDecls()
+const NEW_FAMILIES = ['sunset', 'metal', 'verre', 'encre', 'phosphore']
+const RGBA = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)/g
+const hexOf = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+const veil = (colour, a, ground) => mixHex(colour, ground, a)
+
+function primaryRule(family) {
+  const body = FAMILY_RULES.filter((r) => !r.media && splitSelectors(r.sel).includes(`:root[data-theme="${family}"] .atl .btn.primary`))
+    .flatMap((r) => declarations(r.body))
+  const colour = body.filter(([p]) => p === 'color').map(([, v]) => v).pop()
+  const ground = body.filter(([p]) => p === 'background').map(([, v]) => v).pop()
+  return { colour, ground }
+}
+
+describe('the five families of #485', () => {
+  it('are all in the contrast lists', () => {
+    expect(FAMILIES).toEqual(['atelier', 'aurore', ...NEW_FAMILIES])
+  })
+  for (const family of NEW_FAMILIES) {
+    for (const mode of MODES) {
+      const key = `${family}-${mode}`
+      const t = tokens[key]
+      const d = DECLS[key]
+      describe(key, () => {
+        it('writes its primary button in its own token, 4.5:1 on each end of its ground, the ends 3:1 on the surfaces', () => {
+          const { colour, ground } = primaryRule(family)
+          expect(colour, 'the primary text is a token, not the Atelier literal of maquette.css').toMatch(/^var\(--[a-z-]+\)$/)
+          const text = resolve(colour, d)
+          const stops = [...ground.matchAll(/var\(--([a-z-]+)\)/g)].map((m) => resolve(`var(--${m[1]})`, d))
+          expect(stops.length).toBeGreaterThan(0)
+          for (const stop of stops) {
+            expect(contrast(text, stop), `${colour} on ${stop}`).toBeGreaterThanOrEqual(4.5)
+            for (const s of ['bg', 'panel', 'raised', 'selected']) expect(contrast(stop, t[s]), `${stop} on ${s}`).toBeGreaterThanOrEqual(3)
+          }
+        })
+        const own = Object.entries(d).filter(([k, v]) => k.startsWith('x-') && /^#[0-9a-f]{6}$/i.test(v))
+        if (own.length) {
+          it(`keeps text 7:1, muted 4.5:1 and the accent 3:1 on its own surfaces (${own.map(([k]) => k).join(', ')})`, () => {
+            for (const [k, v] of own) {
+              expect(contrast(t.text, v), k).toBeGreaterThanOrEqual(7)
+              expect(contrast(t.muted, v), k).toBeGreaterThanOrEqual(4.5)
+              expect(contrast(t.accent, v), k).toBeGreaterThanOrEqual(3)
+            }
+          })
+        }
+        if (d.brush) {
+          it('keeps text 7:1 and muted 4.5:1 under the brushing, its light and its dark lines stacked at worst', () => {
+            const lines = [...d.brush.matchAll(RGBA)].map((m) => ({ rgb: [m[1], m[2], m[3]].map(Number), a: Number(m[4]) }))
+            const veils = ['#ffffff', '#000000'].map((c) => [c, lines.filter((l) => hexOf(l.rgb) === c).reduce((sum, l) => sum + l.a, 0)])
+            expect(veils.every(([, a]) => a > 0)).toBe(true)
+            const grounds = ['panel', 'raised', 'selected'].map((s) => t[s]).concat(own.map(([, v]) => v))
+            for (const [c, a] of veils) {
+              for (const g of grounds) {
+                expect(contrast(t.text, veil(c, a, g)), `${c} ${a} on ${g}`).toBeGreaterThanOrEqual(7)
+                expect(contrast(t.muted, veil(c, a, g)), `${c} ${a} on ${g}`).toBeGreaterThanOrEqual(4.5)
+              }
+            }
+          })
+        }
+        const scan = d.scan && d.scan.match(/^rgba\(0, 0, 0, ([0-9.]+)\)$/)
+        if (scan) {
+          it('keeps text 7:1 and muted 4.5:1 on a scan line, text and ground darkened together', () => {
+            const a = Number(scan[1])
+            for (const s of ['bg', 'panel', 'selected']) {
+              const g = veil('#000000', a, t[s])
+              expect(contrast(veil('#000000', a, t.text), g), s).toBeGreaterThanOrEqual(7)
+              expect(contrast(veil('#000000', a, t.muted), g), s).toBeGreaterThanOrEqual(4.5)
+            }
+          })
+        }
+        if (d['x-blob-1']) {
+          it('holds every pair on the glass, each surface composed over the bare ground, each blob and each pair of blobs', () => {
+            const blobs = ['x-blob-1', 'x-blob-2', 'x-blob-3'].map((k) => [...d[k].matchAll(RGBA)][0]).map((m) => [hexOf([m[1], m[2], m[3]].map(Number)), Number(m[4])])
+            const pct = (k) => Number(d[k].replace('%', '')) / 100
+            const samples = [t.bg, ...blobs.map(([c, a]) => veil(c, a, t.bg))]
+            blobs.forEach(([c, a], i) => blobs.forEach(([c2, a2], j) => { if (j > i) samples.push(veil(c2, a2, veil(c, a, t.bg))) }))
+            expect(samples).toHaveLength(7)
+            for (const g of samples) {
+              // the page's own text (title, tabs) sits on the bare ground
+              expect(contrast(t.text, g)).toBeGreaterThanOrEqual(7)
+              expect(contrast(t.muted, g)).toBeGreaterThanOrEqual(4.5)
+              expect(contrast(t.accent, g)).toBeGreaterThanOrEqual(3)
+              const seen = {
+                panel: veil(t.panel, pct('glass-a'), g), raised: veil(t.raised, pct('glass-r'), g), masthead: veil(t.panel, pct('glass-m'), g),
+                hover: veil(t.hover, pct('glass-a'), g), selected: veil(t.selected, pct('glass-a'), g),
+              }
+              for (const [k, v] of Object.entries(seen)) {
+                expect(contrast(t.text, v), `text on ${k}`).toBeGreaterThanOrEqual(7)
+                expect(contrast(t.muted, v), `muted on ${k}`).toBeGreaterThanOrEqual(4.5)
+              }
+              for (const k of ['panel', 'raised', 'masthead']) {
+                expect(contrast(t.accent, seen[k]), `accent on ${k}`).toBeGreaterThanOrEqual(3)
+                expect(contrast(t.control, seen[k]), `control on ${k}`).toBeGreaterThanOrEqual(3)
+              }
+              expect(contrast(t.accent, seen.selected)).toBeGreaterThanOrEqual(4.5)
+              for (const tone of ['good', 'warn', 'bad']) expect(contrast(t[tone], seen.panel), tone).toBeGreaterThanOrEqual(3)
+            }
+          })
+          it('falls back to opaque surfaces without blur or under reduced transparency', () => {
+            const fallbacks = FAMILY_RULES.filter((r) => /prefers-reduced-transparency:reduce|@supports not/.test(r.media))
+            expect(fallbacks.map((r) => r.media).join(' ')).toMatch(/@supports not[\s\S]*prefers-reduced-transparency/)
+            for (const media of ['@supports not', 'prefers-reduced-transparency']) {
+              const rules = fallbacks.filter((r) => r.media.includes(media))
+              const vars = Object.fromEntries(rules.flatMap((r) => declarations(r.body)))
+              expect(vars, media).toMatchObject({ '--glass-a': '100%', '--glass-r': '100%', '--glass-m': '100%' })
+              // the opaque value outranks the token block: same weight, loaded after it
+              expect(rules.some((r) => r.sel === ':root[data-theme="verre"][data-mode]'), media).toBe(true)
+              expect(rules.some((r) => /body:before/.test(r.sel) && /display:none/.test(r.body)), media).toBe(true)
+            }
           })
         }
       })

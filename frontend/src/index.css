@@ -1,6 +1,7 @@
 @import './styles/tokens.css';
 @import './styles/primitives.css';
 @import './styles/atelier/adjust.css';
+@import './styles/families.css';
 
 /* Tailwind 4 in the cascade of the 3.x build: preflight, the base rules and the utilities stay unlayered
    and in this order, so a mockup rule beats a utility on weight or on order exactly as before. */
@@ -240,6 +241,21 @@ html {
   font-weight: 700;
   font-display: swap;
   src: url('/fonts/plex-3.woff2') format('truetype');
+}
+/* IBM Plex Serif: the titles of the Encre theme family (#485) */
+@font-face {
+  font-family: 'IBM Plex Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/IBMPlexSerif-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Serif';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/IBMPlexSerif-SemiBold.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Fira Code';
