@@ -4,6 +4,7 @@ Enrollment over Secure Transport for automated certificate enrollment.
 """
 from flask import Blueprint, request, Response
 from models import db, CA
+from services.cabf import CabfRefused
 from services.ad_connector import renewal_identity
 from services.ca_service import CAService
 from services.ca.ca_signing import AlreadySuperseded, SubjectTaken
@@ -902,7 +903,7 @@ def simple_enroll(label=None):
     except PolicyViolation as e:
         logger.warning(f"EST simpleenroll refused by policy: {e}")
         return Response(f"Policy violation: {e}", status=400)
-    except (RequestRejected, SubjectTaken) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
+    except (RequestRejected, SubjectTaken, CabfRefused) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
         logger.warning(f"EST simpleenroll refused: {e}")
         return Response(str(e), status=400)
     except Exception as e:
@@ -1035,7 +1036,7 @@ def simple_reenroll(label=None):
     except PolicyViolation as e:
         logger.warning(f"EST simplereenroll refused by policy: {e}")
         return Response(f"Policy violation: {e}", status=400)
-    except (RequestRejected, SubjectTaken) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
+    except (RequestRejected, SubjectTaken, CabfRefused) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
         logger.warning(f"EST simplereenroll refused: {e}")
         return Response(str(e), status=400)
     except Exception as e:
@@ -1281,8 +1282,11 @@ def server_keygen(label=None):
         new_csr = new_csr_builder.sign(key, HASH_BY_NAME[csr_digest]() if csr_digest else None,
                                        default_backend())
         
-        cert_pem, serial = sign_est_csr(ca, new_csr,
-                                        renews=_client_certificate_entity(ca, mtls_cert_obj, csr))
+        # The key is UCM's: a CA in CA/Browser Forum mode refuses it for TLS (BR 6.1.1.3)
+        from services.cabf import ucm_generated_keys
+        with ucm_generated_keys(key.public_key()):
+            cert_pem, serial = sign_est_csr(ca, new_csr,
+                                            renews=_client_certificate_entity(ca, mtls_cert_obj, csr))
 
         cert = x509.load_pem_x509_certificate(cert_pem.encode(), default_backend())
         if approved is not None:
@@ -1322,7 +1326,7 @@ Content-Transfer-Encoding: base64\r
         logger.warning(f"EST serverkeygen refused by policy: {e}")
         _refuse_claim(approved)
         return Response(f"Policy violation: {e}", status=400)
-    except (RequestRejected, SubjectTaken) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
+    except (RequestRejected, SubjectTaken, CabfRefused) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
         logger.warning(f"EST serverkeygen refused: {e}")
         _refuse_claim(approved)
         return Response(str(e), status=400)

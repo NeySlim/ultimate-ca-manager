@@ -1275,7 +1275,8 @@ class CSROperationsMixin:
                 if qualification_template is not None else {}
         policy_oids = template_policy_oids(qc_tpl_ext)
         if cabf_leaf:  # decision D1: the reserved policy of the CA's type, with or without a CPS URI
-            policy_oids = cabf_profile.subscriber_policy_oids(ca_private_key, policy_oids)
+            policy_oids = cabf_profile.subscriber_policy_oids(
+                getattr(ca_private_key, 'cabf_validation_type', None), policy_oids)
         if cps_uri or policy_oids:
             if not _sub_ca_csr_supplied(ExtensionOID.CERTIFICATE_POLICIES):
                 builder = add_certificate_policies(builder, cps_uri, cps_oid, policy_oids)

@@ -368,41 +368,44 @@ class CSRMixin:
         custom_ext = issuance_custom_extensions(
             san_template if cert_type != 'intermediate_ca' else None, custom_extensions)
 
-        cert_pem = TrustStoreService.sign_csr(
-            csr_pem=csr_pem,
-            ca_cert=ca_cert,
-            ca_private_key=ca_private_key,
-            validity_days=validity_days,
-            validity_seconds=validity_seconds,
-            digest=digest,
-            cert_type=cert_type,
-            cdp_urls=cdp_urls,
-            ocsp_urls=ocsp_urls,
-            aia_ca_issuers_urls=aia_ca_issuers_urls,
-            cps_uri=cps_uri,
-            cps_oid=cps_oid,
-            ocsp_must_staple=getattr(certificate, 'ocsp_must_staple', False) or False,
-            extra_ekus=extra_ekus,
-            allow_sensitive_ekus=allow_sensitive_ekus,
-            template_ext=template_ext,
-            san_template=san_template,
-            qualification_template=san_template,
-            custom_extensions=custom_ext,
-            extra_san=extra_san,
-            policy_scope={
-                'ca_id': ca.id,
-                'template_id': policy_template_id if policy_template_id is not None else template_id,
-                'digest_explicit': digest_explicit,
-                'subject_dns': list(subject_dns or ()),
-            },
-            notices=notices,
-            not_before=not_before,
-            not_after=not_after,
-            # Without the lock, before the CT logs see a pre-certificate; checked again under it
-            before_publication=None if override_unique_subject else (lambda leaf: refuse_taken_subject(
-                ca, leaf, own=[certificate], renews=[named_by(leaf, related_a)],
-                holder=subject_holder, source=source, requester=username, locked=False)),
-        )
+        # A CSR whose key UCM generated: a CA in CA/Browser Forum mode refuses it for TLS (BR 6.1.1.3)
+        from services.cabf import ucm_generated_keys
+        with ucm_generated_keys(*((csr_obj.public_key(),) if certificate.imported_from == 'csr_generated' else ())):
+            cert_pem = TrustStoreService.sign_csr(
+                csr_pem=csr_pem,
+                ca_cert=ca_cert,
+                ca_private_key=ca_private_key,
+                validity_days=validity_days,
+                validity_seconds=validity_seconds,
+                digest=digest,
+                cert_type=cert_type,
+                cdp_urls=cdp_urls,
+                ocsp_urls=ocsp_urls,
+                aia_ca_issuers_urls=aia_ca_issuers_urls,
+                cps_uri=cps_uri,
+                cps_oid=cps_oid,
+                ocsp_must_staple=getattr(certificate, 'ocsp_must_staple', False) or False,
+                extra_ekus=extra_ekus,
+                allow_sensitive_ekus=allow_sensitive_ekus,
+                template_ext=template_ext,
+                san_template=san_template,
+                qualification_template=san_template,
+                custom_extensions=custom_ext,
+                extra_san=extra_san,
+                policy_scope={
+                    'ca_id': ca.id,
+                    'template_id': policy_template_id if policy_template_id is not None else template_id,
+                    'digest_explicit': digest_explicit,
+                    'subject_dns': list(subject_dns or ()),
+                },
+                notices=notices,
+                not_before=not_before,
+                not_after=not_after,
+                # Without the lock, before the CT logs see a pre-certificate; checked again under it
+                before_publication=None if override_unique_subject else (lambda leaf: refuse_taken_subject(
+                    ca, leaf, own=[certificate], renews=[named_by(leaf, related_a)],
+                    holder=subject_holder, source=source, requester=username, locked=False)),
+            )
 
         # Parse signed certificate
         cert = x509.load_pem_x509_certificate(cert_pem, default_backend())

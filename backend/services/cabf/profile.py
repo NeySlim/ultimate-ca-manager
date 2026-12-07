@@ -17,14 +17,14 @@ def in_mode(ca_private_key) -> bool:
     return is_gated(ca_private_key)
 
 
-def subscriber_policy_oids(ca_private_key, template_oids) -> List[str]:
+def subscriber_policy_oids(validation_type, template_oids) -> List[str]:
     """The template's policy OIDs, the reserved one of the CA's validation type first when the
-    template names none (D1: the template wins, OV, IV and EV never come by default but from the CA)."""
+    template names none (D1: the template wins; OV, IV and EV only when the operator set them on the CA)."""
     from utils.qc_statements import RESERVED_POLICY_OIDS
     oids = list(template_oids or ())
-    if not in_mode(ca_private_key) or any(o in RESERVED_POLICY_OIDS for o in oids):
+    if any(o in RESERVED_POLICY_OIDS for o in oids):
         return oids
-    reserved = RESERVED_POLICY_BY_TYPE[getattr(ca_private_key, 'cabf_validation_type', 'dv')]
+    reserved = RESERVED_POLICY_BY_TYPE.get(validation_type or 'dv', RESERVED_POLICY_BY_TYPE['dv'])
     return [reserved] + [o for o in oids if o != '2.5.29.32.0']
 
 

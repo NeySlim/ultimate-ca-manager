@@ -523,6 +523,10 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     seconds = _requested_seconds(original, validity_days, validity_seconds)
     sign_hash, granted, notices = _apply_policies(cert, ca, ca_key, original, seconds,
                                                   pq_hybrid=related_to is not None)
+    from services.cabf import profile as cabf_profile, ucm_generated_keys
+    if not _is_ca_certificate(original):  # BR 6.3.2: a configured duration capped in the mode (D2)
+        granted = cabf_profile.configured_duration(ca_key, granted, int(CERT_NOT_BEFORE_SKEW.total_seconds()),
+                                                   notices)
     now = utc_now()
     wanted = now + timedelta(seconds=granted)
     not_after = clamp_not_after(wanted, ca_cert)
@@ -552,8 +556,12 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     builder = _builder(original, ca, ca_cert, public_key, not_after,
                        _template_policy_oids(getattr(cert, 'template_id', None)), related_to,
                        _template_custom_extensions(getattr(cert, 'template_id', None)))
-    renewed = builder.sign(private_key=ca_key, algorithm=sign_hash,
-                           rsa_padding=rsa_padding_for(ca_key, sign_hash))
+    # A key UCM generated, now or at creation: a CA in CA/Browser Forum mode refuses it for TLS (BR 6.1.1.3)
+    generated = ((new_key.public_key(),) if new_key is not None
+                 else (public_key,) if cert.imported_from in ('generated', 'csr_generated') else ())
+    with ucm_generated_keys(*generated):
+        renewed = builder.sign(private_key=ca_key, algorithm=sign_hash,
+                               rsa_padding=rsa_padding_for(ca_key, sign_hash))
     # A reserved OID is carried only while the template or the CA lists it: say when it is not
     lost = [o for o in reserved_oids_of(original) if o not in reserved_oids_of(renewed)]
     if lost:
@@ -805,6 +813,13 @@ def _signed_by(cert, ca_cert) -> bool:
         return False
 
 
+def _is_ca_certificate(certificate) -> bool:
+    try:
+        return bool(certificate.extensions.get_extension_for_class(x509.BasicConstraints).value.ca)
+    except x509.ExtensionNotFound:
+        return False
+
+
 def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
              related_to=None, template_extensions=()) -> x509.CertificateBuilder:
     """The original's subject and extensions; the issuer's own rebuilt from the CA,
@@ -840,10 +855,16 @@ def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
                 f'Cannot carry extension {ext.oid.dotted_string} over to the renewed '
                 f'certificate: {e}', 400) from e
     builder = add_custom_extensions(builder, template_extensions)
-    builder = add_ca_pointer_extensions(
-        builder, ca, carried_policy_oids(original, ca.cps_oid if ca.cps_enabled else None, template_oids))
-    builder = builder.add_extension(
-        x509.SubjectKeyIdentifier.from_public_key(public_key), critical=False)
+    policy_oids = carried_policy_oids(original, ca.cps_oid if ca.cps_enabled else None, template_oids)
+    # A CA in CA/Browser Forum mode: the reserved policy of its type, no subscriber SKI (D1, D4)
+    cabf_leaf = getattr(ca, 'cabf_mode', False) is True and not _is_ca_certificate(original)
+    if cabf_leaf:
+        from services.cabf.profile import subscriber_policy_oids
+        policy_oids = subscriber_policy_oids(ca.cabf_validation_type, policy_oids)
+    builder = add_ca_pointer_extensions(builder, ca, policy_oids)
+    if not cabf_leaf:
+        builder = builder.add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(public_key), critical=False)
     builder = builder.add_extension(authority_key_identifier_from_issuer(ca_cert), critical=False)
     builder = constrain_builder_key_usage(builder)
     builder = add_ocsp_nocheck_if_responder(builder, ekus)

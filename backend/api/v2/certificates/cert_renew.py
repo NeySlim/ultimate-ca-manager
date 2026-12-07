@@ -101,10 +101,13 @@ def renew_certificate(cert_id):
 
     username, actor_user_id = _actor()
     try:
-        outcome = renew_certificate_in_place(
-            cert, username=username, actor_user_id=actor_user_id, rekey=True,
-            regenerate_crl=True, trigger='manual', validity_days=validity_days,
-            validity_seconds=validity_seconds)
+        # A duration the operator typed is refused beyond the CA/Browser Forum maximum, not capped
+        from services.cabf.context import requested_validity
+        with requested_validity(validity_days is not None or validity_seconds is not None):
+            outcome = renew_certificate_in_place(
+                cert, username=username, actor_user_id=actor_user_id, rekey=True,
+                regenerate_crl=True, trigger='manual', validity_days=validity_days,
+                validity_seconds=validity_seconds)
     except RenewalError as refusal:
         db.session.rollback()
         return error_response(refusal.message, refusal.status, problem_type=refusal.problem_type)

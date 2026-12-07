@@ -128,3 +128,162 @@ def test_d2_a_profile_of_180_days_is_capped_from_2027_03_15(app, auth_client, cr
         assert any('99 days' in n and '100 days' in n for n in notices), notices
     else:
         assert not any('6.3.2' in n for n in notices), notices
+
+
+# ---- K7: every path where UCM generates the key ------------------------------------------
+
+def test_k7_a_csr_created_in_ucm_is_refused(app, auth_client, create_ca, signatures):
+    from services.cabf import CabfRefused
+    from services.cert_service import CertificateService
+    ca = _issuing_ca(app, auth_client, create_ca)
+    signatures.clear()
+    with app.app_context():
+        row = CertificateService.generate_csr(descr='k7', dn={'CN': 'www.example.com'}, key_type='prime256v1',
+                                              san_dns=['www.example.com'])
+        with pytest.raises(CabfRefused) as caught:
+            CertificateService.sign_csr(cert_id=row.id, caref=db.session.get(CA, ca['id']).refid,
+                                        validity_days=90)
+        db.session.rollback()
+        assert db.session.get(Certificate, row.id).crt in (None, '')
+    assert 'cabf.ca_generated_key' in {v.code for v in caught.value.violations} and signatures == []
+
+
+def _signed_leaf(app, ca, imported_from='manual'):
+    """A certificate the CA in the mode signed, whose key UCM now holds: imported with it
+    ('manual'), or one UCM generated ('generated')."""
+    from cryptography.hazmat.primitives import serialization
+    key = ec.generate_private_key(ec.SECP256R1())
+    cert_id = _csr_row(app, key, ['www.example.com'])
+    _sign(app, ca, cert_id, validity_days=90)
+    with app.app_context():
+        row = db.session.get(Certificate, cert_id)
+        row.prv = base64.b64encode(key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption())).decode()
+        row.imported_from = imported_from
+        db.session.commit()
+    return cert_id
+
+
+def test_renewal_in_place_keeps_the_subscriber_key_and_passes_the_linter(app, auth_client, create_ca):
+    """5.1 for the renewal path: the subscriber's own key, renewed by the CA in the mode."""
+    from services.cert.renewal import renew_certificate_in_place
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert_id = _signed_leaf(app, ca)
+    before = _issued(app, cert_id)
+    with app.app_context():
+        renew_certificate_in_place(db.session.get(Certificate, cert_id), rekey=False, trigger='manual')
+    after = _issued(app, cert_id)
+    assert after.serial_number != before.serial_number
+    _assert_conform(after)
+    assert _policies(after) == [DV]
+    assert ExtensionOID.SUBJECT_KEY_IDENTIFIER not in {e.oid for e in after.extensions}
+
+
+@pytest.mark.parametrize('rekey,imported_from', [(True, 'manual'), (False, 'generated')],
+                         ids=['new-key', 'key-ucm-generated-at-creation'])
+def test_k7_a_renewal_with_a_key_ucm_generated_is_refused(app, auth_client, create_ca, signatures, rekey,
+                                                          imported_from):
+    from services.cabf import CabfRefused
+    from services.cert.renewal import renew_certificate_in_place
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert_id = _signed_leaf(app, ca, imported_from)
+    before = _issued(app, cert_id)
+    signatures.clear()
+    with app.app_context():
+        with pytest.raises(CabfRefused) as caught:
+            renew_certificate_in_place(db.session.get(Certificate, cert_id), rekey=rekey, trigger='manual')
+        db.session.rollback()
+    assert 'cabf.ca_generated_key' in {v.code for v in caught.value.violations} and signatures == []
+    assert _issued(app, cert_id).serial_number == before.serial_number
+
+
+def test_d2_a_renewal_is_capped_under_the_should(app, auth_client, create_ca):
+    from services.cert.renewal import renew_certificate_in_place
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert_id = _signed_leaf(app, ca)
+    with app.app_context():
+        outcome = renew_certificate_in_place(db.session.get(Certificate, cert_id), rekey=False, trigger='manual',
+                                             validity_days=300)
+    assert _period_seconds(_issued(app, cert_id)) == 199 * 86400
+    assert any('6.3.2' in n for n in outcome.get('notices') or ()), outcome
+
+
+# ---- EST ----------------------------------------------------------------------------------
+
+EST_USER, EST_PASSWORD = 'cabf-est', 'cabf-est-password'
+
+
+@pytest.fixture
+def est_ca(app, auth_client, create_ca):
+    """EST bound to a subordinate in the mode; the previous configuration put back after."""
+    from models.system_config import SystemConfig
+    ca = _issuing_ca(app, auth_client, create_ca)
+    values = {'est_enabled': 'true', 'est_username': EST_USER, 'est_password': EST_PASSWORD,
+              'est_validity_days': '30'}
+    with app.app_context():
+        values['est_ca_refid'] = db.session.get(CA, ca['id']).refid
+        previous = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in values}
+        for key, value in values.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if row is None:
+                db.session.add(SystemConfig(key=key, value=value))
+            else:
+                row.value = value
+        db.session.commit()
+    yield ca
+    with app.app_context():
+        for key, value in previous.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if value is None and row is not None:
+                db.session.delete(row)
+            elif row is not None:
+                row.value = value
+        db.session.commit()
+
+
+def _est_post(client, path, csr):
+    from cryptography.hazmat.primitives import serialization
+    token = base64.b64encode(f'{EST_USER}:{EST_PASSWORD}'.encode()).decode()
+    return client.post(f'/.well-known/est/{path}', content_type='application/pkcs10',
+                       data=base64.b64encode(csr.public_bytes(serialization.Encoding.DER)),
+                       headers={'Authorization': f'Basic {token}'})
+
+
+def _est_csr(key=None, name='www.example.com'):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.x509.oid import NameOID
+    key = key or ec.generate_private_key(ec.SECP256R1())
+    return (x509.CertificateSigningRequestBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+            .sign(key, hashes.SHA256()))
+
+
+@pytest.mark.parametrize('make', [lambda: ec.generate_private_key(ec.SECP256R1()),
+                                  lambda: rsa.generate_private_key(65537, 2048)], ids=['p256', 'rsa2048'])
+def test_est_simpleenroll_passes_the_linter(app, client, est_ca, make):
+    from cryptography.hazmat.primitives.serialization import pkcs7
+    r = _est_post(client, 'simpleenroll', _est_csr(make()))
+    assert r.status_code == 200, r.data
+    issued = pkcs7.load_der_pkcs7_certificates(base64.b64decode(r.data))[0]
+    _assert_conform(issued)
+    assert _policies(issued) == [DV]
+
+
+def test_k7_est_serverkeygen_is_refused_with_the_requirement(app, client, est_ca, signatures):
+    signatures.clear()
+    with app.app_context():
+        before = Certificate.query.count()
+    r = _est_post(client, 'serverkeygen', _est_csr())
+    assert r.status_code == 400 and b'6.1.1.3' in r.data, r.data
+    assert signatures == []
+    with app.app_context():
+        assert Certificate.query.count() == before
+
+
+def test_est_refuses_an_internal_name_with_its_section(app, client, est_ca, signatures):
+    signatures.clear()
+    r = _est_post(client, 'simpleenroll', _est_csr(name='printer.local'))
+    assert r.status_code == 400 and b'4.2.2' in r.data, r.data
+    assert signatures == []
