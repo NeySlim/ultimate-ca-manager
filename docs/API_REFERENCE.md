@@ -1314,9 +1314,10 @@ Path validation fails under a revoked CA (RFC 5280 §6), while the certificate's
 | `status` | `revoked` when the CA the certificate's `caref` names, one of its ancestors or a CA of the path presented through a served cross-certificate is revoked, `broken` when the chain of CAs loops or is too deep to walk; otherwise what `completeness` says |
 | `completeness` | the path itself: `complete`, `incomplete`, `partial` (issuer found by its key, no caref) or `unknown` |
 | `revoked_ca` | the revoked CA nearest to the certificate, `{id, refid, name, revoked_at, revoke_reason}`, with `id` and `refid` null when that CA is out of the caller's `read:cas` scope; null otherwise, `broken` included. A CA met only on the path served through a cross-certificate is named here and is not in `chain[]`, which follows the CA's own chain |
+| `own_chain` | true when the revoked or broken link is on the issuing CA's own chain, which renewal refuses; false when the revoked CA is met only on a path served through a cross-certificate |
 | `chain[]` | each CA of the path, issuer first, with `revoked` (`true`/`false`), and `revoked_at` and `revoke_reason` when revoked; a trust store anchor is never marked |
 
-Each item of `GET /api/v2/certificates` carries `chain_status` only for this: `{status: "revoked" | "broken", revoked_ca}`, else null. Both the list and the detail decide the revocation from the CA the certificate's `caref` names, walked once per CA and request; a certificate without `caref` whose issuer is found by its key is `partial`, never `revoked`, though the link of a revoked issuer is marked. `chain_revoked=true` selects the certificates neither revoked nor expired among them; `GET /api/v2/certificates/stats` and `GET /api/v2/dashboard/stats` count them as `chain_revoked`, out of `valid` and `expiring`, so `valid`, `expiring`, `expired`, `revoked` and `chain_revoked` add up to the total. An expired or revoked certificate under a revoked CA stays counted as expired or revoked. The compliance score and the Prometheus status gauges do not read the chain; the gauge `ucm_certificates_chain_revoked` counts the live certificates of that bucket.
+Each item of `GET /api/v2/certificates` carries `chain_status` only for this: `{status: "revoked" | "broken", revoked_ca, own_chain}`, else null. Both the list and the detail decide the revocation from the CA the certificate's `caref` names, walked once per CA and request; a certificate without `caref` whose issuer is found by its key is `partial`, never `revoked`, though the link of a revoked issuer is marked. `chain_revoked=true` selects the certificates neither revoked nor expired among them; `GET /api/v2/certificates/stats` and `GET /api/v2/dashboard/stats` count them as `chain_revoked`, out of `valid` and `expiring`, so `valid`, `expiring`, `expired`, `revoked` and `chain_revoked` add up to the total. An expired or revoked certificate under a revoked CA stays counted as expired or revoked. The compliance score and the Prometheus status gauges do not read the chain; the gauge `ucm_certificates_chain_revoked` counts the live certificates of that bucket.
 
 ### Export Certificate
 ```http
@@ -1728,7 +1729,7 @@ GET /api/v2/user-certificates/stats
 }
 ```
 
-An item's `chain_status` is `{status: "revoked" | "broken", revoked_ca}` when its CA sits under a revoked chain, as in the certificates list, else null. mTLS refuses the sign-in when the revoked CA is on the CA's own chain; one met only on a path served through a cross-certificate is reported, not enforced. Such a certificate, neither revoked nor expired, is counted as `chain_revoked`, out of `valid` and `expiring`.
+An item's `chain_status` is `{status: "revoked" | "broken", revoked_ca, own_chain}` when its CA sits under a revoked chain, as in the certificates list, else null. mTLS refuses the sign-in when the revoked CA is on the CA's own chain; one met only on a path served through a cross-certificate is reported, not enforced. Such a certificate, neither revoked nor expired, is counted as `chain_revoked`, out of `valid` and `expiring`.
 
 ### Get User Certificate
 ```http
