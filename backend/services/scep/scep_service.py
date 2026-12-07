@@ -1532,6 +1532,15 @@ class SCEPService:
                 tpl_ext = {}
 
         validity_seconds = self._policy_validity(csr, validity_seconds)
+        # A CA in CA/Browser Forum mode: a configured duration capped under BR 6.3.2 (D2), the reserved
+        # policy of its type, no subscriber SKI, digitalSignature alone for RSA (D1, D4)
+        from services.cabf import profile as cabf_profile
+        cabf_leaf = cabf_profile.in_mode(self.ca_key)
+        cabf_notices = []
+        validity_seconds = cabf_profile.configured_duration(
+            self.ca_key, validity_seconds, int(CERT_NOT_BEFORE_SKEW.total_seconds()), cabf_notices)
+        for notice in cabf_notices:
+            logger.info('SCEP: %s', notice)
 
         # Clamp validity to the CA's own expiry — issuing a leaf that outlives
         # its issuer is invalid per RFC 5280 §6.1 and breaks every chain
@@ -1726,7 +1735,7 @@ class SCEPService:
         if ExtensionOID.KEY_USAGE not in present:
             builder = builder.add_extension(
                 x509.KeyUsage(
-                    digital_signature=True, key_encipherment=True,
+                    digital_signature=True, key_encipherment=not cabf_leaf,
                     content_commitment=False, data_encipherment=False,
                     key_agreement=False, key_cert_sign=False, crl_sign=False,
                     encipher_only=False, decipher_only=False,
@@ -1760,9 +1769,10 @@ class SCEPService:
         builder = builder.add_extension(
             x509.BasicConstraints(ca=False, path_length=None), critical=True
         )
-        builder = builder.add_extension(
-            x509.SubjectKeyIdentifier.from_public_key(public_key), critical=False
-        )
+        if not cabf_leaf:
+            builder = builder.add_extension(
+                x509.SubjectKeyIdentifier.from_public_key(public_key), critical=False
+            )
         builder = builder.add_extension(
             authority_key_identifier_from_issuer(self.ca_cert),
             critical=False,
@@ -1816,9 +1826,11 @@ class SCEPService:
         # Certificate Policies / CPS
         from utils.qc_statements import (
             add_certificate_policies, add_qc_statements, template_policy_oids)
+        policy_oids = template_policy_oids(tpl_ext)
+        if cabf_leaf:
+            policy_oids = cabf_profile.subscriber_policy_oids(self.ca.cabf_validation_type, policy_oids)
         builder = add_certificate_policies(
-            builder, self.ca.cps_uri if self.ca.cps_enabled else None, self.ca.cps_oid,
-            template_policy_oids(tpl_ext))
+            builder, self.ca.cps_uri if self.ca.cps_enabled else None, self.ca.cps_oid, policy_oids)
         builder = add_qc_statements(builder, tpl_ext)
         from utils.custom_extensions import add_custom_extensions, template_custom_extensions
         builder = add_custom_extensions(builder, template_custom_extensions(self.template))

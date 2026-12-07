@@ -373,3 +373,60 @@ def test_e4_the_scheduler_never_renews_the_responder_of_a_root(app, create_ca, s
                                                          db.session.get(Certificate, cert_id))
         db.session.rollback()
     assert 'cabf.root_without_operator' in {v.code for v in caught.value.violations} and signatures == []
+
+
+# ---- SCEP and WSTEP -----------------------------------------------------------------------
+
+def _scep_issue(app, ca, csr):
+    from cryptography.hazmat.primitives import serialization
+    from models.scep import SCEPRequest
+    from services.scep.scep_service import SCEPService
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        svc = SCEPService(ca_refid=row.refid, auto_approve=True)
+        req = SCEPRequest(transaction_id=uuid.uuid4().hex, ca_refid=row.refid,
+                          csr=base64.b64encode(csr.public_bytes(serialization.Encoding.DER)).decode(),
+                          status='pending', subject=csr.subject.rfc4514_string())
+        db.session.add(req)
+        db.session.flush()
+        try:
+            refid = svc._auto_approve_request(req, csr)
+            db.session.commit()
+            issued = Certificate.query.filter_by(refid=refid).one()
+            return x509.load_pem_x509_certificate(base64.b64decode(issued.crt))
+        finally:
+            db.session.rollback()
+
+
+@pytest.mark.parametrize('make', [lambda: ec.generate_private_key(ec.SECP256R1()),
+                                  lambda: rsa.generate_private_key(65537, 2048)], ids=['p256', 'rsa2048'])
+def test_scep_issues_a_certificate_that_passes_the_linter(app, auth_client, create_ca, make):
+    from tests.test_cabf_paths import _est_csr
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert = _scep_issue(app, ca, _est_csr(make()))
+    _assert_conform(cert)
+    assert _policies(cert) == [DV]
+    assert ExtensionOID.SUBJECT_KEY_IDENTIFIER not in {e.oid for e in cert.extensions}
+
+
+def test_scep_refuses_an_internal_name(app, auth_client, create_ca, signatures):
+    from services.cabf import CabfRefused
+    ca = _issuing_ca(app, auth_client, create_ca)
+    signatures.clear()
+    with pytest.raises(CabfRefused) as caught:
+        _scep_issue(app, ca, _est_csr(name='printer.local'))
+    assert 'cabf.internal_domain_name' in {v.code for v in caught.value.violations} and signatures == []
+
+
+def test_wstep_is_refused_for_its_microsoft_template_extension(app, auth_client, create_ca, signatures):
+    """Decision D5: the certificate template extension WSTEP always sets is outside the profile."""
+    from services.cabf import CabfRefused
+    from services.ca_service import CAService
+    ca = _issuing_ca(app, auth_client, create_ca)
+    signatures.clear()
+    with app.app_context():
+        with pytest.raises(CabfRefused) as caught:
+            CAService.sign_csr_from_crypto(ca=db.session.get(CA, ca['id']), csr=_est_csr(), validity_days=90,
+                                           source='wstep', ms_certificate_template_oid='1.3.6.1.4.1.311.21.8.1.2')
+        db.session.rollback()
+    assert 'cabf.extension_not_allowed' in {v.code for v in caught.value.violations} and signatures == []
