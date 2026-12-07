@@ -178,9 +178,9 @@ def violations(certificate: x509.Certificate, issuer, now: datetime, self_signed
         return out
     out += compromised_key_violations(certificate.public_key())
     precertificate = any(ext.oid == PRECERT_POISON for ext in certificate.extensions)
-    # The pre-certificate repeats the names of the certificate signed just before it (utils.ct_client)
     if kind == 'subscriber' and _is_tls(certificate):
         out += generated_key_violations(certificate.public_key())
+    # The pre-certificate repeats the names of the certificate signed just before it (utils.ct_client)
     if kind == 'subscriber' and _is_tls(certificate) and not precertificate:
         out += caa_violations([n for n in _dns_names(certificate) if not n.lower().endswith('.onion')])
     return out
