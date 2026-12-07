@@ -43,6 +43,16 @@ def no_caa(monkeypatch):
     monkeypatch.setattr(identities, 'configured_caa_identities', lambda: ['ucm.example.com'])
 
 
+BASE_URL = 'http://pki.example.com'
+
+
+@pytest.fixture(autouse=True)
+def protocol_base_url(monkeypatch):
+    """The base URL a CA created in the mode builds its CRL distribution point on (BR 4.9.7)."""
+    import utils.protocol_url as protocol_url
+    monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: BASE_URL)
+
+
 class _SpyKey:
     def __init__(self, key, calls):
         self._key, self._calls = key, calls
@@ -459,6 +469,72 @@ def test_a_subordinate_asks_the_mode_from_a_parent_in_it_only(app, auth_client, 
         'type': 'intermediate', 'parentCAId': root['id'], 'commonName': 'CABF sub', 'organization': 'Test Org',
         'country': 'US', 'keyAlgo': 'EC-P256', 'validityYears': 5, 'cabfMode': True}))
     assert r.status_code == 400 and 'preflight' in r.get_json()['message']
+
+
+def _new_root(auth_client, **extra):
+    return auth_client.post('/api/v2/cas', content_type=JSON, data=json.dumps({
+        'type': 'root', 'commonName': f'CABF new root {uuid.uuid4().hex[:6]}', 'organization': 'Test Org',
+        'country': 'US', 'keyAlgo': 'EC-P256', 'validityYears': 10, 'cabfMode': True, **extra}))
+
+
+def _created_in_mode(app, auth_client, create_ca, kind):
+    return _new_root(auth_client) if kind == 'root' else _sub(auth_client, _mode_ca(app, create_ca)['id'])
+
+
+@pytest.mark.parametrize('kind', ['root', 'subordinate'])
+def test_a_ca_created_in_the_mode_publishes_its_crl(app, auth_client, create_ca, kind):
+    r = _created_in_mode(app, auth_client, create_ca, kind)
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()['data']['cabf_mode'] is True
+    with app.app_context():
+        row = db.session.get(CA, r.get_json()['data']['id'])
+        assert row.cdp_enabled and row.get_cdp_urls() == [f'{BASE_URL}/cdp/{row.url_ref}.crl']
+
+
+@pytest.mark.parametrize('kind', ['root', 'subordinate'])
+@pytest.mark.parametrize('missing,code,section', [
+    ('base_url', 'cabf.protocol_base_url_missing', 'BR 4.9.7'),
+    ('caa_identity', 'cabf.caa_identity_missing', 'BR 4.2.2.1'),
+])
+def test_a_ca_is_not_created_in_the_mode_unpublished(app, auth_client, create_ca, signatures, monkeypatch,
+                                                      kind, missing, code, section):
+    """Refused before any key or signature: no CRL to publish, or no CAA name of its own."""
+    import services.acme.caa_identities as identities
+    import utils.protocol_url as protocol_url
+    parent = _mode_ca(app, create_ca) if kind == 'subordinate' else None
+    if missing == 'base_url':
+        monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: None)
+    else:
+        monkeypatch.setattr(identities, 'configured_caa_identities', lambda: [])
+    with app.app_context():
+        before = CA.query.count()
+    signatures.clear()
+    r = _new_root(auth_client) if parent is None else _sub(auth_client, parent['id'])
+    assert code in _problem(r)
+    assert section in r.get_json()['message']
+    assert signatures == []
+    with app.app_context():
+        assert CA.query.count() == before
+
+
+@pytest.mark.parametrize('kind', ['root', 'subordinate'])
+@pytest.mark.parametrize('blocker', ['cabf.cdp_not_http', 'cabf.ocsp_validity'])
+def test_a_ca_is_created_in_the_mode_past_the_preflight_only(app, auth_client, create_ca, monkeypatch, kind,
+                                                              blocker):
+    """The blockers of turning the mode on refuse a CA created in it, and nothing is stored."""
+    import utils.protocol_url as protocol_url
+    from services.ocsp_service import OCSPService
+    parent = _mode_ca(app, create_ca) if kind == 'subordinate' else None
+    if blocker == 'cabf.cdp_not_http':
+        monkeypatch.setattr(protocol_url, 'get_protocol_base_url', lambda: 'https://pki.example.com')
+    else:
+        monkeypatch.setattr(OCSPService, '_configured_validity_hours', staticmethod(lambda: 4))
+    with app.app_context():
+        before = CA.query.count()
+    r = _new_root(auth_client) if parent is None else _sub(auth_client, parent['id'])
+    assert blocker in _problem(r)
+    with app.app_context():
+        assert CA.query.count() == before
 
 
 def test_the_preflight_lists_without_changing(app, auth_client, create_ca):

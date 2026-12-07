@@ -337,6 +337,11 @@ class CACreationMixin:
         parent = CA.query.filter_by(refid=caref).first() if caref else None
         from services.cabf import activation as cabf_activation
         cabf_root = cabf_activation.requested_for_new_ca(parent, cabf_mode, extended_key_usage) and not caref
+        cabf_base_url = None
+        if cabf_activation.enters_mode(parent, cabf_mode, extended_key_usage):
+            from utils.protocol_url import get_protocol_base_url
+            cabf_base_url = get_protocol_base_url()
+            cabf_activation.refuse_unpublished(cabf_base_url)
         key_type = key_type or default_issue_key_id(parent.id if parent else None, compliance_profile)
         if digest is None:  # nobody chose: the signer key's own, yielding to the policies
             digest, digest_explicit = _default_ca_digest(
@@ -548,6 +553,13 @@ class CACreationMixin:
             # A CA key UCM holds: no CA in CA/Browser Forum mode certifies it for TLS (BR 6.1.1.3)
             from models.generated_key import remember_generated_key
             remember_generated_key(cert.public_key())
+            if cabf_on:
+                # BR 4.9.7: in the mode from its creation, it publishes its CRL past the preflight's blockers
+                try:
+                    cabf_activation.enter_published(ca, cabf_base_url)
+                except Exception:
+                    db.session.rollback()
+                    raise
             try:
                 db.session.commit()
             except Exception as e:

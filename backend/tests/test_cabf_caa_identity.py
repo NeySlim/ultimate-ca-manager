@@ -59,9 +59,10 @@ def _sign(app, auth_client, ca):
 
 def test_the_host_of_the_request_is_never_the_caa_name_of_the_mode(app, auth_client, create_ca, signatures,
                                                                     caa_names):
+    _set(app, 'acme_caa_identifiers', 'ucm.example.com')  # no CA is created in the mode without one
+    ca = _issuing_ca(app, auth_client, create_ca)
     _no_caa_name(app)
     caa_names('localhost')  # the Host of the test client
-    ca = _issuing_ca(app, auth_client, create_ca)
     signatures.clear()
     cert_id, r = _sign(app, auth_client, ca)
     assert 'cabf.caa_identity_missing' in _problem(r)

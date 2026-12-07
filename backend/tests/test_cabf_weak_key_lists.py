@@ -331,6 +331,7 @@ def test_a_root_is_not_created_in_the_mode_without_the_lists(app, auth_client, t
 @pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
 def test_a_subordinate_inheriting_the_mode_is_not_created_without_the_lists(
         app, auth_client, create_ca, transport, sources, tmp_path, monkeypatch, signatures):
+    monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', lambda: ['ucm.example.com'])
     lists_support.use(monkeypatch, tmp_path / 'first')
     root = _mode_ca(app, create_ca)
     other = tmp_path / 'second'  # the same CA on a node whose data directory has no lists

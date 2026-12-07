@@ -113,10 +113,8 @@ def activation_findings(ca) -> list:
         out += _url_findings(ca.get_aia_urls(), ('http',), '7.1.2.7.7', 'cabf.aia_not_http', 'caIssuers URL')
     if ca.cps_enabled and ca.cps_uri:
         out += _url_findings([ca.cps_uri], ('http', 'https'), '7.1.2.7.9', 'cabf.cps_not_http', 'CPS URI')
-    from services.acme.caa_identities import configured_caa_identities
-    if not configured_caa_identities():
-        from .issuance import CAA_IDENTITY_MISSING as missing
-        out.append(_finding(BLOCKER, missing.section, missing.code, missing.message))
+    from .issuance import caa_identity_violations
+    out += _from(caa_identity_violations(), BLOCKER)
     from . import revocation
     out += revocation.activation_findings(ca)
     from services.scheduler_leader import cluster_nodes_below

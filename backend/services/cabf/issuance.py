@@ -132,6 +132,12 @@ CAA_IDENTITY_MISSING = Requirement(
     'tell whether CAA records name it, and never takes the host a request names for its own')
 
 
+def caa_identity_violations() -> List[Requirement]:
+    """[CAA_IDENTITY_MISSING] while the CA has no CAA issuer domain name of its own, else []."""
+    from services.acme.caa_identities import configured_caa_identities
+    return [] if configured_caa_identities() else [CAA_IDENTITY_MISSING]
+
+
 def caa_violations(names) -> List[Requirement]:
     """E1 for each name (RFC 8659), a lookup failure included: in the mode it never permits."""
     from services.acme.caa_identities import configured_caa_identities

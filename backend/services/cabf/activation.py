@@ -70,6 +70,42 @@ def requested_for_new_ca(parent, requested: Optional[bool], extended_key_usage=N
     return bool(parent.cabf_mode)
 
 
+def enters_mode(parent, requested: Optional[bool], extended_key_usage=None) -> bool:
+    """Whether a new CA is in the mode from its creation: a root asking for it, a TLS subordinate
+    of a CA in it (the contradictions are refused by requested_for_new_ca)."""
+    if parent is None:
+        return bool(requested)
+    return bool(parent.cabf_mode) and _tls_ekus(extended_key_usage)
+
+
+PROTOCOL_BASE_URL_MISSING = Requirement(
+    '4.9.7', 'cabf.protocol_base_url_missing',
+    'no protocol base URL is configured: a CA created in CA/Browser Forum mode publishes its CRL from the '
+    'start, at a CRL distribution point built on that URL')
+
+
+def refuse_unpublished(base_url) -> None:
+    """CabfRefused, before any key is generated, when a CA created in the mode could not publish its
+    CRL (BR 4.9.7) or tell whether CAA records name it (BR 4.2.2.1)."""
+    from .issuance import caa_identity_violations
+    missing = ([] if base_url else [PROTOCOL_BASE_URL_MISSING]) + caa_identity_violations()
+    if missing:
+        raise CabfRefused(missing)
+
+
+def enter_published(ca, base_url) -> None:
+    """Points the CRL distribution point of *ca*, created in the mode, at *base_url*, then refuses
+    it as the preflight would (the row is not committed yet)."""
+    from .preflight import activation_findings, blockers
+    if not base_url:
+        raise CabfRefused([PROTOCOL_BASE_URL_MISSING])
+    ca.cdp_enabled = True
+    ca.set_cdp_urls([f"{base_url}/cdp/{ca.url_ref}.crl"])
+    found = blockers(activation_findings(ca))
+    if found:
+        raise CabfRefused([Requirement(f['section'], f['code'], f['message']) for f in found])
+
+
 def mode_of_new_ca(parent, requested: Optional[bool], certificate) -> bool:
     """The mode of a CA created with *certificate*: a TLS subordinate of a CA in the mode is in it
     (BR 1.1, flowed down), a non-TLS one is out of scope (BR 7.1.2.3)."""
