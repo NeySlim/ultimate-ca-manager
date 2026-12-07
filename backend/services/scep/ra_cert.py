@@ -396,7 +396,8 @@ def _ca_decrypting(ca):
 def revoke_for_removal(profile, username):
     """Revoke the RA certificates *profile* points at that are still valid (cessationOfOperation),
     before the profile goes; raises on the first that cannot be, the profile then stays. An RA
-    no pointer names was revoked by the rotation that dropped it."""
+    no pointer names is normally revoked by the rotation that dropped it, but not always (a failed
+    revocation there is only logged, a restore can leave rows unnamed): this does not reach it."""
     from services.cert.issued_lookup import row_revoked
     from services.cert_service import CertificateService
     now = utc_now()
