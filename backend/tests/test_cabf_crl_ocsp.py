@@ -533,8 +533,9 @@ def test_crl_publication_is_required_to_turn_the_mode_on_and_stays_on(app, auth_
     """BR 4.9.7: the CA publishes a CRL; automatic regeneration is not switched off in the mode."""
     _update(app, chain['sub'], cdp_enabled=False)
     r = auth_client.patch(f'/api/v2/cas/{chain["sub"]}', content_type=JSON, data=json.dumps({'cabfMode': True}))
-    assert r.status_code == 409 and 'cabf.crl_not_published' in {
-        f['code'] for f in r.get_json()['details']['findings']}, r.get_json()
+    assert r.status_code == 409, r.get_json()
+    [message] = [f['message'] for f in r.get_json()['details']['findings'] if f['code'] == 'cabf.crl_not_published']
+    assert 'every 4 days' in message and '12 months' not in message  # a root's ARL too (BR 4.9.7)
     _update(app, chain['sub'], cdp_enabled=True)
     assert 'cabf.crl_not_published' not in _findings(auth_client, chain['sub'])
     _update(app, chain['sub'], cabf_mode=True)

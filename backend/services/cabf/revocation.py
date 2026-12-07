@@ -303,8 +303,8 @@ def activation_findings(ca) -> list:
         # BR 4.9.7: the CA SHALL publish its CRL; the mode keeps regeneration on (cdp_off_refusal)
         out.append(finding(BLOCKER, Requirement(
             '4.9.7', 'cabf.crl_not_published',
-            'automatic CRL regeneration is off: UCM would not publish a new CRL every 4 days (12 months for a '
-            'root) and within 24 hours of a revocation')))
+            'automatic CRL regeneration is off: UCM would not publish a new CRL every 4 days and within 24 '
+            'hours of a revocation')))
     return out
 
 
