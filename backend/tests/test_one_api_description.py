@@ -91,3 +91,28 @@ class TestTheServedDescriptionTracksTheProduct:
         # Not a coverage claim: just that it is generated from the running
         # rules rather than hand-written and left behind.
         assert paths, 'the served description lists no paths at all'
+
+    def test_it_describes_every_route_of_the_api(self, app, client):
+        """Generated from the route table: each /api/v2 rule is a path under basePath, with its
+        methods and its typed path parameters."""
+        spec = client.get('/api/docs/apispec.json').get_json()
+        assert spec['basePath'] == '/api/v2'
+        paths = spec['paths']
+        expected = {}
+        for rule in app.url_map.iter_rules():
+            if rule.rule.startswith('/api/v2/'):
+                path = re.sub(r'<(?:[^:<>]+:)?([^<>]+)>', r'{\1}', rule.rule[len('/api/v2'):])
+                expected.setdefault(path, set()).update(m.lower() for m in rule.methods - {'HEAD', 'OPTIONS'})
+        assert {p: set(ops) - {'parameters'} for p, ops in paths.items()} == expected
+        detail = paths['/certificates/{cert_id}']
+        assert {'get', 'delete'} <= set(detail)
+        assert detail['get']['parameters'] == [
+            {'name': 'cert_id', 'in': 'path', 'required': True, 'type': 'integer'}]
+        assert detail['get']['tags'] == ['certificates']
+        assert detail['get']['summary']
+        ids = [op['operationId'] for ops in paths.values() for op in ops.values()]
+        assert len(ids) == len(set(ids))
+
+    def test_its_contact_is_the_project_repository(self, client):
+        spec = client.get('/api/docs/apispec.json').get_json()
+        assert spec['info']['contact']['url'] == 'https://github.com/NeySlim/ultimate-ca-manager'

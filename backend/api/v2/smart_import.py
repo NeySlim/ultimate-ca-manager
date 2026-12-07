@@ -101,13 +101,6 @@ def analyze_import():
     and `summary`. A block or a file that gave no object is an entry of
     `validation.errors`, one of a type the import does not read (a public
     key, EC parameters) one of `validation.warnings`.
-
-    Written as prose, without a PEM header or a JSON example. flasgger
-    builds /api/docs/apispec.json by treating a run of three dashes in a
-    route docstring as the start of a YAML block, and a PEM header is such
-    a run. What followed was not a YAML mapping, and the whole served API
-    description answered 500. tests/test_one_api_description.py keeps it
-    answering 200.
     """
     data = request.get_json()
     

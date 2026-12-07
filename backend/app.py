@@ -465,7 +465,8 @@ def create_app(config_name=None):
             {
                 "endpoint": 'apispec',
                 "route": '/api/docs/apispec.json',
-                "rule_filter": lambda rule: True,
+                # Paths come from the route table (api/route_table_spec.py), no docstring is parsed
+                "rule_filter": lambda rule: False,
                 "model_filter": lambda tag: True,
             }
         ],
@@ -482,10 +483,11 @@ def create_app(config_name=None):
             "version": config.APP_VERSION,
             "contact": {
                 "name": "UCM Support",
-                "url": "https://github.com/your-org/ucm"
+                "url": "https://github.com/NeySlim/ultimate-ca-manager"
             }
         },
         "basePath": "/api/v2",
+        "paths": {},  # filled from the route table once every blueprint is registered
         "schemes": ["https"],
         "securityDefinitions": {
             "ApiKey": {
@@ -1098,6 +1100,8 @@ def create_app(config_name=None):
     
     # Register blueprints
     register_blueprints(app)
+    from api.route_table_spec import route_table_paths
+    swagger_template['paths'].update(route_table_paths(app))
     
     # ===== MASTER KEY AND SAFE MODE =====
     # A new installation gets its master key here; encrypted keys without one

@@ -6203,7 +6203,7 @@ The routes are always served; a protocol turned off in Settings refuses its requ
 `/ADPolicyProvider_CEP_Certificate/service.svc` authenticates by the TLS client certificate, read before the body: natively when mTLS is on (the certificate's issuer must be the mTLS trusted CA or under it, or a former CA its profile lists), or from a trusted proxy that reports `SSL_CLIENT_VERIFY=SUCCESS`. Only a valid certificate issued through Windows enrollment is served, with the policy of the profile recorded on it; every template then announces `subjectNameFlags` `0x00010009` (the subject and SAN of the certificate renewed) and `enrollmentFlags` `0x40`. A refusal is a SOAP fault `400` (`503` for a profile without issuing CA), audited as `windows_enrollment.refused` when the certificate is stored by UCM.
 
 ### Probes
-`GET /health`, `/health/ready`, `/health/live` and their `/api/health` and `/api/v2/health` forms are described under [Health](#health). `GET /metrics` and `GET /api/v2/metrics` expose Prometheus metrics, see [Metrics](#metrics). The interactive API description is served at `/api/docs`.
+`GET /health`, `/health/ready`, `/health/live` and their `/api/health` and `/api/v2/health` forms are described under [Health](#health). `GET /metrics` and `GET /api/v2/metrics` expose Prometheus metrics, see [Metrics](#metrics). The interactive API description is served at `/api/docs` (`/api/docs/apispec.json`, Swagger 2.0): generated from the route table, it lists every `/api/v2` route with its methods, path parameters and summary; bodies and answers are described here.
 
 ---
 

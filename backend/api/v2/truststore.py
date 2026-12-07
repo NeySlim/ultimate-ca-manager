@@ -269,11 +269,6 @@ def add_trusted_certificate():
     POST /api/v2/truststore with a JSON body carrying `name` (required),
     `description`, `certificate_pem` (required), `purpose` (e.g. `root_ca`)
     and `notes`.
-
-    Kept as prose on purpose: flasgger parses every route docstring as YAML
-    to build /api/docs/apispec.json, and an indented JSON example is a YAML
-    mapping with a syntax error in it. One of these took the whole served
-    API description down with a 500.
     """
     data = request.get_json()
     
