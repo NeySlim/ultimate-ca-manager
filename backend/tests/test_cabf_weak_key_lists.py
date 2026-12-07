@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from models import CA, db
 from services.cabf import weak_key_lists, weak_keys
 from tests import cabf_weak_key_lists_support as lists_support
-from tests.test_cabf_mode import _mode_ca, _problem, _sub, signatures  # noqa: F401 - the signatures fixture
+from tests.test_cabf_mode import _mode_ca, _problem, _sub, protocol_base_url, signatures  # noqa: F401 - fixtures
 
 JSON = 'application/json'
 UNAVAILABLE = 'cabf.weak_key_list_unavailable'

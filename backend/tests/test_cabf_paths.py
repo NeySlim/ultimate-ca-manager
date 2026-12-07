@@ -16,7 +16,8 @@ from cryptography.x509.oid import ExtensionOID
 from models import CA, Certificate, db
 from services.cabf import schedule
 from tests.test_cabf_mode import (  # noqa: F401 - fixtures
-    JSON, _assert_conform, _csr_row, _issued, _issuing_ca, _mode_ca, _problem, dv_template, no_caa, signatures,
+    JSON, _assert_conform, _csr_row, _issued, _issuing_ca, _mode_ca, _problem, dv_template, no_caa, protocol_base_url,
+    signatures,
 )
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows', 'drop_new_users')

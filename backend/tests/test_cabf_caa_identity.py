@@ -8,7 +8,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import SystemConfig, db
 from services.acme.caa_identities import configured_caa_identities as REAL_CONFIGURED
-from tests.test_cabf_mode import JSON, _csr_row, _issued, _issuing_ca, _problem, signatures  # noqa: F401
+from tests.test_cabf_mode import (  # noqa: F401 - fixtures
+    JSON, _csr_row, _issued, _issuing_ca, _problem, protocol_base_url, signatures,
+)
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
 KEYS = ('acme_caa_identifiers', 'acme_public_vhost')

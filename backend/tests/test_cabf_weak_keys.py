@@ -22,7 +22,7 @@ from services.cabf import checks, collect_notices, weak_keys
 from services.cabf.errors import CabfRefused
 from services.cabf.gate import gate
 from tests import cabf_weak_key_lists_support as lists_support, cabf_weak_key_vectors as vectors
-from tests.test_cabf_mode import dv_template  # noqa: F401 - the DV template fixture
+from tests.test_cabf_mode import dv_template, protocol_base_url  # noqa: F401 - fixtures
 
 DV = '2.23.140.1.2.1'
 NOW = datetime.datetime(2026, 12, 10, 12, 0, 0)

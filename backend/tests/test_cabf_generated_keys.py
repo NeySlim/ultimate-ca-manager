@@ -10,7 +10,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import CA, Certificate, db
 from models.generated_key import GeneratedKeyRecord, key_generated_by_ucm, remember_generated_key
-from tests.test_cabf_mode import JSON, _csr_row, _issuing_ca, no_caa, signatures  # noqa: F401 - fixtures
+from tests.test_cabf_mode import (  # noqa: F401 - fixtures
+    JSON, _csr_row, _issuing_ca, no_caa, protocol_base_url, signatures,
+)
 from tests.test_cabf_paths import _est_csr, _est_post, est_ca  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')

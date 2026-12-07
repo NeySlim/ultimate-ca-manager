@@ -16,9 +16,12 @@ from cryptography.x509.oid import NameOID
 from models import CA, Certificate, db
 from models.acme_models import AcmeAccount, AcmeOrder
 from services.acme.acme_service import AcmeService
+# Bound at import, before any fixture replaces it
+from services.acme.caa_identities import configured_caa_identities as REAL_CONFIGURED
 from tests.test_acme_pq import _b64u, _jws, _rsa_jwk
+from tests.test_cabf_caa_identity import _no_caa_name
 from tests.test_cabf_mode import (  # noqa: F401 - fixtures
-    _assert_conform, _issuing_ca, no_caa, signatures,
+    _assert_conform, _issuing_ca, no_caa, protocol_base_url, signatures,
 )
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
@@ -213,7 +216,6 @@ def test_e1_caa_bound_to_the_account_passes_once_checked_by_acme(app, mode_ca, a
 def test_e1_without_a_caa_name_of_its_own_the_mode_refuses_at_finalize(app, mode_ca, account, signatures,
                                                                        monkeypatch):
     """BR 4.2.2.1, RFC 8659 §4.2: the request's Host is no CAA name of the CA."""
-    from tests.test_cabf_caa_identity import REAL_CONFIGURED, _no_caa_name
     monkeypatch.setattr('services.acme.caa_identities.configured_caa_identities', REAL_CONFIGURED)
     _no_caa_name(app)
     signatures.clear()
