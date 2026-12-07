@@ -218,6 +218,9 @@ def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, crea
         assert r.status_code == 200 and not (r.get_json().get('meta') or {}).get('notices'), r.get_json()
     finally:
         with app.app_context():
+            from models import WindowsProfileTemplate
+            WindowsProfileTemplate.query.filter(WindowsProfileTemplate.template_id.in_(ids)).delete(
+                synchronize_session=False)
             delete_templates(ids)
             db.session.commit()
 
