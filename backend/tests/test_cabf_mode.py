@@ -515,6 +515,10 @@ def test_a_ca_is_not_created_in_the_mode_unpublished(app, auth_client, create_ca
     r = _new_root(auth_client) if parent is None else _sub(auth_client, parent['id'])
     assert code in _problem(r)
     assert section in r.get_json()['message']
+    if missing == 'https_base_url':  # the form of the preflight's finding
+        import re
+        (said,) = [v['message'] for v in r.get_json()['details']['violations'] if v['code'] == code]
+        assert re.fullmatch(r'CRL distribution point https://pki\.example\.com/cdp/\S+\.crl is not http', said), said
     assert signatures == []
     with app.app_context():
         assert CA.query.count() == before
