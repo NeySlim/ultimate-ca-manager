@@ -11,7 +11,7 @@ from auth.unified import has_permission, require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import safe_commit
 from utils.key_codec import MalformedKey
-from utils.response import success_response, error_response, created_response
+from utils.response import success_response, error_response, created_response, ALREADY_STORED
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from models import Certificate, CA, RevokedSerial, db
 from services.audit_service import AuditService
@@ -174,7 +174,7 @@ def import_certificate():
                 if not update_existing:
                     return error_response(
                         f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})',
-                        409
+                        409, ALREADY_STORED
                     )
 
                 if existing_ca.is_pending or existing_ca.csr:
@@ -351,7 +351,7 @@ def import_certificate():
             if not update_existing:
                 return error_response(
                     f'Certificate with subject "{cert_info["cn"]}" already exists (ID: {existing_cert.id})',
-                    409
+                    409, ALREADY_STORED
                 )
 
             # Decide what becomes of the stored key before touching the record

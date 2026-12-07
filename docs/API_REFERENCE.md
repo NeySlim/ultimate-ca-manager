@@ -4704,7 +4704,7 @@ The answer describes the server certificate (subject, issuer, validity, key, SAN
 - `pem`: the server certificate in PEM.
 - `chain`: every certificate the server presented, read on the same connection, the server certificate first, then each one whose subject is the previous one's issuer, then any other presented in the order sent. The server's order is not trusted and the chain is not verified. Each entry has `pem`, `subject`, `issuer`, `serial_number`, `not_valid_before`, `not_valid_after`, `status`, `days_until_expiry`, `is_ca`, `self_signed`, `fingerprints` `presented_index`, its position in what the server sent (0 for the server certificate), and `on_path`, true for the server certificate and the certificates of its issuance path (whole names compared), false for the others.
 
-The interface saves this answer without a new connection: the download is built in the browser, and the import goes through `POST /api/v2/certificates/import` (`import_key=false`, `update_existing=false`) and `POST /api/v2/truststore` for the CA certificates of the chain, with their permissions.
+The interface saves this answer without a new connection: the download is built in the browser, and the import goes through `POST /api/v2/certificates/import` (`import_key=false`, `update_existing=false`) and `POST /api/v2/truststore` for the CA certificates of the chain, with their permissions. A `409` that means the certificate is already stored (on `/api/v2/certificates/import`, `/api/v2/cas/import` and the trust store routes) carries `details.code` `already_stored`; the other conflicts of an import (several stored records match, a CA changed during the import) carry none or another code.
 
 ### Decode CSR
 ```http

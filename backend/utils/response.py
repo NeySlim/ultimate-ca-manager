@@ -60,6 +60,10 @@ def success_response(data=None, message=None, meta=None, status=200):
     return jsonify(response), status
 
 
+# The details of a 409 that means the record is already stored, told apart from the other conflicts
+ALREADY_STORED = {'code': 'already_stored'}
+
+
 def build_problem(message, code=400, details=None, problem_type=None, title=None):
     """Build the RFC 7807 + legacy superset body for an error.
 

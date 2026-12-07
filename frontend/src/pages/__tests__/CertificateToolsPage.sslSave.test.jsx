@@ -197,7 +197,7 @@ describe('SSL Checker: import', () => {
 
   it('shows each refusal next to its certificate in the page language and goes on with the others', async () => {
     const refusal = (status, detail, details) => Object.assign(new Error(detail), { status, data: { detail, message: detail, details } })
-    calls.importCert = vi.fn().mockRejectedValue(refusal(409, 'Certificate with subject "tls.example.com" already exists (ID: 7)'))
+    calls.importCert = vi.fn().mockRejectedValue(refusal(409, 'Certificate with subject "tls.example.com" already exists (ID: 7)', { code: 'already_stored' }))
     calls.addTrusted = vi.fn().mockRejectedValueOnce(refusal(403, 'Forbidden')).mockResolvedValue({ data: {} })
     await check()
     includeChain()
@@ -210,6 +210,17 @@ describe('SSL Checker: import', () => {
     expect(rows[1]).toHaveTextContent(`${t.importRefusedForbidden}: Forbidden`)
     expect(rows[2]).toHaveTextContent(en.common.imported)
     expect(calls.error).toHaveBeenCalled()
+  })
+
+  it('names any other conflict as a failed import, never as already stored', async () => {
+    calls.importCert = vi.fn().mockRejectedValue(Object.assign(new Error('The key of this CA changed during the import'), {
+      status: 409, data: { detail: 'The key of this CA changed during the import' },
+    }))
+    await check()
+    fireEvent.click(importButton())
+    const results = await screen.findByRole('list', { name: t.importResults })
+    expect(results).toHaveTextContent(`${t.importRefused}: The key of this CA changed during the import`)
+    expect(results).not.toHaveTextContent(t.importRefusedConflict)
   })
 
   it('says a refusal that carries a code in its own words, the server text left out', async () => {

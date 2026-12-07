@@ -56,14 +56,17 @@ const sslBundle = (d, withChain) => [d.chain[0], ...(withChain ? issuancePath(d.
 const pemToDer = (pem) => Uint8Array.from(atob(pem.replace(/-----[A-Z ]+-----|\s/g, '')), (c) => c.charCodeAt(0))
 const certName = (c) => c.subject?.commonName || c.subject?.organizationName || c.serial_number
 // A refusal in the page language: its code when the answer carries a known one, else a label
-// for its status followed by the server's own text
+// for its status followed by the server's own text. Only the already_stored code reads as such:
+// a 409 also answers several matching records or a CA changed during the import
 const REFUSAL_CODES = { cross_certificate_detected: 'tools.importRefusedCrossCertificate' }
-const REFUSAL_STATUSES = { 403: 'tools.importRefusedForbidden', 409: 'tools.importRefusedConflict' }
+const LABELLED_CODES = { already_stored: 'tools.importRefusedConflict' }
+const REFUSAL_STATUSES = { 403: 'tools.importRefusedForbidden' }
 const refusalText = (t, error) => {
-  const coded = REFUSAL_CODES[error?.data?.details?.code]
+  const code = error?.data?.details?.code
+  const coded = REFUSAL_CODES[code]
   if (coded) return t(coded)
   const detail = error?.data?.detail || error?.message
-  const label = t(REFUSAL_STATUSES[error?.status] || 'tools.importRefused')
+  const label = t(LABELLED_CODES[code] || REFUSAL_STATUSES[error?.status] || 'tools.importRefused')
   return detail ? `${label}: ${detail}` : label
 }
 

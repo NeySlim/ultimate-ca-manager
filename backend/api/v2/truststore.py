@@ -5,7 +5,7 @@ TrustStore Management Routes v2.0
 
 from flask import Blueprint, request, g
 from auth.unified import require_auth
-from utils.response import success_response, error_response, created_response, no_content_response
+from utils.response import success_response, error_response, created_response, no_content_response, ALREADY_STORED
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
 from utils.export_pems import readable_pems, skipped_headers, nothing_readable
@@ -173,7 +173,7 @@ def import_trusted_certificate():
         ).first()
         
         if existing:
-            return error_response(f'Certificate already in trust store as "{existing.name}"', 409)
+            return error_response(f'Certificate already in trust store as "{existing.name}"', 409, ALREADY_STORED)
         
         # Create trusted certificate
         trusted_cert = TrustedCertificate(
@@ -310,7 +310,7 @@ def add_trusted_certificate():
     ).first()
     
     if existing:
-        return error_response('Certificate already in trust store', 409)
+        return error_response('Certificate already in trust store', 409, ALREADY_STORED)
     
     # Create trusted certificate
     trusted_cert = TrustedCertificate(
@@ -739,7 +739,7 @@ def add_ca_to_truststore(ca_refid):
         fingerprint_sha256=cert_info['fingerprint_sha256']
     ).first()
     if existing:
-        return error_response('This CA is already in the Trust Store', 409)
+        return error_response('This CA is already in the Trust Store', 409, ALREADY_STORED)
     
     body = request.get_json(silent=True) or {}
     purpose = body.get('purpose', 'root_ca' if ca.is_root else 'intermediate_ca')

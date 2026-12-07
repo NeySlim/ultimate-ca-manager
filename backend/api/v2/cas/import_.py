@@ -13,7 +13,7 @@ from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import safe_commit
 from utils.key_codec import MalformedKey
-from utils.response import success_response, error_response, created_response
+from utils.response import success_response, error_response, created_response, ALREADY_STORED
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.cert_issuer import private_key_matches
 from utils.key_type import weak_ca_key_refusal
@@ -127,7 +127,7 @@ def import_ca():
             if not update_existing:
                 return error_response(
                     f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})',
-                    409
+                    409, ALREADY_STORED
                 )
 
             if existing_ca.is_pending or existing_ca.csr:
