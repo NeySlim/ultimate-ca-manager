@@ -2,7 +2,8 @@
 
 RSA: the public exponent (odd, 3 or more), a modulus anyone can factor (a factor below 752, a
 perfect power), the Debian weak keys of github.com/cabforum/Debian-weak-keys, the ROCA fingerprint
-and close primes (Fermat in 100 rounds). ECDSA: the Debian weak keys of the three curves.
+and close primes (Fermat in 100 rounds). ECDSA: the Debian weak keys of the three curves. The
+Debian lists are read from the data directory (``weak_key_lists``).
 """
 from __future__ import annotations
 
@@ -12,10 +13,11 @@ import hashlib
 import math
 import mmap
 import threading
-from pathlib import Path
 from typing import List, Optional
 
+from . import weak_key_lists
 from .errors import Requirement
+from .weak_key_lists import PREFIX
 
 FERMAT_ROUNDS = 100
 EXPONENT_MIN, EXPONENT_MAX = 2 ** 16 + 1, 2 ** 256 - 1
@@ -25,8 +27,6 @@ SMALL_FACTOR_BOUND = 752
 DEBIAN_RSA_SIZES = (2048, 3072, 4096, 8192)
 DEBIAN_CURVES = ('secp256r1', 'secp384r1', 'secp521r1')
 DEBIAN_UNLISTED_LIMIT = 8192
-DEBIAN_DIR = Path(__file__).with_name('debian_weak_keys')
-PREFIX = 8  # bytes of SHA-256 kept per key: a false match is below 2^-45 per check
 
 # ROCA (Nemec et al., CCS 2017): the modulus of an affected key lies, modulo each of these primes,
 # in the subgroup that 65537 generates (the test of github.com/crocs-muni/roca)
@@ -35,18 +35,26 @@ ROCA_PRIMES = (3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 
 ROCA_MASKS = tuple(sum(1 << r for r in {pow(65537, k, p) for k in range(p)}) for p in ROCA_PRIMES)
 
 
-_lists = {}
+_lists = {}  # path: mapped list, per process
 _lists_lock = threading.Lock()
 
 
 class WeakKeyListMissing(Exception):
-    """A Debian weak key list is not where the package put it: nothing is admitted unchecked."""
+    """A Debian weak key list is neither in the data directory nor obtainable: nothing is admitted unchecked."""
 
 
 def _list(name: str):
+    path = weak_key_lists.list_path(name)
     with _lists_lock:
-        if name not in _lists:
-            path = DEBIAN_DIR / f'{name}.bin'
+        if path in _lists:
+            return _lists[path]
+    # Outside the lock: a fetch can take a while; it waits RETRY_AFTER after a failure
+    try:
+        weak_key_lists.ensure_on_demand()
+    except weak_key_lists.ListsUnavailable as exc:
+        raise WeakKeyListMissing(str(exc)) from exc
+    with _lists_lock:
+        if path not in _lists:
             try:
                 with open(path, 'rb') as handle:
                     data = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
@@ -54,8 +62,8 @@ def _list(name: str):
                 raise WeakKeyListMissing(f'{path}: {exc}') from exc
             if len(data) % PREFIX:
                 raise WeakKeyListMissing(f'{path}: not a list of {PREFIX}-byte entries')
-            _lists[name] = data
-        return _lists[name]
+            _lists[path] = data
+        return _lists[path]
 
 
 class _Entries:
@@ -232,7 +240,8 @@ def _unavailable(exc) -> Requirement:
     import logging
     logging.getLogger(__name__).error('CA/B Forum mode: Debian weak key list unavailable: %s', exc)
     return _req('6.1.1.3', 'cabf.weak_key_list_unavailable',
-                'the Debian weak key lists of this installation cannot be read: no key is admitted unchecked')
+                'the Debian weak key lists cannot be read or obtained on this node: no key is admitted unchecked '
+                '(see "CA/Browser Forum mode" in the administration guide)')
 
 
 def rsa_exponent_notices(e: int) -> List[Requirement]:

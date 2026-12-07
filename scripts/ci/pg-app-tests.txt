@@ -193,3 +193,4 @@ tests/test_short_lived_expiring.py
 tests/test_protocol_validity_seconds.py
 tests/test_cabf_mode.py
 tests/test_cabf_weak_keys.py
+tests/test_cabf_weak_key_lists.py

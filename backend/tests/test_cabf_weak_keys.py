@@ -249,8 +249,7 @@ def test_an_rsa_key_above_8192_bits_is_not_held_to_the_lists(monkeypatch):
 @pytest.mark.parametrize('make', [lambda: ec.generate_private_key(ec.SECP256R1()),
                                   lambda: rsa.generate_private_key(65537, 2048)], ids=['p256', 'rsa2048'])
 def test_a_missing_list_refuses_instead_of_admitting(signer, monkeypatch, tmp_path, make):
-    monkeypatch.setattr(weak_keys, 'DEBIAN_DIR', tmp_path)
-    monkeypatch.setattr(weak_keys, '_lists', {})
+    lists_support.use(monkeypatch, tmp_path / 'lists')  # no lists, and no network to fetch them
     spki = make().public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     assert _codes(_request_refusal(signer, spki)) == {'cabf.weak_key_list_unavailable'}
 
