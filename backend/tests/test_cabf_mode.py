@@ -325,6 +325,23 @@ def test_scep_loads_its_key_as_every_path_does(app, create_ca):
         db.session.commit()
 
 
+def test_scep_serves_getcacaps_and_getcacert_without_reading_the_key(app, create_ca):
+    """Neither GetCACaps nor GetCACert needs the CA key: one that cannot be read leaves them served."""
+    from services.scep.scep_service import SCEPService
+    ca = create_ca(cn=f'SCEP unreadable key {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        saved = row.prv
+        row.prv = 'ENC:not-a-key'
+        db.session.commit()
+        try:
+            service = SCEPService(ca_refid=row.refid)
+            assert service.get_ca_caps() and service.get_ca_cert()
+        finally:
+            row.prv = saved
+            db.session.commit()
+
+
 # ---- activation ---------------------------------------------------------------------------
 
 def _patch(auth_client, ca_id, **body):

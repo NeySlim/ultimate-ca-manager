@@ -28,7 +28,7 @@ from services.crl_service import CRLService
 from utils.dn_parse import subject_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
-from utils.key_codec import load_pem_bytes, refuse_eddsa_key
+from utils.key_codec import refuse_eddsa_key
 from utils.csr_extensions import csr_extensions
 from utils.ca_serial_counter import next_ca_serial
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject, successor_holder
@@ -222,10 +222,10 @@ class SCEPService:
         self.ca_cert = x509.load_pem_x509_certificate(
             base64.b64decode(self.ca.crt), default_backend()
         )
-        # The FIPS refusal of an EdDSA key at construction, before the RSA-only check that names it less
+        # The FIPS refusal of an EdDSA key at construction, read from the certificate: the key
+        # itself is loaded on first use only (ca_key)
         if self.ca.prv:
-            refuse_eddsa_key(load_pem_bytes(self.ca.prv, context=f"SCEP CA {self.ca.id}"),
-                             f"CA '{self.ca.descr}'")
+            refuse_eddsa_key(base64.b64decode(self.ca.crt), f"CA '{self.ca.descr}'")
         self._ca_key = None
         # (key, certificate) signing CertRep: the request's recipient once decrypted, else the
         # current RA of a profile serving one, else the CA (None: its gated key, loaded on use)
