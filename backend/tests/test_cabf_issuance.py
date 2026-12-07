@@ -206,3 +206,61 @@ def test_e1_the_lint_and_caa_see_the_same_certificate(app, signer, caa):
         cert = _leaf(signer).sign(signer['key'], hashes.SHA256())
     errors, _notices = lint.lint(cert.public_bytes(serialization.Encoding.DER))
     assert errors == []
+
+
+# ---- S: the subject of a subscriber certificate (pkilint, by validation type) --------------
+
+def _name(*pairs):
+    from cryptography.x509.name import _ASN1Type
+    attrs = []
+    for oid, value, *kind in pairs:
+        attrs.append(x509.NameAttribute(oid, value, _type=kind[0]) if kind else x509.NameAttribute(oid, value))
+    return x509.Name(attrs)
+
+
+OV = '2.23.140.1.2.2'
+
+
+@pytest.mark.parametrize('subject,policy,code', [
+    (((NameOID.ORGANIZATION_NAME, 'Org'),), '2.23.140.1.2.1', 'cabf.serverauth.dv.unknown_attribute_present'),
+    (((NameOID.ORGANIZATIONAL_UNIT_NAME, 'Unit'),), '2.23.140.1.2.1', 'cabf.serverauth.dv.unknown_attribute_present'),
+    (((NameOID.COUNTRY_NAME, 'US'), (NameOID.ORGANIZATION_NAME, 'Org')), OV,
+     'cabf.serverauth.subscriber_stateprovince_and_locality_missing'),
+    (((NameOID.COUNTRY_NAME, 'US'), (NameOID.LOCALITY_NAME, 'City'), (NameOID.ORGANIZATION_NAME, 'Org'),
+      (NameOID.ORGANIZATIONAL_UNIT_NAME, 'Unit')), OV, 'cabf.serverauth.ov.organizational_unit_name_attribute_present'),
+    (((NameOID.COUNTRY_NAME, 'US'), (NameOID.LOCALITY_NAME, 'City'), (NameOID.ORGANIZATION_NAME, '.')), OV,
+     'cabf.insignificant_attribute_value_present'),
+    (((NameOID.COMMON_NAME, 'other.example.com'),), '2.23.140.1.2.1',
+     'cabf.serverauth.subscriber_common_name_unknown_source'),
+    (((NameOID.ORGANIZATION_NAME, 'Org'), (NameOID.COUNTRY_NAME, 'US'), (NameOID.LOCALITY_NAME, 'City')), OV,
+     'cabf.serverauth.invalid_rdn_order'),
+    (((NameOID.COUNTRY_NAME, 'ZZ'),), '2.23.140.1.2.1', 'cabf.invalid_country_code'),
+], ids=['s1-dv-with-o', 's1-dv-with-ou', 's2-ov-without-l-st', 's2-ov-with-ou', 's5-o-is-a-dot', 's6-cn-not-in-san',
+        's7-o-before-c', 's8-unknown-country'])
+def test_s_the_subject_the_type_refuses(signer, subject, policy, code):
+    refusal = _refused(signer, _leaf(signer, subject=_name(*subject), policies=(policy,)))
+    assert code in _codes(refusal), refusal.violations
+
+
+def test_s7_a_country_in_utf8_is_refused(signer):
+    from cryptography.x509.name import _ASN1Type
+    refusal = _refused(signer, _leaf(signer, subject=_name((NameOID.COUNTRY_NAME, 'US', _ASN1Type.UTF8String))))
+    assert 'itu.invalid_asn1_syntax' in _codes(refusal)
+
+
+def test_a5_an_ocsp_responder_without_nocheck_is_refused(signer):
+    from cryptography.x509.oid import ExtendedKeyUsageOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    builder = (x509.CertificateBuilder()
+               .subject_name(_name((NameOID.COUNTRY_NAME, 'US'), (NameOID.ORGANIZATION_NAME, 'Org'),
+                                   (NameOID.COMMON_NAME, 'OCSP')))
+               .issuer_name(CA_NAME).public_key(key.public_key()).serial_number(x509.random_serial_number())
+               .not_valid_before(NOW - datetime.timedelta(minutes=15)).not_valid_after(NOW + datetime.timedelta(days=30))
+               .add_extension(x509.KeyUsage(True, False, False, False, False, False, False, False, False), True)
+               .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.OCSP_SIGNING]), False)
+               .add_extension(x509.AuthorityKeyIdentifier(signer['ski'].digest, None, None), False)
+               .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False))
+    refusal = _refused(signer, builder)
+    assert 'cabf.serverauth.ocsp_responder.ocsp_nocheck_extension_absent' in _codes(refusal)
+    builder.add_extension(x509.OCSPNoCheck(), False).sign(signer['key'], hashes.SHA256())
+    assert signer['spy'].signed == 1
