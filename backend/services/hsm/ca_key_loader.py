@@ -32,6 +32,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.signing_hash import PssBoundRSAKey
+from services.cabf.gate import gate_ca_key
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
             _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
             raise
         _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
-        return bind_signature_scheme(key, scheme)
+        return gate_ca_key(ca, bind_signature_scheme(key, scheme))
 
     if not ca.prv:
         raise ValueError(
@@ -78,9 +79,9 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
 
     pem = load_pem_bytes(ca.prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
     refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
-    return bind_signature_scheme(serialization.load_pem_private_key(
+    return gate_ca_key(ca, bind_signature_scheme(serialization.load_pem_private_key(
         pem, password=None, backend=default_backend()
-    ), scheme)
+    ), scheme))
 
 
 def _refuse_hsm_key_in_fips_mode(hsm_key_id, cached_only: bool = False) -> None:

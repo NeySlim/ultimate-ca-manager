@@ -817,6 +817,10 @@ class CSROperationsMixin:
         key_err = validate_enrollment_csr(csr)
         if key_err:
             raise RequestRejected(f"CSR public key rejected: {key_err}")
+        # A CA in CA/Browser Forum mode reads the key as the CSR encodes it (an RSA-PSS key, BR 7.1.3.1)
+        check_request = getattr(ca_private_key, 'cabf_check_request', None)
+        if check_request is not None:
+            check_request(csr)
         if require_pop and not csr.is_signature_valid:
             from utils.csr_diagnostics import weak_csr_hash_error
             raise RequestRejected(weak_csr_hash_error(csr) or "CSR has invalid signature")
@@ -1338,13 +1342,15 @@ class CSROperationsMixin:
             scope_ca_id = (policy_scope or {}).get('ca_id')
             builder = apply_short_lived(builder, db.session.get(CA, scope_ca_id) if scope_ca_id else None)
 
-        # Sign
-        certificate = builder.sign(
-            private_key=ca_private_key,
-            algorithm=sign_hash,
-            backend=default_backend(),
-            rsa_padding=rsa_padding_for(ca_private_key, sign_hash),
-        )
+        # Sign; a CA in CA/Browser Forum mode adds its SHOULD-level findings to the notices
+        from services.cabf import collect_notices
+        with collect_notices(notices):
+            certificate = builder.sign(
+                private_key=ca_private_key,
+                algorithm=sign_hash,
+                backend=default_backend(),
+                rsa_padding=rsa_padding_for(ca_private_key, sign_hash),
+            )
 
         # Apply the Certificate Transparency policy (embed SCTs, enforce
         # ct_required) for leaf certs. This is the shared issuance path for

@@ -335,5 +335,6 @@ def load_hsm_private_key(hsm_key_id: int):
 
 
 def is_hsm_private_key(obj) -> bool:
-    """True if ``obj`` is one of our HSM wrapper instances."""
+    """True if ``obj`` is one of our HSM wrapper instances, gated by the CA/B Forum mode or not."""
+    obj = getattr(obj, 'cabf_wrapped_key', obj)
     return isinstance(obj, (HsmRSAPrivateKey, HsmECPrivateKey, HsmMLDSAPrivateKey))

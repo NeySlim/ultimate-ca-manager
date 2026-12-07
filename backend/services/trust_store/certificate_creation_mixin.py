@@ -232,14 +232,16 @@ class CertificateCreationMixin:
         from utils.ca_pointer_extensions import apply_short_lived
         builder = apply_short_lived(builder, issuer_ca)
 
-        # Sign
+        # Sign; the key was generated here, which a CA in CA/Browser Forum mode refuses for TLS
+        from services.cabf import ucm_generated_keys
         sign_hash = signing_hash_for(ca_private_key, hash_algorithm(digest))
-        certificate = builder.sign(
-            private_key=ca_private_key,
-            algorithm=sign_hash,
-            backend=default_backend(),
-            rsa_padding=rsa_padding_for(ca_private_key, sign_hash),
-        )
+        with ucm_generated_keys(private_key.public_key()):
+            certificate = builder.sign(
+                private_key=ca_private_key,
+                algorithm=sign_hash,
+                backend=default_backend(),
+                rsa_padding=rsa_padding_for(ca_private_key, sign_hash),
+            )
 
         # Serialize
         cert_pem = certificate.public_bytes(serialization.Encoding.PEM)

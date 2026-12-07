@@ -1439,6 +1439,12 @@ def create_app(config_name=None):
             from compliance_profiles import ProfileRestricted, PROBLEM_TYPE as PROFILE_PROBLEM
             from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
             from utils.response import build_problem, PROBLEM_CONTENT_TYPE
+            from services.cabf.errors import CabfRefused, PROBLEM_TYPE as CABF_PROBLEM
+            if isinstance(e, CabfRefused):
+                response = flask_jsonify(build_problem(
+                    str(e), 400, details=e.as_details(), problem_type=CABF_PROBLEM))
+                response.mimetype = PROBLEM_CONTENT_TYPE
+                return response, 400
             if isinstance(e, UnsupportedForKeyAlgorithm):
                 from utils.algorithm_refusal import PROBLEM_TYPE as ALGORITHM_PROBLEM
                 response = flask_jsonify(build_problem(

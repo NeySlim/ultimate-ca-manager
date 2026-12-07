@@ -615,34 +615,37 @@ def create_certificate():
         except ShortLivedMustStaple as e:
             return error_response(str(e), 400)
 
-        # Sign with the digest resolved against the policies above
-        new_cert = builder.sign(ca_key, sign_hash, default_backend(),
-                                rsa_padding=rsa_padding_for(ca_key, sign_hash))
-        # The CT policy (embed SCTs, ct_required) applies to this builder as
-        # it does to the CSR trunk and the lifecycle service
-        from utils.ct_client import apply_ct_policy
-        if not override:  # refused before the CT logs see a pre-certificate, again under the lock
-            refuse_taken_subject(ca, new_cert, source='manual', locked=False, requester=(
-                g.current_user.username if hasattr(g, 'current_user') else None))
-        try:
-            new_cert, _ = apply_ct_policy(new_cert, ca_cert, ca_key)
-        except ValueError as e:
-            return error_response(str(e), 400)
-
-        # B is built from A once A exists: its extension holds A's hash
-        pq_cert = None
-        if pair:
-            from services.cert.related_pair import RelatedCertificateRefused, pq_builder_from
+        # Keys UCM generated: a CA in CA/Browser Forum mode refuses them for TLS (BR 6.1.1.3)
+        from services.cabf import ucm_generated_keys
+        with ucm_generated_keys(new_key.public_key(), pq_key.public_key() if pq_key else None):
+            # Sign with the digest resolved against the policies above
+            new_cert = builder.sign(ca_key, sign_hash, default_backend(),
+                                    rsa_padding=rsa_padding_for(ca_key, sign_hash))
+            # The CT policy (embed SCTs, ct_required) applies to this builder as
+            # it does to the CSR trunk and the lifecycle service
+            from utils.ct_client import apply_ct_policy
+            if not override:  # refused before the CT logs see a pre-certificate, again under the lock
+                refuse_taken_subject(ca, new_cert, source='manual', locked=False, requester=(
+                    g.current_user.username if hasattr(g, 'current_user') else None))
             try:
-                pq_builder = pq_builder_from(new_cert, pq_key.public_key())
-            except RelatedCertificateRefused as e:
-                return error_response(str(e), 400)
-            pq_cert = pq_builder.sign(ca_key, sign_hash, default_backend(),
-                                      rsa_padding=rsa_padding_for(ca_key, sign_hash))
-            try:
-                pq_cert, _ = apply_ct_policy(pq_cert, ca_cert, ca_key)
+                new_cert, _ = apply_ct_policy(new_cert, ca_cert, ca_key)
             except ValueError as e:
                 return error_response(str(e), 400)
+
+            # B is built from A once A exists: its extension holds A's hash
+            pq_cert = None
+            if pair:
+                from services.cert.related_pair import RelatedCertificateRefused, pq_builder_from
+                try:
+                    pq_builder = pq_builder_from(new_cert, pq_key.public_key())
+                except RelatedCertificateRefused as e:
+                    return error_response(str(e), 400)
+                pq_cert = pq_builder.sign(ca_key, sign_hash, default_backend(),
+                                          rsa_padding=rsa_padding_for(ca_key, sign_hash))
+                try:
+                    pq_cert, _ = apply_ct_policy(pq_cert, ca_cert, ca_key)
+                except ValueError as e:
+                    return error_response(str(e), 400)
 
         def _row(issued, private_key, descr, overrides):
             cert_pem = issued.public_bytes(serialization.Encoding.PEM).decode('utf-8')

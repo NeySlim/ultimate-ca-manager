@@ -1,0 +1,48 @@
+"""What a gated key cannot read in the bytes it signs, set by the issuing path (#483)."""
+from __future__ import annotations
+
+import contextvars
+from contextlib import contextmanager
+
+from cryptography.hazmat.primitives import serialization
+
+_GENERATED = contextvars.ContextVar('cabf_ucm_generated_keys', default=frozenset())
+_NOTICES = contextvars.ContextVar('cabf_notices', default=None)
+
+
+def spki_der(public_key) -> bytes:
+    return public_key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+
+
+@contextmanager
+def ucm_generated_keys(*public_keys):
+    """Inside the block, a certificate for one of these keys is one for a key UCM generated (BR 6.1.1.3)."""
+    token = _GENERATED.set(_GENERATED.get() | {spki_der(k) for k in public_keys if k is not None})
+    try:
+        yield
+    finally:
+        _GENERATED.reset(token)
+
+
+def is_ucm_generated(spki: bytes) -> bool:
+    return spki in _GENERATED.get()
+
+
+@contextmanager
+def collect_notices(into=None):
+    """Notices (SHOULD-level findings) of the signatures made inside the block, appended to *into*."""
+    sink = into if into is not None else []
+    token = _NOTICES.set(sink)
+    try:
+        yield sink
+    finally:
+        _NOTICES.reset(token)
+
+
+def record_notices(notices) -> None:
+    sink = _NOTICES.get()
+    if sink is not None:
+        for notice in notices:
+            text = str(notice)
+            if text not in sink:
+                sink.append(text)
