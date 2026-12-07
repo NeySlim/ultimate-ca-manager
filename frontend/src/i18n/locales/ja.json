@@ -6896,6 +6896,7 @@
     "includeKey": "秘密鍵を含める",
     "pkcs12Note": "PKCS#12は常に秘密鍵を含みます",
     "noKeyPermission": "秘密鍵のエクスポートには上位権限が必要です",
+    "keyKept": "RA 証明書の秘密鍵は UCM の外に出ません。エクスポートできるのは証明書のみです",
     "formatPemDesc": "Base64 テキスト",
     "formatDerDesc": "バイナリ ASN.1",
     "formatP7bDesc": "証明書のみ",

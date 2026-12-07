@@ -28,20 +28,21 @@ const UNKNOWN = 'unknown'
 
 export function ExportDialog({
   open, onClose, entityType = 'certificate', entityName = '', hasPrivateKey = false, canExportKey = false, isHsmBacked = false,
-  keyAlgorithm = null, defaultFormat = 'pem', relatedCertificateId = null, onExport, chainVariantsFor,
+  keyAlgorithm = null, defaultFormat = 'pem', relatedCertificateId = null, onExport, chainVariantsFor, keyKept = false,
 }) {
   if (!open) return null
   return (
     <ExportBody onClose={onClose} entityType={entityType} entityName={entityName} hasPrivateKey={hasPrivateKey} canExportKey={canExportKey}
-      isHsmBacked={isHsmBacked} keyAlgorithm={keyAlgorithm} defaultFormat={defaultFormat} relatedCertificateId={relatedCertificateId}
+      keyKept={keyKept} isHsmBacked={isHsmBacked} keyAlgorithm={keyAlgorithm} defaultFormat={defaultFormat} relatedCertificateId={relatedCertificateId}
       onExport={onExport} chainVariantsFor={chainVariantsFor} />
   )
 }
 
-function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportKey, isHsmBacked, keyAlgorithm, defaultFormat, relatedCertificateId, onExport, chainVariantsFor }) {
+function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportKey, keyKept, isHsmBacked, keyAlgorithm, defaultFormat, relatedCertificateId, onExport, chainVariantsFor }) {
   const { t } = useTranslation()
   const allowed = (key) => isExportFormatAllowed(keyAlgorithm, key)
-  const [format, setFormat] = useState(allowed(defaultFormat) ? defaultFormat : 'pem')
+  const keyFormat = (key) => FORMATS.some((f) => f.key === key && (f.requiresKey || f.requiresRelated))
+  const [format, setFormat] = useState(allowed(defaultFormat) && !(keyKept && keyFormat(defaultFormat)) ? defaultFormat : 'pem')
   const [includeChain, setIncludeChain] = useState(true)
   const [includeRoot, setIncludeRoot] = useState(false)
   const [includeKey, setIncludeKey] = useState(false)
@@ -79,9 +80,10 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
   const bundle = format === 'hybrid-bundle'
   const carriesChain = !bundle && format !== 'der' && !keyOnly
   const carriesKey = format !== 'der' && format !== 'pkcs7'
-  const keyOffered = hasPrivateKey && canExportKey && (!bundle || relatedHasKey === true || relatedHasKey === UNKNOWN)
+  const keyOffered = hasPrivateKey && canExportKey && !keyKept && (!bundle || relatedHasKey === true || relatedHasKey === UNKNOWN)
   const effectiveKey = withKey || keyOnly ? true : includeKey && keyOffered && carriesKey
-  const formats = FORMATS.filter((f) => (f.requiresRelated ? relatedCertificateId != null : true))
+  // A key UCM keeps (an RA's) leaves with no format: the server refuses them all (403)
+  const formats = FORMATS.filter((f) => (f.requiresRelated ? relatedCertificateId != null : true) && !(keyKept && (f.requiresKey || f.requiresRelated)))
   // A format that needs the key stays listed, greyed, as the mockup's « Clé privée absente »
   const unavailable = (f) => (f.requiresKey && !(hasPrivateKey && canExportKey)) || !allowed(f.key)
   const why = (f) => {
@@ -160,7 +162,8 @@ function ExportBody({ onClose, entityType, entityName, hasPrivateKey, canExportK
         <pre className="code-preview" id="export-preview" data-testid="export-preview">{[t('export.previewTitle', { format: label(current) }), '', ...lines].join('\n')}</pre>
         {withKey && <div className="notice"><Icon name="lock" />{t(format === 'pkcs12' ? 'export.pkcs12Note' : 'export.jksNote')}</div>}
         {bundle && hasPrivateKey && canExportKey && relatedHasKey === false && <div className="notice"><Icon name="lock" />{t('export.bundleRelatedHasNoKey')}</div>}
-        {hasPrivateKey && !canExportKey && <div className="notice"><Icon name="lock" />{t('export.noKeyPermission')}</div>}
+        {hasPrivateKey && !canExportKey && !keyKept && <div className="notice"><Icon name="lock" />{t('export.noKeyPermission')}</div>}
+        {keyKept && <div className="notice"><Icon name="lock" />{t('export.keyKept')}</div>}
         {isHsmBacked && <div className="notice"><Icon name="lock" />{t('cas.detail.exportBlockedHsm')}</div>}
         <div className="modal-actions">
           <button type="button" className="btn" data-action="close-modal" onClick={onClose}>{t('common.cancel')}</button>

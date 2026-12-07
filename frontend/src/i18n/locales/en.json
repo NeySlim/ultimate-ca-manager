@@ -6896,6 +6896,7 @@
     "includeKey": "Include private key",
     "pkcs12Note": "PKCS#12 always includes the private key",
     "noKeyPermission": "Private key export requires elevated permissions",
+    "keyKept": "The private key of an RA certificate never leaves UCM: only the certificate can be exported",
     "formatPemDesc": "Base64 text",
     "formatDerDesc": "Binary ASN.1",
     "formatP7bDesc": "Certificates only",

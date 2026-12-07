@@ -6896,6 +6896,7 @@
     "includeKey": "包含私钥",
     "pkcs12Note": "PKCS#12 始终包含私钥",
     "noKeyPermission": "导出私钥需要更高权限",
+    "keyKept": "RA 证书的私钥绝不离开 UCM：只能导出证书",
     "formatPemDesc": "Base64 文本",
     "formatDerDesc": "二进制 ASN.1",
     "formatP7bDesc": "仅证书",

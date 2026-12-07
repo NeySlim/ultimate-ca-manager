@@ -6896,6 +6896,7 @@
     "includeKey": "Privaten Schlüssel einschließen",
     "pkcs12Note": "PKCS#12 enthält immer den privaten Schlüssel",
     "noKeyPermission": "Export des privaten Schlüssels erfordert erweiterte Berechtigungen",
+    "keyKept": "Der private Schlüssel eines RA-Zertifikats verlässt UCM nie: nur das Zertifikat kann exportiert werden",
     "formatPemDesc": "Base64-Text",
     "formatDerDesc": "Binäres ASN.1",
     "formatP7bDesc": "Nur Zertifikate",

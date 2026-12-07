@@ -34,3 +34,7 @@ export const sourceLabel = (source, t) =>
   (SOURCE_LABEL_KEYS[source] ? t(`certificates.${SOURCE_LABEL_KEYS[source]}`) : humanizeSource(source))
 
 export const sourceIcon = (source) => SOURCE_ICONS[source] || Certificate
+
+/** Sources whose private key never leaves UCM (the server answers 403): an RA certificate's. */
+const KEPT_KEY_SOURCES = new Set(['scep_ra'])
+export const keyKept = (row) => KEPT_KEY_SOURCES.has(row?.source)
