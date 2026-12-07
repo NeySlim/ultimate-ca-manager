@@ -219,6 +219,39 @@ def test_the_ocsp_response_of_a_ca_in_the_mode_passes_the_linter(app, chain, ocs
     assert response.certificate_status == ocsp.OCSPCertStatus.REVOKED and response.revocation_reason is None
 
 
+def _held_in_the_mode(app, chain):
+    """A leaf on hold under the subordinate put in the mode afterwards, as a restore leaves it."""
+    leaf = chain['leaves'][0]
+    _revoke(app, leaf, 'certificateHold')
+    _update(app, chain['sub'], cabf_mode=True)
+    return leaf
+
+
+def test_ocsp_never_answers_a_suspension_for_a_ca_in_the_mode(app, chain, ocsp_validity):
+    """BR 4.9.13, 7.3: no response says a certificate is suspended; the held one stays revoked."""
+    ocsp_validity(24)
+    leaf = _held_in_the_mode(app, chain)
+    der, response = _ocsp(app, chain['sub'], _serial(app, leaf))
+    assert response.certificate_status == ocsp.OCSPCertStatus.REVOKED
+    assert response.revocation_reason is None
+    assert _lint_ocsp_response(der) == []
+    with app.app_context(), pytest.raises(CabfRefused):
+        from services.crl_service import CRLService
+        CRLService.generate_crl(chain['sub'])
+
+
+def test_a_crl_the_mode_refuses_for_a_suspension_is_in_the_work_queue(app, auth_client, chain):
+    leaf = _held_in_the_mode(app, chain)
+    r = auth_client.get('/api/v2/dashboard/queue?limit=200')
+    assert r.status_code == 200, r.get_json()
+    data = r.get_json()['data']
+    assert [i['tier'] for i in data['items'] if i['kind'] == 'crl_refused' and i['id'] == chain['sub']] == \
+        ['critical'], data
+    _revoke(app, leaf, 'keyCompromise')  # the hold becomes final: the CRL can be signed again
+    data = auth_client.get('/api/v2/dashboard/queue?limit=200').get_json()['data']
+    assert not [i for i in data['items'] if i['kind'] == 'crl_refused' and i['id'] == chain['sub']]
+
+
 # ---- R4: revocation -------------------------------------------------------------------------
 
 @pytest.mark.parametrize('reason,code', [('certificateHold', 'cabf.certificate_hold'),

@@ -33,7 +33,7 @@ from utils.sqlite_hints import indexed_by
 logger = logging.getLogger(__name__)
 
 QUEUE_KINDS = ('acme_order_failed', 'acme_client_renewal_failed', 'approval_pending',
-               'scep_request_pending', 'key_recovery_pending', 'crl_due', 'crl_missing',
+               'scep_request_pending', 'key_recovery_pending', 'crl_due', 'crl_missing', 'crl_refused',
                'manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked',
                'renewal_declined', 'ca_expiring', 'deploy_binding_left_behind',
                'https_binding_left_behind', 'truststore_expiring')
@@ -54,7 +54,7 @@ KIND_SCOPE = {
     'acme_order_failed': 'read:acme', 'acme_client_renewal_failed': 'read:acme',
     'approval_pending': 'read:approvals', 'scep_request_pending': 'read:scep',
     'key_recovery_pending': 'read:key_recovery',
-    'crl_due': 'read:cas', 'crl_missing': 'read:cas', 'ca_expiring': 'read:cas',
+    'crl_due': 'read:cas', 'crl_missing': 'read:cas', 'crl_refused': 'read:cas', 'ca_expiring': 'read:cas',
     'manual_renewal_due': 'read:certificates', 'client_renewal_overdue': 'read:certificates',
     'auto_renewal_blocked': 'read:certificates', 'renewal_declined': 'read:certificates',
     'deploy_binding_left_behind': 'read:certificates', 'https_binding_left_behind': 'read:certificates',
@@ -80,6 +80,7 @@ _HREF = {
     'key_recovery_pending': '/key-recovery?request={id}',
     'crl_due': '/crl-ocsp?ca={id}',
     'crl_missing': '/crl-ocsp?ca={id}',
+    'crl_refused': '/crl-ocsp?ca={id}',
     'manual_renewal_due': '/certificates/{id}',
     'client_renewal_overdue': '/certificates/{id}',
     'auto_renewal_blocked': '/certificates/{id}',
@@ -216,11 +217,23 @@ def _scope_conditions(kind, ca_ids, held):
     if kind == 'key_recovery_pending':
         return [KeyRecoveryRequest.cert_refid.in_(select(Certificate.refid).where(
             scope_condition(frozenset(ca_ids))))]
-    if kind in ('crl_due', 'crl_missing', 'ca_expiring'):
+    if kind in ('crl_due', 'crl_missing', 'crl_refused', 'ca_expiring'):
         return [CA.id.in_(sorted(ca_ids))]
     if kind in ('deploy_binding_left_behind', 'https_binding_left_behind'):
         return [scope_condition(frozenset(ca_ids), held.caref)]
     return [scope_condition(frozenset(ca_ids))]
+
+
+def _holds_a_suspension(now):
+    """The CA has an unexpired certificate or revocation record on hold."""
+    from models.revoked_serial import RevokedSerial
+    from utils.revocation_reasons import HOLD_REASONS
+    held = select(Certificate.id).where(
+        Certificate.caref == CA.refid, Certificate.revoked.is_(True), Certificate.revoke_reason.in_(HOLD_REASONS),
+        or_(Certificate.valid_to.is_(None), Certificate.valid_to > now))
+    recorded = select(RevokedSerial.id).where(
+        RevokedSerial.caref == CA.refid, RevokedSerial.revoke_reason.in_(HOLD_REASONS), RevokedSerial.valid_to > now)
+    return or_(held.exists(), recorded.exists())
 
 
 def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
@@ -288,6 +301,12 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
      .where(_active_ca(now), CA.cdp_enabled.is_(True),
             or_(stale, and_(latest.c.next_update < soon,
                             _within_half_validity(latest.c.next_update, now, dialect)))))
+
+    # A CA in CA/Browser Forum mode whose CRL the gate refuses: an entry still on hold (BR 4.9.13)
+    add('crl_refused', select(
+        _const('crl_refused').label('kind'), _CRITICAL.label('rank'),
+        CA.id.label('id'), text_label(CA.descr).label('label'), due(literal(now, DateTime)).label('due_at'),
+    ).where(_active_ca(now), CA.cabf_mode.is_(True), _holds_a_suspension(now)))
 
     add('manual_renewal_due', select(
         _const('manual_renewal_due').label('kind'),

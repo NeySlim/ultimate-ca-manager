@@ -8,6 +8,7 @@
     {"kind": "key_recovery_pending", "template": "/key-recovery?request={id}", "route": "/key-recovery", "tab": null, "param": "request"},
     {"kind": "crl_due", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
     {"kind": "crl_missing", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
+    {"kind": "crl_refused", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
     {"kind": "manual_renewal_due", "template": "/certificates/{id}", "route": "/certificates", "tab": null, "param": null},
     {"kind": "client_renewal_overdue", "template": "/certificates/{id}", "route": "/certificates", "tab": null, "param": null},
     {"kind": "auto_renewal_blocked", "template": "/certificates/{id}", "route": "/certificates", "tab": null, "param": null},

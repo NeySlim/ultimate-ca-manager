@@ -861,7 +861,9 @@ requirement.
 and a reason outside BR 7.2.2 is refused (`cabf.revocation_reason`). A subscriber certificate may
 be revoked without reason; a CA certificate (`POST /api/v2/cas/{id}/revoke`, a cross-certificate)
 may not, and its reason is published on the CRL and answered by OCSP
-(`cabf.revocation_reason_required`, BR 7.2.2, 7.3).
+(`cabf.revocation_reason_required`, BR 7.2.2, 7.3). OCSP never answers a certificate suspended: one left on hold by a
+restore is answered revoked without reason, and its CRL is refused until the hold becomes final or
+is lifted, listed in the work queue as `crl_refused` (BR 4.9.13).
 
 With the option on, `POST /api/v2/certificates` and `POST /api/v2/csrs/{id}/sign` answer `409`
 when the subject is taken, with `details` `{"subject", "serial_number", "override_field":
@@ -3226,6 +3228,7 @@ Scope `read:dashboard`. A `days` outside its range is refused with 400.
 | `scep_request_pending`, `key_recovery_pending` | | always |
 | `crl_due` | newest full CRL stale | `next_update` within min(24 h, half the CA's CRL validity) |
 | `crl_missing` | active CA with CDP and no CRL | |
+| `crl_refused` | active CA in CA/Browser Forum mode with an unexpired certificate or record on hold: the mode refuses to sign its CRL (BR 4.9.13) | |
 | `manual_renewal_due` | expires within 24 h | expires within 30 days |
 | `client_renewal_overdue` | | protocol certificate without a stored key, expires within 7 days |
 | `auto_renewal_blocked` | due for auto-renewal (within `auto_renewal_days` of expiry and in the last third of its lifetime), its CA offline, revoked, expired or keyless | |

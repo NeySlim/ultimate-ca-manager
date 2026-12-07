@@ -61,7 +61,7 @@ def get_queue():
     ``kind`` restricts the items to those kinds (an unknown one is refused with 400).
 
     critical: ``acme_order_failed`` (last 7 days), ``acme_client_renewal_failed``,
-    ``approval_pending`` expiring within 24 h, ``crl_due`` stale and ``crl_missing``,
+    ``approval_pending`` expiring within 24 h, ``crl_due`` stale, ``crl_missing``, ``crl_refused``,
     ``manual_renewal_due`` within 24 h, ``auto_renewal_blocked`` (the CA cannot sign),
     ``ca_expiring`` within 90 days. warning: other pending approvals, SCEP and key
     recovery requests, ``crl_due`` within min(24 h, half the CRL validity),

@@ -19,7 +19,7 @@ import { guardProps, useWriteGuard } from './health'
 // The mockup's icons: warning for ACME, crl, approve, archive for a backup, users for a session; the nearest for the rest
 const KIND_ICON = {
   acme_order_failed: 'warning', acme_client_renewal_failed: 'warning', approval_pending: 'approve',
-  crl_due: 'crl', crl_missing: 'crl', manual_renewal_due: 'refresh', auto_renewal_blocked: 'refresh',
+  crl_due: 'crl', crl_missing: 'crl', crl_refused: 'crl', manual_renewal_due: 'refresh', auto_renewal_blocked: 'refresh',
   ca_expiring: 'shield', deploy_binding_left_behind: 'server', https_binding_left_behind: 'server',
   truststore_expiring: 'anchor', system_backup: 'archive', system_restore: 'archive',
   session_revoke: 'users', session_revoke_all: 'users',

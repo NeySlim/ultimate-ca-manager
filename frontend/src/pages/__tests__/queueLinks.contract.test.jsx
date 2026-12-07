@@ -63,6 +63,7 @@ const OBJECTS = {
   acme_client_renewal_failed: { path: '/acme/client/orders/7', body: { id: ID, primary_domain: 'linked-client.example.com', status: 'valid', renewal_failures: 2 }, shows: 'linked-client.example.com' },
   crl_due: { path: null, label: 'crlOcsp.crlValidity' },
   crl_missing: { path: null, label: 'crlOcsp.crlValidity' },
+  crl_refused: { path: null, label: 'crlOcsp.crlValidity' },
 }
 const CA = { id: ID, name: 'linked-ca-name', descr: 'linked-ca-name', common_name: 'linked-ca-name', has_private_key: true }
 

@@ -263,7 +263,9 @@ def _answered(ca: CA, row):
     revoked_at, reason, _ = published_entry(
         ca, row.revoked_at or utc_now(), row.revoke_reason, getattr(row, 'invalidity_at', None))
     if in_mode(ca):
-        return revoked_at, _REASON_MAP.get(reason) if reason else None
+        # BR 4.9.13, 7.3: never "suspended"; a hold left by a restore is answered revoked, no reason
+        from utils.revocation_reasons import HOLD_REASONS
+        return revoked_at, _REASON_MAP.get(reason) if reason and reason not in HOLD_REASONS else None
     return revoked_at, _REASON_MAP.get(reason, x509.ReasonFlags.unspecified)
 
 

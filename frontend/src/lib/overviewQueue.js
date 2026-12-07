@@ -5,7 +5,7 @@ export const QUEUE_GROUPS = {
   renew: ['manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'renewal_declined'],
   acme: ['acme_order_failed', 'acme_client_renewal_failed'],
   request: ['approval_pending', 'scep_request_pending', 'key_recovery_pending'],
-  crl: ['crl_due', 'crl_missing'],
+  crl: ['crl_due', 'crl_missing', 'crl_refused'],
   ca: ['ca_expiring', 'truststore_expiring'],
   deploy: ['deploy_binding_left_behind', 'https_binding_left_behind'],
 }
@@ -18,7 +18,7 @@ export const WATCH_KINDS = ['client_renewal_overdue', 'ca_expiring', 'truststore
 export const SINCE_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', 'scep_request_pending', 'key_recovery_pending']
 
 /** Kinds the server dates with the time of the request: there is no deadline to show. */
-export const UNDATED_KINDS = ['crl_missing']
+export const UNDATED_KINDS = ['crl_missing', 'crl_refused']
 
 /** A row to watch is never a critical one: those stay among the interventions. */
 export const isWatch = (item) => WATCH_KINDS.includes(item.kind) && item.tier !== 'critical'
