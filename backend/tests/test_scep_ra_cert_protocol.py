@@ -302,6 +302,7 @@ class TestPkiOperation:
         assert (attrs[PKI_STATUS_OID], attrs[FAIL_INFO_OID]) == (FAILURE, BAD_MESSAGE_CHECK)
         # Its name is known: no attempt with the CA key (v1.5 would answer at random)
         assert not any('legacy client' in r.getMessage() for r in caplog.records)
+        assert any('RA certificate out of service' in r.getMessage() for r in caplog.records)
         current = _current_ra(app, pid)
         assert current.serial_number != revoked.serial_number
         assert _signed_by(response.data, current)

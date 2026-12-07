@@ -421,6 +421,11 @@ def decrypt_for_recipients(encrypted_bytes: bytes, candidates, *, fallback=None,
         )
         matching_ktri, recipient = ktri_list[0], fallback
 
+    if matching_ktri is None and any(_rid_names(k["rid"], cert) for k in ktri_list for cert in refused):
+        # Revoked, expired or replaced: the client holds a stale GetCACert answer
+        logger.warning("SCEP RecipientInfo names an RA certificate out of service "
+                       "(revoked, expired or replaced); the client must fetch GetCACert again")
+        raise ValueError("SCEP RecipientInfo names an RA certificate out of service")
     if matching_ktri is None:
         raise ValueError("SCEP RecipientInfo does not identify configured CA")
     return _open_envelope(env, matching_ktri, recipient.key), recipient
