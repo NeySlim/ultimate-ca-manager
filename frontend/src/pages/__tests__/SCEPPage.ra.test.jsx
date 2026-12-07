@@ -17,13 +17,15 @@ vi.mock('react-i18next', () => ({
 }))
 
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn().mockResolvedValue(true) }))
-const perms = vi.hoisted(() => ({ write: true }))
+const perms = vi.hoisted(() => ({ write: true, readCertificates: true }))
 vi.mock('../../contexts', () => ({ useNotification: () => notify, useMobile: () => ({ isMobile: false }) }))
 vi.mock('../../hooks', async () => {
   const persisted = await vi.importActual('../../hooks/usePersistedState')
   return {
     usePersistedState: persisted.usePersistedState,
-    usePermission: () => ({ hasPermission: () => perms.write, canWrite: () => perms.write }),
+    usePermission: () => ({
+      hasPermission: (p) => (p === 'read:certificates' ? perms.readCertificates : perms.write), canWrite: () => perms.write,
+    }),
     useClipboard: () => ({ copy: vi.fn().mockResolvedValue(true) }),
   }
 })
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   perms.write = true
+  perms.readCertificates = true
   scep.getConfig.mockResolvedValue({ data: { enabled: true } })
   scep.getStats.mockResolvedValue({ data: {} })
   scep.getProfiles.mockResolvedValue({ data: PROFILES })
@@ -79,9 +82,11 @@ describe('the RA certificate of a SCEP profile', () => {
     const d = await open('Windows')
     const section = within(d).getByRole('heading', { name: 'scep.sections.ra' }).closest('section')
     expect(section).toHaveTextContent('CN=SCEP RA Windows,O=Lab')
-    expect(section).toHaveTextContent('123456789')
+    // The API sends the serial in decimal: shown as the hexadecimal octets of the certificate
+    expect(section).toHaveTextContent('07:5B:CD:15')
     expect(section).toHaveTextContent('AB:CD:EF')
-    expect(section).toHaveTextContent('987654321')
+    expect(section).toHaveTextContent('3A:DE:68:B1')
+    expect(section).not.toHaveTextContent('123456789')
     expect(within(section).getByRole('link', { name: 'common.viewCertificate' })).toHaveAttribute('href', '/certificates?item=41')
   })
 

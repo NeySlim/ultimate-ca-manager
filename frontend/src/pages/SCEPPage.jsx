@@ -23,6 +23,7 @@ import { useDockParam, useDockSelection, asId } from '../components/atelier/useD
 import { stateLabel } from '../lib/stateLabel'
 import { scepPickerCas, unlistedScepPickerCas } from '../lib/caSelection'
 import { extractData } from '../lib/utils'
+import { serialHex } from '../lib/certificateDetail'
 import { dateTimeOf } from './admin/adminDates'
 import { compactAgo } from '../lib/relativeTime'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
@@ -317,7 +318,7 @@ export default function SCEPPage() {
   const raTone = { valid: 'good', expired: 'muted', revoked: 'bad' }
   const raFacts = (ra) => [
     [t('common.subject'), ra.subject],
-    copyRow(t('common.serialNumber'), ra.serial_number, 'hex'),
+    copyRow(t('common.serialNumber'), serialHex(ra.serial_number), 'hex'),
     copyRow(t('scep.raThumbprint'), ra.thumbprint_sha256, 'hex'),
     fact(t('common.validUntil'), dateTimeOf(ra.valid_to, locale)),
     [t('atelier.state'), <Pill key="ra-state" label={stateLabel(t, ra.status)} tone={raTone[ra.status] || 'muted'} />],
@@ -544,7 +545,7 @@ crypto ca enroll UCM-CA`}</pre>
                 <Facts items={[
                   ...(opened.ra_certificate ? raFacts(opened.ra_certificate) : []),
                   opened.previous_ra_certificate && {
-                    label: t('scep.raPrevious'), value: opened.previous_ra_certificate.serial_number, kind: 'hex',
+                    label: t('scep.raPrevious'), value: serialHex(opened.previous_ra_certificate.serial_number), kind: 'hex',
                     sub: t('scep.raPreviousUntil', { date: dateTimeOf(opened.previous_ra_certificate.valid_to, locale) }),
                   },
                 ]} />
