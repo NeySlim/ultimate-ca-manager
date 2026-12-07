@@ -27,8 +27,8 @@ class GeneratedKeyRecord(db.Model):
 
 
 def remember_generated_key(public_key) -> bool:
-    """Record *public_key* once, in a savepoint of the caller's transaction. A failure of the
-    caller's own pending rows, flushed first, is the caller's and raises; the record never does."""
+    """Record *public_key* once, in a savepoint of the caller's transaction. Only a concurrent
+    insertion of the same key is absorbed; any other failure raises (fail-closed)."""
     from utils.spki_digest import public_key_sha256
     db.session.flush()
     try:
@@ -43,9 +43,6 @@ def remember_generated_key(public_key) -> bool:
         return True
     except IntegrityError:  # recorded meanwhile by another worker
         return True
-    except Exception as exc:
-        logger.error("Generated key not recorded: %s", exc)
-        return False
 
 
 def key_generated_by_ucm(public_key) -> bool:

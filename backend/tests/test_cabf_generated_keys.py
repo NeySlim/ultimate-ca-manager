@@ -159,3 +159,18 @@ def test_a_key_uploaded_to_a_certificate_is_kept(app, auth_client, create_ca):
     assert r.status_code == 200, r.get_json()
     with app.app_context():
         assert key_generated_by_ucm(key.public_key())
+
+
+def test_a_failure_other_than_a_race_is_not_swallowed(app, monkeypatch):
+    """Fail-closed: a key that could not be recorded is never reported as kept."""
+    from sqlalchemy.exc import OperationalError
+    from models import generated_key
+
+    class Broken:
+        def filter_by(self, **kwargs):
+            raise OperationalError('SELECT', {}, Exception('disk I/O error'))
+    with app.app_context():
+        monkeypatch.setattr(generated_key.GeneratedKeyRecord, 'query', Broken())
+        with pytest.raises(OperationalError):
+            remember_generated_key(ec.generate_private_key(ec.SECP256R1()).public_key())
+        db.session.rollback()
