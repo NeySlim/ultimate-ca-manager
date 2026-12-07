@@ -18,20 +18,32 @@ _RFC5280_FIELDS = {
     'Validity::not_after': 'notAfter',
 }
 
+# pyca's ParseError kinds: a DER-only rule broken, or an element missing or of another type
+_DER_KINDS = frozenset({'InvalidSetOrdering', 'EncodedDefault', 'InvalidLength', 'InvalidValue', 'ExtraData'})
+_STRUCTURE_KINDS = frozenset({'UnexpectedTag', 'ShortData'})
+
 
 class UnreadableCertificate(ValueError):
     """The certificate is not DER or its extensions cannot be read: the message names the defect."""
 
 
 def not_der_reason(exc, labelled: bool = True) -> Optional[str]:
-    """Why pyca refused a certificate's encoding ("not DER: ..."), read from its ASN.1 ParseError;
-    None for any other error. Bytes no CERTIFICATE label names are a certificate only when the
-    whole Certificate parsed (ExtraData) or the failure lies inside its TbsCertificate."""
+    """Why pyca refused a certificate's encoding, read from its ASN.1 ParseError; None for any other
+    error. Only an encoding rule DER adds to BER is "not DER"; an unexpected or missing element says
+    the bytes are another structure: "not a certificate" in a CERTIFICATE block, None outside one."""
     match = _PARSE_ERROR.search(str(exc))
     if not match:
         return None
     kind = match.group(1)
-    if not labelled and kind != 'ExtraData' and '"TbsCertificate::' not in (match.group(2) or ''):
+    if kind in _STRUCTURE_KINDS:
+        prefix = 'not a certificate' if labelled else None
+    elif kind in _DER_KINDS:
+        prefix = 'not DER'
+        if not labelled and kind != 'ExtraData' and '"TbsCertificate::' not in (match.group(2) or ''):
+            prefix = None
+    else:
+        prefix = None
+    if prefix is None:
         return None
     fields = _LOCATION_FIELD.findall(match.group(2) or '')
     field = None
@@ -43,7 +55,7 @@ def not_der_reason(exc, labelled: bool = True) -> Optional[str]:
         return (f'not DER: the attributes of a multi-valued RDN in its {field} are not in DER order '
                 '(X.690 11.6); the tool that made it must be fixed or the certificate regenerated')
     words = re.sub(r'(?<!^)(?=[A-Z])', ' ', kind).lower()
-    return f'not DER: {words} at {field}' if field else f'not DER: {words}'
+    return f'{prefix}: {words} at {field}' if field else f'{prefix}: {words}'
 
 
 def load_certificate(data: bytes, der: bool = False):

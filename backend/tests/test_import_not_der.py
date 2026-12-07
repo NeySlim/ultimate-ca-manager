@@ -104,7 +104,8 @@ def test_other_asn1_defects_are_named_by_kind_and_field():
         with pytest.raises(ValueError) as e:
             x509.load_der_x509_certificate(data)
         found.append(not_der_reason(e.value))
-    assert found == ['not DER: extra data', 'not DER: unexpected tag at tbsCertificate', 'not DER: short data']
+    assert found == ['not DER: extra data', 'not a certificate: unexpected tag at tbsCertificate',
+                     'not a certificate: short data']
     assert not_der_reason(ValueError('Unable to load PEM file')) is None
 
 
@@ -117,6 +118,43 @@ def test_bytes_no_label_calls_a_certificate_are_one_only_past_its_outer_structur
             x509.load_der_x509_certificate(data)
         reasons.append(not_der_reason(e.value, labelled=False))
     assert reasons == ['not DER: extra data', _not_der('issuer'), None, None]
+
+
+def _other_der_objects():
+    """Valid DER that is not a certificate: a CRL, a SubjectPublicKeyInfo and a CSR."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f'Other {uuid.uuid4().hex[:8]}')])
+    crl = (x509.CertificateRevocationListBuilder().issuer_name(name).last_update(dt.datetime(2026, 1, 1))
+           .next_update(dt.datetime(2027, 1, 1)).sign(key, hashes.SHA256()))
+    csr = x509.CertificateSigningRequestBuilder().subject_name(name).sign(key, hashes.SHA256())
+    spki = key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return {'crl': crl.public_bytes(serialization.Encoding.DER), 'spki': spki,
+            'csr': csr.public_bytes(serialization.Encoding.DER)}
+
+
+def test_valid_der_that_is_not_a_certificate_is_not_called_not_der():
+    for data in _other_der_objects().values():
+        with pytest.raises(ValueError) as e:
+            x509.load_der_x509_certificate(data)
+        assert not_der_reason(e.value, labelled=False) is None
+
+
+def test_a_certificate_block_holding_a_key_is_not_a_certificate():
+    key = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    pem = f'-----BEGIN CERTIFICATE-----\n{base64.b64encode(key).decode()}\n-----END CERTIFICATE-----\n'
+    with pytest.raises(ValueError) as e:
+        x509.load_pem_x509_certificate(pem.encode())
+    assert not_der_reason(e.value) == 'not a certificate: unexpected tag at tbsCertificate'
+    data = _analyze_parser(pem)
+    assert data == ['root.pem, block 1 (CERTIFICATE) could not be read: '
+                    'not a certificate: unexpected tag at tbsCertificate']
+
+
+def _analyze_parser(content):
+    parser = SmartParser()
+    assert parser.parse_parts([('root.pem', content)]) == []
+    return [message for _level, message in parser.problems]
 
 
 def _analyze(auth_client, **body):
@@ -137,6 +175,14 @@ def test_smart_import_says_why_a_binary_certificate_could_not_be_read(auth_clien
     wrapped = f'-----BEGIN {label}-----\n{base64.b64encode(der).decode()}\n-----END {label}-----'
     data = _analyze(auth_client, parts=[{'name': 'root.der', 'content': wrapped}])
     assert data['validation']['errors'] == [f'root.der could not be read: {_not_der("subject")}']
+
+
+@pytest.mark.parametrize('kind', ['crl', 'spki', 'csr'])
+def test_smart_import_does_not_call_other_der_not_der(auth_client, kind):
+    der = _other_der_objects()[kind]
+    wrapped = f'-----BEGIN BINARY DATA-----\n{base64.b64encode(der).decode()}\n-----END BINARY DATA-----'
+    data = _analyze(auth_client, parts=[{'name': f'other.{kind}', 'content': wrapped}])
+    assert not any('not DER' in error for error in data['validation']['errors']), data['validation']
 
 
 def test_smart_import_reads_a_sorted_multi_valued_rdn(auth_client):
@@ -175,6 +221,13 @@ def test_an_import_refuses_the_certificate_and_says_why(app, auth_client, route,
     assert r.status_code == 400, r.data
     assert get_json(r)['message'] == f'The certificate cannot be imported: {_not_der("issuer")}'
     assert _counts(app, cn) == (0, 0, 0)
+
+
+@pytest.mark.parametrize('kind', ['crl', 'spki', 'csr'])
+@pytest.mark.parametrize('route', ['/api/v2/certificates/import', '/api/v2/cas/import', '/api/v2/truststore/import'])
+def test_an_import_does_not_call_other_der_not_der(auth_client, route, kind):
+    r = _post(auth_client, route, _other_der_objects()[kind], 'der_file')
+    assert 'not DER' not in (get_json(r) or {}).get('message', ''), r.data
 
 
 @pytest.mark.parametrize('route, form', _ROUTES)
