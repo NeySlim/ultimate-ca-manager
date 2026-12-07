@@ -28,6 +28,7 @@ from services.crl_service import CRLService
 from utils.dn_parse import subject_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
+from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.csr_extensions import csr_extensions
 from utils.ca_serial_counter import next_ca_serial
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject, successor_holder
@@ -221,6 +222,10 @@ class SCEPService:
         self.ca_cert = x509.load_pem_x509_certificate(
             base64.b64decode(self.ca.crt), default_backend()
         )
+        # The FIPS refusal of an EdDSA key at construction, before the RSA-only check that names it less
+        if self.ca.prv:
+            refuse_eddsa_key(load_pem_bytes(self.ca.prv, context=f"SCEP CA {self.ca.id}"),
+                             f"CA '{self.ca.descr}'")
         self._ca_key = None
 
     @property
