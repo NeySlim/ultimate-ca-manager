@@ -151,6 +151,10 @@ export function caMarks(ca, t, { orphan = false } = {}) {
   if (ca.conformity_issues?.length) {
     marks.push({ id: 'nonconforming', icon: 'warning', tone: 'warn', label: t('cas.serial.mark'), title: t('cas.serial.markTitle') })
   }
+  // Issues under the Baseline Requirements (#483): the same short mark in every language
+  if (ca.cabf_mode) {
+    marks.push({ id: 'cabf', icon: 'shield', label: 'CA/B', title: t('cas.cabf.markTitle') })
+  }
   if (ca.cross_certificate_count > 0) {
     marks.push({ id: 'cross', icon: 'link', cross: true, label: t('crossCerts.badge', { count: ca.cross_certificate_count }) })
   }

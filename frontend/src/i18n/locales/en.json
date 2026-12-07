@@ -1745,6 +1745,53 @@
       "failed": "The CA certificate could not be reissued",
       "previousTitle": "Certificates replaced by a reissue:",
       "previousRow": "serial {{serial}}, replaced on {{date}}"
+    },
+    "cabf": {
+      "title": "CA/Browser Forum mode",
+      "markTitle": "CA/Browser Forum mode: issues under the Baseline Requirements for TLS",
+      "state": "State",
+      "help": "In the mode, what this CA signs follows the certificate profiles of the CA/Browser Forum Baseline Requirements for TLS server certificates; any other request is refused before signing. Validating domains and identities, the CP and CPS and the audits remain the operator's duties.",
+      "on": "On",
+      "off": "Off",
+      "validationType": "Default validation type",
+      "validationTypeHint": "For certificates whose template names no validation type (ACME without profile, EST, SCEP). UCM verifies no identity: OV, IV and EV are on your own validation.",
+      "enabledAt": "Turned on",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "changeType": "Change type",
+      "turnOnTitle": "Turn on the CA/Browser Forum mode",
+      "intro": "This CA will then sign only TLS server certificates that conform to the Baseline Requirements: any other request is refused before signing. Nothing already issued changes.",
+      "checking": "Checking the CA. The first check downloads the Debian weak key lists and can take a minute.",
+      "checkFailed": "The check of the CA failed",
+      "ready": "Ready",
+      "blocked": "Blocked",
+      "brVersion": "Baseline Requirements {{version}}",
+      "issuedBefore": "Active certificates issued before: {{active}}; the mode would refuse {{nonconform}} of the {{checked}} checked. It neither changes nor revokes them.",
+      "issuedBeforeSample": "Only the {{checked}} most recent were checked.",
+      "turnedOn": "CA/Browser Forum mode turned on",
+      "turnedOff": "CA/Browser Forum mode turned off",
+      "typeChanged": "Default validation type changed",
+      "changeFailed": "The CA/Browser Forum mode could not be changed",
+      "turnOffConfirm": "Turn the CA/Browser Forum mode off? This CA then signs without the checks of the Baseline Requirements.",
+      "keptByParent": "Kept on while its parent {{name}} is in the mode (BR 1.1).",
+      "fix": {
+        "generalSettings": "General settings",
+        "caaIdentity": "CAA identity",
+        "distribution": "Distribution points",
+        "crlPublication": "CRL publication",
+        "ocsp": "OCSP settings",
+        "certificates": "Certificates",
+        "guide": "Guide",
+        "acme": "ACME settings",
+        "est": "EST settings",
+        "scep": "SCEP settings",
+        "wstep": "WSTEP settings",
+        "tsa": "TSA settings"
+      },
+      "createRoot": "CA/Browser Forum mode (Baseline Requirements for TLS)",
+      "createRootHint": "Needs a protocol base URL in http and a CAA issuer domain name; downloads the Debian weak key lists.",
+      "inherited": "A TLS subordinate of {{name}}, which is in the CA/Browser Forum mode, is in the mode too (BR 1.1).",
+      "outOfScope": "Without serverAuth this CA issues outside the Baseline Requirements: it does not take the mode of {{name}} (BR 7.1.2.3)."
     }
   },
   "csrs": {
@@ -9333,5 +9380,11 @@
     "maximize": "Maximize the window",
     "restore": "Restore the window",
     "close": "Close the window {{name}}"
+  },
+  "cabf": {
+    "refused": {
+      "head": "Refused by the CA/Browser Forum mode of the issuing CA (Baseline Requirements {{version}}):",
+      "title": "Refused by the CA/Browser Forum mode"
+    }
   }
 }

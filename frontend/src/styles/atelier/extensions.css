@@ -540,3 +540,10 @@
 .atl .chain-cross.bad,.atl .mini-notice.bad,.atl .chain-box .revoked-line{color:var(--bad)}
 .atl .chain-cross.bad{margin:0 0 12px}
 .atl .chain-mini .chain-role.bad{color:var(--bad)}
+/* #483: a refusal of the CA/Browser Forum mode, one violation per line: section, text, code */
+.atl .cabf-violations{margin:6px 0 0;padding-left:17px;list-style:disc}
+.atl .cabf-violations li{margin-top:2px;overflow-wrap:anywhere}
+.atl .cabf-violations li>span+span,.atl .cabf-violations .cabf-section+span{margin-left:6px}
+.atl .cabf-violations .cabf-section,.atl .cabf-findings .cabf-section{font-weight:500}
+.atl .cabf-findings .rl-meta .mono+.mono{margin-left:8px}
+.atl .cabf-refusal-dialog{margin:0}

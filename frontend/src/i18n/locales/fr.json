@@ -1555,6 +1555,53 @@
       "failed": "Le certificat de l’AC n’a pas pu être réémis",
       "previousTitle": "Certificats remplacés par une réémission :",
       "previousRow": "série {{serial}}, remplacé le {{date}}"
+    },
+    "cabf": {
+      "title": "Mode CA/Browser Forum",
+      "markTitle": "Mode CA/Browser Forum : émet selon les Baseline Requirements TLS",
+      "state": "État",
+      "help": "Dans ce mode, ce que signe l’AC suit les profils de certificat des Baseline Requirements du CA/Browser Forum pour les certificats de serveur TLS ; toute autre demande est refusée avant signature. La validation des domaines et des identités, la PC et la DPC et les audits restent à la charge de l’opérateur.",
+      "on": "Activé",
+      "off": "Désactivé",
+      "validationType": "Type de validation par défaut",
+      "validationTypeHint": "Pour les certificats dont le modèle ne nomme aucun type de validation (ACME sans profil, EST, SCEP). UCM ne vérifie aucune identité : OV, IV et EV reposent sur votre propre validation.",
+      "enabledAt": "Activé le",
+      "turnOn": "Activer",
+      "turnOff": "Désactiver",
+      "changeType": "Changer le type",
+      "turnOnTitle": "Activer le mode CA/Browser Forum",
+      "intro": "L’AC ne signera plus que des certificats de serveur TLS conformes aux Baseline Requirements : toute autre demande est refusée avant signature. Rien de ce qui est déjà émis ne change.",
+      "checking": "Vérification de l’AC. La première vérification télécharge les listes Debian de clés faibles et peut prendre une minute.",
+      "checkFailed": "La vérification de l’AC a échoué",
+      "ready": "Prête",
+      "blocked": "Bloquée",
+      "brVersion": "Baseline Requirements {{version}}",
+      "issuedBefore": "Certificats actifs émis avant : {{active}} ; le mode en refuserait {{nonconform}} sur les {{checked}} vérifiés. Il ne les modifie ni ne les révoque.",
+      "issuedBeforeSample": "Seuls les {{checked}} plus récents ont été vérifiés.",
+      "turnedOn": "Mode CA/Browser Forum activé",
+      "turnedOff": "Mode CA/Browser Forum désactivé",
+      "typeChanged": "Type de validation par défaut modifié",
+      "changeFailed": "Le mode CA/Browser Forum n’a pas pu être modifié",
+      "turnOffConfirm": "Désactiver le mode CA/Browser Forum ? L’AC signera alors sans les contrôles des Baseline Requirements.",
+      "keptByParent": "Reste activé tant que son AC parente {{name}} est dans le mode (BR 1.1).",
+      "fix": {
+        "generalSettings": "Réglages généraux",
+        "caaIdentity": "Identité CAA",
+        "distribution": "Points de distribution",
+        "crlPublication": "Publication de la CRL",
+        "ocsp": "Réglages OCSP",
+        "certificates": "Certificats",
+        "guide": "Guide",
+        "acme": "Réglages ACME",
+        "est": "Réglages EST",
+        "scep": "Réglages SCEP",
+        "wstep": "Réglages WSTEP",
+        "tsa": "Réglages TSA"
+      },
+      "createRoot": "Mode CA/Browser Forum (Baseline Requirements TLS)",
+      "createRootHint": "Exige une URL de base des protocoles en http et un nom de domaine d’émetteur CAA ; télécharge les listes Debian de clés faibles.",
+      "inherited": "Une AC subordonnée TLS de {{name}}, qui est dans le mode CA/Browser Forum, est elle aussi dans le mode (BR 1.1).",
+      "outOfScope": "Sans serverAuth, cette AC émet hors des Baseline Requirements : elle ne prend pas le mode de {{name}} (BR 7.1.2.3)."
     }
   },
   "certificates": {
@@ -9333,5 +9380,11 @@
     "maximize": "Agrandir la fenêtre",
     "restore": "Restaurer la fenêtre",
     "close": "Fermer la fenêtre {{name}}"
+  },
+  "cabf": {
+    "refused": {
+      "head": "Refusé par le mode CA/Browser Forum de l’AC émettrice (Baseline Requirements {{version}}) :",
+      "title": "Refusé par le mode CA/Browser Forum"
+    }
   }
 }

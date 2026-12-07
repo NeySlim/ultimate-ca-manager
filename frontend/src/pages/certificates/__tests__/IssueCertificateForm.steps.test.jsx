@@ -151,6 +151,26 @@ describe('IssueCertificateForm steps', () => {
     expect(onSubmit).toHaveBeenCalledTimes(2)
   })
 
+  it('lists the violations of a refusal of the CA/Browser Forum mode in the Review step (#483)', async () => {
+    const onSubmit = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Refused by the CA/Browser Forum mode of the issuing CA'), {
+      status: 400, data: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [
+        { section: '7.1.2.7.12', code: 'cabf.internal_name', message: 'printer.local is an Internal Name' },
+        { section: '6.3.2', code: 'cabf.validity', message: 'at most 199 days' },
+      ] } },
+    }))
+    renderForm({ onSubmit })
+    fill()
+    await reviewAndIssue(onSubmit)
+    const refusal = await screen.findByTestId('cabf-refusal')
+    expect(refusal.getAttribute('role')).toBe('alert')
+    const rows = within(refusal).getAllByRole('listitem').map((li) => li.textContent)
+    expect(rows[0]).toContain('BR 7.1.2.7.12')
+    expect(rows[0]).toContain('printer.local is an Internal Name')
+    expect(rows[0]).toContain('cabf.internal_name')
+    expect(rows[1]).toContain('BR 6.3.2')
+    expect(screen.queryByTestId('issue-error')).toBeNull()
+  })
+
   it('keeps its buttons in place while sending and gives the focus back to Issue after a refusal', async () => {
     let refuse
     const onSubmit = vi.fn(() => new Promise((_, reject) => { refuse = reject }))

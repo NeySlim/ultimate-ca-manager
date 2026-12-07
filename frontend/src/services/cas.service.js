@@ -33,6 +33,11 @@ export const casService = {
     return apiClient.delete(`/cas/${id}`)
   },
 
+  // What turning the CA/Browser Forum mode on would break (#483); changes nothing
+  async cabfPreflight(id) {
+    return apiClient.get(`/cas/${id}/cabf-preflight`)
+  },
+
   // Parent whose signature cannot be verified here: linked or unlinked on an explicit confirmation
   async confirmParent(id, parentId) {
     return apiClient.post(`/cas/${id}/parent-confirmation`, { parent_id: parentId, confirm: true })

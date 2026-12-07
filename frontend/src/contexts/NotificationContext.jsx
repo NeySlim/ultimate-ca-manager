@@ -27,7 +27,9 @@ function ConfirmBody({ dialog, t, onAnswer }) {
     <>
       {danger
         ? <div className="notice warn"><Icon name="warning" /><span>{dialog.message}</span></div>
-        : <p className="event-detail">{dialog.message}</p>}
+        : typeof dialog.message === 'string' ? <p className="event-detail">{dialog.message}</p>
+          // A message built of blocks (a list of violations) is not a paragraph
+          : <div className="event-detail">{dialog.message}</div>}
       <div className="modal-actions">
         {cancel && <button type="button" className="btn" data-action="close-modal" data-autofocus="" onClick={() => onAnswer(false)}>{cancel}</button>}
         <button type="button" className={danger ? 'btn danger' : 'btn primary'} data-write="" data-autofocus={cancel ? undefined : ''}

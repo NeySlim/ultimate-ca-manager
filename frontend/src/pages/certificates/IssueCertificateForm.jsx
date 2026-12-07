@@ -20,6 +20,8 @@ import { VALIDITY } from '../../constants/config'
 import { LEAF_KEY_USAGES, leafKeyUsages } from '../../lib/keyUsages'
 import { resolveDuplicateCa, resolveDuplicateTemplate } from '../../lib/duplicateCertificate'
 import { DRAFT_FIELDS, draftOp, dropDraft, keepDraft, takeDraft } from './issue/issueDrafts'
+import { cabfRefusalOf } from '../../lib/cabf'
+import { CabfRefusal } from '../../components/cabf/CabfRefusal'
 import {
   CERT_TYPE_KEYS, certificateHash, certificateType, csrReviewInfo, describeRequest, listOf, SAN_FIELDS,
 } from './issue/describeRequest'
@@ -660,8 +662,10 @@ export function IssueCertificateForm({
       if (onSent) onSent(outcome)
       else if (outcome?.approval !== undefined) setApproval(outcome.approval || '')
     } catch (err) {
-      // The refusal stays in the step; the entry is kept for a correction and Issue takes the focus back
-      setSubmitError(err?.message || t('common.operationFailed'))
+      // The refusal stays in the step; the entry is kept for a correction and Issue takes the focus back.
+      // A refusal of the CA/Browser Forum mode lists its violations (#483)
+      const refusal = cabfRefusalOf(err)
+      setSubmitError(refusal ? { refusal } : (err?.message || t('common.operationFailed')))
       focusLater(submitButton)
     } finally {
       issuingRef.current = false
@@ -1355,7 +1359,10 @@ export function IssueCertificateForm({
             <span>{t(request.kind === 'renew' ? `${P}reviewNoteRenew` : `${P}reviewNote`)}</span>
           </div>
         )}
-        {submitError && (
+        {submitError?.refusal && (
+          <div style={{ marginTop: 18 }}><CabfRefusal refusal={submitError.refusal} t={t} /></div>
+        )}
+        {submitError && !submitError.refusal && (
           <div className="notice bad" style={{ marginTop: 18, marginBottom: 0 }} role="alert" data-testid="issue-error">
             <Icon name="warning" /><span>{submitError}</span>
           </div>

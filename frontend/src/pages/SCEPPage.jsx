@@ -23,6 +23,7 @@ import { useDockParam, useDockSelection, asId } from '../components/atelier/useD
 import { stateLabel } from '../lib/stateLabel'
 import { scepPickerCas, unlistedScepPickerCas } from '../lib/caSelection'
 import { extractData } from '../lib/utils'
+import { reportFailure } from '../lib/cabfReport'
 import { dateTimeOf } from './admin/adminDates'
 import { compactAgo } from '../lib/relativeTime'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
@@ -328,7 +329,8 @@ export default function SCEPPage() {
       setOpenRequest(null)
       loadData()
     } catch (error) {
-      showError(error.message || t('messages.errors.updateFailed.generic'))
+      // A refusal of the CA/Browser Forum mode lists its violations (#483)
+      reportFailure(error, t('messages.errors.updateFailed.generic'), { showError, showConfirm }, t)
     }
   }
   const handleReject = async () => {

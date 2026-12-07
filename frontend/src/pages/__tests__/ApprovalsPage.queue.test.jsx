@@ -11,7 +11,7 @@ configure({ asyncUtilTimeout: 5000 })
 
 const stable = vi.hoisted(() => ({
   i18n: null,
-  notify: { showSuccess: () => {}, showError: () => {}, showInfo: () => {}, showWarning: () => {} },
+  notify: { showSuccess: () => {}, showError: () => {}, showInfo: () => {}, showWarning: () => {}, showConfirm: async () => true },
   canWrite: true,
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => stable.i18n, Trans: ({ children }) => children, initReactI18next: { type: '3rdParty', init: () => {} } }))
@@ -173,6 +173,23 @@ describe('ApprovalsPage queue', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByTestId('bulk-outcome')).toBeNull()
     success.mockRestore()
+  })
+
+  it('lists the violations of the CA/Browser Forum mode when an approval issued nothing (#483)', async () => {
+    const confirm = vi.spyOn(stable.notify, 'showConfirm')
+    const error = vi.spyOn(stable.notify, 'showError')
+    const violation = { section: '7.1.2.7.12', code: 'cabf.internal_name', message: 'printer.local is an Internal Name' }
+    api.approve.mockResolvedValue({ data: { certificate_issued: false, issue_error: 'Refused by the CA/Browser Forum mode',
+      issue_refusal: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [violation] } } } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByTestId('decision-confirm'))
+    await waitFor(() => expect(confirm).toHaveBeenCalled())
+    expect(confirm.mock.calls[0][0].props.refusal.violations).toEqual([violation])
+    expect(error).not.toHaveBeenCalled()
+    confirm.mockRestore()
+    error.mockRestore()
   })
 
   it('says which request a single rejection was for', async () => {
