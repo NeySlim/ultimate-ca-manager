@@ -10,6 +10,7 @@ from flask import Blueprint, request, g
 from auth.unified import require_auth, has_permission
 from fips_mode import FipsRestricted
 from services.smart_import import SmartImporter
+from services.smart_import.parser import ImportParts
 from services.audit_service import AuditService
 from utils.response import success_response, error_response
 from utils.certificate_readability import UnreadableCertificate
@@ -45,7 +46,7 @@ def _passwords(data):
 
 def _content_too_large(content) -> bool:
     """True if content exceeds the smart-import size cap (measured in bytes)."""
-    if isinstance(content, list):
+    if isinstance(content, ImportParts):
         return sum(len(text.encode('utf-8', errors='ignore')) for _name, text in content) > MAX_IMPORT_CONTENT_BYTES
     if isinstance(content, str):
         return len(content.encode('utf-8', errors='ignore')) > MAX_IMPORT_CONTENT_BYTES
@@ -60,6 +61,8 @@ def _content(data, missing):
         content = data.get('content')
         if not content:
             return None, error_response(missing, 400)
+        if not isinstance(content, str):
+            return None, error_response('content must be a string', 400)
     else:
         if 'content' in data:
             return None, error_response('Give content or parts, not both', 400)
@@ -74,6 +77,7 @@ def _content(data, missing):
                 return None, error_response(
                     f'Each part needs a content and a name of at most {MAX_PART_NAME} characters, or none', 400)
             content.append((name or None, text))
+        content = ImportParts(content)
     if _content_too_large(content):
         return None, error_response("Content exceeds maximum import size", 413)
     return content, None

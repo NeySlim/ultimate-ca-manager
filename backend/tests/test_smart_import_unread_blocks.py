@@ -161,6 +161,11 @@ def test_a_pkcs12_the_password_does_not_open_says_so(auth_client):
     ({'parts': [{'name': 'a.pem', 'content': 'x'}], 'content': 'x'}, 400),
     ({'parts': [{'name': None, 'content': 'x'}] * 65}, 400),
     ({'parts': [{'name': f'{i}.pem', 'content': 'A' * (2 * 1024 * 1024)} for i in range(3)]}, 413),
+    # content is one text: a list would pass the checks of parts by
+    ({'content': ['a']}, 400),
+    ({'content': [['a.pem', 'x']] * 2000}, 400),
+    ({'content': {'a': 'b'}}, 400),
+    ({'content': 3}, 400),
 ])
 @pytest.mark.parametrize('route', [ANALYZE, EXECUTE])
 def test_parts_are_checked(auth_client, route, body, status):

@@ -297,6 +297,11 @@ class ObjectType(Enum):
     UNKNOWN = "unknown"
 
 
+class ImportParts(tuple):
+    """The (file name or None, text) files of one import form, told apart from a single content by
+    their type: a list sent as `content` is never read as parts."""
+
+
 @dataclass
 class ParsedObject:
     """Represents a detected cryptographic object"""

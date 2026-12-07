@@ -27,7 +27,7 @@ from utils.certificate_readability import UnreadableCertificate
 from utils.trusted_proxy import client_ip
 from services.ca import labels as ca_label_rules
 from models import db, Certificate, CA, AuditLog
-from .parser import ParsedObject, ObjectType, SmartParser
+from .parser import ImportParts, ParsedObject, ObjectType, SmartParser
 from .chain_builder import ChainBuilder, ChainInfo
 from security.encryption import encrypt_private_key
 
@@ -195,7 +195,7 @@ class SmartImporter:
     
     def _parse_fresh(self, content, password) -> List[ParsedObject]:
         """Objects of *content*: one text, or the (file name, text) parts the import form sends."""
-        parts = content if isinstance(content, list) else [(None, content)]
+        parts = content if isinstance(content, ImportParts) else [(None, content)]
         # Before any parsing, as the other imports: the FIPS provider cannot load an EdDSA key
         for _name, text in parts:
             refuse_eddsa_key(text, 'the imported file')
@@ -208,7 +208,7 @@ class SmartImporter:
         Analyze content without importing.
         
         Args:
-            content: PEM/DER/PKCS12 content, or a list of (file name or None, content)
+            content: PEM/DER/PKCS12 content, or ImportParts of (file name or None, content)
             password: Optional password for encrypted content, or a list tried in turn
             include_pem: add `pem` to each certificate and private key (what the caller gave, opened)
             
