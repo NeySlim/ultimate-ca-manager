@@ -333,8 +333,9 @@ export default function CertificateToolsPage() {
     }
   })()
 
+  // « The outcome shows here » points at its own line: it stays under the button
   const runTest = (label, icon, onRun) => (
-    <SettingsTest id={activeTool} label={label} icon={icon} write={false} primary busy={loading} onTest={onRun} result={outcome} hint={t('tools.runHint')} />
+    <SettingsTest id={activeTool} label={label} icon={icon} write={false} primary busy={loading} onTest={onRun} result={outcome} hint={t('tools.runHint')} hintMode="inline" />
   )
 
   const sslProblemText = (p) => [
