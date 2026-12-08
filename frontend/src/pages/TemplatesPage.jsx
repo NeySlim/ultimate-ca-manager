@@ -17,6 +17,9 @@ import { useDockSelection } from '../components/atelier/useDockParam'
 import { fact } from '../components/atelier/facts'
 import { Breakable } from '../components/atelier/Breakable'
 import { DurationField } from '../components/atelier/DurationField'
+import { WithTip } from '../components/atelier/HelpTip'
+import { sectionHint } from '../components/atelier/sectionHint'
+import { hintAsTip } from '../components/atelier/hintRule'
 import { daysDuration, durationBody, durationErrorText, durationFromStored, durationProblem, subDayWords } from '../lib/duration'
 import { templatesService } from '../services'
 import { useNotification } from '../contexts'
@@ -588,10 +591,10 @@ function ValidationTypeFields({ formData, set }) {
     ...VALIDATION_TYPES.map((v) => ({ value: v.key, label: t(`templates.validation.types.${v.key}`) })),
     ...(type === 'conflict' ? [{ value: 'conflict', label: t('templates.validation.conflictOption'), disabled: true }] : []),
   ]
+  const head = sectionHint({ id: 'tpl-validation', legend: t('templates.validation.title'), hint: t('templates.validation.notice') })
   return (
-    <fieldset className="field full" data-testid="tpl-validation-type" aria-describedby="hint-tpl-validation">
-      <legend>{t('templates.validation.title')}</legend>
-      <small id="hint-tpl-validation">{t('templates.validation.notice')}</small>
+    <fieldset className="field full" data-testid="tpl-validation-type" {...head.props}>
+      {head.legend}{head.intro}
       <div className="form-fields">
         <Select id="tpl-validation-type" label={t('templates.validation.type')} value={type} options={options}
           onChange={(val) => set('policy_oids', withValidationType(formData.policy_oids, val))} />
@@ -616,13 +619,15 @@ function CnPatternFields({ formData, set }) {
   const { t } = useTranslation()
   const source = cnPatternSource(formData.template_type, formData.ad_derived_subject)
   const nonUnique = cnPatternNonUnique(formData.subject_cn_pattern)
+  // Braces go in as values: i18next reads {{x}} in a string as its own variable
+  const hint = t('templates.cnPatternDescription', { open: '{{', close: '}}' })
+  const tip = hintAsTip(hint)
   return (
     <div className="field full" data-testid="cn-pattern">
-      <label htmlFor="tpl-cn-pattern">{t('templates.cnPattern')}</label>
+      <WithTip tip={tip} id="hint-tpl-cn-pattern" label={t('templates.cnPattern')} hint={hint}><label htmlFor="tpl-cn-pattern">{t('templates.cnPattern')}</label></WithTip>
       <input id="tpl-cn-pattern" value={formData.subject_cn_pattern} onChange={(e) => set('subject_cn_pattern', e.target.value)} placeholder="{hostname}-WiFi"
         maxLength={255} autoComplete="off" spellCheck="false" aria-describedby="hint-tpl-cn-pattern" />
-      {/* Braces go in as values: i18next reads {{x}} in a string as its own variable */}
-      <small id="hint-tpl-cn-pattern">{t('templates.cnPatternDescription', { open: '{{', close: '}}' })}</small>
+      {!tip && <small id="hint-tpl-cn-pattern">{hint}</small>}
       {source === 'request' ? (
         <small data-testid="cn-pattern-unavailable">{t('templates.cnPatternUnavailable')}</small>
       ) : (
@@ -746,6 +751,11 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
     </div>
   )
 
+  // Each section's introduction: under its legend when short, in the « ? » beside it when long
+  const pinned = sectionHint({ id: 'tpl-pinned', legend: t('templates.pinnedSubjectFields'), hint: t('templates.pinnedSubjectFieldsDescription') })
+  const sanHead = sectionHint({ id: 'tpl-san', legend: t('common.subjectAltNames'), hint: t('templates.sanTypesHint') })
+  const qcHead = sectionHint({ id: 'tpl-qc', legend: t('templates.qc.title'), hint: t('templates.qc.hint') })
+  const pdsHead = sectionHint({ id: 'tpl-pds', legend: t('templates.qc.pds'), hint: t('templates.qc.pdsHint') })
   return (
     <form className="template-form" onSubmit={handleSubmit}>
       <div className="form-fields">
@@ -796,9 +806,8 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
           {checkLine(formData.autoenroll_enabled, (v) => set('autoenroll_enabled', v), t('templates.autoenrollEnabled'), t('templates.autoenrollEnabledDescription'))}
           <Input id="tpl-ad-group" label={t('templates.allowedAdGroup')} value={formData.allowed_ad_group} onChange={(e) => set('allowed_ad_group', e.target.value)}
             placeholder={t('templates.allowedAdGroupPlaceholder')} helperText={t('templates.allowedAdGroupDescription')} />
-          <fieldset className="field full" aria-describedby="hint-tpl-pinned">
-            <legend>{t('templates.pinnedSubjectFields')}</legend>
-            <small id="hint-tpl-pinned">{t('templates.pinnedSubjectFieldsDescription')}</small>
+          <fieldset className="field full" {...pinned.props}>
+            {pinned.legend}{pinned.intro}
             <div className="subject-grid">
               <Input id="tpl-pin-c" label={t('templates.pinnedField', { field: dnLabel(t, 'country') })} value={formData.pinned_subject_fields.C} onChange={(e) => updatePinned('C', e.target.value)} placeholder={t('common.countryPlaceholder')} />
               <Input id="tpl-pin-st" label={t('templates.pinnedField', { field: dnLabel(t, 'state') })} value={formData.pinned_subject_fields.ST} onChange={(e) => updatePinned('ST', e.target.value)} placeholder={t('common.statePlaceholder')} />
@@ -820,10 +829,10 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
             <legend>{t('common.extKeyUsage')}</legend>
             {checkGrid('extended_key_usage', ekuOptions)}
           </fieldset>
-          <fieldset className="field full" aria-describedby="hint-tpl-san">
-            <legend>{t('common.subjectAltNames')}</legend>
+          <fieldset className="field full" {...sanHead.props}>
+            {sanHead.legend}
             {checkGrid('san_types', SAN_TYPE_OPTIONS, (st) => t(SAN_TYPE_LABEL_KEYS[st], st.toUpperCase()))}
-            <small id="hint-tpl-san">{t('templates.sanTypesHint')}</small>
+            {sanHead.intro}
             {checkLine(formData.enforce_san_types, (v) => set('enforce_san_types', v), t('templates.enforceSanTypes'), t('templates.enforceSanTypesDescription'))}
           </fieldset>
         </fieldset>
@@ -832,9 +841,8 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         <ValidationTypeFields formData={formData} set={set} />
 
         {/* qcStatements + policy OIDs */}
-        <fieldset className="field full" aria-describedby="hint-tpl-qc">
-          <legend>{t('templates.qc.title')}</legend>
-          <small id="hint-tpl-qc">{t('templates.qc.hint')}</small>
+        <fieldset className="field full" {...qcHead.props}>
+          {qcHead.legend}{qcHead.intro}
           <p className="notice warn" style={{ margin: '4px 0' }}><Icon name="warning" /><span>{t('templates.qc.legalWarning')}</span></p>
           <div className="choice-grid">
             <label className="checkbox-line">
@@ -864,9 +872,8 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
               <Input id="tpl-qc-exponent" label={t('templates.qc.limitExponent')} type="number" value={formData.qc.limit_exponent} onChange={(e) => setQc('limit_exponent', e.target.value)} />
             </div>
           </fieldset>
-          <fieldset className="field full" aria-describedby="hint-tpl-pds">
-            <legend>{t('templates.qc.pds')}</legend>
-            <small id="hint-tpl-pds">{t('templates.qc.pdsHint')}</small>
+          <fieldset className="field full" {...pdsHead.props}>
+            {pdsHead.legend}{pdsHead.intro}
             <div className="row-list">
               {formData.qc.pds.map((entry, i) => (
                 <div key={i} className="ext-row">

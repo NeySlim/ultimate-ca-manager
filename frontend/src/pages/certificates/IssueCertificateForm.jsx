@@ -7,6 +7,10 @@ import { Fragment, useState, useEffect, useMemo, useRef, useId } from 'react'
 import { Icon } from '../../components/atelier/Icon'
 import { Facts } from '../../components/atelier/Detail'
 import { DurationHint, DurationInputs } from '../../components/atelier/DurationField'
+import { HelpTip } from '../../components/atelier/HelpTip'
+import { RadioOption } from '../../components/atelier/Form'
+import { hintAsTip } from '../../components/atelier/hintRule'
+import { sectionHint } from '../../components/atelier/sectionHint'
 import { DAY_SECONDS, daysDuration, durationBody, durationFromStored, durationHintId, durationProblem, durationSeconds, durationWords } from '../../lib/duration'
 import { templatesService, ekuService, toolsService, csrsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
@@ -699,6 +703,14 @@ export function IssueCertificateForm({
     'aria-invalid': errors[key] ? 'true' : undefined,
     'aria-describedby': describedBy(hint && id(hint), ...more, errors[key] && id(`err-${key}`)),
   })
+  // A hint under its field when short, in the « ? » beside its label when long (hintRule); the id stays the same
+  const tipFor = (key, label, hint, mode) => (hintAsTip(hint, mode) ? <HelpTip id={id(key)} label={label}>{hint}</HelpTip> : null)
+  const head = (key, label, hint, labelEl, mode) => {
+    const tip = tipFor(key, label, hint, mode)
+    return tip ? <span className="field-head">{labelEl}{tip}</span> : labelEl
+  }
+  const below = (key, hint, mode) => (hintAsTip(hint, mode) ? null : <small id={key ? id(key) : undefined}>{hint}</small>)
+  const sec = (key, legend, hint) => sectionHint({ legend, hint, hintId: id(key), legendId: id(`${key}-legend`) })
   const clearError = (...keys) => {
     if (keys.some((k) => errors[k])) setErrors((all) => Object.fromEntries(Object.entries(all).filter(([k]) => !keys.includes(k))))
   }
@@ -825,10 +837,10 @@ export function IssueCertificateForm({
 
   const renderSans = () => {
     if (renew) {
+      const renewSanHead = sec('hint-san', t(`${P}sansLegend`), t(`${P}sansRenew`))
       return (
-        <fieldset className="field full">
-          <legend>{t(`${P}sansLegend`)}</legend>
-          <small id={id('hint-san')}>{t(`${P}sansRenew`)}</small>
+        <fieldset className="field full" {...renewSanHead.props}>
+          {renewSanHead.legend}{renewSanHead.intro}
           {/* The rows and buttons of an issuance, read-only: the server keeps the names; without any
               name, the empty row of the Atelier keeps its place */}
           <div className="row-list">
@@ -852,16 +864,18 @@ export function IssueCertificateForm({
     }
     const types = (enforcedSanTypes || SAN_TYPES).map((s) => SAN_LABEL[s]).join(', ')
     const included = autoSans.map((s) => `${SAN_LABEL[s.type]} ${s.value}`).join(', ')
+    const sanHint = [csrMode ? t(`${P}sansCsrHint`) : t(enforcedSanTypes ? `${P}sansHintEnforced` : `${P}sansHint`, { types }),
+      !csrMode && !included && serverType && t(`${P}sansCnCounts`)].filter(Boolean).join(' ')
+    const sanHead = sec('hint-san', t(`${P}sansLegend`), sanHint)
     return (
-      <fieldset className="field full">
-        <legend>{t(`${P}sansLegend`)}</legend>
-        <small id={id('hint-san')}>
-          {csrMode ? t(`${P}sansCsrHint`)
-            : t(enforcedSanTypes ? `${P}sansHintEnforced` : `${P}sansHint`, { types })}
-          {!csrMode && (included
-            ? <span data-testid="auto-sans"> {t(`${P}autoIncluded`, { list: included })}</span>
-            : serverType && <> {t(`${P}sansCnCounts`)}</>)}
-        </small>
+      <fieldset className="field full" {...sanHead.props}>
+        {sanHead.legend}
+        {sanHead.tip ? (included && !csrMode && <small data-testid="auto-sans">{t(`${P}autoIncluded`, { list: included })}</small>) : (
+          <small id={id('hint-san')}>
+            {sanHint}
+            {!csrMode && included && <span data-testid="auto-sans"> {t(`${P}autoIncluded`, { list: included })}</span>}
+          </small>
+        )}
         <div className="row-list">
           {d.sans.map((s, i) => (
             <div className="san-row" key={i}>
@@ -898,6 +912,16 @@ export function IssueCertificateForm({
     )
   }
 
+  const caHint = renew ? t(`${P}caRenewHint`) : t(`${P}caCount`, { count: signers.length })
+  const templateHint = renew ? t(`${P}templateRenewHint`) : (template?.description || (template ? '' : t(`${P}templateNoneHint`)))
+  const cnHint = t(renew ? `${P}cnRenewHint` : csrMode ? `${P}cnCsrHint` : serverType ? `${P}cnHint` : `${P}cnHintName`)
+  const descriptionHint = t(renew ? `${P}descriptionRenewHint` : csrMode ? `${P}descriptionCsrHint` : `${P}descriptionHint`)
+  const keyFieldHint = renew ? t(`${P}keyHintRenew`) : keyHint()
+  const daysHint = renew
+    ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: durationWords(originalDurationSeconds(certificate), t) })
+    : limit.bound
+      ? t(`${P}validityHintCa`, { max: num(maxDays), date: formatDate(caExpiry, { time: false }) })
+      : t(`${P}validityHint`, { max: num(maxDays) })
   const renderConfigure = () => (
     <form onSubmit={toReview} noValidate>
       {!renew && onPrefillFile && <PrefillFromFile kind="certificate" onRead={onPrefillFile} />}
@@ -925,7 +949,7 @@ export function IssueCertificateForm({
       <div className="form-layout">
         <div className="form-fields">
           <div className="field">
-            <label htmlFor={id('template')}>{t(`${P}template`)}</label>
+            {head('hint-template', t(`${P}template`), templateHint, <label htmlFor={id('template')}>{t(`${P}template`)}</label>)}
             {renew ? (
               fixed('template', certificate?.template_name || t(`${P}noTemplate`), 'hint-template', { ref: firstField, 'data-autofocus': '' })
             ) : (
@@ -941,12 +965,10 @@ export function IssueCertificateForm({
                 )}
               </select>
             )}
-            <small id={id('hint-template')}>
-              {renew ? t(`${P}templateRenewHint`) : (template?.description || (template ? '' : t(`${P}templateNoneHint`)))}
-            </small>
+            {hintAsTip(templateHint) ? null : <small id={id('hint-template')}>{templateHint}</small>}
           </div>
           <div className="field">
-            <label htmlFor={id('ca')}>{t(`${P}authority`)}</label>
+            {head('hint-ca', t(`${P}authority`), caHint, <label htmlFor={id('ca')}>{t(`${P}authority`)}</label>)}
             {renew ? fixed('ca', certificate?.issuer_name || '', 'hint-ca') : (
               <select id={id('ca')} value={d.ca_id} {...errorProps('ca', 'hint-ca')}
                 onChange={(e) => (e.target.value === SHOW_HIDDEN
@@ -958,31 +980,30 @@ export function IssueCertificateForm({
                 )}
               </select>
             )}
-            <small id={id('hint-ca')}>
-              {renew ? t(`${P}caRenewHint`) : t(`${P}caCount`, { count: signers.length })}
-            </small>
+            {below('hint-ca', caHint)}
             <FieldError id={id('err-ca')} message={errors.ca} />
           </div>
 
           <div className="field full">
-            <label htmlFor={id('cn')}>{dnLabel(t, 'commonName')}</label>
+            {head('hint-cn', dnLabel(t, 'commonName'), cnHint, <label htmlFor={id('cn')}>{dnLabel(t, 'commonName')}</label>)}
             <input id={id('cn')} value={renew ? (certificate?.cn || certificate?.common_name || '') : d.cn} maxLength={253}
               readOnly={renew} disabled={csrMode} autoComplete="off" spellCheck="false"
               placeholder={csrMode || renew ? '' : t(serverType ? `${P}cnHostPlaceholder` : `${P}cnNamePlaceholder`)}
               {...errorProps('cn', 'hint-cn')}
               onChange={(e) => { clearError('cn'); set({ cn: e.target.value }) }} />
-            <small id={id('hint-cn')}>{t(renew ? `${P}cnRenewHint` : csrMode ? `${P}cnCsrHint` : serverType ? `${P}cnHint` : `${P}cnHintName`)}</small>
+            {below('hint-cn', cnHint)}
             <FieldError id={id('err-cn')} message={errors.cn} />
           </div>
 
           <div className="field full">
-            <label htmlFor={id('description')}>{t(`${P}description`)} <span className="optional">{t(`${P}optional`)}</span></label>
+            {head('hint-description', t(`${P}description`), descriptionHint,
+              <label htmlFor={id('description')}>{t(`${P}description`)} <span className="optional">{t(`${P}optional`)}</span></label>)}
             {renew ? fixed('description', certificate?.descr || certificate?.description || '', 'hint-description') : (
               <input id={id('description')} value={d.description} maxLength={120} disabled={csrMode} autoComplete="off"
                 placeholder={t(`${P}descriptionPlaceholder`)} aria-describedby={id('hint-description')}
                 onChange={(e) => set({ description: e.target.value })} />
             )}
-            <small id={id('hint-description')}>{t(renew ? `${P}descriptionRenewHint` : csrMode ? `${P}descriptionCsrHint` : `${P}descriptionHint`)}</small>
+            {below('hint-description', descriptionHint)}
           </div>
 
           {renew && cabfCa && (
@@ -991,28 +1012,24 @@ export function IssueCertificateForm({
           <fieldset className="field full">
             <legend>{t(`${P}keySource`)}</legend>
             <div className="choice-grid">
-              <label className="format-option">
-                <input type="radio" name={id('keySource')} value="generate" checked={renew || !csrMode}
-                  onChange={() => set({ keySource: 'generate' })} />
-                <span>{t(`${P}keyGenerate`)}<small>{t(cabfCa ? `${P}keyGenerateCabfHint` : renew ? `${P}keyGenerateRenewHint` : `${P}keyGenerateHint`)}</small></span>
-              </label>
+              {/* The CA/Browser Forum refusal changes the outcome: it stays in view */}
+              <RadioOption id={id('keySource-generate')} name={id('keySource')} checked={renew || !csrMode} onPick={() => set({ keySource: 'generate' })}
+                option={{ value: 'generate', label: t(`${P}keyGenerate`), hint: t(cabfCa ? `${P}keyGenerateCabfHint` : renew ? `${P}keyGenerateRenewHint` : `${P}keyGenerateHint`), hintMode: cabfCa ? 'inline' : undefined }} />
               {(renew || canUseCsr) && (
-                <label className="format-option">
-                  <input type="radio" name={id('keySource')} value="csr" checked={csrMode} disabled={renew}
-                    onChange={() => { clearError('key'); set({ keySource: 'csr' }) }} />
-                  <span>{t(`${P}keyCsr`)}<small>{t(renew ? `${P}keyCsrRenewHint` : `${P}keyCsrHint`)}</small></span>
-                </label>
+                <RadioOption id={id('keySource-csr')} name={id('keySource')} checked={csrMode} disabled={renew}
+                  onPick={() => { clearError('key'); set({ keySource: 'csr' }) }}
+                  option={{ value: 'csr', label: t(`${P}keyCsr`), hint: t(renew ? `${P}keyCsrRenewHint` : `${P}keyCsrHint`) }} />
               )}
             </div>
           </fieldset>
 
           {csrMode && (
             <div className="field full">
-              <label htmlFor={id('csr')}>{t(`${P}csr`)}</label>
+              {head('hint-csr', t(`${P}csr`), t(`${P}csrHint`), <label htmlFor={id('csr')}>{t(`${P}csr`)}</label>)}
               <textarea id={id('csr')} className="mono" rows={5} spellCheck="false" value={d.csr}
                 placeholder="-----BEGIN CERTIFICATE REQUEST-----" {...errorProps('csr', 'hint-csr')}
                 onChange={(e) => { clearError('csr'); set({ csr: e.target.value }) }} />
-              <small id={id('hint-csr')}>{t(`${P}csrHint`)}</small>
+              {below('hint-csr', t(`${P}csrHint`))}
               <label className="text-link">
                 <input type="file" accept=".csr,.pem,.req,.txt" className="sr-only"
                   onChange={async (e) => {
@@ -1026,7 +1043,7 @@ export function IssueCertificateForm({
           )}
 
           <div className="field">
-            <label htmlFor={id('key')}>{t(`${P}keyAlgorithm`)}</label>
+            {head('hint-key', t(`${P}keyAlgorithm`), keyFieldHint, <label htmlFor={id('key')}>{t(`${P}keyAlgorithm`)}</label>)}
             {renew ? fixed('key', certificateKeyLabel(certificate, t) || '', 'hint-key') : (
               <select id={id('key')} value={csrMode || noKeyAllowed ? '' : (isHybrid ? hybridChoice.classical : d.key)}
                 disabled={csrMode || isHybrid} {...errorProps('key', 'hint-key')}
@@ -1040,7 +1057,7 @@ export function IssueCertificateForm({
                 )}
               </select>
             )}
-            <small id={id('hint-key')}>{renew ? t(`${P}keyHintRenew`) : keyHint()}</small>
+            {below('hint-key', keyFieldHint)}
             {!renew && !csrMode && !isHybrid && isBrainpool(d.key) && <small className="brainpool" role="note"><Icon name="warning" /><span>{t('common.keyGroups.brainpoolWarning')}</span></small>}
             <FieldError id={id('err-key')} message={errors.key || (noKeyAllowed && !csrMode ? t('certificates.noKeyTypeAllowedByPolicy') : '')} />
           </div>
@@ -1049,6 +1066,7 @@ export function IssueCertificateForm({
               <label htmlFor={id(d.validityMode === 'date' && !renew ? 'date' : 'days')}>
                 {t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validity`)}
               </label>
+              {tipFor('hint-days', t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validity`), daysHint)}
               {!renew && (
                 <button type="button" className="text-link" aria-label={t(d.validityMode === 'date' ? `${P}useDays` : `${P}useDate`)}
                   title={t(d.validityMode === 'date' ? `${P}useDays` : `${P}useDate`)}
@@ -1067,13 +1085,7 @@ export function IssueCertificateForm({
                 onChange={(v) => { clearError('days'); set({ validity_days: v.amount, validity_unit: v.unit, daysBy: 'user' }) }} />
             )}
             {(d.validityMode !== 'date' || renew) && <DurationHint id={id('approx-days')} value={duration} t={t} />}
-            <small id={id('hint-days')}>
-              {renew
-                ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: durationWords(originalDurationSeconds(certificate), t) })
-                : limit.bound
-                  ? t(`${P}validityHintCa`, { max: num(maxDays), date: formatDate(caExpiry, { time: false }) })
-                  : t(`${P}validityHint`, { max: num(maxDays) })}
-            </small>
+            {below('hint-days', daysHint)}
             <FieldError id={id('err-days')} message={errors.days} />
           </div>
 
@@ -1102,6 +1114,11 @@ export function IssueCertificateForm({
 
   function renderAdvanced() {
     const extras = d.extra_ekus.filter((oid) => !COMMON_EKUS.some(([, o]) => o === oid))
+    const certTypeHint = template ? t('certificates.certTypeFromTemplate') : t(`${P}certTypeHint`)
+    const extHint = `${t(`${P}extHint`)} ${template ? t('customExtensions.requestHint') : ''}`.trim()
+    const kuHead = sec('hint-ku', t(`${P}keyUsage`), t(`${P}keyUsageHint`))
+    const subjectHead = sec('hint-subject', t(`${P}subject`), t(`${P}subjectHint`))
+    const extHead = sec('hint-ext', t('customExtensions.title'), extHint)
     return (
       <div className="field full advanced">
         <button type="button" className="advanced-toggle" aria-expanded={d.advanced} aria-controls={id('advanced')}
@@ -1113,12 +1130,12 @@ export function IssueCertificateForm({
           {renew ? renderAdvancedRenew() : (
             <>
               <div className="field">
-                <label htmlFor={id('certType')}>{t('certificates.certType')}</label>
+                {head('hint-certType', t('certificates.certType'), certTypeHint, <label htmlFor={id('certType')}>{t('certificates.certType')}</label>)}
                 <select id={id('certType')} value={d.cert_type} disabled={!!template} aria-describedby={id('hint-certType')}
                   onChange={(e) => set({ cert_type: e.target.value })}>
                   {Object.entries(CERT_TYPE_KEYS).map(([value, key]) => <option key={value} value={value}>{t(`certificates.certType${key}`)}</option>)}
                 </select>
-                <small id={id('hint-certType')}>{template ? t('certificates.certTypeFromTemplate') : t(`${P}certTypeHint`)}</small>
+                {below('hint-certType', certTypeHint)}
                 {!csrMode && (
                   <label className="checkbox-line">
                     <input type="checkbox" checked={d.ocsp_must_staple} onChange={(e) => set({ ocsp_must_staple: e.target.checked })} />
@@ -1158,8 +1175,8 @@ export function IssueCertificateForm({
               </fieldset>
 
               {!csrMode && (
-                <fieldset className="field full" aria-describedby={id('hint-ku')}>
-                  <legend>{t(`${P}keyUsage`)}</legend>
+                <fieldset className="field full" {...kuHead.props}>
+                  {kuHead.legend}
                   <div className="eku-list">
                     {LEAF_KEY_USAGES.map((name, i) => (
                       <label className="checkbox-line" key={name}>
@@ -1169,15 +1186,14 @@ export function IssueCertificateForm({
                       </label>
                     ))}
                   </div>
-                  <small id={id('hint-ku')}>{t(`${P}keyUsageHint`)}</small>
+                  {kuHead.intro}
                   <FieldError id={id('err-keyUsage')} message={errors.keyUsage} />
                 </fieldset>
               )}
 
               {!csrMode && (
-                <fieldset className="field full">
-                  <legend>{t(`${P}subject`)}</legend>
-                  <small>{t(`${P}subjectHint`)}</small>
+                <fieldset className="field full" {...subjectHead.props}>
+                  {subjectHead.legend}{subjectHead.intro}
                   <div className="subject-grid">
                     {SUBJECT_FIELDS.map(([key, attr, max]) => (
                       <div className="field" key={key}>
@@ -1197,7 +1213,7 @@ export function IssueCertificateForm({
                     <input type="checkbox" checked={d.hybrid} onChange={(e) => set({ hybrid: e.target.checked })} />
                     <span>{t('certificates.hybrid.toggle')}</span>
                   </label>
-                  <small>{t('certificates.hybrid.toggleHint')}</small>
+                  {below(null, t('certificates.hybrid.toggleHint'))}
                   {isHybrid && (
                     <div className="subject-grid">
                       <div className="field">
@@ -1217,9 +1233,8 @@ export function IssueCertificateForm({
                 </fieldset>
               )}
 
-              <fieldset className="field full">
-                <legend>{t('customExtensions.title')}</legend>
-                <small id={id('hint-ext')}>{`${t(`${P}extHint`)} ${template ? t('customExtensions.requestHint') : ''}`.trim()}</small>
+              <fieldset className="field full" {...extHead.props}>
+                {extHead.legend}{extHead.intro}
                 <div className="row-list">
                   {d.customExt.map((row, i) => (
                     <div className="ext-row" key={i}>
@@ -1272,12 +1287,13 @@ export function IssueCertificateForm({
     }
     const listed = [...COMMON_EKUS.map(([, oid]) => oid), ...ekus.filter((oid) => !EKU_NAME[oid])]
     const others = (certificate?.extensions?.other_extensions || []).filter((x) => x?.oid && x.oid !== MUST_STAPLE_OID)
+    const renewExt = sec('hint-ext', t('customExtensions.title'), t(`${P}extRenewHint`))
     return (
       <>
         <div className="field">
-          <label htmlFor={id('hash')}>{t(`${P}hash`)}</label>
+          {head('hint-hash', t(`${P}hash`), t(`${P}hashRenewHint`), <label htmlFor={id('hash')}>{t(`${P}hash`)}</label>)}
           {fixed('hash', certificateHash(certificate) || '', 'hint-hash')}
-          <small id={id('hint-hash')}>{t(`${P}hashRenewHint`)}</small>
+          {below('hint-hash', t(`${P}hashRenewHint`))}
           {certificate?.ocsp_must_staple && (
             <label className="checkbox-line">
               <input type="checkbox" checked readOnly aria-disabled="true" onClick={(e) => e.preventDefault()} />
@@ -1299,9 +1315,8 @@ export function IssueCertificateForm({
           </div>
           <small id={id('hint-ekus')}>{ekus.length ? t(`${P}ekusRenew`, { list: ekus.map(named).join(', ') }) : t(`${P}ekusNone`)}</small>
         </fieldset>
-        <fieldset className="field full">
-          <legend>{t('customExtensions.title')}</legend>
-          <small id={id('hint-ext')}>{t(`${P}extRenewHint`)}</small>
+        <fieldset className="field full" {...renewExt.props}>
+          {renewExt.legend}{renewExt.intro}
           <div className="row-list">
             {others.map((x, i) => (
               <div className="ext-row fixed" key={x.oid}>
