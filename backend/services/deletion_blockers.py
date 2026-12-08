@@ -119,6 +119,20 @@ def _descends_from(ca, ancestor) -> bool:
     return False
 
 
+def _common_ancestor(ca, twin):
+    """The nearest CA above both ``ca`` and ``twin`` through ``caref``, or None."""
+    seen, refid = set(), ca.caref
+    while refid and refid not in seen:
+        seen.add(refid)
+        ancestor = CA.query.filter_by(refid=refid).first()
+        if ancestor is None:
+            return None
+        if _descends_from(twin, ancestor):
+            return ancestor
+        refid = ancestor.caref
+    return None
+
+
 def _twin_exit(ca, twin, shown) -> str:
     """The way out of a twin's hold that exists: one tree deletion taking both, deleting the twin
     first, or none when each publishes the revocations of the other."""
@@ -131,6 +145,10 @@ def _twin_exit(ca, twin, shown) -> str:
     twin_issued = twin.refid and (Certificate.query.filter_by(caref=twin.refid).first() is not None
                                   or RevokedSerial.query.filter_by(caref=twin.refid).first() is not None)
     if twin_issued and (_signs_for(ca) or ca.id in set(_external_crl_cas(ca))):
+        # Twins that hold each other still go together with the tree of a CA above both
+        ancestor = _common_ancestor(ca, twin)
+        if ancestor is not None:
+            return f'Delete {_ca_label(ancestor)} with what it issued: both go with it.'
         return ('This CA publishes the revocations of what that record issued too: neither can be '
                 'deleted while the other remains, so both stay.')
     return 'Delete that record first.'

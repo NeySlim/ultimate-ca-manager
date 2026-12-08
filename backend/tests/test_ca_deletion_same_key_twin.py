@@ -23,10 +23,16 @@ def twins(app):
     a revocation record under the CA; the twin holds the key (it signs) unless told otherwise."""
     made = []
 
-    def make(twin_key=True, twin_under=False, external_crl=False, ca_under=False, twin_revoked=False):
+    def make(twin_key=True, twin_under=False, external_crl=False, ca_under=False, twin_revoked=False,
+             sisters=False):
         key = ec.generate_private_key(ec.SECP256R1())
         cn = f'Twin490 {uuid.uuid4().hex[:6]}'
         with app.app_context():
+            parent = None
+            if sisters:
+                parent_key = ec.generate_private_key(ec.SECP256R1())
+                parent = db.session.get(CA, _row(_cert(parent_key, f'{cn} parent'), parent_key))
+                parent.descr = f'{cn} parent'
             ca_id = _row(_cert(key, cn), key)
             ca = db.session.get(CA, ca_id)
             twin_id = _row(_cert(key, cn), key if twin_key else None, caref=ca.refid if twin_under else None)
@@ -34,6 +40,9 @@ def twins(app):
             twin.descr = f'{cn} twin'
             if ca_under:
                 ca.caref = twin.refid
+            if parent is not None:
+                ca.caref = twin.caref = parent.refid
+                made.append(parent.id)
             if twin_revoked:
                 db.session.add(RevokedSerial(caref=twin.refid, serial_number='0D0E0F', revoke_reason='keyCompromise',
                                              valid_to=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)))
@@ -47,7 +56,8 @@ def twins(app):
                                            is_external=True))
             db.session.commit()
             made.extend([twin_id, ca_id])
-            return {'ca': ca_id, 'twin': twin_id, 'name': ca.descr, 'twin_name': twin.descr}
+            return {'ca': ca_id, 'twin': twin_id, 'name': ca.descr, 'twin_name': twin.descr,
+                    'parent': parent.id if parent else None, 'parent_name': parent.descr if parent else None}
     return make
 
 
@@ -135,3 +145,14 @@ def test_two_twins_that_hold_each_other_say_so(auth_client, twins, tree):
     message = _message(auth_client, made['ca'], tree)
     assert 'neither can be deleted while the other remains' in message, message
     assert 'Delete that record first' not in message
+
+
+@pytest.mark.parametrize('tree', [False, True], ids=['plain', 'cascade'])
+def test_sister_twins_that_hold_each_other_go_with_their_parent(app, auth_client, twins, tree):
+    made = twins(twin_revoked=True, sisters=True)
+    message = _message(auth_client, made['ca'], tree)
+    assert message.endswith(f"Delete {made['parent_name']} with what it issued: both go with it."), message
+    assert 'neither can be deleted' not in message
+    r = auth_client.post(f"{CAS}/{made['parent']}/delete-tree", json={'confirm': made['parent_name']})
+    assert r.status_code == 200, r.data
+    assert not _exists(app, made['ca']) and not _exists(app, made['twin'])
