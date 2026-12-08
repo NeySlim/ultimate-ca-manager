@@ -224,3 +224,30 @@ def test_the_block_check_is_linear_in_the_input(auth_client):
         started = time.monotonic()
         r = auth_client.post(route, json={'pem': text})
         assert r.status_code == 400 and time.monotonic() - started < 1, route
+
+
+def test_a_ca_file_runs_none_of_the_record_computations(auth_client, monkeypatch, caplog):
+    """No parent proposal over every CA, no revocation record, no chain walk, no journal line for a CA
+    that does not exist: the file is read, never stored."""
+    import logging
+    from services.ca import parent_confirmation
+    from tests.fixtures.cross_pki import make_cert, new_key
+    from tests.test_ca_non_positive_serial import with_serial
+    ran = []
+    for owner, name, answer in ((parent_confirmation, 'proposal', None),
+                                (CA, '_persisted_revocation_uncached', None),
+                                (CA, 'chain_revocation_cause', (None, None))):
+        monkeypatch.setattr(owner, name, lambda *a, _name=name, _answer=answer, **k: ran.append(_name) or _answer)
+    # An intermediate whose root is not stored: no caref, so a parent would be proposed
+    rk, ik = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+    tag = uuid.uuid4().hex[:8]
+    inter = _sign(_name(f'Unstored Issuing {tag}'), _name(f'Unstored Root {tag}'), ik, rk, ca=True)
+    assert _data(auth_client.post('/api/v2/cas/prefill', json={'pem': _pem(inter)}))['parent_id'] is None
+    key = new_key()
+    zero = x509.load_der_x509_certificate(with_serial(make_cert(f'Serial zero {tag}', key), key, b'\x00'))
+    with caplog.at_level(logging.WARNING):
+        caplog.clear()
+        read = _data(auth_client.post('/api/v2/cas/prefill', json={'pem': _pem(zero)}))
+    assert read['serial_non_positive'] is True
+    assert ran == []
+    assert not [r for r in caplog.records if 'serial of' in r.getMessage()], caplog.text

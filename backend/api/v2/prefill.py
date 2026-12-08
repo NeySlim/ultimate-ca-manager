@@ -148,7 +148,10 @@ def prefill_ca():
     # The parent is named to whoever reads it in the picker: read:cas, the picker's own list
     parent = _usable_issuer(cert, 'read:cas')
     row = _unsaved_row(CA, cert, parent.refid if parent else None, serial=0, imported_from='manual')
-    data = row.to_dict()
+    # Prefetched: no parent proposal over every CA, no counts of a row that does not exist
+    data = row.to_dict(file_only=True, prefetched={
+        'parent_ids': {parent.refid: parent.id} if parent else {},
+        'cross_totals': {}, 'cross_served': set(), 'cert_counts': {}})
     data.update(_CA_RECORD, previous_certificates=[])
     data['status'] = 'Expired' if row.valid_to is not None and row.valid_to < utc_now() else 'Active'
     data.update(ca_certificate_fields(row, 'Not Generated', 'N/A'))

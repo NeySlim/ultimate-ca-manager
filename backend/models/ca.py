@@ -528,7 +528,9 @@ class CA(db.Model):
         readable = self.certificate_readable if readable is None else readable
         serial = self.certificate_serial
         if serial is not None and serial <= 0:
-            note_ca(self, serial)
+            # Journaled for a stored CA only: a file read for a form names no CA
+            if self.id is not None:
+                note_ca(self, serial)
             # Only a root signs its own replacement, and only from a certificate UCM can read
             action = 'reissue_by_parent' if not self.is_root else 'reissue_same_key' if readable else None
             issues.append({'code': 'serial_non_positive', 'reference': RFC_REFERENCE,
@@ -689,11 +691,13 @@ class CA(db.Model):
             return None
         return self.crl_digest or default_digest_for_key(key) or 'sha256'
 
-    def to_dict(self, include_private=False, prefetched=None):
+    def to_dict(self, include_private=False, prefetched=None, file_only=False):
         """Convert to dictionary.
 
         `prefetched` (services.ca.list_prefetch.build) supplies the parent id,
         certificate and cross-certificate counts of a whole listing at once.
+        `file_only`: a row read from a file and never stored; nothing that
+        describes a stored row (revocation records, chain walk) is computed.
         """
         # Determine CA type (lowercase for frontend)
         ca_type = "root" if self.is_root else "intermediate"
@@ -704,7 +708,7 @@ class CA(db.Model):
         # otherwise derived from expiry
         # The parent's record is authoritative (#343): a row whose flag was
         # lost still reads as revoked, with the record's date and reason
-        record = None if self.revoked else (self.persisted_revocation() if self.crt else None)
+        record = None if self.revoked or file_only else (self.persisted_revocation() if self.crt else None)
         revoked = bool(self.revoked) or record is not None
         revoked_at = self.revoked_at if self.revoked else (record.revoked_at if record else None)
         revoke_reason = self.revoke_reason if self.revoked else (record.revoke_reason if record else None)
@@ -796,7 +800,7 @@ class CA(db.Model):
             "invalidity_at": utc_isoformat(invalidity_at),
             # A CA above this one is revoked: this CA can no longer sign
             # either, whatever its own state says (#343)
-            "revoked_in_chain": (not revoked) and bool(self.crt) and self.revoked_in_chain,
+            "revoked_in_chain": (not revoked) and bool(self.crt) and not file_only and self.revoked_in_chain,
             # External-CSR lifecycle (#298)
             "pending": self.is_pending,
             "has_csr": bool(self.csr),
