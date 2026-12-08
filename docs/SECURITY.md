@@ -297,7 +297,7 @@ A consolidated audit landed in v2.142. All changes are operator-transparent exce
 
 | Area | Change | Action required |
 |------|--------|-----------------|
-| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager. See [HSM_DOCKER.md](./HSM_DOCKER.md). |
+| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | `python-pkcs11` ships with every package and image; if it is missing, run `/opt/ucm/venv/bin/pip install python-pkcs11` or set the env var. See [HSM_DOCKER.md](./HSM_DOCKER.md). |
 | **Session directory perms** | UCM sets the session directory to `0700` at start; if the mode stays wider (for example the directory belongs to another user), it logs `Session directory <path> has world/group-readable perms` and refuses to start | DEB/RPM/Docker handle this; manual installs: make the directory owned by the `ucm` user |
 | **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from the addresses or CIDRs listed in `UCM_TRUSTED_PROXIES` | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy; direct deployments unaffected |
 | **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10 000 rows, returns `413` on overflow | Split larger imports |
