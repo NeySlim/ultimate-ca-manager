@@ -3,6 +3,7 @@
 0.01 tests/ha/test_backups.py
 0.01 tests/ha/test_bench.py
 0.06 tests/ha/test_bench_addressing.py
+0.01 tests/ha/test_chain_repair.py
 0.01 tests/ha/test_clean_stop.py
 0.44 tests/ha/test_cluster_naming.py
 0.01 tests/ha/test_crash_crl.py

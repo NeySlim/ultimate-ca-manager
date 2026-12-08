@@ -67,7 +67,12 @@
 .atl .ca-repair-body{flex:1;min-width:0;display:grid;gap:8px}
 .atl .ca-repair-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
 .atl .ca-repair-head strong{color:var(--text);font-weight:500}
-.atl .ca-repair .setup-progress{margin:0;padding:0}
+/* The next pass, the findings and Run now keep together at the end of the head; the figures go on their own line. */
+.atl .ca-repair-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-left:auto}
+.atl .ca-repair-next{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.atl .ca-repair-figures{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0;color:var(--muted);font-size:12px}
+.atl .ca-repair .setup-progress{margin:0;padding:0;flex:none}
+.atl .ca-repair-pct{white-space:nowrap}
 /* A notice or a refusal among the fields of a form (the creation of an authority) spans the form. */
 .atl .form-fields>.notice,.atl .form-fields>.field-error{grid-column:1/-1;margin:0}
 /* A log line is shown as the file wrote it: its spacing kept, a long token broken rather than widening the table. */

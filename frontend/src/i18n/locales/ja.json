@@ -1649,7 +1649,8 @@
     "repair": {
       "counts": "CA {{cas}} 件、証明書 {{certs}} 件",
       "running": "修復を実行中…",
-      "nextRun": "次回の自動実行"
+      "nextRun": "次回の自動実行",
+      "neverRun": "No run yet: the counts appear after the first pass."
     },
     "side": {
       "identity": "ID",

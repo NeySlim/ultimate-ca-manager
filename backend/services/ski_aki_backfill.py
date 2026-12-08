@@ -11,6 +11,7 @@ Runs at startup then hourly. Phases 2-4 handle late imports
 (e.g., CA imported after its child certificates).
 """
 import base64
+import json
 import logging
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
@@ -473,15 +474,48 @@ def backfill_ski_aki():
             orphan_cert_count += 1
     stats['orphan_certs'] = orphan_cert_count
 
-    # Store stats for API access
-    _last_run_stats.update(stats)
+    _store_last_run(stats)
     return stats
 
 
-# Module-level dict to store last run stats for API access
-_last_run_stats = {}
+# The last run's counts, read by every web worker and HA node: the run happens in the
+# scheduler process (or on the leader), never in the process that answers the route
+STATS_KEY = 'chain_repair.last_run'
 
 
-def get_last_run_stats():
-    """Return stats from the last backfill run."""
-    return dict(_last_run_stats)
+def _store_last_run(stats):
+    from sqlalchemy.exc import IntegrityError
+    from models import SystemConfig, db
+    from utils.datetime_utils import utc_isoformat, utc_now
+    value = json.dumps({'finished_at': utc_isoformat(utc_now()), 'stats': stats})
+    for attempt in (1, 2):
+        try:
+            row = SystemConfig.query.filter_by(key=STATS_KEY).first()
+            if row is None:
+                db.session.add(SystemConfig(key=STATS_KEY, value=value,
+                                            description='Counts of the last chain repair'))
+            else:
+                row.value = value
+            db.session.commit()
+            return
+        except IntegrityError:
+            db.session.rollback()  # another run created the row first: update it
+            if attempt == 2:
+                raise
+        except Exception:
+            db.session.rollback()
+            logger.error('SKI/AKI chain repair: counts of this run not stored', exc_info=True)
+            raise
+
+
+def get_last_run():
+    """{'finished_at', 'stats'} of the last run, or None before the first one."""
+    from models import SystemConfig
+    row = SystemConfig.query.filter_by(key=STATS_KEY).first()
+    try:
+        record = json.loads(row.value) if row is not None and row.value else None
+    except ValueError:
+        return None
+    if not isinstance(record, dict) or not isinstance(record.get('stats'), dict):
+        return None
+    return record

@@ -41,6 +41,9 @@ const storedViewMode = () => {
   } catch { return 'tree' }
 }
 const REQUEST = 'GET /api/v2/cas'
+// A queued chain repair is polled every 5 s, ten minutes at most
+const REPAIR_POLL_MS = 5000
+const REPAIR_POLLS = 120
 
 /** No authority yet: while the first-run steps remain, the way to the assistant, else Create a CA (the mockup's emptyAction). */
 function CAsEmpty({ onCreate }) {
@@ -54,7 +57,7 @@ function CAsEmpty({ onCreate }) {
 }
 
 export default function CAsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { id: urlCAId } = useParams()
   const navigate = useNavigate()
   const { isMobile } = useMobile()
@@ -185,10 +188,30 @@ export default function CAsPage() {
     try {
       const res = await casService.runChainRepair()
       setChainRepair(res.data || null)
-      loadCAs()
+      if (!res.data?.running) loadCAs()
     } catch { /* the strip keeps its last status */ }
     finally { setChainRepairRunning(false) }
   }, [loadCAs])
+
+  // A run the scheduler process still holds: its counts are read once the task status moves
+  useEffect(() => {
+    if (!chainRepair?.running) return undefined
+    const queued = chainRepair.task || {}
+    let polls = 0
+    const id = setInterval(async () => {
+      polls += 1
+      try {
+        const res = await casService.getChainRepairStatus()
+        const task = res.data?.task || {}
+        const moved = task.run_count !== queued.run_count || task.last_run !== queued.last_run
+        if (!moved && polls < REPAIR_POLLS) return
+        clearInterval(id)
+        setChainRepair(res.data || null)
+        if (moved) loadCAs()
+      } catch { /* asked again at the next poll */ }
+    }, REPAIR_POLL_MS)
+    return () => clearInterval(id)
+  }, [chainRepair, loadCAs])
 
   const handleConvertToCross = async (finding) => {
     const confirmed = await showConfirm(t('crossCerts.convertConfirm', { name: finding.ca_name, root: finding.root_name }), {
@@ -258,7 +281,8 @@ export default function CAsPage() {
     requestAnimationFrame(() => document.getElementById(`ca-node-${id}`)?.focus())
   }
 
-  const repairNeeded = chainNeedsAttention(chainRepair, crossFindings, chainRepairRunning)
+  const repairRunning = chainRepairRunning || !!chainRepair?.running
+  const repairNeeded = chainNeedsAttention(chainRepair, crossFindings, repairRunning)
   const showRepair = !!chainRepair && (repairNeeded || repairOpen)
 
   let body
@@ -374,7 +398,7 @@ export default function CAsPage() {
         )}
       />
       {showRepair && (
-        <ChainRepairBar data={chainRepair} running={chainRepairRunning} onRun={runChainRepair} canRunRepair={canWriteCAs} t={t}
+        <ChainRepairBar data={chainRepair} running={repairRunning} onRun={runChainRepair} canRunRepair={canWriteCAs} t={t} locale={i18n?.language}
           findings={crossFindings} canConvert={canWriteCAs && canDelete('cas')} canRestore={canWriteCAs}
           onConvert={handleConvertToCross} onRestore={(finding, caId) => setRestoreFinding({ ...finding, caId })}
           caName={(id) => nameOfCA(cas.find((c) => c.id === id)) || `#${id}`} />
