@@ -307,7 +307,8 @@ def floor_notice(name, seconds):
 def floor_audit_details(cert):
     """'; template "T" asks …' when the template of the issued *cert* lasts under the floor that
     XCEP and WSTEP raise it to (#477), with the duration applied when a policy cap or the CA's
-    expiry then cut it (to the minute, the backdate of notBefore left out); else ''."""
+    expiry then cut it (to the minute unless that reads as the floor, the backdate of notBefore
+    left out); else ''."""
     from models import Certificate
     from utils.datetime_utils import CERT_NOT_BEFORE_SKEW
     from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS, format_duration, stored_validity
@@ -320,7 +321,9 @@ def floor_audit_details(cert):
                f'{format_duration(WINDOWS_MIN_VALIDITY_SECONDS)} floor of Windows enrollment')
     applied = int((cert.not_valid_after_utc - cert.not_valid_before_utc - CERT_NOT_BEFORE_SKEW).total_seconds())
     if abs(applied - WINDOWS_MIN_VALIDITY_SECONDS) > 1:
-        details += f', issued for {format_duration(round(applied / 60) * 60 if applied >= 60 else applied)}'
+        shown = round(applied / 60) * 60 if applied >= 60 else applied
+        # A cut that rounds to the floor itself is given to the second: it never reads as the floor
+        details += f', issued for {format_duration(applied if shown == WINDOWS_MIN_VALIDITY_SECONDS else shown)}'
     return details
 
 
