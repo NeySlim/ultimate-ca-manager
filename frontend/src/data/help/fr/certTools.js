@@ -15,9 +15,9 @@ export default {
       {
         title: 'Outils disponibles',
         items: [
-          { label: 'Vérificateur SSL', text: 'Se connecter à un hôte distant et inspecter le certificat qu’il présente et la chaîne qu’il envoie ; enregistrer le certificat (PEM ou DER, la chaîne en PEM) ou l’importer dans UCM. Exige admin:system, comme la découverte réseau' },
+          { label: 'Vérificateur SSL', text: 'Se connecter à un hôte distant, ou à 10 hôtes au plus l’un après l’autre, et inspecter le certificat que chacun présente et la chaîne qu’il envoie ; enregistrer le certificat (PEM ou DER, la chaîne en PEM) ou l’importer dans UCM. Exige admin:system, comme la découverte réseau' },
           { label: 'Décodeur de CSR', text: 'Collez une CSR au format PEM pour voir son sujet, ses SAN et ses infos de clé' },
-          { label: 'Décodeur de certificat', text: 'Collez un certificat au format PEM pour inspecter son sujet, son émetteur, sa validité, sa clé, ses SAN, ses usages de clé et ses empreintes ; CDP, AIA et politiques ne sont pas affichés' },
+          { label: 'Décodeur de certificat', text: 'Collez un certificat ou une chaîne complète pour inspecter son sujet, son émetteur, sa validité, sa clé, ses SAN, ses usages de clé et ses empreintes, les certificats qui l’accompagnent en dessous ; l’enregistrer ou l’importer comme au vérificateur SSL. CDP, AIA et politiques ne sont pas affichés' },
           { label: 'Vérificateur de correspondance de clé', text: 'Vérifier qu’un certificat, une CSR et une clé privée correspondent' },
           { label: 'Convertisseur', text: 'Convertir entre les formats PEM, DER, PKCS#12 et PKCS#7' },
         ]
@@ -51,8 +51,8 @@ Une boîte à outils pour inspecter, convertir et vérifier les certificats sans
 
 Inspecter le certificat SSL/TLS d’un serveur distant. Le vérificateur ouvre une connexion vers n’importe quel hôte et port : il n’est donc proposé qu’avec la permission **admin:system**, comme la découverte réseau ; les adresses de bouclage et de métadonnées cloud sont refusées.
 
-1. Entrez le **nom d’hôte** (par ex. \`google.com\`)
-2. Changez optionnellement le **port** (par défaut : 443)
+1. Entrez un **hôte** par ligne (par ex. \`google.com\`) : un hôte, \`hôte:port\`, \`[IPv6]:port\` ou une URL https, 10 au plus
+2. Changez optionnellement le **port** (par défaut : 443), pris pour une ligne qui n’en donne pas
 3. Cliquez sur **Vérifier SSL**
 
 Les résultats incluent :
@@ -68,6 +68,8 @@ La chaîne présentée par le serveur suit, à partir de son certificat, chacun 
 - **Télécharger** : PEM ou DER du certificat du serveur ; avec **Inclure la chaîne**, le PEM contient aussi les certificats d’AC de son chemin d’émission, dans cet ordre, sans la racine auto-signée (le pair possède déjà ses ancres de confiance, RFC 8446 §4.4.2)
 - **Importer dans UCM** (permission **write:certificates**) : le certificat du serveur va dans les Certificats par l’import habituel, qui ne remplace jamais un certificat déjà enregistré ; avec **Inclure la chaîne**, les certificats d’AC de ce chemin, racine comprise, vont dans le magasin de confiance (permission **write:truststore**). Les autres certificats envoyés par le serveur ne sont ni enregistrés ni importés. Un refus (doublon, permission) s’affiche à côté de son certificat
 
+Avec plusieurs hôtes, ils sont vérifiés l’un après l’autre, chacun par la même route et les mêmes contrôles d’adresse qu’un hôte seul ; **Arrêter** laisse finir la vérification en cours et ne vérifie pas les suivants. Un tableau les résume (hôte, état, expiration, émetteur, erreur) et chaque ligne vérifiée s’ouvre sur son résultat complet, avec ses propres **Télécharger** et **Importer dans UCM**. Une ligne qui ne peut être vérifiée (URL http, port hors de 1 à 65535) ou plus de 10 hôtes sont signalés avant toute vérification ; un hôte donné deux fois n’est vérifié qu’une fois. Un hôte seul affiche son résultat comme avant.
+
 ## Décodeur de CSR
 
 Analyser et afficher le contenu d’une CSR :
@@ -81,10 +83,14 @@ Affiche : Sujet, SAN, algorithme de clé, taille de clé, algorithme de signatur
 
 Analyser et afficher les détails d’un certificat :
 
-1. Collez un certificat au format PEM
+1. Collez un certificat, une chaîne complète ou un paquet PKCS#7 au format PEM, ou choisissez un fichier (DER, PKCS#7, PKCS#12 sans mot de passe)
 2. Cliquez sur **Décoder**
 
 Affiche : Sujet, émetteur, SAN, validité, numéro de série, utilisation de la clé, extensions, empreintes.
+
+Tous les certificats donnés sont lus, 32 au plus. Le certificat décodé est celui qui n’émet aucun des autres ; les autres sont listés dessous, d’abord son chemin d’émission (l’émetteur de chacun par son nom, un certificat d’AC préféré à un autre du même nom), puis le reste dans l’ordre donné. La liste n’est pas vérifiée.
+
+**Enregistrer le certificat** fonctionne comme au vérificateur SSL ; **Inclure la chaîne** n’est proposé que si plusieurs certificats ont été donnés. Avant l’import, la page dit où va le certificat : un certificat d’AC va dans les Autorités de certification, sans clé privée, et demande la permission **write:cas** ; tout autre va dans les Certificats. D’un PKCS#12, seul le certificat est importé, jamais sa clé privée.
 
 ## Vérificateur de correspondance de clé
 

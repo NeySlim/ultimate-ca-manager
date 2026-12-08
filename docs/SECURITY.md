@@ -353,7 +353,7 @@ Second consolidated audit. Operator-transparent unless noted.
 | **Reports / SSH / Trust store** | Param caps, principal/extension caps, PEM size cap (256 KB), sync limit 1–1000 | None |
 | **EAB** | HMAC keys encrypted at rest | None |
 | **Imports** | CA / certificate import paths now encrypt private keys (silent regression fix) | None |
-| **Decoder tools** | `tools/decode-csr` and `tools/decode-cert` capped at 256 KiB → `413` | None |
+| **Decoder tools** | `tools/decode-csr` and `tools/decode-cert` capped at 256 KiB → `413`; `decode-cert` reads at most 32 certificates → `400` | None |
 | **Users** | Self-change requires current password; `≥1 active admin` invariant enforced | None |
 
 ### 12. CA Offline Mode (v2.153)

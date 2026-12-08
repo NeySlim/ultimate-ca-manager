@@ -15,9 +15,9 @@ export default {
       {
         title: 'Herramientas disponibles',
         items: [
-          { label: 'Verificador SSL', text: 'Conectar a un host remoto e inspeccionar el certificado que presenta y la cadena que envía; guardar el certificado (PEM o DER, la cadena en PEM) o importarlo en UCM. Requiere admin:system, como el descubrimiento de red' },
+          { label: 'Verificador SSL', text: 'Conectar a un host remoto, o a 10 hosts como máximo uno tras otro, e inspeccionar el certificado que presenta cada uno y la cadena que envía; guardar el certificado (PEM o DER, la cadena en PEM) o importarlo en UCM. Requiere admin:system, como el descubrimiento de red' },
           { label: 'Decodificador CSR', text: 'Pegar una CSR en formato PEM para ver su sujeto, SAN e información de clave' },
-          { label: 'Decodificador', text: 'Pegar un certificado en formato PEM para inspeccionar su sujeto, emisor, validez, clave, SAN, usos de clave y huellas; CDP, AIA y políticas no se muestran' },
+          { label: 'Decodificador', text: 'Pegar un certificado o una cadena completa para inspeccionar su sujeto, emisor, validez, clave, SAN, usos de clave y huellas, con los certificados que lo acompañan debajo; guardarlo o importarlo como en el verificador SSL. CDP, AIA y políticas no se muestran' },
           { label: 'Comparador de claves', text: 'Verificar que un certificado, una CSR y una clave privada se corresponden' },
           { label: 'Convertidor', text: 'Convertir entre los formatos PEM, DER, PKCS#12 y PKCS#7' },
         ]
@@ -51,8 +51,8 @@ Un conjunto de herramientas para inspeccionar, convertir y verificar certificado
 
 Inspeccionar el certificado SSL/TLS de un servidor remoto. El verificador abre una conexión hacia cualquier host y puerto, por lo que solo se ofrece con el permiso **admin:system**, como el descubrimiento de red; se rechazan las direcciones de bucle local y de metadatos de la nube.
 
-1. Introduzca el **nombre de host** (por ejemplo, \`google.com\`)
-2. Opcionalmente cambie el **puerto** (por defecto: 443)
+1. Introduzca un **host** por línea (por ejemplo, \`google.com\`): un host, \`host:puerto\`, \`[IPv6]:puerto\` o una URL https, 10 como máximo
+2. Opcionalmente cambie el **puerto** (por defecto: 443), usado para una línea que no indica ninguno
 3. Haga clic en **Verificar SSL**
 
 Los resultados incluyen:
@@ -68,6 +68,8 @@ A continuación se muestra la cadena que presentó el servidor, desde su certifi
 - **Descargar**: PEM o DER del certificado del servidor; con **Incluir la cadena**, el PEM contiene también los certificados de CA de su ruta de emisión, en ese orden, sin la raíz autofirmada (el otro extremo ya tiene sus anclas de confianza, RFC 8446 §4.4.2)
 - **Importar en UCM** (permiso **write:certificates**): el certificado del servidor va a Certificados mediante la importación habitual, que nunca reemplaza uno ya guardado; con **Incluir la cadena**, los certificados de CA de esa ruta, raíz incluida, van al almacén de confianza (permiso **write:truststore**). Los demás certificados que envió el servidor no se guardan ni se importan. Un rechazo (duplicado, permiso) se muestra junto a su certificado
 
+Con varios hosts, se verifican uno tras otro, cada uno por la misma ruta y con los mismos controles de dirección que un host solo; **Detener** deja terminar la verificación en curso y no verifica los siguientes. Una tabla los resume (host, estado, caducidad, emisor, error) y cada fila verificada se abre sobre su resultado completo, con sus propios **Descargar** e **Importar en UCM**. Una línea que no se puede verificar (URL http, puerto fuera de 1 a 65535) o más de 10 hosts se señalan antes de cualquier verificación; un host indicado dos veces se verifica una sola vez. Un host solo muestra su resultado como antes.
+
 ## Decodificador CSR
 
 Analizar y mostrar el contenido de una CSR:
@@ -81,10 +83,14 @@ Muestra: sujeto, SAN, algoritmo de clave, tamaño de clave, algoritmo de firma.
 
 Analizar y mostrar los detalles de un certificado:
 
-1. Pegue un certificado en formato PEM
+1. Pegue un certificado, una cadena completa o un paquete PKCS#7 en formato PEM, o elija un archivo (DER, PKCS#7, PKCS#12 sin contraseña)
 2. Haga clic en **Decodificar**
 
 Muestra: sujeto, emisor, SAN, validez, número de serie, uso de clave, extensiones, huellas digitales.
+
+Se leen todos los certificados indicados, 32 como máximo. El certificado decodificado es el que no emite ninguno de los demás; los demás se listan debajo, primero su ruta de emisión (el emisor de cada uno por su nombre, un certificado de CA preferido a otro del mismo nombre), luego el resto en el orden indicado. La lista no se verifica.
+
+**Guardar el certificado** funciona como en el verificador SSL; **Incluir la cadena** solo se ofrece cuando se indicó más de un certificado. Antes de importar, la página dice adónde va el certificado: un certificado de CA va a las Autoridades de certificación, sin clave privada, y requiere el permiso **write:cas**; cualquier otro va a Certificados. De un PKCS#12 solo se importa el certificado, nunca su clave privada.
 
 ## Comparador de claves
 

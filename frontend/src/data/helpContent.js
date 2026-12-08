@@ -1614,9 +1614,9 @@ export const helpContent = {
         title: 'Available Tools',
         icon: Wrench,
         items: [
-          { label: 'SSL Checker', text: 'Connect to a remote host and inspect the certificate it presents and the chain it sends; save the certificate (PEM or DER, the chain in PEM) or import it into UCM. Needs admin:system, as network discovery' },
+          { label: 'SSL Checker', text: 'Connect to a remote host, or to up to 10 hosts one after the other, and inspect the certificate each presents and the chain it sends; save the certificate (PEM or DER, the chain in PEM) or import it into UCM. Needs admin:system, as network discovery' },
           { label: 'CSR Decoder', text: 'Paste a CSR in PEM format to view its subject, SANs, and key info' },
-          { label: 'Certificate Decoder', text: 'Paste a certificate in PEM format to inspect its subject, issuer, validity, key, SANs, key usages and fingerprints; CDP, AIA and policies are not shown' },
+          { label: 'Certificate Decoder', text: 'Paste a certificate or a fullchain to inspect its subject, issuer, validity, key, SANs, key usages and fingerprints, the certificates it came with under it; save or import it as in the SSL Checker. CDP, AIA and policies are not shown' },
           { label: 'Key Matcher', text: 'Verify that a certificate, CSR, and private key belong together' },
           { label: 'Converter', text: 'Convert between PEM, DER, PKCS#12, and PKCS#7 formats' },
         ]

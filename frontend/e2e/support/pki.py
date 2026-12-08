@@ -5,6 +5,7 @@ UCM, their PKCS#12, CSRs and SCEP PKCSReq messages. One JSON object on stdout pe
     pki.py csr <cn>                     an EC P-256 CSR naming <cn> in its CN and SAN: csr_der (base64)
     pki.py scep <ca_pem_file> <cn>      a PKCSReq to the CA (RFC 8894 §3.3.1): message (base64), transaction_id
     pki.py p521root <cn>                a P-521 root signed with SHA-512, no SKI nor AKI: cert_pem, key_pem (SEC1)
+    pki.py fullchain <cn>               <cn> under an intermediate and a root made here: leaf_pem, inter_pem, root_pem
 """
 import base64
 import datetime
@@ -121,6 +122,25 @@ def p521root(cn):
     return {'cert_pem': cert.public_bytes(serialization.Encoding.PEM).decode(), 'key_pem': key_pem.decode()}
 
 
+def fullchain(cn):
+    root_key = ec.generate_private_key(ec.SECP256R1())
+    root = self_signed(root_key, f'{cn} root', ca=True)
+    inter_key = ec.generate_private_key(ec.SECP256R1())
+    inter = (x509.CertificateBuilder().subject_name(name(f'{cn} intermediate')).issuer_name(root.subject)
+             .public_key(inter_key.public_key()).serial_number(x509.random_serial_number())
+             .not_valid_before(NOW - datetime.timedelta(minutes=5)).not_valid_after(NOW + datetime.timedelta(days=30))
+             .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+             .sign(root_key, hashes.SHA256()))
+    key = ec.generate_private_key(ec.SECP256R1())
+    cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(inter.subject).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(NOW - datetime.timedelta(minutes=5)).not_valid_after(NOW + datetime.timedelta(days=30))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(cn)]), critical=False)
+            .sign(inter_key, hashes.SHA256()))
+    pem = lambda c: c.public_bytes(serialization.Encoding.PEM).decode()
+    return {'leaf_pem': pem(cert), 'inter_pem': pem(inter), 'root_pem': pem(root)}
+
+
 if __name__ == '__main__':
     command, *args = sys.argv[1:]
-    print(json.dumps({'leaf': leaf, 'csr': csr, 'scep': scep, 'p521root': p521root}[command](*args)))
+    print(json.dumps({'leaf': leaf, 'csr': csr, 'scep': scep, 'p521root': p521root, 'fullchain': fullchain}[command](*args)))

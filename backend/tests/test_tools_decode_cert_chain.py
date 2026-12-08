@@ -1,0 +1,159 @@
+"""The certificate decoder reads every certificate it is given (#480): the subject is the one that
+issues none of the others, the rest follow its issuance path by name (a CA wins over a non-CA of the
+same name), then whatever else was given, each entry shaped as the SSL checker's chain entries."""
+import base64
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
+from cryptography.x509.oid import NameOID
+
+from api.v2.tools.decoder import MAX_DECODE_CERTS
+from tests.api_contract import assert_contract
+
+URL = '/api/v2/tools/decode-cert'
+
+
+def _name(cn):
+    return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+
+
+def _issue(cn, issuer=None, ca=False, issuer_name=None):
+    """(certificate, key): self-signed without an issuer, else signed by issuer=(cert, key)."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    now = datetime.now(timezone.utc)
+    builder = (
+        x509.CertificateBuilder()
+        .subject_name(_name(cn))
+        .issuer_name(issuer_name or (issuer[0].subject if issuer else _name(cn)))
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=90))
+        .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+    )
+    if not ca:
+        builder = builder.add_extension(x509.SubjectAlternativeName([x509.DNSName(cn)]), critical=False)
+    return builder.sign(issuer[1] if issuer else key, hashes.SHA256()), key
+
+
+def _pem(cert):
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+@pytest.fixture(scope='module')
+def pki():
+    root = _issue('Decode Root', ca=True)
+    inter = _issue('Decode Intermediate', issuer=root, ca=True)
+    leaf = _issue('decode.test', issuer=inter)
+    return {'root': root[0], 'inter': inter[0], 'leaf': leaf[0], 'leaf_key': leaf[1], 'inter_pair': inter}
+
+
+def _decode(client, pem, status=200):
+    r = client.post(URL, data=json.dumps({'pem': pem}), content_type='application/json')
+    assert r.status_code == status, r.data
+    return r.get_json()['data'] if status == 200 else r.get_json()
+
+
+def _cns(entries):
+    return [e['subject']['commonName'] for e in entries]
+
+
+def test_a_fullchain_pem_is_read_whole_the_leaf_first(auth_client, pki):
+    data = _decode(auth_client, ''.join(_pem(pki[k]) for k in ('leaf', 'inter', 'root')))
+    assert data['subject']['commonName'] == 'decode.test'
+    assert data['pem'] == _pem(pki['leaf'])
+    assert data['certificate_count'] == 3
+    assert data['input_format'] == 'pem'
+    assert _cns(data['chain']) == ['Decode Intermediate', 'Decode Root']
+    assert [c['pem'] for c in data['chain']] == [_pem(pki['inter']), _pem(pki['root'])]
+    assert [c['on_path'] for c in data['chain']] == [True, True]
+    assert [c['self_signed'] for c in data['chain']] == [False, True]
+    assert [c['presented_index'] for c in data['chain']] == [1, 2]
+    # The entries keep every field the chain had before (#480: no breaking change)
+    assert {'extensions', 'public_key', 'version', 'signature_algorithm'} <= set(data['chain'][0])
+
+
+def test_the_leaf_is_found_whatever_the_order(auth_client, pki):
+    data = _decode(auth_client, ''.join(_pem(pki[k]) for k in ('root', 'leaf', 'inter')))
+    assert data['subject']['commonName'] == 'decode.test'
+    assert data['presented_index'] == 1
+    assert _cns(data['chain']) == ['Decode Intermediate', 'Decode Root']
+    assert [c['presented_index'] for c in data['chain']] == [2, 0]
+
+
+def test_a_ca_wins_over_a_non_ca_of_the_issuers_name(auth_client, pki):
+    # Same subject as the intermediate, no CA: it names the leaf's issuer but stays off the path
+    lookalike = _issue('Decode Intermediate', issuer_name=pki['root'].subject)[0]
+    pem = ''.join(_pem(c) for c in (pki['leaf'], lookalike, pki['inter'], pki['root']))
+    data = _decode(auth_client, pem)
+    assert data['subject']['commonName'] == 'decode.test'
+    assert [(c['pem'], c['on_path']) for c in data['chain']] == [
+        (_pem(pki['inter']), True), (_pem(pki['root']), True), (_pem(lookalike), False)]
+
+
+def test_unrelated_certificates_keep_the_order_given(auth_client):
+    first, second = _issue('First Alone')[0], _issue('Second Alone')[0]
+    data = _decode(auth_client, _pem(first) + _pem(second))
+    assert data['subject']['commonName'] == 'First Alone'
+    assert [(c['subject']['commonName'], c['on_path']) for c in data['chain']] == [('Second Alone', False)]
+
+
+def test_a_single_certificate_has_no_chain_and_its_pem(auth_client, pki):
+    data = _decode(auth_client, _pem(pki['leaf']))
+    assert 'chain' not in data
+    assert data['pem'] == _pem(pki['leaf'])
+    assert data['certificate_count'] == 1
+    assert data['self_signed'] is False
+
+
+def test_a_repeated_certificate_counts_once(auth_client, pki):
+    data = _decode(auth_client, _pem(pki['leaf']) * 2 + _pem(pki['inter']))
+    assert data['certificate_count'] == 2
+    assert _cns(data['chain']) == ['Decode Intermediate']
+
+
+def _many(count):
+    root = _issue('Cap Root', ca=True)
+    return [root[0]] + [_issue(f'cap{i}.test', issuer=root)[0] for i in range(count - 1)]
+
+
+def test_the_decoder_reads_up_to_its_cap(auth_client):
+    data = _decode(auth_client, ''.join(_pem(c) for c in _many(MAX_DECODE_CERTS)))
+    assert data['certificate_count'] == MAX_DECODE_CERTS
+
+
+def test_more_certificates_than_the_cap_are_refused(auth_client):
+    body = _decode(auth_client, ''.join(_pem(c) for c in _many(MAX_DECODE_CERTS + 1)), status=400)
+    assert f'at most {MAX_DECODE_CERTS} certificates' in json.dumps(body)
+
+
+def test_a_pkcs7_bundle_follows_the_same_rule(auth_client, pki):
+    bundle = pkcs7.serialize_certificates([pki['root'], pki['leaf'], pki['inter']], serialization.Encoding.PEM)
+    data = _decode(auth_client, bundle.decode())
+    assert data['subject']['commonName'] == 'decode.test'
+    assert data['input_format'] == 'pkcs7'
+    assert _cns(data['chain']) == ['Decode Intermediate', 'Decode Root']
+    der = pkcs7.serialize_certificates([pki['inter'], pki['leaf']], serialization.Encoding.DER)
+    data = _decode(auth_client, 'BASE64:' + base64.b64encode(der).decode())
+    assert data['subject']['commonName'] == 'decode.test'
+    assert data['input_format'] == 'pkcs7'
+
+
+def test_a_pkcs12_gives_its_certificate_and_chain_never_its_key(auth_client, pki):
+    p12 = pkcs12.serialize_key_and_certificates(
+        b'decode', pki['leaf_key'], pki['leaf'], [pki['root'], pki['inter']], serialization.NoEncryption())
+    data = _decode(auth_client, 'BASE64:' + base64.b64encode(p12).decode())
+    assert data['subject']['commonName'] == 'decode.test'
+    assert data['input_format'] == 'pkcs12'
+    assert _cns(data['chain']) == ['Decode Intermediate', 'Decode Root']
+    assert 'PRIVATE KEY' not in json.dumps(data)
+
+
+def test_the_mocks_answer_of_a_decoded_fullchain_is_the_servers(auth_client, pki):
+    assert_contract('tools_decode_cert_chain',
+                    _decode(auth_client, ''.join(_pem(pki[k]) for k in ('leaf', 'inter', 'root'))))
