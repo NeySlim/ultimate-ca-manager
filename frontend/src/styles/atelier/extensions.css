@@ -529,7 +529,7 @@
 .atl .prefill-file{margin-bottom:16px}
 .atl .prefill-file-panel{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:13px;background:var(--raised);border-radius:4px;font-size:12px}
 .atl .prefill-file-panel>.btn{align-self:flex-start}
-.atl .prefill-file-panel small{color:var(--muted)}
+.atl .prefill-file-panel small{color:var(--muted);font-size:12px;line-height:1.6}
 /* The CA/B Forum validation type after a certificate's name (#477): text in a chip, never a row colour */
 .atl td .chip[data-mark=validation]{margin-left:8px;padding:0 5px;font-size:11px;line-height:16px;color:var(--muted)}
 /* The duration and estimated end under a validity field counted in days */
