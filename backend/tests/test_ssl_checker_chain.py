@@ -198,3 +198,27 @@ def test_a_non_ca_bearing_the_issuers_name_does_not_take_its_place(pki):
     ders = [c.public_bytes(serialization.Encoding.DER) for c in (leaf, impostor, inter, root)]
     path = [c['pem'] for c in _presented_chain(leaf, ders) if c['on_path']]
     assert path == [_pem(leaf), _pem(inter), _pem(root)]
+
+
+def test_a_ca_certificate_served_says_whether_it_completes_a_waiting_request(app, auth_client, serve):
+    """The saved leaf is announced as the decoder announces it: with the waiting request's key, or not (#480)."""
+    import uuid
+    from models import Certificate, db
+    from tests.test_import_review import _csr_b64, _enc
+    root = _issue('Served Pending Root', ca=True)
+    inter, key = _issue('Served Pending Intermediate', issuer=root, ca=True)
+    server = serve(key, [inter, root[0]])
+    assert _check(auth_client, server.port)['chain'][0]['completes_pending_request'] is False
+    with app.app_context():
+        row = Certificate(refid=str(uuid.uuid4()), descr='Served Pending Intermediate',
+                          csr=_csr_b64('Served Pending Intermediate', key, ca=True), prv=_enc(key),
+                          crt=None, subject='CN=Served Pending Intermediate')
+        db.session.add(row)
+        db.session.commit()
+        row_id = row.id
+    try:
+        assert _check(auth_client, server.port)['chain'][0]['completes_pending_request'] is True
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(Certificate, row_id))
+            db.session.commit()

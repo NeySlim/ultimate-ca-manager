@@ -152,6 +152,9 @@ def check_ssl():
                 cert_info['tls_version'] = tls_version
                 cert_info['pem'] = cert.public_bytes(Encoding.PEM).decode('ascii')
                 cert_info['chain'] = _presented_chain(cert, _unverified_chain_ders(ssock))
+                # The leaf the page offers to import is announced as the decoder announces it
+                from .decoder import _completes_pending_request
+                cert_info['chain'][0]['completes_pending_request'] = _completes_pending_request(cert)
 
                 # Check hostname match
                 san = get_extension_value(cert, ExtensionOID.SUBJECT_ALTERNATIVE_NAME)

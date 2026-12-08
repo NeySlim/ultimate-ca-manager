@@ -59,6 +59,7 @@
         "status": "valid",
         "days_until_expiry": 57,
         "is_ca": false,
+        "completes_pending_request": false,
         "fingerprints": {
           "sha1": "7A:EF:57:E2:02:F7:02:03:9A:59:EF:CC:7E:EC:17:3B:94:1E:B5:78",
           "sha256": "E1:44:C9:95:D8:BD:3E:16:0A:EE:99:0C:9A:7C:A7:DD:6F:CB:E8:73:24:A1:09:7A:23:F2:5A:83:91:C8:CA:52"

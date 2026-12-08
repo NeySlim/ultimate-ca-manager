@@ -260,4 +260,18 @@ describe('SSL Checker: import', () => {
     await screen.findByText(en.common.imported)
     expect(calls.addTrusted).not.toHaveBeenCalled()
   })
+
+  it('announces a served CA certificate as the decoder does: the waiting request\'s key, or none', async () => {
+    perms.granted = ['admin:system', 'write:certificates', 'write:cas', 'write:truststore']
+    const served = (completes) => ({ ...CHECK, chain: [{ ...LEAF, is_ca: true, completes_pending_request: completes }, INTER, ROOT] })
+    await check(served(true))
+    expect(screen.getByText(t.importAsCaWithRequestKey, { exact: false })).toBeInTheDocument()
+    expect(screen.queryByText(t.importAsCa, { exact: false })).toBeNull()
+  })
+
+  it('says a served CA certificate comes without a key when no request waits for it', async () => {
+    perms.granted = ['admin:system', 'write:certificates', 'write:cas', 'write:truststore']
+    await check({ ...CHECK, chain: [{ ...LEAF, is_ca: true, completes_pending_request: false }, INTER, ROOT] })
+    expect(screen.getByText(t.importAsCa, { exact: false })).toBeInTheDocument()
+  })
 })
