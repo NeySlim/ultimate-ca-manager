@@ -13,6 +13,9 @@ import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
 import {
   realmProblem, realmOfBaseDn, groupEntriesByRealm, foreignRealms, profileChecklist,
 } from '../../lib/windowsProfile'
+import { WithTip } from '../../components/atelier/HelpTip'
+import { hintAsTip } from '../../components/atelier/hintRule'
+import { sectionHint } from '../../components/atelier/sectionHint'
 
 // The floor of Windows enrollment, which the API enforces: Windows holds a certificate with
 // less than an hour left as expired (measured, #477)
@@ -228,6 +231,9 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
   const storedEntries = detail?.keytab_entries || []
 
   // The mockup's dialog form: the profile's fields in `.form-fields`, the keytab and the checklist as record lists
+  // Each section's introduction: under its legend when short, in the « ? » beside it when long
+  const renewalHead = sectionHint({ id: 'wp-renewal', legend: t('xcepWstep.renewalCas'), hint: t('xcepWstep.renewalCasHelp') })
+  const templatesHead = sectionHint({ id: 'wp-templates', legend: t('xcepWstep.templates'), hint: t('xcepWstep.templatesHelp') })
   return (
     <form onSubmit={handleSubmit}>
       <div className="form-fields">
@@ -264,9 +270,8 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
           options={[{ value: '', label: t('xcepWstep.policyCaSame') }, ...caOptions]} hint={caHelp} disabled={readOnly} />
 
         {!isNew && (
-          <fieldset className="field full" aria-describedby="hint-wp-renewal">
-            <legend>{t('xcepWstep.renewalCas')}</legend>
-            <small id="hint-wp-renewal">{t('xcepWstep.renewalCasHelp')}</small>
+          <fieldset className="field full" {...renewalHead.props}>
+            {renewalHead.legend}{renewalHead.intro}
             <RecordList empty={t('xcepWstep.renewalCasNone')}>
               {form.renewal_ca_refids.length > 0 && (detail?.renewal_cas || []).filter(ca => form.renewal_ca_refids.includes(ca.refid)).map(ca => (
                 <RecordRow key={ca.refid} title={ca.name || `${t('xcepWstep.renewalCaDeleted')} (${ca.refid})`}
@@ -285,9 +290,8 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
         <Input id="wp-group" label={t('xcepWstep.allowedGroup')} value={form.allowed_ad_group}
           onChange={(e) => update('allowed_ad_group')(e.target.value)} hint={t('xcepWstep.allowedGroupHelp')} disabled={readOnly} />
 
-        <fieldset className="field full" aria-describedby="hint-wp-templates">
-          <legend>{t('xcepWstep.templates')}</legend>
-          <small id="hint-wp-templates">{t('xcepWstep.templatesHelp')}</small>
+        <fieldset className="field full" {...templatesHead.props}>
+          {templatesHead.legend}{templatesHead.intro}
           {floorNotices.map(notice => <Notice key={notice} tone="warn" role="status">{notice}</Notice>)}
           {templates.length === 0
             ? <p className="muted small">{t('xcepWstep.noTemplates')}</p>
@@ -329,10 +333,12 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
           {storedEntries.length > 0 && <KeytabEntries entries={storedEntries} profileRealm={detail?.realm} />}
           {canWrite && canUploadKeytab && (
             <div className="field">
-              <label htmlFor="wp-keytab">{t('xcepWstep.keytabReplace')}</label>
+              <WithTip tip={!keytabFile && hintAsTip(t('xcepWstep.keytabHelp'))} id="hint-wp-keytab" label={t('xcepWstep.keytabReplace')} hint={t('xcepWstep.keytabHelp')}>
+                <label htmlFor="wp-keytab">{t('xcepWstep.keytabReplace')}</label>
+              </WithTip>
               <input id="wp-keytab" type="file" accept=".keytab,.kt" aria-describedby="hint-wp-keytab"
                 aria-invalid={keytabError ? 'true' : undefined} onChange={(e) => pickKeytab(e.target.files?.[0] || null)} />
-              <small id="hint-wp-keytab">{keytabFile ? t('xcepWstep.keytabSelected', { name: keytabFile.name }) : t('xcepWstep.keytabHelp')}</small>
+              {(keytabFile || !hintAsTip(t('xcepWstep.keytabHelp'))) && <small id="hint-wp-keytab">{keytabFile ? t('xcepWstep.keytabSelected', { name: keytabFile.name }) : t('xcepWstep.keytabHelp')}</small>}
               {keytabError && <FieldError id="err-wp-keytab" message={keytabError} />}
             </div>
           )}

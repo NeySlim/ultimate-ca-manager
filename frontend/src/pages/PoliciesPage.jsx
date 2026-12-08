@@ -16,6 +16,9 @@ import { useNotification } from '../contexts'
 import { usePermission, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { DurationField } from '../components/atelier/DurationField'
+import { HelpTip, WithTip } from '../components/atelier/HelpTip'
+import { hintAsTip } from '../components/atelier/hintRule'
+import { sectionHint } from '../components/atelier/sectionHint'
 import { daysDuration, daysView, durationErrorText, durationFromStored, durationSeconds, durationWords } from '../lib/duration'
 import { formatDate } from '../lib/utils'
 import { useKeyPlatform } from '../lib/policyAlgorithms'
@@ -127,12 +130,24 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
     else Object.assign(rules, { max_validity_days: daysView(durationSeconds(maxValidity)), max_validity_seconds: durationSeconds(maxValidity) })
     onSave({ ...formData, rules, notification_emails: parsedEmails.emails })
   }
-  const check = (name, checked, onChange, label, help) => (
+  // A check line's help under its label when short, in the « ? » beside it when long
+  const check = (name, checked, onChange, label, help) => (hintAsTip(help) ? (
+    <span className="field-head" key={name}>
+      <label className="checkbox-line">
+        <input type="checkbox" name={name} checked={checked} onChange={onChange} aria-describedby={`hint-pol-${name}`} />
+        <span>{label}</span>
+      </label>
+      <HelpTip id={`hint-pol-${name}`} label={label}>{help}</HelpTip>
+    </span>
+  ) : (
     <label className="checkbox-line" key={name}>
       <input type="checkbox" name={name} checked={checked} onChange={onChange} />
       <span>{label}{help && <small>{help}</small>}</span>
     </label>
-  )
+  ))
+  const keysHead = sectionHint({ id: 'pol-keys', legend: t('policies.allowedKeyTypes'), hint: t('policies.allowedKeyTypesHelp') })
+  const digestsHead = sectionHint({ id: 'pol-digests', legend: t('policies.allowedDigests'), hint: t('policies.allowedDigestsHelp') })
+  const rulesHelp = t('policies.rulesEnforcedHelp')
 
   return (
     <AtelierDialog title={editing ? t('policies.editPolicy') : t('policies.createPolicy')} subtitle={editing?.name} onClose={onClose} testId="policy-dialog">
@@ -169,7 +184,8 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
               onChange={(e) => set('priority', parseInt(e.target.value, 10) || 100)} />
           </div>
           <p className="field full small muted">
-            <strong>{t('policies.rules')}</strong> {t('policies.rulesEnforcedHelp')}
+            <strong>{t('policies.rules')}</strong>{' '}
+            {hintAsTip(rulesHelp) ? <HelpTip id="hint-pol-rules" label={t('policies.rules')}>{rulesHelp}</HelpTip> : rulesHelp}
             {!(formData.operations || []).some(op => op === 'issuance' || op === 'renewal') && <> {t('policies.rulesRevocationOnly')}</>}
           </p>
           <DurationField id="pol-validity" label={t('policies.maxValidity')} value={maxValidity} onChange={setMaxValidity}
@@ -179,8 +195,8 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
             <input id="pol-sans" type="number" min={1} max={500} value={formData.rules.san_restrictions?.max_dns_names || 50}
               onChange={(e) => updateSan('max_dns_names', parseInt(e.target.value, 10) || 50)} />
           </div>
-          <fieldset className="field full">
-            <legend>{t('policies.allowedKeyTypes')}</legend>
+          <fieldset className="field full" {...keysHead.props}>
+            {keysHead.legend}
             {[...new Set(shownKeyTypes.map(o => o.group))].map(group => (
               <div key={group} className="eku-list" role="group" aria-label={group}>
                 <small>{group}</small>
@@ -191,15 +207,15 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
             {(formData.rules.allowed_key_types || []).some(isBrainpool) && (
               <p className="notice warn" role="note" style={{ margin: 0 }}><Icon name="warning" /><span>{t('common.keyGroups.brainpoolWarning')}</span></p>
             )}
-            <small>{t('policies.allowedKeyTypesHelp')}</small>
+            {keysHead.intro}
           </fieldset>
-          <fieldset className="field full">
-            <legend>{t('policies.allowedDigests')}</legend>
+          <fieldset className="field full" {...digestsHead.props}>
+            {digestsHead.legend}
             <div className="eku-list">
               {DIGEST_OPTIONS.map(opt => check(`digest-${opt.value}`, !!formData.rules.allowed_digests?.includes(opt.value),
                 () => updateRule('allowed_digests', toggle(formData.rules.allowed_digests || [], opt.value)), opt.label))}
             </div>
-            <small>{t('policies.allowedDigestsHelp')}</small>
+            {digestsHead.intro}
           </fieldset>
           <div className="field full">
             <label htmlFor="pol-dns">{t('policies.dnsPattern')}</label>
@@ -231,7 +247,9 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
           </div>
           {formData.notify_on_violation && (
             <div className="field full">
-              <label htmlFor="pol-emails">{t('policies.notificationEmails')}</label>
+              <WithTip tip={hintAsTip(t('policies.notificationEmailsHelp'))} id="hint-pol-emails" label={t('policies.notificationEmails')} hint={t('policies.notificationEmailsHelp')}>
+                <label htmlFor="pol-emails">{t('policies.notificationEmails')}</label>
+              </WithTip>
               <textarea id="pol-emails" rows={2} value={emailsText} placeholder="pki-team@example.com" spellCheck={false}
                 aria-invalid={parsedEmails.invalid.length > 0 || undefined}
                 aria-describedby={parsedEmails.invalid.length ? 'hint-pol-emails err-pol-emails' : 'hint-pol-emails'}
@@ -239,7 +257,7 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
               {parsedEmails.invalid.length > 0 && (
                 <p className="field-error" id="err-pol-emails"><Icon name="warning" /><span>{t('policies.invalidEmails', { emails: parsedEmails.invalid.join(', ') })}</span></p>
               )}
-              <small id="hint-pol-emails">{t('policies.notificationEmailsHelp')}</small>
+              {!hintAsTip(t('policies.notificationEmailsHelp')) && <small id="hint-pol-emails">{t('policies.notificationEmailsHelp')}</small>}
             </div>
           )}
         </div>

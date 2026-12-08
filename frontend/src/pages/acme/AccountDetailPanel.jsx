@@ -15,6 +15,8 @@ import { dateOf, dateTimeOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { ACCOUNT_TONES, accountLabel, accountContact } from '../protocols/protocolStates'
+import { WithTip } from '../../components/atelier/HelpTip'
+import { hintAsTip } from '../../components/atelier/hintRule'
 
 const ORDER_TONES = { valid: 'good', ready: 'good', issued: 'good', pending: 'warn', processing: 'warn', invalid: 'bad' }
 
@@ -131,10 +133,12 @@ export default function AccountDock({ account, orders = [], challenges = [], sec
         <AtelierDialog size="narrow" title={t('acme.editEmail')} onClose={() => setEditing(false)} returnTo="acme-edit-email">
           <div className="form-fields">
             <div className="field full">
-              <label htmlFor="acme-email">{t('common.email')}</label>
+              <WithTip tip={hintAsTip(t('acme.editEmailCaveat'))} id="acme-email-hint" label={t('common.email')} hint={t('acme.editEmailCaveat')}>
+                <label htmlFor="acme-email">{t('common.email')}</label>
+              </WithTip>
               <input id="acme-email" data-autofocus type="email" value={emailDraft} placeholder="admin@example.com" aria-describedby="acme-email-hint"
                 onChange={(e) => setEmailDraft(e.target.value)} />
-              <small id="acme-email-hint">{t('acme.editEmailCaveat')}</small>
+              {!hintAsTip(t('acme.editEmailCaveat')) && <small id="acme-email-hint">{t('acme.editEmailCaveat')}</small>}
             </div>
           </div>
           <div className="modal-actions">

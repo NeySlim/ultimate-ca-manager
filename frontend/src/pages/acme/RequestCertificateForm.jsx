@@ -8,6 +8,7 @@ import { ACME_CLIENT_LABELS, groupedOptions, listAlgorithms } from '../../lib/ke
 import { useKeyPlatform } from '../../lib/policyAlgorithms'
 import { BrainpoolNotice } from '../../components/BrainpoolNotice'
 import { useInFlight } from '../../hooks/useInFlight'
+import { sectionHint } from '../../components/atelier/sectionHint'
 
 const KEY_TYPES = ACME_CLIENT_LABELS
 
@@ -146,6 +147,7 @@ export default function RequestCertificateForm({
     ? selectedCa.environment === 'production'
     : formData.environment === 'production'
 
+  const preflightHead = sectionHint({ id: 'acme-preflight', legend: t('acme.preflightTitle'), hint: t('acme.preflightDesc') })
   return (
     <form onSubmit={handleSubmit} noValidate>
       {isProductionContext && (
@@ -216,9 +218,8 @@ export default function RequestCertificateForm({
             options={groupedOptions(keyOptions, t)} helperText={t('acme.keyTypeHelper')}
             after={<BrainpoolNotice atelier label={formData.key_type} />} />
         )}
-        <fieldset className="field full" aria-describedby="hint-acme-preflight">
-          <legend>{t('acme.preflightTitle')}</legend>
-          <small id="hint-acme-preflight">{t('acme.preflightDesc')}</small>
+        <fieldset className="field full" {...preflightHead.props}>
+          {preflightHead.legend}{preflightHead.intro}
           <div className="form-fields">
             <Select id="acme-request-preflight-mode" label={t('acme.preflightMode')} value={formData.preflight_mode}
               onChange={(val) => setFormData(prev => ({ ...prev, preflight_mode: val }))}

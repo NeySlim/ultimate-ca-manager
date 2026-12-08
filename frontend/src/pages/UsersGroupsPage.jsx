@@ -35,6 +35,8 @@ import { ROLE_KEYS, isSso, userName, sourceText } from './users/userFacts'
 import { usersCsv } from './users/usersExport'
 import { dateOf, dateTimeOf } from './admin/adminDates'
 import { useDockSelection, asId } from '../components/atelier/useDockParam'
+import { WithTip } from '../components/atelier/HelpTip'
+import { hintAsTip } from '../components/atelier/hintRule'
 import { useAccountProof } from '../hooks/useAccountProof'
 
 const NONE = []
@@ -1187,8 +1189,10 @@ function GroupForm({ group, onSubmit, onCancel }) {
         <FieldInput label={t('common.description')} value={formData.description} onChange={(e) => setFormData(p => ({ ...p, description: e.target.value }))}
           placeholder={t('groups.descriptionPlaceholder')} />
         <div className="field full">
-          <span id="group-perms-label">{t('groups.permissions')}</span>
-          <small>{t('groups.permissionsHelp')}</small>
+          <WithTip tip={hintAsTip(t('groups.permissionsHelp'))} id="hint-group-perms" label={t('groups.permissions')} hint={t('groups.permissionsHelp')}>
+            <span id="group-perms-label">{t('groups.permissions')}</span>
+          </WithTip>
+          {!hintAsTip(t('groups.permissionsHelp')) && <small id="hint-group-perms">{t('groups.permissionsHelp')}</small>}
           {availablePerms.length === 0 ? (
             <small>{t('common.loading')}</small>
           ) : (
@@ -1205,8 +1209,10 @@ function GroupForm({ group, onSubmit, onCancel }) {
         </div>
         {(limited || formData.ca_ids.length > 0) && (
           <div className="field full">
-            <span id="group-scope-label">{t('rbac.scope.title')}</span>
-            <small>{t('rbac.scope.intro')}</small>
+            <WithTip tip={hintAsTip(t('rbac.scope.intro'))} id="hint-group-scope" label={t('rbac.scope.title')} hint={t('rbac.scope.intro')}>
+              <span id="group-scope-label">{t('rbac.scope.title')}</span>
+            </WithTip>
+            {!hintAsTip(t('rbac.scope.intro')) && <small id="hint-group-scope">{t('rbac.scope.intro')}</small>}
             {!limited && <small>{t('rbac.scope.noneLimited')}</small>}
             {limited && !formData.ca_ids.length && <small className="warn">{t('rbac.scope.noCa')}</small>}
             {scopeCas?.error ? <small className="field-error" role="alert">{t('rbac.scope.loadFailed')}</small>

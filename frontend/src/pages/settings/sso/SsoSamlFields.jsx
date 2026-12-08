@@ -9,6 +9,8 @@ import ProvisioningNotice, { hasRoleRules } from './ProvisioningNotice'
 import TestConnectionButton from './TestConnectionButton'
 import SignInTestPanel from './SignInTestPanel'
 import { formatDate } from '../../../lib/utils'
+import { WithTip } from '../../../components/atelier/HelpTip'
+import { hintAsTip } from '../../../components/atelier/hintRule'
 
 export const NAMEID_UNSPECIFIED = 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified'
 const NAME_ID_FORMATS = [
@@ -55,7 +57,9 @@ export default function SsoSamlFields({
       <Fold title={t('sso.idpSection')} defaultOpen>
         {/* The metadata URL and the button that reads it, on one line (the issue form's inline row) */}
         <div className="field full">
-          <label htmlFor="sso-saml-metadata">{t('sso.metadataUrl')}</label>
+          <WithTip tip={hintAsTip(t('sso.metadataUrlHelp'))} id="hint-sso-saml-metadata" label={t('sso.metadataUrl')} hint={t('sso.metadataUrlHelp')}>
+            <label htmlFor="sso-saml-metadata">{t('sso.metadataUrl')}</label>
+          </WithTip>
           <div className="inline-row">
             <input id="sso-saml-metadata" value={formData.saml_metadata_url} autoComplete="off" spellCheck={false}
               placeholder="https://idp.example.com/saml/metadata" aria-describedby="hint-sso-saml-metadata"
@@ -64,7 +68,7 @@ export default function SsoSamlFields({
               {t('sso.fetchMetadata')}
             </Btn>
           </div>
-          <small id="hint-sso-saml-metadata">{t('sso.metadataUrlHelp')}</small>
+          {!hintAsTip(t('sso.metadataUrlHelp')) && <small id="hint-sso-saml-metadata">{t('sso.metadataUrlHelp')}</small>}
         </div>
         <Input id="sso-saml-entity" full label={t('sso.entityId')} value={formData.saml_entity_id} onChange={e => handleChange('saml_entity_id', e.target.value)} placeholder="https://idp.example.com/saml/metadata" />
         <Input id="sso-saml-sso-url" label={t('sso.ssoURL')} value={formData.saml_sso_url} onChange={e => handleChange('saml_sso_url', e.target.value)} placeholder="https://idp.example.com/saml/sso" />

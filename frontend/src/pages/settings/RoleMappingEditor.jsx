@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../../components/atelier/Icon'
 import { FieldError } from '../../components/atelier/SettingsView'
+import { sectionHint } from '../../components/atelier/sectionHint'
 
 // A stored entry is a base-role string or {role, custom_role}. The string
 // form is kept whenever no custom role is chosen, so old payloads round-trip.
@@ -76,10 +77,11 @@ export default function RoleMappingEditor({ value, onChange, legend, hint, keyLa
   }
   const options = (list) => list.map(o => <option key={o.value} value={o.value}>{o.label}</option>)
 
+  // The section's introduction: under its legend when short, in the « ? » beside it when long
+  const head = sectionHint({ legend, hint, hintId: `hint-${uid}`, legendId: `legend-${uid}` })
   return (
-    <fieldset className="field full" aria-describedby={hint ? `hint-${uid}` : undefined}>
-      {legend && <legend>{legend}</legend>}
-      {hint && <small id={`hint-${uid}`}>{hint}</small>}
+    <fieldset className="field full" {...(legend ? head.props : { 'aria-describedby': hint ? `hint-${uid}` : undefined })}>
+      {legend ? <>{head.legend}{head.intro}</> : hint && <small id={`hint-${uid}`}>{hint}</small>}
       <div className="row-list">
         {rows.length > 0 && (
           <div className="ext-row role-row row-head" aria-hidden="true">

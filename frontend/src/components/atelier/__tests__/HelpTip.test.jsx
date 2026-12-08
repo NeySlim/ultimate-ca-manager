@@ -9,7 +9,7 @@ import { HelpTip } from '../HelpTip'
 import { isShortHint, hintAsTip } from '../hintRule'
 import { Input, Select, Textarea, ToggleSwitch, ChoiceField } from '../Form'
 import { DurationField } from '../DurationField'
-import { SettingsField, SettingsGroup, SettingsTest } from '../SettingsView'
+import { SettingsField, SettingsGroup, SettingsTest, SettingsFrame } from '../SettingsView'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k, o) => (o?.label ? `${k}:${o.label}` : k) }) }))
 
@@ -179,6 +179,16 @@ describe('settings', () => {
     expect(tipOf('Ports')).not.toBeNull()
     const group = screen.getByRole('group', { name: 'Ports' })
     expect(document.getElementById(group.getAttribute('aria-describedby'))).toHaveTextContent(LONG)
+  })
+
+  it('a section with a long description puts it beside its title; a short one stays under it', () => {
+    const { container, rerender } = render(<SettingsFrame id="w" label="Windows" desc={LONG}><span /></SettingsFrame>)
+    expect(tipOf('Windows')).not.toBeNull()
+    expect(container.querySelector('.panel-heading p')).toBeNull()
+    expect(document.getElementById(container.querySelector('section').getAttribute('aria-describedby'))).toHaveTextContent(LONG)
+    rerender(<SettingsFrame id="w" label="Windows" desc={SHORT}><span /></SettingsFrame>)
+    expect(tipOf('Windows')).toBeNull()
+    expect(container.querySelector('.panel-heading p')).toHaveTextContent(SHORT)
   })
 
   it('a test with a long hint at rest shows it in a bubble beside its button', () => {

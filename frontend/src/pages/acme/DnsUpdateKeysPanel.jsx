@@ -7,6 +7,7 @@ import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks'
 import { formatDate } from '../../lib/utils'
 import { DNS_UPDATE_ALGORITHMS, buildDnsUpdateSnippets, hostFromBase } from './dnsUpdateSnippets'
+import { sectionHint } from '../../components/atelier/sectionHint'
 
 const EMPTY_FORM = { name: '', algorithm: 'hmac-sha256', eabCredentialId: '', notes: '' }
 
@@ -151,13 +152,20 @@ export default function DnsUpdateKeysPanel({
       directoryUrl,
     })
     const snippet = snippets.find((s) => s.id === snippetTab) || snippets.find((s) => s.id === SNIPPET_TABS[0][0])
+    const snippetsHead = sectionHint({ legend: t('acme.dnsUpdate.snippets'), hint: t('acme.dnsUpdate.snippetsHelp'),
+      hintId: 'hint-dns-update-snippets', legendId: 'legend-dns-update-snippets' })
+    const portNote = portConfigured ? t('acme.dnsUpdate.notePort', { port }) : t('acme.dnsUpdate.notePortDisabled')
     return (
-      <fieldset className="field full" aria-describedby="hint-dns-update-snippets">
-        <legend>{t('acme.dnsUpdate.snippets')}</legend>
-        <small id="hint-dns-update-snippets">
-          <span>{t('acme.dnsUpdate.snippetsHelp')}</span>{' '}
-          <span>{portConfigured ? t('acme.dnsUpdate.notePort', { port }) : t('acme.dnsUpdate.notePortDisabled')}</span>
-        </small>
+      <fieldset className="field full" {...snippetsHead.props}
+        aria-describedby={snippetsHead.tip ? 'hint-dns-update-snippets hint-dns-update-port' : 'hint-dns-update-snippets'}>
+        {snippetsHead.legend}
+        {/* The help may wait in the « ? »; the port the snippets use stays in view */}
+        {snippetsHead.tip ? <small id="hint-dns-update-port">{portNote}</small> : (
+          <small id="hint-dns-update-snippets">
+            <span>{t('acme.dnsUpdate.snippetsHelp')}</span>{' '}
+            <span id="hint-dns-update-port">{portNote}</span>
+          </small>
+        )}
         <div className="segmented" role="group" aria-label={t('acme.dnsUpdate.snippets')}>
           {SNIPPET_TABS.map(([id, labelKey]) => (
             <button key={id} type="button" aria-pressed={snippet.id === id} onClick={() => setSnippetTab(id)}>{t(`acme.dnsUpdate.${labelKey}`)}</button>

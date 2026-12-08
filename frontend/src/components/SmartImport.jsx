@@ -18,6 +18,8 @@ import { formatDate } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
 import { crossSummary } from '../lib/importResult'
 import { MAX_IMPORT_PARTS, readImportFile } from '../lib/importFile'
+import { HelpTip } from './atelier/HelpTip'
+import { hintAsTip } from './atelier/hintRule'
 
 // Supported file formats
 const SUPPORTED_FORMATS = {
@@ -462,10 +464,12 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
         </ModalActions>
       ) : (
         <div className="settings-actions">
-          <Btn tone="primary" write={false} icon="search" onClick={handleAnalyze} disabled={!canAnalyze}>
+          <Btn tone="primary" write={false} icon="search" onClick={handleAnalyze} disabled={!canAnalyze} aria-describedby="hint-import-analyze">
             {isAnalyzing ? t('import.analyzing') : t('import.analyze')}
           </Btn>
-          <span className="group-hint">{t('import.analyzeHint')}</span>
+          {hintAsTip(t('import.analyzeHint'))
+            ? <HelpTip id="hint-import-analyze" label={t('import.analyze')}>{t('import.analyzeHint')}</HelpTip>
+            : <span className="group-hint" id="hint-import-analyze">{t('import.analyzeHint')}</span>}
         </div>
       )}
     </>

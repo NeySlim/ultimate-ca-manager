@@ -7,6 +7,7 @@ import { formatDate } from '../../lib/utils'
 import { adConnectorsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { secretInputProps, secretRequiredForTarget } from '../../lib/secretTarget'
+import { sectionHint } from '../../components/atelier/sectionHint'
 
 // Rows need a key that survives reordering after a removal; the hostname
 // itself can't serve as one while it's still being typed (it's empty, and
@@ -111,6 +112,7 @@ export default function AdConnectorForm({ config, onSave, onCancel }) {
   const resultFor = (host) => testResults?.find(r => r.server === host.trim())
 
   // The mockup's dialog form: fields in `.form-fields`, the domain controllers as rows, the test, then the actions
+  const serversHead = sectionHint({ id: 'ad-servers', legend: t('adConnector.servers'), hint: t('adConnector.serversHint') })
   return (
     <form onSubmit={handleSubmit}>
       <div className="form-fields">
@@ -125,9 +127,8 @@ export default function AdConnectorForm({ config, onSave, onCancel }) {
             ]} />
           </div>
         )}
-        <fieldset className="field full" aria-describedby="hint-ad-servers">
-          <legend>{t('adConnector.servers')}</legend>
-          <small id="hint-ad-servers">{t('adConnector.serversHint')}</small>
+        <fieldset className="field full" {...serversHead.props}>
+          {serversHead.legend}{serversHead.intro}
           <div className="row-list">
             {rows.map((row, index) => {
               const host = row.value.trim()

@@ -6,25 +6,29 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon, IconBtn, Btn } from '../../components/atelier'
+import { WithTip } from '../../components/atelier/HelpTip'
+import { hintAsTip } from '../../components/atelier/hintRule'
 import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks'
 import { splitByWidth } from '../../components/inspector/tabFit'
 import { useToolbarMenu } from '../../components/list/useToolbarMenu'
 
 /**
- * The mockup's form field: label, control (children get `id` and `aria-describedby`), hint, error.
+ * The mockup's form field: label, control (children get `id` and `aria-describedby`), hint (a long
+ * one in the « ? » beside the label), error.
  * `full` spans both columns of .form-fields, `short` takes the narrow width.
  */
-export function Field({ label, hint, error, full = false, short = false, children, id: given }) {
+export function Field({ label, hint, hintMode, error, full = false, short = false, children, id: given }) {
   const auto = useId()
   const id = given || `f${auto.replace(/:/g, '')}`
   const ids = [hint && `hint-${id}`, error && `err-${id}`].filter(Boolean).join(' ') || undefined
   const control = typeof children === 'function' ? children({ id, 'aria-describedby': ids, 'aria-invalid': error ? 'true' : undefined }) : children
+  const tip = hintAsTip(hint, hintMode)
   return (
     <div className={['field', full ? 'full' : short ? 'short' : ''].filter(Boolean).join(' ')}>
-      <label htmlFor={id}>{label}</label>
+      <WithTip tip={tip} id={`hint-${id}`} label={label} hint={hint}><label htmlFor={id}>{label}</label></WithTip>
       {control}
-      {hint && <small id={`hint-${id}`}>{hint}</small>}
+      {hint && !tip && <small id={`hint-${id}`}>{hint}</small>}
       {error && <p className="field-error" id={`err-${id}`}><Icon name="warning" /><span>{error}</span></p>}
     </div>
   )

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../../components/atelier/Icon'
 import { FieldError } from '../../components/atelier/SettingsView'
+import { sectionHint } from '../../components/atelier/sectionHint'
 
 // Rows carry a stable id so editing a key neither reorders the list nor
 // collides with another entry mid-typing (#222). The object shape expected
@@ -57,10 +58,11 @@ export default function MappingEditor({ value, onChange, legend, hint, keyLabel,
   const addRow = () => emit([...rows, { id: ++nextRowId, key: '', val: '' }])
   const repeated = repeatedRows(rows)
 
+  // The section's introduction: under its legend when short, in the « ? » beside it when long
+  const head = sectionHint({ legend, hint, hintId: `hint-${uid}`, legendId: `legend-${uid}` })
   return (
-    <fieldset className="field full" aria-describedby={hint ? `hint-${uid}` : undefined}>
-      {legend && <legend>{legend}</legend>}
-      {hint && <small id={`hint-${uid}`}>{hint}</small>}
+    <fieldset className="field full" {...(legend ? head.props : { 'aria-describedby': hint ? `hint-${uid}` : undefined })}>
+      {legend ? <>{head.legend}{head.intro}</> : hint && <small id={`hint-${uid}`}>{hint}</small>}
       <div className="row-list">
         {rows.map((row, i) => {
           const duplicate = repeated.has(row.id) ? t('common.duplicateKey', { key: row.key }) : ''

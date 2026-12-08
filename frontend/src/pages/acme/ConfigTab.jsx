@@ -10,6 +10,8 @@ import { MARKDOWN_COMPONENTS } from '../../components/atelier/markdown'
 import ProfilesEditor from './ProfilesEditor'
 import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
 import { Field, Notice, soleLegendsOff } from '../protocols/atelierParts'
+import { WithTip } from '../../components/atelier/HelpTip'
+import { hintAsTip } from '../../components/atelier/hintRule'
 
 /** Render a markdown ToS preview.
  *
@@ -165,12 +167,15 @@ export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedPro
       ] }],
       children: !acmeSettings.revoke_on_renewal && acmeSettings.superseded_count > 0 && (
         <div className="field full">
-          <label className="checkbox-line">
-            <input type="checkbox" checked={!!revokeSuperseded} disabled={off || undefined} aria-describedby="acme-revoke-superseded-hint"
-              onChange={(e) => onRevokeSupersededChange(e.target.checked)} />
-            {t('acme.revokeExistingSuperseded', { count: acmeSettings.superseded_count })}
-          </label>
-          <small id="acme-revoke-superseded-hint">{t('acme.revokeExistingSupersededDesc')}</small>
+          <WithTip tip={hintAsTip(t('acme.revokeExistingSupersededDesc'))} id="acme-revoke-superseded-hint"
+            label={t('acme.revokeExistingSuperseded', { count: acmeSettings.superseded_count })} hint={t('acme.revokeExistingSupersededDesc')}>
+            <label className="checkbox-line">
+              <input type="checkbox" checked={!!revokeSuperseded} disabled={off || undefined} aria-describedby="acme-revoke-superseded-hint"
+                onChange={(e) => onRevokeSupersededChange(e.target.checked)} />
+              {t('acme.revokeExistingSuperseded', { count: acmeSettings.superseded_count })}
+            </label>
+          </WithTip>
+          {!hintAsTip(t('acme.revokeExistingSupersededDesc')) && <small id="acme-revoke-superseded-hint">{t('acme.revokeExistingSupersededDesc')}</small>}
         </div>
       ),
     },

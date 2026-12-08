@@ -99,12 +99,15 @@ class SectionBoundary extends Component {
  */
 export function SettingsFrame({ id, label, desc, error, aside, children }) {
   const { t } = useTranslation()
+  // A long description waits in the « ? » beside the title
+  const tip = hintAsTip(desc)
+  const title = <h2 id={`set-title-${id}`} tabIndex={-1}>{label}</h2>
   return (
-    <section className="panel settings-section" id={`set-sec-${id}`} aria-labelledby={`set-title-${id}`}>
+    <section className="panel settings-section" id={`set-sec-${id}`} aria-labelledby={`set-title-${id}`} aria-describedby={tip ? `set-desc-${id}` : undefined}>
       <header className="panel-heading">
         <div>
-          <h2 id={`set-title-${id}`} tabIndex={-1}>{label}</h2>
-          {desc && <p>{desc}</p>}
+          {tip ? <span className="field-head">{title}<HelpTip id={`set-desc-${id}`} label={label}>{desc}</HelpTip></span> : title}
+          {desc && !tip && <p>{desc}</p>}
           {error && <p className="field-error" role="alert"><Icon name="warning" /><span>{error}</span></p>}
         </div>
         {aside}

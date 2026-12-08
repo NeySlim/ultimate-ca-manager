@@ -4,6 +4,8 @@ import { Icon } from '../../components/atelier'
 import { Input, Select } from '../../components/atelier/Form'
 import { useNotification } from '../../contexts'
 import ProviderTypeGrid from './ProviderTypeGrid'
+import { WithTip } from '../../components/atelier/HelpTip'
+import { hintAsTip } from '../../components/atelier/hintRule'
 
 // Same split as the server: anything that looks secret is one, the rest is the target
 const SECRET_HINTS = ['secret', 'token', 'password', 'key']
@@ -97,12 +99,14 @@ export default function DnsProviderForm({ provider, providerTypes, onSubmit, onC
                 if (field.type === 'checkbox') {
                   return (
                     <div key={field.name} className="field full">
-                      <label className="checkbox-line">
-                        <input type="checkbox" id={fid} checked={flagValue(field)} aria-describedby={field.help ? `hint-${fid}` : undefined}
-                          onChange={(e) => updateCredential(field.name, e.target.checked)} />
-                        {field.label}
-                      </label>
-                      {field.help && <small id={`hint-${fid}`}>{field.help}</small>}
+                      <WithTip tip={hintAsTip(field.help)} id={`hint-${fid}`} label={field.label} hint={field.help}>
+                        <label className="checkbox-line">
+                          <input type="checkbox" id={fid} checked={flagValue(field)} aria-describedby={field.help ? `hint-${fid}` : undefined}
+                            onChange={(e) => updateCredential(field.name, e.target.checked)} />
+                          {field.label}
+                        </label>
+                      </WithTip>
+                      {field.help && !hintAsTip(field.help) && <small id={`hint-${fid}`}>{field.help}</small>}
                     </div>
                   )
                 }
