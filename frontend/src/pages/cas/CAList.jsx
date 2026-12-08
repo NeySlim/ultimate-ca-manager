@@ -2,6 +2,7 @@
  * CAs page: the flat list of the authorities, in the mockup's module table (`listView()`): name with
  * its chips, type, state, parent, certificates, expiry, algorithm; sorted and paged on the page, one
  * action per row and the chevron that shows the authority beside the list. On a phone each one is a record.
+ * Rows tick when the page passes `picked` and `onPick`; `batch` is the selection bar above the table.
  */
 import { useMemo } from 'react'
 import { DataTable, TableFooter, useClientList, useSortParam } from '../../components/atelier'
@@ -24,7 +25,7 @@ const BY_NAME = { key: 'name', asc: true }
 const SORT_KEYS = Object.keys(SORTERS)
 
 /** resetKey: the search and the view, whose change goes back to page one. */
-export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, resetKey, t }) {
+export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, resetKey, picked, onPick, batch, t }) {
   const all = useMemo(() => {
     const byId = new Map((allCAs || cas).map((ca) => [ca.id, ca]))
     const list = cas.map((ca) => ({
@@ -57,7 +58,15 @@ export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, r
     { id: 'algorithm', label: t('common.algorithm'), sort: 'algorithm', kind: 'fit', priority: 3, tone: ['muted', 'small'], cell: (r) => r.algorithm || '—' },
   ]
 
+  const selection = picked && onPick ? {
+    selected: picked,
+    onToggle: (id) => { const next = new Set(picked); if (next.has(id)) next.delete(id); else next.add(id); onPick(next) },
+    onTogglePage: (on) => { const next = new Set(picked); list.rows.forEach((r) => (on ? next.add(r.id) : next.delete(r.id))); onPick(next) },
+  } : undefined
+
   return (
+    <div className="ca-list-col">
+    {batch}
     <DataTable
       kind="module"
       scrollId="ca-list-scroll"
@@ -68,6 +77,7 @@ export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, r
       rows={list.rows}
       rowLabel={(r) => r.label}
       onOpen={onSelect}
+      selection={selection}
       openLabel={(r) => t('cas.side.show', { name: r.label })}
       openedId={selectedId}
       sort={list.sort}
@@ -83,6 +93,7 @@ export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, r
       empty={empty}
       footer={list.total > 0 && <TableFooter range={t('cas.range', { start: list.start, end: list.end, count: list.total })} pagination={list.pagination} />}
     />
+    </div>
   )
 }
 

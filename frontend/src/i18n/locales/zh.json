@@ -718,6 +718,7 @@
     "keyEncryptionOffDesc": "未加载主密钥，CA 和证书的私钥以未加密形式保存在数据库中。请在 设置 › 安全 中启用加密，或将主密钥放回原处并重启 UCM。"
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "创建证书",
     "issueCertificate": "签发证书",
     "renewCertificate": "续期证书",
@@ -6100,6 +6101,15 @@
       "scope": "最近 {{count}} 次证书操作中的审计日志条目，以及证书记录中的日期。"
     },
     "detach": "分离为窗口"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "没有匹配的结果",

@@ -2,7 +2,7 @@
  * The mockup's revokeDialog(): the warning, the name, « Motif » (the RFC 5280 reasons), what the
  * reason means, Annuler and the danger button. The product asks about the other member of a hybrid
  * pair (RFC 9763). Props: open, onClose, onConfirm(reason[, { revokeRelated }]), certificate, loading, count, title, warning, allowHold,
- * caCertificate, issuer (the issuing CA; looked up from certificate.caref when absent): under a CA in the
+ * pairs (a bulk selection holding a member of a pair the server would act on), caCertificate, issuer (the issuing CA; looked up from certificate.caref when absent): under a CA in the
  * CA/Browser Forum mode only the reasons BR 7.2.2 allows are offered.
  */
 import { useEffect, useState } from 'react'
@@ -17,7 +17,7 @@ export function RevokeDialog(props) {
 }
 
 function RevokeBody({ onClose, onConfirm, certificate, loading = false, count = 1, title, warning, allowHold = true,
-  caCertificate = false, issuer: givenIssuer }) {
+  pairs = false, caCertificate = false, issuer: givenIssuer }) {
   const { t } = useTranslation()
   const issuer = useIssuer(givenIssuer, certificate?.caref)
   const reasons = reasonsFor(issuer, { caCertificate, allowHold })
@@ -30,7 +30,8 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, count = 
   const [related, setRelated] = useState('none')
   const relatedId = certificate?.related_certificate_id ?? null
   const certId = certificate?.id
-  const hasRelated = related === 'revocable' || related === 'unknown'
+  const hasRelated = pairs || related === 'revocable' || related === 'unknown'
+  const relatedLabel = t(pairs ? 'revocation.revokeRelatedBulk' : 'revocation.revokeRelated')
   useEffect(() => {
     if (relatedId == null) return undefined
     let live = true
@@ -70,8 +71,9 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, count = 
         {issuer?.cabf_mode && <p className="small muted" data-testid="revoke-cabf-note">{t('revocation.cabfNote')}</p>}
         {hasRelated && (
           <label className="checkbox-line" htmlFor="revoke-related">
-            <input type="checkbox" id="revoke-related" checked={revokeRelated} onChange={(e) => setRevokeRelated(e.target.checked)} aria-describedby="revoke-related-hint" />
-            <span>{t('revocation.revokeRelated')}<small id="revoke-related-hint" className="muted" style={{ display: 'block' }}>{t('revocation.revokeRelatedHint')}</small></span>
+            <input type="checkbox" id="revoke-related" checked={revokeRelated} onChange={(e) => setRevokeRelated(e.target.checked)}
+              aria-label={relatedLabel} aria-describedby="revoke-related-hint" />
+            <span>{relatedLabel}<small id="revoke-related-hint" className="muted" style={{ display: 'block' }}>{t(pairs ? 'revocation.revokeRelatedBulkHint' : 'revocation.revokeRelatedHint')}</small></span>
           </label>
         )}
         <div className="modal-actions">

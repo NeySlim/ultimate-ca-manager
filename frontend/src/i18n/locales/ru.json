@@ -724,6 +724,7 @@
     "keyEncryptionOffDesc": "Мастер-ключ не загружен, поэтому закрытые ключи ЦС и сертификатов хранятся в базе данных в открытом виде. Включите шифрование в разделе «Настройки › Безопасность» или верните мастер-ключ и перезапустите UCM."
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Создание сертификата",
     "issueCertificate": "Выпуск сертификата",
     "renewCertificate": "Продление сертификата",
@@ -6376,6 +6377,15 @@
       "scope": "Записи журнала аудита среди последних {{count}} операций с сертификатами и даты из записи сертификата."
     },
     "detach": "Открепить в отдельное окно"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "Нет подходящих результатов",

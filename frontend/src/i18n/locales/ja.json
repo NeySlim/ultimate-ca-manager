@@ -718,6 +718,7 @@
     "keyEncryptionOffDesc": "マスターキーが読み込まれていないため、CA と証明書の秘密鍵は暗号化されずにデータベースに保存されています。設定 › セキュリティで暗号化を有効にするか、マスターキーを元の場所に戻して UCM を再起動してください。"
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "証明書を作成",
     "issueCertificate": "証明書を発行",
     "renewCertificate": "証明書を更新",
@@ -6100,6 +6101,15 @@
       "scope": "証明書に対する直近 {{count}} 件の操作に含まれる監査ログのエントリと、証明書レコードの日付。"
     },
     "detach": "ウィンドウに切り離す"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "一致する結果がありません",
