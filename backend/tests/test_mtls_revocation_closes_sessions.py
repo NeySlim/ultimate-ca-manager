@@ -1,0 +1,172 @@
+"""Revoking a client certificate closes the sessions it opened, by whichever door it is withdrawn:
+the user certificates page, the certificate itself in UCM, the enrolment's removal or disabling."""
+import base64
+import json
+import uuid
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+
+from models import AuditLog, Certificate, User, db
+from models.auth_certificate import AuthCertificate
+from tests.conftest import cert_factory
+
+PASSWORD = 'Revoke-Sess10ns-42!'
+
+
+@pytest.fixture(scope='module')
+def issue(app, auth_client, create_ca):
+    ca = create_ca(cn='mTLS session revocation CA')
+    make = cert_factory(auth_client, create_ca)
+    return lambda cn: make(cn=cn, ca_id=ca['id'])
+
+
+@pytest.fixture
+def holder(app, issue, monkeypatch):
+    """A user, a certificate of theirs enrolled, its DER as the TLS stack hands it, mTLS on."""
+    from services.mtls_auth_service import MTLSAuthService
+    monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: True))
+    name = f'revoke-{uuid.uuid4().hex[:8]}'
+    cert = issue(f'{name}.example')
+    with app.app_context():
+        user = User(username=name, email=f'{name}@example.test', role='viewer')
+        user.set_password(PASSWORD)
+        db.session.add(user)
+        row = db.session.get(Certificate, cert['id'])
+        db.session.flush()
+        enrolment = AuthCertificate(user_id=user.id, cert_serial=row.serial_number, cert_subject=row.subject,
+                                    cert_issuer=row.issuer, cert_fingerprint='', name=name, enabled=True)
+        db.session.add(enrolment)
+        db.session.commit()
+        der = x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_bytes(serialization.Encoding.DER)
+        held = {'user_id': user.id, 'username': name, 'enrolment_id': enrolment.id,
+                'certificate_id': row.id, 'der': der}
+    yield held
+    with app.app_context():
+        AuthCertificate.query.filter_by(id=held['enrolment_id']).delete()
+        User.query.filter_by(id=held['user_id']).delete()
+        db.session.commit()
+
+
+def _profile(c):
+    return c.get('/api/v2/account/profile').status_code
+
+
+def _sessions(app, holder):
+    """An auto-login session, an explicit certificate sign-in and a password session of the holder."""
+    auto = app.test_client()
+    assert auto.get('/api/v2/account/profile', environ_overrides={'peercert': holder['der']}).status_code == 200
+    explicit = app.test_client()
+    r = explicit.post('/api/v2/auth/login/mtls', environ_overrides={'peercert': holder['der']})
+    assert r.status_code == 200, r.data
+    password = app.test_client()
+    r = password.post('/api/v2/auth/login/password', data=json.dumps(
+        {'username': holder['username'], 'password': PASSWORD}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    # Without the certificate from here on: only the stored session lets them in
+    assert _profile(auto) == _profile(explicit) == _profile(password) == 200
+    return auto, explicit, password
+
+
+def _closed(app, holder, auto, explicit, password):
+    assert _profile(auto) == 401
+    assert _profile(explicit) == 401
+    assert _profile(password) == 200, 'a session the certificate did not open stays'
+    with app.app_context():
+        entry = AuditLog.query.filter(AuditLog.action == 'session_revoke',
+                                      AuditLog.details.like(f"% opened with client certificate "
+                                                            f"{holder['username']} (serial%")).first()
+        assert entry is not None
+
+
+def test_revoked_from_the_user_certificates_page(app, auth_client, holder):
+    sessions = _sessions(app, holder)
+    r = auth_client.post(f"/api/v2/user-certificates/{holder['enrolment_id']}/revoke",
+                         data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    _closed(app, holder, *sessions)
+
+
+def test_revoked_as_a_certificate_in_ucm(app, auth_client, holder):
+    sessions = _sessions(app, holder)
+    r = auth_client.post(f"/api/v2/certificates/{holder['certificate_id']}/revoke",
+                         data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        assert db.session.get(AuthCertificate, holder['enrolment_id']).enabled is True
+    _closed(app, holder, *sessions)
+
+
+def test_put_on_hold_in_ucm(app, auth_client, holder):
+    sessions = _sessions(app, holder)
+    r = auth_client.post(f"/api/v2/certificates/{holder['certificate_id']}/revoke",
+                         data=json.dumps({'reason': 'certificateHold'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    _closed(app, holder, *sessions)
+
+
+def test_enrolment_removed_by_an_admin(app, auth_client, holder):
+    sessions = _sessions(app, holder)
+    r = auth_client.delete(f"/api/v2/users/{holder['user_id']}/mtls/certificates/{holder['enrolment_id']}")
+    assert r.status_code == 204, r.data
+    _closed(app, holder, *sessions)
+
+
+def test_enrolment_removed_of_a_certificate_already_revoked(app, auth_client, holder, monkeypatch):
+    """No revocation happens at the removal: the removal itself closes what is left."""
+    from services.cert_service import CertificateService
+    sessions = _sessions(app, holder)
+    with monkeypatch.context() as m:
+        m.setattr('utils.session_census.remove_sessions', lambda matches: 0)  # the revocation closes none
+        with app.app_context():
+            CertificateService.revoke_certificate(holder['certificate_id'], reason='superseded', username='admin')
+    assert _profile(sessions[0]) == 200
+    r = auth_client.delete(f"/api/v2/users/{holder['user_id']}/mtls/certificates/{holder['enrolment_id']}")
+    assert r.status_code == 204, r.data
+    _closed(app, holder, *sessions)
+
+
+def test_enrolment_disabled_by_the_service(app, holder):
+    from services.mtls_auth_service import MTLSAuthService
+    sessions = _sessions(app, holder)
+    with app.app_context():
+        assert MTLSAuthService.revoke_certificate(holder['enrolment_id'])[0]
+    _closed(app, holder, *sessions)
+
+
+def test_another_certificate_of_the_same_user_keeps_its_session(app, auth_client, holder, issue):
+    sessions = _sessions(app, holder)
+    other = issue(f"{holder['username']}-2.example")
+    with app.app_context():
+        row = db.session.get(Certificate, other['id'])
+        db.session.add(AuthCertificate(user_id=holder['user_id'], cert_serial=row.serial_number,
+                                       cert_subject=row.subject, cert_issuer=row.issuer, cert_fingerprint='',
+                                       name='second', enabled=True))
+        db.session.commit()
+        der = x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_bytes(serialization.Encoding.DER)
+    second = app.test_client()
+    assert second.get('/api/v2/account/profile', environ_overrides={'peercert': der}).status_code == 200
+    r = auth_client.post(f"/api/v2/certificates/{holder['certificate_id']}/revoke",
+                         data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    _closed(app, holder, *sessions)
+    assert _profile(second) == 200
+    with app.app_context():
+        AuthCertificate.query.filter_by(user_id=holder['user_id'], name='second').delete()
+        db.session.commit()
+
+
+def test_a_session_unlocked_by_the_certificate_closes_too(app, auth_client, holder):
+    password = app.test_client()
+    r = password.post('/api/v2/auth/login/password', data=json.dumps(
+        {'username': holder['username'], 'password': PASSWORD}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    assert password.post('/api/v2/auth/lock').status_code == 200
+    r = password.post('/api/v2/auth/unlock/certificate', environ_overrides={'peercert': holder['der']})
+    assert r.status_code == 200, r.data
+    assert _profile(password) == 200
+    r = auth_client.post(f"/api/v2/certificates/{holder['certificate_id']}/revoke",
+                         data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    assert _profile(password) == 401

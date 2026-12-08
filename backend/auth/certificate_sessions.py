@@ -1,0 +1,55 @@
+"""Sessions a client certificate opened end when that certificate is withdrawn: revoked in UCM,
+or its enrolment disabled or removed. The store is the one every node shares in HA."""
+import logging
+from types import SimpleNamespace
+
+from auth.session_start import CERTIFICATE_METHOD, LEGACY_CERTIFICATE_METHOD
+
+logger = logging.getLogger(__name__)
+
+
+def opened_with(data, enrolment) -> bool:
+    """Whether session ``data`` was opened, or reopened by an unlock, with this enrolment's
+    certificate; sessions without ``cert_id`` (sign-ins before 3.8) are known by the serial."""
+    if not isinstance(data, dict) or data.get('user_id') != enrolment.user_id:
+        return False
+    if data.get('cert_id') is not None:
+        return data.get('cert_id') == enrolment.id
+    return (data.get('auth_method') in (CERTIFICATE_METHOD, LEGACY_CERTIFICATE_METHOD)
+            and bool(enrolment.cert_serial) and data.get('cert_serial') == enrolment.cert_serial)
+
+
+def close_certificate_sessions(enrolments, why, username=None):
+    """Ends the sessions opened with these enrolments' certificates, logged and audited when
+    any ended: their count, or None when the store could not be read. Never raises."""
+    # Plain values: a later commit may delete or expire the rows while the store is read
+    marks = [SimpleNamespace(id=e.id, user_id=e.user_id, cert_serial=e.cert_serial,
+                             name=e.name or e.cert_subject or f'#{e.id}')
+             for e in enrolments if e is not None]
+    if not marks:
+        return 0
+    try:
+        from utils.session_census import remove_sessions
+        closed = remove_sessions(lambda data: any(opened_with(data, mark) for mark in marks))
+    except Exception as exc:  # noqa: BLE001 - the withdrawal stands; its sessions end at expiry
+        logger.error("mTLS: the sessions of withdrawn certificate(s) %s were not closed: %s",
+                     ', '.join(m.cert_serial or f'#{m.id}' for m in marks), exc, exc_info=True)
+        return None
+    if closed is None:
+        logger.warning("mTLS: the session store cannot be listed, the sessions of withdrawn "
+                       "certificate(s) %s end at their expiry",
+                       ', '.join(m.cert_serial or f'#{m.id}' for m in marks))
+        return None
+    if closed:
+        names = ', '.join(f'{m.name} (serial {m.cert_serial})' for m in marks)
+        logger.info("mTLS: %s session(s) opened with %s closed: %s", closed, names, why)
+        try:
+            from services.audit_service import AuditService
+            AuditService.log_action(
+                action='session_revoke', resource_type='session', resource_name=marks[0].name,
+                details=f"{closed} session{'' if closed == 1 else 's'} opened with client "
+                        f"certificate {names} closed: {why}",
+                success=True, username=username)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("mTLS: closing the sessions of %s not audited: %s", names, exc)
+    return closed

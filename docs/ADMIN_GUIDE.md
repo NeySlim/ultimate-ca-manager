@@ -240,7 +240,7 @@ mTLS client certificates can be enrolled from the **Account → mTLS** tab. Once
 
 - **User Certificates page** (`/user-certificates`): Dedicated page to list, export, revoke, and delete all mTLS client certificates
 - **Export**: Download as PEM (with key and chain) or PKCS12 (password-protected)
-- **Revoke**: Revoke with reason (key compromise, superseded, etc.)
+- **Revoke**: Revoke with reason (key compromise, superseded, etc.). Revoking a client certificate, here, in Account or as a certificate in UCM (a hold included), or removing its enrolment, closes the sessions it opened, on every node in HA, and the audit log records how many (`session_revoke`)
 - **RBAC**: Viewers see only their own certificates; operators and admins see all
 
 ### Single Sign-On (SSO)

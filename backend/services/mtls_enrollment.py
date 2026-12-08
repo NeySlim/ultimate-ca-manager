@@ -461,6 +461,15 @@ def certificate_row_for(auth_cert) -> Optional[Certificate]:
     return None
 
 
+def enrolments_for_certificate(certificate) -> list:
+    """The enrolments bound to ``Certificate`` row ``certificate``, as certificate_row_for binds them."""
+    cert = _load(base64.b64decode(certificate.crt)) if certificate is not None and certificate.crt else None
+    if cert is None:
+        return []
+    return [row for row in enrolments_of(cert.serial_number, cert.issuer)
+            if getattr(certificate_row_for(row), 'id', None) == certificate.id]
+
+
 def signs_in_under(auth_cert, ca) -> bool:
     """Whether enrolment ``auth_cert`` names a certificate the listener trusting ``ca`` takes now:
     enabled, within its validity, signed by ``ca`` and revoked neither itself nor up its chain."""
@@ -638,11 +647,16 @@ def remove_enrolment(auth_cert, username: str = 'system', actor=None):
         return False, error_response(*refusal)
 
     # The enrolment goes first: it is what mTLS authenticates against.
+    from types import SimpleNamespace
+    withdrawn = SimpleNamespace(id=auth_cert.id, user_id=auth_cert.user_id, name=auth_cert.name,
+                                cert_serial=auth_cert.cert_serial, cert_subject=auth_cert.cert_subject)
     db.session.delete(auth_cert)
     committed, _failure = safe_commit(
         logger, 'Failed to delete the certificate enrolment')
     if not committed:
         return False, removal_failure('Failed to delete the certificate enrolment', 500, upstream)
+    from auth.certificate_sessions import close_certificate_sessions
+    close_certificate_sessions([withdrawn], 'enrolment removed', username=username)
 
     if certificate_id and not CertificateService.delete_certificate(
             certificate_id, username=username):

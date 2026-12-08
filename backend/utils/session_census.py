@@ -4,6 +4,7 @@ Reads the store the application uses (files, SQL table or Redis); None when the
 store cannot be listed, so a caller never reports a count it did not see.
 """
 import logging
+import os
 from datetime import datetime, timezone
 
 from flask import current_app
@@ -97,3 +98,82 @@ def _file_entries(cache, skipped=None):
                 yield cache.serializer.load(f)
         except (OSError, EOFError, struct.error):
             continue
+
+
+def remove_sessions(matches):
+    """Removes every stored session whose data ``matches(data)``: the count removed, or None
+    when the store cannot be listed. A request in flight never writes a removed record back
+    (KeepsRemovedRecordsGone); the sockets of a removed session close on every node."""
+    iface = current_app.session_interface
+    serializer = getattr(iface, 'serializer', None)
+    if serializer is None:
+        return None
+
+    def read(blob):
+        try:
+            data = blob if isinstance(blob, dict) else serializer.decode(blob)
+        except Exception:
+            return None
+        return data if isinstance(data, dict) else None
+
+    prefix = getattr(iface, 'key_prefix', '')
+    removed = []
+    model = getattr(iface, 'sql_session_model', None)
+    if model is not None:
+        store = iface._store() if hasattr(iface, '_store') else None
+        try:
+            rows = (store if store is not None else iface.client.session).query(
+                model.session_id, model.data).filter(model.session_id.startswith(prefix)).all()
+        finally:
+            if store is not None:
+                store.close()
+        for store_id, blob in rows:
+            data = read(bytes(blob)) if blob is not None else None
+            if data is not None and matches(data) and iface._remove_if_present(store_id):
+                removed.append(store_id[len(prefix):])
+        _close_sockets(removed)
+        return len(removed)
+    from cachelib.file import FileSystemCache
+    cache = getattr(iface, 'cache', None) or getattr(iface, 'client', None)
+    if isinstance(cache, FileSystemCache):
+        return _remove_session_files(cache, read, matches)
+    if getattr(cache, 'scan_iter', None) is not None:
+        for key in list(cache.scan_iter(match=f'{prefix}*')):
+            blob = cache.get(key)
+            data = read(blob) if blob else None
+            if data is not None and matches(data) and cache.delete(key):
+                name = key.decode() if isinstance(key, bytes) else key
+                removed.append(name[len(prefix):])
+        _close_sockets(removed)
+        return len(removed)
+    return None
+
+
+def _remove_session_files(cache, read, matches):
+    """The file store names a record by a digest of its identifier: the files are read and
+    removed under the store's removal lock; their sockets close at their next revalidation."""
+    from utils.session_store import removal_lock
+    count = 0
+    with removal_lock(cache._path, 'sessions of a withdrawn credential removed'):
+        for name in list(cache._list_dir()):
+            try:
+                with open(name, 'rb') as f:
+                    f.read(4)
+                    data = read(cache.serializer.load(f))
+            except Exception:  # noqa: BLE001 - a file being written or not a session
+                continue
+            if data is None or not matches(data):
+                continue
+            try:
+                os.remove(name)
+            except FileNotFoundError:
+                continue
+            cache._update_count(delta=-1)
+            count += 1
+    return count
+
+
+def _close_sockets(sids):
+    from auth.session_start import close_session_sockets
+    for sid in sids:
+        close_session_sockets(sid)

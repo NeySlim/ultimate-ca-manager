@@ -314,3 +314,39 @@ def test_the_purge_never_rides_a_probe(purging_app, monkeypatch, path):
     assert purges == []
     client.get('/health')
     assert purges == [1]
+
+
+def _admin_sessions(app, count=2):
+    from tests.conftest import clear_admin_password_flag
+    clear_admin_password_flag(app)
+    clients = []
+    for _ in range(count):
+        client = app.test_client()
+        login = client.post('/api/v2/auth/login/password', content_type='application/json',
+                            data=json.dumps({'username': 'admin', 'password': 'changeme123'}))
+        assert login.status_code == 200, login.data
+        clients.append(client)
+    with clients[0].session_transaction() as stored:
+        stored['cert_id'] = 424242
+    return clients
+
+
+def test_the_sql_store_removes_the_sessions_a_withdrawn_credential_opened(sql_store_app):
+    from utils.session_census import remove_sessions
+    marked, other = _admin_sessions(sql_store_app)
+    with sql_store_app.test_request_context():
+        assert remove_sessions(lambda data: data.get('cert_id') == 424242) == 1
+    assert marked.get('/api/v2/account/profile').status_code == 401
+    assert other.get('/api/v2/account/profile').status_code == 200
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(not PG_URL, reason='no PostgreSQL URL for the two-node session test')
+def test_a_session_removed_on_one_node_is_refused_on_the_other(two_nodes):
+    from utils.session_census import remove_sessions
+    node_a, node_b = two_nodes
+    marked, other = _admin_sessions(node_a)
+    with node_b.test_request_context():
+        assert remove_sessions(lambda data: data.get('cert_id') == 424242) == 1
+    assert marked.get('/api/v2/account/profile').status_code == 401
+    assert other.get('/api/v2/account/profile').status_code == 200

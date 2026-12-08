@@ -242,6 +242,8 @@ class MTLSAuthService:
         auth_cert.enabled = False
         if not commit_or_rollback(logger, f"Failed to revoke auth_cert id={cert_id}"):
             return False, "Failed to persist revocation"
+        from auth.certificate_sessions import close_certificate_sessions
+        close_certificate_sessions([auth_cert], 'enrolment disabled')
         
         logger.info(f"Certificate revoked: id={cert_id}, serial={auth_cert.cert_serial}")
         return True, "Certificate revoked successfully"

@@ -69,7 +69,7 @@ def _failed(user, method, reason, message='Invalid credentials', status=401):
     return error_response(message, status)
 
 
-def _reopen(user, method, provider=None, second=None):
+def _reopen(user, method, provider=None, second=None, auth_cert=None):
     """A new session of ``user`` in place of the locked one, as its sign-in would open it."""
     from auth.permissions import get_effective_permissions
     from auth.session_payload import auth_session_payload
@@ -83,6 +83,9 @@ def _reopen(user, method, provider=None, second=None):
     session['auth_method'] = auth_method
     if provider is not None:
         session['auth_provider'] = provider.display_name or provider.name
+    if auth_cert is not None:  # its revocation closes this session too
+        session['cert_id'] = auth_cert.id
+        session['cert_serial'] = auth_cert.cert_serial
     session['login_time'] = now.isoformat()
     session['last_activity'] = now.isoformat()
     session.permanent = True
@@ -311,7 +314,7 @@ def unlock_certificate():
     if owner.id != user.id:
         return _failed(user, 'certificate', f'certificate of another account, {owner.username}',
                        'Certificate authentication failed')
-    return _reopen(user, 'certificate')
+    return _reopen(user, 'certificate', auth_cert=auth_cert)
 
 
 # --- Passkey ----------------------------------------------------------------------------

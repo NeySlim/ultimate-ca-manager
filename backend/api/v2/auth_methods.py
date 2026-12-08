@@ -704,6 +704,7 @@ def login_mtls():
     session['user_id'] = user.id
     session['username'] = user.username
     session['auth_method'] = CERTIFICATE_METHOD
+    session['cert_id'] = auth_cert.id
     session['cert_serial'] = auth_cert.cert_serial
     session['login_time'] = now.isoformat()
     session['last_activity'] = now.isoformat()
