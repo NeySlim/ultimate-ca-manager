@@ -33,9 +33,14 @@ _PEM_BEGIN = '-----BEGIN CERTIFICATE-----'
 _PEM_END = '-----END CERTIFICATE-----'
 
 
+class _TooManyBlocks(ValueError):
+    pass
+
+
 def _pem_certificates(text):
     """(certificates, unread): every CERTIFICATE block that reads, and the 1-based positions of
-    those that do not (a cut-off one included), found by plain search, never a regex."""
+    those that do not (a cut-off one included), found by plain search, never a regex.
+    More than MAX_DECODE_CERTS blocks raises _TooManyBlocks; a BEGIN with no END after it ends the reading."""
     try:
         certs = x509.load_pem_x509_certificates(text.encode())
         # A block never closed is skipped by the loader: every BEGIN must give a certificate
@@ -49,13 +54,17 @@ def _pem_certificates(text):
         if start < 0:
             return certs, unread
         position += 1
+        if position > MAX_DECODE_CERTS:
+            raise _TooManyBlocks()
         end = text.find(_PEM_END, start + len(_PEM_BEGIN))
+        if end < 0:
+            # No END anywhere after it: neither this block nor any later one closes
+            unread.append(position)
+            return certs, unread
         # A BEGIN before this block's END: this block was never closed
         following = text.find(_PEM_BEGIN, start + len(_PEM_BEGIN))
-        if end < 0 or (0 <= following < end):
+        if 0 <= following < end:
             unread.append(position)
-            if following < 0:
-                return certs, unread
             at = following
             continue
         at = end + len(_PEM_END)
@@ -179,6 +188,8 @@ def decode_cert():
                     wrapped = f"-----BEGIN CERTIFICATE-----\n{pem_data}\n-----END CERTIFICATE-----"
                     certs = [x509.load_pem_x509_certificate(wrapped.encode(), default_backend())]
                     input_format = 'pem'
+            except _TooManyBlocks:
+                return error_response(f'Too many certificates: the decoder reads at most {MAX_DECODE_CERTS} certificates', 400)
             except Exception:
                 pass
 

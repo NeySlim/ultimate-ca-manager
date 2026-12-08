@@ -201,3 +201,25 @@ def test_an_unreadable_block_is_named_and_the_others_decoded(auth_client, pki):
     assert _decode(auth_client, _pem(pki['leaf']))['unread_blocks'] == []
     # Nothing readable at all: refused as before
     _decode(auth_client, broken, status=400)
+
+
+_BEGIN = '-----BEGIN CERTIFICATE-----\n'
+_END = '-----END CERTIFICATE-----\n'
+
+
+def test_blocks_never_closed_stop_the_reading_at_the_first(auth_client, pki):
+    """A paste of BEGIN lines alone: the first one never closed ends the reading, its position named."""
+    leaf = _pem(pki['leaf'])
+    spam = _BEGIN * ((250 * 1024 - len(leaf)) // len(_BEGIN))
+    data = _decode(auth_client, leaf + spam)
+    assert data['certificate_count'] == 1 and data['unread_blocks'] == [2]
+
+
+@pytest.mark.parametrize('closed', [True, False])
+def test_more_blocks_than_the_decoder_reads_are_refused(auth_client, pki, closed):
+    """Unreadable blocks count toward the ceiling of certificates as readable ones do: a 400."""
+    broken = _BEGIN + 'TUlJQm5vdA==\n' + (_END if closed else '')
+    text = _pem(pki['leaf']) + broken * MAX_DECODE_CERTS + ('' if closed else _END)
+    body = _decode(auth_client, text, status=400)
+    assert 'Too many certificates' in json.dumps(body)
+
