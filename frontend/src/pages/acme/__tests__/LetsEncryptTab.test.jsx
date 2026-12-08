@@ -68,6 +68,8 @@ describe('LetsEncryptTab settings', () => {
       expect(byValue(value).textContent).not.toContain('(Test)')
       expect(byValue(value).textContent).not.toContain('(Live)')
     }
+    expect(byValue('staging').textContent).toBe('acme.environmentStagingOption')
+    expect(byValue('production').textContent).toBe('acme.environmentProductionOption')
   })
 
   it('puts the draft back on reset', () => {
