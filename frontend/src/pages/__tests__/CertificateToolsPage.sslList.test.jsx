@@ -194,6 +194,16 @@ describe('SSL Checker: a list of hosts', () => {
     expect(calls.check).not.toHaveBeenCalled()
   })
 
+  it('ties the estimate to the field rather than announcing it at each keystroke', () => {
+    render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
+    const field = screen.getByLabelText(t.hosts)
+    fireEvent.change(field, { target: { value: 'one.example.com' } })
+    const estimate = document.getElementById('tool-hostname-estimate')
+    expect(estimate).not.toHaveAttribute('aria-live')
+    expect(field.getAttribute('aria-describedby').split(' ')).toContain('tool-hostname-estimate')
+    expect(field.getAttribute('aria-describedby').split(' ')).toContain('hint-tool-hostname')
+  })
+
   it('says the longest time left while the list runs (#480)', async () => {
     const pending = []
     calls.check = vi.fn(({ hostname, port }) => new Promise((resolve) => { pending.push(() => resolve(answerFor(hostname, port))) }))

@@ -153,14 +153,14 @@ export function Select({ label, options = [], value, onChange, placeholder, erro
 
 /** A textarea; `mono` sets it in the mockup's monospace (keys, PEM, scripts). */
 // eslint-disable-next-line no-unused-vars
-export function Textarea({ label, error, helperText, hint, hintMode, full = true, short, className, id, mono, showCount, maxLength, value = '', after, ...rest }) {
+export function Textarea({ label, error, helperText, hint, hintMode, full = true, short, className, id, mono, showCount, maxLength, value = '', after, 'aria-describedby': also, ...rest }) {
   const auto = useId()
   const fid = id ?? auto
   const note = helperText ?? hint
   return (
     <Field id={fid} label={label} hint={note} hintMode={hintMode} error={error} full={full} short={short} after={after}>
       <textarea id={fid} value={value} maxLength={maxLength} className={mono ? 'mono' : undefined} aria-invalid={error ? 'true' : undefined}
-        aria-describedby={describedBy(note && `hint-${fid}`, error && `err-${fid}`)} {...rest} />
+        aria-describedby={describedBy(note && `hint-${fid}`, error && `err-${fid}`, also)} {...rest} />
     </Field>
   )
 }

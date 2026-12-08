@@ -364,8 +364,9 @@ export default function CertificateToolsPage() {
       <SettingsGroup legend={t('tools.sectionConnection')}>
         <Textarea id="tool-hostname" label={t('tools.hosts')} placeholder={t('common.commonNamePlaceholder')} value={sslHostname} rows={3}
           hint={t('tools.hostsHint')} onChange={(e) => setSslHostname(e.target.value)}
+          aria-describedby={sslCount > 0 ? 'tool-hostname-estimate' : undefined}
           after={sslCount > 0 && (
-            <small id="tool-hostname-estimate" aria-live="polite">
+            <small id="tool-hostname-estimate">
               {t('tools.hostsEstimate', { count: sslCount, duration: waitShort(maxCheckSeconds(sslCount), t) })}
             </small>
           )} />
