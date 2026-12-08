@@ -43,6 +43,12 @@ describe('parseSslTargets', () => {
     expect(parsed.invalid[0].text).toBe('http://plain.example.com')
   })
 
+  it('names a bad port in an https URL as a bad port, never as a bad host', () => {
+    const parsed = parseSslTargets('https://h.example.com:0/\nhttps://h.example.com:65536\nhttps://[2001:db8::1]:0/\nhttps://h.example.com:65535/', 443)
+    expect(parsed.invalid.map(({ line, reason }) => `${line}:${reason}`)).toEqual(['1:port', '2:port', '3:port'])
+    expect(parsed.targets.map(({ hostname, port }) => `${hostname}|${port}`)).toEqual(['h.example.com|65535'])
+  })
+
   it('counts the entries beyond the limit, never silently dropping them', () => {
     const lines = Array.from({ length: MAX_SSL_TARGETS + 2 }, (_, i) => `h${i}.example.com`).join('\n')
     const parsed = parseSslTargets(lines, 443)

@@ -3739,7 +3739,7 @@
     "noParsedItems": "未能读取任何内容。",
     "hosts": "主机",
     "hostsHint": "每行一个：主机、host:port、[IPv6]:port 或 https URL；最多 {{max}} 个。",
-    "portHint": "用于未指定端口的行。",
+    "portHint": "用于未指定端口的行；未指定端口的 https URL 使用 443。",
     "targetsInvalid": "未检查任何内容：请先更正这些行。",
     "targetInvalidLine": "第 {{line}} 行 ({{text}})：{{reason}}",
     "targetBadHost": "不是主机名或地址",

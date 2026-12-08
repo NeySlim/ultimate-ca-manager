@@ -3739,7 +3739,7 @@
     "noParsedItems": "Nothing could be read.",
     "hosts": "Hosts",
     "hostsHint": "One per line: a host, host:port, [IPv6]:port or an https URL; at most {{max}}.",
-    "portHint": "For a line that gives no port.",
+    "portHint": "For a line that gives no port; an https URL without one uses 443.",
     "targetsInvalid": "Nothing was checked: correct these lines first.",
     "targetInvalidLine": "Line {{line}} ({{text}}): {{reason}}",
     "targetBadHost": "not a host name or an address",

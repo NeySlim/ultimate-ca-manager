@@ -5618,7 +5618,7 @@
     "noParsedItems": "Rien n’a pu être lu.",
     "hosts": "Hôtes",
     "hostsHint": "Un par ligne : un hôte, hôte:port, [IPv6]:port ou une URL https ; {{max}} au maximum.",
-    "portHint": "Pour une ligne qui n’indique aucun port.",
+    "portHint": "Pour une ligne qui n’indique aucun port ; une URL https sans port utilise 443.",
     "targetsInvalid": "Rien n’a été vérifié : corrigez d’abord ces lignes.",
     "targetInvalidLine": "Ligne {{line}} ({{text}}) : {{reason}}",
     "targetBadHost": "ni un nom d’hôte ni une adresse",

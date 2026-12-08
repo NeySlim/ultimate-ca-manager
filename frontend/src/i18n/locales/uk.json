@@ -3905,7 +3905,7 @@
     "noParsedItems": "Нічого не вдалося прочитати.",
     "hosts": "Хости",
     "hostsHint": "По одному в рядку: хост, host:port, [IPv6]:port або URL-адреса https; не більше {{max}}.",
-    "portHint": "Для рядка без указаного порту.",
+    "portHint": "Для рядка без указаного порту; URL https без порту використовує 443.",
     "targetsInvalid": "Нічого не перевірено: спочатку виправте ці рядки.",
     "targetInvalidLine": "Рядок {{line}} ({{text}}): {{reason}}",
     "targetBadHost": "не ім'я хоста й не адреса",

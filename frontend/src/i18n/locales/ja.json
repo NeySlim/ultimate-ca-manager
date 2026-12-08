@@ -3739,7 +3739,7 @@
     "noParsedItems": "読み取れるものがありませんでした。",
     "hosts": "ホスト",
     "hostsHint": "1 行に 1 件: ホスト、host:port、[IPv6]:port、または https URL。最大 {{max}} 件。",
-    "portHint": "ポートを指定していない行に使用します。",
+    "portHint": "ポートを指定していない行に使用します。ポートのない https URL は 443 を使用します。",
     "targetsInvalid": "何もチェックされていません。先にこれらの行を修正してください。",
     "targetInvalidLine": "{{line}} 行目 ({{text}}): {{reason}}",
     "targetBadHost": "ホスト名またはアドレスではありません",
