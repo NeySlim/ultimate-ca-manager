@@ -1229,7 +1229,7 @@ Content-Type: application/json
   "san_dns": ["server.example.com", "www.example.com"],
   "san_ip": ["192.168.1.10"],
   "key_usage": ["digitalSignature", "keyEncipherment"],
-  "extended_key_usage": ["serverAuth", "clientAuth"]
+  "extra_ekus": ["serverAuth", "clientAuth"]
 }
 ```
 
@@ -1238,7 +1238,9 @@ answers `400` `Common Name (cn) is required`, and `common_name` is not read. The
 `san_dns`, `san_ip`, `san_email`, `san_uri` and `san_upn`; without any of them, `san` takes one
 list of entries prefixed `dns:`, `ip:`, `email:`, `uri:` or `upn:` (an entry without a prefix is
 recognised by its form). The other subject fields are `organization`, `organizational_unit`,
-`country`, `state` and `locality`.
+`country`, `state` and `locality`. `extra_ekus` (dotted OIDs or names such as `serverAuth`) adds
+Extended Key Usages to those of the template or the certificate type; `extended_key_usage` is not
+read.
 
 **Duration in seconds.** Every door that takes `validity_days` for an end-entity certificate (this
 one, Sign CSR and Bulk Sign CSRs, Renew Certificate, the mTLS certificates of `/api/v2/mtls` and
