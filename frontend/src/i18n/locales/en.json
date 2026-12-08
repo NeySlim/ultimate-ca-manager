@@ -1649,7 +1649,8 @@
     "repair": {
       "counts": "{{cas}} CAs, {{certs}} certificates",
       "running": "Repair running…",
-      "nextRun": "Next automatic pass"
+      "nextRun": "Next automatic pass",
+      "neverRun": "No run yet: the counts appear after the first pass."
     },
     "side": {
       "identity": "Identity",

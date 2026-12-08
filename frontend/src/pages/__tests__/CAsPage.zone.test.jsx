@@ -4,7 +4,7 @@
  * repair, creation and import, the empty and failed states, and every page function in reach.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { sortKeys, sortedHeaders, absorbing, numberHeads, recordFacts } from '../../test/listColumns'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router'
 import { ca, smallHierarchy, largeInstallation } from '../cas/__tests__/caFixtures'
@@ -470,6 +470,26 @@ describe('CAsPage: functions in reach', () => {
     fireEvent.click(button)
     fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
     await waitFor(() => expect(runChainRepair).toHaveBeenCalledTimes(1))
+  })
+
+  it('says the repair runs while the scheduler still holds it, then shows the counts of that run (#475)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      runChainRepair.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: true } })
+      renderAt()
+      await loaded()
+      fireEvent.click(await screen.findByRole('button', { name: 'dashboard.chainRepair' }))
+      fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
+      await act(() => runChainRepair.mock.results[0].value)
+      const strip = screen.getByTestId('chain-repair')
+      expect(within(strip).getByRole('status')).toHaveTextContent('cas.repair.running')
+      getChainRepairStatus.mockResolvedValue({ data: { stats: { total_cas: 7, total_certs: 3, orphan_cas: 1 }, task: { run_count: 2 } } })
+      await act(async () => { vi.advanceTimersByTime(5000) })
+      await waitFor(() => expect(within(screen.getByTestId('chain-repair')).queryByRole('status')).toBeNull())
+      expect(screen.getByText(/dashboard\.chainRepairOrphans/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows chain repair unasked when an authority is orphaned', async () => {

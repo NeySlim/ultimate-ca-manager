@@ -1459,7 +1459,8 @@
     "repair": {
       "counts": "{{cas}} AC, {{certs}} certificats",
       "running": "Réparation en cours…",
-      "nextRun": "Prochain passage automatique"
+      "nextRun": "Prochain passage automatique",
+      "neverRun": "No run yet: the counts appear after the first pass."
     },
     "side": {
       "identity": "Identité",
