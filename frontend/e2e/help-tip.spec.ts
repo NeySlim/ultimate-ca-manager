@@ -4,7 +4,8 @@ import { usePalette, expectPalette } from './support/themes'
 
 // The « ? » of a long hint in the issue form, from the keyboard: Tab opens its bubble inside the
 // dialog, the field still reads the text, Escape closes the bubble and leaves the dialog open.
-// A bubble opens in the top layer: no panel (Verre's backdrop filter) clips it.
+// A bubble opens in the top layer: no panel (Verre's backdrop filter) clips it, and on a phone it
+// stays inside its dialog.
 test.use({ viewport: { width: 1250, height: 900 } })
 
 test('a long hint opens from the keyboard in a bubble that stays in the dialog, Escape closes it', async ({ page, api }) => {
@@ -83,6 +84,30 @@ test.describe('Verre, its panels behind a backdrop filter', () => {
       await expect(section.locator('.help-tip-btn').first()).toBeVisible()
       await eachBubble(page, section, async (bubble) => {
         expect(await hiddenCorners(bubble), `${await bubble.textContent()} at ${JSON.stringify(await bubble.boundingBox())}`).toBe(0)
+      })
+    })
+  }
+})
+
+test.describe('a phone of 360 px', () => {
+  test.use({ viewport: { width: 360, height: 740 } })
+
+  for (const [family, mode] of [['atelier', 'dark'], ['verre', 'light']] as const) {
+    test(`every bubble of the issue form stays inside the dialog, ${family}`, async ({ page, api }) => {
+      await usePalette(page, family, mode)
+      const ca = await createCA(api)
+      await page.goto('/certificates?action=create')
+      const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
+      await expect(dialog).toBeVisible()
+      await dialog.getByLabel('Authority').selectOption(String(ca.id))
+      await expect(dialog.getByRole('button', { name: 'Help: Common name (CN)' })).toBeVisible()
+      await eachBubble(page, dialog, async (bubble) => {
+        const [b, d] = [await bubble.boundingBox(), await dialog.boundingBox()]
+        expect(b!.x).toBeGreaterThanOrEqual(d!.x - 0.5)
+        expect(b!.x + b!.width).toBeLessThanOrEqual(d!.x + d!.width + 0.5)
+        expect(b!.y).toBeGreaterThanOrEqual(d!.y - 0.5)
+        expect(b!.y + b!.height).toBeLessThanOrEqual(d!.y + d!.height + 0.5)
+        expect(await hiddenCorners(bubble)).toBe(0)
       })
     })
   }

@@ -88,6 +88,24 @@ describe('HelpTip', () => {
     }
   })
 
+  it('stays as narrow as its dialog and as low as the side it opens on, scrolling beyond', () => {
+    const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top })
+    render(<dialog open><HelpTip id="t2" label="Port">{LONG}</HelpTip></dialog>)
+    const dialog = document.querySelector('dialog')
+    const btn = screen.getByRole('button')
+    const text = document.getElementById('t2')
+    dialog.getBoundingClientRect = () => rect(16, 40, 328, 600)
+    btn.getBoundingClientRect = () => rect(300, 400, 16, 16)
+    text.getBoundingClientRect = () => rect(0, 0, 312, 900)
+    fireEvent.click(btn)
+    expect(text.style.getPropertyValue('--help-tip-room')).toBe('312px')
+    // 400 - 40 - 6 above it, 640 - 416 - 6 below: it opens above, as high as that room less the edge
+    expect(text.dataset.side).toBe('top')
+    expect(text.style.maxHeight).toBe('346px')
+    expect(text.style.overflowY).toBe('auto')
+    expect(Number.parseFloat(text.style.left) + 312).toBeLessThanOrEqual(344 - 8)
+  })
+
   it('a click elsewhere closes a pinned bubble', () => {
     draw()
     const btn = screen.getByRole('button', { name: 'common.helpFor:Port' })

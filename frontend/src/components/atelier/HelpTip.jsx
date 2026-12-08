@@ -20,19 +20,31 @@ function boundsOf(el) {
     : { left: 0, top: 0, right: vw, bottom: vh }
 }
 
-/** Under the button when it fits there (or has more room than above), else above; never past the room's edges. */
+/**
+ * Under the button when it fits there (or has more room than above), else above; never past the room's
+ * edges: as wide as the room allows, as high as the side it opens on, scrolling beyond.
+ */
 function place(btn, bubble) {
+  const room = boundsOf(btn)
+  bubble.style.setProperty('--help-tip-room', `${Math.max(room.right - room.left - 2 * EDGE, 0)}px`)
+  bubble.style.maxHeight = ''
+  bubble.style.overflowY = ''
   bubble.style.left = '0px'
   bubble.style.top = '0px'
   // A fixed bubble inside a transformed ancestor is offset by it: measured at 0,0, then corrected
   const origin = bubble.getBoundingClientRect()
   const b = btn.getBoundingClientRect()
-  const room = boundsOf(btn)
   const w = origin.width
-  const h = origin.height
+  let h = origin.height
   const below = room.bottom - b.bottom - GAP
   const above = b.top - room.top - GAP
   const down = below >= h + EDGE || below >= above
+  const fits = Math.max((down ? below : above) - EDGE, 0)
+  if (h > fits) {
+    bubble.style.maxHeight = `${fits}px`
+    bubble.style.overflowY = 'auto'
+    h = fits
+  }
   const top = down ? b.bottom + GAP : b.top - GAP - h
   const left = Math.min(Math.max(b.left + b.width / 2 - 16, room.left + EDGE), Math.max(room.right - EDGE - w, room.left + EDGE))
   bubble.style.left = `${Math.round(left - origin.left)}px`
