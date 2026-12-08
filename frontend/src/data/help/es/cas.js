@@ -13,6 +13,7 @@ export default {
           { label: "Buscar", text: "Filtra el árbol y la lista por el nombre, el nombre común y el sujeto; el árbol conserva la rama que lleva a cada coincidencia" },
           { label: "Panel lateral", text: "Junto al árbol (debajo en un teléfono): identidad, clave, emisión y revocación de la CA seleccionada, su emisor, sus subautoridades y sus certificados cruzados como enlaces, su CRL (número, publicación, próxima actualización, un aviso con un día de antelación) y si su respondedor OCSP está activo. Ver certificados, Emitir con esta CA (desactivado, con el motivo, cuando la CA no puede firmar), Descargar la cadena y luego Otras acciones (exportar, CSR, revocar, desconectar, restaurar, fijación de plantillas, eliminar). Los demás detalles (restricciones, extensiones, huellas, PEM, metadatos) están plegados debajo. Una CA abierta desde otra página (una cadena de certificados, la paleta de comandos, una aprobación) se abre aquí" },
           { label: "Vista de lista", text: "Tabla plana ordenable junto al panel lateral, 25 autoridades por página (10, 50 o 100 a elección): una acción por fila (descargar el certificado) y un chevrón que muestra la CA en el panel; en un teléfono cada CA es una tarjeta, que se abre con un toque en cualquier punto" },
+          { label: 'Selección en la lista', text: 'En la vista de lista (el árbol no tiene), marque autoridades para Exportar PEM o Eliminarlas juntas, como en Operaciones. Eliminar requiere delete:cas en todas las CA. Las subCA marcadas se envían antes que sus CA padre, así que una raíz se elimina con las intermedias marcadas con ella; un informe nombra cada CA que el servidor rechazó, con su motivo. Una búsqueda o una pestaña quita de la selección las CA que oculta' },
         ]
       },
       {
@@ -296,6 +297,8 @@ Qué ocurre a continuación:
 ## Eliminar una CA
 
 La eliminación se rechaza (409) mientras la CA tenga CA intermedias, haya emitido certificados o esté vinculada a un perfil SCEP u otro servicio. Revoque y elimine primero sus certificados, y elimine sus CA hijas.
+
+En la vista de lista, marque varias autoridades y use **Eliminar** en la barra de selección (delete:cas en todas las CA) para eliminarlas en una sola acción; **Exportar PEM** descarga sus certificados. Las subCA se envían antes que sus CA padre, así que una raíz se elimina junto con las intermedias marcadas con ella. Un informe nombra cada autoridad que el servidor rechazó, con su motivo.
 
 ## CA respaldadas por HSM
 

@@ -24,6 +24,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
+- Certificates and CAs: the selection bar of the certificates list renews, revokes and deletes the ticked rows for whoever holds those rights on a CA, and the list view of the CAs ticks authorities to export or delete them, sub-CAs first. Operations and these lists now report each refused item by name with the server's reason (#486).
 - Interface: five more theme families, Sunset, Métal, Verre, Encre and Phosphore, each in dark and light; an Orange Sunset choice kept from 2.x opens in Sunset again. Verre turns opaque where the browser cannot blur or the system asks for less transparency (#485).
 - Interface: an instance theme (Settings, Appearance & Language), the family and mode of every account that chose none and of the sign-in page, so a lab server is told from production at a glance; read without a session from `GET /api/v2/instance-theme`, set with `write:settings` and audited. The theme menu's **Instance theme** follows it again (#485).
 - CAs: a CA/Browser Forum mode (`cabfMode`): every certificate the CA's key signs, on every issuance path, is checked against the TLS Baseline Requirements 2.3.2 and linted with pkilint first, and one that breaks a requirement is refused with that requirement and its section (`urn:ucm:problem:cabf-refused`), nothing signed; turning it on runs a preflight (`GET /api/v2/cas/{id}/cabf-preflight`) and is refused while an older node runs or automatic CRL regeneration is off, which then stays on while the mode is (#483).

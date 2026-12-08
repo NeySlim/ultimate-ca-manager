@@ -13,6 +13,7 @@ export default {
           { label: 'Recherche', text: 'Filtre l’arbre et la liste sur le nom, le nom commun et le sujet ; l’arbre garde la branche qui mène à chaque résultat' },
           { label: 'Panneau latéral', text: 'À côté de l’arbre (dessous sur un téléphone) : identité, clé, émission et révocation de l’AC sélectionnée, son émetteur, ses sous-autorités et ses certificats croisés en liens, sa CRL (numéro, publication, prochaine mise à jour, alerte un jour avant) et l’état de son répondeur OCSP. Voir les certificats, Émettre avec cette AC (désactivé avec la raison quand l’AC ne peut pas signer), Télécharger la chaîne, puis Autres actions (export, CSR, révocation, mise hors ligne, restauration, épinglages de modèles, suppression). Les autres détails (contraintes, extensions, empreintes, PEM, métadonnées) sont repliés dessous. Une AC ouverte depuis une autre page (chaîne d’un certificat, palette de commandes, approbation) s’ouvre ici' },
           { label: 'Vue liste', text: 'Tableau plat triable à côté du panneau latéral, 25 autorités par page (10, 50 ou 100 au choix) : une action par ligne (télécharger le certificat) et un chevron qui montre l’AC dans le panneau ; sur un téléphone, chaque AC est une carte qui s’ouvre d’un appui n’importe où' },
+          { label: 'Sélection dans la liste', text: 'Dans la vue liste (l’arbre n’en a pas), cochez des autorités pour les Exporter en PEM ou les Supprimer ensemble, comme dans Opérations. Supprimer demande delete:cas sur toutes les AC. Les AC filles cochées partent avant leurs parentes : une racine s’en va avec les intermédiaires cochées avec elle ; un rapport nomme chaque AC refusée par le serveur, avec son motif. Une recherche ou un onglet retire de la sélection les AC qu’il masque' },
         ]
       },
       {
@@ -296,6 +297,8 @@ Ce qui se passe ensuite :
 ## Supprimer une AC
 
 La suppression est refusée (409) tant que l’AC a des AC intermédiaires, a émis des certificats, ou est liée à un profil SCEP ou à un autre service. Révoquez et supprimez ses certificats, et supprimez ses enfants d’abord.
+
+Dans la vue liste, cochez plusieurs autorités et utilisez **Supprimer** dans la barre de sélection (delete:cas sur toutes les AC) pour les supprimer en une action ; **Exporter PEM** télécharge leurs certificats. Les AC filles partent avant leurs parentes : une racine s’en va avec les intermédiaires cochées avec elle. Un rapport nomme chaque autorité refusée par le serveur, avec son motif.
 
 ## AC adossées HSM
 

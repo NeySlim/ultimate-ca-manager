@@ -221,6 +221,8 @@ What happens next:
 
 Deletion is refused (409) while the CA has intermediate CAs, has issued certificates, or is bound to a SCEP profile or another service. Revoke and delete its certificates and delete its children first.
 
+In the list view, tick several authorities and use **Delete** in the selection bar (delete:cas on every CA) to delete them in one action; **Export PEM** downloads their certificates. The sub-CAs are sent before their parents, so a root goes with the intermediates ticked with it. A report names each authority the server refused, with its reason.
+
 ## HSM-backed CAs
 
 UCM can store a CA's signing key on an external Hardware Security Module instead of the local encrypted database. This is the recommended option for production Root and Intermediate CAs.
@@ -459,6 +461,12 @@ Star ⭐ important certificates to bookmark them. Favorites are listed in the co
 Tick two to four certificates in the list and click **Compare** in the selection bar to see them side by side in a detached window (a dialog on a phone): subject, issuer, validity, key algorithm and size, alternative names, key usages, fingerprints, serial number and the other extensions, one column per certificate. A line identical for all is merged into one cell marked *Identical*; a line that differs is marked by a stroke beside its label, and in a list (names, usages, extensions) **+** marks the element not every certificate has. **Show only the differences** hides the identical lines.
 
 **Detach into a window**, among the tools of the inspector, opens the certificate in a window over the page with the same sections and actions. Several windows stay open at once, even on other pages: drag one by its title bar, resize it by an edge or a corner, or use the move button at the start of its title bar with the arrow keys (Shift and the arrow keys resize). Its maximize button, or a double-click on the title bar, spreads it between the top bar and the status bar, and gives back its place and size the next time; the comparison window has the same button. The status bar lists the open windows to bring one back in front; the cross or Escape closes it.
+
+## Bulk Actions
+
+Tick certificates in the list and use **Renew**, **Revoke** or **Delete** in the selection bar to act on all of them at once, through the same routes as Operations. Each button shows to whoever holds its right on at least one CA: write:certificates for Renew and Revoke, delete:certificates for Delete. **Revoke** asks for the reason and, when the selection holds a member of a hybrid pair, whether to revoke the other member too. These actions take the ticked rows only: once **Select all N results** is chosen they are disabled, and only the export takes every result.
+
+A confirmation names the selected certificates. When the server refuses some of them, a report lists each one with its reason, for example a valid certificate under a CA that publishes its revocations, which is revoked before it is deleted. The list is then read again and the selection cleared.
 
 ## Filtering & Search
 
