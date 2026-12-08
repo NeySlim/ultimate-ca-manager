@@ -893,3 +893,8 @@ class CA(db.Model):
             return base64.b64decode(encoded).decode('utf-8')
         except Exception:
             return None
+
+
+# A CA given a parent locks the parent's row until its commit (#490)
+from models.ca_parent_lock import listen as _listen_parent_lock  # noqa: E402
+_listen_parent_lock()

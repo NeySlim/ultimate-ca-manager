@@ -107,8 +107,10 @@ def preview(root) -> dict:
 
 def _lock_tree(root) -> list:
     """The tree read again under the lock of every CA in it, by ascending id (FOR UPDATE on
-    PostgreSQL, the database write lock on SQLite): an issuance or a sub-CA under it waits for
-    the commit and then fails, or committed first and is found here."""
+    PostgreSQL, the database write lock on SQLite). Guaranteed: a sub-CA written through the ORM
+    locks its parent's row at its flush (models.ca_parent_lock), so it waits for this commit and
+    is then refused, or committed first and is found here. Not guaranteed by the locks alone under
+    READ COMMITTED: a row given a parent outside the ORM; ``_grown`` checks for it before the commit."""
     from services.import_service import lock_ca_row
     locked = set()
     while True:
@@ -120,6 +122,17 @@ def _lock_tree(root) -> list:
             if lock_ca_row(ca_id) is None:
                 raise TreeRefused(409, 'A CA of the tree was deleted meanwhile. Try again.')
             locked.add(ca_id)
+
+
+def _grown(cas) -> bool:
+    """Whether a CA outside ``cas`` names one of them as parent: the tree grew while it was staged."""
+    refids = [ca.refid for ca in cas if ca.refid]
+    ids = [ca.id for ca in cas]
+    return bool(refids) and db.session.query(CA.id).filter(
+        CA.caref.in_(refids), CA.id.notin_(ids)).first() is not None
+
+
+RETRY = 'The tree changed while it was being deleted: nothing was deleted. Try again.'
 
 
 def _fail_audit(root_id, root_name, username, reason):
@@ -161,11 +174,18 @@ def delete_tree(root_id: int, confirm, username: str) -> dict:
             db.session.flush()
             staged_cas.append(CAService.stage_ca_deletion(ca, username))
             db.session.flush()
+        if _grown(cas):
+            raise TreeRefused(409, RETRY)
         db.session.commit()
     except TreeRefused:
         db.session.rollback()
         raise
     except Exception as e:
+        from utils.db_transaction import is_deadlock
+        if is_deadlock(e):
+            # Another writer took the rows in the other order: PostgreSQL aborted this side
+            db.session.rollback()
+            raise TreeRefused(409, RETRY) from None
         db.session.rollback()
         logger.error(f'Deleting CA {root_id} with what it issued failed: {e}', exc_info=True)
         _fail_audit(root_id, root_name, username, 'the database refused the deletion')

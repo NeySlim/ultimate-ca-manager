@@ -221,3 +221,68 @@ def test_a_ca_without_anything_below_goes_alone(app, auth_client, create_ca):
 def test_an_unknown_ca_is_404(auth_client):
     assert auth_client.get(f'{CAS}/987654/delete-tree').status_code == 404
     assert auth_client.post(f'{CAS}/987654/delete-tree', json={'confirm': 'x'}).status_code == 404
+
+
+def test_a_sub_ca_that_appeared_under_the_tree_refuses_the_commit(app, auth_client, tree, monkeypatch):
+    """A CA naming a CA of the tree as parent, found just before the commit: 409, nothing deleted."""
+    original = CAService.stage_ca_deletion
+    newcomer = []
+
+    def stage(ca, username):
+        if ca.id == tree['root'] and not newcomer:
+            late = CA(refid=str(uuid.uuid4()), descr='Tree490 latecomer', serial=0, caref=ca.refid,
+                      subject='CN=Tree490 latecomer', issuer=ca.subject, crt=ca.crt)
+            db.session.add(late)
+            db.session.flush()
+            newcomer.append(late.refid)
+        return original(ca, username)
+    monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 409, r.data
+    assert 'Try again' in r.get_json()['message']
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    with app.app_context():
+        assert CA.query.filter_by(refid=newcomer[0]).first() is None  # rolled back with the rest
+
+
+def test_a_deadlock_answers_409_and_deletes_nothing(app, auth_client, tree, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    class Deadlock(Exception):
+        sqlstate = '40P01'
+
+    def stage(ca, username):
+        raise OperationalError('DELETE', {}, Deadlock())
+    monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 409, r.data
+    assert 'Try again' in r.get_json()['message']
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+
+
+def test_a_ca_whose_parent_was_deleted_meanwhile_is_not_written(app):
+    """The flush that gives a CA its parent locks the parent's row: a parent read, then deleted by
+    another transaction, refuses it; a parent never read (a restore's forward reference) does not."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from sqlalchemy import delete
+    from models.ca_parent_lock import ParentGone
+    from tests.test_backfill_cross_dupes import _cert, _row
+    key = ec.generate_private_key(ec.SECP256R1())
+    with app.app_context():
+        parent_id = _row(_cert(key, f'Tree490 parent {uuid.uuid4().hex[:6]}'), key)
+        parent = db.session.get(CA, parent_id)
+        refid = parent.refid
+        with db.engine.begin() as other:
+            other.execute(delete(CA.__table__).where(CA.__table__.c.id == parent_id))
+        db.session.add(CA(refid=str(uuid.uuid4()), descr='Tree490 orphan', serial=0, caref=refid,
+                          subject='CN=Tree490 orphan', issuer='CN=gone', crt='placeholder'))
+        with pytest.raises(ParentGone):
+            db.session.flush()
+        db.session.rollback()
+        assert CA.query.filter_by(descr='Tree490 orphan').first() is None
+        forward = CA(refid=str(uuid.uuid4()), descr='Tree490 forward', serial=0, caref=str(uuid.uuid4()),
+                     subject='CN=Tree490 forward', issuer='CN=later', crt='placeholder')
+        db.session.add(forward)
+        db.session.flush()
+        db.session.delete(forward)
+        db.session.commit()
