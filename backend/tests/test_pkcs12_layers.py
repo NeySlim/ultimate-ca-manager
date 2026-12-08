@@ -235,6 +235,15 @@ def _pyca_reads(data):
     return True
 
 
+def _fail_if_the_table_lags(oid):
+    """pyca reads *oid* and UCM opens the layers itself: an OID missing from the table is a refusal
+    of a file pyca could open, said here in words rather than by a failed assertion."""
+    if oid not in pkcs12_layers._PBES2_CIPHERS:
+        pytest.fail(f'pyca on {backend.openssl_version_text()} now reads the PBES2 cipher {oid}, which UCM '
+                    f'still refuses: add {oid!r} (bf-cbc, Blowfish, 16-byte key, CBC) to '
+                    f'utils.pkcs12_layers._PBES2_CIPHERS', pytrace=False)
+
+
 def _refused_by_name(data, oid, p12_tries):  # noqa: F811
     [obj] = SmartParser().parse(data, ['wrong', RIGHT])
     return f'PBES2 encryption {oid} is not supported' in (obj.error or '') and p12_tries == []
@@ -256,6 +265,7 @@ def test_a_pbes2_blowfish_layer_opens_when_pyca_reads_its_oid(p12_tries, oid):  
             'prf': {'algorithm': 'sha256'}}},
         'encryption_scheme': {'algorithm': oid, 'parameters': core.OctetString(iv)}}}, encrypt, 64)
     if _pyca_reads(data):
+        _fail_if_the_table_lags(oid)
         assert _opens(data, ['wrong', RIGHT]) and p12_tries == [RIGHT.encode()]
     else:
         assert _refused_by_name(data, oid, p12_tries)
@@ -311,6 +321,8 @@ def test_openssl_encryptions_open_here(pems, p12_tries, layer, scheme, legacy): 
                         f'{backend.openssl_version_text()} cannot read')
         assert _refused_by_name(data, CRYPTLIB_BF_CBC, p12_tries)
         return
+    if layer == '-certpbe' and core.ObjectIdentifier(CRYPTLIB_BF_CBC).dump() in data:
+        _fail_if_the_table_lags(CRYPTLIB_BF_CBC)
     assert _opens(data, ['wrong', RIGHT]) and p12_tries == [RIGHT.encode()]
 
 
