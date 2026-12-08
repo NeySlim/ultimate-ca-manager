@@ -141,7 +141,8 @@ describe('an account\'s permissions held on some CAs', () => {
     expect(cells[0].textContent).toContain('rbac.scope.selectedCas')
     expect(cells[1].textContent).toBe('users.notAllowed')
     const scope = await within(dockOf(container)).findByTestId('user-ca-scope')
-    expect(scope.textContent).toContain('Root A')
+    // The CA names arrive after the scope line itself
+    await waitFor(() => expect(scope.textContent).toContain('Root A'))
     expect(scope.textContent).toContain('Issuing A')
     expect(scope.textContent).not.toContain('Root B')
   })
