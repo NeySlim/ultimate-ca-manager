@@ -127,10 +127,19 @@ def remove_sessions(matches):
         finally:
             if store is not None:
                 store.close()
+        paused = getattr(iface, '_writes_paused', lambda: False)
         for store_id, blob in rows:
             data = read(bytes(blob)) if blob is not None else None
-            if data is not None and matches(data) and iface._remove_if_present(store_id):
+            if data is None or not matches(data):
+                continue
+            # An HA maintenance pause removes nothing: such a session is not counted as closed
+            if paused():
+                continue
+            if iface._remove_if_present(store_id):
                 removed.append(store_id[len(prefix):])
+            else:
+                # Moved since it was listed: removed where its pointer leads
+                removed.extend(iface._remove_moved(store_id))
         _close_sockets(removed)
         return len(removed)
     from cachelib.file import FileSystemCache

@@ -350,3 +350,46 @@ def test_a_session_removed_on_one_node_is_refused_on_the_other(two_nodes):
         assert remove_sessions(lambda data: data.get('cert_id') == 424242) == 1
     assert marked.get('/api/v2/account/profile').status_code == 401
     assert other.get('/api/v2/account/profile').status_code == 200
+
+
+def test_a_session_moved_while_the_store_is_read_is_removed_where_it_went(sql_store_app, monkeypatch):
+    """Listed under its old identifier, moved before its removal: the pointer leads to it."""
+    from datetime import datetime, timedelta
+    from utils.session_census import remove_sessions
+    from utils.session_store import moved_pointer
+    marked, other = _admin_sessions(sql_store_app)
+    iface = sql_store_app.session_interface
+    model = iface.sql_session_model
+    original, moved = iface._remove_if_present, []
+
+    def move_first(store_id):
+        with iface._store() as s:
+            row = s.query(model).filter_by(session_id=store_id).first()
+            data = iface.serializer.decode(bytes(row.data)) if row is not None else {}
+            if data.get('cert_id') == 424242 and not moved:
+                new_sid = 'moved-target-' + uuid.uuid4().hex
+                expiry = datetime.utcnow() + timedelta(hours=1)
+                s.add(model(session_id=iface._get_store_id(new_sid), data=row.data, expiry=expiry))
+                s.add(model(session_id=iface._pointer_id(store_id),
+                            data=iface.serializer.encode(moved_pointer(new_sid)), expiry=expiry))
+                s.delete(row)
+                s.commit()
+                moved.append(new_sid)
+        return original(store_id)
+    monkeypatch.setattr(iface, '_remove_if_present', move_first)
+    with sql_store_app.test_request_context():
+        assert remove_sessions(lambda data: data.get('cert_id') == 424242) == 1
+    with iface._store() as s:
+        assert s.query(model).filter_by(session_id=iface._get_store_id(moved[0])).first() is None
+    assert other.get('/api/v2/account/profile').status_code == 200
+
+
+def test_a_maintenance_pause_removes_and_counts_nothing(sql_store_app, monkeypatch):
+    from utils.session_census import remove_sessions
+    marked, other = _admin_sessions(sql_store_app)
+    iface = sql_store_app.session_interface
+    with monkeypatch.context() as paused:
+        paused.setattr(type(iface), '_writes_paused', staticmethod(lambda: True))
+        with sql_store_app.test_request_context():
+            assert remove_sessions(lambda data: data.get('cert_id') == 424242) == 0
+    assert marked.get('/api/v2/account/profile').status_code == 200
