@@ -8,10 +8,14 @@
  *   onSuccess  — called with the new CA after it is created
  *   initialData — a duplicate's prefill (lib/duplicateCertificate duplicateCA), read once on mount
  */
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { Fragment, cloneElement, isValidElement, useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../components/atelier'
 import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
+import { HelpTip, WithTip } from '../../components/atelier/HelpTip'
+import { RadioOption } from '../../components/atelier/Form'
+import { hintAsTip } from '../../components/atelier/hintRule'
+import { sectionHint } from '../../components/atelier/sectionHint'
 import { validityHintId } from '../../lib/duration'
 import { casService, hsmService } from '../../services'
 import { useNotification } from '../../contexts'
@@ -83,10 +87,10 @@ function NameConstraintRows({ id, label, hint, addLabel, rows, onChange }) {
   const remove = (idx) => onChange(rows.filter((_, i) => i !== idx))
 
   // The mockup's SAN rows of the issue form: type, value, remove; then « Ajouter »
+  const head = sectionHint({ id, legend: label, hint })
   return (
-    <fieldset className="field full">
-      <legend>{label}</legend>
-      {hint && <small id={`hint-${id}`}>{hint}</small>}
+    <fieldset className="field full" {...head.props}>
+      {head.legend}{head.intro}
       <div className="row-list">
         {rows.map((row, idx) => (
           <div key={idx} className="san-row">
@@ -551,13 +555,27 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
     }
   }
 
-  const field = (id, label, control, hint) => (
-    <div className={hint?.full ? 'field full' : 'field'}>
-      <label htmlFor={id}>{label}</label>
-      {control}
-      {hint?.text && <small id={`hint-${id}`}>{hint.text}</small>}
+  // A hint under its field when short, in the « ? » beside the label when long; the control is described by it either way
+  const field = (id, label, control, hint) => {
+    const tip = hintAsTip(hint?.text)
+    const described = hint?.text && isValidElement(control) && control.type !== Fragment && !control.props['aria-describedby']
+      ? cloneElement(control, { 'aria-describedby': `hint-${id}` }) : control
+    return (
+      <div className={hint?.full ? 'field full' : 'field'}>
+        <WithTip tip={tip} id={`hint-${id}`} label={label} hint={hint?.text}><label htmlFor={id}>{label}</label></WithTip>
+        {described}
+        {hint?.text && !tip && <small id={`hint-${id}`}>{hint.text}</small>}
+      </div>
+    )
+  }
+  /** A check line whose hint follows its label: in the « ? » when long. */
+  const checkHint = (id, label, hint, box) => (hintAsTip(hint) ? (
+    <div className="field full">
+      <WithTip tip id={`hint-${id}`} label={label} hint={hint}><label className="checkbox-line">{box(`hint-${id}`)}<span>{label}</span></label></WithTip>
     </div>
-  )
+  ) : (
+    <label className="checkbox-line field full">{box()}<span>{label}<small className="muted"> {hint}</small></span></label>
+  ))
   const select = (id, value, onChange, options, extra = {}) => (
     <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...extra}>
       {extra.required && !value && <option value="" disabled hidden>{t('cas.create.choose')}</option>}
@@ -569,11 +587,12 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   const warn = (text, role = 'note') => <p className="notice warn" role={role}><Icon name="warning" /><span>{text}</span></p>
   const refuse = (text) => <p className="field-error" role="alert"><Icon name="warning" /><span>{text}</span></p>
   const radio = (name, value, current, onChange, label, { disabled = false, hint } = {}) => (
-    <label className="format-option">
-      <input type="radio" name={name} value={value} checked={current === value} disabled={disabled} onChange={() => onChange(value)} />
-      <span>{label}{hint && <small>{hint}</small>}</span>
-    </label>
+    <RadioOption id={`${name}-${value}`} name={name} option={{ value, label, hint }} checked={current === value} disabled={disabled} onPick={() => onChange(value)} />
   )
+  /** A fold's toggle, then the « ? » of its introduction when long (a button cannot hold another). */
+  const foldHead = (toggleEl, id, label, hint) => (hintAsTip(hint)
+    ? <div className="advanced-head">{toggleEl}<HelpTip id={`hint-${id}`} label={label}>{hint}</HelpTip></div>
+    : toggleEl)
   const toggle = (id, open, onToggle, label, sub) => (
     <button type="button" className="advanced-toggle" id={`${id}-toggle`} aria-expanded={open} aria-controls={id} onClick={onToggle}>
       <Icon name={open ? 'down' : 'right'} /><span>{label}</span>{sub && <small>{sub}</small>}
@@ -640,12 +659,9 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
           ], { 'aria-describedby': 'hint-ca-profile' }), { full: true, text: profileHint })}
           {requireHsm && warn(t('cas.create.profileRequiresHsm'))}
 
-          {createFormType === 'root' && (
-            <label className="checkbox-line field full">
-              <input type="checkbox" checked={createFormCabf} onChange={(e) => setCreateFormCabf(e.target.checked)} data-testid="ca-cabf" />
-              <span>{t('cas.cabf.createRoot')}<small className="muted"> {t('cas.cabf.createRootHint')}</small></span>
-            </label>
-          )}
+          {createFormType === 'root' && checkHint('ca-cabf', t('cas.cabf.createRoot'), t('cas.cabf.createRootHint'), (described) => (
+            <input type="checkbox" checked={createFormCabf} onChange={(e) => setCreateFormCabf(e.target.checked)} data-testid="ca-cabf" aria-describedby={described} />
+          ))}
           {cabfInherited && (
             <p className="notice" role="note" data-testid="cabf-inherited">
               <Icon name="shield" /><span>{t('cas.cabf.inherited', { name: parentCa.name || parentCa.descr || parentCa.common_name || '' })}</span>
@@ -750,11 +766,12 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
 
           {/* Certificate profile (RFC 5280 Key Usage / EKU), folded as the issue form's « Avancé » */}
           <div className="field full advanced">
-            {toggle('ca-cert-profile', showCertProfile, () => setShowCertProfile(!showCertProfile), t('cas.create.certificateProfile'))}
+            {foldHead(toggle('ca-cert-profile', showCertProfile, () => setShowCertProfile(!showCertProfile), t('cas.create.certificateProfile')),
+              'ca-cert-profile', t('cas.create.certificateProfile'), t('cas.create.certificateProfileHelp'))}
             <div className="advanced-panel" id="ca-cert-profile" hidden={!showCertProfile}>
               {showCertProfile && (
                 <>
-                  <p className="field full small muted">{t('cas.create.certificateProfileHelp')}</p>
+                  {!hintAsTip(t('cas.create.certificateProfileHelp')) && <p className="field full small muted">{t('cas.create.certificateProfileHelp')}</p>}
                   <fieldset className="field full eku-list">
                     <legend>{t('common.keyUsage')}</legend>
                     {CA_KU_OPTIONS.map((ku) => (
@@ -795,10 +812,9 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
                         addLabel={t('cas.nameConstraintAddExcluded')} rows={createFormNCExcluded} onChange={setCreateFormNCExcluded} />
                     </>
                   )}
-                  <label className="checkbox-line field full">
-                    <input type="checkbox" checked={createFormNamedUrls} onChange={(e) => setCreateFormNamedUrls(e.target.checked)} />
-                    <span>{t('cas.namedUrls')}<small className="muted"> {t('cas.namedUrlsHint')}</small></span>
-                  </label>
+                  {checkHint('ca-named-urls', t('cas.namedUrls'), t('cas.namedUrlsHint'), (described) => (
+                    <input type="checkbox" checked={createFormNamedUrls} onChange={(e) => setCreateFormNamedUrls(e.target.checked)} aria-describedby={described} />
+                  ))}
                 </>
               )}
             </div>

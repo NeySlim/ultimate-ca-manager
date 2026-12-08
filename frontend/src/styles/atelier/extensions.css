@@ -582,3 +582,4 @@
 .atl .help-tip-text.open::before{content:'';position:absolute;left:0;right:0;height:10px;top:-10px}.atl .help-tip-text.open[data-side=top]::before{top:auto;bottom:-10px}
 .atl .settings-test>.help-tip{align-self:center}
 @media(forced-colors:active){.atl .help-tip-text.open{border-color:CanvasText}}
+.atl .advanced-head{display:flex;align-items:center;gap:6px}.atl .advanced-head>.advanced-toggle{width:auto;min-width:0}
