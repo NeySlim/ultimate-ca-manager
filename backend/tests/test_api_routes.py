@@ -198,6 +198,14 @@ class TestInputValidation:
         assert r.status_code == 400, r.data
         assert json.loads(r.data)['message'] == 'Common Name (cn) is required'
 
+    def test_create_cert_reads_cn_not_common_name(self, auth_client):
+        """The documented field is cn: common_name alone is no common name."""
+        r = auth_client.post('/api/v2/certificates',
+            data=json.dumps({'common_name': 'test.com', 'ca_id': 999}),
+            content_type='application/json')
+        assert r.status_code == 400, r.data
+        assert json.loads(r.data)['message'] == 'Common Name (cn) is required'
+
     def test_create_cert_missing_ca_returns_error(self, auth_client):
         """POST /certificates without ca_id → error"""
         r = auth_client.post('/api/v2/certificates',

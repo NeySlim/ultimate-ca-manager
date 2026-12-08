@@ -1221,16 +1221,24 @@ POST /api/v2/certificates
 Content-Type: application/json
 
 {
-  "common_name": "server.example.com",
+  "cn": "server.example.com",
   "ca_id": 2,
   "template_id": 1,
   "validity_days": 365,
   "key_size": 2048,
-  "san": ["dns:server.example.com", "dns:www.example.com", "ip:192.168.1.10"],
+  "san_dns": ["server.example.com", "www.example.com"],
+  "san_ip": ["192.168.1.10"],
   "key_usage": ["digitalSignature", "keyEncipherment"],
   "extended_key_usage": ["serverAuth", "clientAuth"]
 }
 ```
+
+`cn` (the subject common name) and `ca_id` (an id or a refid) are required: a body without `cn`
+answers `400` `Common Name (cn) is required`, and `common_name` is not read. The names go in
+`san_dns`, `san_ip`, `san_email`, `san_uri` and `san_upn`; without any of them, `san` takes one
+list of entries prefixed `dns:`, `ip:`, `email:`, `uri:` or `upn:` (an entry without a prefix is
+recognised by its form). The other subject fields are `organization`, `organizational_unit`,
+`country`, `state` and `locality`.
 
 **Duration in seconds.** Every door that takes `validity_days` for an end-entity certificate (this
 one, Sign CSR and Bulk Sign CSRs, Renew Certificate, the mTLS certificates of `/api/v2/mtls` and
