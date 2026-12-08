@@ -13,7 +13,9 @@ function readLine(text, defaultPort) {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
     if (!/^https:\/\//i.test(text)) return { reason: 'scheme' }
     // The port is read before URL does: it takes 0 and throws on 65536, which would read as a bad host
-    const given = text.match(/^https:\/\/(?:[^/?#@]*@)?(?:\[[^\]]*\]|[^/?#:[]*):([^/?#]*)/i)
+    // Credentials end at the last '@' of the authority, as URL reads them
+    const authority = text.match(/^https:\/\/([^/?#]*)/i)[1].replace(/^.*@/, '')
+    const given = authority.match(/^(?:\[[^\]]*\]|[^:[]*):(.*)$/)
     if (given && given[1] !== '' && !validPort(given[1])) return { reason: 'port' }
     let url
     try {

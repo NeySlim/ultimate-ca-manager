@@ -49,6 +49,13 @@ describe('parseSslTargets', () => {
     expect(parsed.targets.map(({ hostname, port }) => `${hostname}|${port}`)).toEqual(['h.example.com|65535'])
   })
 
+  it('reads the port after the credentials of an https URL, never inside them', () => {
+    const parsed = parseSslTargets('https://user:pass@example.com\nhttps://user:pass@example.org:8443/\nhttps://u:p@x@example.net:0/\nhttps://user:pass@[2001:db8::5]:9443/', 443)
+    expect(parsed.invalid.map(({ line, reason }) => `${line}:${reason}`)).toEqual(['3:port'])
+    expect(parsed.targets.map(({ hostname, port }) => `${hostname}|${port}`))
+      .toEqual(['example.com|443', 'example.org|8443', '2001:db8::5|9443'])
+  })
+
   it('counts the entries beyond the limit, never silently dropping them', () => {
     const lines = Array.from({ length: MAX_SSL_TARGETS + 2 }, (_, i) => `h${i}.example.com`).join('\n')
     const parsed = parseSslTargets(lines, 443)
