@@ -611,3 +611,24 @@ def test_a_deletion_failing_after_the_revocations_says_they_stay(app, auth_clien
     assert 'nothing was deleted' in body['message'] and '1 certificate(s)' in body['message']
     assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
     assert _revoked(app, tree['certs'][2]) == (True, 'cessationOfOperation')
+
+
+def test_a_certificate_revoked_by_its_record_alone_is_not_revoked_again(app, auth_client, cabf_sub):
+    from datetime import timedelta
+    from models.revoked_serial import RevokedSerial
+    from utils.datetime_utils import utc_now
+    from utils.serial_format import canonical_serial
+    tree = cabf_sub
+    with app.app_context():
+        cert = db.session.get(Certificate, tree['certs'][2])
+        db.session.add(RevokedSerial(caref=cert.caref, serial_number=canonical_serial(cert.serial_number),
+                                     revoke_reason='keyCompromise', revoked_at=utc_now(),
+                                     valid_to=utc_now() + timedelta(days=30)))
+        db.session.commit()
+    preview = auth_client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']
+    assert preview['cabf_to_revoke'] == 0
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted']['revoked'] == 0
+    assert _present(app, tree) == ([], [])
+

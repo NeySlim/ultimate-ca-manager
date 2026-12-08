@@ -39,15 +39,19 @@ DEFAULT_REVOCATION_REASON = 'cessationOfOperation'
 
 def _cabf_to_revoke(cas) -> list:
     """Ids of the certificates still valid (neither revoked nor expired) that a CA of ``cas`` in
-    CA/Browser Forum mode issued: the cascade revokes them before deleting them."""
+    CA/Browser Forum mode issued: the cascade revokes them before deleting them. A row its
+    serial's record revokes is revoked already, as revoke_certificate reads it."""
     from services.cabf.revocation import in_mode
+    from services.cert.issued_lookup import persisted_revocations_of
     from utils.datetime_utils import utc_now
     refids = [ca.refid for ca in cas if ca.refid and in_mode(ca)]
     if not refids:
         return []
-    return [i for (i,) in db.session.query(Certificate.id).filter(
+    rows = Certificate.query.filter(
         Certificate.caref.in_(refids), Certificate.revoked.isnot(True),
-        db.or_(Certificate.valid_to.is_(None), Certificate.valid_to > utc_now())).order_by(Certificate.id)]
+        db.or_(Certificate.valid_to.is_(None), Certificate.valid_to > utc_now())).order_by(Certificate.id).all()
+    recorded = persisted_revocations_of(rows)
+    return [row.id for row in rows if row.id not in recorded]
 
 
 def ca_name(ca) -> str:
