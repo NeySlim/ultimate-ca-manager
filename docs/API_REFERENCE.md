@@ -4103,14 +4103,18 @@ GET /api/v2/system/chain-repair
     "rechained_cas": 0,
     "rechained_certs": 0,
     "deduplicated": 0
-  }
+  },
+  "stats_at": "2026-02-12T02:51:14.512000Z",
+  "running": false
 }
 
 # Trigger chain repair immediately
 POST /api/v2/system/chain-repair/run
 
-# Response: same as GET with updated stats
+# Response: same as GET, with the counts of this run
 ```
+
+`stats` holds the counts the last run stored, whichever process or HA node ran it, and `stats_at` when that run ended; both are `null` before the first run. The run happens in the scheduler process: when it is still going after 30 seconds, `POST` answers `running: true` with the previous run's counts (`null` before the first one), and the new counts are read by `GET` once `task.run_count` moves.
 
 ### Security - Encryption Status
 ```http
