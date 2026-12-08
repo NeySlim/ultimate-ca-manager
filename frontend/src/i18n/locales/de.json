@@ -178,7 +178,7 @@
     "root": "Stamm",
     "deleteCertificate": "Zertifikat löschen",
     "downloadCertificate": "Zertifikat herunterladen",
-    "commonName": "Common name",
+    "commonName": "Common Name",
     "serialNumber": "Seriennummer",
     "issuer": "Aussteller",
     "subject": "Betreff",
