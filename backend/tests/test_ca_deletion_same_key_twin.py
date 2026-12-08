@@ -23,7 +23,7 @@ def twins(app):
     a revocation record under the CA; the twin holds the key (it signs) unless told otherwise."""
     made = []
 
-    def make(twin_key=True, twin_under=False, external_crl=False):
+    def make(twin_key=True, twin_under=False, external_crl=False, ca_under=False, twin_revoked=False):
         key = ec.generate_private_key(ec.SECP256R1())
         cn = f'Twin490 {uuid.uuid4().hex[:6]}'
         with app.app_context():
@@ -32,6 +32,11 @@ def twins(app):
             twin_id = _row(_cert(key, cn), key if twin_key else None, caref=ca.refid if twin_under else None)
             twin = db.session.get(CA, twin_id)
             twin.descr = f'{cn} twin'
+            if ca_under:
+                ca.caref = twin.refid
+            if twin_revoked:
+                db.session.add(RevokedSerial(caref=twin.refid, serial_number='0D0E0F', revoke_reason='keyCompromise',
+                                             valid_to=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)))
             db.session.add(RevokedSerial(caref=ca.refid, serial_number='0A1B2C', revoke_reason='keyCompromise',
                                          valid_to=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)))
             if external_crl:
@@ -85,3 +90,48 @@ def test_a_twin_that_publishes_nothing_does_not_hold_the_deletion(app, auth_clie
     made = twins(twin_key=False)
     r = auth_client.delete(f"{CAS}/{made['ca']}")
     assert r.status_code == 204, r.data
+
+
+def _message(auth_client, ca_id, tree):
+    if tree:
+        [blocker] = auth_client.get(f"{CAS}/{ca_id}/delete-tree").get_json()['data']['blockers']
+        return blocker['message']
+    r = auth_client.delete(f"{CAS}/{ca_id}")
+    assert r.status_code == 409, r.data
+    return r.get_json()['message']
+
+
+@pytest.mark.parametrize('tree', [False, True], ids=['plain', 'cascade'])
+def test_a_twin_alone_outside_is_deleted_first(auth_client, twins, tree):
+    made = twins()
+    message = _message(auth_client, made['ca'], tree)
+    assert message.endswith('Delete that record first.'), message
+    assert 'together' not in message and 'with what it issued:' not in message
+
+
+def test_the_plain_delete_of_a_ca_above_its_twin_offers_its_tree(app, twins):
+    from services.deletion_blockers import ca_deletion_blockers
+    made = twins(twin_under=True)
+    with app.app_context():
+        messages = [b.message for b in ca_deletion_blockers(db.session.get(CA, made['ca']))]
+    [message] = [m for m in messages if 'same subject and key' in m]
+    assert message.endswith('Delete this CA with what it issued: that record goes with it.'), message
+
+
+@pytest.mark.parametrize('tree', [False, True], ids=['plain', 'cascade'])
+def test_a_ca_below_its_twin_goes_with_the_twins_tree(app, auth_client, twins, tree):
+    made = twins(ca_under=True)
+    message = _message(auth_client, made['ca'], tree)
+    assert message.endswith(f"Delete {made['twin_name']} with what it issued: this CA goes with it."), message
+    with app.app_context():
+        twin_name = db.session.get(CA, made['twin']).descr
+    r = auth_client.post(f"{CAS}/{made['twin']}/delete-tree", json={'confirm': twin_name})
+    assert r.status_code == 200, r.data
+
+
+@pytest.mark.parametrize('tree', [False, True], ids=['plain', 'cascade'])
+def test_two_twins_that_hold_each_other_say_so(auth_client, twins, tree):
+    made = twins(twin_revoked=True)
+    message = _message(auth_client, made['ca'], tree)
+    assert 'neither can be deleted while the other remains' in message, message
+    assert 'Delete that record first' not in message

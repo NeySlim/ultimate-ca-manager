@@ -108,6 +108,34 @@ def _publishing_twins(ca, deleted_refids) -> list:
             if _signs_for(twin) or twin.id in external]
 
 
+def _descends_from(ca, ancestor) -> bool:
+    """Whether ``ancestor`` is above ``ca`` through ``caref`` (a loop of carefs ends the walk)."""
+    seen, refid = set(), ca.caref
+    while refid and refid not in seen:
+        if refid == ancestor.refid:
+            return True
+        seen.add(refid)
+        refid = db.session.query(CA.caref).filter(CA.refid == refid).scalar()
+    return False
+
+
+def _twin_exit(ca, twin, shown) -> str:
+    """The way out of a twin's hold that exists: one tree deletion taking both, deleting the twin
+    first, or none when each publishes the revocations of the other."""
+    from models.revoked_serial import RevokedSerial
+    from services.cert.local_revocation import _external_crl_cas, _signs_for
+    if _descends_from(twin, ca):
+        return 'Delete this CA with what it issued: that record goes with it.'
+    if _descends_from(ca, twin):
+        return f'Delete {shown} with what it issued: this CA goes with it.'
+    twin_issued = twin.refid and (Certificate.query.filter_by(caref=twin.refid).first() is not None
+                                  or RevokedSerial.query.filter_by(caref=twin.refid).first() is not None)
+    if twin_issued and (_signs_for(ca) or ca.id in set(_external_crl_cas(ca))):
+        return ('This CA publishes the revocations of what that record issued too: neither can be '
+                'deleted while the other remains, so both stay.')
+    return 'Delete that record first.'
+
+
 def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlocker]:
     """Why this certificate authority may not be deleted.
 
@@ -186,13 +214,12 @@ def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlo
     from models.revoked_serial import RevokedSerial
     if ca.refid and (Certificate.query.filter_by(caref=ca.refid).first() is not None
                      or RevokedSerial.query.filter_by(caref=ca.refid).first() is not None):
-        twins = _publishing_twins(ca, set(tree_refids))
-        if twins:
-            shown = ', '.join(_ca_label(twin) for twin in twins)
+        for twin in _publishing_twins(ca, set(tree_refids)):
+            shown = _ca_label(twin)
             yield DeletionBlocker(
                 409,
                 f'Cannot delete CA: {shown} has the same subject and key and publishes the '
-                'revocations of what this CA issued. Delete them together, or delete that record first.',
+                f'revocations of what this CA issued. {_twin_exit(ca, twin, shown)}',
                 f'Same-key CA {shown} publishes its revocations',
             )
     from models.deploy import CRLDeployBinding
