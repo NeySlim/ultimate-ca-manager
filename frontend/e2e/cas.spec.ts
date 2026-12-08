@@ -12,7 +12,7 @@ test('a root then an intermediate created on screen form the hierarchy', async (
 
   await page.getByRole('button', { name: 'Create CA', exact: true }).click()
   let dialog = page.getByRole('dialog', { name: 'Create a certificate authority' })
-  await dialog.getByLabel('Common Name (CN)').fill(rootName)
+  await dialog.getByLabel('Common name (CN)').fill(rootName)
   await dialog.getByRole('button', { name: 'Create CA' }).click()
   await expect(dialog).toBeHidden()
   // The new authority is the one the side panel shows
@@ -20,7 +20,7 @@ test('a root then an intermediate created on screen form the hierarchy', async (
 
   await page.getByRole('button', { name: 'Create CA', exact: true }).click()
   dialog = page.getByRole('dialog', { name: 'Create a certificate authority' })
-  await dialog.getByLabel('Common Name (CN)').fill(intName)
+  await dialog.getByLabel('Common name (CN)').fill(intName)
   await dialog.getByLabel('Type', { exact: true }).selectOption('intermediate')
   const parent = dialog.getByLabel('Parent CA')
   await parent.selectOption({ label: (await parent.locator('option', { hasText: rootName }).first().textContent()) || rootName })

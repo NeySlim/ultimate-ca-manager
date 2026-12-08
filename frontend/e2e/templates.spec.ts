@@ -37,7 +37,7 @@ test('a certificate issued on screen with a template takes its validity and its 
   // The template fills the form: its validity and its subject
   await expect(dialog.getByLabel('Validity', { exact: true })).toHaveValue('123')
   await expect(dialog.getByLabel('Unit', { exact: true })).toHaveValue('days')
-  await dialog.getByLabel('Common name').fill(cn)
+  await dialog.getByLabel('Common name (CN)').fill(cn)
   await dialog.getByRole('button', { name: 'Review the request' }).click()
   const review = page.getByRole('dialog', { name: 'Review the request' })
   await expect(review.getByRole('heading', { name: cn })).toBeVisible()

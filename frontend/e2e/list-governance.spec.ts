@@ -16,7 +16,7 @@ const LISTS = [
   { name: 'runs', url: '/discovery?tab=history', region: '#module-scroll', sorted: 'Started', empty: true },
   { name: 'audit', url: '/audit', region: '#audit-scroll', sorted: 'Time', journal: true },
   { name: 'logs', url: '/logs', region: '#logs-scroll', sorted: 'Time', journal: true, empty: true },
-  { name: 'operations', url: '/operations?tab=bulk', region: '#ops-scroll', sorted: 'Common Name' },
+  { name: 'operations', url: '/operations?tab=bulk', region: '#ops-scroll', sorted: 'Common name' },
   { name: 'scheduler', url: '/settings?tab=scheduler', region: '#scheduler-scroll', sorted: 'Task' },
   { name: 'backups', url: '/settings?tab=backup', region: '#backup-scroll', sorted: 'Created', empty: true },
 ]
@@ -181,7 +181,7 @@ test.describe('the columns at 1600 px', () => {
 
   const ABSORBERS = {
     users: ['Email'], groups: ['Description'], roles: ['Description'], policies: ['Name'], hsm: ['Name'], scans: ['Range'],
-    discovered: ['Issuer'], runs: ['Name'], operations: ['Common Name'], scheduler: ['Last result'], backups: ['Name'],
+    discovered: ['Issuer'], runs: ['Name'], operations: ['Common name'], scheduler: ['Last result'], backups: ['Name'],
   }
   for (const list of LISTS.filter((l) => !l.journal)) {
     test(`${list.name}: the absorbing column is free text or the name`, async ({ page, api }) => {

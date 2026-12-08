@@ -42,7 +42,7 @@ test.describe('desktop', () => {
     // Template and authority side by side, 36 px high; the common name across both
     const tpl = await box(dialog.getByLabel('Template'))
     const auth = await box(dialog.getByLabel('Authority'))
-    const cn = await box(dialog.getByLabel('Common name'))
+    const cn = await box(dialog.getByLabel('Common name (CN)'))
     expect(Math.abs(tpl.y - auth.y)).toBeLessThanOrEqual(EPS)
     expect(Math.abs(tpl.height - 36)).toBeLessThanOrEqual(EPS)
     expect(Math.abs(auth.x - (tpl.x + tpl.width + 16))).toBeLessThanOrEqual(EPS)
@@ -65,7 +65,7 @@ test.describe('desktop', () => {
     await expect(dialog.locator('.advanced-panel')).toBeHidden()
 
     // Review: the summary across the dialog, the step marks 22 px round
-    await dialog.getByLabel('Common name').fill('layout.example.com')
+    await dialog.getByLabel('Common name (CN)').fill('layout.example.com')
     await dialog.getByRole('button', { name: 'Review the request' }).click()
     const review = page.getByRole('dialog', { name: 'Review the request' })
     const summary = await box(review.locator('.review-summary'))
@@ -89,7 +89,7 @@ test.describe('desktop, errors', () => {
     const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: 'Review the request' }).click()
-    const cn = dialog.getByLabel('Common name')
+    const cn = dialog.getByLabel('Common name (CN)')
     await expect(cn).toHaveAttribute('aria-invalid', 'true')
     // Asked until it holds: the border colour eases in
     await expect.poll(() => cn.evaluate((el) => {
@@ -108,7 +108,7 @@ test.describe('desktop, errors', () => {
     await page.goto('/certificates?action=create')
     const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
     await expect(dialog).toBeVisible()
-    const colours = await dialog.getByLabel('Common name').evaluate((el) => {
+    const colours = await dialog.getByLabel('Common name (CN)').evaluate((el) => {
       const probe = document.createElement('span')
       probe.style.color = 'var(--muted)'
       el.parentElement.appendChild(probe)
@@ -133,7 +133,7 @@ test.describe('phone', () => {
     await expect(dialog.locator('.field-hint')).toBeHidden()
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     // 44 px fields and stacked key source cards
-    expect(Math.abs((await box(dialog.getByLabel('Common name'))).height - 44)).toBeLessThanOrEqual(EPS)
+    expect(Math.abs((await box(dialog.getByLabel('Common name (CN)'))).height - 44)).toBeLessThanOrEqual(EPS)
     const cards = dialog.locator('.choice-grid .format-option')
     const [a, b] = [await box(cards.nth(0)), await box(cards.nth(1))]
     expect(b.y).toBeGreaterThan(a.y + a.height)

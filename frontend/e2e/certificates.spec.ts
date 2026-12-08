@@ -38,7 +38,7 @@ test('a certificate issued on screen is signed by the chosen CA', async ({ page,
   await page.getByRole('button', { name: 'Issue', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
   await dialog.getByLabel('Authority').selectOption(String(ca.id))
-  await dialog.getByLabel('Common name').fill(cn)
+  await dialog.getByLabel('Common name (CN)').fill(cn)
   // Two steps: Configure, then Review, where alone the certificate is issued
   await dialog.getByRole('button', { name: 'Review the request' }).click()
   const review = page.getByRole('dialog', { name: 'Review the request' })

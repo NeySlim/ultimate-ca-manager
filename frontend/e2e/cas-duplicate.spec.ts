@@ -12,7 +12,7 @@ test('an intermediate duplicated on screen is a new CA under the same parent, wi
 
   const dialog = page.getByRole('dialog', { name: 'Create a certificate authority' })
   await expect(dialog.getByTestId('duplicate-ca-note')).toContainText('The common name is left empty')
-  const cn = dialog.getByLabel('Common Name (CN)')
+  const cn = dialog.getByLabel('Common name (CN)')
   await expect(cn).toHaveValue('')
   await expect(cn).toBeFocused()
   await expect(dialog.getByLabel('Type', { exact: true })).toHaveValue('intermediate')

@@ -97,7 +97,7 @@ test('Create CA under a parent in the mode sends the serverAuth EKU it requires'
   await page.goto('/cas')
   await page.getByRole('button', { name: 'Create CA', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Create a certificate authority' })
-  await dialog.getByLabel('Common Name (CN)').fill('CABF subordinate')
+  await dialog.getByLabel('Common name (CN)').fill('CABF subordinate')
   await dialog.getByLabel('Type', { exact: true }).selectOption('intermediate')
   const parent = dialog.getByLabel('Parent CA')
   await parent.selectOption({ label: (await parent.locator('option', { hasText: root.common_name }).first().textContent()) || root.common_name })
