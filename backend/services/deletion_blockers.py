@@ -72,10 +72,33 @@ def parse_bulk_ids(data):
     return ids, None
 
 
-def ca_deletion_blockers(ca, tree=False) -> Iterator[DeletionBlocker]:
+def _ca_label(ca) -> str:
+    """A CA as the caller may see it: its name when it reads the CA, else its number."""
+    from auth import ca_scope
+    from flask import has_request_context
+    if not has_request_context() or ca_scope.covers(ca_scope.scope_of('read:cas'), ca.id):
+        return ca.descr or ca.common_name or f'CA #{ca.id}'
+    return f'CA #{ca.id}'
+
+
+def _publishing_twins(ca, deleted_refids) -> list:
+    """The records of ``ca``'s subject and key not deleted with it that publish revocations of
+    that key: they sign for it, or UCM serves an external CRL of theirs."""
+    from services.cert.local_revocation import _external_crl_cas, _signs_for
+    from utils.cert_issuer import same_key_refids
+    refids = [r for r in same_key_refids(ca) if r != ca.refid and r not in deleted_refids]
+    if not refids:
+        return []
+    external = set(_external_crl_cas(ca))
+    return [twin for twin in CA.query.filter(CA.refid.in_(refids)).order_by(CA.id)
+            if _signs_for(twin) or twin.id in external]
+
+
+def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlocker]:
     """Why this certificate authority may not be deleted.
 
-    ``tree``: its sub-CAs and the certificates it issued go with it (#490), so they do not block.
+    ``tree``: its sub-CAs and the certificates it issued go with it (#490), so they do not block;
+    ``tree_refids``: the CAs deleted with it, whose same-key records do not hold it either.
     """
     child_cas = 0 if tree else CA.query.filter_by(caref=ca.refid).count()
     if child_cas > 0:
@@ -144,6 +167,20 @@ def ca_deletion_blockers(ca, tree=False) -> Iterator[DeletionBlocker]:
             tuple(policy_names),
         )
     yield from _ca_setting_blockers(ca)
+    # A same-key record that stays lists this CA's revocations on its CRL (RFC 5280 §3.3): they
+    # must not leave it before the certificates expire, nor certificates go without revocation
+    from models.revoked_serial import RevokedSerial
+    if ca.refid and (Certificate.query.filter_by(caref=ca.refid).first() is not None
+                     or RevokedSerial.query.filter_by(caref=ca.refid).first() is not None):
+        twins = _publishing_twins(ca, set(tree_refids))
+        if twins:
+            shown = ', '.join(_ca_label(twin) for twin in twins)
+            yield DeletionBlocker(
+                409,
+                f'Cannot delete CA: {shown} has the same subject and key and publishes the '
+                'revocations of what this CA issued. Delete them together, or delete that record first.',
+                f'Same-key CA {shown} publishes its revocations',
+            )
     from models.deploy import CRLDeployBinding
     crl_bindings = CRLDeployBinding.query.filter_by(ca_id=ca.id).count()
     if crl_bindings > 0:

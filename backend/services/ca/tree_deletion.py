@@ -64,6 +64,7 @@ def tree_blockers(cas) -> list:
     deletable = ca_scope.scope_of('delete:certificates')
     readable = ca_scope.scope_of('read:cas')
     found = []
+    refids = {ca.refid for ca in cas if ca.refid}
     for ca in reversed(cas):
         if not ca_scope.covers(deletable, ca.id):
             # A CA the caller does not read is named by number only, and nothing more is said
@@ -71,7 +72,7 @@ def tree_blockers(cas) -> list:
             found.append({'ca_id': ca.id, 'ca_name': shown, 'reason': 'out_of_scope',
                           'message': OUT_OF_SCOPE, 'names': []})
             continue
-        for blocker in ca_deletion_blockers(ca, tree=True):
+        for blocker in ca_deletion_blockers(ca, tree=True, tree_refids=refids):
             found.append({'ca_id': ca.id, 'ca_name': ca_name(ca), 'reason': 'binding',
                           'message': blocker.message, 'names': list(blocker.names)})
     return found

@@ -56,6 +56,9 @@ def twin(app, issuer):
     with app.app_context():
         for row_id in [r.id for r in Certificate.query.filter_by(caref=refid[1])]:
             CertificateService.delete_certificate(row_id)
+        # The issuer still publishes the key's records: the deletion keeps them, the test drops them
+        RevokedSerial.query.filter_by(caref=refid[1]).delete()
+        db.session.commit()
         CAService.delete_ca(refid[0])
 
 
