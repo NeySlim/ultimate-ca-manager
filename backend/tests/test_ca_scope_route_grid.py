@@ -60,7 +60,7 @@ MODULES = frozenset({
     'api.v2.certificates.ct', 'api.v2.certificates.export', 'api.v2.certificates.stats',
     'api.v2.crl', 'api.v2.csrs', 'api.v2.dashboard', 'api.v2.deploy', 'api.v2.est',
     'api.v2.import_opnsense', 'api.v2.key_recovery', 'api.v2.msca', 'api.v2.mtls', 'api.v2.policies',
-    'api.v2.rbac', 'api.v2.scep', 'api.v2.search', 'api.v2.settings.general', 'api.v2.sso', 'api.v2.sso.providers',
+    'api.v2.prefill', 'api.v2.rbac', 'api.v2.scep', 'api.v2.search', 'api.v2.settings.general', 'api.v2.sso', 'api.v2.sso.providers',
     'api.v2.sso.saml_routes', 'api.v2.sso.saml_sp', 'api.v2.system.database', 'api.v2.system.https',
     'api.v2.system.security',
     'api.v2.templates', 'api.v2.truststore', 'api.v2.tsa', 'api.v2.user_certificates',
@@ -104,6 +104,9 @@ ROWS = {
     'GET /api/v2/certificates/compliance': SCOPED,
     'GET /api/v2/eku/known': REFERENCE,
     'GET /api/v2/revocation-reasons': REFERENCE,
+    # Prefill from a file (#474): the issuer or parent named only within the scope
+    'POST /api/v2/certificates/prefill': SCOPED,
+    'POST /api/v2/cas/prefill': SCOPED,
     # --- B1: signing requests (study 3.2)
     'GET /api/v2/csrs': SCOPED,
     'GET /api/v2/csrs/history': SCOPED,
@@ -255,7 +258,9 @@ PROBES = {
                                            lambda o, s: {'ids': [s.pending_own], 'ca_id': o['ca']})],
 }
 # No object of a CA in these: the gate check is their whole part of the grid
-UNPROBED_SCOPED = {'POST /api/v2/csrs/upload', 'POST /api/v2/csrs/import', 'POST /api/v2/csrs/preview-sans'}
+UNPROBED_SCOPED = {'POST /api/v2/csrs/upload', 'POST /api/v2/csrs/import', 'POST /api/v2/csrs/preview-sans',
+                   # They echo the caller's own file; the scope of the CA they name: test_certificates_prefill_file
+                   'POST /api/v2/certificates/prefill', 'POST /api/v2/cas/prefill'}
 
 B1_ROWS = frozenset(ROWS)
 for (_method, _rule), _cls in B2_GRID.items():

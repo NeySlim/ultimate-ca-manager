@@ -19,6 +19,7 @@ import { customExtensionsPayload, emptyExtensionRow, rowsFromStored } from '../.
 import { VALIDITY } from '../../constants/config'
 import { LEAF_KEY_USAGES, leafKeyUsages } from '../../lib/keyUsages'
 import { resolveDuplicateCa, resolveDuplicateTemplate } from '../../lib/duplicateCertificate'
+import { PrefillFromFile } from '../../components/PrefillFromFile'
 import { DRAFT_FIELDS, draftOp, dropDraft, keepDraft, takeDraft } from './issue/issueDrafts'
 import { cabfRefusalOf } from '../../lib/cabf'
 import { CabfRefusal } from '../../components/cabf/CabfRefusal'
@@ -166,10 +167,11 @@ export function Steps({ step, t }) {
  * @param {(step: number) => void} [p.onStepChange]
  * @param {() => HTMLElement|null} [p.reviewFocus]  what takes the focus in the Review step (default: its title)
  * @param {boolean} [p.canUseCsr]  whether the operator may hand in a CSR (write:csrs)
+ * @param {(detail: object, file: object) => void} [p.onPrefillFile]  an issuance offers « Prefill from a file » (#474)
  */
 export function IssueCertificateForm({
   cas = [], initialData, onSubmit, onSent, onCancel, t, mode = 'issue', certificate = null, onStepChange, reviewFocus,
-  canUseCsr = false, casLoaded = true,
+  canUseCsr = false, casLoaded = true, onPrefillFile,
 }) {
   const uid = useId().replace(/:/g, '')
   const id = (name) => `${uid}-${name}`
@@ -897,11 +899,12 @@ export function IssueCertificateForm({
 
   const renderConfigure = () => (
     <form onSubmit={toReview} noValidate>
+      {!renew && onPrefillFile && <PrefillFromFile kind="certificate" onRead={onPrefillFile} />}
       {duplicate && (
         <div className="notice" role="note" data-testid="duplicate-note">
           <Icon name="help" />
           <span>
-            {t('certificates.duplicate.todayRules')}
+            {duplicate.file ? t('certificates.duplicate.fromFile', { file: duplicate.file }) : t('certificates.duplicate.todayRules')}
             {dupNotes.length > 0 && (
               <>
                 {' '}{t('certificates.duplicate.notCopied')}

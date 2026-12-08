@@ -1215,7 +1215,8 @@
       "keyUsageNeedsAgreement": "encipherOnly と decipherOnly には keyAgreement が必要です。",
       "titleDuplicate": "証明書を複製",
       "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。",
-      "validityUntilDuration": "{{duration}}、{{date}}まで"
+      "validityUntilDuration": "{{duration}}、{{date}}まで",
+      "subtitleFromFile": "From {{file}}: change what differs, then review the request."
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
@@ -1270,8 +1271,11 @@
         "hybrid": "関連する耐量子証明書: 複製は単一の証明書です",
         "protocol": "{{source}} による登録: 複製は手動発行です",
         "ca": "発行CA {{name}}（現在は発行できません）: CA を選択してください",
-        "template": "テンプレート（提供終了または無効）"
-      }
+        "template": "テンプレート（提供終了または無効）",
+        "caFromFile": "the issuing CA {{name}}: none of the CAs you can issue from holds the key the file names (AKI): choose one",
+        "firstOfMany": "the other certificates of the file ({{count}}): only the first one is read"
+      },
+      "fromFile": "Prefilled from {{file}}, a new issuance under today's rules: a new key is generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "filterByValidation": "検証タイプで絞り込む",
     "allValidationTypes": "すべての検証タイプ",
@@ -1288,7 +1292,20 @@
       "hintNoDate": "{{name}} は失効しました",
       "brokenHint": "CA チェーンがループしているか、たどるには深すぎます"
     },
-    "sourceScepRa": "SCEP RA"
+    "sourceScepRa": "SCEP RA",
+    "prefillFile": {
+      "action": "Prefill from a file",
+      "hint": "A PEM or DER certificate (.pem, .crt, .cer, .der): its settings fill the form, under the same rules as Duplicate. Nothing is stored.",
+      "choose": "Choose a file",
+      "paste": "Or paste a PEM certificate",
+      "read": "Read",
+      "pasted": "the pasted certificate",
+      "refusedType": "A .p12, .pfx or .key file holds a private key: export the certificate alone, in PEM or DER.",
+      "noCertificate": "No certificate found: give a PEM CERTIFICATE block or a DER certificate.",
+      "tooLarge": "This file is too large for one certificate.",
+      "isCa": "This is a CA certificate: prefill Create a CA from it, on the Certificate Authorities page.",
+      "notCa": "This is not a CA certificate: prefill Issue a certificate from it, on the Certificates page."
+    }
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -1506,8 +1523,10 @@
         "ekuRefused": "拡張キー使用法 {{list}}: 作成時に {{refused}} が拒否されるため、何も設定されません（この拡張のない CA は用途を制限されません）",
         "ekuTooMany": "元の CA の {{count}} 個の拡張キー使用法: 作成時に受け付けるのは最大 {{max}} 個のため、何も設定されません（この拡張のない CA は用途を制限されません）",
         "hsmAlgorithm": "キーの種類 {{key}}（HSM プロバイダーまたはポリシーが拒否）: 別の種類が選択されます",
-        "digest": "署名ダイジェスト {{name}}（このフォームでは提示されません）: 既定値が適用されます"
-      }
+        "digest": "署名ダイジェスト {{name}}（このフォームでは提示されません）: 既定値が適用されます",
+        "parentFromFile": "the parent CA {{name}}: none of the CAs offered here that can sign holds the key the file names (AKI): choose one"
+      },
+      "fromFile": "Prefilled from {{file}}, a new CA: a new key is always generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "detail": {
       "hsmBacked": "HSM バック",

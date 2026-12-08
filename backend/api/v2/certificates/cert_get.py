@@ -49,13 +49,8 @@ def certificate_detail(cert):
     data['ocsp_answers_revocation'] = responder_answers(cert)
     data['local_revocation_lift'] = local_lift_state(cert)
 
-    # Parse X.509 extensions from PEM
-    from utils.cert_extensions import load_certificate, parse_certificate_extensions
-    parsed = load_certificate(cert.crt)
-    data['extensions'] = parse_certificate_extensions(parsed) if parsed is not None else {}
-    # dv, ov, iv or ev from the certificate's own reserved policy OID, not from its template
-    from utils.qc_statements import certificate_validation_type
-    data['validation_type'] = certificate_validation_type(parsed) if parsed is not None else None
+    from utils.cert_extensions import load_certificate
+    data.update(certificate_content(load_certificate(cert.crt)))
 
     # Build chain validation status
     chain_status = _validate_cert_chain(cert)
@@ -76,6 +71,22 @@ def certificate_detail(cert):
     else:
         data['ct_scts'] = None
     return data
+
+
+# Keys of the detail that describe a stored row rather than its certificate (null for a file's prefill)
+RECORD_FIELDS = ('related_on_hold_id', 'revocation_published', 'ocsp_answers_revocation',
+                 'local_revocation_lift', 'chain_status', 'ct_scts')
+
+
+def certificate_content(parsed):
+    """The detail's fields read from the certificate itself (*parsed*, None when unreadable)."""
+    from utils.cert_extensions import parse_certificate_extensions
+    # dv, ov, iv or ev from the certificate's own reserved policy OID, not from its template
+    from utils.qc_statements import certificate_validation_type
+    return {
+        'extensions': parse_certificate_extensions(parsed) if parsed is not None else {},
+        'validation_type': certificate_validation_type(parsed) if parsed is not None else None,
+    }
 
 
 def _validate_cert_chain(cert):

@@ -1215,7 +1215,8 @@
       "keyUsageNeedsAgreement": "encipherOnly e decipherOnly richiedono keyAgreement.",
       "titleDuplicate": "Duplica un certificato",
       "subtitleDuplicate": "A partire da {{name}}: modifica ciò che cambia, poi rivedi la richiesta.",
-      "validityUntilDuration": "{{duration}}, fino al {{date}}"
+      "validityUntilDuration": "{{duration}}, fino al {{date}}",
+      "subtitleFromFile": "From {{file}}: change what differs, then review the request."
     },
     "tableLabel": "Tabella dei certificati",
     "caption": "Certificati. Attiva un nome per aprire il relativo ispettore.",
@@ -1270,8 +1271,11 @@
         "hybrid": "il certificato post-quantistico associato: il duplicato è un certificato singolo",
         "protocol": "la registrazione {{source}}: il duplicato è un’emissione manuale",
         "ca": "la CA emittente {{name}}, da cui ora non puoi emettere: scegline una",
-        "template": "il modello, non più proposto o disattivato"
-      }
+        "template": "il modello, non più proposto o disattivato",
+        "caFromFile": "the issuing CA {{name}}: none of the CAs you can issue from holds the key the file names (AKI): choose one",
+        "firstOfMany": "the other certificates of the file ({{count}}): only the first one is read"
+      },
+      "fromFile": "Prefilled from {{file}}, a new issuance under today's rules: a new key is generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "filterByValidation": "Filtra per tipo di convalida",
     "allValidationTypes": "Tutti i tipi di convalida",
@@ -1288,7 +1292,20 @@
       "hintNoDate": "{{name}} è stata revocata",
       "brokenHint": "La catena di CA forma un ciclo o è troppo profonda per essere percorsa"
     },
-    "sourceScepRa": "RA SCEP"
+    "sourceScepRa": "RA SCEP",
+    "prefillFile": {
+      "action": "Prefill from a file",
+      "hint": "A PEM or DER certificate (.pem, .crt, .cer, .der): its settings fill the form, under the same rules as Duplicate. Nothing is stored.",
+      "choose": "Choose a file",
+      "paste": "Or paste a PEM certificate",
+      "read": "Read",
+      "pasted": "the pasted certificate",
+      "refusedType": "A .p12, .pfx or .key file holds a private key: export the certificate alone, in PEM or DER.",
+      "noCertificate": "No certificate found: give a PEM CERTIFICATE block or a DER certificate.",
+      "tooLarge": "This file is too large for one certificate.",
+      "isCa": "This is a CA certificate: prefill Create a CA from it, on the Certificate Authorities page.",
+      "notCa": "This is not a CA certificate: prefill Issue a certificate from it, on the Certificates page."
+    }
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -1506,8 +1523,10 @@
         "ekuRefused": "gli utilizzi estesi della chiave {{list}}: la creazione rifiuta {{refused}}, quindi non ne viene impostato nessuno (una CA senza l'estensione non è limitata ad alcuno scopo)",
         "ekuTooMany": "i {{count}} utilizzi estesi della chiave dell'origine: la creazione ne accetta al massimo {{max}}, quindi non ne viene impostato nessuno (una CA senza l'estensione non è limitata ad alcuno scopo)",
         "hsmAlgorithm": "il tipo di chiave {{key}}, che il provider HSM o i criteri rifiutano: ne viene scelto un altro",
-        "digest": "il digest di firma {{name}}, che questo modulo non propone: si applica quello predefinito"
-      }
+        "digest": "il digest di firma {{name}}, che questo modulo non propone: si applica quello predefinito",
+        "parentFromFile": "the parent CA {{name}}: none of the CAs offered here that can sign holds the key the file names (AKI): choose one"
+      },
+      "fromFile": "Prefilled from {{file}}, a new CA: a new key is always generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "detail": {
       "hsmBacked": "Supportata da HSM",

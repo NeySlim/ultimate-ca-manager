@@ -1215,7 +1215,8 @@
       "keyUsageNeedsAgreement": "encipherOnly 和 decipherOnly 需要 keyAgreement。",
       "titleDuplicate": "复制证书",
       "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。",
-      "validityUntilDuration": "{{duration}}，至 {{date}}"
+      "validityUntilDuration": "{{duration}}，至 {{date}}",
+      "subtitleFromFile": "From {{file}}: change what differs, then review the request."
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",
@@ -1270,8 +1271,11 @@
         "hybrid": "关联的后量子证书：副本是单个证书",
         "protocol": "{{source}} 注册：副本为手动签发",
         "ca": "签发 CA {{name}}，您目前无法从其签发：请选择一个",
-        "template": "模板，已不再提供或已禁用"
-      }
+        "template": "模板，已不再提供或已禁用",
+        "caFromFile": "the issuing CA {{name}}: none of the CAs you can issue from holds the key the file names (AKI): choose one",
+        "firstOfMany": "the other certificates of the file ({{count}}): only the first one is read"
+      },
+      "fromFile": "Prefilled from {{file}}, a new issuance under today's rules: a new key is generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "filterByValidation": "按验证类型筛选",
     "allValidationTypes": "所有验证类型",
@@ -1288,7 +1292,20 @@
       "hintNoDate": "{{name}} 已吊销",
       "brokenHint": "CA 链存在循环或层级过深，无法遍历"
     },
-    "sourceScepRa": "SCEP RA"
+    "sourceScepRa": "SCEP RA",
+    "prefillFile": {
+      "action": "Prefill from a file",
+      "hint": "A PEM or DER certificate (.pem, .crt, .cer, .der): its settings fill the form, under the same rules as Duplicate. Nothing is stored.",
+      "choose": "Choose a file",
+      "paste": "Or paste a PEM certificate",
+      "read": "Read",
+      "pasted": "the pasted certificate",
+      "refusedType": "A .p12, .pfx or .key file holds a private key: export the certificate alone, in PEM or DER.",
+      "noCertificate": "No certificate found: give a PEM CERTIFICATE block or a DER certificate.",
+      "tooLarge": "This file is too large for one certificate.",
+      "isCa": "This is a CA certificate: prefill Create a CA from it, on the Certificate Authorities page.",
+      "notCa": "This is not a CA certificate: prefill Issue a certificate from it, on the Certificates page."
+    }
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -1506,8 +1523,10 @@
         "ekuRefused": "扩展密钥用法 {{list}}：创建时拒绝 {{refused}}，因此不设置任何用法（没有此扩展的 CA 不受用途限制）",
         "ekuTooMany": "源 CA 的 {{count}} 个扩展密钥用法：创建时最多接受 {{max}} 个，因此不设置任何用法（没有此扩展的 CA 不受用途限制）",
         "hsmAlgorithm": "密钥类型 {{key}}，HSM 提供程序或策略拒绝该类型：已改选其他类型",
-        "digest": "签名摘要 {{name}}，此表单不提供：使用默认值"
-      }
+        "digest": "签名摘要 {{name}}，此表单不提供：使用默认值",
+        "parentFromFile": "the parent CA {{name}}: none of the CAs offered here that can sign holds the key the file names (AKI): choose one"
+      },
+      "fromFile": "Prefilled from {{file}}, a new CA: a new key is always generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "detail": {
       "hsmBacked": "HSM 支持",

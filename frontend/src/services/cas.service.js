@@ -17,6 +17,11 @@ export const casService = {
     return peekRead(perm ? `/cas?for=${encodeURIComponent(perm)}` : '/cas')
   },
 
+  // One PEM certificate read in the detail shape, for the creation form (#474); nothing is stored
+  async prefill(pem) {
+    return apiClient.post('/cas/prefill', { pem })
+  },
+
   async getById(id) {
     return apiClient.get(`/cas/${id}`)
   },

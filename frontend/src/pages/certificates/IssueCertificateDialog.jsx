@@ -13,6 +13,7 @@ import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
 import { issueWithSubjectOverride } from '../../lib/uniqueSubject'
 import { noticesOf } from '../../lib/notices'
+import { duplicateCertificate } from '../../lib/duplicateCertificate'
 import { IssueCertificateForm } from './IssueCertificateForm'
 
 const P = 'certificates.issueForm.'
@@ -108,7 +109,10 @@ export function IssueCertificateDialog({
   const offeredCas = limited ? (scopedCas || []).filter((ca) => canOnCa('write:certificates', ca.id)) : (cas || loadedCas)
   // Whether the CAs offered are known yet: a duplicate's CA is judged against them only then
   const casLoaded = limited ? scopedCas !== null : (!!cas || casRead)
-  const duplicate = !renew && initialData?.duplicate ? initialData.duplicate : null
+  // A file read for « Prefill from a file » (#474) replaces the prefill; the form starts over from it
+  const [fromFile, setFromFile] = useState(null)
+  const prefill = fromFile?.initialData || initialData
+  const duplicate = !renew && prefill?.duplicate ? prefill.duplicate : null
   useEffect(() => {
     if (!open || cas || limited) return undefined
     let cancelled = false
@@ -118,7 +122,10 @@ export function IssueCertificateDialog({
       .finally(() => { if (!cancelled) setCasRead(true) })
     return () => { cancelled = true }
   }, [open, cas, limited])
-  useEffect(() => { if (!open) { setStep(1); setResult(null) } }, [open])
+  useEffect(() => { if (!open) { setStep(1); setResult(null); setFromFile(null) } }, [open])
+  const prefillFile = useCallback((detail, file) => {
+    setFromFile((prev) => ({ initialData: duplicateCertificate(detail, { file }).initialData, n: (prev?.n || 0) + 1 }))
+  }, [])
 
   const close = () => onOpenChange(false)
   // Escape and the close button both go through here: neither closes while the request is out
@@ -188,8 +195,9 @@ export function IssueCertificateDialog({
   }, [])
 
   const title = result ? t(`${P}result.${result.kind}.head`)
-    : step === 2 ? t(`${P}titleReview`) : t(renew ? `${P}titleRenew` : duplicate ? `${P}titleDuplicate` : `${P}titleIssue`)
-  const subtitle = duplicate ? t(`${P}subtitleDuplicate`, { name: duplicate.name })
+    : step === 2 ? t(`${P}titleReview`) : t(renew ? `${P}titleRenew` : duplicate && !duplicate.file ? `${P}titleDuplicate` : `${P}titleIssue`)
+  const subtitle = duplicate?.file ? t(`${P}subtitleFromFile`, { file: duplicate.file })
+    : duplicate ? t(`${P}subtitleDuplicate`, { name: duplicate.name })
     : t(renew ? `${P}subtitleRenew` : `${P}subtitleIssue`)
   if (!open) return null
   return (
@@ -202,10 +210,12 @@ export function IssueCertificateDialog({
         )}
         {!result && (
           <IssueCertificateForm
+            key={fromFile?.n || 0}
             mode={mode}
             certificate={certificate}
             cas={offeredCas}
-            initialData={initialData}
+            initialData={prefill}
+            onPrefillFile={renew ? undefined : prefillFile}
             casLoaded={casLoaded}
             canUseCsr={!renew && (canAny ? canAny('write:csrs') : hasPermission('write:csrs'))}
             onSubmit={async (...args) => { busy(true); try { return await submit(...args) } finally { busy(false) } }}

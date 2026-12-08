@@ -259,3 +259,39 @@ describe('templateSeedFromCertificate', () => {
     expect(templateTypeFor(['1.3.6.1.5.5.7.3.2', '1.3.6.1.4.1.311.20.2.2'])).toBe('smartcard_logon')
   })
 })
+
+// #474: a file read by POST /certificates/prefill has the detail's shape; what only a stored row has is empty
+const asFile = (stored, issuer = stored.caref) => ({
+  ...stored, id: null, refid: null, caref: issuer, template_id: null, source: 'import', created_at: null,
+  chain_status: null, revocation_published: null, ocsp_answers_revocation: null, local_revocation_lift: null,
+  related_on_hold_id: null, ct_scts: null,
+})
+
+describe('duplicateCertificate from a file', () => {
+  const IMPORTED = { ...CERT, template_id: null, source: 'import' }
+
+  it('gives the prefill of the stored certificate it was read from', () => {
+    const stored = duplicateCertificate(IMPORTED)
+    const read = duplicateCertificate(asFile(IMPORTED), { file: { name: 'web.pem', count: 1 } })
+    const { duplicate: storedMeta, ...storedForm } = stored.initialData
+    const { duplicate: fileMeta, ...fileForm } = read.initialData
+    expect(fileForm).toEqual(storedForm)
+    expect(read.notes).toEqual(stored.notes)
+    expect(fileMeta).toEqual({ ...storedMeta, id: null, file: 'web.pem' })
+    expect(JSON.stringify(read.initialData)).not.toMatch(/AA:BB|serial/)
+  })
+
+  it('says that only the first of several certificates is read', () => {
+    const { notes } = duplicateCertificate(asFile(IMPORTED), { file: { name: 'chain.pem', count: 3 } })
+    expect(notes[0]).toEqual({ key: 'certificates.duplicate.notes.firstOfMany', params: { count: 2 } })
+  })
+
+  it('leaves the CA empty, said as a file\'s, when the server named none the operator may use', () => {
+    const { initialData } = duplicateCertificate(asFile(IMPORTED, null), { file: { name: 'web.pem', count: 1 } })
+    expect(resolveDuplicateCa(initialData.duplicate, [{ id: 3, refid: 'ab12cd34' }])).toEqual({
+      caId: '', note: { key: 'certificates.duplicate.notes.caFromFile', params: { name: 'Services CA' } },
+    })
+    const named = duplicateCertificate(asFile(IMPORTED), { file: { name: 'web.pem', count: 1 } }).initialData
+    expect(resolveDuplicateCa(named.duplicate, [{ id: 3, refid: 'ab12cd34' }])).toEqual({ caId: '3' })
+  })
+})

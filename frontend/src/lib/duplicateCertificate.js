@@ -3,7 +3,8 @@
  * GET /api/v2/certificates/<id> returns it. A duplicate is a new issuance under today's rules: a new
  * key is always generated; the key, serial number, key identifiers, AIA, CDP, SCTs, SID,
  * relatedCertificate and signature algorithm are never copied. What cannot be carried over is
- * returned as notes `{ key, params }` for the form to list.
+ * returned as notes `{ key, params }` for the form to list. A file read by POST .../prefill has the
+ * same shape (#474): its `{ file: { name, count } }` names it and says when only its first certificate counts.
  */
 import { algorithmForKeyType, parentDigestFor, strongerDigest } from './keyAlgorithms'
 import { originalDurationDays, originalDurationSeconds, RENEW_MAX_DAYS } from './renewalPrompt'
@@ -37,6 +38,8 @@ const TYPE_EKUS = [
   ['code_signing', ['1.3.6.1.5.5.7.3.3']], ['email', ['1.3.6.1.5.5.7.3.4']],
 ]
 const note = (key, params) => ({ key: `${N}${key}`, ...(params && { params }) })
+// A file of several certificates is read for its first one only, which the notice says
+const fileNotes = (file) => (file?.count > 1 ? [note('firstOfMany', { count: file.count - 1 })] : [])
 
 /** Unescapes an RFC 4514 attribute value (`\,` and `\2C` forms, UTF-8 bytes). */
 function unescapeValue(raw) {
@@ -127,8 +130,8 @@ function certTypeFor(oids, stored) {
  * The issue form's prefill for a duplicate of *cert*: `{ initialData, notes }`. The CA (`ca_ref`)
  * and the template (`template_id`) are resolved by the form once its lists are loaded.
  */
-export function duplicateCertificate(cert) {
-  const notes = []
+export function duplicateCertificate(cert, { file = null } = {}) {
+  const notes = fileNotes(file)
   const ext = extensionsOf(cert)
   const { fields: subject, notes: subjectNotes } = subjectOf(cert?.subject)
   notes.push(...subjectNotes)
@@ -196,6 +199,7 @@ export function duplicateCertificate(cert) {
         ca_name: cert?.issuer_name || '',
         template_id: cert?.template_id ?? null,
         key: row?.issue ? row.label : null,
+        ...(file && { file: file.name }),
         notes,
       },
     },
@@ -207,7 +211,8 @@ export function duplicateCertificate(cert) {
 export function resolveDuplicateCa(duplicate, signers) {
   const ca = duplicate?.ca_ref ? (signers || []).find((c) => c.refid === duplicate.ca_ref) : null
   if (ca) return { caId: String(ca.id) }
-  return { caId: '', note: note('ca', { name: duplicate?.ca_name || duplicate?.ca_ref || '' }) }
+  // A file names its issuer by its AKI only: no CA the operator may use holds that key
+  return { caId: '', note: note(duplicate?.file ? 'caFromFile' : 'ca', { name: duplicate?.ca_name || duplicate?.ca_ref || '' }) }
 }
 
 /** `{ template, note }`: the duplicate's template when it is offered and active, else none. */
@@ -297,8 +302,8 @@ function caValidityOf(ca) {
  * A new key is always generated; the serial number, key identifiers, signature and dates are never copied.
  * The parent and the HSM provider are resolved by the form once its lists are loaded.
  */
-export function duplicateCA(ca) {
-  const notes = []
+export function duplicateCA(ca, { file = null } = {}) {
+  const notes = fileNotes(file)
   const ext = extensionsOf(ca)
   const { fields, notes: subjectNotes } = subjectOf(ca?.subject)
   notes.push(...subjectNotes.filter((n) => n.key !== `${N}noCommonName`))
@@ -322,9 +327,10 @@ export function duplicateCA(ca) {
   const sha3 = [ca?.hash_algorithm, ca?.signature_algorithm].find((n) => /SHA-?3/i.test(String(n || '')))
   if (!hash && sha3) notes.push(canote('digest', { name: ca.hash_algorithm || sha3 }))
 
+  // A file carries no compliance profile: the form's default applies (null), not « none »
   const profile = ca?.compliance_profile || ''
-  const complianceProfile = !profile || COMPLIANCE_PROFILE_NAMES.includes(profile) ? profile : null
-  if (complianceProfile === null) notes.push(canote('profile', { name: profile }))
+  const complianceProfile = file ? null : !profile || COMPLIANCE_PROFILE_NAMES.includes(profile) ? profile : null
+  if (complianceProfile === null && !file) notes.push(canote('profile', { name: profile }))
 
   const usages = ext.key_usage?.usages
   const keyUsage = Array.isArray(usages) ? CA_FORM_KU.filter((u) => usages.includes(u)) : null
@@ -423,6 +429,7 @@ export function duplicateCA(ca) {
         parent_name: type === 'intermediate' ? (issuerCn || ca?.issuer || '') : '',
         hash,
         key_digest: row ? row.digest : undefined,
+        ...(file && { file: file.name }),
         notes,
       },
     },
@@ -438,7 +445,7 @@ export function resolveDuplicateParent(duplicate, cas) {
   const expired = (c) => c.status === 'Expired' || (!!c.valid_to && serverMs(c.valid_to) < Date.now())
   const parent = id != null ? signingCas(cas).find((c) => String(c.id) === String(id) && !expired(c)) : null
   if (parent) return { parentId: String(parent.id) }
-  return { parentId: null, note: canote('parent', { name: duplicate.parent_name || '' }) }
+  return { parentId: null, note: canote(duplicate.file ? 'parentFromFile' : 'parent', { name: duplicate.parent_name || '' }) }
 }
 
 /** `{ providerId, algorithm }` when the duplicate's HSM provider is still offered, else `{ providerId: null, note }`. */
