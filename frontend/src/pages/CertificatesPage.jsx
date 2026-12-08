@@ -452,6 +452,7 @@ export default function CertificatesPage() {
   const clearSelection = () => { setSelectedIds(new Set()); setSelectAll(false) }
   const bulk = useBulkAction({
     type: 'certificates', nameOf: (r) => r.cn || `#${r.id}`, lookup: (id) => rows.find((r) => r.id === id),
+    open: (id) => openEntity('certificate', id),
     // The list reads again on the bulk's ucm:data-changed
     onDone: () => clearSelection(),
   })

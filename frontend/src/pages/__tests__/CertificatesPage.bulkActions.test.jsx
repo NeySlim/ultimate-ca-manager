@@ -16,7 +16,7 @@ const stable = vi.hoisted(() => ({
 }))
 const m = vi.hoisted(() => ({
   auth: {}, certs: [], total: 0, getAll: vi.fn(), bulkDelete: vi.fn(), bulkRevoke: vi.fn(), bulkRenew: vi.fn(), getById: vi.fn(),
-  showSuccess: vi.fn(), showError: vi.fn(), showWarning: vi.fn(), showInfo: vi.fn(),
+  showSuccess: vi.fn(), showError: vi.fn(), showWarning: vi.fn(), showInfo: vi.fn(), openEntity: vi.fn(),
 }))
 
 vi.mock('react-i18next', () => ({
@@ -30,7 +30,7 @@ vi.mock('../../contexts', () => ({
     showConfirm: () => Promise.resolve(false), showPrompt: () => Promise.resolve(null),
   }),
   useMobile: () => ({ isMobile: false, isTablet: false, sidebarOpen: true, setSidebarOpen: vi.fn() }),
-  useInspector: () => ({ openEntity: vi.fn(), closeWindow: vi.fn(), windows: [], opened: [], prefs: { sameWindow: true, closeOnNav: true }, updatePrefs: vi.fn() }),
+  useInspector: () => ({ openEntity: m.openEntity, closeWindow: vi.fn(), windows: [], opened: [], prefs: { sameWindow: true, closeOnNav: true }, updatePrefs: vi.fn() }),
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => m.auth }))
 vi.mock('../../components/shell/useSetup', async (actual) => ({ ...(await actual()), useSetup: () => ({ visible: false }) }))
@@ -158,9 +158,30 @@ describe('the bulk routes and the report', () => {
     const refused = report.querySelector('[data-refused="2"]')
     expect(refused).toHaveTextContent('c2.example.com')
     expect(refused).toHaveTextContent('Cannot delete a valid certificate: revoke it first')
+    // The database id means nothing to the reader: not shown
+    expect(refused).not.toHaveTextContent('#2')
     expect(report.querySelector('[data-refused="1"]')).toBeNull()
     await waitFor(() => expect(m.getAll.mock.calls.length).toBeGreaterThan(reads))
     expect(screen.queryByRole('group', { name: 'table.selection' })).toBeNull()
+  })
+
+  it('tells apart two refusals of the same name by a link that opens each', async () => {
+    const same = { common_name: 'same.example.com', cn: 'same.example.com' }
+    m.certs = [{ ...CERT(1), ...same }, { ...CERT(2), ...same }, CERT(3)]
+    m.bulkDelete.mockResolvedValue({ data: { success: [], failed: [{ id: 1, error: 'no' }, { id: 2, error: 'no' }, { id: 3, error: 'no' }] } })
+    render(<MemoryRouter initialEntries={['/certificates']}><CertificatesPage /></MemoryRouter>)
+    await screen.findByText('c3.example.com')
+    tick(1, 2, 3)
+    fireEvent.click(barButton('common.delete'))
+    const confirm = await dialogOf('operations.confirmDelete:3')
+    fireEvent.click(within(confirm).getByRole('button', { name: 'common.delete' }))
+    const report = await dialogOf('bulk.reportTitle')
+    expect(report).not.toHaveTextContent('#')
+    const links = within(report).getAllByRole('button', { name: 'same.example.com' })
+    expect(links).toHaveLength(2)
+    expect(within(report.querySelector('[data-refused="3"]')).queryByRole('button')).toBeNull()
+    fireEvent.click(links[1])
+    expect(m.openEntity).toHaveBeenCalledWith('certificate', 2)
   })
 
   it('tells the dock which certificates it changed', async () => {

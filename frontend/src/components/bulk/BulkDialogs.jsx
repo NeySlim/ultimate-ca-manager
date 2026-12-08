@@ -27,9 +27,19 @@ export function BulkConfirmDialog({ title, message, items, confirmLabel, danger 
   )
 }
 
-/** report: { action (its label), done, refused: [{ id, name, reason }] }. */
+/**
+ * report: { action (its label), done, refused: [{ id, name, reason }], open(id) when the items open in the dock }.
+ * Two refusals of the same name are told apart by a link that opens each, else by their id.
+ */
 export function BulkReportDialog({ report, onClose }) {
   const { t } = useTranslation()
+  const named = new Map()
+  for (const item of report.refused) named.set(item.name, (named.get(item.name) || 0) + 1)
+  const titleOf = (item) => {
+    if (named.get(item.name) < 2) return item.name
+    if (report.open) return <button type="button" className="text-link" onClick={() => report.open(item.id)}>{item.name}</button>
+    return `${item.name} (#${item.id})`
+  }
   return (
     <AtelierDialog title={t('bulk.reportTitle')} size="narrow" onClose={onClose} testId="bulk-report">
       <div className="notice warn"><Icon name="warning" />
@@ -38,8 +48,7 @@ export function BulkReportDialog({ report, onClose }) {
       <p className="small muted" style={{ marginTop: 14 }}>{t('bulk.reportLead')}</p>
       <RecordList label={t('bulk.refusedItems')} step={10}>
         {report.refused.map((item) => (
-          <RecordRow key={item.id} data-refused={item.id} title={item.name} meta={item.reason || t('bulk.noReason')}
-            badge={<span className="rl-meta mono">#{item.id}</span>} />
+          <RecordRow key={item.id} data-refused={item.id} title={titleOf(item)} meta={item.reason || t('bulk.noReason')} />
         ))}
       </RecordList>
       <div className="modal-actions">

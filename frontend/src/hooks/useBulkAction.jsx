@@ -6,7 +6,8 @@
  *
  * ask(action, items) opens the confirmation of revoke, renew or delete; execute(action, items, send)
  * runs `send(ids, { relatedOf, find })` with the same report (a page's own dialog, as Operations' signing).
- * `nameOf(item)` names an item; `lookup(id)` gives an item the page holds besides the selection.
+ * `nameOf(item)` names an item; `lookup(id)` gives an item the page holds besides the selection;
+ * `open(id)` opens one in the dock, from the report.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,7 +22,7 @@ import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDial
 const CHANGED = { certificates: 'certificate', cas: 'ca' }
 const CONFIRM = { revoke: 'operations.confirmRevoke', renew: 'operations.confirmRenew', delete: 'operations.confirmDelete' }
 
-export function useBulkAction({ type, nameOf, lookup, onDone }) {
+export function useBulkAction({ type, nameOf, lookup, open, onDone }) {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning, showInfo } = useNotification()
   const [asked, setAsked] = useState(null)
@@ -104,7 +105,7 @@ export function useBulkAction({ type, nameOf, lookup, onDone }) {
     }
     const pendingCount = data?.pending_approval?.length || 0
     if (pendingCount > 0) showWarning(t('operations.bulkPendingApproval', { count: pendingCount }))
-    if (refused.length) setReport({ action: t(`common.${action}`), done: successCount, refused })
+    if (refused.length) setReport({ action: t(`common.${action}`), done: successCount, refused, open })
   }
 
   const execute = async (action, items, send, choice = {}) => {
