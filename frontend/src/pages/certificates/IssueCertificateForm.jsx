@@ -1207,11 +1207,13 @@ export function IssueCertificateForm({
               {!csrMode && hybridAvailable && (
                 <fieldset className="field full">
                   <legend>{t(`${P}hybrid`)}</legend>
-                  <label className="checkbox-line">
-                    <input type="checkbox" checked={d.hybrid} onChange={(e) => set({ hybrid: e.target.checked })} />
-                    <span>{t('certificates.hybrid.toggle')}</span>
-                  </label>
-                  {below(null, t('certificates.hybrid.toggleHint'))}
+                  {head('hint-hybrid', t('certificates.hybrid.toggle'), t('certificates.hybrid.toggleHint'), (
+                    <label className="checkbox-line">
+                      <input type="checkbox" checked={d.hybrid} onChange={(e) => set({ hybrid: e.target.checked })} aria-describedby={id('hint-hybrid')} />
+                      <span>{t('certificates.hybrid.toggle')}</span>
+                    </label>
+                  ))}
+                  {below('hint-hybrid', t('certificates.hybrid.toggleHint'))}
                   {isHybrid && (
                     <div className="subject-grid">
                       <div className="field">

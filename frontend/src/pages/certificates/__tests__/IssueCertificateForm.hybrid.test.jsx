@@ -3,7 +3,7 @@
  * issues two linked certificates. Lists come from the key registry.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { GROUP_PQ, KEY_ALGORITHMS } from '../../../lib/keyAlgorithms'
 
 const mocks = vi.hoisted(() => ({ getEffective: vi.fn() }))
@@ -28,13 +28,13 @@ const t = (key) => key
 const PQ_LABELS = KEY_ALGORITHMS.filter(a => a.group === GROUP_PQ && a.generate && a.issue).map(a => a.label)
 const CLASSICAL_LABELS = KEY_ALGORITHMS.filter(a => a.group !== GROUP_PQ && a.generate && a.issue).map(a => a.label)
 
-function renderForm(effective) {
+function renderForm(effective, translate = t) {
   const onSubmit = vi.fn().mockResolvedValue(undefined)
   mocks.getEffective.mockResolvedValue({ data: effective })
   render(
     <IssueCertificateForm
       cas={[{ id: 3, descr: 'Issuing CA', has_private_key: true }]}
-      onSubmit={onSubmit} onCancel={() => {}} t={t}
+      onSubmit={onSubmit} onCancel={() => {}} t={translate}
     />
   )
   choose(LABEL.ca, '3')
@@ -64,6 +64,23 @@ describe('IssueCertificateForm hybrid pair', () => {
     expect(payload.hybrid).toEqual({ classical: 'EC-P256', pq: 'ML-DSA-65' })
     // The classical member's key travels as the request's key too
     expect(payload).toMatchObject({ key_type: 'ecdsa', key_size: '256' })
+  })
+
+  it('the box reads its explanation, under it when short, in the « ? » beside it when long', async () => {
+    const LONG = 'Two linked certificates for the same subject: one with a classical key, one with an ML-DSA key. Clients pick the one they support.'
+    for (const hint of ['certificates.hybrid.toggleHint', LONG]) {
+      renderForm(OPEN, (key) => (key === 'certificates.hybrid.toggleHint' ? hint : key))
+      await waitFor(() => expect(mocks.getEffective).toHaveBeenCalled())
+      openAdvanced()
+      const box = await screen.findByRole('checkbox', { name: 'certificates.hybrid.toggle' })
+      const described = (box.getAttribute('aria-describedby') || '').split(' ').map((i) => document.getElementById(i)).filter(Boolean)
+      const text = described.find((el) => el.textContent === hint)
+      expect(text).toBeTruthy()
+      // A long one opens from the « ? » that controls it
+      const tip = document.querySelector(`.help-tip-btn[aria-controls="${text.id}"]`)
+      expect(Boolean(tip)).toBe(hint === LONG)
+      cleanup()
+    }
   })
 
   it('sends no hybrid member for a single certificate', async () => {
