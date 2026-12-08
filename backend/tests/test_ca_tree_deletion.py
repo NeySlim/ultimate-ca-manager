@@ -375,3 +375,92 @@ def test_an_est_label_is_named_only_to_a_reader_of_est(app, create_ca, reads_est
             else:
                 row.value = saved
             db.session.commit()
+
+
+def test_a_certificate_that_fails_to_stage_leaves_everything_whole(app, auth_client, tree, monkeypatch):
+    """strict=True: a step a single deletion only logs (a link not cleared) rolls the tree back."""
+    import services.cert.related_pair as related_pair
+    original = related_pair.unlink_rows_naming
+
+    def unlink(cert_id, *args, **kwargs):
+        if cert_id == tree['certs'][0]:  # a root certificate, staged last
+            raise RuntimeError('refused by the database')
+        return original(cert_id, *args, **kwargs)
+    monkeypatch.setattr(related_pair, 'unlink_rows_naming', unlink)
+    files = _files(app, tree)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 500, r.data
+    assert 'nothing was deleted' in r.get_json()['message']
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    assert [p for p in files if p.exists()] == files
+
+
+@pytest.mark.skipif(not __import__('tests.pg_app_harness', fromlist=['ENABLED']).ENABLED,
+                    reason='row locks of PostgreSQL: the application suite on PostgreSQL only')
+def test_a_sub_ca_created_during_the_cascade_is_never_left_orphan(app, auth_client, tree, monkeypatch):
+    """A sub-CA asked for under the root while the cascade holds the tree: it waits for the commit
+    and is refused, or it committed first and the cascade answers 409; never a CA without parent."""
+    import threading
+    import time
+    from tests.conftest import clear_admin_password_flag
+    original = CAService.stage_ca_deletion
+    staging, go = threading.Event(), threading.Event()
+
+    def stage(ca, username):
+        if ca.id == tree['root']:
+            staging.set()
+            go.wait(20)
+        return original(ca, username)
+    monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
+    clear_admin_password_flag(app)
+    creator = app.test_client()
+    assert creator.post('/api/v2/auth/login/password', json={'username': 'admin', 'password': 'changeme123'}).status_code == 200
+    with app.app_context():
+        root_refid = db.session.get(CA, tree['root']).refid
+    answers = {}
+
+    def cascade():
+        answers['cascade'] = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']}).status_code
+
+    def create():
+        answers['create'] = creator.post(CAS, json={
+            'type': 'intermediate', 'parentCAId': tree['root'], 'commonName': f'Tree490 racer {uuid.uuid4().hex[:6]}',
+            'organization': 'Test Org', 'country': 'US', 'keyAlgo': 'RSA', 'keySize': 2048, 'validityYears': 5,
+            'hashAlgorithm': 'sha256'}).status_code
+
+    def link():
+        # A CA given the root as parent through the ORM alone, as an import links one
+        from models.ca_parent_lock import ParentGone
+        with app.app_context():
+            parent = db.session.get(CA, tree['root'])
+            db.session.add(CA(refid=str(uuid.uuid4()), descr='Tree490 linked', serial=0, caref=parent.refid,
+                              subject='CN=Tree490 linked', issuer=parent.subject, crt=parent.crt))
+            try:
+                db.session.commit()
+                answers['link'] = 'committed'
+            except ParentGone:
+                db.session.rollback()
+                answers['link'] = 'refused'
+    first = threading.Thread(target=cascade)
+    first.start()
+    assert staging.wait(20)
+    racers = [threading.Thread(target=create), threading.Thread(target=link)]
+    for racer in racers:
+        racer.start()
+    time.sleep(1.5)  # both reach their flush and wait on the root's row
+    go.set()
+    first.join(60)
+    for racer in racers:
+        racer.join(60)
+    second = racers[0]
+    assert not first.is_alive() and not any(racer.is_alive() for racer in racers)
+    with app.app_context():
+        root_left = db.session.get(CA, tree['root']) is not None
+        children = CA.query.filter_by(caref=root_refid).all()
+        assert all(root_left for _ in children), 'a sub-CA was left without its parent'
+    assert (answers['cascade'], root_left) in ((200, False), (409, True)), answers
+    if answers['cascade'] == 200:
+        assert answers['create'] >= 400 and answers['link'] == 'refused', answers
+    with app.app_context():
+        CA.query.filter_by(descr='Tree490 linked').delete()
+        db.session.commit()
