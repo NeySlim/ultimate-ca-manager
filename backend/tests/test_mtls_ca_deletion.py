@@ -164,3 +164,21 @@ def test_the_accounts_are_named_only_to_a_reader_of_users(app, tree, enrol, mtls
         assert 'mtls_accounts' not in preview
     finally:
         world.clean()
+
+
+def test_a_revoked_certificate_is_refused_once_its_ca_is_recreated_under_the_same_name(
+        app, auth_client, create_ca, create_cert, enrol, mtls_on, monkeypatch):
+    """A new CA of the same name signed nothing of this certificate: the name never stands
+    for the issuer of a certificate that can be read."""
+    import services.mtls_enrollment as enrolment_service
+    cn = f'CaDel twin name {uuid.uuid4().hex[:6]}'
+    ca = create_ca(cn=cn)
+    cert = create_cert(cn=f'twin-{uuid.uuid4().hex[:6]}.example.test', ca_id=ca['id'])
+    held = enrol(cert['id'])
+    _revoke(auth_client, cert['id'])
+    assert auth_client.delete(f"/api/v2/certificates/{cert['id']}").status_code in (200, 204)
+    monkeypatch.setattr(enrolment_service, 'enrolments_issued_by', lambda cas: [])
+    assert auth_client.delete(f"{CAS}/{ca['id']}").status_code == 204
+    create_ca(cn=cn)
+    assert not _gone(app, held)
+    assert _presented(app, held) == 401

@@ -138,7 +138,8 @@ class MTLSAuthService:
                     issuer = _CA.query.filter_by(refid=row.caref).first()
                 if issuer is None and enrolled is not None:
                     issuer = issuing_ca_for(enrolled)
-                if issuer is None and auth_cert.cert_issuer:
+                # The name stands for the issuer only when no certificate can be read to check it
+                if issuer is None and enrolled is None and auth_cert.cert_issuer:
                     from utils.cert_issuer import self_signed_first
                     issuer = next(iter(self_signed_first(
                         _CA.query.filter(_CA.subject == auth_cert.cert_issuer).order_by(_CA.id).all())), None)
