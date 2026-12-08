@@ -8,7 +8,7 @@
  *   onSuccess  — called with the new CA after it is created
  *   initialData — a duplicate's prefill (lib/duplicateCertificate duplicateCA), read once on mount
  */
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../components/atelier'
 import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
@@ -26,7 +26,8 @@ import {
   groupedOptions, isBrainpool, isPostQuantum, isUntestedOn, isUsable, keyFamilyOptions, listAlgorithms,
 } from '../../lib/keyAlgorithms'
 import { COMPLIANCE_PROFILE_NAMES, limitsWithProfile, useComplianceDefault, useComplianceProfiles } from '../../lib/complianceProfiles'
-import { resolveDuplicateDigest, resolveDuplicateHsm, resolveDuplicateParent } from '../../lib/duplicateCertificate'
+import { duplicateCA, resolveDuplicateDigest, resolveDuplicateHsm, resolveDuplicateParent } from '../../lib/duplicateCertificate'
+import { PrefillFromFile } from '../../components/PrefillFromFile'
 import { VALIDATION_TYPES, cabfRefusalOf } from '../../lib/cabf'
 import { CabfRefusal } from '../../components/cabf/CabfRefusal'
 
@@ -104,7 +105,18 @@ function NameConstraintRows({ id, label, hint, addLabel, rows, onChange }) {
   )
 }
 
-export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = null }) {
+export function CreateCAModal(props) {
+  // « Prefill from a file » (#474): the file's prefill replaces the opener's and the form starts over from it
+  const [fromFile, setFromFile] = useState(null)
+  useEffect(() => { if (!props.open) setFromFile(null) }, [props.open])
+  const prefillFile = useCallback((detail, file) => {
+    setFromFile((prev) => ({ initialData: duplicateCA(detail, { file }).initialData, n: (prev?.n || 0) + 1 }))
+  }, [])
+  return <CreateCAForm key={fromFile?.n || 0} {...props} initialData={fromFile?.initialData || props.initialData || null}
+    onPrefillFile={prefillFile} />
+}
+
+function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPrefillFile }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { muteToasts } = useWebSocket()
@@ -580,11 +592,12 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
   return (
     <AtelierDialog title={t('cas.create.title')} onClose={onClose} testId="create-ca-dialog">
       <form id="create-ca-form" onSubmit={handleCreateCA}>
+        <PrefillFromFile kind="ca" onRead={onPrefillFile} />
         {dup && (
           <div className="notice" role="note" data-testid="duplicate-ca-note">
             <Icon name="help" />
             <span>
-              {t('cas.duplicate.intro')} {t('cas.duplicate.cnWhy')}
+              {dup.duplicate.file ? t('cas.duplicate.fromFile', { file: dup.duplicate.file }) : t('cas.duplicate.intro')} {t('cas.duplicate.cnWhy')}
               {dupNotes.length > 0 && (
                 <>
                   {' '}{t('certificates.duplicate.notCopied')}

@@ -1214,7 +1214,8 @@
       "keyUsageNeedsAgreement": "encipherOnly and decipherOnly require keyAgreement.",
       "titleDuplicate": "Duplicate a certificate",
       "subtitleDuplicate": "From {{name}}: change what differs, then review the request.",
-      "validityUntilDuration": "{{duration}}, until {{date}}"
+      "validityUntilDuration": "{{duration}}, until {{date}}",
+      "subtitleFromFile": "From {{file}}: change what differs, then review the request."
     },
     "tableLabel": "Certificates table",
     "caption": "Certificates. Activate a name to open its inspector.",
@@ -1269,8 +1270,11 @@
         "hybrid": "the related post-quantum certificate: the duplicate is a single certificate",
         "protocol": "the {{source}} enrollment: the duplicate is a manual issuance",
         "ca": "the issuing CA {{name}}, which you cannot issue from now: choose one",
-        "template": "the template, no longer offered or disabled"
-      }
+        "template": "the template, no longer offered or disabled",
+        "caFromFile": "the issuing CA {{name}}: none of the CAs you can issue from holds the key the file names (AKI): choose one",
+        "firstOfMany": "the other certificates of the file ({{count}}): only the first one is read"
+      },
+      "fromFile": "Prefilled from {{file}}, a new issuance under today's rules: a new key is generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "filterByValidation": "Filter by validation type",
     "allValidationTypes": "All validation types",
@@ -1287,7 +1291,20 @@
       "hintNoDate": "{{name}} was revoked",
       "brokenHint": "The CA chain loops or is too deep to walk"
     },
-    "sourceScepRa": "SCEP RA"
+    "sourceScepRa": "SCEP RA",
+    "prefillFile": {
+      "action": "Prefill from a file",
+      "hint": "A PEM or DER certificate (.pem, .crt, .cer, .der): its settings fill the form, under the same rules as Duplicate. Nothing is stored.",
+      "choose": "Choose a file",
+      "paste": "Or paste a PEM certificate",
+      "read": "Read",
+      "pasted": "the pasted certificate",
+      "refusedType": "A .p12, .pfx or .key file holds a private key: export the certificate alone, in PEM or DER.",
+      "noCertificate": "No certificate found: give a PEM CERTIFICATE block or a DER certificate.",
+      "tooLarge": "This file is too large for one certificate.",
+      "isCa": "This is a CA certificate: prefill Create a CA from it, on the Certificate Authorities page.",
+      "notCa": "This is not a CA certificate: prefill Issue a certificate from it, on the Certificates page."
+    }
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -1505,8 +1522,10 @@
         "ekuRefused": "the extended key usages {{list}}: the creation refuses {{refused}}, so none is set (a CA without the extension is not limited to a purpose)",
         "ekuTooMany": "the {{count}} extended key usages of the source: the creation takes {{max}} at most, so none is set (a CA without the extension is not limited to a purpose)",
         "hsmAlgorithm": "the key type {{key}}, which the HSM provider or the policies refuse: another is chosen",
-        "digest": "the signature digest {{name}}, which this form does not offer: the default applies"
-      }
+        "digest": "the signature digest {{name}}, which this form does not offer: the default applies",
+        "parentFromFile": "the parent CA {{name}}: none of the CAs offered here that can sign holds the key the file names (AKI): choose one"
+      },
+      "fromFile": "Prefilled from {{file}}, a new CA: a new key is always generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
     },
     "detail": {
       "hsmBacked": "HSM-backed",

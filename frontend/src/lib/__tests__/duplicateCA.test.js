@@ -318,3 +318,44 @@ describe('resolving the parent and the HSM provider once the lists are loaded', 
       .toEqual({ providerId: null, note: { key: 'cas.duplicate.notes.hsmProvider', params: { name: 'Token' } } })
   })
 })
+
+// #474: a file read by POST /cas/prefill: no row settings, the parent named by the server or none
+const IMPORTED_CA = {
+  ...INTERMEDIATE, imported_from: 'manual', url_slug: null, compliance_profile: null,
+  name_constraints_permitted: [], name_constraints_excluded: [], path_length: null,
+  policy_constraints_require: null, inhibit_any_policy: null, sia_enabled: false, sia_urls: [],
+  cdp_enabled: false, ocsp_enabled: false, aia_ca_issuers_enabled: false, cps_enabled: false,
+  issuance_hidden: false, enforce_unique_subject: false,
+  extensions: { ...INTERMEDIATE.extensions, name_constraints: { permitted_names: [{ type: 'dns', value: 'example.test' }] } },
+}
+const FILE = { name: 'issuing.pem', count: 1 }
+
+describe('duplicateCA from a file', () => {
+  it('leaves the common name empty and gives the prefill of the stored CA it was read from', () => {
+    const stored = duplicateCA(IMPORTED_CA)
+    const read = duplicateCA({ ...IMPORTED_CA, id: null, refid: null }, { file: FILE })
+    expect(read.initialData.subject.cn).toBe('')
+    const { duplicate: a, complianceProfile: pa, ...storedForm } = stored.initialData
+    const { duplicate: b, complianceProfile: pb, ...fileForm } = read.initialData
+    expect(fileForm).toEqual(storedForm)
+    expect(b).toEqual({ ...a, id: null, file: 'issuing.pem' })
+    // A file carries no compliance profile: the form's default, not « none »
+    expect([pa, pb]).toEqual(['', null])
+    expect(keys(read.notes)).not.toContain('profile')
+  })
+
+  it('keeps the parent the server named by the AKI while it can sign, else says it as a file\'s', () => {
+    const { initialData } = duplicateCA(IMPORTED_CA, { file: FILE })
+    const usable = { id: 3, name: 'Example Root', has_private_key: true, status: 'Active', type: 'root' }
+    expect(resolveDuplicateParent(initialData.duplicate, [usable])).toEqual({ parentId: '3' })
+    const none = duplicateCA({ ...IMPORTED_CA, parent_id: null }, { file: FILE }).initialData
+    expect(resolveDuplicateParent(none.duplicate, [usable])).toEqual({
+      parentId: null, note: { key: 'cas.duplicate.notes.parentFromFile', params: { name: 'Example Root' } },
+    })
+  })
+
+  it('says that only the first of several certificates is read', () => {
+    const { notes } = duplicateCA(IMPORTED_CA, { file: { name: 'chain.pem', count: 2 } })
+    expect(notes[0]).toEqual({ key: 'certificates.duplicate.notes.firstOfMany', params: { count: 1 } })
+  })
+})

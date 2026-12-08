@@ -22,6 +22,11 @@ export const certificatesService = {
     return peekRead('/certificates/stats')
   },
 
+  // One PEM certificate read in the detail shape, for the issue form (#474); nothing is stored
+  async prefill(pem) {
+    return apiClient.post('/certificates/prefill', { pem })
+  },
+
   async getById(id) {
     return apiClient.get(`/certificates/${id}`)
   },

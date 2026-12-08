@@ -1315,8 +1315,10 @@
         "ekuRefused": "les utilisations étendues de la clé {{list}} : la création refuse {{refused}}, aucune n’est donc posée (une AC sans l’extension n’est limitée à aucun usage)",
         "ekuTooMany": "les {{count}} utilisations étendues de la clé de la source : la création en accepte {{max}} au plus, aucune n’est donc posée (une AC sans l’extension n’est limitée à aucun usage)",
         "hsmAlgorithm": "le type de clé {{key}}, que le fournisseur HSM ou les politiques refusent : un autre est choisi",
-        "digest": "le condensat de signature {{name}}, que ce formulaire ne propose pas : celui par défaut s’applique"
-      }
+        "digest": "le condensat de signature {{name}}, que ce formulaire ne propose pas : celui par défaut s’applique",
+        "parentFromFile": "l’AC parente {{name}} : aucune des AC proposées ici qui peuvent signer ne détient la clé que nomme le fichier (AKI) : choisissez-en une"
+      },
+      "fromFile": "Prérempli depuis {{file}}, une nouvelle AC : une nouvelle clé est toujours générée, et la clé, le numéro de série, les identifiants de clé (SKI, AKI), la signature et les dates ne sont jamais copiés."
     },
     "detail": {
       "hsmBacked": "Adossé HSM",
@@ -2104,7 +2106,8 @@
       "keyUsageNeedsAgreement": "encipherOnly et decipherOnly exigent keyAgreement.",
       "titleDuplicate": "Dupliquer un certificat",
       "subtitleDuplicate": "D’après {{name}} : changez ce qui diffère, puis relisez la demande.",
-      "validityUntilDuration": "{{duration}}, jusqu’au {{date}}"
+      "validityUntilDuration": "{{duration}}, jusqu’au {{date}}",
+      "subtitleFromFile": "D’après {{file}} : changez ce qui diffère, puis relisez la demande."
     },
     "tableLabel": "Tableau des certificats",
     "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",
@@ -2159,8 +2162,11 @@
         "hybrid": "le certificat post-quantique associé : le duplicata est un certificat simple",
         "protocol": "l’inscription {{source}} : le duplicata est une émission manuelle",
         "ca": "l’AC émettrice {{name}}, depuis laquelle vous ne pouvez pas émettre : choisissez-en une",
-        "template": "le modèle, plus proposé ou désactivé"
-      }
+        "template": "le modèle, plus proposé ou désactivé",
+        "caFromFile": "l’AC émettrice {{name}} : aucune des AC depuis lesquelles vous pouvez émettre ne détient la clé que nomme le fichier (AKI) : choisissez-en une",
+        "firstOfMany": "les autres certificats du fichier ({{count}}) : seul le premier est lu"
+      },
+      "fromFile": "Prérempli depuis {{file}}, une nouvelle émission sous les règles du jour : une nouvelle clé est générée, et la clé, le numéro de série, les identifiants de clé (SKI, AKI), la signature et les dates ne sont jamais copiés."
     },
     "filterByValidation": "Filtrer par type de validation",
     "allValidationTypes": "Tous les types de validation",
@@ -2177,7 +2183,20 @@
       "hintNoDate": "{{name}} a été révoquée",
       "brokenHint": "La chaîne d’AC boucle ou est trop profonde pour être parcourue"
     },
-    "sourceScepRa": "RA SCEP"
+    "sourceScepRa": "RA SCEP",
+    "prefillFile": {
+      "action": "Préremplir depuis un fichier",
+      "hint": "Un certificat PEM ou DER (.pem, .crt, .cer, .der) : ses réglages remplissent le formulaire, selon les règles de Dupliquer. Rien n’est enregistré.",
+      "choose": "Choisir un fichier",
+      "paste": "Ou coller un certificat PEM",
+      "read": "Lire",
+      "pasted": "le certificat collé",
+      "refusedType": "Un fichier .p12, .pfx ou .key contient une clé privée : exportez le certificat seul, en PEM ou DER.",
+      "noCertificate": "Aucun certificat trouvé : donnez un bloc PEM CERTIFICATE ou un certificat DER.",
+      "tooLarge": "Ce fichier est trop volumineux pour un certificat.",
+      "isCa": "C’est un certificat d’AC : préremplissez Créer une autorité de certification avec lui, dans la page Autorités de certification.",
+      "notCa": "Ce n’est pas un certificat d’AC : préremplissez Émettre un certificat avec lui, dans la page Certificats."
+    }
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
