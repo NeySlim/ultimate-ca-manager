@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Changed
+
+- Tools: the SSL Checker takes any number of hosts instead of 10, still one after the other, and says under the field how long the list can take at most if no host answers (15 seconds each) and, while it runs, the longest time left (#480).
+
 ## [3.7] - 2026-12-08
 
 ### Fixed
