@@ -9,16 +9,21 @@ Related: GitHub issue #171, #140.
 
 ## Resolver order
 
-For each `_acme-challenge.<domain>` name, UCM queries in order:
+For each `_acme-challenge.<domain>` name, in the default `auto` mode
+(`acme.dns01_resolver_mode`), UCM queries in order:
 
-1. **`acme.dns01_nameservers`** — comma-separated IPs in SystemConfig (optional)
+1. **`acme.dns01_nameservers`**: comma-separated IPs in SystemConfig (optional)
 2. **Authoritative nameservers** for the zone
-3. **Public resolvers** — `9.9.9.9`, `8.8.8.8`, `1.1.1.1`
+3. **Public resolvers**: `9.9.9.9`, `8.8.8.8`, `1.1.1.1`
 4. **System resolver** as last resort
 
-A domain is **ready** when **any** of these paths returns the expected TXT value.
-You do **not** need all three public resolvers to answer OK — the public-resolver
-lines in the logs are informational only.
+When the configured resolvers answer, their answer decides. Otherwise a domain is
+**ready** when every authoritative nameserver that answers serves the expected TXT
+value; the public resolvers, then the system resolver, are used only when no
+authoritative server answers. The `system` mode uses the system resolver only,
+and `custom` the listed resolvers only. You do **not** need all three public
+resolvers to answer OK: the public-resolver lines in the logs are informational
+only.
 
 ## TXT matching
 
@@ -41,9 +46,9 @@ on such a resolver.
 | Value | Auto DNS (background poll) | Manual Verify |
 |-------|---------------------------|--------------|
 | `0`   | Skip polling; submit to CA immediately | Skip DNS gate; submit to CA immediately |
-| `> 0` | Poll up to N seconds, then submit anyway if still missing | Block Verify until TXT visible or timeout; use **Force Verify** to override |
+| `> 0` | Poll up to N seconds, then submit anyway if still missing | Verify waits until the TXT is visible, at most N seconds and never more than 30, then answers that the record is not visible yet; use **Force Verify** to override |
 
-The UI helper text on **ACME → Let's Encrypt** reflects this split.
+The UI helper text on **ACME → Client settings** reflects this split.
 
 ## Proxy and Renewal (LOT A)
 
@@ -58,8 +63,9 @@ with `acme.client.dns_propagation_timeout`:
 - `timeout=0` -> skip wait, submit immediately (legacy behavior)
 - `timeout>0` -> poll for TXT visibility before submit
 
-If proxy DNS never becomes visible before timeout, upstream challenge submission
-is skipped and challenge state is marked `dns_not_ready`. Renewal deletes
+If the TXT record is still not visible locally when the timeout ends, the proxy
+logs a warning, keeps the record and submits the challenge upstream anyway: the
+CA is authoritative. Renewal deletes
 created TXT records on propagation or finalization failure (same as the success
 path cleanup).
 
@@ -78,9 +84,9 @@ There is no per-resolver disable switch for the public-recursor diagnostic
 (`9.9.9.9` / `8.8.8.8` / `1.1.1.1`), because those queries are informational
 only and never block issuance. If you want to change which resolvers are
 queried for the actual readiness decision, set
-`acme.dns01_nameservers` to a custom comma-separated list of IPs; that list
-replaces the public resolvers entirely for both the readiness check and the
-DNS-01 challenge cleanup.
+`acme.dns01_nameservers` to a comma-separated list of IPs and
+`acme.dns01_resolver_mode` to `custom` (**Listed resolvers only**): no other
+resolver, public ones included, is then queried.
 
 ## Log interpretation
 
@@ -98,4 +104,4 @@ DEBUG DNS public resolver 9.9.9.9 returned no matching TXT for _acme-challenge.e
   (`NXDOMAIN` / `Timeout` / `NoAnswer` / `ConnectionError` / …) so a flaky
   resolver is distinguishable from a genuine propagation gap. Enable DEBUG on
   the `utils.dns_txt_lookup` logger to see them, or turn on **Verbose ACME/DNS
-  logs** in **ACME → Let's Encrypt** to promote poll diagnostics to INFO.
+  logs** in **ACME → Client settings** to promote poll diagnostics to INFO.

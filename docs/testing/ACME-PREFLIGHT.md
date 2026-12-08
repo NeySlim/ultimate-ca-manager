@@ -1,4 +1,4 @@
-# Test plan — ACME preflight / dry-run (#162)
+# Test plan: ACME preflight / dry-run (#162)
 
 Validates ACME certificate requests against Let's Encrypt **staging** (or
 connectivity-only for custom CAs) without consuming production rate limits or
@@ -8,7 +8,6 @@ Depends on #161 (key_source fields used during CSR validation in preflight).
 
 ## Prerequisites
 
-- PR #161 merged or deployed (migration 049)
 - LE staging account registered (for `full` mode)
 
 ## Tests
@@ -17,7 +16,7 @@ Depends on #161 (key_source fields used during CSR validation in preflight).
 
 | # | Action | Expected |
 |---|--------|----------|
-| 1 | Run preflight, mode Validate only | Steps: domains, email, ca_connectivity, account_eab |
+| 1 | Run preflight, mode Validate only | Steps: domains, email, key_source (csr instead for an external CSR), dns_provider, ca_connectivity, account_eab |
 | 2 | Production CA selected | Directory URL in report = staging LE |
 | 3 | ACME, Let's Encrypt tab: Default Environment | Unchanged after preflight |
 

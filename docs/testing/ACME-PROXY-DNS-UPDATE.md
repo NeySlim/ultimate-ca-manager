@@ -1,4 +1,4 @@
-# ACME proxy DNS UPDATE listener (RFC 2136) — Test plan
+# ACME proxy DNS UPDATE listener (RFC 2136): test plan
 
 Feature: the ACME proxy accepts TSIG-signed DNS UPDATE messages (RFC 2136, RFC 8945) for DNS-01 challenges (#416). The listener checks the TXT value against the pending proxy order and writes nothing to DNS.
 

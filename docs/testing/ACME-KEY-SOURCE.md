@@ -1,11 +1,11 @@
-# Test plan — ACME key source (#161)
+# Test plan: ACME key source (#161)
 
 RFC 8555 §7.4: ACME finalize accepts a client-supplied CSR. This feature exposes
 `generate`, `reuse` (renewal), and `csr` modes on the ACME client request path.
 
 ## Prerequisites
 
-- Migration `049_acme_key_source_preflight` applied
+- UCM 3.0 or later (the ACME client order schema includes `key_source`)
 - Service restarted after deploy
 
 ## Tests
