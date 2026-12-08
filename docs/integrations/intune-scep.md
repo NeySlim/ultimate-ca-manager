@@ -564,7 +564,7 @@ Microsoft documents the Root Certificate as the root CA, as with NDES. A Windows
 profile that names the root needs a registration authority (RA) certificate
 among the certificates GetCACert returns, or the device fails with
 `CRYPT_E_NOT_FOUND` or `0x8010002C` ("The requested certificate does not exist",
-"server certs ''"), without sending any request. Turn on **RA certificate** in the UCM
+"server certs ''") after GetCACert, without a PKIOperation. Turn on **RA certificate** in the UCM
 profile (UCM 3.7 or later) to use that configuration:
 
 1. **Protocols → SCEP → Profiles**, edit the profile, turn on **RA certificate**
