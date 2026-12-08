@@ -307,8 +307,15 @@ def test_an_order_left_fresh_by_a_restart_is_recovered_by_the_frequent_task(benc
     assert housekeeping.scheduled_order_recovery() == {'status': 'skipped', 'reason': 'no_interrupted_order'}
 
 
+def _keep_the_global_scheduler(monkeypatch):
+    # create_app binds the process-wide scheduler to its app, whose tmp_path database goes with the test
+    from services import scheduler_service
+    monkeypatch.setattr(scheduler_service, '_scheduler', scheduler_service._scheduler)
+
+
 def test_the_recovery_task_runs_every_15_minutes(monkeypatch, tmp_path):
     monkeypatch.setenv('UCM_DATABASE_PATH', str(tmp_path / 'boot.db'))
+    _keep_the_global_scheduler(monkeypatch)
     from app import create_app
     from services.scheduler_service import get_scheduler
     create_app('testing')
@@ -339,6 +346,7 @@ def test_the_dns_wait_of_an_auto_poll_keeps_the_order_fresh(bench, monkeypatch):
 
 def test_the_app_recovers_interrupted_orders_at_startup(monkeypatch, tmp_path):
     monkeypatch.setenv('UCM_DATABASE_PATH', str(tmp_path / 'boot.db'))
+    _keep_the_global_scheduler(monkeypatch)
     from app import create_app
     with patch.object(housekeeping, 'recover_interrupted_orders') as recover:
         create_app('testing')

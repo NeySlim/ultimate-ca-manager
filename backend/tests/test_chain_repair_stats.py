@@ -130,11 +130,18 @@ def test_the_counts_survive_the_process_that_ran_the_repair(app, orphan, no_loca
     assert record['stats']['total_cas'] == _ca_count(app)
 
 
-def test_run_now_answers_the_counts_of_its_own_run(app, auth_client, orphan, no_local_stats):
+@pytest.fixture
+def own_scheduler(app, monkeypatch):
+    """A scheduler bound to this test's app: the process-wide one may carry another app's dead database."""
     from services import scheduler_service
-    if scheduler_service.get_scheduler().get_task_status('ski_aki_backfill') is None:
-        scheduler_service.get_scheduler().register_task(
-            'ski_aki_backfill', ski_aki_backfill.backfill_ski_aki, interval=3600)
+    scheduler = scheduler_service.SchedulerService(wake_interval=60)
+    scheduler._app = app
+    scheduler.register_task('ski_aki_backfill', ski_aki_backfill.backfill_ski_aki, interval=3600)
+    monkeypatch.setattr(scheduler_service, '_scheduler', scheduler)
+    return scheduler
+
+
+def test_run_now_answers_the_counts_of_its_own_run(app, auth_client, orphan, no_local_stats, own_scheduler):
     r = auth_client.post('/api/v2/system/chain-repair/run')
     assert r.status_code == 200, r.get_data(as_text=True)
     data = r.get_json()['data']
