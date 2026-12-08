@@ -150,6 +150,7 @@ export function useBulkAction({ type, nameOf, lookup, open, onDone }) {
     <>
       {asked?.action === 'revoke' && (
         <RevokeDialog open count={count} title={t('operations.confirmBulk')} warning={t(CONFIRM.revoke, { count })}
+          items={asked.items.map((item) => ({ id: item.id, name: nameOf(item) }))}
           pairs={selectionHasPairs} loading={busy || partnersLoading} onClose={close} onConfirm={revoke} />
       )}
       {(asked?.action === 'renew' || asked?.action === 'delete') && (

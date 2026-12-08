@@ -2,7 +2,7 @@
  * The mockup's revokeDialog(): the warning, the name, « Motif » (the RFC 5280 reasons), what the
  * reason means, Annuler and the danger button. The product asks about the other member of a hybrid
  * pair (RFC 9763). Props: open, onClose, onConfirm(reason[, { revokeRelated }]), certificate, loading, count, title, warning, allowHold,
- * pairs (a bulk selection holding a member of a pair the server would act on), caCertificate, issuer (the issuing CA; looked up from certificate.caref when absent): under a CA in the
+ * pairs (a bulk selection holding a member of a pair the server would act on), items (a bulk's [{ id, name }], named), caCertificate, issuer (the issuing CA; looked up from certificate.caref when absent): under a CA in the
  * CA/Browser Forum mode only the reasons BR 7.2.2 allows are offered.
  */
 import { useEffect, useState } from 'react'
@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../../components/atelier'
 import { casService, certificatesService } from '../../../services'
 import { reasonsFor } from '../../../lib/revocationReasons'
+import { BulkItemList } from '../../../components/bulk/BulkDialogs'
 
 export function RevokeDialog(props) {
   if (!props.open) return null
@@ -17,7 +18,7 @@ export function RevokeDialog(props) {
 }
 
 function RevokeBody({ onClose, onConfirm, certificate, loading = false, count = 1, title, warning, allowHold = true,
-  pairs = false, caCertificate = false, issuer: givenIssuer }) {
+  pairs = false, items = null, caCertificate = false, issuer: givenIssuer }) {
   const { t } = useTranslation()
   const issuer = useIssuer(givenIssuer, certificate?.caref)
   const reasons = reasonsFor(issuer, { caCertificate, allowHold })
@@ -57,6 +58,7 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, count = 
       <>
         <div className="notice warn"><Icon name="warning" /><span>{warning || t('revocation.notice')}{certificate?.source === 'msca' && <> {t('certificates.revokeMscaWarning')}</>}</span></div>
         {name && <p style={{ marginBottom: 20, overflowWrap: 'anywhere' }}>{name}</p>}
+        {items?.length > 0 && <BulkItemList items={items} style={{ marginBottom: 20 }} />}
         {/* noRevAvail (RFC 9608): never in a CRL; OCSP answers it only under a CA UCM signs for (#477) */}
         {certificate?.no_rev_avail === true && (
           <div className="notice" data-testid="revoke-local-only"><Icon name="clock" /><span>{t(certificate.ocsp_answers_revocation === false ? 'certificates.revokeLocalOnlyUnanswered' : 'certificates.revokeLocalOnly')}</span></div>

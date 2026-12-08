@@ -8,17 +8,25 @@ import { AtelierDialog, Btn, Icon, RecordList, RecordRow } from '../atelier'
 // The items a confirmation names; the rest are counted
 const NAMED = 8
 
-/** items: [{ id, name }]; danger: the confirm button's tone. */
-export function BulkConfirmDialog({ title, message, items, confirmLabel, danger = true, loading = false, onConfirm, onClose }) {
+/** The selected items a confirmation names (items: [{ id, name }]): eight, then how many more. */
+export function BulkItemList({ items, style }) {
   const { t } = useTranslation()
   const rest = items.length - NAMED
   return (
+    <ul className="link-list" style={{ marginTop: 14, ...style }} aria-label={t('bulk.selectedItems')} data-testid="bulk-confirm-items">
+      {items.slice(0, NAMED).map((item) => <li key={item.id}>{item.name}</li>)}
+      {rest > 0 && <li className="muted">{t('bulk.andMore', { count: rest })}</li>}
+    </ul>
+  )
+}
+
+/** items: [{ id, name }]; danger: the confirm button's tone. */
+export function BulkConfirmDialog({ title, message, items, confirmLabel, danger = true, loading = false, onConfirm, onClose }) {
+  const { t } = useTranslation()
+  return (
     <AtelierDialog title={title} size="narrow" onClose={onClose} testId="bulk-confirm">
       <p>{message}</p>
-      <ul className="link-list" style={{ marginTop: 14 }} aria-label={t('bulk.selectedItems')} data-testid="bulk-confirm-items">
-        {items.slice(0, NAMED).map((item) => <li key={item.id}>{item.name}</li>)}
-        {rest > 0 && <li className="muted">{t('bulk.andMore', { count: rest })}</li>}
-      </ul>
+      <BulkItemList items={items} />
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" disabled={loading || undefined} onClick={onClose}>{t('common.cancel')}</button>
         <Btn tone={danger ? 'danger' : 'primary'} disabled={loading || undefined} onClick={onConfirm}>{confirmLabel}</Btn>

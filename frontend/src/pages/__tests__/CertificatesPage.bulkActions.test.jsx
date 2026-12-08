@@ -204,12 +204,27 @@ describe('the bulk routes and the report', () => {
     tick(1, 2)
     fireEvent.click(barButton('common.revoke'))
     const dialog = await screen.findByTestId('revoke-dialog')
+    // The irreversible action names what it revokes, as Renew and Delete do
+    expect(within(dialog).getByTestId('bulk-confirm-items')).toHaveTextContent('c1.example.com')
+    expect(within(dialog).getByTestId('bulk-confirm-items')).toHaveTextContent('c2.example.com')
     fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'keyCompromise' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'revocation.confirm' }))
     await waitFor(() => expect(m.bulkRevoke).toHaveBeenCalledWith([1, 2], 'keyCompromise', expect.objectContaining({ relatedOf: expect.any(Function) })))
     expect(m.bulkRevoke.mock.calls[0][2]).not.toHaveProperty('revokeRelated')
     await waitFor(() => expect(m.showSuccess).toHaveBeenCalledWith('operations.bulkSuccess:2'))
     expect(screen.queryByText('bulk.reportTitle')).toBeNull()
+  })
+
+  it('names eight certificates to revoke, then counts the rest', async () => {
+    m.certs = Array.from({ length: 10 }, (_, i) => CERT(i + 1))
+    await page()
+    m.certs.forEach((c) => tick(c.id))
+    fireEvent.click(barButton('common.revoke'))
+    const items = within(await screen.findByTestId('revoke-dialog')).getByTestId('bulk-confirm-items')
+    expect(items.querySelectorAll('li')).toHaveLength(9)
+    expect(items).toHaveTextContent('c8.example.com')
+    expect(items).not.toHaveTextContent('c9.example.com')
+    expect(items).toHaveTextContent('bulk.andMore:2')
   })
 
   it('asks about the other member of a hybrid pair, as Operations', async () => {
