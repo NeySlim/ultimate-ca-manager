@@ -1,4 +1,4 @@
-# Public endpoints — admin, protocol HTTP, ACME vhost
+# Public endpoints: admin, protocol HTTP, ACME vhost
 
 UCM can split **three public roles** behind distinct hostnames: admin GUI/API,
 PKI protocol HTTP (CDP/OCSP/AIA), and ACME directory. This document covers
@@ -57,7 +57,7 @@ wildcard rejected for `acme_public_vhost` (TLS SAN only).
 | `HTTPS_PORT` | Default admin/ACME port when URL has no `:port` |
 | `HTTP_PROTOCOL_PORT` | Default protocol HTTP port |
 | `CORS_EXTRA_ORIGINS` | Comma-separated extra origins for the API CORS and the WebSocket (an IPv6 origin: the WebSocket only) |
-| `UCM_CORPORATE_DNS_SERVERS` | Internal resolvers for preflight **DNS (interne)** (comma-separated IPs) |
+| `UCM_CORPORATE_DNS_SERVERS` | Internal resolvers for preflight **DNS (internal)** (comma-separated IPs) |
 | `UCM_BEHIND_PROXY` / `UCM_TRUSTED_PROXY_HOPS` | Enable ProxyFix for `X-Forwarded-*` |
 | `UCM_TRUSTED_PROXIES` | Immediate peers allowed to set forwarded headers: IPs or CIDR networks, comma-separated (default: `127.0.0.1`, `::1`) |
 
@@ -85,30 +85,30 @@ UCM_TRUSTED_PROXIES=10.0.0.5         # the reverse-proxy IP, not entire RFC1918
 
 - **Effective URLs** after save (canonical admin, protocol, ACME directory/proxy).
 - **Check DNS and TLS** runs preflight (requires `write:settings`).
-- **Use browser URL** fills `base_url` from current tab.
+- **Use current browser URL** fills `base_url` from the current tab.
 
 ### Preflight DNS badges
 
 | Badge | Resolver | Meaning |
 |-------|----------|---------|
 | **DNS (local)** | `getaddrinfo` → `/etc/hosts` + `resolv.conf` | What the UCM process uses at runtime |
-| **DNS (interne)** | `UCM_CORPORATE_DNS_SERVERS` or `acme.dns01_nameservers` | Corporate/split-horizon view |
+| **DNS (internal)** | `UCM_CORPORATE_DNS_SERVERS` or `acme.dns01_nameservers` | Corporate/split-horizon view |
 | **DNS (public)** | 9.9.9.9, 8.8.8.8, 1.1.1.1 | Internet clients without VPN |
 
 Interpretation:
 
-- **Local + interne OK, public fail** — normal internal lab; publish public DNS for external clients.
-- **All fail** — check `resolv.conf`, corporate DNS, and that hostnames exist in zone.
-- **Avertissement (private IP)** — expected for internal `172.x` addresses.
+- **Local + internal OK, public fail**: normal internal lab; publish public DNS for external clients.
+- **All fail**: check `resolv.conf`, corporate DNS, and that hostnames exist in zone.
+- **Warning (private IP)**: expected for internal `172.x` addresses.
 
 TLS/HTTP probes connect only to **non-forbidden** resolved IPs (metadata/loopback blocked).
 
 ## API
 
 ```http
-GET  /api/v2/settings/public-endpoints     # read:settings — effective snapshot
-POST /api/v2/settings/public-endpoints/preflight  # write:settings — DNS/TLS checks
-PATCH /api/v2/settings/public-endpoints    # write:settings — delegates to general PATCH
+GET  /api/v2/settings/public-endpoints     # read:settings: effective snapshot
+POST /api/v2/settings/public-endpoints/preflight  # write:settings: DNS/TLS checks
+PATCH /api/v2/settings/public-endpoints    # write:settings: delegates to general PATCH
 ```
 
 Preflight response includes `corporate_dns_servers` when internal DNS is configured.
@@ -118,8 +118,9 @@ Preflight response includes `corporate_dns_servers` when internal DNS is configu
 - IP or alias admin host → **302** to canonical `base_url`.
 - Split topology: ACME vhost serves `/acme/*` only; admin UI on ACME host → **404**.
 - `Host: localhost` bypass redirect **only** if `REMOTE_ADDR` is loopback (blocks remote spoof).
-- With ProxyFix enabled: untrusted peers sending `X-Forwarded-Host` on admin paths → **403**
-  (trusted peers = `UCM_TRUSTED_PROXIES`, not all RFC1918).
+- With ProxyFix enabled, `X-Forwarded-*` headers from a peer outside `UCM_TRUSTED_PROXIES` are dropped
+  before they reach UCM (logged as `Dropped ... not in UCM_TRUSTED_PROXIES`), and the request is handled
+  as a direct one (trusted peers = `UCM_TRUSTED_PROXIES`, not all RFC1918).
 
 Protocol paths (`/ocsp`, `/cdp/`, …) skip admin redirect.
 
@@ -127,12 +128,12 @@ Protocol paths (`/ocsp`, `/cdp/`, …) skip admin redirect.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Preflight local fail, interne OK | `resolv.conf` points to public DNS (9.9.9.9) | Point to internal DNS **or** rely on `UCM_CORPORATE_DNS_SERVERS` |
+| Preflight local fail, internal OK | `resolv.conf` points to public DNS (9.9.9.9) | Point to internal DNS **or** rely on `UCM_CORPORATE_DNS_SERVERS` |
 | Public DNS always fail | No Internet A/AAAA records | Publish DNS or accept warn for internal-only |
 | GUI works, preflight public fail | Browser uses local `/etc/hosts`; server does not | Align server DNS or hosts |
 | CORS errors after URL change | Origin not in allowlist | Save correct `base_url`; check `CORS_EXTRA_ORIGINS` |
 | Certbot timeout on ACME vhost | DNS/TLS for `acme_public_vhost` missing | Fix DNS + cert on reverse proxy before saving vhost |
-| 403 after enabling reverse proxy | ProxyFix on but proxy IP not trusted | Set `UCM_TRUSTED_PROXIES` to proxy IP |
+| Wrong client IP, host or scheme after enabling reverse proxy; the log says `Dropped X-Forwarded-... from peer ...: not in UCM_TRUSTED_PROXIES` | ProxyFix on but proxy IP not trusted | Set `UCM_TRUSTED_PROXIES` to proxy IP |
 
 ## Tests
 

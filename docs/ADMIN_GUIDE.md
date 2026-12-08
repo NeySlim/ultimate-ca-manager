@@ -98,7 +98,7 @@ UCM auto-generates a self-signed certificate on first run.
 
 1. Go to **Settings** > **HTTPS**
 2. Select certificate from your CA
-3. Click **Apply HTTPS Certificate**
+3. Click **Apply Selected Certificate**
 
 The TLS listener reloads at once, without stopping the service (HA: a rolling restart): the gunicorn master replaces its workers, which load the new files. A renewal of the applied certificate does the same. The page shows *Renewed, not served yet* while the listener still presents another certificate than the one on disk; the service log says why a reload failed.
 
@@ -112,13 +112,13 @@ sudo systemctl reload ucm
 
 ### Session Security
 
-Configure in **Settings** > **Security**:
+| Setting | Where | Default | Description |
+|---------|-------|---------|-------------|
+| Sign-out after inactivity | **Settings** > **General** | 480 minutes (8 hours) | Signs a session out after this idle time |
+| Session Duration | **Settings** > **Security** | 24 hours | Maximum lifetime of a session, whatever the activity |
+| Enforce Two-Factor Authentication | **Settings** > **Security** | Off | Requires every user to enable 2FA |
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| Session Timeout | 24h | Auto-logout after inactivity |
-| Max Sessions | 5 | Per-user session limit |
-| Require 2FA | No | Force MFA for all users |
+There is no per-user session limit.
 
 #### Session store
 
@@ -139,29 +139,23 @@ In HA, `SECRET_KEY` stays required and identical on every node: it is the key ev
 
 #### Filesystem permissions (since v2.142)
 
-When sessions are files, UCM enforces `0o700` on its session directory at boot. If the directory is group- or world-readable, the service refuses to start:
+When sessions are files, UCM sets its session directory to `0700` at boot. If the mode is still wider afterwards (for example on a filesystem that ignores chmod), it logs the error below and refuses to start:
 
 ```
-RuntimeError: Refusing to boot: session dir <path> has perms 0o755, expected 0o700
+Session directory <path> has world/group-readable perms (755). Session files contain CSRF tokens; refusing to start.
 ```
 
-Default paths:
-
-| Install method | Path |
-|----------------|------|
-| DEB / RPM (systemd) | `/var/lib/ucm/sessions/` |
-| Source / `/opt/ucm` | `/opt/ucm/data/sessions/` |
-| Docker | `/app/data/sessions/` (inside container) |
+The directory is `/opt/ucm/data/sessions/` on DEB, RPM and Docker installs (inside the container for Docker).
 
 DEB/RPM post-install scripts and the Docker entrypoint already set the right perms. After a manual `cp -r` or migration that lost ownership:
 
 ```bash
-sudo chown -R ucm:ucm /var/lib/ucm/sessions
-sudo chmod 0700 /var/lib/ucm/sessions
+sudo chown -R ucm:ucm /opt/ucm/data/sessions
+sudo chmod 0700 /opt/ucm/data/sessions
 sudo systemctl restart ucm
 ```
 
-The same recommendation applies to any directory holding TLS keys or HSM PINs (`/etc/ucm/`, `/var/lib/ucm/keys/`).
+The same recommendation applies to any directory holding TLS keys or HSM PINs (`/etc/ucm/`, `/opt/ucm/data/private/`).
 
 #### Reverse proxy & trusted_proxies (since v2.142)
 
@@ -227,21 +221,21 @@ The audit chain is sealed with a key derived from the KEK: after a KEK change, e
 
 ### Authentication Methods
 
-Enable/disable in **Settings** > **Security**:
-
 - **Password** -- Standard username/password
 - **2FA TOTP** -- Time-based one-time password
 - **WebAuthn** -- Hardware security keys
 - **mTLS** -- Client certificate authentication
 
+Password, TOTP 2FA and WebAuthn security keys are always available. **Settings** > **Security** turns mTLS client certificate sign-in on or off and can enforce 2FA for every user.
+
 ### mTLS Certificate Management
 
-mTLS client certificates can be enrolled from the **Account → mTLS** tab. Once enrolled, certificates are fully managed by UCM:
+mTLS client certificates can be enrolled from **Account** > **Security** > **Client Certificates (mTLS)**. Once enrolled, certificates are fully managed by UCM:
 
 - **User Certificates page** (`/user-certificates`): Dedicated page to list, export, revoke, and delete all mTLS client certificates
 - **Export**: Download as PEM (with key and chain) or PKCS12 (password-protected)
 - **Revoke**: Revoke with reason (key compromise, superseded, etc.)
-- **RBAC**: Viewers see only their own certificates; operators and admins see all
+- **RBAC**: viewers see only their own certificates; auditors, operators and admins see all of them; only operators and admins can revoke or delete
 
 ### Single Sign-On (SSO)
 
@@ -250,7 +244,7 @@ Configure SSO under **Settings → SSO**. UCM supports three SSO providers:
 **LDAP / Active Directory:**
 - Server URL, bind DN, search base, user/group filters
 - Group-to-role mapping (map AD groups to UCM roles)
-- Test connection before saving
+- Test Connection on the saved provider (save it first: the test reads the stored settings)
 
 *Where groups are read.* With `memberOf`, from the user's own entry (a base search on its DN); the group filter is not used. With `member` or `uniqueMember`, by a search for the entries whose membership attribute holds the user's DN and that match the group filter (`(objectClass=*)` when empty), under the *Group Search Base* when it is set and under that base only. Without it, the search runs under the parent of the base DN when that parent lies in a naming context the server publishes (the root DSE's `namingContexts`, or when it publishes none), else under the base DN; a search under the parent that does not succeed (for example a service account allowed to search one subtree only) is tried once more under the base DN. Groups in a branch beside the users (`ou=people` and `ou=groups`) are therefore found; on a large directory, index the membership attribute for equality (OpenLDAP `index member eq`; Active Directory indexes `member`). The groups are read whenever the provider has role mapping rules or required groups.
 
@@ -270,7 +264,7 @@ Configure SSO under **Settings → SSO**. UCM supports three SSO providers:
 
 **OAuth2 (Azure AD, Google, GitHub):**
 - Client ID, Client Secret, Authorization/Token/UserInfo URLs
-- Callback URL: `https://your-server:8443/api/v2/auth/sso/oauth2/callback`
+- Callback URL: `https://your-server:8443/api/v2/sso/callback/oauth2`
 - Role claim mapping from token attributes
 - *Presets.* Microsoft Entra ID (single tenant) fills the URLs and the issuer `https://login.microsoftonline.com/{tenant}/v2.0`: replace `{tenant}` with the directory (tenant) ID in all three, a provider saved with `{tenant}` left in is refused. Google fills the issuer `https://accounts.google.com`. GitHub is not an OpenID Connect provider and issues no ID token: its preset turns *Verify ID token signature* off and maps `login` to the username, and the account is recognised by its numeric GitHub `id` (UCM reads the UserInfo `sub`, else `id`), never by the login or the email. Switching preset puts back the issuer and the verification setting the previous one set, unless they were changed since. Each tenant signs its tokens under its own issuer, so a multi-tenant application is set up as below.
 - *Microsoft Entra multi-tenant.* Set the issuer to `https://login.microsoftonline.com/organizations/v2.0` (or `common`), the authorization and token URLs with the same authority, and list the tenant IDs (GUIDs) under *Accepted tenants* (`oauth2_tenants`). The discovery document of that authority must announce the issuer template `https://login.microsoftonline.com/{tenantid}/v2.0`, else every sign-in is refused. A token is accepted only when its `tid` is a GUID in the list, its `iss` is that template with `{tenantid}` replaced by the `tid`, and the JWKS key that signed it, when it carries an `issuer` property, names that issuer (with `{tenantid}` read as the `tid`); the audience, nonce, expiry, algorithm and `azp` checks stay. There is no wildcard: the tenant of personal Microsoft accounts (`9188040d-6c67-4c5b-b112-36a304b66dad`) is accepted only when listed. Accepted tenants require *Verify ID token signature*. An identity belongs to its tenant: its stable id is `<tid>/<sub>`, the same `sub` in two tenants is two accounts, an account bound from one tenant does not open from another, and a tenant taken off the list no longer signs in while the others do. A refusal says why in the audit entry and in *Test sign-in* (`ID token tenant <tid> is not accepted by this provider` for a tenant not listed, `ID token issuer mismatch` for an `iss` that is not the issuer of its `tid`, `JWKS key issuer does not match the ID token issuer` for a key of another tenant), and the person refused sees the usual sign-in error. An account bound before the provider accepted several tenants keeps its bare `sub`: reset its SSO identity and choose its tenant so that its next sign-in binds the tenant one. A restore refuses, before any write, an archive whose accepted tenants or role tenants do not read as tenant IDs, whose role tenants are not among its accepted tenants, or that lists accepted tenants with ID token verification off.
@@ -487,7 +481,7 @@ The migration is **bidirectional** (SQLite ↔ PostgreSQL) and:
 **Safety checks (fail fast, source untouched):**
 
 - **Test connection** rejects PostgreSQL servers older than 13 (UCM minimum supported version).
-- **Migrate** refuses if the target already contains UCM data (rows in `users`, `cas`, or `certificates`). Reset the target first:
+- **Migrate** refuses a target where any UCM table holds rows, a target holding tables of another application, or a partial UCM schema. Reset the target first:
   - PostgreSQL: `psql ... -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`
   - SQLite: delete the target `.db` file
 - **Switch backend** refuses (409, `ucm.env` unchanged) a target the service would refuse to start: accounts without a migration registry, a registry missing migrations of 2.254, or a 2.254 database without accounts. Switching back to SQLite checks the file `DATABASE_PATH` names the same way. Retrying a switch cut short on the same target resumes it: a transient failure (lost connection, deadlock, locked database) answers 503 and can be retried as it is, any other failure of the copy answers 500 and its cause is corrected first; accounts copied by an attempt whose verification failed or did not run are replaced by a fresh copy of the current database, verified in turn. A target holding a data migration that did not pass its verification is refused (409) until it is reset, with or without accounts. Do not start an instance on a target before its switch succeeded: the next attempt replaces the accounts it holds. A target that already holds accounts keeps them and nothing is copied: if it already runs this release, its id counters are moved up to the current database's; a 2.254 database is taken as it is.
@@ -598,8 +592,8 @@ With `UCM_HA=1`, every node runs against the same PostgreSQL database and names 
 | `certificates` | Certificate records |
 | `certificate_authorities` | CA records |
 | `audit_logs` | Activity audit trail |
-| `settings` | Application settings |
-| `templates` | Certificate templates |
+| `system_config` | Application settings |
+| `certificate_templates` | Certificate templates |
 | `acme_accounts` | ACME client accounts |
 | `scep_requests` | SCEP enrollment requests |
 

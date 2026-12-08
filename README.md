@@ -54,7 +54,7 @@
 - **Authentication** -- Password, WebAuthn/FIDO2 (also as the second factor, next to or instead of TOTP), TOTP 2FA, mTLS, API keys (`X-API-Key` or `Authorization: Bearer`)
 - **Session lock** -- Lock the session from the account menu or with Alt+Shift+L: every tab locks, and the server keeps it locked until its own account unlocks it with its password, client certificate or passkey
 - **SSO** -- LDAP (LDAPS or StartTLS), OAuth2 (Azure/Google/GitHub), SAML single sign-on with Single Logout, role mapping to built-in and **custom roles** (SAML groups read from the assertion, Entra ID and AD FS claims included) and a configurable NameID format; **per-user `auth_source` tracking** and opt-in role sync on login; **Microsoft Entra multi-tenant** sign-in with a list of accepted tenants, a **test sign-in** that shows the identity, groups and role a provider would give before it is enabled, and an account that **several providers** may open
-- **RBAC** -- 4 built-in roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions; **groups grant additional permissions** on top of a user's role (never administrator)
+- **RBAC** -- 4 built-in roles (Admin, Operator, Auditor, Viewer) and a No access role for accounts that hold only what a custom role or their groups grant, plus custom roles with granular permissions; **groups grant additional permissions** on top of a user's role (never administrator)
 - **Policies & Approvals** -- Certificate issuance policies with approval workflows and enforced rules (allowed key types and signature hashes, DNS SAN cap, validity cap, scoped by CA, template or DNS pattern), binding **every operator path** (the issue form, signing a stored request alone or in bulk, and renewal) and, for key types and hashes, ACME, SCEP, EST, WSTEP and CA creation too; a policy that requires approval holds **ACME, EST, SCEP and WSTEP requests** in the approval queue, and each client is told so in its protocol's terms (ACME `processing`, EST 202 with Retry-After, SCEP PENDING, WSTEP pending); a policy can also put **revocations and renewals** under approval; a queued request is closed on its own when its target is signed, renewed, deleted or revoked meanwhile
 - **Key and hash defaults** -- A request that names no key or hash follows one default on every issuance path (RSA-2048 with SHA-256 unless a profile or policy refuses it, then the first accepted type), the hash follows the signing key, and a new intermediate CA never takes a hash below its parent's
 - **Audit Logs** -- Action logging with integrity verification, remote syslog forwarding and an opt-in retention period
@@ -66,7 +66,7 @@
 - **Hardening** -- Operator-configurable HSTS (Settings → Security or env override), trusted-proxy gating of client-cert headers, API key permissions capped to the creator's own; trusted proxies can be given as CIDR networks and, once proxy support is on, `X-Forwarded-*` headers are honoured only from them, so a client reaching the backend directly cannot spoof its address; the web interface and management API can be **restricted to listed IP addresses and networks** while PKI protocol endpoints stay reachable
 
 ### Operations & Monitoring
-- **Overview** -- Four headline figures, first-run setup steps and nine independent cards (work queue with renew, retry and publish actions, automation health, issuances by source, expiry horizon, compliance, revocation coverage, hierarchy, latest operations, authorities and HSM), shown, hidden and reordered with layout presets saved per user, reloaded on their own when the data changes
+- **Overview** -- Four headline figures, first-run setup steps and ten independent cards (work queue with renew, retry and publish actions, automation health, issuances by source, expiry horizon, compliance, revocation coverage, revocations per day, hierarchy, latest operations, authorities and HSM), shown, hidden and reordered with layout presets saved per user, reloaded on their own when the data changes
 - **Reports** -- Scheduled PDF reports, executive summaries, revoked certificates, custom templates
 - **Certificate Toolbox** -- SSL checker, CSR/cert decoder, key matcher, format converter
 - **Email Notifications** -- SMTP with STARTTLS or implicit TLS (port 465), **OAuth2 (XOAUTH2)** for Gmail, Outlook.com & Microsoft 365, customizable HTML/text templates, certificate expiry alerts with several day thresholds (one e-mail per threshold and validity period, escalating 30/14/7/1 style), optionally leaving out the certificates ACME clients renew themselves
@@ -115,9 +115,10 @@ Also available from GitHub Container Registry: `ghcr.io/neyslim/ultimate-ca-mana
 Download the `.deb` package from the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest):
 
 ```bash
-sudo dpkg -i ucm_<version>_all.deb
-sudo systemctl enable --now ucm
+sudo apt install ./ucm_<version>_all.deb
 ```
+
+`apt` installs the dependencies; the package enables and starts the `ucm` service.
 
 ### RHEL/Rocky/Fedora
 
@@ -157,7 +158,7 @@ See [Installation Guide](docs/installation/README.md) for all methods including 
 | Component | Technology |
 |-----------|------------|
 | Frontend | React 19, Vite, Radix UI |
-| Backend | Python 3.11+, Flask, SQLAlchemy |
+| Backend | Python 3.12+, Flask, SQLAlchemy |
 | Database | SQLite or PostgreSQL |
 | Server | Gunicorn + gevent WebSocket |
 | Crypto | pyOpenSSL, cryptography |
@@ -175,7 +176,7 @@ See [Installation Guide](docs/installation/README.md) for all methods including 
 | Logs (DEB/RPM) | `/var/log/ucm/` |
 | Service | `systemctl status ucm` |
 
-Docker: data at `/opt/ucm/data/` (mount as volume), config via environment variables, logs to stdout.
+Docker: data at `/opt/ucm/data/` and configuration at `/etc/ucm` (mount both as volumes: `/etc/ucm` keeps `master.key`, without which stored keys cannot be read again), settings via environment variables, logs to stdout.
 
 ---
 

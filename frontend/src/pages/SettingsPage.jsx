@@ -2322,13 +2322,12 @@ export default function SettingsPage() {
   for (const key of Object.keys(fieldErrors)) flags[fieldSection(key)] = 'error'
   const sectionLabel = (id) => sections.find(s => s.id === id)?.label || id
   const lastSave = settingsLog?.[0]
-  // States the section headers carry: certificate type of HTTPS, experimental Microsoft CA
+  // States the section headers carry: certificate type of HTTPS
   const sectionAside = {
     https: httpsInfo?.type ? (
       <Pill tone={httpsInfo.type === 'CA-Signed' ? 'good' : httpsInfo.type === 'Self-Signed' ? 'warn' : 'muted'}
         label={HTTPS_TYPES[httpsInfo.type] ? t(HTTPS_TYPES[httpsInfo.type]) : httpsInfo.type} />
     ) : null,
-    microsoftCA: <Pill tone="warn" icon="sparkles" label={t('common.experimental')} />,
   }
   // One bar at a time, so its ids stay unique; without it the announcement stays in the form
   const saveBar = (canWrite('settings') || pendingCount > 0) && (

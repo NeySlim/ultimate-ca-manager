@@ -1,4 +1,4 @@
-# CSR EC curve parsing — test plan
+# CSR EC curve parsing: test plan
 
 Fixes [#167](https://github.com/NeySlim/ultimate-ca-manager/issues/167): *Generate CSR* failed with `EC P-256` because the API stripped `EC` and validated `P-256` against OpenSSL curve names.
 

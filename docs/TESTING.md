@@ -59,32 +59,32 @@ pytest --cov=. --cov-report=term-missing
 
 #### Test Files
 
-| File | Tests | Coverage |
-|------|-------|----------|
-| test_auth_methods.py | 43 | Login, logout, 2FA, method detection |
-| test_account.py | 66 | Profile, password, API keys, 2FA, sessions |
-| test_users.py | 74 | CRUD, bulk operations, roles |
-| test_rbac.py | 38 | Permissions, custom roles |
-| test_cas.py | 68 | CA CRUD, import, export, hierarchy |
-| test_certificates.py | 73 | Cert lifecycle, export, revoke, renew |
-| test_csrs.py | 60 | CSR create, sign, export |
-| test_templates.py | 62 | Template CRUD, duplicate, import/export |
-| test_settings.py | 93 | All settings categories |
-| test_system.py | 89 | Database, HTTPS, backup, updates |
-| test_dashboard.py | 27 | Stats, charts, activity |
-| test_audit.py | 33 | Logs, export, cleanup |
-| test_acme.py | 150 | ACME server, client, domains |
-| test_crl.py | 21 | CRL generation, OCSP |
-| test_crl_aki_rfc5280.py | 7 | RFC 5280 §5.2.1. CRL AKI = issuing CA SKI (#202/#203) |
-| test_crl_rfc5280_profile.py | 13 | IDP/FreshestCRL/reasonCode profile (#204) |
-| test_rfc5280_cert_crl_profile_gaps.py | 8 | CSR SKI/AKI, CA AIA, invalidityDate, unhold removeFromCRL |
-| test_hsm.py | 52 | HSM providers, keys |
-| test_sso_routes.py | 37 | SSO providers, sessions |
-| test_mtls.py | 25 | mTLS settings, certificates |
-| test_webauthn.py | 14 | WebAuthn credentials |
-| test_truststore.py | 20 | Trust store CRUD |
-| test_webhooks.py | 24 | Webhook CRUD, test |
-| test_misc_routes.py | 108 | Search, reports, policies, groups, DNS |
+| File | Coverage |
+|------|----------|
+| test_auth_methods.py | Login, logout, 2FA, method detection |
+| test_account.py | Profile, password, API keys, 2FA, sessions |
+| test_users.py | CRUD, bulk operations, roles |
+| test_rbac.py | Permissions, custom roles |
+| test_cas.py | CA CRUD, import, export, hierarchy |
+| test_certificates.py | Cert lifecycle, export, revoke, renew |
+| test_csrs.py | CSR create, sign, export |
+| test_templates.py | Template CRUD, duplicate, import/export |
+| test_settings.py | All settings categories |
+| test_system.py | Database, HTTPS, backup, updates |
+| test_dashboard.py | Stats, charts, activity |
+| test_audit.py | Logs, export, cleanup |
+| test_acme.py | ACME server, client, domains |
+| test_crl.py | CRL generation, OCSP |
+| test_crl_aki_rfc5280.py | RFC 5280 §5.2.1. CRL AKI = issuing CA SKI (#202/#203) |
+| test_crl_rfc5280_profile.py | IDP/FreshestCRL/reasonCode profile (#204) |
+| test_rfc5280_cert_crl_profile_gaps.py | CSR SKI/AKI, CA AIA, invalidityDate, unhold removeFromCRL |
+| test_hsm.py | HSM providers, keys |
+| test_sso_routes.py | SSO providers, sessions |
+| test_mtls.py | mTLS settings, certificates |
+| test_webauthn.py | WebAuthn credentials |
+| test_truststore.py | Trust store CRUD |
+| test_webhooks.py | Webhook CRUD, test |
+| test_misc_routes.py | Search, reports, policies, groups, DNS |
 
 #### Test Pattern
 
@@ -130,8 +130,8 @@ npm test
 # Run with coverage
 npm run test:coverage
 
-# Run in watch mode
-npm run test:watch
+# Run in watch mode (vitest watches when run in a terminal)
+npm test
 ```
 
 ### Test Structure
@@ -224,7 +224,7 @@ Without `UCM_E2E_MANAGED=1`, which only `scripts/ci/e2e.sh` sets, and always wit
 
 ## CI/CD Integration
 
-The "End-to-end (browser)" job of `tests.yml` runs on pull requests, on each push of the 3.0 integration branch, and on a manual run with `full`. It installs the backend and frontend dependencies and the browser libraries, then calls `scripts/ci/e2e.sh`; on failure the Playwright report and the traces are kept as the `e2e-report` artifact. `backend/tests/test_workflow_e2e.py` pins when the job runs and what it runs.
+The "End-to-end (browser)" job of `tests.yml` runs on pull requests, on each push of `dev`, and on a manual run with `full`. It installs the backend and frontend dependencies and the browser libraries, then calls `scripts/ci/e2e.sh`; on failure the Playwright report and the traces are kept as the `e2e-report` artifact. `backend/tests/test_workflow_e2e.py` pins when the job runs and what it runs.
 
 ## Troubleshooting
 

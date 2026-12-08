@@ -1,6 +1,6 @@
-# Test plan — Public endpoints (admin / protocol / ACME vhost)
+# Test plan: public endpoints (admin, protocol, ACME vhost)
 
-Reference topology (lab example — adapt hostnames):
+Reference topology (lab example, adapt hostnames):
 
 | Role | Example |
 |------|---------|
@@ -32,7 +32,7 @@ python3 -m pytest tests/test_public_endpoints.py tests/test_acme_public_url.py -
 | P-12 | Preflight metadata IP resolution | TLS skip, no socket to 169.254.169.254 |
 | P-13 | LAN peer + X-Forwarded-Host + ProxyFix | 403 (not trusted unless in UCM_TRUSTED_PROXIES) |
 
-### Preflight DNS — three perspectives
+### Preflight DNS: three perspectives
 
 | Badge | Source | Purpose |
 |-------|--------|---------|
@@ -43,7 +43,7 @@ python3 -m pytest tests/test_public_endpoints.py tests/test_acme_public_url.py -
 Configure corporate DNS in `/etc/ucm/ucm.env` (independent of `resolv.conf`):
 
 ```bash
-# Comma-separated IPs — used for preflight « DNS (internal) » only
+# Comma-separated IPs, used for preflight « DNS (internal) » only
 UCM_CORPORATE_DNS_SERVERS=10.0.0.53
 ```
 
@@ -51,7 +51,7 @@ Fallback: SystemConfig `acme.dns01_nameservers` (same comma-separated format).
 
 When `resolv.conf` already uses the internal nameserver, **local** and **internal** should agree; **public** may still fail until records are published on the Internet.
 
-## 2. Lab manual — connectivity
+## 2. Lab manual: connectivity
 
 Replace `LAB` with lab IP or admin FQDN.
 
@@ -69,7 +69,7 @@ PORT=8443
 | L-05 | `curl -sk -o /dev/null -w "%{http_code}" -H "Host: acme.ucm.example.com" https://127.0.0.1:${PORT}/` | 404 |
 | L-06 | `curl -sk -o /dev/null -w "%{http_code}" -H "Host: acme.ucm.example.com" https://127.0.0.1:${PORT}/acme/directory` | 200 |
 
-## 3. Lab manual — authenticated API
+## 3. Lab manual: authenticated API
 
 Login (use operator password; do not commit). Mutating requests require CSRF:
 
@@ -102,10 +102,10 @@ curl -sk -b "$COOKIE" -X PATCH -H 'Content-Type: application/json' -H "X-CSRF-To
 
 ## 4. GUI (browser)
 
-1. Open `https://admin.ucm.example.com:8443` — login admin.
-2. **Settings → General** — verify three URL fields.
-3. **Public endpoints** — canonical URLs, preflight badges.
-4. **Use browser URL** → save → refresh effective block.
+1. Open `https://admin.ucm.example.com:8443` and log in as admin.
+2. **Settings → General**: verify three URL fields.
+3. **Public endpoints**: canonical URLs, preflight badges.
+4. **Use current browser URL** → save → refresh effective block.
 5. Open `https://ucm.example.com:8443` in browser → must land on admin URL.
 
 ## 5. Regression

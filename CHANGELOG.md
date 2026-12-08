@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Changed
+
+- SSO, HSM, certificate policies and the Microsoft AD CS connector are documented as stable, and the Microsoft AD CS settings no longer show an Experimental badge; mTLS client certificate sign-in stays experimental.
+
 ## [3.7] - 2026-12-08
 
 ### Fixed

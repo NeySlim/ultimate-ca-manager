@@ -3,7 +3,7 @@
 Microsoft Intune does not support a static SCEP challenge password. Instead it
 issues a **per-device, per-request encrypted and signed challenge blob** that
 only Intune's own API can validate. UCM therefore cannot compare the challenge
-locally — it must call Intune to validate every request live.
+locally: it must call Intune to validate every request live.
 
 This guide covers configuring that live validation: the Entra app registration
 UCM authenticates with, the SCEP profile fields that enable it, exposing the
@@ -13,20 +13,20 @@ SCEP endpoint to devices, and the Intune-side profile.
 
 ## Prerequisites
 
-- [ ] UCM with version at least v2.209 with SCEP enabled
+- [ ] UCM 3.0 or later with SCEP enabled (3.7 or later for the RA certificate option)
 - [ ] An issuing CA configured in UCM (this guide creates the SCEP profile)
 - [ ] Microsoft Intune tenant with Intune licensing and MDM setup already working
 - [ ] Entra ID permissions to create an app registration and grant admin consent
-- [ ] UCM's SCEP endpoint reachable from managed devices over HTTPS —
-      if UCM is internal-only, [Entra Application Proxy](#option-a--microsoft-entra-application-proxy)
+- [ ] UCM's SCEP endpoint reachable from managed devices over HTTPS;
+      if UCM is internal-only, [Entra Application Proxy](#option-a-microsoft-entra-application-proxy)
       in Step 4 publishes it without exposing the host directly
-- [ ] **Auto-approve enabled on the SCEP profile** — required, see note below
+- [ ] **Auto-approve enabled on the SCEP profile**: required, see note below
 
 > **Auto-approve is mandatory.** UCM rejects any profile with
 > `intune_enabled` set but `auto_approve` off:
 >
 > ```
-> Intune SCEP challenge validation requires auto-approve — Intune expects a
+> Intune SCEP challenge validation requires auto-approve. Intune expects a
 > synchronous validate-then-issue response, not a manual approval queue
 > ```
 >
@@ -35,7 +35,7 @@ SCEP endpoint to devices, and the Intune-side profile.
 
 ---
 
-## Step 1 — Start the SCEP profile in UCM
+## Step 1: Start the SCEP profile in UCM
 
 **Protocols → SCEP → Profiles → New profile**
 
@@ -46,10 +46,10 @@ Fill in the profile fields:
 | Field | Value |
 |-------|-------|
 | **Name** | e.g. `UCM Intune - Device - Client Authentication` |
-| **URL segment** | e.g. `ucm-intune-device-clientauth` — lowercase letters, digits and hyphens only. This becomes the profile's enrollment path: `/scep/ucm-intune-device-clientauth/pkiclient.exe` |
+| **URL segment** | e.g. `ucm-intune-device-clientauth`: lowercase letters, digits and hyphens only. This becomes the profile's enrollment path: `/scep/ucm-intune-device-clientauth/pkiclient.exe` |
 | **Description** | Optional |
 | **Certificate Authority** | Your issuing CA, e.g. `Issuing CA 2036` |
-| **Certificate template** | e.g. `Client Certificate` — when set, the template's key usage, extended key usage and validity govern every certificate issued through this profile |
+| **Certificate template** | e.g. `Client Authentication`: when set, the template's key usage, extended key usage and validity govern every certificate issued through this profile |
 | **RA certificate** | Off, unless the Windows profile names the root CA: see [With an RA certificate](#with-an-ra-certificate-the-root-as-root-certificate) |
 | **Enabled** | On |
 
@@ -58,14 +58,15 @@ Fill in the profile fields:
 Now turn on **Microsoft Intune SCEP challenge validation**. Three things change
 in the form:
 
-- The **Challenge Password** field disappears — Intune issues its own
+- The **Challenge Password** field disappears: Intune issues its own
   per-device challenge, so the static challenge and Intune validation are
   mutually exclusive.
 - **Auto-approve requests** is forced on and becomes read-only, with the note:
-  *"Intune requires auto-approve — its enrollment flow is a synchronous
+  *"Intune requires auto-approve: its enrollment flow is a synchronous
   validate-then-issue round trip, not a manual approval queue."*
-- An **App registration** selector appears, with a **Test connection** button
-  and a **Manage app registrations** link. The Entra app is defined once, under
+- An **App registration** selector appears, with a **Manage app registrations**
+  button. The connection is tested from the app registration itself (Step 3).
+  The Entra app is defined once, under
   **Protocols → SCEP → Intune app registrations**, and every profile that validates with the
   same tenant picks it from this list.
 
@@ -76,7 +77,7 @@ needs, and Step 3 creates it.
 
 ---
 
-## Step 2 — Create the Entra app registration
+## Step 2: Create the Entra app registration
 
 Open [entra.microsoft.com](https://entra.microsoft.com) → **App registrations**
 → **New registration**.
@@ -84,14 +85,14 @@ Open [entra.microsoft.com](https://entra.microsoft.com) → **App registrations*
 | Setting | Value |
 |---------|-------|
 | **Name** | `UCM SCEP Validation` |
-| **Supported account types** | Single tenant — *Accounts in this organizational directory only* |
-| **Redirect URI** | Not required — UCM uses the client-credentials flow, with no signed-in user |
+| **Supported account types** | Single tenant: *Accounts in this organizational directory only* |
+| **Redirect URI** | Not required: UCM uses the client-credentials flow, with no signed-in user |
 
 ![Register an application](img/intune-scep-entra-register.png)
 
 ### Record the tenant and client IDs
 
-On the app's **Overview** blade, note both values — you'll paste them into UCM
+On the app's **Overview** blade, note both values: you'll paste them into UCM
 in Step 3.
 
 | Value | Example format |
@@ -99,7 +100,7 @@ in Step 3.
 | Directory (tenant) ID | `aaaabbbb-0000-cccc-1111-dddd2222eeee` |
 | Application (client) ID | `00001111-aaaa-2222-bbbb-3333cccc4444` |
 
-Both are GUIDs. The values above are examples — substitute your own.
+Both are GUIDs. The values above are examples; substitute your own.
 
 ![App registration Overview](img/intune-scep-entra-overview.png)
 
@@ -110,13 +111,13 @@ Both are GUIDs. The values above are examples — substitute your own.
 | Field | Value |
 |-------|-------|
 | **Description** | e.g. `UCM_Secret_2026` |
-| **Expires** | Entra recommends 180 days (6 months) — choose whatever suits your rotation policy |
+| **Expires** | Entra recommends 180 days (6 months); choose whatever suits your rotation policy |
 
 > **Copy the secret Value immediately.** Entra displays it only once, at
 > creation. If you navigate away without copying it, delete the secret and
 > create another.
 
-Note the expiry you chose — SCEP enrollment stops working the day the secret
+Note the expiry you chose: SCEP enrollment stops working the day the secret
 expires, so it needs rotating on that schedule.
 
 ![Add a client secret](img/intune-scep-entra-secret.png)
@@ -126,7 +127,7 @@ expires, so it needs rotating on that schedule.
 **API permissions → Add a permission.** A new registration starts with only
 Microsoft Graph → `User.Read` (delegated), which is not sufficient.
 
-Add two **application** permissions — not delegated, since UCM runs as a daemon
+Add two **application** permissions, not delegated, since UCM runs as a daemon
 with no signed-in user.
 
 #### 1. Microsoft Graph → `Application.Read.All`
@@ -148,7 +149,7 @@ Search for and tick **Application.Read.All**, then **Add permissions**:
 #### 2. Intune → `scep_challenge_provider`
 
 Click **Add a permission** again. This time choose the **Intune** API
-(*"Programmatic access to Intune data"*) — not Microsoft Graph:
+(*"Programmatic access to Intune data"*), not Microsoft Graph:
 
 ![Select the Intune API](img/intune-scep-entra-intuneapi.png)
 
@@ -170,12 +171,12 @@ Both new permissions show **⚠ Not granted** until consented.
 Click **Grant admin consent for &lt;your organization&gt;** and confirm. Both
 rows turn to a green **Granted** status.
 
-> Enrollment fails at the service-discovery step if consent is skipped — the
+> Enrollment fails at the service-discovery step if consent is skipped: the
 > permissions being *listed* is not the same as being *granted*.
 
 ---
 
-## Step 3 — Register the app in UCM, pick it in the profile, test
+## Step 3: Register the app in UCM, pick it in the profile, test
 
 **Protocols → SCEP → Intune app registrations → New app registration**. Give it a name
 (e.g. `Corp tenant`) and fill in the three values from Step 2:
@@ -194,7 +195,8 @@ Once filled in, the profile looks like this:
 
 All three are required. The secret is masked; once saved it displays as
 `••••••••` and is never sent back to the browser. Leave it blank when editing an
-existing registration to keep the stored secret unchanged. One registration
+existing registration to keep the stored secret, unless you change the Tenant ID
+or Client ID: the secret must then be entered again. One registration
 serves every profile of the tenant: rotate the secret once, in one place.
 
 ### Test the connection
@@ -205,7 +207,7 @@ ID are both filled.
 - **Success:** *"Connected to Intune successfully"*
 - **Failure:** *"Intune connection test failed"*, with the underlying error
 
-You can test **before saving** — the form's current values are used. When
+You can test **before saving**: the form's current values are used. When
 editing a saved registration with the secret field left blank, the stored
 secret is used instead.
 
@@ -222,9 +224,8 @@ validation service:
 ![Connected to Intune successfully](img/intune-scep-test-toast.png)
 
 Click **Create**. Back in the profile dialog, choose the registration in the
-**App registration** selector (the **Test connection** button there tests the
-selected registration) and click **Create**. The profile now shows an
-**Intune** badge in the profiles list, and the registration shows which
+**App registration** selector and click **Create**. The profiles list then
+shows **Yes** in its **Intune** column, and the registration shows which
 profiles use it.
 
 > Upgrading from an earlier version: profiles that carried their own tenant,
@@ -234,17 +235,17 @@ profiles use it.
 > registration of its own, so it goes on enrolling; the log says so, and you
 > merge the two by hand once every profile is on the new secret.
 
-![Profiles list showing the Intune badge](img/intune-scep-profiles-list.png)
+![Profiles list showing the Intune column](img/intune-scep-profiles-list.png)
 
-The row shows the enrollment path, the CA and template, and both an
-**Auto-approve requests** and an **Intune** badge.
+The row shows the CA, the template, Intune (**Yes**) and the profile state; the
+enrollment URL is in the profile's detail.
 
 > **Secret storage:** the client secret is encrypted at rest.
 
 ### Copy the SCEP URL
 
-Use the copy button on the profile row to get the enrollment URL — you'll need
-it for the Intune profile in Step 5. It is built from the URL segment you chose:
+Open the profile and use **Copy the URL** in its detail to get the enrollment
+URL; you will need it for the Intune profile in Step 5. It is built from the URL segment you chose:
 
 ```
 https://<ucm-host>/scep/<url-segment>/pkiclient.exe
@@ -261,7 +262,7 @@ gets a different URL against the same UCM host.
 
 ---
 
-## Step 4 — Expose the SCEP endpoint
+## Step 4: Expose the SCEP endpoint
 
 Managed devices must reach UCM's SCEP endpoint over HTTPS.
 
@@ -269,10 +270,10 @@ Managed devices must reach UCM's SCEP endpoint over HTTPS.
 
 Choose one exposure method:
 
-### Option A — Microsoft Entra Application Proxy
+### Option A: Microsoft Entra Application Proxy
 
 > **Scope:** this section covers **configuring** the App Proxy application
-> only. Installing and registering the connector is out of scope — it assumes
+> only. Installing and registering the connector is out of scope: it assumes
 > a connector is already installed and healthy in the group you select below.
 
 Confirm the connector group has at least one **Active** connector before
@@ -288,22 +289,22 @@ Add your own on-premises application**
 | Setting | Value |
 |---------|-------|
 | Name | `UCM-Proxy` |
-| Internal Url | `https://ucm.domain.com:8443/` — where UCM actually listens |
-| External Url | `https://UCMProxy-<tenant>.msappproxy.net/` — the hostname devices will reach |
-| Pre Authentication | **Passthrough** — see note below |
-| Connector Group | `Default - Europe` — the group serving the UCM network |
+| Internal Url | `https://ucm.domain.com8443/`: where UCM actually listens |
+| External Url | `https://UCMProxy-<tenant>.msappproxy.net/`: the hostname devices will reach |
+| Pre Authentication | **Passthrough**: see note below |
+| Connector Group | `Default - Europe`: the group serving the UCM network |
 | SSL Certificate | Not required when using the default `msappproxy.net` domain |
 
 ![App Proxy application configuration](img/intune-scep-appproxy-config.png)
 
-Nothing on the **Advanced** tab needs changing — the defaults are fine for
+Nothing on the **Advanced** tab needs changing: the defaults are fine for
 SCEP.
 
 > **Pre-authentication must be Passthrough.** A SCEP client is not a browser
 > and cannot complete an interactive Entra sign-in. With Pre Authentication set
 > to "Microsoft Entra ID", the proxy answers the device's SCEP request with a
 > sign-in page the client cannot satisfy, and enrollment fails. Passthrough
-> forwards the request to UCM unauthenticated at the proxy layer — the SCEP
+> forwards the request to UCM unauthenticated at the proxy layer; the SCEP
 > challenge itself remains the authentication mechanism, validated live against
 > Intune.
 >
@@ -336,10 +337,10 @@ SCEPStandard
 lets clients POST the PKCS#7 request rather than URL-encode it, the second
 allows certificate renewal. `SCEPStandard` advertises RFC 8894 conformance.
 
-Getting this response through the proxy confirms the whole path — DNS, TLS,
+Getting this response through the proxy confirms the whole path: DNS, TLS,
 Passthrough pre-authentication, and the connector reaching UCM.
 
-### Option B — Reverse proxy (NGINX)
+### Option B: Reverse proxy (NGINX)
 
 If you are not using App Proxy, publish the SCEP endpoint with NGINX in
 **TLS passthrough** mode: NGINX forwards the encrypted stream untouched and
@@ -347,13 +348,13 @@ never holds a key or sees plaintext. UCM terminates TLS itself, with its own
 certificate, exactly as it does for a direct connection.
 
 This is a `stream` block, not an `http` one. It belongs at the top level of
-`nginx.conf`, as a sibling of `http { }` — a file in `sites-enabled/` will not
+`nginx.conf`, as a sibling of `http { }`: a file in `sites-enabled/` will not
 work, because those are included *inside* `http { }`. The `stream` server also
 takes port 443 exclusively, so this host cannot serve ordinary HTTPS sites from
 its `http { }` block on the same port; give those a different address or port.
 
 ```nginx
-# /etc/nginx/nginx.conf — top level, alongside http { }
+# /etc/nginx/nginx.conf: top level, alongside http { }
 stream {
     upstream ucm {
         server ucm.domain.com:8443;
@@ -380,7 +381,7 @@ stream {
 ```
 
 This needs the `stream` and `stream_ssl_preread` modules. The official NGINX
-packages include both, but distribution builds vary — confirm before relying on
+packages include both, but distribution builds vary; confirm before relying on
 it:
 
 ```bash
@@ -411,35 +412,35 @@ this over Option A.
 
 ---
 
-## Step 5 — Configure the Intune SCEP profile
+## Step 5: Configure the Intune SCEP profile
 
 ### Prerequisite: deploy the CA chain first
 
 A device can only trust a certificate UCM issues if it already trusts the chain
-above it. With a two-tier PKI — a root CA and an issuing CA beneath it — both
+above it. With a two-tier PKI (a root CA and an issuing CA beneath it), both
 have to reach the device, as trusted certificate profiles assigned to the *same
 group* that will receive the SCEP profile.
 
 A trusted certificate profile carries exactly one certificate, and the
-**Destination Store** field appears for **Windows platforms only** — on
+**Destination Store** field appears for **Windows platforms only**; on
 iOS/iPadOS the certificate goes to the system keychain with no store to choose.
 So the number of profiles differs by platform.
 
-#### Windows 10 and later — two profiles
+#### Windows 10 and later: two profiles
 
 | # | Certificate | Destination store | Why |
 |---|-------------|-------------------|-----|
-| 1 | **Root CA** | Computer certificate store — **Root** | The trust anchor. Nothing beneath it validates without it. |
-| 2 | **Issuing CA** | Computer certificate store — **Intermediate** | Completes the chain locally, so validation does not depend on receiving the intermediate from elsewhere. |
+| 1 | **Root CA** | Computer certificate store, **Root** | The trust anchor. Nothing beneath it validates without it. |
+| 2 | **Issuing CA** | Computer certificate store, **Intermediate** | Completes the chain locally, so validation does not depend on receiving the intermediate from elsewhere. |
 
-#### iOS/iPadOS — two profiles
+#### iOS/iPadOS: two profiles
 
 | # | Certificate | Why |
 |---|-------------|-----|
 | 1 | **Root CA** | The trust anchor. |
 | 2 | **Issuing CA** | Completes the chain on the device. |
 
-There is no Destination Store choice on iOS/iPadOS — the certificate goes to the
+There is no Destination Store choice on iOS/iPadOS: the certificate goes to the
 system keychain.
 
 ![Example of configured profiles (iOS)](img/intune-scep-profile-trustedCA-iOS.png)
@@ -447,14 +448,14 @@ system keychain.
 > **Deploy the issuing CA too, not just the root.** UCM does return the issuing
 > CA to the enrolling device in its `GetCACert` response, so enrollment itself
 > generally succeeds without this. The intermediate profile is what makes the
-> chain resolvable for *everything else* on the device afterwards — a Wi-Fi or
+> chain resolvable for *everything else* on the device afterwards: a Wi-Fi or
 > VPN supplicant, a browser, a relying service validating the certificate the
 > device just enrolled. Deploying it removes a whole class of "the certificate
 > is there but nothing accepts it" failures.
 
 #### Export and create
 
-Export each certificate from UCM separately — **Certificate Authorities** →
+Export each certificate from UCM separately: **Certificate Authorities** →
 select the CA → **Export**, format **DER** (Microsoft asks for a DER-encoded
 `.cer`), with **Include CA chain** and **Include private key** both **off**. A
 trusted certificate profile takes one certificate, not a bundle, and never a
@@ -471,8 +472,8 @@ profile.
 
 - [ ] Root CA exported from UCM
 - [ ] Issuing CA exported from UCM
-- [ ] *(Windows)* Root CA profile — Root store
-- [ ] *(Windows)* Issuing CA profile — Intermediate store
+- [ ] *(Windows)* Root CA profile, Root store
+- [ ] *(Windows)* Issuing CA profile, Intermediate store
 - [ ] *(iOS/iPadOS)* Root CA profile
 - [ ] *(iOS/iPadOS)* Issuing CA profile
 - [ ] All assigned to the same group as the SCEP profile below
@@ -485,14 +486,14 @@ Create**
 
 | Field | Value |
 |-------|-------|
-| **Platform** | **Windows 10 and later**, or **iOS/iPadOS** — one profile per platform |
+| **Platform** | **Windows 10 and later**, or **iOS/iPadOS**, one profile per platform |
 | **Profile** | **SCEP certificate** (or **Templates → SCEP certificate**) |
 
 Then in **Basics**, give the profile a name and an optional description.
 
 > **One profile per platform.** An Intune SCEP profile targets a single
 > platform, so a mixed fleet needs one profile per platform. They can all point
-> at the same UCM SCEP profile URL — UCM does not distinguish clients by
+> at the same UCM SCEP profile URL: UCM does not distinguish clients by
 > platform. The settings below are given per platform because the available
 > fields differ.
 
@@ -500,23 +501,23 @@ Then in **Basics**, give the profile a name and an optional description.
 
 The values below are a worked example for the device client-authentication
 profile this guide has been building (`ucm-intune-device-clientauth`). Adjust
-them to your own template — the next section explains what has to line up.
+them to your own template; the next section explains what has to line up.
 
 #### Common to both platforms
 
 | Setting | Value |
 |---------|-------|
-| **Certificate type** | **Device** — the rest of this table is a device profile. A **User** profile uses user tokens instead (`CN={{UserPrincipalName}}`, a UPN SAN); a device certificate can only carry device attributes in its subject and SAN. |
+| **Certificate type** | **Device**: the rest of this table is a device profile. A **User** profile uses user tokens instead (`CN={{UserPrincipalName}}`, a UPN SAN); a device certificate can only carry device attributes in its subject and SAN. |
 | **Subject name format** | `CN={{DeviceId}}` or `CN={{AAD_Device_ID}}` |
-| **Subject alternative name** | **URI** = `IntuneDeviceId://{{DeviceId}}` — see the note below |
-| **Certificate validity period** | `1 year`, the same as the bound template. This value never reaches UCM: the certificate is issued for the template's validity (365 days for the bundled Client Certificate template), capped at the issuing CA's own expiry, so keep the two equal. Intune supports up to 24 months. |
+| **Subject alternative name** | **URI** = `IntuneDeviceId://{{DeviceId}}`: see the note below |
+| **Certificate validity period** | The bound template's validity (397 days for the bundled Client Authentication template). This value never reaches UCM: the certificate is issued for the template's validity, capped at the issuing CA's own expiry, so keep the two equal. Intune supports up to 24 months. |
 | **Key usage** | **Digital signature** *and* **Key encipherment** |
 | **Key size (bits)** | `2048` |
-| **Hash algorithm** | **SHA-2** — UCM advertises SHA-256, SHA-384 and SHA-512 |
-| **Root Certificate** | The trusted certificate profile from the previous step — on Windows, the **issuing CA** one. See the note below. |
+| **Hash algorithm** | **SHA-2**: UCM advertises SHA-256, SHA-384 and SHA-512 |
+| **Root Certificate** | The trusted certificate profile from the previous step; on Windows, the **issuing CA** one. See the note below. |
 | **Extended key usage** | **Client Authentication** (`1.3.6.1.5.5.7.3.2`) |
-| **Renewal threshold (%)** | `20` — renewal starts when 20% of the lifetime remains |
-| **SCEP Server URLs** | The externally reachable URL from Step 4, **not** the internal one. The value differs by platform — see the note below. |
+| **Renewal threshold (%)** | `20`: renewal starts when 20% of the lifetime remains |
+| **SCEP Server URLs** | The externally reachable URL from Step 4, **not** the internal one. The value differs by platform: see the note below. |
 
 Four of those rows are worth a second look:
 
@@ -542,10 +543,10 @@ Four of those rows are worth a second look:
 > the URI arrives in the issued certificate unchanged and is listed on the
 > certificate's record.
 >
-> **Key usage matches UCM's bundled template.** The stock **Client Certificate**
+> **Key usage matches UCM's bundled template.** The stock **Client Authentication**
 > template asserts `digitalSignature` + `keyEncipherment` with `clientAuth` EKU
-> over 365 days, so the values above line up with it as they stand. If you bind
-> a template of your own, assert both bits there too — a template governs the
+> over 397 days, so the values above line up with it as they stand. If you bind
+> a template of your own, assert both bits there too: a template governs the
 > issued key usage, so one asserting only `digitalSignature` silently drops
 > `keyEncipherment` from the certificate even though Intune accepted the
 > request. Note also that UCM derives key usage from the enrollee's key
@@ -554,7 +555,7 @@ Four of those rows are worth a second look:
 >
 > **Root Certificate is not necessarily the root.** On Windows, point this at
 > the trusted certificate profile holding the **issuing CA** (e.g. `Issuing CA
-> 2036`) — the CA that actually signs the device's certificate — not the
+> 2036`), the CA that actually signs the device's certificate, not the
 > top-level root. The field takes a single profile; the others stay deployed,
 > they are simply not the one referenced here.
 
@@ -611,7 +612,7 @@ One setting exists only on the Windows profile:
 
 | Setting | Value |
 |---------|-------|
-| **Key storage provider (KSP)** | **Enroll to Trusted Platform Module (TPM) KSP, otherwise fail** — requires a usable TPM and refuses to fall back to a software key |
+| **Key storage provider (KSP)** | **Enroll to Trusted Platform Module (TPM) KSP, otherwise fail**: requires a usable TPM and refuses to fall back to a software key |
 
 > **That KSP value is deliberate and strict.** It guarantees the private key is
 > hardware-bound and non-exportable, but enrollment *fails* on any device
@@ -621,7 +622,7 @@ One setting exists only on the Windows profile:
 
 #### iOS/iPadOS
 
-The iOS/iPadOS profile has **no Key storage provider field** — key protection is
+The iOS/iPadOS profile has **no Key storage provider field**: key protection is
 handled by the device's own keychain and Secure Enclave policy rather than by a
 profile setting. Every other value is the same as the common table above.
 
@@ -635,24 +636,24 @@ keep them apart:
 
 1. **Intune validates the CSR against its own profile.** The device builds the
    CSR from the Intune settings, so this normally agrees by construction. It
-   fails when something rewrites the request — see *Known issue: escaped special
-   characters* below — and surfaces as `SubjectNameMismatch`,
+   fails when something rewrites the request (see *Known issue: escaped special
+   characters* below) and surfaces as `SubjectNameMismatch`,
    `SubjectAltNameMismatch`, `KeyUsageMismatch`, `KeyLengthMismatch` or
    `EnhancedKeyUsageMismatch` in the Troubleshooting table.
 2. **UCM's bound template governs what is actually issued.** It is not part of
    Intune's check. A template narrower than the Intune profile does not fail
-   anything — it quietly issues a certificate with less than the device asked
+   anything: it quietly issues a certificate with less than the device asked
    for.
 
 The second is the one that bites silently, so it is worth confirming the
-template matches. UCM's bundled **Client Certificate** template, the one this
+template matches. UCM's bundled **Client Authentication** template, the one this
 guide binds in Step 1, is already aligned with the settings above:
 
 | Template setting | Value | Intune counterpart |
 |------------------|-------|--------------------|
 | Key usage | `digitalSignature`, `keyEncipherment` | **Key usage** |
 | Extended key usage | `clientAuth` | **Extended key usage** |
-| Validity | 365 days | **Certificate validity period** |
+| Validity | 397 days | **Certificate validity period** |
 
 If you bind a template of your own, line these up rather than adjusting the
 Intune profile to match a narrower template.
@@ -687,24 +688,25 @@ save the profile form.
 
 | Error | Fix |
 |-------|-----|
-| `Intune SCEP challenge validation requires a tenant ID and client ID` | Fill both fields |
-| `Intune SCEP challenge validation requires a client secret` | Enter a secret — required unless one is already stored |
+| `Intune SCEP challenge validation requires an app registration` | Pick a registration in the **App registration** selector |
+| `Intune SCEP challenge validation requires a tenant ID and client ID` | Only from an API call that still sends these fields on the profile: fill both |
+| `Intune SCEP challenge validation requires a client secret` | Only from an API call that still sends these fields on the profile: enter a secret, required unless one is already stored |
 | `Intune SCEP challenge validation requires auto-approve` | Should not occur via the web interface, which forces auto-approve on. Seen when a profile is modified outside the UI. |
 
 ### Validation error codes
 
 UCM surfaces Intune's own error codes verbatim (mirroring Microsoft's
 `ErrorCode` enum). Any code other than `Success` means **do not trust the
-request** — no certificate is issued.
+request**: no certificate is issued.
 
 | Code | Meaning |
 |------|---------|
-| `ChallengePasswordMissing` | CSR carried no challenge — device didn't get one from Intune |
+| `ChallengePasswordMissing` | CSR carried no challenge: the device did not get one from Intune |
 | `ChallengeDecryptionError` | Challenge could not be decrypted |
 | `ChallengeDeserializationError` | Challenge blob malformed |
 | `ChallengeDecodingError` | Challenge could not be decoded |
 | `ChallengeInvalidTimestamp` | Challenge timestamp invalid |
-| `ChallengeExpired` | Challenge past its validity window — device retried too late |
+| `ChallengeExpired` | Challenge past its validity window: the device retried too late |
 | `CertificateRequestDecodingFailed` | CSR could not be parsed |
 | `SubjectNameMissing` / `SubjectNameMismatch` | CSR subject absent or disagrees with the Intune profile |
 | `SubjectAltNameMissing` / `SubjectAltNameMismatch` | SAN absent or disagrees with the Intune profile |
@@ -736,13 +738,13 @@ request** — no certificate is issued.
 #### Where to look on the UCM side
 
 Every inbound SCEP request is logged with its operation, and every rejection is
-logged with the reason that produced it. This is UCM's **application** log — the
+logged with the reason that produced it. This is UCM's **application** log; the
 web server's access log carries status codes only and will show a rejected
 enrollment as an unremarkable `200`.
 
 Where that application log lands depends on how UCM was installed.
 
-**DEB / RPM (systemd)** — the unit sets `StandardOutput=journal` with
+**DEB / RPM (systemd)**: the unit sets `StandardOutput=journal` with
 `SyslogIdentifier=ucm`, so the journal is the reliable place to look:
 
 ```bash
@@ -757,7 +759,7 @@ sudo journalctl -u ucm --since "1 hour ago" \
   | grep -E "SCEP (request|error response)|Intune SCEP|scep"
 ```
 
-Follow it live while a device enrolls — usually the fastest way to see what a
+Follow it live while a device enrolls: usually the fastest way to see what a
 failing enrollment actually did:
 
 ```bash
@@ -771,7 +773,7 @@ Depending on the install, the same lines may also be written to
 grep -E "SCEP (request|error response)|Intune SCEP" /var/log/ucm/ucm.log | tail -50
 ```
 
-**Docker** — the application log goes to stdout:
+**Docker**: the application log goes to stdout:
 
 ```bash
 docker logs --since 10m <container> 2>&1 | grep -iE "scep|intune"
@@ -782,17 +784,17 @@ For reference, the files a native install may write:
 | Log | Path | Contents |
 |-----|------|----------|
 | Application log | `/var/log/ucm/ucm.log` | Every SCEP request, and the reason for every rejection |
-| Access log | `/var/log/ucm/access.log` | HTTP requests only — status codes, no SCEP detail |
+| Access log | `/var/log/ucm/access.log` | HTTP requests only: status codes, no SCEP detail |
 | Gunicorn error log | `/var/log/ucm/error.log` | Worker startup and unhandled tracebacks |
 
 > **A SCEP failure is not an HTTP failure.** Per RFC 8894 §3.3.2, protocol
-> errors are returned *inside* a signed PKI message with HTTP 200 — an HTTP
+> errors are returned *inside* a signed PKI message with HTTP 200; an HTTP
 > status is only used for transport problems. A device that reports an
 > enrollment failure against a string of `200`s in the access log is normal;
 > the reason is only in the application log.
 
-Requests rejected during validation — a failed challenge, a message that does
-not decrypt, a CSR whose signature does not verify — are refused before a
+Requests rejected during validation (a failed challenge, a message that does
+not decrypt, a CSR whose signature does not verify) are refused before a
 request record is created, so they appear in the application log but **not** in
 the SCEP Requests page. An empty Requests page therefore does not mean the
 device never reached UCM.
@@ -844,8 +846,8 @@ quickest way to confirm the device attempted enrollment at all.
 
 Microsoft documentation:
 
-- [Use SCEP certificate profiles with Microsoft Intune](https://learn.microsoft.com/en-us/intune/device-configuration/certificates/scep-profiles) — the Intune-side profile settings in Step 5
-- [Create trusted certificate profiles](https://learn.microsoft.com/en-us/intune/device-configuration/certificates/trusted-root-profiles) — deploying UCM's root CA to devices
+- [Use SCEP certificate profiles with Microsoft Intune](https://learn.microsoft.com/en-us/intune/device-configuration/certificates/scep-profiles): the Intune-side profile settings in Step 5
+- [Create trusted certificate profiles](https://learn.microsoft.com/en-us/intune/device-configuration/certificates/trusted-root-profiles): deploying UCM's root CA to devices
 
 ## Standards Compliance
 

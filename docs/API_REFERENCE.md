@@ -71,13 +71,20 @@ All API responses follow this structure:
   "meta": { "page": 1, "per_page": 50, "total": 100 }  // For paginated responses
 }
 
-// Error
+// Error (Content-Type: application/problem+json, RFC 7807 members plus the legacy ones)
 {
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Error description",
+  "instance": "/api/v2/...",
   "error": true,
   "code": 400,
   "message": "Error description"
 }
 ```
+
+An error carries `details` too when the route gives any.
 
 ### Sorting
 
@@ -235,7 +242,7 @@ Public. Both forms answer the same whatever the body: nothing is revealed about 
   }
 }
 ```
-`mtls_status` is `not_present`, `enrolled`, `present_not_enrolled`, `error`, or `auto_logged_in` when the TLS handshake already signed the caller in (`mtls_user` then names the account). `sso_providers` lists the enabled providers. The two credential counts are always `0` before sign-in.
+`mtls_status` is `not_present`, `enrolled`, `present_not_enrolled`, `error`, or `auto_logged_in` when the TLS handshake already signed the caller in. `mtls_user` names the account when `mtls_status` is `auto_logged_in` or `enrolled` (the presented certificate is enrolled to that account). `sso_providers` lists the enabled providers. The two credential counts are always `0` before sign-in.
 
 ### Legacy Login
 ```http
@@ -616,15 +623,17 @@ Permission `read:cas`, held on every CA or on some (see [CA scope](#what-a-limit
   "data": [
     {
       "id": 1,
+      "descr": "Root CA",
       "name": "Root CA",
       "common_name": "UCM Root CA",
-      "ca_type": "root",
-      "serial_number": "0x1",
-      "valid_from": "2025-01-01T00:00:00",
-      "valid_until": "2035-01-01T00:00:00",
+      "type": "root",
+      "serial": "...",
+      "valid_from": "2025-01-01T00:00:00Z",
+      "valid_to": "2035-01-01T00:00:00Z",
+      "key_type": "RSA 4096",
       "key_size": 4096,
       "signature_algorithm": "sha256WithRSAEncryption",
-      "certificates_count": 42
+      "certs": 42
     }
   ],
   "meta": { "page": 1, "per_page": 20, "total": 3 }
@@ -1204,7 +1213,7 @@ DELETE /api/v2/cas/{ca_id}/templates/{template_id}/pin
 ### List Certificates
 ```http
 GET /api/v2/certificates
-GET /api/v2/certificates?status=active&ca_id=1&page=1&per_page=50
+GET /api/v2/certificates?status=valid&ca_id=1&page=1&per_page=50
 GET /api/v2/certificates?status=expiring&per_page=10
 GET /api/v2/certificates?search=example.com
 ```
@@ -1220,7 +1229,7 @@ GET /api/v2/certificates?search=example.com
 | `sort_by` | string | `subject` (default; the CN, else the description), `subject_cn`, `descr`, `comment`, `issuer`, `valid_to`, `valid_from`, `created_at`, `serial_number`, `key_algo`, `source` (none reads `manual`), `revoked`, `status` (revoked, expired, expiring, valid), `compliance_grade`; see [Sorting](#sorting) |
 | `sort_order` | string | `asc` (default) or `desc` |
 | `page` | integer | Page number (default: 1) |
-| `per_page` | integer | Items per page (default: 50, max: 100) |
+| `per_page` | integer | Items per page (default: 20, max: 100) |
 
 ### Issue Certificate
 ```http
@@ -1300,14 +1309,14 @@ key type answers `400`, and so does a policy that requires approval. The respons
 {
   "data": {
     "id": 42,
-    "serial_number": "0x2A",
+    "serial_number": "42",
     "common_name": "server.example.com",
-    "status": "active",
-    "valid_from": "2026-01-28T00:00:00",
-    "valid_until": "2027-01-28T00:00:00",
-    "private_key_available": true
+    "status": "valid",
+    "valid_from": "2026-01-28T00:00:00Z",
+    "valid_to": "2027-01-28T00:00:00Z",
+    "has_private_key": true
   },
-  "message": "Certificate issued successfully"
+  "message": "Certificate created successfully"
 }
 ```
 
@@ -1437,7 +1446,6 @@ Content-Type: application/json
 
 {
   "reason": "keyCompromise",
-  "comments": "Private key was exposed",
   "invalidity_date": "2026-07-10T12:00:00Z"
 }
 ```
@@ -1527,14 +1535,10 @@ OCSP responder answers the certificate's revocation; for a noRevAvail certificat
 ### Import Certificate
 ```http
 POST /api/v2/certificates/import
-Content-Type: application/json
-
-{
-  "certificate": "-----BEGIN CERTIFICATE-----\n...",
-  "private_key": "-----BEGIN PRIVATE KEY-----\n...",
-  "ca_id": 1
-}
+Content-Type: multipart/form-data
 ```
+
+Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`). A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http
@@ -1573,15 +1577,18 @@ GET /api/v2/certificates/stats
 
 `total`, `valid`, `expiring`, `expired`, `revoked`, `chain_revoked` (these five add up to `total`), `orphan` (counted within them) and `sources`. See [Certificate under a revoked CA](#certificate-under-a-revoked-ca).
 
-### Get Private Key
+### Upload Private Key
 ```http
 POST /api/v2/certificates/{cert_id}/key
 Content-Type: application/json
 
 {
-  "passphrase": "optional-passphrase"
+  "key": "-----BEGIN PRIVATE KEY-----\n...",
+  "passphrase": "optional, to decrypt an encrypted key"
 }
 ```
+
+Attaches a private key to a certificate stored without one (`write:certificates`). `400` when the certificate already has a key, or the key is missing or invalid. This route never returns a key: to get one, use [Export Certificate](#export-certificate) with `include_key`.
 
 ### Export All Certificates
 ```http
@@ -1616,7 +1623,7 @@ a single renewal.
 {
   "data": {
     "success": [1, 2],
-    "failed": [3]
+    "failed": [{"id": 3, "error": "Already revoked"}]
   }
 }
 ```
@@ -1627,10 +1634,11 @@ POST /api/v2/certificates/bulk/renew
 Content-Type: application/json
 
 {
-  "ids": [1, 2, 3],
-  "ca_id": 2
+  "ids": [1, 2, 3]
 }
 ```
+
+Each certificate is renewed under its own CA with its own duration; `validity_days` or `validity_seconds` is refused with `400`.
 
 ### Bulk Delete Certificates
 ```http
@@ -1691,7 +1699,7 @@ GET /api/v2/export/password-policy
 Manage mTLS client certificates enrolled via the Account page. These certificates are stored in the main `certificates` table (with `cert_type='usr_cert'`) and linked to users via `auth_certificates`.
 
 **Permissions**: `read:user_certificates`, `write:user_certificates`, `delete:user_certificates`  
-**Ownership**: Viewers see only their own certificates. Operators and admins see all.
+**Ownership**: admins, operators and auditors see all user certificates; other accounts see only their own.
 
 ### List User Certificates
 ```http
@@ -1799,7 +1807,7 @@ POST /api/v2/user-certificates/{id}/revoke
 }
 ```
 
-**Reason values**: `unspecified`, `key_compromise`, `ca_compromise`, `affiliation_changed`, `superseded`, `cessation_of_operation`
+**Reason values**: the RFC 5280 names listed by `GET /api/v2/revocation-reasons` (`unspecified`, `keyCompromise`, `cACompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation`, `certificateHold`, `privilegeWithdrawn`, `aACompromise`), case-insensitive; snake_case spellings such as `key_compromise` are accepted too.
 
 **Response** `200`:
 ```json
@@ -1816,7 +1824,7 @@ DELETE /api/v2/user-certificates/{id}
 
 **Response** `204`: No content.
 
-> **Note**: Only admins and operators can delete. Deletes both the `auth_certificates` link and the underlying certificate.
+> **Note**: Requires `delete:user_certificates` (admins and operators). The certificate is revoked first, so the removal is published on the CRL and OCSP, then the `auth_certificates` link and the certificate are deleted. Unless the caller is an administrator, the request is refused while a policy requires approval to revoke the certificate.
 
 ---
 
@@ -1930,16 +1938,7 @@ file: <CSR file>
 name: "My Server CSR"
 ```
 
-Alternatively, via JSON body:
-```http
-POST /api/v2/csrs/import
-Content-Type: application/json
-
-{
-  "pem_content": "-----BEGIN CERTIFICATE REQUEST-----\n...",
-  "name": "My Server CSR"
-}
-```
+`pem_content` and `name` may also be sent as form fields (multipart or URL-encoded) instead of a file. For a JSON body, use `POST /api/v2/csrs/upload` with `pem` and `name`.
 
 ### CSR History (Signed CSRs)
 ```http
@@ -2148,16 +2147,7 @@ file: <template JSON file>
 update_existing: true
 ```
 
-Alternatively, via JSON body:
-```http
-POST /api/v2/templates/import
-Content-Type: application/json
-
-{
-  "json_content": "[{...}]",
-  "update_existing": true
-}
-```
+`json_content` may also be sent as a form field instead of a file. `update_existing` is a form field whose value `true` enables updates. A JSON request body is not read.
 
 **Response:**
 ```json
@@ -2623,7 +2613,7 @@ POST /api/v2/microsoft-cas/{id}/sign/{csr_id}
 GET /api/v2/microsoft-cas/{id}/requests/{request_id}
 GET /api/v2/microsoft-cas/requests/pending?msca_id=1
 ```
-- `templates` and both request reads need `read:certificates`; `sign` needs `write:certificates`. `templates` answers `400` with the cause when its Kerberos sign-in fails.
+- `templates` and `requests/pending` need `read:certificates`; `sign` and `GET /{id}/requests/{request_id}` (which refreshes the request and imports an issued certificate) need `write:certificates`. `templates` answers `400` with the cause when its Kerberos sign-in fails.
 - `sign` submits the CSR `{csr_id}` to the CA. Optional body: `template` (defaults to the connection's `default_template`; `400` when none), `enrollee_name`, `enrollee_upn`. `404` when the connection or CSR is unknown, `400` when the connection is disabled, the CSR was already signed, is empty or its signature is invalid. The CA is reached with the saved connection only, whatever the body carries. A Kerberos sign-in that fails answers `400` with its cause, and no request is recorded. An issued certificate is imported into UCM ("Certificate issued by Microsoft CA"); a request the CA holds for approval answers "Request pending approval" and is tracked.
 - `GET /{id}/requests/{request_id}` refreshes one request and imports the certificate once issued; `404` for an unknown request. A Kerberos sign-in that fails answers `400` with its cause, and the request is left as it was. A request the CA holds for approval reads `disposition_message` `Pending approval on the CA`.
 
@@ -2904,7 +2894,7 @@ GET /api/v2/crl/{ca_id}/config
 POST /api/v2/crl/{ca_id}/config
 ```
 
-Full CRL schedule per CA. `POST` accepts `validity_days` (1 to 365, default 7),
+Full CRL schedule per CA. `POST` accepts `validity_days` (1 to 1825, default 7; values above 365 are meant for offline root CAs),
 `publish_interval_hours` (1 to 8760 or null for the legacy regenerate near expiry
 behaviour) and `digest` (`sha256`, `sha384`, `sha512`). The publish interval must
 not exceed the validity window: publishing more often than the validity gives
@@ -3125,24 +3115,14 @@ Permission `admin:users`. `POST` takes `mode`: `generate` (default) issues a cer
 GET /api/v2/rbac/roles
 ```
 
-**Response:**
-```json
-{
-  "data": {
-    "roles": ["admin", "operator", "auditor", "viewer"],
-    "role_permissions": {
-      "admin": ["*"],
-      "operator": ["read:*", "write:certificates", "write:cas", ...],
-      "viewer": ["read:*"]
-    }
-  }
-}
-```
+`data` is the list of custom roles, each with `id`, `name`, `description`, `permissions`, `all_permissions`, `scoped_permissions`, `ca_ids`, `inherits_from`, `inherited_permissions`, `inherited_scopes`, `parent_name`, `is_system`, `user_count` and `created_at`. Permission `read:users`.
 
 ### Get Role Details
 ```http
-GET /api/v2/rbac/roles/{role}
+GET /api/v2/rbac/roles/{role_id}
 ```
+
+`role_id` is the numeric id of a custom role. Permission `read:users`.
 
 ### List All Permissions
 ```http
@@ -3202,14 +3182,19 @@ GET /api/v2/dashboard/stats
 ```json
 {
   "data": {
-    "total_certificates": 150,
-    "active_certificates": 120,
-    "expired_certificates": 25,
-    "revoked_certificates": 5,
-    "expiring_soon": 8,
     "total_cas": 3,
-    "total_csrs": 12,
-    "pending_csrs": 3
+    "total_certificates": 150,
+    "valid": 112,
+    "expiring_soon": 8,
+    "expired": 25,
+    "revoked": 5,
+    "chain_revoked": 0,
+    "pending_csrs": 3,
+    "acme_renewals": 4,
+    "ssh_cas": 1,
+    "ssh_certificates": 10,
+    "ssh_user_certs": 6,
+    "ssh_host_certs": 4
   }
 }
 ```
@@ -3218,8 +3203,10 @@ GET /api/v2/dashboard/stats
 
 ### Get Expiring Certificates
 ```http
-GET /api/v2/dashboard/expiring-certs?days=30&limit=10
+GET /api/v2/dashboard/expiring-certs?limit=10
 ```
+
+The next certificates to expire, neither expired nor revoked, soonest first.
 
 ### Get Recent CAs
 ```http
@@ -3228,8 +3215,10 @@ GET /api/v2/dashboard/recent-cas?limit=5
 
 ### Get Recent Activity
 ```http
-GET /api/v2/dashboard/activity?limit=20&offset=0
+GET /api/v2/dashboard/activity?limit=20
 ```
+
+No paging: only `limit` is read.
 
 A database failure returns 500, never an empty `activity` list.
 
@@ -3306,7 +3295,7 @@ Scope `read:dashboard`. A `days` outside its range is refused with 400.
 | `https_binding_left_behind` | HTTPS binding a renewal left on the previous certificate | |
 | `truststore_expiring` | trust anchor already expired, however long ago | trust anchor expiring within 90 days |
 
-`truststore_expiring` needs `read:truststore`: without it the kind is neither listed nor counted. `href_hint` is `/truststore/{id}`.
+Each kind needs the read permission of its rows: `read:acme` (`acme_order_failed`, `acme_client_renewal_failed`), `read:approvals` (`approval_pending`), `read:scep` (`scep_request_pending`), `read:key_recovery` (`key_recovery_pending`), `read:cas` (the CRL kinds and `ca_expiring`), `read:certificates` (the certificate and binding kinds) and `read:truststore` (`truststore_expiring`). Without it the kind is neither listed nor counted; held on some CAs only, it lists the rows of those CAs. `truststore_expiring` has `href_hint` `/truststore/{id}`.
 
 Certificates counted are issued, not revoked, not archived and not expired. A certificate appears under one kind only, by precedence `auto_renewal_blocked` > `renewal_declined` > `manual_renewal_due` > `client_renewal_overdue`. `manual_renewal_due` leaves out what auto-renewal, the enrolling client (ACME, SCEP, EST, WSTEP without a stored key), UCM's ACME client or the delegated OCSP responder task renews, a declined renewal, and a certificate superseded by a live one beyond the 30 days with the same subject, DNS and IP SANs from the same CA.
 
@@ -3572,8 +3561,8 @@ Content-Type: application/json
 
 {
   "system_name": "pki-01",
-  "default_validity_days": 365,
-  "require_approval": false
+  "timezone": "UTC",
+  "date_format": "iso"
 }
 ```
 
@@ -3656,8 +3645,7 @@ Content-Type: application/json
 
 {
   "enabled": true,
-  "frequency": "daily",
-  "time": "02:00",
+  "frequency": "daily",              # no time of day: runs follow the frequency from the last run
   "retention_days": 30,
   "max_total_mb": 0,              # size ceiling of all archives in MiB, 0 = none (400 when negative, above 1048576 or not a whole number)
   "kdf": "pbkdf2"                 # auto (default), pbkdf2 or argon2id; argon2id refused in FIPS mode
@@ -3678,7 +3666,7 @@ POST /api/v2/settings/backup/create
 GET /api/v2/settings/backup/history
 
 # Download backup (Range, ETag and Repr-Digest as for /api/v2/system/backup/{filename}/download)
-GET /api/v2/settings/backup/{backup_id}/download
+GET /api/v2/settings/backup/{filename}/download
 
 # Restore backup (in HA, as POST /api/v2/system/backup/restore: see Backup Operations)
 # A background job, like the system route: 200 as before within 25 s, else 202 (see Background Jobs)
@@ -3686,7 +3674,7 @@ POST /api/v2/settings/backup/restore
 Content-Type: multipart/form-data
 
 # Delete backup
-DELETE /api/v2/settings/backup/{backup_id}
+DELETE /api/v2/settings/backup/{filename}
 ```
 
 ### Certificate Transparency
@@ -3818,8 +3806,8 @@ GET /api/v2/system/instance
 
 ### Background Jobs
 
-Long operations (the manual backup, the audit chain verification) run outside the web
-worker, in the scheduler process. The route that starts one waits at most 25 seconds:
+Long operations (the manual backup, a restore, the audit chain verification, the reverse DNS of a
+discovery scan) run outside the web worker, in the scheduler process. The route that starts one waits at most 25 seconds:
 
 - finished by then, it answers exactly what it answered before jobs existed (code, `message`,
   `data`);
@@ -3837,13 +3825,13 @@ progress, no background job starts until it ends`, and no job is created. A `GET
 join a job already running answers `503` too: follow that job at `GET /api/v2/system/jobs/<id>`.
 
 ```http
-GET  /api/v2/system/jobs                  # ?kind=backup|audit_verify&state=active|final&limit=20 (max 100)
+GET  /api/v2/system/jobs                  # ?kind=backup|restore|audit_verify|discovery_dns&state=active|final&limit=20 (max 100)
 GET  /api/v2/system/jobs/<id>
 POST /api/v2/system/jobs/<id>/cancel
 ```
 
 Each job is read with its own permission (`admin:system` or `write:backups` for `backup`,
-`read:audit` for `audit_verify`) and cancelled with the type's main one only (`admin:system` for
+`admin:system` for `restore` and `discovery_dns`, `read:audit` for `audit_verify`) and cancelled with the type's main one only (`admin:system` for
 `backup`: `write:backups` answers `403`); the list shows only the kinds the caller may read, and
 the id of another kind answers `404`.
 
@@ -3995,7 +3983,6 @@ Content-Type: application/json
   "cert_id": 42
 }
 ```
-`password` opens an encrypted input (PKCS#12, encrypted key). `output_password` (the older name `pkcs12_password` is still accepted; two different values answer `400`) protects the OUTPUT: it is required for `pkcs12` and `jks`, and encrypts a private key written as `pem` (PKCS#8, 8 to 256 characters, else `400`). A `der` output that would carry a private key refuses an `output_password` with `400`; with a certificate or a request in `der`, a `pkcs7` output, or a `pem` without a key, it is ignored. A value that is not a string answers `400` whatever the output.
 
 ### Backup Operations
 ```http
@@ -4140,12 +4127,20 @@ POST /api/v2/system/chain-repair/run
 GET /api/v2/system/security/encryption-status
 ```
 
+Permission `admin:system`.
+
 **Response:**
 ```json
 {
   "data": {
     "enabled": true,
-    "version": 1
+    "dek_version": 1,
+    "key_source": "file",
+    "encrypted_count": 12,
+    "unencrypted_count": 0,
+    "total_keys": 12,
+    "rotation_available": true,
+    ...
   }
 }
 ```
@@ -4153,22 +4148,16 @@ GET /api/v2/system/security/encryption-status
 ### Security - Enable Encryption
 ```http
 POST /api/v2/system/security/enable-encryption
-Content-Type: application/json
-
-{
-  "master_password": "secure-master-password"
-}
 ```
+
+No body, permission `admin:system`. Without a configured `KEY_ENCRYPTION_KEY`, generates a master key in `master.key`; with one, uses it. Every stored private key is then encrypted.
 
 ### Security - Disable Encryption
 ```http
 POST /api/v2/system/security/disable-encryption
-Content-Type: application/json
-
-{
-  "master_password": "secure-master-password"
-}
 ```
+
+No body, permission `admin:system`.
 
 `data.key_files` says what became of the plaintext key files the disable writes: `written`, `incomplete` (a file could not be written), or `pending` when the file directories were busy (another reconciliation, a restore, another node) or could not be locked; they are then written at the next start of the service, and `key_files_written` is `0`.
 
@@ -4312,9 +4301,11 @@ PUT /api/v2/system/alerts/expiry
 Content-Type: application/json
 
 {
-  "days": 30,
+  "alert_days": [30, 7],
   "enabled": true,
-  "recipients": ["admin@example.com"]
+  "recipients": ["admin@example.com"],
+  "include_revoked": false,
+  "exclude_acme": false
 }
 
 # Trigger expiry check
@@ -4361,13 +4352,11 @@ POST /api/v2/system/updates/campaign/resume
 GET /api/v2/system/updates/version
 ```
 
-**Response (version):**
+**Response (version, public, no authentication):**
 ```json
 {
   "data": {
-    "version": "2.1.0",
-    "build": "abc123",
-    "release_date": "2026-02-01"
+    "version": "3.7"
   }
 }
 ```
@@ -4449,14 +4438,14 @@ GET /api/v2/system/fips-preflight
 ```
 
 Check ids: `users.password_scrypt`, `protocols.secret_scrypt`, `ca.eddsa_key`, `ca.weak_key`,
-`ca.unapproved_algorithm`, `ssh_ca.eddsa_key`, `deploy.ssh_eddsa_key`, `tsa.signer_unapproved_key`, `dns.tsig_hmac_md5`,
+`ca.unapproved_algorithm`, `ssh_ca.eddsa_key`, `deploy.ssh_eddsa_key`, `deploy.ssh_eddsa_host_key`, `tsa.signer_unapproved_key`, `dns.tsig_hmac_md5`,
 `session.short_secret_key`, `msca.winrm_ntlm`, `msca.kerberos_outside_fips`, `kerberos.acceptor_outside_fips`,
 `database.postgres_without_tls`,
 `database.postgres_gssenc`, `https.unapproved_key` (blockers);
 `users.backup_codes_scrypt`, `ocsp.responder_unapproved_key`, `templates.unapproved_key_type`,
 `policies.unapproved_key_type`, `acme_client.unapproved_key_type`, `hsm.softhsm`, `hsm.gcp_grpc`,
 `hsm.unapproved_keys`, `hmac.short_secret`, `kerberos.krb5kdf_not_approved`, `kerberos.krb5kdf_default_provider`, `kerberos.krb5kdf_unjudged`,
-`backup.schedule_argon2id`, `backup.archives_argon2id` (warnings);
+`backup.schedule_argon2id`, `backup.archives_argon2id`, `keys.no_master_key` (warnings);
 `certificates.unapproved_key`, `ssh_certificates.eddsa_key` (information).
 
 
@@ -4710,10 +4699,11 @@ Content-Type: application/json
   "host": "192.168.1.1",
   "api_key": "...",
   "api_secret": "...",
-  "import_cas": true,
-  "import_certificates": true
+  "items": ["<id>", "..."]
 }
 ```
+
+`items` lists the ids of the CAs and certificates to import; an empty list imports every CA and certificate. Optional `port` (default 443) and `verify_ssl` (default `true`). Both routes need `write:certificates`, and importing a CA needs `write:cas` too.
 
 The OPNsense test follows the [connection test](#connection-tests) contract: a timeout, a TLS failure, an unreachable host and refused API credentials have `details.reason` `timeout`, `tls`, `unreachable` and `auth` (it answered `408` or `503` before).
 
@@ -4803,7 +4793,7 @@ Content-Type: application/json
 }
 ```
 
-`password` opens the input (a PKCS#12/PFX file or an encrypted PEM) and the separate `private_key`, and is never logged; `pkcs12_password` protects a PKCS#12 or JKS output. The web interface shows the password field as soon as a separate key, an encrypted PEM or a PKCS#12 file is given.
+`password` opens the input (a PKCS#12/PFX file or an encrypted PEM) and the separate `private_key`, and is never logged. `output_password` (the older name `pkcs12_password` is still accepted; two different values answer `400`) protects the OUTPUT: it is required for `pkcs12` and `jks`, and encrypts a private key written as `pem` (PKCS#8, 8 to 256 characters, else `400`). A `der` output that would carry a private key refuses an `output_password` with `400`; with a certificate or a request in `der`, a `pkcs7` output, or a `pem` without a key, it is ignored. A value that is not a string answers `400` whatever the output. The web interface shows the password field as soon as a separate key, an encrypted PEM or a PKCS#12 file is given.
 
 ---
 
@@ -5435,15 +5425,15 @@ Returns enabled SSO providers for display on the login page. No authentication r
 
 ### Initiate SSO Login (public)
 ```http
-GET /api/v2/sso/login/{provider_id}
+GET /api/v2/sso/login/{provider_type}
 ```
 
-Redirects the user to the SSO provider's login page. No authentication required.
+`provider_type` is `oauth2` or `saml` (one provider per type). Redirects the user to the enabled provider of that type. No authentication required. LDAP signs in through `POST /api/v2/sso/ldap/login`.
 
 ### SSO Callback (public)
 ```http
-GET /api/v2/sso/callback/{provider_id}
-POST /api/v2/sso/callback/{provider_id}
+GET /api/v2/sso/callback/{provider_type}
+POST /api/v2/sso/callback/{provider_type}
 ```
 
 Handles the SSO provider's callback after authentication. POST is used for SAML responses. No authentication required.
@@ -5491,14 +5481,18 @@ POST /api/v2/hsm/providers
 Content-Type: application/json
 
 {
-  "name": "YubiHSM",
-  "type": "yubihsm",
+  "name": "Network HSM",
+  "type": "pkcs11",
   "config": {
-    "connector_url": "http://localhost:12345"
+    "module_path": "/usr/lib/vendor/libpkcs11.so",
+    "token_label": "ucm",
+    "user_pin": "..."
   },
   "certification": "eucc-high"
 }
 ```
+
+`type` is one of `pkcs11`, `aws-cloudhsm`, `azure-keyvault`, `google-kms` and `openbao`; another value answers `400`.
 
 In HA mode a SoftHSM provider (a PKCS#11 module path or a name that says `softhsm`) answers `409`
 with code `ha_mode`, and so does an update that points a provider at SoftHSM (see [HA](HA.md)).
@@ -5922,42 +5916,35 @@ Generating or downloading a report needs `read:audit` and `export:audit`. The re
 GET /api/v2/reports/types
 ```
 
-**Response:**
+**Response:** `data` is an object keyed by report type, each entry holding `name` and `description`:
 ```json
 {
-  "data": [
-    {
-      "id": "expiring_certificates",
-      "name": "Expiring Certificates",
-      "description": "Certificates expiring within a specified number of days",
-      "params": ["days"]
-    },
-    {
-      "id": "revoked_certificates",
-      "name": "Revoked Certificates",
-      "description": "All revoked certificates with reason and date"
-    },
-    {
-      "id": "ca_hierarchy",
-      "name": "CA Hierarchy",
-      "description": "Certificate Authority tree with counts"
-    },
-    {
-      "id": "audit_summary",
-      "name": "Audit Summary",
-      "description": "Recent audit log activity by action type"
-    },
-    {
-      "id": "compliance_status",
-      "name": "Compliance Status",
-      "description": "Policy compliance overview"
-    },
-    {
-      "id": "certificate_inventory",
+  "data": {
+    "certificate_inventory": {
       "name": "Certificate Inventory",
-      "description": "Full inventory of all certificates"
+      "description": "Complete list of all certificates with status"
+    },
+    "expiring_certificates": {
+      "name": "Expiring Certificates",
+      "description": "Certificates expiring within specified days"
+    },
+    "ca_hierarchy": {
+      "name": "CA Hierarchy",
+      "description": "Certificate Authority structure and statistics"
+    },
+    "audit_summary": {
+      "name": "Audit Summary",
+      "description": "Security events and user activity summary"
+    },
+    "compliance_status": {
+      "name": "Compliance Status",
+      "description": "Policy compliance and violation summary"
+    },
+    "revoked_certificates": {
+      "name": "Revoked Certificates",
+      "description": "Certificates revoked within the period, with date and reason"
     }
-  ]
+  }
 }
 ```
 
@@ -5988,12 +5975,17 @@ Content-Type: application/json
 {
   "data": {
     "report_type": "expiring_certificates",
+    "report_name": "Expiring Certificates",
     "generated_at": "2026-01-15T08:00:00Z",
-    "records": [ ... ],
-    "total": 12
+    "parameters": { "days": 30 },
+    "format": "json",
+    "content": "...",
+    "summary": { ... }
   }
 }
 ```
+
+`content` is the report as JSON text, or CSV text with `params.format` `csv`.
 
 ### Download Executive PDF
 ```http
@@ -6276,7 +6268,7 @@ The routes are always served; a protocol turned off in Settings refuses its requ
 
 Two limiters run in every node, and a request must pass both. A refused request answers `429` with `Retry-After`, `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers, whichever limiter refused it; a refusal by a route limit also carries `X-RateLimit-Reset`.
 
-- **Route limits (flask-limiter).** 200 requests per minute and 2000 per hour per client address on every route without a limit of its own, and per-route limits on sign-in: `POST /api/v2/auth/login/password` 5 per minute, `POST /api/v2/auth/login/webauthn/verify` 5 per minute, `POST /api/v2/sso/ldap/login` 5 per minute, `POST /api/v2/auth/login/2fa`, `/auth/login/2fa/webauthn/options`, `/auth/login/2fa/webauthn/verify`, `/auth/login/mtls` and `/auth/login/webauthn/start` 10 per minute, `POST /api/v2/auth/forgot-password` 3 per hour and `POST /api/v2/auth/reset-password` 5 per hour.
+- **Route limits (flask-limiter).** 200 requests per minute and 2000 per hour per client address on every route without a limit of its own, and per-route limits on sign-in: `POST /api/v2/auth/login/password` 5 per minute, `POST /api/v2/auth/login/webauthn/verify` 5 per minute, `POST /api/v2/sso/ldap/login` 5 per minute, `POST /api/v2/auth/login/2fa`, `/auth/login/2fa/webauthn/options`, `/auth/login/2fa/webauthn/verify`, `/auth/login/mtls` and `/auth/login/webauthn/start` 10 per minute, `POST /api/v2/auth/forgot-password` 3 per hour and `POST /api/v2/auth/reset-password` 5 per hour. The lock-screen routes have the same limits: `POST /api/v2/auth/unlock/password` and `/auth/unlock/webauthn/verify` 5 per minute, `/auth/unlock/2fa`, `/auth/unlock/2fa/webauthn/options`, `/auth/unlock/2fa/webauthn/verify`, `/auth/unlock/certificate` and `/auth/unlock/webauthn/options` 10 per minute.
 - **Tiered limiter (API and protocol endpoints).** Rates by path prefix in four tiers (auth, heavy, standard, protocol), each with a requests-per-minute rate and a burst. The defaults are set with `RATE_LIMIT_{AUTH,HEAVY,STANDARD,PROTOCOL}_{RPM,BURST}`; `RATE_LIMIT_ENABLED=false` (or `0`, `no`, `off`, any case) turns off both limiters, this one and the route limits above. Settings > Security, or `PUT /api/v2/system/security/rate-limit`, changes the limit of a path, the switch and the whitelist; the switch acts on this limiter only, never on the route limits, and has no effect while `RATE_LIMIT_ENABLED` turns the limiters off.
 
 Requests from private (RFC 1918), loopback and link-local addresses are exempt from both limiters unless `RATE_LIMIT_TRUST_LAN=false`. Neither limiter counts the interface's own files (build assets, favicon, fonts, Swagger UI files); index.html, the guide pages, the API and the protocols are counted. Counters are kept in memory, per node. Behind a proxy, set `UCM_BEHIND_PROXY` and `UCM_TRUSTED_PROXIES` so the limits see the client's address. The tier table is in [SECURITY.md](SECURITY.md#4-rate-limiting); the effect of several nodes is in [HA.md](HA.md#rate-limits).

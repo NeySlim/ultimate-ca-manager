@@ -7,24 +7,36 @@ All features are included in UCM as core functionality. There is no separate "Pr
 | Feature | Status | Backend Module |
 |---------|--------|----------------|
 | Certificate Management | Stable | `api/v2/certificates/` |
-| Multiple CAs | Stable | `api/v2/cas/` |
-| ACME Protocol | Stable | `api/v2/acme.py` |
-| SCEP Protocol | Stable | `api/v2/scep.py` |
+| Multiple CAs | Stable | `api/v2/cas/`, `api/v2/cas.py` |
+| ACME Server | Stable | `api/acme/`, `api/v2/acme/` |
+| ACME Client | Stable | `api/v2/acme_client/` |
+| SCEP Protocol (with RA) | Stable | `api/scep_protocol.py`, `api/v2/scep.py`, `services/scep/` |
+| EST Protocol | Stable | `api/est_protocol.py`, `api/v2/est.py` |
+| Windows Enrollment (CEP/CES) | Stable | `api/xcep_protocol.py`, `api/wstep_protocol.py`, `api/v2/windows_profiles.py` |
+| CRL and OCSP | Stable | `api/cdp_routes.py`, `api/ocsp_routes.py`, `api/v2/crl.py`, `services/crl_service.py`, `services/ocsp_service.py` |
+| Time Stamping Authority (TSA) | Stable | `api/tsa_protocol.py`, `api/v2/tsa.py`, `services/tsa_service.py` |
+| SSH CA | Stable | `api/v2/ssh/`, `api/v2/ssh_cas.py`, `api/v2/ssh_certificates.py`, `api/v2/ssh_hosts.py` |
 | User Groups | Stable | `api/v2/groups.py` |
 | Custom RBAC Roles | Stable | `api/v2/rbac.py` |
-| SSO (LDAP/OAuth2/SAML) | Experimental | `api/v2/sso/` |
-| HSM Integration | Experimental | `api/v2/hsm.py` |
-| mTLS Authentication | Experimental | `api/v2/mtls.py` |
+| SSO (LDAP/OAuth2/SAML) | Stable | `api/v2/sso/` |
+| HSM Integration | Stable | `api/v2/hsm.py`, `services/hsm/` |
+| mTLS Authentication | Experimental | `api/v2/mtls.py`, `services/mtls_auth_service.py` |
 | WebAuthn/FIDO2 | Stable | `api/v2/webauthn.py` |
-| TOTP 2FA | Stable | `api/v2/account.py` |
-| Certificate Policies | Experimental | `api/v2/policies.py` |
+| TOTP 2FA | Stable | `api/v2/account/twofa.py` |
+| Certificate Policies and Approvals | Stable | `api/v2/policies.py`, `services/policy_service.py`, `services/approval_gate.py` |
 | Webhooks | Stable | `api/v2/webhooks.py` |
-| Trust Store | Stable | `api/v2/truststore.py` |
-| Advanced Audit Logs | Stable | `api/v2/audit.py` |
-| Reports & Analytics | Stable | `api/v2/reports.py` |
-| Auto-Update (ucm-watcher) | Stable | `services/updates.py` |
+| Trust Store | Stable | `api/v2/truststore.py`, `services/trust_store.py` |
+| Advanced Audit Logs | Stable | `api/v2/audit.py`, `services/audit_service.py` |
+| Reports & Analytics | Stable | `api/v2/reports.py`, `services/report_service.py` |
+| Updates (ucm-watcher) | Stable | `api/v2/system/updates.py`, `services/updates.py` |
+| Microsoft AD CS | Stable | `api/v2/msca.py`, `services/msca/` |
+| High Availability | Stable | `utils/ha.py`, `services/cluster_commands.py`, `services/scheduler_leader.py` ([HA](HA.md)) |
+| FIPS Mode | Stable | `fips_mode.py`, `services/fips_preflight.py` |
+| CA/Browser Forum Mode | Stable | `services/cabf/` |
+| Certificate Discovery | Stable | `api/v2/discovery.py`, `services/discovery_service.py` |
+| Backups | Stable | `api/v2/system/backup.py`, `services/backup_service.py`, `services/backup/` |
 
-> Features marked **Experimental** are functional but may have limited testing. They display an "Experimental" badge in the UI.
+Paths are relative to `backend/`. Only mTLS client certificate authentication is marked **Experimental**; it is the only feature that displays an "Experimental" badge in the UI.
 
 ---
 
@@ -39,9 +51,10 @@ Organize users into groups with shared permissions.
 - Role inheritance from group membership
 
 ### Default Groups
-- **Administrators** - Full system access
 - **Certificate Operators** - Manage certificates and CSRs
-- **Auditors** - Read-only audit access
+- **Auditors** - Read-only access to audit logs, certificates and CAs
+
+A group never grants the admin role, so there is no Administrators group.
 
 ### API Endpoints
 ```
@@ -62,20 +75,22 @@ Define granular permissions beyond the built-in roles.
 
 ### Features
 - Create custom roles with specific permissions
-- Inherit from base roles (admin, operator, auditor, viewer)
+- Inherit from another custom role (a custom role cannot inherit from a built-in role)
 - Granular permission control per resource type
 - Role hierarchy with permission inheritance
 - Certificate, CSR, CA, private key, approval and key recovery permissions limited to chosen CAs, for roles and groups ([Access Control](RBAC.md))
 
 ### Permission Categories
-- Certificates: read, write, delete, revoke, renew
-- CAs: read, write, delete, sign
-- CSRs: read, write, delete, sign
-- Users: read, write, delete
-- Settings: read, write
-- Audit: read
-- HSM: read, write, delete
-- SSO: read, write, delete
+- Certificates: read, write, delete
+- CAs: read, write, delete
+- CSRs: read, write, delete
+- Private keys: read
+- Users: read
+- Settings: read, write, delete
+- Audit: read, export
+- HSM: read, delete
+
+Permissions that only an administrator may hold (for example writing users, any SSO permission, or writing HSM providers) cannot be granted to a custom role; `GET /api/v2/rbac/permissions` lists the ones that can.
 
 ### API Endpoints
 ```
@@ -102,7 +117,7 @@ Single Sign-On with enterprise identity providers.
 - Auto-create users on first SSO login
 - Auto-update user info on each login
 - Map SSO groups to UCM roles
-- Multiple providers simultaneously
+- One provider of each type (LDAP, OAuth2/OIDC, SAML), all usable at the same time
 - Connection testing before enabling
 
 ### LDAP Configuration
@@ -152,6 +167,7 @@ Hardware Security Module support for secure key storage.
 - **AWS CloudHSM** - AWS managed HSM clusters
 - **Azure Key Vault** - Azure managed key storage
 - **Google Cloud KMS** - Google Cloud key management
+- **OpenBao** - OpenBao Transit secrets engine
 
 ### Features
 - Store CA private keys in HSM
@@ -163,16 +179,22 @@ Hardware Security Module support for secure key storage.
 ### PKCS#11 Configuration
 ```json
 {
-  "provider_type": "pkcs11",
-  "pkcs11_library_path": "/usr/lib/softhsm/libsofthsm2.so",
-  "pkcs11_slot_id": 0,
-  "pkcs11_token_label": "UCM Token"
+  "name": "UCM Token",
+  "type": "pkcs11",
+  "config": {
+    "module_path": "/usr/lib/softhsm/libsofthsm2.so",
+    "token_label": "UCM Token",
+    "user_pin": "...",
+    "slot_index": 0
+  }
 }
 ```
 
 ### Key Types
 - RSA (2048, 3072, 4096 bit)
 - ECDSA (P-256, P-384, P-521)
+- ECDSA Brainpool (P-256, P-384, P-512)
+- ML-DSA (44, 65, 87)
 - AES (128, 256 bit) for encryption
 
 ### API Endpoints
@@ -185,7 +207,6 @@ POST /api/v2/hsm/providers/:id/test - Test connection
 GET /api/v2/hsm/keys - List all keys
 POST /api/v2/hsm/providers/:id/keys - Generate key
 DELETE /api/v2/hsm/keys/:id - Destroy key
-GET /api/v2/hsm/stats - HSM statistics
 ```
 
 ---
