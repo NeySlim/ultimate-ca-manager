@@ -107,9 +107,11 @@ def update_mtls_settings():
             return error_response('Trusted CA not found', 404)
 
     # Required closes the listener to anyone without a certificate: the admin asking must hold
-    # one the handshake takes (enabled, valid, unrevoked, issued by the mTLS CA), or is locked out
-    stays_enabled = enabled if enabled is not None else _get_mtls_config('mtls_enabled', 'false') == 'true'
-    if required and stays_enabled:
+    # one the handshake takes (enabled, valid, unrevoked, issued under the mTLS CA), or is locked
+    # out. Judged on the state the request leaves, whichever field it changes
+    final_enabled = enabled if enabled is not None else _get_mtls_config('mtls_enabled', 'false') == 'true'
+    final_required = required if required is not None else _get_mtls_config('mtls_required', 'false') == 'true'
+    if final_required and final_enabled:
         anchor_ref = ca_id if ca_id is not None else _get_mtls_config('mtls_trusted_ca_id')
         anchor = CA.query.filter_by(refid=anchor_ref).first() if anchor_ref else None
         own = AuthCertificate.query.filter_by(user_id=g.current_user.id).all()

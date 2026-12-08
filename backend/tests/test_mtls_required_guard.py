@@ -142,3 +142,25 @@ def test_turning_required_off_is_never_held(app, auth_client, guard):
     r = auth_client.put('/api/v2/mtls/settings', data=json.dumps({
         'enabled': True, 'required': False, 'trusted_ca_id': mtls_ca['refid']}), content_type='application/json')
     assert r.status_code == 200, r.data
+
+
+def _put(client, body):
+    return client.put('/api/v2/mtls/settings', data=json.dumps(body), content_type='application/json')
+
+
+def test_turning_mtls_on_with_required_already_stored_is_checked(app, auth_client, guard):
+    """Required stored while mTLS is off, then mTLS turned on: the final state is Required."""
+    mtls_ca, other = guard
+    _enrol(auth_client, other)
+    r = _put(auth_client, {'enabled': False, 'required': True, 'trusted_ca_id': mtls_ca['refid']})
+    assert r.status_code == 200, r.data
+    _refused(_put(auth_client, {'enabled': True}))
+
+
+def test_changing_the_anchor_alone_under_required_is_checked(app, auth_client, guard):
+    """Required on with a certificate of the mTLS CA, then the anchor moved to another CA."""
+    mtls_ca, other = guard
+    _enrol(auth_client, mtls_ca)
+    assert _require(auth_client, mtls_ca).status_code == 200
+    _refused(_put(auth_client, {'trusted_ca_id': other['refid']}))
+
