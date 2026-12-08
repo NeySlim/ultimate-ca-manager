@@ -29,8 +29,15 @@ def _check_size(pem_data):
     return None
 
 
-_PEM_BEGIN = '-----BEGIN CERTIFICATE-----'
-_PEM_END = '-----END CERTIFICATE-----'
+# The two labels pyca reads as a certificate
+_PEM_LABELS = ('CERTIFICATE', 'X509 CERTIFICATE')
+
+
+def _next_begin(text, at):
+    """(position, label) of the next certificate BEGIN line from *at*, (-1, None) when none."""
+    found = [(text.find(f'-----BEGIN {label}-----', at), label) for label in _PEM_LABELS]
+    found = [item for item in found if item[0] >= 0]
+    return min(found) if found else (-1, None)
 
 
 class _TooManyBlocks(ValueError):
@@ -44,30 +51,31 @@ def _pem_certificates(text):
     try:
         certs = x509.load_pem_x509_certificates(text.encode())
         # A block never closed is skipped by the loader: every BEGIN must give a certificate
-        if len(certs) == text.count(_PEM_BEGIN):
+        if len(certs) == sum(text.count(f'-----BEGIN {label}-----') for label in _PEM_LABELS):
             return certs, []
     except ValueError:
         pass
     certs, unread, at, position = [], [], 0, 0
     while True:
-        start = text.find(_PEM_BEGIN, at)
+        start, label = _next_begin(text, at)
         if start < 0:
             return certs, unread
         position += 1
         if position > MAX_DECODE_CERTS:
             raise _TooManyBlocks()
-        end = text.find(_PEM_END, start + len(_PEM_BEGIN))
+        begin, end_line = f'-----BEGIN {label}-----', f'-----END {label}-----'
+        end = text.find(end_line, start + len(begin))
         if end < 0:
-            # No END anywhere after it: neither this block nor any later one closes
+            # No END of its label after it: this block never closes; the reading stops there
             unread.append(position)
             return certs, unread
         # A BEGIN before this block's END: this block was never closed
-        following = text.find(_PEM_BEGIN, start + len(_PEM_BEGIN))
+        following, _ = _next_begin(text, start + len(begin))
         if 0 <= following < end:
             unread.append(position)
             at = following
             continue
-        at = end + len(_PEM_END)
+        at = end + len(end_line)
         try:
             certs.append(x509.load_pem_x509_certificate(text[start:at].encode()))
         except ValueError:
@@ -175,7 +183,7 @@ def decode_cert():
         else:
             # Try PEM certificate
             try:
-                if '-----BEGIN CERTIFICATE-----' in pem_data:
+                if any(f'-----BEGIN {label}-----' in pem_data for label in _PEM_LABELS):
                     # Every CERTIFICATE block, other blocks (a key) skipped; an unreadable one named
                     certs, unread = _pem_certificates(pem_data)
                     input_format = 'pem'

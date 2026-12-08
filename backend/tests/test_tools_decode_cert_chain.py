@@ -223,3 +223,19 @@ def test_more_blocks_than_the_decoder_reads_are_refused(auth_client, pki, closed
     body = _decode(auth_client, text, status=400)
     assert 'Too many certificates' in json.dumps(body)
 
+
+def _x509_label(pem):
+    return pem.replace('BEGIN CERTIFICATE', 'BEGIN X509 CERTIFICATE').replace('END CERTIFICATE', 'END X509 CERTIFICATE')
+
+
+def test_an_x509_certificate_block_is_read_beside_a_broken_one(auth_client, pki):
+    """The label pyca also reads: such a block is decoded, never dropped without a word."""
+    broken = _BEGIN + 'TUlJQm5vdA==\n' + _END
+    data = _decode(auth_client, _pem(pki['leaf']) + _x509_label(_pem(pki['inter'])) + broken)
+    assert data['certificate_count'] == 2 and data['unread_blocks'] == [3]
+    assert _cns(data['chain']) == ['Decode Intermediate']
+    alone = _decode(auth_client, _x509_label(_pem(pki['inter'])))
+    assert alone['subject']['commonName'] == 'Decode Intermediate' and alone['input_format'] == 'pem'
+    cut = _decode(auth_client, _x509_label(_pem(pki['leaf'])) + '-----BEGIN X509 CERTIFICATE-----\nMIIB')
+    assert cut['certificate_count'] == 1 and cut['unread_blocks'] == [2]
+
