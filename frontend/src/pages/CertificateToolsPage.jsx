@@ -3,7 +3,7 @@
  * tools, then the tool chosen in its frame (one at a time): its fields, its run as the line of a
  * settings test (the button, then the outcome in words), and the details of the outcome under it.
  */
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toolsService } from '../services'
 import { useNotification } from '../contexts'
@@ -11,7 +11,8 @@ import { useClipboard } from '../hooks'
 import { usePermission } from '../hooks/usePermission'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
-import { MAX_SSL_TARGETS, parseSslTargets } from '../lib/sslTargets'
+import { maxCheckSeconds, parseSslTargets } from '../lib/sslTargets'
+import { waitShort } from '../lib/relativeTime'
 import { CertificateSave } from './tools/CertificateSave'
 import { certName } from './tools/chain'
 import { SslBatch } from './tools/SslBatch'
@@ -63,6 +64,8 @@ export default function CertificateToolsPage() {
   const [sslProblems, setSslProblems] = useState(null)
   const [sslBatch, setSslBatch] = useState(null)
   const sslStop = useRef(false)
+  // The distinct hosts of the list as typed, for the longest the run can take
+  const sslCount = useMemo(() => parseSslTargets(sslHostname, sslPort).targets.length, [sslHostname, sslPort])
   // Each run mounts fresh save panels: a new result never inherits the last one's choices
   const [run, setRun] = useState(0)
   const [csrPem, setCsrPem] = useState('')
@@ -141,7 +144,7 @@ export default function CertificateToolsPage() {
       showError(t('tools.pleaseEnterHostname'))
       return
     }
-    if (parsed.invalid.length || parsed.tooMany) {
+    if (parsed.invalid.length) {
       setSslProblems(parsed)
       return
     }
@@ -338,15 +341,17 @@ export default function CertificateToolsPage() {
     <SettingsTest id={activeTool} label={label} icon={icon} write={false} primary busy={loading} onTest={onRun} result={outcome} hint={t('tools.runHint')} hintMode="inline" />
   )
 
-  const sslProblemText = (p) => [
-    ...p.invalid.map((line) => t('tools.targetInvalidLine', { line: line.line, text: line.text, reason: t(TARGET_REASONS[line.reason]) })),
-    p.tooMany && t('tools.targetsTooMany', { count: p.targets.length, max: MAX_SSL_TARGETS }),
-  ].filter(Boolean)
+  const sslProblemText = (p) => p.invalid.map((line) => t('tools.targetInvalidLine', { line: line.line, text: line.text, reason: t(TARGET_REASONS[line.reason]) }))
   const renderSSLChecker = () => (
     <>
       <SettingsGroup legend={t('tools.sectionConnection')}>
         <Textarea id="tool-hostname" label={t('tools.hosts')} placeholder={t('common.commonNamePlaceholder')} value={sslHostname} rows={3}
-          hint={t('tools.hostsHint', { max: MAX_SSL_TARGETS })} onChange={(e) => setSslHostname(e.target.value)} />
+          hint={t('tools.hostsHint')} onChange={(e) => setSslHostname(e.target.value)}
+          after={sslCount > 0 && (
+            <small id="tool-hostname-estimate" aria-live="polite">
+              {t('tools.hostsEstimate', { count: sslCount, duration: waitShort(maxCheckSeconds(sslCount), t) })}
+            </small>
+          )} />
         <NumberInput id="tool-port" label={t('common.portLabel')} placeholder={t('common.portPlaceholder')} value={sslPort}
           hint={t('tools.portHint')} onChange={(e) => setSslPort(e.target.value)} />
       </SettingsGroup>

@@ -144,3 +144,23 @@ export const durationLong = (days, t) => {
     years: t('time.long.years', { count: parts.count }), months: t('time.long.months', { count: parts.months }),
   })
 }
+
+/**
+ * The short form of a wait in seconds, rounded up as a bound is ("15 s", "8 min", "1 h 15 min");
+ * null for no wait.
+ */
+export function waitParts(seconds) {
+  const n = Math.ceil(Number(seconds))
+  if (!Number.isFinite(n) || n < 1) return null
+  if (n < 60) return { key: 'time.short.seconds', count: n }
+  const minutes = Math.ceil(n / 60)
+  if (minutes < 60) return { key: 'time.short.minutes', count: minutes }
+  const rest = minutes % 60
+  return rest ? { key: 'time.short.hoursMinutes', count: Math.floor(minutes / 60), minutes: rest } : { key: 'time.short.hours', count: minutes / 60 }
+}
+
+/** "15 s", "8 min", "1 h 15 min" in the user's language; '' for no wait. */
+export const waitShort = (seconds, t) => {
+  const parts = waitParts(seconds)
+  return parts ? t(parts.key, { count: parts.count, minutes: parts.minutes }) : ''
+}

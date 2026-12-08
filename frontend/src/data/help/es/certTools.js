@@ -15,7 +15,7 @@ export default {
       {
         title: 'Herramientas disponibles',
         items: [
-          { label: 'Verificador SSL', text: 'Conectar a un host remoto, o a 10 hosts como máximo uno tras otro, e inspeccionar el certificado que presenta cada uno y la cadena que envía; guardar el certificado (PEM o DER, la cadena en PEM) o importarlo en UCM. Requiere admin:system, como el descubrimiento de red' },
+          { label: 'Verificador SSL', text: 'Conectar a un host remoto, o a una lista de hosts uno tras otro, e inspeccionar el certificado que presenta cada uno y la cadena que envía; guardar el certificado (PEM o DER, la cadena en PEM) o importarlo en UCM. Requiere admin:system, como el descubrimiento de red' },
           { label: 'Decodificador CSR', text: 'Pegar una CSR en formato PEM para ver su sujeto, SAN e información de clave' },
           { label: 'Decodificador', text: 'Pegar un certificado o una cadena completa para inspeccionar su sujeto, emisor, validez, clave, SAN, usos de clave y huellas, con los certificados que lo acompañan debajo; guardarlo o importarlo como en el verificador SSL. CDP, AIA y políticas no se muestran' },
           { label: 'Comparador de claves', text: 'Verificar que un certificado, una CSR y una clave privada se corresponden' },
@@ -51,7 +51,7 @@ Un conjunto de herramientas para inspeccionar, convertir y verificar certificado
 
 Inspeccionar el certificado SSL/TLS de un servidor remoto. El verificador abre una conexión hacia cualquier host y puerto, por lo que solo se ofrece con el permiso **admin:system**, como el descubrimiento de red; se rechazan las direcciones de bucle local y de metadatos de la nube.
 
-1. Introduzca un **host** por línea (por ejemplo, \`google.com\`): un host, \`host:puerto\`, \`[IPv6]:puerto\` o una URL https, 10 como máximo
+1. Introduzca un **host** por línea (por ejemplo, \`google.com\`): un host, \`host:puerto\`, \`[IPv6]:puerto\` o una URL https, tantos como sea necesario; bajo el campo, su número y la duración máxima de la verificación si ninguno responde (15 segundos por host)
 2. Opcionalmente cambie el **puerto** (por defecto: 443), usado para una línea que no indica ninguno
 3. Haga clic en **Verificar SSL**
 
@@ -68,7 +68,7 @@ A continuación se muestra la cadena que presentó el servidor, desde su certifi
 - **Descargar**: PEM o DER del certificado del servidor; con **Incluir la cadena**, el PEM contiene también los certificados de CA de su ruta de emisión, en ese orden, sin la raíz autofirmada (el otro extremo ya tiene sus anclas de confianza, RFC 8446 §4.4.2)
 - **Importar en UCM** (permiso **write:certificates**): el certificado del servidor va a Certificados mediante la importación habitual, que nunca reemplaza uno ya guardado; con **Incluir la cadena**, los certificados de CA de esa ruta, raíz incluida, van al almacén de confianza (permiso **write:truststore**). Los demás certificados que envió el servidor no se guardan ni se importan. Un rechazo (duplicado, permiso) se muestra junto a su certificado
 
-Con varios hosts, se verifican uno tras otro, cada uno por la misma ruta y con los mismos controles de dirección que un host solo; **Detener** deja terminar la verificación en curso y no verifica los siguientes. Una tabla los resume (host, estado, caducidad, emisor, error) y cada fila verificada se abre sobre su resultado completo, con sus propios **Descargar** e **Importar en UCM**. Una línea que no se puede verificar (URL http, puerto fuera de 1 a 65535) o más de 10 hosts se señalan antes de cualquier verificación; un host indicado dos veces se verifica una sola vez. Un host solo muestra su resultado como antes.
+Con varios hosts, se verifican uno tras otro, cada uno por la misma ruta y con los mismos controles de dirección que un host solo; mientras se verifican, el progreso indica el tiempo máximo restante, y **Detener** deja terminar la verificación en curso y no verifica los siguientes. Una tabla los resume (host, estado, caducidad, emisor, error) y cada fila verificada se abre sobre su resultado completo, con sus propios **Descargar** e **Importar en UCM**. Una línea que no se puede verificar (URL http, puerto fuera de 1 a 65535) se señala antes de cualquier verificación; un host indicado dos veces se verifica una sola vez. Un host solo muestra su resultado como antes.
 
 ## Decodificador CSR
 
