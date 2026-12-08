@@ -106,6 +106,8 @@ export function useBulkAction({ type, nameOf, lookup, open, onDone }) {
     const pendingCount = data?.pending_approval?.length || 0
     if (pendingCount > 0) showWarning(t('operations.bulkPendingApproval', { count: pendingCount }))
     if (refused.length) setReport({ action: t(`common.${action}`), done: successCount, refused, open })
+    // The other members the server acted on with the selection, whose docks read them again too
+    return action === 'revoke' && revokeRelated === false ? [] : [...pairedOutside]
   }
 
   const execute = async (action, items, send, choice = {}) => {
@@ -116,10 +118,10 @@ export function useBulkAction({ type, nameOf, lookup, open, onDone }) {
     setBusy(true)
     try {
       const result = await send(items.map((item) => item.id), { relatedOf: pairs?.relatedOf, find: finder(items) })
-      tell(action, items, result, { partnerBefore, ...choice })
+      const partners = tell(action, items, result, { partnerBefore, ...choice })
       if (CHANGED[type]) {
         window.dispatchEvent(new CustomEvent('ucm:data-changed', {
-          detail: { type: CHANGED[type], action, ids: result?.data?.success || [] },
+          detail: { type: CHANGED[type], action, ids: [...(result?.data?.success || []), ...partners] },
         }))
       }
       setAsked(null)

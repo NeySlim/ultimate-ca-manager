@@ -22,6 +22,11 @@ export default function CAFloat({ ids, idPrefix, onTitle, onClose, onReplace }) 
   const [cas, setCas] = useState(null)
   const [loading, setLoading] = useState(true)
   const reload = useRef(null)
+  // Read by the listener, which outlives a move of the window to another authority
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const idRef = useRef(id)
+  idRef.current = id
   const [ocsp, setOcsp] = useState(null)
   const [issueCA, setIssueCA] = useState(null)
   // /ocsp/status is a global route (read:certificates on every CA): a holder limited to some
@@ -39,7 +44,13 @@ export default function CAFloat({ ids, idPrefix, onTitle, onClose, onReplace }) 
     reload.current = load
     load()
     if (readCerts) crlService.getOcspStatus().then((res) => { if (live) setOcsp(res?.data || null) }).catch(() => {})
-    const onChange = (e) => { if (e.detail?.type === 'ca') load() }
+    // An authority a bulk deletion removed closes its window; any other change reads the list again
+    const onChange = (e) => {
+      const { type, action, ids: changed } = e.detail || {}
+      if (type !== 'ca') return
+      if (action === 'delete' && (changed || []).some((other) => Number(other) === idRef.current)) { onCloseRef.current?.(); return }
+      load()
+    }
     window.addEventListener('ucm:data-changed', onChange)
     return () => { live = false; window.removeEventListener('ucm:data-changed', onChange) }
   }, [readCerts])

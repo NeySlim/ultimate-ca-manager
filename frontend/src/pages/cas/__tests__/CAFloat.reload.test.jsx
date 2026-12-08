@@ -3,7 +3,7 @@
  * skeleton while the list is read again, and says the load failed only when the reread lacks it too.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 
 const m = vi.hoisted(() => ({ cas: vi.fn(), said: [] }))
 
@@ -49,5 +49,26 @@ describe('a CA window moved to a CA just created', () => {
     render(<CAFloat ids={['9']} idPrefix="t" />)
     await screen.findByText('inspector.loadFailed')
     expect(m.cas).toHaveBeenCalledTimes(2)
+  })
+
+  it('closes the window of an authority a bulk deletion removed, never saying the load failed (#486)', async () => {
+    m.cas.mockResolvedValueOnce({ data: NEW }).mockResolvedValue({ data: OLD })
+    const onClose = vi.fn()
+    render(<CAFloat ids={['7']} idPrefix="t" onClose={onClose} />)
+    await screen.findByText('side 7')
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca', action: 'delete', ids: [7] } })) })
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(m.said).not.toContain('inspector.loadFailed')
+  })
+
+  it('stays open when the deletion took other authorities', async () => {
+    m.cas.mockResolvedValue({ data: NEW })
+    const onClose = vi.fn()
+    render(<CAFloat ids={['7']} idPrefix="t" onClose={onClose} />)
+    await screen.findByText('side 7')
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca', action: 'delete', ids: [3] } })) })
+    await waitFor(() => expect(m.cas).toHaveBeenCalledTimes(2))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByText('side 7')).toBeTruthy()
   })
 })
