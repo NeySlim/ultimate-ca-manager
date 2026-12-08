@@ -466,7 +466,7 @@ Tick two to four certificates in the list and click **Compare** in the selection
 
 Tick certificates in the list and use **Renew**, **Revoke** or **Delete** in the selection bar to act on all of them at once, through the same routes as Operations. Each button shows to whoever holds its right on at least one CA: write:certificates for Renew and Revoke, delete:certificates for Delete. **Revoke** asks for the reason and, when the selection holds a member of a hybrid pair, whether to revoke the other member too. These actions take the ticked rows only: once **Select all N results** is chosen they are disabled, and only the export takes every result.
 
-A confirmation names the selected certificates. When the server refuses some of them, a report lists each one with its reason, for example a valid certificate under a CA that publishes its revocations, which is revoked before it is deleted. The list is then read again and the selection cleared.
+A confirmation names the selected certificates. When the server refuses some of them, a report lists each one with its reason, for example a valid certificate under a CA that publishes its revocations, which must be revoked before it can be deleted. The list is then read again and the selection cleared.
 
 ## Filtering & Search
 
