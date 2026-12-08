@@ -38,9 +38,10 @@ export default function AuditSection({ settings, fieldErrors = {}, updateSetting
   return (
     <>
       <SettingsGroup legend={t('settings.auditLogging')}>
+        {/* The range it accepts and the daily deletion stay in view */}
         <NumberInput id="set-audit_retention_days" label={<AdminLockLabel text={t('settings.logRetention')} locked={!canAdminSettings} mockup />}
           value={shownNumber(settings.audit_retention_days ?? 0)} onChange={(e) => updateSetting('audit_retention_days', typedNumber(e))}
-          hint={t('settings.logRetentionHelp')} disabled={!canAdminSettings} error={fieldErrors.audit_retention_days} />
+          hint={t('settings.logRetentionHelp')} hintMode="inline" disabled={!canAdminSettings} error={fieldErrors.audit_retention_days} />
       </SettingsGroup>
 
       <SettingsGroup legend={t('settings.remoteSyslog')} hint={t('settings.remoteSyslogDesc')}>

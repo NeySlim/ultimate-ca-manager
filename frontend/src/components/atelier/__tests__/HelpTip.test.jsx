@@ -80,17 +80,20 @@ describe('HelpTip', () => {
 })
 
 describe('the short or long rule', () => {
-  it('keeps one short sentence inline and sends a long or a two-sentence hint to the bubble', () => {
+  it('keeps one line of at most two sentences inline and sends a longer hint to the bubble', () => {
     expect(isShortHint(SHORT)).toBe(true)
     expect(isShortHint('Separate several addresses with commas.')).toBe(true)
     expect(isShortHint(LONG)).toBe(false)
-    expect(isShortHint('Two words. Then more.')).toBe(false)
+    expect(isShortHint('Two words. Then more.')).toBe(true)
+    expect(isShortHint('The outcome shows here; nothing is saved.')).toBe(true)
+    expect(isShortHint('One. Two. Three.')).toBe(false)
     expect(isShortHint('x'.repeat(80))).toBe(true)
     expect(isShortHint('x'.repeat(81))).toBe(false)
     // a wide script takes two columns a character
     expect(isShortHint('证'.repeat(40))).toBe(true)
     expect(isShortHint('证'.repeat(41))).toBe(false)
-    expect(isShortHint('一句话。再一句')).toBe(false)
+    expect(isShortHint('一句话。再一句')).toBe(true)
+    expect(isShortHint('一句。两句。三句')).toBe(false)
   })
 
   it('obeys a forced mode, and keeps a hint that is not text inline', () => {
