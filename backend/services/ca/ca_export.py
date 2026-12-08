@@ -31,7 +31,11 @@ class CAExportMixin:
         ca = db.session.get(CA, ca_id)
         if not ca:
             raise ValueError("CA not found")
+        return CAExportMixin.ca_details_of(ca)
 
+    @staticmethod
+    def ca_details_of(ca) -> Dict:
+        """get_ca_details for a CA row, stored or not."""
         cert_pem = get_ca_cert_pem(ca)
         details = TrustStoreService.parse_certificate_details(cert_pem)
         details['fingerprints'] = TrustStoreService.get_certificate_fingerprints(cert_pem)

@@ -795,6 +795,44 @@ def create_ca():
         return error_response("Failed to create CA", 500)
 
 
+def ca_certificate_fields(ca, crl_status, next_crl_update):
+    """The detail's fields read from *ca*'s certificate (a row or an unsaved one), with its CRL state."""
+    out = {}
+    try:
+        details = CAService.ca_details_of(ca)
+        fingerprints = details.get('fingerprints', {})
+        key_algo, key_size = _public_key_summary(x509.load_pem_x509_certificate(
+            base64.b64decode(ca.crt), default_backend()).public_key())
+        out.update({
+            'commonName': details.get('subject', {}).get('CN', ca.descr),
+            'org': details.get('subject', {}).get('O', ''),
+            'country': details.get('subject', {}).get('C', ''),
+            'keyAlgo': key_algo,
+            'keySize': key_size,
+            'fingerprint': fingerprints.get('sha256', ''),
+            'thumbprint_sha256': fingerprints.get('sha256', ''),
+            'thumbprint_sha1': fingerprints.get('sha1', ''),
+            'signature_algorithm': details.get('signature_algorithm'),
+            'crlStatus': crl_status,
+            'nextCrlUpdate': next_crl_update
+        })
+        from utils.serial_format import format_serial_colon
+        serial_raw = details.get('serial_number')
+        if serial_raw:
+            out['serial_number'] = format_serial_colon(serial_raw)
+    except Exception:
+        # Fallback if parsing fails
+        pass
+
+    # Parse X.509 extensions from CA certificate
+    try:
+        from utils.cert_extensions import parse_certificate_extensions
+        out['extensions'] = parse_certificate_extensions(ca.crt)
+    except Exception:
+        pass
+    return out
+
+
 @bp.route('/api/v2/cas/<int:ca_id>', methods=['GET'])
 @require_auth(['read:cas'], ca_scoped=True)
 def get_ca(ca_id):
@@ -829,41 +867,7 @@ def get_ca(ca_id):
     except Exception:
         pass
 
-    # Get parsed certificate details
-    try:
-        details = CAService.get_ca_details(ca_id)
-        fingerprints = details.get('fingerprints', {})
-        key_algo, key_size = _public_key_summary(x509.load_pem_x509_certificate(
-            base64.b64decode(ca.crt), default_backend()).public_key())
-        # Merge details into response
-        ca_data.update({
-            'commonName': details.get('subject', {}).get('CN', ca.descr),
-            'org': details.get('subject', {}).get('O', ''),
-            'country': details.get('subject', {}).get('C', ''),
-            'keyAlgo': key_algo,
-            'keySize': key_size,
-            'fingerprint': fingerprints.get('sha256', ''),
-            'thumbprint_sha256': fingerprints.get('sha256', ''),
-            'thumbprint_sha1': fingerprints.get('sha1', ''),
-            'signature_algorithm': details.get('signature_algorithm'),
-            'crlStatus': crl_status,
-            'nextCrlUpdate': next_crl_update
-        })
-        from utils.serial_format import format_serial_colon
-        serial_raw = details.get('serial_number')
-        if serial_raw:
-            ca_data['serial_number'] = format_serial_colon(serial_raw)
-    except Exception:
-        # Fallback if parsing fails
-        pass
-
-    # Parse X.509 extensions from CA certificate
-    try:
-        from utils.cert_extensions import parse_certificate_extensions
-        ca_data['extensions'] = parse_certificate_extensions(ca.crt)
-    except Exception:
-        pass
-
+    ca_data.update(ca_certificate_fields(ca, crl_status, next_crl_update))
     return success_response(data=ca_data)
 
 

@@ -715,6 +715,13 @@ resolving). Returned as `url_slug` (null when not opted in).
 GET /api/v2/cas/{ca_id}
 ```
 
+### Read a CA Certificate File (Prefill)
+```http
+POST /api/v2/cas/prefill
+```
+
+Body `{"pem": "-----BEGIN CERTIFICATE-----..."}`: one PEM certificate block and nothing else (a private key, a second certificate or text around the block is refused with `400`; at most 256 KB, else `413`). It answers what `GET /api/v2/cas/{ca_id}` answers for that certificate once imported, so the Create CA form prefills from a file as it does from a stored CA (#474). Nothing is stored. `id` and `refid` are null; `parent_id` and `caref` name the managed CA whose SKI is the file's AKI, and only when the caller's `read:cas` covers it, else null; what describes a stored row (revocation, certificate counts, cross-certificates, previous certificates, the parent to confirm) is empty. Same right as `POST /api/v2/cas`: `write:cas` (an API key needs that scope).
+
 ### Update CA
 ```http
 PATCH /api/v2/cas/{ca_id}
@@ -1309,6 +1316,8 @@ key type answers `400`, and so does a policy that requires approval. The respons
 GET /api/v2/certificates/{cert_id}
 ```
 
+`POST /api/v2/certificates/prefill` answers the same detail for a certificate that is not stored (#474): see [Read a Certificate File (Prefill)](#read-a-certificate-file-prefill).
+
 `validation_type` is `dv`, `ov`, `iv` or `ev` when the certificate carries exactly one CA/Browser Forum reserved policy OID, read from the certificate and not from its template; it is null without one, with several, and for a CA certificate. `extensions.certificate_policies.policies` names those OIDs (`domain-validated`, `organization-validated`, `individual-validated`, `ev-guidelines`). `GET /api/v2/cas/{ca_id}` has no `validation_type`. The list (`GET /api/v2/certificates`) carries the same field on each item and filters on it (`validation_type=dv`, or `none`; see [Certificate list filters](#certificate-list-filters)).
 
 `no_rev_avail` is true when the certificate carries noRevAvail (RFC 9608), read from the certificate, an imported one included; the list carries it on each item too, and `extensions.other_extensions` names the extension `noRevAvail`.
@@ -1328,6 +1337,13 @@ Path validation fails under a revoked CA (RFC 5280 §6), while the certificate's
 | `chain[]` | each CA of the path, issuer first, with `revoked` (`true`/`false`), and `revoked_at` and `revoke_reason` when revoked; a trust store anchor is never marked |
 
 Each item of `GET /api/v2/certificates` carries `chain_status` only for this: `{status: "revoked" | "broken", revoked_ca, own_chain}`, else null. Both the list and the detail decide the revocation from the CA the certificate's `caref` names, walked once per CA and request; a certificate without `caref` whose issuer is found by its key is `partial`, never `revoked`, though the link of a revoked issuer is marked. `chain_revoked=true` selects the certificates neither revoked nor expired among them; `GET /api/v2/certificates/stats` and `GET /api/v2/dashboard/stats` count them as `chain_revoked`, out of `valid` and `expiring`, so `valid`, `expiring`, `expired`, `revoked` and `chain_revoked` add up to the total. An expired or revoked certificate under a revoked CA stays counted as expired or revoked. The compliance score and the Prometheus status gauges do not read the chain; the gauge `ucm_certificates_chain_revoked` counts the live certificates of that bucket.
+
+### Read a Certificate File (Prefill)
+```http
+POST /api/v2/certificates/prefill
+```
+
+Body `{"pem": "-----BEGIN CERTIFICATE-----..."}`: one PEM certificate block and nothing else (a private key, a second certificate or text around the block is refused with `400`; at most 256 KB, else `413`). It answers what `GET /api/v2/certificates/{cert_id}` answers for that certificate once imported, so the issue form prefills from a file as it does from a stored certificate (#474). Nothing is stored. `id` and `refid` are null, `source` is `import`; `caref` names the managed CA whose SKI is the file's AKI, and only when the caller's `write:certificates` covers it, else null; `chain_status`, `revocation_published`, `ocsp_answers_revocation`, `local_revocation_lift`, `related_on_hold_id` and `ct_scts` are null. Same right as `POST /api/v2/certificates`: `write:certificates`, held on every CA or on some CAs only (an API key needs that scope).
 
 ### Export Certificate
 ```http
