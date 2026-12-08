@@ -239,3 +239,30 @@ def test_an_x509_certificate_block_is_read_beside_a_broken_one(auth_client, pki)
     cut = _decode(auth_client, _x509_label(_pem(pki['leaf'])) + '-----BEGIN X509 CERTIFICATE-----\nMIIB')
     assert cut['certificate_count'] == 1 and cut['unread_blocks'] == [2]
 
+
+def test_a_ca_already_registered_takes_no_request_key(app, auth_client):
+    """Importing a CA that is already stored updates its record: the waiting request's key is not taken."""
+    import uuid
+    from models import CA, Certificate, db
+    from services.import_service import extract_cert_info
+    from tests.test_import_review import _csr_b64, _enc
+    root = _issue('Decode Known Root', ca=True)
+    inter, key = _issue('Decode Known Intermediate', issuer=root, ca=True)
+    with app.app_context():
+        request_row = Certificate(refid=str(uuid.uuid4()), descr='Decode Known Intermediate',
+                                  csr=_csr_b64('Decode Known Intermediate', key, ca=True), prv=_enc(key),
+                                  crt=None, subject='CN=Decode Known Intermediate')
+        info = extract_cert_info(inter)
+        ca_row = CA(refid=str(uuid.uuid4()), descr='Decode Known Intermediate', serial=0,
+                    crt=base64.b64encode(_pem(inter).encode()).decode(), subject=info['subject'],
+                    issuer=info['issuer'], serial_number=str(inter.serial_number))
+        db.session.add_all([request_row, ca_row])
+        db.session.commit()
+        ids = request_row.id, ca_row.id
+    try:
+        assert _decode(auth_client, _pem(inter))['completes_pending_request'] is False
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(Certificate, ids[0]))
+            db.session.delete(db.session.get(CA, ids[1]))
+            db.session.commit()

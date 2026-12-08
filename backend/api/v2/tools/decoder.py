@@ -87,8 +87,15 @@ def _completes_pending_request(cert):
     Said only to an account with write:cas, the one that may import it: no one else learns of the request."""
     from flask import g
     from auth.unified import has_permission
-    from services.import_service import find_pending_csr_for_certificate, is_ca_certificate
+    from services.import_service import (
+        extract_cert_info, find_existing_ca, find_pending_csr_for_certificate, is_ca_certificate)
     if not has_permission('write:cas', getattr(g, 'permissions', None) or []) or not is_ca_certificate(cert):
+        return False
+    # A CA already stored is updated in place (or refused): the request's key is not taken
+    try:
+        if find_existing_ca(extract_cert_info(cert), cert, any_validity=True) is not None:
+            return False
+    except Exception:
         return False
     pending = find_pending_csr_for_certificate(cert)
     return bool(pending is not None and pending.prv)
