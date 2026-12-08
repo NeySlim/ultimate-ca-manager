@@ -12,10 +12,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - CAs: the deletion of a CA that issued sub-CAs or certificates offers to delete them with it, once its name is typed: the whole tree goes in one transaction or nothing does, a binding on any CA of the tree still refuses it, and each deletion is audited (#490).
-- Tools: the SSL Checker takes any number of hosts instead of 10, still one after the other, and says under the field how long the list can take at most if no host answers (15 seconds each) and, while it runs, the longest time left (#480).
 
 ### Changed
 
+- Tools: the SSL Checker takes any number of hosts instead of 10, checked one after the other. It says how long the list can take at most (15 seconds per silent host) and waits out the request limit (#480).
 - SSO, HSM, certificate policies and the Microsoft AD CS connector are documented as stable, and the Microsoft AD CS settings no longer show an Experimental badge; mTLS client certificate sign-in stays experimental.
 
 ### Fixed
