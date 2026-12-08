@@ -468,3 +468,43 @@ def test_a_refused_renewal_of_a_stored_certificate_is_audited(app, client, ra_pr
     assert _response_attributes(response.data)[PKI_STATUS_OID] == FAILURE
     with app.app_context():
         assert AuditLog.query.filter(AuditLog.id > floor).all() == []
+
+
+@pytest.mark.parametrize('stage', ['content', 'issuance', 'commit'])
+def test_every_refusal_of_a_stored_renewal_is_audited(app, client, ra_profile, monkeypatch, stage):
+    """#481: as WSTEP's Certificate binding, a renewal of a certificate stored here refused after
+    the renewal checks (policy or names, signing, subject taken at commit) writes a failed entry."""
+    from models.audit_log import AuditLog
+    from services.cert.unique_subject import SubjectTaken
+    from services.scep.scep_service import SCEPService
+    _pid, slug = ra_profile
+    ra = _current_ra(app, ra_profile[0])
+    identity = _client_identity(f'audit {stage} refused device')
+    old = _issued(_post(client, slug, _pkcs_req(ra, identity)).data, identity)
+    if stage == 'content':
+        monkeypatch.setattr(SCEPService, '_content_refusal', lambda self, csr, renewal_of: 'Policy violation: no')
+        reason = 'Policy violation: no'
+    elif stage == 'issuance':
+        def fail(self, *args, **kwargs):
+            raise RuntimeError('signing failed')
+        monkeypatch.setattr(SCEPService, '_auto_approve_request', fail)
+        reason = 'signing failed'
+    else:
+        def taken(self):
+            raise SubjectTaken('CN=x', 'ab12')
+        monkeypatch.setattr(SCEPService, '_count_issuance', taken)
+        reason = 'the subject CN=x is already carried by certificate serial ab12'
+    from models import Certificate
+    with app.app_context():
+        floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+        stored = Certificate.query.count()
+    response = _post(client, slug, _pkcs_req(ra, (old, identity[1]), message_type=17))
+    assert _response_attributes(response.data)[PKI_STATUS_OID] == FAILURE
+    with app.app_context():
+        # The entry's commit stores nothing of the refused renewal
+        assert Certificate.query.count() == stored
+        (row,) = AuditLog.query.filter(AuditLog.id > floor).all()
+        assert (row.action, row.resource_type, row.success, row.username, row.details) == (
+            'certificate.renewed', 'certificate', False, 'scep',
+            f'SCEP renewal refused from 127.0.0.1: {reason} '
+            f'(old serial {old.serial_number}, profile {slug}, encrypted to the RA)')

@@ -1126,7 +1126,7 @@ The audit log entry gives the cause in the field `reason` of its details:
 
 ### SCEP Administration
 
-A renewal is a RenewalReq, or a PKCSReq signed by a valid certificate issued through the same SCEP endpoint: both are checked as renewals (subject and SANs kept, signer not revoked, expired, superseded or of a Windows enrollment profile) and replace the old certificate, a PKCSReq still needs the endpoint's challenge, expired or not, and Intune-bound profiles treat a PKCSReq as a new enrollment. Each certificate issued or renewed without manual approval is audited (`certificate.issued`, `certificate.renewed`) with the profile and whether the request was encrypted to the RA or to the CA; a renewal refused to a certificate stored here is audited (`certificate.renewed`, failed) with the reason, as on WSTEP.
+A renewal is a RenewalReq, or a PKCSReq signed by a valid certificate issued through the same SCEP endpoint: both are checked as renewals (subject and SANs kept, signer not revoked, expired, superseded or of a Windows enrollment profile) and replace the old certificate, a PKCSReq still needs the endpoint's challenge, expired or not, and Intune-bound profiles treat a PKCSReq as a new enrollment. Each certificate issued or renewed without manual approval is audited (`certificate.issued`, `certificate.renewed`) with the profile and whether the request was encrypted to the RA or to the CA; a renewal of a certificate stored here, refused once the request is authenticated (renewal checks, policy, names, issuance), is audited (`certificate.renewed`, failed) with the reason, as on WSTEP.
 
 View pending SCEP requests in the SCEP page, or via API:
 

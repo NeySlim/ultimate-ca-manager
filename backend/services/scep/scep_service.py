@@ -701,6 +701,8 @@ class SCEPService:
             if refusal:
                 logger.warning("SCEP: request refused: %s", refusal)
                 self._notify_intune_failure(transaction_id, csr_data, refusal)
+                if renewal:
+                    self._audit_renewal_refusal(signer_cert, refusal, client_ip)
                 return self._create_error_response(
                     self.FAIL_BAD_REQUEST, refusal,
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
@@ -716,6 +718,9 @@ class SCEPService:
                         "SCEP: transactionID %s already issued for another key "
                         "(ca=%s), refusing the replay", transaction_id, self.ca_refid,
                     )
+                    if renewal:
+                        self._audit_renewal_refusal(
+                            signer_cert, "transactionID already used with a different key", client_ip)
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST,
                         "transactionID already used with a different key",
@@ -749,6 +754,8 @@ class SCEPService:
             # profile's auto-approval: the approval queue then decides
             held, gate_error = self._approval_gate(scep_req, csr, renewal)
             if gate_error:
+                if renewal:
+                    self._audit_renewal_refusal(signer_cert, gate_error, client_ip)
                 return self._create_error_response(
                     self.FAIL_BAD_REQUEST, "Server error evaluating the request",
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
@@ -769,6 +776,8 @@ class SCEPService:
                     # must not mask the real error back to the device.
                     self._notify_intune_failure(
                         transaction_id, csr_data, getattr(e, 'public_message', str(e)))
+                    if renewal:
+                        self._audit_renewal_refusal(signer_cert, getattr(e, 'audited', None) or str(e), client_ip)
                     # A refusal for the request's content is the device's to read (RFC 8894 §3.2.1.4)
                     from utils.request_names import RequestRejected
                     return self._create_error_response(
@@ -795,6 +804,8 @@ class SCEPService:
                 except Exception as e:
                     db.session.rollback()
                     logger.error(f"SCEP: DB flush failed during auto-approve: {e}")
+                    if renewal:
+                        self._audit_renewal_refusal(signer_cert, str(e), client_ip)
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST, "Server error persisting request",
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
@@ -816,6 +827,9 @@ class SCEPService:
                             "SCEP: Intune success notification failed, not "
                             "issuing (txn_id=%s): %s", transaction_id, e,
                         )
+                        if renewal:
+                            self._audit_renewal_refusal(
+                                signer_cert, f'Intune success notification failed: {e}', client_ip)
                         return self._create_error_response(
                             self.FAIL_BAD_REQUEST, "Server error persisting request",
                             transaction_id=transaction_id, recipient_nonce=sender_nonce,
@@ -828,6 +842,10 @@ class SCEPService:
                 except SubjectTaken as e:
                     # RFC 8894 §3.2.1.4: badRequest, "transaction not permitted"
                     self._notify_intune_failure(transaction_id, csr_data, str(e))
+                    if renewal:
+                        # The refused certificate must not ride the audit's commit
+                        db.session.rollback()
+                        self._audit_renewal_refusal(signer_cert, e.audited, client_ip)
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST, str(e),
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
@@ -835,6 +853,8 @@ class SCEPService:
                 except Exception as e:
                     db.session.rollback()
                     logger.error(f"SCEP: DB commit failed during auto-approve: {e}")
+                    if renewal:
+                        self._audit_renewal_refusal(signer_cert, str(e), client_ip)
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST, "Server error persisting request",
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
