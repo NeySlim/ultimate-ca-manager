@@ -3,7 +3,7 @@
  * pins it; a second click, Escape or a click elsewhere closes it), its text kept in the DOM so the
  * field's aria-describedby still reads it. A short hint stays under the field, as before.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { HelpTip } from '../HelpTip'
 import { isShortHint, hintAsTip } from '../hintRule'
@@ -104,6 +104,67 @@ describe('HelpTip', () => {
     expect(text.style.maxHeight).toBe('346px')
     expect(text.style.overflowY).toBe('auto')
     expect(Number.parseFloat(text.style.left) + 312).toBeLessThanOrEqual(344 - 8)
+  })
+
+  describe('in a window of 1250 by 900', () => {
+    const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top })
+    const size = { w: window.innerWidth, h: window.innerHeight }
+    beforeEach(() => { Object.assign(window, { innerWidth: 1250, innerHeight: 900 }) })
+    afterEach(() => { Object.assign(window, { innerWidth: size.w, innerHeight: size.h }) })
+    // The bubble as drawn: left and top as place() sets them, its height capped by maxHeight
+    const drawn = (text, h) => {
+      const top = Number.parseFloat(text.style.top)
+      const height = text.style.maxHeight ? Math.min(h, Number.parseFloat(text.style.maxHeight)) : h
+      return { top, bottom: top + height }
+    }
+    const setup = (btnTop) => {
+      render(<HelpTip id="t3" label="Port">{LONG}</HelpTip>)
+      const btn = screen.getByRole('button')
+      const text = document.getElementById('t3')
+      let at = btnTop
+      btn.getBoundingClientRect = () => rect(400, at, 16, 16)
+      text.getBoundingClientRect = () => rect(0, 0, 322, 116)
+      return { btn, text, move: (top) => { at = top } }
+    }
+
+    it('stays in the window when its button lies below it', () => {
+      const { btn, text } = setup(1054)
+      fireEvent.focus(btn)
+      const { top, bottom } = drawn(text, 116)
+      expect(top).toBeGreaterThanOrEqual(8)
+      expect(bottom).toBeLessThanOrEqual(900 - 8)
+    })
+
+    it('stays in the window when a scroll takes its button out of it', () => {
+      const { btn, text, move } = setup(400)
+      fireEvent.focus(btn)
+      expect(drawn(text, 116).top).toBe(422)
+      move(1054)
+      fireEvent.scroll(window)
+      const { top, bottom } = drawn(text, 116)
+      expect(top).toBeGreaterThanOrEqual(8)
+      expect(bottom).toBeLessThanOrEqual(900 - 8)
+      move(-200)
+      fireEvent.scroll(window)
+      expect(drawn(text, 116).top).toBeGreaterThanOrEqual(8)
+    })
+
+    it('follows its button when content above moves it without a scroll', () => {
+      const frames = []
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+      const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+      try {
+        const { btn, text, move } = setup(400)
+        fireEvent.focus(btn)
+        expect(drawn(text, 116).top).toBe(422)
+        move(300)
+        frames.splice(0).forEach((cb) => cb(0))
+        expect(drawn(text, 116).top).toBe(322)
+      } finally {
+        raf.mockRestore()
+        caf.mockRestore()
+      }
+    })
   })
 
   it('a click elsewhere closes a pinned bubble', () => {

@@ -22,7 +22,8 @@ function boundsOf(el) {
 
 /**
  * Under the button when it fits there (or has more room than above), else above; never past the room's
- * edges: as wide as the room allows, as high as the side it opens on, scrolling beyond.
+ * edges, even with the button out of it: as wide as the room allows, as high as the side it opens on,
+ * scrolling beyond.
  */
 function place(btn, bubble) {
   const room = boundsOf(btn)
@@ -39,13 +40,14 @@ function place(btn, bubble) {
   const below = room.bottom - b.bottom - GAP
   const above = b.top - room.top - GAP
   const down = below >= h + EDGE || below >= above
-  const fits = Math.max((down ? below : above) - EDGE, 0)
+  const fits = Math.max(Math.min((down ? below : above) - EDGE, room.bottom - room.top - 2 * EDGE), 0)
   if (h > fits) {
     bubble.style.maxHeight = `${fits}px`
     bubble.style.overflowY = 'auto'
     h = fits
   }
-  const top = down ? b.bottom + GAP : b.top - GAP - h
+  // A button scrolled out of the room drags the bubble to the room's edge, never past it
+  const top = Math.min(Math.max(down ? b.bottom + GAP : b.top - GAP - h, room.top + EDGE), room.bottom - EDGE - h)
   const left = Math.min(Math.max(b.left + b.width / 2 - 16, room.left + EDGE), Math.max(room.right - EDGE - w, room.left + EDGE))
   bubble.style.left = `${Math.round(left - origin.left)}px`
   bubble.style.top = `${Math.round(top - origin.top)}px`

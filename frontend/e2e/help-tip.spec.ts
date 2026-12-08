@@ -89,6 +89,35 @@ test.describe('Verre, its panels behind a backdrop filter', () => {
   }
 })
 
+// A scroll that takes a bubble's button out of the window (the settings page holds its section in place
+// while those above load) leaves the bubble drawn inside the window, at its edge
+test('a bubble stays in the window when a scroll takes its button out of it', async ({ page, api }) => {
+  void api
+  await page.goto('/settings?tab=security')
+  const text = page.locator('.help-tip-text', { hasText: 'Only these IP addresses and networks' })
+  const help = page.locator(`.help-tip-btn[aria-controls="${await text.getAttribute('id')}"]`)
+  await expect(help).toBeVisible()
+  // what moves the frame by hand ends the settings page's hold on its section
+  await page.evaluate(() => window.dispatchEvent(new WheelEvent('wheel')))
+  await help.focus()
+  await expect(help).toHaveAttribute('aria-expanded', 'true')
+  for (const [side, to] of [['below', 150], ['above', -150]] as const) {
+    const out = await help.evaluate((btn, to) => {
+      let box: HTMLElement | null = btn.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      const scroller = box ?? document.scrollingElement!
+      const r = btn.getBoundingClientRect()
+      scroller.scrollBy({ top: to > 0 ? r.top - window.innerHeight - to : r.bottom - to, behavior: 'instant' })
+      const now = btn.getBoundingClientRect()
+      return to > 0 ? now.top > window.innerHeight : now.bottom < 0
+    }, to)
+    expect(out, `the button scrolled ${side} the window`).toBe(true)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await expect(help).toHaveAttribute('aria-expanded', 'true')
+    expect(await hiddenCorners(text), `${side}: ${JSON.stringify(await text.boundingBox())}`).toBe(0)
+  }
+})
+
 test.describe('a phone of 360 px', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
