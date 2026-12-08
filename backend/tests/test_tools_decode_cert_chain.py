@@ -266,3 +266,29 @@ def test_a_ca_already_registered_takes_no_request_key(app, auth_client):
             db.session.delete(db.session.get(Certificate, ids[0]))
             db.session.delete(db.session.get(CA, ids[1]))
             db.session.commit()
+
+
+def test_copies_of_one_certificate_count_toward_the_cap(auth_client, pki):
+    """More blocks than the decoder reads answer 400 even when every block reads and they are all one certificate."""
+    body = _decode(auth_client, _pem(pki['leaf']) * (MAX_DECODE_CERTS + 1), status=400)
+    assert 'Too many certificates' in json.dumps(body)
+    assert _decode(auth_client, _pem(pki['leaf']) * MAX_DECODE_CERTS)['certificate_count'] == 1
+
+
+def test_a_cut_block_does_not_hide_a_closed_block_of_the_other_label(auth_client, pki):
+    """A CERTIFICATE block never closed, then a closed X509 CERTIFICATE block: the latter is read, the former named."""
+    data = _decode(auth_client, _pem(pki['leaf']) + _BEGIN + 'MIIB\n' + _x509_label(_pem(pki['inter'])))
+    assert data['certificate_count'] == 2 and data['unread_blocks'] == [2]
+    assert _cns(data['chain']) == ['Decode Intermediate']
+
+
+def test_a_failing_pending_lookup_never_fails_the_decode(app, auth_client, pki, monkeypatch):
+    """The waiting request is a hint: a lookup that raises answers false, the decode still answers 200."""
+    import services.import_service as imports
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError('lookup failed')
+    monkeypatch.setattr(imports, 'find_existing_ca', lambda *a, **k: None)
+    monkeypatch.setattr(imports, 'find_pending_csr_for_certificate', boom)
+    data = _decode(auth_client, _pem(pki['inter']))
+    assert data['completes_pending_request'] is False

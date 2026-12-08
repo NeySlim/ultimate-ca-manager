@@ -52,6 +52,9 @@ def _pem_certificates(text):
         certs = x509.load_pem_x509_certificates(text.encode())
         # A block never closed is skipped by the loader: every BEGIN must give a certificate
         if len(certs) == sum(text.count(f'-----BEGIN {label}-----') for label in _PEM_LABELS):
+            # Copies count toward the ceiling as the slow path counts them: every block given
+            if len(certs) > MAX_DECODE_CERTS:
+                raise _TooManyBlocks()
             return certs, []
     except ValueError:
         pass
@@ -66,9 +69,15 @@ def _pem_certificates(text):
         begin, end_line = f'-----BEGIN {label}-----', f'-----END {label}-----'
         end = text.find(end_line, start + len(begin))
         if end < 0:
-            # No END of its label after it: this block never closes; the reading stops there
+            # No END of its label after it: this block never closes. A block of the other label
+            # may still follow: the reading goes on there, otherwise it stops
             unread.append(position)
-            return certs, unread
+            other = next(name for name in _PEM_LABELS if name != label)
+            following = text.find(f'-----BEGIN {other}-----', start + len(begin))
+            if following < 0:
+                return certs, unread
+            at = following
+            continue
         # A BEGIN before this block's END: this block was never closed
         following, _ = _next_begin(text, start + len(begin))
         if 0 <= following < end:
@@ -95,9 +104,9 @@ def _completes_pending_request(cert):
     try:
         if find_existing_ca(extract_cert_info(cert), cert, any_validity=True) is not None:
             return False
+        pending = find_pending_csr_for_certificate(cert)
     except Exception:
         return False
-    pending = find_pending_csr_for_certificate(cert)
     return bool(pending is not None and pending.prv)
 
 
