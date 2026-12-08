@@ -3,7 +3,11 @@
  * address or an https URL. Read in the browser so a line that cannot be checked is named before
  * the first connection; each host is then checked by the server route as a single one.
  */
-export const MAX_SSL_TARGETS = 10
+// The longest the server waits on one host that does not answer (contracts/ssl_check_deadline.json)
+export const SSL_CHECK_SECONDS = 15
+
+/** The longest `count` hosts can take, checked one after the other, if none of them answers. */
+export const maxCheckSeconds = (count) => count * SSL_CHECK_SECONDS
 
 const HOST = /^[^\s/@:[\]?#\\]+$/
 const IPV6 = /^[0-9a-f:.]+$/i
@@ -45,8 +49,8 @@ function readLine(text, defaultPort) {
 
 /**
  * { targets: [{ hostname, port, line }], invalid: [{ line, text, reason: 'host'|'port'|'scheme' }],
- * duplicates, tooMany }: the same host and port given twice (case, trailing dot) counts once, and
- * more than MAX_SSL_TARGETS distinct entries is said, never cut.
+ * duplicates }: the same host and port given twice (case, trailing dot) counts once; no limit on
+ * the number of entries (#480).
  */
 export function parseSslTargets(text, portField = 443) {
   // The port field as a single check always read it: a number as given (the server bounds it), else 443
@@ -71,5 +75,5 @@ export function parseSslTargets(text, portField = 443) {
     seen.add(key)
     targets.push({ hostname: read.hostname, port: read.port, line: index + 1 })
   })
-  return { targets, invalid, duplicates, tooMany: targets.length > MAX_SSL_TARGETS }
+  return { targets, invalid, duplicates }
 }

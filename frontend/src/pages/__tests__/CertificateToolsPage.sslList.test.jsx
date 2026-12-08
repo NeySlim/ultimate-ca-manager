@@ -39,7 +39,6 @@ vi.mock('../../services', () => ({
 }))
 
 import CertificateToolsPage from '../CertificateToolsPage'
-import { MAX_SSL_TARGETS } from '../../lib/sslTargets'
 
 const CHECK = apiContract('tools_check_ssl')
 const t = en.tools
@@ -48,6 +47,7 @@ const refused = (message) => Object.assign(new Error(message), { status: 400 })
 const table = () => screen.getByRole('region', { name: t.batchResults })
 const rows = () => [...table().querySelectorAll('tbody > tr[data-host]')]
 // The outcome line once the list is through
+const progress = () => document.querySelector('.settings-actions [role="status"]')
 const through = (checked, total) => waitFor(() => expect(document.querySelector('#test-result-ssl-checker')).toHaveTextContent(`${checked} of ${total} checked`))
 
 function open(text) {
@@ -119,11 +119,37 @@ describe('SSL Checker: a list of hosts', () => {
     expect(calls.check).not.toHaveBeenCalled()
   })
 
-  it(`refuses more than ${MAX_SSL_TARGETS} hosts and checks nothing`, () => {
-    open(Array.from({ length: MAX_SSL_TARGETS + 1 }, (_, i) => `h${i}.example.com`).join('\n'))
-    expect(document.querySelector('.notice.bad'))
-      .toHaveTextContent(`${MAX_SSL_TARGETS + 1} hosts given: at most ${MAX_SSL_TARGETS} are checked at once.`)
+  it('checks any number of hosts, one after the other in the order given (#480)', async () => {
+    const hosts = Array.from({ length: 30 }, (_, i) => `h${i}.example.com`)
+    open(hosts.join('\n'))
+    await through(30, 30)
+    expect(document.querySelector('.notice.bad')).toBeNull()
+    expect(calls.check.mock.calls.map(([body]) => body.hostname)).toEqual(hosts)
+  })
+
+  it('says under the field, as it is typed, the longest the list can take (#480)', () => {
+    render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
+    const field = screen.getByLabelText(t.hosts)
+    expect(document.getElementById('tool-hostname-estimate')).toBeNull()
+    fireEvent.change(field, { target: { value: 'one.example.com' } })
+    expect(document.getElementById('tool-hostname-estimate')).toHaveTextContent('1 host, at most ~15 s if it does not answer')
+    fireEvent.change(field, { target: { value: Array.from({ length: 30 }, (_, i) => `h${i}.example.com`).concat(['H0.example.com']).join('\n') } })
+    expect(document.getElementById('tool-hostname-estimate')).toHaveTextContent('30 hosts, at most ~8 min if they do not answer')
     expect(calls.check).not.toHaveBeenCalled()
+  })
+
+  it('says the longest time left while the list runs (#480)', async () => {
+    const pending = []
+    calls.check = vi.fn(({ hostname, port }) => new Promise((resolve) => { pending.push(() => resolve(answerFor(hostname, port))) }))
+    open('one.example.com\ntwo.example.com\nthree.example.com\nfour.example.com\nfive.example.com')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    expect(progress()).toHaveTextContent('Checking: 0 of 5 done, at most ~2 min left')
+    pending[0]()
+    await waitFor(() => expect(pending).toHaveLength(2))
+    expect(progress()).toHaveTextContent('Checking: 1 of 5 done, at most ~1 min left')
+    pending[1]()
+    await waitFor(() => expect(pending).toHaveLength(3))
+    expect(progress()).toHaveTextContent('Checking: 2 of 5 done, at most ~45 s left')
   })
 
   it('checks a repeated host once and says the repeats were removed', async () => {

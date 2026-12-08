@@ -1,10 +1,13 @@
 /**
- * The SSL Checker run on a list of hosts (#480): the progress and its stop button, then one row per
+ * The SSL Checker run on a list of hosts (#480): the progress with the longest time left (the host
+ * under way counted whole) and its stop button, then one row per
  * host (host, state, expiry, issuer, error), each opening onto the full result of its check.
  */
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '../../lib/utils'
+import { waitShort } from '../../lib/relativeTime'
+import { maxCheckSeconds } from '../../lib/sslTargets'
 import { Btn, Icon, Pill } from '../../components/atelier'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
 
@@ -35,7 +38,7 @@ export function SslBatch({ batch, onStop, renderResult }) {
       <div className="settings-actions">
         {/* Once the list is through, the outcome line of the check sums it up */}
         <span role="status">
-          {batch.running ? t('tools.batchProgress', { done, total }) : batch.stopped ? t('tools.batchStopped', { done, total }) : null}
+          {batch.running ? t('tools.batchProgress', { done, total, left: waitShort(maxCheckSeconds(total - done), t) }) : batch.stopped ? t('tools.batchStopped', { done, total }) : null}
         </span>
         {batch.running && <Btn write={false} icon="close" onClick={onStop}>{t('tools.batchStop')}</Btn>}
       </div>

@@ -3,7 +3,7 @@
  * so a line that cannot be checked is named before the first connection.
  */
 import { describe, it, expect } from 'vitest'
-import { parseSslTargets, MAX_SSL_TARGETS } from '../sslTargets'
+import { parseSslTargets, SSL_CHECK_SECONDS, maxCheckSeconds } from '../sslTargets'
 
 const targets = (text, port = 443) => parseSslTargets(text, port).targets.map(({ hostname, port: p }) => `${hostname}|${p}`)
 
@@ -56,18 +56,18 @@ describe('parseSslTargets', () => {
       .toEqual(['example.com|443', 'example.org|8443', '2001:db8::5|9443'])
   })
 
-  it('counts the entries beyond the limit, never silently dropping them', () => {
-    const lines = Array.from({ length: MAX_SSL_TARGETS + 2 }, (_, i) => `h${i}.example.com`).join('\n')
+  it('reads every distinct entry, however many: no limit on the number of hosts', () => {
+    const lines = Array.from({ length: 250 }, (_, i) => `h${i}.example.com`).concat(['H0.example.com.']).join('\n')
     const parsed = parseSslTargets(lines, 443)
-    expect(MAX_SSL_TARGETS).toBe(10)
-    expect(parsed.targets).toHaveLength(MAX_SSL_TARGETS + 2)
-    expect(parsed.tooMany).toBe(true)
-    expect(parseSslTargets(lines.split('\n').slice(0, MAX_SSL_TARGETS).join('\n'), 443).tooMany).toBe(false)
+    expect(parsed.targets).toHaveLength(250)
+    expect(parsed.duplicates).toBe(1)
+    expect(parsed).not.toHaveProperty('tooMany')
   })
 
-  it('counts the limit after the repeated entries are removed', () => {
-    const lines = Array.from({ length: MAX_SSL_TARGETS }, (_, i) => `h${i}.example.com`).concat(['h0.example.com']).join('\n')
-    expect(parseSslTargets(lines, 443).tooMany).toBe(false)
+  it('bounds a list by the wait on one silent host times the number of hosts', () => {
+    expect(maxCheckSeconds(0)).toBe(0)
+    expect(maxCheckSeconds(1)).toBe(SSL_CHECK_SECONDS)
+    expect(maxCheckSeconds(30)).toBe(30 * SSL_CHECK_SECONDS)
   })
 
   it('reads the port field as a single check did: a number as given, else 443', () => {

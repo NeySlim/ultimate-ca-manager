@@ -1,0 +1,69 @@
+"""The SSL Checker's wait on one silent host is the bound the page multiplies by the number of
+hosts (#480): `contracts/ssl_check_deadline.json` holds it, this holds the server to it and
+`frontend/src/lib/__tests__/sslCheckDeadline.test.js` holds the page to the same number."""
+import json
+import os
+import socket
+import types
+
+import pytest
+
+_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+with open(os.path.join(_REPO, 'contracts', 'ssl_check_deadline.json')) as _fh:
+    SECONDS = json.load(_fh)['seconds_per_host']
+
+URL = '/api/v2/tools/check-ssl'
+
+
+@pytest.fixture
+def silent(monkeypatch):
+    """Eight addresses for the name, a clock the waits advance, connections the test answers."""
+    import api.v2.tools.ssl_checker as checker
+    import utils.ssrf_protection as ssrf
+    state = {'now': 1000.0, 'waits': [], 'handshake': [], 'connect': None}
+
+    def _getaddrinfo(host, *a, **kw):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (f'203.0.113.{n}', 0)) for n in range(1, 9)]
+
+    def _connect(address, timeout=None, *a, **kw):
+        state['waits'].append(timeout)
+        return state['connect'](timeout)
+    monkeypatch.setattr(ssrf.socket, 'getaddrinfo', _getaddrinfo)
+    monkeypatch.setattr(checker, 'socket', types.SimpleNamespace(
+        create_connection=_connect, timeout=socket.timeout, gaierror=socket.gaierror))
+    monkeypatch.setattr(checker, 'monotonic', lambda: state['now'])
+    return state
+
+
+def _check(client):
+    return client.post(URL, data=json.dumps({'hostname': 'tls.example.com', 'port': 443}),
+                       content_type='application/json')
+
+
+def test_addresses_that_never_answer_cost_the_contract_seconds(auth_client, silent):
+    def _never(timeout):
+        silent['now'] += timeout
+        raise socket.timeout('timed out')
+    silent['connect'] = _never
+    r = _check(auth_client)
+    assert r.status_code == 400 and 'timeout' in r.get_json()['message'].lower(), r.data
+    assert sum(silent['waits']) == pytest.approx(SECONDS)
+
+
+def test_a_handshake_that_never_comes_gets_what_is_left_of_the_contract_seconds(auth_client, silent):
+    class _Socket:
+        def settimeout(self, value):
+            silent['handshake'].append(value)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def _answers_after_three_seconds(timeout):
+        silent['now'] += 3
+        return _Socket()
+    silent['connect'] = _answers_after_three_seconds
+    _check(auth_client)
+    assert silent['handshake'] == [pytest.approx(SECONDS - 3)]

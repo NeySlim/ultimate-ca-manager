@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import i18next from 'i18next'
-import { dueTone, relativeParts, relativeDue, relativeAgo, shortParts, relativeShort } from '../relativeTime'
+import { dueTone, relativeParts, relativeDue, relativeAgo, shortParts, relativeShort, waitParts, waitShort } from '../relativeTime'
 import en from '../../i18n/locales/en.json'
 import fr from '../../i18n/locales/fr.json'
 import ru from '../../i18n/locales/ru.json'
@@ -188,5 +188,32 @@ describe('relativeParts with minutes', () => {
     expect(i18n.t('time.compact.minutesAgo', { count: 56 })).toBe('il y a 56 min')
     expect(i18n.t('time.compact.inMinutes', { count: 5 })).toBe('dans 5 min')
     for (const lng of ['en', 'ru', 'zh']) expect(i18n.t('time.compact.minutesAgo', { lng, count: 3 })).not.toMatch(/time\./)
+  })
+})
+
+describe('waitShort: the longest a run can take (#480)', () => {
+  it('says seconds under a minute, then whole minutes, then hours and minutes, always rounded up', () => {
+    expect(waitParts(0)).toBeNull()
+    expect(waitParts(15)).toEqual({ key: 'time.short.seconds', count: 15 })
+    expect(waitParts(60)).toEqual({ key: 'time.short.minutes', count: 1 })
+    expect(waitParts(450)).toEqual({ key: 'time.short.minutes', count: 8 })
+    expect(waitParts(3600)).toEqual({ key: 'time.short.hours', count: 1 })
+    expect(waitParts(4500)).toEqual({ key: 'time.short.hoursMinutes', count: 1, minutes: 15 })
+    expect(waitParts(3601)).toEqual({ key: 'time.short.hoursMinutes', count: 1, minutes: 1 })
+  })
+
+  it.each([
+    ['en', en, ['15 s', '8 min', '1 h 15 min']],
+    ['fr', fr, ['15 s', '8 min', '1 h 15 min']],
+  ])('is translated in %s', async (lng, resources, expected) => {
+    const i18n = i18next.createInstance()
+    await i18n.init({ lng, resources: { [lng]: { translation: resources } } })
+    expect([15, 450, 4500].map((s) => waitShort(s, i18n.t.bind(i18n)))).toEqual(expected)
+  })
+
+  it.each([['ru', ru], ['zh', zh]])('has its own word for seconds in %s', async (lng, resources) => {
+    const i18n = i18next.createInstance()
+    await i18n.init({ lng, resources: { [lng]: { translation: resources } } })
+    expect(waitShort(15, i18n.t.bind(i18n))).not.toMatch(/time\.short|\bs\b/)
   })
 })
