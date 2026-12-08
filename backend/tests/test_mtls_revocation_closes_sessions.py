@@ -286,3 +286,19 @@ def test_saving_mtls_still_off_closes_nothing(app, auth_client, holder, monkeypa
     assert r.status_code == 200, r.data
     assert calls == []
     assert _profile(auto) == 200
+
+
+def test_a_session_without_cert_id_is_known_by_its_serial(app, auth_client, holder):
+    """A certificate sign-in stored before 3.8 carries the serial, not the enrolment id."""
+    auto = _sessions(app, holder)[0]
+    with app.app_context():
+        serial = db.session.get(AuthCertificate, holder['enrolment_id']).cert_serial
+    with auto.session_transaction() as s:
+        s.pop('cert_id', None)
+        s['cert_serial'] = serial
+        s['auth_method'] = 'mtls'
+    assert _profile(auto) == 200
+    r = auth_client.post(f"/api/v2/certificates/{holder['certificate_id']}/revoke",
+                         data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    assert _profile(auto) == 401
