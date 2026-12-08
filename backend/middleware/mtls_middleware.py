@@ -130,6 +130,10 @@ def process_client_certificate():
     # session there would keep a cookie's inactivity clock running from anywhere.
     if is_exempt_path(request.path) or _is_file_request(request.path):
         return
+    # An API key authenticates its request alone: a certificate beside it opens no session
+    from auth.unified import presented_api_key
+    if presented_api_key(request):
+        return
     # A locked session is neither reopened nor replaced: only its own unlock lifts it
     from auth.session_lock import is_locked
     if is_locked():
