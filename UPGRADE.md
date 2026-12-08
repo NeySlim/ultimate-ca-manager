@@ -181,10 +181,10 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.8
 
-- **One `auth_method` for client certificate sessions.** `/api/v2/auth/verify`, the sign-in and unlock answers and the lock screen now say `mtls` for every session a client certificate opened; the automatic sign-in said `certificate`. A session opened before the upgrade reads `mtls` from its next request, nothing stored is migrated. A script that tested for `certificate` should test for `mtls`.
+- **One `auth_method` for client certificate sessions.** `/api/v2/auth/verify`, the sign-in and unlock answers and the lock screen now say `mtls` for every session a client certificate opened; the automatic sign-in said `certificate`. A session opened before the upgrade reads `mtls` from its next request, nothing stored is migrated; one locked before the upgrade keeps `method: certificate` in its `locked` block until it is unlocked. A script that tested for `certificate` should test for `mtls`.
 - **mTLS off means off behind a proxy too.** While mTLS is turned off, `POST /api/v2/auth/login/mtls` answers `400` and the sign-in page no longer offers the certificate, even when a trusted proxy forwards `X-SSL-Client-*` headers. Turning mTLS off signs out every session a client certificate opened or unlocked, the admin's own included, and such a session is refused while mTLS stays off.
 - **Required mode needs your own certificate.** A settings change that leaves Required and mTLS on (turning on either, or moving the trusted CA) is accepted only when the admin asking holds a valid certificate (enrolled, enabled, not revoked, not expired) issued by the trusted mTLS CA or by a CA under it, no CA of that chain revoked or expired; any admin's enrolment no longer suffices. The check does not prove the handshake: a certificate of a CA under the trusted one also needs the browser to send the intermediate certificates. An instance already in Required mode is left as it is.
-- **Revoking a client certificate signs its sessions out.** Revoking it (a hold included) or removing its enrolment now closes the sessions it opened, on every node.
+- **Revoking a client certificate signs its sessions out.** Revoking it (a hold included) or removing its enrolment now closes the sessions it opened, on every node. A session unlocked with a certificate before the upgrade names neither the enrolment nor the serial: its revocation does not close it, it ends at its expiry or sign-out.
 
 ### Upgrading to v3.7
 
