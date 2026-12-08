@@ -84,6 +84,12 @@ describe('Certificate Decoder: a fullchain', () => {
     expect(rows[2]).toHaveTextContent(t.chainRoleRoot)
   })
 
+  it('keeps in view that the decoded chain is not verified', async () => {
+    await decode(FULLCHAIN)
+    const note = screen.getByText(t.decodedChainHint)
+    expect(note.closest('.help-tip')).toBeNull()
+  })
+
   it('says where a certificate given out of order stood', async () => {
     await decode({ ...FULLCHAIN, presented_index: 2, chain: [{ ...INTER, presented_index: 0 }, { ...ROOT, presented_index: 1 }] })
     const rows = [...screen.getByRole('list', { name: t.decodedChain }).querySelectorAll('li')]

@@ -118,7 +118,7 @@ export default function BackupSection({
           ]} />
         <NumberInput id="set-backup_retention_days" label={lockedLabel('settings.retentionPeriod')} disabled={locked}
           value={shownNumber(settings.backup_retention_days ?? 30)} onChange={(e) => updateSetting('backup_retention_days', typedNumber(e))}
-          hint={t('settings.retentionHelper')} error={fieldErrors.backup_retention_days} />
+          hint={t('settings.retentionHelper')} hintMode="inline" error={fieldErrors.backup_retention_days} />
         <NumberInput id="set-backup_max_total_mb" label={lockedLabel('settings.backupMaxTotalMb')} disabled={locked}
           value={shownNumber(settings.backup_max_total_mb ?? 0)} onChange={(e) => updateSetting('backup_max_total_mb', typedNumber(e))}
           hint={t('settings.backupMaxTotalMbHelper')} error={fieldErrors.backup_max_total_mb} />

@@ -451,7 +451,7 @@ export default function CertificateToolsPage() {
   const statusWords = (status) => (status === 'valid' ? t('common.valid') : status === 'expired' ? t('common.expired') : t('tools.notYetValid'))
 
   const renderChain = (list, { legend, hint, first, position }) => (
-    <SettingsGroup legend={legend} hint={hint} grid={false} wide>
+    <SettingsGroup legend={legend} hint={hint} hintMode="inline" grid={false} wide>
       <RecordList label={legend}>
         {list.map((c, i) => (
           <RecordRow key={c.fingerprints?.sha256 || i} title={certName(c)}

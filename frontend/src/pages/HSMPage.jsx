@@ -600,7 +600,7 @@ export function ProviderModal({ provider, hsmStatus, onSave, onClose }) {
         value={formData.certification}
         onChange={value => handleChange('certification', value)}
         options={[{ value: '', label: t('hsm.certification.notDeclared') }, ...HSM_CERTIFICATIONS.map(v => ({ value: v, label: t(`hsm.certification.values.${v}`) }))]}
-        helperText={t('hsm.certification.hint')}
+        helperText={t('hsm.certification.hint')} hintMode="inline"
       />
     </FormModal>
   )
