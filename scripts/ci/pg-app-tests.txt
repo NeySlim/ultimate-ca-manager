@@ -13,6 +13,7 @@ tests/test_certificates*.py
 tests/test_revocation*.py
 tests/test_local_revocation.py
 tests/test_scheduler*.py
+tests/test_chain_repair_stats.py
 tests/test_cluster_nodes_pg.py
 tests/test_node_identity_pg.py
 tests/test_cluster_commands_pg.py

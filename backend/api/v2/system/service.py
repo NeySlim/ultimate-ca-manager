@@ -7,7 +7,7 @@ from flask import g, request
 from auth.unified import has_permission, require_auth
 from utils.response import success_response, error_response
 from services.audit_service import AuditService
-from services.ski_aki_backfill import get_last_run_stats as get_backfill_stats
+from services.ski_aki_backfill import get_last_run
 from services.scheduler_service import get_scheduler
 from services.updates import get_current_version
 from services import compliance_preflight, fips_preflight
@@ -112,17 +112,24 @@ def run_scheduler_task(task_name):
         return error_response("Failed to run scheduler task", 500)
 
 
+def _chain_repair_payload(task_status, running=False):
+    """The task's status and the counts its last run stored; `stats` is None before the first run."""
+    last = get_last_run() or {}
+    return {
+        'task': task_status,
+        'stats': last.get('stats'),
+        'stats_at': last.get('finished_at'),
+        'running': running,
+    }
+
+
 @bp.route('/api/v2/system/chain-repair', methods=['GET'])
 @require_auth(['read:cas'])
 def get_chain_repair_status():
     """Get chain repair task status and last run stats"""
     try:
         task_status = get_scheduler().get_task_status('ski_aki_backfill') or {}
-        stats = get_backfill_stats()
-        return success_response(data={
-            'task': task_status,
-            'stats': stats
-        })
+        return success_response(data=_chain_repair_payload(task_status))
     except Exception as e:
         logger.error(f"Failed to get chain repair status: {e}")
         return error_response("Failed to get chain repair status", 500)
@@ -136,10 +143,9 @@ def run_chain_repair():
         result = get_scheduler().run_task_now('ski_aki_backfill')
         if result is None:
             return error_response("Chain repair task not found", 404)
-        return success_response(data={
-            'task': result,
-            'stats': get_backfill_stats()
-        })
+        # Still going in the scheduler process: the stored counts are the previous run's
+        running = bool(result.get('queued'))
+        return success_response(data=_chain_repair_payload(result, running=running))
     except Exception as e:
         logger.error(f"Chain repair failed: {e}")
         return error_response("Chain repair failed", 500)
