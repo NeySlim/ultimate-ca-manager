@@ -22,9 +22,20 @@ bp = Blueprint('prefill_v2', __name__)
 
 # The limit of the decode tools: plenty for one certificate
 MAX_PREFILL_BYTES = 256 * 1024
-ONE_CERTIFICATE = re.compile(
-    r'\A\s*-----BEGIN CERTIFICATE-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END CERTIFICATE-----\s*\Z')
+PEM_BEGIN = '-----BEGIN CERTIFICATE-----'
+PEM_END = '-----END CERTIFICATE-----'
+# One character class, one quantifier: linear, never backtracked
+BASE64_BODY = re.compile(r'[A-Za-z0-9+/=\s]*')
 NOT_ONE_CERTIFICATE = 'Send one PEM CERTIFICATE block, and nothing else'
+
+
+def is_one_certificate(pem):
+    """Whether *pem* is exactly one CERTIFICATE block, blank lines around it allowed."""
+    text = pem.strip()
+    if len(text) <= len(PEM_BEGIN) + len(PEM_END) or not text.startswith(PEM_BEGIN) or not text.endswith(PEM_END):
+        return False
+    body = text[len(PEM_BEGIN):-len(PEM_END)]
+    return bool(body.strip()) and BASE64_BODY.fullmatch(body) is not None
 
 
 class _Refused(Exception):
@@ -43,7 +54,7 @@ def _read_certificate():
         raise _Refused('pem is required: one PEM certificate')
     if len(pem.encode('utf-8')) > MAX_PREFILL_BYTES:
         raise _Refused(f'Input too large (max {MAX_PREFILL_BYTES // 1024} KB)', 413)
-    if not ONE_CERTIFICATE.match(pem):
+    if not is_one_certificate(pem):
         raise _Refused(NOT_ONE_CERTIFICATE)
     try:
         cert = x509.load_pem_x509_certificate(pem.encode('ascii'))

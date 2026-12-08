@@ -193,3 +193,30 @@ def test_the_input_size_is_bounded(auth_client, chain, route):
     padded = chain['leaf'] + '\n' * (256 * 1024)
     r = auth_client.post(route, json={'pem': padded})
     assert r.status_code == 413, (r.status_code, r.data[:200])
+
+
+def _match_in_child(text, conn):
+    from api.v2 import prefill
+    conn.send(prefill.is_one_certificate(text))
+
+
+def test_the_block_check_is_linear_in_the_input(auth_client):
+    """A BEGIN line and 200 KB of whitespace with no END line is refused at once, never backtracked."""
+    import multiprocessing
+    import time
+    text = '-----BEGIN CERTIFICATE-----' + '\n' * (200 * 1024)
+    # In a child: a backtracking check never returns, and the parent stays free to fail the test
+    ctx = multiprocessing.get_context('fork')
+    parent_end, child_end = ctx.Pipe(duplex=False)
+    child = ctx.Process(target=_match_in_child, args=(text, child_end))
+    child.start()
+    ready = parent_end.poll(5)
+    if not ready:
+        child.kill()
+    child.join(5)
+    assert ready, 'the one-certificate check backtracks on a BEGIN line with no END line'
+    assert parent_end.recv() is False
+    for route in ('/api/v2/certificates/prefill', '/api/v2/cas/prefill'):
+        started = time.monotonic()
+        r = auth_client.post(route, json={'pem': text})
+        assert r.status_code == 400 and time.monotonic() - started < 1, route
