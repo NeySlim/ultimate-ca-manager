@@ -191,9 +191,20 @@ def _cert_row(cn, issuer, crt, caref=None):
     return row
 
 
+@pytest.fixture
+def unlooped(app):
+    """The CA ids a test links in a loop are unlinked after it: delete_ca refuses a CA with a child,
+    so the module's cleanup would leave both rows to later files."""
+    ids = []
+    yield ids
+    with app.app_context():
+        CA.query.filter(CA.id.in_(ids)).update({CA.caref: None}, synchronize_session=False)
+        db.session.commit()
+
+
 class TestHandBuiltChains:
 
-    def test_a_looping_chain_is_broken(self, app, auth_client):
+    def test_a_looping_chain_is_broken(self, app, auth_client, unlooped):
         tag = uuid.uuid4().hex[:6]
         ka, kb, kl = (ec.generate_private_key(ec.SECP256R1()) for _ in range(3))
         a, b = f'Loop479 A {tag}', f'Loop479 B {tag}'
@@ -202,6 +213,7 @@ class TestHandBuiltChains:
             row_a = _ca_row(a, b, _sign(a, ka, b, kb))
             row_b = _ca_row(b, a, _sign(b, kb, a, ka), caref=row_a.refid)
             row_a.caref = row_b.refid
+            unlooped.extend((row_a.id, row_b.id))
             leaf = _cert_row(f'loop-{tag}.example.com', a, _sign(f'loop-{tag}.example.com', kl, a, ka, ca=False),
                              caref=row_a.refid)
             db.session.commit()
