@@ -96,6 +96,9 @@ def run_scheduler_task(task_name):
         if result is None:
             return error_response("Task not found", 404)
         queued = bool(result.get('queued'))
+        if queued and task_name == 'ski_aki_backfill':
+            # The CAs page reads a chain repair asked here as running, as one asked from that page
+            note_requested(result)
         # A run still going has no outcome yet: its last_error is the previous run's
         AuditService.log_action(
             action='scheduler_task_run', resource_type='system', resource_name=task_name,

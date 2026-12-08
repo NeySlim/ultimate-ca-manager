@@ -246,3 +246,15 @@ def test_a_run_now_that_succeeds_carries_no_error(app, auth_client, orphan, no_l
     own_scheduler.tasks['ski_aki_backfill'].func = ski_aki_backfill.backfill_ski_aki
     data = auth_client.post('/api/v2/system/chain-repair/run').get_json()['data']
     assert data['error'] is None and data['stats']['total_cas'] == _ca_count(app)
+
+
+def test_a_run_asked_from_the_scheduler_page_reads_as_running_too(app, auth_client, orphan, no_local_stats,
+                                                                  queued_run, monkeypatch):
+    from services import scheduler_service
+    scheduler = scheduler_service.get_scheduler()
+    monkeypatch.setattr(scheduler, 'get_all_tasks_status', lambda: {'ski_aki_backfill': dict(queued_run)})
+    r = auth_client.post('/api/v2/system/scheduler/ski_aki_backfill/run')
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.get_json()['data']['queued'] is True
+    # The strip of the CAs page, read by anyone, says the run is going
+    assert _running(auth_client) is True
