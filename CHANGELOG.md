@@ -62,7 +62,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
-- Templates, Create CA and the issue form: subject fields are named by their X.520 attribute and token, the pinned fields of a template included (#468).
+- Subject fields are named by their X.520 attribute and token in every form, the pinned fields of a template included (#468).
 - Interface: an explanation longer than one line (forms, settings, section introductions) now opens from a « ? » beside its label, on hover, focus or click, instead of filling the form; short hints, warnings and errors stay in view.
 - CSRs: **Re-key** is renamed **Duplicate**; it works as before (#474).
 - Issuance: an RSA certificate no longer carries keyAgreement, encipherOnly or decipherOnly, which an RSA key cannot honour (RFC 3279 §2.3.1); a notice names the bits removed (see UPGRADE.md) (#474).
