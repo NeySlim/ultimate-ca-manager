@@ -14,6 +14,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - mTLS: signing in with a client certificate is refused while mTLS is turned off.
 - mTLS: a request authenticated by an API key that also presented a client certificate opened a session for the certificate's holder and wrote a `login_success` each time; the key alone now authenticates it.
 - mTLS: `auth_method` read `certificate` after the automatic sign-in by certificate but `mtls` after `/auth/login/mtls` or an unlock; every session a client certificate opens now reads `mtls`.
+- mTLS: turning on the Required mode was accepted when any admin had an enrolled certificate, even of another CA, expired or revoked, which could lock the administrator out; it is now accepted only when the admin asking holds a valid certificate issued by the mTLS CA.
 
 ## [3.7] - 2026-12-08
 

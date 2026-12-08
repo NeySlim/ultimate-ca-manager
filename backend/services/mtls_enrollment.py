@@ -461,6 +461,30 @@ def certificate_row_for(auth_cert) -> Optional[Certificate]:
     return None
 
 
+def signs_in_under(auth_cert, ca) -> bool:
+    """Whether enrolment ``auth_cert`` names a certificate the listener trusting ``ca`` takes now:
+    enabled, within its validity, signed by ``ca`` and revoked neither itself nor up its chain."""
+    from services.cert.issued_lookup import REVOKED, issued_certificate_status
+    from utils.datetime_utils import to_naive_utc, utc_now
+    if not auth_cert.enabled or ca is None or not ca.crt or ca.revoked_in_chain:
+        return False
+    row = certificate_row_for(auth_cert)
+    cert = _load(base64.b64decode(row.crt)) if row is not None and row.crt else _load(auth_cert.cert_pem)
+    ca_cert = _load(base64.b64decode(ca.crt))
+    if cert is None or ca_cert is None:
+        return False
+    now = to_naive_utc(utc_now())
+    if not (to_naive_utc(cert.not_valid_before_utc) <= now < to_naive_utc(cert.not_valid_after_utc)):
+        return False
+    if auth_cert.valid_until is not None and to_naive_utc(auth_cert.valid_until) <= now:
+        return False
+    try:
+        cert.verify_directly_issued_by(ca_cert)
+    except Exception:
+        return False
+    return issued_certificate_status(ca, cert)[1] != REVOKED
+
+
 def made_for_account(certificate, user) -> bool:
     """Whether ``created_by`` names this very account: a record older than the
     account was made for an earlier holder of the name, and an undated one

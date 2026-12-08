@@ -34,7 +34,7 @@ from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_secon
 from utils import notices as notices_mod
 from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
-    parse_validity_days, remove_enrolment,
+    parse_validity_days, remove_enrolment, signs_in_under,
 )
 from utils.response import success_response, error_response, created_response
 from utils.export_password import validate_export_password
@@ -106,18 +106,17 @@ def update_mtls_settings():
         if not ca:
             return error_response('Trusted CA not found', 404)
 
-    # Safety: if requiring mTLS, check at least one admin has an enrolled cert
-    if required and enabled:
-        admin_users = User.query.filter_by(role='admin', active=True).all()
-        admin_ids = [u.id for u in admin_users]
-        admin_certs = AuthCertificate.query.filter(
-            AuthCertificate.user_id.in_(admin_ids),
-            AuthCertificate.enabled == True  # noqa: E712 — SQLAlchemy requires ==
-        ).count() if admin_ids else 0
-        if admin_certs == 0:
+    # Required closes the listener to anyone without a certificate: the admin asking must hold
+    # one the handshake takes (enabled, valid, unrevoked, issued by the mTLS CA), or is locked out
+    stays_enabled = enabled if enabled is not None else _get_mtls_config('mtls_enabled', 'false') == 'true'
+    if required and stays_enabled:
+        anchor_ref = ca_id if ca_id is not None else _get_mtls_config('mtls_trusted_ca_id')
+        anchor = CA.query.filter_by(refid=anchor_ref).first() if anchor_ref else None
+        own = AuthCertificate.query.filter_by(user_id=g.current_user.id).all()
+        if not any(signs_in_under(cert, anchor) for cert in own):
             return error_response(
-                'Cannot require mTLS: no admin user has an enrolled certificate. '
-                'Enroll at least one admin certificate first.',
+                'Cannot require mTLS: your account has no valid client certificate issued by the '
+                'mTLS CA (enrolled, enabled, not revoked, not expired). Enroll one first.',
                 400
             )
 
