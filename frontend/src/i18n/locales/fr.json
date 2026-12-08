@@ -5615,13 +5615,13 @@
     "decodedChainHint": "The decoded certificate first, the one that issued none of the others, then its issuance path by name, then the others in the order given. The chain is not verified.",
     "chainRoleDecoded": "Decoded certificate",
     "chainGivenAt": "given in position {{position}}",
-    "importAsCa": "Will be imported as a CA, among the Certificate Authorities, without a private key.",
-    "importAsCertificate": "Will be imported as a certificate.",
-    "caImportNeedsWriteCas": "Importing a CA certificate needs the write:cas permission.",
-    "pkcs12KeyNotImported": "Only the certificate is imported: the private key of the PKCS#12 never is.",
-    "includeChainHintDecoded": "Download (PEM): the decoded certificate, then the CA certificates of its issuance path, without the self-signed root. Import: the CA certificates of that path, the root included, also go to the trust store. Other certificates read are left out.",
-    "chainNeedsTruststoreDecoded": "Adding the chain to the trust store needs the write:truststore permission: only the decoded certificate will be imported.",
-    "derSubjectOnly": "DER holds the decoded certificate alone."
+    "importAsCa": "Sera importé comme autorité de certification, parmi les Autorités, sans clé privée.",
+    "importAsCertificate": "Sera importé comme certificat.",
+    "caImportNeedsWriteCas": "Importer un certificat d’AC demande la permission write:cas.",
+    "pkcs12KeyNotImported": "Seul le certificat est importé : la clé privée du PKCS#12 ne l’est jamais.",
+    "includeChainHintDecoded": "Téléchargement (PEM) : le certificat décodé, puis les certificats d’AC de son chemin d’émission, sans la racine auto-signée. Import : les certificats d’AC de ce chemin, racine comprise, vont aussi dans le magasin de confiance. Les autres certificats lus sont laissés de côté.",
+    "chainNeedsTruststoreDecoded": "Ajouter la chaîne au magasin de confiance demande la permission write:truststore : seul le certificat décodé sera importé.",
+    "derSubjectOnly": "Le DER ne contient que le certificat décodé."
   },
   "crlDeploy": {
     "title": "Déploiement de CRL",

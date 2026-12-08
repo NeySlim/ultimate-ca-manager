@@ -2643,8 +2643,8 @@ A toolkit for inspecting, converting, and verifying certificates without leaving
 
 Inspect a remote server's SSL/TLS certificate. The checker opens a connection to any host and port, so it is offered with the **admin:system** permission only, as network discovery; loopback and cloud metadata addresses are refused.
 
-1. Enter the **hostname** (e.g., \`google.com\`)
-2. Optionally change the **port** (default: 443)
+1. Enter one **host** per line (e.g., \`google.com\`): a host, \`host:port\`, \`[IPv6]:port\` or an https URL, at most 10
+2. Optionally change the **port** (default: 443), used for a line that gives none
 3. Click **Check SSL**
 
 Results include:
@@ -2660,6 +2660,8 @@ The chain the server presented follows, from its certificate up, each one follow
 - **Download**: PEM or DER of the server certificate; with **Include the chain**, the PEM also holds the CA certificates of its issuance path, in that order, without the self-signed root (the peer already holds its trust anchors, RFC 8446 §4.4.2)
 - **Import into UCM** (permission **write:certificates**): the server certificate goes to Certificates through the usual import, which never replaces one already stored; with **Include the chain**, the CA certificates of that path, the root included, go to the trust store (permission **write:truststore**). Other certificates the server sent are neither saved nor imported. A refusal (duplicate, permission) shows next to its certificate
 
+With several hosts, they are checked one after the other, each through the same route and the same address checks as a single host; **Stop** lets the check under way finish and leaves the others unchecked. A table sums them up (host, state, expiry, issuer, error) and each checked row opens onto its full result, with its own **Download** and **Import into UCM**. A line that cannot be checked (an http URL, a port outside 1 to 65535) or more than 10 hosts is named before any check; a host given twice is checked once. A single host shows its result as before.
+
 ## CSR Decoder
 
 Parse and display CSR contents:
@@ -2673,10 +2675,14 @@ Shows: Subject, SANs, key algorithm, key size, signature algorithm.
 
 Parse and display certificate details:
 
-1. Paste a certificate in PEM format
+1. Paste a certificate, a fullchain or a PKCS#7 bundle in PEM, or choose a file (DER, PKCS#7, PKCS#12 without a password)
 2. Click **Decode**
 
 Shows: Subject, Issuer, SANs, validity, serial number, key usage, extensions, fingerprints.
+
+Every certificate given is read, at most 32. The one decoded is the certificate that issues none of the others; the others are listed under it, its issuance path first (each one's issuer by name, a CA certificate chosen over another of the same name), then the rest in the order given. The list is not verified.
+
+**Save the certificate** works as in the SSL Checker; **Include the chain** is offered only when more than one certificate was given. Before the import the page says where the certificate goes: a CA certificate goes to the Certificate Authorities, without a private key, and needs the **write:cas** permission; any other goes to Certificates. From a PKCS#12, only the certificate is imported, never its private key.
 
 ## Key Matcher
 
