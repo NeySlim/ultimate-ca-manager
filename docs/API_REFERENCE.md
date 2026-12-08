@@ -515,7 +515,7 @@ Content-Type: application/json
 
 { "enabled": true, "required": false, "trusted_ca_id": "<CA refid>" }
 ```
-Permission `admin:system`. Every field is optional; an empty body answers `400`. Unknown `trusted_ca_id` when enabling answers `404`. `required: true` with `enabled: true` answers `400` while no active admin has an enabled enrolled certificate. The change reloads the TLS listener, in a container too (in HA mode a rolling restart is queued instead): the response carries `needs_restart`, `restart_message` and `listener_reload`, as for `POST /api/v2/system/https/apply`.
+Permission `admin:system`. Every field is optional; an empty body answers `400`. Unknown `trusted_ca_id` when enabling answers `404`. A change that leaves `required` and `enabled` true (the fields sent, the stored values otherwise) answers `400` unless the caller holds an enabled, unexpired, unrevoked enrolled certificate issued by the trusted CA (the one sent, else the stored one) or by a CA under it, no CA of that chain revoked or expired. The change reloads the TLS listener, in a container too (in HA mode a rolling restart is queued instead): the response carries `needs_restart`, `restart_message` and `listener_reload`, as for `POST /api/v2/system/https/apply`.
 
 ```http
 GET /api/v2/mtls/certificates

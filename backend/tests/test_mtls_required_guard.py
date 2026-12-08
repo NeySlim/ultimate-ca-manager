@@ -1,5 +1,5 @@
-"""Required mode is accepted only when the requesting admin holds a certificate the listener takes:
-enrolled, enabled, not revoked, not expired, issued by the CA configured for mTLS."""
+"""Required mode is accepted only when the requesting admin holds a certificate the listener's trust
+takes: enrolled, enabled, not revoked, not expired, issued by the mTLS CA or by a CA under it."""
 import json
 from datetime import timedelta
 
@@ -12,7 +12,7 @@ from utils.datetime_utils import utc_now
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
 KEYS = ('mtls_enabled', 'mtls_required', 'mtls_trusted_ca_id')
-REFUSAL = 'valid client certificate issued by the mTLS CA'
+REFUSAL = 'valid client certificate issued under the mTLS CA'
 
 
 @pytest.fixture
@@ -164,3 +164,40 @@ def test_changing_the_anchor_alone_under_required_is_checked(app, auth_client, g
     assert _require(auth_client, mtls_ca).status_code == 200
     _refused(_put(auth_client, {'trusted_ca_id': other['refid']}))
 
+
+def _sub_ca(client, parent, cn):
+    r = client.post('/api/v2/cas', data=json.dumps({
+        'type': 'intermediate', 'parentCAId': parent['id'], 'commonName': cn, 'organization': 'Test Org',
+        'country': 'US', 'keyAlgo': 'RSA', 'keySize': 2048, 'validityYears': 5, 'hashAlgorithm': 'sha256',
+    }), content_type='application/json')
+    assert r.status_code in (200, 201), r.data
+    return r.get_json()['data']
+
+
+def test_a_certificate_of_a_ca_under_the_anchor_lets_required_through(app, auth_client, guard):
+    """The chain held in UCM climbs from the issuer to the anchor: the listener's own rule."""
+    mtls_ca, _other = guard
+    sub = _sub_ca(auth_client, mtls_ca, 'Required guard sub CA')
+    _enrol(auth_client, sub)
+    r = _require(auth_client, mtls_ca)
+    assert r.status_code == 200, r.data
+
+
+def test_a_certificate_under_a_revoked_sub_ca_is_refused(app, auth_client, guard):
+    from models import CA
+    mtls_ca, _other = guard
+    sub = _sub_ca(auth_client, mtls_ca, 'Required guard revoked sub CA')
+    _enrol(auth_client, sub)
+    with app.app_context():
+        row = db.session.get(CA, sub['id'])
+        row.revoked = True
+        row.revoked_at = utc_now()
+        db.session.commit()
+    _refused(_require(auth_client, mtls_ca))
+
+
+def test_a_certificate_of_a_ca_above_the_anchor_is_refused(app, auth_client, guard):
+    mtls_ca, _other = guard
+    sub = _sub_ca(auth_client, mtls_ca, 'Required guard anchor sub CA')
+    _enrol(auth_client, mtls_ca)
+    _refused(_require(auth_client, sub))

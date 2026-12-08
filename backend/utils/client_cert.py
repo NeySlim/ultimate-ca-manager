@@ -156,17 +156,25 @@ def native_tls_admits(ca):
     """Whether the native TLS listener lets a client certificate of *ca* through: its one anchor is
     the mTLS trusted CA (A5), so *ca* must be that CA or a CA under it. A record sharing a step's
     subject and key (cross-certificate) is that same issuer to the listener."""
-    from models import CA, SystemConfig
-    from utils.cert_issuer import same_key_refids
+    from models import SystemConfig
     settings = {row.key: row.value for row in SystemConfig.query.filter(
         SystemConfig.key.in_(('mtls_enabled', 'mtls_trusted_ca_id')))}
     anchor = settings.get('mtls_trusted_ca_id')
     if settings.get('mtls_enabled') != 'true' or not anchor:
         return False
-    seen = set()
+    return path_to_anchor(ca, anchor) is not None
+
+
+def path_to_anchor(ca, anchor_refid):
+    """The CAs from *ca* up to the one that is *anchor_refid* (or shares its subject and key),
+    both included, following the parents held in UCM; None when the climb never meets it."""
+    from models import CA
+    from utils.cert_issuer import same_key_refids
+    path, seen = [], set()
     while ca is not None and ca.refid not in seen:
-        if anchor in same_key_refids(ca):
-            return True
+        path.append(ca)
+        if anchor_refid in same_key_refids(ca):
+            return path
         seen.add(ca.refid)
         ca = CA.query.filter_by(refid=ca.caref).first() if ca.caref else None
-    return False
+    return None

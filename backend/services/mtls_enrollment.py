@@ -483,27 +483,31 @@ def enrolment_revoked(auth_cert) -> bool:
 
 
 def signs_in_under(auth_cert, ca) -> bool:
-    """Whether enrolment ``auth_cert`` names a certificate the listener trusting ``ca`` takes now:
-    enabled, within its validity, signed by ``ca`` and revoked neither itself nor up its chain."""
+    """Whether enrolment ``auth_cert`` names a certificate whose chain held in UCM climbs to the
+    anchor ``ca``, as the listener's trust does: enabled, within its validity, signed by its issuer,
+    and no CA of the path revoked or expired. Needed for the handshake, not enough: the client
+    must still send the intermediates its issuer needs."""
     from services.cert.issued_lookup import REVOKED, issued_certificate_status
+    from utils.client_cert import path_to_anchor
     from utils.datetime_utils import to_naive_utc, utc_now
     if not auth_cert.enabled or ca is None or not ca.crt or ca.revoked_in_chain:
         return False
     row = certificate_row_for(auth_cert)
     cert = _load(base64.b64decode(row.crt)) if row is not None and row.crt else _load(auth_cert.cert_pem)
-    ca_cert = _load(base64.b64decode(ca.crt))
-    if cert is None or ca_cert is None:
+    if cert is None:
         return False
     now = to_naive_utc(utc_now())
     if not (to_naive_utc(cert.not_valid_before_utc) <= now < to_naive_utc(cert.not_valid_after_utc)):
         return False
     if auth_cert.valid_until is not None and to_naive_utc(auth_cert.valid_until) <= now:
         return False
-    try:
-        cert.verify_directly_issued_by(ca_cert)
-    except Exception:
+    issuer = issuing_ca_for(cert)
+    path = path_to_anchor(issuer, ca.refid) if issuer is not None else None
+    if not path or issuer.revoked_in_chain:
         return False
-    return issued_certificate_status(ca, cert)[1] != REVOKED
+    if any(step.valid_to is not None and to_naive_utc(step.valid_to) <= now for step in path):
+        return False
+    return issued_certificate_status(issuer, cert)[1] != REVOKED
 
 
 def made_for_account(certificate, user) -> bool:

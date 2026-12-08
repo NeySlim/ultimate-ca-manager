@@ -117,8 +117,9 @@ def update_mtls_settings():
         own = AuthCertificate.query.filter_by(user_id=g.current_user.id).all()
         if not any(signs_in_under(cert, anchor) for cert in own):
             return error_response(
-                'Cannot require mTLS: your account has no valid client certificate issued by the '
-                'mTLS CA (enrolled, enabled, not revoked, not expired). Enroll one first.',
+                'Cannot require mTLS: your account has no valid client certificate issued under the '
+                'mTLS CA, by it or by a CA below it (enrolled, enabled, not revoked, not expired, '
+                'no CA of its chain revoked or expired). Enroll one first.',
                 400
             )
 
