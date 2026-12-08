@@ -9,6 +9,8 @@ from models.auth_certificate import AuthCertificate
 from services.certificate_parser import CertificateParser
 import base64
 import logging
+import threading
+from time import monotonic
 from utils.datetime_utils import utc_now
 from utils.db_transaction import commit_or_rollback
 
@@ -19,9 +21,41 @@ logger = logging.getLogger(__name__)
 QUIET_FLAG = '_mtls_refusals_quiet'
 
 
-def _refused(message):
+# A revoked certificate presented on the API warns once per enrolment (or issuer and serial)
+# and per WARN_EVERY seconds, in this worker's memory: per worker and per node, never audited
+WARN_EVERY = 15 * 60
+WARNED_MAX = 1024
+_WARNED = {}
+_WARNED_LOCK = threading.Lock()
+
+
+def _first_warning(key) -> bool:
+    """True when ``key`` was not warned of within WARN_EVERY seconds, and records it now."""
+    now = monotonic()
+    with _WARNED_LOCK:
+        for old in [k for k, at in _WARNED.items() if now - at >= WARN_EVERY]:
+            del _WARNED[old]
+        if key in _WARNED:
+            return False
+        while len(_WARNED) >= WARNED_MAX:
+            del _WARNED[next(iter(_WARNED))]
+        _WARNED[key] = now
+        return True
+
+
+def _refused(message, revoked_key=None):
+    """A refusal is a warning on a sign-in request; on another request, debug, except a revoked
+    certificate or issuer (``revoked_key``), a warning once per WARN_EVERY."""
     from flask import g, has_request_context
-    quiet = has_request_context() and g.get(QUIET_FLAG, False)
+    in_request = has_request_context()
+    quiet = in_request and g.get(QUIET_FLAG, False)
+    if revoked_key is not None:
+        # One warning per request at most: the middleware's check and the route's own
+        warned_here = g.setdefault('_mtls_warned_keys', set()) if in_request else set()
+        first = _first_warning(revoked_key)
+        quiet = revoked_key in warned_here or (quiet and not first)
+        if not quiet:
+            warned_here.add(revoked_key)
     logger.log(logging.DEBUG if quiet else logging.WARNING, message)
 
 
@@ -109,7 +143,8 @@ class MTLSAuthService:
                     issuer = next(iter(self_signed_first(
                         _CA.query.filter(_CA.subject == auth_cert.cert_issuer).order_by(_CA.id).all())), None)
                 if issuer is not None and issuer.revoked_in_chain:  # RFC 5280 §6.1.3(a)(3): the whole path
-                    _refused(f"Certificate issuer revoked: serial={serial}, user_id={auth_cert.user_id}")
+                    _refused(f"Certificate issuer revoked: serial={serial}, user_id={auth_cert.user_id}",
+                             revoked_key=('enrolment', auth_cert.id))
                     return None, None, "Certificate issuer has been revoked"
                 if issuer is not None and enrolled is not None:
                     # The row may be gone (certificate deleted after its
@@ -133,7 +168,8 @@ class MTLSAuthService:
             except Exception as exc:
                 logger.warning(f"mTLS: revocation check skipped for serial={serial}: {exc}")
         if revoked:
-            _refused(f"Certificate revoked: serial={serial}, user_id={auth_cert.user_id}")
+            _refused(f"Certificate revoked: serial={serial}, user_id={auth_cert.user_id}",
+                     revoked_key=('enrolment', auth_cert.id))
             return None, None, "Certificate has been revoked"
 
         # Check if certificate is enabled

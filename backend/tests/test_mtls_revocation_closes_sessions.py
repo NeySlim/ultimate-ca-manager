@@ -302,3 +302,45 @@ def test_a_session_without_cert_id_is_known_by_its_serial(app, auth_client, hold
                          data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
     assert r.status_code == 200, r.data
     assert _profile(auto) == 401
+
+
+def test_a_revoked_certificate_on_the_api_warns_once_per_quarter_hour(app, auth_client, holder, caplog, monkeypatch):
+    """API calls alone (no sign-in request): the first refusal is a warning, the next ones of the
+    same enrolment within 15 minutes are debug, and a warning again once they have passed."""
+    import logging
+    import services.mtls_auth_service as svc
+    clock = [10_000.0]
+    monkeypatch.setattr(svc, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(svc, '_WARNED', {})
+    r = auth_client.post(f"/api/v2/certificates/{holder['certificate_id']}/revoke",
+                         data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    peer = {'environ_overrides': {'peercert': holder['der']}}
+    caplog.set_level(logging.DEBUG, logger='services.mtls_auth_service')
+
+    def warned():
+        return sum('Certificate revoked' in rec.getMessage() for rec in caplog.records
+                   if rec.levelno >= logging.WARNING)
+    c = app.test_client()
+    for _ in range(3):
+        assert c.get('/api/v2/account/profile', **peer).status_code == 401
+    assert warned() == 1
+    clock[0] += 14 * 60
+    c.get('/api/v2/account/profile', **peer)
+    assert warned() == 1
+    clock[0] += 2 * 60
+    c.get('/api/v2/account/profile', **peer)
+    assert warned() == 2
+
+
+def test_the_warning_memory_stays_bounded(monkeypatch):
+    import services.mtls_auth_service as svc
+    clock = [0.0]
+    monkeypatch.setattr(svc, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(svc, '_WARNED', {})
+    for n in range(svc.WARNED_MAX + 50):
+        assert svc._first_warning(('serial', n)) is True
+    assert len(svc._WARNED) <= svc.WARNED_MAX
+    clock[0] += svc.WARN_EVERY + 1
+    svc._first_warning(('serial', 'late'))
+    assert list(svc._WARNED) == [('serial', 'late')]
