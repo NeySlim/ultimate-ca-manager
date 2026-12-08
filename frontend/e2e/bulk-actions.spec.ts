@@ -67,4 +67,6 @@ test('an intermediate and its root selected together are deleted, the intermedia
   await expect(page.getByRole('dialog', { name: 'Some items were refused' })).toHaveCount(0)
   expect(await api.status('GET', `/cas/${root.id}`)).toBe(404)
   expect(await api.status('GET', `/cas/${inter.id}`)).toBe(404)
+  // A list read still in the route when the test ends must not fail the run outside the test
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
