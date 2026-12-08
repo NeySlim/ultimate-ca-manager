@@ -22,6 +22,7 @@ import { templatesService } from '../services'
 import { useNotification } from '../contexts'
 import { usePermission, usePersistedState, useCRUDPage } from '../hooks'
 import { downloadBlob } from '../lib/utils'
+import { dnLabel } from '../lib/dnLabel'
 import { VALIDITY } from '../constants/config'
 import { KEY_ALGORITHMS, isUsable, groupedOptions } from '../lib/keyAlgorithms'
 import { keyLabel } from '../lib/certificateDetail'
@@ -352,12 +353,12 @@ export default function TemplatesPage() {
           <div className="module-detail">
             <Section title={t('templates.subjectTemplate')}>
               <Facts items={[
-                fact(t('templates.commonName'), open.dn_template?.CN),
-                fact(t('templates.organization'), open.dn_template?.O),
-                fact(t('common.orgUnit'), open.dn_template?.OU),
-                fact(t('templates.country'), open.dn_template?.C),
-                fact(t('templates.state'), open.dn_template?.ST),
-                fact(t('common.locality'), open.dn_template?.L),
+                fact(dnLabel(t, 'commonName'), open.dn_template?.CN),
+                fact(dnLabel(t, 'organization'), open.dn_template?.O),
+                fact(dnLabel(t, 'orgUnit'), open.dn_template?.OU),
+                fact(dnLabel(t, 'country'), open.dn_template?.C),
+                fact(dnLabel(t, 'state'), open.dn_template?.ST),
+                fact(dnLabel(t, 'locality'), open.dn_template?.L),
                 fact(t('common.email'), open.dn_template?.emailAddress && <Breakable text={open.dn_template.emailAddress} />),
               ]} />
             </Section>
@@ -776,12 +777,12 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         <fieldset className="field full">
           <legend>{t('templates.subjectTemplate')}</legend>
           <div className="subject-grid">
-            <Input id="tpl-c" label={t('templates.country')} value={formData.subject.C} onChange={(e) => updateSubject('C', e.target.value)} placeholder={t('common.countryPlaceholder')} />
-            <Input id="tpl-st" label={t('templates.state')} value={formData.subject.ST} onChange={(e) => updateSubject('ST', e.target.value)} placeholder={t('common.statePlaceholder')} />
-            <Input id="tpl-l" label={t('common.locality')} value={formData.subject.L} onChange={(e) => updateSubject('L', e.target.value)} placeholder={t('cas.localityPlaceholder')} />
-            <Input id="tpl-o" label={t('templates.organization')} value={formData.subject.O} onChange={(e) => updateSubject('O', e.target.value)} placeholder={t('templates.orgPlaceholder')} />
-            <Input id="tpl-ou" label="OU" value={formData.subject.OU} onChange={(e) => updateSubject('OU', e.target.value)} placeholder={t('csrs.departmentPlaceholder')} />
-            <Input id="tpl-cn" label={t('templates.commonName')} value={formData.subject.CN} onChange={(e) => updateSubject('CN', e.target.value)} placeholder={t('templates.cnPlaceholder')} />
+            <Input id="tpl-c" label={dnLabel(t, 'country')} value={formData.subject.C} onChange={(e) => updateSubject('C', e.target.value)} placeholder={t('common.countryPlaceholder')} />
+            <Input id="tpl-st" label={dnLabel(t, 'state')} value={formData.subject.ST} onChange={(e) => updateSubject('ST', e.target.value)} placeholder={t('common.statePlaceholder')} />
+            <Input id="tpl-l" label={dnLabel(t, 'locality')} value={formData.subject.L} onChange={(e) => updateSubject('L', e.target.value)} placeholder={t('cas.localityPlaceholder')} />
+            <Input id="tpl-o" label={dnLabel(t, 'organization')} value={formData.subject.O} onChange={(e) => updateSubject('O', e.target.value)} placeholder={t('templates.orgPlaceholder')} />
+            <Input id="tpl-ou" label={dnLabel(t, 'orgUnit')} value={formData.subject.OU} onChange={(e) => updateSubject('OU', e.target.value)} placeholder={t('csrs.departmentPlaceholder')} />
+            <Input id="tpl-cn" label={dnLabel(t, 'commonName')} value={formData.subject.CN} onChange={(e) => updateSubject('CN', e.target.value)} placeholder={t('templates.cnPlaceholder')} />
             {/* Not type="email": copies of built-in templates hold the {email} placeholder */}
             <Input id="tpl-email" label={t('common.email')} full value={formData.subject.emailAddress} onChange={(e) => updateSubject('emailAddress', e.target.value)} placeholder={t('certificates.emailPlaceholder')} />
           </div>

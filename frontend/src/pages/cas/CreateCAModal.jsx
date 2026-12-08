@@ -17,6 +17,7 @@ import { casService, hsmService } from '../../services'
 import { useNotification } from '../../contexts'
 import { useWebSocket } from '../../hooks'
 import { extractData, downloadBlob } from '../../lib/utils'
+import { dnLabel } from '../../lib/dnLabel'
 import { signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { CA_KEY_CHOICES, POLICY_DIGESTS, caKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { PSS_HSM_TYPES } from '../../lib/signatureName'
@@ -608,16 +609,16 @@ export function CreateCAModal({ open, onClose, cas, onSuccess, initialData = nul
           { text: parentHint })}
 
           <div className={dup ? 'field full duplicate-cn' : 'field full'}>
-            <label htmlFor="ca-cn">{t('common.commonName') + ' (CN)'}</label>
+            <label htmlFor="ca-cn">{dnLabel(t, 'commonName')}</label>
             <input id="ca-cn" name="commonName" placeholder={t('cas.cnPlaceholder')} required maxLength={64} autoComplete="off"
               defaultValue={subject.cn || ''} {...(dup && { 'data-autofocus': '', 'aria-describedby': 'hint-ca-cn' })} />
             {dup && <small id="hint-ca-cn" className="warn">{t('cas.duplicate.cnHint')}</small>}
           </div>
-          {field('ca-country', t('common.country') + ' (C)', <input id="ca-country" name="country" placeholder={t('common.countryPlaceholder')} maxLength={2} autoComplete="off" defaultValue={subject.country || ''} />)}
-          {field('ca-state', t('common.stateProvince') + ' (ST)', <input id="ca-state" name="state" placeholder={t('common.statePlaceholder')} autoComplete="off" defaultValue={subject.state || ''} />)}
-          {field('ca-locality', t('cas.locality') + ' (L)', <input id="ca-locality" name="locality" placeholder={t('cas.localityPlaceholder')} autoComplete="off" defaultValue={subject.locality || ''} />)}
-          {field('ca-organization', t('common.organization') + ' (O)', <input id="ca-organization" name="organization" placeholder={t('cas.orgPlaceholder')} autoComplete="off" defaultValue={subject.organization || ''} />)}
-          {field('ca-ou', t('common.orgUnit') + ' (OU)', <input id="ca-ou" name="organizationalUnit" placeholder={t('csrs.departmentPlaceholder')} autoComplete="off" defaultValue={subject.organizational_unit || ''} />)}
+          {field('ca-country', dnLabel(t, 'country'), <input id="ca-country" name="country" placeholder={t('common.countryPlaceholder')} maxLength={2} autoComplete="off" defaultValue={subject.country || ''} />)}
+          {field('ca-state', dnLabel(t, 'state'), <input id="ca-state" name="state" placeholder={t('common.statePlaceholder')} autoComplete="off" defaultValue={subject.state || ''} />)}
+          {field('ca-locality', dnLabel(t, 'locality'), <input id="ca-locality" name="locality" placeholder={t('cas.localityPlaceholder')} autoComplete="off" defaultValue={subject.locality || ''} />)}
+          {field('ca-organization', dnLabel(t, 'organization'), <input id="ca-organization" name="organization" placeholder={t('cas.orgPlaceholder')} autoComplete="off" defaultValue={subject.organization || ''} />)}
+          {field('ca-ou', dnLabel(t, 'orgUnit'), <input id="ca-ou" name="organizationalUnit" placeholder={t('csrs.departmentPlaceholder')} autoComplete="off" defaultValue={subject.organizational_unit || ''} />)}
           {field('ca-description', t('cas.label.displayName'), <input id="ca-description" name="description" placeholder={t('cas.label.displayNamePlaceholder')} maxLength={255} autoComplete="off" />)}
 
           {field('ca-profile', t('cas.complianceProfile'), select('ca-profile', profileName, (v) => setCreateFormProfile(v), [

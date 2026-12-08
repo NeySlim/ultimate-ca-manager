@@ -39,7 +39,7 @@ describe('list template labels', () => {
   it('names the state of a certificate, not the State or Province of a subject', async () => {
     // common.state is the subject field (ST): the list needs its own word
     const de = (await import('../locales/de.json')).default
-    expect(de.common.state).toBe('Bundesland')
+    expect(de.common.state).toBe('Bundesland/Provinz')
     expect(de.certificates.state).toBe('Zustand')
     expect(ru.certificates.state).not.toBe(ru.common.state)
     expect(en.certificates.state).toBe('State')

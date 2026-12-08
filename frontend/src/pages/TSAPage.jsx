@@ -22,6 +22,7 @@ import { validityHintId } from '../lib/duration'
 import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas } from '../lib/caSelection'
 import { withHiddenCas, pickOrToggle } from '../components/cas/hiddenCasOption'
 import { certificateLabel } from '../lib/utils'
+import { dnLabel } from '../lib/dnLabel'
 import { TSA_LABELS, findAlgorithm, groupedOptions, listAlgorithms } from '../lib/keyAlgorithms'
 import { useKeyPlatform } from '../lib/policyAlgorithms'
 import { BrainpoolNotice } from '../components/BrainpoolNotice'
@@ -303,7 +304,7 @@ openssl ts -reply -in response.tsr -text`}</pre>
             { count: hiddenFromIssuance(pickerCas(cas, genForm.ca_refid), genForm.ca_refid), shown: showHiddenCas, t })}
           value={genForm.ca_refid} onChange={pickOrToggle((val) => setGenForm({ ...genForm, ca_refid: val }), () => setShowHiddenCas((v) => !v))}
           helperText={unlistedPickerCas(cas, genForm.ca_refid) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, genForm.ca_refid) }) : undefined} />
-        <Input id="tsa-gen-cn" label={t('tsa.signerGenerateCn')} value={genForm.cn} onChange={(e) => setGenForm({ ...genForm, cn: e.target.value })} />
+        <Input id="tsa-gen-cn" label={dnLabel(t, 'commonName')} value={genForm.cn} onChange={(e) => setGenForm({ ...genForm, cn: e.target.value })} />
         <Input id="tsa-gen-days" label={t('tsa.signerGenerateValidity')} type="number" value={genForm.validity_days} onChange={(e) => setGenForm({ ...genForm, validity_days: e.target.value })}
           aria-describedby={validityHintId(genForm.validity_days, 'approx-tsa-gen-days')}
           after={<ValidityDaysHint id="approx-tsa-gen-days" days={genForm.validity_days} />} />

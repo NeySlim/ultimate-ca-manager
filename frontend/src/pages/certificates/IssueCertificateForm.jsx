@@ -12,6 +12,7 @@ import { templatesService, ekuService, toolsService, csrsService } from '../../s
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { daysRemaining, formatDate } from '../../lib/utils'
+import { dnLabel } from '../../lib/dnLabel'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { RENEW_MAX_DAYS, originalDurationSeconds } from '../../lib/renewalPrompt'
 import { ISSUE_DEFAULT_LABELS, findAlgorithm, isBrainpool, isPostQuantum, isUsable } from '../../lib/keyAlgorithms'
@@ -50,8 +51,8 @@ const ANY_EKU = '2.5.29.37.0'
 // TLS Feature (RFC 7633): the OCSP Must-Staple box of a renewal shows it
 const MUST_STAPLE_OID = '1.3.6.1.5.5.7.1.24'
 const SUBJECT_KEYS = ['country', 'state', 'locality', 'organization', 'organizational_unit', 'email']
-const SUBJECT_FIELDS = [['country', 'common.country', 2], ['state', 'common.stateProvince'], ['locality', 'common.locality'],
-  ['organization', 'common.organization'], ['organizational_unit', `${P}subjectOu`], ['email', 'common.email']]
+const SUBJECT_FIELDS = [['country', 'country', 2], ['state', 'state'], ['locality', 'locality'],
+  ['organization', 'organization'], ['organizational_unit', 'orgUnit'], ['email', null]]
 const DN_KEYS = [['O', 'organization'], ['OU', 'organizational_unit'], ['C', 'country'], ['ST', 'state'], ['L', 'locality']]
 // Template types -> cert_type; unmapped ones are custom (the template's own KU/EKU govern)
 const TYPE_MAP = {
@@ -961,7 +962,7 @@ export function IssueCertificateForm({
           </div>
 
           <div className="field full">
-            <label htmlFor={id('cn')}>{t(`${P}commonName`)}</label>
+            <label htmlFor={id('cn')}>{dnLabel(t, 'commonName')}</label>
             <input id={id('cn')} value={renew ? (certificate?.cn || certificate?.common_name || '') : d.cn} maxLength={253}
               readOnly={renew} disabled={csrMode} autoComplete="off" spellCheck="false"
               placeholder={csrMode || renew ? '' : t(serverType ? `${P}cnHostPlaceholder` : `${P}cnNamePlaceholder`)}
@@ -1175,9 +1176,9 @@ export function IssueCertificateForm({
                   <legend>{t(`${P}subject`)}</legend>
                   <small>{t(`${P}subjectHint`)}</small>
                   <div className="subject-grid">
-                    {SUBJECT_FIELDS.map(([key, label, max]) => (
+                    {SUBJECT_FIELDS.map(([key, attr, max]) => (
                       <div className="field" key={key}>
-                        <label htmlFor={id(`subject-${key}`)}>{t(label)}</label>
+                        <label htmlFor={id(`subject-${key}`)}>{attr ? dnLabel(t, attr) : t('common.email')}</label>
                         <input id={id(`subject-${key}`)} value={d.subject[key]} maxLength={max} autoComplete="off"
                           type={key === 'email' ? 'email' : 'text'} onChange={(e) => setSubject(key, e.target.value)} />
                       </div>
@@ -1320,9 +1321,9 @@ export function IssueCertificateForm({
           <fieldset className="field full">
             <legend>{t(`${P}subject`)}</legend>
             <div className="subject-grid">
-              {SUBJECT_FIELDS.filter(([key]) => certificate?.[key]).map(([key, label]) => (
+              {SUBJECT_FIELDS.filter(([key]) => certificate?.[key]).map(([key, attr]) => (
                 <div className={`field${String(certificate[key]).length > 24 ? ' wide' : ''}`} key={key}>
-                  <label htmlFor={id(`subject-${key}`)}>{t(label)}</label>
+                  <label htmlFor={id(`subject-${key}`)}>{attr ? dnLabel(t, attr) : t('common.email')}</label>
                   {fixed(`subject-${key}`, certificate[key], null, { title: certificate[key] })}
                 </div>
               ))}

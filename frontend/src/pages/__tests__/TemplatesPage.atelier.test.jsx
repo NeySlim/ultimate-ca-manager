@@ -172,7 +172,7 @@ describe('Template dock', () => {
     expect(row('State').querySelector('dd.v .badge.muted')).toHaveTextContent('Inactive')
     expect(row('Digest').querySelector('dd.absent')).toHaveTextContent('—')
     fireEvent.click(within(dock).getByRole('tab', { name: 'Subject' }))
-    expect(row('Org Unit').querySelector('dd.absent')).toHaveTextContent('—')
+    expect(row('Organizational unit (OU)').querySelector('dd.absent')).toHaveTextContent('—')
     expect(row('Build subject from Active Directory').querySelector('dd.v .badge.muted')).toHaveTextContent('Disabled')
     expect(row('Common name pattern (Windows enrollment)').querySelector('dd.absent')).toBeTruthy()
     fireEvent.click(within(dock).getByRole('tab', { name: 'Enrollment' }))

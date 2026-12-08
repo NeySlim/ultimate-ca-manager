@@ -13,7 +13,7 @@ describe('TemplatePreviewModal labels', () => {
       name: 'T', key_type: 'RSA-2048', validity_days: 90, allow_any_cn: false,
       key_usage: ['digitalSignature'], extended_key_usage: ['serverAuth'],
     }} />)
-    for (const key of ['templates.commonName', 'templates.template', 'common.keyAlgorithm', 'common.validityPeriod',
+    for (const key of ['common.commonName (CN)', 'templates.template', 'common.keyAlgorithm', 'common.validityPeriod',
       'common.keyUsage', 'common.extKeyUsage', 'common.subjectAltNames']) {
       expect(screen.getByText(key)).toBeInTheDocument()
     }
