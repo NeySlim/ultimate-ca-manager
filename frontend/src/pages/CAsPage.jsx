@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams, useParams, useNavigate } from 'react-router'
 import {
-  Zone, PageHead, Btn, IconBtn, Icon, StateFilters, Toolbar, SearchField, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog,
+  Zone, PageHead, Btn, IconBtn, Icon, StateFilters, Toolbar, SearchField, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog, BatchBar,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
 import { casService, crlService } from '../services'
@@ -16,6 +16,8 @@ import { useNotification } from '../contexts'
 import { usePermission, useRecentHistory, useWebSocket } from '../hooks'
 import { useMobile } from '../contexts/MobileContext'
 import { downloadExport } from '../lib/exportDownload'
+import { downloadBlob, warnSkippedExport } from '../lib/utils'
+import { useBulkAction } from '../hooks/useBulkAction'
 import { remembered } from '../lib/sharedRequest'
 import { HierarchyTree } from './cas/HierarchyTree'
 import { CAList } from './cas/CAList'
@@ -234,6 +236,41 @@ export default function CAsPage() {
   const forest = useMemo(() => buildForest(cas, { view: activeView, query: searchQuery }), [cas, activeView, searchQuery])
   const listed = useMemo(() => filterCAs(cas, { view: activeView, query: searchQuery }), [cas, activeView, searchQuery])
 
+  // The ticked authorities of the list: only those it shows, so a search or a tab never acts on a hidden one
+  const [picked, setPicked] = useState(() => new Set())
+  useEffect(() => {
+    setPicked((prev) => {
+      const shown = new Set(listed.map((ca) => ca.id))
+      const kept = new Set([...prev].filter((id) => shown.has(id)))
+      return kept.size === prev.size ? prev : kept
+    })
+  }, [listed])
+  const pickedCAs = listed.filter((ca) => picked.has(ca.id))
+  const casById = useMemo(() => new Map(cas.map((ca) => [ca.id, ca])), [cas])
+  const bulk = useBulkAction({
+    type: 'cas', nameOf: (ca) => nameOfCA(ca) || `#${ca.id}`, lookup: (id) => casById.get(id),
+    onDone: () => { setPicked(new Set()); loadCAs() },
+  })
+  const exportPicked = async () => {
+    try {
+      const blob = await casService.bulkExport(pickedCAs.map((ca) => ca.id), 'pem')
+      if (blob) downloadBlob(blob, 'ca-certificates.pem')
+      showSuccess(t('operations.bulkSuccess', { action: t('common.export'), count: blob?.exportedCount ?? pickedCAs.length }))
+      warnSkippedExport(blob, t, showWarning)
+    } catch (error) {
+      showError(error?.status ? error.message : t('messages.errors.exportFailed.generic'))
+    }
+  }
+  // cas/bulk/delete is not ca_scoped: delete:cas held on every CA
+  const batch = pickedCAs.length > 0 && (
+    <BatchBar count={t('table.selectedCount', { count: pickedCAs.length })} onClear={() => setPicked(new Set())}>
+      <Btn icon="download" data-action="bulk-export" onClick={exportPicked}>{t('operations.exportPem')}</Btn>
+      {hasPermission('delete:cas') && (
+        <Btn tone="danger" icon="close" data-action="bulk-delete" onClick={() => bulk.ask('delete', pickedCAs)}>{t('common.delete')}</Btn>
+      )}
+    </BatchBar>
+  )
+
   const wanted = Number(searchParams.get('authority'))
   // The mockup shows its first authority when none is chosen: the first card of the tree
   const first = useMemo(() => {
@@ -290,6 +327,7 @@ export default function CAsPage() {
         <div className="ca-layout">
           {viewMode === 'list' ? (
             <CAList cas={listed} allCAs={cas} resetKey={`${searchQuery}|${activeView}`} selectedId={selectedId} onSelect={onSelect} onDownload={handleDownload} t={t}
+              picked={picked} onPick={setPicked} batch={batch}
               empty={(
                 <div className="empty">
                   <Icon name="search" /><h3>{t('cas.tree.noMatch')}</h3><p>{t('cas.tree.noMatchHint')}</p>
@@ -343,6 +381,7 @@ export default function CAsPage() {
             </div>
           </AtelierDialog>
         )}
+        {bulk.dialogs}
         {helpOpen && (
           <AtelierDialog title={t('cas.help.title')} size="narrow" onClose={() => setHelpOpen(false)} testId="cas-help">
             <p className="event-detail">{t('cas.help.text')}</p>

@@ -61,6 +61,8 @@
   .atl .ca-layout>.ca-side>.kvg{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;align-items:start}
   .atl .ca-layout>.ca-side>.kvg>.kvg-col{display:grid;grid-column:auto;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px;align-content:start;container-type:inline-size}
 }}
+/* The list view of the Authorities: the selection bar above the table, in the grid's first column */
+.atl .ca-list-col{display:flex;flex-direction:column;min-width:0;min-height:0}
 .atl .ca-fold>div:not([hidden]){margin-top:10px}
 .atl .ca-fold .code-preview{margin:0;max-height:240px;overflow:auto}
 /* The chain repair strip under the page head: a notice holding the counts, the progress bar and the findings. */
