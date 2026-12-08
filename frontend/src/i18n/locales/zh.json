@@ -718,7 +718,7 @@
     "keyEncryptionOffDesc": "未加载主密钥，CA 和证书的私钥以未加密形式保存在数据库中。请在 设置 › 安全 中启用加密，或将主密钥放回原处并重启 UCM。"
   },
   "certificates": {
-    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
+    "bulkTickedOnly": "仅对已勾选的行执行：保留本页的选择即可使用",
     "createCertificate": "创建证书",
     "issueCertificate": "签发证书",
     "renewCertificate": "续期证书",
@@ -1216,7 +1216,7 @@
       "titleDuplicate": "复制证书",
       "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。",
       "validityUntilDuration": "{{duration}}，至 {{date}}",
-      "subtitleFromFile": "From {{file}}: change what differs, then review the request."
+      "subtitleFromFile": "来自 {{file}}：修改不同之处，然后检查请求。"
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",
@@ -1272,10 +1272,10 @@
         "protocol": "{{source}} 注册：副本为手动签发",
         "ca": "签发 CA {{name}}，您目前无法从其签发：请选择一个",
         "template": "模板，已不再提供或已禁用",
-        "caFromFile": "the issuing CA {{name}}: none of the CAs you can issue from holds the key the file names (AKI): choose one",
-        "firstOfMany": "the other certificates of the file ({{count}}): only the first one is read"
+        "caFromFile": "颁发该证书的 CA {{name}}：您可用于签发的 CA 中，没有一个持有文件所指明的密钥 (AKI)，请选择一个",
+        "firstOfMany": "文件中的其他证书 ({{count}} 张)：仅读取第一张"
       },
-      "fromFile": "Prefilled from {{file}}, a new issuance under today's rules: a new key is generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
+      "fromFile": "已根据 {{file}} 预填，按当前规则进行的新签发：会生成新密钥，密钥、序列号、密钥标识符 (SKI、AKI)、签名和日期从不复制。"
     },
     "filterByValidation": "按验证类型筛选",
     "allValidationTypes": "所有验证类型",
@@ -1294,17 +1294,17 @@
     },
     "sourceScepRa": "SCEP RA",
     "prefillFile": {
-      "action": "Prefill from a file",
-      "hint": "A PEM or DER certificate (.pem, .crt, .cer, .der): its settings fill the form, under the same rules as Duplicate. Nothing is stored.",
-      "choose": "Choose a file",
-      "paste": "Or paste a PEM certificate",
-      "read": "Read",
-      "pasted": "the pasted certificate",
-      "refusedType": "A .p12, .pfx or .key file holds a private key: export the certificate alone, in PEM or DER.",
-      "noCertificate": "No certificate found: give a PEM CERTIFICATE block or a DER certificate.",
-      "tooLarge": "This file is too large for one certificate.",
-      "isCa": "This is a CA certificate: prefill Create a CA from it, on the Certificate Authorities page.",
-      "notCa": "This is not a CA certificate: prefill Issue a certificate from it, on the Certificates page."
+      "action": "从文件预填",
+      "hint": "PEM 或 DER 证书 (.pem、.crt、.cer、.der)：其设置会填入表单，规则与“复制”相同。不会保存任何内容。",
+      "choose": "选择文件",
+      "paste": "或粘贴 PEM 证书",
+      "read": "读取",
+      "pasted": "粘贴的证书",
+      "refusedType": ".p12、.pfx 或 .key 文件包含私钥：请仅导出证书，格式为 PEM 或 DER。",
+      "noCertificate": "未找到证书：请提供 PEM CERTIFICATE 块或 DER 证书。",
+      "tooLarge": "该文件对于单张证书而言过大。",
+      "isCa": "这是 CA 证书：请在“证书颁发机构”页面用它预填“创建 CA”。",
+      "notCa": "这不是 CA 证书：请在“证书”页面用它预填“签发证书”。"
     }
   },
   "cas": {
@@ -1524,9 +1524,9 @@
         "ekuTooMany": "源 CA 的 {{count}} 个扩展密钥用法：创建时最多接受 {{max}} 个，因此不设置任何用法（没有此扩展的 CA 不受用途限制）",
         "hsmAlgorithm": "密钥类型 {{key}}，HSM 提供程序或策略拒绝该类型：已改选其他类型",
         "digest": "签名摘要 {{name}}，此表单不提供：使用默认值",
-        "parentFromFile": "the parent CA {{name}}: none of the CAs offered here that can sign holds the key the file names (AKI): choose one"
+        "parentFromFile": "上级 CA {{name}}：此处提供的可签名 CA 中，没有一个持有文件所指明的密钥 (AKI)，请选择一个"
       },
-      "fromFile": "Prefilled from {{file}}, a new CA: a new key is always generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
+      "fromFile": "已根据 {{file}} 预填，新建 CA：始终会生成新密钥，密钥、序列号、密钥标识符 (SKI、AKI)、签名和日期从不复制。"
     },
     "detail": {
       "hsmBacked": "HSM 支持",
@@ -1670,7 +1670,7 @@
       "counts": "{{cas}} 个 CA，{{certs}} 张证书",
       "running": "正在修复…",
       "nextRun": "下次自动运行",
-      "neverRun": "No run yet: the counts appear after the first pass."
+      "neverRun": "尚未运行：首次处理后会显示计数。"
     },
     "side": {
       "identity": "身份",
@@ -3731,38 +3731,38 @@
     "itemRead": "已读取",
     "itemUnreadable": "无法读取",
     "noParsedItems": "未能读取任何内容。",
-    "hosts": "Hosts",
-    "hostsHint": "One per line: a host, host:port, [IPv6]:port or an https URL; at most {{max}}.",
-    "portHint": "For a line that gives no port.",
-    "targetsInvalid": "Nothing was checked: correct these lines first.",
-    "targetInvalidLine": "Line {{line}} ({{text}}): {{reason}}",
-    "targetBadHost": "not a host name or an address",
-    "targetBadPort": "the port must be between 1 and 65535",
-    "targetBadScheme": "only https URLs can be checked",
-    "targetsTooMany": "{{count}} hosts given: at most {{max}} are checked at once.",
-    "targetsDuplicates_one": "{{count}} repeated line removed.",
-    "targetsDuplicates_other": "{{count}} repeated lines removed.",
-    "batchResults": "Hosts checked",
-    "batchProgress": "Checking: {{done}} of {{total}} done",
-    "batchStopped": "Stopped: {{done}} of {{total}} checked",
-    "batchStop": "Stop",
-    "batchOutcome": "{{checked}} of {{total}} checked · {{failed}} failed · {{issues}} with issues",
-    "colHost": "Host",
-    "stateFailed": "Failed",
-    "stateChecking": "Checking",
-    "stateWaiting": "Waiting",
-    "stateNotChecked": "Not checked",
-    "decodedChain": "Certificates read",
-    "decodedChainHint": "The decoded certificate first, the one that issued none of the others, then its issuance path by name, then the others in the order given. The chain is not verified.",
-    "chainRoleDecoded": "Decoded certificate",
-    "chainGivenAt": "given in position {{position}}",
-    "importAsCa": "Will be imported as a CA, among the Certificate Authorities, without a private key.",
-    "importAsCertificate": "Will be imported as a certificate.",
-    "caImportNeedsWriteCas": "Importing a CA certificate needs the write:cas permission.",
-    "pkcs12KeyNotImported": "Only the certificate is imported: the private key of the PKCS#12 never is.",
-    "includeChainHintDecoded": "Download (PEM): the decoded certificate, then the CA certificates of its issuance path, without the self-signed root. Import: the CA certificates of that path, the root included, also go to the trust store. Other certificates read are left out.",
-    "chainNeedsTruststoreDecoded": "Adding the chain to the trust store needs the write:truststore permission: only the decoded certificate will be imported.",
-    "derSubjectOnly": "DER holds the decoded certificate alone."
+    "hosts": "主机",
+    "hostsHint": "每行一个：主机、host:port、[IPv6]:port 或 https URL；最多 {{max}} 个。",
+    "portHint": "用于未指定端口的行。",
+    "targetsInvalid": "未检查任何内容：请先更正这些行。",
+    "targetInvalidLine": "第 {{line}} 行 ({{text}})：{{reason}}",
+    "targetBadHost": "不是主机名或地址",
+    "targetBadPort": "端口必须在 1 到 65535 之间",
+    "targetBadScheme": "仅可检查 https URL",
+    "targetsTooMany": "已给出 {{count}} 个主机：一次最多检查 {{max}} 个。",
+    "targetsDuplicates_one": "已移除 {{count}} 行重复内容。",
+    "targetsDuplicates_other": "已移除 {{count}} 行重复内容。",
+    "batchResults": "已检查的主机",
+    "batchProgress": "正在检查：已完成 {{done}} / {{total}}",
+    "batchStopped": "已停止：已检查 {{done}} / {{total}}",
+    "batchStop": "停止",
+    "batchOutcome": "已检查 {{checked}} / {{total}} · 失败 {{failed}} · 有问题 {{issues}}",
+    "colHost": "主机",
+    "stateFailed": "失败",
+    "stateChecking": "检查中",
+    "stateWaiting": "等待中",
+    "stateNotChecked": "未检查",
+    "decodedChain": "已读取的证书",
+    "decodedChainHint": "先是已解码的证书，即没有签发其他任何证书的那张，然后按名称列出其签发路径，最后按给定顺序列出其余证书。不会验证证书链。",
+    "chainRoleDecoded": "已解码的证书",
+    "chainGivenAt": "位于第 {{position}} 位",
+    "importAsCa": "将作为 CA 导入到“证书颁发机构”中，不含私钥。",
+    "importAsCertificate": "将作为证书导入。",
+    "caImportNeedsWriteCas": "导入 CA 证书需要 write:cas 权限。",
+    "pkcs12KeyNotImported": "仅导入证书：PKCS#12 中的私钥永远不会导入。",
+    "includeChainHintDecoded": "下载 (PEM)：已解码的证书，以及其签发路径上的 CA 证书，不含自签名根证书。导入：该路径上的 CA 证书（包括根证书）也会进入信任存储。读取到的其他证书不包含在内。",
+    "chainNeedsTruststoreDecoded": "将证书链加入信任存储需要 write:truststore 权限：仅会导入已解码的证书。",
+    "derSubjectOnly": "DER 仅包含已解码的证书。"
   },
   "audit": {
     "event": "事件",
@@ -6154,13 +6154,13 @@
     "detach": "分离为窗口"
   },
   "bulk": {
-    "selectedItems": "Selected items",
-    "andMore": "and {{count}} more",
-    "reportTitle": "Some items were refused",
-    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
-    "reportLead": "Each refused item, with the reason the server gave:",
-    "refusedItems": "Refused items",
-    "noReason": "No reason given"
+    "selectedItems": "已选项目",
+    "andMore": "以及另外 {{count}} 项",
+    "reportTitle": "部分项目被拒绝",
+    "reportSummary": "{{action}}：完成 {{done}} 项，拒绝 {{refused}} 项。",
+    "reportLead": "每个被拒绝的项目及服务器给出的原因：",
+    "refusedItems": "被拒绝的项目",
+    "noReason": "未给出原因"
   },
   "table": {
     "noResults": "没有匹配的结果",

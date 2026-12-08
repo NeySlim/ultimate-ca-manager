@@ -718,7 +718,7 @@
     "keyEncryptionOffDesc": "Es ist kein Hauptschlüssel geladen, daher werden die privaten Schlüssel von CAs und Zertifikaten unverschlüsselt in der Datenbank gespeichert. Aktivieren Sie die Verschlüsselung unter Einstellungen › Sicherheit oder stellen Sie den Hauptschlüssel wieder bereit und starten Sie UCM neu."
   },
   "certificates": {
-    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
+    "bulkTickedOnly": "Wirkt nur auf die angehakten Zeilen: Behalten Sie die Auswahl dieser Seite bei, um sie zu nutzen",
     "createCertificate": "Zertifikat erstellen",
     "issueCertificate": "Zertifikat ausstellen",
     "renewCertificate": "Zertifikat erneuern",
@@ -1216,7 +1216,7 @@
       "titleDuplicate": "Zertifikat duplizieren",
       "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage.",
       "validityUntilDuration": "{{duration}}, bis {{date}}",
-      "subtitleFromFile": "From {{file}}: change what differs, then review the request."
+      "subtitleFromFile": "Aus {{file}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage."
     },
     "tableLabel": "Zertifikatstabelle",
     "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
@@ -1272,10 +1272,10 @@
         "protocol": "die Registrierung über {{source}}: Das Duplikat ist eine manuelle Ausstellung",
         "ca": "die ausstellende CA {{name}}, aus der Sie derzeit nicht ausstellen können: Wählen Sie eine",
         "template": "die Vorlage, nicht mehr angeboten oder deaktiviert",
-        "caFromFile": "the issuing CA {{name}}: none of the CAs you can issue from holds the key the file names (AKI): choose one",
-        "firstOfMany": "the other certificates of the file ({{count}}): only the first one is read"
+        "caFromFile": "die ausstellende CA {{name}}: Keine der CAs, aus denen Sie ausstellen können, besitzt den Schlüssel, den die Datei nennt (AKI): Wählen Sie eine",
+        "firstOfMany": "die weiteren Zertifikate der Datei ({{count}}): Nur das erste wird gelesen"
       },
-      "fromFile": "Prefilled from {{file}}, a new issuance under today's rules: a new key is generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
+      "fromFile": "Vorausgefüllt aus {{file}}, eine neue Ausstellung nach den heutigen Regeln: Es wird ein neuer Schlüssel erzeugt, Schlüssel, Seriennummer, Schlüsselkennungen (SKI, AKI), Signatur und Datumsangaben werden nie kopiert."
     },
     "filterByValidation": "Nach Validierungstyp filtern",
     "allValidationTypes": "Alle Validierungstypen",
@@ -1294,17 +1294,17 @@
     },
     "sourceScepRa": "SCEP-RA",
     "prefillFile": {
-      "action": "Prefill from a file",
-      "hint": "A PEM or DER certificate (.pem, .crt, .cer, .der): its settings fill the form, under the same rules as Duplicate. Nothing is stored.",
-      "choose": "Choose a file",
-      "paste": "Or paste a PEM certificate",
-      "read": "Read",
-      "pasted": "the pasted certificate",
-      "refusedType": "A .p12, .pfx or .key file holds a private key: export the certificate alone, in PEM or DER.",
-      "noCertificate": "No certificate found: give a PEM CERTIFICATE block or a DER certificate.",
-      "tooLarge": "This file is too large for one certificate.",
-      "isCa": "This is a CA certificate: prefill Create a CA from it, on the Certificate Authorities page.",
-      "notCa": "This is not a CA certificate: prefill Issue a certificate from it, on the Certificates page."
+      "action": "Aus einer Datei vorausfüllen",
+      "hint": "Ein PEM- oder DER-Zertifikat (.pem, .crt, .cer, .der): Seine Einstellungen füllen das Formular nach denselben Regeln wie Duplizieren. Es wird nichts gespeichert.",
+      "choose": "Datei auswählen",
+      "paste": "Oder ein PEM-Zertifikat einfügen",
+      "read": "Lesen",
+      "pasted": "das eingefügte Zertifikat",
+      "refusedType": "Eine .p12-, .pfx- oder .key-Datei enthält einen privaten Schlüssel: Exportieren Sie nur das Zertifikat, als PEM oder DER.",
+      "noCertificate": "Kein Zertifikat gefunden: Geben Sie einen PEM-CERTIFICATE-Block oder ein DER-Zertifikat an.",
+      "tooLarge": "Diese Datei ist für ein einzelnes Zertifikat zu groß.",
+      "isCa": "Dies ist ein CA-Zertifikat: Füllen Sie daraus CA erstellen aus, auf der Seite Zertifizierungsstellen.",
+      "notCa": "Dies ist kein CA-Zertifikat: Füllen Sie daraus Zertifikat ausstellen aus, auf der Seite Zertifikate."
     }
   },
   "cas": {
@@ -1524,9 +1524,9 @@
         "ekuTooMany": "die {{count}} erweiterten Schlüsselverwendungen der Quelle: Die Erstellung nimmt höchstens {{max}}, daher wird keine gesetzt (eine CA ohne die Erweiterung ist auf keinen Zweck beschränkt)",
         "hsmAlgorithm": "der Schlüsseltyp {{key}}, den der HSM-Anbieter oder die Richtlinien ablehnen: Ein anderer wird gewählt",
         "digest": "der Signatur-Hash {{name}}, den dieses Formular nicht anbietet: Der Standard gilt",
-        "parentFromFile": "the parent CA {{name}}: none of the CAs offered here that can sign holds the key the file names (AKI): choose one"
+        "parentFromFile": "die übergeordnete CA {{name}}: Keine der hier angebotenen CAs, die signieren können, besitzt den Schlüssel, den die Datei nennt (AKI): Wählen Sie eine"
       },
-      "fromFile": "Prefilled from {{file}}, a new CA: a new key is always generated, and the key, serial number, key identifiers (SKI, AKI), signature and dates are never copied."
+      "fromFile": "Vorausgefüllt aus {{file}}, eine neue CA: Es wird immer ein neuer Schlüssel erzeugt, Schlüssel, Seriennummer, Schlüsselkennungen (SKI, AKI), Signatur und Datumsangaben werden nie kopiert."
     },
     "detail": {
       "hsmBacked": "HSM-gesichert",
@@ -1670,7 +1670,7 @@
       "counts": "{{cas}} CAs, {{certs}} Zertifikate",
       "running": "Reparatur läuft…",
       "nextRun": "Nächster automatischer Durchlauf",
-      "neverRun": "No run yet: the counts appear after the first pass."
+      "neverRun": "Noch kein Lauf: Die Zahlen erscheinen nach dem ersten Durchgang."
     },
     "side": {
       "identity": "Identität",
@@ -3732,37 +3732,37 @@
     "itemUnreadable": "Nicht lesbar",
     "noParsedItems": "Es konnte nichts gelesen werden.",
     "hosts": "Hosts",
-    "hostsHint": "One per line: a host, host:port, [IPv6]:port or an https URL; at most {{max}}.",
-    "portHint": "For a line that gives no port.",
-    "targetsInvalid": "Nothing was checked: correct these lines first.",
-    "targetInvalidLine": "Line {{line}} ({{text}}): {{reason}}",
-    "targetBadHost": "not a host name or an address",
-    "targetBadPort": "the port must be between 1 and 65535",
-    "targetBadScheme": "only https URLs can be checked",
-    "targetsTooMany": "{{count}} hosts given: at most {{max}} are checked at once.",
-    "targetsDuplicates_one": "{{count}} repeated line removed.",
-    "targetsDuplicates_other": "{{count}} repeated lines removed.",
-    "batchResults": "Hosts checked",
-    "batchProgress": "Checking: {{done}} of {{total}} done",
-    "batchStopped": "Stopped: {{done}} of {{total}} checked",
-    "batchStop": "Stop",
-    "batchOutcome": "{{checked}} of {{total}} checked · {{failed}} failed · {{issues}} with issues",
+    "hostsHint": "Einer pro Zeile: ein Host, Host:Port, [IPv6]:Port oder eine https-URL; höchstens {{max}}.",
+    "portHint": "Für eine Zeile ohne Port.",
+    "targetsInvalid": "Es wurde nichts geprüft: Korrigieren Sie zuerst diese Zeilen.",
+    "targetInvalidLine": "Zeile {{line}} ({{text}}): {{reason}}",
+    "targetBadHost": "kein Hostname und keine Adresse",
+    "targetBadPort": "der Port muss zwischen 1 und 65535 liegen",
+    "targetBadScheme": "nur https-URLs können geprüft werden",
+    "targetsTooMany": "{{count}} Hosts angegeben: Höchstens {{max}} werden gleichzeitig geprüft.",
+    "targetsDuplicates_one": "{{count}} doppelte Zeile entfernt.",
+    "targetsDuplicates_other": "{{count}} doppelte Zeilen entfernt.",
+    "batchResults": "Geprüfte Hosts",
+    "batchProgress": "Prüfung läuft: {{done}} von {{total}} erledigt",
+    "batchStopped": "Angehalten: {{done}} von {{total}} geprüft",
+    "batchStop": "Anhalten",
+    "batchOutcome": "{{checked}} von {{total}} geprüft · {{failed}} fehlgeschlagen · {{issues}} mit Problemen",
     "colHost": "Host",
-    "stateFailed": "Failed",
-    "stateChecking": "Checking",
-    "stateWaiting": "Waiting",
-    "stateNotChecked": "Not checked",
-    "decodedChain": "Certificates read",
-    "decodedChainHint": "The decoded certificate first, the one that issued none of the others, then its issuance path by name, then the others in the order given. The chain is not verified.",
-    "chainRoleDecoded": "Decoded certificate",
-    "chainGivenAt": "given in position {{position}}",
-    "importAsCa": "Will be imported as a CA, among the Certificate Authorities, without a private key.",
-    "importAsCertificate": "Will be imported as a certificate.",
-    "caImportNeedsWriteCas": "Importing a CA certificate needs the write:cas permission.",
-    "pkcs12KeyNotImported": "Only the certificate is imported: the private key of the PKCS#12 never is.",
-    "includeChainHintDecoded": "Download (PEM): the decoded certificate, then the CA certificates of its issuance path, without the self-signed root. Import: the CA certificates of that path, the root included, also go to the trust store. Other certificates read are left out.",
-    "chainNeedsTruststoreDecoded": "Adding the chain to the trust store needs the write:truststore permission: only the decoded certificate will be imported.",
-    "derSubjectOnly": "DER holds the decoded certificate alone."
+    "stateFailed": "Fehlgeschlagen",
+    "stateChecking": "Wird geprüft",
+    "stateWaiting": "Wartet",
+    "stateNotChecked": "Nicht geprüft",
+    "decodedChain": "Gelesene Zertifikate",
+    "decodedChainHint": "Zuerst das dekodierte Zertifikat, dann das, das keines der anderen ausgestellt hat, danach sein Ausstellungspfad nach Namen, dann die übrigen in der angegebenen Reihenfolge. Die Kette wird nicht verifiziert.",
+    "chainRoleDecoded": "Dekodiertes Zertifikat",
+    "chainGivenAt": "an Position {{position}} angegeben",
+    "importAsCa": "Wird als CA unter den Zertifizierungsstellen importiert, ohne privaten Schlüssel.",
+    "importAsCertificate": "Wird als Zertifikat importiert.",
+    "caImportNeedsWriteCas": "Für den Import eines CA-Zertifikats ist die Berechtigung write:cas erforderlich.",
+    "pkcs12KeyNotImported": "Es wird nur das Zertifikat importiert: Der private Schlüssel der PKCS#12-Datei nie.",
+    "includeChainHintDecoded": "Download (PEM): das dekodierte Zertifikat, dann die CA-Zertifikate seines Ausstellungspfads, ohne das selbstsignierte Stammzertifikat. Import: Die CA-Zertifikate dieses Pfads, einschließlich des Stammzertifikats, gelangen ebenfalls in den Vertrauensspeicher. Weitere gelesene Zertifikate bleiben außen vor.",
+    "chainNeedsTruststoreDecoded": "Für das Hinzufügen der Kette zum Vertrauensspeicher ist die Berechtigung write:truststore erforderlich: Es wird nur das dekodierte Zertifikat importiert.",
+    "derSubjectOnly": "DER enthält nur das dekodierte Zertifikat."
   },
   "audit": {
     "event": "Ereignis",
@@ -6154,13 +6154,13 @@
     "detach": "In ein Fenster lösen"
   },
   "bulk": {
-    "selectedItems": "Selected items",
-    "andMore": "and {{count}} more",
-    "reportTitle": "Some items were refused",
-    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
-    "reportLead": "Each refused item, with the reason the server gave:",
-    "refusedItems": "Refused items",
-    "noReason": "No reason given"
+    "selectedItems": "Ausgewählte Elemente",
+    "andMore": "und {{count}} weitere",
+    "reportTitle": "Einige Elemente wurden abgelehnt",
+    "reportSummary": "{{action}}: {{done}} erledigt, {{refused}} abgelehnt.",
+    "reportLead": "Jedes abgelehnte Element, mit dem Grund, den der Server angegeben hat:",
+    "refusedItems": "Abgelehnte Elemente",
+    "noReason": "Kein Grund angegeben"
   },
   "table": {
     "noResults": "Keine passenden Ergebnisse",
