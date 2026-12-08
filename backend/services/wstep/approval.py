@@ -142,10 +142,13 @@ def _issue(approval, data):
         # The approver reads the audited form: the client is told the fixed refusal only
         raise ProtocolRequestGone(f'The WSTEP request can no longer be issued: {getattr(err, "audited", err)}',
                                   refusal=protocol_approval.ISSUANCE_REFUSAL)
-    serial = x509.load_pem_x509_certificate(cert_pem.encode()).serial_number
-    row = Certificate.query.filter_by(serial_number=str(serial), caref=ca.refid).first()
+    from services.windows_profiles import floor_audit_details
+    cert = x509.load_pem_x509_certificate(cert_pem.encode())
+    row = Certificate.query.filter_by(serial_number=str(cert.serial_number), caref=ca.refid).first()
+    # Appended to the approval's entry, as the direct issuance's entry carries it
     return {'id': row.id if row is not None else None, 'cn': data.get('cn'), 'protocol': 'wstep',
-            'serial_number': row.serial_number if row is not None else None}
+            'serial_number': row.serial_number if row is not None else None,
+            '_audit_details': floor_audit_details(cert)}
 
 
 def _gone(approval, data):

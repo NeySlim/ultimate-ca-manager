@@ -1624,6 +1624,8 @@ def approve_approval_request(request_id, comment=None):
         return _err
     for entry in (issued_cert or {}).pop('_audit', []):
         AuditService.log_action(**entry)
+    # What the protocol's own issuance entry would add (the WSTEP hour floor)
+    audit_details = (issued_cert or {}).pop('_audit_details', '')
 
     AuditService.log_action(
         action='approval_issue_failed' if issue_error else 'approval_approved',
@@ -1631,7 +1633,7 @@ def approve_approval_request(request_id, comment=None):
         resource_id=str(request_id),
         resource_name=f'Approval #{request_id}',
         details=(f'Approval vote by {username} not kept: {issue_error}' if issue_error
-                 else f'Approved by {username} (status: {approval.status})'),
+                 else f'Approved by {username} (status: {approval.status}){audit_details}'),
         success=not issue_error,
     )
 

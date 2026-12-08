@@ -386,3 +386,45 @@ def test_an_approval_after_the_profile_was_disabled_is_refused(app, client, auth
         reason, invalid, _echo = _fault(_query(client, request_id))
         assert reason == 'Refused at issuance' and invalid == 'true'
 
+
+
+def test_the_approval_audit_says_the_hour_floor_raised_the_template(app, client, auth_client, wstep_config):
+    """#477: a held request under a template of 15 minutes is issued at approval for the hour floor,
+    and the approval's entry says so as the direct issuance's does."""
+    import json
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    from models import AuditLog, db
+    from models.certificate_template import CertificateTemplate
+    from tests.fixtures.templates import delete_templates, template_ids_named
+    from tests.test_wstep_issue import _naming
+    name = 'WSTEP Held Floor 15m'
+    with app.app_context():
+        delete_templates(template_ids_named(name))
+        db.session.add(CertificateTemplate(
+            name=name, template_type='custom', key_type='RSA-2048', is_active=True,
+            validity_days=1, validity_seconds=900,
+            extensions_template=json.dumps({'extended_key_usage': ['serverAuth']})))
+        db.session.commit()
+    try:
+        with approval_policy(app, wstep_config['id'], 'wstep-held-floor') as pid:
+            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            csr = (x509.CertificateSigningRequestBuilder()
+                   .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'held-floor.example.test')]))
+                   .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+                   .add_extension(_naming(name), critical=False)
+                   .sign(key, hashes.SHA256()))
+            _pending(_issue_rst(client, csr))
+            (approval_id, *_), = requests_of(app, pid, 'wstep_request')
+            body = approve(auth_client, approval_id)
+            assert not any(k.startswith('_') for k in body['certificate']), body['certificate']
+            with app.app_context():
+                row = AuditLog.query.filter_by(action='approval_approved', resource_id=str(approval_id)).one()
+            assert row.details.endswith(f'; template "{name}" asks 15 minute(s), raised to the 1 hour(s) '
+                                        'floor of Windows enrollment'), row.details
+    finally:
+        with app.app_context():
+            delete_templates(template_ids_named(name))
+            db.session.commit()
