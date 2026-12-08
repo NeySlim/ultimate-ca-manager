@@ -272,7 +272,8 @@ export default function CAsPage() {
   const casById = useMemo(() => new Map(cas.map((ca) => [ca.id, ca])), [cas])
   const bulk = useBulkAction({
     type: 'cas', nameOf: (ca) => nameOfCA(ca) || `#${ca.id}`, lookup: (id) => casById.get(id),
-    onDone: () => { setPicked(new Set()); loadCAs() },
+    // The list reads again on the bulk's ucm:data-changed
+    onDone: () => setPicked(new Set()),
   })
   const exportPicked = async () => {
     try {

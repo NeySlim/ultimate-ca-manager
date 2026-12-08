@@ -452,7 +452,8 @@ export default function CertificatesPage() {
   const clearSelection = () => { setSelectedIds(new Set()); setSelectAll(false) }
   const bulk = useBulkAction({
     type: 'certificates', nameOf: (r) => r.cn || `#${r.id}`, lookup: (id) => rows.find((r) => r.id === id),
-    onDone: () => { clearSelection(); loadData() },
+    // The list reads again on the bulk's ucm:data-changed
+    onDone: () => clearSelection(),
   })
   // Every result of a query is for the export only: a change goes to the ticked rows alone
   const rowsOnly = selectAll ? { disabled: true, title: t('certificates.bulkTickedOnly') } : {}

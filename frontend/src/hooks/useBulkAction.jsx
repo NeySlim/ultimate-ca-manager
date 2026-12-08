@@ -17,6 +17,8 @@ import { leavesFirst, refusedItems } from '../lib/bulkOutcome'
 import { RevokeDialog } from '../pages/certificates/dialogs/RevokeDialog'
 import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDialogs'
 
+// The data-changed type a bulk on these items announces: the list and the dock read them again
+const CHANGED = { certificates: 'certificate', cas: 'ca' }
 const CONFIRM = { revoke: 'operations.confirmRevoke', renew: 'operations.confirmRenew', delete: 'operations.confirmDelete' }
 
 export function useBulkAction({ type, nameOf, lookup, onDone }) {
@@ -114,6 +116,11 @@ export function useBulkAction({ type, nameOf, lookup, onDone }) {
     try {
       const result = await send(items.map((item) => item.id), { relatedOf: pairs?.relatedOf, find: finder(items) })
       tell(action, items, result, { partnerBefore, ...choice })
+      if (CHANGED[type]) {
+        window.dispatchEvent(new CustomEvent('ucm:data-changed', {
+          detail: { type: CHANGED[type], action, ids: result?.data?.success || [] },
+        }))
+      }
       setAsked(null)
       onDone?.(result)
     } catch (error) {

@@ -70,6 +70,20 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
     return () => { cancelled = true }
   }, [entityId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A bulk action of a list on this certificate: closed when deleted, read again otherwise
+  useEffect(() => {
+    const onChange = (e) => {
+      const { type, action, ids } = e.detail || {}
+      if (type !== 'certificate' || !(ids || []).some((id) => String(id) === String(entityId))) return
+      if (action === 'delete') { if (onDone) onDone(); else closeEntity(key); return }
+      certificatesService.getById(entityId)
+        .then((res) => setCert(extractData(res) || res?.data || res))
+        .catch(() => {})
+    }
+    window.addEventListener('ucm:data-changed', onChange)
+    return () => window.removeEventListener('ucm:data-changed', onChange)
+  }, [entityId, key]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Kept in the context so switching tabs does not read it again, and its tab keeps its title
   useEffect(() => { if (cert && cert !== entry.data) setEntityData(key, cert) }, [cert]) // eslint-disable-line react-hooks/exhaustive-deps
   const title = cert ? entityTitle('certificate', cert, t) : ''

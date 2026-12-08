@@ -163,6 +163,20 @@ describe('the bulk routes and the report', () => {
     expect(screen.queryByRole('group', { name: 'table.selection' })).toBeNull()
   })
 
+  it('tells the dock which certificates it changed', async () => {
+    const seen = []
+    const listen = (e) => seen.push(e.detail)
+    window.addEventListener('ucm:data-changed', listen)
+    m.bulkRevoke.mockResolvedValue({ data: { success: [2], failed: [{ id: 1, error: 'Already revoked' }] } })
+    await page()
+    tick(1, 2)
+    fireEvent.click(barButton('common.revoke'))
+    const dialog = await screen.findByTestId('revoke-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'revocation.confirm' }))
+    await waitFor(() => expect(seen).toContainEqual({ type: 'certificate', action: 'revoke', ids: [2] }))
+    window.removeEventListener('ucm:data-changed', listen)
+  })
+
   it('revokes with the RFC 5280 reason chosen', async () => {
     m.bulkRevoke.mockResolvedValue({ data: { success: [1, 2], failed: [] } })
     await page()
