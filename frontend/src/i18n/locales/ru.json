@@ -2598,6 +2598,8 @@
     "defaultEnvironment": "Среда по умолчанию",
     "staging": "Тестовая",
     "production": "Рабочая",
+    "environmentStagingOption": "Тестовая",
+    "environmentProductionOption": "Рабочая",
     "stagingDesc": "Тестовые сертификаты (без доверия)",
     "productionDesc": "Доверенные сертификаты (с ограничением частоты)",
     "environmentHelper": "Используйте тестовую среду для проверок, чтобы не упираться в ограничения частоты",

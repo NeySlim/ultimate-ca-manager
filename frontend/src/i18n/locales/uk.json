@@ -2598,6 +2598,8 @@
     "defaultEnvironment": "Середовище за замовчуванням",
     "staging": "Тестове середовище",
     "production": "Продакшн",
+    "environmentStagingOption": "Тестове середовище",
+    "environmentProductionOption": "Продакшн",
     "stagingDesc": "Тестові сертифікати (недовірені)",
     "productionDesc": "Довірені сертифікати (з обмеженнями)",
     "environmentHelper": "Використовуйте staging для тестування щоб уникнути обмежень",

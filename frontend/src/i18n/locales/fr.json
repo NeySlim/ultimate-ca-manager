@@ -278,6 +278,8 @@
     "defaultEnvironment": "Environnement par défaut",
     "staging": "Test",
     "production": "Production",
+    "environmentStagingOption": "Test",
+    "environmentProductionOption": "Production",
     "stagingDesc": "Certificats de test (non approuvés)",
     "productionDesc": "Certificats approuvés (limités)",
     "environmentHelper": "Utilisez le mode test pour éviter les limites de taux",

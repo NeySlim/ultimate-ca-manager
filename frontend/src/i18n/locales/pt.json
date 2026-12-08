@@ -2506,6 +2506,8 @@
     "defaultEnvironment": "Ambiente padrão",
     "staging": "Staging",
     "production": "Produção",
+    "environmentStagingOption": "Staging (teste)",
+    "environmentProductionOption": "Produção (real)",
     "stagingDesc": "Certificados de teste (não confiáveis)",
     "productionDesc": "Certificados confiáveis (com limites)",
     "environmentHelper": "Use staging para testes para evitar limites de taxa",

@@ -2506,6 +2506,8 @@
     "defaultEnvironment": "默认环境",
     "staging": "暂存",
     "production": "生产",
+    "environmentStagingOption": "暂存（测试）",
+    "environmentProductionOption": "生产（正式）",
     "stagingDesc": "测试证书（不受信任）",
     "productionDesc": "受信任的证书（有速率限制）",
     "environmentHelper": "用暂存环境测试，以免触发速率限制",

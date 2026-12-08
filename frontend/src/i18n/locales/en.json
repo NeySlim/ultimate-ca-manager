@@ -2506,6 +2506,8 @@
     "defaultEnvironment": "Default Environment",
     "staging": "Staging",
     "production": "Production",
+    "environmentStagingOption": "Staging (Test)",
+    "environmentProductionOption": "Production (Live)",
     "stagingDesc": "Test certificates (not trusted)",
     "productionDesc": "Trusted certificates (rate limited)",
     "environmentHelper": "Use staging for testing to avoid rate limits",

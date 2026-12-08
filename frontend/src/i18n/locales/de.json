@@ -2506,6 +2506,8 @@
     "defaultEnvironment": "Standard-Umgebung",
     "staging": "Staging",
     "production": "Produktion",
+    "environmentStagingOption": "Staging (Test)",
+    "environmentProductionOption": "Produktion (Live)",
     "stagingDesc": "Testzertifikate (nicht vertrauenswürdig)",
     "productionDesc": "Vertrauenswürdige Zertifikate (ratenlimitiert)",
     "environmentHelper": "Verwenden Sie Staging zum Testen um Ratenlimits zu vermeiden",

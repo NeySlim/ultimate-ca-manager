@@ -60,6 +60,16 @@ describe('LetsEncryptTab settings', () => {
       expect(updateClientSettings).not.toHaveBeenCalled()
     })
 
+  it('shows the environment options without a hard-coded (Test)/(Live) suffix', () => {
+    renderTab()
+    const select = screen.getByRole('combobox', { name: 'acme.defaultEnvironment' })
+    const byValue = (value) => Array.from(select.options).find((o) => o.value === value)
+    for (const value of ['staging', 'production']) {
+      expect(byValue(value).textContent).not.toContain('(Test)')
+      expect(byValue(value).textContent).not.toContain('(Live)')
+    }
+  })
+
   it('puts the draft back on reset', () => {
     renderTab()
     const days = screen.getByRole('textbox', { name: 'acme.renewalDays' })

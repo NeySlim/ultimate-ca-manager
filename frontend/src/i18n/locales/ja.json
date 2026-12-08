@@ -2506,6 +2506,8 @@
     "defaultEnvironment": "デフォルト環境",
     "staging": "ステージング",
     "production": "本番",
+    "environmentStagingOption": "ステージング（テスト）",
+    "environmentProductionOption": "本番",
     "stagingDesc": "テスト証明書（信頼されない）",
     "productionDesc": "信頼された証明書（レート制限あり）",
     "environmentHelper": "レート制限を避けるためにテストにはステージングを使用",
