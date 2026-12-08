@@ -8,14 +8,16 @@ import shutil
 import subprocess
 
 import pytest
-from asn1crypto import algos, cms
+from asn1crypto import algos, cms, core
 from asn1crypto import pkcs12 as asn1_pkcs12
 from cryptography import x509
-from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
+from cryptography.hazmat.backends.openssl import backend
+from cryptography.hazmat.decrepit.ciphers.algorithms import Blowfish, TripleDES
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives import padding as sym_padding
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from cryptography.hazmat.primitives.serialization import PrivateFormat, pkcs12
 from cryptography.x509.oid import NameOID
@@ -222,6 +224,43 @@ def test_a_pbes2_scrypt_layer_opens_here(p12_tries):  # noqa: F811
     assert _opens(data, RIGHT) and p12_tries == [RIGHT.encode()]
 
 
+CRYPTLIB_BF_CBC = '1.3.6.1.4.1.3029.1.1.2'  # bf-cbc as OpenSSL writes it since 3.5.10, 3029.1.2 before
+
+
+def _pyca_reads(data):
+    try:
+        pkcs12.load_key_and_certificates(data, RIGHT.encode())
+    except ValueError:
+        return False
+    return True
+
+
+def _refused_by_name(data, oid, p12_tries):  # noqa: F811
+    [obj] = SmartParser().parse(data, ['wrong', RIGHT])
+    return f'PBES2 encryption {oid} is not supported' in (obj.error or '') and p12_tries == []
+
+
+@pytest.mark.parametrize('oid', ['1.3.6.1.4.1.3029.1.2', CRYPTLIB_BF_CBC], ids=['openssl', 'cryptlib'])
+def test_a_pbes2_blowfish_layer_opens_when_pyca_reads_its_oid(p12_tries, oid):  # noqa: F811
+    """Whatever the openssl CLI here writes: a bf-cbc layer opens when pyca's OpenSSL reads its
+    OID, and is refused by name, never handed on, when it does not."""
+    salt, iv = os.urandom(8), os.urandom(8)
+    key = PBKDF2HMAC(hashes.SHA256(), 16, salt, 2048).derive(RIGHT.encode())
+
+    def encrypt(padded):
+        encryptor = Cipher(Blowfish(key), modes.CBC(iv)).encryptor()
+        return encryptor.update(padded) + encryptor.finalize()
+    data = _resealed({'algorithm': 'pbes2', 'parameters': {
+        'key_derivation_func': {'algorithm': 'pbkdf2', 'parameters': {
+            'salt': algos.Pbkdf2Salt(name='specified', value=salt), 'iteration_count': 2048,
+            'prf': {'algorithm': 'sha256'}}},
+        'encryption_scheme': {'algorithm': oid, 'parameters': core.OctetString(iv)}}}, encrypt, 64)
+    if _pyca_reads(data):
+        assert _opens(data, ['wrong', RIGHT]) and p12_tries == [RIGHT.encode()]
+    else:
+        assert _refused_by_name(data, oid, p12_tries)
+
+
 def test_a_scrypt_layer_above_openssl_memory_is_refused_underived(p12_tries, monkeypatch):  # noqa: F811
     """N=2^15, r=8 needs 32 MiB and more: PKCS12_parse refuses it, nothing is derived here."""
     derivations = []
@@ -266,6 +305,12 @@ SCHEMES = ['PBE-SHA1-RC2-40', 'PBE-SHA1-RC2-128', 'PBE-SHA1-RC4-40', 'PBE-SHA1-R
 @pytest.mark.parametrize('layer', ['-certpbe', '-keypbe'])
 def test_openssl_encryptions_open_here(pems, p12_tries, layer, scheme, legacy):  # noqa: F811
     data = _export(pems, *(['-legacy'] if legacy else []), layer, scheme)
+    if core.ObjectIdentifier(CRYPTLIB_BF_CBC).dump() in data and not _pyca_reads(data):
+        if layer == '-keypbe':  # a shrouded key's cipher is pyca's to read
+            pytest.skip(f'this openssl writes bf-cbc as {CRYPTLIB_BF_CBC}, which pyca on '
+                        f'{backend.openssl_version_text()} cannot read')
+        assert _refused_by_name(data, CRYPTLIB_BF_CBC, p12_tries)
+        return
     assert _opens(data, ['wrong', RIGHT]) and p12_tries == [RIGHT.encode()]
 
 
