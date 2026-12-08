@@ -31,5 +31,6 @@ export function textOf(node) {
   if (node == null || typeof node === 'boolean') return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(textOf).join('')
-  return node.props ? textOf(node.props.children) : ''
+  // A label drawn by a component (AdminLockLabel) carries its words in text, not in children
+  return node.props ? textOf(node.props.text ?? node.props.children) : ''
 }
