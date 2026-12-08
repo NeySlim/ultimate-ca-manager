@@ -394,3 +394,77 @@ def test_get_next_ca_cert_stays_signed_by_the_ca(app, auth_client, client, creat
     assert _signed_by(response.data, ca) and not _signed_by(response.data, ra)
     inner = asn1crypto.cms.ContentInfo.load(response.data)['content']['encap_content_info']['content'].native
     assert [c.serial_number for c in pkcs7.load_der_pkcs7_certificates(inner)] == [next_ca.serial_number]
+
+
+def test_an_issuance_is_audited_with_its_profile_and_recipient(app, client, chain, ra_profile):
+    """#481: as WSTEP, a SCEP issuance writes certificate.issued, naming the profile and whether
+    the request was encrypted to the RA or to the CA."""
+    from models.audit_log import AuditLog
+    _pid, slug = ra_profile
+    ra = _current_ra(app, ra_profile[0])
+    with app.app_context():
+        sub = _ca_cert(chain[1])
+        floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+    expected = []
+    for recipient, name, method in ((ra, 'audit ra device', 'RA'), (sub, 'audit ca device', 'CA')):
+        identity = _client_identity(name)
+        response = _post(client, slug, _pkcs_req(recipient, identity))
+        assert _response_attributes(response.data)[PKI_STATUS_OID] == SUCCESS
+        leaf = _issued(response.data, identity)
+        expected.append(('certificate.issued', leaf.subject.rfc4514_string(), True,
+                         f'SCEP enrollment from 127.0.0.1: serial {leaf.serial_number} '
+                         f'(profile {slug}, encrypted to the {method})'))
+    with app.app_context():
+        rows = AuditLog.query.filter(AuditLog.id > floor, AuditLog.resource_type == 'certificate',
+                                     AuditLog.action == 'certificate.issued').order_by(AuditLog.id).all()
+        assert [(r.action, r.resource_name, r.success, r.details) for r in rows] == expected
+        assert all(r.username == 'scep' and r.resource_id for r in rows)
+
+
+def test_a_renewal_is_audited_with_the_old_serial(app, client, ra_profile):
+    """#481: a RenewalReq signed by the certificate it renews writes certificate.renewed."""
+    from models.audit_log import AuditLog
+    _pid, slug = ra_profile
+    ra = _current_ra(app, ra_profile[0])
+    identity = _client_identity('audit renewed device')
+    old = _issued(_post(client, slug, _pkcs_req(ra, identity)).data, identity)
+    with app.app_context():
+        floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+    response = _post(client, slug, _pkcs_req(ra, (old, identity[1]), message_type=17))
+    assert _response_attributes(response.data)[PKI_STATUS_OID] == SUCCESS
+    new = _issued(response.data, (old, identity[1]))
+    with app.app_context():
+        (row,) = AuditLog.query.filter(AuditLog.id > floor, AuditLog.resource_type == 'certificate').all()
+        assert (row.action, row.details) == ('certificate.renewed', (
+            f'SCEP renewal from 127.0.0.1: old serial {old.serial_number}, new serial {new.serial_number} '
+            f'(profile {slug}, encrypted to the RA)'))
+
+
+def test_a_refused_renewal_of_a_stored_certificate_is_audited(app, client, ra_profile):
+    """#481: as WSTEP's Certificate binding, a renewal refused to a certificate stored here, its key
+    proven by the request's signature, writes a failed certificate.renewed with the reason."""
+    from models.audit_log import AuditLog
+    _pid, slug = ra_profile
+    ra = _current_ra(app, ra_profile[0])
+    identity = _client_identity('audit superseded device')
+    old = _issued(_post(client, slug, _pkcs_req(ra, identity)).data, identity)
+    assert _response_attributes(_post(client, slug, _pkcs_req(ra, (old, identity[1]), message_type=17)).data)[
+        PKI_STATUS_OID] == SUCCESS
+    with app.app_context():
+        floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+    response = _post(client, slug, _pkcs_req(ra, (old, identity[1]), message_type=17))
+    assert _response_attributes(response.data)[PKI_STATUS_OID] == FAILURE
+    with app.app_context():
+        (row,) = AuditLog.query.filter(AuditLog.id > floor).all()
+        assert (row.action, row.resource_type, row.success, row.username, row.details) == (
+            'certificate.renewed', 'certificate', False, 'scep',
+            'SCEP renewal refused from 127.0.0.1: Renewal: signer certificate has been superseded by a newer '
+            f'one (old serial {old.serial_number}, profile {slug}, encrypted to the RA)')
+    # A signer UCM never issued is refused without an entry: anonymous refusals would fill the log
+    stranger = _client_identity('audit stranger device')
+    with app.app_context():
+        floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+    response = _post(client, slug, _pkcs_req(ra, stranger, message_type=17))
+    assert _response_attributes(response.data)[PKI_STATUS_OID] == FAILURE
+    with app.app_context():
+        assert AuditLog.query.filter(AuditLog.id > floor).all() == []

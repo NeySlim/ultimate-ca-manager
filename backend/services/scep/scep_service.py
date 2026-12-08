@@ -231,6 +231,8 @@ class SCEPService:
         # current RA of a profile serving one, else the CA (None: its gated key, loaded on use)
         self._ra_profile = None
         self.ra_cert = None
+        # 'ra' or 'ca': whom the request at hand was encrypted to, for its audit entry
+        self._recipient_role = None
         self._default_responder = self._chosen_responder = None
 
     @property
@@ -477,6 +479,7 @@ class SCEPService:
                     encrypted_bytes, candidates, fallback=fallback, refused=refused)
                 # CertRep is signed by whom the request was encrypted to; the CA signs through its gate
                 self._responder = None if recipient.role == 'ca' else (recipient.key, recipient.certificate)
+                self._recipient_role = recipient.role
                 if self._ra_profile is not None and recipient.role == 'ca':
                     logger.warning("SCEP profile %r: client encrypted to the CA, not the RA "
                                    "(txn_id=%s)", self._ra_profile.name, transaction_id)
@@ -685,6 +688,7 @@ class SCEPService:
             if renewal:
                 err = self._validate_renewal(signer_cert, csr)
                 if err is not None:
+                    self._audit_renewal_refusal(signer_cert, err[1], client_ip)
                     return self._create_error_response(
                         err[0], err[1],
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
@@ -847,6 +851,7 @@ class SCEPService:
                     logger.error(f"Webhook emit (SCEP issuance) failed: {e}")
                 from services.binding_attention import emit_pending
                 emit_pending()
+                self._audit_issuance(cert, cert_obj, client_ip, signer_cert if renewal else None)
                 logger.debug("SCEP: Returning SUCCESS response")
                 return self._create_cert_rep_success(
                     cert_obj,
@@ -1971,6 +1976,45 @@ class SCEPService:
     # ------------------------------------------------------------------
     # Private wrappers — delegate to response_builder / crypto_helpers
     # ------------------------------------------------------------------
+
+    def _served(self):
+        """The profile and whom the request was encrypted to (RA or CA), as the audit names them."""
+        from models.scep import ScepProfile
+        profile = db.session.get(ScepProfile, self.profile_id) if self.profile_id else None
+        return (f'profile {profile.name}' if profile is not None else 'global endpoint') + (
+            f", encrypted to the {'CA' if self._recipient_role == 'ca' else 'RA'}" if self._recipient_role else '')
+
+    def _audit_renewal_refusal(self, signer_cert, reason, client_ip):
+        """As WSTEP's Certificate binding: a refusal audited only for a signer stored under this CA,
+        its key proven, so anonymous refusals do not fill the log; a Windows one is audited apart."""
+        from services.audit.staging import stage_audit_entry
+        from services.windows_profiles import PROTOCOL_RENEWAL_REFUSED
+        from utils.db_transaction import safe_commit
+        if PROTOCOL_RENEWAL_REFUSED in reason or not find_issued_rows(self.ca, signer_cert):
+            return
+        stage_audit_entry(action='certificate.renewed', resource_type='certificate', username='scep',
+                          resource_name=signer_cert.subject.rfc4514_string(), success=False,
+                          details=(f'SCEP renewal refused from {client_ip}: {reason} '
+                                   f'(old serial {signer_cert.serial_number}, {self._served()})'))
+        safe_commit(logger, 'SCEP audit commit failed')
+
+    def _audit_issuance(self, row, cert, client_ip, renewed=None):
+        """The issuance entry, once the certificate is committed (as WSTEP's): the profile, and
+        whether the request was encrypted to the RA or to the CA. Never fails the answer."""
+        from services.audit.staging import stage_audit_entry
+        from utils.db_transaction import safe_commit
+        served = self._served()
+        if renewed is not None:
+            action, details = 'certificate.renewed', (
+                f'SCEP renewal from {client_ip}: old serial {renewed.serial_number}, '
+                f'new serial {cert.serial_number} ({served})')
+        else:
+            action = 'certificate.issued'
+            details = f'SCEP enrollment from {client_ip}: serial {cert.serial_number} ({served})'
+        stage_audit_entry(action=action, resource_type='certificate',
+                          resource_id=str(row.id) if row is not None else None,
+                          resource_name=cert.subject.rfc4514_string(), username='scep', details=details)
+        safe_commit(logger, 'SCEP audit commit failed')
 
     def _create_cert_rep_success(
         self,

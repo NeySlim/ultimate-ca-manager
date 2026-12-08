@@ -157,6 +157,9 @@ def test_scep_renewal_of_a_windows_profile_certificate_is_refused(
     assert entry.success is False and 'SCEP' in entry.details
     if state != 'deleted':
         assert entry.resource_name == name
+    # One entry per refusal: not a second one as a refused renewal (#481)
+    assert not AuditLog.query.filter(AuditLog.action == 'certificate.renewed',
+                                     AuditLog.details.contains(str(issued.serial_number))).all()
 
 
 def test_scep_renewal_without_a_profile_still_renews(app, scep_ca):
