@@ -53,7 +53,7 @@ Inspecter le certificat SSL/TLS d’un serveur distant. Le vérificateur ouvre u
 
 1. Entrez un **hôte** par ligne (par ex. \`google.com\`) : un hôte, \`hôte:port\`, \`[IPv6]:port\` ou une URL https, autant qu’il en faut ; sous le champ, leur nombre et la durée maximale de la vérification si aucun ne répond (15 secondes par hôte)
 2. Changez optionnellement le **port** (par défaut : 443), pris pour une ligne qui n’en donne pas
-3. Cliquez sur **Vérifier SSL**
+3. Cliquez sur **Vérifier SSL** ; une liste qui atteint la limite de requêtes d’UCM attend le délai donné par le serveur, puis réessaie l’hôte (**Arrêter** met fin à l’attente)
 
 Les résultats incluent :
 - Sujet et émetteur du certificat

@@ -2655,7 +2655,7 @@ Inspect a remote server's SSL/TLS certificate. The checker opens a connection to
 
 1. Enter one **host** per line (e.g., \`google.com\`): a host, \`host:port\`, \`[IPv6]:port\` or an https URL, as many as needed; under the field, their number and the longest the check can take if none answers (15 seconds per host)
 2. Optionally change the **port** (default: 443), used for a line that gives none
-3. Click **Check SSL**
+3. Click **Check SSL**; a list that meets UCM's request limit waits the time the server gives, then tries the host again (**Stop** ends the wait)
 
 Results include:
 - Certificate subject and issuer

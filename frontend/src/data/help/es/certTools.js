@@ -53,7 +53,7 @@ Inspeccionar el certificado SSL/TLS de un servidor remoto. El verificador abre u
 
 1. Introduzca un **host** por línea (por ejemplo, \`google.com\`): un host, \`host:puerto\`, \`[IPv6]:puerto\` o una URL https, tantos como sea necesario; bajo el campo, su número y la duración máxima de la verificación si ninguno responde (15 segundos por host)
 2. Opcionalmente cambie el **puerto** (por defecto: 443), usado para una línea que no indica ninguno
-3. Haga clic en **Verificar SSL**
+3. Haga clic en **Verificar SSL**; una lista que alcanza el límite de solicitudes de UCM espera el tiempo que da el servidor y luego vuelve a intentar el host (**Detener** pone fin a la espera)
 
 Los resultados incluyen:
 - Sujeto y emisor del certificado

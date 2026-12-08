@@ -107,6 +107,15 @@ export default function CertificateToolsPage() {
     }
   }
 
+  // True once `seconds` have gone by, false as soon as the list is stopped
+  const waitUnlessStopped = async (seconds) => {
+    const until = Date.now() + Math.max(seconds, 0) * 1000
+    while (!sslStop.current && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(250, until - Date.now())))
+    }
+    return !sslStop.current
+  }
+
   // One host after the other through the route of a single check (its SSRF guard on each call);
   // the stop button lets the check under way finish and leaves the rest unchecked
   const checkList = async (targets, duplicates) => {
@@ -119,11 +128,17 @@ export default function CertificateToolsPage() {
       if (sslStop.current) break
       item.state = 'running'
       show(true)
-      try {
-        const response = await toolsService.checkSsl({ hostname: item.hostname, port: item.port })
-        Object.assign(item, { state: response.data?.has_issues ? 'issues' : 'ok', data: response.data })
-      } catch (error) {
-        Object.assign(item, { state: 'error', error: error.message || t('tools.failedToCheckSsl') })
+      for (;;) {
+        try {
+          const response = await toolsService.checkSsl({ hostname: item.hostname, port: item.port })
+          Object.assign(item, { state: response.data?.has_issues ? 'issues' : 'ok', data: response.data })
+        } catch (error) {
+          // The request limit: wait the time the server gives (1 s without one), then the same host again
+          if (error?.status === 429 && await waitUnlessStopped(Number.isFinite(error.retryAfter) ? error.retryAfter : 1)) continue
+          if (error?.status === 429 && sslStop.current) item.state = 'pending'
+          else Object.assign(item, { state: 'error', error: error.message || t('tools.failedToCheckSsl') })
+        }
+        break
       }
     }
     for (const item of items) if (item.state === 'pending') item.state = 'skipped'

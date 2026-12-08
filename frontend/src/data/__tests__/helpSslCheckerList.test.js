@@ -28,7 +28,21 @@ const PER_HOST = {
   ru: (n) => `${n} секунд на узел`, zh: (n) => `每个主机 ${n} 秒`,
 }
 
+// A list that meets the request limit waits the time the server gives, then tries the host again
+const RATE_LIMIT = {
+  en: /request limit[^.\n]*waits[^.\n]*tries the host again/, fr: /limite de requêtes[^.\n]*attend[^.\n]*réessaie l’hôte/,
+  es: /límite de solicitudes[^.\n]*espera[^.\n]*vuelve a intentar el host/, ru: /лимит запросов[^.\n]*ждёт[^.\n]*повторяет узел/,
+  zh: /请求限制[^。\n]*等待[^。\n]*重试该主机/,
+}
+
 describe('SSL Checker help', () => {
+  it.each(Object.keys(RATE_LIMIT))('in %s, says a list waits out the request limit', async (lang) => {
+    const text = lang === 'en'
+      ? strings([helpContent.certTools, helpGuides.certTools]).join('\n')
+      : strings((await import(`../help/${lang}/certTools.js`)).default).join('\n')
+    expect(text).toMatch(RATE_LIMIT[lang])
+  })
+
   it.each(Object.keys(LIMIT))('in %s, sets no limit on the hosts and gives the wait per host', async (lang) => {
     const text = lang === 'en'
       ? strings([helpContent.certTools, helpGuides.certTools]).join('\n')

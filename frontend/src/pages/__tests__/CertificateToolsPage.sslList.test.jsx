@@ -125,6 +125,32 @@ describe('SSL Checker: a list of hosts', () => {
     await screen.findByText(t.batchStopped.replace('{{done}}', '1').replace('{{total}}', '5'))
   })
 
+  it('waits out a rate limit and checks the same host again', async () => {
+    let limited = 0
+    calls.check = vi.fn(({ hostname, port }) => {
+      if (hostname === 'two.example.com' && limited++ === 0) {
+        return Promise.reject(Object.assign(new Error('Too many requests'), { status: 429, retryAfter: 0.05 }))
+      }
+      return Promise.resolve(answerFor(hostname, port))
+    })
+    open('one.example.com\ntwo.example.com\nthree.example.com')
+    await through(3, 3)
+    expect(calls.check.mock.calls.map(([body]) => body.hostname)).toEqual(['one.example.com', 'two.example.com', 'two.example.com', 'three.example.com'])
+    expect(rows()[1]).toHaveTextContent(t.certificateOk)
+  })
+
+  it('stops while it waits out a rate limit, the host left unchecked', async () => {
+    calls.check = vi.fn(({ hostname, port }) => (hostname === 'two.example.com'
+      ? Promise.reject(Object.assign(new Error('Too many requests'), { status: 429, retryAfter: 30 }))
+      : Promise.resolve(answerFor(hostname, port))))
+    open('one.example.com\ntwo.example.com\nthree.example.com')
+    await waitFor(() => expect(calls.check).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: t.batchStop }))
+    await screen.findByText(t.batchStopped.replace('{{done}}', '1').replace('{{total}}', '3'), {}, { timeout: 2000 })
+    expect(calls.check).toHaveBeenCalledTimes(2)
+    expect(rows()[1]).toHaveTextContent(t.stateNotChecked)
+  })
+
   it('checks no further host once the page is left mid-list', async () => {
     let release
     calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'
