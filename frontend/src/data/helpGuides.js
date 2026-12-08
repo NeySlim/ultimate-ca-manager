@@ -3150,8 +3150,8 @@ Require all users to enable 2FA. Users who haven't set up 2FA will be prompted o
 Let users log in with a client certificate instead of a password:
 
 - **Trusted CA**: The CA whose client certificates are accepted at login, and the default issuer when a user generates one. Any CA whose certificate is not revoked can be chosen, keyless or offline included: such a CA issues nothing, so its users upload certificates issued elsewhere (v2.248). It is the only trust anchor of the HTTPS port: a client certificate from its parent or from a sibling CA is refused at the TLS handshake, so trust a root to accept its whole hierarchy (v2.252)
-- **Require client certificate**: Optionally make mTLS mandatory for the web UI
-- Changing mTLS settings requires a service restart
+- **Require client certificate**: The HTTPS port then refuses every connection without a valid client certificate (the web UI, ACME, SCEP and EST clients, API keys that present none). The HTTP protocol port (CRL, OCSP, AIA, and SCEP over plain HTTP) stays open. It can be turned on only from an account holding a valid certificate of the trusted CA
+- Saved mTLS changes apply without a manual restart: the TLS listener reloads (in a cluster, the nodes restart one after another)
 - **Revoked issuer**: A client certificate issued under a revoked CA, at any level of its chain, opens no session and can be neither enrolled nor imported (v2.252)
 
 ## Required Permissions

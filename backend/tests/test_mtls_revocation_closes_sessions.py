@@ -96,6 +96,15 @@ def test_revoked_as_a_certificate_in_ucm(app, auth_client, holder):
     with app.app_context():
         assert db.session.get(AuthCertificate, holder['enrolment_id']).enabled is True
     _closed(app, holder, *sessions)
+    # Account lists it as revoked, not as merely enabled or disabled
+    listed = sessions[2].get('/api/v2/mtls/certificates').get_json()['data']
+    assert [(c['id'], c['enabled'], c['revoked']) for c in listed] == [(holder['enrolment_id'], True, True)]
+
+
+def test_account_lists_a_valid_certificate_as_not_revoked(app, holder):
+    password = _sessions(app, holder)[2]
+    listed = password.get('/api/v2/mtls/certificates').get_json()['data']
+    assert [(c['id'], c['revoked']) for c in listed] == [(holder['enrolment_id'], False)]
 
 
 def test_put_on_hold_in_ucm(app, auth_client, holder):
@@ -170,3 +179,25 @@ def test_a_session_unlocked_by_the_certificate_closes_too(app, auth_client, hold
                          data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
     assert r.status_code == 200, r.data
     assert _profile(password) == 401
+
+
+def test_a_revoked_certificate_is_logged_once_per_sign_in_request(app, auth_client, holder, caplog):
+    """The sign-in page's detection logs it; the API calls of the same load do not, each again."""
+    import logging
+    r = auth_client.post(f"/api/v2/certificates/{holder['certificate_id']}/revoke",
+                         data=json.dumps({'reason': 'keyCompromise'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    peer = {'environ_overrides': {'peercert': holder['der']}}
+
+    def logged():
+        return sum('Certificate revoked' in rec.getMessage() for rec in caplog.records
+                   if rec.levelno >= logging.WARNING)
+    caplog.set_level(logging.DEBUG, logger='services.mtls_auth_service')
+    c = app.test_client()
+    data = c.get('/api/v2/auth/methods', **peer).get_json()['data']
+    assert data['mtls_status'] == 'present_not_enrolled'
+    for url in ('/', '/api/v2/auth/verify', '/api/v2/settings/general', '/api/v2/account/profile'):
+        c.get(url, **peer)
+    assert logged() == 1
+    assert c.post('/api/v2/auth/login/mtls', **peer).status_code == 401
+    assert logged() == 2

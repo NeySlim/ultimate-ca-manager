@@ -163,7 +163,12 @@ def process_client_certificate():
 
     # Before the certificate is checked: every path outside LOGIN_PATHS skipped the global read
     note_request_epoch()
-    user, auth_cert, error = MTLSAuthService.authenticate_certificate(cert_info)
+    from services.mtls_auth_service import QUIET_FLAG
+    setattr(g, QUIET_FLAG, True)
+    try:
+        user, auth_cert, error = MTLSAuthService.authenticate_certificate(cert_info)
+    finally:
+        setattr(g, QUIET_FLAG, False)
 
     if user:
         old = _presented_cookie() if stale else None

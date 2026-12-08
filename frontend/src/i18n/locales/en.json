@@ -4469,8 +4469,8 @@
       "trustedCA": "Trusted Certificate Authority",
       "selectCA": "Select a CA...",
       "required": "Require client certificate (no password fallback)",
-      "requiredWarning": "When required mode is active, users without a valid client certificate cannot log in. Make sure at least one admin has an enrolled certificate.",
-      "restartNote": "A service restart is required to apply mTLS changes.",
+      "requiredWarning": "In required mode, the HTTPS port refuses every connection without a valid client certificate: no one signs in without one, and ACME, SCEP and EST clients and API keys that present none are refused too. Only the HTTP protocol port stays open (CRL, OCSP, AIA, and SCEP when served over plain HTTP). It can be turned on only from an account that holds a valid certificate of the trusted CA.",
+      "reloadNote": "Saved mTLS changes apply without a manual restart: the TLS listener reloads (in a cluster, the nodes restart one after another).",
       "saved": "mTLS settings saved",
       "saveFailed": "Failed to save mTLS settings"
     },

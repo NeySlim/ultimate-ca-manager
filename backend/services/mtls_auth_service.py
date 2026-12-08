@@ -14,6 +14,16 @@ from utils.db_transaction import commit_or_rollback
 
 logger = logging.getLogger(__name__)
 
+# Set by the middleware around its per-request check: a refusal is logged at warning once per
+# sign-in request (sign-in page detection, certificate login, unlock), not by every API call
+QUIET_FLAG = '_mtls_refusals_quiet'
+
+
+def _refused(message):
+    from flask import g, has_request_context
+    quiet = has_request_context() and g.get(QUIET_FLAG, False)
+    logger.log(logging.DEBUG if quiet else logging.WARNING, message)
+
 
 class MTLSAuthService:
     """Service for mTLS (client certificate) authentication"""
@@ -48,7 +58,7 @@ class MTLSAuthService:
             auth_cert = AuthCertificate.query.filter_by(cert_fingerprint=fingerprint).first()
         
         if not auth_cert:
-            logger.warning(f"Certificate not enrolled: serial={serial}, fingerprint={fingerprint}")
+            _refused(f"Certificate not enrolled: serial={serial}, fingerprint={fingerprint}")
             return None, None, "Certificate not enrolled"
 
         # The enrolment found by serial must be THIS certificate: another
@@ -58,7 +68,7 @@ class MTLSAuthService:
         presented = normalized_fingerprint(fingerprint)
         stored = normalized_fingerprint(auth_cert.cert_fingerprint)
         if presented and stored and presented[0] == stored[0] and presented[1] != stored[1]:
-            logger.warning(f"Certificate fingerprint does not match enrolment: serial={serial}")
+            _refused(f"Certificate fingerprint does not match enrolment: serial={serial}")
             return None, None, "Certificate not enrolled"
         if cert_info.get('cert_pem') and auth_cert.cert_pem:
             try:
@@ -71,7 +81,7 @@ class MTLSAuthService:
             except Exception:
                 presented_der = enrolled_der = None
             if presented_der is not None and presented_der != enrolled_der:
-                logger.warning(f"Certificate does not match enrolment: serial={serial}")
+                _refused(f"Certificate does not match enrolment: serial={serial}")
                 return None, None, "Certificate not enrolled"
         
         # A revoked certificate opens no session, whatever the proxy checked:
@@ -99,7 +109,7 @@ class MTLSAuthService:
                     issuer = next(iter(self_signed_first(
                         _CA.query.filter(_CA.subject == auth_cert.cert_issuer).order_by(_CA.id).all())), None)
                 if issuer is not None and issuer.revoked_in_chain:  # RFC 5280 §6.1.3(a)(3): the whole path
-                    logger.warning(f"Certificate issuer revoked: serial={serial}, user_id={auth_cert.user_id}")
+                    _refused(f"Certificate issuer revoked: serial={serial}, user_id={auth_cert.user_id}")
                     return None, None, "Certificate issuer has been revoked"
                 if issuer is not None and enrolled is not None:
                     # The row may be gone (certificate deleted after its
@@ -123,12 +133,12 @@ class MTLSAuthService:
             except Exception as exc:
                 logger.warning(f"mTLS: revocation check skipped for serial={serial}: {exc}")
         if revoked:
-            logger.warning(f"Certificate revoked: serial={serial}, user_id={auth_cert.user_id}")
+            _refused(f"Certificate revoked: serial={serial}, user_id={auth_cert.user_id}")
             return None, None, "Certificate has been revoked"
 
         # Check if certificate is enabled
         if not auth_cert.enabled:
-            logger.warning(f"Certificate disabled: serial={serial}, user_id={auth_cert.user_id}")
+            _refused(f"Certificate disabled: serial={serial}, user_id={auth_cert.user_id}")
             return None, None, "Certificate is disabled"
         
         # Check validity dates if available
@@ -136,14 +146,14 @@ class MTLSAuthService:
             valid_until = cert_info['valid_until']
             now = datetime.now(timezone.utc) if valid_until.tzinfo else utc_now()
             if now > valid_until:
-                logger.warning(f"Certificate expired: serial={serial}")
+                _refused(f"Certificate expired: serial={serial}")
                 return None, None, "Certificate has expired"
         
         if cert_info.get('valid_from'):
             valid_from = cert_info['valid_from']
             now = datetime.now(timezone.utc) if valid_from.tzinfo else utc_now()
             if now < valid_from:
-                logger.warning(f"Certificate not yet valid: serial={serial}")
+                _refused(f"Certificate not yet valid: serial={serial}")
                 return None, None, "Certificate is not yet valid"
         
         # Get associated user
@@ -154,7 +164,7 @@ class MTLSAuthService:
             return None, None, "User not found"
         
         if not user.active:
-            logger.warning(f"User account disabled: user_id={user.id}")
+            _refused(f"User account disabled: user_id={user.id}")
             return None, None, "User account is disabled"
         
         # Update last used timestamp

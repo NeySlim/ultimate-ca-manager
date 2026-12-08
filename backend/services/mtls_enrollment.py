@@ -470,6 +470,18 @@ def enrolments_for_certificate(certificate) -> list:
             if getattr(certificate_row_for(row), 'id', None) == certificate.id]
 
 
+def enrolment_revoked(auth_cert) -> bool:
+    """Whether the certificate an enrolment names is revoked here: by its row, or by its CA's
+    record of its serial when the row is gone."""
+    from services.cert.issued_lookup import REVOKED, issued_certificate_status, row_revoked
+    row = certificate_row_for(auth_cert)
+    if row is not None:
+        return row_revoked(row)
+    cert = _load(auth_cert.cert_pem)
+    ca = issuing_ca_for(cert) if cert is not None else None
+    return ca is not None and issued_certificate_status(ca, cert)[1] == REVOKED
+
+
 def signs_in_under(auth_cert, ca) -> bool:
     """Whether enrolment ``auth_cert`` names a certificate the listener trusting ``ca`` takes now:
     enabled, within its validity, signed by ``ca`` and revoked neither itself nor up its chain."""

@@ -704,11 +704,12 @@ export default function AccountPage() {
         <RecordList empty={t('account.noCertificatesEnrolled')}>
           {mtlsCertificates.map((cert) => {
             const name = cert.name || cert.cert_subject
-            // A certificate past its end no longer signs anyone in: it says so whatever its switch
+            // Revoked or past its end, a certificate signs no one in: that says so whatever its switch
             const expired = cert.valid_until && new Date(cert.valid_until) < new Date()
             return (
               <RecordRow key={cert.id} title={name}
-                badge={expired ? <Pill tone="bad" label={t('common.expired')} />
+                badge={cert.revoked ? <Pill tone="bad" label={t('common.revoked')} />
+                  : expired ? <Pill tone="bad" label={t('common.expired')} />
                   : <Pill tone={cert.enabled ? 'good' : 'warn'} label={cert.enabled ? t('common.active') : t('common.disabled')} />}
                 meta={[`${t(expired ? 'common.expired' : 'common.expires')} ${formatDate(cert.valid_until)}`, cert.last_used_at && `${t('common.used')} ${formatDate(cert.last_used_at)}`].filter(Boolean).join(' · ')}
                 action={<span className="row-actions">

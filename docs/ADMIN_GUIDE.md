@@ -243,6 +243,8 @@ mTLS client certificates can be enrolled from the **Account → mTLS** tab. Once
 - **Revoke**: Revoke with reason (key compromise, superseded, etc.). Revoking a client certificate, here, in Account or as a certificate in UCM (a hold included), or removing its enrolment, closes the sessions it opened, on every node in HA, and the audit log records how many (`session_revoke`)
 - **RBAC**: Viewers see only their own certificates; operators and admins see all
 
+Saved mTLS settings apply without a manual restart: the TLS listener reloads (in HA, a rolling restart). In **Required** mode the HTTPS port refuses every connection without a valid client certificate: the web interface, and ACME, SCEP and EST clients and API keys that present none. The HTTP protocol port (CRL, OCSP, AIA, and SCEP when served over plain HTTP) stays open. Required is accepted only from an account that holds an enrolled, enabled, unrevoked and unexpired certificate issued by the trusted CA; otherwise `400`. While mTLS is off, no client certificate signs anyone in, the forwarded `X-SSL-Client-*` headers of a trusted proxy included.
+
 ### Single Sign-On (SSO)
 
 Configure SSO under **Settings → SSO**. UCM supports three SSO providers:

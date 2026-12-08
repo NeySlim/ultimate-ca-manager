@@ -34,7 +34,7 @@ from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_secon
 from utils import notices as notices_mod
 from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
-    parse_validity_days, remove_enrolment, signs_in_under,
+    enrolment_revoked, parse_validity_days, remove_enrolment, signs_in_under,
 )
 from utils.response import success_response, error_response, created_response
 from utils.export_password import validate_export_password
@@ -188,7 +188,7 @@ def list_mtls_certificates():
         AuthCertificate.created_at.desc()
     ).all()
 
-    return success_response(data=[c.to_dict() for c in certs])
+    return success_response(data=[dict(c.to_dict(), revoked=enrolment_revoked(c)) for c in certs])
 
 
 @bp.route('/certificates', methods=['POST'])

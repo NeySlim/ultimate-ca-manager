@@ -50,7 +50,7 @@ export default {
         title: 'Autenticación mTLS',
         items: [
           { label: 'CA de confianza', text: 'La CA cuyos certificados de cliente se aceptan al iniciar sesión, y el emisor predeterminado cuando un usuario genera uno. Se puede elegir cualquier CA cuyo certificado no esté revocado, incluidas las sin clave o sin conexión: una CA así no emite nada, por lo que sus usuarios suben certificados emitidos en otro lugar (v2.248). Es la única ancla de confianza del puerto HTTPS: un certificado de cliente de su padre o de una CA hermana se rechaza en el handshake TLS, así que confíe en una raíz para aceptar toda su jerarquía (v2.252)' },
-          { label: 'Requerir certificado de cliente', text: 'Opcionalmente, hace que mTLS sea obligatorio para la interfaz web; cambiar la configuración mTLS requiere reiniciar el servicio' },
+          { label: 'Requerir certificado de cliente', text: 'El puerto HTTPS rechaza entonces toda conexión sin un certificado de cliente válido (interfaz web, clientes ACME, SCEP y EST, claves de API que no presenten uno). El puerto HTTP de protocolos (CRL, OCSP, AIA y SCEP por HTTP simple) sigue abierto. Solo se activa desde una cuenta que tenga un certificado válido de la CA de confianza. Los cambios de mTLS guardados se aplican sin reinicio manual: el listener TLS se recarga (en un clúster, los nodos se reinician uno tras otro)' },
           { label: 'Mismo número de serie, otra CA (v2.251)', text: 'Una inscripción se identifica por su emisor y su número de serie, de modo que un certificado de cliente puede inscribirse, importarse o asignarse aunque el certificado inscrito de otra CA tenga el mismo número de serie' },
           { label: 'Encabezados de reverse proxy (v2.252)', text: 'Detrás de un proxy que reenvía el certificado de cliente como encabezados, envíe el DN del emisor (X-SSL-Client-I-DN) con el número de serie, leído como hexadecimal, o el propio certificado (X-SSL-Client-Cert). Un número de serie sin su emisor no abre ninguna inscripción que haya registrado uno, y un certificado presentado no puede inscribirse sin él' },
           { label: 'Emisor revocado', text: 'Un certificado de cliente emitido bajo una CA revocada, en cualquier nivel de su cadena, no abre sesión y no puede inscribirse ni importarse (v2.252)' },
@@ -158,8 +158,8 @@ Requerir que todos los usuarios activen 2FA. Los usuarios que no hayan configura
 Permita a los usuarios iniciar sesión con un certificado de cliente en lugar de una contraseña:
 
 - **CA de confianza**: La CA cuyos certificados de cliente se aceptan al iniciar sesión, y el emisor predeterminado cuando un usuario genera uno. Se puede elegir cualquier CA cuyo certificado no esté revocado, incluidas las sin clave o sin conexión: una CA así no emite nada, por lo que sus usuarios suben certificados emitidos en otro lugar (v2.248). Es la única ancla de confianza del puerto HTTPS: un certificado de cliente de su padre o de una CA hermana se rechaza en el handshake TLS, así que confíe en una raíz para aceptar toda su jerarquía (v2.252)
-- **Requerir certificado de cliente**: Opcionalmente, haga que mTLS sea obligatorio para la interfaz web
-- Cambiar la configuración mTLS requiere reiniciar el servicio
+- **Requerir certificado de cliente**: El puerto HTTPS rechaza entonces toda conexión sin un certificado de cliente válido (interfaz web, clientes ACME, SCEP y EST, claves de API que no presenten uno). El puerto HTTP de protocolos (CRL, OCSP, AIA y SCEP por HTTP simple) sigue abierto. Solo se activa desde una cuenta que tenga un certificado válido de la CA de confianza
+- Los cambios de mTLS guardados se aplican sin reinicio manual: el listener TLS se recarga (en un clúster, los nodos se reinician uno tras otro)
 - **Emisor revocado**: Un certificado de cliente emitido bajo una CA revocada, en cualquier nivel de su cadena, no abre sesión y no puede inscribirse ni importarse (v2.252)
 
 ## Permisos requeridos
