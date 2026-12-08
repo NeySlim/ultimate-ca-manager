@@ -9,7 +9,7 @@ test('a template created on screen is stored with its settings', async ({ page, 
   // A duration is an amount and its unit, days by default (#477)
   await dialog.getByLabel('Default Validity', { exact: true }).fill('200')
   await expect(dialog.getByLabel('Unit', { exact: true })).toHaveValue('days')
-  await dialog.getByLabel('Organization (O)').fill('E2E Org')
+  await dialog.getByLabel('Organization (O)', { exact: true }).fill('E2E Org')
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(dialog).toBeHidden()
 
