@@ -4488,7 +4488,7 @@
       "trustedCA": "Trusted Certificate Authority",
       "selectCA": "Select a CA...",
       "required": "Require client certificate (no password fallback)",
-      "requiredWarning": "In required mode, the HTTPS port refuses every connection without a valid client certificate: no one signs in without one, and ACME, SCEP and EST clients and API keys that present none are refused too. Only the HTTP protocol port stays open (CRL, OCSP, AIA, and SCEP when served over plain HTTP). It can be turned on only from an account that holds a valid certificate of the trusted CA.",
+      "requiredWarning": "In required mode, the HTTPS port refuses every connection without a valid client certificate: no one signs in without one, and every client that presents none is refused too: ACME, SCEP and EST clients, the TSA, Windows enrollment (CEP/CES, Kerberos and password), the SSH KRL and setup scripts (/ssh/krl, /ssh/setup) and API keys. Only the HTTP protocol port stays open (CRL, OCSP, AIA, and SCEP when served over plain HTTP). It can be turned on only from an account that holds a valid certificate issued by the trusted CA or by a CA under it.",
       "offWarning": "Saving with mTLS off signs out every session a client certificate opened or unlocked, yours included, and no certificate signs anyone in until it is turned on again.",
       "reloadNote": "Saved mTLS changes apply without a manual restart: the TLS listener reloads (in a cluster, the nodes restart one after another).",
       "saved": "mTLS settings saved",

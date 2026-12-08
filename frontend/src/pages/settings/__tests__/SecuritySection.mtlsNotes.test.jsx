@@ -31,7 +31,9 @@ describe('SecuritySection mTLS notes', () => {
   it('warns that Required refuses ACME, SCEP, EST and API keys without a certificate', () => {
     renderMtls({ enabled: true, required: true })
     const warning = screen.getByText(text('settings.mtls.requiredWarning'))
-    for (const word of ['ACME', 'SCEP', 'EST', 'API key']) expect(warning.textContent).toContain(word)
+    for (const word of ['ACME', 'SCEP', 'EST', 'API key', 'TSA', 'CEP/CES', 'Kerberos', 'password', '/ssh/krl', '/ssh/setup']) {
+      expect(warning.textContent).toContain(word)
+    }
   })
 
   it('warns, when mTLS on is being turned off, that the certificate sessions end', () => {

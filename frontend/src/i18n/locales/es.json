@@ -4489,7 +4489,7 @@
       "trustedCA": "Autoridad de certificación de confianza",
       "selectCA": "Seleccionar una CA...",
       "required": "Requerir certificado de cliente (sin respaldo de contraseña)",
-      "requiredWarning": "En modo requerido, el puerto HTTPS rechaza toda conexión sin un certificado de cliente válido: nadie inicia sesión sin él, y los clientes ACME, SCEP y EST y las claves de API que no presenten uno también se rechazan. Solo el puerto HTTP de protocolos sigue abierto (CRL, OCSP, AIA y SCEP cuando se sirve por HTTP simple). Solo se puede activar desde una cuenta que tenga un certificado válido de la autoridad de certificación de confianza.",
+      "requiredWarning": "En modo requerido, el puerto HTTPS rechaza toda conexión sin un certificado de cliente válido: nadie inicia sesión sin él, y todo cliente que no presente uno también se rechaza: clientes ACME, SCEP y EST, la TSA, la inscripción de Windows (CEP/CES, Kerberos y contraseña), la KRL y los scripts de instalación SSH (/ssh/krl, /ssh/setup) y las claves de API. Solo el puerto HTTP de protocolos sigue abierto (CRL, OCSP, AIA y SCEP cuando se sirve por HTTP simple). Solo se puede activar desde una cuenta que tenga un certificado válido emitido por la autoridad de certificación de confianza o por una situada bajo ella.",
       "offWarning": "Guardar con mTLS desactivado cierra todas las sesiones que un certificado de cliente abrió o desbloqueó, incluida la suya, y ningún certificado inicia sesión hasta que se vuelva a activar.",
       "reloadNote": "Los cambios de mTLS guardados se aplican sin reinicio manual: el listener TLS se recarga (en un clúster, los nodos se reinician uno tras otro).",
       "saved": "Configuración mTLS guardada",

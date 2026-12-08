@@ -4488,7 +4488,7 @@
       "trustedCA": "受信任的证书颁发机构",
       "selectCA": "选择 CA…",
       "required": "要求客户端证书（无密码回退）",
-      "requiredWarning": "在强制模式下，HTTPS 端口会拒绝所有没有有效客户端证书的连接：没有证书的任何人都无法登录，未提供证书的 ACME、SCEP、EST 客户端和 API 密钥也会被拒绝。只有 HTTP 协议端口保持开放（CRL、OCSP、AIA，以及通过普通 HTTP 提供的 SCEP）。只能从持有受信任的证书颁发机构有效证书的账户启用此模式。",
+      "requiredWarning": "在强制模式下，HTTPS 端口会拒绝所有没有有效客户端证书的连接：没有证书的任何人都无法登录，未提供证书的任何客户端也会被拒绝：ACME、SCEP、EST 客户端、TSA、Windows 注册（CEP/CES、Kerberos 和密码）、SSH 的 KRL 与安装脚本（/ssh/krl、/ssh/setup）以及 API 密钥。只有 HTTP 协议端口保持开放（CRL、OCSP、AIA，以及通过普通 HTTP 提供的 SCEP）。只能从持有由受信任的证书颁发机构或其下级机构签发的有效证书的账户启用此模式。",
       "offWarning": "在 mTLS 关闭的情况下保存，会注销所有由客户端证书打开或解锁的会话（包括您的会话），在重新开启之前，任何证书都无法登录。",
       "reloadNote": "保存的 mTLS 更改无需手动重启即可生效：TLS 监听器会重新加载（在集群中，节点会依次重启）。",
       "saved": "mTLS 设置已保存",

@@ -4447,7 +4447,7 @@
       "trustedCA": "Autorité de certification de confiance",
       "selectCA": "Sélectionner une AC...",
       "required": "Exiger un certificat client (pas de repli sur mot de passe)",
-      "requiredWarning": "En mode requis, le port HTTPS refuse toute connexion sans certificat client valide : personne ne se connecte sans certificat, et les clients ACME, SCEP et EST ainsi que les clés d’API qui n’en présentent pas sont refusés aussi. Seul le port HTTP des protocoles reste ouvert (CRL, OCSP, AIA, et SCEP quand il est servi en HTTP simple). Ce mode ne s’active que depuis un compte qui détient un certificat valide de l’AC de confiance.",
+      "requiredWarning": "En mode requis, le port HTTPS refuse toute connexion sans certificat client valide : personne ne se connecte sans certificat, et tout client qui n’en présente pas est refusé aussi : clients ACME, SCEP et EST, la TSA, l’enrôlement Windows (CEP/CES, Kerberos et mot de passe), la KRL et les scripts d’installation SSH (/ssh/krl, /ssh/setup) et les clés d’API. Seul le port HTTP des protocoles reste ouvert (CRL, OCSP, AIA, et SCEP quand il est servi en HTTP simple). Ce mode ne s’active que depuis un compte qui détient un certificat valide émis par l’AC de confiance ou par une AC placée sous elle.",
       "offWarning": "Enregistrer avec mTLS désactivé ferme toutes les sessions ouvertes ou déverrouillées par un certificat client, la vôtre comprise, et aucun certificat ne connecte plus personne tant qu’il n’est pas réactivé.",
       "reloadNote": "Les changements mTLS enregistrés s’appliquent sans redémarrage manuel : l’écouteur TLS se recharge (en grappe, les nœuds redémarrent l’un après l’autre).",
       "saved": "Paramètres mTLS enregistrés",
