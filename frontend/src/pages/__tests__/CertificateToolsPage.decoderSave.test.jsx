@@ -14,7 +14,8 @@ vi.mock('react-i18next', () => {
   const lookup = (key) => key.split('.').reduce((node, part) => (node == null ? node : node[part]), i18n.en)
   const t = (key, opts) => {
     const vars = typeof opts === 'object' && opts ? opts : {}
-    const template = lookup(key)
+    let template = lookup(key)
+    if (typeof template !== 'string' && typeof vars.count === 'number') template = lookup(`${key}_${vars.count === 1 ? 'one' : 'other'}`)
     if (typeof template !== 'string') return key
     return template.replace(/\{\{(\w+)\}\}/g, (_m, name) => (vars[name] ?? `{{${name}}}`))
   }
@@ -64,6 +65,16 @@ beforeEach(() => {
 })
 
 describe('Certificate Decoder: a fullchain', () => {
+  it('names the certificate blocks it could not read, the others decoded', async () => {
+    await decode({ ...FULLCHAIN, unread_blocks: [3] })
+    expect(screen.getByText(t.unreadBlocks_one.replace('{{count}}', '1').replace('{{blocks}}', '3'))).toBeInTheDocument()
+  })
+
+  it('names several unreadable blocks', async () => {
+    await decode({ ...FULLCHAIN, unread_blocks: [2, 4] })
+    expect(screen.getByText(t.unreadBlocks_other.replace('{{count}}', '2').replace('{{blocks}}', '2, 4'))).toBeInTheDocument()
+  })
+
   it('lists the decoded certificate then the CAs it came with', async () => {
     await decode(FULLCHAIN)
     const rows = [...screen.getByRole('list', { name: t.decodedChain }).querySelectorAll('li')]

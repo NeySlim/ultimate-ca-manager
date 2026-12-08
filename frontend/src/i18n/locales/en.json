@@ -3764,6 +3764,8 @@
     "chainGivenAt": "given in position {{position}}",
     "importAsCa": "Will be imported as a CA, among the Certificate Authorities, without a private key.",
     "importAsCaWithRequestKey": "Will be imported as a CA, among the Certificate Authorities, with the private key of the request waiting in UCM for this certificate, which it completes.",
+    "unreadBlocks_one": "{{count}} certificate block could not be read (position {{blocks}}): it is left out, the others are decoded.",
+    "unreadBlocks_other": "{{count}} certificate blocks could not be read (positions {{blocks}}): they are left out, the others are decoded.",
     "importAsCertificate": "Will be imported as a certificate.",
     "caImportNeedsWriteCas": "Importing a CA certificate needs the write:cas permission.",
     "pkcs12KeyNotImported": "Only the certificate is imported: the private key of the PKCS#12 never is.",

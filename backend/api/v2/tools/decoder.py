@@ -29,6 +29,42 @@ def _check_size(pem_data):
     return None
 
 
+_PEM_BEGIN = '-----BEGIN CERTIFICATE-----'
+_PEM_END = '-----END CERTIFICATE-----'
+
+
+def _pem_certificates(text):
+    """(certificates, unread): every CERTIFICATE block that reads, and the 1-based positions of
+    those that do not (a cut-off one included), found by plain search, never a regex."""
+    try:
+        certs = x509.load_pem_x509_certificates(text.encode())
+        # A block never closed is skipped by the loader: every BEGIN must give a certificate
+        if len(certs) == text.count(_PEM_BEGIN):
+            return certs, []
+    except ValueError:
+        pass
+    certs, unread, at, position = [], [], 0, 0
+    while True:
+        start = text.find(_PEM_BEGIN, at)
+        if start < 0:
+            return certs, unread
+        position += 1
+        end = text.find(_PEM_END, start + len(_PEM_BEGIN))
+        # A BEGIN before this block's END: this block was never closed
+        following = text.find(_PEM_BEGIN, start + len(_PEM_BEGIN))
+        if end < 0 or (0 <= following < end):
+            unread.append(position)
+            if following < 0:
+                return certs, unread
+            at = following
+            continue
+        at = end + len(_PEM_END)
+        try:
+            certs.append(x509.load_pem_x509_certificate(text[start:at].encode()))
+        except ValueError:
+            unread.append(position)
+
+
 def _completes_pending_request(cert):
     """Whether importing *cert* as a CA takes the key of a request waiting for it (cert_import).
     Said only to an account with write:cas, the one that may import it: no one else learns of the request."""
@@ -90,6 +126,7 @@ def decode_cert():
 
     try:
         certs = []
+        unread = []
         input_format = None
 
         # Check for BASE64-encoded binary (DER)
@@ -130,8 +167,8 @@ def decode_cert():
             # Try PEM certificate
             try:
                 if '-----BEGIN CERTIFICATE-----' in pem_data:
-                    # Every CERTIFICATE block, other blocks (a key) skipped
-                    certs = x509.load_pem_x509_certificates(pem_data.encode())
+                    # Every CERTIFICATE block, other blocks (a key) skipped; an unreadable one named
+                    certs, unread = _pem_certificates(pem_data)
                     input_format = 'pem'
                 elif '-----BEGIN PKCS7-----' in pem_data:
                     from cryptography.hazmat.primitives.serialization import pkcs7
@@ -156,7 +193,7 @@ def decode_cert():
         subject = subject_of(items)
         path, rest = issuance_order(subject, [item for item in items if item is not subject])
         result = chain_entry(subject[1], subject[0], True, fields=None)
-        result.update(input_format=input_format, certificate_count=len(items),
+        result.update(input_format=input_format, certificate_count=len(items), unread_blocks=unread,
                       completes_pending_request=_completes_pending_request(subject[1]))
         if len(items) > 1:
             result['chain'] = ([chain_entry(cert, index, True, fields=None) for index, cert in path[1:]]

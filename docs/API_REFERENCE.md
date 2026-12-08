@@ -4763,6 +4763,7 @@ The answer describes the subject, the certificate that issues none of the others
 - `pem`: the subject in PEM; `self_signed`; `presented_index`, its position in what was given; `on_path`, always true.
 - `input_format`: `pem`, `der`, `pkcs7` or `pkcs12`. A PKCS#12's key is never returned.
 - `certificate_count`: the number of distinct certificates read.
+- `unread_blocks`: the positions (from 1) of the PEM `CERTIFICATE` blocks that could not be read, a cut-off one included; the others are decoded. Empty when every block was read; nothing readable at all still answers `400`.
 - `completes_pending_request`: true when the subject is a CA certificate whose import would complete a request waiting in UCM and take its key; said only to an account holding `write:cas`, false otherwise.
 - `chain`, only when more than one was read: the other certificates, first the subject's issuance path (each one's subject is the previous one's issuer, whole names compared, a CA certificate chosen over a non-CA of the same name), then the rest in the order given. Each entry has every field of the subject (extensions, key, fingerprints) and `pem`, `self_signed`, `presented_index` and `on_path` as in the [SSL checker](#check-ssltls). The chain is not verified.
 

@@ -512,6 +512,9 @@ export default function CertificateToolsPage() {
 
   const renderCertResult = (d) => (
     <>
+    {d.unread_blocks?.length > 0 && (
+      <Notice tone="warn">{t('tools.unreadBlocks', { count: d.unread_blocks.length, blocks: d.unread_blocks.join(', ') })}</Notice>
+    )}
     <SettingsGroup legend={t('common.certificateDetails')} grid={false} wide>
       <Facts items={[
         copyRow(t('tools.subjectCn'), d.subject?.commonName),

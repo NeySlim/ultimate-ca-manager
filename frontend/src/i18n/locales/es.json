@@ -3764,6 +3764,8 @@
     "chainGivenAt": "indicado en la posición {{position}}",
     "importAsCa": "Se importará como CA, entre las Autoridades de certificación, sin clave privada.",
     "importAsCaWithRequestKey": "Se importará como CA, entre las Autoridades de certificación, con la clave privada de la solicitud que espera este certificado en UCM, que así se completa.",
+    "unreadBlocks_one": "{{count}} bloque de certificado no se pudo leer (posición {{blocks}}): se omite y los demás se decodifican.",
+    "unreadBlocks_other": "{{count}} bloques de certificado no se pudieron leer (posiciones {{blocks}}): se omiten y los demás se decodifican.",
     "importAsCertificate": "Se importará como certificado.",
     "caImportNeedsWriteCas": "Importar un certificado de CA requiere el permiso write:cas.",
     "pkcs12KeyNotImported": "Solo se importa el certificado: la clave privada del PKCS#12 nunca se importa.",

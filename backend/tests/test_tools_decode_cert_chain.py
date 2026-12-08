@@ -186,3 +186,18 @@ def test_a_ca_certificate_completing_a_request_says_so_to_who_may_import_it(app,
         with app.app_context():
             db.session.delete(db.session.get(Certificate, row_id))
             db.session.commit()
+
+
+def test_an_unreadable_block_is_named_and_the_others_decoded(auth_client, pki):
+    """A fullchain whose last certificate is cut off: the readable ones are decoded, the broken
+    block named by its position among the CERTIFICATE blocks (#480)."""
+    broken = '-----BEGIN CERTIFICATE-----\nTUlJQm5vdCBhIGNlcnRpZmljYXRl\n-----END CERTIFICATE-----\n'
+    data = _decode(auth_client, _pem(pki['leaf']) + _pem(pki['inter']) + broken)
+    assert data['subject']['commonName'] == 'decode.test'
+    assert data['certificate_count'] == 2
+    assert data['unread_blocks'] == [3]
+    # A block opened and never closed is named too; a readable input names none
+    assert _decode(auth_client, _pem(pki['leaf']) + '-----BEGIN CERTIFICATE-----\nMIIB')['unread_blocks'] == [2]
+    assert _decode(auth_client, _pem(pki['leaf']))['unread_blocks'] == []
+    # Nothing readable at all: refused as before
+    _decode(auth_client, broken, status=400)
