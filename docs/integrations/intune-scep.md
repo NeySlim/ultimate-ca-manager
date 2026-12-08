@@ -563,7 +563,8 @@ Four of those rows are worth a second look:
 Microsoft documents the Root Certificate as the root CA, as with NDES. A Windows
 profile that names the root needs a registration authority (RA) certificate
 among the certificates GetCACert returns, or the device fails with
-`CRYPT_E_NOT_FOUND` ("server certs ''"). Turn on **RA certificate** in the UCM
+`CRYPT_E_NOT_FOUND` or `0x8010002C` ("The requested certificate does not exist",
+"server certs ''"), without sending any request. Turn on **RA certificate** in the UCM
 profile (UCM 3.7 or later) to use that configuration:
 
 1. **Protocols → SCEP → Profiles**, edit the profile, turn on **RA certificate**
@@ -728,7 +729,7 @@ request** — no certificate is issued.
 - [ ] Confirm the connection test passes
 - [ ] Confirm the SCEP URL is reachable from the device network
 - [ ] Confirm the trusted certificate profiles (root *and* issuing CA) deploy before the SCEP profile
-- [ ] Windows fails with `CRYPT_E_NOT_FOUND` or "server certs ''": the profile names the root CA as Root Certificate without an RA certificate. Either name the issuing CA, or turn on **RA certificate** on the UCM profile
+- [ ] Windows fails with `CRYPT_E_NOT_FOUND`, `0x8010002C` ("The requested certificate does not exist") or "server certs ''": the profile names the root CA as Root Certificate without an RA certificate. Either name the issuing CA, or turn on **RA certificate** on the UCM profile
 - [ ] Confirm the profile is still assigned to the device
 - [ ] Check UCM logs for the returned Intune error code
 
