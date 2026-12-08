@@ -5628,6 +5628,7 @@
     "batchResults": "Hôtes vérifiés",
     "batchProgress": "Vérification en cours : {{done}} sur {{total}} terminés, encore ~{{left}} au plus",
     "batchStopped": "Arrêté : {{done}} sur {{total}} vérifiés",
+    "batchStopping": "Arrêt après l’hôte en cours : {{done}} sur {{total}} terminés, encore ~{{left}} au plus",
     "batchStop": "Arrêter",
     "batchOutcome": "{{checked}} sur {{total}} vérifiés · {{failed}} en échec · {{issues}} avec anomalies",
     "colHost": "Hôte",

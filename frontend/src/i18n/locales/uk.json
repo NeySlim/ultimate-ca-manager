@@ -3917,6 +3917,7 @@
     "batchResults": "Перевірені хости",
     "batchProgress": "Перевірка: виконано {{done}} із {{total}}, залишилося не більше ~{{left}}",
     "batchStopped": "Зупинено: перевірено {{done}} із {{total}}",
+    "batchStopping": "Зупинка після поточного хоста: виконано {{done}} із {{total}}, залишилося не більше ~{{left}}",
     "batchStop": "Зупинити",
     "batchOutcome": "Перевірено {{checked}} із {{total}} · помилок: {{failed}} · із проблемами: {{issues}}",
     "colHost": "Хост",

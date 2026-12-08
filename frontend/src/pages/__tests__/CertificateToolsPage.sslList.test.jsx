@@ -110,6 +110,21 @@ describe('SSL Checker: a list of hosts', () => {
     expect(screen.queryByRole('button', { name: t.batchStop })).toBeNull()
   })
 
+  it('says at once that it is stopping, one host left at most, and the stop button is spent', async () => {
+    let release
+    calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'
+      ? new Promise((resolve) => { release = () => resolve(answerFor(hostname, port)) })
+      : Promise.resolve(answerFor(hostname, port))))
+    open('one.example.com\ntwo.example.com\nthree.example.com\nfour.example.com\nfive.example.com')
+    const stop = await screen.findByRole('button', { name: t.batchStop })
+    expect(progress()).toHaveTextContent('at most ~2 min left')
+    fireEvent.click(stop)
+    expect(progress()).toHaveTextContent('Stopping after the host under way: 0 of 5 done, at most ~15 s left')
+    expect(screen.getByRole('button', { name: t.batchStop })).toBeDisabled()
+    release()
+    await screen.findByText(t.batchStopped.replace('{{done}}', '1').replace('{{total}}', '5'))
+  })
+
   it('checks no further host once the page is left mid-list', async () => {
     let release
     calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'

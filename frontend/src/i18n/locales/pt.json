@@ -3745,6 +3745,7 @@
     "batchResults": "Hosts verificados",
     "batchProgress": "A verificar: {{done}} de {{total}} concluídos, no máximo ~{{left}} restantes",
     "batchStopped": "Interrompido: {{done}} de {{total}} verificados",
+    "batchStopping": "A parar após o anfitrião em curso: {{done}} de {{total}} concluídos, no máximo ~{{left}} restantes",
     "batchStop": "Parar",
     "batchOutcome": "{{checked}} de {{total}} verificados · {{failed}} com falha · {{issues}} com problemas",
     "colHost": "Host",

@@ -3745,6 +3745,7 @@
     "batchResults": "Geprüfte Hosts",
     "batchProgress": "Prüfung läuft: {{done}} von {{total}} erledigt, noch höchstens ~{{left}}",
     "batchStopped": "Angehalten: {{done}} von {{total}} geprüft",
+    "batchStopping": "Wird nach dem laufenden Host angehalten: {{done}} von {{total}} erledigt, noch höchstens ~{{left}}",
     "batchStop": "Anhalten",
     "batchOutcome": "{{checked}} von {{total}} geprüft · {{failed}} fehlgeschlagen · {{issues}} mit Problemen",
     "colHost": "Host",

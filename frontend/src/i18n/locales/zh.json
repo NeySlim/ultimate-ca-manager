@@ -3745,6 +3745,7 @@
     "batchResults": "已检查的主机",
     "batchProgress": "正在检查：已完成 {{done}} / {{total}}，最多还需约 {{left}}",
     "batchStopped": "已停止：已检查 {{done}} / {{total}}",
+    "batchStopping": "将在当前主机完成后停止：已完成 {{done}} / {{total}}，最多还需约 {{left}}",
     "batchStop": "停止",
     "batchOutcome": "已检查 {{checked}} / {{total}} · 失败 {{failed}} · 有问题 {{issues}}",
     "colHost": "主机",

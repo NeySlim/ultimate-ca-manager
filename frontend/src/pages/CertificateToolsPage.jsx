@@ -615,7 +615,7 @@ export default function CertificateToolsPage() {
         <SettingsFrame id={active.id} label={active.label} desc={active.description}>
           {FORMS[activeTool]()}
           {activeTool === 'ssl-checker' && sslBatch && (
-            <SslBatch key={run} batch={sslBatch} onStop={() => { sslStop.current = true }} renderResult={renderSSLResult} />
+            <SslBatch key={run} batch={sslBatch} onStop={() => { sslStop.current = true; setSslBatch((was) => was && { ...was, stopped: true }) }} renderResult={renderSSLResult} />
           )}
           {renderDetails()}
         </SettingsFrame>

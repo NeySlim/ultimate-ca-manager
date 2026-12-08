@@ -3745,6 +3745,7 @@
     "batchResults": "チェックしたホスト",
     "batchProgress": "チェック中: {{total}} 件中 {{done}} 件完了、残り最大 ~{{left}}",
     "batchStopped": "停止しました: {{total}} 件中 {{done}} 件チェック済み",
+    "batchStopping": "実行中のホストの後に停止します: {{total}} 件中 {{done}} 件完了、残り最大 ~{{left}}",
     "batchStop": "停止",
     "batchOutcome": "{{total}} 件中 {{checked}} 件チェック済み · 失敗 {{failed}} 件 · 問題あり {{issues}} 件",
     "colHost": "ホスト",

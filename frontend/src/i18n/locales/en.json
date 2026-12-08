@@ -3745,6 +3745,7 @@
     "batchResults": "Hosts checked",
     "batchProgress": "Checking: {{done}} of {{total}} done, at most ~{{left}} left",
     "batchStopped": "Stopped: {{done}} of {{total}} checked",
+    "batchStopping": "Stopping after the host under way: {{done}} of {{total}} done, at most ~{{left}} left",
     "batchStop": "Stop",
     "batchOutcome": "{{checked}} of {{total}} checked · {{failed}} failed · {{issues}} with issues",
     "colHost": "Host",

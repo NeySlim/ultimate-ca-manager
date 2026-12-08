@@ -38,9 +38,14 @@ export function SslBatch({ batch, onStop, renderResult }) {
       <div className="settings-actions">
         {/* Once the list is through, the outcome line of the check sums it up */}
         <span role="status">
-          {batch.running ? t('tools.batchProgress', { done, total, left: waitShort(maxCheckSeconds(total - done), t) }) : batch.stopped ? t('tools.batchStopped', { done, total }) : null}
+          {batch.running
+            // Stopping: only the host under way is left to wait for
+            ? (batch.stopped
+              ? t('tools.batchStopping', { done, total, left: waitShort(maxCheckSeconds(1), t) })
+              : t('tools.batchProgress', { done, total, left: waitShort(maxCheckSeconds(total - done), t) }))
+            : batch.stopped ? t('tools.batchStopped', { done, total }) : null}
         </span>
-        {batch.running && <Btn write={false} icon="close" onClick={onStop}>{t('tools.batchStop')}</Btn>}
+        {batch.running && <Btn write={false} icon="close" onClick={onStop} disabled={batch.stopped}>{t('tools.batchStop')}</Btn>}
       </div>
       {batch.duplicates > 0 && <p className="muted small">{t('tools.targetsDuplicates', { count: batch.duplicates })}</p>}
       <div className="table-container">
