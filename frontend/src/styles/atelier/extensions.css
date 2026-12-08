@@ -556,3 +556,5 @@
 .atl .theme-preview-half{flex:1;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 14px}
 .atl .theme-preview-half i{display:block;height:6px;width:70%;border-radius:3px}
 .atl .theme-preview-half i+i{width:40%;opacity:.6}
+/* The SSL Checker's list: a row opened onto its result, which wraps and does not light up on hover (#480) */
+.atl .module-table .ssl-batch-detail>td{white-space:normal;height:auto;padding:14px 14px 18px}.atl tbody tr.ssl-batch-detail:hover{background:none}.atl .ssl-batch-result{display:grid;gap:22px;min-width:0}

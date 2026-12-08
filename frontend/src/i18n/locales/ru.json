@@ -3884,7 +3884,6 @@
     "batchResults": "Проверенные узлы",
     "batchProgress": "Проверка: {{done}} из {{total}}",
     "batchStopped": "Остановлено: проверено {{done}} из {{total}}",
-    "batchDone": "Проверено {{done}} из {{total}}",
     "batchStop": "Остановить",
     "batchOutcome": "Проверено {{checked}} из {{total}} · с ошибкой: {{failed}} · с проблемами: {{issues}}",
     "colHost": "Узел",

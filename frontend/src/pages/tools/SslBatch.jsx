@@ -33,9 +33,9 @@ export function SslBatch({ batch, onStop, renderResult }) {
   return (
     <SettingsGroup legend={t('tools.batchResults')} grid={false} wide>
       <div className="settings-actions">
+        {/* Once the list is through, the outcome line of the check sums it up */}
         <span role="status">
-          {batch.running ? t('tools.batchProgress', { done, total })
-            : batch.stopped ? t('tools.batchStopped', { done, total }) : t('tools.batchDone', { done, total })}
+          {batch.running ? t('tools.batchProgress', { done, total }) : batch.stopped ? t('tools.batchStopped', { done, total }) : null}
         </span>
         {batch.running && <Btn write={false} icon="close" onClick={onStop}>{t('tools.batchStop')}</Btn>}
       </div>
@@ -59,7 +59,7 @@ export function SslBatch({ batch, onStop, renderResult }) {
                 return (
                   <Fragment key={`${item.hostname}|${item.port}`}>
                     <tr data-host={hostText(item)}>
-                      <td className="entity-name">
+                      <td>
                         {d ? (
                           <button type="button" className="text-link" aria-expanded={expanded} aria-controls={`tool-ssl-row-${i}`}
                             onClick={() => toggle(i)}>
@@ -73,8 +73,8 @@ export function SslBatch({ batch, onStop, renderResult }) {
                       <td>{item.error || '—'}</td>
                     </tr>
                     {expanded && (
-                      <tr id={`tool-ssl-row-${i}`}>
-                        <td colSpan={5}>{renderResult(d, i)}</td>
+                      <tr id={`tool-ssl-row-${i}`} className="ssl-batch-detail">
+                        <td colSpan={5}><div className="ssl-batch-result">{renderResult(d, i)}</div></td>
                       </tr>
                     )}
                   </Fragment>

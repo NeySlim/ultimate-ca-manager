@@ -47,6 +47,8 @@ const answerFor = (hostname, port) => ({ data: { ...CHECK, hostname, port, subje
 const refused = (message) => Object.assign(new Error(message), { status: 400 })
 const table = () => screen.getByRole('region', { name: t.batchResults })
 const rows = () => [...table().querySelectorAll('tbody > tr[data-host]')]
+// The outcome line once the list is through
+const through = (checked, total) => waitFor(() => expect(document.querySelector('#test-result-ssl-checker')).toHaveTextContent(`${checked} of ${total} checked`))
 
 function open(text) {
   render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
@@ -65,7 +67,7 @@ beforeEach(() => {
 describe('SSL Checker: a list of hosts', () => {
   it('checks each host one after the other through the single-host route', async () => {
     open('one.example.com\ndown.example.com\n[2001:db8::1]:8443')
-    await screen.findByText(t.batchDone.replace('{{done}}', '3').replace('{{total}}', '3'))
+    await through(3, 3)
     expect(calls.check.mock.calls.map(([body]) => body)).toEqual([
       { hostname: 'one.example.com', port: 443 }, { hostname: 'down.example.com', port: 443 }, { hostname: '2001:db8::1', port: 8443 },
     ])
@@ -80,7 +82,7 @@ describe('SSL Checker: a list of hosts', () => {
 
   it('opens a row onto its full result, with a download of its own', async () => {
     open('one.example.com\ntwo.example.com')
-    await screen.findByText(t.batchDone.replace('{{done}}', '2').replace('{{total}}', '2'))
+    await through(2, 2)
     fireEvent.click(within(rows()[1]).getByRole('button', { name: /two\.example\.com/ }))
     expect(rows()[1].querySelector('button')).toHaveAttribute('aria-expanded', 'true')
     const detail = document.getElementById('tool-ssl-row-1')
@@ -126,7 +128,7 @@ describe('SSL Checker: a list of hosts', () => {
 
   it('checks a repeated host once and says the repeats were removed', async () => {
     open('one.example.com\nONE.example.com:443\ntwo.example.com')
-    await screen.findByText(t.batchDone.replace('{{done}}', '2').replace('{{total}}', '2'))
+    await through(2, 2)
     expect(calls.check).toHaveBeenCalledTimes(2)
     expect(screen.getByText('1 repeated line removed.')).toBeInTheDocument()
   })

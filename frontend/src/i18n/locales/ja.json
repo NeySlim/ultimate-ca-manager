@@ -3724,7 +3724,6 @@
     "batchResults": "Hosts checked",
     "batchProgress": "Checking: {{done}} of {{total}} done",
     "batchStopped": "Stopped: {{done}} of {{total}} checked",
-    "batchDone": "{{done}} of {{total}} checked",
     "batchStop": "Stop",
     "batchOutcome": "{{checked}} of {{total}} checked · {{failed}} failed · {{issues}} with issues",
     "colHost": "Host",
