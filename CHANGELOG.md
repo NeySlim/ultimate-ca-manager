@@ -13,6 +13,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - CAs: the deletion of a CA that issued sub-CAs or certificates offers to delete them with it, once its name is typed: the whole tree goes in one transaction or nothing does, a binding on any CA of the tree still refuses it, and each deletion is audited (#490).
 - CAs: deleting a tree that holds a CA in CA/Browser Forum mode first revokes the certificates of that CA still valid, for the reason chosen in the dialog (Cessation of operation by default); those revocations stay if the deletion then fails (#490).
+- CAs: deleting a CA, alone or with its tree, is refused while another record of the same subject and key publishes its revocations, and the refusal names the way out (#490).
+- CAs: one deletion of a CA with what it issued takes at most 2,000 certificates; a larger tree is deleted sub-CA by sub-CA (#490).
 
 ### Changed
 
@@ -22,12 +24,15 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - mTLS: signing in with a client certificate is refused while mTLS is turned off.
+- mTLS: turning mTLS off now signs out every session a client certificate opened or unlocked, and such a session is refused while mTLS stays off.
+- mTLS: deleting a CA now withdraws the mTLS enrolments of the certificates it issued and closes their sessions; the deletion dialog says how many (#490).
+- mTLS: an enrolled certificate whose issuer is no longer in UCM no longer signs anyone in, its revocation status being unknown.
 - mTLS: a request authenticated by an API key that also presented a client certificate opened a session for the certificate's holder and wrote a `login_success` each time; the key alone now authenticates it.
 - mTLS: `auth_method` read `certificate` after the automatic sign-in by certificate but `mtls` after `/auth/login/mtls` or an unlock; every session a client certificate opens now reads `mtls`.
-- mTLS: turning on the Required mode was accepted when any admin had an enrolled certificate, even of another CA, expired or revoked, which could lock the administrator out; it is now accepted only when the admin asking holds a valid certificate issued by the mTLS CA.
+- mTLS: turning on the Required mode was accepted when any admin had an enrolled certificate, even of another CA, expired or revoked, which could lock the administrator out; it is now accepted only when the admin asking holds a valid certificate issued by the mTLS CA or by a CA under it, none of its chain revoked.
 - mTLS: a session opened with a client certificate stayed open after the certificate was revoked, until it expired; revoking it (user certificates, Account, Certificates, a hold included) or removing its enrolment now closes its sessions on every node, audited as `session_revoke`.
-- mTLS: a revoked certificate read **Disabled** in Account; it now reads **Revoked**. A refused certificate is logged once per sign-in request instead of once per API call of a page load.
-- mTLS: the Settings note asked for a service restart, though the TLS listener reloads on its own; it now says so, and the Required mode warning names the ACME, SCEP and EST clients and API keys it refuses without a certificate.
+- mTLS: a revoked certificate read **Disabled** in Account; it now reads **Revoked**. A refused certificate is logged as a warning once per sign-in request instead of once per API call of a page load, and a revoked one presented on the API once per enrolment and per 15 minutes.
+- mTLS: the Settings note asked for a service restart, though the TLS listener reloads on its own; it now says so, and the Required mode warning names every client it refuses without a certificate: ACME, SCEP and EST clients, the TSA, Windows enrollment (CEP/CES), the SSH KRL and setup scripts, and API keys.
 
 ## [3.7] - 2026-12-08
 
