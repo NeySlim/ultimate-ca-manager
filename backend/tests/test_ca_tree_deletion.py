@@ -632,3 +632,20 @@ def test_a_certificate_revoked_by_its_record_alone_is_not_revoked_again(app, aut
     assert r.get_json()['data']['deleted']['revoked'] == 0
     assert _present(app, tree) == ([], [])
 
+
+def test_a_revocation_failing_after_its_commit_is_counted(app, auth_client, cabf_sub, monkeypatch):
+    from services.ocsp_service import OCSPService
+    tree = cabf_sub
+    original, calls = OCSPService.responder_cas_for_certificate, []
+
+    def broken(cert_id):
+        # Down once, right after the revocation's commit; the deletion's own call answers
+        calls.append(cert_id)
+        if len(calls) == 1:
+            raise RuntimeError('OCSP cache unreachable')
+        return original(cert_id)
+    monkeypatch.setattr(OCSPService, 'responder_cas_for_certificate', staticmethod(broken))
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted']['revoked'] == 1 and calls[0] == tree['certs'][2]
+    assert _present(app, tree) == ([], [])

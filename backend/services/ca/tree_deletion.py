@@ -219,6 +219,12 @@ def _revoke_cabf_first(root, reason, username) -> int:
             continue  # revoked or deleted meanwhile
         except Exception as e:
             db.session.rollback()
+            row = db.session.get(Certificate, cert_id)
+            if row is not None and row.revoked:
+                # Failed after its commit (cache, sessions): the revocation stands and counts
+                logger.error(f'Certificate {cert_id} revoked before deleting CA {root.id}, then: {e}', exc_info=True)
+                revoked += 1
+                continue
             logger.error(f'Revoking certificate {cert_id} before deleting CA {root.id} failed: {e}', exc_info=True)
             raise TreeRefused(500, 'The revocation of a certificate failed: nothing was deleted.',
                               revoked=revoked) from None
