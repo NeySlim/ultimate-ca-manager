@@ -26,6 +26,7 @@ import { caIdOf } from '../lib/caScope'
 import { downloadExport } from '../lib/exportDownload'
 import { soleImported } from '../lib/importResult'
 import { useOpenEntity } from '../hooks/useOpenEntity'
+import { useBulkAction } from '../hooks/useBulkAction'
 import { useLatestLocation, useLatestNavigate } from '../components/atelier/useLatestLocation'
 import { IssueCertificateDialog } from './certificates/IssueCertificateDialog'
 import { certificateColumns, certificateCard, issuerOf, SORT_FIELDS } from './certificates/certificateRows'
@@ -103,6 +104,8 @@ export default function CertificatesPage() {
   const issueAnywhere = canAny ? canAny('write:certificates') : canWrite('certificates')
   // Smart Import's routes are global: read:certificates and write:certificates on every CA
   const importAnywhere = canAny ? hasPermission('write:certificates') && hasPermission('read:certificates') : canWrite('certificates')
+  // The bulk routes are ca_scoped (#464): offered on a right held on any CA, each refusal reported per row
+  const deleteAnywhere = canAny ? canAny('delete:certificates') : hasPermission('delete:certificates')
   const readLimited = !!canAny && !hasPermission('read:certificates')
   // Without read:cas, or a read limited to some CAs, the CA list is the server's ?for= answer
   const casByScope = readLimited || (!!canAny && !canAny('read:cas'))
@@ -447,6 +450,12 @@ export default function CertificatesPage() {
   const selCount = selectAll ? total : selectedRows.length
   const pageAll = rows.length > 0 && rows.every((r) => selectedIds.has(r.id))
   const clearSelection = () => { setSelectedIds(new Set()); setSelectAll(false) }
+  const bulk = useBulkAction({
+    type: 'certificates', nameOf: (r) => r.cn || `#${r.id}`, lookup: (id) => rows.find((r) => r.id === id),
+    onDone: () => { clearSelection(); loadData() },
+  })
+  // Every result of a query is for the export only: a change goes to the ticked rows alone
+  const rowsOnly = selectAll ? { disabled: true, title: t('certificates.bulkTickedOnly') } : {}
   // Two to four ticked certificates side by side: in a detached window, else (a phone) in the mockup's dialog
   const compare = () => {
     const ids = selectedRows.slice(0, COMPARE_MAX).map((r) => r.id)
@@ -570,6 +579,7 @@ export default function CertificatesPage() {
         <BulkExportDialog all={dialog === 'bulk-all' || selectAll} count={dialog === 'bulk-all' ? total : selCount} pageCount={rows.length} query={searchValue.trim()}
           onExport={(format) => runBulkExport(format, dialog === 'bulk-all')} onClose={() => setDialog(null)} />
       )}
+      {bulk.dialogs}
       {dialog === 'compare' && selectedRows.length >= 2 && <CompareDialog ids={selectedRows.slice(0, COMPARE_MAX).map((r) => r.id)} onClose={() => setDialog(null)} />}
       {dialog === 'filters' && (
         <FiltersDialog template={savedTemplate.includes('modified') ? 'modified' : ''}
@@ -651,6 +661,9 @@ export default function CertificatesPage() {
                 : null}>
             <Btn icon="compare" data-action="compare" disabled={selectAll || n < 2 || n > COMPARE_MAX || undefined} onClick={compare}>{t('common.compare')}</Btn>
             <Btn icon="download" id="bulk-export" data-action="bulk-export" onClick={() => setDialog('bulk')}>{t('certificates.exportSelection')}</Btn>
+            {issueAnywhere && <Btn write icon="refresh" data-action="bulk-renew" {...rowsOnly} onClick={() => bulk.ask('renew', selectedRows)}>{t('common.renew')}</Btn>}
+            {issueAnywhere && <Btn tone="danger" icon="block" data-action="bulk-revoke" {...rowsOnly} onClick={() => bulk.ask('revoke', selectedRows)}>{t('common.revoke')}</Btn>}
+            {deleteAnywhere && <Btn tone="danger" icon="close" data-action="bulk-delete" {...rowsOnly} onClick={() => bulk.ask('delete', selectedRows)}>{t('common.delete')}</Btn>}
           </BatchBar>
         )}
         empty={!narrowed && !linkView && !activeStatus.length && !certStats.total ? (
