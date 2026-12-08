@@ -575,7 +575,7 @@ def test_the_audit_says_the_hour_floor_raised_the_template(client, app, wstep_co
                                             AuditLog.resource_name == f'CN={cn}').one()
                 details.append(row.details)
         assert details[0].endswith(f'; template "{names[0]}" asks 15 minute(s), raised to the 1 hour(s) '
-                                   'floor of Windows enrolment'), details[0]
+                                   'floor of Windows enrollment'), details[0]
         assert 'floor' not in details[1], details[1]
     finally:
         with app.app_context():

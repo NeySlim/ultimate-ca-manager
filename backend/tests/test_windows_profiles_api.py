@@ -166,7 +166,7 @@ def test_cas_are_checked_as_the_legacy_routes_do(app, auth_client, create_ca):
 
 
 def test_validity_in_seconds_down_to_an_hour(app, auth_client):
-    """#477: a profile takes validity_seconds, an hour at least, the floor of Windows enrolment."""
+    """#477: a profile takes validity_seconds, an hour at least, the floor of Windows enrollment."""
     p = _created(auth_client, validity_seconds=4 * 3600)
     assert (p['validity_seconds'], p['validity_days']) == (4 * 3600, 1)
     url = f"{URL}/{p['id']}"
@@ -210,7 +210,7 @@ def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, crea
                     auth_client.patch(f'{URL}/{pid}', json={'validity_days': 30})):
             notices = (got.get_json().get('meta') or {}).get('notices') or []
             assert [n for n in notices if names[0] in n] == [
-                f'Template "{names[0]}" lasts 15 minute(s): Windows enrolment announces and issues it '
+                f'Template "{names[0]}" lasts 15 minute(s): Windows enrollment announces and issues it '
                 f'for 1 hour(s), its floor.'], notices
             assert not [n for n in notices if names[1] in n], notices
         # Only the long template offered: nothing to say

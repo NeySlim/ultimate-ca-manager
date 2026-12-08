@@ -300,7 +300,7 @@ def profile_template_ids(profile):
 def floor_notice(name, seconds):
     """What the Windows door does with a template of *seconds* under its floor (#477)."""
     from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS, format_duration
-    return (f'Template "{name}" lasts {format_duration(seconds)}: Windows enrolment announces and issues it '
+    return (f'Template "{name}" lasts {format_duration(seconds)}: Windows enrollment announces and issues it '
             f'for {format_duration(WINDOWS_MIN_VALIDITY_SECONDS)}, its floor.')
 
 

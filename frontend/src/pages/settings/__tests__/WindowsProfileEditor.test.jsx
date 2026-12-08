@@ -483,7 +483,7 @@ describe('duration (#477)', () => {
 })
 
 describe('templates under the hour floor (#477)', () => {
-  const NOTICE = 'Template "Kiosk" lasts 15 minute(s): Windows enrolment announces and issues it for 1 hour(s), its floor.'
+  const NOTICE = 'Template "Kiosk" lasts 15 minute(s): Windows enrollment announces and issues it for 1 hour(s), its floor.'
 
   it('shows the server notices beside the templates', async () => {
     mocks.get.mockResolvedValue({ data: PROFILE, meta: { notices: [NOTICE] } })

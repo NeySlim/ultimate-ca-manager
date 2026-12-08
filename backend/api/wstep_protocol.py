@@ -195,7 +195,7 @@ def _floor_details(cert):
     if not asked or asked >= WINDOWS_MIN_VALIDITY_SECONDS:
         return ''
     return (f'; template "{template.name}" asks {format_duration(asked)}, raised to the '
-            f'{format_duration(WINDOWS_MIN_VALIDITY_SECONDS)} floor of Windows enrolment')
+            f'{format_duration(WINDOWS_MIN_VALIDITY_SECONDS)} floor of Windows enrollment')
 
 
 def _cmc_response_der_for(ca, cert, parsed):
