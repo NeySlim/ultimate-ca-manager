@@ -70,6 +70,24 @@ describe('HelpTip', () => {
     expect(outer).toHaveBeenCalledTimes(1)
   })
 
+  it('opens in the top layer, out of any panel or dialog that would clip it, and leaves it on close', () => {
+    const show = vi.fn()
+    const hide = vi.fn()
+    Object.assign(HTMLElement.prototype, { showPopover: show, hidePopover: hide })
+    try {
+      render(<HelpTip id="t1" label="Port">{LONG}</HelpTip>)
+      const text = document.getElementById('t1')
+      expect(text).toHaveAttribute('popover', 'manual')
+      fireEvent.click(screen.getByRole('button'))
+      expect(show.mock.contexts).toEqual([text])
+      fireEvent.click(screen.getByRole('button'))
+      expect(hide.mock.contexts).toEqual([text])
+    } finally {
+      delete HTMLElement.prototype.showPopover
+      delete HTMLElement.prototype.hidePopover
+    }
+  })
+
   it('a click elsewhere closes a pinned bubble', () => {
     draw()
     const btn = screen.getByRole('button', { name: 'common.helpFor:Port' })

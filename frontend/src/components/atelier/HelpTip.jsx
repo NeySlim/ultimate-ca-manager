@@ -60,12 +60,29 @@ export function HelpTip({ id, label, children, className }) {
   }, [])
   useLayoutEffect(() => {
     if (!open) return undefined
+    // In the top layer no panel (a backdrop filter, overflow hidden) nor dialog clips or holds it
+    const el = bubble.current
+    const layered = typeof el?.showPopover === 'function'
+    if (layered) el.showPopover()
     reposition()
-    window.addEventListener('resize', reposition)
+    // It follows its button: a scroll, a resize, or content loading above that moves it without either
+    let at = ''
+    let frame = 0
+    const follow = () => {
+      const b = btn.current?.getBoundingClientRect()
+      const now = b ? `${b.left},${b.top},${window.innerWidth},${window.innerHeight}` : ''
+      if (now !== at) {
+        at = now
+        reposition()
+      }
+      frame = window.requestAnimationFrame(follow)
+    }
+    frame = window.requestAnimationFrame(follow)
     window.addEventListener('scroll', reposition, true)
     return () => {
-      window.removeEventListener('resize', reposition)
+      window.cancelAnimationFrame(frame)
       window.removeEventListener('scroll', reposition, true)
+      if (layered && el.isConnected) el.hidePopover()
     }
   }, [open, reposition])
 
@@ -95,7 +112,7 @@ export function HelpTip({ id, label, children, className }) {
         onFocus={peek} onBlur={unpeek} onClick={() => setMode((m) => (m === 'pin' ? null : 'pin'))}>
         <span aria-hidden="true">?</span><span className="sr-only">{name}</span>
       </button>
-      <span ref={bubble} id={id} role="tooltip" className={open ? 'help-tip-text open' : 'help-tip-text'}>{children}</span>
+      <span ref={bubble} id={id} role="tooltip" popover="manual" className={open ? 'help-tip-text open' : 'help-tip-text'}>{children}</span>
     </span>
   )
 }
