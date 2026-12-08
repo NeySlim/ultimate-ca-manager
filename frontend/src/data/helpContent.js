@@ -311,7 +311,7 @@ export const helpContent = {
     ],
     warnings: [
       'An ML-DSA CA cannot be exported as PKCS#12 or JKS yet: export the certificate and the private key as PEM. Clients without ML-DSA support (OpenSSL before 3.5, most browsers today) cannot verify what it signs',
-      'A CA cannot be deleted while it has intermediate CAs or issued certificates: revoke and delete them first',
+      'A CA cannot be deleted alone while it has intermediate CAs or issued certificates: revoke and delete them first, or tick Also delete what it issued in its Delete dialog',
       'Private keys are stored encrypted under the master key; losing the database, or the master key without a UCM backup, means losing the keys',
       'Offline-mode passwords are NOT recoverable: store them in your password manager / vault before confirming',
       'A cross-certificate never replaces a CA\'s own certificate: an intermediate that would be re-certified under another issuer is refused (409) unless you attach it as a cross certificate or replace the current one; a root rollover under the same issuer name replaces it',

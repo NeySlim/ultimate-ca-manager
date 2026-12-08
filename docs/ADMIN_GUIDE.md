@@ -644,6 +644,34 @@ one proposed, and drops the confirmation otherwise (audited as `ca_parent_unconf
 longer counts for the revocation status, but the recorded link still orders the chains served:
 withdraw it.
 
+### Deleting a CA with what it issued
+
+A CA is deleted alone only once nothing depends on it: no sub-CA, no certificate it issued, no
+binding (SCEP or Windows enrollment profile, ACME domain, issuance policy, CRL deployment, a setting
+that names it). For a CA that issued sub-CAs or certificates, the **Delete** dialog offers **Also
+delete what it issued**, with the number of sub-CAs and certificates (#490). Once the name of the CA
+is typed, the CA, every sub-CA below it and every certificate these CAs issued are deleted in one
+transaction, leaves first: all of them, or nothing when anything refuses. As for one CA or one
+certificate, the rows that belong to them (CRLs, OCSP responses, revocation records, deployment
+bindings, CA scope entries) are removed and their pending requests closed; the files on disk are
+removed after the commit.
+
+- **Rights:** `delete:cas`, and `delete:certificates` on every CA of the tree. A role that holds
+  `delete:certificates` on some CAs only is refused for a tree that reaches another one.
+- **Refusals:** a binding on any CA of the tree still refuses the whole, and the dialog lists each
+  one with the CA it names (the SCEP profiles, Windows enrollment profiles, ACME domains and
+  issuance policies by name). Rebind them first.
+- **Revocation:** the CRL and the OCSP responder of the deleted CAs stop. Certificates still valid
+  are deleted without being revoked: revoke the top CA at its parent, or remove it from the trust
+  stores, when relying parties must stop trusting them.
+- **HSM:** as for a single CA, a key held in an HSM is never destroyed: it stays in the HSM, and
+  UCM keeps its record of the key.
+- **Audit:** each CA and certificate deleted has its own entry (`ca_deleted`, `cert_deleted`), and
+  the whole one more (`ca_tree_deleted`), all under the account that asked.
+
+The selection bar of the list deletes CAs without this option. The API is
+`GET` and `POST /api/v2/cas/{ca_id}/delete-tree` (see [API_REFERENCE.md](API_REFERENCE.md)).
+
 ---
 
 ## CA/Browser Forum mode

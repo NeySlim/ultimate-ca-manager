@@ -141,7 +141,7 @@ export default {
     ],
     warnings: [
       "Una CA ML-DSA aún no se puede exportar como PKCS#12 ni JKS: exporte el certificado y la clave privada como PEM. Los clientes sin soporte de ML-DSA (OpenSSL anterior a 3.5, la mayoría de los navegadores actuales) no pueden verificar lo que firma",
-      "Una CA no se puede eliminar mientras tenga CA intermedias o certificados emitidos: revóquelos y elimínelos primero",
+      "Una CA no se puede eliminar sola mientras tenga CA intermedias o certificados emitidos: revóquelos y elimínelos primero, o marque Eliminar también lo que emitió en su diálogo Eliminar",
       "Las claves privadas se almacenan cifradas bajo la clave maestra; perder la base de datos, o la clave maestra sin una copia de seguridad de UCM, supone perder las claves",
       "Las contraseñas del modo desconectado NO son recuperables: guárdelas en su gestor de contraseñas o bóveda antes de confirmar",
       "Un certificado cruzado nunca reemplaza el certificado propio de una CA: una intermedia que se recertificara bajo otro emisor se rechaza (409) salvo que la adjunte como certificado cruzado o reemplace la actual; un cambio de raíz bajo el mismo nombre de emisor la reemplaza",
@@ -298,6 +298,8 @@ Qué ocurre a continuación:
 ## Eliminar una CA
 
 La eliminación se rechaza (409) mientras la CA tenga CA intermedias, haya emitido certificados o esté vinculada a un perfil SCEP u otro servicio. Revoque y elimine primero sus certificados, y elimine sus CA hijas.
+
+**Eliminar** en una CA que emitió sub-CA o certificados ofrece **Eliminar también lo que emitió**, con sus cantidades: una vez escrito el nombre de la CA, la CA, todas las sub-CA por debajo y todos los certificados que emitieron se eliminan en una sola transacción, todos o ninguno. Requiere delete:cas, y delete:certificates en cada CA del árbol. Un perfil SCEP o de inscripción de Windows, un dominio ACME u otro vínculo en cualquier CA del árbol sigue rechazando la eliminación, y el diálogo lo nombra. La CRL y el respondedor OCSP de estas CA se detienen, los certificados válidos se eliminan sin revocarse, y cada eliminación tiene su propia entrada de auditoría. Una clave guardada en un HSM permanece en el HSM. La barra de selección elimina sin esta opción.
 
 En la vista de lista, marque varias autoridades y use **Eliminar** en la barra de selección (delete:cas en todas las CA) para eliminarlas en una sola acción; **Exportar PEM** descarga sus certificados. Las subCA se envían antes que sus CA padre, así que una raíz se elimina junto con las intermedias marcadas con ella. Un informe nombra cada autoridad que el servidor rechazó, con su motivo.
 
