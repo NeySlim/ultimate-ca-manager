@@ -38,7 +38,7 @@ const VARIANT_KEYS = {
 }
 
 /**
- * leaf: the certificate saved (pem, subject, is_ca); chain: the others, its issuance path first
+ * leaf: the certificate saved (pem, subject, is_ca, completes_pending_request: a CA taking a waiting request's key); chain: the others, its issuance path first
  * (on_path); offerChain: whether "include the chain" is offered; fromPkcs12: the input held a key.
  */
 export function CertificateSave({ id, leaf, chain = [], fileBase, offerChain = true, variant = 'server', fromPkcs12 = false }) {
@@ -112,7 +112,7 @@ export function CertificateSave({ id, leaf, chain = [], fileBase, offerChain = t
       )}
       {hasPermission('write:certificates') && (
         <Notice tone={mayImport ? undefined : 'warn'}>
-          {[t(asCa ? 'tools.importAsCa' : 'tools.importAsCertificate'),
+          {[t(!asCa ? 'tools.importAsCertificate' : leaf.completes_pending_request ? 'tools.importAsCaWithRequestKey' : 'tools.importAsCa'),
             !mayImport && t('tools.caImportNeedsWriteCas'),
             fromPkcs12 && t('tools.pkcs12KeyNotImported')].filter(Boolean).join(' ')}
         </Notice>

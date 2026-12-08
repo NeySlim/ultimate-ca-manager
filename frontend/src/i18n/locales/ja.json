@@ -3763,6 +3763,7 @@
     "chainRoleDecoded": "デコードした証明書",
     "chainGivenAt": "{{position}} 番目に指定",
     "importAsCa": "秘密鍵なしで、認証局の CA としてインポートされます。",
+    "importAsCaWithRequestKey": "UCM でこの証明書を待っている要求の秘密鍵とともに、認証局の CA としてインポートされ、その要求は完了します。",
     "importAsCertificate": "証明書としてインポートされます。",
     "caImportNeedsWriteCas": "CA 証明書のインポートには write:cas 権限が必要です。",
     "pkcs12KeyNotImported": "証明書のみがインポートされます。PKCS#12 の秘密鍵は一切インポートされません。",

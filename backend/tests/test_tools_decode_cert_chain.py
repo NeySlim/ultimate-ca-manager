@@ -14,6 +14,7 @@ from cryptography.x509.oid import NameOID
 
 from api.v2.tools.decoder import MAX_DECODE_CERTS
 from tests.api_contract import assert_contract
+from tests.ca_scope_support import world  # noqa: F401 (fixture)
 
 URL = '/api/v2/tools/decode-cert'
 
@@ -157,3 +158,31 @@ def test_a_pkcs12_gives_its_certificate_and_chain_never_its_key(auth_client, pki
 def test_the_mocks_answer_of_a_decoded_fullchain_is_the_servers(auth_client, pki):
     assert_contract('tools_decode_cert_chain',
                     _decode(auth_client, ''.join(_pem(pki[k]) for k in ('leaf', 'inter', 'root'))))
+
+
+def test_a_ca_certificate_completing_a_request_says_so_to_who_may_import_it(app, auth_client, world):  # noqa: F811
+    """An intermediate requested here and signed outside takes the request's key on import: the
+    decoder says so, to an account with write:cas only (others are not told a request exists)."""
+    import uuid
+    from models import Certificate, db
+    from tests.test_import_review import _csr_b64, _enc
+    root = _issue('Decode Pending Root', ca=True)
+    inter, key = _issue('Decode Pending Intermediate', issuer=root, ca=True)
+    assert _decode(auth_client, _pem(inter))['completes_pending_request'] is False
+    with app.app_context():
+        row = Certificate(refid=str(uuid.uuid4()), descr='Decode Pending Intermediate',
+                          csr=_csr_b64('Decode Pending Intermediate', key, ca=True), prv=_enc(key),
+                          crt=None, subject='CN=Decode Pending Intermediate')
+        db.session.add(row)
+        db.session.commit()
+        row_id = row.id
+    try:
+        assert _decode(auth_client, _pem(inter))['completes_pending_request'] is True
+        # A leaf never goes to the CAs; an account without write:cas is not told
+        assert _decode(auth_client, _pem(_issue('decode-pending.test', issuer=root)[0]))['completes_pending_request'] is False
+        reader = world.login(world.user(custom_role=world.role(permissions=['read:certificates', 'write:certificates'])))[0]
+        assert _decode(reader, _pem(inter))['completes_pending_request'] is False
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(Certificate, row_id))
+            db.session.commit()

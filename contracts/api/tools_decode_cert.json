@@ -41,6 +41,7 @@
     "presented_index": 0,
     "on_path": true,
     "input_format": "pem",
-    "certificate_count": 1
+    "certificate_count": 1,
+    "completes_pending_request": false
   }
 }

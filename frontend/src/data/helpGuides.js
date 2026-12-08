@@ -2690,7 +2690,7 @@ Shows: Subject, Issuer, SANs, validity, serial number, key usage, extensions, fi
 
 Every certificate given is read, at most 32. The one decoded is the certificate that issues none of the others; the others are listed under it, its issuance path first (each one's issuer by name, a CA certificate chosen over another of the same name), then the rest in the order given. The list is not verified.
 
-**Save the certificate** works as in the SSL Checker; **Include the chain** is offered only when more than one certificate was given. Before the import the page says where the certificate goes: a CA certificate goes to the Certificate Authorities, without a private key, and needs the **write:cas** permission; any other goes to Certificates. From a PKCS#12, only the certificate is imported, never its private key.
+**Save the certificate** works as in the SSL Checker; **Include the chain** is offered only when more than one certificate was given. Before the import the page says where the certificate goes: a CA certificate goes to the Certificate Authorities, without a private key unless it completes a request waiting in UCM, whose key it then takes (the page says so), and needs the **write:cas** permission; any other goes to Certificates. From a PKCS#12, only the certificate is imported, never its private key.
 
 ## Key Matcher
 

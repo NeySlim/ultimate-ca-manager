@@ -90,7 +90,7 @@ Affiche : Sujet, émetteur, SAN, validité, numéro de série, utilisation de la
 
 Tous les certificats donnés sont lus, 32 au plus. Le certificat décodé est celui qui n’émet aucun des autres ; les autres sont listés dessous, d’abord son chemin d’émission (l’émetteur de chacun par son nom, un certificat d’AC préféré à un autre du même nom), puis le reste dans l’ordre donné. La liste n’est pas vérifiée.
 
-**Enregistrer le certificat** fonctionne comme au vérificateur SSL ; **Inclure la chaîne** n’est proposé que si plusieurs certificats ont été donnés. Avant l’import, la page dit où va le certificat : un certificat d’AC va dans les Autorités de certification, sans clé privée, et demande la permission **write:cas** ; tout autre va dans les Certificats. D’un PKCS#12, seul le certificat est importé, jamais sa clé privée.
+**Enregistrer le certificat** fonctionne comme au vérificateur SSL ; **Inclure la chaîne** n’est proposé que si plusieurs certificats ont été donnés. Avant l’import, la page dit où va le certificat : un certificat d’AC va dans les Autorités de certification, sans clé privée sauf s’il complète une demande qui l’attend dans UCM, dont il prend alors la clé (la page le dit), et demande la permission **write:cas** ; tout autre va dans les Certificats. D’un PKCS#12, seul le certificat est importé, jamais sa clé privée.
 
 ## Vérificateur de correspondance de clé
 

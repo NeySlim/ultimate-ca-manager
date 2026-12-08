@@ -29,6 +29,18 @@ def _check_size(pem_data):
     return None
 
 
+def _completes_pending_request(cert):
+    """Whether importing *cert* as a CA takes the key of a request waiting for it (cert_import).
+    Said only to an account with write:cas, the one that may import it: no one else learns of the request."""
+    from flask import g
+    from auth.unified import has_permission
+    from services.import_service import find_pending_csr_for_certificate, is_ca_certificate
+    if not has_permission('write:cas', getattr(g, 'permissions', None) or []) or not is_ca_certificate(cert):
+        return False
+    pending = find_pending_csr_for_certificate(cert)
+    return bool(pending is not None and pending.prv)
+
+
 @tools_bp.route('/decode-csr', methods=['POST'])
 @require_auth(key_scopes=TOOL_KEY_SCOPES)
 def decode_csr():
@@ -144,7 +156,8 @@ def decode_cert():
         subject = subject_of(items)
         path, rest = issuance_order(subject, [item for item in items if item is not subject])
         result = chain_entry(subject[1], subject[0], True, fields=None)
-        result.update(input_format=input_format, certificate_count=len(items))
+        result.update(input_format=input_format, certificate_count=len(items),
+                      completes_pending_request=_completes_pending_request(subject[1]))
         if len(items) > 1:
             result['chain'] = ([chain_entry(cert, index, True, fields=None) for index, cert in path[1:]]
                                + [chain_entry(cert, index, False, fields=None) for index, cert in rest])

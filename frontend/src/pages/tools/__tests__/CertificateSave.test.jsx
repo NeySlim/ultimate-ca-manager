@@ -93,6 +93,13 @@ describe('CertificateSave: destination and permission', () => {
     expect(calls.importCert).not.toHaveBeenCalled()
   })
 
+  it('announces a CA certificate that completes a request waiting in UCM as taking its key', () => {
+    perms.granted = ['write:certificates', 'write:cas']
+    render(<CertificateSave id="a" leaf={{ ...CA, completes_pending_request: true }} chain={[ROOT]} variant="decoded" />)
+    expect(screen.getByText(t.importAsCaWithRequestKey)).toBeInTheDocument()
+    expect(screen.queryByText(t.importAsCa)).toBeNull()
+  })
+
   it('offers the import of a CA certificate only with write:cas, and says why', () => {
     perms.granted = ['write:certificates', 'write:truststore']
     render(<CertificateSave id="a" leaf={CA} chain={[ROOT]} variant="decoded" />)

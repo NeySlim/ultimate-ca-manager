@@ -3763,6 +3763,7 @@
     "chainRoleDecoded": "Decoded certificate",
     "chainGivenAt": "given in position {{position}}",
     "importAsCa": "Will be imported as a CA, among the Certificate Authorities, without a private key.",
+    "importAsCaWithRequestKey": "Will be imported as a CA, among the Certificate Authorities, with the private key of the request waiting in UCM for this certificate, which it completes.",
     "importAsCertificate": "Will be imported as a certificate.",
     "caImportNeedsWriteCas": "Importing a CA certificate needs the write:cas permission.",
     "pkcs12KeyNotImported": "Only the certificate is imported: the private key of the PKCS#12 never is.",

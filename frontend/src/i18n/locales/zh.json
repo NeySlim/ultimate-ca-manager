@@ -3763,6 +3763,7 @@
     "chainRoleDecoded": "已解码的证书",
     "chainGivenAt": "位于第 {{position}} 位",
     "importAsCa": "将作为 CA 导入到“证书颁发机构”中，不含私钥。",
+    "importAsCaWithRequestKey": "将作为 CA 导入到“证书颁发机构”中，并带上 UCM 中等待此证书的请求的私钥，该请求随之完成。",
     "importAsCertificate": "将作为证书导入。",
     "caImportNeedsWriteCas": "导入 CA 证书需要 write:cas 权限。",
     "pkcs12KeyNotImported": "仅导入证书：PKCS#12 中的私钥永远不会导入。",

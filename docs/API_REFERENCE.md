@@ -4763,9 +4763,10 @@ The answer describes the subject, the certificate that issues none of the others
 - `pem`: the subject in PEM; `self_signed`; `presented_index`, its position in what was given; `on_path`, always true.
 - `input_format`: `pem`, `der`, `pkcs7` or `pkcs12`. A PKCS#12's key is never returned.
 - `certificate_count`: the number of distinct certificates read.
+- `completes_pending_request`: true when the subject is a CA certificate whose import would complete a request waiting in UCM and take its key; said only to an account holding `write:cas`, false otherwise.
 - `chain`, only when more than one was read: the other certificates, first the subject's issuance path (each one's subject is the previous one's issuer, whole names compared, a CA certificate chosen over a non-CA of the same name), then the rest in the order given. Each entry has every field of the subject (extensions, key, fingerprints) and `pem`, `self_signed`, `presented_index` and `on_path` as in the [SSL checker](#check-ssltls). The chain is not verified.
 
-The interface saves this answer as it saves the checker's: the download is built in the browser (the chain only offered when more than one certificate was read), and the import sends the subject alone to `POST /api/v2/certificates/import`, which stores a CA certificate among the CAs, without a key, and asks `write:cas` for it; the CA certificates of the path go to the trust store when the chain is included.
+The interface saves this answer as it saves the checker's: the download is built in the browser (the chain only offered when more than one certificate was read), and the import sends the subject alone to `POST /api/v2/certificates/import`, which stores a CA certificate among the CAs, without a key unless it completes a request waiting in UCM, whose key it then takes, and asks `write:cas` for it; the CA certificates of the path go to the trust store when the chain is included.
 
 Both decoders, and the SSL checker, list `extensions.subject_alt_names` as `TYPE:value` strings: `DNS:www.example.com`, `IP:192.0.2.1`, `Email:…`, `URI:…`, `UPN:…`, and for the rarer types `DirName:commonName=…, organizationName=…`, `RegisteredID:<OID>`, `OtherName(<OID>):<UTF-8 value, else hex>` and `Unknown:<description>`. The type is always what comes before the first colon.
 

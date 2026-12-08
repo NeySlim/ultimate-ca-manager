@@ -90,7 +90,7 @@ Muestra: sujeto, emisor, SAN, validez, número de serie, uso de clave, extension
 
 Se leen todos los certificados indicados, 32 como máximo. El certificado decodificado es el que no emite ninguno de los demás; los demás se listan debajo, primero su ruta de emisión (el emisor de cada uno por su nombre, un certificado de CA preferido a otro del mismo nombre), luego el resto en el orden indicado. La lista no se verifica.
 
-**Guardar el certificado** funciona como en el verificador SSL; **Incluir la cadena** solo se ofrece cuando se indicó más de un certificado. Antes de importar, la página dice adónde va el certificado: un certificado de CA va a las Autoridades de certificación, sin clave privada, y requiere el permiso **write:cas**; cualquier otro va a Certificados. De un PKCS#12 solo se importa el certificado, nunca su clave privada.
+**Guardar el certificado** funciona como en el verificador SSL; **Incluir la cadena** solo se ofrece cuando se indicó más de un certificado. Antes de importar, la página dice adónde va el certificado: un certificado de CA va a las Autoridades de certificación, sin clave privada salvo si completa una solicitud que lo espera en UCM, cuya clave toma entonces (la página lo indica), y requiere el permiso **write:cas**; cualquier otro va a Certificados. De un PKCS#12 solo se importa el certificado, nunca su clave privada.
 
 ## Comparador de claves
 
