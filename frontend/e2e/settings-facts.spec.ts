@@ -1,4 +1,4 @@
-import { test, expect } from './support/fixtures'
+import { test, expect, uid } from './support/fixtures'
 import type { Page, Locator } from '@playwright/test'
 
 // Settings and generic dialogs as typed facts: a technical value in a chip that copies it whole,
@@ -35,13 +35,16 @@ const cutWords = (scope: Locator) => scope.evaluate((root) => {
 // A runner's name in a public cloud: one word for the line breaker but for its dots
 const LONG_HOST = 'runnervm0hi8g.xzi531oxwoauxd4ge3usvb0tpb.bx.internal.cloudapp.ne'
 
-// The latest journal entry that recorded an address, opened from its row
+// An entry this test wrote, an address recorded, opened from its row: another spec's event
+// (a certificate named after a long host) never stands in for it
 async function openEventWithIp(page: Page, api: any) {
-  const data = await api.get('/audit/logs?page=1&per_page=50')
+  const name = uid('facts')
+  await api.post('/groups', { name })
+  const data = await api.get(`/audit/logs?page=1&per_page=50&action=group_create&search=${name}`)
   const logs = Array.isArray(data) ? data : (data.logs || data.items || [])
   const log = logs.find((l: any) => l.ip_address)
   expect(log, 'an entry with an IP address').toBeTruthy()
-  await page.goto('/audit')
+  await page.goto(`/audit?search=${name}`)
   await page.locator(`button[data-open="${log.id}"]`).first().click()
   const dialog = page.locator('dialog[open]')
   await expect(dialog.locator('dl.kv')).toBeVisible()
