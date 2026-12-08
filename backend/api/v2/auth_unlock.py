@@ -299,9 +299,7 @@ def unlock_certificate():
     user, err = _locked_user()
     if err:
         return err
-    if not MTLSAuthService.is_mtls_enabled():
-        return error_response('Client certificate authentication is disabled', 400)
-    cert_info, err = presented_certificate()
+    cert_info, err = presented_certificate()  # 400 while mTLS is off
     if err:
         return err
     if not cert_info:

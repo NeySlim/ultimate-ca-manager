@@ -729,6 +729,7 @@ def _signs_in_by_certificate(monkeypatch, name, meanwhile=None):
     monkeypatch.setattr(CertificateParser, 'extract_from_flask_native',
                         staticmethod(lambda peercert: {'serial': '0a'}))
     monkeypatch.setattr(MTLSAuthService, 'authenticate_certificate', staticmethod(authenticate))
+    monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: True))
     return lambda client: client.post(MTLS_DOOR, environ_base={'peercert': {'subject': ()}})
 
 

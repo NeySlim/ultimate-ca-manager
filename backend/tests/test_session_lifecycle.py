@@ -334,11 +334,13 @@ def test_webauthn_login_issues_a_new_identifier(app, make_user, monkeypatch):
 
 def test_mtls_login_issues_a_new_identifier(app, make_user, monkeypatch):
     from services.certificate_parser import CertificateParser
+    from services.mtls_auth_service import MTLSAuthService
     uid, _username, _ = make_user()
     planted = _planted(app, make_user)
     monkeypatch.setattr(CertificateParser, 'extract_from_flask_native',
                         staticmethod(lambda peercert: {'serial': '0a'}))
     _cert_login(monkeypatch, app, uid)
+    monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: True))
     victim = _victim(app, planted)
     r = victim.post('/api/v2/auth/login/mtls', environ_base={'peercert': {'subject': ()}})
     assert r.status_code == 200, r.data

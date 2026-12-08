@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- mTLS: signing in with a client certificate is refused while mTLS is turned off.
+
 ## [3.7] - 2026-12-08
 
 ### Fixed
