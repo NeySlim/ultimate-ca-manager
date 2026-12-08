@@ -413,7 +413,7 @@ FLASK_ENV=production
 ## Security Monitoring
 
 ### Audit Dashboard
-Access security metrics at **Modules** > **Administration** > **Audit Logs**:
+Access security metrics at **Activity** in the top bar:
 - Failed login attempts
 - Rate limited requests
 - Permission denied events

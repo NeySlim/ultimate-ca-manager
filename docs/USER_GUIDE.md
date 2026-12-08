@@ -14,7 +14,7 @@ A tour of the Ultimate Certificate Manager console: where each module lives and 
 
 ### Navigation
 
-A menu path in this guide such as **Modules** > **PKI** > **Certificates** means: open the **Modules** menu in the top bar, pick the group, then the page. The top bar holds:
+A menu path in this guide such as **Modules** > **PKI** > **Templates** means: open the **Modules** menu in the top bar, pick the group, then the page. The top bar holds:
 
 - the UCM logo, which goes back to the Dashboard
 - **Overview**, **Certificates** and **Authorities**, always present, and **Activity** (the audit log) for accounts that may read it; a count on the Certificates link shows how many certificates are expiring or expired, and following the link dismisses it until the count changes

@@ -83,6 +83,7 @@ export function problemsWith(steps) {
     if (rest[1] === undefined) return null
     mod = moduleIn(group.id, rest[1])
     if (!mod) return `${rest[1]} is not a module of the ${groupLabel[group.id]} group`
+    if (MAIN_IDS.includes(mod.id)) return `${rest[1]} opens from the top bar, not from the Modules menu`
     tail = rest.slice(2)
   } else {
     const group = GROUPS.find(g => groupLabel[g.id] === root)
@@ -167,15 +168,19 @@ describe('documented navigation paths', () => {
     expect(bad('Open Certificates > Frobnicate')).toHaveLength(1)
     expect(bad('Open Certificate Tools > Bogus Tool')).toHaveLength(1)
     expect(bad('Open Settings > About > Check Nonsense')).toHaveLength(1)
-    expect(bad('Open Modules > PKI > Certificates > Bogus')).toHaveLength(1)
+    expect(bad('Open Modules > PKI > Templates > Bogus')).toHaveLength(1)
     expect(bad('Open Windows Autoenrollment > Bogus')).toHaveLength(1)
     expect(bad('Open Settings > Windows Autoenrollment > Add profile')).toEqual([])
     expect(bad('Open ACME > Let\'s Encrypt > Certificate Authorities')).toEqual([])
-    expect(bad('Open Modules > PKI > Certificates > Issue Certificate')).toEqual([])
+    expect(bad('Open Modules > PKI > Templates > Create Template')).toEqual([])
     // A step before the last is a label exactly; the last one may be followed by prose
-    expect(bad('Open Modules > PKI > Certificates > Issue Bogus > Export')).toHaveLength(1)
-    expect(bad('Open Modules > PKI > Certificates > Issue > Bogus')[0]).toMatch(/^Bogus is not/)
-    expect(bad('Open Modules > PKI > Certificates > Export shows the formats')).toEqual([])
+    expect(bad('Open Modules > PKI > Templates > Create Bogus > Copy')).toHaveLength(1)
+    expect(bad('Open Modules > PKI > Templates > Custom > Bogus')[0]).toMatch(/^Bogus is not/)
+    expect(bad('Open Modules > PKI > Templates > Copy shows the formats')).toEqual([])
+    // The pages of the top bar are not in the Modules menu
+    expect(bad('Open Modules > PKI > Certificates')[0]).toMatch(/top bar/)
+    expect(bad('Open **Modules** > **Administration** > **Audit Logs**:')[0]).toMatch(/top bar/)
+    expect(bad('Open Certificates > Issue Certificate')).toEqual([])
   })
 })
 
