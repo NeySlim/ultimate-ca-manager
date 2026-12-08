@@ -800,11 +800,11 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
             <legend>{t('templates.pinnedSubjectFields')}</legend>
             <small id="hint-tpl-pinned">{t('templates.pinnedSubjectFieldsDescription')}</small>
             <div className="subject-grid">
-              <Input id="tpl-pin-c" label={t('templates.pinnedCountry')} value={formData.pinned_subject_fields.C} onChange={(e) => updatePinned('C', e.target.value)} placeholder={t('common.countryPlaceholder')} />
-              <Input id="tpl-pin-st" label={t('templates.pinnedState')} value={formData.pinned_subject_fields.ST} onChange={(e) => updatePinned('ST', e.target.value)} placeholder={t('common.statePlaceholder')} />
-              <Input id="tpl-pin-l" label={t('templates.pinnedLocality')} value={formData.pinned_subject_fields.L} onChange={(e) => updatePinned('L', e.target.value)} placeholder={t('cas.localityPlaceholder')} />
-              <Input id="tpl-pin-o" label={t('templates.pinnedOrganization')} value={formData.pinned_subject_fields.O} onChange={(e) => updatePinned('O', e.target.value)} placeholder={t('templates.orgPlaceholder')} />
-              <Input id="tpl-pin-ou" label={t('templates.pinnedOrganizationalUnit')} value={formData.pinned_subject_fields.OU} onChange={(e) => updatePinned('OU', e.target.value)} placeholder={t('csrs.departmentPlaceholder')} />
+              <Input id="tpl-pin-c" label={t('templates.pinnedField', { field: dnLabel(t, 'country') })} value={formData.pinned_subject_fields.C} onChange={(e) => updatePinned('C', e.target.value)} placeholder={t('common.countryPlaceholder')} />
+              <Input id="tpl-pin-st" label={t('templates.pinnedField', { field: dnLabel(t, 'state') })} value={formData.pinned_subject_fields.ST} onChange={(e) => updatePinned('ST', e.target.value)} placeholder={t('common.statePlaceholder')} />
+              <Input id="tpl-pin-l" label={t('templates.pinnedField', { field: dnLabel(t, 'locality') })} value={formData.pinned_subject_fields.L} onChange={(e) => updatePinned('L', e.target.value)} placeholder={t('cas.localityPlaceholder')} />
+              <Input id="tpl-pin-o" label={t('templates.pinnedField', { field: dnLabel(t, 'organization') })} value={formData.pinned_subject_fields.O} onChange={(e) => updatePinned('O', e.target.value)} placeholder={t('templates.orgPlaceholder')} />
+              <Input id="tpl-pin-ou" label={t('templates.pinnedField', { field: dnLabel(t, 'orgUnit') })} value={formData.pinned_subject_fields.OU} onChange={(e) => updatePinned('OU', e.target.value)} placeholder={t('csrs.departmentPlaceholder')} />
             </div>
           </fieldset>
         </fieldset>
