@@ -44,7 +44,7 @@ Skip this if you don't need Kerberos/SPNEGO: every other autoenrollment binding 
 
 ### Method 1: Docker (Recommended)
 
-**Fastest and easiest installation method with automatic updates.**
+**Fastest and easiest installation method. Updates are made by pulling the new image (UCM does not update itself in a container).**
 
 See: [Docker Installation Guide](docker.md)
 
@@ -68,7 +68,7 @@ docker run -d \
 **Native installation for Debian, Ubuntu, and derivatives.**
 
 ```bash
-# Download latest package (replace VERSION with actual version, e.g. 2.1.0)
+# Download latest package (replace VERSION with the actual version, e.g. 3.7)
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/latest/download/ucm_VERSION_all.deb
 
 # Install
@@ -92,7 +92,7 @@ sudo systemctl status ucm
 Each release has three RPMs: `ucm-VERSION-1.fc43.noarch.rpm` for Fedora, `ucm-el9-VERSION-1.el9.noarch.rpm` for RHEL, Rocky Linux and AlmaLinux 9, which runs on the `python3.12` package of the distribution (its `python3` is 3.9), and `ucm-el10-VERSION-1.el10.noarch.rpm` for the same distributions at 10, which runs on the system `python3` (3.12). FIPS builds of the packages are supported on EL9 and Ubuntu 24.04 only.
 
 ```bash
-# Download latest package (replace VERSION with the actual version, e.g. 2.241,
+# Download latest package (replace VERSION with the actual version, e.g. 3.7,
 # and el9 with el10 on RHEL, Rocky Linux or AlmaLinux 10)
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/latest/download/ucm-el9-VERSION-1.el9.noarch.rpm
 
@@ -298,12 +298,12 @@ With a generated password, UCM asks for a new one right after login. Until it is
 - **Config:** `/etc/ucm/ucm.env`
 - **Master key:** `/etc/ucm/master.key`, created at the first start; it encrypts the private keys in the database, which cannot be read without it: back it up with the data
 - **Logs:** `/var/log/ucm/`
-- **Service:** `/etc/systemd/system/ucm.service`
+- **Service:** `/lib/systemd/system/ucm.service` (DEB) or `/usr/lib/systemd/system/ucm.service` (RPM); put local overrides in `/etc/systemd/system/ucm.service.d/`
 - **Archive of a removed older installation:** `/opt/ucm-archive/` (only after one was archived; see above)
 - **After `apt purge ucm`:** `/opt/ucm/data` stays; while it holds data, or `ucm.env` names a PostgreSQL `DATABASE_URL`, `master.key`, `ucm.env` and `audit-chain.keys` move to a root-only `/opt/ucm-archive/<UTC date and time>-purge/`, which the output names. To start UCM on that data again, before `apt install ucm` (it starts UCM): put `master.key` and `audit-chain.keys` back into `/etc/ucm` with mode 600 (the package gives them to the `ucm` account; put back after the install, they need `chown ucm:ucm`, `chmod 600` and `systemctl restart ucm`), and carry `DATABASE_URL` and `KEY_ENCRYPTION_KEY` over from the archived `ucm.env` into `/etc/ucm/ucm.env`.
 
 ### Source Installation
-- **Data:** `./backend/data` (relative to repository root)
+- **Data:** `./data` (relative to repository root), or the directory `DATA_DIR` names
 - **Config:** Environment variables or `/etc/ucm/ucm.env`
 - **Logs:** `/var/log/ucm/ucm.log`
 

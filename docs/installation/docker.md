@@ -55,7 +55,7 @@ services:
     restart: unless-stopped
     ports:
       - "8443:8443"
-      - "8080:8080"   # HTTP — CRL/CDP and OCSP public endpoints
+      - "8080:8080"   # HTTP: CRL/CDP and OCSP public endpoints
     volumes:
       - ucm-data:/opt/ucm/data
       - ucm-config:/etc/ucm   # holds master.key
@@ -86,7 +86,7 @@ services:
     ports:
       # Container side must equal UCM_HTTPS_PORT, which is where UCM listens
       - "8443:8443"
-      - "8080:8080"   # HTTP — CRL/CDP and OCSP public endpoints
+      - "8080:8080"   # HTTP: CRL/CDP and OCSP public endpoints
 
     volumes:
       # Persistent data
@@ -156,7 +156,7 @@ volumes:
 | `UCM_BACKUP_KEEP` | `5` | Most pre-start copies kept, the newest; the oldest are removed at each start, before any new copy |
 | `UCM_CONFIG_DIR` | `/etc/ucm` | Directory holding `ucm.env` and `master.key`. Changing it does not change the Docker mounts: mount a persistent directory at the configured path as well as the data directory |
 | `DATABASE_URL` | (unset → SQLite) | SQLAlchemy URL. Set to `postgresql://user:pass@host:5432/dbname` to use an external PostgreSQL 13+ instance instead of the bundled SQLite. |
-| `UCM_HA` | (unset) | `1` enables HA mode: settings and restarts propagate to every node (a restart exits each container in turn with code 0: use the restart policy `always` or `unless-stopped`, as `on-failure` and `no` leave the container stopped), operations that only change the local host are refused (see [HA.md](../HA.md)). Requires `DATABASE_URL` (PostgreSQL), `UCM_SECRET_KEY` and `KEY_ENCRYPTION_KEY`, identical on every node |
+| `UCM_HA` | (unset) | `1` enables HA mode: settings and restarts propagate to every node (a restart exits each container in turn with code 0: use the restart policy `always` or `unless-stopped`, as `on-failure` and `no` leave the container stopped), operations that only change the local host are refused (see [HA.md](../HA.md)). Requires `DATABASE_URL` (PostgreSQL), `UCM_SECRET_KEY`, `KEY_ENCRYPTION_KEY` (unless a `master.key` is present) and `UCM_DB_ENCRYPTION_KEY` (a Fernet key), identical on every node; without `UCM_DB_ENCRYPTION_KEY`, or with a value that is not a Fernet key, the node refuses to start |
 | `UCM_NODE_ID` | container hostname | Node name reported as `node_id` by `/health` |
 | `BACKUP_MAX_UPLOAD_MB` | `512` | Largest archive written before 3.0 (format v1 to v3) a restore accepts and reads, in MB; its decompressed content may be four times that. Every other request keeps the 50 MB limit. |
 | `BACKUP_MAX_ARCHIVE_MB` | `0` | Largest v4 archive (written since 3.0) a restore accepts, in MB; `0` accepts any size. |
@@ -197,10 +197,10 @@ ucm-data/
 ├── ucm.db-shm # Its WAL index
 ├── https_cert.pem # HTTPS certificate
 ├── https_key.pem # HTTPS private key
-├── cas/ # Certificate Authority files
+├── ca/ # Certificate Authority files
 ├── certs/ # Certificate files
 ├── backups/ # Automatic backups
-├── logs/ # Application logs
+├── ucm.log # Application log (rotated)
 └── temp/ # Temporary files
 ```
 
@@ -356,7 +356,7 @@ server {
     ssl_certificate /etc/nginx/ssl/ucm.crt;
     ssl_certificate_key /etc/nginx/ssl/ucm.key;
 
-    # Socket.IO WebSocket — must be before catch-all
+    # Socket.IO WebSocket: must be before catch-all
     location /socket.io/ {
         proxy_pass https://localhost:8443/socket.io/;
         proxy_http_version 1.1;
