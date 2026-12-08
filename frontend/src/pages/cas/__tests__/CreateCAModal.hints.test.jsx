@@ -1,7 +1,7 @@
 /**
  * Create a CA in the real English words: the long explanations (compliance profile, CA/Browser
- * Forum mode, name constraints, named URLs) wait in « ? » bubbles their controls still read; the
- * short ones stay under their field.
+ * Forum mode, name constraints) wait in « ? » bubbles their controls still read; the short ones and
+ * the named URLs, which cannot be undone, stay under their field.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -43,6 +43,9 @@ describe('Create a CA, long hints in bubbles', () => {
     expect(describedText(permitted)).toContain(en.cas.nameConstraintsPermittedHint)
     const named = screen.getByRole('checkbox', { name: en.cas.namedUrls })
     expect(describedText(named)).toContain(en.cas.namedUrlsHint)
+    // It says it cannot be undone: in view under the box, never behind a « ? »
+    expect(screen.getByText(en.cas.namedUrlsHint).closest('.help-tip')).toBeNull()
+    expect(screen.queryByRole('button', { name: `Help: ${en.cas.namedUrls}` })).toBeNull()
   })
 
   it('an external CA reads its long hint from the type field', async () => {

@@ -568,14 +568,13 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
       </div>
     )
   }
-  /** A check line whose hint follows its label: in the « ? » when long. */
-  const checkHint = (id, label, hint, box) => (hintAsTip(hint) ? (
+  /** A check line whose hint follows its label: in the « ? » when long, under it when short or `mode` « inline ». */
+  const checkHint = (id, label, hint, box, mode) => (
     <div className="field full">
-      <WithTip tip id={`hint-${id}`} label={label} hint={hint}><label className="checkbox-line">{box(`hint-${id}`)}<span>{label}</span></label></WithTip>
+      <WithTip tip={hintAsTip(hint, mode)} id={`hint-${id}`} label={label} hint={hint}><label className="checkbox-line">{box(`hint-${id}`)}<span>{label}</span></label></WithTip>
+      {!hintAsTip(hint, mode) && <small id={`hint-${id}`}>{hint}</small>}
     </div>
-  ) : (
-    <label className="checkbox-line field full">{box()}<span>{label}<small className="muted"> {hint}</small></span></label>
-  ))
+  )
   const select = (id, value, onChange, options, extra = {}) => (
     <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...extra}>
       {extra.required && !value && <option value="" disabled hidden>{t('cas.create.choose')}</option>}
@@ -812,9 +811,10 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
                         addLabel={t('cas.nameConstraintAddExcluded')} rows={createFormNCExcluded} onChange={setCreateFormNCExcluded} />
                     </>
                   )}
+                  {/* It cannot be undone once enabled: that stays in view */}
                   {checkHint('ca-named-urls', t('cas.namedUrls'), t('cas.namedUrlsHint'), (described) => (
                     <input type="checkbox" checked={createFormNamedUrls} onChange={(e) => setCreateFormNamedUrls(e.target.checked)} aria-describedby={described} />
-                  ))}
+                  ), 'inline')}
                 </>
               )}
             </div>
