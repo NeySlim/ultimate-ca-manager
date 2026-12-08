@@ -973,7 +973,8 @@
       "truststore_remove": "Ancre de confiance retirée",
       "scep_ra_issued": "Certificat RA SCEP émis",
       "scep_ra_rotated": "Certificat RA SCEP renouvelé",
-      "scep_ra_rotate_now": "Certificat RA SCEP renouvelé à la demande"
+      "scep_ra_rotate_now": "Certificat RA SCEP renouvelé à la demande",
+      "ca_tree_deleted": "AC supprimée avec ce qu'elle a émis"
     },
     "format_csv": "Une ligne par événement",
     "format_json": "Données structurées",
@@ -1618,6 +1619,18 @@
       "createRootHint": "Exige une URL de base des protocoles en http et un nom de domaine d’émetteur CAA ; télécharge les listes Debian de clés faibles.",
       "inherited": "Une AC subordonnée TLS de {{name}}, qui est dans le mode CA/Browser Forum, est elle aussi dans le mode (BR 1.1).",
       "outOfScope": "Sans serverAuth, cette AC émet hors des Baseline Requirements : elle ne prend pas le mode de {{name}} (BR 7.1.2.3)."
+    },
+    "deleteTree": {
+      "title": "Supprimer {{name}}",
+      "issued": "Cette AC a émis des sous-AC ou des certificats : elle ne peut pas être supprimée seule.",
+      "option": "Supprimer aussi ce qu'elle a émis",
+      "counts": "{{subCas}} sous-AC et {{certificates}} certificat(s) au total",
+      "stops": "La CRL et le répondeur OCSP de ces AC s'arrêtent. Les certificats encore valides sont supprimés sans être révoqués. Chaque suppression est inscrite au journal d'audit.",
+      "refused": "Refusé tant que ceci reste :",
+      "outOfScope": "hors de votre périmètre, votre droit de supprimer des certificats ne couvre pas cette AC.",
+      "typeName": "Pour confirmer, saisissez le nom de l'AC :",
+      "submit": "Tout supprimer",
+      "deleted": "Supprimés : l'AC, {{subCas}} sous-AC et {{certificates}} certificat(s)"
     }
   },
   "certificates": {

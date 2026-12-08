@@ -1806,6 +1806,18 @@
       "createRootHint": "Requiere una URL base de protocolos en http y un nombre de dominio de emisor CAA; descarga las listas Debian de claves débiles.",
       "inherited": "Una CA subordinada TLS de {{name}}, que está en el modo CA/Browser Forum, también está en el modo (BR 1.1).",
       "outOfScope": "Sin serverAuth esta CA emite fuera de los Baseline Requirements: no toma el modo de {{name}} (BR 7.1.2.3)."
+    },
+    "deleteTree": {
+      "title": "Eliminar {{name}}",
+      "issued": "Esta CA emitió sub-CA o certificados: no se puede eliminar sola.",
+      "option": "Eliminar también lo que emitió",
+      "counts": "{{subCas}} sub-CA y {{certificates}} certificado(s) en total",
+      "stops": "La CRL y el respondedor OCSP de estas CA se detienen. Los certificados aún válidos se eliminan sin revocarse. Cada eliminación queda registrada en el registro de auditoría.",
+      "refused": "Rechazado mientras quede esto:",
+      "outOfScope": "fuera de su ámbito, su permiso para eliminar certificados no cubre esta CA.",
+      "typeName": "Para confirmar, escriba el nombre de la CA:",
+      "submit": "Eliminar todo",
+      "deleted": "Eliminados: la CA, {{subCas}} sub-CA y {{certificates}} certificado(s)"
     }
   },
   "csrs": {
@@ -3906,7 +3918,8 @@
       "truststore_remove": "Ancla de confianza retirada",
       "scep_ra_issued": "Certificado RA de SCEP emitido",
       "scep_ra_rotated": "Certificado RA de SCEP renovado",
-      "scep_ra_rotate_now": "Certificado RA de SCEP renovado a petición"
+      "scep_ra_rotate_now": "Certificado RA de SCEP renovado a petición",
+      "ca_tree_deleted": "Autoridad eliminada con lo que emitió"
     },
     "format_csv": "Una fila por evento",
     "format_json": "Datos estructurados",

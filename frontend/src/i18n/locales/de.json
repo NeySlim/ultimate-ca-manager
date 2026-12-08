@@ -1806,6 +1806,18 @@
       "createRootHint": "Erfordert eine Protokoll-Basis-URL in http und einen CAA-Ausstellernamen; lädt die Debian-Listen schwacher Schlüssel herunter.",
       "inherited": "Eine TLS-Unter-CA von {{name}}, die im CA/Browser-Forum-Modus ist, ist ebenfalls im Modus (BR 1.1).",
       "outOfScope": "Ohne serverAuth stellt diese CA außerhalb der Baseline Requirements aus: sie übernimmt den Modus von {{name}} nicht (BR 7.1.2.3)."
+    },
+    "deleteTree": {
+      "title": "{{name}} löschen",
+      "issued": "Diese CA hat Sub-CAs oder Zertifikate ausgestellt: Sie kann nicht allein gelöscht werden.",
+      "option": "Auch alles löschen, was sie ausgestellt hat",
+      "counts": "Insgesamt {{subCas}} Sub-CA(s) und {{certificates}} Zertifikat(e)",
+      "stops": "Die CRL und der OCSP-Responder dieser CAs werden eingestellt. Noch gültige Zertifikate werden ohne Widerruf gelöscht. Jede Löschung wird im Audit-Protokoll festgehalten.",
+      "refused": "Abgelehnt, solange Folgendes besteht:",
+      "outOfScope": "außerhalb Ihres Bereichs, Ihr Recht zum Löschen von Zertifikaten umfasst diese CA nicht.",
+      "typeName": "Geben Sie zur Bestätigung den Namen der CA ein:",
+      "submit": "Alles löschen",
+      "deleted": "Gelöscht: die CA, {{subCas}} Sub-CA(s) und {{certificates}} Zertifikat(e)"
     }
   },
   "csrs": {
@@ -3905,7 +3917,8 @@
       "truststore_remove": "Vertrauensanker entfernt",
       "scep_ra_issued": "SCEP-RA-Zertifikat ausgestellt",
       "scep_ra_rotated": "SCEP-RA-Zertifikat erneuert",
-      "scep_ra_rotate_now": "SCEP-RA-Zertifikat auf Anforderung erneuert"
+      "scep_ra_rotate_now": "SCEP-RA-Zertifikat auf Anforderung erneuert",
+      "ca_tree_deleted": "Zertifizierungsstelle samt Ausgestelltem gelöscht"
     },
     "format_csv": "Eine Zeile pro Ereignis",
     "format_json": "Strukturierte Daten",

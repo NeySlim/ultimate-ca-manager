@@ -1806,6 +1806,18 @@
       "createRootHint": "需要 http 的协议基础 URL 和 CAA 签发者域名；会下载 Debian 弱密钥列表。",
       "inherited": "处于 CA/Browser Forum 模式的 {{name}} 的 TLS 下级 CA 也处于该模式 (BR 1.1)。",
       "outOfScope": "没有 serverAuth，该 CA 在 Baseline Requirements 范围外签发: 不继承 {{name}} 的模式 (BR 7.1.2.3)。"
+    },
+    "deleteTree": {
+      "title": "删除 {{name}}",
+      "issued": "此 CA 已签发子 CA 或证书：不能单独删除。",
+      "option": "同时删除其签发的所有内容",
+      "counts": "共 {{subCas}} 个子 CA 和 {{certificates}} 个证书",
+      "stops": "这些 CA 的 CRL 和 OCSP 响应器将停止。仍然有效的证书将在未吊销的情况下被删除。每次删除都会记录在审计日志中。",
+      "refused": "以下内容仍存在，因此被拒绝：",
+      "outOfScope": "超出您的范围，您删除证书的权限不涵盖此 CA。",
+      "typeName": "请输入 CA 的名称以确认：",
+      "submit": "全部删除",
+      "deleted": "已删除：该 CA、{{subCas}} 个子 CA 和 {{certificates}} 个证书"
     }
   },
   "csrs": {
@@ -3905,7 +3917,8 @@
       "truststore_remove": "已移除信任锚",
       "scep_ra_issued": "已签发 SCEP RA 证书",
       "scep_ra_rotated": "已续订 SCEP RA 证书",
-      "scep_ra_rotate_now": "已按需续订 SCEP RA 证书"
+      "scep_ra_rotate_now": "已按需续订 SCEP RA 证书",
+      "ca_tree_deleted": "已删除证书颁发机构及其签发的内容"
     },
     "format_csv": "每个事件一行",
     "format_json": "结构化数据",

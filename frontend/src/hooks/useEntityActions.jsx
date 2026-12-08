@@ -22,6 +22,7 @@ import { ExportDialog as AtelierExport } from '../pages/certificates/dialogs/Exp
 import { RevokeDialog as AtelierRevoke } from '../pages/certificates/dialogs/RevokeDialog'
 import { TakeOfflineModal } from '../components/cas/TakeOfflineModal'
 import { RestoreModal } from '../components/cas/RestoreModal'
+import { DeleteCATreeDialog } from '../components/cas/DeleteCATreeDialog'
 import { ImportCaKeyModal } from '../components/cas/ImportCaKeyModal'
 import { AttachHsmKeyModal } from '../components/cas/AttachHsmKeyModal'
 import { UploadCACertModal } from '../pages/cas/UploadCACertModal'
@@ -108,6 +109,8 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   // The operator asked to delete a still-valid certificate and accepted to
   // revoke it first; the deletion resumes once the revocation is through.
   const [deleteAfterRevoke, setDeleteAfterRevoke] = useState(false)
+  // A CA that issued sub-CAs or certificates: what would go with it (#490)
+  const [caTree, setCaTree] = useState(null)
 
   const id = entityId ?? entity?.id
   const resource = ENTITY_RESOURCE[type] || 'certificates'
@@ -354,6 +357,14 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       setRevokeOpen(true)
       return
     }
+    // A CA that issued goes only with what it issued, offered to whoever may delete both (#490)
+    if (isCA) {
+      const tree = await caTreeBelow()
+      if (tree && (tree.sub_cas > 0 || tree.certificates > 0)) {
+        setCaTree(tree)
+        return
+      }
+    }
     const stillValid = unpublished && status !== 'revoked' && status !== 'expired'
     const confirmed = await showConfirm(
       stillValid ? t(data?.no_rev_avail === true ? 'certificates.deleteNoRevAvail' : 'certificates.deleteWithoutRevocation') : t(`messages.confirm.delete.${CONFIRM_DELETE_KEY[type] || 'generic'}`),
@@ -373,6 +384,27 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     } catch (err) {
       showError(err.message || t('common.deleteFailed'))
     }
+  }
+
+  // The tree below the CA, or null when the caller may not delete it with what it issued
+  const caTreeBelow = async () => {
+    // delete:certificates may hold on some CAs only: the server weighs it against every CA of the tree
+    if (!hasPermission('delete:cas') || !(hasPermission('delete:certificates') || canAny?.('delete:certificates'))) return null
+    try {
+      const res = await casService.deleteTreePreview?.(id)
+      return res ? (res.data ?? res) : null
+    } catch {
+      return null
+    }
+  }
+
+  const handleTreeDeleted = (counts) => {
+    setCaTree(null)
+    showSuccess(counts
+      ? t('cas.deleteTree.deleted', { subCas: counts.sub_cas, certificates: counts.certificates })
+      : t('common.deleted'))
+    refresh()
+    close()
   }
 
   const handleKeyImported = (updated) => {
@@ -551,6 +583,9 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           <TakeOfflineModal open={offlineOpen} onClose={() => setOfflineOpen(false)} ca={data} onSuccess={settle} />
           <RestoreModal open={restoreOpen} onClose={() => setRestoreOpen(false)} ca={data} onSuccess={settle} />
           <UploadCACertModal open={uploadCertOpen} onClose={() => setUploadCertOpen(false)} ca={data} onSuccess={settle} />
+          {caTree && (
+            <DeleteCATreeDialog ca={data} tree={caTree} onClose={() => setCaTree(null)} onDeleted={handleTreeDeleted} onMutate={onMutate} />
+          )}
           {caDuplicate && (
             <CreateCAModal open cas={cas || []} initialData={caDuplicate} onClose={() => setCaDuplicate(null)}
               onSuccess={(created) => { refresh('ca'); if (created?.id) onOpenEntity?.('ca', created.id) }} />
