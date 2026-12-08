@@ -63,7 +63,7 @@ const derOf = (pem) => Uint8Array.from(atob(pem.replace(/-----[A-Z ]+-----|\s/g,
 async function check(data = CHECK) {
   answer.data = data
   render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
-  fireEvent.change(screen.getByLabelText(t.hostname), { target: { value: 'tls.example.com' } })
+  fireEvent.change(screen.getByLabelText(t.hosts), { target: { value: 'tls.example.com' } })
   fireEvent.click(screen.getByText(t.checkSSL))
   await screen.findByText(t.sslCheckResult)
 }

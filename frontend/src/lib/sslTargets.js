@@ -1,0 +1,70 @@
+/**
+ * The hosts the SSL Checker is given, one per line: a host, host:port, [IPv6]:port, a bare IPv6
+ * address or an https URL. Read in the browser so a line that cannot be checked is named before
+ * the first connection; each host is then checked by the server route as a single one.
+ */
+export const MAX_SSL_TARGETS = 10
+
+const HOST = /^[^\s/@:[\]?#\\]+$/
+const IPV6 = /^[0-9a-f:.]+$/i
+const validPort = (value) => /^\d{1,5}$/.test(value) && Number(value) >= 1 && Number(value) <= 65535
+
+function readLine(text, defaultPort) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
+    if (!/^https:\/\//i.test(text)) return { reason: 'scheme' }
+    let url
+    try {
+      url = new URL(text)
+    } catch {
+      return { reason: 'host' }
+    }
+    const hostname = url.hostname.replace(/^\[|\]$/g, '')
+    if (!hostname) return { reason: 'host' }
+    return { hostname, port: url.port ? Number(url.port) : 443 }
+  }
+  const bracketed = text.match(/^\[([^\]]*)\](?::(.*))?$/)
+  if (bracketed) {
+    if (!bracketed[1].includes(':') || !IPV6.test(bracketed[1])) return { reason: 'host' }
+    if (bracketed[2] !== undefined && !validPort(bracketed[2])) return { reason: 'port' }
+    return { hostname: bracketed[1], port: bracketed[2] !== undefined ? Number(bracketed[2]) : defaultPort }
+  }
+  // Two colons or more without brackets: a bare IPv6 address, which leaves no room for a port
+  if ((text.match(/:/g) || []).length > 1) {
+    return IPV6.test(text) ? { hostname: text, port: defaultPort } : { reason: 'host' }
+  }
+  const [host, port] = text.split(':')
+  if (!HOST.test(host)) return { reason: 'host' }
+  if (port !== undefined && !validPort(port)) return { reason: 'port' }
+  return { hostname: host, port: port !== undefined ? Number(port) : defaultPort }
+}
+
+/**
+ * { targets: [{ hostname, port, line }], invalid: [{ line, text, reason: 'host'|'port'|'scheme' }],
+ * duplicates, tooMany }: the same host and port given twice (case, trailing dot) counts once, and
+ * more than MAX_SSL_TARGETS distinct entries is said, never cut.
+ */
+export function parseSslTargets(text, portField = 443) {
+  // The port field as a single check always read it: a number as given (the server bounds it), else 443
+  const defaultPort = parseInt(portField, 10) || 443
+  const targets = []
+  const invalid = []
+  const seen = new Set()
+  let duplicates = 0
+  String(text || '').split(/\r?\n/).forEach((raw, index) => {
+    const entry = raw.trim()
+    if (!entry) return
+    const read = readLine(entry, defaultPort)
+    if (read.reason) {
+      invalid.push({ line: index + 1, text: entry, reason: read.reason })
+      return
+    }
+    const key = `${read.hostname.toLowerCase().replace(/\.$/, '')}|${read.port}`
+    if (seen.has(key)) {
+      duplicates += 1
+      return
+    }
+    seen.add(key)
+    targets.push({ hostname: read.hostname, port: read.port, line: index + 1 })
+  })
+  return { targets, invalid, duplicates, tooMany: targets.length > MAX_SSL_TARGETS }
+}

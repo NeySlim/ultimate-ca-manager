@@ -1,0 +1,140 @@
+/**
+ * The SSL Checker on a list of hosts (#480): read before any check, checked one after the other
+ * through the single-host route, stoppable, summed up in one row per host that opens onto its result.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import en from '../../i18n/locales/en.json'
+import { apiContract } from '../../test/apiContract'
+
+const i18n = vi.hoisted(() => ({ en: null }))
+vi.mock('react-i18next', () => {
+  const lookup = (key) => key.split('.').reduce((node, part) => (node == null ? node : node[part]), i18n.en)
+  const t = (key, opts) => {
+    const vars = typeof opts === 'object' && opts ? opts : {}
+    let template = lookup(key)
+    if (template == null && vars.count !== undefined) template = lookup(`${key}_${vars.count === 1 ? 'one' : 'other'}`)
+    if (typeof template !== 'string') return key
+    return template.replace(/\{\{(\w+)\}\}/g, (_m, name) => (vars[name] ?? `{{${name}}}`))
+  }
+  return { useTranslation: () => ({ t, i18n: { language: 'en' } }), Trans: ({ children }) => children, initReactI18next: { type: '3rdParty', init: () => {} } }
+})
+i18n.en = en
+
+const calls = vi.hoisted(() => ({ check: null, download: null, error: null }))
+vi.mock('../../contexts', () => ({
+  useNotification: () => ({ showSuccess: vi.fn(), showError: calls.error }),
+  useMobile: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
+}))
+vi.mock('../../hooks', () => ({ useClipboard: () => ({ copy: vi.fn() }) }))
+vi.mock('../../hooks/usePermission', () => ({
+  usePermission: () => ({ hasPermission: (p) => ['admin:system', 'write:certificates'].includes(p) }),
+}))
+vi.mock('../../lib/utils', async (importOriginal) => ({ ...(await importOriginal()), downloadBlob: (...args) => calls.download(...args) }))
+vi.mock('../../services', () => ({
+  toolsService: { checkSsl: (...args) => calls.check(...args) },
+  certificatesService: { import: vi.fn() },
+  truststoreService: { add: vi.fn() },
+}))
+
+import CertificateToolsPage from '../CertificateToolsPage'
+import { MAX_SSL_TARGETS } from '../../lib/sslTargets'
+
+const CHECK = apiContract('tools_check_ssl')
+const t = en.tools
+const answerFor = (hostname, port) => ({ data: { ...CHECK, hostname, port, subject: { commonName: hostname } } })
+const refused = (message) => Object.assign(new Error(message), { status: 400 })
+const table = () => screen.getByRole('region', { name: t.batchResults })
+const rows = () => [...table().querySelectorAll('tbody > tr[data-host]')]
+
+function open(text) {
+  render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
+  fireEvent.change(screen.getByLabelText(t.hosts), { target: { value: text } })
+  fireEvent.click(screen.getByText(t.checkSSL))
+}
+
+beforeEach(() => {
+  calls.download = vi.fn()
+  calls.error = vi.fn()
+  calls.check = vi.fn(({ hostname, port }) => (hostname === 'down.example.com'
+    ? Promise.reject(refused('Connection refused by down.example.com:443'))
+    : Promise.resolve(answerFor(hostname, port))))
+})
+
+describe('SSL Checker: a list of hosts', () => {
+  it('checks each host one after the other through the single-host route', async () => {
+    open('one.example.com\ndown.example.com\n[2001:db8::1]:8443')
+    await screen.findByText(t.batchDone.replace('{{done}}', '3').replace('{{total}}', '3'))
+    expect(calls.check.mock.calls.map(([body]) => body)).toEqual([
+      { hostname: 'one.example.com', port: 443 }, { hostname: 'down.example.com', port: 443 }, { hostname: '2001:db8::1', port: 8443 },
+    ])
+    expect(rows().map((r) => r.dataset.host)).toEqual(['one.example.com:443', 'down.example.com:443', '[2001:db8::1]:8443'])
+    expect(rows()[0]).toHaveTextContent(t.certificateOk)
+    expect(rows()[0]).toHaveTextContent('Example Issuing CA')
+    expect(rows()[1]).toHaveTextContent(t.stateFailed)
+    expect(rows()[1]).toHaveTextContent('Connection refused by down.example.com:443')
+    expect(document.querySelector('#test-result-ssl-checker')).toHaveTextContent('3 of 3 checked · 1 failed · 0 with issues')
+    expect(screen.queryByText(t.sslCheckResult)).toBeNull()
+  })
+
+  it('opens a row onto its full result, with a download of its own', async () => {
+    open('one.example.com\ntwo.example.com')
+    await screen.findByText(t.batchDone.replace('{{done}}', '2').replace('{{total}}', '2'))
+    fireEvent.click(within(rows()[1]).getByRole('button', { name: /two\.example\.com/ }))
+    expect(rows()[1].querySelector('button')).toHaveAttribute('aria-expanded', 'true')
+    const detail = document.getElementById('tool-ssl-row-1')
+    expect(within(detail).getByText(t.sslCheckResult)).toBeInTheDocument()
+    fireEvent.click(within(detail).getByRole('button', { name: /^Download / }))
+    expect(calls.download.mock.calls[0][1]).toBe('two.example.com.pem')
+    fireEvent.click(within(rows()[0]).getByRole('button', { name: /one\.example\.com/ }))
+    const first = document.getElementById('tool-ssl-row-0')
+    fireEvent.click(within(first).getByLabelText(t.includeChain))
+    expect(within(detail).getByLabelText(t.includeChain)).not.toBeChecked()
+  })
+
+  it('stops before the next host, the one under way finishing', async () => {
+    let release
+    calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'
+      ? new Promise((resolve) => { release = () => resolve(answerFor(hostname, port)) })
+      : Promise.resolve(answerFor(hostname, port))))
+    open('one.example.com\ntwo.example.com\nthree.example.com')
+    fireEvent.click(await screen.findByRole('button', { name: t.batchStop }))
+    release()
+    await screen.findByText(t.batchStopped.replace('{{done}}', '1').replace('{{total}}', '3'))
+    expect(calls.check).toHaveBeenCalledTimes(1)
+    expect(rows()[1]).toHaveTextContent(t.stateNotChecked)
+    expect(rows()[2]).toHaveTextContent(t.stateNotChecked)
+    expect(screen.queryByRole('button', { name: t.batchStop })).toBeNull()
+  })
+
+  it('names the lines it cannot check and checks nothing', () => {
+    open('one.example.com\nhttp://plain.example.com\nhost:99999')
+    const notice = document.querySelector('.notice.bad')
+    expect(notice).toHaveTextContent(t.targetsInvalid)
+    expect(notice).toHaveTextContent(`Line 2 (http://plain.example.com): ${t.targetBadScheme}`)
+    expect(notice).toHaveTextContent(`Line 3 (host:99999): ${t.targetBadPort}`)
+    expect(calls.check).not.toHaveBeenCalled()
+  })
+
+  it(`refuses more than ${MAX_SSL_TARGETS} hosts and checks nothing`, () => {
+    open(Array.from({ length: MAX_SSL_TARGETS + 1 }, (_, i) => `h${i}.example.com`).join('\n'))
+    expect(document.querySelector('.notice.bad'))
+      .toHaveTextContent(`${MAX_SSL_TARGETS + 1} hosts given: at most ${MAX_SSL_TARGETS} are checked at once.`)
+    expect(calls.check).not.toHaveBeenCalled()
+  })
+
+  it('checks a repeated host once and says the repeats were removed', async () => {
+    open('one.example.com\nONE.example.com:443\ntwo.example.com')
+    await screen.findByText(t.batchDone.replace('{{done}}', '2').replace('{{total}}', '2'))
+    expect(calls.check).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('1 repeated line removed.')).toBeInTheDocument()
+  })
+
+  it('keeps the single result for a single host', async () => {
+    open('https://one.example.com:8443/')
+    await screen.findByText(t.sslCheckResult)
+    expect(calls.check).toHaveBeenCalledWith({ hostname: 'one.example.com', port: 8443 })
+    expect(screen.queryByRole('region', { name: t.batchResults })).toBeNull()
+  })
+})
