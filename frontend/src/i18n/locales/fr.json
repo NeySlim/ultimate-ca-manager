@@ -2596,6 +2596,7 @@
     "clearFilters": "Effacer les filtres",
     "filters": "Filtres",
     "help": "Aide",
+    "helpFor": "Aide : {{label}}",
     "theme": "Thème",
     "menu": "Menu",
     "keyGroups": {

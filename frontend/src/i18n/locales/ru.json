@@ -391,6 +391,7 @@
     "clearFilters": "Сбросить фильтры",
     "filters": "Фильтры",
     "help": "Справка",
+    "helpFor": "Справка: {{label}}",
     "theme": "Тема",
     "menu": "Меню",
     "keyGroups": {

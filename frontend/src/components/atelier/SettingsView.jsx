@@ -5,12 +5,14 @@
  * when the sections hold forms of their own (a form cannot nest one), a `<form>` otherwise.
  * SettingsView draws the whole form from data, as the mockup's settingsFields does.
  */
-import { Component, useEffect, useRef, useState } from 'react'
+import { Component, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { CodeValue } from './Detail'
 import { jumpTo, SECTION_JUMP } from './helpers'
 import { DurationField } from './DurationField'
+import { HelpTip, WithTip } from './HelpTip'
+import { hintAsTip } from './hintRule'
 
 /** A field's error under it: the warning icon and the words, named by aria-describedby. */
 export function FieldError({ id, message }) {
@@ -21,8 +23,8 @@ export function FieldError({ id, message }) {
 const keysOf = (s) => [...s.groups.flatMap((g) => g.fields).filter((f) => !f.readonly).map((f) => f.key), ...(s.extraKeys || []).map(([k]) => k)]
 
 /**
- * One field: a checkbox line, a read-only value, a select, or a text input, with its hint and
- * its error. field: { key, label, hint, checkbox, readonly, options: [[value, label]], short, wide, numeric,
+ * One field: a checkbox line, a read-only value, a select, or a text input, with its hint (a long
+ * one in the « ? » beside the label, hintMode forcing either) and its error. field: { key, label, hint, hintMode, checkbox, readonly, options: [[value, label]], short, wide, numeric,
  * disabled, type (an input's type, e.g. password), placeholder, after (a node under a text input's hint),
  * describedBy (the id of that node while it is drawn), duration (a DurationField: value { amount, unit },
  * units, error) }
@@ -30,26 +32,28 @@ const keysOf = (s) => [...s.groups.flatMap((g) => g.fields).filter((f) => !f.rea
 export function SettingsField({ field: f, value, error, onChange }) {
   const id = `set-${f.key}`
   const ids = [f.hint && `hint-${id}`, f.describedBy, error && `err-${id}`].filter(Boolean).join(' ') || undefined
-  const hint = f.hint ? <small id={`hint-${id}`}>{f.hint}</small> : null
+  const tip = hintAsTip(f.hint, f.hintMode)
+  const hint = f.hint && !tip ? <small id={`hint-${id}`}>{f.hint}</small> : null
+  const head = (labelEl) => <WithTip tip={tip} id={`hint-${id}`} label={f.label} hint={f.hint}>{labelEl}</WithTip>
   if (f.duration) {
-    return <DurationField id={id} label={f.label} hint={f.hint} value={value} units={f.units} disabled={f.disabled}
+    return <DurationField id={id} label={f.label} hint={f.hint} hintMode={f.hintMode} value={value} units={f.units} disabled={f.disabled}
       error={error || f.error || undefined} onChange={(v) => onChange(f.key, v)} />
   }
   if (f.checkbox) {
     const box = <input type="checkbox" id={id} data-setting={f.key} checked={!!value} disabled={f.disabled || undefined} aria-describedby={ids}
       onChange={(e) => onChange(f.key, e.target.checked)} />
     // The mockup's checkbox has no hint; one that has keeps it under the line, in the same cell
-    if (f.hint) return <div className="field full"><label className="checkbox-line">{box}{f.label}</label>{hint}</div>
+    if (f.hint) return <div className="field full">{head(<label className="checkbox-line">{box}{f.label}</label>)}{hint}</div>
     return <label className="checkbox-line field full">{box}{f.label}</label>
   }
   if (f.readonly) {
     // A value to read and copy (an endpoint URL): the copyable chip the docks use, not a greyed field
-    return <div className="field full readonly-value" id={id} role="group" aria-labelledby={`label-${id}`} aria-describedby={ids}><span className="label" id={`label-${id}`}>{f.label}</span><CodeValue value={f.readonly} kind="url" label={f.label} />{hint}</div>
+    return <div className="field full readonly-value" id={id} role="group" aria-labelledby={`label-${id}`} aria-describedby={ids}>{head(<span className="label" id={`label-${id}`}>{f.label}</span>)}<CodeValue value={f.readonly} kind="url" label={f.label} />{hint}</div>
   }
   if (f.options) {
     return (
       <div className={f.short ? 'field short' : 'field'}>
-        <label htmlFor={id}>{f.label}</label>
+        {head(<label htmlFor={id}>{f.label}</label>)}
         <select id={id} data-setting={f.key} value={value ?? ''} disabled={f.disabled || undefined} aria-describedby={ids} aria-invalid={error ? 'true' : undefined} onChange={(e) => onChange(f.key, e.target.value)}>
           {optionTree(f.options)}
         </select>
@@ -59,7 +63,7 @@ export function SettingsField({ field: f, value, error, onChange }) {
   }
   return (
     <div className={['field', f.wide ? 'full' : f.short ? 'short' : ''].join(' ')}>
-      <label htmlFor={id}>{f.label}</label>
+      {head(<label htmlFor={id}>{f.label}</label>)}
       <input id={id} data-setting={f.key} value={value ?? ''} inputMode={f.numeric ? 'numeric' : undefined} autoComplete={f.type === 'password' ? 'new-password' : 'off'} spellCheck={false}
         type={f.type || undefined} placeholder={f.placeholder} disabled={f.disabled || undefined} aria-describedby={ids} aria-invalid={error ? 'true' : undefined} onChange={(e) => onChange(f.key, e.target.value)} />
       {hint}
@@ -124,7 +128,18 @@ export function SettingsFrame({ id, label, desc, error, aside, children }) {
  * (adjust.css): a table, a result, long URLs. A group alone in its run takes the card without it; a short
  * list (the Account's security records) stays on half a card.
  */
-export function SettingsGroup({ legend, hint, grid = true, legendHidden = false, wide = false, children, ...rest }) {
+export function SettingsGroup({ legend, hint, hintMode, grid = true, legendHidden = false, wide = false, children, ...rest }) {
+  // A long hint waits in the « ? » beside the legend; under a legend kept for assistive technology, it stays in view
+  const tip = !legendHidden && hintAsTip(hint, hintMode)
+  const lid = useId()
+  if (tip) {
+    return (
+      <fieldset className={wide ? 'settings-group wide' : 'settings-group'} aria-labelledby={`legend-${lid}`} aria-describedby={`hint-${lid}`} {...rest}>
+        <legend><span id={`legend-${lid}`}>{legend}</span><HelpTip id={`hint-${lid}`} label={legend}>{hint}</HelpTip></legend>
+        <div className={grid ? 'settings-grid' : 'settings-stack'}>{children}</div>
+      </fieldset>
+    )
+  }
   return (
     <fieldset className={wide ? 'settings-group wide' : 'settings-group'} {...rest}>
       <legend className={legendHidden ? 'sr-only' : undefined}>{legend}</legend>
@@ -139,16 +154,20 @@ export function SettingsGroup({ legend, hint, grid = true, legendHidden = false,
  * the hint at rest. result: { ok, text } | null. A field the test needs (`children`) precedes it.
  * `write={false}` for a check that only reads (the write guard lets it run); `primary` when it is the page's one action.
  */
-export function SettingsTest({ id, label, icon = 'send', onTest, busy = false, result, hint, buttonRef, write = true, primary = false, children }) {
+export function SettingsTest({ id, label, icon = 'send', onTest, busy = false, result, hint, hintMode, buttonRef, write = true, primary = false, children }) {
+  // At rest a long hint waits in the « ? » beside the button; the result, once there, takes the line
+  const tip = hintAsTip(hint, hintMode)
   return (
     <div className="settings-test">
       {children}
-      <button type="button" className={primary ? 'btn primary' : 'btn'} id={`test-${id}`} data-settings-test={id} data-write={write ? '' : undefined} ref={buttonRef} disabled={busy || undefined} onClick={onTest}>
+      <button type="button" className={primary ? 'btn primary' : 'btn'} id={`test-${id}`} data-settings-test={id} data-write={write ? '' : undefined} ref={buttonRef} disabled={busy || undefined} onClick={onTest}
+        aria-describedby={tip ? `test-hint-${id}` : undefined}>
         <Icon name={icon} />{label}
       </button>
+      {tip && <HelpTip id={`test-hint-${id}`} label={label}>{hint}</HelpTip>}
       {result ? (
         <p className={`test-result ${result.ok ? 'good' : 'bad'}`} id={`test-result-${id}`} role="status"><Icon name={result.ok ? 'check' : 'warning'} /><span>{result.text}</span></p>
-      ) : (
+      ) : tip ? null : (
         <p className="test-result muted" id={`test-result-${id}`}><Icon name="help" /><span>{hint}</span></p>
       )}
     </div>
@@ -170,7 +189,7 @@ export function SettingsSection({ section: s, values, errors, onChange }) {
         </SettingsGroup>
       ))}
       {s.children}
-      {s.test && <SettingsTest id={s.id} label={s.test.label} onTest={s.test.onTest} busy={s.test.busy} result={s.test.result} hint={s.test.hint} />}
+      {s.test && <SettingsTest id={s.id} label={s.test.label} onTest={s.test.onTest} busy={s.test.busy} result={s.test.result} hint={s.test.hint} hintMode={s.test.hintMode} />}
     </SettingsFrame>
   )
 }

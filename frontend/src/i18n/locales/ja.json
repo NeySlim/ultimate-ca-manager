@@ -388,6 +388,7 @@
     "clearFilters": "フィルターをクリア",
     "filters": "フィルター",
     "help": "ヘルプ",
+    "helpFor": "ヘルプ: {{label}}",
     "theme": "テーマ",
     "menu": "メニュー",
     "keyGroups": {

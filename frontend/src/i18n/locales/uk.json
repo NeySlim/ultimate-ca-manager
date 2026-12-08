@@ -390,6 +390,7 @@
     "clearFilters": "Очистити фільтри",
     "filters": "Фільтри",
     "help": "Допомога",
+    "helpFor": "Допомога: {{label}}",
     "theme": "Тема",
     "menu": "Меню",
     "keyGroups": {

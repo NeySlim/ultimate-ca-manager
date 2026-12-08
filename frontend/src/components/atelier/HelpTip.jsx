@@ -1,0 +1,109 @@
+/**
+ * The « ? » beside a label and the bubble it opens: on hover, on keyboard focus, or on a click
+ * that pins it until a second click, Escape or a click elsewhere. The text stays in the DOM under
+ * its id while closed, so the control that names it (aria-describedby) is read without opening it.
+ */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { textOf } from './hintRule'
+
+const GAP = 6
+const EDGE = 8
+
+/** The room the bubble may take: its dialog when it sits in one, else the window. */
+function boundsOf(el) {
+  const vw = window.innerWidth || document.documentElement.clientWidth
+  const vh = window.innerHeight || document.documentElement.clientHeight
+  const d = el.closest('dialog')?.getBoundingClientRect()
+  return d && d.width > 0
+    ? { left: Math.max(d.left, 0), top: Math.max(d.top, 0), right: Math.min(d.right, vw), bottom: Math.min(d.bottom, vh) }
+    : { left: 0, top: 0, right: vw, bottom: vh }
+}
+
+/** Under the button when it fits there (or has more room than above), else above; never past the room's edges. */
+function place(btn, bubble) {
+  bubble.style.left = '0px'
+  bubble.style.top = '0px'
+  // A fixed bubble inside a transformed ancestor is offset by it: measured at 0,0, then corrected
+  const origin = bubble.getBoundingClientRect()
+  const b = btn.getBoundingClientRect()
+  const room = boundsOf(btn)
+  const w = origin.width
+  const h = origin.height
+  const below = room.bottom - b.bottom - GAP
+  const above = b.top - room.top - GAP
+  const down = below >= h + EDGE || below >= above
+  const top = down ? b.bottom + GAP : b.top - GAP - h
+  const left = Math.min(Math.max(b.left + b.width / 2 - 16, room.left + EDGE), Math.max(room.right - EDGE - w, room.left + EDGE))
+  bubble.style.left = `${Math.round(left - origin.left)}px`
+  bubble.style.top = `${Math.round(top - origin.top)}px`
+  bubble.dataset.side = down ? 'bottom' : 'top'
+}
+
+/**
+ * id: the id of the text (what aria-describedby names); label: the label it explains, which names
+ * the button (« Help: <label> »).
+ */
+export function HelpTip({ id, label, children, className }) {
+  const { t } = useTranslation()
+  // null closed, 'peek' while hovered or focused, 'pin' after a click
+  const [mode, setMode] = useState(null)
+  const root = useRef(null)
+  const btn = useRef(null)
+  const bubble = useRef(null)
+  const open = mode !== null
+  const words = textOf(label).trim()
+  const name = words ? t('common.helpFor', { label: words }) : t('common.help')
+
+  const reposition = useCallback(() => {
+    if (btn.current && bubble.current) place(btn.current, bubble.current)
+  }, [])
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    reposition()
+    window.addEventListener('resize', reposition)
+    window.addEventListener('scroll', reposition, true)
+    return () => {
+      window.removeEventListener('resize', reposition)
+      window.removeEventListener('scroll', reposition, true)
+    }
+  }, [open, reposition])
+
+  useEffect(() => {
+    if (!open) return undefined
+    // Escape closes the bubble only: the dialog around it stays open
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      setMode(null)
+    }
+    const onDown = (e) => { if (!root.current?.contains(e.target)) setMode(null) }
+    document.addEventListener('keydown', onKey, true)
+    document.addEventListener('pointerdown', onDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('pointerdown', onDown, true)
+    }
+  }, [open])
+
+  const peek = () => setMode((m) => m ?? 'peek')
+  const unpeek = () => setMode((m) => (m === 'peek' ? null : m))
+  return (
+    <span className={className ? `help-tip ${className}` : 'help-tip'} ref={root} onMouseEnter={peek} onMouseLeave={unpeek}>
+      <button type="button" ref={btn} className="help-tip-btn" aria-expanded={open} aria-controls={id}
+        onFocus={peek} onBlur={unpeek} onClick={() => setMode((m) => (m === 'pin' ? null : 'pin'))}>
+        <span aria-hidden="true">?</span><span className="sr-only">{name}</span>
+      </button>
+      <span ref={bubble} id={id} role="tooltip" className={open ? 'help-tip-text open' : 'help-tip-text'}>{children}</span>
+    </span>
+  )
+}
+
+/** A label (or a check line) followed by the « ? » of its hint when `tip`; the label alone otherwise. */
+export function WithTip({ tip, id, label, hint, children }) {
+  if (!tip) return children
+  return <span className="field-head">{children}<HelpTip id={id} label={label}>{hint}</HelpTip></span>
+}
+
+export default HelpTip

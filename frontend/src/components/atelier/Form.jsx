@@ -12,18 +12,28 @@ import { Btn } from './Btn'
 import { AtelierDialog } from './AtelierDialog'
 import { FieldError } from './SettingsView'
 import { fileContent, usePasswordStrength } from './formHelpers'
+import { HelpTip, WithTip } from './HelpTip'
+import { hintAsTip } from './hintRule'
 
 const join = (...c) => c.filter(Boolean).join(' ')
 const placeOf = ({ full, short }) => join('field', full && 'full', short && 'short')
 const describedBy = (...ids) => ids.filter(Boolean).join(' ') || undefined
 
-/** A labelled control of the mockup: hint under it, `after` (a note, a link of the product), then the error that names it. */
-export function Field({ id, label, hint, error, full, short, optional, after, children }) {
+/**
+ * A labelled control of the mockup: a short hint under it, a long one in the « ? » bubble beside the
+ * label (hintMode « inline » or « tip » forces either), `after` (a note, a link), then the error that names it.
+ */
+export function Field({ id, label, hint, hintMode, error, full, short, optional, after, children }) {
+  const tip = hintAsTip(hint, hintMode)
   return (
     <div className={placeOf({ full, short })}>
-      {label && <label htmlFor={id}>{label}{optional && <span className="optional"> {optional}</span>}</label>}
+      {label ? (
+        <WithTip tip={tip} id={`hint-${id}`} label={label} hint={hint}>
+          <label htmlFor={id}>{label}{optional && <span className="optional"> {optional}</span>}</label>
+        </WithTip>
+      ) : tip && <span className="field-head"><HelpTip id={`hint-${id}`}>{hint}</HelpTip></span>}
       {children}
-      {hint && <small id={`hint-${id}`}>{hint}</small>}
+      {hint && !tip && <small id={`hint-${id}`}>{hint}</small>}
       {after}
       {error && <FieldError id={`err-${id}`} message={error} />}
     </div>
@@ -56,7 +66,7 @@ export function StrengthGauge({ id, reading }) {
  * that typing replaces it. showStrength (a password) adds the server-scored gauge under the field.
  */
 // eslint-disable-next-line no-unused-vars
-export const Input = forwardRef(function Input({ label, error, helperText, hint, full, short, className, id, hasExistingValue, showStrength, mono, noAutofill, icon, after, ...rest }, ref) {
+export const Input = forwardRef(function Input({ label, error, helperText, hint, hintMode, full, short, className, id, hasExistingValue, showStrength, mono, noAutofill, icon, after, ...rest }, ref) {
   const { t } = useTranslation()
   const auto = useId()
   const fid = id ?? auto
@@ -66,7 +76,7 @@ export const Input = forwardRef(function Input({ label, error, helperText, hint,
   const placeholder = hasExistingValue && rest.type === 'password' ? '••••••••••••' : rest.placeholder
   const change = showStrength ? (e) => { setTyped(e.target.value); rest.onChange?.(e) } : rest.onChange
   return (
-    <Field id={fid} label={label} hint={note} error={error} full={full} short={short} after={after}>
+    <Field id={fid} label={label} hint={note} hintMode={hintMode} error={error} full={full} short={short} after={after}>
       <input ref={ref} autoComplete="off" spellCheck={false} {...rest} onChange={change} placeholder={placeholder} id={fid} className={mono ? 'mono' : undefined}
         required={rest.required && !hasExistingValue} aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy(note && `hint-${fid}`, reading && `strength-${fid}`, error && `err-${fid}`, rest['aria-describedby'])} />
@@ -125,13 +135,13 @@ export function ListInput({ value = [], onChange, validate, invalidMessage, id, 
  * empty first entry when no option is empty. `searchable` is accepted: the native list types ahead.
  */
 // eslint-disable-next-line no-unused-vars
-export function Select({ label, options = [], value, onChange, placeholder, error, disabled, helperText, hint, full, short, className, id, searchable, after, ...rest }) {
+export function Select({ label, options = [], value, onChange, placeholder, error, disabled, helperText, hint, hintMode, full, short, className, id, searchable, after, ...rest }) {
   const auto = useId()
   const fid = id ?? auto
   const note = helperText ?? hint
   const empty = !options.some((o) => o.value === '' || o.value === null)
   return (
-    <Field id={fid} label={label} hint={note} error={error} full={full} short={short} after={after}>
+    <Field id={fid} label={label} hint={note} hintMode={hintMode} error={error} full={full} short={short} after={after}>
       <select id={fid} value={value ?? ''} disabled={disabled} onChange={(e) => onChange?.(e.target.value)} aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy(note && `hint-${fid}`, error && `err-${fid}`)} {...rest}>
         {empty && (placeholder || value === '' || value == null) && <option value="" disabled>{placeholder || ''}</option>}
@@ -143,12 +153,12 @@ export function Select({ label, options = [], value, onChange, placeholder, erro
 
 /** A textarea; `mono` sets it in the mockup's monospace (keys, PEM, scripts). */
 // eslint-disable-next-line no-unused-vars
-export function Textarea({ label, error, helperText, hint, full = true, short, className, id, mono, showCount, maxLength, value = '', after, ...rest }) {
+export function Textarea({ label, error, helperText, hint, hintMode, full = true, short, className, id, mono, showCount, maxLength, value = '', after, ...rest }) {
   const auto = useId()
   const fid = id ?? auto
   const note = helperText ?? hint
   return (
-    <Field id={fid} label={label} hint={note} error={error} full={full} short={short} after={after}>
+    <Field id={fid} label={label} hint={note} hintMode={hintMode} error={error} full={full} short={short} after={after}>
       <textarea id={fid} value={value} maxLength={maxLength} className={mono ? 'mono' : undefined} aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy(note && `hint-${fid}`, error && `err-${fid}`)} {...rest} />
     </Field>
@@ -161,7 +171,7 @@ export function Textarea({ label, error, helperText, hint, full = true, short, c
  * the textarea is read the same way). A binary file
  * replaces the textarea by its size, with the link that removes it. onChange receives the text.
  */
-export function PemField({ id, label, value = '', onChange, accept, hint, rows = 6, placeholder, full = true, fileLabel, onFile }) {
+export function PemField({ id, label, value = '', onChange, accept, hint, hintMode, rows = 6, placeholder, full = true, fileLabel, onFile }) {
   const { t } = useTranslation()
   const auto = useId()
   const fid = id ?? auto
@@ -175,9 +185,10 @@ export function PemField({ id, label, value = '', onChange, accept, hint, rows =
   const pick = (e) => { const file = e.target.files?.[0]; e.target.value = ''; read(file) }
   // A file dropped on the field is read as one picked (the product's former drop zone)
   const drop = (e) => { const file = e.dataTransfer?.files?.[0]; if (file) { e.preventDefault(); read(file) } }
+  const tip = hintAsTip(hint, hintMode)
   return (
     <div className={join('field', full && 'full')}>
-      <label htmlFor={binary ? `${fid}-file` : fid}>{label}</label>
+      <WithTip tip={tip} id={`hint-${fid}`} label={label} hint={hint}><label htmlFor={binary ? `${fid}-file` : fid}>{label}</label></WithTip>
       {binary ? (
         <p className="group-hint" id={fid} role="status">{t('tools.binaryFileLoadedSize', { bytes: Math.round((value.length - 7) * 0.75) })}</p>
       ) : (
@@ -185,7 +196,7 @@ export function PemField({ id, label, value = '', onChange, accept, hint, rows =
           aria-describedby={hint ? `hint-${fid}` : undefined} onChange={(e) => onChange?.(e.target.value)}
           onDragOver={(e) => { if (e.dataTransfer?.types?.includes?.('Files')) e.preventDefault() }} onDrop={drop} />
       )}
-      {hint && <small id={`hint-${fid}`}>{hint}</small>}
+      {hint && !tip && <small id={`hint-${fid}`}>{hint}</small>}
       <span className="row-actions">
         <label className="text-link">
           <input id={`${fid}-file`} type="file" accept={accept} className="sr-only" onChange={pick} />
@@ -197,9 +208,9 @@ export function PemField({ id, label, value = '', onChange, accept, hint, rows =
   )
 }
 
-/** A setting on or off: the mockup's `.checkbox-line`; a description becomes the field's hint. */
+/** A setting on or off: the mockup's `.checkbox-line`; a description becomes the field's hint (a long one, the « ? » beside the line). */
 // eslint-disable-next-line no-unused-vars
-export function ToggleSwitch({ checked = false, onChange, disabled = false, size, label, description, className, id, ...rest }) {
+export function ToggleSwitch({ checked = false, onChange, disabled = false, size, label, description, hintMode, className, id, ...rest }) {
   const auto = useId()
   const fid = id ?? auto
   const box = (
@@ -208,10 +219,11 @@ export function ToggleSwitch({ checked = false, onChange, disabled = false, size
   )
   if (!label) return box
   if (!description) return <label className={join('checkbox-line field full', className)}>{box}{label}</label>
+  const tip = hintAsTip(description, hintMode)
   return (
     <div className={join('field full', className)}>
-      <label className="checkbox-line">{box}{label}</label>
-      <small id={`hint-${fid}`}>{description}</small>
+      <WithTip tip={tip} id={`hint-${fid}`} label={label} hint={description}><label className="checkbox-line">{box}{label}</label></WithTip>
+      {!tip && <small id={`hint-${fid}`}>{description}</small>}
     </div>
   )
 }
@@ -220,38 +232,55 @@ export function ToggleSwitch({ checked = false, onChange, disabled = false, size
  * A choice among a few values: the mockup's `.segmented` group of pressed buttons, named by the
  * field's label. `pressed(value)` says which are on; several may be (a set of days).
  */
-export function SegmentedField({ id, label, hint, options, pressed, onPick, full = true, short, disabled }) {
+export function SegmentedField({ id, label, hint, hintMode, options, pressed, onPick, full = true, short, disabled }) {
   const auto = useId()
   const fid = id ?? auto
+  const tip = hintAsTip(hint, hintMode)
   return (
     <div className={placeOf({ full, short })}>
-      <span id={`label-${fid}`}>{label}</span>
+      <WithTip tip={tip} id={`hint-${fid}`} label={label} hint={hint}><span id={`label-${fid}`}>{label}</span></WithTip>
       <div className="segmented" role="group" aria-labelledby={`label-${fid}`} aria-describedby={hint ? `hint-${fid}` : undefined}>
         {options.map((o) => (
           <button key={String(o.value)} type="button" aria-pressed={pressed(o.value)} disabled={disabled || undefined} onClick={() => onPick(o.value)}>{o.label}</button>
         ))}
       </div>
-      {hint && <small id={`hint-${fid}`}>{hint}</small>}
+      {hint && !tip && <small id={`hint-${fid}`}>{hint}</small>}
     </div>
   )
 }
 
-/** A choice of a few options: `fieldset.field.full`, its legend, `.choice-grid` of `.format-option` radios. */
-export function ChoiceField({ name, legend, value, onChange, options, disabled, hint }) {
+/**
+ * A choice of a few options: `fieldset.field.full`, its legend, `.choice-grid` of `.format-option`
+ * radios. A long hint, the choice's or an option's, waits in the « ? » beside the legend or the option.
+ */
+export function ChoiceField({ name, legend, value, onChange, options, disabled, hint, hintMode }) {
   const id = useId()
+  const tip = hintAsTip(hint, hintMode)
   return (
-    <fieldset className="field full" aria-describedby={hint ? `hint-${id}` : undefined}>
-      <legend>{legend}</legend>
+    <fieldset className="field full" aria-describedby={hint ? `hint-${id}` : undefined} aria-labelledby={tip ? `legend-${id}` : undefined}>
+      <legend>{tip ? <><span id={`legend-${id}`}>{legend}</span><HelpTip id={`hint-${id}`} label={legend}>{hint}</HelpTip></> : legend}</legend>
       <div className="choice-grid">
-        {options.map((o) => (
-          <label key={o.value} className="format-option">
-            <input type="radio" name={name} value={o.value} checked={value === o.value} disabled={disabled || o.disabled} onChange={() => onChange?.(o.value)} />
-            <span>{o.label}{o.hint && <small>{o.hint}</small>}</span>
-          </label>
-        ))}
+        {options.map((o, i) => <RadioOption key={o.value} id={`${id}-${i}`} name={name} option={o} checked={value === o.value} disabled={disabled || o.disabled} onPick={() => onChange?.(o.value)} />)}
       </div>
-      {hint && <small id={`hint-${id}`}>{hint}</small>}
+      {hint && !tip && <small id={`hint-${id}`}>{hint}</small>}
     </fieldset>
+  )
+}
+
+/**
+ * One radio of a choice (`.format-option`): its label, then its hint, short under it or long in the
+ * « ? » beside the label; the radio is named by the label alone and described by the hint.
+ */
+export function RadioOption({ id, name, option: o, checked, disabled, onPick, inputProps }) {
+  const tip = hintAsTip(o.hint, o.hintMode)
+  return (
+    <label className="format-option">
+      <input type="radio" name={name} value={o.value} checked={checked} disabled={disabled} onChange={onPick} {...inputProps}
+        aria-labelledby={tip ? `${id}-label` : undefined} aria-describedby={tip ? `${id}-hint` : undefined} />
+      {tip
+        ? <span><span id={`${id}-label`}>{o.label}</span><HelpTip id={`${id}-hint`} label={o.label}>{o.hint}</HelpTip></span>
+        : <span>{o.label}{o.hint && <small>{o.hint}</small>}</span>}
+    </label>
   )
 }
 

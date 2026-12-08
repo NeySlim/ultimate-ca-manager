@@ -388,6 +388,7 @@
     "clearFilters": "清除筛选",
     "filters": "筛选",
     "help": "帮助",
+    "helpFor": "帮助：{{label}}",
     "theme": "主题",
     "menu": "菜单",
     "keyGroups": {

@@ -5,6 +5,8 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
+import { WithTip } from './HelpTip'
+import { hintAsTip } from './hintRule'
 import { DURATION_UNITS, durationHintId, durationHintText, durationOwnError, durationSeconds } from '../../lib/duration'
 
 const join = (...c) => c.filter(Boolean).join(' ')
@@ -35,20 +37,21 @@ export function DurationInputs({ id, value, onChange, units = DURATION_UNITS, di
   )
 }
 
-/** A labelled duration of the mockup's form: `.field`, its hint, the reminder, then the error that names it. */
-export function DurationField({ id, label, value, onChange, hint, error, units, disabled, full, short, now, t: given }) {
+/** A labelled duration of the mockup's form: `.field`, its hint (a long one in the « ? »), the reminder, then the error that names it. */
+export function DurationField({ id, label, value, onChange, hint, hintMode, error, units, disabled, full, short, now, t: given }) {
   const { t: own } = useTranslation()
   const t = given || own
   const shownError = error || durationOwnError(value, t)
   const approx = durationHintId(value, `approx-${id}`)
   const described = [hint && `hint-${id}`, approx, shownError && `err-${id}`].filter(Boolean).join(' ') || undefined
+  const tip = hintAsTip(hint, hintMode)
   return (
     <div className={join('field', 'duration-field', full && 'full', short && 'short')}>
-      <label htmlFor={id}>{label}</label>
+      <WithTip tip={tip} id={`hint-${id}`} label={label} hint={hint}><label htmlFor={id}>{label}</label></WithTip>
       <DurationInputs id={id} value={value} onChange={onChange} units={units} disabled={disabled} t={t}
         inputProps={{ 'aria-describedby': described, 'aria-invalid': shownError ? 'true' : undefined }} />
       <DurationHint id={`approx-${id}`} value={value} now={now} t={t} />
-      {hint && <small id={`hint-${id}`}>{hint}</small>}
+      {hint && !tip && <small id={`hint-${id}`}>{hint}</small>}
       {shownError && <p className="field-error" id={`err-${id}`}><Icon name="warning" /><span>{shownError}</span></p>}
     </div>
   )

@@ -389,6 +389,7 @@
     "clearFilters": "Clear Filters",
     "filters": "Filters",
     "help": "Help",
+    "helpFor": "Help: {{label}}",
     "theme": "Theme",
     "menu": "Menu",
     "keyGroups": {
