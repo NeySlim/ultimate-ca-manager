@@ -110,6 +110,21 @@ describe('SSL Checker: a list of hosts', () => {
     expect(screen.queryByRole('button', { name: t.batchStop })).toBeNull()
   })
 
+  it('checks no further host once the page is left mid-list', async () => {
+    let release
+    calls.check = vi.fn(({ hostname, port }) => (hostname === 'one.example.com'
+      ? new Promise((resolve) => { release = () => resolve(answerFor(hostname, port)) })
+      : Promise.resolve(answerFor(hostname, port))))
+    const view = render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
+    fireEvent.change(screen.getByLabelText(t.hosts), { target: { value: 'one.example.com\ntwo.example.com\nthree.example.com' } })
+    fireEvent.click(screen.getByText(t.checkSSL))
+    await waitFor(() => expect(calls.check).toHaveBeenCalledTimes(1))
+    view.unmount()
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(calls.check).toHaveBeenCalledTimes(1)
+  })
+
   it('names the lines it cannot check and checks nothing', () => {
     open('one.example.com\nhttp://plain.example.com\nhost:99999')
     const notice = document.querySelector('.notice.bad')

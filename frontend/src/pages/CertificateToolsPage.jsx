@@ -3,7 +3,7 @@
  * tools, then the tool chosen in its frame (one at a time): its fields, its run as the line of a
  * settings test (the button, then the outcome in words), and the details of the outcome under it.
  */
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toolsService } from '../services'
 import { useNotification } from '../contexts'
@@ -64,6 +64,8 @@ export default function CertificateToolsPage() {
   const [sslProblems, setSslProblems] = useState(null)
   const [sslBatch, setSslBatch] = useState(null)
   const sslStop = useRef(false)
+  // Leaving the page stops the list: no host is checked once it is gone
+  useEffect(() => () => { sslStop.current = true }, [])
   // The distinct hosts of the list as typed, for the longest the run can take
   const sslCount = useMemo(() => parseSslTargets(sslHostname, sslPort).targets.length, [sslHostname, sslPort])
   // Each run mounts fresh save panels: a new result never inherits the last one's choices
