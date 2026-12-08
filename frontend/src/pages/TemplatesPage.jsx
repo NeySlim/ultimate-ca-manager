@@ -591,7 +591,8 @@ function ValidationTypeFields({ formData, set }) {
     ...VALIDATION_TYPES.map((v) => ({ value: v.key, label: t(`templates.validation.types.${v.key}`) })),
     ...(type === 'conflict' ? [{ value: 'conflict', label: t('templates.validation.conflictOption'), disabled: true }] : []),
   ]
-  const head = sectionHint({ id: 'tpl-validation', legend: t('templates.validation.title'), hint: t('templates.validation.notice') })
+  // UCM asserts a compliance it does not check: that stays in view
+  const head = sectionHint({ id: 'tpl-validation', legend: t('templates.validation.title'), hint: t('templates.validation.notice'), hintMode: 'inline' })
   return (
     <fieldset className="field full" data-testid="tpl-validation-type" {...head.props}>
       {head.legend}{head.intro}
@@ -737,8 +738,8 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
     }
   }
 
-  const checkLine = (checked, onChange, label, description) => (
-    <ToggleSwitch checked={checked} onChange={onChange} label={label} description={description} />
+  const checkLine = (checked, onChange, label, description, hintMode) => (
+    <ToggleSwitch checked={checked} onChange={onChange} label={label} description={description} hintMode={hintMode} />
   )
   const checkGrid = (field, items, labelOf = (v) => v) => (
     <div className="choice-grid">
@@ -833,7 +834,8 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
             {sanHead.legend}
             {checkGrid('san_types', SAN_TYPE_OPTIONS, (st) => t(SAN_TYPE_LABEL_KEYS[st], st.toUpperCase()))}
             {sanHead.intro}
-            {checkLine(formData.enforce_san_types, (v) => set('enforce_san_types', v), t('templates.enforceSanTypes'), t('templates.enforceSanTypesDescription'))}
+            {/* What it refuses stays in view */}
+            {checkLine(formData.enforce_san_types, (v) => set('enforce_san_types', v), t('templates.enforceSanTypes'), t('templates.enforceSanTypesDescription'), 'inline')}
           </fieldset>
         </fieldset>
 

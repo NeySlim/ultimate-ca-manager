@@ -6,10 +6,11 @@ const mocks = vi.hoisted(() => ({
   showSuccess: vi.fn(),
   showError: vi.fn(),
   hasPermission: vi.fn(),
+  text: {},
 }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key) => key }),
+  useTranslation: () => ({ t: (key) => mocks.text[key] ?? key }),
 }))
 
 vi.mock('../../../services', () => ({
@@ -100,6 +101,19 @@ describe('AccountDetailPanel email edit', () => {
     renderPanel()
     fireEvent.click(screen.getByRole('button', { name: 'acme.editEmail' }))
     expect(screen.getByText('acme.editEmailCaveat')).toBeInTheDocument()
+  })
+
+  it('keeps the caveat that the client may overwrite the address in view, however long', () => {
+    const caveat = 'Per RFC 8555 the contact belongs to the ACME client: its next account update may overwrite this value.'
+    mocks.text['acme.editEmailCaveat'] = caveat
+    try {
+      renderPanel()
+      fireEvent.click(screen.getByRole('button', { name: 'acme.editEmail' }))
+      expect(screen.getByText(caveat).closest('.help-tip')).toBeNull()
+      expect(screen.getByLabelText('common.email')).toHaveAttribute('aria-describedby', screen.getByText(caveat).id)
+    } finally {
+      delete mocks.text['acme.editEmailCaveat']
+    }
   })
 })
 

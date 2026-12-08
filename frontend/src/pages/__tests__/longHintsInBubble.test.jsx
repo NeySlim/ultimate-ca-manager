@@ -59,6 +59,16 @@ describe('template editor', () => {
     expect([...document.querySelectorAll('.template-form small')].map((s) => s.textContent)).not.toContain(tpl.pinnedSubjectFieldsDescription)
   })
 
+  it('keeps in view what UCM does not check and what it refuses', () => {
+    render(<TemplateForm template={template} onSubmit={vi.fn()} onCancel={() => {}} />)
+    for (const warning of [tpl.validation.notice, tpl.enforceSanTypesDescription]) {
+      expect(screen.getByText(warning).closest('.help-tip')).toBeNull()
+    }
+    expect(describedText(screen.getByRole('checkbox', { name: tpl.enforceSanTypes }))).toContain(tpl.enforceSanTypesDescription)
+    expect(screen.queryByRole('button', { name: `Help: ${tpl.validation.title}` })).toBeNull()
+    expect(screen.queryByRole('button', { name: `Help: ${tpl.enforceSanTypes}` })).toBeNull()
+  })
+
   it('opens a bubble from the keyboard and closes it with Escape', () => {
     render(<TemplateForm template={template} onSubmit={vi.fn()} onCancel={() => {}} />)
     const btn = helpFor(tpl.pinnedSubjectFields)
