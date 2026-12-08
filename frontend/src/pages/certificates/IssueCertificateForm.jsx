@@ -704,11 +704,9 @@ export function IssueCertificateForm({
     'aria-describedby': describedBy(hint && id(hint), ...more, errors[key] && id(`err-${key}`)),
   })
   // A hint under its field when short, in the « ? » beside its label when long (hintRule); the id stays the same
-  const tipFor = (key, label, hint, mode) => (hintAsTip(hint, mode) ? <HelpTip id={id(key)} label={label}>{hint}</HelpTip> : null)
-  const head = (key, label, hint, labelEl, mode) => {
-    const tip = tipFor(key, label, hint, mode)
-    return tip ? <span className="field-head">{labelEl}{tip}</span> : labelEl
-  }
+  const head = (key, label, hint, labelEl, mode) => (hintAsTip(hint, mode)
+    ? <span className="field-head">{labelEl}<HelpTip id={id(key)} label={label}>{hint}</HelpTip></span>
+    : labelEl)
   const below = (key, hint, mode) => (hintAsTip(hint, mode) ? null : <small id={key ? id(key) : undefined}>{hint}</small>)
   const sec = (key, legend, hint) => sectionHint({ legend, hint, hintId: id(key), legendId: id(`${key}-legend`) })
   const clearError = (...keys) => {
@@ -1063,10 +1061,10 @@ export function IssueCertificateForm({
           </div>
           <div className="field">
             <div className="label-row">
-              <label htmlFor={id(d.validityMode === 'date' && !renew ? 'date' : 'days')}>
-                {t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validity`)}
-              </label>
-              {tipFor('hint-days', t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validity`), daysHint)}
+              {head('hint-days', t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validity`), daysHint,
+                <label htmlFor={id(d.validityMode === 'date' && !renew ? 'date' : 'days')}>
+                  {t(d.validityMode === 'date' && !renew ? `${P}validityDate` : `${P}validity`)}
+                </label>)}
               {!renew && (
                 <button type="button" className="text-link" aria-label={t(d.validityMode === 'date' ? `${P}useDays` : `${P}useDate`)}
                   title={t(d.validityMode === 'date' ? `${P}useDays` : `${P}useDate`)}

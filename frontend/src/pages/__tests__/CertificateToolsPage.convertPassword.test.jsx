@@ -52,7 +52,8 @@ const open = () => {
 }
 const toPkcs12 = () => fireEvent.change(screen.getByLabelText(en.tools.outputFormat), { target: { value: 'pkcs12' } })
 const pasteKey = (value) => fireEvent.change(screen.getByPlaceholderText('-----BEGIN PRIVATE KEY-----'), { target: { value } })
-const run = () => fireEvent.click(screen.getAllByRole('button', { name: new RegExp(en.tools.convert, 'i') }).pop())
+// The run button, not the « ? » beside it that its label names
+const run = () => fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${en.tools.convert}`, 'i') }).pop())
 
 describe('converter password', () => {
   beforeEach(() => { convert.mockReset(); notify.showError.mockReset(); convert.mockResolvedValue({ data: {} }) })

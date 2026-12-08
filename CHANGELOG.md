@@ -62,6 +62,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
+- Interface: an explanation longer than one line (forms, settings, section introductions) now opens from a « ? » beside its label, on hover, focus or click, instead of filling the form; short hints, warnings and errors stay in view.
 - CSRs: **Re-key** is renamed **Duplicate**; it works as before (#474).
 - Issuance: an RSA certificate no longer carries keyAgreement, encipherOnly or decipherOnly, which an RSA key cannot honour (RFC 3279 §2.3.1); a notice names the bits removed (see UPGRADE.md) (#474).
 - Certificate policies: a template's reserved CA/Browser Forum OID is issued first, and when the CA's own policy is anyPolicy (the default) the CPS URI moves onto it and anyPolicy is no longer issued (BR 7.1.2.7.9); a template without such an OID issues the same extension as before, except that anyPolicy is also left out when the CA's own policy OID is one of these (see UPGRADE.md); a renewal that leaves the original's OID out says so in a notice (#477).
