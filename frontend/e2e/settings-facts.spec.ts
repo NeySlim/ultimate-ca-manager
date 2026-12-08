@@ -1,4 +1,4 @@
-import { test, expect, uid } from './support/fixtures'
+import { test, expect, uid, createCA, issueCert } from './support/fixtures'
 import type { Page, Locator } from '@playwright/test'
 
 // Settings and generic dialogs as typed facts: a technical value in a chip that copies it whole,
@@ -40,9 +40,13 @@ const LONG_HOST = 'runnervm0hi8g.xzi531oxwoauxd4ge3usvb0tpb.bx.internal.cloudapp
 async function openEventWithIp(page: Page, api: any) {
   const name = uid('facts')
   await api.post('/groups', { name })
-  const data = await api.get(`/audit/logs?page=1&per_page=50&action=group_create&search=${name}`)
+  return openEvent(page, api, 'group_create', name)
+}
+
+async function openEvent(page: Page, api: any, action: string, name: string) {
+  const data = await api.get(`/audit/logs?page=1&per_page=50&action=${action}&search=${name}`)
   const logs = Array.isArray(data) ? data : (data.logs || data.items || [])
-  const log = logs.find((l: any) => l.ip_address)
+  const log = logs.find((l: any) => l.ip_address && l.resource_name === name)
   expect(log, 'an entry with an IP address').toBeTruthy()
   await page.goto(`/audit?search=${name}`)
   await page.locator(`button[data-open="${log.id}"]`).first().click()
@@ -92,7 +96,11 @@ test.describe('a phone of 360 px', () => {
     await expect(row(main, 'Common name').locator('dd.v')).toHaveText(LONG_HOST)
     expect(await cutWords(main)).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-    const { dialog } = await openEventWithIp(page, api)
+    // A certificate this test issued, named like a cloud host: its Resource row wraps after the dots
+    const cn = `${uid('facts')}.xzi531oxwoauxd4ge3usvb0tpb.bx.example.com`
+    await issueCert(api, (await createCA(api)).id, { cn })
+    const { dialog } = await openEvent(page, api, 'certificate_created', cn)
+    await expect(row(dialog, 'Resource').locator('dd.v')).toHaveText(cn)
     expect(await cutWords(dialog)).toEqual([])
     // The client's signature, a sentence, goes under its term
     const client = row(dialog, 'Client')

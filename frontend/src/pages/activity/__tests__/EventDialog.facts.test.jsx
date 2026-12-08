@@ -43,6 +43,14 @@ describe('the event dialog', () => {
     expect(document.querySelector('.event-detail > dl.kv')).not.toHaveAttribute('style')
   })
 
+  it('wraps a long resource name after its dots, on a long row', () => {
+    render(<EventDialog log={LOG} locale="en" resource="facts-1.xzi531oxwoauxd4ge3usvb0tpb.bx.example.com" onClose={vi.fn()} onInspect={vi.fn()} canInspect={() => true} />)
+    const resource = row('audit.colResource')
+    expect(resource).toHaveClass('long')
+    expect(resource.querySelectorAll('dd.v wbr')).toHaveLength(5)
+    expect(resource.querySelector('dd.v')).toHaveTextContent('facts-1.xzi531oxwoauxd4ge3usvb0tpb.bx.example.com')
+  })
+
   it('names the system when no user did it, and shows no address it does not have', () => {
     render(<EventDialog log={{ ...LOG, username: null, ip_address: null, user_agent: null, success: true }} locale="en" resource="—"
       onClose={vi.fn()} onInspect={vi.fn()} canInspect={() => false} />)

@@ -6,6 +6,7 @@
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog } from '../../components/atelier/AtelierDialog'
 import { CodeValue, Facts } from '../../components/atelier/Detail'
+import { Breakable } from '../../components/atelier/Breakable'
 import { actionLabel } from './activityTypes'
 import { actionDetail } from './actionDetails'
 import { fullTime } from './activityDates'
@@ -22,7 +23,8 @@ export function EventDialog({ log, locale, resource, onClose, onInspect, canInsp
       <div className="event-detail">
         {log.details && <p>{actionDetail(log.details, t)}</p>}
         <Facts items={[
-          [t('audit.colResource'), resource],
+          // A certificate named after a host runs to 64 characters: it wraps after its dots, under its term
+          { label: t('audit.colResource'), value: resource && <Breakable text={resource} />, long: true },
           [t('audit.colUser'), log.username || t('common.system')],
           [t('audit.dateTime'), fullTime(log.timestamp, locale)],
           { label: t('audit.colResult'), state: log.success ? ['good', t('audit.badgeOk'), 'check'] : ['bad', t('audit.badgeFailed'), 'warning'] },
