@@ -1459,7 +1459,13 @@
       "cross": "Le pointillé relie deux autorités qu’un certificat croisé lie."
     },
     "repair": {
-      "counts": "{{cas}} AC, {{certs}} certificats",
+      "counts": "{{cas}}, {{certs}}",
+      "casCount_one": "{{count}} AC",
+      "casCount_other": "{{count}} AC",
+      "certsCount_one": "{{count}} certificat",
+      "certsCount_other": "{{count}} certificats",
+      "orphans_one": "{{count}} AC orpheline",
+      "orphans_other": "{{count}} AC orphelines",
       "running": "Réparation en cours…",
       "nextRun": "Prochain passage automatique",
       "neverRun": "Aucune exécution pour l’instant : les compteurs apparaissent après le premier passage."
@@ -3096,7 +3102,6 @@
     "chainRepairRun": "Lancer maintenant",
     "chainRepairCAs": "Autorités de certification",
     "chainRepairCerts": "Certificats",
-    "chainRepairOrphans": "orphelins",
     "loading": "Chargement du tableau de bord...",
     "sshCertificates": "Certificats SSH",
     "expiresInDays": "Expire dans {{count}} jours",

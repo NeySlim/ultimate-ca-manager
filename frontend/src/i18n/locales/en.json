@@ -709,7 +709,6 @@
     "chainRepairRun": "Run now",
     "chainRepairCAs": "Certificate Authorities",
     "chainRepairCerts": "Certificates",
-    "chainRepairOrphans": "orphans",
     "loading": "Loading dashboard...",
     "sshCertificates": "SSH Certificates",
     "expiresInDays": "Expires in {{count}} days",
@@ -1667,7 +1666,13 @@
       "cross": "The dotted line joins two authorities that a cross-certificate links."
     },
     "repair": {
-      "counts": "{{cas}} CAs, {{certs}} certificates",
+      "counts": "{{cas}}, {{certs}}",
+      "casCount_one": "{{count}} CA",
+      "casCount_other": "{{count}} CAs",
+      "certsCount_one": "{{count}} certificate",
+      "certsCount_other": "{{count}} certificates",
+      "orphans_one": "{{count}} orphan CA",
+      "orphans_other": "{{count}} orphan CAs",
       "running": "Repair running…",
       "nextRun": "Next automatic pass",
       "neverRun": "No run yet: the counts appear after the first pass."

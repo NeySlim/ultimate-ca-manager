@@ -715,7 +715,6 @@
     "chainRepairRun": "Запустити зараз",
     "chainRepairCAs": "Центри сертифікації",
     "chainRepairCerts": "Сертифікати",
-    "chainRepairOrphans": "сироти",
     "loading": "Завантаження панелі...",
     "sshCertificates": "Сертифікати SSH",
     "expiresInDays": "Закінчується через {{count}} днів",
@@ -1725,7 +1724,19 @@
       "cross": "Пунктирна лінія з'єднує два ЦС, пов'язані перехресним сертифікатом."
     },
     "repair": {
-      "counts": "ЦС: {{cas}}, сертифікатів: {{certs}}",
+      "counts": "{{cas}}, {{certs}}",
+      "casCount_one": "{{count}} ЦС",
+      "casCount_few": "{{count}} ЦС",
+      "casCount_many": "{{count}} ЦС",
+      "casCount_other": "{{count}} ЦС",
+      "certsCount_one": "{{count}} сертифікат",
+      "certsCount_few": "{{count}} сертифікати",
+      "certsCount_many": "{{count}} сертифікатів",
+      "certsCount_other": "{{count}} сертифіката",
+      "orphans_one": "{{count}} ЦС без видавця",
+      "orphans_few": "{{count}} ЦС без видавця",
+      "orphans_many": "{{count}} ЦС без видавця",
+      "orphans_other": "{{count}} ЦС без видавця",
       "running": "Виправлення виконується…",
       "nextRun": "Наступний автоматичний прохід",
       "neverRun": "Ще не виконувалося: кількості з'являться після першого проходу."

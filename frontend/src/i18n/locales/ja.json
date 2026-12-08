@@ -709,7 +709,6 @@
     "chainRepairRun": "今すぐ実行",
     "chainRepairCAs": "認証局",
     "chainRepairCerts": "証明書",
-    "chainRepairOrphans": "孤立",
     "loading": "ダッシュボードを読み込み中...",
     "sshCertificates": "SSH証明書",
     "expiresInDays": "{{count}} 日後に期限切れ",
@@ -1667,7 +1666,13 @@
       "cross": "点線は、クロス証明書で結ばれた2つの認証局を表します。"
     },
     "repair": {
-      "counts": "CA {{cas}} 件、証明書 {{certs}} 件",
+      "counts": "{{cas}}、{{certs}}",
+      "casCount_one": "CA {{count}} 件",
+      "casCount_other": "CA {{count}} 件",
+      "certsCount_one": "証明書 {{count}} 件",
+      "certsCount_other": "証明書 {{count}} 件",
+      "orphans_one": "孤立した CA {{count}} 件",
+      "orphans_other": "孤立した CA {{count}} 件",
       "running": "修復を実行中…",
       "nextRun": "次回の自動実行",
       "neverRun": "未実行: 最初の実行後に件数が表示されます。"

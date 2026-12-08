@@ -709,7 +709,6 @@
     "chainRepairRun": "立即运行",
     "chainRepairCAs": "证书颁发机构",
     "chainRepairCerts": "证书",
-    "chainRepairOrphans": "孤立",
     "loading": "加载仪表板…",
     "sshCertificates": "SSH 证书",
     "expiresInDays": "{{count}} 天后到期",
@@ -1667,7 +1666,13 @@
       "cross": "虚线连接由交叉证书关联的两个机构。"
     },
     "repair": {
-      "counts": "{{cas}} 个 CA，{{certs}} 张证书",
+      "counts": "{{cas}}，{{certs}}",
+      "casCount_one": "{{count}} 个 CA",
+      "casCount_other": "{{count}} 个 CA",
+      "certsCount_one": "{{count}} 张证书",
+      "certsCount_other": "{{count}} 张证书",
+      "orphans_one": "{{count}} 个孤立 CA",
+      "orphans_other": "{{count}} 个孤立 CA",
       "running": "正在修复…",
       "nextRun": "下次自动运行",
       "neverRun": "尚未运行：首次处理后会显示计数。"

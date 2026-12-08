@@ -88,8 +88,8 @@ export function ChainRepairBar({ data, running, onRun, canRunRepair, t, locale, 
                 <span className="mono ca-repair-pct">{formatPercent(pct, locale)}</span>
               </div>
             )}
-            <span>{t('cas.repair.counts', { cas: total, certs: crStats.total_certs || 0 })}</span>
-            {orphans > 0 && <span>{orphans} {t('dashboard.chainRepairOrphans')}</span>}
+            <span>{t('cas.repair.counts', { cas: t('cas.repair.casCount', { count: total }), certs: t('cas.repair.certsCount', { count: crStats.total_certs || 0 }) })}</span>
+            {orphans > 0 && <span>{t('cas.repair.orphans', { count: orphans })}</span>}
             {sameKey > 0 && <span>{sameKey} {t('dashboard.chainRepairSameKey')}</span>}
           </div>
         ) : (

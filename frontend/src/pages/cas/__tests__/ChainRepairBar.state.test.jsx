@@ -35,8 +35,9 @@ describe('ChainRepairBar states', () => {
     const progress = screen.getByRole('progressbar')
     expect(progress).toHaveAttribute('aria-valuenow', '75')
     expect(screen.getByText('75%')).toBeInTheDocument()
-    expect(screen.getByText('cas.repair.counts:{"cas":4,"certs":9}')).toBeInTheDocument()
-    expect(screen.getByText(/dashboard\.chainRepairOrphans/).textContent).toContain('1')
+    expect(screen.getByText(/cas\.repair\.counts/).textContent)
+      .toBe(t('cas.repair.counts', { cas: t('cas.repair.casCount', { count: 4 }), certs: t('cas.repair.certsCount', { count: 9 }) }))
+    expect(screen.getByText('cas.repair.orphans:{"count":1}')).toBeInTheDocument()
   })
 
   it('never rounds a remaining orphan up to 100 %', () => {

@@ -486,7 +486,7 @@ describe('CAsPage: functions in reach', () => {
       getChainRepairStatus.mockResolvedValue({ data: { stats: { total_cas: 7, total_certs: 3, orphan_cas: 1 }, task: { run_count: 2 } } })
       await act(async () => { vi.advanceTimersByTime(5000) })
       await waitFor(() => expect(within(screen.getByTestId('chain-repair')).queryByRole('status')).toBeNull())
-      expect(screen.getByText(/dashboard\.chainRepairOrphans/)).toBeInTheDocument()
+      expect(screen.getByText(/cas\.repair\.orphans/)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -497,7 +497,7 @@ describe('CAsPage: functions in reach', () => {
     renderAt()
     await loaded()
     expect(await screen.findByRole('button', { name: 'dashboard.chainRepairRun' })).toBeInTheDocument()
-    expect(screen.getByText(/dashboard\.chainRepairOrphans/)).toBeInTheDocument()
+    expect(screen.getByText(/cas\.repair\.orphans/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'dashboard.chainRepair' })).toBeNull()
   })
 

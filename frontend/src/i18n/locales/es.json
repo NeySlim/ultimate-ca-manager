@@ -709,7 +709,6 @@
     "chainRepairRun": "Ejecutar ahora",
     "chainRepairCAs": "Autoridades de certificación",
     "chainRepairCerts": "Certificados",
-    "chainRepairOrphans": "huérfanos",
     "loading": "Cargando panel...",
     "sshCertificates": "Certificados SSH",
     "expiresInDays": "Expira en {{count}} días",
@@ -1667,7 +1666,13 @@
       "cross": "La línea de puntos une dos autoridades vinculadas por un certificado cruzado."
     },
     "repair": {
-      "counts": "{{cas}} CA, {{certs}} certificados",
+      "counts": "{{cas}}, {{certs}}",
+      "casCount_one": "{{count}} CA",
+      "casCount_other": "{{count}} CA",
+      "certsCount_one": "{{count}} certificado",
+      "certsCount_other": "{{count}} certificados",
+      "orphans_one": "{{count}} CA huérfana",
+      "orphans_other": "{{count}} CA huérfanas",
       "running": "Reparación en curso…",
       "nextRun": "Próxima pasada automática",
       "neverRun": "Aún no se ha ejecutado: los recuentos aparecen tras la primera pasada."

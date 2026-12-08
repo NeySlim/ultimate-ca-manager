@@ -709,7 +709,6 @@
     "chainRepairRun": "Jetzt ausführen",
     "chainRepairCAs": "Zertifizierungsstellen",
     "chainRepairCerts": "Zertifikate",
-    "chainRepairOrphans": "verwaist",
     "loading": "Dashboard wird geladen...",
     "sshCertificates": "SSH-Zertifikate",
     "expiresInDays": "Läuft in {{count}} Tagen ab",
@@ -1667,7 +1666,13 @@
       "cross": "Die gepunktete Linie verbindet zwei CAs, die durch ein Kreuzzertifikat verknüpft sind."
     },
     "repair": {
-      "counts": "{{cas}} CAs, {{certs}} Zertifikate",
+      "counts": "{{cas}}, {{certs}}",
+      "casCount_one": "{{count}} CA",
+      "casCount_other": "{{count}} CAs",
+      "certsCount_one": "{{count}} Zertifikat",
+      "certsCount_other": "{{count}} Zertifikate",
+      "orphans_one": "{{count}} verwaiste CA",
+      "orphans_other": "{{count}} verwaiste CAs",
       "running": "Reparatur läuft…",
       "nextRun": "Nächster automatischer Durchlauf",
       "neverRun": "Noch kein Lauf: Die Zahlen erscheinen nach dem ersten Durchgang."
