@@ -1596,6 +1596,10 @@ class RestoreCoreMixin:
                 new_config = SystemConfig(key=key, value=value)
                 db.session.add(new_config)
             results['settings'] += 1
+        # The chain repair's counts described the database before the restore: none until its next pass
+        from services.ski_aki_backfill import REQUEST_KEY as REPAIR_REQUEST_KEY, STATS_KEY as REPAIR_STATS_KEY
+        SystemConfig.query.filter(SystemConfig.key.in_((REPAIR_STATS_KEY, REPAIR_REQUEST_KEY))) \
+            .delete(synchronize_session=False)
         # An archive older than 3.7 sets EST in days alone: no seconds of this instance outlive it (#477)
         if 'est_validity_days' in config_data and 'est_validity_seconds' not in config_data:
             stale = SystemConfig.query.filter_by(key='est_validity_seconds').first()
