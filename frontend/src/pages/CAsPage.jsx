@@ -213,7 +213,8 @@ export default function CAsPage() {
       done = true
       clearInterval(id)
       if (!res) { setChainRepair({ ...chainRepair, running: false, unreadable: true }); return }
-      setChainRepair(res.data || null)
+      // At the ceiling the strip stops saying running, whatever the server still says
+      setChainRepair(res.data ? { ...res.data, running: res.data.running && moved } : null)
       if (moved) loadCAs()
     }, REPAIR_POLL_MS)
     return () => { done = true; clearInterval(id) }

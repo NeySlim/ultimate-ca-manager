@@ -13,6 +13,7 @@ Runs at startup then hourly. Phases 2-4 handle late imports
 import base64
 import json
 import logging
+from datetime import datetime, timedelta, timezone
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
@@ -481,6 +482,10 @@ def backfill_ski_aki():
 # The last run's counts, read by every web worker and HA node: the run happens in the
 # scheduler process (or on the leader), never in the process that answers the route
 STATS_KEY = 'chain_repair.last_run'
+# A run now handed to the scheduler process: the task status it was asked from, until a run ends
+REQUEST_KEY = 'chain_repair.requested'
+# A request no scheduler took within this long is not shown as running any more
+REQUEST_TTL = timedelta(hours=1)
 
 
 def _store_last_run(stats):
@@ -496,6 +501,8 @@ def _store_last_run(stats):
                                             description='Counts of the last chain repair'))
             else:
                 row.value = value
+            # The run asked is over, in the same commit as its counts
+            SystemConfig.query.filter_by(key=REQUEST_KEY).delete(synchronize_session=False)
             db.session.commit()
             return
         except IntegrityError:
@@ -519,3 +526,47 @@ def get_last_run():
     if not isinstance(record, dict) or not isinstance(record.get('stats'), dict):
         return None
     return record
+
+
+def _marker(status):
+    return [(status or {}).get('run_count'), (status or {}).get('last_run')]
+
+
+def note_requested(status):
+    """Record a run now the scheduler process has not run yet, asked from task *status*."""
+    from sqlalchemy.exc import IntegrityError
+    from models import SystemConfig, db
+    from utils.datetime_utils import utc_isoformat, utc_now
+    value = json.dumps({'requested_at': utc_isoformat(utc_now()), 'task': _marker(status)})
+    for attempt in (1, 2):
+        try:
+            row = SystemConfig.query.filter_by(key=REQUEST_KEY).first()
+            if row is None:
+                db.session.add(SystemConfig(key=REQUEST_KEY, value=value,
+                                            description='Chain repair asked of the scheduler'))
+            else:
+                row.value = value
+            db.session.commit()
+            return
+        except IntegrityError:
+            db.session.rollback()  # another admin asked at the same time: update that row
+            if attempt == 2:
+                raise
+
+
+def requested_running(status):
+    """Whether a run asked of the scheduler is still going: asked from *status*, which has not
+    moved since, no run has ended, and the request is younger than REQUEST_TTL."""
+    from models import SystemConfig
+    from utils.datetime_utils import utc_now
+    row = SystemConfig.query.filter_by(key=REQUEST_KEY).first()
+    try:
+        record = json.loads(row.value) if row is not None and row.value else None
+        asked = datetime.fromisoformat(record['requested_at'].replace('Z', '+00:00'))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return False
+    if asked.tzinfo is None:
+        asked = asked.replace(tzinfo=timezone.utc)
+    now = utc_now()
+    now = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+    return record.get('task') == _marker(status) and now - asked < REQUEST_TTL

@@ -157,3 +157,63 @@ def test_run_now_still_going_in_the_scheduler_says_so(app, auth_client, orphan, 
 def test_the_counts_are_never_carried_by_a_backup():
     from services.backup import installation
     assert installation.is_local_setting(STATS_KEY)
+
+
+REQUEST_KEY = 'chain_repair.requested'
+
+
+@pytest.fixture
+def queued_run(app, monkeypatch):
+    """Run now handed to the scheduler process, which has not run it yet: the task status stays put."""
+    from services import scheduler_service
+    scheduler = scheduler_service.get_scheduler()
+    status = {'name': 'ski_aki_backfill', 'run_count': 4, 'last_run': '2026-12-08T07:00:00Z'}
+    monkeypatch.setattr(scheduler, 'run_task_now', lambda name: dict(status, queued=True))
+    monkeypatch.setattr(scheduler, 'get_task_status', lambda name: dict(status))
+    with app.app_context():
+        SystemConfig.query.filter_by(key=REQUEST_KEY).delete()
+        db.session.commit()
+    yield status
+    with app.app_context():
+        SystemConfig.query.filter_by(key=REQUEST_KEY).delete()
+        db.session.commit()
+
+
+def _running(auth_client):
+    r = auth_client.get('/api/v2/system/chain-repair')
+    assert r.status_code == 200, r.get_data(as_text=True)
+    return r.get_json()['data']['running']
+
+
+def test_a_run_asked_and_not_finished_reads_as_running_on_get(app, auth_client, orphan, no_local_stats, queued_run):
+    assert _running(auth_client) is False
+    assert auth_client.post('/api/v2/system/chain-repair/run').get_json()['data']['running'] is True
+    # Another admin, or the same page read again: the run is still going
+    assert _running(auth_client) is True
+    # The scheduler process runs it: its counts stored, the request is over
+    with app.app_context():
+        ski_aki_backfill.backfill_ski_aki()
+    assert _running(auth_client) is False
+
+
+def test_a_run_that_moved_the_task_without_counts_is_over(app, auth_client, orphan, no_local_stats, queued_run):
+    auth_client.post('/api/v2/system/chain-repair/run')
+    # The run failed before storing counts: the task status moved all the same
+    queued_run['run_count'] += 1
+    assert _running(auth_client) is False
+
+
+def test_a_request_never_taken_stops_reading_as_running(app, auth_client, orphan, no_local_stats, queued_run):
+    auth_client.post('/api/v2/system/chain-repair/run')
+    with app.app_context():
+        row = SystemConfig.query.filter_by(key=REQUEST_KEY).first()
+        record = json.loads(row.value)
+        record['requested_at'] = '2026-01-01T00:00:00Z'
+        row.value = json.dumps(record)
+        db.session.commit()
+    assert _running(auth_client) is False
+
+
+def test_the_run_request_is_never_carried_by_a_backup():
+    from services.backup import installation
+    assert installation.is_local_setting(REQUEST_KEY)

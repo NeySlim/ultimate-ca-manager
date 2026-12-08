@@ -517,6 +517,24 @@ describe('CAsPage: functions in reach', () => {
     }
   })
 
+  it('follows a run another page asked, and stops at the ceiling while the server still says running (#475)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      getChainRepairStatus.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: true } })
+      renderAt()
+      await loaded()
+      const strip = await screen.findByTestId('chain-repair')
+      expect(within(strip).getByRole('status')).toHaveTextContent('cas.repair.running')
+      for (let i = 0; i < 120; i += 1) await act(async () => { vi.advanceTimersByTime(5000) })
+      await waitFor(() => expect(screen.queryByText('cas.repair.running')).toBeNull())
+      const asked = getChainRepairStatus.mock.calls.length
+      await act(async () => { vi.advanceTimersByTime(60000) })
+      expect(getChainRepairStatus.mock.calls.length).toBe(asked)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows chain repair unasked when an authority is orphaned', async () => {
     getChainRepairStatus.mockResolvedValue({ data: { stats: { total_cas: 6, orphan_cas: 2 }, task: {} } })
     renderAt()

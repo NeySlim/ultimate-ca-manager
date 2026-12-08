@@ -7,7 +7,7 @@ from flask import g, request
 from auth.unified import has_permission, require_auth
 from utils.response import success_response, error_response
 from services.audit_service import AuditService
-from services.ski_aki_backfill import get_last_run
+from services.ski_aki_backfill import get_last_run, note_requested, requested_running
 from services.scheduler_service import get_scheduler
 from services.updates import get_current_version
 from services import compliance_preflight, fips_preflight
@@ -129,7 +129,8 @@ def get_chain_repair_status():
     """Get chain repair task status and last run stats"""
     try:
         task_status = get_scheduler().get_task_status('ski_aki_backfill') or {}
-        return success_response(data=_chain_repair_payload(task_status))
+        # A run asked of the scheduler process and not over, from any worker or node
+        return success_response(data=_chain_repair_payload(task_status, running=requested_running(task_status)))
     except Exception as e:
         logger.error(f"Failed to get chain repair status: {e}")
         return error_response("Failed to get chain repair status", 500)
@@ -145,6 +146,8 @@ def run_chain_repair():
             return error_response("Chain repair task not found", 404)
         # Still going in the scheduler process: the stored counts are the previous run's
         running = bool(result.get('queued'))
+        if running:
+            note_requested(result)
         return success_response(data=_chain_repair_payload(result, running=running))
     except Exception as e:
         logger.error(f"Chain repair failed: {e}")

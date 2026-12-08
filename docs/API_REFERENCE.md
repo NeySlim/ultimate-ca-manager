@@ -4130,7 +4130,7 @@ POST /api/v2/system/chain-repair/run
 # Response: same as GET, with the counts of this run
 ```
 
-`stats` holds the counts the last run stored, whichever process or HA node ran it, and `stats_at` when that run ended; both are `null` before the first run. The run happens in the scheduler process: when it is still going after 30 seconds, `POST` answers `running: true` with the previous run's counts (`null` before the first one), and the new counts are read by `GET` once `task.run_count` moves.
+`stats` holds the counts the last run stored, whichever process or HA node ran it, and `stats_at` when that run ended; both are `null` before the first run. The run happens in the scheduler process: when it is still going after 30 seconds, `POST` answers `running: true` with the previous run's counts (`null` before the first one), and the new counts are read by `GET` once `task.run_count` moves. Until then `GET` answers `running: true` too, from any worker or HA node; a run that no scheduler takes within an hour is no longer reported as running. A restore drops the stored counts, which described the database before it: `stats` is `null` until the next run.
 
 ### Security - Encryption Status
 ```http
