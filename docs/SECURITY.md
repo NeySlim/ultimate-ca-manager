@@ -62,7 +62,7 @@ timestamp:nonce:hmac_signature
 - SSO flows: `/api/v2/sso/callback`, `/api/v2/sso/login`, `/api/v2/sso/ldap/login`, `/api/v2/sso/saml/metadata`, `/api/v2/sso/available`
 - Protocol endpoints: `/acme/`, `/scep/`, `/.well-known/` (EST), `/ocsp`, `/cdp/`, `/ca/`, `/tsa`, `/ssh/setup/`, and the XCEP/WSTEP paths
 - Health checks: `/api/health`, `/api/v2/health`
-- Requests authenticated with `X-API-Key`
+- Requests that present an API key: `X-API-Key`, or `Authorization: Bearer` with a UCM API key (prefix `ucm_ak_`; any other bearer token is ignored)
 
 ---
 
@@ -297,35 +297,35 @@ A consolidated audit landed in v2.142. All changes are operator-transparent exce
 
 | Area | Change | Action required |
 |------|--------|-----------------|
-| **HSM runtime installer** | `POST /api/v2/hsm/install-dependencies` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager. See [HSM_DOCKER.md](./HSM_DOCKER.md). |
-| **Session directory perms** | Boot refuses to start if perms are not `0o700` (`RuntimeError: Refusing to boot: session dir <path> has perms <oct>, expected 0o700`) | DEB/RPM/Docker handle this; manual installs must `chown ucm:ucm <dir> && chmod 0700 <dir>` |
-| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from CIDRs in `security.trusted_proxies` | Set `security.trusted_proxies` if you terminate TLS on a reverse proxy; direct deployments unaffected |
+| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager. See [HSM_DOCKER.md](./HSM_DOCKER.md). |
+| **Session directory perms** | UCM sets the session directory to `0700` at start; if the mode stays wider (for example the directory belongs to another user), it logs `Session directory <path> has world/group-readable perms` and refuses to start | DEB/RPM/Docker handle this; manual installs: make the directory owned by the `ucm` user |
+| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from the addresses or CIDRs listed in `UCM_TRUSTED_PROXIES` | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy; direct deployments unaffected |
 | **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10 000 rows, returns `413` on overflow | Split larger imports |
 | **CRL on-demand** (`/cdp/<ca>.crl`) | Per-CA serialisation lock, returns `503` + `Retry-After: 5` under contention | None, clients honour `Retry-After`. Cached CRL endpoint unaffected. |
 | **Webhooks** | DNS revalidated at delivery time (closes DNS-rebinding window between config and delivery) | None. RFC1918/.lan/.local still allowed by design (on-prem) |
-| **2FA backup codes** | Hashed at rest (PBKDF2-HMAC-SHA256), atomic single-use consumption (`UPDATE ... WHERE hash = ? AND used_at IS NULL`) | None: re-generate codes after upgrade for fresh hashes |
+| **2FA backup codes** | Hashed at rest (PBKDF2-HMAC-SHA256), atomic single-use consumption (optimistic `UPDATE ... WHERE backup_codes = <previous list>`: the loser of a race is refused) | None: re-generate codes after upgrade for fresh hashes |
 | **Approval quorum** | Per-request DB lock, recount-in-transaction, idempotent re-submit | None |
 | **ACME account keys** | Encrypted at rest with master key | None: migrated transparently on first read |
 | **Audit IP** | `client_ip()` honours `X-Forwarded-For` only behind trusted proxy | None: same as mTLS row |
 | **SCEP CSR copy** | KU/EKU stripped to whitelist (`digitalSignature`, `keyEncipherment`, `serverAuth`, `clientAuth`); arbitrary client-supplied bits are dropped | Use templates/policies for non-default usages |
 | **EST endpoints** | Per-request `est_enabled` check returns `503 EST disabled` instead of falling through to SPA HTML | None |
-| **Database commits** | All `api/v2/*` go through `safe_commit()` (rollback + log on failure) | None |
+| **Database commits** | Most `api/v2/*` routes commit through `safe_commit()` (rollback + log on failure) | None |
 
 ### Backend security helpers
 
-The hardening pass also exposed reusable helpers in `backend/utils/`:
+The hardening pass also exposed reusable helpers in `backend/utils/` (and `audit_event` in `backend/services/audit`):
 
 | Helper | Module | Purpose |
 |--------|--------|---------|
-| `is_request_from_trusted_proxy()` | `trusted_proxy` | Bool: true only if request comes from `security.trusted_proxies` CIDR |
+| `is_request_from_trusted_proxy()` | `trusted_proxy` | Bool: true only if the immediate peer is in `UCM_TRUSTED_PROXIES` |
 | `client_ip()` | `trusted_proxy` | Resolves XFF only behind trusted proxy, else `remote_addr` |
-| `reject_untrusted_proxy_headers()` | `trusted_proxy` | 401 helper for routes consuming proxy-injected headers |
+| `reject_untrusted_proxy_headers()` | `trusted_proxy` | Bool: true when the named proxy headers must be ignored because the request did not come from a trusted proxy (logs a warning when they are present) |
 | `validate_url_not_cloud_metadata()` | `ssrf_protection` | Default for user-supplied outbound URLs (webhooks, SSO, ACME proxy, imports) |
 | `validate_url_not_private()` | `ssrf_protection` | Strict, only when target MUST be public Internet (rare) |
-| `safe_commit()` | `safe_commit` | Wrapped `db.session.commit()` with rollback + log |
-| `audit_event(action=..., ip=client_ip(), ...)` | `audit` | Shorthand for `AuditService.log_action` |
-| `require_json_body` | `validation` | Decorator: 400 if body is missing/invalid JSON |
-| `parse_request_pagination()` | `validation` | `(page, per_page)` from query string with bounds |
+| `safe_commit()` | `db_transaction` | Wrapped `db.session.commit()` with rollback + log |
+| `audit_event(action=..., resource_type=..., ...)` | `services/audit` | Shorthand for `AuditService.log_action` |
+| `require_json_body` | `decorators` | Decorator: 400 if body is missing/invalid JSON |
+| `parse_request_pagination()` | `pagination` | `(page, per_page)` from query string with bounds |
 
 > **SSRF policy reminder.** UCM is on-prem. RFC1918, loopback, `.lan`/`.local`/`.corp` are the **primary use case**, not an attack vector. Use `validate_url_not_cloud_metadata` (blocks cloud-metadata + loopback only) for any user-supplied outbound URL, never `validate_url_not_private`, which would break LAN webhooks, internal SSO, and local ACME validation.
 
@@ -343,7 +343,7 @@ Second consolidated audit. Operator-transparent unless noted.
 | **EST (RFC 7030)** | `serverkeygen` encrypts the generated key under the **client mTLS pubkey**, not the issued cert | None |
 | **SCEP (RFC 8894)** | Renewal rejected when signer cert expired or not yet valid | None |
 | **CA/cert/CSR APIs** | Whitelisted key params, capped validity (≤3650 d), URL validation (CRL DP / AIA / OCSP / IDP), HSM key lock on bind, EC curve whitelist, CSR proof-of-possession (`is_signature_valid`) | None |
-| **RBAC** | Reserved role names rejected (`admin`/`operator`/`viewer`), permission whitelist with wildcard, system roles immutable | Use custom role names |
+| **RBAC** | Reserved role names rejected (the built-in roles: `admin`, `operator`, `auditor`, `viewer`, `none`), permission whitelist with wildcard, system roles immutable | Use custom role names |
 | **SSO OIDC** | PKCE (S256) + nonce on auth flow | None |
 | **HSM** | Provider secrets encrypted at rest, sign payload cap 1 MiB, FK-guarded deletes | None |
 | **MSCA** | Fail-closed encryption, EOBO admin gate, audit, size caps | None |
@@ -373,7 +373,7 @@ Threat model:
 
 Every signing path (issuance, CSR signing, CRL, SCEP, TSA) refuses an offline CA. The `update_ca` endpoint can no longer flip the `offline` flag, only the dedicated `take_offline` / `restore` endpoints do, both of which require the password.
 
-Audit actions: `ca.offline.password_protected`, `ca.offline.file_exported`, `ca.restore.password_protected`, `ca.restore.file_exported`. The legacy free-text "offline reason" field is no longer collected, the mode IS the audit record.
+Audit actions: `ca_offline` and `ca_restored`, with the mode (`password_protected` or `file_exported`) in the entry's details. The legacy free-text "offline reason" field is no longer collected, the mode IS the audit record.
 
 The offline password follows the user password policy (see section 3).
 
@@ -383,7 +383,7 @@ The offline password follows the user password policy (see section 3).
 
 ### 1. Initial Setup
 ```bash
-# 1. Sign in and set the admin password (the default one must be changed before anything else)
+# 1. Sign in with the initial administrator password (generated into DATA_DIR/initial-admin-password, or the one you provided) and change it
 # 2. Generate and set encryption key
 # 3. Configure HTTPS with proper certificate
 # 4. Set strong SECRET_KEY in /etc/ucm/ucm.env

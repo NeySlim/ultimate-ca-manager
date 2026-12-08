@@ -17,10 +17,10 @@ A tour of the Ultimate Certificate Manager console: where each module lives and 
 A menu path in this guide such as **Modules** > **PKI** > **Certificates** means: open the **Modules** menu in the top bar, pick the group, then the page. The top bar holds:
 
 - the UCM logo, which goes back to the Dashboard
-- **Dashboard**, **Certificates** and **Certificate Authorities**, always present; a count on the Certificates link shows how many certificates are expiring or expired, and following the link dismisses it until the count changes
+- **Overview**, **Certificates** and **Authorities**, always present, and **Activity** (the audit log) for accounts that may read it; a count on the Certificates link shows how many certificates are expiring or expired, and following the link dismisses it until the count changes
 - up to three modules you pinned
 - the **Modules** menu, which lists every module you may open in four groups: **PKI**, **Protocols**, **Governance** and **Administration**. Modules you have no right to are not shown. The pin button next to a module keeps it in the bar; a message says so when a fourth is refused
-- search (`Ctrl K`), the help button, the theme menu, the notification bell and your account menu (a card with your initials, name, role and login, your e-mail, sign-in method and its SSO or LDAP provider, two-factor authentication, inactivity lock and end of the session, then **My Account**, **Lock** (also `Alt Shift L` outside a text field: every tab locks, the lock screen says the session was locked; the server keeps the session locked, refusing it everything and reopening it neither for a client certificate nor for an SSO sign-in, until your account unlocks it with its password, then its second factor, or with its client certificate or passkey, all offered together on the lock screen; with a client certificate the lock protects only as well as the certificate itself, since the same certificate unlocks: keep it on a smart card with a PIN, or in a certificate store that asks before using it) and **Sign out**); one menu or panel of the bar is open at a time
+- search (`Ctrl K`), the language menu, the theme menu, the notification bell, the help button and your account menu (a card with your initials, name, role and login, your e-mail, sign-in method and its SSO or LDAP provider, two-factor authentication, inactivity lock and end of the session, then **My Account**, **Lock** (also `Alt Shift L` outside a text field: every tab locks, the lock screen says the session was locked; the server keeps the session locked, refusing it everything and reopening it neither for a client certificate nor for an SSO sign-in, until your account unlocks it with its password, then its second factor, or with its client certificate or passkey, all offered together on the lock screen; with a client certificate the lock protects only as well as the certificate itself, since the same certificate unlocks: keep it on a smart card with a PIN, or in a certificate store that asks before using it) and **Sign out**); one menu or panel of the bar is open at a time
 
 The bell lists what needs your attention: critical items and pending approvals from the To handle queue (ACME failure, Approval pending, CRL due, CRL overdue, CRL refused, Manual renewal due, Automatic renewal blocked, CA expiring, Deployment left on the old certificate, HTTPS left on the old certificate, Trust store certificate expiring or expired), plus Backup failed, Restore failed, Session revoked and Sessions revoked from the audit log. Queue entries open the page of the item, audit entries open the audit log, and a queue entry without a path has no link; nothing is approved or retried from the bell itself. Mark an item, or all of them, as read.
 
@@ -32,7 +32,7 @@ On a page, the **list** holds the items and the **details** show the selected it
 
 ### Dashboard
 
-Open **Dashboard** in the top bar. On an instance without any certificate, an administrator first sees three steps: a root CA, an issuing CA, then a protocol (ACME, SCEP or EST), each leading to its screen; **Later** folds them into one line that keeps the progress. The overview then shows four figures (certificates, items to handle, expired certificates, and the ACME, SCEP and EST failures of the current UTC day) with, under them, the pending signing requests, revoked certificates and SSH certificates, each opening its list; then ten cards, each loading on its own: **To handle**, **Automation health**, **Issuances by source**, **Expiry horizon**, **Compliance**, **Revocation coverage**, **Hierarchy**, **Latest operations**, **Authorities and HSM** and **Revocations per day**. The header offers **Issue** to who may issue certificates.
+Open **Overview** in the top bar. On an instance without any certificate, an administrator first sees three steps: a root CA, an issuing CA, then a protocol (ACME, SCEP or EST), each leading to its screen; **Later** folds them into one line that keeps the progress. The overview then shows four figures (certificates, items to handle, certificates expiring within 30 days with those already expired, and the ACME, SCEP and EST failures of the current UTC day) with, under them, the pending signing requests, revoked certificates and SSH certificates, each opening its list; then ten cards, each loading on its own: **To handle**, **Automation health**, **Issuances by source**, **Expiry horizon**, **Compliance**, **Revocation coverage**, **Hierarchy**, **Latest operations**, **Authorities and HSM** and **Revocations per day**. The header offers **Issue** to who may issue certificates.
 
 - The **Operator** and **Manager** presets of the header choose which cards are shown; **Cards** opens a dialog to tick the cards, move them up and down or apply a preset (**All cards** shows them all in the initial order). The menu of a card hides it or opens the same dialog. The layout follows your account. The **To handle** figure, or a link of another card, shows the To handle card again if you had hidden it; the failures figure does the same with **Automation health**, one row per protocol. A type asked for that has no row keeps its chip, at 0, and says so, with **See the whole queue**.
 - **To handle** lists the interventions by urgency, critical first, six of them, and a button under them shows the rest. Each row gives the name, its type and the cause, then a short delay with the exact date. A button acts where UCM can: **Renew** for a manual renewal, **Retry** for a renewal the ACME client failed, **Publish now** for a CRL due or missing, each with the matching write permission, and the name then opens the object; any other row has **Review**, **View the CA** or **Open**, which opens the object it names: the approval, the SCEP or key recovery request, the ACME order, the CA or its CRL; if someone handled it meanwhile, a message says so. A failed Retry or publication leaves a message with **Retry** to start it again. The chips filter by type, and what needs no action today is counted on a line of its own that **Show** unfolds.
@@ -62,7 +62,7 @@ In the **Modules** menu, the arrow keys, `Home` and `End` move between pages.
 
 ### Certificates
 
-Open **Modules** > **PKI** > **Certificates**, or **Certificates** in the top bar.
+Open **Certificates** in the top bar.
 
 **Issuing.** Click **Issue**, fill in the common name, subject alternative names, issuing CA, template and validity, then confirm. Certificates can also be imported (PEM, DER or PKCS#12). A hybrid pair (a classical certificate and an ML-DSA one, RFC 9763) is issued from the same form.
 
@@ -86,9 +86,9 @@ Open **Modules** > **PKI** > **Certificates**, or **Certificates** in the top ba
 
 ### Certificate Authorities
 
-Open **Modules** > **PKI** > **Certificate Authorities**, or **Certificate Authorities** in the top bar.
+Open **Authorities** in the top bar.
 
-**Creating a CA.** Click **Create** (**Create CA** when the list is empty). The dialog chooses what to make: a self-signed root, an intermediate signed by a parent CA, or a CA signed by an external CA (CSR). Set the common name, organization, key type and validity. RSA 4096 or ECDSA P-384 are sensible choices; ML-DSA keys are offered too. EdDSA (Ed25519, Ed448) suits only clients that verify it (OpenSSL, Go, Java 15 and later): web browsers, Windows (CryptoAPI/CNG) and SCEP clients reject what such a CA issues. **Import** brings in an existing CA certificate, with or without its private key.
+**Creating a CA.** Click **Create CA**. The dialog chooses what to make: a self-signed root, an intermediate signed by a parent CA, or a CA signed by an external CA (CSR). Set the common name, organization, key type and validity. RSA 4096 or ECDSA P-384 are sensible choices; ML-DSA keys are offered too. EdDSA (Ed25519, Ed448) suits only clients that verify it (OpenSSL, Go, Java 15 and later): web browsers, Windows (CryptoAPI/CNG) and SCEP clients reject what such a CA issues. **Import** brings in an existing CA certificate, with or without its private key.
 
 **Duplicating a CA.** **Duplicate**, under **Other actions** in the panel of a CA, opens the creation dialog prefilled from it: type, parent CA (only while it can sign), the subject without its common name, key type and size (on the same HSM provider while it is connected), validity, path length, name constraints, the CA name in URLs, digest, RSA scheme, compliance profile, key usage, serverAuth, and the policy constraints, inhibitAnyPolicy and SIA addresses. The common name is left empty on purpose: RFC 5280 allows two CAs with the same name, but many clients then build the wrong chain, so enter a new one. A new key is always generated; the serial number, key identifiers, signature and dates are never copied. The CRL distribution point, OCSP, AIA, the CPS and the other settings of the CA details are not taken at creation: set them again on the new CA. A notice above the form lists what was not carried over. A revoked, expired or keyless CA can be duplicated too. It needs the right to create a CA (write:cas).
 
@@ -110,7 +110,7 @@ Offline mode prevents a CA from signing anything (CSRs, certificates, intermedia
 
 1. Open the CA detail panel
 2. Click **Take Offline**
-3. Confirm, then enter and confirm a password (12+ chars, mixed case, digit, symbol: same policy as user passwords)
+3. Confirm, then enter and confirm a password of at least 12 characters that also meets the user password policy (mixed case, digit, symbol by default)
 4. Choose a mode:
    - **Password Protected**: key stays in the database, re-wrapped under your password (plus the master key on top). Restore = enter password.
    - **Key File Exported**: key is exported as a password-encrypted PKCS#8 PEM and **deleted from UCM**. Restore = re-upload file + password. The downloaded file is the only copy: store it safely.
@@ -122,7 +122,7 @@ The CA list shows an **Offline** badge while offline. Existing CRLs continue to 
 1. Open the offline CA's detail panel
 2. Click **Restore CA**
 3. Enter the offline password
-4. If the CA was exported to file, also select the previously downloaded `.key.pem` file
+4. If the CA was exported to file, also select the previously downloaded `<CA name>-offline.key` file
 5. The CA returns to its previous status and resumes signing
 
 ⚠️ Lose the password (or the file in file-exported mode) and the CA is unrecoverable: there is no master override.
@@ -311,7 +311,7 @@ Creating a CA on an HSM key, an existing one or one generated for it, needs the 
 
 ### Audit Logs
 
-Open **Modules** > **Administration** > **Audit Logs** (**Activity** in the main bar). Every operation is recorded: who did what, when and from where. Search the text, choose an operation type, and open **Filters** for the dates, the user, the result and the action codes. **Export the log** downloads CSV or JSON; in the « ⋯ » menu, **Verify integrity** checks the log chain for tampering and **Clean up old logs…** purges old entries with a retention.
+Open **Activity** in the top bar (shown to accounts that may read the audit log). Every operation is recorded: who did what, when and from where. Search the text, choose an operation type, and open **Filters** for the dates, the user, the result and the action codes. **Export the log** downloads CSV or JSON; in the « ⋯ » menu, **Verify integrity** checks the log chain for tampering and **Clean up old logs…** purges old entries with a retention.
 
 ### System Logs
 
