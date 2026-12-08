@@ -101,7 +101,7 @@ describe('IssueCertificateForm against the Atelier', () => {
     choose(LABEL.template, '7')
     expect(advancedToggle().getAttribute('aria-expanded')).toBe('false')
     expect(advancedToggle().textContent).toContain(`${P}advancedHintTemplate`)
-    expect(field('common.organization').value).toBe('Example')
+    expect(field('common.organization (O)').value).toBe('Example')
   })
 
   it('keeps a validity the user typed through a template change, and says it', async () => {
@@ -115,7 +115,7 @@ describe('IssueCertificateForm against the Atelier', () => {
     expect(announced()).toContain(`${P}keptValidity`)
     // Back to no template: its subject leaves with it, the type returns to the default
     choose(LABEL.template, '')
-    expect(field('common.organization').value).toBe('')
+    expect(field('common.organization (O)').value).toBe('')
     expect(field(LABEL.certType).value).toBe('server')
   })
 
@@ -208,7 +208,7 @@ describe('IssueCertificateForm against the Atelier', () => {
     expect(ekus.textContent).toContain(`${P}eku.clientAuth`)
     expect(rowOf(review, 'advanced').textContent).toContain(`${P}advancedChanged`)
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}back`) }))
-    type('common.organization', 'Other Org')
+    type('common.organization (O)', 'Other Org')
     const changed = await toReview()
     expect([...changed.querySelectorAll('[data-row]')].map((r) => r.dataset.row)).toContain('subject')
   })
@@ -241,7 +241,7 @@ describe('IssueCertificateForm renewal', () => {
     expect(advancedToggle().getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(advancedToggle())
     expect(field(`${P}hash`).value).toBe('SHA-256')
-    expect(field('common.organization').value).toBe('Example')
+    expect(field('common.organization (O)').value).toBe('Example')
     const hint = screen.getByTestId('issue-hint')
     expect(hint.textContent).toContain('RSA 2048')
     expect(hint.textContent).toContain(`${P}hintCsrRenew`)

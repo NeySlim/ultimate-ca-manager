@@ -7,6 +7,7 @@ import { AtelierDialog, Facts, Icon, Pill } from './atelier'
 import { VALIDITY } from '../constants/config'
 import { algorithmName, findAlgorithm } from '../lib/keyAlgorithms'
 import { subDayWords } from '../lib/duration'
+import { dnLabel } from '../lib/dnLabel'
 
 const SAN_SAMPLES = {
   dns: 'DNS: server.example.com',
@@ -48,7 +49,7 @@ export function TemplatePreviewModal({ open, onClose, template }) {
   const keyDisplay = keyRow ? algorithmName(keyRow, t) : (template.key_type || '—')
   const list = (v) => (Array.isArray(v) ? v.join(', ') : v)
   const rows = [
-    [t('templates.commonName'), template.default_cn || template.allow_any_cn ? 'your-common-name.domain.com' : t('templates.fixedCN')],
+    [dnLabel(t, 'commonName'), template.default_cn || template.allow_any_cn ? 'your-common-name.domain.com' : t('templates.fixedCN')],
     [t('templates.template'), template.name],
     [t('common.keyAlgorithm'), keyDisplay],
     [t('common.validityPeriod'), `${subDayWords(template.validity_seconds, t) || t('templates.validityDays', { count: validityDays })} (${validFrom} → ${validTo})`],

@@ -21,6 +21,7 @@ import { csrsService, casService, mscaService, ekuService, certificatesService }
 import { useNotification } from '../contexts'
 import { usePermission, useModals } from '../hooks'
 import { extractData, downloadBlob } from '../lib/utils'
+import { dnLabel } from '../lib/dnLabel'
 import { getSanValidationError, sanRowsToPayload } from '../lib/sanValidate'
 import { VALIDITY } from '../constants/config'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../lib/caSelection'
@@ -842,7 +843,7 @@ export default function CSRsPage() {
         <AtelierDialog title={t('csrs.generateCSR')} subtitle={t('csrs.generateDescription')} size="wide" onClose={closeGenerate} testId="csr-generate-dialog">
           <form noValidate onSubmit={(e) => { e.preventDefault(); handleGenerate() }}>
             <div className="form-fields">
-              <Input id="csr-gen-cn" label={`${t('common.commonName')} *`} value={genCN} onChange={(e) => setGenCN(e.target.value)} placeholder="example.com" required data-autofocus="" />
+              <Input id="csr-gen-cn" label={`${dnLabel(t, 'commonName')} *`} value={genCN} onChange={(e) => setGenCN(e.target.value)} placeholder="example.com" required data-autofocus="" />
               <Select id="csr-gen-key" label={t('common.keyType')} value={genKeyType} onChange={setGenKeyChoice}
                 options={groupedOptions(csrKeys, t, k => algorithmName(k, t, 'csrKey'), k => k.csr)}
                 after={<BrainpoolNotice atelier label={KEY_ALGORITHMS.find(k => k.csr === genKeyType)?.label} />} />
@@ -851,12 +852,12 @@ export default function CSRsPage() {
                   <Icon name={genSubjectOpen ? 'down' : 'right'} /><span>{t('certificates.subjectDetails')}</span>
                 </button>
                 <div className="subject-grid" id="csr-gen-subject" hidden={!genSubjectOpen}>
-                  <Input id="csr-gen-country" label={t('common.country')} value={genCountry} onChange={(e) => setGenCountry(e.target.value)} placeholder="US" maxLength={2} />
-                  <Input id="csr-gen-state" label={t('common.state')} value={genState} onChange={(e) => setGenState(e.target.value)} placeholder={t('certificates.statePlaceholder')} />
-                  <Input id="csr-gen-locality" label={t('common.locality')} value={genLocality} onChange={(e) => setGenLocality(e.target.value)} placeholder={t('certificates.localityPlaceholder')} />
+                  <Input id="csr-gen-country" label={dnLabel(t, 'country')} value={genCountry} onChange={(e) => setGenCountry(e.target.value)} placeholder="US" maxLength={2} />
+                  <Input id="csr-gen-state" label={dnLabel(t, 'state')} value={genState} onChange={(e) => setGenState(e.target.value)} placeholder={t('certificates.statePlaceholder')} />
+                  <Input id="csr-gen-locality" label={dnLabel(t, 'locality')} value={genLocality} onChange={(e) => setGenLocality(e.target.value)} placeholder={t('certificates.localityPlaceholder')} />
                   <Input id="csr-gen-email" label={t('common.email')} type="email" value={genEmail} onChange={(e) => setGenEmail(e.target.value)} placeholder={t('certificates.emailPlaceholder')} />
-                  <Input id="csr-gen-org" label={t('common.organization')} value={genOrg} onChange={(e) => setGenOrg(e.target.value)} placeholder={t('certificates.orgPlaceholder')} />
-                  <Input id="csr-gen-ou" label={t('csrs.department')} value={genOU} onChange={(e) => setGenOU(e.target.value)} placeholder={t('csrs.departmentPlaceholder')} />
+                  <Input id="csr-gen-org" label={dnLabel(t, 'organization')} value={genOrg} onChange={(e) => setGenOrg(e.target.value)} placeholder={t('certificates.orgPlaceholder')} />
+                  <Input id="csr-gen-ou" label={dnLabel(t, 'orgUnit')} value={genOU} onChange={(e) => setGenOU(e.target.value)} placeholder={t('csrs.departmentPlaceholder')} />
                 </div>
               </div>
               <SanRows id="csr-gen-san" legend={t('csrs.sansList')} rows={genSans} onChange={setGenSans} types={['DNS', 'IP', 'Email', 'URI', 'UPN']} t={t} />

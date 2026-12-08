@@ -194,8 +194,8 @@ export default function RequestCertificateForm({
           <Select id="acme-request-env" label={t('acme.environment')} full value={formData.environment}
             onChange={(val) => setFormData(prev => ({ ...prev, environment: val }))}
             options={[
-              { value: 'staging', label: t('acme.staging') + ' - ' + t('acme.stagingDesc') },
-              { value: 'production', label: t('acme.production') + ' - ' + t('acme.productionDesc') }
+              { value: 'staging', label: t('acme.stagingOption') },
+              { value: 'production', label: t('acme.productionOption') }
             ]} />
         )}
         <Select id="acme-request-key-source" label={t('acme.keySource')} value={formData.key_source} full={formData.key_source === 'csr'}

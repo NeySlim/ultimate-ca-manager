@@ -12,7 +12,7 @@ export const P = 'certificates.issueForm.'
 export const LABEL = {
   template: `${P}template`,
   ca: `${P}authority`,
-  cn: `${P}commonName`,
+  cn: 'common.commonName (CN)',
   key: `${P}keyAlgorithm`,
   days: `${P}validity`,
   certType: 'certificates.certType',

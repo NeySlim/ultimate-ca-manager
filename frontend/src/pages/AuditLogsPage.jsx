@@ -183,7 +183,7 @@ export default function AuditLogsPage() {
       showSuccess(t('common.exportedFormat', { format: format.toUpperCase() }))
       setDialog(null)
     } catch {
-      showError(t('audit.exportLogs') + ' ' + t('common.failed').toLowerCase())
+      showError(t('audit.exportLogsFailed'))
     }
   }
 

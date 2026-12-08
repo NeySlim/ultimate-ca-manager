@@ -21,7 +21,7 @@ test.describe('desktop', () => {
     await expect(dialog).toBeVisible()
     expect(await dialog.evaluate((el) => el.tagName)).toBe('DIALOG')
     expect(Math.round((await box(dialog)).width)).toBe(920)
-    const cn = dialog.getByLabel(/^Common Name/)
+    const cn = dialog.getByLabel(/^Common name/)
     await expect(cn).toBeFocused()
     expect(Math.round((await box(cn)).height)).toBe(36)
     await page.keyboard.press('Escape')
