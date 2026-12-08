@@ -53,10 +53,12 @@ describe('TemplateForm pinned subject fields', () => {
     it(`carries the subject field's own label and token in ${code}`, async () => {
       await real.changeLanguage(code)
       render(<TemplateForm template={template} onSubmit={vi.fn()} onCancel={() => {}} />)
+      const { pinnedField } = resources[code].translation.templates
+      // Translated, not the English prefix copied over
+      if (code !== 'en') expect(pinnedField).not.toBe(resources.en.translation.templates.pinnedField)
       for (const [id, attr, token] of FIELDS) {
         const pinned = labelOf(`tpl-pin-${id}`)
-        expect(pinned).toContain(`${resources[code].translation.common[attr]} (${token})`)
-        expect(pinned).not.toBe(labelOf(`tpl-${id}`))
+        expect(pinned).toBe(pinnedField.replace('{{field}}', `${resources[code].translation.common[attr]} (${token})`))
         expect(pinned).not.toMatch(/—/)
       }
     })
