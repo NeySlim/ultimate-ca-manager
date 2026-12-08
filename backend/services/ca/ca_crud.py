@@ -78,9 +78,10 @@ class CAcrudMixin:
         return True
 
     @staticmethod
-    def stage_ca_deletion(ca: CA, username: str) -> SimpleNamespace:
+    def stage_ca_deletion(ca: CA, username: str, enrolments=None) -> SimpleNamespace:
         """Stage in the session everything deleting ``ca`` writes, without committing; returns
-        what ``finish_ca_deletion`` needs once the caller's commit went through."""
+        what ``finish_ca_deletion`` needs once the caller's commit went through. ``enrolments``:
+        the mTLS enrolments ``ca`` signed when the caller already looked them up, else looked up."""
         # Snapshot for the webhook payload before the row is gone
         _ca_snapshot = ca.to_dict()
         # And for the audit entry, which is written once the row actually is
@@ -115,9 +116,11 @@ class CAcrudMixin:
 
         # The mTLS enrolments of what it signed: their status could no longer be read (#490)
         from services import mtls_enrollment
+        if enrolments is None:
+            enrolments = mtls_enrollment.enrolments_issued_by([ca])
         enrolments = [SimpleNamespace(id=e.id, user_id=e.user_id, name=e.name, cert_serial=e.cert_serial,
                                       cert_subject=e.cert_subject)
-                      for e in mtls_enrollment.enrolments_issued_by([ca])]
+                      for e in enrolments]
         if enrolments:
             from models.auth_certificate import AuthCertificate
             AuthCertificate.query.filter(AuthCertificate.id.in_([e.id for e in enrolments])).delete(

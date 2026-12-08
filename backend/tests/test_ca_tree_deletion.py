@@ -147,10 +147,10 @@ def test_a_failure_midway_leaves_everything_whole(app, auth_client, tree, monkey
     files = _files(app, tree)
     original = CAService.stage_ca_deletion
 
-    def stage(ca, username):
+    def stage(ca, username, *rest):
         if ca.id == tree['root']:  # the certificates and both sub-CAs are staged by now
             raise RuntimeError('refused by the database')
-        return original(ca, username)
+        return original(ca, username, *rest)
     monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
     top = _top_audit(app)
     r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
@@ -228,14 +228,14 @@ def test_a_sub_ca_that_appeared_under_the_tree_refuses_the_commit(app, auth_clie
     original = CAService.stage_ca_deletion
     newcomer = []
 
-    def stage(ca, username):
+    def stage(ca, username, *rest):
         if ca.id == tree['root'] and not newcomer:
             late = CA(refid=str(uuid.uuid4()), descr='Tree490 latecomer', serial=0, caref=ca.refid,
                       subject='CN=Tree490 latecomer', issuer=ca.subject, crt=ca.crt)
             db.session.add(late)
             db.session.flush()
             newcomer.append(late.refid)
-        return original(ca, username)
+        return original(ca, username, *rest)
     monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
     r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
     assert r.status_code == 409, r.data
@@ -251,7 +251,7 @@ def test_a_deadlock_answers_409_and_deletes_nothing(app, auth_client, tree, monk
     class Deadlock(Exception):
         sqlstate = '40P01'
 
-    def stage(ca, username):
+    def stage(ca, username, *rest):
         raise OperationalError('DELETE', {}, Deadlock())
     monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
     r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
@@ -348,6 +348,37 @@ def test_staging_past_its_time_budget_deletes_nothing(app, auth_client, tree, mo
     assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
 
 
+def test_the_budget_also_counts_the_cas_without_certificates(app, auth_client, create_ca, monkeypatch):
+    """A tree of CAs that issued nothing is timed too: each CA staged is checked against the budget."""
+    from services.ca import tree_deletion
+    tag = uuid.uuid4().hex[:6]
+    root = create_ca(cn=f'Tree490 Bare {tag}')
+    sub = _intermediate(auth_client, root['id'], f'Tree490 Bare sub {tag}')
+    with app.app_context():
+        name = db.session.get(CA, root['id']).descr
+    clock = iter(range(0, 10_000, 30))
+    monkeypatch.setattr(tree_deletion, 'monotonic', lambda: next(clock))
+    monkeypatch.setenv('UCM_WORKER_TIMEOUT', '120')
+    r = auth_client.post(f"{CAS}/{root['id']}/delete-tree", json={'confirm': name})
+    assert r.status_code == 409, r.data
+    with app.app_context():
+        assert db.session.get(CA, root['id']) is not None and db.session.get(CA, sub['id']) is not None
+
+
+def test_the_enrolments_are_looked_for_once_for_the_whole_tree(auth_client, tree, monkeypatch):
+    import services.mtls_enrollment as enrolment_service
+    calls = []
+    original = enrolment_service.enrolments_by_issuer
+
+    def counted(cas):
+        calls.append(len(cas))
+        return original(cas)
+    monkeypatch.setattr(enrolment_service, 'enrolments_by_issuer', counted)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 200, r.data
+    assert calls == [3]
+
+
 @pytest.fixture
 def scep_on_leaf(app, tree):
     with app.app_context():
@@ -437,11 +468,11 @@ def test_a_sub_ca_created_during_the_cascade_is_never_left_orphan(app, auth_clie
     original = CAService.stage_ca_deletion
     staging, go = threading.Event(), threading.Event()
 
-    def stage(ca, username):
+    def stage(ca, username, *rest):
         if ca.id == tree['root']:
             staging.set()
             go.wait(20)
-        return original(ca, username)
+        return original(ca, username, *rest)
     monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
     clear_admin_password_flag(app)
     creator = app.test_client()

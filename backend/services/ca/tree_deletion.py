@@ -186,20 +186,27 @@ def delete_tree(root_id: int, confirm, username: str) -> dict:
             raise TreeRefused(409, f'Cannot delete CA {root_name} with what it issued: '
                                    f'{len(blockers)} blocker(s) remain.', blockers)
         from worker_timeout import worker_timeout
+        from services import mtls_enrollment
         budget_ends = monotonic() + worker_timeout() / 3
+
+        def within_budget():
+            if monotonic() > budget_ends:
+                raise TreeRefused(409, f'Deleting CA {root_name} with what it issued takes too long: '
+                                       f'nothing was deleted; {ONE_BY_ONE}')
+        # One pass over the enrolments for the whole tree, each one under the CA that signed it
+        enrolments = mtls_enrollment.enrolments_by_issuer(cas)
         staged_certs, staged_cas = [], []
         for ca in cas:
             for cert in _certificates_of(ca):
-                if monotonic() > budget_ends:
-                    raise TreeRefused(409, f'Deleting CA {root_name} with what it issued takes too long: '
-                                           f'nothing was deleted; {ONE_BY_ONE}')
+                within_budget()
                 staged = CertificateService.stage_certificate_deletion(cert, username, strict=True)
                 CertificateService.stage_certificate_row_removal(cert, staged)
                 staged_certs.append(staged)
             # The certificates' deletes reach the database before their CA's (foreign key)
             db.session.flush()
-            staged_cas.append(CAService.stage_ca_deletion(ca, username))
+            staged_cas.append(CAService.stage_ca_deletion(ca, username, enrolments.get(ca.refid, [])))
             db.session.flush()
+            within_budget()
         if _grown(cas):
             raise TreeRefused(409, RETRY)
         db.session.commit()
