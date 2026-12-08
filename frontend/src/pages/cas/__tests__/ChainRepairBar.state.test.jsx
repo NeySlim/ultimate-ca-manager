@@ -63,6 +63,7 @@ describe('ChainRepairBar states', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('cas.repair.lastRunFailed')
     expect(screen.getByRole('alert')).toHaveTextContent('OperationalError: boom')
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
+    expect(screen.getByTestId('chain-repair')).toHaveClass('warn')
   })
 
   it('says nothing of a failure while a run is going', () => {

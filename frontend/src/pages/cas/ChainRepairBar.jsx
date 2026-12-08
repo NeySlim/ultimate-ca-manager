@@ -55,7 +55,7 @@ export function ChainRepairBar({ data, running, onRun, canRunRepair, t, locale, 
   const sameKey = crStats?.same_key_distinct_certs || 0
   // Rounded down: 100 % only when nothing is left to link; no share at all of zero authorities
   const pct = total > 0 ? Math.floor(((total - orphans) / total) * 100) : null
-  const attention = orphans > 0 || sameKey > 0 || findings.length > 0
+  const attention = orphans > 0 || sameKey > 0 || findings.length > 0 || !!data.error
 
   return (
     <section className={attention ? 'notice warn ca-repair' : 'notice ca-repair'} aria-labelledby="ca-repair-title" data-testid="chain-repair">
