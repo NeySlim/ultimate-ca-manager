@@ -141,7 +141,7 @@ export default {
     ],
     warnings: [
       "Une AC ML-DSA ne peut pas encore être exportée en PKCS#12 ni en JKS : exportez le certificat et la clé privée en PEM. Les clients sans prise en charge de ML-DSA (OpenSSL avant 3.5, la plupart des navigateurs aujourd’hui) ne peuvent pas vérifier ce qu’elle signe",
-      'Une AC ne peut pas être supprimée tant qu’elle a des AC intermédiaires ou des certificats émis : révoquez-les et supprimez-les d’abord',
+      'Une AC ne peut pas être supprimée seule tant qu’elle a des AC intermédiaires ou des certificats émis : révoquez-les et supprimez-les d’abord, ou cochez Supprimer aussi ce qu’elle a émis dans son dialogue Supprimer',
       'Les clés privées sont stockées chiffrées sous la clé maître ; perdre la base de données, ou la clé maître sans sauvegarde UCM, signifie perdre les clés',
       'Les mots de passe du mode hors ligne ne sont PAS récupérables : stockez-les dans votre coffre-fort avant de confirmer',
       'Un certificat croisé ne remplace jamais le certificat propre d’une AC : une intermédiaire qui serait re-certifiée sous un autre émetteur est refusée (409) sauf si vous la rattachez comme certificat croisé ou remplacez le certificat actuel ; un roulement de racine sous le même nom d’émetteur le remplace',
@@ -298,6 +298,8 @@ Ce qui se passe ensuite :
 ## Supprimer une AC
 
 La suppression est refusée (409) tant que l’AC a des AC intermédiaires, a émis des certificats, ou est liée à un profil SCEP ou à un autre service. Révoquez et supprimez ses certificats, et supprimez ses enfants d’abord.
+
+**Supprimer** sur une AC qui a émis des sous-AC ou des certificats propose **Supprimer aussi ce qu’elle a émis**, avec leur nombre : une fois le nom de l’AC saisi, l’AC, toutes les sous-AC en dessous et tous les certificats qu’elles ont émis partent en une seule transaction, tous ou aucun. Il faut delete:cas, et delete:certificates sur chaque AC de l’arbre. Un profil SCEP ou d’inscription Windows, un domaine ACME ou une autre liaison sur une AC de l’arbre refuse toujours la suppression, et le dialogue la nomme. La CRL et le répondeur OCSP de ces AC s’arrêtent, les certificats valides sont supprimés sans être révoqués, et chaque suppression a sa propre entrée d’audit. Une clé conservée dans un HSM y reste. La barre de sélection supprime sans cette option.
 
 Dans la vue liste, cochez plusieurs autorités et utilisez **Supprimer** dans la barre de sélection (delete:cas sur toutes les AC) pour les supprimer en une action ; **Exporter PEM** télécharge leurs certificats. Les AC filles partent avant leurs parentes : une racine s’en va avec les intermédiaires cochées avec elle. Un rapport nomme chaque autorité refusée par le serveur, avec son motif.
 

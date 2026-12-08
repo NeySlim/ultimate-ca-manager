@@ -1806,6 +1806,22 @@
       "createRootHint": "Needs a protocol base URL in http and a CAA issuer domain name; downloads the Debian weak key lists.",
       "inherited": "A TLS subordinate of {{name}}, which is in the CA/Browser Forum mode, is in the mode too (BR 1.1).",
       "outOfScope": "Without serverAuth this CA issues outside the Baseline Requirements: it does not take the mode of {{name}} (BR 7.1.2.3)."
+    },
+    "deleteTree": {
+      "title": "Delete {{name}}",
+      "issued": "This CA issued sub-CAs or certificates: it cannot be deleted alone.",
+      "option": "Also delete what it issued",
+      "counts": "{{subCas}} and {{certificates}} in all",
+      "subCas_one": "{{count}} sub-CA",
+      "subCas_other": "{{count}} sub-CAs",
+      "certificates_one": "{{count}} certificate",
+      "certificates_other": "{{count}} certificates",
+      "stops": "The CRL and the OCSP responder of these CAs stop. Certificates still valid are deleted without being revoked. Each deletion is recorded in the audit log.",
+      "refused": "Refused while these remain:",
+      "outOfScope": "outside your scope, your right to delete certificates does not cover this CA.",
+      "typeName": "To confirm, type the name of the CA:",
+      "submit": "Delete all",
+      "deleted": "Deleted: the CA, {{subCas}} and {{certificates}}"
     }
   },
   "csrs": {
@@ -3905,7 +3921,8 @@
       "truststore_remove": "Trust anchor removed",
       "scep_ra_issued": "SCEP RA certificate issued",
       "scep_ra_rotated": "SCEP RA certificate renewed",
-      "scep_ra_rotate_now": "SCEP RA certificate renewed on demand"
+      "scep_ra_rotate_now": "SCEP RA certificate renewed on demand",
+      "ca_tree_deleted": "Authority deleted with what it issued"
     },
     "format_csv": "One row per event",
     "format_json": "Structured data",

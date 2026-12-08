@@ -1,0 +1,94 @@
+/**
+ * DeleteCATreeDialog: deleting a CA that issued sub-CAs or certificates (#490).
+ *
+ * Alone it cannot go; the option deletes it with everything below it once its name is typed.
+ * The refusals the server knows (bindings, CAs outside the caller's scope) are listed with their reason.
+ */
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { casService } from '../../services'
+import { AtelierDialog, Icon } from '../atelier'
+import { treeCounts } from '../../lib/caTreeCounts'
+
+/** One refusal of the server, worded: a CA outside the scope in the locale, a binding as the server says it */
+function refusalText(t, blocker) {
+  const reason = blocker.reason === 'out_of_scope' ? t('cas.deleteTree.outOfScope') : blocker.message
+  const names = blocker.names?.length ? ` (${blocker.names.join(', ')})` : ''
+  return `${blocker.ca_name}: ${reason}${names}`
+}
+
+export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
+  const { t } = useTranslation()
+  const [cascade, setCascade] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [refusals, setRefusals] = useState(tree?.blockers || [])
+  const [failure, setFailure] = useState('')
+  const name = tree?.name || ''
+  const matches = typed.trim() === name && name !== ''
+  const canSubmit = cascade && matches && refusals.length === 0 && !busy
+
+  const close = () => { if (!busy) onClose?.() }
+
+  const submit = async (e) => {
+    e?.preventDefault?.()
+    if (!canSubmit) return
+    setBusy(true)
+    setFailure('')
+    try {
+      onMutate?.()
+      const res = await casService.deleteTree(ca.id, name)
+      onDeleted?.((res?.data ?? res)?.deleted || null)
+    } catch (err) {
+      const blockers = err?.data?.details?.blockers
+      if (Array.isArray(blockers) && blockers.length) setRefusals(blockers)
+      else setFailure(err?.message || t('common.deleteFailed'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AtelierDialog title={t('cas.deleteTree.title', { name })} size="narrow" onClose={close} testId="ca-delete-tree-dialog">
+      <form onSubmit={submit}>
+        <p className="notice warn"><Icon name="warning" /><span>{t('cas.deleteTree.issued')}</span></p>
+        <label className="checkbox-line" htmlFor="ca-delete-tree-option">
+          <input type="checkbox" id="ca-delete-tree-option" checked={cascade} onChange={(e) => setCascade(e.target.checked)}
+            data-testid="ca-delete-tree-option" aria-describedby="ca-delete-tree-counts" />
+          <span>{t('cas.deleteTree.option')}
+            <small id="ca-delete-tree-counts" className="muted" style={{ display: 'block' }} data-testid="ca-delete-tree-counts">
+              {treeCounts(t, 'cas.deleteTree.counts', tree?.sub_cas ?? 0, tree?.certificates ?? 0)}
+            </small>
+          </span>
+        </label>
+        {cascade && (
+          <>
+            <p className="notice bad" data-testid="ca-delete-tree-stops"><Icon name="block" /><span>{t('cas.deleteTree.stops')}</span></p>
+            {refusals.length > 0 && (
+              <div className="notice bad" role="alert" data-testid="ca-delete-tree-refusals">
+                <Icon name="warning" />
+                <span><strong>{t('cas.deleteTree.refused')}</strong>
+                  <ul className="link-list">
+                    {refusals.map((b, i) => <li key={`${b.ca_id}-${i}`} className="small">{refusalText(t, b)}</li>)}
+                  </ul>
+                </span>
+              </div>
+            )}
+            <div className="field full">
+              <label htmlFor="ca-delete-tree-name">{t('cas.deleteTree.typeName')} <strong className="mono">{name}</strong></label>
+              <input id="ca-delete-tree-name" type="text" value={typed} autoComplete="off" spellCheck={false} data-autofocus=""
+                onChange={(e) => setTyped(e.target.value)} data-testid="ca-delete-tree-name"
+                aria-invalid={(typed.length > 0 && !matches) || undefined} disabled={refusals.length > 0} />
+            </div>
+          </>
+        )}
+        {failure && <p className="field-error" role="alert"><Icon name="warning" /><span>{failure}</span></p>}
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={close} disabled={busy}>{t('common.cancel')}</button>
+          <button type="submit" className="btn danger" data-write="" disabled={!canSubmit} data-testid="ca-delete-tree-submit">
+            {t('cas.deleteTree.submit')}
+          </button>
+        </div>
+      </form>
+    </AtelierDialog>
+  )
+}

@@ -1806,6 +1806,22 @@
       "createRootHint": "http のプロトコルベース URL と CAA 発行者ドメイン名が必要です。Debian の弱い鍵のリストをダウンロードします。",
       "inherited": "CA/Browser Forum モードにある {{name}} の TLS 下位 CA も、このモードになります (BR 1.1)。",
       "outOfScope": "serverAuth がないため、この CA は Baseline Requirements の範囲外で発行します: {{name}} のモードを引き継ぎません (BR 7.1.2.3)。"
+    },
+    "deleteTree": {
+      "title": "{{name}} を削除",
+      "issued": "この CA は下位 CA または証明書を発行しています。単独では削除できません。",
+      "option": "発行したものもすべて削除する",
+      "counts": "合計: {{subCas}}、{{certificates}}",
+      "subCas_one": "下位 CA {{count}} 件",
+      "subCas_other": "下位 CA {{count}} 件",
+      "certificates_one": "証明書 {{count}} 件",
+      "certificates_other": "証明書 {{count}} 件",
+      "stops": "これらの CA の CRL と OCSP レスポンダーは停止します。有効な証明書は失効されずに削除されます。各削除は監査ログに記録されます。",
+      "refused": "次の項目が残っているため拒否されました:",
+      "outOfScope": "権限の範囲外です。証明書を削除する権限はこの CA に及びません。",
+      "typeName": "確認のため、CA の名前を入力してください:",
+      "submit": "すべて削除",
+      "deleted": "削除しました: CA、{{subCas}}、{{certificates}}"
     }
   },
   "csrs": {
@@ -3905,7 +3921,8 @@
       "truststore_remove": "トラストアンカーを削除",
       "scep_ra_issued": "SCEP RA 証明書を発行",
       "scep_ra_rotated": "SCEP RA 証明書を更新",
-      "scep_ra_rotate_now": "SCEP RA 証明書を要求により更新"
+      "scep_ra_rotate_now": "SCEP RA 証明書を要求により更新",
+      "ca_tree_deleted": "認証局を発行物とともに削除"
     },
     "format_csv": "イベントごとに1行",
     "format_json": "構造化データ",

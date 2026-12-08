@@ -21,6 +21,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - mTLS: a session opened with a client certificate stayed open after the certificate was revoked, until it expired; revoking it (user certificates, Account, Certificates, a hold included) or removing its enrolment now closes its sessions on every node, audited as `session_revoke`.
 - mTLS: a revoked certificate read **Disabled** in Account; it now reads **Revoked**. A refused certificate is logged once per sign-in request instead of once per API call of a page load.
 - mTLS: the Settings note asked for a service restart, though the TLS listener reloads on its own; it now says so, and the Required mode warning names the ACME, SCEP and EST clients and API keys it refuses without a certificate.
+### Added
+
+- CAs: the deletion of a CA that issued sub-CAs or certificates offers to delete them with it, once its name is typed: the whole tree goes in one transaction or nothing does, a binding on any CA of the tree still refuses it, and each deletion is audited (#490).
 
 ## [3.7] - 2026-12-08
 

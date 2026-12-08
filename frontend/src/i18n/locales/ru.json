@@ -1872,6 +1872,26 @@
       "createRootHint": "Нужны базовый URL протоколов в http и доменное имя издателя CAA; загружает списки слабых ключей Debian.",
       "inherited": "Подчинённый TLS-ЦС для {{name}}, который находится в режиме CA/Browser Forum, тоже находится в режиме (BR 1.1).",
       "outOfScope": "Без serverAuth этот ЦС выпускает вне Baseline Requirements: он не наследует режим {{name}} (BR 7.1.2.3)."
+    },
+    "deleteTree": {
+      "title": "Удалить {{name}}",
+      "issued": "Этот ЦС выпустил подчинённые ЦС или сертификаты: его нельзя удалить отдельно.",
+      "option": "Удалить также всё, что он выпустил",
+      "counts": "Всего {{subCas}} и {{certificates}}",
+      "subCas_one": "{{count}} подчинённый ЦС",
+      "subCas_few": "{{count}} подчинённых ЦС",
+      "subCas_many": "{{count}} подчинённых ЦС",
+      "subCas_other": "{{count}} подчинённого ЦС",
+      "certificates_one": "{{count}} сертификат",
+      "certificates_few": "{{count}} сертификата",
+      "certificates_many": "{{count}} сертификатов",
+      "certificates_other": "{{count}} сертификата",
+      "stops": "CRL и OCSP-ответчик этих ЦС прекращают работу. Ещё действующие сертификаты удаляются без отзыва. Каждое удаление записывается в журнал аудита.",
+      "refused": "Отклонено, пока остаётся следующее:",
+      "outOfScope": "вне вашей области, ваше право удалять сертификаты не распространяется на этот ЦС.",
+      "typeName": "Для подтверждения введите имя ЦС:",
+      "submit": "Удалить всё",
+      "deleted": "Удалено: ЦС, {{subCas}} и {{certificates}}"
     }
   },
   "csrs": {
@@ -4081,7 +4101,8 @@
       "truststore_remove": "Доверенный корень удалён",
       "scep_ra_issued": "Выпущен сертификат RA SCEP",
       "scep_ra_rotated": "Обновлён сертификат RA SCEP",
-      "scep_ra_rotate_now": "Сертификат RA SCEP обновлён по запросу"
+      "scep_ra_rotate_now": "Сертификат RA SCEP обновлён по запросу",
+      "ca_tree_deleted": "ЦС удалён вместе с выпущенным"
     },
     "format_csv": "Одна строка на событие",
     "format_json": "Структурированные данные",

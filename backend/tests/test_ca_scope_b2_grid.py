@@ -62,9 +62,10 @@ def test_a_global_only_route_refuses_a_limited_holder(app, limited, route):
 
 def test_a_scoped_route_lets_a_limited_holder_in(app, scoped):  # noqa: F811
     """The decorator lets it through: whatever the route answers, it is not the 403 of a refusal.
-    The page rights no CA limits (dashboard, templates, audit) are held on every CA."""
+    The rights no CA limits (dashboard, templates, audit, delete:cas) are held on every CA."""
     session = scoped.client(scoped=ROLE_SCOPABLE_PERMISSIONS,
-                            permissions=('read:dashboard', 'read:templates', 'read:audit', 'export:audit'))
+                            permissions=('read:dashboard', 'read:templates', 'read:audit', 'export:audit',
+                                         'delete:cas'))
     refused = []
     for (method, rule), cls in sorted(B2_GRID.items()):
         if cls != SCOPED or method != 'GET':

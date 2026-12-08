@@ -1274,6 +1274,40 @@ def delete_ca(ca_id):
         return error_response('Failed to delete CA', 500)
 
 
+# A route of its own (#490): the plain DELETE stays global only, this one weighs the caller's
+# delete:certificates, which may hold on some CAs only, against every CA of the tree
+@bp.route('/api/v2/cas/<int:ca_id>/delete-tree', methods=['GET'])
+@require_auth(['delete:cas', 'delete:certificates'], ca_scoped=True)
+def delete_tree_preview(ca_id):
+    """What deleting the CA with its sub-CAs and their certificates would remove; changes nothing."""
+    from services.ca import tree_deletion
+    ca = db.session.get(CA, ca_id)
+    if not ca:
+        return error_response('CA not found', 404)
+    return success_response(data=tree_deletion.preview(ca))
+
+
+@bp.route('/api/v2/cas/<int:ca_id>/delete-tree', methods=['POST'])
+@require_auth(['delete:cas', 'delete:certificates'], ca_scoped=True)
+def delete_tree(ca_id):
+    """Delete the CA, its sub-CAs and every certificate they issued, all or nothing.
+    Body: {"confirm": "<the CA's name>"}."""
+    from services.ca import tree_deletion
+    data = request.get_json(silent=True)
+    confirm = data.get('confirm') if isinstance(data, dict) else None
+    username = g.current_user.username if hasattr(g, 'current_user') else 'system'
+    try:
+        counts = tree_deletion.delete_tree(ca_id, confirm, username)
+    except tree_deletion.TreeRefused as refused:
+        details = {'blockers': refused.blockers} if refused.blockers else None
+        return error_response(refused.message, refused.status, details=details)
+    except Exception:
+        return error_response('Failed to delete the CA with what it issued: nothing was deleted', 500)
+    return success_response(data={'deleted': counts},
+                            message=f"Deleted the CA, {counts['sub_cas']} sub-CA(s) and "
+                                    f"{counts['certificates']} certificate(s)")
+
+
 def announce_ca_revoked(ca, username, reason):
     """Webhook and WebSocket notice of a CA revocation; returns the CA's
     snapshot, taken before the emit (subscribers may commit)."""

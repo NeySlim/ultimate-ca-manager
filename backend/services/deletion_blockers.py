@@ -18,7 +18,7 @@ when they checked conditions one at a time.
 """
 
 from dataclasses import dataclass
-from typing import Iterator, Optional
+from typing import Iterator, Optional, Tuple
 
 from models import CA, Certificate, db
 from models.policy import CertificatePolicy
@@ -42,6 +42,8 @@ class DeletionBlocker:
     status: int
     message: str
     brief: str
+    # The bindings in the way, by name, where they have one (#490)
+    names: Tuple[str, ...] = ()
 
 
 def first_blocker(blockers: Iterator[DeletionBlocker]) -> Optional[DeletionBlocker]:
@@ -70,9 +72,12 @@ def parse_bulk_ids(data):
     return ids, None
 
 
-def ca_deletion_blockers(ca) -> Iterator[DeletionBlocker]:
-    """Why this certificate authority may not be deleted."""
-    child_cas = CA.query.filter_by(caref=ca.refid).count()
+def ca_deletion_blockers(ca, tree=False) -> Iterator[DeletionBlocker]:
+    """Why this certificate authority may not be deleted.
+
+    ``tree``: its sub-CAs and the certificates it issued go with it (#490), so they do not block.
+    """
+    child_cas = 0 if tree else CA.query.filter_by(caref=ca.refid).count()
     if child_cas > 0:
         yield DeletionBlocker(
             409,
@@ -81,7 +86,7 @@ def ca_deletion_blockers(ca) -> Iterator[DeletionBlocker]:
             f'{child_cas} intermediate CA(s) depend on it',
         )
 
-    issued_certs = Certificate.query.filter_by(caref=ca.refid).count()
+    issued_certs = 0 if tree else Certificate.query.filter_by(caref=ca.refid).count()
     if issued_certs > 0:
         yield DeletionBlocker(
             409,
@@ -92,42 +97,51 @@ def ca_deletion_blockers(ca) -> Iterator[DeletionBlocker]:
     # Bindings that name the authority by foreign key: PostgreSQL refuses the
     # delete outright, SQLite would leave them pointing at nothing.
     from models.scep import ScepProfile
-    scep_profiles = ScepProfile.query.filter_by(ca_refid=ca.refid).count()
+    scep_names = sorted(n for (n,) in db.session.query(ScepProfile.name).filter_by(ca_refid=ca.refid))
+    scep_profiles = len(scep_names)
     if scep_profiles > 0:
         yield DeletionBlocker(
             409,
             f'Cannot delete CA: {scep_profiles} SCEP profile(s) issue from it. '
             'Rebind or delete them first.',
             f'{scep_profiles} SCEP profile(s) issue from it',
+            tuple(scep_names),
         )
     from models import WindowsEnrollmentProfile as Profile
-    windows_profiles = Profile.query.filter(
-        db.or_(Profile.issuing_ca_refid == ca.refid, Profile.policy_ca_refid == ca.refid)).count()
+    windows_names = sorted(n for (n,) in db.session.query(Profile.name).filter(
+        db.or_(Profile.issuing_ca_refid == ca.refid, Profile.policy_ca_refid == ca.refid)))
+    windows_profiles = len(windows_names)
     if windows_profiles > 0:
         yield DeletionBlocker(
             409,
             f'Cannot delete CA: {windows_profiles} Windows enrollment profile(s) use it. '
             'Point them at another CA first.',
             f'{windows_profiles} Windows enrollment profile(s) use it',
+            tuple(windows_names),
         )
     from models.acme_models import AcmeDomain, AcmeLocalDomain
-    acme_domains = (AcmeDomain.query.filter_by(issuing_ca_id=ca.id).count()
-                    + AcmeLocalDomain.query.filter_by(issuing_ca_id=ca.id).count())
+    acme_names = sorted(
+        [d for (d,) in db.session.query(AcmeDomain.domain).filter_by(issuing_ca_id=ca.id)]
+        + [d for (d,) in db.session.query(AcmeLocalDomain.domain).filter_by(issuing_ca_id=ca.id)])
+    acme_domains = len(acme_names)
     if acme_domains > 0:
         yield DeletionBlocker(
             409,
             f'Cannot delete CA: {acme_domains} ACME domain(s) issue from it. '
             'Point them at another CA first.',
             f'{acme_domains} ACME domain(s) issue from it',
+            tuple(acme_names),
         )
     from models.policy import CertificatePolicy
-    policies = CertificatePolicy.query.filter_by(ca_id=ca.id).count()
+    policy_names = sorted(n for (n,) in db.session.query(CertificatePolicy.name).filter_by(ca_id=ca.id))
+    policies = len(policy_names)
     if policies > 0:
         yield DeletionBlocker(
             409,
             f'Cannot delete CA: {policies} issuance policy(ies) are scoped to it. '
             'Rescope or delete them first.',
             f'{policies} issuance policy(ies) scoped to it',
+            tuple(policy_names),
         )
     yield from _ca_setting_blockers(ca)
     from models.deploy import CRLDeployBinding

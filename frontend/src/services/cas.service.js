@@ -38,6 +38,15 @@ export const casService = {
     return apiClient.delete(`/cas/${id}`)
   },
 
+  // The CA with its sub-CAs and their certificates (#490): what would go, then the deletion itself
+  async deleteTreePreview(id) {
+    return apiClient.get(`/cas/${id}/delete-tree`)
+  },
+
+  async deleteTree(id, confirm) {
+    return apiClient.post(`/cas/${id}/delete-tree`, { confirm })
+  },
+
   // What turning the CA/Browser Forum mode on would break (#483); changes nothing
   async cabfPreflight(id) {
     return apiClient.get(`/cas/${id}/cabf-preflight`)

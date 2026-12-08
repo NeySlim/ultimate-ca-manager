@@ -976,6 +976,19 @@ DELETE /api/v2/cas/{ca_id}
 
 Answers `204`, or `409` with the reason while the CA is still in use: intermediate CAs or certificates under it, SCEP or Windows enrollment profiles, ACME domains, issuance policies, CRL deployments, or a setting that names it (the default SCEP, ACME issuing or EST CA, the TSA CA, the trusted mTLS CA, an EST label). The message says where to change it; the CA is deleted once nothing names it.
 
+### Delete CA with what it issued
+```http
+GET /api/v2/cas/{ca_id}/delete-tree
+POST /api/v2/cas/{ca_id}/delete-tree
+Content-Type: application/json
+
+{ "confirm": "Example Root CA" }
+```
+
+Deletes the CA, every sub-CA below it and every certificate these CAs issued, in one transaction: all of them or nothing (#490). The caller needs `delete:cas` and `delete:certificates`, and `delete:certificates` must cover every CA of the tree when it is limited to some CAs. `confirm` must be the CA's name (`name` of the preview); certificates still valid are deleted without being revoked, and the CRL and OCSP responder of every deleted CA stop. The files of the CAs and certificates are removed after the commit; a key held in an HSM is never destroyed, as for a single CA.
+
+`GET` changes nothing and returns `id`, `name`, `cas` (the CA included), `sub_cas`, `certificates`, `blockers` and `can_delete`. `POST` answers `200` with `data.deleted` (`cas`, `sub_cas`, `certificates`), `400` when `confirm` does not match, `404` for an unknown CA, or `409` with `details.blockers`: each one has `ca_id`, `ca_name`, `reason` (`binding`, or `out_of_scope` for a CA outside the caller's scope) and `message`, and `names` lists the SCEP profiles, Windows enrollment profiles, ACME domains or issuance policies in the way. Every blocker of `DELETE /api/v2/cas/{ca_id}` applies to each CA of the tree, except its sub-CAs and certificates. Each CA and certificate deleted has its own audit entry (`ca_deleted`, `cert_deleted`), and the whole one more, `ca_tree_deleted`.
+
 ### List CA Certificates
 ```http
 GET /api/v2/cas/{ca_id}/certificates
