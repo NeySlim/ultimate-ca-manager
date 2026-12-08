@@ -372,6 +372,8 @@ def relink_parent_caref(cert, current_caref, exclude_ca_id=None):
             parent_cert = x509.load_pem_x509_certificate(base64.b64decode(parent.crt), default_backend())
             # Unverifiable here: never linked without a confirmation (services/ca/parent_confirmation)
             if issued_by(parent_cert):
+                from models.ca_parent_lock import note_parent_read
+                note_parent_read(parent.refid)
                 return parent.refid
         except Exception:
             continue
@@ -379,6 +381,8 @@ def relink_parent_caref(cert, current_caref, exclude_ca_id=None):
     try:
         if current is not None and current.id != exclude_ca_id and current.crt and issued_by(
                 x509.load_pem_x509_certificate(base64.b64decode(current.crt))):
+            from models.ca_parent_lock import note_parent_read
+            note_parent_read(current_caref)
             return current_caref
     except Exception:
         pass

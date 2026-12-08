@@ -9,6 +9,7 @@ Endpoints:
 from flask import Blueprint, request, g
 from auth.unified import require_auth, has_permission
 from fips_mode import FipsRestricted
+from models.ca_parent_lock import PARENT_GONE, ParentGone
 from services.smart_import import SmartImporter
 from services.smart_import.parser import ImportParts
 from services.audit_service import AuditService
@@ -188,6 +189,8 @@ def execute_import():
         raise  # the app handler answers 400 with the FIPS problem type
     except UnreadableCertificate as e:
         return error_response(str(e), 400)
+    except ParentGone:
+        return error_response(PARENT_GONE, 409)
     except Exception as e:
         logger.error(f'Smart import execution failed: {e}')
         return error_response('Import execution failed', 500)

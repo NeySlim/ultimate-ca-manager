@@ -14,6 +14,7 @@ from utils.cert_issuer import is_self_signed, stored_private_key_matches
 from flask import Blueprint, request, g
 from auth.unified import require_auth, has_permission
 from models import db, CA, Certificate
+from models.ca_parent_lock import PARENT_GONE, ParentGone
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.key_codec import store_pem_bytes
@@ -869,6 +870,9 @@ def import_items():
     except FipsRestricted:
         db.session.rollback()
         raise  # the app handler answers 400 with the FIPS or CA/Browser Forum problem type
+    except ParentGone:
+        db.session.rollback()
+        return error_response(PARENT_GONE, 409)
     except Exception as e:
         db.session.rollback()
         logger.exception(f"OpnSense import failed: {str(e)}")

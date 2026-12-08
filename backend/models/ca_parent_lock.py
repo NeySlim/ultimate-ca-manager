@@ -9,6 +9,18 @@ class ParentGone(Exception):
     """The parent a CA names was deleted before the CA could be written under it."""
 
 
+PARENTS_READ = 'ca_parents_read'
+# What a route answers, 409, when ParentGone refuses the CA it writes
+PARENT_GONE = 'The parent CA was deleted meanwhile'
+
+
+def note_parent_read(refid) -> None:
+    """A parent a lookup of this session found (no object kept): a flush naming it must find it again."""
+    from models import db
+    if refid:
+        db.session.info.setdefault(PARENTS_READ, set()).add(refid)
+
+
 def _new_parents(session) -> set:
     from models.ca import CA
     parents = set()
@@ -35,6 +47,7 @@ def lock_parents_on_flush(session, flush_context) -> None:
     sqlite = connection.dialect.name == 'sqlite'
     # The refids already loaded, read without a refresh (a row deleted meanwhile would raise)
     read = {inspect(obj).dict.get('refid') for obj in session.identity_map.values() if isinstance(obj, CA)}
+    read |= session.info.get(PARENTS_READ, set())
     for refid in sorted(parents):
         if sqlite:
             connection.execute(update(table).where(table.c.refid == refid).values(id=table.c.id))

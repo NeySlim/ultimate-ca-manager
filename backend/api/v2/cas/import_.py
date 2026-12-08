@@ -29,6 +29,7 @@ from services.ca_service import CAService
 from services.ca import labels as ca_labels
 from services.notification_service import NotificationService
 from models import CA, db
+from models.ca_parent_lock import PARENT_GONE, ParentGone
 
 logger = logging.getLogger(__name__)
 
@@ -257,6 +258,9 @@ def import_ca():
     except (MalformedKey, KeyPasswordError, UnreadableCertificate) as e:
         db.session.rollback()
         return error_response(str(e), 400)
+    except ParentGone:
+        db.session.rollback()
+        return error_response(PARENT_GONE, 409)
     except ValueError as e:
         db.session.rollback()
         logger.warning(f"CA import validation error: {e}")

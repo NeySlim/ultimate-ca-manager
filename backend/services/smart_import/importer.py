@@ -27,6 +27,7 @@ from utils.certificate_readability import UnreadableCertificate
 from utils.trusted_proxy import client_ip
 from services.ca import labels as ca_label_rules
 from models import db, Certificate, CA, AuditLog
+from models.ca_parent_lock import ParentGone
 from .parser import ImportParts, ParsedObject, ObjectType, SmartParser
 from .chain_builder import ChainBuilder, ChainInfo
 from security.encryption import encrypt_private_key
@@ -390,7 +391,7 @@ class SmartImporter:
             except Exception as e:
                 logger.error(f"Webhook emit (import) failed: {e}")
 
-        except (FipsRestricted, UnreadableCertificate):
+        except (FipsRestricted, UnreadableCertificate, ParentGone):
             db.session.rollback()
             raise
         except IntegrityError:

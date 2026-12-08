@@ -48,6 +48,10 @@ def safe_commit(logger_instance, error_msg="Database operation failed", on_confl
         return True, None
     except Exception as e:
         db.session.rollback()
+        from models.ca_parent_lock import PARENT_GONE, ParentGone
+        if isinstance(e, ParentGone):
+            logger_instance.warning(f"{error_msg}: {e}")
+            return False, error_response(PARENT_GONE, 409)
         if on_conflict is not None and isinstance(e, IntegrityError):
             answer = on_conflict()
             if answer is not None:

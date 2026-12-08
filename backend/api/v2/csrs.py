@@ -27,6 +27,8 @@ from utils.request_names import RequestRejected
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import content_disposition
 from models import db, Certificate, CA
+from models.ca_parent_lock import ParentGone
+from utils.ca_serial_counter import IssuerGone
 from services.cabf.context import requested_validity
 from services.cert_service import CertificateService
 from services.cert.mixins.csr import RelatedSignerError
@@ -1369,6 +1371,10 @@ def sign_csr(csr_id):
         )
     except FipsRestricted:
         raise
+    except (ParentGone, IssuerGone):
+        # The signing CA's tree was deleted between the request's read and the write
+        db.session.rollback()
+        return error_response('The signing CA was deleted meanwhile', 409)
     except SubjectTaken as e:
         return taken_response(e)
     except PolicyViolation as e:
