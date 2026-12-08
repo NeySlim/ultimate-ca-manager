@@ -230,7 +230,7 @@ Password, TOTP 2FA and WebAuthn security keys are always available. **Settings**
 
 ### mTLS Certificate Management
 
-mTLS client certificates can be enrolled from **Account** > **Security** > **Client Certificates (mTLS)**. Once enrolled, certificates are fully managed by UCM:
+mTLS client certificates can be enrolled from **My Account** > **Security** > **Client Certificates (mTLS)**. Once enrolled, certificates are fully managed by UCM:
 
 - **User Certificates page** (`/user-certificates`): Dedicated page to list, export, revoke, and delete all mTLS client certificates
 - **Export**: Download as PEM (with key and chain) or PKCS12 (password-protected)

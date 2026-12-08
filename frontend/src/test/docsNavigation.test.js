@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { GROUPS, MODULES } from '../navigation/registry'
+import { GROUPS, MODULES, MAIN_IDS } from '../navigation/registry'
 import en from '../i18n/locales/en.json'
 import { BELL_KINDS, FAILURE_ACTIONS, SESSION_ACTIONS } from '../components/shell/notifications'
 
@@ -192,11 +192,16 @@ describe('user guide navigation', () => {
     expect(guidePaths.map(steps => [steps.join(' > '), problemsWith(steps)]).filter(([, p]) => p)).toEqual([])
   })
 
-  it.each(MODULES.filter(m => m.group))('names $id by its path in the Modules menu', (m) => {
+  // The top bar holds the main modules; the Modules menu lists every other one
+  it.each(MODULES.filter(m => m.group && !MAIN_IDS.includes(m.id)))('names $id by its path in the Modules menu', (m) => {
     const label = lookup(m.labelKey)
     const hit = guidePaths.some(([root, g, page]) =>
       root === 'Modules' && g === groupLabel[m.group] && page && (page === label || page.startsWith(label + ' ')))
     expect(hit, `Modules > ${groupLabel[m.group]} > ${label}`).toBe(true)
+  })
+
+  it.each(MODULES.filter(m => MAIN_IDS.includes(m.id)))('opens $id from the top bar', (m) => {
+    expect(userGuide).toContain(`Open **${lookup(m.barKey)}** in the top bar`)
   })
 
   it('names the account page, which sits outside the menu', () => {
@@ -361,7 +366,7 @@ describe('user guide button names', () => {
 
   it.each([
     ['Certificates', [en.certificates.issueCertificate.split(' ')[0], en.common.revoke, en.certificates.removeHold]],
-    ['Certificate Authorities', [en.common.create, en.common.import]],
+    ['Certificate Authorities', [en.common.createCA, en.common.import]],
     ['Taking a CA Offline', [en.cas.takeOffline, en.cas.offlinePasswordProtected, en.cas.offlineFileExported]],
     ['Restoring an Offline CA', [en.cas.restore]],
     ['Certificate Signing Requests', [en.csrs.generateCSR, en.common.import, en.csrs.uploadCSR, en.csrs.sign, en.common.signCSR, en.csrs.signAgain]],
