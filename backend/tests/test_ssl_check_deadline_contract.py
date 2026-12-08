@@ -106,3 +106,36 @@ def test_a_name_that_never_resolves_ends_at_the_deadline(auth_client, monkeypatc
         released.set()
     assert time.monotonic() - started < 3
     assert r.status_code == 400 and 'timeout' in r.get_json()['message'].lower(), r.data
+
+
+def test_lookups_left_running_are_bounded(auth_client, monkeypatch):
+    """A lookup that outlived its deadline keeps its slot until it ends: past the bound, the next
+    host fails at once with a clear message, and a slot freed serves again."""
+    import threading
+    import time
+    import api.v2.tools.ssl_checker as checker
+    import utils.ssrf_protection as ssrf
+    released = threading.Event()
+
+    def _hanging_dns(host, *a, **kw):
+        released.wait(10)
+        raise socket.gaierror('gave up')
+    monkeypatch.setattr(ssrf.socket, 'getaddrinfo', _hanging_dns)
+    monkeypatch.setattr(checker, 'CHECK_DEADLINE', 0.3)
+    monkeypatch.setattr(checker, '_PENDING_LOOKUPS', threading.BoundedSemaphore(1))
+    try:
+        assert 'timeout' in _check(auth_client).get_json()['message'].lower()
+        started = time.monotonic()
+        r = _check(auth_client)
+        assert time.monotonic() - started < 0.2
+        assert r.status_code == 503, r.data
+        assert 'name resolutions' in r.get_json()['message']
+    finally:
+        released.set()
+    for _ in range(50):
+        if checker._PENDING_LOOKUPS.acquire(blocking=False):
+            checker._PENDING_LOOKUPS.release()
+            break
+        time.sleep(0.05)
+    r = _check(auth_client)
+    assert r.status_code == 400 and 'resolve' in r.get_json()['message'].lower(), r.data

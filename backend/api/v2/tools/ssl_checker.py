@@ -3,6 +3,7 @@ import ipaddress
 import os
 import ssl
 import socket
+import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from time import monotonic
 
@@ -49,12 +50,30 @@ CHECK_DEADLINE = 15
 CONNECT_TIMEOUT = 10
 
 
+# Lookups left running past their deadline hold a slot until they end: at most this many per worker
+MAX_PENDING_LOOKUPS = 16
+_PENDING_LOOKUPS = threading.BoundedSemaphore(MAX_PENDING_LOOKUPS)
+
+
+class LookupsBusy(Exception):
+    """Every lookup slot is held by a name resolution still running."""
+
+
 def _vetted_addresses_by(hostname, port, deadline):
     """_vetted_addresses within what is left of the deadline; socket.timeout past it. The lookup
-    runs in a worker (a greenlet under gevent) left to finish on its own if it overruns."""
+    runs in a worker (a greenlet under gevent) left to finish on its own if it overruns, holding
+    one of MAX_PENDING_LOOKUPS slots until then; LookupsBusy when none is free."""
+    slots = _PENDING_LOOKUPS
+    if not slots.acquire(blocking=False):
+        raise LookupsBusy()
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ssl-check-dns')
     try:
-        future = pool.submit(_vetted_addresses, hostname, port)
+        try:
+            future = pool.submit(_vetted_addresses, hostname, port)
+        except BaseException:
+            slots.release()
+            raise
+        future.add_done_callback(lambda _done: slots.release())
         try:
             return future.result(timeout=max(deadline - monotonic(), 0))
         except FutureTimeout:
@@ -135,6 +154,9 @@ def check_ssl():
         addresses = _vetted_addresses_by(hostname, port, deadline)
     except socket.timeout:
         return error_response(f'Connection timeout to {hostname}:{port}', 400)
+    except LookupsBusy:
+        return error_response(f'Too many name resolutions still running on the server: {hostname} was '
+                              'not checked, try it again in a moment', 503)
     except ValueError as exc:
         if 'Cannot resolve' in str(exc):
             return error_response(f'Could not resolve hostname: {hostname}', 400)
