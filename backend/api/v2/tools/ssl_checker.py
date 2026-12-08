@@ -3,6 +3,7 @@ import ipaddress
 import os
 import ssl
 import socket
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from time import monotonic
 
 from flask import request
@@ -42,10 +43,24 @@ def _vetted_addresses(hostname, port):
     return addresses
 
 
-# One wait for the whole check, however many addresses the name has: connections and
-# handshake share it, so unreachable addresses never stack their timeouts
+# One wait for the whole check, however many addresses the name has: name resolution,
+# connections and handshake share it, so unreachable addresses never stack their timeouts
 CHECK_DEADLINE = 15
 CONNECT_TIMEOUT = 10
+
+
+def _vetted_addresses_by(hostname, port, deadline):
+    """_vetted_addresses within what is left of the deadline; socket.timeout past it. The lookup
+    runs in a worker (a greenlet under gevent) left to finish on its own if it overruns."""
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ssl-check-dns')
+    try:
+        future = pool.submit(_vetted_addresses, hostname, port)
+        try:
+            return future.result(timeout=max(deadline - monotonic(), 0))
+        except FutureTimeout:
+            raise socket.timeout('name resolution timed out') from None
+    finally:
+        pool.shutdown(wait=False)
 
 
 def _connect(addresses, port, deadline):
@@ -115,8 +130,11 @@ def check_ssl():
     if not 1 <= port <= 65535:
         return error_response('Port must be between 1 and 65535', 400)
 
+    deadline = monotonic() + CHECK_DEADLINE
     try:
-        addresses = _vetted_addresses(hostname, port)
+        addresses = _vetted_addresses_by(hostname, port, deadline)
+    except socket.timeout:
+        return error_response(f'Connection timeout to {hostname}:{port}', 400)
     except ValueError as exc:
         if 'Cannot resolve' in str(exc):
             return error_response(f'Could not resolve hostname: {hostname}', 400)
@@ -130,7 +148,7 @@ def check_ssl():
 
         # Connect to the vetted addresses; the name still goes in SNI
         sni = None if _is_ip(hostname) else hostname
-        with _connect(addresses, port, monotonic() + CHECK_DEADLINE) as sock:
+        with _connect(addresses, port, deadline) as sock:
             with context.wrap_socket(sock, server_hostname=sni) as ssock:
                 # Get certificate chain
                 der_cert = ssock.getpeercert(binary_form=True)

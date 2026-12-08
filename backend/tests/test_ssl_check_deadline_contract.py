@@ -67,3 +67,42 @@ def test_a_handshake_that_never_comes_gets_what_is_left_of_the_contract_seconds(
     silent['connect'] = _answers_after_three_seconds
     _check(auth_client)
     assert silent['handshake'] == [pytest.approx(SECONDS - 3)]
+
+
+def test_name_resolution_spends_the_same_contract_seconds(auth_client, silent, monkeypatch):
+    import utils.ssrf_protection as ssrf
+
+    def _slow_dns(host, *a, **kw):
+        silent['now'] += 4
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (f'203.0.113.{n}', 0)) for n in range(1, 9)]
+
+    def _never(timeout):
+        silent['now'] += timeout
+        raise socket.timeout('timed out')
+    monkeypatch.setattr(ssrf.socket, 'getaddrinfo', _slow_dns)
+    silent['connect'] = _never
+    r = _check(auth_client)
+    assert r.status_code == 400, r.data
+    assert sum(silent['waits']) == pytest.approx(SECONDS - 4)
+
+
+def test_a_name_that_never_resolves_ends_at_the_deadline(auth_client, monkeypatch):
+    """A resolver that hangs does not hold the request past the deadline (real clock here)."""
+    import threading
+    import time
+    import api.v2.tools.ssl_checker as checker
+    import utils.ssrf_protection as ssrf
+    released = threading.Event()
+
+    def _hanging_dns(host, *a, **kw):
+        released.wait(10)
+        raise socket.gaierror('gave up')
+    monkeypatch.setattr(ssrf.socket, 'getaddrinfo', _hanging_dns)
+    monkeypatch.setattr(checker, 'CHECK_DEADLINE', 0.5)
+    started = time.monotonic()
+    try:
+        r = _check(auth_client)
+    finally:
+        released.set()
+    assert time.monotonic() - started < 3
+    assert r.status_code == 400 and 'timeout' in r.get_json()['message'].lower(), r.data
