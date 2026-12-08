@@ -179,6 +179,13 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.8
+
+- **One `auth_method` for client certificate sessions.** `/api/v2/auth/verify`, the sign-in and unlock answers and the lock screen now say `mtls` for every session a client certificate opened; the automatic sign-in said `certificate`. A session opened before the upgrade reads `mtls` from its next request, nothing stored is migrated. A script that tested for `certificate` should test for `mtls`.
+- **mTLS off means off behind a proxy too.** While mTLS is turned off, `POST /api/v2/auth/login/mtls` answers `400` and the sign-in page no longer offers the certificate, even when a trusted proxy forwards `X-SSL-Client-*` headers.
+- **Required mode needs your own certificate.** Turning on Required is accepted only when the admin asking holds a valid certificate (enrolled, enabled, not revoked, not expired) issued by the trusted mTLS CA; any admin's enrolment no longer suffices. An instance already in Required mode is left as it is.
+- **Revoking a client certificate signs its sessions out.** Revoking it (a hold included) or removing its enrolment now closes the sessions it opened, on every node.
+
 ### Upgrading to v3.7
 
 - **A theme chosen in the browser alone gives way to the account (#485).** At each sign-in on the sign-in page (password, security key, certificate or SSO), the theme family and mode follow the account's preferences, and the instance theme where the account has none: a choice left in the browser only, never saved to the account, gives way at that sign-in. A session restored by a reload or another tab, or opened by an automatic certificate sign-in, keeps the choice stored in that browser until the next sign-in on the sign-in page. After a sign-out, the sign-in page shows the instance theme.
