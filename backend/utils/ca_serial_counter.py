@@ -9,6 +9,10 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm.attributes import set_committed_value
 
 
+class IssuerGone(LookupError):
+    """The CA counting an issuance was deleted by another transaction (its row is gone)."""
+
+
 def next_ca_serial(ca) -> int:
     """Count one more issuance under *ca* in the current transaction; return the new count."""
     from models import CA, db
@@ -27,9 +31,11 @@ def next_ca_serial(ca) -> int:
             # SQLite before 3.35: no RETURNING; the UPDATE holds the write lock until the commit
             db.session.execute(bump)
             count = db.session.execute(
-                select(table.c.serial).where(table.c.id == ca.id)).scalar_one()
+                select(table.c.serial).where(table.c.id == ca.id)).scalar_one_or_none()
         else:
-            count = db.session.execute(bump.returning(table.c.serial)).scalar_one()
+            count = db.session.execute(bump.returning(table.c.serial)).scalar_one_or_none()
+    if count is None:
+        raise IssuerGone(f'The CA {ca.refid} was deleted meanwhile')
     set_committed_value(ca, 'serial', count)
     return count
 

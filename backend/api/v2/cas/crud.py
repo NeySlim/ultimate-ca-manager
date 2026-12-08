@@ -42,6 +42,8 @@ from utils.ca_profile import (
     default_key_usage_for_ca,
 )
 from models import Certificate, CA, db
+from models.ca_parent_lock import ParentGone
+from utils.ca_serial_counter import IssuerGone
 from models.hsm import HsmKey, HsmProvider
 from services.hsm import HsmService
 from cryptography import x509
@@ -790,6 +792,10 @@ def create_ca():
         return error_response(str(e), 400)
     except (HsmKeyExistsError, LockBusyError) as e:
         return error_response(str(e), 409)
+    except (ParentGone, IssuerGone):
+        # The parent's tree was deleted between the request's read and the sub-CA's write
+        db.session.rollback()
+        return error_response('The parent CA was deleted meanwhile', 409)
     except Exception as e:
         logger.error(f"Failed to create CA: {e}")
         return error_response("Failed to create CA", 500)

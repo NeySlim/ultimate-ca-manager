@@ -288,6 +288,37 @@ def test_a_ca_whose_parent_was_deleted_meanwhile_is_not_written(app):
         db.session.commit()
 
 
+@pytest.mark.skipif(__import__('tests.pg_app_harness', fromlist=['ENABLED']).ENABLED,
+                    reason='PostgreSQL locks the parent row first: its race is the cascade test below')
+def test_a_sub_ca_whose_parent_goes_during_its_creation_answers_409(app, auth_client, create_ca):
+    """The parent read by the request, deleted before the sub-CA is written: 409, not 500."""
+    from sqlalchemy import delete, event
+    from sqlalchemy.orm import Session
+    parent = create_ca(cn=f'Tree490 vanishing {uuid.uuid4().hex[:6]}')
+
+    done = []
+
+    def vanish(session, context, instances):
+        # Another transaction deletes the parent just before the sub-CA is written
+        if not done and any(isinstance(o, CA) and o.caref for o in session.new):
+            done.append(True)
+            with db.engine.begin() as other:
+                other.execute(delete(CA.__table__).where(CA.__table__.c.id == parent['id']))
+    event.listen(Session, 'before_flush', vanish)
+    try:
+        r = auth_client.post(CAS, json={
+            'type': 'intermediate', 'parentCAId': parent['id'], 'commonName': f'Tree490 late {uuid.uuid4().hex[:6]}',
+            'organization': 'Test Org', 'country': 'US', 'keyAlgo': 'RSA', 'keySize': 2048, 'validityYears': 5,
+            'hashAlgorithm': 'sha256'})
+    finally:
+        if event.contains(Session, 'before_flush', vanish):
+            event.remove(Session, 'before_flush', vanish)
+    assert r.status_code == 409, r.data
+    assert r.get_json()['message'] == 'The parent CA was deleted meanwhile'
+    with app.app_context():
+        assert CA.query.filter(CA.descr.like('Tree490 late %')).count() == 0
+
+
 def test_a_tree_past_the_bound_is_refused_in_the_preview_and_the_post(app, auth_client, tree, monkeypatch):
     from services.ca import tree_deletion
     monkeypatch.setattr(tree_deletion, 'MAX_TREE_CERTIFICATES', 3)
@@ -460,7 +491,7 @@ def test_a_sub_ca_created_during_the_cascade_is_never_left_orphan(app, auth_clie
         assert all(root_left for _ in children), 'a sub-CA was left without its parent'
     assert (answers['cascade'], root_left) in ((200, False), (409, True)), answers
     if answers['cascade'] == 200:
-        assert answers['create'] >= 400 and answers['link'] == 'refused', answers
+        assert answers['create'] == 409 and answers['link'] == 'refused', answers
     with app.app_context():
         CA.query.filter_by(descr='Tree490 linked').delete()
         db.session.commit()

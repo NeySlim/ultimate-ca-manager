@@ -672,7 +672,9 @@ Content-Type: application/json
 `validityYears` takes 1 to 50 (default 10). `validityDays` (1 to 18250) sets a
 duration that is not a whole number of years and takes precedence when both
 are sent. An intermediate CA never outlives its parent. A CA of type
-`external` takes neither: its signer decides.
+`external` takes neither: its signer decides. An intermediate whose parent is deleted while it is
+being created (the parent's tree deleted meanwhile) answers `409` (`The parent CA was deleted
+meanwhile`) and nothing is created.
 
 `keyAlgo` is `RSA` (`keySize` 2048, 3072 or 4096), `ECDSA` or `EC` (`keySize` a curve:
 `prime256v1`, `secp384r1`, `secp521r1`, or a Brainpool curve), `EdDSA` (`keySize` `Ed25519` or
