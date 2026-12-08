@@ -185,9 +185,9 @@ def _request_id_for(cert):
     return db_cert.id if db_cert else None
 
 
-def _floor_details(cert):
+def _floor_details(cert, ca):
     from services.windows_profiles import floor_audit_details
-    return floor_audit_details(cert)
+    return floor_audit_details(cert, ca.refid)
 
 
 def _cmc_response_der_for(ca, cert, parsed):
@@ -363,7 +363,7 @@ def _issue_and_respond(ca, parsed, username, *, profile, kerberos_principal=None
     else:
         action = 'certificate.issued'
         details = f'WSTEP enrollment from {client_ip()}: serial {cert.serial_number} ({served})'
-    details += _floor_details(cert)
+    details += _floor_details(cert, ca)
     _audit_issuance(action, cert.subject.rfc4514_string(), username,
                     resource_id=str(request_id) if request_id else None, details=details)
     return Response(response_body, status=200, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
@@ -616,6 +616,6 @@ def renew_certificate_bound():
         resource_id=str(request_id) if request_id else None,
         details=(f'WSTEP renewal from {client_ip()}: old serial {cert.serial_number}, '
                  f'new serial {new_cert.serial_number} ({served}{former})'
-                 f'{_floor_details(new_cert)}'),
+                 f'{_floor_details(new_cert, ca)}'),
     )
     return Response(response_body, status=200, content_type=f'{SOAP_XML_MIME}; charset=utf-8')

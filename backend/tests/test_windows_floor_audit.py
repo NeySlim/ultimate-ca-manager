@@ -56,4 +56,19 @@ def test_the_duration_applied_never_reads_as_the_floor_it_missed(app, short_temp
     with app.app_context():
         db.session.add(_row(serial, caref, tid))
         db.session.commit()
-        assert floor_audit_details(_cert(serial, seconds)) == FLOOR.format(name) + issued
+        assert floor_audit_details(_cert(serial, seconds), caref) == FLOOR.format(name) + issued
+
+
+def test_the_template_is_read_from_the_row_of_the_issuing_ca(app, short_template):
+    """A serial another CA also holds never lends that row's template to the entry."""
+    tid, name = short_template
+    serial = uuid.uuid4().int >> 64
+    other, issuing = uuid.uuid4().hex, uuid.uuid4().hex
+    with app.app_context():
+        # The other CA's row, without template, written first
+        db.session.add(_row(serial, other, None))
+        db.session.commit()
+        db.session.add(_row(serial, issuing, tid))
+        db.session.commit()
+        assert floor_audit_details(_cert(serial, 3600), issuing) == FLOOR.format(name)
+        assert floor_audit_details(_cert(serial, 3600), other) == ''

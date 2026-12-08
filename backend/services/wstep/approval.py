@@ -148,7 +148,7 @@ def _issue(approval, data):
     # Appended to the approval's entry, as the direct issuance's entry carries it
     return {'id': row.id if row is not None else None, 'cn': data.get('cn'), 'protocol': 'wstep',
             'serial_number': row.serial_number if row is not None else None,
-            '_audit_details': floor_audit_details(cert)}
+            '_audit_details': floor_audit_details(cert, ca.refid)}
 
 
 def _gone(approval, data):
