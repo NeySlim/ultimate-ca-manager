@@ -629,17 +629,44 @@ class LifecycleMixin:
         Returns:
             True if deleted
         """
-        from models import RevokedSerial, DeployBinding, DeployDelivery
-        from models.acme_models import AcmeOrder, AcmeClientOrder
-        from models.msca import MSCARequest
-        from models.policy import ApprovalRequest
-        from services.approval_gate import resolve_moot_requests, request_snapshots
         from services.audit_service import AuditService
 
         certificate = db.session.get(Certificate, cert_id)
         if not certificate:
             return False
 
+        staged = LifecycleMixin.stage_certificate_deletion(certificate, username)
+        if staged is None:
+            return False
+        try:
+            LifecycleMixin.stage_certificate_row_removal(certificate, staged)
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"Failed to delete certificate {cert_id}: {e}", exc_info=True)
+            # The exception (often SQL) stays in the log, never in the ledger
+            AuditService.log_action(
+                action='cert_deleted', resource_type='certificate', resource_id=str(cert_id),
+                resource_name=staged.name,
+                details=f'Failed to delete certificate {staged.name}: the database refused the deletion',
+                success=False, username=_audit_actor(username))
+            return False
+
+        LifecycleMixin.finish_certificate_deletion(staged, username)
+        return True
+
+    @staticmethod
+    def stage_certificate_deletion(certificate, username: str = 'system', strict: bool = False):
+        """Stage what references ``certificate`` before its row goes; returns what the row removal
+        and ``finish_certificate_deletion`` need. ``strict`` (one transaction for many rows, #490):
+        any failure raises and the caller rolls back; otherwise None when detaching fails."""
+        from models import RevokedSerial, DeployBinding, DeployDelivery
+        from models.acme_models import AcmeOrder, AcmeClientOrder
+        from models.msca import MSCARequest
+        from models.policy import ApprovalRequest
+        from services.approval_gate import resolve_moot_requests, request_snapshots
+
+        cert_id = certificate.id
         snapshot = certificate.to_dict()
         name = certificate.descr or certificate.subject or f'Cert #{cert_id}'
         ca_refid = certificate.caref
@@ -677,10 +704,12 @@ class LifecycleMixin:
                 DeployBinding.query.filter(DeployBinding.id.in_(binding_ids)).delete(
                     synchronize_session='fetch')
         except Exception as e:
+            if strict:
+                raise
             db.session.rollback()
             logger.error(f"Certificate {cert_id} not deleted: detaching its requests failed: {e}",
                          exc_info=True)
-            return False
+            return None
 
         # The revocation record outlives the certificate: unlinked, never cascaded
         try:
@@ -695,6 +724,8 @@ class LifecycleMixin:
             RevokedSerial.query.filter(RevokedSerial.certificate_id == cert_id).update(
                 {RevokedSerial.certificate_id: None}, synchronize_session='fetch')
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"Certificate {cert_id}: revocation records not unlinked: {e}")
 
         # PostgreSQL refuses the delete while an ACME order points at the row
@@ -710,6 +741,8 @@ class LifecycleMixin:
             AcmeOrder.query.filter(AcmeOrder.certificate_id == cert_id).update(
                 {AcmeOrder.certificate_id: None}, synchronize_session='fetch')
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"Certificate {cert_id}: ACME order references not cleared: {e}")
 
         # Same for the Microsoft CA requests that name it as CSR or certificate
@@ -719,6 +752,8 @@ class LifecycleMixin:
             MSCARequest.query.filter(MSCARequest.csr_id == cert_id).update(
                 {MSCARequest.csr_id: None}, synchronize_session='fetch')
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"Certificate {cert_id}: Microsoft CA request references not cleared: {e}")
 
         # A related pair loses its link with the row (SQLite may hand the id out again)
@@ -726,6 +761,8 @@ class LifecycleMixin:
             from services.cert.related_pair import unlink_rows_naming
             unlink_rows_naming(cert_id)
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"Certificate {cert_id}: related certificate links not cleared: {e}")
 
         # The disk is touched only once the row is gone: a failed commit keeps both
@@ -733,29 +770,29 @@ class LifecycleMixin:
                       cert_key_path(certificate))
         legacy_files = SimpleNamespace(refid=certificate.refid)
 
-        responder_cas = OCSPService.responder_cas_for_certificate(cert_id)
-        try:
-            for responder_ca_id in responder_cas:
-                SystemConfig.query.filter_by(key=f'ocsp_responder_cert_{responder_ca_id}').delete(
-                    synchronize_session='fetch')
-            # Kept under the number, the SCTs would belong to the next certificate given it
-            SystemConfig.query.filter_by(key=f'cert_scts_{cert_id}').delete(synchronize_session='fetch')
-            db.session.delete(certificate)
-            db.session.commit()
-        except Exception as e:
-            db.session.rollback()
-            logger.error(f"Failed to delete certificate {cert_id}: {e}", exc_info=True)
-            # The exception (often SQL) stays in the log, never in the ledger
-            AuditService.log_action(
-                action='cert_deleted', resource_type='certificate', resource_id=str(cert_id),
-                resource_name=name,
-                details=f'Failed to delete certificate {name}: the database refused the deletion',
-                success=False, username=_audit_actor(username))
-            return False
+        return SimpleNamespace(id=cert_id, name=name, snapshot=snapshot, ca_refid=ca_refid,
+                               csr_snapshots=csr_snapshots, cert_snapshots=cert_snapshots,
+                               file_paths=file_paths, legacy_files=legacy_files,
+                               responder_cas=OCSPService.responder_cas_for_certificate(cert_id))
 
+    @staticmethod
+    def stage_certificate_row_removal(certificate, staged) -> None:
+        """The settings named after the row, then the row itself, staged; the caller commits."""
+        for responder_ca_id in staged.responder_cas:
+            SystemConfig.query.filter_by(key=f'ocsp_responder_cert_{responder_ca_id}').delete(
+                synchronize_session='fetch')
+        # Kept under the number, the SCTs would belong to the next certificate given it
+        SystemConfig.query.filter_by(key=f'cert_scts_{staged.id}').delete(synchronize_session='fetch')
+        db.session.delete(certificate)
+
+    @staticmethod
+    def finish_certificate_deletion(staged, username: str = 'system') -> None:
+        """After the commit: files, audit, OCSP caches, webhook and notices."""
+        from services.audit_service import AuditService
+        cert_id, name = staged.id, staged.name
         try:
-            cleanup_old_files(certificate=legacy_files)
-            for path in file_paths:
+            cleanup_old_files(certificate=staged.legacy_files)
+            for path in staged.file_paths:
                 if path.exists():
                     path.unlink()
         except Exception as e:
@@ -765,12 +802,11 @@ class LifecycleMixin:
             action='cert_deleted', resource_type='certificate', resource_id=str(cert_id),
             resource_name=name, details=f'Deleted certificate: {name}', success=True,
             username=_audit_actor(username))
-        for responder_ca_id in responder_cas:
+        for responder_ca_id in staged.responder_cas:
             OCSPService.invalidate_ca_cache(responder_ca_id)
 
         from services.webhook_service import emit_cert_deleted
         from services.approval_gate import notify_rejected
-        emit_cert_deleted(snapshot, ca_refid=ca_refid, actor=username)
-        notify_rejected(csr_snapshots, reason='Request deleted', actor=username)
-        notify_rejected(cert_snapshots, reason='Certificate deleted', actor=username)
-        return True
+        emit_cert_deleted(staged.snapshot, ca_refid=staged.ca_refid, actor=username)
+        notify_rejected(staged.csr_snapshots, reason='Request deleted', actor=username)
+        notify_rejected(staged.cert_snapshots, reason='Certificate deleted', actor=username)

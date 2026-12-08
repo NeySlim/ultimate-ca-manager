@@ -1,0 +1,223 @@
+"""Deleting a CA with the sub-CAs and certificates below it (#490): all or nothing, leaves first.
+
+The plain DELETE keeps refusing a CA with sub-CAs or certificates; the tree route deletes the
+whole once its name is typed, refuses while a binding names a CA of the tree or the caller's
+delete:certificates misses one, and leaves everything whole when anything fails.
+"""
+import uuid
+
+import pytest
+
+from models import CA, Certificate, db
+from models.audit_log import AuditLog
+from models.scep import ScepProfile
+from services.ca_service import CAService
+from tests.ca_scope_support import World
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+CAS = '/api/v2/cas'
+
+
+def _intermediate(client, parent_id, cn):
+    r = client.post(CAS, json={
+        'type': 'intermediate', 'parentCAId': parent_id, 'commonName': cn, 'organization': 'Test Org',
+        'country': 'US', 'keyAlgo': 'RSA', 'keySize': 2048, 'validityYears': 5, 'hashAlgorithm': 'sha256'})
+    assert r.status_code in (200, 201), r.data
+    return r.get_json()['data']
+
+
+@pytest.fixture
+def tree(app, auth_client, create_ca, create_cert):
+    """Root > sub > leaf CA, a valid certificate under each, two under the root."""
+    tag = uuid.uuid4().hex[:6]
+    root = create_ca(cn=f'Tree490 Root {tag}')
+    sub = _intermediate(auth_client, root['id'], f'Tree490 Sub {tag}')
+    leaf = _intermediate(auth_client, sub['id'], f'Tree490 Leaf {tag}')
+    certs = [create_cert(cn=f'r1-{tag}.example.test', ca_id=root['id'])['id'],
+             create_cert(cn=f'r2-{tag}.example.test', ca_id=root['id'])['id'],
+             create_cert(cn=f's-{tag}.example.test', ca_id=sub['id'])['id'],
+             create_cert(cn=f'l-{tag}.example.test', ca_id=leaf['id'])['id']]
+    with app.app_context():
+        name = db.session.get(CA, root['id']).descr
+    return {'root': root['id'], 'sub': sub['id'], 'leaf': leaf['id'], 'certs': certs, 'name': name}
+
+
+def _present(app, tree):
+    with app.app_context():
+        cas = [i for i in (tree['root'], tree['sub'], tree['leaf']) if db.session.get(CA, i) is not None]
+        certs = [i for i in tree['certs'] if db.session.get(Certificate, i) is not None]
+    return cas, certs
+
+
+def _files(app, tree):
+    from utils.file_naming import ca_cert_path, ca_key_path, cert_cert_path
+    with app.app_context():
+        paths = []
+        for i in (tree['root'], tree['sub'], tree['leaf']):
+            ca = db.session.get(CA, i)
+            paths += [ca_cert_path(ca), ca_key_path(ca)]
+        paths += [cert_cert_path(db.session.get(Certificate, i)) for i in tree['certs']]
+    return [p for p in paths if p.exists()]
+
+
+def _top_audit(app):
+    with app.app_context():
+        return db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+
+
+def _audit_since(app, top):
+    with app.app_context():
+        return [(r.action, r.resource_id, r.username, r.success)
+                for r in AuditLog.query.filter(AuditLog.id > top).order_by(AuditLog.id)]
+
+
+def test_the_plain_delete_still_refuses_a_ca_that_issued(auth_client, tree):
+    r = auth_client.delete(f"{CAS}/{tree['root']}")
+    assert r.status_code == 409, r.data
+    assert 'intermediate CA(s) depend on it' in r.get_json()['message']
+
+
+def test_the_preview_counts_the_tree_and_changes_nothing(app, auth_client, tree):
+    r = auth_client.get(f"{CAS}/{tree['root']}/delete-tree")
+    assert r.status_code == 200, r.data
+    data = r.get_json()['data']
+    assert (data['name'], data['cas'], data['sub_cas'], data['certificates']) == (tree['name'], 3, 2, 4)
+    assert data['blockers'] == [] and data['can_delete'] is True
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    # A sub-CA's own tree is what lies below it only
+    sub = auth_client.get(f"{CAS}/{tree['sub']}/delete-tree").get_json()['data']
+    assert (sub['cas'], sub['sub_cas'], sub['certificates']) == (2, 1, 2)
+
+
+@pytest.mark.parametrize('confirm', [None, '', 'wrong name', 42])
+def test_a_name_that_does_not_match_deletes_nothing(app, auth_client, tree, confirm):
+    body = {} if confirm is None else {'confirm': confirm}
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json=body)
+    assert r.status_code == 400, r.data
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+
+
+def test_the_tree_goes_leaves_first_with_one_audit_entry_each(app, auth_client, tree):
+    files = _files(app, tree)
+    assert len(files) >= 7  # three certificates and keys of CAs, four certificates
+    top = _top_audit(app)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted'] == {'cas': 3, 'sub_cas': 2, 'certificates': 4}
+    assert _present(app, tree) == ([], [])
+    assert [p for p in files if p.exists()] == []
+
+    entries = _audit_since(app, top)
+    deleted_cas = [rid for action, rid, _, ok in entries if action == 'ca_deleted' and ok]
+    deleted_certs = {int(rid) for action, rid, _, ok in entries if action == 'cert_deleted' and ok}
+    assert deleted_cas == [str(tree['leaf']), str(tree['sub']), str(tree['root'])]
+    assert deleted_certs == set(tree['certs'])
+    summary = [e for e in entries if e[0] == 'ca_tree_deleted']
+    assert summary == [('ca_tree_deleted', str(tree['root']), 'admin', True)]
+    assert all(user == 'admin' for action, _, user, _ in entries if action in ('ca_deleted', 'cert_deleted'))
+
+
+def test_a_scep_profile_on_a_sub_ca_refuses_the_whole_and_is_named(app, auth_client, tree):
+    with app.app_context():
+        leaf = db.session.get(CA, tree['leaf'])
+        profile = ScepProfile(name=f'tree490-{uuid.uuid4().hex[:6]}', url_slug=f't490-{uuid.uuid4().hex[:6]}',
+                              ca_refid=leaf.refid, auto_approve=True)
+        db.session.add(profile)
+        db.session.commit()
+        profile_id, profile_name, leaf_name = profile.id, profile.name, leaf.descr
+    try:
+        preview = auth_client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']
+        assert preview['can_delete'] is False
+        r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 409, r.data
+        blockers = r.get_json()['details']['blockers']
+        assert blockers == preview['blockers']
+        assert [(b['ca_id'], b['ca_name'], b['reason'], b['names']) for b in blockers] == [
+            (tree['leaf'], leaf_name, 'binding', [profile_name])]
+        assert 'SCEP profile' in blockers[0]['message']
+        assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(ScepProfile, profile_id))
+            db.session.commit()
+
+
+def test_a_failure_midway_leaves_everything_whole(app, auth_client, tree, monkeypatch):
+    files = _files(app, tree)
+    original = CAService.stage_ca_deletion
+
+    def stage(ca, username):
+        if ca.id == tree['root']:  # the certificates and both sub-CAs are staged by now
+            raise RuntimeError('refused by the database')
+        return original(ca, username)
+    monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
+    top = _top_audit(app)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 500, r.data
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    assert [p for p in files if p.exists()] == files
+    entries = _audit_since(app, top)
+    assert [e for e in entries if e[0] in ('ca_deleted', 'cert_deleted')] == []
+    assert [e for e in entries if e[0] == 'ca_tree_deleted'] == [
+        ('ca_tree_deleted', str(tree['root']), 'admin', False)]
+
+
+def _scoped_client(app, permissions, scoped=(), ca_ids=()):
+    world = World(app)
+    user = world.user(custom_role=world.role(permissions=permissions, scoped=scoped, ca_ids=ca_ids))
+    return world, world.login(user)[0]
+
+
+def test_delete_certificates_must_cover_every_ca_of_the_tree(app, tree):
+    world, client = _scoped_client(app, ['delete:cas', 'read:cas'], scoped=['delete:certificates'],
+                                   ca_ids=[tree['root'], tree['sub']])
+    try:
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 409, r.data
+        assert [(b['ca_id'], b['reason']) for b in r.get_json()['details']['blockers']] == [
+            (tree['leaf'], 'out_of_scope')]
+        assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+        # The sub-CA's own tree holds the leaf too
+        with app.app_context():
+            sub_name = db.session.get(CA, tree['sub']).descr
+        assert client.post(f"{CAS}/{tree['sub']}/delete-tree", json={'confirm': sub_name}).status_code == 409
+    finally:
+        world.clean()
+
+
+def test_a_covering_scope_deletes_the_tree(app, tree):
+    world, client = _scoped_client(app, ['delete:cas'], scoped=['delete:certificates'],
+                                   ca_ids=[tree['root'], tree['sub'], tree['leaf']])
+    try:
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 200, r.data
+        assert _present(app, tree) == ([], [])
+    finally:
+        world.clean()
+
+
+@pytest.mark.parametrize('permissions', [['delete:cas'], ['delete:certificates']])
+def test_both_permissions_are_needed(app, tree, permissions):
+    world, client = _scoped_client(app, permissions)
+    try:
+        assert client.get(f"{CAS}/{tree['root']}/delete-tree").status_code == 403
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 403, r.data
+        assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    finally:
+        world.clean()
+
+
+def test_a_ca_without_anything_below_goes_alone(app, auth_client, create_ca):
+    ca = create_ca(cn=f'Tree490 Alone {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        name = db.session.get(CA, ca['id']).descr
+    r = auth_client.post(f"{CAS}/{ca['id']}/delete-tree", json={'confirm': name})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted'] == {'cas': 1, 'sub_cas': 0, 'certificates': 0}
+
+
+def test_an_unknown_ca_is_404(auth_client):
+    assert auth_client.get(f'{CAS}/987654/delete-tree').status_code == 404
+    assert auth_client.post(f'{CAS}/987654/delete-tree', json={'confirm': 'x'}).status_code == 404

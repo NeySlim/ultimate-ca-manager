@@ -55,6 +55,32 @@ class CAcrudMixin:
         if blocker:
             raise ValueError(blocker.message)
 
+        staged = CAcrudMixin.stage_ca_deletion(ca, username)
+
+        try:
+            db.session.commit()
+        except Exception as _commit_err:
+            db.session.rollback()
+            logger.error(f"Commit failed deleting CA {staged.id}: {_commit_err}", exc_info=True)
+            # Recording the failure is safe here because the rollback has
+            # emptied the session, so this commit carries nothing but the entry.
+            AuditService.log_action(
+                action='ca_deleted',
+                resource_type='ca',
+                resource_id=staged.id,
+                resource_name=staged.name,
+                details='Failed to delete CA; nothing on disk was touched',
+                success=False,
+            )
+            raise
+
+        CAcrudMixin.finish_ca_deletion(staged, username)
+        return True
+
+    @staticmethod
+    def stage_ca_deletion(ca: CA, username: str) -> SimpleNamespace:
+        """Stage in the session everything deleting ``ca`` writes, without committing; returns
+        what ``finish_ca_deletion`` needs once the caller's commit went through."""
         # Snapshot for the webhook payload before the row is gone
         _ca_snapshot = ca.to_dict()
         # And for the audit entry, which is written once the row actually is
@@ -82,7 +108,7 @@ class CAcrudMixin:
         from services import rbac_scope
         scope_holders = rbac_scope.drop_ca(ca.id)
         # Its pending requests could only be issued by a CA given its number or reference later
-        from services.approval_gate import close_requests_of_deleted_ca, notify_rejected, request_snapshots
+        from services.approval_gate import close_requests_of_deleted_ca, request_snapshots
         from services.cert.mixins.lifecycle import _request_user_id
         closed = close_requests_of_deleted_ca(ca, username, _request_user_id(username))
         closed_snapshots = request_snapshots(closed)
@@ -94,29 +120,19 @@ class CAcrudMixin:
             **{column.key: getattr(ca, column.key) for column in CA.__table__.columns}
         )
 
-        # Delete from database
         db.session.delete(ca)
-        try:
-            db.session.commit()
-        except Exception as _commit_err:
-            db.session.rollback()
-            logger.error(f"Commit failed deleting CA {_ca_id}: {_commit_err}", exc_info=True)
-            # Recording the failure is safe here because the rollback has
-            # emptied the session, so this commit carries nothing but the entry.
-            AuditService.log_action(
-                action='ca_deleted',
-                resource_type='ca',
-                resource_id=_ca_id,
-                resource_name=_ca_name,
-                details='Failed to delete CA; nothing on disk was touched',
-                success=False,
-            )
-            raise
+        return SimpleNamespace(id=_ca_id, descr=_ca_descr, name=_ca_name, snapshot=_ca_snapshot,
+                               files=_ca_files, scope_holders=scope_holders, closed=closed,
+                               closed_snapshots=closed_snapshots)
 
+    @staticmethod
+    def finish_ca_deletion(staged: SimpleNamespace, username: str) -> None:
+        """After the commit of ``stage_ca_deletion``: files, audit, webhook and notices."""
+        _ca_id, _ca_name = staged.id, staged.name
         # Nothing after the commit may contradict it: a file that will not go
         # is logged, not reported as a failed deletion
         try:
-            delete_ca_files(_ca_files)
+            delete_ca_files(staged.files)
         except Exception as e:
             logger.warning(f"CA {_ca_name} deleted, its files could not be removed: {e}")
 
@@ -133,19 +149,19 @@ class CAcrudMixin:
             resource_type='ca',
             resource_id=_ca_id,
             resource_name=_ca_name,
-            details=f'Deleted CA: {_ca_descr}',
+            details=f'Deleted CA: {staged.descr}',
         )
 
-        for resource_type, holder_id, holder_name in scope_holders:
+        for resource_type, holder_id, holder_name in staged.scope_holders:
             AuditService.log_action(
                 action='update', resource_type=resource_type, resource_id=holder_id,
                 resource_name=holder_name,
                 details=f'CA {_ca_name} (#{_ca_id}) removed from the CA scope: the CA was deleted')
 
         from services.webhook_service import emit_ca_deleted
-        emit_ca_deleted(_ca_snapshot, actor=username)
-        notify_rejected(closed_snapshots, reason='CA deleted', actor=username)
+        from services.approval_gate import notify_rejected
+        emit_ca_deleted(staged.snapshot, actor=username)
+        notify_rejected(staged.closed_snapshots, reason='CA deleted', actor=username)
         from services import protocol_approval
-        protocol_approval.propagate_closed([a for a in closed if protocol_approval.is_protocol_request(a)])
-
-        return True
+        protocol_approval.propagate_closed(
+            [a for a in staged.closed if protocol_approval.is_protocol_request(a)])
