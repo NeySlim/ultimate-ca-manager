@@ -24,6 +24,12 @@ export function p521Root(cn: string): { certPem: string, keyPem: string } {
   return { certPem: r.cert_pem, keyPem: r.key_pem }
 }
 
+/** `cn` under an intermediate and a root made outside UCM: the three PEMs. */
+export function fullchain(cn: string): { leafPem: string, interPem: string, rootPem: string } {
+  const r = pki('fullchain', cn)
+  return { leafPem: r.leaf_pem, interPem: r.inter_pem, rootPem: r.root_pem }
+}
+
 /** An EC P-256 CSR naming `cn` in its subject and as its DNS name (DER). */
 export function csrDer(cn: string): Buffer {
   return Buffer.from(pki('csr', cn).csr_der, 'base64')
