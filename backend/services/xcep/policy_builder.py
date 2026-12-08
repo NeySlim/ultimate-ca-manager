@@ -294,27 +294,33 @@ def _resolve_templates_for_ca(ca, all_active_templates, *, profile):
     return [t for t in offered if t.id in listed] if listed else offered
 
 
-def announced_templates(ca, templates):
+def announced_templates(ca, templates, *, log=True):
     """``(template, (algorithm name, minimal key length))`` for each of *templates* (resolved for
-    *ca*) that XCEP announces: the others never reach a Windows client."""
+    *ca*) that XCEP announces: the others never reach a Windows client. *log* False: a reading
+    outside an XCEP request, which logs no XCEP line."""
     from services.policy_service import PolicyViolation
     from services.wstep.wstep_service import issues_only_capped_ekus
+
+    def say(level, msg, *args):
+        if log:
+            logger.log(level, msg, *args)
+
     for template in templates:
         if issues_only_capped_ekus(template):
             # WSTEP refuses it (OCSP Signing): announcing it would have the client enroll in vain
-            logger.info("XCEP: template %r left out, its EKUs are never issued to an enrollee",
-                        template.name)
+            say(logging.INFO, "XCEP: template %r left out, its EKUs are never issued to an enrollee",
+                template.name)
             continue
         try:
             key_info = _key_type_info(template.key_type, ca.id, template.id)
         except PolicyViolation as exc:
             # A template without key whose default the policies refuse; the others stay offered
-            logger.warning("XCEP: template %r left out: %s", template.name, exc)
+            say(logging.WARNING, "XCEP: template %r left out: %s", template.name, exc)
             continue
         if key_info is None:
             # Announcing a default would have the client generate the wrong key.
-            logger.warning("XCEP: template %r left out, unsupported key type %r",
-                           template.name, template.key_type)
+            say(logging.WARNING, "XCEP: template %r left out, unsupported key type %r",
+                template.name, template.key_type)
             continue
         yield template, key_info
 

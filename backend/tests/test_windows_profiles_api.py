@@ -188,8 +188,9 @@ def test_validity_in_seconds_down_to_an_hour(app, auth_client):
         assert (row.validity_days, row.validity_seconds) == (1, 3600)
 
 
-def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, create_ca):
-    """#477: the hour floor of the Windows door is said on read and on save, per offered template."""
+def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, create_ca, caplog):
+    """#477: the hour floor of the Windows door is said on read and on save, per offered template;
+    no XCEP line is logged, no XCEP request having been made."""
     from models.certificate_template import CertificateTemplate
     from tests.fixtures.templates import delete_templates
     refid = _refid(app, _signer(create_ca))
@@ -207,11 +208,13 @@ def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, crea
         db.session.commit()
         ids, names = [short.id, long_.id, unseen.id], (short.name, long_.name, unseen.name)
     try:
+        caplog.set_level('DEBUG', logger='services.xcep.policy_builder')
         r = _new(auth_client, issuing_ca_refid=refid, template_ids=ids)
         assert r.status_code == 201, r.data
         pid = r.get_json()['data']['id']
-        for got in (r, auth_client.get(f'{URL}/{pid}'),
-                    auth_client.patch(f'{URL}/{pid}', json={'validity_days': 30})):
+        answers = (r, auth_client.get(f'{URL}/{pid}'), auth_client.patch(f'{URL}/{pid}', json={'validity_days': 30}))
+        assert not [rec.getMessage() for rec in caplog.records if 'XCEP' in rec.getMessage()], caplog.text
+        for got in answers:
             notices = (got.get_json().get('meta') or {}).get('notices') or []
             assert [n for n in notices if names[0] in n] == [
                 f'Template "{names[0]}" lasts 15 minute(s): Windows enrollment announces and issues it '

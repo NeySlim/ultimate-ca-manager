@@ -335,7 +335,8 @@ def floor_notices(profile):
     ca = policy_ca(profile)
     if ca is not None:
         from services.xcep.policy_builder import _resolve_templates_for_ca, announced_templates
-        offered = [t for t, _key in announced_templates(ca, _resolve_templates_for_ca(ca, active, profile=profile))]
+        offered = [t for t, _key in announced_templates(
+            ca, _resolve_templates_for_ca(ca, active, profile=profile), log=False)]
     else:
         listed = profile_template_ids(profile)
         offered = [t for t in active if t.id in listed]
