@@ -135,7 +135,7 @@ def test_a_client_certificate_sign_in_is_reported_as_mtls(app, make_user, monkey
     assert _verify(c)['auth_method'] == 'mtls'
 
 
-def test_a_certificate_auto_login_is_reported_as_certificate(app, make_user, monkeypatch):
+def test_a_certificate_auto_login_is_reported_as_mtls(app, make_user, monkeypatch):
     import middleware.mtls_middleware as mtls_middleware
     from services.mtls_auth_service import MTLSAuthService
     from tests.test_session_lifecycle import _cert_login
@@ -143,9 +143,15 @@ def test_a_certificate_auto_login_is_reported_as_certificate(app, make_user, mon
     monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: True))
     monkeypatch.setattr(mtls_middleware, '_extract_certificate', lambda: {'serial': '0a'})
     _cert_login(monkeypatch, app, user['id'])
-    data = _verify(app.test_client())
+    c = app.test_client()
+    data = _verify(c)
     assert data['authenticated'] is True
-    assert data['auth_method'] == 'certificate'
+    assert data['auth_method'] == 'mtls'
+    # A session stored before the value was unified is read as one too
+    with c.session_transaction() as stored:
+        stored['auth_method'] = 'certificate'
+    assert _verify(c)['auth_method'] == 'mtls'
+    assert c.get('/api/v2/auth/methods').get_json()['data']['mtls_status'] == 'auto_logged_in'
 
 
 def test_a_security_key_sign_in_is_reported_as_webauthn(app, make_user, monkeypatch):

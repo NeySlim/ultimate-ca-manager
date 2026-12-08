@@ -13,6 +13,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - mTLS: signing in with a client certificate is refused while mTLS is turned off.
 - mTLS: a request authenticated by an API key that also presented a client certificate opened a session for the certificate's holder and wrote a `login_success` each time; the key alone now authenticates it.
+- mTLS: `auth_method` read `certificate` after the automatic sign-in by certificate but `mtls` after `/auth/login/mtls` or an unlock; every session a client certificate opens now reads `mtls`.
 
 ## [3.7] - 2026-12-08
 

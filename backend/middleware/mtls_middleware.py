@@ -13,7 +13,7 @@ import logging
 from utils.datetime_utils import utc_now
 from utils.admin_allowlist import is_exempt_path
 from auth.session_epoch import holds_current_epoch, note_request_epoch
-from auth.session_start import ACCOUNT_KEY, account_proof, begin_session
+from auth.session_start import ACCOUNT_KEY, CERTIFICATE_METHOD, account_proof, begin_session
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ def _open_certificate_session(user, auth_cert):
     session['user_id'] = user.id
     session['username'] = user.username
     session['role'] = user.role
-    session['auth_method'] = 'certificate'
+    session['auth_method'] = CERTIFICATE_METHOD
     session['cert_id'] = auth_cert.id
     session['cert_serial'] = auth_cert.cert_serial
     session['login_time'] = utc_now().isoformat()
@@ -180,7 +180,7 @@ def process_client_certificate():
 
         g.user = user
         g.auth_cert = auth_cert
-        g.auth_method = 'certificate'
+        g.auth_method = CERTIFICATE_METHOD
 
         if joined:
             return
@@ -204,7 +204,7 @@ def require_client_certificate(f):
     """Decorator to require client certificate authentication."""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if session.get('auth_method') != 'certificate':
+        if session.get('auth_method') != CERTIFICATE_METHOD:
             return {
                 'error': 'Client certificate required',
                 'message': 'This endpoint requires authentication via client certificate'

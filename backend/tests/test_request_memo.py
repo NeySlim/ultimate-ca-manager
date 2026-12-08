@@ -155,7 +155,7 @@ def test_a_stale_session_then_a_valid_certificate_signs_in_by_certificate(app, m
         _cert_login(monkeypatch, app, uid)
         r = client.get('/api/v2/auth/verify')
     assert r.status_code == 200, r.data
-    assert r.get_json()['data']['auth_method'] == 'certificate'
+    assert r.get_json()['data']['auth_method'] == 'mtls'
     assert _sid(client) != before
 
 

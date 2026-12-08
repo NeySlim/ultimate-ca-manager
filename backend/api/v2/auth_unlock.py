@@ -22,7 +22,7 @@ from api.v2.sso.ldap_routes import _ldap_local_account
 from auth.session_lock import (
     UNLOCK_2FA_KEY, audit_unlock_failure, is_locked, locked_account, password_source,
 )
-from auth.session_start import begin_session
+from auth.session_start import CERTIFICATE_METHOD, begin_session
 from models import db
 from services.mtls_auth_service import MTLSAuthService
 from services.webauthn_service import WebAuthnService
@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 _PASSKEY_CHALLENGE = 'unlock_webauthn_challenge'
 _2FA_KEY_CHALLENGE = 'unlock_2fa_webauthn_challenge'
 # How the session reopened says how it was proved, as the sign-in doors name it
-_SESSION_METHOD = {'password': 'password', 'ldap': 'ldap', 'certificate': 'mtls', 'passkey': 'webauthn'}
+_SESSION_METHOD = {'password': 'password', 'ldap': 'ldap', 'certificate': CERTIFICATE_METHOD, 'passkey': 'webauthn'}
 _LABEL = {'password': 'password', 'ldap': 'directory password', 'certificate': 'client certificate',
           'passkey': 'passkey'}
 

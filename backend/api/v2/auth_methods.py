@@ -15,7 +15,7 @@ Architecture:
 from flask import Blueprint, request, jsonify, session, current_app, g
 from auth.unified import AuthManager
 from auth.session_payload import auth_session_payload
-from auth.session_start import begin_session
+from auth.session_start import CERTIFICATE_METHOD, begin_session
 from auth.session_lock import refuse_sign_in_while_locked
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -172,7 +172,7 @@ def detect_auth_methods():
 
     # If middleware already auto-logged in via cert, signal it; a locked session is not signed in
     from auth.session_lock import is_locked
-    if session.get('user_id') and session.get('auth_method') == 'certificate' and not is_locked():
+    if session.get('user_id') and session.get('auth_method') == CERTIFICATE_METHOD and not is_locked():
         methods['mtls'] = True
         methods['mtls_status'] = 'auto_logged_in'
         methods['mtls_user'] = session.get('username')
@@ -703,7 +703,7 @@ def login_mtls():
     begin_session(user)
     session['user_id'] = user.id
     session['username'] = user.username
-    session['auth_method'] = 'mtls'
+    session['auth_method'] = CERTIFICATE_METHOD
     session['cert_serial'] = auth_cert.cert_serial
     session['login_time'] = now.isoformat()
     session['last_activity'] = now.isoformat()
@@ -734,7 +734,7 @@ def login_mtls():
 
     return success_response(
         data=auth_session_payload(
-            user, permissions=permissions, auth_method='mtls',
+            user, permissions=permissions, auth_method=CERTIFICATE_METHOD,
             csrf_token=csrf_token,
             certificate={
                 'serial': auth_cert.cert_serial,
