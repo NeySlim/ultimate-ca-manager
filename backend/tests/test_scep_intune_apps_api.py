@@ -108,6 +108,17 @@ class TestProfilesPickAnApp:
                             auto_approve=True, intune_enabled=True, intune_app_id=987654)
         assert r.status_code == 400
 
+    def test_intune_without_auto_approve_says_why(self, auth_client, create_ca):
+        # The guide quotes this refusal word for word
+        app = _create_app(auth_client, 'apps-no-auto', client_id='client-no-auto')
+        ca = create_ca(cn='Intune App No Auto CA')
+        r = _create_profile(auth_client, name='apps-no-auto-profile', ca_id=ca['id'],
+                            auto_approve=False, intune_enabled=True, intune_app_id=app['id'])
+        assert r.status_code == 400
+        assert get_json(r)['message'] == (
+            'Intune SCEP challenge validation requires auto-approve. Intune expects a '
+            'synchronous validate-then-issue response, not a manual approval queue')
+
     def test_two_profiles_share_one_app(self, auth_client, create_ca):
         app = _create_app(auth_client, 'apps-shared', client_id='client-shared')
         ca = create_ca(cn='Intune App Shared CA')
