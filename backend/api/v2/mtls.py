@@ -123,6 +123,7 @@ def update_mtls_settings():
                 400
             )
 
+    was_enabled = _get_mtls_config('mtls_enabled', 'false') == 'true'
     changes = []
     if enabled is not None:
         _set_mtls_config('mtls_enabled', 'true' if enabled else 'false')
@@ -153,6 +154,10 @@ def update_mtls_settings():
         details=f'Updated mTLS settings: {", ".join(changes)}',
         success=True
     )
+    # Off means off: the sessions a certificate opened or unlocked end, the caller's included
+    if was_enabled and enabled is False:
+        from auth.certificate_sessions import close_all_certificate_sessions
+        close_all_certificate_sessions('mTLS turned off', username=g.current_user.username)
 
     restart_message = listener_reload = None
     if rolling:

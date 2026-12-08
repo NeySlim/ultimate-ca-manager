@@ -4489,6 +4489,7 @@
       "selectCA": "Selecionar uma CA...",
       "required": "Exigir certificado de cliente (sem fallback de senha)",
       "requiredWarning": "No modo obrigatório, a porta HTTPS recusa qualquer conexão sem um certificado de cliente válido: ninguém faz login sem ele, e clientes ACME, SCEP e EST e chaves de API que não apresentem um também são recusados. Apenas a porta HTTP de protocolos continua aberta (CRL, OCSP, AIA e SCEP quando servido por HTTP simples). Só pode ser ativado a partir de uma conta que tenha um certificado válido da autoridade de certificação confiável.",
+      "offWarning": "Guardar com o mTLS desativado termina todas as sessões abertas ou desbloqueadas por um certificado de cliente, incluindo a sua, e nenhum certificado inicia sessão até ser reativado.",
       "reloadNote": "As alterações de mTLS salvas são aplicadas sem reinicialização manual: o listener TLS é recarregado (em um cluster, os nós reiniciam um após o outro).",
       "saved": "Configurações mTLS salvas",
       "saveFailed": "Falha ao salvar as configurações mTLS"

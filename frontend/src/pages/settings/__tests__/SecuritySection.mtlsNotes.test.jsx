@@ -13,11 +13,11 @@ vi.mock('react-i18next', () => ({
 }))
 import SecuritySection from '../SecuritySection'
 
-function renderMtls(mtlsSettings) {
+function renderMtls(mtlsSettings, savedMtls) {
   render(<SecuritySection settings={{}} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
     hasPermission={() => true} encryptionStatus={null} setShowEnableEncryptionModal={vi.fn()}
     setShowDisableEncryptionModal={vi.fn()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-    mtlsSettings={mtlsSettings} setMtlsSettings={vi.fn()}
+    mtlsSettings={mtlsSettings} savedMtls={savedMtls} setMtlsSettings={vi.fn()}
     mtlsLoading={false} mtlsSaving={false} handleMtlsSave={vi.fn()} cas={[]} />)
 }
 
@@ -32,5 +32,16 @@ describe('SecuritySection mTLS notes', () => {
     renderMtls({ enabled: true, required: true })
     const warning = screen.getByText(text('settings.mtls.requiredWarning'))
     for (const word of ['ACME', 'SCEP', 'EST', 'API key']) expect(warning.textContent).toContain(word)
+  })
+
+  it('warns, when mTLS on is being turned off, that the certificate sessions end', () => {
+    renderMtls({ enabled: false }, { enabled: true })
+    const warning = screen.getByText(text('settings.mtls.offWarning'))
+    expect(warning.textContent).toMatch(/signs out every session a client certificate opened or unlocked, yours included/)
+  })
+
+  it('says nothing of it while mTLS stays off', () => {
+    renderMtls({ enabled: false }, { enabled: false })
+    expect(screen.queryByText(text('settings.mtls.offWarning'))).toBeNull()
   })
 })

@@ -201,3 +201,88 @@ def test_a_revoked_certificate_is_logged_once_per_sign_in_request(app, auth_clie
     assert logged() == 1
     assert c.post('/api/v2/auth/login/mtls', **peer).status_code == 401
     assert logged() == 2
+
+
+def _mtls_on(monkeypatch, on):
+    from services.mtls_auth_service import MTLSAuthService
+    monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: on))
+
+
+def test_mtls_off_refuses_the_sessions_a_certificate_opened(app, holder, monkeypatch):
+    auto, explicit, password = _sessions(app, holder)
+    with password.session_transaction() as s:
+        assert s['auth_method'] == 'password'
+    legacy = app.test_client()
+    assert legacy.get('/api/v2/account/profile', environ_overrides={'peercert': holder['der']}).status_code == 200
+    with legacy.session_transaction() as s:
+        s['auth_method'] = 'certificate'  # stored by an auto sign-in before 3.8
+    _mtls_on(monkeypatch, False)
+    assert _profile(auto) == 401
+    assert _profile(explicit) == 401
+    assert _profile(legacy) == 401
+    assert _profile(password) == 200
+
+
+def test_mtls_off_never_reports_an_automatic_sign_in(app, holder, monkeypatch):
+    auto = _sessions(app, holder)[0]
+    assert auto.get('/api/v2/auth/methods').get_json()['data']['mtls_status'] == 'auto_logged_in'
+    _mtls_on(monkeypatch, False)
+    data = auto.get('/api/v2/auth/methods').get_json()['data']
+    assert data['mtls_status'] != 'auto_logged_in'
+    assert data['mtls'] is False
+
+
+@pytest.fixture
+def stored_mtls_on(app, monkeypatch):
+    """mTLS stored as on (the settings route reads the stored value), put back afterwards."""
+    from models import SystemConfig
+    monkeypatch.setattr('utils.listener_tls.reload_or_restart', lambda: ('reloading', 'test'))
+    keys = ('mtls_enabled', 'mtls_required')
+    with app.app_context():
+        saved = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in keys}
+        for key, value in (('mtls_enabled', 'true'), ('mtls_required', 'false')):
+            row = SystemConfig.query.filter_by(key=key).first()
+            if row is None:
+                db.session.add(SystemConfig(key=key, value=value))
+            else:
+                row.value = value
+        db.session.commit()
+    yield
+    with app.app_context():
+        for key, value in saved.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if value is None and row is not None:
+                db.session.delete(row)
+            elif value is not None:
+                row.value = value
+        db.session.commit()
+
+
+def test_turning_mtls_off_closes_the_certificate_sessions(app, auth_client, holder, monkeypatch, stored_mtls_on):
+    auto, explicit, password = _sessions(app, holder)
+    r = auth_client.put('/api/v2/mtls/settings', data=json.dumps({'enabled': False}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    # The records are gone, not only refused: back on, they still do not let anyone in
+    _mtls_on(monkeypatch, True)
+    assert _profile(auto) == 401
+    assert _profile(explicit) == 401
+    assert _profile(password) == 200
+    assert _profile(auth_client) == 200
+    with app.app_context():
+        entry = AuditLog.query.filter(AuditLog.action == 'session_revoke',
+                                      AuditLog.details.like('%client certificate%mTLS turned off%')).first()
+        assert entry is not None
+
+
+def test_saving_mtls_still_off_closes_nothing(app, auth_client, holder, monkeypatch, stored_mtls_on):
+    from models import SystemConfig
+    auto = _sessions(app, holder)[0]
+    with app.app_context():
+        SystemConfig.query.filter_by(key='mtls_enabled').first().value = 'false'
+        db.session.commit()
+    calls = []
+    monkeypatch.setattr('utils.session_census.remove_sessions', lambda matches: calls.append(matches) or 0)
+    r = auth_client.put('/api/v2/mtls/settings', data=json.dumps({'enabled': False}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    assert calls == []
+    assert _profile(auto) == 200

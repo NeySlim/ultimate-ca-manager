@@ -4489,6 +4489,7 @@
       "selectCA": "CA auswählen...",
       "required": "Client-Zertifikat erforderlich (kein Passwort-Fallback)",
       "requiredWarning": "Im erforderlichen Modus weist der HTTPS-Port jede Verbindung ohne gültiges Client-Zertifikat ab: Ohne Zertifikat meldet sich niemand an, und ACME-, SCEP- und EST-Clients sowie API-Schlüssel ohne Zertifikat werden ebenfalls abgewiesen. Nur der HTTP-Protokollport bleibt offen (CRL, OCSP, AIA und SCEP, wenn es über einfaches HTTP bereitgestellt wird). Der Modus lässt sich nur von einem Konto aus aktivieren, das ein gültiges Zertifikat der vertrauenswürdigen Zertifizierungsstelle besitzt.",
+      "offWarning": "Speichern mit deaktiviertem mTLS meldet jede Sitzung ab, die ein Client-Zertifikat geöffnet oder entsperrt hat, auch Ihre, und kein Zertifikat meldet jemanden an, bis es wieder aktiviert wird.",
       "reloadNote": "Gespeicherte mTLS-Änderungen gelten ohne manuellen Neustart: Der TLS-Listener lädt neu (im Cluster starten die Knoten nacheinander neu).",
       "saved": "mTLS-Einstellungen gespeichert",
       "saveFailed": "Fehler beim Speichern der mTLS-Einstellungen"

@@ -267,6 +267,14 @@ class AuthManager:
             logger.info(f"Session closed by a credential change: user={user.username}")
             session.clear()
             return None
+        # mTLS off means no session a client certificate opened or unlocked lets anyone in
+        from auth.certificate_sessions import is_certificate_session
+        if is_certificate_session(session):
+            from services.mtls_auth_service import MTLSAuthService
+            if not MTLSAuthService.is_mtls_enabled():
+                logger.info(f"Certificate session refused, mTLS is off: user={user.username}")
+                session.clear()
+                return None
 
         now = utc_now()
         if self.session_ended(session, now, label=user.username):

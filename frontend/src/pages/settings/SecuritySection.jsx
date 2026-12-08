@@ -20,7 +20,7 @@ function networksList(value) {
 
 const withTime = { hour: '2-digit', minute: '2-digit' }
 
-export default function SecuritySection({ settings, fieldErrors = {}, updateSetting, hasPermission, encryptionStatus, setShowEnableEncryptionModal, setShowDisableEncryptionModal, handleDownloadExistingMasterKey, handleEncryptRemainingKeys, handleRotateDataKey, encryptionLoading, secretsStatus, handleRotateSessionKey, sessionKeyLoading, anomalies, anomaliesLoading, loadAnomalies, mtlsSettings, setMtlsSettings, mtlsLoading, cas }) {
+export default function SecuritySection({ settings, fieldErrors = {}, updateSetting, hasPermission, encryptionStatus, setShowEnableEncryptionModal, setShowDisableEncryptionModal, handleDownloadExistingMasterKey, handleEncryptRemainingKeys, handleRotateDataKey, encryptionLoading, secretsStatus, handleRotateSessionKey, sessionKeyLoading, anomalies, anomaliesLoading, loadAnomalies, mtlsSettings, savedMtls, setMtlsSettings, mtlsLoading, cas }) {
   const { t } = useTranslation()
   // Fields the API writes for admin:settings only are shown, but disabled.
   const canAdminSettings = Boolean(hasPermission('admin:settings'))
@@ -235,6 +235,7 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
           <>
             <ToggleSwitch id="set-mtls_enabled" checked={mtlsSettings.enabled || false}
               onChange={(val) => setMtlsSettings((prev) => ({ ...prev, enabled: val }))} label={t('settings.mtls.enable')} />
+            {savedMtls?.enabled && !mtlsSettings.enabled && <Notice tone="warn">{t('settings.mtls.offWarning')}</Notice>}
             {mtlsSettings.enabled && (
               <>
                 <Select id="set-mtls_trusted_ca_id" label={t('settings.mtls.trustedCA')} value={mtlsSettings.trusted_ca_id || ''}

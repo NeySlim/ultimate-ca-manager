@@ -172,7 +172,8 @@ def detect_auth_methods():
 
     # If middleware already auto-logged in via cert, signal it; a locked session is not signed in
     from auth.session_lock import is_locked
-    if session.get('user_id') and session.get('auth_method') == CERTIFICATE_METHOD and not is_locked():
+    if (session.get('user_id') and session.get('auth_method') == CERTIFICATE_METHOD and not is_locked()
+            and MTLSAuthService.is_mtls_enabled()):
         methods['mtls'] = True
         methods['mtls_status'] = 'auto_logged_in'
         methods['mtls_user'] = session.get('username')

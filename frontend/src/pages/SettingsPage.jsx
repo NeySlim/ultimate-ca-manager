@@ -2131,6 +2131,7 @@ export default function SettingsPage() {
             anomaliesLoading={anomaliesLoading}
             loadAnomalies={loadAnomalies}
             mtlsSettings={mtlsSettings}
+            savedMtls={savedMtls}
             setMtlsSettings={setMtlsSettings}
             mtlsLoading={mtlsLoading}
             mtlsSaving={mtlsSaving}

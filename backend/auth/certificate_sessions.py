@@ -8,6 +8,38 @@ from auth.session_start import CERTIFICATE_METHOD, LEGACY_CERTIFICATE_METHOD
 logger = logging.getLogger(__name__)
 
 
+def is_certificate_session(data) -> bool:
+    """Whether session ``data`` was opened, or unlocked, with a client certificate."""
+    return data.get('auth_method') in (CERTIFICATE_METHOD, LEGACY_CERTIFICATE_METHOD)
+
+
+def close_all_certificate_sessions(why, username=None):
+    """Ends every session a client certificate opened or unlocked, on every node, audited when
+    any ended: their count, or None when the store could not be read. Never raises."""
+    try:
+        from utils.session_census import remove_sessions
+        closed = remove_sessions(lambda data: is_certificate_session(data))
+    except Exception as exc:  # noqa: BLE001 - verify_session refuses them anyway while mTLS is off
+        logger.error("mTLS: the client certificate sessions were not closed: %s", exc, exc_info=True)
+        return None
+    if closed is None:
+        logger.warning("mTLS: the session store cannot be listed, client certificate sessions "
+                       "are refused at their next request")
+        return None
+    if closed:
+        logger.info("mTLS: %s client certificate session(s) closed: %s", closed, why)
+        try:
+            from services.audit_service import AuditService
+            AuditService.log_action(
+                action='session_revoke', resource_type='session', resource_name='mTLS',
+                details=f"{closed} session{'' if closed == 1 else 's'} opened or unlocked with a "
+                        f"client certificate closed: {why}",
+                success=True, username=username)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("mTLS: closing the client certificate sessions not audited: %s", exc)
+    return closed
+
+
 def opened_with(data, enrolment) -> bool:
     """Whether session ``data`` was opened, or reopened by an unlock, with this enrolment's
     certificate; sessions without ``cert_id`` (sign-ins before 3.8) are known by the serial."""
@@ -15,7 +47,7 @@ def opened_with(data, enrolment) -> bool:
         return False
     if data.get('cert_id') is not None:
         return data.get('cert_id') == enrolment.id
-    return (data.get('auth_method') in (CERTIFICATE_METHOD, LEGACY_CERTIFICATE_METHOD)
+    return (is_certificate_session(data)
             and bool(enrolment.cert_serial) and data.get('cert_serial') == enrolment.cert_serial)
 
 

@@ -219,7 +219,7 @@ Removing or disabling the last second factor of an account whose 2FA is required
 POST /api/v2/auth/login/mtls
 # Requires client certificate in TLS handshake
 ```
-Refused with `400` while mTLS is turned off, the certificate coming from the TLS handshake or from a trusted proxy's headers; `GET /api/v2/auth/methods` then reads no certificate (`mtls: false`, `mtls_status: not_present`).
+Refused with `400` while mTLS is turned off, the certificate coming from the TLS handshake or from a trusted proxy's headers; `GET /api/v2/auth/methods` then reads no certificate (`mtls: false`, `mtls_status: not_present`) and never answers `auto_logged_in`. A session a client certificate opened or unlocked is refused (`401`) while mTLS is off.
 
 ### Get Available Auth Methods
 ```http
@@ -515,7 +515,7 @@ Content-Type: application/json
 
 { "enabled": true, "required": false, "trusted_ca_id": "<CA refid>" }
 ```
-Permission `admin:system`. Every field is optional; an empty body answers `400`. Unknown `trusted_ca_id` when enabling answers `404`. A change that leaves `required` and `enabled` true (the fields sent, the stored values otherwise) answers `400` unless the caller holds an enabled, unexpired, unrevoked enrolled certificate issued by the trusted CA (the one sent, else the stored one) or by a CA under it, no CA of that chain revoked or expired. The change reloads the TLS listener, in a container too (in HA mode a rolling restart is queued instead): the response carries `needs_restart`, `restart_message` and `listener_reload`, as for `POST /api/v2/system/https/apply`.
+Permission `admin:system`. Every field is optional; an empty body answers `400`. Unknown `trusted_ca_id` when enabling answers `404`. A change that leaves `required` and `enabled` true (the fields sent, the stored values otherwise) answers `400` unless the caller holds an enabled, unexpired, unrevoked enrolled certificate issued by the trusted CA (the one sent, else the stored one) or by a CA under it, no CA of that chain revoked or expired. A change that turns mTLS off closes every session a client certificate opened or unlocked, the caller's included, audited as `session_revoke`. The change reloads the TLS listener, in a container too (in HA mode a rolling restart is queued instead): the response carries `needs_restart`, `restart_message` and `listener_reload`, as for `POST /api/v2/system/https/apply`.
 
 ```http
 GET /api/v2/mtls/certificates
