@@ -113,6 +113,16 @@ class CAcrudMixin:
         closed = close_requests_of_deleted_ca(ca, username, _request_user_id(username))
         closed_snapshots = request_snapshots(closed)
 
+        # The mTLS enrolments of what it signed: their status could no longer be read (#490)
+        from services import mtls_enrollment
+        enrolments = [SimpleNamespace(id=e.id, user_id=e.user_id, name=e.name, cert_serial=e.cert_serial,
+                                      cert_subject=e.cert_subject)
+                      for e in mtls_enrollment.enrolments_issued_by([ca])]
+        if enrolments:
+            from models.auth_certificate import AuthCertificate
+            AuthCertificate.query.filter(AuthCertificate.id.in_([e.id for e in enrolments])).delete(
+                synchronize_session='fetch')
+
         # The files go after the commit: a refused delete (a foreign key the
         # blockers did not know) must leave the authority whole. The row is
         # expired by then, so the file helpers read a detached copy.
@@ -123,7 +133,7 @@ class CAcrudMixin:
         db.session.delete(ca)
         return SimpleNamespace(id=_ca_id, descr=_ca_descr, name=_ca_name, snapshot=_ca_snapshot,
                                files=_ca_files, scope_holders=scope_holders, closed=closed,
-                               closed_snapshots=closed_snapshots)
+                               closed_snapshots=closed_snapshots, enrolments=enrolments)
 
     @staticmethod
     def finish_ca_deletion(staged: SimpleNamespace, username: str) -> None:
@@ -151,6 +161,17 @@ class CAcrudMixin:
             resource_name=_ca_name,
             details=f'Deleted CA: {staged.descr}',
         )
+
+        for enrolment in staged.enrolments:
+            AuditService.log_action(
+                action='mtls_cert_delete', resource_type='mtls_enrolment', resource_id=str(enrolment.id),
+                resource_name=enrolment.name or enrolment.cert_subject,
+                details=f'mTLS enrolment {enrolment.name or enrolment.cert_subject} (serial '
+                        f'{enrolment.cert_serial}) of user #{enrolment.user_id} removed: its CA '
+                        f'{_ca_name} was deleted')
+        if staged.enrolments:
+            from auth.certificate_sessions import close_certificate_sessions
+            close_certificate_sessions(staged.enrolments, f'the CA {_ca_name} was deleted', username=username)
 
         for resource_type, holder_id, holder_name in staged.scope_holders:
             AuditService.log_action(

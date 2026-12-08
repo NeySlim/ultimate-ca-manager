@@ -63,6 +63,13 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
         {cascade && (
           <>
             <p className="notice bad" data-testid="ca-delete-tree-stops"><Icon name="block" /><span>{t('cas.deleteTree.stops')}</span></p>
+            {tree?.mtls_enrolments > 0 && (
+              <p className="notice warn" data-testid="ca-delete-tree-enrolments"><Icon name="warning" />
+                <span>{[t('cas.deleteTree.enrolments', { count: tree.mtls_enrolments }),
+                  tree.mtls_accounts?.length ? t('cas.deleteTree.enrolmentAccounts', { names: tree.mtls_accounts.join(', ') }) : null,
+                  tree.includes_own_enrolment ? t('cas.deleteTree.ownEnrolment') : null].filter(Boolean).join(' ')}</span>
+              </p>
+            )}
             {refusals.length > 0 && (
               <div className="notice bad" role="alert" data-testid="ca-delete-tree-refusals">
                 <Icon name="warning" />

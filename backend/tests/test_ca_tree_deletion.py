@@ -104,7 +104,7 @@ def test_the_tree_goes_leaves_first_with_one_audit_entry_each(app, auth_client, 
     top = _top_audit(app)
     r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
     assert r.status_code == 200, r.data
-    assert r.get_json()['data']['deleted'] == {'cas': 3, 'sub_cas': 2, 'certificates': 4}
+    assert r.get_json()['data']['deleted'] == {'cas': 3, 'sub_cas': 2, 'certificates': 4, 'mtls_enrolments': 0}
     assert _present(app, tree) == ([], [])
     assert [p for p in files if p.exists()] == []
 
@@ -215,7 +215,7 @@ def test_a_ca_without_anything_below_goes_alone(app, auth_client, create_ca):
         name = db.session.get(CA, ca['id']).descr
     r = auth_client.post(f"{CAS}/{ca['id']}/delete-tree", json={'confirm': name})
     assert r.status_code == 200, r.data
-    assert r.get_json()['data']['deleted'] == {'cas': 1, 'sub_cas': 0, 'certificates': 0}
+    assert r.get_json()['data']['deleted'] == {'cas': 1, 'sub_cas': 0, 'certificates': 0, 'mtls_enrolments': 0}
 
 
 def test_an_unknown_ca_is_404(auth_client):

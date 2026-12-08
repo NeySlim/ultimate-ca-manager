@@ -74,4 +74,26 @@ describe('DeleteCATreeDialog', () => {
     expect(onDeleted).not.toHaveBeenCalled()
     expect(submit()).toBeDisabled()
   })
+  it('says which mTLS sign-in certificates the deletion withdraws, and when the caller loses theirs', () => {
+    const tree = { ...TREE, mtls_enrolments: 2, mtls_accounts: ['alice', 'bob'], includes_own_enrolment: true }
+    render(<DeleteCATreeDialog ca={CA} tree={tree} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    const line = screen.getByTestId('ca-delete-tree-enrolments').textContent
+    expect(line).toContain('2 mTLS sign-in certificates are withdrawn')
+    expect(line).toContain('alice, bob')
+    expect(line).toContain('Yours is one of them')
+  })
+
+  it('names no account when the server names none, and says nothing without enrolments', () => {
+    const { unmount } = render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, mtls_enrolments: 1, includes_own_enrolment: false }}
+      onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    const line = screen.getByTestId('ca-delete-tree-enrolments').textContent
+    expect(line).toContain('1 mTLS sign-in certificate is withdrawn')
+    expect(line).not.toContain('Yours')
+    unmount()
+    render(<DeleteCATreeDialog ca={CA} tree={TREE} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    expect(screen.queryByTestId('ca-delete-tree-enrolments')).toBeNull()
+  })
 })

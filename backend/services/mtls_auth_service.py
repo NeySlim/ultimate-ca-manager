@@ -142,6 +142,11 @@ class MTLSAuthService:
                     from utils.cert_issuer import self_signed_first
                     issuer = next(iter(self_signed_first(
                         _CA.query.filter(_CA.subject == auth_cert.cert_issuer).order_by(_CA.id).all())), None)
+                if issuer is None and row is None:
+                    # RFC 5280 §6.3: neither issuer nor certificate record, no status to read; never
+                    # taken for not revoked (a foreign certificate imported keeps its row's status)
+                    _refused(f"Certificate issuer not found: serial={serial}, user_id={auth_cert.user_id}")
+                    return None, None, "Certificate issuer not found"
                 if issuer is not None and issuer.revoked_in_chain:  # RFC 5280 §6.1.3(a)(3): the whole path
                     _refused(f"Certificate issuer revoked: serial={serial}, user_id={auth_cert.user_id}",
                              revoked_key=('enrolment', auth_cert.id))

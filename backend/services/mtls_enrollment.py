@@ -510,6 +510,29 @@ def signs_in_under(auth_cert, ca) -> bool:
     return issued_certificate_status(issuer, cert)[1] != REVOKED
 
 
+def enrolments_issued_by(cas) -> list:
+    """The enrolments, disabled ones included, whose certificate one of ``cas`` signed: the
+    issuer found by signature (stored PEM, else the certificate row), else for an enrolment with
+    neither, its recorded issuer name."""
+    from models.auth_certificate import AuthCertificate
+    refids = {ca.refid for ca in cas if ca.refid}
+    subjects = {ca.subject for ca in cas if ca.subject}
+    found = []
+    for enrolment in AuthCertificate.query.order_by(AuthCertificate.id).all():
+        cert = _load(enrolment.cert_pem)
+        if cert is None:
+            row = certificate_row_for(enrolment)
+            cert = _load(base64.b64decode(row.crt)) if row is not None and row.crt else None
+        if cert is not None:
+            issuer = issuing_ca_for(cert)
+            hit = issuer.refid in refids if issuer is not None else enrolment.cert_issuer in subjects
+        else:
+            hit = bool(enrolment.cert_issuer) and enrolment.cert_issuer in subjects
+        if hit:
+            found.append(enrolment)
+    return found
+
+
 def made_for_account(certificate, user) -> bool:
     """Whether ``created_by`` names this very account: a record older than the
     account was made for an earlier holder of the name, and an undated one

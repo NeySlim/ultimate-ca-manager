@@ -77,13 +77,31 @@ def tree_blockers(cas) -> list:
     return found
 
 
+def _enrolments_preview(cas) -> dict:
+    """The mTLS enrolments the deletion withdraws: their count, whether the caller's own is one,
+    and the accounts by name for a caller who reads users."""
+    from flask import g
+    from auth.unified import has_permission
+    from services.mtls_enrollment import enrolments_issued_by
+    enrolments = enrolments_issued_by(cas)
+    caller = getattr(getattr(g, 'current_user', None), 'id', None)
+    found = {'mtls_enrolments': len(enrolments),
+             'includes_own_enrolment': any(e.user_id == caller for e in enrolments)}
+    if has_permission('read:users', getattr(g, 'permissions', None) or []):
+        from models import User
+        ids = sorted({e.user_id for e in enrolments})
+        found['mtls_accounts'] = sorted(u for (u,) in db.session.query(User.username).filter(User.id.in_(ids))) \
+            if ids else []
+    return found
+
+
 def preview(root) -> dict:
     """What deleting ``root`` with what it issued would remove, and what refuses it. Reads only."""
     cas = tree_of(root)
     blockers = tree_blockers(cas)
     return {'id': root.id, 'name': ca_name(root), 'cas': len(cas), 'sub_cas': len(cas) - 1,
-            'certificates': _count_certificates(cas), 'blockers': blockers,
-            'can_delete': not blockers}
+            'certificates': _count_certificates(cas), **_enrolments_preview(cas),
+            'blockers': blockers, 'can_delete': not blockers}
 
 
 def _lock_tree(root) -> list:
@@ -158,7 +176,8 @@ def delete_tree(root_id: int, confirm, username: str) -> dict:
     for staged in staged_cas:
         CAService.finish_ca_deletion(staged, username)
     counts = {'cas': len(staged_cas), 'sub_cas': len(staged_cas) - 1,
-              'certificates': len(staged_certs)}
+              'certificates': len(staged_certs),
+              'mtls_enrolments': sum(len(staged.enrolments) for staged in staged_cas)}
     AuditService.log_action(
         action='ca_tree_deleted', resource_type='ca', resource_id=root_id, resource_name=root_name,
         details=(f"Deleted CA {root_name} with what it issued: {counts['sub_cas']} sub-CA(s) and "
