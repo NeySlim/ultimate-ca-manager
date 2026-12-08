@@ -104,7 +104,8 @@ def test_the_tree_goes_leaves_first_with_one_audit_entry_each(app, auth_client, 
     top = _top_audit(app)
     r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
     assert r.status_code == 200, r.data
-    assert r.get_json()['data']['deleted'] == {'cas': 3, 'sub_cas': 2, 'certificates': 4, 'mtls_enrolments': 0}
+    assert r.get_json()['data']['deleted'] == {'cas': 3, 'sub_cas': 2, 'certificates': 4, 'mtls_enrolments': 0,
+                                                 'revoked': 0}
     assert _present(app, tree) == ([], [])
     assert [p for p in files if p.exists()] == []
 
@@ -215,7 +216,7 @@ def test_a_ca_without_anything_below_goes_alone(app, auth_client, create_ca):
         name = db.session.get(CA, ca['id']).descr
     r = auth_client.post(f"{CAS}/{ca['id']}/delete-tree", json={'confirm': name})
     assert r.status_code == 200, r.data
-    assert r.get_json()['data']['deleted'] == {'cas': 1, 'sub_cas': 0, 'certificates': 0, 'mtls_enrolments': 0}
+    assert r.get_json()['data']['deleted'] == {'cas': 1, 'sub_cas': 0, 'certificates': 0, 'mtls_enrolments': 0, 'revoked': 0}
 
 
 def test_an_unknown_ca_is_404(auth_client):
@@ -526,3 +527,87 @@ def test_a_sub_ca_created_during_the_cascade_is_never_left_orphan(app, auth_clie
     with app.app_context():
         CA.query.filter_by(descr='Tree490 linked').delete()
         db.session.commit()
+
+
+@pytest.fixture
+def cabf_sub(app, tree):
+    """The tree's sub-CA in CA/Browser Forum mode: its one certificate is still valid."""
+    with app.app_context():
+        db.session.get(CA, tree['sub']).cabf_mode = True
+        db.session.commit()
+    return tree
+
+
+def _revoked(app, cert_id):
+    with app.app_context():
+        row = db.session.get(Certificate, cert_id)
+        return None if row is None else (bool(row.revoked), row.revoke_reason)
+
+
+@pytest.mark.parametrize('reason', [None, 'superseded'], ids=['default', 'chosen'])
+def test_the_cascade_revokes_what_a_cabf_ca_issued_before_deleting_it(app, auth_client, cabf_sub, reason):
+    tree = cabf_sub
+    preview = auth_client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']
+    assert preview['cabf_to_revoke'] == 1
+    top = _top_audit(app)
+    body = {'confirm': tree['name']} if reason is None else {'confirm': tree['name'], 'revocation_reason': reason}
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json=body)
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted']['revoked'] == 1
+    assert _present(app, tree) == ([], [])
+    audit = _audit_since(app, top)
+    revoked = [a for a in audit if a[0] == 'cert_revoked']
+    assert [a[1] for a in revoked] == [str(tree['certs'][2])]
+    with app.app_context():
+        entry = AuditLog.query.filter(AuditLog.id > top, AuditLog.action == 'cert_revoked').one()
+        assert (reason or 'cessationOfOperation') in entry.details
+        whole = AuditLog.query.filter(AuditLog.id > top, AuditLog.action == 'ca_tree_deleted').one()
+        assert '1 certificate(s) revoked' in whole.details
+    # Revoked before any deletion
+    assert [a[0] for a in audit].index('cert_revoked') < [a[0] for a in audit].index('cert_deleted')
+
+
+def test_the_cascade_outside_the_mode_revokes_nothing(app, auth_client, tree):
+    preview = auth_client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']
+    assert preview['cabf_to_revoke'] == 0
+    top = _top_audit(app)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted']['revoked'] == 0
+    assert 'cert_revoked' not in [a[0] for a in _audit_since(app, top)]
+
+
+def test_a_reason_the_br_do_not_allow_is_refused_before_anything(app, auth_client, cabf_sub):
+    tree = cabf_sub
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree",
+                         json={'confirm': tree['name'], 'revocation_reason': 'certificateHold'})
+    assert r.status_code == 400, r.data
+    assert _revoked(app, tree['certs'][2]) == (False, None)
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+
+
+def test_a_refused_tree_revokes_nothing(app, auth_client, cabf_sub, monkeypatch):
+    from services.ca import tree_deletion
+    tree = cabf_sub
+    monkeypatch.setattr(tree_deletion, 'MAX_TREE_CERTIFICATES', 3)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 409, r.data
+    assert _revoked(app, tree['certs'][2]) == (False, None)
+
+
+def test_a_deletion_failing_after_the_revocations_says_they_stay(app, auth_client, cabf_sub, monkeypatch):
+    tree = cabf_sub
+    original = CAService.stage_ca_deletion
+
+    def stage(ca, username, *rest):
+        if ca.id == tree['root']:
+            raise RuntimeError('refused by the database')
+        return original(ca, username, *rest)
+    monkeypatch.setattr(CAService, 'stage_ca_deletion', staticmethod(stage))
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 500, r.data
+    body = r.get_json()
+    assert body['details']['revoked'] == 1
+    assert 'nothing was deleted' in body['message'] and '1 certificate(s)' in body['message']
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    assert _revoked(app, tree['certs'][2]) == (True, 'cessationOfOperation')

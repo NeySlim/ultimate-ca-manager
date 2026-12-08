@@ -660,6 +660,13 @@ removed after the commit.
 - **Revocation:** the CRL and the OCSP responder of the deleted CAs stop. Certificates still valid
   are deleted without being revoked: when relying parties must stop trusting them, revoke the top CA
   at its parent before deleting (it cannot be revoked afterwards), or remove it from the trust stores.
+- **CA/Browser Forum mode:** the certificates still valid of a CA of the tree in CA/Browser Forum
+  mode are revoked before the deletion, and the dialog says how many. Each one goes through the usual
+  revocation (audit entry, webhook, CRL, end of the mTLS sessions it opened) for the reason chosen in
+  the dialog, one of those BR 7.2.2 allows for a subscriber certificate (Cessation of operation by
+  default). The revocations are committed before the deletion: if the deletion then fails, nothing is
+  deleted, the certificates stay revoked and the answer says how many. Certificates of CAs outside the
+  mode are deleted as above.
 - **HSM:** as for a single CA, a key held in an HSM is never destroyed: it stays in the HSM, and
   UCM keeps its record of the key.
 - **Audit:** each CA and certificate deleted has its own entry (`ca_deleted`, `cert_deleted`), and

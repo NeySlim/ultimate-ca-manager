@@ -12,7 +12,7 @@ export const REVOCATION_REASONS = [
 ]
 
 // BR 7.2.2: what a CA in the CA/Browser Forum mode publishes (services/cabf/revocation.py)
-const CABF_SUBSCRIBER_REASONS = ['keyCompromise', 'affiliationChanged', 'superseded', 'cessationOfOperation',
+export const CABF_SUBSCRIBER_REASONS = ['keyCompromise', 'affiliationChanged', 'superseded', 'cessationOfOperation',
   'privilegeWithdrawn']
 
 /**

@@ -43,8 +43,9 @@ export const casService = {
     return apiClient.get(`/cas/${id}/delete-tree`)
   },
 
-  async deleteTree(id, confirm) {
-    return apiClient.post(`/cas/${id}/delete-tree`, { confirm })
+  async deleteTree(id, confirm, revocationReason) {
+    return apiClient.post(`/cas/${id}/delete-tree`,
+      revocationReason ? { confirm, revocation_reason: revocationReason } : { confirm })
   },
 
   // What turning the CA/Browser Forum mode on would break (#483); changes nothing

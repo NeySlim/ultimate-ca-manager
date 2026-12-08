@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { casService } from '../../services'
 import { AtelierDialog, Icon } from '../atelier'
 import { treeCounts } from '../../lib/caTreeCounts'
+import { CABF_SUBSCRIBER_REASONS } from '../../lib/revocationReasons'
 
 /** One refusal of the server, worded: a CA outside the scope in the locale, a binding as the server says it */
 function refusalText(t, blocker) {
@@ -26,6 +27,9 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
   const [busy, setBusy] = useState(false)
   const [refusals, setRefusals] = useState(tree?.blockers || [])
   const [failure, setFailure] = useState('')
+  // The server revokes these before deleting them, for a reason BR 7.2.2 allows a subscriber certificate
+  const toRevoke = tree?.cabf_to_revoke || 0
+  const [reason, setReason] = useState('cessationOfOperation')
   const name = tree?.name || ''
   const matches = typed.trim() === name && name !== ''
   const canSubmit = cascade && matches && refusals.length === 0 && !busy
@@ -39,7 +43,7 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
     setFailure('')
     try {
       onMutate?.()
-      const res = await casService.deleteTree(ca.id, name)
+      const res = toRevoke > 0 ? await casService.deleteTree(ca.id, name, reason) : await casService.deleteTree(ca.id, name)
       onDeleted?.((res?.data ?? res)?.deleted || null)
     } catch (err) {
       const blockers = err?.data?.details?.blockers
@@ -65,6 +69,19 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
         {cascade && (
           <>
             <p className="notice bad" data-testid="ca-delete-tree-stops"><Icon name="block" /><span>{t('cas.deleteTree.stops')}</span></p>
+            {toRevoke > 0 && (
+              <div className="notice warn" data-testid="ca-delete-tree-cabf"><Icon name="warning" />
+                <span>{t('cas.deleteTree.cabfRevoke', { count: toRevoke })}
+                  <label className="field full" htmlFor="ca-delete-tree-cabf-reason" style={{ display: 'block' }}>
+                    <span>{t('cas.deleteTree.cabfReason')}</span>
+                    <select id="ca-delete-tree-cabf-reason" value={reason} onChange={(e) => setReason(e.target.value)}
+                      data-testid="ca-delete-tree-cabf-reason" disabled={busy}>
+                      {CABF_SUBSCRIBER_REASONS.map((r) => <option key={r} value={r}>{t(`revocation.reasons.${r}`)}</option>)}
+                    </select>
+                  </label>
+                </span>
+              </div>
+            )}
             {tree?.mtls_enrolments > 0 && (
               <p className="notice warn" data-testid="ca-delete-tree-enrolments"><Icon name="warning" />
                 <span>{[t('cas.deleteTree.enrolments', { count: tree.mtls_enrolments }),

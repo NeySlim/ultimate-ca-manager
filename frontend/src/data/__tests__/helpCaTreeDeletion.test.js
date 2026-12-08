@@ -14,4 +14,13 @@ describe('CA tree deletion help', () => {
     expect(para).toBeDefined()
     expect(para).toContain(BEFORE[lang])
   })
+
+  const CABF = { en: 'revoked first', fr: 'révoqués d’abord', es: 'se revocan primero', ru: 'сначала отзываются', zh: '先被吊销' }
+
+  it.each(Object.keys(CABF))('in %s, says the certificates of a CA in CA/Browser Forum mode are revoked first', async (lang) => {
+    const text = lang === 'en' ? helpGuides.cas.content : (await import(`../help/${lang}/cas.js`)).default.helpGuides.content
+    const para = text.split('\n').find((line) => line.includes('delete:certificates'))
+    expect(para).toContain('CA/Browser Forum')
+    expect(para).toContain(CABF[lang])
+  })
 })

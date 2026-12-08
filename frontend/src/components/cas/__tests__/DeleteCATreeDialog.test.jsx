@@ -105,4 +105,26 @@ describe('DeleteCATreeDialog', () => {
     expect(screen.getByTestId('ca-delete-tree-refusals').textContent)
       .toContain('Lab Root: more than 2000 certificates to delete at once: delete its sub-CAs one by one first, each with what it issued, then this CA.')
   })
+
+  it('says the valid certificates of CAs in CA/Browser Forum mode are revoked first, for the reason chosen', async () => {
+    mocks.deleteTree.mockResolvedValue({ data: { deleted: { cas: 3, sub_cas: 2, certificates: 5, revoked: 3 } } })
+    render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, cabf_to_revoke: 3 }} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    expect(screen.getByTestId('ca-delete-tree-cabf').textContent)
+      .toContain('The 3 certificates still valid of CAs in CA/Browser Forum mode will be revoked before the deletion.')
+    const reason = screen.getByTestId('ca-delete-tree-cabf-reason')
+    expect(reason.value).toBe('cessationOfOperation')
+    expect([...reason.querySelectorAll('option')].map((o) => o.value))
+      .toEqual(['keyCompromise', 'affiliationChanged', 'superseded', 'cessationOfOperation', 'privilegeWithdrawn'])
+    fireEvent.change(reason, { target: { value: 'superseded' } })
+    type('Lab Root')
+    fireEvent.click(submit())
+    await waitFor(() => expect(mocks.deleteTree).toHaveBeenCalledWith(7, 'Lab Root', 'superseded'))
+  })
+
+  it('offers no revocation outside the mode', () => {
+    render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, cabf_to_revoke: 0 }} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    expect(screen.queryByTestId('ca-delete-tree-cabf')).toBeNull()
+  })
 })

@@ -1296,17 +1296,21 @@ def delete_tree_preview(ca_id):
 @bp.route('/api/v2/cas/<int:ca_id>/delete-tree', methods=['POST'])
 @require_auth(['delete:cas', 'delete:certificates'], ca_scoped=True)
 def delete_tree(ca_id):
-    """Delete the CA, its sub-CAs and every certificate they issued, all or nothing.
-    Body: {"confirm": "<the CA's name>"}."""
+    """Delete the CA, its sub-CAs and every certificate they issued, all or nothing; the valid
+    certificates of CAs in CA/Browser Forum mode are revoked first.
+    Body: {"confirm": "<the CA's name>", "revocation_reason": "<optional, cessationOfOperation>"}."""
     from services.ca import tree_deletion
     data = request.get_json(silent=True)
     confirm = data.get('confirm') if isinstance(data, dict) else None
+    reason = data.get('revocation_reason') if isinstance(data, dict) else None
     username = g.current_user.username if hasattr(g, 'current_user') else 'system'
     try:
-        counts = tree_deletion.delete_tree(ca_id, confirm, username)
+        counts = tree_deletion.delete_tree(ca_id, confirm, username, revocation_reason=reason)
     except tree_deletion.TreeRefused as refused:
-        details = {'blockers': refused.blockers} if refused.blockers else None
-        return error_response(refused.message, refused.status, details=details)
+        details = {'blockers': refused.blockers} if refused.blockers else {}
+        if refused.revoked:
+            details['revoked'] = refused.revoked
+        return error_response(refused.message, refused.status, details=details or None)
     except Exception:
         return error_response('Failed to delete the CA with what it issued: nothing was deleted', 500)
     return success_response(data={'deleted': counts},

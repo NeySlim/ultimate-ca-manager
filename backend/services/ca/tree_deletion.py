@@ -23,13 +23,31 @@ ONE_BY_ONE = 'delete its sub-CAs one by one first, each with what it issued, the
 
 
 class TreeRefused(Exception):
-    """A deletion refused before anything was written: status, message and the blockers."""
+    """A deletion refused before anything was deleted: status, message, the blockers, and the
+    certificates of CAs in CA/Browser Forum mode revoked first, which stay revoked."""
 
-    def __init__(self, status, message, blockers=()):
+    def __init__(self, status, message, blockers=(), revoked=0):
         super().__init__(message)
         self.status = status
         self.message = message
         self.blockers = list(blockers)
+        self.revoked = revoked
+
+
+DEFAULT_REVOCATION_REASON = 'cessationOfOperation'
+
+
+def _cabf_to_revoke(cas) -> list:
+    """Ids of the certificates still valid (neither revoked nor expired) that a CA of ``cas`` in
+    CA/Browser Forum mode issued: the cascade revokes them before deleting them."""
+    from services.cabf.revocation import in_mode
+    from utils.datetime_utils import utc_now
+    refids = [ca.refid for ca in cas if ca.refid and in_mode(ca)]
+    if not refids:
+        return []
+    return [i for (i,) in db.session.query(Certificate.id).filter(
+        Certificate.caref.in_(refids), Certificate.revoked.isnot(True),
+        db.or_(Certificate.valid_to.is_(None), Certificate.valid_to > utc_now())).order_by(Certificate.id)]
 
 
 def ca_name(ca) -> str:
@@ -119,8 +137,8 @@ def preview(root) -> dict:
     size = _size_blocker(root, certificates)
     blockers = ([size] if size else []) + tree_blockers(cas)
     return {'id': root.id, 'name': ca_name(root), 'cas': len(cas), 'sub_cas': len(cas) - 1,
-            'certificates': certificates, **_enrolments_preview(cas),
-            'blockers': blockers, 'can_delete': not blockers}
+            'certificates': certificates, 'cabf_to_revoke': len(_cabf_to_revoke(cas)),
+            **_enrolments_preview(cas), 'blockers': blockers, 'can_delete': not blockers}
 
 
 def _lock_tree(root) -> list:
@@ -151,6 +169,7 @@ def _grown(cas) -> bool:
 
 
 RETRY = 'The tree changed while it was being deleted: nothing was deleted. Try again.'
+FAILED = 'Failed to delete the CA with what it issued: nothing was deleted.'
 
 
 def _fail_audit(root_id, root_name, username, reason):
@@ -160,13 +179,69 @@ def _fail_audit(root_id, root_name, username, reason):
         success=False, username=username)
 
 
-def delete_tree(root_id: int, confirm, username: str) -> dict:
+def _refusals(root, cas):
+    """The size bound, then the blockers: TreeRefused (409) when either holds the tree."""
+    size = _size_blocker(root, _count_certificates(cas))
+    if size:
+        raise TreeRefused(409, size['message'], [size])
+    blockers = tree_blockers(cas)
+    if blockers:
+        raise TreeRefused(409, f'Cannot delete CA {ca_name(root)} with what it issued: '
+                               f'{len(blockers)} blocker(s) remain.', blockers)
+
+
+def _revoke_cabf_first(root, reason, username) -> int:
+    """Revoke, each through the normal path (its own commit, audit, webhook, CRL, sessions), the
+    valid certificates of the tree's CAs in CA/Browser Forum mode; returns how many. Only once
+    nothing refuses the tree, and within a third of the worker timeout (409 past it: sent
+    again, the request goes on with those left)."""
+    from services.cert_service import CertificateService
+    from worker_timeout import worker_timeout
+    cas = tree_of(root)
+    to_revoke = _cabf_to_revoke(cas)
+    if not to_revoke:
+        return 0
+    _refusals(root, cas)
+    db.session.rollback()  # each revocation commits: nothing of this read is kept
+    budget_ends = monotonic() + worker_timeout() / 3
+    revoked = 0
+    for cert_id in to_revoke:
+        if monotonic() > budget_ends:
+            raise TreeRefused(409, 'Revoking the certificates of CAs in CA/Browser Forum mode takes too '
+                                   'long: nothing was deleted. Send the request again to go on.', revoked=revoked)
+        try:
+            CertificateService.revoke_certificate(cert_id, reason=reason, username=username, revoke_related=False)
+        except ValueError:
+            continue  # revoked or deleted meanwhile
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f'Revoking certificate {cert_id} before deleting CA {root.id} failed: {e}', exc_info=True)
+            raise TreeRefused(500, 'The revocation of a certificate failed: nothing was deleted.',
+                              revoked=revoked) from None
+        revoked += 1
+    return revoked
+
+
+def _with_revoked(refused, revoked):
+    """``refused`` saying that the revocations made before it stay."""
+    if revoked and not refused.revoked:
+        refused.revoked = revoked
+    if refused.revoked:
+        refused.message = (f'{refused.message} {refused.revoked} certificate(s) of CAs in CA/Browser Forum '
+                           'mode were revoked first and stay revoked.')
+    return refused
+
+
+def delete_tree(root_id: int, confirm, username: str, revocation_reason=None) -> dict:
     """Delete the CA ``root_id``, its sub-CAs and their certificates, or nothing.
 
-    ``confirm`` is the CA's name as the caller typed it. Raises ``TreeRefused`` (404, 400, 409)
-    before anything is written; any failure while staging or committing rolls the whole back.
+    ``confirm`` is the CA's name as the caller typed it. The valid certificates of CAs in
+    CA/Browser Forum mode are revoked first for ``revocation_reason`` (default
+    cessationOfOperation). Raises ``TreeRefused`` (404, 400, 409) before anything is deleted;
+    any failure while staging or committing rolls the deletion back, the revocations stay.
     """
     from services.ca_service import CAService
+    from services.cabf.revocation import SUBSCRIBER_REASONS
     from services.cert_service import CertificateService
 
     root = db.session.get(CA, root_id)
@@ -175,16 +250,26 @@ def delete_tree(root_id: int, confirm, username: str) -> dict:
     root_name = ca_name(root)
     if not isinstance(confirm, str) or confirm.strip() != root_name:
         raise TreeRefused(400, 'Type the name of the CA exactly to confirm the deletion.')
+    reason = DEFAULT_REVOCATION_REASON if revocation_reason in (None, '') else revocation_reason
+    if reason not in SUBSCRIBER_REASONS:
+        raise TreeRefused(400, f'revocation_reason must be one of {", ".join(SUBSCRIBER_REASONS)}.')
+
+    try:
+        revoked = _revoke_cabf_first(root, reason, username)
+    except TreeRefused as refused:
+        db.session.rollback()
+        raise _with_revoked(refused, 0)
+    if revoked:
+        root = db.session.get(CA, root_id)
+        if root is None:
+            raise _with_revoked(TreeRefused(409, 'A CA of the tree was deleted meanwhile. Try again.'), revoked)
 
     try:
         cas = _lock_tree(root)
-        size = _size_blocker(root, _count_certificates(cas))
-        if size:
-            raise TreeRefused(409, size['message'], [size])
-        blockers = tree_blockers(cas)
-        if blockers:
-            raise TreeRefused(409, f'Cannot delete CA {root_name} with what it issued: '
-                                   f'{len(blockers)} blocker(s) remain.', blockers)
+        _refusals(root, cas)
+        if _cabf_to_revoke(cas):
+            # Issued (or unrevoked) since the revocations: never deleted without revocation
+            raise TreeRefused(409, RETRY)
         from worker_timeout import worker_timeout
         from services import mtls_enrollment
         budget_ends = monotonic() + worker_timeout() / 3
@@ -210,18 +295,20 @@ def delete_tree(root_id: int, confirm, username: str) -> dict:
         if _grown(cas):
             raise TreeRefused(409, RETRY)
         db.session.commit()
-    except TreeRefused:
+    except TreeRefused as refused:
         db.session.rollback()
-        raise
+        raise _with_revoked(refused, revoked)
     except Exception as e:
         from utils.db_transaction import is_deadlock
         if is_deadlock(e):
             # Another writer took the rows in the other order: PostgreSQL aborted this side
             db.session.rollback()
-            raise TreeRefused(409, RETRY) from None
+            raise _with_revoked(TreeRefused(409, RETRY), revoked) from None
         db.session.rollback()
         logger.error(f'Deleting CA {root_id} with what it issued failed: {e}', exc_info=True)
         _fail_audit(root_id, root_name, username, 'the database refused the deletion')
+        if revoked:
+            raise _with_revoked(TreeRefused(500, FAILED), revoked) from None
         raise
 
     # Committed: the files and the ledger follow, leaves first as they were deleted
@@ -231,10 +318,13 @@ def delete_tree(root_id: int, confirm, username: str) -> dict:
         CAService.finish_ca_deletion(staged, username)
     counts = {'cas': len(staged_cas), 'sub_cas': len(staged_cas) - 1,
               'certificates': len(staged_certs),
-              'mtls_enrolments': sum(len(staged.enrolments) for staged in staged_cas)}
+              'mtls_enrolments': sum(len(staged.enrolments) for staged in staged_cas),
+              'revoked': revoked}
+    first = (f"; {revoked} certificate(s) revoked first ({reason}), their CA in CA/Browser Forum mode"
+             if revoked else '')
     AuditService.log_action(
         action='ca_tree_deleted', resource_type='ca', resource_id=root_id, resource_name=root_name,
         details=(f"Deleted CA {root_name} with what it issued: {counts['sub_cas']} sub-CA(s) and "
-                 f"{counts['certificates']} certificate(s)"),
+                 f"{counts['certificates']} certificate(s){first}"),
         username=username)
     return counts
