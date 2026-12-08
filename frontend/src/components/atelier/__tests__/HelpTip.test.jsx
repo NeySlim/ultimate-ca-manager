@@ -4,7 +4,7 @@
  * field's aria-describedby still reads it. A short hint stays under the field, as before.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { HelpTip } from '../HelpTip'
 import { isShortHint, hintAsTip } from '../hintRule'
 import { Input, Select, Textarea, ToggleSwitch, ChoiceField, RadioOption } from '../Form'
@@ -147,6 +147,18 @@ describe('HelpTip', () => {
       move(-200)
       fireEvent.scroll(window)
       expect(drawn(text, 116).top).toBeGreaterThanOrEqual(8)
+    })
+
+    it('a bubble taller than the window stays within it, its button below or above it', () => {
+      for (const btnTop of [2000, -1500]) {
+        cleanup()
+        const { btn, text } = setup(btnTop)
+        text.getBoundingClientRect = () => rect(0, 0, 322, 1000)
+        fireEvent.focus(btn)
+        const { top, bottom } = drawn(text, 1000)
+        expect(top).toBeGreaterThanOrEqual(8)
+        expect(bottom).toBeLessThanOrEqual(900 - 8)
+      }
     })
 
     it('follows its button when content above moves it without a scroll', () => {
