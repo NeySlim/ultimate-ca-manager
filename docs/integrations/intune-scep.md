@@ -289,7 +289,7 @@ Add your own on-premises application**
 | Setting | Value |
 |---------|-------|
 | Name | `UCM-Proxy` |
-| Internal Url | `https://ucm.domain.com8443/`: where UCM actually listens |
+| Internal Url | `https://ucm.domain.com:8443/`: where UCM actually listens |
 | External Url | `https://UCMProxy-<tenant>.msappproxy.net/`: the hostname devices will reach |
 | Pre Authentication | **Passthrough**: see note below |
 | Connector Group | `Default - Europe`: the group serving the UCM network |
