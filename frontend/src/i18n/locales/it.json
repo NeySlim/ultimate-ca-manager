@@ -718,6 +718,7 @@
     "keyEncryptionOffDesc": "Nessuna chiave master è caricata: le chiavi private delle CA e dei certificati sono salvate senza cifratura nel database. Attiva la crittografia in Impostazioni › Sicurezza, oppure rimetti al suo posto la chiave master e riavvia UCM."
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Crea certificato",
     "issueCertificate": "Emetti certificato",
     "renewCertificate": "Rinnova certificato",
@@ -6099,6 +6100,15 @@
       "scope": "Voci del log di audit tra le ultime {{count}} operazioni sui certificati, e le date del record del certificato."
     },
     "detach": "Stacca in una finestra"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "Nessun risultato corrispondente",

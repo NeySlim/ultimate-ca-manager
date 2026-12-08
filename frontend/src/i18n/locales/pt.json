@@ -718,6 +718,7 @@
     "keyEncryptionOffDesc": "Nenhuma chave mestra está carregada, por isso as chaves privadas das CAs e dos certificados são salvas sem criptografia no banco de dados. Ative a criptografia em Configurações › Segurança, ou restaure a chave mestra e reinicie o UCM."
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Criar certificado",
     "issueCertificate": "Emitir certificado",
     "renewCertificate": "Renovar certificado",
@@ -6099,6 +6100,15 @@
       "scope": "Entradas do registro de auditoria entre as últimas {{count}} operações sobre certificados e as datas do registro do certificado."
     },
     "detach": "Destacar em uma janela"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "Sem resultados correspondentes",

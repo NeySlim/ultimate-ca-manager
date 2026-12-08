@@ -11,15 +11,14 @@ import {
   opnsenseService, casService, certificatesService,
   csrsService, templatesService, usersService
 } from '../services'
-import { REVOCATION_REASONS } from '../lib/revocationReasons'
 import { useNotification } from '../contexts'
 import { usePermission } from '../hooks'
 import { formatDate, extractCN, downloadBlob, warnSkippedExport } from '../lib/utils'
 import { soleImported } from '../lib/importResult'
-import { bulkLocalOnlyRevocationWarning } from '../lib/revocationOutcome'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
 import { useOpenEntity } from '../hooks/useOpenEntity'
+import { useBulkAction } from '../hooks/useBulkAction'
 import {
   Zone, PageHead, Btn, Icon, Pill, RecordList, RecordRow, StateFilters, TableView, SearchField, FilterSelect, BatchBar,
   TableFooter, EmptyBlock, AtelierDialog, useSortParam,
@@ -29,7 +28,7 @@ import { cardFacts } from '../components/atelier/cardFacts'
 import { DurationField } from '../components/atelier/DurationField'
 import { daysDuration, durationBody, durationErrorText } from '../lib/duration'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
-import { ConfirmModal, Input, NumberInput, Notice, SecretInput, Select, ToggleSwitch } from '../components/atelier/Form'
+import { Input, NumberInput, Notice, SecretInput, Select, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
 import { ROLE_KEYS } from './users/userFacts'
 import { keepDraft, readDraft } from '../lib/draftMemory'
@@ -125,7 +124,7 @@ function rowName(type, row, t) {
 
 export default function OperationsPage() {
   const { t, i18n } = useTranslation()
-  const { showSuccess, showError, showWarning, showInfo } = useNotification()
+  const { showSuccess, showError, showWarning } = useNotification()
   const { isAdmin } = usePermission()
   const openEntity = useOpenEntity()
   const COLUMNS = useColumns(t)
@@ -158,11 +157,8 @@ export default function OperationsPage() {
   const [bulkData, setBulkData] = useState([])
   const [bulkLoading, setBulkLoading] = useState(false)
   const [selectedIds, setSelectedIds] = useState(new Set())
+  // The signing of CSRs, whose dialog is the page's; the other actions are useBulkAction's
   const [bulkAction, setBulkAction] = useState(null)
-  const [bulkRevokeReason, setBulkRevokeReason] = useState('unspecified')  // RFC 5280 reason (#334)
-  const [bulkRevokeRelated, setBulkRevokeRelated] = useState(true)  // other member of a hybrid pair
-  const [partnersLoading, setPartnersLoading] = useState(false)
-  const [bulkProcessing, setBulkProcessing] = useState(false)
   const [bulkSignCaId, setBulkSignCaId] = useState('')
   const [showHiddenCas, setShowHiddenCas] = useState(false)
   // Each bulk dialog starts with the hidden CAs hidden again
@@ -398,127 +394,18 @@ export default function OperationsPage() {
   }
 
   // ===== BULK ACTION HANDLERS =====
-  const relatedOf = (id) => seenItemsRef.current.get(id)?.related_certificate_id
-  // The other member the server revokes or renews with id: it names id back and is not
-  // revoked or superseded. null when there is none, undefined when it could not be read.
-  const livePartner = (id) => {
-    const other = relatedOf(id)
-    if (other == null) return null
-    const item = seenItemsRef.current.get(other)
-    if (!item) return undefined
-    return item.related_certificate_id === id && !item.revoked && !item.archived ? other : null
-  }
-  const pairAction = bulkResourceType === 'certificates' && (bulkAction === 'revoke' || bulkAction === 'renew')
-  const selectionHasPairs = bulkResourceType === 'certificates'
-    && [...selectedIds].some(id => livePartner(id) !== null)
-  // A fresh choice for every bulk revocation
-  useEffect(() => { if (bulkAction === 'revoke') setBulkRevokeRelated(true) }, [bulkAction])
-  // Other members off the loaded pages are read before the dialog asks or reports about them
-  useEffect(() => {
-    if (!pairAction) return undefined
-    const missing = [...new Set([...selectedIds].map(relatedOf))]
-      .filter(other => other != null && !seenItemsRef.current.has(other))
-    if (!missing.length) return undefined
-    let live = true
-    setPartnersLoading(true)
-    Promise.allSettled(missing.map(other => certificatesService.getById(other))).then(results => {
-      results.forEach(r => {
-        const item = r.status === 'fulfilled' ? (r.value?.data ?? r.value) : null
-        if (item?.id != null) seenItemsRef.current.set(item.id, item)
-      })
-      if (live) setPartnersLoading(false)
-    })
-    return () => { live = false; setPartnersLoading(false) }
-  }, [pairAction, selectedIds])
-
-  const executeBulkAction = async () => {
-    if (selectedIds.size === 0 || partnersLoading) return
-    setBulkProcessing(true)
-    const ids = Array.from(selectedIds)
-    // Read before the request: a refresh during it would show the partners already revoked
-    const partnerBefore = new Map(pairAction ? ids.map(id => [id, livePartner(id)]) : [])
-    try {
-      let result
-      switch (`${bulkResourceType}:${bulkAction}`) {
-        case 'certificates:revoke':
-          result = await certificatesService.bulkRevoke(ids, bulkRevokeReason, {
-            relatedOf, ...(selectionHasPairs && { revokeRelated: bulkRevokeRelated }),
-          })
-          break
-        case 'certificates:renew':
-          result = await certificatesService.bulkRenew(ids, { relatedOf })
-          break
-        case 'certificates:delete':
-          result = await certificatesService.bulkDelete(ids)
-          break
-        case 'cas:delete':
-          result = await casService.bulkDelete(ids)
-          break
-        case 'csrs:sign':
-          if (!bulkSignCaId) { showError(t('operations.selectCA')); setBulkProcessing(false); return }
-          if (durationErrorText(bulkSignDuration, t)) { showError(durationErrorText(bulkSignDuration, t)); setBulkProcessing(false); return }
-          result = await csrsService.bulkSign(ids, parseInt(bulkSignCaId), durationBody(bulkSignDuration))
-          break
-        case 'csrs:delete':
-          result = await csrsService.bulkDelete(ids)
-          break
-        case 'templates:delete':
-          result = await templatesService.bulkDelete(ids)
-          break
-        case 'users:delete':
-          result = await usersService.bulkDelete(ids)
-          break
-      }
-      const data = result?.data
-      const successCount = data?.success?.length || 0
-      const failedCount = data?.failed?.length || 0
-      showSuccess(t('operations.bulkSuccess', { action: t(`common.${bulkAction}`), count: successCount }))
-      if (failedCount > 0) {
-        showError(t('operations.bulkPartialFail', {
-          count: failedCount,
-          defaultValue: `${failedCount} items failed`
-        }))
-      }
-      // Other members of pairs revoked or renewed outside the selection, which the answer omits
-      const notRevoked = data?.related_not_revoked || []
-      const pairedOutside = new Set((data?.success || [])
-        .map(id => partnerBefore.get(id))
-        .filter(other => other != null && !selectedIds.has(other) && !notRevoked.includes(other)))
-      // Deleting users revokes their certificates too: the same CA-not-told warning
-      const revokes = bulkAction === 'revoke' || (bulkAction === 'delete' && bulkResourceType === 'users')
-      const localOnly = revokes
-        ? bulkLocalOnlyRevocationWarning(data, t, bulkAction === 'revoke' ? bulkRevokeReason : undefined) : null
-      if (localOnly) showWarning(localOnly)
-      // Users deleted whose mTLS certificates could not be revoked: those stay valid
-      if (bulkAction === 'delete' && data?.unrevoked?.length > 0 && result?.message) showWarning(result.message)
-      if (notRevoked.length > 0) {
-        showWarning(t('revocation.bulkRelatedRevokeFailed', { count: notRevoked.length, ids: notRevoked.map(id => `#${id}`).join(', ') }))
-      }
-      if (pairedOutside.size > 0 && bulkAction === 'revoke' && !(selectionHasPairs && !bulkRevokeRelated)) {
-        showWarning(t('revocation.bulkRelatedRevoked', { count: pairedOutside.size }))
-      }
-      if (pairedOutside.size > 0 && bulkAction === 'renew') {
-        showInfo(t('certificates.hybrid.bulkRelatedRenewed', { count: pairedOutside.size }))
-      }
-      // What the server decided on other terms than asked, per renewed certificate
-      for (const entry of data?.notices || []) {
-        for (const notice of entry?.notices || []) showWarning(`#${entry.id}: ${notice}`)
-      }
-      const pendingCount = data?.pending_approval?.length || 0
-      if (pendingCount > 0) {
-        showWarning(t('operations.bulkPendingApproval', {
-          count: pendingCount,
-          defaultValue: `${pendingCount} items submitted for approval`
-        }))
-      }
-      setBulkAction(null)
-      setSelectedIds(new Set())
-      loadBulkData()
-    } catch (error) {
-      showError(error.message || t('operations.bulkFailed', 'Bulk operation failed'))
-    } finally {
-      setBulkProcessing(false)
-    }
+  const bulk = useBulkAction({
+    type: bulkResourceType,
+    nameOf: (item) => rowName(bulkResourceType, item, t),
+    lookup: (id) => seenItemsRef.current.get(id),
+    onDone: () => { setBulkAction(null); setSelectedIds(new Set()); loadBulkData() },
+  })
+  const selectedItems = () => [...selectedIds].map((id) => seenItemsRef.current.get(id) || { id })
+  const signSelection = () => {
+    if (!bulkSignCaId) { showError(t('operations.selectCA')); return }
+    const invalid = durationErrorText(bulkSignDuration, t)
+    if (invalid) { showError(invalid); return }
+    bulk.execute('sign', selectedItems(), (ids) => csrsService.bulkSign(ids, parseInt(bulkSignCaId), durationBody(bulkSignDuration)))
   }
 
   // Status/CA filters for certificates are applied server-side (#294); other
@@ -533,19 +420,6 @@ export default function OperationsPage() {
       .filter(Boolean)
     return offPage.length ? [...bulkData, ...offPage] : bulkData
   }, [bulkData, selectedIds, serverPaged])
-
-  // Confirm modal content
-  const getConfirmMessage = () => {
-    const count = selectedIds.size
-    const actionLabels = {
-      revoke: t('operations.confirmRevoke', { count, defaultValue: `Revoke ${count} certificate(s)? This cannot be undone.` }),
-      renew: t('operations.confirmRenew', { count, defaultValue: `Renew ${count} certificate(s)? New keys will be generated.` }),
-      delete: t('operations.confirmDelete', { count, defaultValue: `Delete ${count} item(s)? This cannot be undone.` }),
-      export: t('operations.confirmExport', { count, defaultValue: `Export ${count} item(s)?` }),
-      sign: t('operations.confirmSign', { count, defaultValue: `Sign ${count} CSR(s)?` }),
-    }
-    return actionLabels[bulkAction] || ''
-  }
 
   const chooseType = (type) => {
     setBulkResourceType(type)
@@ -704,11 +578,11 @@ export default function OperationsPage() {
         batch={n > 0 && isAdmin() && (
           // Every bulk route here is admin-only, and so is the page: the bar keeps the same check
           <BatchBar count={t('table.selectedCount', { count: n })} onClear={() => { setSelectedIds(new Set()); setSelectionOnly(false) }}>
-            {actions.includes('revoke') && <Btn tone="danger" icon="block" onClick={() => setBulkAction('revoke')}>{t('common.revoke')}</Btn>}
-            {actions.includes('renew') && <Btn write icon="refresh" onClick={() => setBulkAction('renew')}>{t('common.renew')}</Btn>}
+            {actions.includes('revoke') && <Btn tone="danger" icon="block" onClick={() => bulk.ask('revoke', selectedItems())}>{t('common.revoke')}</Btn>}
+            {actions.includes('renew') && <Btn write icon="refresh" onClick={() => bulk.ask('renew', selectedItems())}>{t('common.renew')}</Btn>}
             {actions.includes('sign') && <Btn write icon="stamp" onClick={() => setBulkAction('sign')}>{t('common.sign')}</Btn>}
             {actions.includes('export') && <Btn icon="download" onClick={exportSelection}>{t('operations.exportPem')}</Btn>}
-            {actions.includes('delete') && <Btn tone="danger" icon="close" onClick={() => setBulkAction('delete')}>{t('common.delete')}</Btn>}
+            {actions.includes('delete') && <Btn tone="danger" icon="close" onClick={() => bulk.ask('delete', selectedItems())}>{t('common.delete')}</Btn>}
           </BatchBar>
         )}
         columns={columns} rows={rows} rowKey={(r) => r.id} rowLabel={(r) => rowName(bulkResourceType, r, t)}
@@ -726,34 +600,13 @@ export default function OperationsPage() {
 
   const content = { import: renderImportTab, export: renderExportTab, bulk: renderBulkTab }
   const active = TABS.find(tab => tab.id === activeTab)
-  const closeAction = () => { setBulkAction(null); setBulkRevokeReason('unspecified') }
+  const closeAction = () => { if (!bulk.busy) setBulkAction(null) }
   const unlisted = unlistedSigningCas(cas)
   const hidden = hiddenFromIssuance(signingCas(cas), bulkSignCaId)
 
   const dialogs = (
     <>
-      {bulkAction === 'revoke' && (
-        <AtelierDialog title={t('operations.confirmBulk')} size="narrow" onClose={closeAction} testId="ops-revoke">
-          <p>{getConfirmMessage()}</p>
-          <div className="form-fields">
-            <Select id="ops-revoke-reason" full label={t('revocation.reasonLabel')} value={bulkRevokeReason} onChange={setBulkRevokeReason}
-              hint={`${t(`revocation.hints.${bulkRevokeReason}`)} ${t('revocation.bulkReasonHelp')}`}
-              options={REVOCATION_REASONS.map(r => ({ value: r, label: t(`revocation.reasons.${r}`) }))} />
-            {selectionHasPairs && (
-              <ToggleSwitch id="bulk-revoke-related" checked={bulkRevokeRelated} onChange={setBulkRevokeRelated}
-                label={t('revocation.revokeRelatedBulk')} description={t('revocation.revokeRelatedBulkHint')} />
-            )}
-          </div>
-          <div className="modal-actions">
-            <button type="button" className="btn" data-action="close-modal" disabled={bulkProcessing || undefined} onClick={closeAction}>{t('common.cancel')}</button>
-            <Btn tone="danger" icon="block" disabled={bulkProcessing || partnersLoading || undefined} onClick={executeBulkAction}>{t('common.revoke')}</Btn>
-          </div>
-        </AtelierDialog>
-      )}
-      <ConfirmModal open={bulkAction === 'renew' || bulkAction === 'delete'} onClose={closeAction} onConfirm={executeBulkAction}
-        title={t('operations.confirmBulk')} message={getConfirmMessage()}
-        confirmLabel={bulkAction === 'delete' ? t('common.delete') : t('common.renew')}
-        variant={bulkAction === 'delete' ? 'danger' : 'primary'} loading={bulkProcessing || partnersLoading} />
+      {bulk.dialogs}
       {bulkAction === 'sign' && (
         <AtelierDialog title={t('operations.signCSRs', { count: n })} size="narrow" onClose={closeAction} testId="ops-sign">
           <p>{t('operations.selectCAForSign')}</p>
@@ -767,8 +620,8 @@ export default function OperationsPage() {
             <DurationField id="ops-sign-days" label={t('account.mtlsValidityDays')} value={bulkSignDuration} onChange={setBulkSignDuration} />
           </div>
           <div className="modal-actions">
-            <button type="button" className="btn" data-action="close-modal" disabled={bulkProcessing || undefined} onClick={closeAction}>{t('common.cancel')}</button>
-            <Btn tone="primary" icon="stamp" disabled={bulkProcessing || undefined} onClick={executeBulkAction}>{t('common.sign')}</Btn>
+            <button type="button" className="btn" data-action="close-modal" disabled={bulk.busy || undefined} onClick={closeAction}>{t('common.cancel')}</button>
+            <Btn tone="primary" icon="stamp" disabled={bulk.busy || undefined} onClick={signSelection}>{t('common.sign')}</Btn>
           </div>
         </AtelierDialog>
       )}

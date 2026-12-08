@@ -1,0 +1,160 @@
+/**
+ * A bulk action on ticked items, the same wherever a list offers one (Operations, Certificates, CAs):
+ * its confirmation (a revocation asks the RFC 5280 reason and, for a hybrid pair, the other member),
+ * the request in batches, the server's warnings, and a report naming each refused item with the reason
+ * the server gave.
+ *
+ * ask(action, items) opens the confirmation of revoke, renew or delete; execute(action, items, send)
+ * runs `send(ids, { relatedOf, find })` with the same report (a page's own dialog, as Operations' signing).
+ * `nameOf(item)` names an item; `lookup(id)` gives an item the page holds besides the selection.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNotification } from '../contexts'
+import { casService, certificatesService, csrsService, templatesService, usersService } from '../services'
+import { bulkLocalOnlyRevocationWarning } from '../lib/revocationOutcome'
+import { leavesFirst, refusedItems } from '../lib/bulkOutcome'
+import { RevokeDialog } from '../pages/certificates/dialogs/RevokeDialog'
+import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDialogs'
+
+const CONFIRM = { revoke: 'operations.confirmRevoke', renew: 'operations.confirmRenew', delete: 'operations.confirmDelete' }
+
+export function useBulkAction({ type, nameOf, lookup, onDone }) {
+  const { t } = useTranslation()
+  const { showSuccess, showError, showWarning, showInfo } = useNotification()
+  const [asked, setAsked] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [report, setReport] = useState(null)
+  const [partnersLoading, setPartnersLoading] = useState(false)
+  // Other members of pairs read on demand, by id
+  const read = useRef(new Map())
+
+  const finder = (items) => {
+    const byId = new Map(items.map((item) => [item.id, item]))
+    return (id) => byId.get(id) ?? lookup?.(id) ?? read.current.get(id)
+  }
+  // The other member the server revokes or renews with id: it names id back and is not
+  // revoked or archived. null when there is none, undefined when it could not be read.
+  const pairsOf = (items) => {
+    const find = finder(items)
+    const relatedOf = (id) => find(id)?.related_certificate_id
+    const livePartner = (id) => {
+      const other = relatedOf(id)
+      if (other == null) return null
+      const item = find(other)
+      if (!item) return undefined
+      return item.related_certificate_id === id && !item.revoked && !item.archived ? other : null
+    }
+    return { relatedOf, livePartner }
+  }
+  const pairAction = (action) => type === 'certificates' && (action === 'revoke' || action === 'renew')
+  const askedPairs = asked && pairAction(asked.action) ? pairsOf(asked.items) : null
+  const selectionHasPairs = !!askedPairs && asked.items.some((item) => askedPairs.livePartner(item.id) !== null)
+
+  // Other members off the page are read before the dialog asks or reports about them
+  useEffect(() => {
+    if (!asked || !pairAction(asked.action)) return undefined
+    const find = finder(asked.items)
+    const missing = [...new Set(asked.items.map((item) => item.related_certificate_id))].filter((other) => other != null && !find(other))
+    if (!missing.length) return undefined
+    let live = true
+    setPartnersLoading(true)
+    Promise.allSettled(missing.map((other) => certificatesService.getById(other))).then((results) => {
+      results.forEach((r) => {
+        const item = r.status === 'fulfilled' ? (r.value?.data ?? r.value) : null
+        if (item?.id != null) read.current.set(item.id, item)
+      })
+      if (live) setPartnersLoading(false)
+    })
+    return () => { live = false; setPartnersLoading(false) }
+  }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tell = (action, items, result, { partnerBefore, reason, revokeRelated }) => {
+    const data = result?.data
+    const find = finder(items)
+    const ids = new Set(items.map((item) => item.id))
+    const successCount = data?.success?.length || 0
+    const refused = refusedItems(data, (id) => { const item = find(id); return item ? nameOf(item) : undefined })
+    if (successCount > 0 || !refused.length) showSuccess(t('operations.bulkSuccess', { action: t(`common.${action}`), count: successCount }))
+    // Other members of pairs revoked or renewed outside the selection, which the answer omits
+    const notRevoked = data?.related_not_revoked || []
+    const pairedOutside = new Set((data?.success || [])
+      .map((id) => partnerBefore.get(id))
+      .filter((other) => other != null && !ids.has(other) && !notRevoked.includes(other)))
+    // Deleting users revokes their certificates too: the same CA-not-told warning
+    const revokes = action === 'revoke' || (action === 'delete' && type === 'users')
+    const localOnly = revokes ? bulkLocalOnlyRevocationWarning(data, t, action === 'revoke' ? reason : undefined) : null
+    if (localOnly) showWarning(localOnly)
+    // Users deleted whose mTLS certificates could not be revoked: those stay valid
+    if (action === 'delete' && data?.unrevoked?.length > 0 && result?.message) showWarning(result.message)
+    if (notRevoked.length > 0) {
+      showWarning(t('revocation.bulkRelatedRevokeFailed', { count: notRevoked.length, ids: notRevoked.map((id) => `#${id}`).join(', ') }))
+    }
+    if (pairedOutside.size > 0 && action === 'revoke' && revokeRelated !== false) {
+      showWarning(t('revocation.bulkRelatedRevoked', { count: pairedOutside.size }))
+    }
+    if (pairedOutside.size > 0 && action === 'renew') {
+      showInfo(t('certificates.hybrid.bulkRelatedRenewed', { count: pairedOutside.size }))
+    }
+    // What the server decided on other terms than asked, per renewed certificate
+    for (const entry of data?.notices || []) {
+      for (const notice of entry?.notices || []) showWarning(`#${entry.id}: ${notice}`)
+    }
+    const pendingCount = data?.pending_approval?.length || 0
+    if (pendingCount > 0) showWarning(t('operations.bulkPendingApproval', { count: pendingCount }))
+    if (refused.length) setReport({ action: t(`common.${action}`), done: successCount, refused })
+  }
+
+  const execute = async (action, items, send, choice = {}) => {
+    if (!items.length || busy) return
+    const pairs = pairAction(action) ? pairsOf(items) : null
+    // Read before the request: a refresh during it would show the partners already revoked
+    const partnerBefore = new Map(pairs ? items.map((item) => [item.id, pairs.livePartner(item.id)]) : [])
+    setBusy(true)
+    try {
+      const result = await send(items.map((item) => item.id), { relatedOf: pairs?.relatedOf, find: finder(items) })
+      tell(action, items, result, { partnerBefore, ...choice })
+      setAsked(null)
+      onDone?.(result)
+    } catch (error) {
+      showError(error?.message || t('operations.bulkFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const SEND = {
+    'certificates:renew': (ids, { relatedOf }) => certificatesService.bulkRenew(ids, { relatedOf }),
+    'certificates:delete': (ids) => certificatesService.bulkDelete(ids),
+    // A sub-CA before its parent, which the route would refuse while the sub-CA exists
+    'cas:delete': (ids, { find }) => casService.bulkDelete(leavesFirst(ids, { get: find })),
+    'csrs:delete': (ids) => csrsService.bulkDelete(ids),
+    'templates:delete': (ids) => templatesService.bulkDelete(ids),
+    'users:delete': (ids) => usersService.bulkDelete(ids),
+  }
+  const revoke = (reason, choice) => execute('revoke', asked.items, (ids, { relatedOf }) => certificatesService.bulkRevoke(ids, reason, {
+    relatedOf, ...(choice && { revokeRelated: choice.revokeRelated }),
+  }), { reason, revokeRelated: choice?.revokeRelated })
+  const close = () => { if (!busy) setAsked(null) }
+  const count = asked?.items.length || 0
+
+  const dialogs = (
+    <>
+      {asked?.action === 'revoke' && (
+        <RevokeDialog open count={count} title={t('operations.confirmBulk')} warning={t(CONFIRM.revoke, { count })}
+          pairs={selectionHasPairs} loading={busy || partnersLoading} onClose={close} onConfirm={revoke} />
+      )}
+      {(asked?.action === 'renew' || asked?.action === 'delete') && (
+        <BulkConfirmDialog title={t('operations.confirmBulk')} message={t(CONFIRM[asked.action], { count })}
+          items={asked.items.map((item) => ({ id: item.id, name: nameOf(item) }))}
+          confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
+          onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close} />
+      )}
+      {report && <BulkReportDialog report={report} onClose={() => setReport(null)} />}
+    </>
+  )
+
+  return { ask: (action, items) => { if (items.length) setAsked({ action, items }) }, execute, busy, dialogs }
+}
+
+export default useBulkAction

@@ -718,6 +718,7 @@
     "keyEncryptionOffDesc": "No hay ninguna clave maestra cargada, así que las claves privadas de las CA y de los certificados se guardan sin cifrar en la base de datos. Active el cifrado en Configuración › Seguridad, o vuelva a colocar la clave maestra y reinicie UCM."
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Crear certificado",
     "issueCertificate": "Emitir certificado",
     "renewCertificate": "Renovar certificado",
@@ -6099,6 +6100,15 @@
       "scope": "Entradas del registro de auditoría entre las últimas {{count}} operaciones sobre certificados, y las fechas del registro del certificado."
     },
     "detach": "Separar en una ventana"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "Sin resultados coincidentes",

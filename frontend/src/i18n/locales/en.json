@@ -718,6 +718,7 @@
     "keyEncryptionOffDesc": "No master key is loaded, so CA and certificate private keys are stored unencrypted in the database. Enable encryption in Settings › Security, or put the master key back and restart UCM."
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Create Certificate",
     "issueCertificate": "Issue Certificate",
     "renewCertificate": "Renew Certificate",
@@ -6099,6 +6100,15 @@
       "scope": "Audit log entries among the latest {{count}} operations on certificates, and the dates of the certificate's record."
     },
     "detach": "Detach into a window"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "No matching results",

@@ -724,6 +724,7 @@
     "keyEncryptionOffDesc": "Головний ключ не завантажено, тому приватні ключі ЦС та сертифікатів зберігаються в базі даних без шифрування. Увімкніть шифрування в Налаштування › Безпека або поверніть головний ключ на місце й перезапустіть UCM."
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Створити сертифікат",
     "issueCertificate": "Видати сертифікат",
     "renewCertificate": "Оновити сертифікат",
@@ -6375,6 +6376,15 @@
       "scope": "Записи журналу аудиту серед останніх {{count}} операцій із сертифікатами та дати запису сертифіката."
     },
     "detach": "Відкріпити у вікно"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "Немає відповідних результатів",

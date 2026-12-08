@@ -718,6 +718,7 @@
     "keyEncryptionOffDesc": "Es ist kein Hauptschlüssel geladen, daher werden die privaten Schlüssel von CAs und Zertifikaten unverschlüsselt in der Datenbank gespeichert. Aktivieren Sie die Verschlüsselung unter Einstellungen › Sicherheit oder stellen Sie den Hauptschlüssel wieder bereit und starten Sie UCM neu."
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Zertifikat erstellen",
     "issueCertificate": "Zertifikat ausstellen",
     "renewCertificate": "Zertifikat erneuern",
@@ -6099,6 +6100,15 @@
       "scope": "Einträge des Audit-Protokolls unter den letzten {{count}} Vorgängen an Zertifikaten sowie die Daten des Zertifikatseintrags."
     },
     "detach": "In ein Fenster lösen"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "Keine passenden Ergebnisse",

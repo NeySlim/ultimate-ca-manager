@@ -1608,6 +1608,7 @@
     }
   },
   "certificates": {
+    "bulkTickedOnly": "Acts on the ticked rows only: keep this page's selection to use it",
     "createCertificate": "Créer un certificat",
     "issueCertificate": "Émettre un certificat",
     "renewCertificate": "Renouveler le certificat",
@@ -6099,6 +6100,15 @@
       "scope": "Entrées du journal d’audit parmi les {{count}} dernières opérations sur les certificats, et dates de la fiche du certificat."
     },
     "detach": "Détacher dans une fenêtre"
+  },
+  "bulk": {
+    "selectedItems": "Selected items",
+    "andMore": "and {{count}} more",
+    "reportTitle": "Some items were refused",
+    "reportSummary": "{{action}}: {{done}} done, {{refused}} refused.",
+    "reportLead": "Each refused item, with the reason the server gave:",
+    "refusedItems": "Refused items",
+    "noReason": "No reason given"
   },
   "table": {
     "noResults": "Aucun résultat",

@@ -94,7 +94,7 @@ const openBulk = async (action) => {
   fireEvent.click(await screen.findByText(action))
   return screen.findByRole('dialog')
 }
-const confirm = (dialog, name = 'common.revoke') => fireEvent.click(within(dialog).getByRole('button', { name }))
+const confirm = (dialog, name = 'revocation.confirm') => fireEvent.click(within(dialog).getByRole('button', { name }))
 
 describe('OperationsPage bulk revocation of hybrid pair members', () => {
   beforeEach(() => {
