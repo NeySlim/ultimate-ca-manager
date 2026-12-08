@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
-// 只守一条不变量：六个主题属性的 common.* 文案不带 DN token 后缀（半角/全角括号都算）。
-// token 由 dnLabel 在运行时拼接，不允许写死进 locale。
+// One invariant: the common.* names of the six subject attributes carry no DN token suffix,
+// in ASCII or full-width brackets; dnLabel appends the token at run time.
 const localesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'locales')
 const LOCALE_CODES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'uk', 'zh']
 const load = (code) => JSON.parse(readFileSync(join(localesDir, `${code}.json`), 'utf8'))
