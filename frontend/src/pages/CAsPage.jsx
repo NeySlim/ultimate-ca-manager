@@ -208,7 +208,9 @@ export default function CAsPage() {
       try { res = await casService.getChainRepairStatus() } catch { /* counted; asked again until the ceiling */ }
       if (done) return
       const task = res?.data?.task || {}
-      const moved = !!res && (task.run_count !== queued.run_count || task.last_run !== queued.last_run)
+      // Over when the task moved or when the server no longer reads the run as going
+      const moved = !!res && (task.run_count !== queued.run_count || task.last_run !== queued.last_run
+        || res.data?.running === false)
       if (!moved && polls < REPAIR_POLLS) return
       done = true
       clearInterval(id)

@@ -492,6 +492,33 @@ describe('CAsPage: functions in reach', () => {
     }
   })
 
+  it('stops asking as soon as the server says the run is over, and reads the authorities again (#475)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      runChainRepair.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: true } })
+      renderAt()
+      await loaded()
+      fireEvent.click(await screen.findByRole('button', { name: 'dashboard.chainRepair' }))
+      fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
+      await act(() => runChainRepair.mock.results[0].value)
+      const listed = getAll.mock.calls.length
+      const asked = getChainRepairStatus.mock.calls.length
+      // The task marker has not moved (a request dropped, a run failed before storing): over all the same
+      getChainRepairStatus.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: false, error: 'boom' } })
+      await act(async () => { vi.advanceTimersByTime(5000) })
+      const strip = screen.getByTestId('chain-repair')
+      await waitFor(() => expect(within(strip).queryByRole('status')).toBeNull())
+      expect(within(strip).getByRole('alert')).toHaveTextContent('cas.repair.lastRunFailed')
+      await waitFor(() => expect(getAll.mock.calls.length).toBeGreaterThan(listed))
+      // The poll and the reload's own read, then nothing more
+      expect(getChainRepairStatus.mock.calls.length).toBe(asked + 2)
+      await act(async () => { vi.advanceTimersByTime(60000) })
+      expect(getChainRepairStatus.mock.calls.length).toBe(asked + 2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('stops asking after the ceiling when the status cannot be read, and says so (#475)', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     try {
