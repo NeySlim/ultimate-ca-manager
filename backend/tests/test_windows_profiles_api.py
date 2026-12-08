@@ -199,9 +199,13 @@ def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, crea
         long_ = CertificateTemplate(name=f'wp-6h-{uuid.uuid4().hex[:5]}', template_type='client_auth',
                                     validity_days=1, validity_seconds=6 * 3600, is_active=True,
                                     extensions_template='{}')
-        db.session.add_all([short, long_])
+        # Short too, but of a key XCEP cannot announce: Windows never sees it, no notice names it
+        unseen = CertificateTemplate(name=f'wp-ed-{uuid.uuid4().hex[:5]}', template_type='client_auth',
+                                     key_type='Ed25519', validity_days=1, validity_seconds=900, is_active=True,
+                                     extensions_template='{}')
+        db.session.add_all([short, long_, unseen])
         db.session.commit()
-        ids, names = [short.id, long_.id], (short.name, long_.name)
+        ids, names = [short.id, long_.id, unseen.id], (short.name, long_.name, unseen.name)
     try:
         r = _new(auth_client, issuing_ca_refid=refid, template_ids=ids)
         assert r.status_code == 201, r.data
@@ -212,7 +216,7 @@ def test_a_template_under_an_hour_is_named_in_the_notices(app, auth_client, crea
             assert [n for n in notices if names[0] in n] == [
                 f'Template "{names[0]}" lasts 15 minute(s): Windows enrollment announces and issues it '
                 f'for 1 hour(s), its floor.'], notices
-            assert not [n for n in notices if names[1] in n], notices
+            assert not [n for n in notices if names[1] in n or names[2] in n], notices
         # Only the long template offered: nothing to say
         r = auth_client.patch(f'{URL}/{pid}', json={'template_ids': [ids[1]]})
         assert r.status_code == 200 and not (r.get_json().get('meta') or {}).get('notices'), r.get_json()

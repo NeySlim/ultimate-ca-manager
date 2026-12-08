@@ -294,6 +294,31 @@ def _resolve_templates_for_ca(ca, all_active_templates, *, profile):
     return [t for t in offered if t.id in listed] if listed else offered
 
 
+def announced_templates(ca, templates):
+    """``(template, (algorithm name, minimal key length))`` for each of *templates* (resolved for
+    *ca*) that XCEP announces: the others never reach a Windows client."""
+    from services.policy_service import PolicyViolation
+    from services.wstep.wstep_service import issues_only_capped_ekus
+    for template in templates:
+        if issues_only_capped_ekus(template):
+            # WSTEP refuses it (OCSP Signing): announcing it would have the client enroll in vain
+            logger.info("XCEP: template %r left out, its EKUs are never issued to an enrollee",
+                        template.name)
+            continue
+        try:
+            key_info = _key_type_info(template.key_type, ca.id, template.id)
+        except PolicyViolation as exc:
+            # A template without key whose default the policies refuse; the others stay offered
+            logger.warning("XCEP: template %r left out: %s", template.name, exc)
+            continue
+        if key_info is None:
+            # Announcing a default would have the client generate the wrong key.
+            logger.warning("XCEP: template %r left out, unsupported key type %r",
+                           template.name, template.key_type)
+            continue
+        yield template, key_info
+
+
 def _key_type_info(key_type, ca_id=None, template_id=None):
     """``(algorithm name, minimal key length)`` from the key registry, or None
     when the template's key type cannot be announced. Unset means the default issue key
@@ -461,25 +486,7 @@ def build_get_policies_response(ca, templates, enrollment_uris=(), message_id=No
     # FIPS mode: announce schema 3 + a KSP + the request hash so no client signs with SHA-1.
     pin_request_hash = fips_mode.enabled()
 
-    from services.policy_service import PolicyViolation
-    from services.wstep.wstep_service import issues_only_capped_ekus
-    for template in resolved_templates:
-        if issues_only_capped_ekus(template):
-            # WSTEP refuses it (OCSP Signing): announcing it would have the client enroll in vain
-            logger.info("XCEP: template %r left out, its EKUs are never issued to an enrollee",
-                        template.name)
-            continue
-        try:
-            key_info = _key_type_info(template.key_type, ca.id, template.id)
-        except PolicyViolation as exc:
-            # A template without key whose default the policies refuse; the others stay offered
-            logger.warning("XCEP: template %r left out: %s", template.name, exc)
-            continue
-        if key_info is None:
-            # Announcing a default would have the client generate the wrong key.
-            logger.warning("XCEP: template %r left out, unsupported key type %r",
-                           template.name, template.key_type)
-            continue
+    for template, key_info in announced_templates(ca, resolved_templates):
         algo_name, min_key_length = key_info
         extensions = {}
         if template.extensions_template:
