@@ -16,6 +16,7 @@ from utils.response import success_response, error_response
 from utils.ssrf_protection import validated_addresses
 
 from . import tools_bp, cert_to_dict, get_extension_value, logger
+from .chain import chain_entry, issuance_order
 
 
 def _is_ip(value):
@@ -63,16 +64,6 @@ def _connect(addresses, port, deadline):
     raise last
 
 
-def _chain_entry(cert, presented_index, on_path):
-    facts = cert_to_dict(cert)
-    entry = {key: facts[key] for key in (
-        'subject', 'issuer', 'serial_number', 'not_valid_before', 'not_valid_after',
-        'status', 'days_until_expiry', 'is_ca', 'fingerprints')}
-    entry.update(pem=cert.public_bytes(Encoding.PEM).decode('ascii'),
-                 self_signed=cert.subject == cert.issuer, presented_index=presented_index, on_path=on_path)
-    return entry
-
-
 def _presented_chain(leaf, presented_ders):
     """The certificates the server sent, the leaf first, then each one that names the previous
     one's issuer as subject (RFC 8446 §4.4.2 order, the server's own order not trusted), then
@@ -88,26 +79,9 @@ def _presented_chain(leaf, presented_ders):
             others.append((index, x509.load_der_x509_certificate(der)))
         except ValueError:
             continue
-    ordered = [(0, leaf)]
-    current = leaf
-    while current.subject != current.issuer:
-        named = [item for item in others if item[1].subject == current.issuer]
-        # A CA certificate wins over a non-CA sent with the issuer's exact name.
-        parent = next((item for item in named if _is_ca(item[1])), named[0] if named else None)
-        if parent is None:
-            break
-        others.remove(parent)
-        ordered.append(parent)
-        current = parent[1]
-    return ([_chain_entry(cert, index, True) for index, cert in ordered]
-            + [_chain_entry(cert, index, False) for index, cert in others])
-
-
-def _is_ca(cert):
-    try:
-        return cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
-    except x509.ExtensionNotFound:
-        return False
+    path, rest = issuance_order((0, leaf), others)
+    return ([chain_entry(cert, index, True) for index, cert in path]
+            + [chain_entry(cert, index, False) for index, cert in rest])
 
 
 def _unverified_chain_ders(ssock):

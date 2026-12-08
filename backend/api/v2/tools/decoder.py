@@ -11,11 +11,14 @@ from services.smart_import.parser import PasswordNotTried, open_pkcs12
 from utils.pkcs12_import import refuse_pkcs12_import
 from utils.response import success_response, error_response
 
-from . import tools_bp, csr_to_dict, cert_to_dict, logger, TOOL_KEY_SCOPES
+from . import tools_bp, csr_to_dict, logger, TOOL_KEY_SCOPES
+from .chain import chain_entry, issuance_order, subject_of, unique_by_der
 
 # 256 KiB is plenty for any single cert, CSR, or short chain.
 # Caps DoS via large base64-inflated payloads on parser-heavy endpoints.
 MAX_DECODE_BYTES = 256 * 1024
+# A fullchain or a bundle of trust anchors fits; each certificate is decoded whole and ordered by name
+MAX_DECODE_CERTS = 32
 
 
 def _check_size(pem_data):
@@ -75,6 +78,7 @@ def decode_cert():
 
     try:
         certs = []
+        input_format = None
 
         # Check for BASE64-encoded binary (DER)
         if pem_data.startswith('BASE64:'):
@@ -82,6 +86,7 @@ def decode_cert():
             # Try DER certificate first
             try:
                 certs = [x509.load_der_x509_certificate(raw_bytes, default_backend())]
+                input_format = 'der'
             except Exception:
                 pass
             # Try PKCS7 DER
@@ -89,6 +94,7 @@ def decode_cert():
                 try:
                     from cryptography.hazmat.primitives.serialization import pkcs7
                     certs = pkcs7.load_der_pkcs7_certificates(raw_bytes)
+                    input_format = 'pkcs7'
                 except Exception:
                     pass
             # Try PKCS12
@@ -101,6 +107,7 @@ def decode_cert():
                         certs = [cert]
                     if chain:
                         certs.extend(chain)
+                    input_format = 'pkcs12'
                 except FipsRestricted:
                     raise
                 except PasswordNotTried as e:
@@ -111,24 +118,36 @@ def decode_cert():
             # Try PEM certificate
             try:
                 if '-----BEGIN CERTIFICATE-----' in pem_data:
-                    certs = [x509.load_pem_x509_certificate(pem_data.encode(), default_backend())]
+                    # Every CERTIFICATE block, other blocks (a key) skipped
+                    certs = x509.load_pem_x509_certificates(pem_data.encode())
+                    input_format = 'pem'
                 elif '-----BEGIN PKCS7-----' in pem_data:
                     from cryptography.hazmat.primitives.serialization import pkcs7
                     certs = pkcs7.load_pem_pkcs7_certificates(pem_data.encode())
+                    input_format = 'pkcs7'
                 else:
                     # Try wrapping as PEM cert
                     wrapped = f"-----BEGIN CERTIFICATE-----\n{pem_data}\n-----END CERTIFICATE-----"
                     certs = [x509.load_pem_x509_certificate(wrapped.encode(), default_backend())]
+                    input_format = 'pem'
             except Exception:
                 pass
 
         if not certs:
             return error_response('Failed to decode certificate. Supported formats: PEM, DER, PKCS7, PKCS12', 400)
 
-        # Return first cert details, plus chain info if multiple
-        result = cert_to_dict(certs[0])
-        if len(certs) > 1:
-            result['chain'] = [cert_to_dict(c) for c in certs[1:]]
+        items = unique_by_der(certs)
+        if len(items) > MAX_DECODE_CERTS:
+            return error_response(f'Too many certificates: the decoder reads at most {MAX_DECODE_CERTS} certificates', 400)
+
+        # The certificate that issues none of the others, then its issuance path, then the rest
+        subject = subject_of(items)
+        path, rest = issuance_order(subject, [item for item in items if item is not subject])
+        result = chain_entry(subject[1], subject[0], True, fields=None)
+        result.update(input_format=input_format, certificate_count=len(items))
+        if len(items) > 1:
+            result['chain'] = ([chain_entry(cert, index, True, fields=None) for index, cert in path[1:]]
+                               + [chain_entry(cert, index, False, fields=None) for index, cert in rest])
         return success_response(data=result)
 
     except FipsRestricted:
