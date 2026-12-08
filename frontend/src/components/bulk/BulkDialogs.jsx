@@ -15,7 +15,7 @@ export function BulkConfirmDialog({ title, message, items, confirmLabel, danger 
   return (
     <AtelierDialog title={title} size="narrow" onClose={onClose} testId="bulk-confirm">
       <p>{message}</p>
-      <ul className="link-list" aria-label={t('bulk.selectedItems')} data-testid="bulk-confirm-items">
+      <ul className="link-list" style={{ marginTop: 14 }} aria-label={t('bulk.selectedItems')} data-testid="bulk-confirm-items">
         {items.slice(0, NAMED).map((item) => <li key={item.id}>{item.name}</li>)}
         {rest > 0 && <li className="muted">{t('bulk.andMore', { count: rest })}</li>}
       </ul>
