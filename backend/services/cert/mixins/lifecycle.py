@@ -585,6 +585,16 @@ class LifecycleMixin:
         for responder_ca_id in OCSPService.responder_cas_for_certificate(cert_id):
             OCSPService.invalidate_ca_cache(responder_ca_id)
 
+        # A client certificate revoked opens nothing more, and the sessions it opened end now
+        try:
+            from auth.certificate_sessions import close_certificate_sessions
+            from services.mtls_enrollment import enrolments_for_certificate
+            close_certificate_sessions(enrolments_for_certificate(db.session.get(Certificate, cert_id)),
+                                       f'certificate revoked ({reason})', username=_audit_actor(username))
+        except Exception as e:  # noqa: BLE001 - the revocation stands
+            db.session.rollback()
+            logger.error(f"Sessions of revoked certificate {cert_id} not looked up: {e}")
+
         from services.webhook_service import emit_cert_revoked
         emit_cert_revoked(cert_dict, reason=reason, ca_refid=cert_dict.get('caref'), actor=username)
         notify_rejected(rejected_snapshots, reason='Certificate revoked', actor=username)

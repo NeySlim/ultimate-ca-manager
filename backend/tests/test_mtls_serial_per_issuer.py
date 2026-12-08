@@ -319,8 +319,10 @@ def test_an_enrolment_without_an_issuer_still_opens_by_serial(app, auth_client, 
         assert user is not None and found.id == row.id, err
 
 
-def test_proxy_login_needs_the_issuer_header_or_the_certificate(app, client, auth_client, same_serial):
+def test_proxy_login_needs_the_issuer_header_or_the_certificate(app, client, auth_client, same_serial, monkeypatch):
     import urllib.parse
+    from services.mtls_auth_service import MTLSAuthService
+    monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: True))
     _serial, pem_a, _pem_b = same_serial
     assert _import(auth_client, pem_a).status_code == 201
     login = '/api/v2/auth/login/mtls'

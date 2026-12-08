@@ -15,7 +15,7 @@ Architecture:
 from flask import Blueprint, request, jsonify, session, current_app, g
 from auth.unified import AuthManager
 from auth.session_payload import auth_session_payload
-from auth.session_start import begin_session
+from auth.session_start import CERTIFICATE_METHOD, begin_session
 from auth.session_lock import refuse_sign_in_while_locked
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
@@ -172,7 +172,7 @@ def detect_auth_methods():
 
     # If middleware already auto-logged in via cert, signal it; a locked session is not signed in
     from auth.session_lock import is_locked
-    if session.get('user_id') and session.get('auth_method') == 'certificate' and not is_locked():
+    if session.get('user_id') and session.get('auth_method') == CERTIFICATE_METHOD and not is_locked():
         methods['mtls'] = True
         methods['mtls_status'] = 'auto_logged_in'
         methods['mtls_user'] = session.get('username')
@@ -180,35 +180,11 @@ def detect_auth_methods():
 
     # Pre-authentication: never expose per-user credential counts (username oracle).
 
-    # Detect mTLS cert presence (use middleware's parsed cert if available)
+    # Detect mTLS cert presence (use middleware's parsed cert if available); none read while mTLS is off
     cert_info = getattr(g, 'mtls_cert_info', None)
-    if not cert_info:
-        try:
-            # Native gunicorn TLS — peercert is already validated by the stack.
-            if request.environ.get('peercert'):
-                cert_info = CertificateParser.extract_from_flask_native(
-                    request.environ['peercert']
-                )
-            else:
-                # Reverse-proxy headers — same trusted-proxy gate as login_mtls().
-                # Case-insensitive mapping — do NOT dict() it (see login_mtls).
-                headers = request.headers
-                spoof_attempt = (
-                    'X-SSL-Client-Verify' in headers
-                    or 'X-SSL-Client-S-DN' in headers
-                    or 'X-SSL-Client-Cert' in headers
-                )
-                if spoof_attempt and not trusted_proxy.is_request_from_trusted_proxy():
-                    logger.warning(
-                        "auth/methods: ignoring proxy cert headers from untrusted peer %s",
-                        trusted_proxy.immediate_peer_addr(),
-                    )
-                elif 'X-SSL-Client-Verify' in headers:
-                    cert_info = CertificateParser.extract_from_nginx_headers(headers)
-                elif 'X-SSL-Client-S-DN' in headers:
-                    cert_info = CertificateParser.extract_from_apache_headers(headers)
-        except Exception as e:
-            logger.error(f"Error detecting mTLS: {e}")
+    if not cert_info and MTLSAuthService.is_mtls_enabled():
+        cert_info, err = presented_certificate()
+        if err:
             methods['mtls_status'] = 'error'
             return success_response(data=methods)
 
@@ -645,9 +621,15 @@ def login_2fa_webauthn_verify():
     )
 
 
+CERTIFICATE_AUTH_DISABLED = 'Client certificate authentication is disabled'
+
+
 def presented_certificate():
     """(cert_info or None, error response or None): the client certificate of this request,
-    from the TLS stack or from a trusted proxy's headers only."""
+    from the TLS stack or from a trusted proxy's headers only; refused (400) while mTLS is off."""
+    # mTLS off: no certificate is read, natively or from a proxy, as the middleware does
+    if not MTLSAuthService.is_mtls_enabled():
+        return None, error_response(CERTIFICATE_AUTH_DISABLED, 400)
     cert_info = None
     try:
         # Native gunicorn TLS - already validated against the configured CA.
@@ -721,7 +703,8 @@ def login_mtls():
     begin_session(user)
     session['user_id'] = user.id
     session['username'] = user.username
-    session['auth_method'] = 'mtls'
+    session['auth_method'] = CERTIFICATE_METHOD
+    session['cert_id'] = auth_cert.id
     session['cert_serial'] = auth_cert.cert_serial
     session['login_time'] = now.isoformat()
     session['last_activity'] = now.isoformat()
@@ -752,7 +735,7 @@ def login_mtls():
 
     return success_response(
         data=auth_session_payload(
-            user, permissions=permissions, auth_method='mtls',
+            user, permissions=permissions, auth_method=CERTIFICATE_METHOD,
             csrf_token=csrf_token,
             certificate={
                 'serial': auth_cert.cert_serial,

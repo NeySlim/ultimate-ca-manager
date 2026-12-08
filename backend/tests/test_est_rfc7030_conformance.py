@@ -657,7 +657,9 @@ class TestMtlsUnderARevokedCaAboveTheIssuer:
             AuthCertificate.query.filter(AuthCertificate.id > last).delete()
             db.session.commit()
 
-    def test_login_is_refused(self, app, auth_client, chain):
+    def test_login_is_refused(self, app, auth_client, chain, monkeypatch):
+        from services.mtls_auth_service import MTLSAuthService
+        monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: True))
         leaf, revoke_l1 = chain
         pem = leaf('mtls-chain-login@example.test')
         r = auth_client.post('/api/v2/mtls/enroll-import', json={'password': 'changeme123', 'pem': pem, 'name': 'chain'})

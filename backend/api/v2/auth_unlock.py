@@ -22,7 +22,7 @@ from api.v2.sso.ldap_routes import _ldap_local_account
 from auth.session_lock import (
     UNLOCK_2FA_KEY, audit_unlock_failure, is_locked, locked_account, password_source,
 )
-from auth.session_start import begin_session
+from auth.session_start import CERTIFICATE_METHOD, begin_session
 from models import db
 from services.mtls_auth_service import MTLSAuthService
 from services.webauthn_service import WebAuthnService
@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 _PASSKEY_CHALLENGE = 'unlock_webauthn_challenge'
 _2FA_KEY_CHALLENGE = 'unlock_2fa_webauthn_challenge'
 # How the session reopened says how it was proved, as the sign-in doors name it
-_SESSION_METHOD = {'password': 'password', 'ldap': 'ldap', 'certificate': 'mtls', 'passkey': 'webauthn'}
+_SESSION_METHOD = {'password': 'password', 'ldap': 'ldap', 'certificate': CERTIFICATE_METHOD, 'passkey': 'webauthn'}
 _LABEL = {'password': 'password', 'ldap': 'directory password', 'certificate': 'client certificate',
           'passkey': 'passkey'}
 
@@ -69,7 +69,7 @@ def _failed(user, method, reason, message='Invalid credentials', status=401):
     return error_response(message, status)
 
 
-def _reopen(user, method, provider=None, second=None):
+def _reopen(user, method, provider=None, second=None, auth_cert=None):
     """A new session of ``user`` in place of the locked one, as its sign-in would open it."""
     from auth.permissions import get_effective_permissions
     from auth.session_payload import auth_session_payload
@@ -83,6 +83,9 @@ def _reopen(user, method, provider=None, second=None):
     session['auth_method'] = auth_method
     if provider is not None:
         session['auth_provider'] = provider.display_name or provider.name
+    if auth_cert is not None:  # its revocation closes this session too
+        session['cert_id'] = auth_cert.id
+        session['cert_serial'] = auth_cert.cert_serial
     session['login_time'] = now.isoformat()
     session['last_activity'] = now.isoformat()
     session.permanent = True
@@ -299,9 +302,7 @@ def unlock_certificate():
     user, err = _locked_user()
     if err:
         return err
-    if not MTLSAuthService.is_mtls_enabled():
-        return error_response('Client certificate authentication is disabled', 400)
-    cert_info, err = presented_certificate()
+    cert_info, err = presented_certificate()  # 400 while mTLS is off
     if err:
         return err
     if not cert_info:
@@ -313,7 +314,7 @@ def unlock_certificate():
     if owner.id != user.id:
         return _failed(user, 'certificate', f'certificate of another account, {owner.username}',
                        'Certificate authentication failed')
-    return _reopen(user, 'certificate')
+    return _reopen(user, 'certificate', auth_cert=auth_cert)
 
 
 # --- Passkey ----------------------------------------------------------------------------

@@ -84,3 +84,25 @@ def test_an_api_path_with_a_dot_still_logs_in(app, cert_user):
     c = app.test_client()
     c.get('/api/v2/system/backup/ucm-backup.ucmbak')
     assert _logins(app, cert_user) == 1 and _stored(app, _sid(c))
+
+
+@pytest.mark.parametrize('header', ['X-API-Key', 'Authorization'])
+def test_an_api_key_request_presenting_a_certificate_opens_no_session(app, auth_client, cert_user, header):
+    """The key authenticates the request: the certificate beside it neither signs in nor is audited."""
+    import json
+    r = auth_client.post('/api/v2/account/apikeys', data=json.dumps({
+        'name': f'mtls-beside-{header}', 'permissions': ['read:certificates'], 'password': 'changeme123',
+    }), content_type='application/json')
+    assert r.status_code == 201, r.data
+    key = r.get_json()['data']['key']
+    value = key if header == 'X-API-Key' else f'Bearer {key}'
+    c = app.test_client()
+    for _ in range(2):
+        r = c.get('/api/v2/certificates', headers={header: value})
+        assert r.status_code == 200, r.data
+        assert not [h for h in r.headers.getlist('Set-Cookie') if h.startswith('session=')]
+    assert _sid(c) is None
+    assert _logins(app, cert_user) == 0
+    # Control: the same client without the key is signed in by its certificate
+    assert c.get('/api/v2/account/profile').status_code == 200
+    assert _logins(app, cert_user) == 1

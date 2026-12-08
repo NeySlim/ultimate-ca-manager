@@ -358,3 +358,16 @@ def test_a_node_started_while_redis_is_down_keeps_redis(private_redis, monkeypat
         assert _status(_on(node_b, on_a)) == 200
     finally:
         dispose(node_a, node_b)
+
+
+def test_a_session_removed_on_a_is_gone_on_b(nodes, store):
+    from utils.session_census import remove_sessions
+    node_a, node_b = nodes
+    user, other_user = _make_user(node_a), _make_user(node_a)
+    marked, kept = _login(node_b, user), _login(node_b, other_user)
+    with node_a.test_request_context():
+        assert remove_sessions(lambda data: data.get('user_id') == user['id']) == 1
+        db.session.remove()
+    assert not store.exists(PREFIX + _sid(marked))
+    assert _status(marked) == 401
+    assert _status(kept) == 200

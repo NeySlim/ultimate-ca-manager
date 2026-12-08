@@ -12,6 +12,15 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Changed
 
 - SSO, HSM, certificate policies and the Microsoft AD CS connector are documented as stable, and the Microsoft AD CS settings no longer show an Experimental badge; mTLS client certificate sign-in stays experimental.
+### Fixed
+
+- mTLS: signing in with a client certificate is refused while mTLS is turned off.
+- mTLS: a request authenticated by an API key that also presented a client certificate opened a session for the certificate's holder and wrote a `login_success` each time; the key alone now authenticates it.
+- mTLS: `auth_method` read `certificate` after the automatic sign-in by certificate but `mtls` after `/auth/login/mtls` or an unlock; every session a client certificate opens now reads `mtls`.
+- mTLS: turning on the Required mode was accepted when any admin had an enrolled certificate, even of another CA, expired or revoked, which could lock the administrator out; it is now accepted only when the admin asking holds a valid certificate issued by the mTLS CA.
+- mTLS: a session opened with a client certificate stayed open after the certificate was revoked, until it expired; revoking it (user certificates, Account, Certificates, a hold included) or removing its enrolment now closes its sessions on every node, audited as `session_revoke`.
+- mTLS: a revoked certificate read **Disabled** in Account; it now reads **Revoked**. A refused certificate is logged once per sign-in request instead of once per API call of a page load.
+- mTLS: the Settings note asked for a service restart, though the TLS listener reloads on its own; it now says so, and the Required mode warning names the ACME, SCEP and EST clients and API keys it refuses without a certificate.
 
 ## [3.7] - 2026-12-08
 

@@ -201,6 +201,7 @@ def test_a_certificate_login_route_a_restore_overtakes_opens_no_valid_session(
                         staticmethod(lambda peercert: {'serial': '0a'}))
     _cert_login(monkeypatch, app, user['id'])
     from services.mtls_auth_service import MTLSAuthService
+    monkeypatch.setattr(MTLSAuthService, 'is_mtls_enabled', staticmethod(lambda: True))
     done = _restore_meanwhile(monkeypatch, MTLSAuthService, 'authenticate_certificate', static=True)
     c = app.test_client()
     r = c.post('/api/v2/auth/login/mtls', environ_base={'peercert': {'subject': ()}})

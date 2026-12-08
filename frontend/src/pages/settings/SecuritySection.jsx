@@ -243,7 +243,7 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
                 <ToggleSwitch id="set-mtls_required" checked={mtlsSettings.required || false}
                   onChange={(val) => setMtlsSettings((prev) => ({ ...prev, required: val }))} label={t('settings.mtls.required')} />
                 {mtlsSettings.required && <Notice tone="warn">{t('settings.mtls.requiredWarning')}</Notice>}
-                <Notice>{t('settings.mtls.restartNote')}</Notice>
+                <Notice>{t('settings.mtls.reloadNote')}</Notice>
               </>
             )}
           </>

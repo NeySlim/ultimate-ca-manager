@@ -13,7 +13,7 @@ import logging
 from utils.datetime_utils import utc_now
 from utils.admin_allowlist import is_exempt_path
 from auth.session_epoch import holds_current_epoch, note_request_epoch
-from auth.session_start import ACCOUNT_KEY, account_proof, begin_session
+from auth.session_start import ACCOUNT_KEY, CERTIFICATE_METHOD, account_proof, begin_session
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ def _open_certificate_session(user, auth_cert):
     session['user_id'] = user.id
     session['username'] = user.username
     session['role'] = user.role
-    session['auth_method'] = 'certificate'
+    session['auth_method'] = CERTIFICATE_METHOD
     session['cert_id'] = auth_cert.id
     session['cert_serial'] = auth_cert.cert_serial
     session['login_time'] = utc_now().isoformat()
@@ -129,6 +129,10 @@ def process_client_certificate():
     # Protocol and probe paths read client certificates themselves; touching the
     # session there would keep a cookie's inactivity clock running from anywhere.
     if is_exempt_path(request.path) or _is_file_request(request.path):
+        return
+    # An API key authenticates its request alone: a certificate beside it opens no session
+    from auth.unified import presented_api_key
+    if presented_api_key(request):
         return
     # A locked session is neither reopened nor replaced: only its own unlock lifts it
     from auth.session_lock import is_locked
@@ -159,7 +163,12 @@ def process_client_certificate():
 
     # Before the certificate is checked: every path outside LOGIN_PATHS skipped the global read
     note_request_epoch()
-    user, auth_cert, error = MTLSAuthService.authenticate_certificate(cert_info)
+    from services.mtls_auth_service import QUIET_FLAG
+    setattr(g, QUIET_FLAG, True)
+    try:
+        user, auth_cert, error = MTLSAuthService.authenticate_certificate(cert_info)
+    finally:
+        setattr(g, QUIET_FLAG, False)
 
     if user:
         old = _presented_cookie() if stale else None
@@ -176,7 +185,7 @@ def process_client_certificate():
 
         g.user = user
         g.auth_cert = auth_cert
-        g.auth_method = 'certificate'
+        g.auth_method = CERTIFICATE_METHOD
 
         if joined:
             return
@@ -200,7 +209,7 @@ def require_client_certificate(f):
     """Decorator to require client certificate authentication."""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if session.get('auth_method') != 'certificate':
+        if session.get('auth_method') != CERTIFICATE_METHOD:
             return {
                 'error': 'Client certificate required',
                 'message': 'This endpoint requires authentication via client certificate'

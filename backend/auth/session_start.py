@@ -30,6 +30,10 @@ def _new_identifier(keep_lock=False):
 # The account's creation time: an id handed out again (SQLite reuses the last
 # one deleted) names another account, which this tells apart.
 ACCOUNT_KEY = 'account_created'
+# auth_method of every session a client certificate opened (sign-in, auto-login, unlock);
+# sessions stored before 3.8 by the auto-login say LEGACY_CERTIFICATE_METHOD
+CERTIFICATE_METHOD = 'mtls'
+LEGACY_CERTIFICATE_METHOD = 'certificate'
 
 
 def account_proof(user) -> str:
@@ -135,6 +139,8 @@ def session_is_current(user) -> bool:
         return False
     if session.get(ACCOUNT_KEY) is None:
         session[ACCOUNT_KEY] = account_proof(user)
+    if session.get('auth_method') == LEGACY_CERTIFICATE_METHOD:
+        session['auth_method'] = CERTIFICATE_METHOD
     return True
 
 

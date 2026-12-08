@@ -1,0 +1,144 @@
+"""Required mode is accepted only when the requesting admin holds a certificate the listener takes:
+enrolled, enabled, not revoked, not expired, issued by the CA configured for mTLS."""
+import json
+from datetime import timedelta
+
+import pytest
+
+from models import Certificate, SystemConfig, User, db
+from models.auth_certificate import AuthCertificate
+from utils.datetime_utils import utc_now
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+KEYS = ('mtls_enabled', 'mtls_required', 'mtls_trusted_ca_id')
+REFUSAL = 'valid client certificate issued by the mTLS CA'
+
+
+@pytest.fixture
+def guard(app, auth_client, create_ca, monkeypatch):
+    """Two CAs (the mTLS one and another), settings and enrolments put back afterwards."""
+    monkeypatch.setattr('utils.listener_tls.reload_or_restart', lambda: ('reloading', 'test'))
+    with app.app_context():
+        saved = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in KEYS}
+        last = db.session.query(db.func.max(AuthCertificate.id)).scalar() or 0
+    mtls_ca, other_ca = create_ca(cn='Required guard mTLS CA'), create_ca(cn='Required guard other CA')
+    yield mtls_ca, other_ca
+    with app.app_context():
+        AuthCertificate.query.filter(AuthCertificate.id > last).delete()
+        for key, value in saved.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if value is None and row is not None:
+                db.session.delete(row)
+            elif value is not None:
+                if row is None:
+                    db.session.add(SystemConfig(key=key, value=value))
+                else:
+                    row.value = value
+        db.session.commit()
+
+
+def _enrol(client, ca):
+    """A certificate issued by ``ca`` and enrolled for the caller: its enrolment id."""
+    r = client.post('/api/v2/mtls/certificates', data=json.dumps({
+        'ca_id': ca['id'], 'name': f"guard {ca['id']}", 'password': 'changeme123',
+    }), content_type='application/json')
+    assert r.status_code in (200, 201), r.data
+    return r.get_json()['data']['id']
+
+
+def _require(client, ca):
+    return client.put('/api/v2/mtls/settings', data=json.dumps({
+        'enabled': True, 'required': True, 'trusted_ca_id': ca['refid'],
+    }), content_type='application/json')
+
+
+def _refused(r):
+    assert r.status_code == 400, r.data
+    assert REFUSAL in r.get_json()['message']
+
+
+def test_a_valid_certificate_of_the_mtls_ca_lets_required_through(app, auth_client, guard):
+    mtls_ca, _other = guard
+    _enrol(auth_client, mtls_ca)
+    r = _require(auth_client, mtls_ca)
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['required'] is True
+
+
+def test_a_certificate_of_another_ca_is_refused(app, auth_client, guard):
+    mtls_ca, other = guard
+    _enrol(auth_client, other)
+    _refused(_require(auth_client, mtls_ca))
+
+
+def test_a_revoked_certificate_is_refused(app, auth_client, guard):
+    from services.cert_service import CertificateService
+    from services.mtls_enrollment import certificate_row_for
+    mtls_ca, _other = guard
+    enrolment = _enrol(auth_client, mtls_ca)
+    with app.app_context():
+        row = certificate_row_for(db.session.get(AuthCertificate, enrolment))
+        CertificateService.revoke_certificate(row.id, reason='keyCompromise', username='admin')
+        assert db.session.get(AuthCertificate, enrolment).enabled is True  # revoked, not disabled
+    _refused(_require(auth_client, mtls_ca))
+
+
+def test_an_expired_certificate_is_refused(app, auth_client, guard):
+    mtls_ca, _other = guard
+    enrolment = _enrol(auth_client, mtls_ca)
+    with app.app_context():
+        row = db.session.get(AuthCertificate, enrolment)
+        row.valid_until = utc_now() - timedelta(minutes=1)
+        db.session.commit()
+    _refused(_require(auth_client, mtls_ca))
+
+
+def test_a_disabled_enrolment_is_refused(app, auth_client, guard):
+    mtls_ca, _other = guard
+    enrolment = _enrol(auth_client, mtls_ca)
+    with app.app_context():
+        db.session.get(AuthCertificate, enrolment).enabled = False
+        db.session.commit()
+    _refused(_require(auth_client, mtls_ca))
+
+
+def test_another_admins_certificate_does_not_count(app, auth_client, guard):
+    """The admin asking would be locked out: someone else's certificate does not let them in."""
+    from services.mtls_enrollment import certificate_row_for
+    mtls_ca, _other = guard
+    enrolment = _enrol(auth_client, mtls_ca)
+    with app.app_context():
+        other = User(username='guard-other-admin', email='guard-other@example.test', role='admin')
+        other.set_password('Another-Passw0rd!')
+        db.session.add(other)
+        db.session.flush()
+        row = db.session.get(AuthCertificate, enrolment)
+        assert certificate_row_for(row) is not None
+        row.user_id = other.id
+        db.session.commit()
+    try:
+        _refused(_require(auth_client, mtls_ca))
+    finally:
+        with app.app_context():
+            AuthCertificate.query.filter_by(id=enrolment).delete()
+            User.query.filter_by(username='guard-other-admin').delete()
+            db.session.commit()
+
+
+def test_required_without_enabled_in_the_body_is_checked_too(app, auth_client, guard):
+    """mTLS already on: a body naming only required is the same switch."""
+    mtls_ca, other = guard
+    _enrol(auth_client, other)
+    r = auth_client.put('/api/v2/mtls/settings', data=json.dumps({
+        'enabled': True, 'required': False, 'trusted_ca_id': mtls_ca['refid']}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    _refused(auth_client.put('/api/v2/mtls/settings', data=json.dumps({'required': True}),
+                             content_type='application/json'))
+
+
+def test_turning_required_off_is_never_held(app, auth_client, guard):
+    mtls_ca, _other = guard
+    r = auth_client.put('/api/v2/mtls/settings', data=json.dumps({
+        'enabled': True, 'required': False, 'trusted_ca_id': mtls_ca['refid']}), content_type='application/json')
+    assert r.status_code == 200, r.data
