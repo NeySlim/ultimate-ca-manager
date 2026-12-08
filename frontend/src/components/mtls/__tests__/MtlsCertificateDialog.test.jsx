@@ -79,6 +79,14 @@ describe('MtlsCertificateDialog', () => {
     expect(assign).toHaveBeenCalledWith({ id: 5, name: 'vpn', subject: 'CN=vpn' })
   })
 
+  it('shows the subject that tells two certificates apart on the card, however long', () => {
+    const subject = 'CN=vpn.example.com,OU=Remote access gateways,O=Example Corporation,L=Paris,ST=Ile-de-France,C=FR'
+    render(<Harness certs={[{ id: 5, name: 'vpn', subject }]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'account.mtlsAssign' }))
+    expect(screen.getByText(subject).closest('.help-tip')).toBeNull()
+    expect(screen.getByText(subject).closest('label')).toHaveClass('format-option')
+  })
+
   it('says when no certificate can be assigned', () => {
     render(<Harness />)
     fireEvent.click(screen.getByRole('button', { name: 'account.mtlsAssign' }))

@@ -82,6 +82,8 @@ export function MtlsCertificateDialog({
                         value: String(cert.id),
                         label: cert.name,
                         hint: [cert.subject, cert.valid_to && t('account.mtlsExpiresOn', { date: formatDate(cert.valid_to) })].filter(Boolean).join(' · '),
+                        // Data that tells two certificates apart, not an explanation: always on the card
+                        hintMode: 'inline',
                       }))} />
                   </div>
                 )}

@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { HelpTip } from '../HelpTip'
 import { isShortHint, hintAsTip } from '../hintRule'
-import { Input, Select, Textarea, ToggleSwitch, ChoiceField } from '../Form'
+import { Input, Select, Textarea, ToggleSwitch, ChoiceField, RadioOption } from '../Form'
 import { DurationField } from '../DurationField'
 import { SettingsField, SettingsGroup, SettingsTest, SettingsFrame } from '../SettingsView'
 
@@ -150,6 +150,17 @@ describe('fields with a hint', () => {
     expect(document.getElementById(here.getAttribute('aria-describedby'))).toHaveTextContent(LONG)
     expect(tipOf('There')).toBeNull()
     expect(screen.getByText(SHORT).tagName).toBe('SMALL')
+  })
+
+  it('a click in the open bubble of a radio reads it, never picks the radio', () => {
+    const onPick = vi.fn()
+    render(<RadioOption id="r1" name="k" option={{ value: 'a', label: 'Here', hint: LONG }} checked={false} onPick={onPick} />)
+    fireEvent.click(tipOf('Here'))
+    expect(onPick).not.toHaveBeenCalled()
+    fireEvent.click(document.getElementById('r1-hint'))
+    expect(onPick).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Here'))
+    expect(onPick).toHaveBeenCalledTimes(1)
   })
 
   it('a duration keeps its reminder visible and its long hint in the bubble', () => {

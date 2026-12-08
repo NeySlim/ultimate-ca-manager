@@ -278,7 +278,8 @@ export function RadioOption({ id, name, option: o, checked, disabled, onPick, in
       <input type="radio" name={name} value={o.value} checked={checked} disabled={disabled} onChange={onPick} {...inputProps}
         aria-labelledby={tip ? `${id}-label` : undefined} aria-describedby={tip ? `${id}-hint` : undefined} />
       {tip
-        ? <span><span id={`${id}-label`}>{o.label}</span><HelpTip id={`${id}-hint`} label={o.label}>{o.hint}</HelpTip></span>
+        // A click in the « ? » or its bubble reads the hint: it never reaches the label, which would pick the radio
+        ? <span><span id={`${id}-label`}>{o.label}</span><span className="help-tip-wrap" onClick={(e) => e.preventDefault()}><HelpTip id={`${id}-hint`} label={o.label}>{o.hint}</HelpTip></span></span>
         : <span>{o.label}{o.hint && <small>{o.hint}</small>}</span>}
     </label>
   )
