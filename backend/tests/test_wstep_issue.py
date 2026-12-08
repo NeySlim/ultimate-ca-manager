@@ -581,3 +581,43 @@ def test_the_audit_says_the_hour_floor_raised_the_template(client, app, wstep_co
         with app.app_context():
             delete_templates(template_ids_named(*names))
             db.session.commit()
+
+
+def test_the_audit_gives_the_duration_a_policy_cap_leaves_after_the_floor(client, app, wstep_config):
+    """#477: raised to the hour then capped at 30 minutes by a policy, the entry gives the 30 minutes."""
+    import json
+    from models.audit_log import AuditLog
+    from models.policy import CertificatePolicy
+    name, cn = 'WSTEP Floor Capped', 'floor-capped.example.test'
+    with app.app_context():
+        delete_templates(template_ids_named(name))
+        db.session.add(CertificateTemplate(
+            name=name, template_type='custom', key_type='RSA-2048', is_active=True,
+            validity_days=1, validity_seconds=900,
+            extensions_template=json.dumps({'extended_key_usage': ['serverAuth']})))
+        pol = CertificatePolicy(name='wstep-floor-audit-cap', policy_type='issuance',
+                                ca_id=wstep_config['id'], is_active=True, priority=100)
+        pol.set_rules({'max_validity_seconds': 30 * 60})
+        db.session.add(pol)
+        db.session.commit()
+        pid = pol.id
+        floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+    try:
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        csr = (x509.CertificateSigningRequestBuilder()
+               .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)]))
+               .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+               .add_extension(_naming(name), critical=False)
+               .sign(key, hashes.SHA256()))
+        r = client.post(ISSUE_URL, data=_build_rst(csr), headers=_basic_auth())
+        assert r.status_code == 200, r.data
+        with app.app_context():
+            row = AuditLog.query.filter(AuditLog.id > floor, AuditLog.action == 'certificate.issued',
+                                        AuditLog.resource_name == f'CN={cn}').one()
+        assert row.details.endswith(f'; template "{name}" asks 15 minute(s), raised to the 1 hour(s) floor '
+                                    'of Windows enrollment, issued for 30 minute(s)'), row.details
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(CertificatePolicy, pid))
+            delete_templates(template_ids_named(name))
+            db.session.commit()

@@ -304,6 +304,26 @@ def floor_notice(name, seconds):
             f'for {format_duration(WINDOWS_MIN_VALIDITY_SECONDS)}, its floor.')
 
 
+def floor_audit_details(cert):
+    """'; template "T" asks …' when the template of the issued *cert* lasts under the floor that
+    XCEP and WSTEP raise it to (#477), with the duration applied when a policy cap or the CA's
+    expiry then cut it (to the minute, the backdate of notBefore left out); else ''."""
+    from models import Certificate
+    from utils.datetime_utils import CERT_NOT_BEFORE_SKEW
+    from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS, format_duration, stored_validity
+    row = Certificate.query.filter_by(serial_number=str(cert.serial_number)).first()
+    template = row.template if row is not None and row.template_id else None
+    asked = stored_validity(template) if template is not None else None
+    if not asked or asked >= WINDOWS_MIN_VALIDITY_SECONDS:
+        return ''
+    details = (f'; template "{template.name}" asks {format_duration(asked)}, raised to the '
+               f'{format_duration(WINDOWS_MIN_VALIDITY_SECONDS)} floor of Windows enrollment')
+    applied = int((cert.not_valid_after_utc - cert.not_valid_before_utc - CERT_NOT_BEFORE_SKEW).total_seconds())
+    if abs(applied - WINDOWS_MIN_VALIDITY_SECONDS) > 1:
+        details += f', issued for {format_duration(round(applied / 60) * 60 if applied >= 60 else applied)}'
+    return details
+
+
 def floor_notices(profile):
     """One notice per template *profile* offers (its list, else its policy CA's) lasting under the
     floor that XCEP and WSTEP raise it to (#477)."""

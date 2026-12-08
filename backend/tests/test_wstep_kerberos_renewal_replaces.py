@@ -428,3 +428,26 @@ def test_an_enrollment_signed_by_a_certificate_of_another_template_emits_cert_is
     webhook_events.clear()
     assert _other_template_request(client, world, old, key, other_machine).status_code == 200
     assert [e for e, _s in webhook_events] == ['cert.issued']
+
+
+@pytest.mark.parametrize('binding', ['kerberos', 'certificate'])
+def test_the_renewal_audit_gives_the_floor_and_the_duration_applied(
+        app, client, world, realm_a, directory, binding, monkeypatch):
+    """#477: a machine template of 15 minutes renewed under a CA ending in 40 minutes: the entry says
+    the floor raised it and the 40 minutes the certificate got."""
+    from models import CertificateTemplate
+    from utils import ca_signing_window
+    with app.app_context():
+        template = CertificateTemplate.query.filter_by(name='C15 A Machine').one()
+        template.validity_days, template.validity_seconds = 1, 15 * 60
+        db.session.commit()
+    end = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=40)
+    monkeypatch.setattr(ca_signing_window, 'clamp_not_after', lambda wanted, _ca: min(wanted, end))
+    old, key = _old(app, client, world, realm_a, True)
+    floor = _top_audit(app)
+    r = _renewal(binding, client, world, realm_a, old, key, True)
+    assert r.status_code == 200, r.data
+    (action, _u, _n, details, ok), = _audits(app, floor)
+    assert (action, ok) == ('certificate.renewed', True)
+    assert details.endswith('; template "C15 A Machine" asks 15 minute(s), raised to the 1 hour(s) floor '
+                            'of Windows enrollment, issued for 40 minute(s)'), details

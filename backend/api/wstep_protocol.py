@@ -186,16 +186,8 @@ def _request_id_for(cert):
 
 
 def _floor_details(cert):
-    """'; template "T" asks …' when the template of the issued *cert* lasts under the hour that
-    XCEP and WSTEP raise it to (#477), else ''."""
-    from utils.validity import WINDOWS_MIN_VALIDITY_SECONDS, format_duration
-    row = Certificate.query.filter_by(serial_number=str(cert.serial_number)).first()
-    template = row.template if row is not None and row.template_id else None
-    asked = stored_validity(template) if template is not None else None
-    if not asked or asked >= WINDOWS_MIN_VALIDITY_SECONDS:
-        return ''
-    return (f'; template "{template.name}" asks {format_duration(asked)}, raised to the '
-            f'{format_duration(WINDOWS_MIN_VALIDITY_SECONDS)} floor of Windows enrollment')
+    from services.windows_profiles import floor_audit_details
+    return floor_audit_details(cert)
 
 
 def _cmc_response_der_for(ca, cert, parsed):
