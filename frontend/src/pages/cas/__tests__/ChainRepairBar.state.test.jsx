@@ -57,4 +57,17 @@ describe('ChainRepairBar states', () => {
     expect(screen.getByRole('status')).toHaveTextContent('cas.repair.running')
     expect(screen.getByRole('button', { name: 'dashboard.chainRepairRun' })).toBeDisabled()
   })
+
+  it('says the last run failed, with the reason, beside the counts of the run before', () => {
+    render(bar({ stats: { total_cas: 4, total_certs: 9, orphan_cas: 0 }, stats_at: '2026-12-08T07:00:00Z', error: 'OperationalError: boom' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('cas.repair.lastRunFailed')
+    expect(screen.getByRole('alert')).toHaveTextContent('OperationalError: boom')
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+  })
+
+  it('says nothing of a failure while a run is going', () => {
+    render(bar({ stats: null, error: 'OperationalError: boom' }, { running: true }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('cas.repair.running')
+  })
 })

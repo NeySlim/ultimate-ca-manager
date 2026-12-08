@@ -1675,6 +1675,7 @@
       "orphans_other": "{{count}} orphan CAs",
       "running": "Repair running…",
       "statusUnreadable": "The repair status could not be read: reload the page to see its outcome.",
+      "lastRunFailed": "The last run failed: {{error}}",
       "nextRun": "Next automatic pass",
       "neverRun": "No run yet: the counts appear after the first pass."
     },

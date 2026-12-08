@@ -1675,6 +1675,7 @@
       "orphans_other": "{{count}} CA orfane",
       "running": "Riparazione in corso…",
       "statusUnreadable": "Impossibile leggere lo stato della riparazione: ricarica la pagina per vederne l’esito.",
+      "lastRunFailed": "L’ultima esecuzione non è riuscita: {{error}}",
       "nextRun": "Prossimo passaggio automatico",
       "neverRun": "Nessuna esecuzione finora: i conteggi compaiono dopo il primo passaggio."
     },

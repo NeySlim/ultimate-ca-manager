@@ -224,3 +224,25 @@ def test_a_request_never_taken_stops_reading_as_running(app, auth_client, orphan
 def test_the_run_request_is_never_carried_by_a_backup():
     from services.backup import installation
     assert installation.is_local_setting(REQUEST_KEY)
+
+
+def _failing_backfill():
+    raise RuntimeError('chain repair broke')
+
+
+def test_a_run_now_that_fails_says_so(app, auth_client, orphan, no_local_stats, own_scheduler):
+    own_scheduler.tasks['ski_aki_backfill'].func = _failing_backfill
+    data = auth_client.post('/api/v2/system/chain-repair/run').get_json()['data']
+    assert data['running'] is False and data['stats'] is None
+    assert 'chain repair broke' in data['error']
+    # Read again, by the same page or another admin: the failure is still the last run's outcome
+    again = auth_client.get('/api/v2/system/chain-repair').get_json()['data']
+    assert 'chain repair broke' in again['error']
+
+
+def test_a_run_now_that_succeeds_carries_no_error(app, auth_client, orphan, no_local_stats, own_scheduler):
+    own_scheduler.tasks['ski_aki_backfill'].func = _failing_backfill
+    auth_client.post('/api/v2/system/chain-repair/run')
+    own_scheduler.tasks['ski_aki_backfill'].func = ski_aki_backfill.backfill_ski_aki
+    data = auth_client.post('/api/v2/system/chain-repair/run').get_json()['data']
+    assert data['error'] is None and data['stats']['total_cas'] == _ca_count(app)

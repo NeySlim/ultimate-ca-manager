@@ -66,6 +66,7 @@ export function ChainRepairBar({ data, running, onRun, canRunRepair, t, locale, 
           <div className="ca-repair-actions">
             {running ? <span role="status">{t('cas.repair.running')}</span>
               : data.unreadable ? <span role="alert">{t('cas.repair.statusUnreadable')}</span>
+              : data.error ? <span role="alert" className="ca-repair-failed">{t('cas.repair.lastRunFailed', { error: data.error })}</span>
               : countdown ? <span className="mono ca-repair-next" title={t('cas.repair.nextRun')}><Icon name="clock" />{countdown}</span> : null}
             {findings.length > 0 && (
               <button type="button" className="text-link" aria-expanded={showFindings} onClick={() => setShowFindings((v) => !v)}>

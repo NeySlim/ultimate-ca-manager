@@ -119,6 +119,9 @@ describe('chainNeedsAttention', () => {
     expect(chainNeedsAttention({ stats: {} }, [{ kind: 'shadowed_root' }])).toBe(true)
     expect(chainNeedsAttention({ stats: {} }, [], true)).toBe(true)
   })
+  it('speaks up for a last run that failed', () => {
+    expect(chainNeedsAttention({ stats: { total_cas: 5, orphan_cas: 0 }, error: 'boom' })).toBe(true)
+  })
 })
 
 describe('caMarks', () => {

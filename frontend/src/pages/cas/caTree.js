@@ -113,6 +113,7 @@ export function layoutRoots(forest, { query = '', linked = new Set() } = {}) {
 /** Something to repair, or a repair running: the chain repair strip then shows unasked. */
 export const chainNeedsAttention = (data, findings = [], running = false) => running
   || findings.length > 0
+  || !!data?.error
   || (data?.stats?.orphan_cas || 0) > 0
   || (data?.stats?.same_key_distinct_certs || 0) > 0
 

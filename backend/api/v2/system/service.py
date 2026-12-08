@@ -113,13 +113,17 @@ def run_scheduler_task(task_name):
 
 
 def _chain_repair_payload(task_status, running=False):
-    """The task's status and the counts its last run stored; `stats` is None before the first run."""
+    """The task's status and the counts its last run stored; `stats` is None before the first run.
+
+    `error` is the last run's failure, None once a run succeeds or while one is still going."""
     last = get_last_run() or {}
+    failed = not running and (task_status or {}).get('last_status') == 'failed'
     return {
         'task': task_status,
         'stats': last.get('stats'),
         'stats_at': last.get('finished_at'),
         'running': running,
+        'error': ((task_status.get('last_error') or 'failed') if failed else None),
     }
 
 

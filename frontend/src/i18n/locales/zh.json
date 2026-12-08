@@ -1675,6 +1675,7 @@
       "orphans_other": "{{count}} 个孤立 CA",
       "running": "正在修复…",
       "statusUnreadable": "无法读取修复状态：请重新加载页面以查看结果。",
+      "lastRunFailed": "上次运行失败：{{error}}",
       "nextRun": "下次自动运行",
       "neverRun": "尚未运行：首次处理后会显示计数。"
     },
