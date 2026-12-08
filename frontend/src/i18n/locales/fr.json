@@ -974,7 +974,7 @@
       "scep_ra_issued": "Certificat RA SCEP émis",
       "scep_ra_rotated": "Certificat RA SCEP renouvelé",
       "scep_ra_rotate_now": "Certificat RA SCEP renouvelé à la demande",
-      "ca_tree_deleted": "AC supprimée avec ce qu'elle a émis"
+      "ca_tree_deleted": "AC supprimée avec ce qu’elle a émis"
     },
     "format_csv": "Une ligne par événement",
     "format_json": "Données structurées",
@@ -1623,14 +1623,18 @@
     "deleteTree": {
       "title": "Supprimer {{name}}",
       "issued": "Cette AC a émis des sous-AC ou des certificats : elle ne peut pas être supprimée seule.",
-      "option": "Supprimer aussi ce qu'elle a émis",
-      "counts": "{{subCas}} sous-AC et {{certificates}} certificat(s) au total",
-      "stops": "La CRL et le répondeur OCSP de ces AC s'arrêtent. Les certificats encore valides sont supprimés sans être révoqués. Chaque suppression est inscrite au journal d'audit.",
+      "option": "Supprimer aussi ce qu’elle a émis",
+      "counts": "{{subCas}} et {{certificates}} au total",
+      "subCas_one": "{{count}} sous-AC",
+      "subCas_other": "{{count}} sous-AC",
+      "certificates_one": "{{count}} certificat",
+      "certificates_other": "{{count}} certificats",
+      "stops": "La CRL et le répondeur OCSP de ces AC s’arrêtent. Les certificats encore valides sont supprimés sans être révoqués. Chaque suppression est inscrite au journal d’audit.",
       "refused": "Refusé tant que ceci reste :",
       "outOfScope": "hors de votre périmètre, votre droit de supprimer des certificats ne couvre pas cette AC.",
-      "typeName": "Pour confirmer, saisissez le nom de l'AC :",
+      "typeName": "Pour confirmer, saisissez le nom de l’AC :",
       "submit": "Tout supprimer",
-      "deleted": "Supprimés : l'AC, {{subCas}} sous-AC et {{certificates}} certificat(s)"
+      "deleted": "Supprimés : l’AC, {{subCas}} et {{certificates}}"
     }
   },
   "certificates": {

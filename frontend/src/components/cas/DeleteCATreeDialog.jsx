@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { casService } from '../../services'
 import { AtelierDialog, Icon } from '../atelier'
+import { treeCounts } from '../../lib/caTreeCounts'
 
 /** One refusal of the server, worded: a CA outside the scope in the locale, a binding as the server says it */
 function refusalText(t, blocker) {
@@ -55,7 +56,7 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
             data-testid="ca-delete-tree-option" aria-describedby="ca-delete-tree-counts" />
           <span>{t('cas.deleteTree.option')}
             <small id="ca-delete-tree-counts" className="muted" style={{ display: 'block' }} data-testid="ca-delete-tree-counts">
-              {t('cas.deleteTree.counts', { subCas: tree?.sub_cas ?? 0, certificates: tree?.certificates ?? 0 })}
+              {treeCounts(t, 'cas.deleteTree.counts', tree?.sub_cas ?? 0, tree?.certificates ?? 0)}
             </small>
           </span>
         </label>

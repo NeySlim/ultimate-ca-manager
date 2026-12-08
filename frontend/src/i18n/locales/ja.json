@@ -1811,13 +1811,17 @@
       "title": "{{name}} を削除",
       "issued": "この CA は下位 CA または証明書を発行しています。単独では削除できません。",
       "option": "発行したものもすべて削除する",
-      "counts": "下位 CA {{subCas}} 件、証明書 {{certificates}} 件（合計）",
+      "counts": "合計: {{subCas}}、{{certificates}}",
+      "subCas_one": "下位 CA {{count}} 件",
+      "subCas_other": "下位 CA {{count}} 件",
+      "certificates_one": "証明書 {{count}} 件",
+      "certificates_other": "証明書 {{count}} 件",
       "stops": "これらの CA の CRL と OCSP レスポンダーは停止します。有効な証明書は失効されずに削除されます。各削除は監査ログに記録されます。",
       "refused": "次の項目が残っているため拒否されました:",
       "outOfScope": "権限の範囲外です。証明書を削除する権限はこの CA に及びません。",
       "typeName": "確認のため、CA の名前を入力してください:",
       "submit": "すべて削除",
-      "deleted": "削除しました: CA、下位 CA {{subCas}} 件、証明書 {{certificates}} 件"
+      "deleted": "削除しました: CA、{{subCas}}、{{certificates}}"
     }
   },
   "csrs": {

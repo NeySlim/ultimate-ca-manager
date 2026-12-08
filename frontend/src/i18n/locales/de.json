@@ -1811,13 +1811,17 @@
       "title": "{{name}} löschen",
       "issued": "Diese CA hat Sub-CAs oder Zertifikate ausgestellt: Sie kann nicht allein gelöscht werden.",
       "option": "Auch alles löschen, was sie ausgestellt hat",
-      "counts": "Insgesamt {{subCas}} Sub-CA(s) und {{certificates}} Zertifikat(e)",
+      "counts": "Insgesamt {{subCas}} und {{certificates}}",
+      "subCas_one": "{{count}} Sub-CA",
+      "subCas_other": "{{count}} Sub-CAs",
+      "certificates_one": "{{count}} Zertifikat",
+      "certificates_other": "{{count}} Zertifikate",
       "stops": "Die CRL und der OCSP-Responder dieser CAs werden eingestellt. Noch gültige Zertifikate werden ohne Widerruf gelöscht. Jede Löschung wird im Audit-Protokoll festgehalten.",
       "refused": "Abgelehnt, solange Folgendes besteht:",
       "outOfScope": "außerhalb Ihres Bereichs, Ihr Recht zum Löschen von Zertifikaten umfasst diese CA nicht.",
       "typeName": "Geben Sie zur Bestätigung den Namen der CA ein:",
       "submit": "Alles löschen",
-      "deleted": "Gelöscht: die CA, {{subCas}} Sub-CA(s) und {{certificates}} Zertifikat(e)"
+      "deleted": "Gelöscht: die CA, {{subCas}} und {{certificates}}"
     }
   },
   "csrs": {

@@ -1811,13 +1811,17 @@
       "title": "Excluir {{name}}",
       "issued": "Esta CA emitiu sub-CAs ou certificados: não pode ser excluída sozinha.",
       "option": "Excluir também o que ela emitiu",
-      "counts": "{{subCas}} sub-CA(s) e {{certificates}} certificado(s) no total",
+      "counts": "{{subCas}} e {{certificates}} no total",
+      "subCas_one": "{{count}} sub-CA",
+      "subCas_other": "{{count}} sub-CAs",
+      "certificates_one": "{{count}} certificado",
+      "certificates_other": "{{count}} certificados",
       "stops": "A CRL e o respondedor OCSP destas CAs param. Os certificados ainda válidos são excluídos sem serem revogados. Cada exclusão é registrada no log de auditoria.",
       "refused": "Recusado enquanto restar:",
       "outOfScope": "fora do seu escopo, sua permissão para excluir certificados não cobre esta CA.",
       "typeName": "Para confirmar, digite o nome da CA:",
       "submit": "Excluir tudo",
-      "deleted": "Excluídos: a CA, {{subCas}} sub-CA(s) e {{certificates}} certificado(s)"
+      "deleted": "Excluídos: a CA, {{subCas}} e {{certificates}}"
     }
   },
   "csrs": {

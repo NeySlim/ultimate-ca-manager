@@ -23,6 +23,7 @@ import { RevokeDialog as AtelierRevoke } from '../pages/certificates/dialogs/Rev
 import { TakeOfflineModal } from '../components/cas/TakeOfflineModal'
 import { RestoreModal } from '../components/cas/RestoreModal'
 import { DeleteCATreeDialog } from '../components/cas/DeleteCATreeDialog'
+import { treeCounts } from '../lib/caTreeCounts'
 import { ImportCaKeyModal } from '../components/cas/ImportCaKeyModal'
 import { AttachHsmKeyModal } from '../components/cas/AttachHsmKeyModal'
 import { UploadCACertModal } from '../pages/cas/UploadCACertModal'
@@ -401,7 +402,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const handleTreeDeleted = (counts) => {
     setCaTree(null)
     showSuccess(counts
-      ? t('cas.deleteTree.deleted', { subCas: counts.sub_cas, certificates: counts.certificates })
+      ? treeCounts(t, 'cas.deleteTree.deleted', counts.sub_cas, counts.certificates)
       : t('common.deleted'))
     refresh()
     close()

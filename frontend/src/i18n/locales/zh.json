@@ -1811,13 +1811,17 @@
       "title": "删除 {{name}}",
       "issued": "此 CA 已签发子 CA 或证书：不能单独删除。",
       "option": "同时删除其签发的所有内容",
-      "counts": "共 {{subCas}} 个子 CA 和 {{certificates}} 个证书",
+      "counts": "共 {{subCas}} 和 {{certificates}}",
+      "subCas_one": "{{count}} 个子 CA",
+      "subCas_other": "{{count}} 个子 CA",
+      "certificates_one": "{{count}} 个证书",
+      "certificates_other": "{{count}} 个证书",
       "stops": "这些 CA 的 CRL 和 OCSP 响应器将停止。仍然有效的证书将在未吊销的情况下被删除。每次删除都会记录在审计日志中。",
       "refused": "以下内容仍存在，因此被拒绝：",
       "outOfScope": "超出您的范围，您删除证书的权限不涵盖此 CA。",
       "typeName": "请输入 CA 的名称以确认：",
       "submit": "全部删除",
-      "deleted": "已删除：该 CA、{{subCas}} 个子 CA 和 {{certificates}} 个证书"
+      "deleted": "已删除：该 CA、{{subCas}} 和 {{certificates}}"
     }
   },
   "csrs": {

@@ -1811,13 +1811,17 @@
       "title": "Delete {{name}}",
       "issued": "This CA issued sub-CAs or certificates: it cannot be deleted alone.",
       "option": "Also delete what it issued",
-      "counts": "{{subCas}} sub-CA(s) and {{certificates}} certificate(s) in all",
+      "counts": "{{subCas}} and {{certificates}} in all",
+      "subCas_one": "{{count}} sub-CA",
+      "subCas_other": "{{count}} sub-CAs",
+      "certificates_one": "{{count}} certificate",
+      "certificates_other": "{{count}} certificates",
       "stops": "The CRL and the OCSP responder of these CAs stop. Certificates still valid are deleted without being revoked. Each deletion is recorded in the audit log.",
       "refused": "Refused while these remain:",
       "outOfScope": "outside your scope, your right to delete certificates does not cover this CA.",
       "typeName": "To confirm, type the name of the CA:",
       "submit": "Delete all",
-      "deleted": "Deleted: the CA, {{subCas}} sub-CA(s) and {{certificates}} certificate(s)"
+      "deleted": "Deleted: the CA, {{subCas}} and {{certificates}}"
     }
   },
   "csrs": {

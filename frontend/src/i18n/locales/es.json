@@ -1811,13 +1811,17 @@
       "title": "Eliminar {{name}}",
       "issued": "Esta CA emitió sub-CA o certificados: no se puede eliminar sola.",
       "option": "Eliminar también lo que emitió",
-      "counts": "{{subCas}} sub-CA y {{certificates}} certificado(s) en total",
+      "counts": "{{subCas}} y {{certificates}} en total",
+      "subCas_one": "{{count}} sub-CA",
+      "subCas_other": "{{count}} sub-CA",
+      "certificates_one": "{{count}} certificado",
+      "certificates_other": "{{count}} certificados",
       "stops": "La CRL y el respondedor OCSP de estas CA se detienen. Los certificados aún válidos se eliminan sin revocarse. Cada eliminación queda registrada en el registro de auditoría.",
       "refused": "Rechazado mientras quede esto:",
       "outOfScope": "fuera de su ámbito, su permiso para eliminar certificados no cubre esta CA.",
       "typeName": "Para confirmar, escriba el nombre de la CA:",
       "submit": "Eliminar todo",
-      "deleted": "Eliminados: la CA, {{subCas}} sub-CA y {{certificates}} certificado(s)"
+      "deleted": "Eliminados: la CA, {{subCas}} y {{certificates}}"
     }
   },
   "csrs": {

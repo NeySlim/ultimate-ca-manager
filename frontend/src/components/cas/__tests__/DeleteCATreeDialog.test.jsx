@@ -4,9 +4,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({ deleteTree: vi.fn() }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key, vars) => (vars ? `${key} ${JSON.stringify(vars)}` : key) }),
-}))
+// The English texts, with the plural form i18next picks from `count`
+vi.mock('react-i18next', async () => {
+  const en = (await import('../../../i18n/locales/en.json')).default
+  const at = (key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), en)
+  const t = (key, vars = {}) => {
+    const text = 'count' in vars ? at(`${key}_${vars.count === 1 ? 'one' : 'other'}`) : at(key)
+    return typeof text === 'string' ? text.replace(/\{\{(\w+)\}\}/g, (_, v) => vars[v]) : key
+  }
+  return { useTranslation: () => ({ t }) }
+})
 vi.mock('../../../services', () => ({ casService: { deleteTree: mocks.deleteTree } }))
 
 import { DeleteCATreeDialog } from '../DeleteCATreeDialog'
@@ -27,11 +34,11 @@ describe('DeleteCATreeDialog', () => {
     mocks.deleteTree.mockResolvedValue({ data: { deleted: { cas: 3, sub_cas: 2, certificates: 5 } } })
     const onDeleted = vi.fn()
     render(<DeleteCATreeDialog ca={CA} tree={TREE} onClose={vi.fn()} onDeleted={onDeleted} />)
-    expect(screen.getByTestId('ca-delete-tree-counts').textContent).toBe('cas.deleteTree.counts {"subCas":2,"certificates":5}')
+    expect(screen.getByTestId('ca-delete-tree-counts').textContent).toBe('2 sub-CAs and 5 certificates in all')
     expect(submit()).toBeDisabled()
     expect(screen.queryByTestId('ca-delete-tree-name')).toBeNull()
     tick()
-    expect(screen.getByTestId('ca-delete-tree-stops').textContent).toBe('cas.deleteTree.stops')
+    expect(screen.getByTestId('ca-delete-tree-stops').textContent).toMatch(/^The CRL and the OCSP responder of these CAs stop\./)
     type('Lab Roo')
     expect(submit()).toBeDisabled()
     type('Lab Root')
@@ -41,12 +48,17 @@ describe('DeleteCATreeDialog', () => {
     expect(onDeleted).toHaveBeenCalledWith({ cas: 3, sub_cas: 2, certificates: 5 })
   })
 
+  it('agrees each count with its number', () => {
+    render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, sub_cas: 1, certificates: 1 }} onClose={vi.fn()} />)
+    expect(screen.getByTestId('ca-delete-tree-counts').textContent).toBe('1 sub-CA and 1 certificate in all')
+  })
+
   it('lists the refusals the preview knows and keeps the button off', () => {
     const OUT = { ca_id: 8, ca_name: 'CA #8', reason: 'out_of_scope', message: 'Outside your scope', names: [] }
     render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, blockers: [SCEP, OUT], can_delete: false }} onClose={vi.fn()} />)
     tick()
     const items = [...screen.getByTestId('ca-delete-tree-refusals').querySelectorAll('li')].map((li) => li.textContent)
-    expect(items).toEqual([`Lab Leaf: ${SCEP.message} (wifi)`, 'CA #8: cas.deleteTree.outOfScope'])
+    expect(items).toEqual([`Lab Leaf: ${SCEP.message} (wifi)`, 'CA #8: outside your scope, your right to delete certificates does not cover this CA.'])
     expect(screen.getByTestId('ca-delete-tree-name')).toBeDisabled()
     expect(submit()).toBeDisabled()
   })
