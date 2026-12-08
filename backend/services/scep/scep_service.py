@@ -755,6 +755,8 @@ class SCEPService:
             held, gate_error = self._approval_gate(scep_req, csr, renewal)
             if gate_error:
                 if renewal:
+                    # The gate rolled the request back already; nothing of it rides the entry's commit
+                    db.session.rollback()
                     self._audit_renewal_refusal(signer_cert, gate_error, client_ip)
                 return self._create_error_response(
                     self.FAIL_BAD_REQUEST, "Server error evaluating the request",
