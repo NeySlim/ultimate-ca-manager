@@ -11,6 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- ACME: the environment menu of the Let's Encrypt settings no longer appends an English (Test)/(Live) to the translated name ("Test (Test)" in French); each language has its own label (#488).
 - CAs: the Chain Repair strip showed 0 CAs and 100 % whatever the installation held, because the counts stayed in the scheduler process; the last run's counts are now stored and read by every worker and node, a first run still to come, a run still going or a run that failed says so, and the share is written in the reader's language on one line (#475).
 - SCEP: an automatic issuance or renewal left no entry in the audit log, unlike WSTEP; it now writes `certificate.issued` or `certificate.renewed` with the profile and whether the request was encrypted to the RA or to the CA, and a renewal of a certificate stored here, refused once the request is authenticated, a failed `certificate.renewed` with the reason (#481).
 - API: the description served at `/api/docs` listed a single route and gave a placeholder contact; it now lists every `/api/v2` route with its methods, path parameters and summary, generated from the route table, and names the project repository.
