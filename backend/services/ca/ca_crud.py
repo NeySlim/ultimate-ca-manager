@@ -164,7 +164,7 @@ class CAcrudMixin:
 
         for enrolment in staged.enrolments:
             AuditService.log_action(
-                action='mtls_cert_delete', resource_type='mtls_enrolment', resource_id=str(enrolment.id),
+                action='mtls_cert_delete', resource_type='certificate', resource_id=str(enrolment.id),
                 resource_name=enrolment.name or enrolment.cert_subject,
                 details=f'mTLS enrolment {enrolment.name or enrolment.cert_subject} (serial '
                         f'{enrolment.cert_serial}) of user #{enrolment.user_id} removed: its CA '

@@ -92,7 +92,8 @@ def test_the_cascade_withdraws_the_enrolment_of_a_valid_certificate(app, auth_cl
     assert session.get('/api/v2/account/profile').status_code == 401
     assert _presented(app, held) == 401
     with app.app_context():
-        assert AuditLog.query.filter(AuditLog.action == 'mtls_cert_delete',
+        # Same resource_type as the removal of one enrolment by its route
+        assert AuditLog.query.filter(AuditLog.action == 'mtls_cert_delete', AuditLog.resource_type == 'certificate',
                                      AuditLog.resource_id == str(held['enrolment_id'])).count() == 1
 
 
