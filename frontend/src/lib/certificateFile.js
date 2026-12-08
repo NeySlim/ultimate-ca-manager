@@ -17,6 +17,43 @@ function base64Lines(bytes) {
   return btoa(binary).match(/.{1,64}/g).join('\n')
 }
 
+/** `{ tag, start, end }` of the DER element at *at* (content from start to end), or null when cut off. */
+function derElement(bytes, at, limit) {
+  if (at + 2 > limit) return null
+  let length = bytes[at + 1]
+  let start = at + 2
+  if (length & 0x80) {
+    const size = length & 0x7f
+    if (size < 1 || size > 4 || start + size > limit) return null
+    length = 0
+    for (let i = 0; i < size; i += 1) length = length * 256 + bytes[start + i]
+    start += size
+  }
+  return start + length > limit ? null : { tag: bytes[at], start, end: start + length }
+}
+
+/**
+ * Whether *bytes* has the shape of an X.509 Certificate: SEQUENCE { tbsCertificate, signatureAlgorithm,
+ * signatureValue } filling the file, tbs = [version] serial and five SEQUENCEs. Keys, PKCS#12 and requests fail.
+ */
+export function isDerCertificate(bytes) {
+  const outer = derElement(bytes, 0, bytes.length)
+  if (!outer || outer.tag !== 0x30 || outer.end !== bytes.length) return false
+  const tbs = derElement(bytes, outer.start, outer.end)
+  const algorithm = tbs && tbs.tag === 0x30 && derElement(bytes, tbs.end, outer.end)
+  const signature = algorithm && algorithm.tag === 0x30 && derElement(bytes, algorithm.end, outer.end)
+  if (!signature || signature.tag !== 0x03 || signature.end !== outer.end) return false
+  const tags = []
+  for (let at = tbs.start; at < tbs.end;) {
+    const field = derElement(bytes, at, tbs.end)
+    if (!field) return false
+    tags.push(field.tag)
+    at = field.end
+  }
+  if (tags[0] === 0xa0) tags.shift()
+  return tags.length >= 6 && tags[0] === 0x02 && tags.slice(1, 6).every((tag) => tag === 0x30)
+}
+
 /**
  * `{ pem, count }`: the first CERTIFICATE block of *text* (or of *bytes*, PEM or DER) and how many
  * the input holds; `{ error }` (`noCertificate`, `tooLarge`) otherwise.
@@ -28,8 +65,8 @@ export function readCertificateInput({ bytes = null, text = null } = {}) {
     const blocks = source.match(BLOCK) || []
     return blocks.length ? { pem: `${blocks[0]}\n`, count: blocks.length } : { error: 'noCertificate' }
   }
-  // A DER certificate is one SEQUENCE: wrapped as it is, the server says whether it reads
-  if (text === null && bytes?.length && bytes[0] === 0x30) {
+  // Only a DER file shaped as a Certificate is wrapped and sent; a DER key or PKCS#12 stays here
+  if (text === null && bytes?.length && isDerCertificate(bytes)) {
     return { pem: `-----BEGIN CERTIFICATE-----\n${base64Lines(bytes)}\n-----END CERTIFICATE-----\n`, count: 1 }
   }
   return { error: 'noCertificate' }

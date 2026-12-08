@@ -181,10 +181,14 @@ def test_only_one_certificate_block_is_read(auth_client, chain, route):
         {'pem': '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n'},
         {'pem': base64.b64encode(b'\x30\x03\x02\x01\x01').decode()},
     ]
+    # A DER key sent as a CERTIFICATE block: refused, and none of it is echoed
+    key_der = base64.b64encode(chain['leaf_key'].private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())).decode()
+    refused.append({'pem': f'-----BEGIN CERTIFICATE-----\n{key_der}\n-----END CERTIFICATE-----\n'})
     for body in refused:
         r = auth_client.post(route, json=body)
         assert r.status_code == 400, (body, r.status_code, r.data[:200])
-        assert b'PRIVATE KEY' not in r.data
+        assert b'PRIVATE KEY' not in r.data and key_der[20:60].encode() not in r.data
     assert auth_client.post(route, data='[]', content_type='application/json').status_code == 400
 
 

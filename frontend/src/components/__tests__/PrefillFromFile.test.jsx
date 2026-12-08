@@ -20,6 +20,8 @@ const P = 'certificates.prefillFile.'
 const CERT = '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ2VydA==\n-----END CERTIFICATE-----'
 const KEY = '-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEG\n-----END PRIVATE KEY-----'
 const LEAF = { id: null, cn: 'web.example.test', extensions: { basic_constraints: { ca: false } } }
+// A DER certificate (throwaway EC key), sent wrapped in one PEM block
+const DER_B64 = 'MIIBGDCBv6ADAgECAgEBMAoGCCqGSM49BAMCMBYxFDASBgNVBAMMC2Rlci5leGFtcGxlMB4XDTI2MDEwMTAwMDAwMFoXDTI2MDEwMjAwMDAwMFowFjEUMBIGA1UEAwwLZGVyLmV4YW1wbGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARvW9q+iIJW4DN8c2P1gXaYa4YdPfMHlU16Wx6igQeKAAAkuqWHGk21yEmNa3QDf3IDbOsuTEXEBjKvkJYWrNXyMAoGCCqGSM49BAMCA0gAMEUCIH6G7lHJEVciUL4GZa6B0oHeIOnZtudydgzpgvM/uwuiAiEA10GlnixMiqrBIL3P2fwmj8DfYkqFhYIOJmLbbMy8skU='
 const CA = { id: null, common_name: 'Issuing CA', extensions: { basic_constraints: { ca: true, path_length: 0 } } }
 
 // jsdom's File has no arrayBuffer()
@@ -91,9 +93,10 @@ describe('PrefillFromFile', () => {
     choose(makeFile(CERT, 'web.crt'))
     expect(await screen.findByRole('alert')).toHaveTextContent(`${P}notCa`)
     expect(onRead).not.toHaveBeenCalled()
-    choose(makeFile(new Uint8Array([0x30, 0x82, 0x01, 0xb3]), 'ca.der'))
+    choose(makeFile(Uint8Array.from(atob(DER_B64), (c) => c.charCodeAt(0)), 'ca.der'))
     await waitFor(() => expect(onRead).toHaveBeenCalledWith(CA, { name: 'ca.der', count: 1 }))
-    expect(mocks.caPrefill).toHaveBeenLastCalledWith('-----BEGIN CERTIFICATE-----\nMIIBsw==\n-----END CERTIFICATE-----\n')
+    expect(mocks.caPrefill).toHaveBeenLastCalledWith(
+      `-----BEGIN CERTIFICATE-----\n${DER_B64.match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`)
     expect(mocks.certPrefill).not.toHaveBeenCalled()
   })
 
