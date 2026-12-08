@@ -1674,6 +1674,7 @@
       "orphans_one": "{{count}} CA huérfana",
       "orphans_other": "{{count}} CA huérfanas",
       "running": "Reparación en curso…",
+      "statusUnreadable": "No se pudo leer el estado de la reparación: recargue la página para ver su resultado.",
       "nextRun": "Próxima pasada automática",
       "neverRun": "Aún no se ha ejecutado: los recuentos aparecen tras la primera pasada."
     },

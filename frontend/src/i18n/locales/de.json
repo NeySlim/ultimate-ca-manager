@@ -1674,6 +1674,7 @@
       "orphans_one": "{{count}} verwaiste CA",
       "orphans_other": "{{count}} verwaiste CAs",
       "running": "Reparatur läuft…",
+      "statusUnreadable": "Der Status der Reparatur konnte nicht gelesen werden: Laden Sie die Seite neu, um das Ergebnis zu sehen.",
       "nextRun": "Nächster automatischer Durchlauf",
       "neverRun": "Noch kein Lauf: Die Zahlen erscheinen nach dem ersten Durchgang."
     },

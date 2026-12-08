@@ -492,6 +492,31 @@ describe('CAsPage: functions in reach', () => {
     }
   })
 
+  it('stops asking after the ceiling when the status cannot be read, and says so (#475)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      runChainRepair.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: true } })
+      renderAt()
+      await loaded()
+      fireEvent.click(await screen.findByRole('button', { name: 'dashboard.chainRepair' }))
+      fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
+      await act(() => runChainRepair.mock.results[0].value)
+      getChainRepairStatus.mockReset()
+      getChainRepairStatus.mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }))
+      for (let i = 0; i < 120; i += 1) await act(async () => { vi.advanceTimersByTime(5000) })
+      const strip = screen.getByTestId('chain-repair')
+      await waitFor(() => expect(within(strip).queryByText('cas.repair.running')).toBeNull())
+      expect(within(strip).getByRole('alert')).toHaveTextContent('cas.repair.statusUnreadable')
+      expect(within(strip).getByRole('button', { name: 'dashboard.chainRepairRun' })).not.toBeDisabled()
+      const asked = getChainRepairStatus.mock.calls.length
+      expect(asked).toBe(120)
+      await act(async () => { vi.advanceTimersByTime(60000) })
+      expect(getChainRepairStatus.mock.calls.length).toBe(asked)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows chain repair unasked when an authority is orphaned', async () => {
     getChainRepairStatus.mockResolvedValue({ data: { stats: { total_cas: 6, orphan_cas: 2 }, task: {} } })
     renderAt()

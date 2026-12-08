@@ -1467,6 +1467,7 @@
       "orphans_one": "{{count}} AC orpheline",
       "orphans_other": "{{count}} AC orphelines",
       "running": "Réparation en cours…",
+      "statusUnreadable": "L’état de la réparation n’a pas pu être lu : rechargez la page pour voir son résultat.",
       "nextRun": "Prochain passage automatique",
       "neverRun": "Aucune exécution pour l’instant : les compteurs apparaissent après le premier passage."
     },

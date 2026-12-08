@@ -200,19 +200,23 @@ export default function CAsPage() {
     if (!chainRepair?.running) return undefined
     const queued = chainRepair.task || {}
     let polls = 0
+    let done = false
+    // Every attempt counts toward the ceiling, a failed one too: the strip never waits forever
     const id = setInterval(async () => {
       polls += 1
-      try {
-        const res = await casService.getChainRepairStatus()
-        const task = res.data?.task || {}
-        const moved = task.run_count !== queued.run_count || task.last_run !== queued.last_run
-        if (!moved && polls < REPAIR_POLLS) return
-        clearInterval(id)
-        setChainRepair(res.data || null)
-        if (moved) loadCAs()
-      } catch { /* asked again at the next poll */ }
+      let res = null
+      try { res = await casService.getChainRepairStatus() } catch { /* counted; asked again until the ceiling */ }
+      if (done) return
+      const task = res?.data?.task || {}
+      const moved = !!res && (task.run_count !== queued.run_count || task.last_run !== queued.last_run)
+      if (!moved && polls < REPAIR_POLLS) return
+      done = true
+      clearInterval(id)
+      if (!res) { setChainRepair({ ...chainRepair, running: false, unreadable: true }); return }
+      setChainRepair(res.data || null)
+      if (moved) loadCAs()
     }, REPAIR_POLL_MS)
-    return () => clearInterval(id)
+    return () => { done = true; clearInterval(id) }
   }, [chainRepair, loadCAs])
 
   const handleConvertToCross = async (finding) => {

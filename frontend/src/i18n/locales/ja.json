@@ -1674,6 +1674,7 @@
       "orphans_one": "孤立した CA {{count}} 件",
       "orphans_other": "孤立した CA {{count}} 件",
       "running": "修復を実行中…",
+      "statusUnreadable": "修復の状態を読み取れませんでした: 結果を確認するにはページを再読み込みしてください。",
       "nextRun": "次回の自動実行",
       "neverRun": "未実行: 最初の実行後に件数が表示されます。"
     },

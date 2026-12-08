@@ -1674,6 +1674,7 @@
       "orphans_one": "{{count}} CA órfã",
       "orphans_other": "{{count}} CA órfãs",
       "running": "Reparo em andamento…",
+      "statusUnreadable": "Não foi possível ler o estado do reparo: recarregue a página para ver o resultado.",
       "nextRun": "Próxima passagem automática",
       "neverRun": "Ainda sem execução: os totais aparecem após a primeira passagem."
     },
