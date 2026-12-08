@@ -470,35 +470,77 @@ def test_a_refused_renewal_of_a_stored_certificate_is_audited(app, client, ra_pr
         assert AuditLog.query.filter(AuditLog.id > floor).all() == []
 
 
-@pytest.mark.parametrize('stage', ['content', 'issuance', 'commit'])
+@pytest.mark.parametrize('stage', ['content', 'replay', 'gate', 'issuance', 'flush', 'intune', 'subject',
+                                   'commit'])
 def test_every_refusal_of_a_stored_renewal_is_audited(app, client, ra_profile, monkeypatch, stage):
     """#481: as WSTEP's Certificate binding, a renewal of a certificate stored here refused after
-    the renewal checks (policy or names, signing, subject taken at commit) writes a failed entry."""
+    the renewal checks (policy or names, transaction replayed with another key, policies unreadable,
+    signing, flush, Intune notice, subject taken or any failure at commit) writes a failed entry."""
     from models.audit_log import AuditLog
+    from services import protocol_approval
     from services.cert.unique_subject import SubjectTaken
     from services.scep.scep_service import SCEPService
     _pid, slug = ra_profile
     ra = _current_ra(app, ra_profile[0])
     identity = _client_identity(f'audit {stage} refused device')
     old = _issued(_post(client, slug, _pkcs_req(ra, identity)).data, identity)
+    txn = None
     if stage == 'content':
         monkeypatch.setattr(SCEPService, '_content_refusal', lambda self, csr, renewal_of: 'Policy violation: no')
         reason = 'Policy violation: no'
+    elif stage == 'replay':
+        # Another device's transaction, so another key
+        txn = secrets.token_hex(8)
+        other = _client_identity('audit replay other device')
+        assert _response_attributes(_post(client, slug, _pkcs_req(ra, other, txn=txn)).data)[
+            PKI_STATUS_OID] == SUCCESS
+        reason = 'transactionID already used with a different key'
+    elif stage == 'gate':
+        def unreadable(*args, **kwargs):
+            raise protocol_approval.ApprovalGateUnavailable('policies unreadable')
+        monkeypatch.setattr(protocol_approval, 'gate_protocol_issuance', unreadable)
+        reason = 'policies unreadable'
     elif stage == 'issuance':
         def fail(self, *args, **kwargs):
             raise RuntimeError('signing failed')
         monkeypatch.setattr(SCEPService, '_auto_approve_request', fail)
         reason = 'signing failed'
-    else:
+    elif stage == 'flush':
+        signed = SCEPService._auto_approve_request
+
+        def then_flush_fails(self, *args, **kwargs):
+            refid = signed(self, *args, **kwargs)
+
+            def broken(session, *a, **k):
+                raise RuntimeError('flush failed')
+            monkeypatch.setattr(type(db.session), 'flush', broken)
+            return refid
+        monkeypatch.setattr(SCEPService, '_auto_approve_request', then_flush_fails)
+        reason = 'flush failed'
+    elif stage == 'intune':
+        from tests.test_scep_intune_validation import _FakeIntuneClient
+        built = SCEPService.__init__
+
+        def with_intune(self, *args, **kwargs):
+            built(self, *args, **kwargs)
+            self.intune_client = _FakeIntuneClient(notify_ok=False)
+        monkeypatch.setattr(SCEPService, '__init__', with_intune)
+        reason = 'Intune success notification failed: notify failed'
+    elif stage == 'subject':
         def taken(self):
             raise SubjectTaken('CN=x', 'ab12')
         monkeypatch.setattr(SCEPService, '_count_issuance', taken)
         reason = 'the subject CN=x is already carried by certificate serial ab12'
+    else:
+        def down(self):
+            raise RuntimeError('database down')
+        monkeypatch.setattr(SCEPService, '_count_issuance', down)
+        reason = 'database down'
     from models import Certificate
     with app.app_context():
         floor = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
         stored = Certificate.query.count()
-    response = _post(client, slug, _pkcs_req(ra, (old, identity[1]), message_type=17))
+    response = _post(client, slug, _pkcs_req(ra, (old, identity[1]), message_type=17, txn=txn))
     assert _response_attributes(response.data)[PKI_STATUS_OID] == FAILURE
     with app.app_context():
         # The entry's commit stores nothing of the refused renewal
