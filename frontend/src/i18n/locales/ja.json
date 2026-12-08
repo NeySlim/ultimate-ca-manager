@@ -2482,6 +2482,8 @@
     "stagingOption": "ステージング - テスト証明書（信頼されない）",
     "production": "本番",
     "productionOption": "本番 - 信頼された証明書（レート制限あり）",
+    "environmentStagingOption": "ステージング（テスト）",
+    "environmentProductionOption": "本番",
     "environmentHelper": "レート制限を避けるためにテストにはステージングを使用",
     "contactEmail": "連絡先メール",
     "autoRenewal": "自動更新",

@@ -2482,6 +2482,8 @@
     "stagingOption": "Staging - Certificados de prueba (no confiables)",
     "production": "Producción",
     "productionOption": "Producción - Certificados de confianza (con límites)",
+    "environmentStagingOption": "Staging (prueba)",
+    "environmentProductionOption": "Producción (real)",
     "environmentHelper": "Use staging para pruebas y evitar límites de tasa",
     "contactEmail": "Email de contacto",
     "autoRenewal": "Renovación automática",

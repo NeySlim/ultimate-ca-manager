@@ -2482,6 +2482,8 @@
     "stagingOption": "Staging - Test certificates (not trusted)",
     "production": "Production",
     "productionOption": "Production - Trusted certificates (rate limited)",
+    "environmentStagingOption": "Staging (Test)",
+    "environmentProductionOption": "Production (Live)",
     "environmentHelper": "Use staging for testing to avoid rate limits",
     "contactEmail": "Contact Email",
     "autoRenewal": "Auto-Renewal",

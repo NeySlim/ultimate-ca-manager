@@ -2482,6 +2482,8 @@
     "stagingOption": "暂存 - 测试证书（不受信任）",
     "production": "生产",
     "productionOption": "生产 - 受信任的证书（有速率限制）",
+    "environmentStagingOption": "暂存（测试）",
+    "environmentProductionOption": "生产（正式）",
     "environmentHelper": "用暂存环境测试，以免触发速率限制",
     "contactEmail": "联系邮箱",
     "autoRenewal": "自动续期",

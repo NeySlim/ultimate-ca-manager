@@ -2574,6 +2574,8 @@
     "stagingOption": "Тестовая - Тестовые сертификаты (без доверия)",
     "production": "Рабочая",
     "productionOption": "Рабочая - Доверенные сертификаты (с ограничением частоты)",
+    "environmentStagingOption": "Тестовая",
+    "environmentProductionOption": "Рабочая",
     "environmentHelper": "Используйте тестовую среду для проверок, чтобы не упираться в ограничения частоты",
     "contactEmail": "Контактный адрес",
     "autoRenewal": "Автопродление",

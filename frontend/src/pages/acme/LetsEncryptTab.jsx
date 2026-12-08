@@ -99,7 +99,7 @@ export default function LetsEncryptTab({ clientSettings, caAccounts = [], canWri
       groups: [
         { legend: t('acme.clientSettings'), fields: [
           { key: 'environment', label: t('acme.defaultEnvironment'), hint: t('acme.environmentHelper'), disabled: off,
-            options: [['staging', `${t('acme.staging')} (Test)`], ['production', `${t('acme.production')} (Live)`]] },
+            options: [['staging', t('acme.environmentStagingOption')], ['production', t('acme.environmentProductionOption')]] },
           { key: 'email', label: t('acme.contactEmail'), hint: t('acme.contactEmailHelper'), type: 'email', disabled: off },
           { key: 'renewal_enabled', label: t('acme.autoRenewal'), hint: t('acme.autoRenewalDesc'), checkbox: true, disabled: off },
           { key: 'renewal_days', label: t('acme.renewalDays'), hint: t('acme.renewalDaysHelper'), numeric: true, short: true, disabled: off || !draft.renewal_enabled },

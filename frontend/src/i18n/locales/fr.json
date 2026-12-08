@@ -280,6 +280,8 @@
     "stagingOption": "Test - Certificats de test (non approuvés)",
     "production": "Production",
     "productionOption": "Production - Certificats approuvés (limités)",
+    "environmentStagingOption": "Test",
+    "environmentProductionOption": "Production",
     "environmentHelper": "Utilisez le mode test pour éviter les limites de taux",
     "contactEmail": "E-mail de contact",
     "autoRenewal": "Renouvellement automatique",

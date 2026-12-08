@@ -2482,6 +2482,8 @@
     "stagingOption": "Staging - Testzertifikate (nicht vertrauenswürdig)",
     "production": "Produktion",
     "productionOption": "Produktion - Vertrauenswürdige Zertifikate (ratenlimitiert)",
+    "environmentStagingOption": "Staging (Test)",
+    "environmentProductionOption": "Produktion (Live)",
     "environmentHelper": "Verwenden Sie Staging zum Testen um Ratenlimits zu vermeiden",
     "contactEmail": "Kontakt-E-Mail",
     "autoRenewal": "Automatische Verlängerung",

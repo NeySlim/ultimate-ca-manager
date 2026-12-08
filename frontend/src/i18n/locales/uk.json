@@ -2574,6 +2574,8 @@
     "stagingOption": "Тестове середовище - Тестові сертифікати (недовірені)",
     "production": "Продакшн",
     "productionOption": "Продакшн - Довірені сертифікати (з обмеженнями)",
+    "environmentStagingOption": "Тестове середовище",
+    "environmentProductionOption": "Продакшн",
     "environmentHelper": "Використовуйте staging для тестування щоб уникнути обмежень",
     "contactEmail": "Контактна пошта",
     "autoRenewal": "Автоматичне оновлення",
