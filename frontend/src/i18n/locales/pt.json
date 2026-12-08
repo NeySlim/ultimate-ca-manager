@@ -1816,7 +1816,7 @@
       "subCas_other": "{{count}} sub-CAs",
       "certificates_one": "{{count}} certificado",
       "certificates_other": "{{count}} certificados",
-      "stops": "A CRL e o respondedor OCSP destas CAs param. Os certificados ainda válidos são excluídos sem serem revogados. Cada exclusão é registrada no log de auditoria.",
+      "stops": "A CRL e o respondedor OCSP destas CAs param. Os certificados ainda válidos são excluídos sem serem revogados. Cada exclusão é registrada no log de auditoria. Se as partes confiantes devem deixar de confiar neles, revogue a CA do topo junto da sua CA pai antes de excluir: depois já não é possível.",
       "enrolments_one": "{{count}} certificado de login mTLS é retirado: a sua conta já não pode fazer login com ele.",
       "enrolments_other": "{{count}} certificados de login mTLS são retirados: as suas contas já não podem fazer login com eles.",
       "enrolmentAccounts": "Contas: {{names}}.",

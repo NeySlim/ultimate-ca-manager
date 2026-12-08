@@ -1816,7 +1816,7 @@
       "subCas_other": "{{count}} sub-CA",
       "certificates_one": "{{count}} certificado",
       "certificates_other": "{{count}} certificados",
-      "stops": "La CRL y el respondedor OCSP de estas CA se detienen. Los certificados aún válidos se eliminan sin revocarse. Cada eliminación queda registrada en el registro de auditoría.",
+      "stops": "La CRL y el respondedor OCSP de estas CA se detienen. Los certificados aún válidos se eliminan sin revocarse. Cada eliminación queda registrada en el registro de auditoría. Si las partes que confían deben dejar de confiar en ellos, revoque la CA superior desde su padre antes de eliminar: después ya no se puede.",
       "enrolments_one": "Se retira {{count}} certificado de inicio de sesión mTLS: su cuenta ya no puede iniciar sesión con él.",
       "enrolments_other": "Se retiran {{count}} certificados de inicio de sesión mTLS: sus cuentas ya no pueden iniciar sesión con ellos.",
       "enrolmentAccounts": "Cuentas: {{names}}.",

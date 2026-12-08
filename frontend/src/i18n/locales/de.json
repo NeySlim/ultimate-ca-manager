@@ -1816,7 +1816,7 @@
       "subCas_other": "{{count}} Sub-CAs",
       "certificates_one": "{{count}} Zertifikat",
       "certificates_other": "{{count}} Zertifikate",
-      "stops": "Die CRL und der OCSP-Responder dieser CAs werden eingestellt. Noch gültige Zertifikate werden ohne Widerruf gelöscht. Jede Löschung wird im Audit-Protokoll festgehalten.",
+      "stops": "Die CRL und der OCSP-Responder dieser CAs werden eingestellt. Noch gültige Zertifikate werden ohne Widerruf gelöscht. Jede Löschung wird im Audit-Protokoll festgehalten. Wenn vertrauende Parteien ihnen nicht mehr vertrauen dürfen, widerrufen Sie die oberste CA bei ihrer übergeordneten CA vor dem Löschen: Danach ist das nicht mehr möglich.",
       "enrolments_one": "{{count}} mTLS-Anmeldezertifikat wird entzogen: Sein Konto kann sich damit nicht mehr anmelden.",
       "enrolments_other": "{{count}} mTLS-Anmeldezertifikate werden entzogen: Ihre Konten können sich damit nicht mehr anmelden.",
       "enrolmentAccounts": "Konten: {{names}}.",

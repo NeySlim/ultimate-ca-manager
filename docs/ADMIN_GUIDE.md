@@ -658,8 +658,8 @@ removed after the commit.
   one with the CA it names (the SCEP profiles, Windows enrollment profiles, ACME domains and
   issuance policies by name). Rebind them first.
 - **Revocation:** the CRL and the OCSP responder of the deleted CAs stop. Certificates still valid
-  are deleted without being revoked: revoke the top CA at its parent, or remove it from the trust
-  stores, when relying parties must stop trusting them.
+  are deleted without being revoked: when relying parties must stop trusting them, revoke the top CA
+  at its parent before deleting (it cannot be revoked afterwards), or remove it from the trust stores.
 - **HSM:** as for a single CA, a key held in an HSM is never destroyed: it stays in the HSM, and
   UCM keeps its record of the key.
 - **Audit:** each CA and certificate deleted has its own entry (`ca_deleted`, `cert_deleted`), and

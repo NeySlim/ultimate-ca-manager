@@ -1816,7 +1816,7 @@
       "subCas_other": "{{count}} sub-CA",
       "certificates_one": "{{count}} certificato",
       "certificates_other": "{{count}} certificati",
-      "stops": "La CRL e il responder OCSP di queste CA si fermano. I certificati ancora validi vengono eliminati senza essere revocati. Ogni eliminazione viene registrata nel registro di audit.",
+      "stops": "La CRL e il responder OCSP di queste CA si fermano. I certificati ancora validi vengono eliminati senza essere revocati. Ogni eliminazione viene registrata nel registro di audit. Se le parti che fanno affidamento devono smettere di fidarsi, revoca la CA in cima presso la sua CA padre prima di eliminare: dopo non è più possibile.",
       "enrolments_one": "Viene ritirato {{count}} certificato di accesso mTLS: il suo account non può più accedere con esso.",
       "enrolments_other": "Vengono ritirati {{count}} certificati di accesso mTLS: i loro account non possono più accedere con essi.",
       "enrolmentAccounts": "Account: {{names}}.",

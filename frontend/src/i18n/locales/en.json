@@ -1816,7 +1816,7 @@
       "subCas_other": "{{count}} sub-CAs",
       "certificates_one": "{{count}} certificate",
       "certificates_other": "{{count}} certificates",
-      "stops": "The CRL and the OCSP responder of these CAs stop. Certificates still valid are deleted without being revoked. Each deletion is recorded in the audit log.",
+      "stops": "The CRL and the OCSP responder of these CAs stop. Certificates still valid are deleted without being revoked. Each deletion is recorded in the audit log. When relying parties must stop trusting them, revoke the top CA at its parent before deleting: it cannot be revoked afterwards.",
       "enrolments_one": "{{count}} mTLS sign-in certificate is withdrawn: its account can no longer sign in with it.",
       "enrolments_other": "{{count}} mTLS sign-in certificates are withdrawn: their accounts can no longer sign in with them.",
       "enrolmentAccounts": "Accounts: {{names}}.",

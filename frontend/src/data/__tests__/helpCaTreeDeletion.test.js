@@ -1,0 +1,17 @@
+/**
+ * The help on deleting a CA with what it issued (#490), in its five languages: the top CA is
+ * revoked at its parent before the deletion, never after (its record is gone by then).
+ */
+import { describe, it, expect } from 'vitest'
+import { helpGuides } from '../helpGuides'
+
+const BEFORE = { en: 'before deleting', fr: 'avant de supprimer', es: 'antes de eliminar', ru: 'до удаления', zh: '在删除之前' }
+
+describe('CA tree deletion help', () => {
+  it.each(Object.keys(BEFORE))('in %s, says to revoke the top CA before deleting', async (lang) => {
+    const text = lang === 'en' ? helpGuides.cas.content : (await import(`../help/${lang}/cas.js`)).default.helpGuides.content
+    const para = text.split('\n').find((line) => line.includes('delete:certificates'))
+    expect(para).toBeDefined()
+    expect(para).toContain(BEFORE[lang])
+  })
+})

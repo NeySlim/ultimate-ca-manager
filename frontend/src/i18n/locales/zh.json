@@ -1816,7 +1816,7 @@
       "subCas_other": "{{count}} 个子 CA",
       "certificates_one": "{{count}} 个证书",
       "certificates_other": "{{count}} 个证书",
-      "stops": "这些 CA 的 CRL 和 OCSP 响应器将停止。仍然有效的证书将在未吊销的情况下被删除。每次删除都会记录在审计日志中。",
+      "stops": "这些 CA 的 CRL 和 OCSP 响应器将停止。仍然有效的证书将在未吊销的情况下被删除。每次删除都会记录在审计日志中。如果依赖方必须停止信任它们，请在删除之前在父 CA 处吊销顶层 CA：删除后无法再吊销。",
       "enrolments_one": "将撤除 {{count}} 个 mTLS 登录证书：其账户将无法再用它登录。",
       "enrolments_other": "将撤除 {{count}} 个 mTLS 登录证书：这些账户将无法再用它们登录。",
       "enrolmentAccounts": "账户：{{names}}。",

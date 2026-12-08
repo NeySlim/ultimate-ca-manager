@@ -39,6 +39,7 @@ describe('DeleteCATreeDialog', () => {
     expect(screen.queryByTestId('ca-delete-tree-name')).toBeNull()
     tick()
     expect(screen.getByTestId('ca-delete-tree-stops').textContent).toMatch(/^The CRL and the OCSP responder of these CAs stop\./)
+    expect(screen.getByTestId('ca-delete-tree-stops').textContent).toContain('revoke the top CA at its parent before deleting')
     type('Lab Roo')
     expect(submit()).toBeDisabled()
     type('Lab Root')

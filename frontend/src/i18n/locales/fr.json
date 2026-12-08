@@ -1629,7 +1629,7 @@
       "subCas_other": "{{count}} sous-AC",
       "certificates_one": "{{count}} certificat",
       "certificates_other": "{{count}} certificats",
-      "stops": "La CRL et le répondeur OCSP de ces AC s’arrêtent. Les certificats encore valides sont supprimés sans être révoqués. Chaque suppression est inscrite au journal d’audit.",
+      "stops": "La CRL et le répondeur OCSP de ces AC s’arrêtent. Les certificats encore valides sont supprimés sans être révoqués. Chaque suppression est inscrite au journal d’audit. Si les parties de confiance doivent cesser de s’y fier, révoquez l’AC du sommet auprès de son parent avant de supprimer : elle ne peut plus l’être ensuite.",
       "enrolments_one": "{{count}} certificat de connexion mTLS est retiré : son compte ne peut plus se connecter avec.",
       "enrolments_other": "{{count}} certificats de connexion mTLS sont retirés : leurs comptes ne peuvent plus se connecter avec.",
       "enrolmentAccounts": "Comptes : {{names}}.",
