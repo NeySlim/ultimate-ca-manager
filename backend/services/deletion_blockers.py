@@ -42,8 +42,9 @@ class DeletionBlocker:
     status: int
     message: str
     brief: str
-    # The bindings in the way, by name, where they have one (#490)
+    # The bindings in the way, by name for a caller who reads their kind (#490), and their number
     names: Tuple[str, ...] = ()
+    count: int = 0
 
 
 def first_blocker(blockers: Iterator[DeletionBlocker]) -> Optional[DeletionBlocker]:
@@ -70,6 +71,19 @@ def parse_bulk_ids(data):
         return None, error_response(
             f'Too many ids (max {MAX_BULK_IDS} per request)', 400)
     return ids, None
+
+
+def _may_read(permission) -> bool:
+    """Whether the caller may read bindings of a kind: always outside a request (a service)."""
+    from flask import g, has_request_context
+    if not has_request_context():
+        return True
+    from auth.unified import has_permission
+    return has_permission(permission, getattr(g, 'permissions', None) or [])
+
+
+def _named(names, permission) -> tuple:
+    return tuple(names) if _may_read(permission) else ()
 
 
 def _ca_label(ca) -> str:
@@ -128,7 +142,7 @@ def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlo
             f'Cannot delete CA: {scep_profiles} SCEP profile(s) issue from it. '
             'Rebind or delete them first.',
             f'{scep_profiles} SCEP profile(s) issue from it',
-            tuple(scep_names),
+            _named(scep_names, 'read:scep'), scep_profiles,
         )
     from models import WindowsEnrollmentProfile as Profile
     windows_names = sorted(n for (n,) in db.session.query(Profile.name).filter(
@@ -140,7 +154,7 @@ def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlo
             f'Cannot delete CA: {windows_profiles} Windows enrollment profile(s) use it. '
             'Point them at another CA first.',
             f'{windows_profiles} Windows enrollment profile(s) use it',
-            tuple(windows_names),
+            _named(windows_names, 'read:xcep'), windows_profiles,
         )
     from models.acme_models import AcmeDomain, AcmeLocalDomain
     acme_names = sorted(
@@ -153,7 +167,7 @@ def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlo
             f'Cannot delete CA: {acme_domains} ACME domain(s) issue from it. '
             'Point them at another CA first.',
             f'{acme_domains} ACME domain(s) issue from it',
-            tuple(acme_names),
+            _named(acme_names, 'read:acme'), acme_domains,
         )
     from models.policy import CertificatePolicy
     policy_names = sorted(n for (n,) in db.session.query(CertificatePolicy.name).filter_by(ca_id=ca.id))
@@ -164,7 +178,7 @@ def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlo
             f'Cannot delete CA: {policies} issuance policy(ies) are scoped to it. '
             'Rescope or delete them first.',
             f'{policies} issuance policy(ies) scoped to it',
-            tuple(policy_names),
+            _named(policy_names, 'read:policies'), policies,
         )
     yield from _ca_setting_blockers(ca)
     # A same-key record that stays lists this CA's revocations on its CRL (RFC 5280 §3.3): they
@@ -250,11 +264,14 @@ def _ca_setting_blockers(ca) -> Iterator[DeletionBlocker]:
         mapping = {}
     names = sorted(k for k, v in mapping.items() if v == ca.refid) if isinstance(mapping, dict) else []
     if names:
+        # A label is named only to a caller who reads the EST settings
+        said = ', '.join(names) if _may_read('read:est') else str(len(names))
         yield DeletionBlocker(
             409,
-            f"Cannot delete CA: EST label(s) {', '.join(names)} route to it. "
+            f"Cannot delete CA: EST label(s) {said} route to it. "
             'Remove them or point them at another CA in the EST settings first.',
-            f"EST label(s) {', '.join(names)} route to it",
+            f"EST label(s) {said} route to it",
+            _named(names, 'read:est'), len(names),
         )
 
 

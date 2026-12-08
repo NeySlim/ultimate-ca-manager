@@ -315,3 +315,63 @@ def test_staging_past_its_time_budget_deletes_nothing(app, auth_client, tree, mo
     assert r.status_code == 409, r.data
     assert 'one by one' in r.get_json()['message']
     assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+
+
+@pytest.fixture
+def scep_on_leaf(app, tree):
+    with app.app_context():
+        leaf = db.session.get(CA, tree['leaf'])
+        profile = ScepProfile(name=f'tree490-{uuid.uuid4().hex[:6]}', url_slug=f't490-{uuid.uuid4().hex[:6]}',
+                              ca_refid=leaf.refid, auto_approve=True)
+        db.session.add(profile)
+        db.session.commit()
+        profile_id, name = profile.id, profile.name
+    yield name
+    with app.app_context():
+        db.session.delete(db.session.get(ScepProfile, profile_id))
+        db.session.commit()
+
+
+@pytest.mark.parametrize('reads_scep', [True, False])
+def test_bindings_are_named_only_to_a_reader_of_their_kind(app, tree, scep_on_leaf, reads_scep):
+    permissions = ['delete:cas', 'delete:certificates', 'read:cas'] + (['read:scep'] if reads_scep else [])
+    world, client = _scoped_client(app, permissions)
+    try:
+        [blocker] = client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']['blockers']
+        assert blocker['count'] == 1
+        assert blocker['names'] == ([scep_on_leaf] if reads_scep else [])
+    finally:
+        world.clean()
+
+
+@pytest.mark.parametrize('reads_est', [True, False])
+def test_an_est_label_is_named_only_to_a_reader_of_est(app, create_ca, reads_est):
+    import json as _json
+    from models import SystemConfig
+    ca = create_ca(cn=f'Tree490 EST {uuid.uuid4().hex[:6]}')
+    label = f'secret-label-{uuid.uuid4().hex[:6]}'
+    with app.app_context():
+        refid = db.session.get(CA, ca['id']).refid
+        row = SystemConfig.query.filter_by(key='est_labels').first()
+        saved = row.value if row else None
+        if row is None:
+            row = SystemConfig(key='est_labels')
+            db.session.add(row)
+        row.value = _json.dumps({label: refid})
+        db.session.commit()
+    world, client = _scoped_client(app, ['delete:cas', 'read:cas'] + (['read:est'] if reads_est else []))
+    try:
+        r = client.delete(f"{CAS}/{ca['id']}")
+        assert r.status_code == 409, r.data
+        message = r.get_json()['message']
+        assert 'EST label' in message
+        assert (label in message) is reads_est
+    finally:
+        world.clean()
+        with app.app_context():
+            row = SystemConfig.query.filter_by(key='est_labels').first()
+            if saved is None:
+                db.session.delete(row)
+            else:
+                row.value = saved
+            db.session.commit()

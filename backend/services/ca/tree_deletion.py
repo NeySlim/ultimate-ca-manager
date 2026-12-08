@@ -76,11 +76,11 @@ def tree_blockers(cas) -> list:
             # A CA the caller does not read is named by number only, and nothing more is said
             shown = ca_name(ca) if ca_scope.covers(readable, ca.id) else f'CA #{ca.id}'
             found.append({'ca_id': ca.id, 'ca_name': shown, 'reason': 'out_of_scope',
-                          'message': OUT_OF_SCOPE, 'names': []})
+                          'message': OUT_OF_SCOPE, 'names': [], 'count': 0})
             continue
         for blocker in ca_deletion_blockers(ca, tree=True, tree_refids=refids):
             found.append({'ca_id': ca.id, 'ca_name': ca_name(ca), 'reason': 'binding',
-                          'message': blocker.message, 'names': list(blocker.names)})
+                          'message': blocker.message, 'names': list(blocker.names), 'count': blocker.count})
     return found
 
 
@@ -106,7 +106,7 @@ def _size_blocker(root, certificates):
     """The refusal of a tree holding more certificates than one request deletes, or None."""
     if certificates <= MAX_TREE_CERTIFICATES:
         return None
-    return {'ca_id': root.id, 'ca_name': ca_name(root), 'reason': 'too_large', 'names': [],
+    return {'ca_id': root.id, 'ca_name': ca_name(root), 'reason': 'too_large', 'names': [], 'count': certificates,
             'max_certificates': MAX_TREE_CERTIFICATES,
             'message': f'The tree holds {certificates} certificates, more than the '
                        f'{MAX_TREE_CERTIFICATES} one deletion takes: {ONE_BY_ONE}'}
