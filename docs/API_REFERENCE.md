@@ -212,6 +212,7 @@ Removing or disabling the last second factor of an account whose 2FA is required
 POST /api/v2/auth/login/mtls
 # Requires client certificate in TLS handshake
 ```
+Refused with `400` while mTLS is turned off, the certificate coming from the TLS handshake or from a trusted proxy's headers; `GET /api/v2/auth/methods` then reads no certificate (`mtls: false`, `mtls_status: not_present`).
 
 ### Get Available Auth Methods
 ```http
