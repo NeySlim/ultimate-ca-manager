@@ -1636,6 +1636,7 @@
       "ownEnrolment": "Le vôtre en fait partie : vous ne pouvez plus vous connecter avec, et une session qu’il a ouverte se ferme.",
       "refused": "Refusé tant que ceci reste :",
       "outOfScope": "hors de votre périmètre, votre droit de supprimer des certificats ne couvre pas cette AC.",
+      "tooLarge": "plus de {{max}} certificats à supprimer d’un coup : supprimez d’abord ses sous-AC une à une, chacune avec ce qu’elle a émis, puis cette AC.",
       "typeName": "Pour confirmer, saisissez le nom de l’AC :",
       "submit": "Tout supprimer",
       "deleted": "Supprimés : l’AC, {{subCas}} et {{certificates}}"

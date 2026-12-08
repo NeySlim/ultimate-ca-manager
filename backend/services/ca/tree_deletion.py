@@ -5,6 +5,7 @@ The tree is the CA and every CA whose ``caref`` leads to it; its certificates ar
 then the CA, each sub-CA before its parent); the files and every audit entry follow the commit.
 """
 import logging
+from time import monotonic
 
 from auth import ca_scope
 from models import CA, Certificate, db
@@ -14,6 +15,11 @@ from services.deletion_blockers import ca_deletion_blockers
 logger = logging.getLogger(__name__)
 
 OUT_OF_SCOPE = 'Outside your scope: your permission to delete certificates does not cover this CA.'
+
+# One request deletes this many certificates at most; past a third of the worker timeout the
+# staging gives up, so the worker is never killed mid-transaction
+MAX_TREE_CERTIFICATES = 2000
+ONE_BY_ONE = 'delete its sub-CAs one by one first, each with what it issued, then this CA.'
 
 
 class TreeRefused(Exception):
@@ -96,12 +102,24 @@ def _enrolments_preview(cas) -> dict:
     return found
 
 
+def _size_blocker(root, certificates):
+    """The refusal of a tree holding more certificates than one request deletes, or None."""
+    if certificates <= MAX_TREE_CERTIFICATES:
+        return None
+    return {'ca_id': root.id, 'ca_name': ca_name(root), 'reason': 'too_large', 'names': [],
+            'max_certificates': MAX_TREE_CERTIFICATES,
+            'message': f'The tree holds {certificates} certificates, more than the '
+                       f'{MAX_TREE_CERTIFICATES} one deletion takes: {ONE_BY_ONE}'}
+
+
 def preview(root) -> dict:
     """What deleting ``root`` with what it issued would remove, and what refuses it. Reads only."""
     cas = tree_of(root)
-    blockers = tree_blockers(cas)
+    certificates = _count_certificates(cas)
+    size = _size_blocker(root, certificates)
+    blockers = ([size] if size else []) + tree_blockers(cas)
     return {'id': root.id, 'name': ca_name(root), 'cas': len(cas), 'sub_cas': len(cas) - 1,
-            'certificates': _count_certificates(cas), **_enrolments_preview(cas),
+            'certificates': certificates, **_enrolments_preview(cas),
             'blockers': blockers, 'can_delete': not blockers}
 
 
@@ -160,13 +178,21 @@ def delete_tree(root_id: int, confirm, username: str) -> dict:
 
     try:
         cas = _lock_tree(root)
+        size = _size_blocker(root, _count_certificates(cas))
+        if size:
+            raise TreeRefused(409, size['message'], [size])
         blockers = tree_blockers(cas)
         if blockers:
             raise TreeRefused(409, f'Cannot delete CA {root_name} with what it issued: '
                                    f'{len(blockers)} blocker(s) remain.', blockers)
+        from worker_timeout import worker_timeout
+        budget_ends = monotonic() + worker_timeout() / 3
         staged_certs, staged_cas = [], []
         for ca in cas:
             for cert in _certificates_of(ca):
+                if monotonic() > budget_ends:
+                    raise TreeRefused(409, f'Deleting CA {root_name} with what it issued takes too long: '
+                                           f'nothing was deleted; {ONE_BY_ONE}')
                 staged = CertificateService.stage_certificate_deletion(cert, username, strict=True)
                 CertificateService.stage_certificate_row_removal(cert, staged)
                 staged_certs.append(staged)

@@ -1823,6 +1823,7 @@
       "ownEnrolment": "El suyo es uno de ellos: ya no puede iniciar sesión con él, y una sesión que abrió termina.",
       "refused": "Rechazado mientras quede esto:",
       "outOfScope": "fuera de su ámbito, su permiso para eliminar certificados no cubre esta CA.",
+      "tooLarge": "más de {{max}} certificados para eliminar de una vez: elimine primero sus sub-CA una a una, cada una con lo que emitió, y luego esta CA.",
       "typeName": "Para confirmar, escriba el nombre de la CA:",
       "submit": "Eliminar todo",
       "deleted": "Eliminados: la CA, {{subCas}} y {{certificates}}"

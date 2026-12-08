@@ -1823,6 +1823,7 @@
       "ownEnrolment": "其中包括您的证书：您将无法再用它登录，由它打开的会话将结束。",
       "refused": "以下内容仍存在，因此被拒绝：",
       "outOfScope": "超出您的范围，您删除证书的权限不涵盖此 CA。",
+      "tooLarge": "一次要删除的证书超过 {{max}} 个：请先逐个删除其子 CA（连同各自签发的内容），然后再删除此 CA。",
       "typeName": "请输入 CA 的名称以确认：",
       "submit": "全部删除",
       "deleted": "已删除：该 CA、{{subCas}} 和 {{certificates}}"

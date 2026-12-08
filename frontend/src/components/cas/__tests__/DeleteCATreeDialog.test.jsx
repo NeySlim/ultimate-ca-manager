@@ -96,4 +96,12 @@ describe('DeleteCATreeDialog', () => {
     tick()
     expect(screen.queryByTestId('ca-delete-tree-enrolments')).toBeNull()
   })
+  it('words a tree past the bound in the page language, with the way out', () => {
+    const big = { ca_id: 7, ca_name: 'Lab Root', reason: 'too_large', names: [], max_certificates: 2000,
+      message: 'The tree holds 2500 certificates, more than the 2000 one deletion takes: delete its sub-CAs one by one first, each with what it issued, then this CA.' }
+    render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, blockers: [big], can_delete: false }} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    expect(screen.getByTestId('ca-delete-tree-refusals').textContent)
+      .toContain('Lab Root: more than 2000 certificates to delete at once: delete its sub-CAs one by one first, each with what it issued, then this CA.')
+  })
 })

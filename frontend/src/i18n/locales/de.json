@@ -1823,6 +1823,7 @@
       "ownEnrolment": "Ihres ist darunter: Sie können sich damit nicht mehr anmelden, und eine damit geöffnete Sitzung endet.",
       "refused": "Abgelehnt, solange Folgendes besteht:",
       "outOfScope": "außerhalb Ihres Bereichs, Ihr Recht zum Löschen von Zertifikaten umfasst diese CA nicht.",
+      "tooLarge": "mehr als {{max}} Zertifikate auf einmal zu löschen: Löschen Sie zuerst ihre Unter-CAs einzeln, jede mit dem, was sie ausgestellt hat, dann diese CA.",
       "typeName": "Geben Sie zur Bestätigung den Namen der CA ein:",
       "submit": "Alles löschen",
       "deleted": "Gelöscht: die CA, {{subCas}} und {{certificates}}"

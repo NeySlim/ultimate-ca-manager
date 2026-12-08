@@ -1823,6 +1823,7 @@
       "ownEnrolment": "Yours is one of them: you can no longer sign in with it, and a session it opened ends.",
       "refused": "Refused while these remain:",
       "outOfScope": "outside your scope, your right to delete certificates does not cover this CA.",
+      "tooLarge": "more than {{max}} certificates to delete at once: delete its sub-CAs one by one first, each with what it issued, then this CA.",
       "typeName": "To confirm, type the name of the CA:",
       "submit": "Delete all",
       "deleted": "Deleted: the CA, {{subCas}} and {{certificates}}"

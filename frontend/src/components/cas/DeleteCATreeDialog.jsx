@@ -12,7 +12,9 @@ import { treeCounts } from '../../lib/caTreeCounts'
 
 /** One refusal of the server, worded: a CA outside the scope in the locale, a binding as the server says it */
 function refusalText(t, blocker) {
-  const reason = blocker.reason === 'out_of_scope' ? t('cas.deleteTree.outOfScope') : blocker.message
+  const reason = blocker.reason === 'out_of_scope' ? t('cas.deleteTree.outOfScope')
+    : blocker.reason === 'too_large' ? t('cas.deleteTree.tooLarge', { max: blocker.max_certificates })
+      : blocker.message
   const names = blocker.names?.length ? ` (${blocker.names.join(', ')})` : ''
   return `${blocker.ca_name}: ${reason}${names}`
 }

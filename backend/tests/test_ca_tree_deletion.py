@@ -286,3 +286,32 @@ def test_a_ca_whose_parent_was_deleted_meanwhile_is_not_written(app):
         db.session.flush()
         db.session.delete(forward)
         db.session.commit()
+
+
+def test_a_tree_past_the_bound_is_refused_in_the_preview_and_the_post(app, auth_client, tree, monkeypatch):
+    from services.ca import tree_deletion
+    monkeypatch.setattr(tree_deletion, 'MAX_TREE_CERTIFICATES', 3)
+    preview = auth_client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']
+    assert preview['can_delete'] is False
+    assert [(b['ca_id'], b['reason']) for b in preview['blockers']] == [(tree['root'], 'too_large')]
+    assert 'one by one' in preview['blockers'][0]['message']
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 409, r.data
+    assert [b['reason'] for b in r.get_json()['details']['blockers']] == ['too_large']
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    # The sub-CA's own tree is within the bound
+    with app.app_context():
+        sub_name = db.session.get(CA, tree['sub']).descr
+    assert auth_client.post(f"{CAS}/{tree['sub']}/delete-tree", json={'confirm': sub_name}).status_code == 200
+
+
+def test_staging_past_its_time_budget_deletes_nothing(app, auth_client, tree, monkeypatch):
+    """A third of the worker timeout: the request answers 409 before the worker is killed."""
+    from services.ca import tree_deletion
+    clock = iter(range(0, 10_000, 30))
+    monkeypatch.setattr(tree_deletion, 'monotonic', lambda: next(clock))
+    monkeypatch.setenv('UCM_WORKER_TIMEOUT', '120')
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 409, r.data
+    assert 'one by one' in r.get_json()['message']
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
