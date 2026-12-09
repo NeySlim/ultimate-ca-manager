@@ -91,7 +91,8 @@ test('a P-521 root whose file starts with a line of text is read with its key; a
   await dialog.locator('input[type="file"]').setInputFiles([
     { name: 'note.pem', mimeType: 'text/plain', buffer: Buffer.from('just a note, no certificate') },
   ])
-  await expect(page.getByText('note.pem is neither PEM text nor a DER or PKCS#12 file: it was not added')).toBeVisible()
+  // The toast also feeds the dialog's screen-reader announcer: read the visible toast alone
+  await expect(page.locator('#toast')).toContainText('note.pem is neither PEM text nor a DER or PKCS#12 file: it was not added')
   await dialog.locator('input[type="file"]').setInputFiles([
     { name: 'root.crt', mimeType: 'application/x-x509-ca-cert', buffer: Buffer.from(`\ufeffsubject=CN=${cn}\nissuer=CN=${cn}\n${made.certPem}`) },
     { name: 'root.key', mimeType: 'application/octet-stream', buffer: Buffer.from(made.keyPem) },
