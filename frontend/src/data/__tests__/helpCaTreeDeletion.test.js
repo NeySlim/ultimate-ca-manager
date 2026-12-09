@@ -23,4 +23,14 @@ describe('CA tree deletion help', () => {
     expect(para).toContain('CA/Browser Forum')
     expect(para).toContain(CABF[lang])
   })
+
+  const RIGHTS = { en: 'except for an administrator', fr: 'sauf pour un administrateur', es: 'salvo para un administrador',
+    ru: 'кроме как для администратора', zh: '管理员除外' }
+
+  it.each(Object.keys(RIGHTS))('in %s, says those revocations need write:certificates and pass the policies', async (lang) => {
+    const text = lang === 'en' ? helpGuides.cas.content : (await import(`../help/${lang}/cas.js`)).default.helpGuides.content
+    const para = text.split('\n').find((line) => line.includes('delete:certificates'))
+    expect(para).toContain('write:certificates')
+    expect(para).toContain(RIGHTS[lang])
+  })
 })

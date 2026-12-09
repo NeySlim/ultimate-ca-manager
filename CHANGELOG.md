@@ -13,6 +13,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - CAs: the deletion of a CA that issued sub-CAs or certificates offers to delete them with it, once its name is typed: the whole tree goes in one transaction or nothing does, a binding on any CA of the tree still refuses it, and each deletion is audited (#490).
 - CAs: deleting a tree that holds a CA in CA/Browser Forum mode first revokes the certificates of that CA still valid, for the reason chosen in the dialog (Cessation of operation by default); those revocations stay if the deletion then fails (#490).
+- CAs: those revocations are made in the caller's name: write:certificates on each CA, and a revocation policy requiring approval refuses the deletion for anyone but an administrator; a suspended certificate is revoked for good and a pending revocation request is closed with the deletion (#490).
 - CAs: deleting a CA, alone or with its tree, is refused while another record of the same subject and key publishes its revocations, and the refusal names the way out (#490).
 - CAs: one deletion of a CA with what it issued takes at most 2,000 certificates; a larger tree is deleted sub-CA by sub-CA (#490).
 
