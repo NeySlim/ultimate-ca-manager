@@ -1824,6 +1824,8 @@
       "cabfRevoke_one": "Das {{count}} noch gültige Zertifikat einer CA im CA/Browser-Forum-Modus wird vor dem Löschen widerrufen.",
       "cabfRevoke_other": "Die {{count}} noch gültigen Zertifikate der CAs im CA/Browser-Forum-Modus werden vor dem Löschen widerrufen.",
       "cabfReason": "Widerrufsgrund",
+      "revokedFirst_one": "{{count}} certificate of a CA in CA/Browser Forum mode was revoked first and stays revoked.",
+      "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "Abgelehnt, solange Folgendes besteht:",
       "outOfScope": "außerhalb Ihres Bereichs, Ihr Recht zum Löschen von Zertifikaten umfasst diese CA nicht.",
       "tooLarge": "mehr als {{max}} Zertifikate auf einmal zu löschen: Löschen Sie zuerst ihre Unter-CAs einzeln, jede mit dem, was sie ausgestellt hat, dann diese CA.",

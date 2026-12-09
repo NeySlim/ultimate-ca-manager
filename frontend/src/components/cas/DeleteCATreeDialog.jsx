@@ -27,6 +27,8 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
   const [busy, setBusy] = useState(false)
   const [refusals, setRefusals] = useState(tree?.blockers || [])
   const [failure, setFailure] = useState('')
+  // Certificates the refused request revoked first: they stay revoked, said next to the refusals
+  const [revokedFirst, setRevokedFirst] = useState(0)
   // The server revokes these before deleting them, for a reason BR 7.2.2 allows a subscriber certificate
   const toRevoke = tree?.cabf_to_revoke || 0
   const [reason, setReason] = useState('cessationOfOperation')
@@ -47,7 +49,10 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
       onDeleted?.((res?.data ?? res)?.deleted || null)
     } catch (err) {
       const blockers = err?.data?.details?.blockers
-      if (Array.isArray(blockers) && blockers.length) setRefusals(blockers)
+      if (Array.isArray(blockers) && blockers.length) {
+        setRefusals(blockers)
+        setRevokedFirst(err?.data?.details?.revoked || 0)
+      }
       else setFailure(err?.message || t('common.deleteFailed'))
       setBusy(false)
     }
@@ -96,6 +101,11 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
                   <ul className="link-list">
                     {refusals.map((b, i) => <li key={`${b.ca_id}-${i}`} className="small">{refusalText(t, b)}</li>)}
                   </ul>
+                  {revokedFirst > 0 && (
+                    <span className="small" style={{ display: 'block' }} data-testid="ca-delete-tree-revoked">
+                      {t('cas.deleteTree.revokedFirst', { count: revokedFirst })}
+                    </span>
+                  )}
                 </span>
               </div>
             )}

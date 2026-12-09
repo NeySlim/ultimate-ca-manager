@@ -1824,6 +1824,8 @@
       "cabfRevoke_one": "CA/Browser Forum 模式下的 CA 仍有效的 {{count}} 个证书将在删除前被吊销。",
       "cabfRevoke_other": "CA/Browser Forum 模式下的 CA 仍有效的 {{count}} 个证书将在删除前被吊销。",
       "cabfReason": "吊销原因",
+      "revokedFirst_one": "{{count}} certificate of a CA in CA/Browser Forum mode was revoked first and stays revoked.",
+      "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "以下内容仍存在，因此被拒绝：",
       "outOfScope": "超出您的范围，您删除证书的权限不涵盖此 CA。",
       "tooLarge": "一次要删除的证书超过 {{max}} 个：请先逐个删除其子 CA（连同各自签发的内容），然后再删除此 CA。",

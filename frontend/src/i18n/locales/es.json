@@ -1824,6 +1824,8 @@
       "cabfRevoke_one": "El {{count}} certificado aún válido de una CA en modo CA/Browser Forum se revocará antes de la eliminación.",
       "cabfRevoke_other": "Los {{count}} certificados aún válidos de las CA en modo CA/Browser Forum se revocarán antes de la eliminación.",
       "cabfReason": "Motivo de revocación",
+      "revokedFirst_one": "{{count}} certificate of a CA in CA/Browser Forum mode was revoked first and stays revoked.",
+      "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "Rechazado mientras quede esto:",
       "outOfScope": "fuera de su ámbito, su permiso para eliminar certificados no cubre esta CA.",
       "tooLarge": "más de {{max}} certificados para eliminar de una vez: elimine primero sus sub-CA una a una, cada una con lo que emitió, y luego esta CA.",

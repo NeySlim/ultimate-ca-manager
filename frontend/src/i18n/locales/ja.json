@@ -1824,6 +1824,8 @@
       "cabfRevoke_one": "CA/Browser Forum モードの CA がまだ有効な証明書 {{count}} 件は、削除の前に失効されます。",
       "cabfRevoke_other": "CA/Browser Forum モードの CA がまだ有効な証明書 {{count}} 件は、削除の前に失効されます。",
       "cabfReason": "失効理由",
+      "revokedFirst_one": "{{count}} certificate of a CA in CA/Browser Forum mode was revoked first and stays revoked.",
+      "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "次の項目が残っているため拒否されました:",
       "outOfScope": "権限の範囲外です。証明書を削除する権限はこの CA に及びません。",
       "tooLarge": "一度に削除する証明書が {{max}} 件を超えています: まず配下のサブ CA を発行したものと一緒に 1 つずつ削除してから、この CA を削除してください。",

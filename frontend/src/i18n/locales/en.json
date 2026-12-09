@@ -1824,6 +1824,8 @@
       "cabfRevoke_one": "The {{count}} certificate still valid of a CA in CA/Browser Forum mode will be revoked before the deletion.",
       "cabfRevoke_other": "The {{count}} certificates still valid of CAs in CA/Browser Forum mode will be revoked before the deletion.",
       "cabfReason": "Revocation reason",
+      "revokedFirst_one": "{{count}} certificate of a CA in CA/Browser Forum mode was revoked first and stays revoked.",
+      "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "Refused while these remain:",
       "outOfScope": "outside your scope, your right to delete certificates does not cover this CA.",
       "tooLarge": "more than {{max}} certificates to delete at once: delete its sub-CAs one by one first, each with what it issued, then this CA.",

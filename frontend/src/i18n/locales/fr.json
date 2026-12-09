@@ -1637,6 +1637,8 @@
       "cabfRevoke_one": "Le {{count}} certificat encore valide d’une AC en mode CA/Browser Forum sera révoqué avant la suppression.",
       "cabfRevoke_other": "Les {{count}} certificats encore valides des AC en mode CA/Browser Forum seront révoqués avant la suppression.",
       "cabfReason": "Motif de révocation",
+      "revokedFirst_one": "{{count}} certificate of a CA in CA/Browser Forum mode was revoked first and stays revoked.",
+      "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "Refusé tant que ceci reste :",
       "outOfScope": "hors de votre périmètre, votre droit de supprimer des certificats ne couvre pas cette AC.",
       "tooLarge": "plus de {{max}} certificats à supprimer d’un coup : supprimez d’abord ses sous-AC une à une, chacune avec ce qu’elle a émis, puis cette AC.",

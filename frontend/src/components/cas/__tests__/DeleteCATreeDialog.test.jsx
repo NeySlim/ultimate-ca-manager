@@ -75,6 +75,19 @@ describe('DeleteCATreeDialog', () => {
     expect(onDeleted).not.toHaveBeenCalled()
     expect(submit()).toBeDisabled()
   })
+  it('says the certificates revoked before a refusal stay revoked, next to the refusals', async () => {
+    mocks.deleteTree.mockRejectedValue(Object.assign(new Error('refused'),
+      { status: 409, data: { details: { blockers: [SCEP], revoked: 2 } } }))
+    render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, cabf_to_revoke: 2 }} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    type('Lab Root')
+    fireEvent.click(submit())
+    const refusals = await screen.findByTestId('ca-delete-tree-refusals')
+    expect(refusals).toHaveTextContent(`Lab Leaf: ${SCEP.message} (wifi)`)
+    expect(screen.getByTestId('ca-delete-tree-revoked'))
+      .toHaveTextContent('2 certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.')
+  })
+
   it('says which mTLS sign-in certificates the deletion withdraws, and when the caller loses theirs', () => {
     const tree = { ...TREE, mtls_enrolments: 2, mtls_accounts: ['alice', 'bob'], includes_own_enrolment: true }
     render(<DeleteCATreeDialog ca={CA} tree={tree} onClose={vi.fn()} onDeleted={vi.fn()} />)
