@@ -247,8 +247,9 @@ def delete_tree(root_id: int, confirm, username: str, revocation_reason=None) ->
 
     ``confirm`` is the CA's name as the caller typed it. The valid certificates of CAs in
     CA/Browser Forum mode are revoked first for ``revocation_reason`` (default
-    cessationOfOperation). Raises ``TreeRefused`` (404, 400, 409) before anything is deleted;
-    any failure while staging or committing rolls the deletion back, the revocations stay.
+    cessationOfOperation). Raises ``TreeRefused`` (404, 400, 409) before anything is deleted, or
+    (500, ``revoked`` set) when a revocation, or the deletion after revocations, failed; any failure
+    while staging or committing rolls the deletion back, the revocations stay.
     """
     from services.ca_service import CAService
     from services.cabf.revocation import SUBSCRIBER_REASONS
