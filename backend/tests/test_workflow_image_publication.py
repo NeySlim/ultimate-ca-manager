@@ -284,3 +284,24 @@ def test_the_digest_of_the_push_that_ran_is_handed_over(ctx, inputs, repository)
             assert 'if' not in steps[name], (job, name)
         assert steps['Export digest']['env']['DIGEST'] == '${{ steps.built.outputs.digest }}'
 
+
+
+# ---- Docker Hub secrets ----------------------------------------------------------------------------
+
+DOCKER_JOBS = ('build-docker', 'build-docker-fips', 'docker-manifest', 'docker-fips-manifest')
+
+
+def test_only_the_publishing_jobs_read_docker_hub_secrets():
+    """The secrets live in the release environment (open to v* tags): every job reading them names it."""
+    readers = {name for name, job in _jobs().items() if 'secrets.DOCKERHUB' in str(job)}
+    assert readers == set(DOCKER_JOBS)
+
+
+@pytest.mark.parametrize('job', DOCKER_JOBS)
+@pytest.mark.parametrize('ctx, inputs, expected', [
+    (TAG_RUN, {}, 'release'),                                   # a publication
+    (TAG_RUN, REHEARSAL, ''),                                   # a rehearsal on a tag reads no secret
+    (BRANCH_RUN, REHEARSAL, ''),                                # a rehearsal on a branch stays allowed
+])
+def test_a_publication_alone_enters_the_release_environment(job, ctx, inputs, expected):
+    assert render(_jobs()[job]['environment'], {'github': ctx, 'inputs': inputs}) == expected
