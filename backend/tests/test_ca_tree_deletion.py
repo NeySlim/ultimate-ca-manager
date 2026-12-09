@@ -649,3 +649,167 @@ def test_a_revocation_failing_after_its_commit_is_counted(app, auth_client, cabf
     assert r.status_code == 200, r.data
     assert r.get_json()['data']['deleted']['revoked'] == 1 and calls[0] == tree['certs'][2]
     assert _present(app, tree) == ([], [])
+
+
+# The revocations the cascade makes first are the caller's own: write:certificates on each CA,
+# the revocation policies for anyone but an administrator (#490)
+
+def test_write_certificates_is_weighed_on_each_ca_revoked_first(app, cabf_sub):
+    tree = cabf_sub
+    world, client = _scoped_client(app, ['delete:cas', 'delete:certificates', 'read:cas'],
+                                   scoped=['write:certificates'], ca_ids=[tree['root'], tree['leaf']])
+    try:
+        preview = client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']
+        assert preview['can_delete'] is False
+        assert [(b['ca_id'], b['reason'], b['count']) for b in preview['blockers']] == [
+            (tree['sub'], 'revoke_out_of_scope', 1)]
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 409, r.data
+        assert [b['reason'] for b in r.get_json()['details']['blockers']] == ['revoke_out_of_scope']
+        assert _revoked(app, tree['certs'][2]) == (False, None)
+        assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+    finally:
+        world.clean()
+
+
+def test_write_certificates_on_the_ca_revoked_first_lets_the_tree_go(app, cabf_sub):
+    tree = cabf_sub
+    world, client = _scoped_client(app, ['delete:cas', 'delete:certificates', 'read:cas'],
+                                   scoped=['write:certificates'], ca_ids=[tree['sub']])
+    try:
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 200, r.data
+        assert r.get_json()['data']['deleted']['revoked'] == 1
+    finally:
+        world.clean()
+
+
+@pytest.fixture
+def revocation_policy(app):
+    """make(pattern=None): an active policy requiring approval to revoke, on every CA."""
+    from models.policy import ApprovalRequest, CertificatePolicy
+    made = []
+
+    def make(pattern=None):
+        with app.app_context():
+            policy = CertificatePolicy(name=f'Tree490 revoke {uuid.uuid4().hex[:6]}', ca_id=None,
+                                       requires_approval=True, min_approvers=1, is_active=True, priority=100)
+            policy.set_rules({'san_restrictions': {'dns_pattern': pattern}} if pattern else {})
+            policy.set_operations(['revocation'])
+            db.session.add(policy)
+            db.session.commit()
+            made.append(policy.id)
+            return policy.name
+    yield make
+    with app.app_context():
+        for policy_id in made:
+            ApprovalRequest.query.filter_by(policy_id=policy_id).delete()
+            CertificatePolicy.query.filter_by(id=policy_id).delete()
+        db.session.commit()
+
+
+ALL_RIGHTS = ['delete:cas', 'delete:certificates', 'write:certificates', 'read:cas', 'read:policies']
+
+
+def test_a_revocation_policy_holds_a_non_administrator(app, cabf_sub, revocation_policy):
+    tree = cabf_sub
+    name = revocation_policy()
+    world, client = _scoped_client(app, ALL_RIGHTS)
+    try:
+        [blocker] = client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']['blockers']
+        assert (blocker['ca_id'], blocker['reason'], blocker['count'], blocker['names']) == (
+            tree['sub'], 'approval', 1, [name])
+        assert name in blocker['message'] and 'approval' in blocker['message']
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 409, r.data
+        assert _revoked(app, tree['certs'][2]) == (False, None)
+    finally:
+        world.clean()
+
+
+def test_an_administrator_is_not_held_by_a_revocation_policy(app, auth_client, cabf_sub, revocation_policy):
+    tree = cabf_sub
+    revocation_policy()
+    assert auth_client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']['can_delete'] is True
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted']['revoked'] == 1
+
+
+def test_every_revocation_is_weighed_before_the_first(app, cabf_sub, revocation_policy):
+    tree = cabf_sub
+    with app.app_context():
+        db.session.get(CA, tree['leaf']).cabf_mode = True
+        db.session.commit()
+        leaf_cn = db.session.get(Certificate, tree['certs'][3]).common_name
+    revocation_policy(pattern=leaf_cn)  # holds the leaf's certificate only, revoked after the sub's
+    world, client = _scoped_client(app, ALL_RIGHTS)
+    try:
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 409, r.data
+        assert [(b['ca_id'], b['reason']) for b in r.get_json()['details']['blockers']] == [
+            (tree['leaf'], 'approval')]
+        assert _revoked(app, tree['certs'][2]) == (False, None)
+    finally:
+        world.clean()
+
+
+def test_a_policy_evaluation_that_fails_revokes_nothing(app, cabf_sub, revocation_policy, monkeypatch):
+    from services import approval_gate
+    tree = cabf_sub
+    revocation_policy()
+
+    def broken(cert, partner=None):
+        raise RuntimeError('policy store unreachable')
+    monkeypatch.setattr(approval_gate, 'revocation_policy_for', broken)
+    world, client = _scoped_client(app, ALL_RIGHTS)
+    try:
+        r = client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 500, r.data
+        assert _revoked(app, tree['certs'][2]) == (False, None)
+        assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+        assert client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']['can_delete'] is False
+    finally:
+        world.clean()
+
+
+def test_a_pending_revocation_request_is_closed_as_deleted_and_kept(app, auth_client, cabf_sub):
+    import json as _json
+    from datetime import timedelta
+    from models.policy import ApprovalRequest
+    from utils.datetime_utils import utc_now
+    tree = cabf_sub
+    with app.app_context():
+        approval = ApprovalRequest(request_type='revocation', status='pending',
+                                   request_data=_json.dumps({'certificate_id': tree['certs'][2], 'reason': 'superseded'}),
+                                   expires_at=utc_now() + timedelta(days=1))
+        db.session.add(approval)
+        db.session.commit()
+        approval_id = approval.id
+    try:
+        r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+        assert r.status_code == 200, r.data
+        with app.app_context():
+            kept = db.session.get(ApprovalRequest, approval_id)
+            assert kept is not None
+            assert (kept.status, kept.get_approvals()[-1]['comment']) == ('rejected', 'Certificate deleted')
+    finally:
+        with app.app_context():
+            ApprovalRequest.query.filter_by(id=approval_id).delete()
+            db.session.commit()
+
+
+def test_a_held_certificate_of_a_cabf_ca_is_revoked_for_good(app, auth_client, tree):
+    from services.cert_service import CertificateService
+    with app.app_context():
+        CertificateService.revoke_certificate(tree['certs'][2], reason='certificateHold', username='admin')
+        db.session.get(CA, tree['sub']).cabf_mode = True
+        db.session.commit()
+    assert auth_client.get(f"{CAS}/{tree['root']}/delete-tree").get_json()['data']['cabf_to_revoke'] == 1
+    top = _top_audit(app)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['deleted']['revoked'] == 1
+    with app.app_context():
+        entry = AuditLog.query.filter(AuditLog.id > top, AuditLog.action == 'cert_revoked').one()
+        assert 'cessationOfOperation' in entry.details

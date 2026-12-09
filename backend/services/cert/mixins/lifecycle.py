@@ -429,6 +429,7 @@ class LifecycleMixin:
         invalidity_at=None,
         revoke_related: bool = True,
         related_acme: Optional[list] = None,
+        close_revocation_requests: bool = True,
     ) -> Certificate:
         """
         Revoke a certificate, and the other member of its related pair unless
@@ -441,6 +442,8 @@ class LifecycleMixin:
             invalidity_at: Optional RFC 5280 §5.3.2 invalidityDate (datetime)
             related_acme: When given, receives ``(partner_id, outcome, detail)`` of the
                 related member's propagation to its ACME CA
+            close_revocation_requests: False leaves its pending revocation requests open, for a
+                caller that deletes the certificate and closes them then (#490)
 
         Returns:
             Updated certificate
@@ -525,10 +528,11 @@ class LifecycleMixin:
                         'renewal', 'certificate_id', certificate.id, outcome='rejected',
                         username=username, user_id=_request_user_id(username),
                         reason='Certificate revoked', commit=False)
-                    resolve_moot_requests(
-                        'revocation', 'certificate_id', certificate.id, outcome='approved',
-                        username=username, user_id=_request_user_id(username),
-                        certificate_id=certificate.id, reason='Revoked directly', commit=False)
+                    if close_revocation_requests:
+                        resolve_moot_requests(
+                            'revocation', 'certificate_id', certificate.id, outcome='approved',
+                            username=username, user_id=_request_user_id(username),
+                            certificate_id=certificate.id, reason='Revoked directly', commit=False)
                 db.session.flush()
                 remember_if_compromised(certificate)
                 if savepoint is not None:

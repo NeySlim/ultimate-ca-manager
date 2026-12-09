@@ -1290,7 +1290,7 @@ def delete_tree_preview(ca_id):
     ca = db.session.get(CA, ca_id)
     if not ca:
         return error_response('CA not found', 404)
-    return success_response(data=tree_deletion.preview(ca))
+    return success_response(data=tree_deletion.preview(ca, actor=getattr(g, 'current_user', None)))
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/delete-tree', methods=['POST'])
@@ -1305,7 +1305,8 @@ def delete_tree(ca_id):
     reason = data.get('revocation_reason') if isinstance(data, dict) else None
     username = g.current_user.username if hasattr(g, 'current_user') else 'system'
     try:
-        counts = tree_deletion.delete_tree(ca_id, confirm, username, revocation_reason=reason)
+        counts = tree_deletion.delete_tree(ca_id, confirm, username, revocation_reason=reason,
+                                           actor=getattr(g, 'current_user', None))
     except tree_deletion.TreeRefused as refused:
         details = {'blockers': refused.blockers} if refused.blockers else {}
         if refused.revoked:

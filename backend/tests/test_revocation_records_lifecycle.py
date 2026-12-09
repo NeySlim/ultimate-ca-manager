@@ -599,3 +599,16 @@ class TestReferencesAreClearedOnPostgres:
             record = RevokedSerial.query.filter_by(serial_number='4242').one()
             assert record.certificate_id is None
             _assert_references_cleared(ids)
+
+
+def test_a_revocation_told_to_leave_them_keeps_the_revocation_requests_open(app, create_ca, create_cert):
+    ca = create_ca(cn='Leave Requests CA')
+    cert = create_cert(cn='leave-requests.example.test', ca_id=ca['id'])
+    renewal = _request(app, 'renewal', {'certificate_id': cert['id']})
+    revocation = _request(app, 'revocation', {'certificate_id': cert['id'], 'reason': 'superseded'})
+    _revoke_service(app, cert['id'], reason='superseded', close_revocation_requests=False)
+    assert _approval(app, renewal)['status'] == 'rejected'
+    assert _approval(app, revocation) == {'status': 'pending', 'certificate_id': None, 'comment': None}
+    with app.app_context():
+        db.session.delete(db.session.get(ApprovalRequest, revocation))
+        db.session.commit()
