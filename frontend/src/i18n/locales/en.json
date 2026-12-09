@@ -1828,7 +1828,7 @@
       "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "Refused while these remain:",
       "outOfScope": "outside your scope, your right to delete certificates does not cover this CA.",
-      "revokeOutOfScope_one": "outside your scope, your right to revoke certificates does not cover this CA, whose valid certificate is revoked before the deletion.",
+      "revokeOutOfScope_one": "outside your scope, your right to revoke certificates does not cover this CA, whose {{count}} valid certificate is revoked before the deletion.",
       "revokeOutOfScope_other": "outside your scope, your right to revoke certificates does not cover this CA, whose {{count}} valid certificates are revoked before the deletion.",
       "tooLarge": "more than {{max}} certificates to delete at once: delete its sub-CAs one by one first, each with what it issued, then this CA.",
       "typeName": "To confirm, type the name of the CA:",
