@@ -83,8 +83,8 @@ def _approval_policies_exist() -> bool:
 
 def revocation_blockers(cas, actor, within_budget=None) -> list:
     """What forbids the caller the revocations the cascade makes first: a CA in CA/Browser Forum
-    mode its write:certificates does not cover, or (not for an administrator) a revocation policy
-    requiring approval. Every certificate is weighed here, before the first revocation."""
+    mode its write:certificates does not cover, or (for anyone but an administrator, no actor
+    included) a revocation policy requiring approval. Every certificate is weighed here, first."""
     rows = _cabf_rows(cas)
     if not rows:
         return []
@@ -96,7 +96,8 @@ def revocation_blockers(cas, actor, within_budget=None) -> list:
         by_refid.setdefault(row.caref, []).append(row)
     writable = ca_scope.scope_of('write:certificates')
     readable = ca_scope.scope_of('read:cas')
-    held = _revocation_held(actor) and _approval_policies_exist()
+    # No actor is no administrator: held like any other caller
+    held = (actor is None or _revocation_held(actor)) and _approval_policies_exist()
     found = []
     for ca in reversed(cas):
         mine = by_refid.get(ca.refid)
@@ -212,8 +213,9 @@ def _size_blocker(root, certificates):
                        f'{MAX_TREE_CERTIFICATES} one deletion takes: {ONE_BY_ONE}'}
 
 
-def preview(root, actor=None) -> dict:
-    """What deleting ``root`` with what it issued would remove, and what refuses it. Reads only."""
+def preview(root, actor) -> dict:
+    """What deleting ``root`` with what it issued would remove, and what refuses it, ``actor``
+    weighed against the revocation policies. Reads only."""
     cas = tree_of(root)
     certificates = _count_certificates(cas)
     size = _size_blocker(root, certificates)
@@ -266,7 +268,7 @@ def _fail_audit(root_id, root_name, username, reason):
         success=False, username=username)
 
 
-def _refusals(root, cas, actor=None, within_budget=None):
+def _refusals(root, cas, actor, within_budget=None):
     """The size bound, then the blockers, the revocations' included: TreeRefused (409) when one
     holds the tree, (500) when a revocation policy cannot be evaluated."""
     size = _size_blocker(root, _count_certificates(cas))
@@ -282,7 +284,7 @@ def _refusals(root, cas, actor=None, within_budget=None):
                                f'{len(blockers)} blocker(s) remain.', blockers)
 
 
-def _revoke_cabf_first(root, reason, username, actor=None) -> int:
+def _revoke_cabf_first(root, reason, username, actor) -> int:
     """Revoke, each through the normal path (its own commit, audit, webhook, CRL, sessions), the
     valid certificates of the tree's CAs in CA/Browser Forum mode; returns how many. Only once
     nothing refuses the tree, the caller's right to revoke each of them weighed first, and within a
@@ -337,11 +339,11 @@ def _with_revoked(refused, revoked):
     return refused
 
 
-def delete_tree(root_id: int, confirm, username: str, revocation_reason=None, actor=None) -> dict:
+def delete_tree(root_id: int, confirm, username: str, revocation_reason=None, *, actor) -> dict:
     """Delete the CA ``root_id``, its sub-CAs and their certificates, or nothing.
 
     ``confirm`` is the CA's name as the caller typed it; ``actor`` (the user) is weighed against
-    the revocation policies, an administrator excepted. The valid certificates of CAs in
+    the revocation policies, an administrator excepted (None is held too). The valid certificates of CAs in
     CA/Browser Forum mode are revoked first for ``revocation_reason`` (default
     cessationOfOperation). Raises ``TreeRefused`` (404, 400, 409) before anything is deleted, or
     (500, ``revoked`` set) when a revocation, or the deletion after revocations, failed; any failure

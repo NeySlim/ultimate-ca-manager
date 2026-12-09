@@ -835,3 +835,25 @@ def test_a_held_certificate_whose_final_revocation_fails_is_not_counted(app, aut
     assert not (body.get('details') or {}).get('revoked')
     assert _revoked(app, tree['certs'][2]) == (True, 'certificateHold')
     assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+
+
+def test_a_caller_without_a_user_is_held_by_the_revocation_policies(app, cabf_sub, revocation_policy):
+    """No actor is no administrator: the policies hold the cascade's revocations, and the actor
+    must be passed (a service forgetting it is refused, never let through)."""
+    from flask import g
+    from services.ca import tree_deletion
+    tree = cabf_sub
+    revocation_policy()
+    with app.test_request_context():
+        g.permissions = ['*']
+        root = db.session.get(CA, tree['root'])
+        assert [b['reason'] for b in tree_deletion.preview(root, None)['blockers']] == ['approval']
+        with pytest.raises(tree_deletion.TreeRefused) as refused:
+            tree_deletion.delete_tree(tree['root'], tree['name'], 'service', actor=None)
+        assert refused.value.status == 409
+        assert [b['reason'] for b in refused.value.blockers] == ['approval']
+        with pytest.raises(TypeError):
+            tree_deletion.preview(root)
+        with pytest.raises(TypeError):
+            tree_deletion.delete_tree(tree['root'], tree['name'], 'service')
+    assert _revoked(app, tree['certs'][2]) == (False, None)
