@@ -35,7 +35,8 @@ def next_ca_serial(ca) -> int:
         else:
             count = db.session.execute(bump.returning(table.c.serial)).scalar_one_or_none()
     if count is None:
-        raise IssuerGone(f'The CA {ca.refid} was deleted meanwhile')
+        # Said to whoever asked for the issuance: no internal identifier
+        raise IssuerGone('The issuing CA was deleted meanwhile')
     set_committed_value(ca, 'serial', count)
     return count
 

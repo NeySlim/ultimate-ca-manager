@@ -376,3 +376,29 @@ def test_scep_history_export_carries_the_profile(app, create_ca):
             assert mine[0]['renewal_of'] is None
     finally:
         _cleanup(app, req_id, profile_id)
+
+
+def test_an_issuing_ca_deleted_meanwhile_is_a_conflict_that_names_no_refid(app, auth_client, create_ca, monkeypatch):
+    from sqlalchemy import delete
+    from services.scep.scep_service import SCEPService
+    from utils.ca_serial_counter import next_ca_serial
+    ca = create_ca(cn='SCEP vanishing approve CA')
+    req_id = _request(app, ca['id'], 'vanishing.example.test')
+    with app.app_context():
+        refid = db.session.get(CA, ca['id']).refid
+
+    def approve(self, transaction_id, username):
+        # The CA's row goes between the request's read and the issuance's count
+        row = db.session.get(CA, ca['id'])
+        db.session.execute(delete(CA.__table__).where(CA.__table__.c.id == ca['id']))
+        next_ca_serial(row)
+    monkeypatch.setattr(SCEPService, 'approve_request', approve)
+    try:
+        r = auth_client.post(f'/api/v2/scep/{req_id}/approve', data='{}', content_type='application/json')
+        assert r.status_code == 409, r.get_json()
+        assert r.get_json()['message'] == 'The issuing CA was deleted meanwhile'
+        assert refid not in r.get_data(as_text=True)
+        with app.app_context():
+            assert db.session.get(CA, ca['id']) is not None
+    finally:
+        _cleanup(app, req_id)
