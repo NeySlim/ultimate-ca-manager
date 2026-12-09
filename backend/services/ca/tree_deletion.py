@@ -312,8 +312,10 @@ def _revoke_cabf_first(root, reason, username, actor=None) -> int:
             continue  # revoked or deleted meanwhile
         except Exception as e:
             db.session.rollback()
-            row = db.session.get(Certificate, cert_id)
-            if row is not None and row.revoked:
+            # Counted only once revoked for good: a held row is revoked already, and a failure
+            # before the commit leaves it held, so it is still one the cascade must revoke
+            if db.session.get(Certificate, cert_id) is not None \
+                    and not any(row.id == cert_id for row in _cabf_rows(cas)):
                 # Failed after its commit (cache, sessions): the revocation stands and counts
                 logger.error(f'Certificate {cert_id} revoked before deleting CA {root.id}, then: {e}', exc_info=True)
                 revoked += 1

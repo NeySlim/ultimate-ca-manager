@@ -813,3 +813,25 @@ def test_a_held_certificate_of_a_cabf_ca_is_revoked_for_good(app, auth_client, t
     with app.app_context():
         entry = AuditLog.query.filter(AuditLog.id > top, AuditLog.action == 'cert_revoked').one()
         assert 'cessationOfOperation' in entry.details
+
+
+def test_a_held_certificate_whose_final_revocation_fails_is_not_counted(app, auth_client, tree, monkeypatch):
+    """A held certificate's row is already revoked: a final revocation failing before its commit
+    leaves it held, so it is not counted and the request fails instead of looping on 409."""
+    from services.cert import local_revocation
+    from services.cert_service import CertificateService
+    with app.app_context():
+        CertificateService.revoke_certificate(tree['certs'][2], reason='certificateHold', username='admin')
+        db.session.get(CA, tree['sub']).cabf_mode = True
+        db.session.commit()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError('revocation record refused')
+    monkeypatch.setattr(local_revocation, 'note_publication', broken)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 500, r.data
+    body = r.get_json()
+    assert 'The revocation of a certificate failed' in body['message']
+    assert not (body.get('details') or {}).get('revoked')
+    assert _revoked(app, tree['certs'][2]) == (True, 'certificateHold')
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
