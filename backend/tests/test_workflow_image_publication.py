@@ -285,7 +285,6 @@ def test_the_digest_of_the_push_that_ran_is_handed_over(ctx, inputs, repository)
         assert steps['Export digest']['env']['DIGEST'] == '${{ steps.built.outputs.digest }}'
 
 
-
 # ---- Docker Hub secrets ----------------------------------------------------------------------------
 
 DOCKER_JOBS = ('build-docker', 'build-docker-fips', 'docker-manifest', 'docker-fips-manifest')
@@ -300,6 +299,8 @@ def test_only_the_publishing_jobs_read_docker_hub_secrets():
 @pytest.mark.parametrize('job', DOCKER_JOBS)
 @pytest.mark.parametrize('ctx, inputs, expected', [
     (TAG_RUN, {}, 'release'),                                   # a publication
+    (github_context('workflow_dispatch', 'refs/tags/v3.0'), {'dry_run': False}, 'release'),  # dispatched on a tag
+    (BRANCH_RUN, {'dry_run': False}, ''),                       # never from a branch, dry run or not
     (TAG_RUN, REHEARSAL, ''),                                   # a rehearsal on a tag reads no secret
     (BRANCH_RUN, REHEARSAL, ''),                                # a rehearsal on a branch stays allowed
 ])
