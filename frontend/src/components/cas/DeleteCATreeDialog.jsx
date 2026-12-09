@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { casService } from '../../services'
 import { AtelierDialog, Icon } from '../atelier'
 import { treeCounts } from '../../lib/caTreeCounts'
-import { CABF_SUBSCRIBER_REASONS } from '../../lib/revocationReasons'
+import { CABF_SUBSCRIBER_REASONS, TREE_DELETION_REASON } from '../../lib/revocationReasons'
 
 /** One refusal of the server, worded in the locale; a binding as the server says it, with the names it gives */
 function refusalText(t, blocker) {
@@ -40,7 +40,7 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
   const [revokedFirst, setRevokedFirst] = useState(0)
   // The server revokes these before deleting them, for a reason BR 7.2.2 allows a subscriber certificate
   const toRevoke = tree?.cabf_to_revoke || 0
-  const [reason, setReason] = useState('cessationOfOperation')
+  const [reason, setReason] = useState(TREE_DELETION_REASON)
   const name = tree?.name || ''
   const matches = typed.trim() === name && name !== ''
   const canSubmit = cascade && matches && refusals.length === 0 && !busy

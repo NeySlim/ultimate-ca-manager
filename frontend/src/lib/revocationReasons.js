@@ -15,6 +15,9 @@ export const REVOCATION_REASONS = [
 export const CABF_SUBSCRIBER_REASONS = ['keyCompromise', 'affiliationChanged', 'superseded', 'cessationOfOperation',
   'privilegeWithdrawn']
 
+// The reason a CA deleted with what it issued revokes for by default (services/ca/tree_deletion.py)
+export const TREE_DELETION_REASON = 'cessationOfOperation'
+
 /**
  * The reasons offered for a revocation by *issuer*: all of them outside the mode; in it, no
  * certificateHold, a subscriber's reasons or none (unspecified), and for a CA certificate a reason
