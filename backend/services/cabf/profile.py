@@ -62,13 +62,19 @@ def configured_validity_refusal(cas, seconds, what: str) -> Optional[str]:
             'CA/Browser Forum mode')
 
 
+def _default_acme_ca() -> str:
+    """The stored default ACME CA, as text: a row written by an older release may hold a number."""
+    from models import SystemConfig
+    row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+    return str(row.value or '').strip() if row else ''
+
+
 def acme_issuing_cas() -> list:
     """The CAs ACME issues from: the default one and those of the ACME domains."""
-    from models import CA, SystemConfig
+    from models import CA
     from models.acme_models import AcmeDomain, AcmeLocalDomain
     out = []
-    row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
-    value = (row.value or '').strip() if row else ''
+    value = _default_acme_ca()
     if value:
         out.append(CA.query.filter_by(refid=value).first() or (
             CA.query.get(int(value)) if value.isdigit() else None))
@@ -81,9 +87,8 @@ def acme_issuing_cas() -> list:
 def acme_cas_that_may_sign() -> list:
     """``acme_issuing_cas``, and every CA in the mode while no default is chosen: ACME then
     signs with the first CA able to."""
-    from models import CA, SystemConfig
+    from models import CA
     out = acme_issuing_cas()
-    row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
-    if not (row and (row.value or '').strip()):
+    if not _default_acme_ca():
         out += [ca for ca in CA.query.filter_by(cabf_mode=True).all() if ca not in out]
     return out

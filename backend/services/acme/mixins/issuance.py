@@ -651,7 +651,7 @@ class IssuanceMixin:
 
         # Global default, read as the deletion blocker reads it (refid, else what int() takes)
         cfg = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
-        value = (cfg.value or '').strip() if cfg else ''
+        value = str(cfg.value or '').strip() if cfg else ''
         if value:
             ca = CA.query.filter_by(refid=value).first()
             number = _int_or_none(value)

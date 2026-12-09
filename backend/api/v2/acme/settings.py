@@ -201,7 +201,8 @@ def update_acme_settings():
             problem = signing_ca_problem(chosen)
             if problem and str(data['issuing_ca_id']) != (ca_id_cfg.value or ''):
                 return error_response(problem, 400)
-        ca_id_cfg.value = data['issuing_ca_id'] if data['issuing_ca_id'] else ''
+        # Stored as text whatever the client sends: the page sends a number (#493)
+        ca_id_cfg.value = str(data['issuing_ca_id']) if data['issuing_ca_id'] else ''
 
     # Update revoke on renewal
     if 'revoke_on_renewal' in data:

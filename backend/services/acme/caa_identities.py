@@ -54,7 +54,7 @@ def acme_issues_in_mode() -> bool:
         from models import SystemConfig
         cas = acme_issuing_cas()
         row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
-        default_set = bool(row and (row.value or '').strip())
+        default_set = bool(row and str(row.value or '').strip())
         # No default chosen: ACME may sign with any CA, one in the mode included
         in_mode = any(ca.cabf_mode for ca in cas) or (not default_set and any_ca_in_mode())
     except Exception as exc:  # noqa: BLE001 - unknown: the strict answer
