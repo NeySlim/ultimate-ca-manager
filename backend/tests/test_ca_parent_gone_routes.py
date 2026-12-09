@@ -18,8 +18,6 @@ from tests.test_backfill_cross_dupes import _row
 
 pytestmark = [
     pytest.mark.usefixtures('drop_new_cas_and_certificates'),
-    pytest.mark.skipif(__import__('tests.pg_app_harness', fromlist=['ENABLED']).ENABLED,
-                       reason='PostgreSQL locks the parent row first: its race is in test_ca_tree_deletion'),
 ]
 
 
