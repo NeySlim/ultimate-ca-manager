@@ -24,6 +24,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- CAs: a sub-CA created, imported, signed from a request or completed under a parent CA deleted at the same moment is refused with 409 instead of an error or an orphan CA (#490).
 - mTLS: signing in with a client certificate is refused while mTLS is turned off.
 - mTLS: turning mTLS off now signs out every session a client certificate opened or unlocked, and such a session is refused while mTLS stays off.
 - mTLS: deleting a CA now withdraws the mTLS enrolments of the certificates it issued and closes their sessions; the deletion dialog says how many (#490).
