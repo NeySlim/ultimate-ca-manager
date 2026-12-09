@@ -232,8 +232,10 @@ class TestAcmeServerSettings:
     def test_patch_settings_takes_the_ca_id_as_the_interface_sends_it(self, app, auth_client, create_ca):
         # The page sends a number: the setting is saved as text and read back (#493)
         ca = create_ca(cn='ACME Issuing CA by number')
-        data = assert_success(patch_json(auth_client, '/api/v2/acme/settings', {'issuing_ca_id': ca['id']}))
-        assert str(data['issuing_ca_id']) == str(ca['id'])
+        assert_success(patch_json(auth_client, '/api/v2/acme/settings', {'issuing_ca_id': ca['id']}))
+        data = assert_success(auth_client.get('/api/v2/acme/settings'))
+        assert data['issuing_ca_id'] == str(ca['id'])
+        assert data['issuing_ca_name']
 
     def test_patch_settings_empty_body(self, auth_client):
         r = patch_json(auth_client, '/api/v2/acme/settings', {})

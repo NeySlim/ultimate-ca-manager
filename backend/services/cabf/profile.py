@@ -63,7 +63,7 @@ def configured_validity_refusal(cas, seconds, what: str) -> Optional[str]:
 
 
 def _default_acme_ca() -> str:
-    """The stored default ACME CA, as text: a row written by an older release may hold a number."""
+    """The stored default ACME CA, as text: a writer in the same session may have put a number."""
     from models import SystemConfig
     row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
     return str(row.value or '').strip() if row else ''
