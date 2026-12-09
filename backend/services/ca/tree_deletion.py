@@ -289,7 +289,9 @@ def _revoke_cabf_first(root, reason, username, actor) -> int:
     valid certificates of the tree's CAs in CA/Browser Forum mode; returns how many. Only once
     nothing refuses the tree, the caller's right to revoke each of them weighed first, and within a
     third of the worker timeout, that weighing included (409 past it: sent again, the request goes
-    on with those left). Their pending revocation requests stay open: the deletion closes them."""
+    on with those left). Their pending revocation requests stay open: only a deletion that commits
+    closes them; a refused or failed one leaves them pending, and approving one later closes it
+    with ``already_revoked``."""
     from services.cert_service import CertificateService
     from worker_timeout import worker_timeout
     cas = tree_of(root)
@@ -347,7 +349,8 @@ def delete_tree(root_id: int, confirm, username: str, revocation_reason=None, *,
     CA/Browser Forum mode are revoked first for ``revocation_reason`` (default
     cessationOfOperation). Raises ``TreeRefused`` (404, 400, 409) before anything is deleted, or
     (500, ``revoked`` set) when a revocation, or the deletion after revocations, failed; any failure
-    while staging or committing rolls the deletion back, the revocations stay.
+    while staging or committing rolls the deletion back, the revocations stay, and their pending
+    revocation requests with them (closed as revoked when approved later).
     """
     from services.ca_service import CAService
     from services.cabf.revocation import SUBSCRIBER_REASONS
