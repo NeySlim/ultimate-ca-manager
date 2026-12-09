@@ -37,18 +37,26 @@ class TreeRefused(Exception):
 DEFAULT_REVOCATION_REASON = 'cessationOfOperation'
 
 
-def _cabf_rows(cas) -> list:
+def _cabf_refids(cas) -> list:
+    """Refids of the CAs of ``cas`` in CA/Browser Forum mode."""
+    from services.cabf.revocation import in_mode
+    return [ca.refid for ca in cas if ca.refid and in_mode(ca)]
+
+
+def _cabf_rows(cas, refids=None, only_id=None) -> list:
     """The certificates not expired that a CA of ``cas`` in CA/Browser Forum mode issued and that
     revoke_certificate would revoke: not revoked, by their row or their serial's record, or only
     held (the BR allow no hold for a subscriber: the cascade revokes them for good)."""
-    from services.cabf.revocation import in_mode
     from services.cert.issued_lookup import gravest_revocation, persisted_revocations_of
     from utils.datetime_utils import utc_now
     from utils.revocation_reasons import HOLD_REASONS
-    refids = [ca.refid for ca in cas if ca.refid and in_mode(ca)]
+    refids = _cabf_refids(cas) if refids is None else refids
     if not refids:
         return []
-    rows = Certificate.query.filter(
+    query = Certificate.query
+    if only_id is not None:
+        query = query.filter(Certificate.id == only_id)
+    rows = query.filter(
         Certificate.caref.in_(refids),
         db.or_(Certificate.revoked.isnot(True), Certificate.revoke_reason.in_(HOLD_REASONS)),
         db.or_(Certificate.valid_to.is_(None), Certificate.valid_to > utc_now())).order_by(Certificate.id).all()
@@ -300,6 +308,7 @@ def _revoke_cabf_first(root, reason, username, actor) -> int:
         return 0
     budget_ends = monotonic() + worker_timeout() / 3
     revoked = 0
+    refids = _cabf_refids(cas)  # read now: after a rollback the CA objects may be gone
 
     def within_budget():
         if monotonic() > budget_ends:
@@ -319,7 +328,7 @@ def _revoke_cabf_first(root, reason, username, actor) -> int:
             # Counted only once revoked for good: a held row is revoked already, and a failure
             # before the commit leaves it held, so it is still one the cascade must revoke
             if db.session.get(Certificate, cert_id) is not None \
-                    and not any(row.id == cert_id for row in _cabf_rows(cas)):
+                    and not _cabf_rows(None, refids=refids, only_id=cert_id):
                 # Failed after its commit (cache, sessions): the revocation stands and counts
                 logger.error(f'Certificate {cert_id} revoked before deleting CA {root.id}, then: {e}', exc_info=True)
                 revoked += 1

@@ -837,6 +837,33 @@ def test_a_held_certificate_whose_final_revocation_fails_is_not_counted(app, aut
     assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
 
 
+def test_a_failed_revocation_is_judged_without_reading_the_cas_again(app, auth_client, tree, monkeypatch):
+    """After a failed revocation the CA objects may be gone (rolled back, deleted meanwhile): the
+    failure is judged on the certificate's row alone, so the answer keeps its own message."""
+    from services.cabf import revocation
+    from services.cert import local_revocation
+    with app.app_context():
+        db.session.get(CA, tree['sub']).cabf_mode = True
+        db.session.commit()
+    real_in_mode = revocation.in_mode
+    failed = {'yes': False}
+
+    def in_mode(ca):
+        if failed['yes']:
+            raise RuntimeError('a CA read after the failure')
+        return real_in_mode(ca)
+
+    def broken(*args, **kwargs):
+        failed['yes'] = True
+        raise RuntimeError('revocation record refused')
+    monkeypatch.setattr(revocation, 'in_mode', in_mode)
+    monkeypatch.setattr(local_revocation, 'note_publication', broken)
+    r = auth_client.post(f"{CAS}/{tree['root']}/delete-tree", json={'confirm': tree['name']})
+    assert r.status_code == 500, r.data
+    assert 'The revocation of a certificate failed' in r.get_json()['message']
+    assert _present(app, tree) == ([tree['root'], tree['sub'], tree['leaf']], tree['certs'])
+
+
 def test_a_caller_without_a_user_is_held_by_the_revocation_policies(app, cabf_sub, revocation_policy):
     """No actor is no administrator: the policies hold the cascade's revocations, and the actor
     must be passed (a service forgetting it is refused, never let through)."""
