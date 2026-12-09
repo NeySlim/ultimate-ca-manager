@@ -14,6 +14,7 @@ from utils.key_codec import MalformedKey
 from utils.response import success_response, error_response, created_response, ALREADY_STORED
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from models import Certificate, CA, RevokedSerial, db
+from models.ca_parent_lock import PARENT_GONE, ParentGone
 from services.audit_service import AuditService
 from utils.cert_issuer import ca_signature_verdict, ca_signed, private_key_matches, signing_ca_for, stored_private_key_matches
 from utils.key_type import weak_ca_key_refusal
@@ -505,6 +506,9 @@ def import_certificate():
     except (MalformedKey, KeyPasswordError, UnreadableCertificate) as e:
         db.session.rollback()
         return error_response(str(e), 400)
+    except ParentGone:
+        db.session.rollback()
+        return error_response(PARENT_GONE, 409)
     except ValueError as e:
         db.session.rollback()
         logger.error(f"Certificate import validation error: {e}")

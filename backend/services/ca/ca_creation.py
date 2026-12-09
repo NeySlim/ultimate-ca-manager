@@ -16,6 +16,7 @@ from cryptography.hazmat.backends import default_backend
 import compliance_profiles
 from fips_mode import FipsRestricted
 from models import CA, db
+from models.ca_parent_lock import ParentGone
 from utils.ca_serial_counter import next_ca_serial
 from models.hsm import HsmKey, HsmProvider
 from services.audit_service import AuditService
@@ -807,6 +808,8 @@ class CACreationMixin:
         public key MUST match the stored private key. Raises ValueError with
         a user-safe message on every rejection.
 
+        ParentGone when the parent it is linked to was deleted meanwhile.
+
         Returns (ca, warnings, superseded) — superseded is None on first
         activation, else {'serial', 'valid_to'} for the replaced certificate,
         which stays valid until its notAfter unless revoked at the external
@@ -944,6 +947,9 @@ class CACreationMixin:
 
         try:
             db.session.commit()
+        except ParentGone:
+            db.session.rollback()
+            raise  # the parent was deleted meanwhile: the route answers 409
         except Exception as e:
             db.session.rollback()
             logger.error(f"Failed to install certificate on CA {ca.id}: {e}", exc_info=True)

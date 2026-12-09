@@ -25,6 +25,7 @@ from services.import_service import CrossCertificateImport, cross_mode_from
 from utils.certificate_readability import UnreadableCertificate, load_certificate, require_readable_extensions
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
+from models.ca_parent_lock import PARENT_GONE, ParentGone
 from utils import key_algorithms, notices as notices_mod
 
 logger = logging.getLogger(__name__)
@@ -122,6 +123,9 @@ def install_ca_certificate(ca_id):
     except CrossCertificateImport as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details)
+    except ParentGone:
+        db.session.rollback()
+        return error_response(PARENT_GONE, 409)
     except FipsRestricted:
         db.session.rollback()
         raise  # the app handler answers 400 with the FIPS or CA/Browser Forum problem type

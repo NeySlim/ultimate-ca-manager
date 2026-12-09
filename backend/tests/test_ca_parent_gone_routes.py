@@ -9,7 +9,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from sqlalchemy import delete, event
+from sqlalchemy import delete, event, inspect
 from sqlalchemy.orm import Session
 
 from models import CA, Certificate, db
@@ -30,7 +30,9 @@ class _Vanish:
         self.ca_id, self.done = ca_id, False
 
     def __call__(self, session, context, instances):
-        if not self.done and any(isinstance(o, CA) and o.caref for o in session.new):
+        named = [o for o in list(session.new) + list(session.dirty) if isinstance(o, CA) and o.caref
+                 and (o in session.new or inspect(o).attrs.caref.history.has_changes())]
+        if not self.done and named:
             self.done = True
             with db.engine.begin() as other:
                 other.execute(delete(CA.__table__).where(CA.__table__.c.id == self.ca_id))
@@ -113,3 +115,52 @@ def test_a_sub_ca_smart_imported_under_a_vanished_parent_answers_409(app, auth_c
     assert r.status_code == 409, r.data
     assert r.get_json()['message'] == 'The parent CA was deleted meanwhile'
     assert _no_sub(app, tag)
+
+
+def _pending_sub(app, tag, renewal=False):
+    """A CA waiting for its first certificate, or (``renewal``) holding one with a renewal request
+    out and no parent yet, its key held; and the certificate its parent signed."""
+    parent_id, cert, key, _ = _stored_parent(app)
+    sub_key = new_key()
+    issuer_cn = cert.subject.rfc4514_string()[3:]
+    sub_cert = make_cert(f'Gone490 sub {tag}', sub_key, issuer_cn, key, path_length=0)
+    old = make_cert(f'Gone490 sub {tag}', sub_key, issuer_cn, key, path_length=0) if renewal else None
+    with app.app_context():
+        row = CA(refid=str(uuid.uuid4()), descr=f'Gone490 pending {tag}', serial=0,
+                 crt=base64.b64encode(pem(old).encode()).decode() if old else '',
+                 serial_number=str(old.serial_number) if old else None,
+                 prv=_stored_key(sub_key), subject=sub_cert.subject.rfc4514_string(),
+                 csr=base64.b64encode(b'outstanding').decode())
+        db.session.add(row)
+        db.session.commit()
+        return parent_id, row.id, pem(sub_cert), (row.crt if old else '')
+
+
+def _stored_key(key):
+    from utils.key_codec import store_pem_bytes
+    return store_pem_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                             serialization.NoEncryption()))
+
+
+def _unchanged(app, ca_id, crt):
+    with app.app_context():
+        row = db.session.get(CA, ca_id)
+        return row is not None and row.crt == crt and row.caref is None
+
+
+@pytest.mark.parametrize('route', ['install', 'import', 'certificate_import'])
+@pytest.mark.parametrize('renewal', [False, True], ids=['first', 'renewal'])
+def test_a_ca_completed_under_a_vanished_parent_answers_409(app, auth_client, route, renewal):
+    """The first certificate (its parent locked at an autoflush) or a renewal (at the commit)."""
+    tag = uuid.uuid4().hex[:6]
+    parent_id, pending_id, sub_pem, crt = _pending_sub(app, tag, renewal)
+    with _Vanish(parent_id) as vanish:
+        if route == 'install':
+            r = auth_client.post(f'/api/v2/cas/{pending_id}/certificate', json={'pem_content': sub_pem})
+        else:
+            url = '/api/v2/cas/import' if route == 'import' else '/api/v2/certificates/import'
+            r = auth_client.post(url, data={'pem_content': sub_pem}, content_type='multipart/form-data')
+    assert vanish.done
+    assert r.status_code == 409, r.data
+    assert r.get_json()['message'] == 'The parent CA was deleted meanwhile'
+    assert _unchanged(app, pending_id, crt)
