@@ -1641,6 +1641,8 @@
       "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "Refusé tant que ceci reste :",
       "outOfScope": "hors de votre périmètre, votre droit de supprimer des certificats ne couvre pas cette AC.",
+      "revokeOutOfScope_one": "outside your scope, your right to revoke certificates does not cover this CA, whose valid certificate is revoked before the deletion.",
+      "revokeOutOfScope_other": "outside your scope, your right to revoke certificates does not cover this CA, whose {{count}} valid certificates are revoked before the deletion.",
       "tooLarge": "plus de {{max}} certificats à supprimer d’un coup : supprimez d’abord ses sous-AC une à une, chacune avec ce qu’elle a émis, puis cette AC.",
       "typeName": "Pour confirmer, saisissez le nom de l’AC :",
       "submit": "Tout supprimer",

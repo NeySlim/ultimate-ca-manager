@@ -1828,6 +1828,8 @@
       "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "以下内容仍存在，因此被拒绝：",
       "outOfScope": "超出您的范围，您删除证书的权限不涵盖此 CA。",
+      "revokeOutOfScope_one": "outside your scope, your right to revoke certificates does not cover this CA, whose valid certificate is revoked before the deletion.",
+      "revokeOutOfScope_other": "outside your scope, your right to revoke certificates does not cover this CA, whose {{count}} valid certificates are revoked before the deletion.",
       "tooLarge": "一次要删除的证书超过 {{max}} 个：请先逐个删除其子 CA（连同各自签发的内容），然后再删除此 CA。",
       "typeName": "请输入 CA 的名称以确认：",
       "submit": "全部删除",

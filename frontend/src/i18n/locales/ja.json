@@ -1828,6 +1828,8 @@
       "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "次の項目が残っているため拒否されました:",
       "outOfScope": "権限の範囲外です。証明書を削除する権限はこの CA に及びません。",
+      "revokeOutOfScope_one": "outside your scope, your right to revoke certificates does not cover this CA, whose valid certificate is revoked before the deletion.",
+      "revokeOutOfScope_other": "outside your scope, your right to revoke certificates does not cover this CA, whose {{count}} valid certificates are revoked before the deletion.",
       "tooLarge": "一度に削除する証明書が {{max}} 件を超えています: まず配下のサブ CA を発行したものと一緒に 1 つずつ削除してから、この CA を削除してください。",
       "typeName": "確認のため、CA の名前を入力してください:",
       "submit": "すべて削除",

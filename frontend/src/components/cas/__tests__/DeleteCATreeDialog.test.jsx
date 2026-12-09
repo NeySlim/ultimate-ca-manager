@@ -88,6 +88,20 @@ describe('DeleteCATreeDialog', () => {
       .toHaveTextContent('2 certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.')
   })
 
+  it('words a CA whose certificates the caller may not revoke, and a policy holding them, with the counts', () => {
+    const tree = { ...TREE, cabf_to_revoke: 3, can_delete: false, blockers: [
+      { ca_id: 8, ca_name: 'CA #8', reason: 'revoke_out_of_scope', names: [], count: 2, message: 'server words' },
+      { ca_id: 9, ca_name: 'Lab Leaf', reason: 'approval', names: ['Two eyes'], count: 1,
+        message: 'Revoking 1 certificate(s) of this CA requires approval per policy "Two eyes": request their revocation through the approval workflow, then delete once they are revoked.' }] }
+    render(<DeleteCATreeDialog ca={CA} tree={tree} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    const items = [...screen.getByTestId('ca-delete-tree-refusals').querySelectorAll('li')].map((li) => li.textContent)
+    expect(items).toEqual([
+      'CA #8: outside your scope, your right to revoke certificates does not cover this CA, whose 2 valid certificates are revoked before the deletion.',
+      `Lab Leaf: ${tree.blockers[1].message} (Two eyes)`])
+    expect(submit()).toBeDisabled()
+  })
+
   it('says which mTLS sign-in certificates the deletion withdraws, and when the caller loses theirs', () => {
     const tree = { ...TREE, mtls_enrolments: 2, mtls_accounts: ['alice', 'bob'], includes_own_enrolment: true }
     render(<DeleteCATreeDialog ca={CA} tree={tree} onClose={vi.fn()} onDeleted={vi.fn()} />)

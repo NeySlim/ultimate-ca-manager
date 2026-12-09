@@ -2,7 +2,8 @@
  * DeleteCATreeDialog: deleting a CA that issued sub-CAs or certificates (#490).
  *
  * Alone it cannot go; the option deletes it with everything below it once its name is typed.
- * The refusals the server knows (bindings, CAs outside the caller's scope) are listed with their reason.
+ * The refusals the server knows (bindings, CAs outside the caller's scope, revocations it may not make)
+ * are listed with their reason.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +15,7 @@ import { CABF_SUBSCRIBER_REASONS } from '../../lib/revocationReasons'
 /** One refusal of the server, worded: a CA outside the scope in the locale, a binding as the server says it */
 function refusalText(t, blocker) {
   const reason = blocker.reason === 'out_of_scope' ? t('cas.deleteTree.outOfScope')
+    : blocker.reason === 'revoke_out_of_scope' ? t('cas.deleteTree.revokeOutOfScope', { count: blocker.count })
     : blocker.reason === 'too_large' ? t('cas.deleteTree.tooLarge', { max: blocker.max_certificates })
       : blocker.message
   const names = blocker.names?.length ? ` (${blocker.names.join(', ')})` : ''

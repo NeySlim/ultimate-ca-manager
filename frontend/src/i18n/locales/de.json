@@ -1828,6 +1828,8 @@
       "revokedFirst_other": "{{count}} certificates of CAs in CA/Browser Forum mode were revoked first and stay revoked.",
       "refused": "Abgelehnt, solange Folgendes besteht:",
       "outOfScope": "außerhalb Ihres Bereichs, Ihr Recht zum Löschen von Zertifikaten umfasst diese CA nicht.",
+      "revokeOutOfScope_one": "outside your scope, your right to revoke certificates does not cover this CA, whose valid certificate is revoked before the deletion.",
+      "revokeOutOfScope_other": "outside your scope, your right to revoke certificates does not cover this CA, whose {{count}} valid certificates are revoked before the deletion.",
       "tooLarge": "mehr als {{max}} Zertifikate auf einmal zu löschen: Löschen Sie zuerst ihre Unter-CAs einzeln, jede mit dem, was sie ausgestellt hat, dann diese CA.",
       "typeName": "Geben Sie zur Bestätigung den Namen der CA ein:",
       "submit": "Alles löschen",
