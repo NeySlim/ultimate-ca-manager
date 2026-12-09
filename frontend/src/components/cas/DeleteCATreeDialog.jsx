@@ -12,14 +12,21 @@ import { AtelierDialog, Icon } from '../atelier'
 import { treeCounts } from '../../lib/caTreeCounts'
 import { CABF_SUBSCRIBER_REASONS } from '../../lib/revocationReasons'
 
-/** One refusal of the server, worded: a CA outside the scope in the locale, a binding as the server says it */
+/** One refusal of the server, worded in the locale; a binding as the server says it, with the names it gives */
 function refusalText(t, blocker) {
-  const reason = blocker.reason === 'out_of_scope' ? t('cas.deleteTree.outOfScope')
-    : blocker.reason === 'revoke_out_of_scope' ? t('cas.deleteTree.revokeOutOfScope', { count: blocker.count })
-    : blocker.reason === 'too_large' ? t('cas.deleteTree.tooLarge', { max: blocker.max_certificates })
-      : blocker.message
+  const policies = blocker.names?.length ? blocker.names.map((n) => `"${n}"`).join(', ') : ''
+  const worded = {
+    out_of_scope: () => t('cas.deleteTree.outOfScope'),
+    revoke_out_of_scope: () => t('cas.deleteTree.revokeOutOfScope', { count: blocker.count }),
+    too_large: () => t('cas.deleteTree.tooLarge', { max: blocker.max_certificates }),
+    // The policy is named only when the server named it (the caller reads policies)
+    approval: () => policies ? t('cas.deleteTree.approvalNamed', { count: blocker.count, policies })
+      : t('cas.deleteTree.approval', { count: blocker.count }),
+    policy_error: () => t('cas.deleteTree.policyError'),
+  }[blocker.reason]
+  if (worded) return `${blocker.ca_name}: ${worded()}`
   const names = blocker.names?.length ? ` (${blocker.names.join(', ')})` : ''
-  return `${blocker.ca_name}: ${reason}${names}`
+  return `${blocker.ca_name}: ${blocker.message}${names}`
 }
 
 export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {

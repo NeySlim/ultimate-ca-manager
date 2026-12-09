@@ -98,8 +98,22 @@ describe('DeleteCATreeDialog', () => {
     const items = [...screen.getByTestId('ca-delete-tree-refusals').querySelectorAll('li')].map((li) => li.textContent)
     expect(items).toEqual([
       'CA #8: outside your scope, your right to revoke certificates does not cover this CA, whose 2 valid certificates are revoked before the deletion.',
-      `Lab Leaf: ${tree.blockers[1].message} (Two eyes)`])
+      'Lab Leaf: revoking 1 certificate of this CA requires approval (revocation policy: "Two eyes"): '
+        + 'request its revocation through the approval workflow, then delete once it is revoked.'])
     expect(submit()).toBeDisabled()
+  })
+
+  it('words an unnamed policy and a policy that could not be weighed in the page language', () => {
+    const tree = { ...TREE, cabf_to_revoke: 3, can_delete: false, blockers: [
+      { ca_id: 9, ca_name: 'Lab Leaf', reason: 'approval', names: [], count: 2, message: 'server words' },
+      { ca_id: 7, ca_name: 'Lab Root', reason: 'policy_error', names: [], count: 0, message: 'server words' }] }
+    render(<DeleteCATreeDialog ca={CA} tree={tree} onClose={vi.fn()} onDeleted={vi.fn()} />)
+    tick()
+    const items = [...screen.getByTestId('ca-delete-tree-refusals').querySelectorAll('li')].map((li) => li.textContent)
+    expect(items).toEqual([
+      'Lab Leaf: revoking 2 certificates of this CA requires approval under a revocation policy: '
+        + 'request their revocation through the approval workflow, then delete once they are revoked.',
+      'Lab Root: the revocation policies could not be evaluated: nothing was revoked or deleted.'])
   })
 
   it('says which mTLS sign-in certificates the deletion withdraws, and when the caller loses theirs', () => {
