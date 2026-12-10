@@ -289,6 +289,26 @@ def _restored_protocol(name, value, plan):
         return None
 
 
+def restored_result_protocols(rows, plan):
+    """Discovery results with the protocol each was read in, as the scanner stores it;
+    one UCM does not speak comes back without any."""
+    from services.tls_starttls import normalize_protocol
+    out = []
+    for row in rows:
+        value = row.get('protocol') if isinstance(row, dict) else None
+        if value is not None:
+            row = dict(row)
+            try:
+                known = normalize_protocol(value)
+                row['protocol'] = None if known == 'auto' else known
+            except ValueError:
+                row['protocol'] = None
+                plan.warnings.append(f"Discovery result {row.get('target')}:{row.get('port')}: "
+                                     f"protocol {value!r} is unknown, dropped")
+        out.append(row)
+    return out
+
+
 class RestoreExtendedMixin:
     def _restore_ssh_cas(self, backup_data: Dict, results: Dict, master_key: bytes,
                          plan: Optional[RestorePlan] = None) -> None:

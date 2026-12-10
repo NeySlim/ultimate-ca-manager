@@ -235,3 +235,26 @@ def test_a_restored_profile_keeps_a_known_protocol_only(app, archived, stored):
         finally:
             ScanProfile.query.filter_by(name=name).delete()
             db.session.commit()
+
+
+@pytest.mark.parametrize('archived, stored', [('gopher', None), ('SMTP', 'smtp'), ('tls', 'tls'), (None, None)])
+def test_a_restored_result_keeps_a_known_protocol_only(app, archived, stored):
+    """A result row of an edited archive with a protocol UCM does not speak comes back without one."""
+    from services.backup import manifest
+    from services.backup_service import BackupService
+    target = f'{_name()}.example.com'
+    with app.app_context():
+        db.session.add(DiscoveredCertificate(target=target, port=587, status='error', protocol=archived))
+        db.session.commit()
+        service = BackupService()
+        blob = service.create_backup('Correct-Horse-Battery-9',
+                                     include={n: n == 'discovered_certificates' for n in manifest.SECTIONS})
+        DiscoveredCertificate.query.filter_by(target=target).delete()
+        db.session.commit()
+        try:
+            results = service.restore_backup(blob, 'Correct-Horse-Battery-9', mode='merge')
+            assert DiscoveredCertificate.query.filter_by(target=target).one().protocol == stored
+            assert any(target in w for w in results.get('warnings', [])) == (archived == 'gopher')
+        finally:
+            DiscoveredCertificate.query.filter_by(target=target).delete()
+            db.session.commit()

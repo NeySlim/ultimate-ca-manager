@@ -920,6 +920,9 @@ class RestoreCoreMixin:
                 continue
             if name == 'user_sso_identities':
                 rows = self._identities_free_here(rows, plan)
+            elif name == 'discovered_certificates':
+                from services.backup.restore_extended import restored_result_protocols
+                rows = restored_result_protocols(rows, plan)
             results[name] = apply_section(name, rows, plan)
         if 'generated_keys' not in backup_data:
             logger.info("Restore: %s key(s) of an archive without generated_keys recorded",
