@@ -13,7 +13,8 @@ from utils.datetime_utils import utc_now
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
 
-# Not base64 at all, and base64 of bytes that are no certificate
+# Not base64 at all, and base64 of bytes that are no certificate: both fail the decoding with
+# ValueError (two decoding stages, one kind of error)
 UNREADABLE = {'not-base64': 'placeholder', 'not-pem': base64.b64encode(b'not a certificate').decode()}
 
 

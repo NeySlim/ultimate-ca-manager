@@ -145,6 +145,6 @@ def test_tsa_signer_issued_by_a_blocked_ca(app, blocking):
             _load_signer_certificate(refid)
     text = str(refused.value)
     if state == 'hold':
-        assert 'was issued by a CA on hold' in text and 'revoked' not in text, text
+        assert 'or sits under, a CA on hold' in text and 'revoked' not in text, text
     else:
         assert 'was issued by a revoked CA' in text and 'on hold' not in text, text
