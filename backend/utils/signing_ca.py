@@ -35,12 +35,12 @@ def hold_refusal(ca):
             "and can no longer sign until the hold is lifted")
 
 
-def chain_refusal(ca, revoked_message):
-    """Why *ca* cannot sign by its chain, or None: a hold says so, anything else is *revoked_message*.
-    A revocation anywhere above wins over a hold (CA.chain_block)."""
+def chain_refusal(ca, revoked_message, hold_message=None):
+    """Why *ca* cannot sign by its chain, or None: a hold says so (*hold_message*, else the generic
+    one), anything else is *revoked_message*. A revocation above wins over a hold (CA.chain_block)."""
     if not ca.revoked_in_chain:
         return None
-    return hold_refusal(ca) if ca.chain_block() == 'hold' else revoked_message
+    return (hold_message or hold_refusal(ca)) if ca.chain_block() == 'hold' else revoked_message
 
 
 def scep_ca_problem(ca):

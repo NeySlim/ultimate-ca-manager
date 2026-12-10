@@ -365,9 +365,11 @@ def revoked_issuing_ca_refusal(profile, ca=None):
     """Why *profile* serves nothing on the CEP bindings and the CES Certificate binding: its issuing
     CA (*ca* when given) revoked, itself or up its chain (RFC 5280 6.1.3); None otherwise."""
     ca = ca if ca is not None else issuing_ca(profile)
-    if ca is not None and ca.revoked_in_chain:
-        return (f'The issuing CA {ca.descr or ca.refid} of the Windows enrollment profile {profile.name} '
-                'is revoked, itself or up its chain')
+    if ca is not None:
+        from utils.signing_ca import chain_refusal
+        what = f'The issuing CA {ca.descr or ca.refid} of the Windows enrollment profile {profile.name}'
+        return chain_refusal(ca, f'{what} is revoked, itself or up its chain',
+                             f'{what} is on hold in its issuer CRL, itself or up its chain')
     return None
 
 
@@ -413,9 +415,9 @@ def listener_former_refids():
 
 def former_ca_refusal(ca):
     """Why a former CA of a profile renews nothing, None while it may: revoked, itself or up its chain."""
-    if ca.revoked_in_chain:
-        return f'The former CA {ca.descr or ca.refid} of this profile is revoked'
-    return None
+    from utils.signing_ca import chain_refusal
+    what = f'The former CA {ca.descr or ca.refid} of this profile'
+    return chain_refusal(ca, f'{what} is revoked', f'{what} is on hold in its issuer CRL')
 
 
 def _connector_values(connector):

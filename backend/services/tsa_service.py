@@ -446,9 +446,13 @@ def _load_signer_certificate(refid: str):
     from models import CA
     issuing_ca = CA.query.filter_by(refid=record.caref).first() if record.caref else None
     if issuing_ca is not None and issuing_ca.revoked_in_chain:
+        from utils.signing_ca import chain_refusal
         raise TSAConfigurationError(
-            f'configured TSA signer certificate {refid!r} was issued by a revoked CA '
-            f'({issuing_ca.descr})',
+            chain_refusal(issuing_ca,
+                          f'configured TSA signer certificate {refid!r} was issued by a revoked CA ({issuing_ca.descr})',
+                          f'configured TSA signer certificate {refid!r} was issued by a CA on hold '
+                          f'({issuing_ca.descr})')
+            or f'configured TSA signer certificate {refid!r} was issued by a revoked CA ({issuing_ca.descr})',
             reason='revoked',
         )
     if not record.crt or not record.prv:

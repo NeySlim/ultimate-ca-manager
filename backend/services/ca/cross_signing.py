@@ -137,8 +137,11 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     subject_cert = _own_certificate(subject, 'subject')
     if cross_certs._spki(issuer_cert) == cross_certs._spki(subject_cert):
         raise CrossCertError('Both CAs share one key: a certificate over it would not be a cross-certificate')
-    if subject.revoked_in_chain:
-        raise CrossCertError('The subject CA is revoked, or sits under a revoked CA', 409, 'subject_revoked')
+    from utils.signing_ca import chain_refusal
+    refusal = chain_refusal(subject, 'The subject CA is revoked, or sits under a revoked CA',
+                            'The subject CA is on hold, or sits under a CA on hold')
+    if refusal:
+        raise CrossCertError(refusal, 409, 'subject_revoked')
     _refuse_degenerate_pair(issuer, subject)
     if issuer.cabf_mode and not subject.cabf_mode:
         # BR 7.1.2.2: the issuer confirms the existing CA certificate is subject to the requirements

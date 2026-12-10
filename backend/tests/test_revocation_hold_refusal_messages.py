@@ -102,3 +102,41 @@ def test_acme_chosen_ca(app, blocked):
     assert 'choose a CA able to sign in the ACME settings' in text
     # Read as a server fault, whichever the cause
     assert AcmeService._is_request_failure(ValueError(text)) is False
+
+
+def test_acme_hold_keeps_where_the_ca_was_chosen(app, blocked):
+    state, child = blocked
+    from models import CA, db
+    from services.acme.mixins.issuance import IssuingCAUnusable
+    from services.acme.acme_service import AcmeService
+    with app.app_context():
+        with pytest.raises(IssuingCAUnusable) as refused:
+            AcmeService._chosen_ca_refid(db.session.get(CA, child['id']), 'for the ACME domain a.example.com',
+                                         'the ACME domain settings')
+    assert 'The ACME issuing CA chosen for the ACME domain a.example.com' in str(refused.value)
+
+
+def test_windows_profile_refusals(app, blocked):
+    state, child = blocked
+    from types import SimpleNamespace
+    from models import CA, db
+    from services.windows_profiles import former_ca_refusal, revoked_issuing_ca_refusal
+    word = 'is on hold' if state == 'hold' else 'is revoked'
+    with app.app_context():
+        ca = db.session.get(CA, child['id'])
+        issuing = revoked_issuing_ca_refusal(SimpleNamespace(name='p494'), ca)
+        former = former_ca_refusal(ca)
+    assert word in issuing and 'p494' in issuing, issuing
+    assert word in former, former
+
+
+def test_cross_signing_a_blocked_subject(app, create_ca, blocked):
+    state, child = blocked
+    from models import CA, db
+    from services.ca.cross_signing import CrossCertError, cross_sign
+    issuer = create_ca(cn=f'494 cross issuer {uuid.uuid4().hex[:6]}')
+    with app.app_context():
+        with pytest.raises(CrossCertError) as refused:
+            cross_sign(db.session.get(CA, issuer['id']), db.session.get(CA, child['id']))
+    text = str(refused.value)
+    assert ('on hold' in text) == (state == 'hold') and ('revoked' in text) == (state == 'revoked'), text

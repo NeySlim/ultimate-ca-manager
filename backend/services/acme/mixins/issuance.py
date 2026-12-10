@@ -8,7 +8,7 @@ from models import db
 from models.acme_models import AcmeOrder
 from utils.datetime_utils import utc_now
 from utils.csr_extensions import csr_extensions
-from utils.signing_ca import chain_refusal
+from utils.signing_ca import chain_refusal, hold_refusal
 from utils import caa_checker
 
 logger = logging.getLogger(__name__)
@@ -672,7 +672,8 @@ class IssuanceMixin:
         if ca.offline:
             raise IssuingCAUnusable(f'The ACME issuing CA chosen {chosen} is offline: bring it '
                                     f'back online, or choose a CA able to sign in {where}')
-        refusal = chain_refusal(ca, f'The ACME issuing CA chosen {chosen} is revoked and can no longer sign')
+        refusal = chain_refusal(ca, f'The ACME issuing CA chosen {chosen} is revoked and can no longer sign',
+                                f'The ACME issuing CA chosen {chosen}: {hold_refusal(ca)}')
         if refusal:
             raise IssuingCAUnusable(f'{refusal}: choose a CA able to sign in {where}')
         if not ca.has_private_key:

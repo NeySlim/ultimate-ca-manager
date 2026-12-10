@@ -55,7 +55,8 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
     if not allow_revoked and getattr(ca, 'revoked_in_chain', False):
         # ACME reads 'can no longer sign' as a server fault
         from utils.signing_ca import chain_refusal
-        raise ValueError(chain_refusal(ca, f"CA '{getattr(ca, 'descr', ca)}' is revoked and can no longer sign"))
+        revoked = f"CA '{getattr(ca, 'descr', ca)}' is revoked and can no longer sign"
+        raise ValueError(chain_refusal(ca, revoked) or revoked)  # the chain may change between two reads
 
     scheme = getattr(ca, 'signature_scheme', None)
     if getattr(ca, 'hsm_key_id', None):

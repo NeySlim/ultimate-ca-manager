@@ -123,7 +123,8 @@ def verify_request(req, now=None):
     ca_cert = row_certificate(ca) if ca is not None else None
     if ca_cert is None or not certificate_signed_by(cert_a, ca_cert):
         raise RelatedCertificateRefused('The related certificate was not issued by a CA of this instance')
-    refusal = chain_refusal(ca, 'The CA of the related certificate is revoked')
+    refusal = chain_refusal(ca, 'The CA of the related certificate is revoked',
+                            'The CA of the related certificate is on hold')
     if refusal:
         raise RelatedCertificateRefused(refusal)
     _check_chain(ca, now)

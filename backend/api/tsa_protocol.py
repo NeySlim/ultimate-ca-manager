@@ -136,7 +136,7 @@ def timestamp_request():
             if ca.offline or ca.revoked_in_chain:
                 logger.warning(
                     f"TSA request refused: CA '{ca.descr}' is "
-                    f"{'offline' if ca.offline else 'revoked'}"
+                    f"{'offline' if ca.offline else ('on hold' if ca.chain_block() == 'hold' else 'revoked')}"
                 )
                 response = make_response('TSA temporarily unavailable', 503)
                 response.headers['Content-Type'] = 'text/plain'
