@@ -55,6 +55,8 @@ async function renderPage(data = DEFAULT_DATA, url) {
   mocks.getApplicationLog.mockImplementation(async () => ({ data: { ...data } }))
   render(page(url))
   await waitFor(() => expect(mocks.getApplicationLog).toHaveBeenCalled())
+  // The first read is applied once refresh is enabled again: rows, empty state or notice
+  await waitFor(() => expect(document.querySelector('[data-action="refresh"]')).not.toBeDisabled())
 }
 
 const BASE = { source: 'app', level: 'INFO', lines: 200 }
@@ -296,6 +298,8 @@ describe('SystemLogsPage', () => {
 
   it('lists the newest line first, so page one is the recent one', async () => {
     await renderPage()
+    await screen.findByText('log read')
+    await screen.findByText('failInfo=1')
     const first = document.querySelector('tbody tr')
     expect(first.querySelectorAll('td')[1].textContent).toBe('2026-09-19 13:41:37')
   })

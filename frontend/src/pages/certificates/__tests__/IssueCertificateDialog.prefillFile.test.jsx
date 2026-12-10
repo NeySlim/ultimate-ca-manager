@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { LABEL, P, field } from './issueFormTestUtils'
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(), prefill: vi.fn(), getForCA: vi.fn(), getAll: vi.fn(), getEffective: vi.fn(),
+  create: vi.fn(), prefill: vi.fn(), getForCA: vi.fn(), getAll: vi.fn(), getEffective: vi.fn(), casGetAll: vi.fn(),
   notify: { showSuccess: vi.fn(), showWarning: vi.fn(), showError: vi.fn(), showConfirm: vi.fn() },
 }))
 
@@ -19,7 +19,7 @@ vi.mock('../../../hooks', () => ({ usePermission: () => ({ hasPermission: () => 
 vi.mock('../../../services', () => ({
   certificatesService: { create: mocks.create, prefill: mocks.prefill },
   csrsService: {},
-  casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
+  casService: { getAll: mocks.casGetAll },
   templatesService: { getAll: mocks.getAll, getForCA: mocks.getForCA },
   ekuService: { getKnown: vi.fn().mockResolvedValue({ data: { ekus: [] } }) },
   policiesService: { getEffective: mocks.getEffective },
@@ -54,12 +54,14 @@ const makeFile = (content, name) => {
   return file
 }
 
-function openWithFile(content = PEM, name = 'web.pem') {
-  const view = render(
-    <MemoryRouter>
-      <IssueCertificateDialog open onOpenChange={vi.fn()} cas={CAS} />
-    </MemoryRouter>,
-  )
+const dialog = (props) => (
+  <MemoryRouter>
+    <IssueCertificateDialog open onOpenChange={vi.fn()} cas={CAS} {...props} />
+  </MemoryRouter>
+)
+
+function openWithFile(content = PEM, name = 'web.pem', props = {}) {
+  const view = render(dialog(props))
   fireEvent.click(screen.getByRole('button', { name: 'certificates.prefillFile.action' }))
   fireEvent.change(view.container.querySelector('[data-testid="prefill-file"] input[type="file"]'),
     { target: { files: [makeFile(content, name)] } })
@@ -76,6 +78,17 @@ describe('IssueCertificateDialog prefilled from a file', () => {
     mocks.create.mockResolvedValue({ data: { id: 43, cn: 'web.example.test' } })
     mocks.getEffective.mockResolvedValue({ data: { allowed_key_types: null } })
     mocks.prefill.mockResolvedValue({ data: READ })
+    mocks.casGetAll.mockResolvedValue({ data: [] })
+  })
+
+  it('keeps the file\'s CA when the opener lists its CAs only after the file was read', async () => {
+    mocks.casGetAll.mockReturnValue(new Promise(() => {}))
+    const view = openWithFile(PEM, 'web.pem', { cas: [], casListed: false })
+    await waitFor(() => expect(field(LABEL.cn).value).toBe('web.example.test'))
+    expect(field(LABEL.ca).value).toBe('')
+    view.rerender(dialog({ cas: CAS, casListed: true }))
+    await waitFor(() => expect(field(LABEL.ca).value).toBe('3'))
+    expect(notes()).not.toContain('certificates.duplicate.notes.caFromFile')
   })
 
   it('fills the form from the file, keeps the CA named by its AKI and issues a new certificate', async () => {

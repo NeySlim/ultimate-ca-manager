@@ -75,13 +75,19 @@ test.describe('the ACME views beside the right dock at 1406 px', () => {
 
   test('the views past the room are in « More », the shown one stays in the row', async ({ page, api }) => {
     await dockRight(page)
-    // One account to open, fed to the page alone
-    await page.route('**/api/v2/acme/accounts*', (route) => route.request().method() !== 'GET' ? route.continue() : route.fulfill({
+    // One account to open, fed to the page alone: the listing whatever its query, never an account's own routes
+    const listing = (url: URL) => url.pathname === '/api/v2/acme/accounts'
+    await page.route(listing, (route) => route.request().method() !== 'GET' ? route.continue() : route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ data: [{ id: 1, account_id: 'e2e-account', contact: ['mailto:ops@example.com'], status: 'valid', orders_count: 0, key_type: 'EC-P256', created_at: new Date().toISOString() }], meta: { total: 1, page: 1, per_page: 100 } }),
     }))
+    const answered = page.waitForResponse((r) => listing(new URL(r.url())) && r.request().method() === 'GET')
     await page.goto('/acme')
-    await page.locator('tbody tr').first().locator('button.entity-name').click()
+    // The page asked for the simulated listing and drew its one row: nothing is measured before
+    await answered
+    const account = page.locator('tbody tr button.entity-name', { hasText: 'e2e-account' })
+    await expect(account).toHaveCount(1)
+    await account.click()
     await expect(page.locator('#app.dock-right')).toHaveCount(1)
     await expect(page.locator('#inspector')).toBeVisible()
     const tabs = page.getByRole('tablist', { name: 'View' })

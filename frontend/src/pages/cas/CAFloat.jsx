@@ -73,7 +73,7 @@ export default function CAFloat({ ids, idPrefix, onTitle, onClose, onReplace }) 
     <>
       <CASide key={ca.id} ca={ca} cas={list} forest={forest} crossLinks={crossLinks} ocsp={ocsp} idPrefix={idPrefix}
         onPick={(next) => onReplace?.([next])} onIssue={(c) => setIssueCA(c)} onCleared={onClose} />
-      <IssueCertificateDialog open={!!issueCA} onOpenChange={(open) => { if (!open) setIssueCA(null) }} cas={list}
+      <IssueCertificateDialog open={!!issueCA} onOpenChange={(open) => { if (!open) setIssueCA(null) }} cas={list} casListed={!!cas}
         initialData={issueCA ? { ca_id: issueCA.id } : null}
         onOpen={(issued) => { if (issued?.id) openEntity('certificate', issued.id) }} />
     </>
