@@ -172,7 +172,7 @@ def _permanent(entry) -> bool:
                                                   x509.ReasonFlags.remove_from_crl)
 
 
-def _revoke_from_entry(ca, parent, entry):
+def _revoke_from_entry(ca, parent, entry, username='system'):
     """Revoke *ca* under *parent* as revoke_ca does, with the entry's date, reason and invalidity:
     the parent's record (published, the CRL lists it) and the CA's columns. No commit; returns
     whether the CA was not revoked before."""
@@ -200,6 +200,11 @@ def _revoke_from_entry(ca, parent, entry):
         ca.revoked_at = record.revoked_at
         ca.revoke_reason = record.revoke_reason
         ca.invalidity_at = record.invalidity_at
+    if ca.id is not None:
+        # A revocation of this CA waiting for approval is closed by this one, as revoke_ca closes it
+        from services.approval_gate import resolve_moot_requests
+        resolve_moot_requests('ca_revocation', 'target_ca_id', ca.id, outcome='approved', username=username,
+                              reason="Revoked by the issuer's external CRL", commit=False)
     return not was_revoked
 
 
@@ -228,7 +233,7 @@ def _managed_children(ca):
     return found
 
 
-def _sync_listed_cas(ca, crl, children):
+def _sync_listed_cas(ca, crl, children, username='system'):
     """Apply what *crl* says of *children* (``(child, parent, held before)``): a permanent entry revokes,
     certificateHold suspends (read at issuance, nothing stored). Returns the effects to audit."""
     # removeFromCRL is ignored in a base CRL (warned above): its serial reads as not listed
@@ -247,7 +252,7 @@ def _sync_listed_cas(ca, crl, children):
             if not child.revoked:
                 effects.append(('held', child, facts) if not held_before else ('still_held', child, facts))
             continue
-        if _revoke_from_entry(child, parent, facts):
+        if _revoke_from_entry(child, parent, facts, username):
             effects.append(('revoked', child, facts))
     return effects
 
@@ -420,7 +425,7 @@ class ExternalCRLMixin:
         from services.cert.local_revocation import publish_serials
         publish_serials(ca, [entry.serial_number for entry in _own_entries(crl)])
         # Same transaction as the CRL: a refused CRL revokes nothing (#494)
-        effects = _sync_listed_cas(ca, crl, children)
+        effects = _sync_listed_cas(ca, crl, children, username)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the
@@ -448,6 +453,8 @@ class ExternalCRLMixin:
             username=username,
         )
         _audit_effects(effects, ca, stored_number, username)
+        from services.approval_gate import record_cancellations
+        record_cancellations()
         from models.ca import clear_request_caches
         clear_request_caches()
         crl_metadata.ca_effects = {

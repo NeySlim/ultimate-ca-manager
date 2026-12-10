@@ -189,6 +189,25 @@ class TestPermanentEntry:
         assert revoked_at.replace(tzinfo=None).isoformat() in audits[0].details
         assert audits[0].username
 
+    def test_a_pending_revocation_request_is_closed_by_the_crl(self, app, auth_client, create_user, hierarchy):
+        """As a direct revocation closes it (revoke_ca): the CRL already revoked the CA."""
+        from tests.test_approval_revoke_renew import _drop_policy, _login, _policy, _request
+        h = hierarchy
+        pid = _policy(app, h['root']['id'], f'494-moot-{uuid.uuid4().hex[:6]}', ['revocation'])
+        try:
+            operator, _ = _login(app, create_user)
+            r = operator.post(f"{BASE}/{h['child']['id']}/revoke", data=json.dumps({'reason': 'superseded'}),
+                              content_type='application/json')
+            assert r.status_code in (200, 202), r.data[:300]
+            approval_id = get_json(r)['data']['approval_id']
+            assert _request(app, approval_id).status == 'pending'
+            assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
+                (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.key_compromise, None)])
+            ).status_code == 200
+            assert _request(app, approval_id).status == 'approved'
+        finally:
+            _drop_policy(app, pid)
+
     def test_no_reason_is_a_permanent_revocation(self, app, auth_client, hierarchy):
         h = hierarchy
         crl = _crl(h['root_key'], h['root_cert'], entries=[
