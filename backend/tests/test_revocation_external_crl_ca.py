@@ -397,3 +397,45 @@ class TestCertificateInstall:
         assert _problem(app, h['child']['id']) is not None
         assert _issue(auth_client, h['child']['id']).status_code >= 400
         assert len(_records(app, h['root']['refid'], renewed.serial_number)) == 1
+
+
+class TestCost:
+
+    def _queries(self, app, fn):
+        from sqlalchemy import event
+        from models import db
+        from tests.own_thread import on_this_thread
+        seen = []
+
+        @on_this_thread
+        def hook(conn, cursor, statement, *a):
+            seen.append(statement)
+        with app.app_context():
+            event.listen(db.engine, 'before_cursor_execute', hook)
+            try:
+                fn()
+            finally:
+                event.remove(db.engine, 'before_cursor_execute', hook)
+        return len(seen)
+
+    def test_the_ca_list_does_not_pay_per_ca_for_an_external_crl(self, app, auth_client, hierarchy):
+        """Once a CRL is uploaded, listing the CAs costs the same whatever their number: the issuer's
+        latest CRL is looked up once per issuer, and not at all for an issuer that serves none."""
+        h = hierarchy
+        assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'])).status_code == 200
+
+        def listing():
+            assert auth_client.get(BASE).status_code == 200
+        small = self._queries(app, listing)
+        for i in range(6):
+            key = _key()
+            _import(auth_client, _ca_cert(f'494 Sibling {i} {uuid.uuid4().hex[:6]}', key,
+                                          h['root_cert'], h['root_key']), key)
+            other_key = _key()
+            other_root = _ca_cert(f'494 Other Root {i} {uuid.uuid4().hex[:6]}', other_key)
+            _import(auth_client, other_root)
+            leaf_key = _key()
+            _import(auth_client, _ca_cert(f'494 Other Sub {i} {uuid.uuid4().hex[:6]}', leaf_key,
+                                          other_root, other_key), leaf_key)
+        big = self._queries(app, listing)
+        assert big <= small + 4, (small, big)

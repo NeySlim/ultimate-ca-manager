@@ -78,24 +78,42 @@ def _reason_name(flag) -> str:
     return REASON_BY_CODE.get(REASON_CODES.get(flag), 'unspecified') if flag is not None else 'unspecified'
 
 
-def _any_external_crl() -> bool:
-    """Whether some CA serves an uploaded CRL, asked once per request: without one nothing is on hold."""
+def _external_crl_subjects() -> frozenset:
+    """Subjects of the CAs that serve an uploaded CRL, asked once per request: a twin shares its
+    subject, so an issuer outside this set serves none and costs no further query."""
     from models.ca import _request_cache
     cache = _request_cache('_ucm_external_hold')
-    if cache is not None and '_any' in cache:
-        return cache['_any']
-    found = db.session.query(CRLMetadata.id).filter(CRLMetadata.is_external.is_(True)).first() is not None
+    if cache is not None and '_subjects' in cache:
+        return cache['_subjects']
+    found = frozenset(subject for (subject,) in db.session.query(CA.subject).join(
+        CRLMetadata, CRLMetadata.ca_id == CA.id).filter(CRLMetadata.is_external.is_(True)).distinct())
     if cache is not None:
-        cache['_any'] = found
+        cache['_subjects'] = found
     return found
 
 
+def _any_external_crl() -> bool:
+    """Whether some CA serves an uploaded CRL: without one nothing is on hold."""
+    return bool(_external_crl_subjects())
+
+
 def _latest_issuer_crl(parent):
-    """The most recent base CRL served by *parent* or a record of its key: (id, ca_id, is_external) or None."""
+    """The most recent base CRL served by *parent* or a record of its key: (id, ca_id, is_external)
+    or None. Memoized per issuer for the request: a list of CAs asks it once per parent."""
+    from models.ca import _request_cache
+    if parent.subject not in _external_crl_subjects():
+        return None
+    cache = _request_cache('_ucm_external_hold')
+    key = ('_latest', parent.id)
+    if cache is not None and key in cache:
+        return cache[key]
     from services.ocsp_service import twin_ca_ids
-    return db.session.query(CRLMetadata.id, CRLMetadata.ca_id, CRLMetadata.is_external).filter(
+    row = db.session.query(CRLMetadata.id, CRLMetadata.ca_id, CRLMetadata.is_external).filter(
         CRLMetadata.ca_id.in_(twin_ca_ids(parent.id)), CRLMetadata.is_delta.is_(False)).order_by(
         CRLMetadata.this_update.desc(), CRLMetadata.crl_number.desc(), CRLMetadata.id.desc()).first()
+    if cache is not None:
+        cache[key] = row
+    return row
 
 
 def _issuer_entry(ca):
