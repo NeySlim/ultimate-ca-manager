@@ -120,7 +120,8 @@ def quota_refusal(cred: AcmeEabCredential, kind: str, now=None) -> Optional[Quot
         else:
             leaves = times[len(times) - rule['count']] + timedelta(seconds=window)
             waits.append(max(1, math.ceil((leaves - now).total_seconds())))
-        scope = f"{TYPE_NAMES[rule['validation_type']]} certificates" if rule['validation_type'] else 'certificates'
+        noun = 'certificate' if rule['count'] == 1 else 'certificates'
+        scope = f"{TYPE_NAMES[rule['validation_type']]} {noun}" if rule['validation_type'] else noun
         broken.append(f"{rule['count']} {scope} every {_window_text(window)}")
     if not broken:
         return None

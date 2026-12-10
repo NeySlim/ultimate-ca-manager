@@ -331,6 +331,15 @@ def test_retry_after_waits_for_the_issuance_that_keeps_the_rule_full(app, bind, 
     assert '2 certificates every 10 minutes' in refusal.detail
 
 
+def test_a_rule_of_one_is_worded_in_the_singular(app, bind, clock):
+    cred_id, kid = bind({'account_id': 'nobody'}, quotas=[{'count': 1, 'window_seconds': 600, 'validation_type': None},
+                                                          {'count': 1, 'window_seconds': 3600, 'validation_type': 'dv'}])
+    with app.app_context():
+        db.session.add(AcmeEabIssuance(eab_kid=kid, validation_type='dv', issued_at=T0 - timedelta(seconds=100)))
+        db.session.commit()
+        refusal = eab_limits.quota_refusal(db.session.get(AcmeEabCredential, cred_id), 'dv', T0)
+    assert refusal.detail.endswith('reached: 1 certificate every 10 minutes; 1 DV certificate every 1 hour')
+
 def test_an_unreadable_quota_refuses_issuance(app, client, profiles, served, bind):
     account, domain = served
     cred_id, _ = bind(account)
