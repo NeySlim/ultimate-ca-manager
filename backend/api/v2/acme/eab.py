@@ -9,6 +9,7 @@ import base64
 
 from flask import request, g
 from models import db, AcmeEabCredential, SystemConfig
+from models.acme_models import clean_eab_profiles, clean_eab_quotas, clean_eab_validation_types
 from services.audit_service import AuditService
 from auth.unified import require_auth
 from utils.response import success_response, error_response, no_content_response
@@ -58,6 +59,26 @@ def set_eab_required():
     return success_response(data={'eab_required': value})
 
 
+# Fields where null (or absent at creation) means no restriction (#491)
+_LIMIT_FIELDS = (
+    ('allowed_validation_types', clean_eab_validation_types),
+    ('allowed_profiles', clean_eab_profiles),
+    ('quotas', clean_eab_quotas),
+)
+
+
+def _clean_limits(data):
+    """{field: cleaned value} of the limit fields *data* names; ValueError with a message."""
+    return {field: clean(data[field]) for field, clean in _LIMIT_FIELDS if field in data}
+
+
+def _with_usage(cred):
+    from services.acme import eab_limits
+    data = cred.to_dict()
+    data['quota_usage'] = eab_limits.usage(cred)
+    return data
+
+
 _EAB_SORT = {
     'created_at': AcmeEabCredential.created_at,
     'label': AcmeEabCredential.label,
@@ -84,7 +105,7 @@ def list_eab_credentials():
         q = q.filter_by(status=status_filter)
     total = q.count()
     creds = q.order_by(*sort.clauses).offset((page - 1) * per_page).limit(per_page).all()
-    return success_response(data=[c.to_dict() for c in creds],
+    return success_response(data=[_with_usage(c) for c in creds],
                             meta={'total': total, 'page': page, 'per_page': per_page})
 
 
@@ -113,6 +134,10 @@ def create_eab_credential():
             allowed_domains = AcmeEabCredential.clean_allowed_domains(raw_domains)
         except ValueError as e:
             return error_response(str(e), 400)
+    try:
+        limits = _clean_limits(data)
+    except ValueError as e:
+        return error_response(str(e), 400)
 
     expires_at = None
     if expires_in_days is not None:
@@ -140,6 +165,8 @@ def create_eab_credential():
         status='active',
         allowed_domains=allowed_domains,
     )
+    for field, value in limits.items():
+        setattr(cred, field, value)
     db.session.add(cred)
     ok, err = safe_commit(logger, "Failed to create EAB credential")
     if not ok:
@@ -163,7 +190,7 @@ def get_eab_credential(cred_id):
     cred = db.session.get(AcmeEabCredential, cred_id)
     if not cred:
         return error_response('EAB credential not found', 404)
-    return success_response(data=cred.to_dict())
+    return success_response(data=_with_usage(cred))
 
 
 @bp.route('/api/v2/acme/eab-credentials/<int:cred_id>', methods=['PATCH'])
@@ -184,12 +211,18 @@ def patch_eab_credential(cred_id):
             allowed_domains = AcmeEabCredential.clean_allowed_domains(data['allowed_domains'])
         except ValueError as e:
             return error_response(str(e), 400)
+    try:
+        limits = _clean_limits(data)
+    except ValueError as e:
+        return error_response(str(e), 400)
 
     if 'notes' in data:
         cred.notes = (data['notes'] or '').strip() or None
 
     if allowed_domains is not None:
         cred.allowed_domains = allowed_domains
+    for field, value in limits.items():
+        setattr(cred, field, value)
     ok, err = safe_commit(logger, "Failed to update EAB credential")
     if not ok:
         return err
@@ -200,7 +233,7 @@ def patch_eab_credential(cred_id):
         resource_id=str(cred_id),
         details=f'Updated EAB credential kid={cred.kid}'
     )
-    return success_response(data=cred.to_dict(), message='EAB credential updated')
+    return success_response(data=_with_usage(cred), message='EAB credential updated')
 
 
 def _linked_dns_update_keys(cred_id):
@@ -264,6 +297,8 @@ def revoke_eab_credential(cred_id):
         kid = cred.kid
         was_used = cred.status == 'used'
         deleted_keys = _delete_linked_dns_update_keys(cred_id)
+        from services.acme import eab_limits
+        eab_limits.forget(kid)
         db.session.delete(cred)
         ok, err = safe_commit(logger, "Failed to delete EAB credential")
         if not ok:

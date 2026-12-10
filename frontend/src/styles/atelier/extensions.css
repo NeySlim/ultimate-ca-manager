@@ -584,3 +584,9 @@
 @media(forced-colors:active){.atl .help-tip-text.open{border-color:CanvasText}}
 .atl .advanced-head{display:flex;align-items:center;gap:6px}.atl .advanced-head>.advanced-toggle{width:auto;min-width:0}
 .atl .label-row>.field-head{flex:1;min-width:0}
+/* EAB quotas (#491): count, window and type on one line, the remove button at the end */
+.atl .eab-quotas{display:grid;gap:8px;border:0;padding:0;margin:0}
+.atl .eab-quota-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(180px,2fr) minmax(120px,1.2fr) auto;gap:8px;align-items:end}
+.atl .eab-quota-row>.field{margin:0;min-width:0}
+.atl .eab-quota-row>.icon-btn{margin-bottom:4px}
+@media (max-width:640px){.atl .eab-quota-row{grid-template-columns:1fr 1fr}.atl .eab-quota-row>.duration-field{grid-column:1/-1}}

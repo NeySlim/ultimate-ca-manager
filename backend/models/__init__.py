@@ -17,7 +17,7 @@ from models.certificate_template import CertificateTemplate
 from models.truststore import TrustedCertificate
 from models.group import Group, GroupMember
 from models.email_notification import SMTPConfig, NotificationConfig, NotificationLog
-from models.acme_models import AcmeAccount, AcmeOrder, AcmeAuthorization, AcmeChallenge, AcmeNonce, DnsProvider, AcmeClientOrder, AcmeDomain, AcmeLocalDomain, AcmeEabCredential, AcmeProxyChallengeLink
+from models.acme_models import AcmeAccount, AcmeOrder, AcmeAuthorization, AcmeChallenge, AcmeNonce, DnsProvider, AcmeClientOrder, AcmeDomain, AcmeLocalDomain, AcmeEabCredential, AcmeEabIssuance, AcmeProxyChallengeLink
 from models.acme_client_account import AcmeClientAccount
 from models.acme_dns_update import AcmeDnsUpdateKey, AcmeProxyDnsChallenge
 from models.api_key import APIKey
@@ -67,7 +67,7 @@ __all__ = [
     "CRL", "SCEPRequest", "AuditLog",
     "CRLMetadata", "CRLNumberCounter", "OCSPResponse", "CertificateTemplate",
     "AcmeAccount", "AcmeOrder", "AcmeAuthorization", "AcmeChallenge", "AcmeNonce",
-    "DnsProvider", "AcmeClientOrder", "AcmeDomain", "AcmeLocalDomain", "AcmeEabCredential",
+    "DnsProvider", "AcmeClientOrder", "AcmeDomain", "AcmeLocalDomain", "AcmeEabCredential", "AcmeEabIssuance",
     "AcmeProxyChallengeLink",
     "AcmeClientAccount", "AcmeDnsUpdateKey", "AcmeProxyDnsChallenge",
     "HsmProvider", "HsmKey",

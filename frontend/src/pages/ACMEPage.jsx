@@ -1004,7 +1004,8 @@ export default function ACMEPage() {
     ),
     eab: (
       <EabTab eabRequired={eabRequired} onToggleEabRequired={handleToggleEabRequired} showCreateModal={openEabCreate}
-        onCloseCreateModal={() => setOpenEabCreate(false)} canWrite={canWrite('acme')} canDelete={canDelete('acme')} onTotal={setEabTotal} />
+        onCloseCreateModal={() => setOpenEabCreate(false)} canWrite={canWrite('acme')} canDelete={canDelete('acme')} onTotal={setEabTotal}
+        profileNames={Object.keys(savedProfiles)} />
     ),
     config: loading ? <SkeletonPanel label={t('common.loading')} /> : (
       <ConfigTab acmeSettings={acmeSettings} saved={serverSaved} savedProfiles={savedProfiles} cas={cas} templates={templates}

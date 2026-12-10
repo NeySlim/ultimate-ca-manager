@@ -667,8 +667,8 @@ class OrderMixin:
         return True
 
     def reopen_order_after_bad_csr(self, order_id: str) -> None:
-        """Put a processing order back to ready after a badCSR refusal, the
-        only way back (RFC 8555 §7.4); any other failure invalidates it."""
+        """Put a processing order back to ready after a badCSR refusal (RFC 8555 §7.4) or an
+        EAB quota reached before signing (§6.6); any other failure invalidates it."""
         order = AcmeOrder.query.filter_by(order_id=order_id).first()
         if order is None:
             return

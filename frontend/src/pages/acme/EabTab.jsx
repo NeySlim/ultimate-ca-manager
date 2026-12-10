@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Input, Modal, Textarea, ToggleSwitch } from '../../components/atelier/Form'
+import { Fold, Input, Modal, Textarea, ToggleSwitch } from '../../components/atelier/Form'
 import { Btn, Icon, IconBtn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, Toolbar, SearchField, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
@@ -12,6 +12,8 @@ import { acmeService } from '../../services'
 import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks'
 import { useInFlight } from '../../hooks/useInFlight'
+import EabLimitsFields from './EabLimitsFields'
+import { limitsBody, limitsState, limitsValid, quotaUsageText, typeLabel } from './eabLimits'
 
 // Every page is read (200 a page), so the list sorts and searches them all; the newest first
 const EAB_MAX = 5000
@@ -40,7 +42,7 @@ function AllowedDomainsField({ id, allDomains, onAllDomainsChange, text, onTextC
   )
 }
 
-export default function EabTab({ eabRequired, onToggleEabRequired, showCreateModal, onCloseCreateModal, canWrite, canDelete, onTotal }) {
+export default function EabTab({ eabRequired, onToggleEabRequired, showCreateModal, onCloseCreateModal, canWrite, canDelete, onTotal, profileNames = [] }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const [loading, setLoading] = useState(true)
@@ -59,6 +61,12 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
   const [eabExpiresInDays, setEabExpiresInDays] = useState('')
   const [eabAllDomains, setEabAllDomains] = useState(true)
   const [eabDomainsText, setEabDomainsText] = useState('')
+  // Validation types, profiles and quotas (#491): unrestricted until set
+  const [eabLimits, setEabLimits] = useState(() => limitsState())
+  const [createTried, setCreateTried] = useState(false)
+  const [editingLimitsCred, setEditingLimitsCred] = useState(null)
+  const [editLimits, setEditLimits] = useState(() => limitsState())
+  const [editLimitsTried, setEditLimitsTried] = useState(false)
 
   // Allowed-domains editing state
   const [editingDomainsCred, setEditingDomainsCred] = useState(null)
@@ -96,12 +104,14 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
   // The secret is shown once: a second submit while the first runs would create a credential never shown
   const [creatingEab, runCreateEab] = useInFlight()
   const handleCreateEabCredential = () => runCreateEab(async () => {
+    if (!limitsValid(eabLimits)) { setCreateTried(true); return }
     try {
       const payload = { label: eabLabel || null }
       const days = parseInt(eabExpiresInDays, 10)
       if (!Number.isNaN(days) && days > 0) payload.expires_in_days = days
 
       payload.allowed_domains = buildAllowedDomains(eabAllDomains, eabDomainsText)
+      Object.assign(payload, limitsBody(eabLimits))
       const res = await acmeService.createEabCredential(payload)
       const created = res.data || res
       setNewEabSecret(created)
@@ -111,6 +121,8 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
       setEabExpiresInDays('')
       setEabAllDomains(true)
       setEabDomainsText('')
+      setEabLimits(limitsState())
+      setCreateTried(false)
       await reload()
     } catch (error) {
       showError(error.message || t('acme.eab.createFailed'))
@@ -207,12 +219,37 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
     }
   }
 
+  // Restrictions and quotas editing: the form opens on the stored state
+  const startEditingLimits = (cred) => {
+    setEditingLimitsCred(cred)
+    setEditLimits(limitsState(cred))
+    setEditLimitsTried(false)
+  }
+
+  const saveLimits = async () => {
+    if (!editingLimitsCred) return
+    if (!limitsValid(editLimits)) { setEditLimitsTried(true); return }
+    try {
+      await acmeService.patchEabCredential(editingLimitsCred.id, limitsBody(editLimits))
+      showSuccess(t('acme.eab.limitsSaved'))
+      setEditingLimitsCred(null)
+      await reload()
+    } catch (error) {
+      showError(error.message || t('acme.eab.limitsSaveFailed'))
+    }
+  }
+
   const isCreateOpen = showCreateModal || showLocalCreate
   const STATUS_TONES = { active: 'good', used: 'muted', revoked: 'bad' }
   const statusLabel = (c) => t(`acme.eab.status${c.status.charAt(0).toUpperCase() + c.status.slice(1)}`)
   const pill = (c) => <Pill label={statusLabel(c)} tone={STATUS_TONES[c.status] || 'muted'} />
   const domainsText = (c) => (isUnrestricted(c.allowed_domains) ? t('acme.eab.allDomains')
     : c.allowed_domains.length === 0 ? t('acme.eab.noDomains') : c.allowed_domains.join(', '))
+  const typesText = (c) => (c.allowed_validation_types == null ? t('acme.eab.allTypes')
+    : c.allowed_validation_types.length === 0 ? t('acme.eab.nothingAllowedShort') : c.allowed_validation_types.map((k) => typeLabel(k, t)).join(', '))
+  const profilesText = (c) => (c.allowed_profiles == null ? t('acme.eab.allProfiles')
+    : c.allowed_profiles.length === 0 ? t('acme.eab.nothingAllowedShort') : c.allowed_profiles.join(', '))
+  const quotasText = (c) => quotaUsageText(c.quota_usage, t) || t('acme.eab.noQuota')
   const open = eabCredentials.find((c) => c.id === openId)
   const name = (c) => c.label || t('acme.eab.unlabeled')
   const removeAction = (c) => (c.status === 'active'
@@ -226,6 +263,7 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
         sectionsLabel={t('atelier.sectionsOf', { name: name(open) })} sections={[['cred', t('atelier.overview')]]}
         actions={<>
           {canWrite && <Btn icon="settings" write id="eab-edit-domains" onClick={() => startEditingDomains(open)}>{t('acme.eab.editDomainsTitle')}</Btn>}
+          {canWrite && <Btn icon="settings" write id="eab-edit-limits" onClick={() => startEditingLimits(open)}>{t('acme.eab.editLimitsTitle')}</Btn>}
           {canWrite && <Btn icon="file" write id="eab-edit-notes" onClick={() => startEditingNotes(open)}>{t('acme.eab.editNotesTitle')}</Btn>}
           {canDelete && open.status === 'active' && <Btn tone="danger" icon="block" onClick={() => handleRevokeEabCredential(open)}>{t('acme.eab.revoke')}</Btn>}
           {canDelete && open.status !== 'active' && <Btn icon="close" onClick={() => handleDeleteEabCredential(open)}>{t('acme.eab.delete')}</Btn>}
@@ -236,6 +274,9 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
               copyRow(t('acme.eab.kid'), open.kid, undefined, { long: true }),
               [t('atelier.state'), pill(open)],
               { label: t('acme.eab.allowedDomains'), value: <span data-testid={`eab-dock-domains-${open.id}`}>{domainsText(open)}</span>, long: true },
+              [t('acme.eab.validationTypes'), <span key="types" data-testid={`eab-dock-types-${open.id}`}>{typesText(open)}</span>],
+              { label: t('acme.eab.profiles'), value: <span data-testid={`eab-dock-profiles-${open.id}`}>{profilesText(open)}</span>, long: true },
+              { label: t('acme.eab.quotas'), value: <span data-testid={`eab-dock-quotas-${open.id}`}>{quotasText(open)}</span>, long: true },
               [t('acme.eab.created'), dateTimeOf(open.created_at, locale)],
               open.expires_at && [t('common.expires'), dateTimeOf(open.expires_at, locale)],
               open.used_at && [t('acme.eab.usedAt'), dateTimeOf(open.used_at, locale)],
@@ -290,6 +331,8 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
           { id: 'kid', label: t('acme.eab.kid'), cell: (c) => <span className="mono">{c.kid}</span>, kind: 'text', priority: 4, title: (c) => c.kid, sort: 'kid' },
           { id: 'domains', label: t('acme.eab.allowedDomains'), cell: (c) => <span data-testid={`eab-domains-${c.id}`}>{domainsText(c)}</span>, grow: true,
             kind: 'text', priority: 3, title: domainsText, sort: 'domains' },
+          { id: 'quotas', label: t('acme.eab.quotas'), cell: (c) => <span data-testid={`eab-quotas-${c.id}`}>{quotasText(c)}</span>,
+            kind: 'text', priority: 3, title: quotasText },
           { id: 'created', label: t('acme.eab.created'), labelFull: t('table.fullCreated'), cell: (c) => dateOf(c.created_at, locale) || '—', kind: 'fit', priority: 2, labelled: true, sort: 'created' },
           { status: true, sort: 'state' },
         ]}
@@ -328,6 +371,9 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
             <Input id="eab-expires" label={t('acme.eab.expiresInDays')} type="number" placeholder={t('acme.eab.expiresPlaceholder')} value={eabExpiresInDays}
               onChange={(e) => setEabExpiresInDays(e.target.value)} min={1} helperText={t('acme.eab.expiresHelp')} />
             <AllowedDomainsField id="eab-create" allDomains={eabAllDomains} onAllDomainsChange={setEabAllDomains} text={eabDomainsText} onTextChange={setEabDomainsText} />
+            <Fold id="eab-create-limits" title={t('acme.eab.limitsTitle')} sub={t('acme.eab.limitsSub')} defaultOpen={createTried}>
+              <EabLimitsFields id="eab-create" value={eabLimits} onChange={setEabLimits} profileNames={profileNames} showErrors={createTried} />
+            </Fold>
           </div>
           <div className="modal-actions">
             <button type="button" className="btn" data-action="close-modal" onClick={() => { setShowLocalCreate(false); onCloseCreateModal() }}>{t('common.cancel')}</button>
@@ -363,6 +409,19 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
             </div>
           </>
         )}
+      </Modal>
+
+      {/* Edit restrictions and quotas Modal */}
+      <Modal open={!!editingLimitsCred} onClose={() => setEditingLimitsCred(null)} title={t('acme.eab.editLimitsTitle')} testId="eab-limits-dialog">
+        <form noValidate onSubmit={(e) => { e.preventDefault(); saveLimits() }}>
+          <div className="form-fields">
+            <EabLimitsFields id="eab-edit" value={editLimits} onChange={setEditLimits} profileNames={profileNames} showErrors={editLimitsTried} />
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="btn" data-action="close-modal" onClick={() => setEditingLimitsCred(null)}>{t('common.cancel')}</button>
+            <button type="submit" className="btn primary">{t('common.save')}</button>
+          </div>
+        </form>
       </Modal>
 
       {/* Edit allowed domains Modal */}

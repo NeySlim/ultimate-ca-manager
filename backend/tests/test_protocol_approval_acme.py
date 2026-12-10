@@ -234,6 +234,42 @@ def test_a_bad_csr_at_approval_closes_the_request(app, client, auth_client, acme
         assert read['error']['type'] == 'urn:ietf:params:acme:error:badCSR'
 
 
+def test_a_refused_signing_at_approval_closes_the_request_under_an_eab(
+        app, client, auth_client, acme_ca, monkeypatch):
+    """An EAB-bound account (no limit) keeps the approval's transaction whole: the refusal
+    rolls the vote back with the quota reservation, the request closes, the order is invalid."""
+    from models.acme_models import AcmeEabCredential, AcmeEabIssuance
+    from services.acme.mixins.issuance import IssuanceMixin
+
+    def refuse(self, order, csr_pem, ca_refid):
+        self._last_signing_exception = ValueError('key too weak')
+        return False, None, 'key too weak'
+    kid = f'eab-held-{uuid.uuid4().hex}'
+    try:
+        with approval_policy(app, acme_ca[0], 'acme-held-eab') as pid:
+            account, order_id, _r = _held(app, client, acme_ca)
+            with app.app_context():
+                db.session.add(AcmeEabCredential(kid=kid, hmac_key_b64='c2VjcmV0', status='used',
+                                                 used_by_account_id=account['account_id']))
+                db.session.commit()
+            (approval_id, *_), = requests_of(app, pid, 'acme_order')
+            monkeypatch.setattr(IssuanceMixin, '_sign_certificate_with_ca', refuse)
+            monkeypatch.setattr(IssuanceMixin, '_is_request_failure', lambda self, e: True)
+            r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
+            assert r.status_code == 200, r.get_json()
+            assert r.get_json()['message'] == 'Request closed'
+            assert requests_of(app, pid, 'acme_order')[0][1] == 'rejected'
+            assert _read(client, account, order_id).get_json()['status'] == 'invalid'
+            with app.app_context():
+                assert AcmeEabIssuance.query.filter_by(eab_kid=kid).count() == 0
+    finally:
+        with app.app_context():
+            db.session.rollback()
+            AcmeEabIssuance.query.filter_by(eab_kid=kid).delete()
+            AcmeEabCredential.query.filter_by(kid=kid).delete()
+            db.session.commit()
+
+
 def test_a_caa_dns_error_at_approval_closes_the_request(app, client, auth_client, acme_ca, monkeypatch):
     import utils.caa_checker as caa
     with approval_policy(app, acme_ca[0], 'acme-held-caa-dns') as pid:

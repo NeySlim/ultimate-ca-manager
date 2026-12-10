@@ -1560,6 +1560,13 @@ class RestoreCoreMixin:
                 if limits is not None and not isinstance(limits, str):
                     raise BackupSchemaError(f"{where}: allowed_domains is not JSON text")
                 target._allowed_domains = limits
+            # Validation types, profiles and quotas (#491): the same JSON text, NULL lifting nothing
+            for column in ('allowed_validation_types', 'allowed_profiles', 'quotas'):
+                if column in eab:
+                    value = eab[column]
+                    if value is not None and not isinstance(value, str):
+                        raise BackupSchemaError(f"{where}: {column} is not JSON text")
+                    setattr(target, f'_{column}', value)
             _archived_timestamps(target, where, eab)
             results['acme_eab_credentials'] += 1
 

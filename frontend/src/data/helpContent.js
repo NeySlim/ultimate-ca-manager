@@ -955,6 +955,7 @@ export const helpContent = {
           { label: 'Revoke', text: 'Revoke a kid at any time, existing accounts continue to work, new bindings are refused. To rotate, create a new kid and revoke the old one' },
           { label: 'Audit', text: 'Issuance, rotation and revocation are audited under the operator who performed them' },
           { label: 'Domain restrictions', text: 'Limit a credential to the domains it may request: * (any), *.example.com (all sub-domains), or an explicit list, an empty list blocks issuance entirely. Enforced on new-order/new-authz, server and proxy; only meaningful when EAB is required' },
+          { label: 'Validation types, profiles and limits', text: 'Limit a credential to validation types (DV, OV, IV, EV, or No type: no CA/Browser Forum policy), read from the template of the ACME profile, else from the CA/Browser Forum mode of the CA, else from the CA\'s own policy with its CPS when it is a reserved OID, and to ACME profiles; add issuance limits such as 10 certificates every 10 minutes, for every type or one. A type or profile left out refuses new-order (unauthorized); a limit reached refuses new-order and finalize (rateLimited, with Retry-After). Built-in ACME server only' },
         ]
       },
       {

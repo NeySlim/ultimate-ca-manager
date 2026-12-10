@@ -590,6 +590,8 @@ EXCLUDED_TABLES: Dict[str, str] = {
     'acme_nonces': 'single-use protocol nonces, valid for minutes',
     'acme_orders': 'in-flight protocol state; a client retries against the restored server',
     'acme_authorizations': 'in-flight protocol state, tied to orders',
+    'acme_eab_issuances': ('what the EAB quotas count over their windows: runtime state, '
+                           'a restore starts each window again'),
     'acme_challenges': 'in-flight protocol state, tied to authorizations',
     'acme_proxy_dns_challenges': ('expected TXT values of in-flight proxy orders, valid for at most 24 hours; '
                                   'rebuilt when the client fetches the authorization'),

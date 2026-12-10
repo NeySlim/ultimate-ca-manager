@@ -88,6 +88,8 @@ class IssuanceMixin:
         self._pending_approval = None
         # badCSR unless a step below names another type
         self._last_finalize_error_type = None
+        # Seconds a rateLimited refusal tells the client to wait (RFC 8555 §6.6)
+        self._last_finalize_retry_after = None
         order = self.get_order(order_id)
 
         if not order:
@@ -185,6 +187,24 @@ class IssuanceMixin:
                 self._last_finalize_error_type = 'serverInternal'
                 return False, str(e)
 
+        # The EAB of the account (#491): its types and profiles first, its quotas once nothing else can refuse
+        from services.acme import eab_limits
+        eab_cred = self.get_bound_eab_credential(order.account_id)
+        eab_kind = None
+        if eab_cred is not None:
+            eab_kind = eab_limits.order_validation_type(order.profile, self._select_signing_ca(ca_refid, warn=False))
+            refusal = eab_limits.restriction_refusal(eab_cred, order.profile, eab_kind)
+            if refusal:
+                return self._refuse_order(order, 'unauthorized', refusal, approval)
+
+        if approval is None and eab_cred is not None:
+            # A quota already reached opens no approval request; reserve() at approval stays the authority
+            quota = eab_limits.quota_refusal(eab_cred, eab_kind)
+            if quota is not None:
+                self._last_finalize_error_type = 'rateLimited'
+                self._last_finalize_retry_after = quota.retry_after
+                return False, quota.detail
+
         if approval is None:
             held, gate_error = self._approval_gate(order, csr, csr_pem, ca_refid)
             if gate_error:
@@ -194,19 +214,35 @@ class IssuanceMixin:
                 self._pending_approval = held
                 return True, None
 
+        reservation = None
+        if eab_cred is not None:
+            reservation, quota = eab_limits.reserve(
+                eab_cred.id, order.order_id, eab_kind, commit=approval is None)
+            if quota is not None:
+                self._last_finalize_error_type = 'rateLimited'
+                self._last_finalize_retry_after = quota.retry_after
+                return False, quota.detail
+
         # Sign certificate with UCM CA
         self._last_signing_exception = None
         # CAA checked strictly above, with the account and methods (RFC 8657): the gate does not redo it
         from services.cabf import CabfRefused
         from services.cabf.context import caa_checked
-        with caa_checked(*caa_passed):
-            success, cert_id, error = self._sign_certificate_with_ca(
-                order=order,
-                csr_pem=csr_pem,
-                ca_refid=ca_refid
-            )
+        try:
+            with caa_checked(*caa_passed):
+                success, cert_id, error = self._sign_certificate_with_ca(
+                    order=order,
+                    csr_pem=csr_pem,
+                    ca_refid=ca_refid
+                )
+        except BaseException:
+            db.session.rollback()
+            eab_limits.release(reservation, commit=approval is None)
+            raise
 
         if not success:
+            # Not issued: the quota does not count it
+            eab_limits.release(reservation, commit=approval is None)
             exc = getattr(self, '_last_signing_exception', None)
             if isinstance(exc, CabfRefused):
                 from services.cabf.acme import error_type
