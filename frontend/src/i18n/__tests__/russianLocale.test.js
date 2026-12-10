@@ -113,6 +113,8 @@ describe('locale file guards', () => {
   // Identical to English only where the text is a protocol, product or token name (measured: 3.5%
   // of the keys, ukrainian 3.8%). Placeholders carry examples and commands and are left alone.
   const SAME_AS_ENGLISH = new Set([
+  // Templates with no word of their own (#491, #492)
+  "{{name}} ({{kind}})", "{{label}} #{{id}}", "{{type}}: {{usage}}",
   "ACL", "ACME", "AD", "AES", "API", "AWS CloudHSM", "Active Directory", "Active Directory, OpenLDAP",
   "Atelier", "Aurore", "Sunset", "Métal", "Verre", "Encre", "Phosphore", "Azure AD, Google, GitHub, OIDC", "Azure Key Vault", "Base DN", "Bind DN",
   "Brainpool (RFC 5639)", "CA/Browser Forum", "CRL/OCSP", "DV", "EV", "IV", "OV", "CSR", "CSR PEM", "CSR-{{id}}", "CT", "Common Criteria EAL 4+",
