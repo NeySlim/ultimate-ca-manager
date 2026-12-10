@@ -114,6 +114,7 @@ export default {
           { label: 'Monotonie', text: 'Un téléversement plus ancien que la CRL actuellement servie (numéro de CRL ou thisUpdate) est refusé, émettez-la avec un numéro de CRL supérieur' },
           { label: 'Publication', text: "La CRL téléversée est servie au chemin CDP existant de l’AC, et l’OCSP répond « révoqué » pour les numéros de série qu’elle liste" },
           { label: 'Flux de travail', text: "Révoquez auprès de la racine hors ligne, générez la CRL de la racine dans l’environnement isolé (air-gap), puis téléversez-la ici, la clé de la racine ne passe jamais en ligne" },
+          { label: 'AC filles', text: "Une AC fille gérée dans UCM dont la CRL liste le certificat actuel est révoquée définitivement, avec la date, le motif et la date d’invalidité de l’entrée ; listée en suspension (certificateHold), elle ne peut pas émettre tant qu’une CRL plus récente la liste. Chacune est journalisée et comptée dans le message de l’import" },
         ]
       },
       {

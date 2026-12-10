@@ -114,6 +114,7 @@ export default {
           { label: "Monotonía", text: "Se rechaza una subida más antigua que la CRL servida actualmente (número de CRL o thisUpdate): emítala con un número de CRL mayor" },
           { label: "Publicación", text: "La CRL subida se sirve en la ruta CDP existente de la CA, y OCSP responde revocado para los números de serie que lista" },
           { label: "Flujo de trabajo", text: "Revoque en la raíz desconectada, genere la CRL de la raíz en el entorno aislado (air-gap), súbala aquí: la clave de la raíz nunca se conecta" },
+          { label: "Sub-CA", text: "Una sub-CA gestionada en UCM cuyo certificado actual lista la CRL queda revocada definitivamente, con la fecha, el motivo y la fecha de invalidez de la entrada; listada en suspensión (certificateHold), no puede emitir mientras una CRL más reciente la liste. Cada una se registra en la auditoría y se cuenta en el mensaje de la subida" },
         ]
       },
       {

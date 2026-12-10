@@ -114,6 +114,7 @@ export default {
           { label: '单调性', text: '比当前提供的 CRL 更旧的上传（CRL 编号或 thisUpdate）会被拒绝，请使用更高的 CRL 编号重新签发' },
           { label: '分发', text: '上传的 CRL 在该 CA 现有的 CDP 路径上提供，OCSP 对其中列出的序列号返回已吊销状态' },
           { label: '工作流程', text: '在离线根 CA 处吊销，在 air-gap 隔离环境中生成根 CRL，然后在此上传，根密钥永远不会上线' },
+          { label: '子 CA', text: '若 CRL 列出了 UCM 所管理的子 CA 的当前证书，该子 CA 将被永久吊销，吊销日期、原因和失效日期取自该条目；若以暂停（certificateHold）列出，则在较新的 CRL 仍列出它期间不能签发。每个子 CA 都会记入审计日志，并计入上传消息' },
         ]
       },
       {
