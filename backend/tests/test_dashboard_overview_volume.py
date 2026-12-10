@@ -104,6 +104,18 @@ def test_each_aggregate_stays_within_the_budget(app, many_certificates, name, ar
     assert len(statements) <= BUDGET, '\n'.join(statements)
 
 
+@pytest.mark.parametrize('name, args', [('work_queue', (100,)), ('revocation_coverage', (100,)),
+                                        ('compliance_score', ()), ('compliance_summary', ())])
+def test_the_budget_holds_whatever_the_number_of_cas(app, many_certificates, name, args):
+    """CAs left by earlier tests of the process do not add statements: the chain walks are cached."""
+    from services import dashboard_aggregates
+    from tests.chain_cache_support import cas_in_database
+    with cas_in_database(app, 12), app.app_context():
+        statements, _ = _count(app, lambda: getattr(dashboard_aggregates, name)(db.session, *args))
+        db.session.rollback()
+    assert len(statements) <= BUDGET, '\n'.join(statements)
+
+
 @pytest.mark.parametrize('url', ROUTES)
 def test_a_request_runs_as_many_statements_on_5000_rows_as_on_none(app, auth_client, empty_counts,
                                                                    many_certificates, url):

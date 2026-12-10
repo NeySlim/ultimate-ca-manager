@@ -17,6 +17,7 @@ from sqlalchemy.sql.expression import FunctionElement
 
 from models import CA, Certificate, DeployBinding, DeployTarget, SystemConfig, db
 from models.acme_models import AcmeClientOrder, AcmeOrder
+from models.ca import cached_scope
 from models.audit_log import AuditLog
 from models.certificate_template import CertificateTemplate
 from models.crl import CRLMetadata
@@ -575,6 +576,7 @@ def _queue_scope(scope):
     return tuple(visible), scoped
 
 
+@cached_scope  # the CA list and the chain walks are read once for all the kinds
 def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=None):
     """Items to act on, critical first then by due date (expired trust anchors after the
     other critical items, latest expiry first), and the total per kind.

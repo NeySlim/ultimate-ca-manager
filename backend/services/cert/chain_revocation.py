@@ -10,7 +10,7 @@ import logging
 from sqlalchemy import and_, false, not_, or_
 
 from models import CA, Certificate, db
-from models.ca import _request_cache
+from models.ca import _request_cache, cached_scope
 from utils.cert_status import expiring_condition, valid_condition
 from utils.datetime_utils import utc_isoformat, utc_now
 
@@ -61,6 +61,7 @@ def _served_path_culprit(ca):
     return next((link.ca for link in links if link.ca.is_revoked), None)
 
 
+@cached_scope
 def ca_chain_revocation(ca):
     """``{'status': 'revoked' | 'broken', 'revoked_ca': facts or None, 'own_chain': bool}`` for what
     *ca* signs, or None. The primary chain and the path presented through a served cross-certificate
@@ -78,6 +79,7 @@ def ca_chain_revocation(ca):
             'own_chain': own_chain}
 
 
+@cached_scope
 def chain_revocation_of(caref):
     """ca_chain_revocation of the CA *caref* names, walked once per CA and request (the list rows)."""
     if not caref:
@@ -91,6 +93,7 @@ def chain_revocation_of(caref):
     return value
 
 
+@cached_scope
 def revoked_chain_refids():
     """The refids of every CA under a revoked or broken chain, walked once per request."""
     cache = _request_cache(_CACHE)
@@ -115,6 +118,7 @@ def revoked_chain_refids():
     return found
 
 
+@cached_scope
 def every_ca_of_request():
     """Every CA record, read once per request: the rows the dashboard queue judges in Python."""
     cache = _request_cache(_CACHE)
@@ -126,6 +130,7 @@ def every_ca_of_request():
     return every_ca
 
 
+@cached_scope
 def own_chain_revoked_refids():
     """The refids of the CAs whose own chain is revoked, broken, or listed by an issuer's uploaded
     CRL, on hold included (CA.revoked_in_chain): the refusal of renewal (services/cert/renewal.py).

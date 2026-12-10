@@ -1,8 +1,11 @@
 """
 CA Model - Certificate Authority
 """
+import contextvars
+import functools
 import json
 import logging
+from contextlib import contextmanager
 from typing import Optional
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
@@ -12,9 +15,44 @@ import utils.ca_serial  # noqa: F401
 logger = logging.getLogger(__name__)
 
 
+_CACHE_NAMES = ('_ucm_issuing_ca', '_ucm_persisted_revocation', '_ucm_is_root',
+                '_ucm_chain_revocation_by_refid', '_ucm_external_hold')
+# Caches of an entry point's computation outside a request: open only for its duration,
+# so a long application context (scheduler) never reads walks of an earlier pass
+_SCOPE = contextvars.ContextVar('ucm_chain_cache_scope', default=None)
+
+
+@contextmanager
+def cache_scope():
+    """Cache the chain walks until the block ends, outside a request (where g already does);
+    nested scopes share the outermost one."""
+    try:
+        from flask import has_request_context
+        in_request = has_request_context()
+    except Exception:
+        in_request = False
+    if in_request or _SCOPE.get() is not None:
+        yield
+        return
+    token = _SCOPE.set({})
+    try:
+        yield
+    finally:
+        _SCOPE.reset(token)
+
+
+def cached_scope(function):
+    """Run *function* inside a cache_scope."""
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        with cache_scope():
+            return function(*args, **kwargs)
+    return wrapper
+
+
 def _request_cache(name):
-    """A dict living for the current request, or None outside one: the chain
-    walks (issuer by signature, parent's revocation record) are repeated for
+    """A dict living for the current request, or for the open cache_scope outside one, else None:
+    the chain walks (issuer by signature, parent's revocation record) are repeated for
     every CA of a list and for every level of every chain (review of #348)."""
     try:
         from flask import g, has_request_context
@@ -26,16 +64,19 @@ def _request_cache(name):
             return cache
     except Exception:
         pass
-    return None
+    scope = _SCOPE.get()
+    return None if scope is None else scope.setdefault(name, {})
 
 
 def clear_request_caches():
-    """Forget the cached chain walks (after a revocation in the same request)."""
+    """Forget the cached chain walks (after a revocation in the same request or scope)."""
+    scope = _SCOPE.get()
+    if scope is not None:
+        scope.clear()
     try:
         from flask import g, has_request_context
         if has_request_context():
-            for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation', '_ucm_is_root',
-                         '_ucm_chain_revocation_by_refid', '_ucm_external_hold'):
+            for name in _CACHE_NAMES:
                 if hasattr(g, name):
                     delattr(g, name)
     except Exception:
