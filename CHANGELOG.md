@@ -32,9 +32,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Restore (SQLite): once the restore holds the database, a request no longer waits on it before its answer when the admin IP allowlist is read again; it answers at once.
 - Certificates: a file read by Prefill from a file before the page had listed its CAs left the Authority empty; the CA named by the file is now chosen once the list arrives (#474).
 - Dashboard: the work queue and the CA chain checks run the same number of database queries however many CAs there are, also outside a web request, instead of a few per CA since the uploaded CRL check (#494).
-- EST and mTLS: a client certificate whose issuing CA, or a CA above it, is only on hold in its issuer's uploaded CRL is still refused, but the refusal now says it is on hold instead of revoked (#494).
 - ACME: saving the default issuing CA in the ACME settings failed with HTTP 500 since 3.7; it is saved again (#493).
-- CAs: a sub-CA whose certificate the uploaded CRL of its offline parent lists stayed active and kept issuing; it is now revoked with the date and reason of the entry, or refused issuance while the CRL lists it on hold; in an indirect CRL, entries of another issuer touch neither its CAs nor its OCSP answers (#494).
+- CAs: a sub-CA whose certificate the uploaded CRL of its offline parent lists stayed active and kept issuing; it is now revoked with the date and reason of the entry, or, while the CRL lists it on hold, refused issuance, the EST and mTLS client certificates under it being refused with a message that names the hold; in an indirect CRL, entries of another issuer touch neither its CAs nor its OCSP answers (#494).
 - CAs: a sub-CA created, imported, signed from a request or completed under a parent CA deleted at the same moment is refused with 409 instead of an error or an orphan CA (#490).
 - mTLS: signing in with a client certificate is refused while mTLS is turned off.
 - mTLS: turning mTLS off now signs out every session a client certificate opened or unlocked, and such a session is refused while mTLS stays off.
