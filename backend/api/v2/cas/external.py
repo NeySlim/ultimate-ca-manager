@@ -207,6 +207,8 @@ def upload_external_crl(ca_id):
 
     data = crl_metadata.to_dict()
     data['caref'] = ca.refid
+    # The managed CAs this CRL revoked for good, and those it lists on hold (#494)
+    data.update(getattr(crl_metadata, 'ca_effects', None) or {'revoked_cas': 0, 'held_cas': 0})
 
     try:
         from websocket.emitters import on_crl_regenerated

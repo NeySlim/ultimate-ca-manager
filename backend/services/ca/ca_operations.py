@@ -25,7 +25,9 @@ class CAOperationsMixin:
         a record applied."""
         record = ca.persisted_revocation()
         if record is None:
-            return False
+            # The issuer's uploaded CRL revoked it before it was imported (#494)
+            from services.crl.external import revoke_from_served_crl
+            return revoke_from_served_crl(ca)
         ca.revoked = True
         ca.revoked_at = record.revoked_at
         ca.revoke_reason = record.revoke_reason

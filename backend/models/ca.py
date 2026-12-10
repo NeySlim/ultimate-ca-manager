@@ -35,7 +35,7 @@ def clear_request_caches():
         from flask import g, has_request_context
         if has_request_context():
             for name in ('_ucm_issuing_ca', '_ucm_persisted_revocation', '_ucm_is_root',
-                         '_ucm_chain_revocation_by_refid'):
+                         '_ucm_chain_revocation_by_refid', '_ucm_external_hold'):
                 if hasattr(g, name):
                     delattr(g, name)
     except Exception:
@@ -441,14 +441,47 @@ class CA(db.Model):
 
     @property
     def revoked_in_chain(self) -> bool:
-        """Whether this CA or one of its ancestors held in UCM is revoked.
+        """Whether this CA or one of its ancestors held in UCM is revoked, or on hold.
 
         A revoked ancestor breaks path validation for everything below it,
         so a CA under one must not issue either (#343). A chain that does
         not end within MAX_CHAIN_DEPTH is reported as revoked: stopping the
         walk and answering "not revoked" would let a loop, or a hierarchy
         deep enough to hide the revoked ancestor, sign again (#343 review)."""
-        return self.chain_revocation is not None
+        return self.chain_revocation is not None or self.hold_in_chain() is not None
+
+    def external_hold(self):
+        """``(held since, 'certificateHold')`` while the latest base CRL of the issuer, an uploaded
+        one, lists this CA's current certificate on hold (#494); None otherwise."""
+        cache = _request_cache('_ucm_external_hold')
+        key = (self.id, hash(self.crt or ''))
+        if cache is not None and key in cache:
+            return cache[key]
+        from services.crl.external import hold_entry
+        value = hold_entry(self)
+        if cache is not None and self.id is not None:
+            cache[key] = value
+        return value
+
+    @property
+    def on_hold(self) -> bool:
+        return self.external_hold() is not None
+
+    def hold_in_chain(self):
+        """The CA nearest to this one, itself included, that is on hold; None otherwise."""
+        from services.crl.external import _any_external_crl
+        if not _any_external_crl():
+            return None
+        ca, seen = self, set()
+        while ca is not None and len(seen) <= CA.MAX_CHAIN_DEPTH:
+            if ca.external_hold() is not None:
+                return ca
+            if ca.id is not None:
+                if ca.id in seen:
+                    return None  # a loop: chain_revocation reports it as broken
+                seen.add(ca.id)
+            ca = ca.issuing_ca()
+        return None
 
     @property
     def chain_revocation(self) -> Optional[str]:
@@ -713,6 +746,10 @@ class CA(db.Model):
         revoked_at = self.revoked_at if self.revoked else (record.revoked_at if record else None)
         revoke_reason = self.revoke_reason if self.revoked else (record.revoke_reason if record else None)
         invalidity_at = self.invalidity_at if self.revoked else (record.invalidity_at if record else None)
+        # On hold in the issuer's CRL (#494): revoked with certificateHold, as a held certificate reads
+        hold = None if revoked or file_only or self.is_pending else self.external_hold()
+        if hold is not None:
+            revoked, (revoked_at, revoke_reason), invalidity_at = True, hold, None
         status = "Active"
         if self.is_pending:
             status = "Pending"
@@ -798,6 +835,7 @@ class CA(db.Model):
             "revoked_at": utc_isoformat(revoked_at),
             "revoke_reason": revoke_reason,
             "invalidity_at": utc_isoformat(invalidity_at),
+            "on_hold": hold is not None,
             # A CA above this one is revoked: this CA can no longer sign
             # either, whatever its own state says (#343)
             "revoked_in_chain": (not revoked) and bool(self.crt) and not file_only and self.revoked_in_chain,

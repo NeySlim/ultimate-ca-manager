@@ -15,6 +15,8 @@ def signing_ca_problem(ca):
         return 'CA is awaiting its certificate'
     if ca.is_revoked:
         return 'CA is revoked'
+    if ca.on_hold:
+        return "CA is on hold in its issuer's CRL"
     if ca.revoked_in_chain:
         return 'A CA above this one is revoked'
     if ca.offline:

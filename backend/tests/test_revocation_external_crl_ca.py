@@ -1,0 +1,375 @@
+"""A managed CA listed by the external CRL of its key-less parent (#494).
+
+A permanent entry revokes the CA for good, as a revocation in UCM does (the parent's record,
+the CA's columns, the entry's date, reason and invalidityDate); certificateHold refuses its
+issuance while the latest CRL lists it, and nothing else of the CRL touches the CA.
+"""
+import json
+import logging
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
+
+from tests.conftest import get_json
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+BASE = '/api/v2/cas'
+
+
+def _key():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def _ca_cert(subject_cn, key, issuer_cert=None, issuer_key=None, serial=None):
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject_cn),
+                      x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Offline Org')])
+    now = datetime.now(timezone.utc)
+    builder = (x509.CertificateBuilder()
+               .subject_name(name)
+               .issuer_name(issuer_cert.subject if issuer_cert else name)
+               .public_key(key.public_key())
+               .serial_number(serial or x509.random_serial_number())
+               .not_valid_before(now - timedelta(days=1))
+               .not_valid_after(now + timedelta(days=1000 if issuer_cert else 3650))
+               .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+               .add_extension(x509.KeyUsage(
+                   digital_signature=True, content_commitment=False, key_encipherment=False,
+                   data_encipherment=False, key_agreement=False, key_cert_sign=True, crl_sign=True,
+                   encipher_only=False, decipher_only=False), critical=True)
+               .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False))
+    if issuer_cert is not None:
+        builder = builder.add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_key.public_key()), critical=False)
+    return builder.sign(issuer_key or key, hashes.SHA256())
+
+
+def _pem(cert):
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+def _key_pem(key):
+    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.NoEncryption()).decode()
+
+
+def _import(auth_client, cert, key=None):
+    pem = _pem(cert) + (_key_pem(key) if key is not None else '')
+    r = auth_client.post(f'{BASE}/import', data={
+        'pem_content': pem, 'name': f'494 {uuid.uuid4().hex[:8]}',
+        'import_key': 'true' if key is not None else 'false'})
+    assert r.status_code in (200, 201), r.data[:400]
+    return get_json(r)['data']
+
+
+def _crl(root_key, root_cert, entries=(), number=1, this_update=None):
+    """``entries``: (serial, revoked_at, reason or None, invalidity date or None)."""
+    now = this_update or datetime.now(timezone.utc)
+    builder = (x509.CertificateRevocationListBuilder()
+               .issuer_name(root_cert.subject)
+               .last_update(now).next_update(now + timedelta(days=7))
+               .add_extension(x509.CRLNumber(number), critical=False))
+    for serial, revoked_at, reason, invalidity in entries:
+        rb = x509.RevokedCertificateBuilder().serial_number(serial).revocation_date(revoked_at)
+        if reason is not None:
+            rb = rb.add_extension(x509.CRLReason(reason), critical=False)
+        if invalidity is not None:
+            rb = rb.add_extension(x509.InvalidityDate(invalidity.replace(tzinfo=None)), critical=False)
+        builder = builder.add_revoked_certificate(rb.build())
+    return builder.sign(root_key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM)
+
+
+def _upload(auth_client, ca_id, crl_pem):
+    return auth_client.post(f'{BASE}/{ca_id}/crl', data=json.dumps({'pem_content': crl_pem.decode()}),
+                            content_type='application/json')
+
+
+def _get(auth_client, ca_id):
+    r = auth_client.get(f'{BASE}/{ca_id}')
+    assert r.status_code == 200, r.data[:300]
+    return get_json(r)['data']
+
+
+def _issue(auth_client, ca_id):
+    return auth_client.post('/api/v2/certificates', data=json.dumps({
+        'cn': f'leaf-{uuid.uuid4().hex[:8]}.example.com', 'ca_id': ca_id, 'validity_days': 30}),
+        content_type='application/json')
+
+
+def _iso(dt):
+    return dt.astimezone(timezone.utc).replace(tzinfo=None).isoformat() + 'Z'
+
+
+def _parse(value):
+    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+
+
+def _records(app, parent_refid, serial):
+    from models.revoked_serial import RevokedSerial
+    from utils.serial_format import canonical_serial
+    from models import db
+    with app.app_context():
+        db.session.expire_all()
+        return RevokedSerial.query.filter_by(caref=parent_refid, serial_number=canonical_serial(serial)).all()
+
+
+def _problem(app, ca_id):
+    from models import CA, db
+    from utils.signing_ca import signing_ca_problem
+    with app.app_context():
+        db.session.expire_all()
+        return signing_ca_problem(db.session.get(CA, ca_id))
+
+
+def _audits(app, action, ca_id):
+    from models import db
+    from models.audit_log import AuditLog
+    with app.app_context():
+        db.session.expire_all()
+        return AuditLog.query.filter_by(action=action, resource_type='ca', resource_id=str(ca_id)).all()
+
+
+@pytest.fixture()
+def hierarchy(auth_client):
+    """An offline root held without its key and a managed child CA that holds its own."""
+    root_key = _key()
+    root_cert = _ca_cert(f'494 Root {uuid.uuid4().hex[:8]}', root_key)
+    root = _import(auth_client, root_cert)
+    child_key = _key()
+    child_cert = _ca_cert(f'494 Sub {uuid.uuid4().hex[:8]}', child_key, root_cert, root_key)
+    child = _import(auth_client, child_cert, child_key)
+    assert child['status'] == 'Active' and child['has_private_key'] is True
+    return {'root_key': root_key, 'root_cert': root_cert, 'root': root,
+            'child_key': child_key, 'child_cert': child_cert, 'child': child}
+
+
+def _seconds_ago(hours):
+    return (datetime.now(timezone.utc) - timedelta(hours=hours)).replace(microsecond=0)
+
+
+class TestPermanentEntry:
+
+    def test_key_compromise_with_invalidity_revokes_the_child_from_the_entry(self, app, auth_client, hierarchy):
+        h = hierarchy
+        revoked_at, invalidity = _seconds_ago(5), _seconds_ago(48)
+        crl = _crl(h['root_key'], h['root_cert'], number=4, entries=[
+            (h['child_cert'].serial_number, revoked_at, x509.ReasonFlags.key_compromise, invalidity)])
+        r = _upload(auth_client, h['root']['id'], crl)
+        assert r.status_code == 200, r.data[:300]
+        data = get_json(r)['data']
+        assert (data['revoked_cas'], data['held_cas']) == (1, 0)
+
+        child = _get(auth_client, h['child']['id'])
+        assert child['status'] == 'Revoked' and child['revoked'] is True
+        assert child['revoke_reason'] == 'keyCompromise'
+        assert _parse(child['revoked_at']) == revoked_at
+        assert _parse(child['invalidity_at']) == invalidity
+        assert _problem(app, h['child']['id']) is not None
+        assert _issue(auth_client, h['child']['id']).status_code >= 400
+
+        records = _records(app, h['root']['refid'], h['child_cert'].serial_number)
+        assert len(records) == 1 and records[0].published is True and records[0].certificate_id is None
+        assert records[0].revoked_at.replace(tzinfo=None) == revoked_at.replace(tzinfo=None)
+
+        audits = _audits(app, 'ca_revoked_by_external_crl', h['child']['id'])
+        assert len(audits) == 1
+        assert 'keyCompromise' in audits[0].details and '#4' in audits[0].details
+        assert revoked_at.replace(tzinfo=None).isoformat() in audits[0].details
+        assert audits[0].username
+
+    def test_no_reason_is_a_permanent_revocation(self, app, auth_client, hierarchy):
+        h = hierarchy
+        crl = _crl(h['root_key'], h['root_cert'], entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), None, None)])
+        assert _upload(auth_client, h['root']['id'], crl).status_code == 200
+        child = _get(auth_client, h['child']['id'])
+        assert child['status'] == 'Revoked' and child['revoke_reason'] == 'unspecified'
+        assert len(_records(app, h['root']['refid'], h['child_cert'].serial_number)) == 1
+
+    def test_a_later_crl_without_the_entry_lifts_nothing(self, app, auth_client, hierarchy):
+        h = hierarchy
+        assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=1, entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.superseded, None)])).status_code == 200
+        assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=2)).status_code == 200
+        assert _get(auth_client, h['child']['id'])['status'] == 'Revoked'
+        assert _problem(app, h['child']['id']) is not None
+
+
+class TestHold:
+
+    def test_hold_refuses_then_lifts_then_becomes_permanent(self, app, auth_client, hierarchy):
+        h = hierarchy
+        serial = h['child_cert'].serial_number
+        held_at = _seconds_ago(3)
+        r = _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=1, entries=[
+            (serial, held_at, x509.ReasonFlags.certificate_hold, None)]))
+        data = get_json(r)['data']
+        assert (data['revoked_cas'], data['held_cas']) == (0, 1)
+        child = _get(auth_client, h['child']['id'])
+        assert child['on_hold'] is True and child['revoke_reason'] == 'certificateHold'
+        assert _parse(child['revoked_at']) == held_at
+        assert 'hold' in _problem(app, h['child']['id'])
+        assert _issue(auth_client, h['child']['id']).status_code >= 400
+        assert _records(app, h['root']['refid'], serial) == []
+        assert len(_audits(app, 'ca_held_by_external_crl', h['child']['id'])) == 1
+
+        # The next CRL no longer lists it: issuance comes back
+        assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=2)).status_code == 200
+        child = _get(auth_client, h['child']['id'])
+        assert child['status'] == 'Active' and child['on_hold'] is False
+        assert _problem(app, h['child']['id']) is None
+        assert _issue(auth_client, h['child']['id']).status_code in (200, 201)
+
+        # Held again, then revoked for good by a later CRL
+        _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=3, entries=[
+            (serial, held_at, x509.ReasonFlags.certificate_hold, None)]))
+        assert _problem(app, h['child']['id']) is not None
+        r = _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=4, entries=[
+            (serial, _seconds_ago(1), x509.ReasonFlags.key_compromise, None)]))
+        assert get_json(r)['data']['revoked_cas'] == 1
+        child = _get(auth_client, h['child']['id'])
+        assert child['status'] == 'Revoked' and child['revoke_reason'] == 'keyCompromise' and child['on_hold'] is False
+        assert len(_records(app, h['root']['refid'], serial)) == 1
+
+
+class TestWhatTouchesNothing:
+
+    def test_an_old_serial_of_the_ca_leaves_it_intact(self, app, auth_client, hierarchy):
+        h = hierarchy
+        from models import CA, db
+        old_serial = h['child_cert'].serial_number + 1
+        with app.app_context():
+            # A renewal can leave the column on the previous certificate's serial
+            db.session.get(CA, h['child']['id']).serial_number = str(old_serial)
+            db.session.commit()
+        crl = _crl(h['root_key'], h['root_cert'], entries=[
+            (old_serial, _seconds_ago(1), x509.ReasonFlags.key_compromise, None)])
+        assert get_json(_upload(auth_client, h['root']['id'], crl))['data']['revoked_cas'] == 0
+        assert _get(auth_client, h['child']['id'])['status'] == 'Active'
+        assert _problem(app, h['child']['id']) is None
+
+    @pytest.mark.parametrize('flaw', ['signature', 'issuer', 'older'])
+    def test_a_refused_crl_touches_no_ca(self, app, auth_client, hierarchy, flaw):
+        h = hierarchy
+        entries = [(h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.key_compromise, None)]
+        if flaw == 'older':
+            assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=5)).status_code == 200
+            crl = _crl(h['root_key'], h['root_cert'], number=6, entries=entries,
+                       this_update=datetime.now(timezone.utc) - timedelta(days=2))
+        elif flaw == 'signature':
+            crl = _crl(_key(), h['root_cert'], entries=entries)
+        else:
+            other_key = _key()
+            crl = _crl(other_key, _ca_cert('494 Someone Else', other_key), entries=entries)
+        assert _upload(auth_client, h['root']['id'], crl).status_code >= 400
+        assert _get(auth_client, h['child']['id'])['status'] == 'Active'
+        assert _records(app, h['root']['refid'], h['child_cert'].serial_number) == []
+        assert _audits(app, 'ca_revoked_by_external_crl', h['child']['id']) == []
+
+    def test_remove_from_crl_in_a_base_crl_is_ignored_with_a_warning(self, app, auth_client, hierarchy, caplog):
+        h = hierarchy
+        crl = _crl(h['root_key'], h['root_cert'], entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.remove_from_crl, None)])
+        with caplog.at_level(logging.WARNING):
+            r = _upload(auth_client, h['root']['id'], crl)
+        assert r.status_code == 200
+        assert (get_json(r)['data']['revoked_cas'], get_json(r)['data']['held_cas']) == (0, 0)
+        assert any('removeFromCRL' in rec.getMessage() for rec in caplog.records if rec.levelno == logging.WARNING)
+        assert _get(auth_client, h['child']['id'])['status'] == 'Active'
+        assert _problem(app, h['child']['id']) is None
+
+
+class TestBelowAndAfter:
+
+    def _grandchild(self, auth_client, h):
+        key = _key()
+        cert = _ca_cert(f'494 Issuing {uuid.uuid4().hex[:8]}', key, h['child_cert'], h['child_key'])
+        return _import(auth_client, cert, key)
+
+    @pytest.mark.parametrize('reason', [x509.ReasonFlags.key_compromise, x509.ReasonFlags.certificate_hold])
+    def test_a_grandchild_is_refused_by_the_existing_chain_rule(self, app, auth_client, hierarchy, reason):
+        h = hierarchy
+        grandchild = self._grandchild(auth_client, h)
+        assert _problem(app, grandchild['id']) is None
+        _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), reason, None)]))
+        assert _problem(app, grandchild['id']) is not None
+        assert _issue(auth_client, grandchild['id']).status_code >= 400
+        from models import CA, db
+        with app.app_context():
+            assert db.session.get(CA, grandchild['id']).revoked_in_chain is True
+
+    def test_a_child_imported_after_the_crl_arrives_revoked(self, app, auth_client):
+        root_key = _key()
+        root_cert = _ca_cert(f'494 Late Root {uuid.uuid4().hex[:8]}', root_key)
+        root = _import(auth_client, root_cert)
+        child_key = _key()
+        child_cert = _ca_cert(f'494 Late Sub {uuid.uuid4().hex[:8]}', child_key, root_cert, root_key)
+        revoked_at = _seconds_ago(2)
+        assert _upload(auth_client, root['id'], _crl(root_key, root_cert, entries=[
+            (child_cert.serial_number, revoked_at, x509.ReasonFlags.ca_compromise, None)])).status_code == 200
+        child = _import(auth_client, child_cert, child_key)
+        assert child['status'] == 'Revoked' and child['revoke_reason'] == 'cACompromise'
+        assert _parse(child['revoked_at']) == revoked_at
+        assert _problem(app, child['id']) is not None
+        assert len(_records(app, root['refid'], child_cert.serial_number)) == 1
+
+    def test_a_child_imported_while_on_hold_is_refused(self, app, auth_client):
+        root_key = _key()
+        root_cert = _ca_cert(f'494 Late Hold Root {uuid.uuid4().hex[:8]}', root_key)
+        root = _import(auth_client, root_cert)
+        child_key = _key()
+        child_cert = _ca_cert(f'494 Late Hold Sub {uuid.uuid4().hex[:8]}', child_key, root_cert, root_key)
+        assert _upload(auth_client, root['id'], _crl(root_key, root_cert, entries=[
+            (child_cert.serial_number, _seconds_ago(2), x509.ReasonFlags.certificate_hold, None)])).status_code == 200
+        child = _import(auth_client, child_cert, child_key)
+        assert child['on_hold'] is True
+        assert _problem(app, child['id']) is not None
+        assert _records(app, root['refid'], child_cert.serial_number) == []
+
+
+class TestTwinRecord:
+
+    def test_a_crl_installed_on_the_twin_revokes_the_child(self, app, auth_client, hierarchy):
+        h = hierarchy
+        from models import CA, db
+        with app.app_context():
+            first = db.session.get(CA, h['root']['id'])
+            twin = CA(refid=f'494-twin-{uuid.uuid4().hex[:10]}', descr=f'{first.descr} twin', serial=0,
+                      prv=None, crt=first.crt, subject=first.subject, issuer=first.issuer,
+                      ocsp_enabled=True, cdp_enabled=True)
+            db.session.add(twin)
+            db.session.commit()
+            twin_id = twin.id
+        crl = _crl(h['root_key'], h['root_cert'], entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.key_compromise, None)])
+        r = _upload(auth_client, twin_id, crl)
+        assert r.status_code == 200, r.data[:300]
+        assert get_json(r)['data']['revoked_cas'] == 1
+        assert _get(auth_client, h['child']['id'])['status'] == 'Revoked'
+        assert _problem(app, h['child']['id']) is not None
+
+
+class TestHighAvailability:
+
+    def test_a_crl_installed_by_another_node_lifts_the_hold_here(self, app, auth_client, hierarchy):
+        """The entries cached by this process belong to one CRL row: a newer row, written by any
+        node, is read from the database at the next issuance."""
+        h = hierarchy
+        from services.crl import external
+        _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=1, entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.certificate_hold, None)]))
+        assert _problem(app, h['child']['id']) is not None
+        with external._ENTRY_CACHE_GUARD:
+            stale = external._ENTRY_CACHE.get(h['root']['id'])
+        assert stale is not None
+        _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=2))
+        # This process never saw the second upload: its cache still holds the first CRL
+        with external._ENTRY_CACHE_GUARD:
+            external._ENTRY_CACHE[h['root']['id']] = stale
+        assert _problem(app, h['child']['id']) is None

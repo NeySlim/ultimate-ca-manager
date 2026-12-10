@@ -63,6 +63,176 @@ def _entry_reason(entry) -> Optional[x509.ReasonFlags]:
         return None
 
 
+def _entry_invalidity(entry):
+    """The entry's invalidityDate (RFC 5280 5.3.2), naive UTC, or None."""
+    try:
+        value = entry.extensions.get_extension_for_class(x509.InvalidityDate).value
+    except x509.ExtensionNotFound:
+        return None
+    return _naive_utc(getattr(value, 'invalidity_date_utc', None) or value.invalidity_date)
+
+
+def _reason_name(flag) -> str:
+    """The stored spelling of a CRLReason, 'unspecified' when the entry has none."""
+    from utils.revocation_reasons import REASON_BY_CODE, REASON_CODES
+    return REASON_BY_CODE.get(REASON_CODES.get(flag), 'unspecified') if flag is not None else 'unspecified'
+
+
+def _any_external_crl() -> bool:
+    """Whether some CA serves an uploaded CRL, asked once per request: without one nothing is on hold."""
+    from models.ca import _request_cache
+    cache = _request_cache('_ucm_external_hold')
+    if cache is not None and '_any' in cache:
+        return cache['_any']
+    found = db.session.query(CRLMetadata.id).filter(CRLMetadata.is_external.is_(True)).first() is not None
+    if cache is not None:
+        cache['_any'] = found
+    return found
+
+
+def _latest_issuer_crl(parent):
+    """The most recent base CRL served by *parent* or a record of its key: (id, ca_id, is_external) or None."""
+    from services.ocsp_service import twin_ca_ids
+    return db.session.query(CRLMetadata.id, CRLMetadata.ca_id, CRLMetadata.is_external).filter(
+        CRLMetadata.ca_id.in_(twin_ca_ids(parent.id)), CRLMetadata.is_delta.is_(False)).order_by(
+        CRLMetadata.this_update.desc(), CRLMetadata.crl_number.desc(), CRLMetadata.id.desc()).first()
+
+
+def _issuer_entry(ca):
+    """(revoked_at, reason flag, invalidity) of *ca*'s current certificate in the latest base CRL of
+    its issuer when that CRL is an uploaded one, else None. Read from the database each time (HA)."""
+    if not ca.crt or not _any_external_crl():
+        return None
+    serial = ca.certificate_serial
+    parent = ca.issuing_ca() if serial is not None else None
+    if parent is None or parent.id is None:
+        return None
+    row = _latest_issuer_crl(parent)
+    if row is None or not row.is_external:
+        return None
+    return _served_entries(row.ca_id, row.id).get(serial)
+
+
+def hold_entry(ca):
+    """(held since, 'certificateHold') while the latest base CRL of *ca*'s issuer lists its current
+    certificate on hold; None otherwise. A permanently revoked CA is not on hold."""
+    if ca.revoked:
+        return None
+    entry = _issuer_entry(ca)
+    if entry is None or entry[1] != x509.ReasonFlags.certificate_hold:
+        return None
+    return entry[0], 'certificateHold'
+
+
+def _permanent(entry) -> bool:
+    return entry is not None and entry[1] not in (x509.ReasonFlags.certificate_hold,
+                                                  x509.ReasonFlags.remove_from_crl)
+
+
+def _revoke_from_entry(ca, parent, entry):
+    """Revoke *ca* under *parent* as revoke_ca does, with the entry's date, reason and invalidity:
+    the parent's record (published, the CRL lists it) and the CA's columns. No commit; returns
+    whether the CA was not revoked before."""
+    from models import RevokedSerial
+    from utils.serial_format import canonical_serial
+    serial = ca.certificate_serial
+    column = canonical_serial(serial)
+    record = (RevokedSerial.query.filter_by(caref=parent.refid, serial_number=column)
+              .order_by(RevokedSerial.id).first())
+    was_revoked = bool(ca.revoked) or record is not None
+    if record is None:
+        revoked_at, reason, invalidity = entry
+        cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt), default_backend())
+        record = RevokedSerial(
+            caref=parent.refid, serial_number=column, revoked_at=revoked_at,
+            revoke_reason=_reason_name(reason), invalidity_at=invalidity,
+            valid_to=_naive_utc(cert.not_valid_after_utc), certificate_id=None, published=True)
+        db.session.add(record)
+    elif not record.published:
+        record.published = True
+    # The serial of the certificate held now, as revoke_ca writes it
+    ca.serial_number = str(serial)
+    if not ca.revoked:
+        ca.revoked = True
+        ca.revoked_at = record.revoked_at
+        ca.revoke_reason = record.revoke_reason
+        ca.invalidity_at = record.invalidity_at
+    return not was_revoked
+
+
+def revoke_from_served_crl(ca) -> bool:
+    """A CA created from an imported certificate that the issuer's served external CRL revokes for
+    good arrives revoked (#494). No commit; returns whether it applied."""
+    entry = _issuer_entry(ca)
+    if not _permanent(entry):
+        return False
+    return _revoke_from_entry(ca, ca.issuing_ca(), entry)
+
+
+def _managed_children(ca):
+    """The CAs whose current certificate *ca*'s key signed (any record of that key), with that issuer."""
+    from sqlalchemy import or_
+    from utils.cert_issuer import same_key_refids
+    refids = set(same_key_refids(ca))
+    found = []
+    for child in CA.query.filter(or_(CA.issuer == ca.subject, CA.caref.in_(refids)),
+                                 CA.refid.notin_(refids)).order_by(CA.id).all():
+        if not child.crt:
+            continue
+        parent = child.issuing_ca()
+        if parent is not None and parent.refid in refids and child.certificate_serial is not None:
+            found.append((child, parent))
+    return found
+
+
+def _sync_listed_cas(ca, crl, children):
+    """Apply what *crl* says of *children* (``(child, parent, held before)``): a permanent entry revokes,
+    certificateHold suspends (read at issuance, nothing stored). Returns the effects to audit."""
+    entries = {entry.serial_number: entry for entry in crl}
+    effects = []
+    for child, parent, held_before in children:
+        entry = entries.get(child.certificate_serial)
+        if entry is None:
+            if held_before:
+                effects.append(('lifted', child, None))
+            continue
+        flag = _entry_reason(entry)
+        if flag == x509.ReasonFlags.remove_from_crl:
+            continue  # warned with the other entries of this kind
+        facts = (_naive_utc(entry.revocation_date_utc), flag, _entry_invalidity(entry))
+        if flag == x509.ReasonFlags.certificate_hold:
+            if not child.revoked:
+                effects.append(('held', child, facts) if not held_before else ('still_held', child, facts))
+            continue
+        if _revoke_from_entry(child, parent, facts):
+            effects.append(('revoked', child, facts))
+    return effects
+
+
+def _audit_effects(effects, ca, number, username):
+    from services.audit_service import AuditService
+    for kind, child, facts in effects:
+        if kind == 'revoked':
+            revoked_at, flag, invalidity = facts
+            details = (f"CA {child.descr} revoked by the external CRL #{number} of CA {ca.descr}: "
+                       f"reason {_reason_name(flag)}, revoked at {revoked_at.isoformat()}"
+                       + (f", invalidity date {invalidity.isoformat()}" if invalidity else '')
+                       + f"; CRL imported by {username}")
+            AuditService.log_ca('ca_revoked_by_external_crl', child, details, username=username)
+        elif kind == 'held':
+            AuditService.log_ca(
+                'ca_held_by_external_crl', child,
+                f"CA {child.descr} on hold (certificateHold) in the external CRL #{number} of CA {ca.descr} "
+                f"since {facts[0].isoformat()}: it cannot issue while a CRL lists it; CRL imported by {username}",
+                username=username)
+        elif kind == 'lifted':
+            AuditService.log_ca(
+                'ca_hold_lifted_by_external_crl', child,
+                f"CA {child.descr} is no longer on hold: the external CRL #{number} of CA {ca.descr} "
+                f"does not list it; CRL imported by {username}",
+                username=username)
+
+
 class ExternalCRLMixin:
 
     @staticmethod
@@ -180,6 +350,14 @@ class ExternalCRLMixin:
                     f"CRL number {number} is already used by another CRL of this CA")
             stored_number = number
 
+        for entry in crl:
+            if _entry_reason(entry) == x509.ReasonFlags.remove_from_crl:
+                # RFC 5280 5.3.1: removeFromCRL belongs to delta CRLs only
+                logger.warning("External CRL of CA %s lists serial %x with removeFromCRL: ignored in a base CRL",
+                               ca.descr, entry.serial_number)
+        # Read before the new row is served: which listed CA was already on hold
+        children = [(child, parent, hold_entry(child) is not None) for child, parent in _managed_children(ca)]
+
         entries = len(crl)
         crl_metadata = CRLMetadata(
             ca_id=ca.id,
@@ -198,6 +376,8 @@ class ExternalCRLMixin:
         # What this CRL lists reaches relying parties: its records may never be lifted (#450)
         from services.cert.local_revocation import publish_serials
         publish_serials(ca, [entry.serial_number for entry in crl])
+        # Same transaction as the CRL: a refused CRL revokes nothing (#494)
+        effects = _sync_listed_cas(ca, crl, children)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the
@@ -224,6 +404,13 @@ class ExternalCRLMixin:
             f"{purged} cached OCSP response(s) invalidated)",
             username=username,
         )
+        _audit_effects(effects, ca, stored_number, username)
+        from models.ca import clear_request_caches
+        clear_request_caches()
+        crl_metadata.ca_effects = {
+            'revoked_cas': sum(1 for kind, _, _ in effects if kind == 'revoked'),
+            'held_cas': sum(1 for kind, _, _ in effects if kind in ('held', 'still_held')),
+        }
 
         with _ENTRY_CACHE_GUARD:
             _ENTRY_CACHE.pop(ca.id, None)
@@ -261,27 +448,33 @@ class ExternalCRLMixin:
         if not row or not row.is_external:
             return None
 
-        with _ENTRY_CACHE_GUARD:
-            cached = _ENTRY_CACHE.get(ca_id)
-        if not cached or cached[0] != row.id:
-            full = db.session.get(CRLMetadata, row.id)
-            if not full or not full.crl_der:
-                return None
-            try:
-                crl = x509.load_der_x509_crl(full.crl_der, default_backend())
-            except Exception as e:
-                logger.error(f"Failed to parse stored external CRL {row.id}: {e}")
-                return None
-            mapping = {
-                entry.serial_number: (
-                    _naive_utc(entry.revocation_date_utc), _entry_reason(entry)
-                )
-                for entry in crl
-            }
-            cached = (row.id, mapping)
-            with _ENTRY_CACHE_GUARD:
-                if len(_ENTRY_CACHE) >= _ENTRY_CACHE_MAX_CAS:
-                    _ENTRY_CACHE.clear()
-                _ENTRY_CACHE[ca_id] = cached
+        entry = _served_entries(ca_id, row.id).get(serial_int)
+        return entry[:2] if entry is not None else None
 
-        return cached[1].get(serial_int)
+
+def _served_entries(ca_id: int, row_id: int) -> dict:
+    """{serial: (revoked_at, reason flag, invalidity)} of CRL row *row_id* of CA *ca_id*, parsed once.
+    The row is immutable: the cache can only miss a newer one, which its id tells apart."""
+    with _ENTRY_CACHE_GUARD:
+        cached = _ENTRY_CACHE.get(ca_id)
+    if cached and cached[0] == row_id:
+        return cached[1]
+    full = db.session.get(CRLMetadata, row_id)
+    if not full or not full.crl_der:
+        return {}
+    try:
+        crl = x509.load_der_x509_crl(full.crl_der, default_backend())
+    except Exception as e:
+        logger.error(f"Failed to parse stored external CRL {row_id}: {e}")
+        return {}
+    mapping = {
+        entry.serial_number: (
+            _naive_utc(entry.revocation_date_utc), _entry_reason(entry), _entry_invalidity(entry)
+        )
+        for entry in crl
+    }
+    with _ENTRY_CACHE_GUARD:
+        if len(_ENTRY_CACHE) >= _ENTRY_CACHE_MAX_CAS:
+            _ENTRY_CACHE.clear()
+        _ENTRY_CACHE[ca_id] = (row_id, mapping)
+    return mapping
