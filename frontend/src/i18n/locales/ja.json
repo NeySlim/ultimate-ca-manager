@@ -2814,6 +2814,7 @@
       "quotaType": "タイプ",
       "quotaCountInvalid": "1 以上の整数",
       "quotaWindowInvalid": "1 秒から 10 年まで",
+      "quotaWindowHint": "≈ {{duration}}、スライディングウィンドウ",
       "quotaUsage": "{{window}} あたり {{used}} / {{count}}",
       "quotaUsageTyped": "{{type}}: {{usage}}",
       "noQuota": "上限なし",

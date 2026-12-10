@@ -2814,6 +2814,7 @@
       "quotaType": "Tipo",
       "quotaCountInvalid": "Um número inteiro de pelo menos 1",
       "quotaWindowInvalid": "De 1 segundo a 10 anos",
+      "quotaWindowHint": "≈ {{duration}}, janela deslizante",
       "quotaUsage": "{{used}} / {{count}} em {{window}}",
       "quotaUsageTyped": "{{type}}: {{usage}}",
       "noQuota": "Sem limite",

@@ -2814,6 +2814,7 @@
       "quotaType": "Type",
       "quotaCountInvalid": "A whole number of at least 1",
       "quotaWindowInvalid": "From 1 second to 10 years",
+      "quotaWindowHint": "≈ {{duration}}, sliding window",
       "quotaUsage": "{{used}} / {{count}} in {{window}}",
       "quotaUsageTyped": "{{type}}: {{usage}}",
       "noQuota": "No limit",

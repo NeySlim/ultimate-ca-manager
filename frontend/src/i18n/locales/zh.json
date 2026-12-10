@@ -2814,6 +2814,7 @@
       "quotaType": "类型",
       "quotaCountInvalid": "至少为 1 的整数",
       "quotaWindowInvalid": "1 秒到 10 年",
+      "quotaWindowHint": "≈ {{duration}}，滑动窗口",
       "quotaUsage": "{{window}} 内 {{used}} / {{count}}",
       "quotaUsageTyped": "{{type}}：{{usage}}",
       "noQuota": "无限额",

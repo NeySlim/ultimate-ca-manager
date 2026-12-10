@@ -13,7 +13,7 @@ const OTHERS = ['de', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'uk', 'zh']
 const KEYS = ['limitsTitle', 'limitsSub', 'editLimitsTitle', 'validationTypes', 'validationTypesHelp', 'allTypes',
   'typeNone', 'profiles', 'profilesHelp', 'allProfiles', 'noProfiles', 'nothingAllowed', 'nothingAllowedShort',
   'quotas', 'quotasHelp', 'addQuota', 'removeQuota', 'quotaCount', 'quotaWindow', 'quotaCountInvalid',
-  'quotaWindowInvalid', 'quotaUsage', 'noQuota', 'limitsSaved', 'limitsSaveFailed']
+  'quotaWindowInvalid', 'quotaWindowHint', 'quotaUsage', 'noQuota', 'limitsSaved', 'limitsSaveFailed']
 // The help of en, fr, ru, zh and es names a certificate without CA/B Forum policy this way
 const HELP_NONE = { fr: 'Sans type', ru: 'Без типа', zh: '无类型', es: 'Sin tipo' }
 const vars = (s) => (String(s).match(/\{\{\w+\}\}/g) || []).sort()

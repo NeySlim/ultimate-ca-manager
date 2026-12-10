@@ -2936,6 +2936,7 @@
       "quotaType": "Тип",
       "quotaCountInvalid": "Ціле число не менше 1",
       "quotaWindowInvalid": "Від 1 секунди до 10 років",
+      "quotaWindowHint": "≈ {{duration}}, ковзне вікно",
       "quotaUsage": "{{used}} / {{count}} за {{window}}",
       "quotaUsageTyped": "{{type}}: {{usage}}",
       "noQuota": "Без ліміту",

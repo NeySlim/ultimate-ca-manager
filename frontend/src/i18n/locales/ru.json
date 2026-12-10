@@ -2936,6 +2936,7 @@
       "quotaType": "Тип",
       "quotaCountInvalid": "Целое число не меньше 1",
       "quotaWindowInvalid": "От 1 секунды до 10 лет",
+      "quotaWindowHint": "≈ {{duration}}, скользящее окно",
       "quotaUsage": "{{used}} / {{count}} за {{window}}",
       "quotaUsageTyped": "{{type}}: {{usage}}",
       "noQuota": "Без лимита",

@@ -124,6 +124,19 @@ describe('EabTab restrictions and quotas', () => {
     })))
   })
 
+  it('reads the quota window as a sliding window, not as a validity that ends', async () => {
+    mocks.list.mockResolvedValue({ data: [] })
+    renderTab({ showCreateModal: true })
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Restrictions and quotas/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add a limit' }))
+    const row = screen.getByTestId('eab-create-quota-0')
+    fireEvent.change(within(row).getByRole('textbox', { name: 'Every' }), { target: { value: '10' } })
+    fireEvent.change(within(row).getByRole('combobox', { name: en.common.duration.unit }), { target: { value: 'minutes' } })
+    expect(within(row).getByText('≈ 10 minutes, sliding window')).toBeInTheDocument()
+    expect(row.textContent).not.toMatch(/if issued now/)
+  })
+
   it('refuses a quota of zero or beyond ten years before sending', async () => {
     mocks.list.mockResolvedValue({ data: [] })
     renderTab({ showCreateModal: true })

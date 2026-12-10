@@ -575,6 +575,7 @@
       "quotaType": "Type",
       "quotaCountInvalid": "Un nombre entier d’au moins 1",
       "quotaWindowInvalid": "De 1 seconde à 10 ans",
+      "quotaWindowHint": "≈ {{duration}}, fenêtre glissante",
       "quotaUsage": "{{used}} / {{count}} sur {{window}}",
       "quotaUsageTyped": "{{type}} : {{usage}}",
       "noQuota": "Aucune limite",

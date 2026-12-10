@@ -2,8 +2,8 @@
 import { useTranslation } from 'react-i18next'
 import { NumberInput, Select, SegmentedField } from '../../components/atelier/Form'
 import { Btn, IconBtn } from '../../components/atelier'
-import { DurationHint, DurationInputs } from '../../components/atelier/DurationField'
-import { DURATION_UNITS } from '../../lib/duration'
+import { DurationInputs } from '../../components/atelier/DurationField'
+import { DURATION_UNITS, durationSeconds, durationWords } from '../../lib/duration'
 import { EAB_TYPES, quotaProblems, typeLabel } from './eabLimits'
 
 const ALL = '__all__'
@@ -18,6 +18,7 @@ const toggled = (list, value, every) => {
 function QuotaRow({ id, quota, onChange, onRemove, showErrors }) {
   const { t } = useTranslation()
   const problems = showErrors ? quotaProblems(quota) : {}
+  const windowWords = quotaProblems(quota).window ? '' : durationWords(durationSeconds(quota.window), t)
   return (
     <div className="eab-quota-row" data-testid={id}>
       <NumberInput id={`${id}-count`} label={t('acme.eab.quotaCount')} value={quota.count}
@@ -26,7 +27,8 @@ function QuotaRow({ id, quota, onChange, onRemove, showErrors }) {
         <label htmlFor={`${id}-window`}>{t('acme.eab.quotaWindow')}</label>
         <DurationInputs id={`${id}-window`} value={quota.window} units={DURATION_UNITS} onChange={(window) => onChange({ ...quota, window })}
           inputProps={{ 'aria-invalid': problems.window ? 'true' : undefined }} />
-        <DurationHint id={`${id}-window-hint`} value={quota.window} />
+        {/* A sliding window, not a validity: no end date */}
+        {windowWords && <small id={`${id}-window-hint`} className="validity-hint">{t('acme.eab.quotaWindowHint', { duration: windowWords })}</small>}
         {problems.window && <p className="field-error">{t(problems.window)}</p>}
       </div>
       <Select id={`${id}-type`} label={t('acme.eab.quotaType')} value={quota.type} onChange={(type) => onChange({ ...quota, type })}
