@@ -252,7 +252,8 @@ def bulk_change_dns_provider():
 
     results = {'success': [], 'failed': []}
     for order_id in ids:
-        order = db.session.get(AcmeClientOrder, order_id) if isinstance(order_id, int) else None
+        is_id = isinstance(order_id, int) and not isinstance(order_id, bool)
+        order = db.session.get(AcmeClientOrder, order_id) if is_id else None
         if order is None:
             results['failed'].append({'id': order_id, 'error': 'Order not found'})
             continue
