@@ -148,13 +148,14 @@ def _lock(cred_id) -> Optional[AcmeEabCredential]:
                               .execution_options(populate_existing=True)).scalar_one_or_none()
 
 
-def reserve(cred_id: int, order_id: str, kind: str):
+def reserve(cred_id: int, order_id: str, kind: str, commit: bool = True):
     """Count one issuance of *kind* under the credential, if its quotas allow it.
 
     Returns (issuance id, None) or (None, QuotaRefusal). The check and the row are one transaction
     under the credential's row lock, committed before signing: concurrent finalizes, on any node,
-    see each other's rows, and the lock is not held while the CA signs. A refusal leaves the
-    transaction to the caller, whose next commit or rollback (an approval's included) releases it."""
+    see each other's rows, and the lock is not held while the CA signs. With ``commit=False`` (an
+    approval's transaction) the row is only flushed: the caller's commit or rollback decides it,
+    together with the approver's vote. A refusal leaves the transaction to the caller."""
     try:
         cred = _lock(cred_id)
         if cred is None:
@@ -169,21 +170,28 @@ def reserve(cred_id: int, order_id: str, kind: str):
         ).delete(synchronize_session=False)
         row = AcmeEabIssuance(eab_kid=cred.kid, order_id=order_id, validation_type=kind, issued_at=now)
         db.session.add(row)
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
         return row.id, None
     except Exception:
         db.session.rollback()
         raise
 
 
-def release(issuance_id) -> None:
-    """Forget a reservation whose certificate was not issued."""
+def release(issuance_id, commit: bool = True) -> None:
+    """Forget a reservation whose certificate was not issued; ``commit=False`` inside an approval's
+    transaction, whose rollback must still drop the vote."""
     if not issuance_id:
         return
     try:
         db.session.query(AcmeEabIssuance).filter(AcmeEabIssuance.id == issuance_id).delete(
             synchronize_session=False)
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
     except Exception:  # noqa: BLE001 - a row left behind only counts against the quota, never for it
         db.session.rollback()
         logger.exception("EAB quota: reservation %s not released", issuance_id)

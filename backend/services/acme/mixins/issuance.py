@@ -208,7 +208,8 @@ class IssuanceMixin:
 
         reservation = None
         if eab_cred is not None:
-            reservation, quota = eab_limits.reserve(eab_cred.id, order.order_id, eab_kind)
+            reservation, quota = eab_limits.reserve(
+                eab_cred.id, order.order_id, eab_kind, commit=approval is None)
             if quota is not None:
                 self._last_finalize_error_type = 'rateLimited'
                 self._last_finalize_retry_after = quota.retry_after
@@ -228,12 +229,12 @@ class IssuanceMixin:
                 )
         except BaseException:
             db.session.rollback()
-            eab_limits.release(reservation)
+            eab_limits.release(reservation, commit=approval is None)
             raise
 
         if not success:
             # Not issued: the quota does not count it
-            eab_limits.release(reservation)
+            eab_limits.release(reservation, commit=approval is None)
             exc = getattr(self, '_last_signing_exception', None)
             if isinstance(exc, CabfRefused):
                 from services.cabf.acme import error_type
