@@ -7,7 +7,7 @@ import { render, screen, within } from '@testing-library/react'
 
 const i18n = vi.hoisted(() => ({ language: 'en' }))
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key, opts) => (opts?.count !== undefined ? `${key}:${opts.count}` : key), i18n }),
+  useTranslation: () => ({ t: (key, opts) => (key === 'cas.level.option' ? opts.name : opts?.count !== undefined ? `${key}:${opts.count}` : key), i18n }),
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 import DomainForm from '../DomainForm'

@@ -1843,6 +1843,13 @@
       "typeName": "Para confirmar, escriba el nombre de la CA:",
       "submit": "Eliminar todo",
       "deleted": "Eliminados: la CA, {{subCas}} y {{certificates}}"
+    },
+    "level": {
+      "root": "Raíz",
+      "intermediate": "Intermedia",
+      "intermediateN": "Intermedia, nivel {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}, superior: {{parent}})"
     }
   },
   "csrs": {

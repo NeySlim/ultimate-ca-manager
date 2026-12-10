@@ -4,6 +4,7 @@
  * the whole inventory. A certificate's name or chevron opens it in the zone's inspector, where its
  * actions live.
  */
+import { caOptionLabeler } from '../lib/caSelection'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useLocation } from 'react-router'
@@ -525,14 +526,15 @@ export default function CertificatesPage() {
     const byId = Object.fromEntries(cas.map((c) => [c.id, c]))
     const rootOf = (c) => { let x = c; const seen = new Set(); while (x?.parent_id && byId[x.parent_id] && !seen.has(x.id)) { seen.add(x.id); x = byId[x.parent_id] } return x }
     const name = (c) => c.descr || c.common_name || `#${c.id}`
+    const levelOf = caOptionLabeler(t, cas, cas, name)
     const groups = new Map()
     for (const c of cas) {
       const root = rootOf(c)
       if (!groups.has(root.id)) groups.set(root.id, { label: name(root), options: [] })
-      groups.get(root.id).options.push({ value: String(c.id), label: name(c), root: c.id === root.id })
+      groups.get(root.id).options.push({ value: String(c.id), label: levelOf(c), root: c.id === root.id })
     }
     return [...groups.values()].map((g) => ({ ...g, options: [...g.options.filter((o) => o.root), ...g.options.filter((o) => !o.root)] }))
-  }, [cas])
+  }, [cas, t])
   const sources = (certStats.sources || []).map((s) => ({ value: s, label: sourceLabel(s, t) }))
 
   const columns = useMemo(() => certificateColumns(t), [t])

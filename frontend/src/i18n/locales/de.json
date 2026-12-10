@@ -1843,6 +1843,13 @@
       "typeName": "Geben Sie zur Bestätigung den Namen der CA ein:",
       "submit": "Alles löschen",
       "deleted": "Gelöscht: die CA, {{subCas}} und {{certificates}}"
+    },
+    "level": {
+      "root": "Root-CA",
+      "intermediate": "Zwischen-CA",
+      "intermediateN": "Zwischen-CA, Ebene {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}, übergeordnet: {{parent}})"
     }
   },
   "csrs": {

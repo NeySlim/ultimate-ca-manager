@@ -3,7 +3,7 @@ import { Btn, Facts, Pill, Notice, RecordList, RecordRow, Section, SkeletonPanel
 import { NumberInput, Select, Textarea, ToggleSwitch } from '../../components/atelier/Form'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { formatDate } from '../../lib/utils'
-import { anchorPickerCas } from '../../lib/caSelection'
+import { anchorPickerCas, withLevels } from '../../lib/caSelection'
 import AdminLockLabel from './AdminLockLabel'
 import AnomalyList from './AnomalyList'
 import { shownNumber, typedNumber } from './numberFields'
@@ -240,7 +240,7 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
               <>
                 <Select id="set-mtls_trusted_ca_id" label={t('settings.mtls.trustedCA')} value={mtlsSettings.trusted_ca_id || ''}
                   onChange={(val) => setMtlsSettings((prev) => ({ ...prev, trusted_ca_id: val }))} placeholder={t('settings.mtls.selectCA')}
-                  options={anchorPickerCas(cas, mtlsSettings.trusted_ca_id).map((ca) => ({ value: ca.refid, label: ca.descr || ca.subject || ca.refid }))} />
+                  options={withLevels(t, cas, anchorPickerCas(cas, mtlsSettings.trusted_ca_id), (ca) => ca.descr || ca.subject || ca.refid).map((ca) => ({ value: ca.refid, label: ca.levelLabel }))} />
                 <ToggleSwitch id="set-mtls_required" checked={mtlsSettings.required || false}
                   onChange={(val) => setMtlsSettings((prev) => ({ ...prev, required: val }))} label={t('settings.mtls.required')} />
                 {mtlsSettings.required && <Notice tone="warn">{t('settings.mtls.requiredWarning')}</Notice>}

@@ -1656,6 +1656,13 @@
       "typeName": "Pour confirmer, saisissez le nom de l’AC :",
       "submit": "Tout supprimer",
       "deleted": "Supprimés : l’AC, {{subCas}} et {{certificates}}"
+    },
+    "level": {
+      "root": "Racine",
+      "intermediate": "Intermédiaire",
+      "intermediateN": "Intermédiaire, niveau {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}, parent : {{parent}})"
     }
   },
   "certificates": {

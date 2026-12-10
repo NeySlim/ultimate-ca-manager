@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../../components/atelier'
 import { Input, Select, ToggleSwitch } from '../../components/atelier/Form'
-import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
+import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 
 export default function DomainForm({ domain, dnsProviders, cas, onSubmit, onCancel }) {
   const { t, i18n } = useTranslation()
@@ -64,9 +64,9 @@ export default function DomainForm({ domain, dnsProviders, cas, onSubmit, onCanc
         onChange={(val) => setFormData(prev => ({ ...prev, issuing_ca_id: val }))}
         options={[
           { value: '', label: t('acme.useDefaultCA') },
-          ...signingCas.map(ca => ({
+          ...withLevels(t, cas, signingCas, (ca) => ca.common_name || ca.descr || `CA #${ca.id}`).map(ca => ({
             value: ca.id.toString(),
-            label: ca.common_name || ca.descr || `CA #${ca.id}`
+            label: ca.levelLabel
           }))
         ]}
         helperText={[t('acme.issuingCAProxyHelper'), unlisted > 0 && t('cas.notListedForSigning', { count: unlisted })].filter(Boolean).join(/^(ja|zh)/.test(i18n?.language || '') ? '' : ' ')}

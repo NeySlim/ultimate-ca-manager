@@ -9,7 +9,7 @@ import { daysDuration, durationBody, durationErrorText, durationFromStored, dura
 import { windowsProfilesService, adConnectorsService, templatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { noticesOf, showNotices } from '../../lib/notices'
-import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
+import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import {
   realmProblem, realmOfBaseDn, groupEntriesByRealm, foreignRealms, profileChecklist,
 } from '../../lib/windowsProfile'
@@ -127,8 +127,8 @@ export default function WindowsProfileEditor({ profile, cas, canWrite, canUpload
   const connectorRealm = connector ? (connector.realm || realmOfBaseDn(connector.base_dn)) : null
   const realmMismatch = Boolean(connectorRealm && form.realm && connectorRealm !== form.realm.trim())
 
-  const caOptions = pickerCas(cas, form.issuing_ca_refid, form.policy_ca_refid)
-    .map(ca => ({ value: ca.refid, label: ca.descr || ca.common_name }))
+  const caOptions = withLevels(t, cas, pickerCas(cas, form.issuing_ca_refid, form.policy_ca_refid), (ca) => ca.descr || ca.common_name)
+    .map(ca => ({ value: ca.refid, label: ca.levelLabel }))
   const unlisted = unlistedPickerCas(cas, form.issuing_ca_refid, form.policy_ca_refid)
   const caHelp = unlisted > 0 ? t('cas.notListedForSigning', { count: unlisted }) : undefined
 

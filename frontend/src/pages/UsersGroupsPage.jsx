@@ -20,7 +20,7 @@ import { MtlsCertificateDialog } from '../components/mtls/MtlsCertificateDialog'
 import { validityBody } from '../components/mtls/validity'
 import { daysDuration } from '../lib/duration'
 import { usersService, groupsService, rolesService, casService, accountService, ssoService } from '../services'
-import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas } from '../lib/caSelection'
+import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
 import UserSecurityKeys from '../components/UserSecurityKeys'
 import UserApiKeys from '../components/UserApiKeys'
@@ -915,7 +915,7 @@ export default function UsersGroupsPage() {
             caPicker={(
               <FieldSelect id="mtls-ca" full label={t('account.mtlsIssuingCA')} value={mtlsForm.ca_id} placeholder={t('account.mtlsDefaultCA')}
                 onChange={(val) => setMtlsForm(prev => ({ ...prev, ca_id: val }))}
-                options={listedForIssuance(pickerCas(cas, mtlsForm.ca_id), showHiddenCas, mtlsForm.ca_id).map(ca => ({ value: ca.refid || String(ca.id), label: ca.descr || ca.subject || ca.refid }))}
+                options={withLevels(t, cas, listedForIssuance(pickerCas(cas, mtlsForm.ca_id), showHiddenCas, mtlsForm.ca_id), (ca) => ca.descr || ca.subject || ca.refid).map(ca => ({ value: ca.refid || String(ca.id), label: ca.levelLabel }))}
                 hint={(unlistedPickerCas(cas, mtlsForm.ca_id) > 0 || hiddenFromIssuance(pickerCas(cas, mtlsForm.ca_id), mtlsForm.ca_id) > 0) && <>
                   {unlistedPickerCas(cas, mtlsForm.ca_id) > 0 && t('cas.notListedForSigning', { count: unlistedPickerCas(cas, mtlsForm.ca_id) })}{' '}
                   <HiddenCasToggle count={hiddenFromIssuance(pickerCas(cas, mtlsForm.ca_id), mtlsForm.ca_id)} shown={showHiddenCas} onToggle={() => setShowHiddenCas(v => !v)} />

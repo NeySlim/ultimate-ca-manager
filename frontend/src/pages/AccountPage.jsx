@@ -6,7 +6,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { accountService, casService, userCertificatesService } from '../services'
-import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas } from '../lib/caSelection'
+import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
 import { useAuth, useNotification, useInspector } from '../contexts'
 import { holdSignOut } from '../services/apiClient'
@@ -859,8 +859,8 @@ export default function AccountPage() {
             // Directing a CA other than the configured mTLS one requires write:cas server-side
             <Select id="mtls-ca" full label={t('account.mtlsIssuingCA')} value={mtlsForm.ca_id} placeholder={t('account.mtlsDefaultCA')}
               onChange={(val) => setMtlsForm((prev) => ({ ...prev, ca_id: val }))}
-              options={listedForIssuance(pickerCas(cas, mtlsForm.ca_id), showHiddenCas, mtlsForm.ca_id).map((ca) => ({
-                value: ca.refid || String(ca.id), label: ca.descr || ca.subject || ca.refid,
+              options={withLevels(t, cas, listedForIssuance(pickerCas(cas, mtlsForm.ca_id), showHiddenCas, mtlsForm.ca_id), (ca) => ca.descr || ca.subject || ca.refid).map((ca) => ({
+                value: ca.refid || String(ca.id), label: ca.levelLabel,
               }))}
               hint={(unlistedCas > 0 || hiddenFromIssuance(pickerCas(cas, mtlsForm.ca_id), mtlsForm.ca_id) > 0) && <>
                 {unlistedCas > 0 && t('cas.notListedForSigning', { count: unlistedCas })}{' '}

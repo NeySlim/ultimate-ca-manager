@@ -1843,6 +1843,13 @@
       "typeName": "请输入 CA 的名称以确认：",
       "submit": "全部删除",
       "deleted": "已删除：该 CA、{{subCas}} 和 {{certificates}}"
+    },
+    "level": {
+      "root": "根",
+      "intermediate": "中间",
+      "intermediateN": "中间，级别 {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}，上级：{{parent}})"
     }
   },
   "csrs": {

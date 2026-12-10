@@ -12,6 +12,7 @@ const stable = vi.hoisted(() => ({
   i18n: {
     t: (key, opts) => {
       if (!opts || typeof opts !== 'object') return key
+      if (key === 'cas.level.option') return opts.name
       const vals = ['n', 'count', 'start', 'end', 'label', 'value', 'query', 'page', 'name', 'action', 'algo', 'bits', 'px'].filter((k) => opts[k] !== undefined).map((k) => opts[k])
       return vals.length ? `${key}:${vals.join('/')}` : key
     },

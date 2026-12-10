@@ -87,3 +87,58 @@ export const hiddenFromIssuance = (list, ...selected) => {
   const chosen = isChosen(selected)
   return (list || []).filter(ca => ca.issuance_hidden && !chosen(ca)).length
 }
+
+const parentOfCa = (ca, byId, byRef) => {
+  if (ca.parent_id != null && byId.has(String(ca.parent_id))) return byId.get(String(ca.parent_id))
+  return ca.caref ? byRef.get(String(ca.caref)) : undefined
+}
+
+/**
+ * How a CA reads in a picker: its depth below the root known to UCM and its parent.
+ * `level` is 0 for a root, N for the Nth generation below it, null when the chain
+ * does not reach a root (parent outside UCM or unreadable, loop).
+ */
+export const caPlacement = (ca, cas) => {
+  const byId = new Map((cas || []).map(c => [String(c.id), c]))
+  const byRef = new Map((cas || []).filter(c => c.refid).map(c => [String(c.refid), c]))
+  const isRoot = (c) => c.is_root === true || c.type === 'root'
+  const parent = isRoot(ca) ? undefined : parentOfCa(ca, byId, byRef)
+  let level = 0
+  let cur = ca
+  const seen = new Set()
+  while (!isRoot(cur)) {
+    if (seen.has(cur.id)) { level = null; break }
+    seen.add(cur.id)
+    const up = parentOfCa(cur, byId, byRef)
+    if (!up) { level = null; break }
+    level += 1
+    cur = up
+  }
+  return { root: isRoot(ca), level, parent }
+}
+
+/**
+ * Labels for a CA picker: "Name (Root)", "Name (Intermediate, level 2)", and the
+ * parent's name when two listed CAs share a name (#492). `all` is the full list the
+ * levels are read from, `listed` what the picker shows, `nameOf` the page's own name.
+ */
+export const caOptionLabeler = (t, all, listed, nameOf) => {
+  const counts = new Map()
+  for (const ca of listed || []) counts.set(nameOf(ca), (counts.get(nameOf(ca)) || 0) + 1)
+  return (ca) => {
+    const name = nameOf(ca)
+    const { root, level, parent } = caPlacement(ca, all)
+    const kind = root ? t('cas.level.root')
+      : level ? t('cas.level.intermediateN', { level }) : t('cas.level.intermediate')
+    if (!root && parent && counts.get(name) > 1) {
+      return t('cas.level.optionUnder', { name, kind, parent: nameOf(parent) })
+    }
+    return t('cas.level.option', { name, kind })
+  }
+}
+
+/** ``list`` with a ``levelLabel`` on each CA: the text a picker option shows (see caOptionLabeler). */
+export const withLevels = (t, all, list, nameOf) => {
+  const label = caOptionLabeler(t, all, list, nameOf)
+  return (list || []).map(ca => ({ ...ca, levelLabel: label(ca) }))
+}

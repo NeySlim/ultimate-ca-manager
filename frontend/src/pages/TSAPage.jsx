@@ -19,7 +19,7 @@ import { usePermission } from '../hooks'
 import { useDockParam } from '../components/atelier/useDockParam'
 import { ValidityDaysHint } from '../components/atelier/ValidityDaysHint'
 import { validityHintId } from '../lib/duration'
-import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas } from '../lib/caSelection'
+import { hiddenFromIssuance, listedForIssuance, pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { withHiddenCas, pickOrToggle } from '../components/cas/hiddenCasOption'
 import { certificateLabel } from '../lib/utils'
 import { dnLabel } from '../lib/dnLabel'
@@ -222,7 +222,7 @@ openssl ts -reply -in response.tsr -text`}</pre>
           {
             key: 'ca_refid', label: t('tsa.signingCA'), disabled: off || !draft.enabled,
             hint: unlistedPickerCas(cas, draft.ca_refid) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, draft.ca_refid) }) : undefined,
-            options: [['', t('tsa.selectCA')], ...pickerCas(cas, draft.ca_refid).map((ca) => [ca.refid || String(ca.id), ca.name || ca.subject])],
+            options: [['', t('tsa.selectCA')], ...withLevels(t, cas, pickerCas(cas, draft.ca_refid), (ca) => ca.name || ca.subject).map((ca) => [ca.refid || String(ca.id), ca.levelLabel])],
           },
           { key: 'policy_oid', label: t('tsa.policyOid'), hint: t('tsa.policyOidHelp'), placeholder: DEFAULT_POLICY_OID, disabled: off || !draft.enabled, wide: true },
         ],
@@ -300,7 +300,7 @@ openssl ts -reply -in response.tsr -text`}</pre>
         <p className="notice"><Icon name="help" /><span>{t('tsa.signerGenerateModalDesc')}</span></p>
         <Select id="tsa-gen-ca" label={t('tsa.signingCA')} full
           options={withHiddenCas(
-            listedForIssuance(pickerCas(cas, genForm.ca_refid), showHiddenCas, genForm.ca_refid).map((ca) => ({ value: ca.refid || ca.id.toString(), label: ca.name || ca.subject })),
+            withLevels(t, cas, listedForIssuance(pickerCas(cas, genForm.ca_refid), showHiddenCas, genForm.ca_refid), (ca) => ca.name || ca.subject).map((ca) => ({ value: ca.refid || ca.id.toString(), label: ca.levelLabel })),
             { count: hiddenFromIssuance(pickerCas(cas, genForm.ca_refid), genForm.ca_refid), shown: showHiddenCas, t })}
           value={genForm.ca_refid} onChange={pickOrToggle((val) => setGenForm({ ...genForm, ca_refid: val }), () => setShowHiddenCas((v) => !v))}
           helperText={unlistedPickerCas(cas, genForm.ca_refid) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, genForm.ca_refid) }) : undefined} />

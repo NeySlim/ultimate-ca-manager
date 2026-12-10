@@ -5,6 +5,7 @@
  * removal) takes the mockup's toolbar, further columns, dock actions and sections, and its form
  * dialog. The mockup's Exceptions column and « En observation » state have no data.
  */
+import { withLevels } from '../lib/caSelection'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -175,7 +176,7 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
             <label htmlFor="pol-ca">{t('policies.targetCA')}</label>
             <select id="pol-ca" value={formData.ca_id?.toString() || ''} onChange={(e) => set('ca_id', e.target.value ? parseInt(e.target.value, 10) : null)}>
               <option value="">{t('policies.allCAs')}</option>
-              {cas.map(ca => <option key={ca.id} value={ca.id.toString()}>{ca.common_name}</option>)}
+              {withLevels(t, cas, cas, (ca) => ca.common_name).map(ca => <option key={ca.id} value={ca.id.toString()}>{ca.levelLabel}</option>)}
             </select>
           </div>
           <div className="field">

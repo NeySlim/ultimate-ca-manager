@@ -8,7 +8,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 const mocks = vi.hoisted(() => ({ getProviders: vi.fn() }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key, opts) => (opts?.count !== undefined ? `${key}:${opts.count}` : key) }),
+  useTranslation: () => ({ t: (key, opts) => (key === 'cas.level.option' ? opts.name : opts?.count !== undefined ? `${key}:${opts.count}` : key) }),
 }))
 
 vi.mock('../../../services', () => ({

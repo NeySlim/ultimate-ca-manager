@@ -14,7 +14,7 @@ import { sectionHint } from '../../components/atelier/sectionHint'
 import { DAY_SECONDS, daysDuration, durationBody, durationFromStored, durationHintId, durationProblem, durationSeconds, durationWords } from '../../lib/duration'
 import { templatesService, ekuService, toolsService, csrsService } from '../../services'
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
-import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
+import { caOptionLabeler, hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { daysRemaining, formatDate } from '../../lib/utils'
 import { dnLabel } from '../../lib/dnLabel'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
@@ -359,6 +359,7 @@ export function IssueCertificateForm({
   const hiddenCount = hiddenFromIssuance(signingCas(cas), d.ca_id)
   const unlisted = unlistedSigningCas(cas)
   const signers = signingCas(cas)
+  const caOption = caOptionLabeler(t, cas, issuingCas, caLabel)
 
   // A sole choice is made for the user; several wait for theirs (a draft or the opener may have made it)
   const soleCa = !renew && !restored && !duplicate && !d.ca_id && signers.length === 1 ? String(signers[0].id) : null
@@ -972,7 +973,7 @@ export function IssueCertificateForm({
                 onChange={(e) => (e.target.value === SHOW_HIDDEN
                   ? set((prev) => ({ showHiddenCas: !prev.showHiddenCas })) : chooseCa(e.target.value))}>
                 {!d.ca_id && <option value="">{t(`${P}selectCa`)}</option>}
-                {issuingCas.map((ca) => <option key={ca.id} value={String(ca.id)}>{caLabel(ca)}</option>)}
+                {issuingCas.map((ca) => <option key={ca.id} value={String(ca.id)}>{caOption(ca)}</option>)}
                 {hiddenCount > 0 && (
                   <option value={SHOW_HIDDEN}>{d.showHiddenCas ? t('cas.hideHiddenCas') : t('cas.showHiddenCas', { count: hiddenCount })}</option>
                 )}

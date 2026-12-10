@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key, opts) => (opts && typeof opts.count === 'number' ? `${key}:${opts.count}` : key),
+    t: (key, opts) => (key === 'cas.level.option' ? opts.name : opts && typeof opts.count === 'number' ? `${key}:${opts.count}` : key),
     i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() },
   }),
   Trans: ({ children }) => children,

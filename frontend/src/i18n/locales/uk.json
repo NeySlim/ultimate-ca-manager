@@ -1925,6 +1925,13 @@
       "typeName": "Для підтвердження введіть назву ЦС:",
       "submit": "Видалити все",
       "deleted": "Видалено: ЦС, {{subCas}} і {{certificates}}"
+    },
+    "level": {
+      "root": "Кореневий",
+      "intermediate": "Проміжний",
+      "intermediateN": "Проміжний, рівень {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}, батьківський: {{parent}})"
     }
   },
   "csrs": {

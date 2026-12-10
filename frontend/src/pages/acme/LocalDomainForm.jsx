@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../../components/atelier'
 import { Input, Select, ToggleSwitch } from '../../components/atelier/Form'
-import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
+import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 
 export default function LocalDomainForm({ domain, cas, onSubmit, onCancel }) {
   const { t } = useTranslation()
@@ -46,9 +46,9 @@ export default function LocalDomainForm({ domain, cas, onSubmit, onCancel }) {
         label={t('acme.issuingCA')}
         value={formData.issuing_ca_id}
         onChange={(val) => setFormData(prev => ({ ...prev, issuing_ca_id: val }))}
-        options={signingCas.map(ca => ({
+        options={withLevels(t, cas, signingCas, (ca) => ca.common_name || ca.descr || `CA #${ca.id}`).map(ca => ({
           value: ca.id.toString(),
-          label: ca.common_name || ca.descr || `CA #${ca.id}`
+          label: ca.levelLabel
         }))}
         helperText={unlisted > 0 ? t('cas.notListedForSigning', { count: unlisted }) : undefined}
         required

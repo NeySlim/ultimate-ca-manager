@@ -19,7 +19,7 @@ import { usePermission } from '../hooks'
 import { useDockParam } from '../components/atelier/useDockParam'
 
 import { durationBody, durationErrorText, durationFromStored, durationProblem, durationWords } from '../lib/duration'
-import { pickerCas, unlistedPickerCas } from '../lib/caSelection'
+import { pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
 import { copyRow, fact } from '../components/atelier/facts'
 import { repeatedRows } from './protocols/protocolStates'
@@ -210,7 +210,7 @@ export default function ESTPage() {
           {
             key: 'ca_id', label: t('common.issuingCA'), disabled: off || !draft.enabled,
             hint: unlistedPickerCas(cas, config.ca_id) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, config.ca_id) }) : undefined,
-            options: [['', t('common.acmeSelectCA')], ...pickerCas(cas, config.ca_id).map((ca) => [String(ca.id), ca.name || ca.subject])],
+            options: [['', t('common.acmeSelectCA')], ...withLevels(t, cas, pickerCas(cas, config.ca_id), (ca) => ca.name || ca.subject).map((ca) => [String(ca.id), ca.levelLabel])],
           },
           { key: 'validity', label: t('est.validityDays'), hint: t('est.validityDaysHelp'), duration: true, disabled: off || !draft.enabled,
             error: tried ? durationErrorText(draft.validity, t) : '' },

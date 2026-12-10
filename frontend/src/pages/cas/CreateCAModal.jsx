@@ -22,7 +22,7 @@ import { useNotification } from '../../contexts'
 import { useWebSocket } from '../../hooks'
 import { extractData, downloadBlob } from '../../lib/utils'
 import { dnLabel } from '../../lib/dnLabel'
-import { signingCas, unlistedSigningCas } from '../../lib/caSelection'
+import { signingCas, unlistedSigningCas, caOptionLabeler, withLevels } from '../../lib/caSelection'
 import { CA_KEY_CHOICES, POLICY_DIGESTS, caKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { PSS_HSM_TYPES } from '../../lib/signatureName'
 import {
@@ -636,7 +636,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
             { value: 'external', label: t('cas.externalCASigned') },
           ]), { text: createFormType === 'external' ? t('cas.create.externalHint') : undefined })}
           {createFormType === 'intermediate' && field('ca-parent', t('cas.parentCA'), select('ca-parent', createFormParentCAId, setCreateFormParentCAId,
-            signingCas(cas).map((ca) => ({ value: ca.id.toString(), label: ca.name || ca.descr || ca.common_name })), { required: true, 'aria-describedby': parentHint ? 'hint-ca-parent' : undefined }),
+            withLevels(t, cas, signingCas(cas), (c) => c.name || c.descr || c.common_name).map((ca) => ({ value: ca.id.toString(), label: ca.levelLabel })), { required: true, 'aria-describedby': parentHint ? 'hint-ca-parent' : undefined }),
           { text: parentHint })}
 
           <div className={dup ? 'field full duplicate-cn' : 'field full'}>

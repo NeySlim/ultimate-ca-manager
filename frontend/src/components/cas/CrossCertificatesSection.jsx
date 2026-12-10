@@ -14,7 +14,7 @@ import { casService } from '../../services'
 import { useNotification } from '../../contexts'
 import { extractData, formatDate, downloadBlob } from '../../lib/utils'
 import { certificateFileToPem, commonNameOf, crossStateOf } from '../../lib/crossCertificates'
-import { signingCas } from '../../lib/caSelection'
+import { signingCas, withLevels } from '../../lib/caSelection'
 import { sanitizeDownloadName } from '../../lib/filename'
 import { reportFailure } from '../../lib/cabfReport'
 
@@ -93,11 +93,11 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
       if (cancelled) return
       const others = (extractData(res) || []).filter(c => c.id !== ca.id)
       const usable = signingCas(others).filter(c => c.status === 'Active')
-      setIssuers(usable)
+      setIssuers(withLevels(t, others, usable, (c) => c.name || c.common_name))
       setUnlistedIssuers(others.length - signingCas(others).length)
     }).catch(() => { if (!cancelled) { setIssuers([]); setUnlistedIssuers(0) } })
     return () => { cancelled = true }
-  }, [open, ca.id])
+  }, [open, ca.id, t])
 
   const submit = async (e) => {
     e?.preventDefault?.()
@@ -130,7 +130,7 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
             <select id="cross-sign-issuer" value={issuerId} required onChange={(e) => setIssuerId(e.target.value)}
               aria-describedby={unlistedIssuers > 0 ? 'hint-cross-sign-issuer' : undefined}>
               <option value="" disabled>{t('crossCerts.selectIssuer')}</option>
-              {issuers.map(c => <option key={c.id} value={c.id}>{c.name || c.common_name}</option>)}
+              {issuers.map(c => <option key={c.id} value={c.id}>{c.levelLabel}</option>)}
             </select>
             {unlistedIssuers > 0 && <small id="hint-cross-sign-issuer">{t('cas.notListedForSigning', { count: unlistedIssuers })}</small>}
           </div>
