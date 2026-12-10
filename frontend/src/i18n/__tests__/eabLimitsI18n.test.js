@@ -39,4 +39,14 @@ describe('acme.eab restrictions and quotas (10 locales)', () => {
   it.each(Object.entries(HELP_NONE))('%s: "no type" reads as in the help', (code, word) => {
     expect(load(code).typeNone).toBe(word)
   })
+
+  it.each(Object.keys(HELP_NONE))('%s: the help shows the use of a limit as the interface does', async (code) => {
+    const bundle = JSON.parse(readFileSync(join(dir, '..', 'locales', `${code}.json`), 'utf8'))
+    const minutes = bundle.time.long.minutes_many || bundle.time.long.minutes_other
+    const shown = bundle.acme.eab.quotaUsage.replace('{{used}}', '3').replace('{{count}}', '10')
+      .replace('{{window}}', minutes.replace('{{count}}', '10'))
+    const help = JSON.stringify((await import(`../../data/help/${code}/acme.js`)).default)
+    expect(help).toContain(`\`${shown}\``)
+    expect(help).not.toContain('3 / 10 in 10 minutes')
+  })
 })
