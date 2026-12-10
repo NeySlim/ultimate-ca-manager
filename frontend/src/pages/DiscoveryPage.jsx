@@ -17,6 +17,7 @@ import { useNotification } from '../contexts'
 import { usePermission, useWebSocket, useJob } from '../hooks'
 import { useDockParam, asId } from '../components/atelier/useDockParam'
 import { formatDate, downloadBlob } from '../lib/utils'
+import { retryProtocol } from '../lib/starttls'
 import { ScanDialog, RemoveDialog } from './discovery/DiscoveryDialogs'
 import {
   ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundPill,
@@ -125,7 +126,16 @@ export default function DiscoveryPage() {
       subscribe('discovery.scan_progress', (d) => setProgress((p) => ({
         scanned: d.scanned ?? p?.scanned ?? 0, total: d.total ?? p?.total ?? 0, found: d.found ?? p?.found ?? 0,
       }))),
-      subscribe('discovery.scan_complete', () => { setScanning(false); setProgress(null); reload.current() }),
+      subscribe('discovery.scan_complete', (d) => {
+        const chain = retryChain.current
+        if (chain) {
+          chain.done.add(d?.scan_run_id)
+          if (chain.runId === d?.scan_run_id) nextRetry.current(chain)
+        }
+        // A retry in groups stays busy until its last group ends
+        if (!retryChain.current) { setScanning(false); setProgress(null) }
+        reload.current()
+      }),
     ]
     return () => off.forEach((u) => u?.())
   }, [subscribe])
@@ -161,15 +171,38 @@ export default function DiscoveryPage() {
     if (ok) { setDialog(null); loadProfiles().catch(() => {}) }
   }
   const quickScan = (payload) => { setDialog(null); startScan(() => discoveryService.scan(payload)) }
-  // A retry keeps the STARTTLS protocol of the probe; direct TLS retries as auto, which is direct TLS
-  // except on the STARTTLS ports, where a probe from before #496 failed
-  const retryProtocol = (c) => (c.protocol && c.protocol !== 'tls' ? c.protocol : 'auto')
-  const retry = (c) => startScan(() => discoveryService.scan({ targets: [`${c.target}:${c.port}`], ports: [c.port], timeout: 10, protocol: retryProtocol(c) }))
+  const retry = (c) => startScan(() => discoveryService.scan({ targets: [`${c.target}:${c.port}`], ports: [c.port], timeout: 10, protocol: retryProtocol(c.protocol, c.port) }))
+  // One scan per protocol group, the next started when the previous ends: the server runs at most
+  // three scans at once. chain = { rest: groups to start, runId: the running one, done: ended run ids }
+  const retryChain = useRef(null)
+  const nextRetry = useRef(null)
+  nextRetry.current = async (chain) => {
+    const group = chain.rest.shift()
+    chain.runId = undefined
+    if (!group) { retryChain.current = null; return }
+    try {
+      const res = await discoveryService.scan({ targets: group[1], timeout: 10, protocol: group[0] })
+      const id = res?.data?.scan_run_id
+      if (retryChain.current !== chain) return
+      // A run id the page cannot follow ends the chain here rather than overrun the limit
+      if (id === undefined) { retryChain.current = null; return }
+      chain.runId = id
+      if (chain.done.has(id)) nextRetry.current(chain)
+    } catch (err) {
+      if (retryChain.current === chain) retryChain.current = null
+      showError(err?.message || t('discovery.scanFailed'))
+      setScanning(false)
+    }
+  }
   const retryErrors = () => {
     const byProtocol = {}
-    for (const c of found.items.filter((x) => x.status === 'error')) (byProtocol[retryProtocol(c)] ||= []).push(`${c.target}:${c.port}`)
+    for (const c of found.items.filter((x) => x.status === 'error')) (byProtocol[retryProtocol(c.protocol, c.port)] ||= []).push(`${c.target}:${c.port}`)
     const groups = Object.entries(byProtocol)
-    if (groups.length) startScan(async () => { for (const [protocol, targets] of groups) await discoveryService.scan({ targets, timeout: 10, protocol }) })
+    if (!groups.length) return
+    const chain = { rest: groups, runId: undefined, done: new Set() }
+    retryChain.current = chain
+    setScanning(true)
+    nextRetry.current(chain)
   }
   const remove = async () => {
     const d = dialog

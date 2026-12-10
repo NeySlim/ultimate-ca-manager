@@ -4,7 +4,7 @@
  * in direct TLS.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -22,8 +22,13 @@ vi.mock('../../contexts', () => ({
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ permissions: ['*'] }) }))
 vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => vi.fn() }))
+const ws = vi.hoisted(() => ({ handlers: {} }))
+const emit = (type, data) => act(() => { (ws.handlers[type] || []).forEach((h) => h(data)) })
 vi.mock('../../hooks/useWebSocket', () => ({
-  useWebSocket: () => ({ subscribe: vi.fn(() => vi.fn()), isConnected: false }),
+  useWebSocket: () => ({
+    subscribe: (type, h) => { (ws.handlers[type] ||= []).push(h); return () => { ws.handlers[type] = ws.handlers[type].filter((x) => x !== h) } },
+    isConnected: true,
+  }),
   WebSocketProvider: ({ children }) => children,
   EventType: {},
   ConnectionState: { DISCONNECTED: 'disconnected' },
@@ -52,6 +57,7 @@ const renderAt = (url = '/discovery') => render(<MemoryRouter initialEntries={[u
 
 beforeEach(() => {
   vi.clearAllMocks()
+  ws.handlers = {}
   svc.getProfiles.mockResolvedValue({ data: PROFILES })
   svc.getRuns.mockResolvedValue({ data: { ...RUNS, items: [], total: 0 } })
   svc.getAll.mockResolvedValue({ data: { items: FOUND, total: FOUND.length } })
@@ -125,12 +131,53 @@ describe('Discovery: the STARTTLS protocol', () => {
     await waitFor(() => expect(svc.scan).toHaveBeenCalledWith({ targets: ['192.0.2.25:2525'], ports: [2525], timeout: 10, protocol: 'smtp' }))
   })
 
-  it('points a STARTTLS port probed in direct TLS at its protocol, and retries it in auto', async () => {
+  it('points a STARTTLS port probed in direct TLS at its protocol, and retries it in direct TLS', async () => {
     renderAt('/discovery?tab=discovered')
     fireEvent.click(await screen.findByRole('button', { name: '192.0.2.26:587' }))
     const dock = screen.getByRole('complementary', { name: 'atelier.detailOf' })
     expect(within(dock).getByRole('note')).toHaveTextContent('discovery.errorHintStartTls')
     fireEvent.click(within(dock).getByRole('button', { name: 'discovery.retry' }))
-    await waitFor(() => expect(svc.scan).toHaveBeenCalledWith({ targets: ['192.0.2.26:587'], ports: [587], timeout: 10, protocol: 'auto' }))
+    await waitFor(() => expect(svc.scan).toHaveBeenCalledWith({ targets: ['192.0.2.26:587'], ports: [587], timeout: 10, protocol: 'tls' }))
+  })
+
+  it('retries in one auto scan the errors auto read on their ports', async () => {
+    const errors = [[25, 'smtp'], [110, 'pop3'], [143, 'imap'], [443, 'tls']].map(([port, protocol], i) => (
+      { id: 20 + i, target: '192.0.2.40', port, protocol, status: 'error', scan_error: 'Connection refused' }))
+    svc.getAll.mockResolvedValue({ data: { items: errors, total: errors.length } })
+    renderAt('/discovery?tab=discovered')
+    fireEvent.click(await screen.findByRole('button', { name: 'discovery.retryAllErrors' }))
+    await waitFor(() => expect(svc.scan).toHaveBeenCalled())
+    expect(svc.scan.mock.calls).toEqual([[{
+      targets: ['192.0.2.40:25', '192.0.2.40:110', '192.0.2.40:143', '192.0.2.40:443'], timeout: 10, protocol: 'auto' }]])
+  })
+
+  it('runs the groups of a retry one after the other, busy until the last ends', async () => {
+    svc.scan.mockResolvedValueOnce({ data: { scan_run_id: 41 } }).mockResolvedValueOnce({ data: { scan_run_id: 42 } })
+    renderAt('/discovery?tab=discovered')
+    const button = await screen.findByRole('button', { name: 'discovery.retryAllErrors' })
+    fireEvent.click(button)
+    await waitFor(() => expect(svc.scan).toHaveBeenCalledTimes(1))
+    expect(svc.scan.mock.calls[0][0]).toEqual({ targets: ['192.0.2.25:2525'], timeout: 10, protocol: 'smtp' })
+    emit('discovery.scan_complete', { scan_run_id: 7 })
+    await act(async () => {})
+    expect(svc.scan).toHaveBeenCalledTimes(1)
+    expect(button).toBeDisabled()
+    emit('discovery.scan_complete', { scan_run_id: 41 })
+    await waitFor(() => expect(svc.scan).toHaveBeenCalledTimes(2))
+    expect(svc.scan.mock.calls[1][0]).toEqual({ targets: ['192.0.2.26:587'], timeout: 10, protocol: 'tls' })
+    expect(button).toBeDisabled()
+    emit('discovery.scan_complete', { scan_run_id: 42 })
+    await waitFor(() => expect(button).not.toBeDisabled())
+    expect(svc.scan).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes on when a group ends before its start is answered', async () => {
+    svc.scan.mockImplementationOnce(async () => {
+      emit('discovery.scan_complete', { scan_run_id: 51 })
+      return { data: { scan_run_id: 51 } }
+    }).mockResolvedValueOnce({ data: { scan_run_id: 52 } })
+    renderAt('/discovery?tab=discovered')
+    fireEvent.click(await screen.findByRole('button', { name: 'discovery.retryAllErrors' }))
+    await waitFor(() => expect(svc.scan).toHaveBeenCalledTimes(2))
   })
 })
