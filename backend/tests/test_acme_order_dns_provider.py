@@ -256,3 +256,12 @@ def test_bulk_does_not_take_a_boolean_for_an_order_id(make, auth_client):
     data = _bulk(auth_client, {'ids': [True], 'dns_provider_id': auto.id}).get_json()['data']
     assert data['success'] == [] and data['failed'][0]['error'] == 'Order not found'
     assert _provider_of(1) == manual.id
+
+
+def test_bulk_treats_a_repeated_id_once(make, auth_client):
+    manual, auto = make.provider('manual'), make.provider('gandi')
+    a, b = make.order(dns_provider_id=manual.id), make.order(dns_provider_id=manual.id)
+    before = AuditLog.query.filter_by(action='acme_order_update', resource_id=str(a.id)).count()
+    data = _bulk(auth_client, {'ids': [a.id, b.id, a.id], 'dns_provider_id': auto.id}).get_json()['data']
+    assert data['success'] == [a.id, b.id] and data['failed'] == []
+    assert AuditLog.query.filter_by(action='acme_order_update', resource_id=str(a.id)).count() == before + 1

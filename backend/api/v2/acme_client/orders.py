@@ -251,7 +251,8 @@ def bulk_change_dns_provider():
             return error_response(*refusal)
 
     results = {'success': [], 'failed': []}
-    for order_id in ids:
+    unique = {(type(i).__name__, repr(i)): i for i in reversed(ids)}  # one pass per id, first position kept
+    for order_id in reversed(list(unique.values())):
         is_id = isinstance(order_id, int) and not isinstance(order_id, bool)
         order = db.session.get(AcmeClientOrder, order_id) if is_id else None
         if order is None:
