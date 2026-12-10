@@ -137,10 +137,9 @@ def restore_held(held_app, monkeypatch):
 
     @contextlib.contextmanager
     def hold():
+        # The view is left stale ('gate'): the first request of the block must read the held
+        # state itself before its allowlist hook queries, else that query waits for the lock
         gate.set_view(phase=restore_job.APPLYING, held=True)
-        # The worker has read the held state (its gate hook does on each request): the hooks
-        # ahead of that one see it too, from the first request of the block
-        cluster_maintenance.observe_local(app)
         with holding(path):
             yield
     state.hold = hold

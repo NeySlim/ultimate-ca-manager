@@ -32,6 +32,7 @@ _WAITED = 'ucm_lock_waited'
 _BUILT = 'ucm_lock_response_built'
 _KEPT = 'ucm_500_kept'
 _WAL = 'ucm_wal'
+_GATE_READ = 'ucm_gate_read'
 SQLITE_BUSY_SNAPSHOT = getattr(sqlite3, 'SQLITE_BUSY_SNAPSHOT', 517)
 BUSY_MESSAGE = 'The database is busy with another write: retry shortly.'
 # The mark clients know the answer by (contracts/database_busy.json)
@@ -71,6 +72,13 @@ def window():
     from services import cluster_maintenance
     if has_request_context():
         app = current_app
+        from flask import g, request
+        if g.get(_GATE_READ) is not request._get_current_object():
+            # A single node's request reads the gate before its first query, whichever hook runs it
+            setattr(g, _GATE_READ, request._get_current_object())
+            from utils.ha import ha_enabled
+            if not ha_enabled():
+                cluster_maintenance.current(refresh=True)
     elif _WEB_WORKER:
         app = _WEB_WORKER[0]
         from utils.ha import ha_enabled
