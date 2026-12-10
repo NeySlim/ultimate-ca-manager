@@ -176,7 +176,7 @@ def _scan(app, net, monkeypatch, resolve_dns):
     outcomes = {f'{net}.1': (reverse_dns.FOUND, 'new1.example.test'),
                 f'{net}.2': (reverse_dns.ABSENT, None), f'{net}.3': (reverse_dns.UNKNOWN, None)}
 
-    def probe(self, host, port, timeout=None, resolve_dns=False, sni_hostname=None):
+    def probe(self, host, port, timeout=None, resolve_dns=False, sni_hostname=None, protocol='auto'):
         seen.append((host, resolve_dns))
         r = {'target': host, 'port': port, 'subject': 'CN=x', 'issuer': 'CN=x', 'serial_number': '1',
              'not_before': '2026-01-01T00:00:00+00:00', 'not_after': '2027-01-01T00:00:00+00:00',

@@ -16,6 +16,7 @@
         "not_after": "2026-11-28T20:09:35Z",
         "not_before": "2025-10-27T20:09:35Z",
         "port": 443,
+        "protocol": "tls",
         "previous_fingerprint": null,
         "san_dns_names": [],
         "san_emails": [],

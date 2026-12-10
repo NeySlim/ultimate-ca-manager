@@ -19,7 +19,7 @@ NOT_BEFORE_UTC = datetime(2026, 1, 1, 0, 0, 0)
 
 
 def _scan_one(monkeypatch, host, not_after_wire):
-    def fake_probe(self, h, port, timeout=None, resolve_dns=False, sni_hostname=None):
+    def fake_probe(self, h, port, timeout=None, resolve_dns=False, sni_hostname=None, protocol='auto'):
         if sni_hostname or h != host:
             return {'target': h, 'port': port, 'error': 'refused', 'error_type': 'refused'}
         return {'target': h, 'port': port, 'subject': 'CN=ts.test', 'issuer': 'CN=Test CA',

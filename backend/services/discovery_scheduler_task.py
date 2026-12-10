@@ -175,6 +175,7 @@ class DiscoverySchedulerTask:
                         timeout=profile.timeout,
                         max_workers=profile.max_workers,
                         resolve_dns=profile.resolve_dns,
+                        protocol=profile.protocol or 'auto',
                     )
                     triggered += 1
 

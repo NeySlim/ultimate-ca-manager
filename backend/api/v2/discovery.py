@@ -46,6 +46,16 @@ def _validate_ports(ports):
     return True, None
 
 
+def _protocol_error(data):
+    """The message for a `protocol` that is none of auto, tls, smtp, imap, pop3, ldap, ftp."""
+    from services.tls_starttls import normalize_protocol
+    try:
+        normalize_protocol(data.get('protocol'))
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
 def _validate_subnet(cidr):
     try:
         net = ipaddress.ip_network(cidr, strict=False)
@@ -125,7 +135,7 @@ def create_profile():
     ok, err = _validate_targets(data.get('targets'), _MAX_TARGETS_PROFILE)
     if not ok:
         return error_response(err, 400)
-    err = _notify_email_error(data)
+    err = _notify_email_error(data) or _protocol_error(data)
     if err:
         return error_response(err, 400)
     if 'ports' in data:
@@ -167,7 +177,7 @@ def update_profile(profile_id):
         ok, err = _validate_targets(data['targets'], _MAX_TARGETS_PROFILE)
         if not ok:
             return error_response(err, 400)
-    err = _notify_email_error(data)
+    err = _notify_email_error(data) or _protocol_error(data)
     if err:
         return error_response(err, 400)
     if 'ports' in data:
@@ -218,6 +228,7 @@ def scan_profile(profile_id):
         timeout=profile.get('timeout', 5),
         max_workers=profile.get('max_workers', 20),
         resolve_dns=profile.get('resolve_dns', False),
+        protocol=profile.get('protocol', 'auto'),
     )
     _audit('discovery_scan_started', resource_name=profile.get('name', ''),
            resource_id=run_id, details=f"Profile scan: {profile.get('name')}, targets: {len(profile['targets'])}")
@@ -238,6 +249,11 @@ def ad_hoc_scan():
     timeout = _safe_int(data.get('timeout', 5), 5, lo=1, hi=30)
     scan_max_workers = _safe_int(data.get('max_workers', 20), 20, lo=1, hi=50)
     resolve_dns = bool(data.get('resolve_dns', False))
+    err = _protocol_error(data)
+    if err:
+        return error_response(err, 400)
+    from services.tls_starttls import normalize_protocol
+    protocol = normalize_protocol(data.get('protocol'))
 
     if not targets and not subnet:
         return error_response("Provide either 'targets' or 'subnet'", 400)
@@ -265,7 +281,7 @@ def ad_hoc_scan():
             triggered_by='manual', triggered_by_user=username,
             app=current_app._get_current_object(),
             timeout=timeout, max_workers=scan_max_workers,
-            resolve_dns=resolve_dns,
+            resolve_dns=resolve_dns, protocol=protocol,
         )
         _audit('discovery_scan_started', resource_id=run_id,
                details=f"Ad-hoc subnet scan: {subnet}")
@@ -275,7 +291,7 @@ def ad_hoc_scan():
             triggered_by='manual', triggered_by_user=username,
             app=current_app._get_current_object(),
             timeout=timeout, max_workers=scan_max_workers,
-            resolve_dns=resolve_dns,
+            resolve_dns=resolve_dns, protocol=protocol,
         )
         _audit('discovery_scan_started', resource_id=run_id,
                details=f"Ad-hoc scan: {len(targets)} targets")
@@ -452,7 +468,7 @@ def export_discovered():
 
     # CSV export
     output = io.StringIO()
-    fields = ['target', 'port', 'sni_hostname', 'dns_hostname', 'subject', 'issuer', 'serial_number',
+    fields = ['target', 'port', 'protocol', 'sni_hostname', 'dns_hostname', 'subject', 'issuer', 'serial_number',
               'not_before', 'not_after', 'fingerprint_sha256', 'status',
               'first_seen', 'last_seen', 'is_expired', 'days_until_expiry',
               'san_dns_names', 'san_ip_addresses', 'scan_error']

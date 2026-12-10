@@ -16,6 +16,7 @@
         "not_after": "2026-12-21T19:58:30.198227Z",
         "not_before": "2026-11-01T19:58:30.198227Z",
         "port": 443,
+        "protocol": "tls",
         "previous_fingerprint": null,
         "san_dns_names": [
           "probe.example.net"

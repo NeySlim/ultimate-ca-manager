@@ -73,7 +73,7 @@ def test_do_scan_windowed_execution(app, service, monkeypatch, quiet_emitters):
     jobs = [(f'192.0.2.{i}', 443) for i in range(1, 40)]
     cert_target, tls_err_target, timeout_target = '192.0.2.1', '192.0.2.2', '192.0.2.3'
 
-    def fake_probe(self, host, port, timeout=None, resolve_dns=False, sni_hostname=None):
+    def fake_probe(self, host, port, timeout=None, resolve_dns=False, sni_hostname=None, protocol='auto'):
         r = {'target': host, 'port': port}
         if sni_hostname:
             r['sni_hostname'] = sni_hostname

@@ -25,6 +25,8 @@ class ScanProfile(db.Model):
     timeout = db.Column(db.Integer, nullable=False, default=5)
     max_workers = db.Column(db.Integer, nullable=False, default=20)
     resolve_dns = db.Column(db.Boolean, nullable=False, default=False)
+    # STARTTLS before the handshake (smtp, imap, pop3, ldap, ftp), tls for direct; NULL: auto, by port
+    protocol = db.Column(db.String(16))
     last_scan_at = db.Column(db.DateTime)
     next_scan_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=utc_now)
@@ -71,6 +73,7 @@ class ScanProfile(db.Model):
             'timeout': self.timeout,
             'max_workers': self.max_workers,
             'resolve_dns': self.resolve_dns,
+            'protocol': self.protocol or 'auto',
             'last_scan_at': utc_isoformat(self.last_scan_at),
             'next_scan_at': utc_isoformat(self.next_scan_at),
             'created_at': utc_isoformat(self.created_at),
@@ -160,6 +163,8 @@ class DiscoveredCertificate(db.Model):
     san_emails = db.Column(db.Text, nullable=False, default='[]')
     san_uris = db.Column(db.Text, nullable=False, default='[]')
     scan_error = db.Column(db.Text)
+    # The protocol the certificate was read with; NULL: direct TLS, as every row found before #496
+    protocol = db.Column(db.String(16))
 
     ucm_certificate = db.relationship('Certificate', backref='discovered_instances')
 
@@ -208,4 +213,5 @@ class DiscoveredCertificate(db.Model):
             'is_expired': self.is_expired,
             'days_until_expiry': self.days_until_expiry,
             'scan_error': self.scan_error,
+            'protocol': self.protocol or 'tls',
         }

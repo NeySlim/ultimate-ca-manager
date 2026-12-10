@@ -9,7 +9,15 @@ from typing import List, Dict, Optional
 from models import db, ScanProfile
 from utils.datetime_utils import utc_now
 
+from services.tls_starttls import normalize_protocol
+
 from .helpers import _validate_port
+
+
+def _stored_protocol(value):
+    """The column value of a protocol choice: NULL for auto."""
+    protocol = normalize_protocol(value)
+    return None if protocol == 'auto' else protocol
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +50,7 @@ class ProfilesMixin:
             timeout=min(max(int(data.get('timeout', 5)), 1), 30),
             max_workers=min(max(int(data.get('max_workers', 20)), 1), 50),
             resolve_dns=bool(data.get('resolve_dns', False)),
+            protocol=_stored_protocol(data.get('protocol')),
         )
         if profile.schedule_enabled:
             profile.next_scan_at = utc_now() + timedelta(
@@ -89,6 +98,8 @@ class ProfilesMixin:
             profile.max_workers = min(max(int(data['max_workers']), 1), 50)
         if 'resolve_dns' in data:
             profile.resolve_dns = bool(data['resolve_dns'])
+        if 'protocol' in data:
+            profile.protocol = _stored_protocol(data['protocol'])
         profile.updated_at = utc_now()
         # A new interval, or a schedule switched on again, restarts the wait as creation does
         rescheduled = (profile.schedule_enabled and not was_scheduled) or (
