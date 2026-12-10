@@ -43,6 +43,13 @@ def chain_refusal(ca, revoked_message, hold_message=None):
     return (hold_message or hold_refusal(ca)) if ca.chain_block() == 'hold' else revoked_message
 
 
+def issuer_refusal(issuer, holder):
+    """Why a certificate *issuer* signed no longer authenticates by its chain, or None: '<holder>
+    issuer' on hold or revoked, a revocation above winning over a hold (#494)."""
+    return chain_refusal(issuer, f'{holder} issuer has been revoked',
+                         f'{holder} issuer or a CA above it is on hold')
+
+
 def scep_ca_problem(ca):
     """Why *ca* cannot serve SCEP, or None: clients encrypt their request to the CA's RSA key."""
     problem = signing_ca_problem(ca)

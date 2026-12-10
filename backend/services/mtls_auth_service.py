@@ -148,10 +148,12 @@ class MTLSAuthService:
                     # taken for not revoked (a foreign certificate imported keeps its row's status)
                     _refused(f"Certificate issuer not found: serial={serial}, user_id={auth_cert.user_id}")
                     return None, None, "Certificate issuer not found"
-                if issuer is not None and issuer.revoked_in_chain:  # RFC 5280 §6.1.3(a)(3): the whole path
-                    _refused(f"Certificate issuer revoked: serial={serial}, user_id={auth_cert.user_id}",
+                from utils.signing_ca import issuer_refusal
+                refusal = issuer_refusal(issuer, 'Certificate') if issuer is not None else None
+                if refusal:  # RFC 5280 §6.1.3(a)(3): the whole path
+                    _refused(f"{refusal}: serial={serial}, user_id={auth_cert.user_id}",
                              revoked_key=('enrolment', auth_cert.id))
-                    return None, None, "Certificate issuer has been revoked"
+                    return None, None, refusal
                 if issuer is not None and enrolled is not None:
                     # The row may be gone (certificate deleted after its
                     # revocation): the persistent revocation record remains

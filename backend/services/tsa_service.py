@@ -450,8 +450,8 @@ def _load_signer_certificate(refid: str):
         raise TSAConfigurationError(
             chain_refusal(issuing_ca,
                           f'configured TSA signer certificate {refid!r} was issued by a revoked CA ({issuing_ca.descr})',
-                          f'configured TSA signer certificate {refid!r} was issued by a CA on hold '
-                          f'({issuing_ca.descr})')
+                          f'configured TSA signer certificate {refid!r} was issued by a CA that is, '
+                          f'or sits under, a CA on hold ({issuing_ca.descr})')
             or f'configured TSA signer certificate {refid!r} was issued by a revoked CA ({issuing_ca.descr})',
             reason='revoked',
         )

@@ -30,6 +30,7 @@ from utils import trusted_proxy
 from utils.key_codec import load_pem_bytes
 from utils.kept_keys import not_kept, refuse_kept_key
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
+from utils.signing_ca import issuer_refusal
 from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_seconds
 from utils import notices as notices_mod
 from services.mtls_enrollment import (
@@ -560,8 +561,9 @@ def enroll_presented_certificate():
         from services.mtls_enrollment import issuing_ca_for
         presented = cx509.load_pem_x509_certificate(cert_info['cert_pem'].encode())
         issuer = issuing_ca_for(presented)
-        if issuer is not None and issuer.revoked_in_chain:  # RFC 5280 §6.1.3: the whole path
-            return error_response('This certificate issuer has been revoked', 400)
+        refusal = issuer_refusal(issuer, 'This certificate') if issuer is not None else None
+        if refusal:  # RFC 5280 §6.1.3: the whole path
+            return error_response(refusal, 400)
         if issuer is not None and issued_certificate_status(issuer, presented)[1] == REVOKED:
             return error_response('This certificate has been revoked', 400)
 
@@ -661,8 +663,9 @@ def enroll_import_certificate():
             'Certificate was not issued by a CA of this server and cannot be enrolled',
             400,
         )
-    if issuing_ca.revoked_in_chain:  # RFC 5280 §6.1.3(a)(3): the whole path, as /enroll
-        return error_response('This certificate issuer has been revoked', 400)
+    refusal = issuer_refusal(issuing_ca, 'This certificate')
+    if refusal:  # RFC 5280 §6.1.3(a)(3): the whole path, as /enroll
+        return error_response(refusal, 400)
 
     serial = str(cert_obj.serial_number)
     subject_dn = cert_obj.subject.rfc4514_string()
