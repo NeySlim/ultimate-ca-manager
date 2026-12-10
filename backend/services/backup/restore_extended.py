@@ -279,6 +279,17 @@ def refuse_archived_shared_keys(backup_data, plan):
             "An HSM key backs one authority only; nothing has been changed.")
 
 
+
+def _restored_protocol(name, value, plan):
+    """A profile's protocol as the API stores it; one it does not know falls back to auto (NULL)."""
+    from services.discovery.profiles import _stored_protocol
+    try:
+        return _stored_protocol(value)
+    except ValueError:
+        plan.warnings.append(f"Scan profile '{name}': protocol {value!r} is unknown, the profile scans in auto")
+        logger.warning("Restore: scan profile %s carries the unknown protocol %r, set to auto", name, value)
+        return None
+
 class RestoreExtendedMixin:
     def _restore_ssh_cas(self, backup_data: Dict, results: Dict, master_key: bytes,
                          plan: Optional[RestorePlan] = None) -> None:
@@ -536,6 +547,7 @@ class RestoreExtendedMixin:
                 sp = ScanProfile(name=name)      # NOT NULL
                 db.session.add(sp)
             apply_columns(sp, 'scan_profiles', sp_data, plan)
+            sp.protocol = _restored_protocol(name, sp.protocol, plan)
             results['scan_profiles'] += 1
 
         db.session.flush()

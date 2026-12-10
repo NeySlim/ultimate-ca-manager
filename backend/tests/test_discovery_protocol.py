@@ -196,3 +196,42 @@ def test_the_list_and_the_export_show_the_protocol(app, auth_client):
         with app.app_context():
             DiscoveredCertificate.query.filter_by(target=target).delete()
             db.session.commit()
+
+
+def test_an_unknown_protocol_is_an_error_on_its_result_only(app, quiet):
+    """A protocol no check stopped (an edited archive) fails each probe, not the run."""
+    base = f'198.51.100.{uuid.uuid4().int % 200 + 1}'
+    r = DiscoveryService().probe_tls(base, 443, 1, protocol='gopher')
+    assert r['error_type'] == 'protocol' and 'protocol must be one of' in r['error']
+    assert r.get('protocol') is None
+    with app.app_context():
+        run = ScanRun(total_targets=1, triggered_by='manual')
+        db.session.add(run)
+        db.session.commit()
+        DiscoveryService()._do_scan(run.id, [(base, 443)], None, timeout=1, max_workers=1, protocol='gopher')
+        assert db.session.get(ScanRun, run.id).status == 'completed'
+        row = DiscoveredCertificate.query.filter_by(target=base, port=443).one()
+        assert (row.status, row.protocol) == ('error', None)
+        DiscoveredCertificate.query.filter_by(target=base).delete()
+        db.session.commit()
+
+
+@pytest.mark.parametrize('archived, stored', [('gopher', None), ('SMTP', 'smtp'), ('auto', None), (None, None),
+                                              ('tls', 'tls')])
+def test_a_restored_profile_keeps_a_known_protocol_only(app, archived, stored):
+    from collections import defaultdict
+    from services.backup.restore import RestorePlan, single_transaction
+    from services.backup_service import BackupService
+    name = _name()
+    payload = {'scan_profiles': [{'name': name, 'targets': '["mx.example.com"]', 'ports': '[25]',
+                                  'protocol': archived}]}
+    with app.app_context():
+        plan = RestorePlan.build(payload)
+        try:
+            with single_transaction():
+                BackupService()._restore_scan_profiles(payload, defaultdict(int), plan)
+            assert ScanProfile.query.filter_by(name=name).one().protocol == stored
+            assert any(name in w for w in plan.warnings) == (archived == 'gopher')
+        finally:
+            ScanProfile.query.filter_by(name=name).delete()
+            db.session.commit()

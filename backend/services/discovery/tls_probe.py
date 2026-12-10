@@ -52,7 +52,11 @@ class TLSProbeMixin:
         For IP targets, avoids sending IP as SNI per RFC 6066.
         On TLSV1_UNRECOGNIZED_NAME, retries without SNI then with PTR hostname."""
         connect_timeout = timeout or self.timeout
-        used = resolve_protocol(protocol, port)
+        try:
+            used = resolve_protocol(protocol, port)
+        except ValueError as e:
+            # An unknown protocol fails this probe, not the run that holds it
+            return {'target': host, 'port': port, 'error': str(e), 'error_type': 'protocol'}
         result = {'target': host, 'port': port, 'protocol': used}
         if sni_hostname:
             result['sni_hostname'] = sni_hostname
