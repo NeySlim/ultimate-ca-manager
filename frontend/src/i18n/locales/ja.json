@@ -1349,7 +1349,7 @@
     "uploadCrlPick": "CRLファイルを選択（PEMまたはDER）",
     "uploadCrlTooLarge": "ファイルが大きすぎます（最大5 MB）",
     "crlInstalled": "外部CRLをインストールしました",
-    "crlInstalledCas": "External CRL installed. Authorities revoked: {{revoked}}, on hold: {{held}}",
+    "crlInstalledCas": "外部CRLをインストールしました。失効した認証局: {{revoked}}、一時停止: {{held}}",
     "crlInstallFailed": "CRLのインストールに失敗しました",
     "renewViaCsr": "CSRで更新",
     "signatureScheme": "RSA署名方式",
@@ -1712,7 +1712,7 @@
       "blocked": {
         "pending": "証明書待ち: この認証局はまだ発行できません。",
         "revoked": "失効した認証局: これ以上発行できません。証明書は引き続き表示できます。",
-        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue until a newer CRL no longer lists it.",
+        "onHold": "発行者のCRLで一時停止（certificateHold）されている認証局: より新しいCRLに記載されなくなるまで発行できません。",
         "chainRevoked": "上位の認証局が失効しています。これ以上発行できません。",
         "expired": "期限切れの認証局: これ以上発行できません。",
         "offline": "オフラインの認証局: 発行するには復元してください。",

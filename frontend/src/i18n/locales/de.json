@@ -1349,7 +1349,7 @@
     "uploadCrlPick": "CRL-Datei auswählen (PEM oder DER)",
     "uploadCrlTooLarge": "Datei zu groß (max. 5 MB)",
     "crlInstalled": "Externe CRL installiert",
-    "crlInstalledCas": "External CRL installed. Authorities revoked: {{revoked}}, on hold: {{held}}",
+    "crlInstalledCas": "Externe CRL installiert. Widerrufene CAs: {{revoked}}, gesperrt: {{held}}",
     "crlInstallFailed": "CRL-Installation fehlgeschlagen",
     "renewViaCsr": "Über CSR erneuern",
     "signatureScheme": "RSA-Signaturverfahren",
@@ -1712,7 +1712,7 @@
       "blocked": {
         "pending": "Wartet auf ihr Zertifikat: Diese CA kann noch nicht ausstellen.",
         "revoked": "Widerrufene CA: Sie kann nicht mehr ausstellen. Ihre Zertifikate bleiben einsehbar.",
-        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue until a newer CRL no longer lists it.",
+        "onHold": "CA gesperrt (certificateHold) in der CRL ihres Ausstellers: Sie kann nicht ausstellen, bis eine neuere CRL sie nicht mehr aufführt.",
         "chainRevoked": "Eine übergeordnete CA ist widerrufen: Diese CA kann nicht mehr ausstellen.",
         "expired": "Abgelaufene CA: Sie kann nicht mehr ausstellen.",
         "offline": "Offline-CA: Stellen Sie sie wieder her, um auszustellen.",
