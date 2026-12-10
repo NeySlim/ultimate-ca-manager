@@ -96,6 +96,9 @@ def _reason_name(flag) -> str:
 def _external_crl_subjects() -> frozenset:
     """Subjects of the CAs that serve an uploaded CRL, asked once per request: a twin shares its
     subject, so an issuer outside this set serves none and costs no further query."""
+    from flask import has_app_context
+    if not has_app_context():
+        return frozenset()  # a CA described without a database (a parsed file) has no issuer CRL
     from models.ca import _request_cache
     cache = _request_cache('_ucm_external_hold')
     if cache is not None and '_subjects' in cache:
