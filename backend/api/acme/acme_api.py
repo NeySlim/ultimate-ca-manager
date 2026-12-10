@@ -1125,9 +1125,8 @@ def new_order():
                     409,
                 )
 
-        # RFC 9773 §5 allows replacement orders to bypass rate limits. UCM
-        # currently has no ACME new-order rate limit; storing ``replaces``
-        # preserves the signal for a future limiter to exempt these orders.
+        # RFC 9773 §5 allows (MAY) replacement orders to bypass rate limits; the
+        # quotas of an EAB count every certificate issued, renewals included.
 
         # ACME Profiles Extension: an explicitly requested profile must be one
         # the directory advertises, else the order is refused (a silent
@@ -1163,6 +1162,10 @@ def new_order():
         refused = _cabf_order_refusal(service, identifiers, not_before, not_after)
         if refused is not None:
             return refused
+        if eab_cred is not None:
+            refused = _eab_order_refusal(service, eab_cred, identifiers, profile, account_id)
+            if refused is not None:
+                return refused
 
         # Create order
         order = service.create_order(
@@ -1235,6 +1238,31 @@ def order_info(order_id: str):
         response.headers['Retry-After'] = str(APPROVAL_RETRY_AFTER) if held else '3'
     
     return response
+
+
+def rate_limited(detail: str, retry_after: int):
+    """rateLimited with the seconds until the request may succeed (RFC 8555 §6.6)."""
+    response = acme_error('rateLimited', detail, 429)
+    response.headers['Retry-After'] = str(int(retry_after))
+    return response
+
+
+def _eab_order_refusal(service, cred, identifiers, profile, account_id):
+    """The refusal of a new order by the account's EAB (#491): a validation type or a profile it
+    does not allow is unauthorized (RFC 8555 §6.7), a quota already reached rateLimited (§6.6)."""
+    from services.acme import eab_limits
+    kind = eab_limits.order_validation_type(profile, service.order_issuing_ca(identifiers))
+    detail = eab_limits.restriction_refusal(cred, profile, kind)
+    if detail:
+        _audit_acme('acme.order.rejected_eab_restriction', resource_type='acme_account',
+                    resource_id=account_id, details=f'EAB kid={cred.kid}: {detail}', success=False)
+        return acme_error('unauthorized', detail, 403)
+    quota = eab_limits.quota_refusal(cred, kind)
+    if quota is not None:
+        _audit_acme('acme.order.rejected_eab_quota', resource_type='acme_account',
+                    resource_id=account_id, details=f'EAB kid={cred.kid}: {quota.detail}', success=False)
+        return rate_limited(quota.detail, quota.retry_after)
+    return None
 
 
 def _refuse_order(service, order, error_type: str, detail: str):
@@ -1349,8 +1377,9 @@ def finalize_order(order_id: str):
             # The refusal's type is the one finalize named (caa only from the CAA check),
             # never read from its text, which may name a `caa` domain label
             error_type = getattr(service, '_last_finalize_error_type', None) or 'badCSR'
-            if error_type == 'badCSR':
-                # RFC 8555 §7.4: the client may finalize again with an amended CSR
+            if error_type in ('badCSR', 'rateLimited'):
+                # RFC 8555 §7.4: the client may finalize again with an amended CSR, or once the
+                # EAB quota allows it (§6.6): nothing was issued
                 service.reopen_order_after_bad_csr(order_id)
             else:
                 # RFC 8555 §7.1.6; the cause of a server failure is for the
@@ -1366,7 +1395,9 @@ def finalize_order(order_id: str):
             )
             if error_type == 'serverInternal':
                 return acme_error(error_type, SERVER_FAILURE_DETAIL, 500)
-            return acme_error(error_type, error, 400)
+            if error_type == 'rateLimited':
+                return rate_limited(error, getattr(service, '_last_finalize_retry_after', None) or 1)
+            return acme_error(error_type, error, 403 if error_type == 'unauthorized' else 400)
 
         held = getattr(service, '_pending_approval', None)
         # Return updated order
