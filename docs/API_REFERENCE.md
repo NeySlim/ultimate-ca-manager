@@ -5147,7 +5147,9 @@ Content-Type: application/json
 automatic provider (and back). The checks are those of the request: `404` for an unknown
 provider, `400` for a disabled one, for a non-integer id, for an order that is not DNS-01 and
 for a provider that cannot validate the order's names in one order; `409` on a proxy order and
-on an order a renewal opened. The audit entry `acme_order_update` names the old and the new
+on an order a renewal opened, on an order still in progress (`pending`, `validating`,
+`processing`, or `valid` without its certificate) and on an order whose renewal or finalization
+lease is held. The audit entry `acme_order_update` names the old and the new
 provider.
 
 ### Change the DNS Provider of Several Orders

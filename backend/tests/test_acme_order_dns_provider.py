@@ -191,3 +191,29 @@ def test_a_failed_audit_write_does_not_undo_the_provider_change(make, auth_clien
         data = _bulk(auth_client, {'ids': [bulked.id], 'dns_provider_id': b.id}).get_json()['data']
     assert _provider_of(single.id) == b.id
     assert data['success'] == [bulked.id] and _provider_of(bulked.id) == b.id
+
+
+@pytest.mark.parametrize('status', ['pending', 'validating', 'processing', 'valid'])
+def test_an_order_in_flight_keeps_its_provider(make, auth_client, status):
+    a, b = make.provider('manual'), make.provider('gandi')
+    order = make.order(dns_provider_id=a.id, status=status)
+    r = _patch(auth_client, order.id, {'dns_provider_id': b.id})
+    assert r.status_code == 409 and _provider_of(order.id) == a.id
+    data = _bulk(auth_client, {'ids': [order.id], 'dns_provider_id': b.id}).get_json()['data']
+    assert data['success'] == [] and _provider_of(order.id) == a.id
+
+
+@pytest.mark.parametrize('status', ['issued', 'invalid', 'expired'])
+def test_a_settled_order_moves(make, auth_client, status):
+    a, b = make.provider('manual'), make.provider('gandi')
+    order = make.order(dns_provider_id=a.id, status=status)
+    assert _patch(auth_client, order.id, {'dns_provider_id': b.id}).status_code == 200
+
+
+def test_an_order_whose_lease_is_held_keeps_its_provider(make, auth_client):
+    from services.acme.order_lease import OrderLease
+    a, b = make.provider('manual'), make.provider('gandi')
+    order = make.order(dns_provider_id=a.id)
+    assert OrderLease.take(order.id) is not None
+    assert _patch(auth_client, order.id, {'dns_provider_id': b.id}).status_code == 409
+    assert _provider_of(order.id) == a.id

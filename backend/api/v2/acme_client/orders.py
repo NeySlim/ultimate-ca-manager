@@ -138,6 +138,11 @@ def _usable_dns_provider(dns_provider_id):
     return provider, None
 
 
+def _settled(order):
+    """Challenges are cleaned up at the provider the order holds, so only a finished order may change it."""
+    return order.status in ('issued', 'invalid', 'expired') or (order.status == 'valid' and bool(order.certificate_id))
+
+
 def _dns_provider_change_refusal(order, dns_provider_id):
     """Why this order may not move to that provider: ``(provider, None)`` or ``(None, (message, status))``."""
     if order.is_proxy_order:
@@ -147,6 +152,10 @@ def _dns_provider_change_refusal(order, dns_provider_id):
                       'change that order', 409)
     if (order.challenge_type or 'dns-01') != 'dns-01':
         return None, ('Only a DNS-01 order has a DNS provider', 400)
+    if not _settled(order):
+        return None, ('The order is still in progress: change its DNS provider once it is issued or failed', 409)
+    if OrderLease.is_live(order):
+        return None, (BUSY, 409)
     if isinstance(dns_provider_id, bool) or not isinstance(dns_provider_id, int):
         return None, ('dns_provider_id must be an integer', 400)
     provider, refusal = _usable_dns_provider(dns_provider_id)

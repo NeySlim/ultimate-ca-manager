@@ -44,6 +44,12 @@ class OrderLease:
         db.session.commit()
         return cls(order_id, now) if taken == 1 else None
 
+    @staticmethod
+    def is_live(order) -> bool:
+        """Whether another holder's lease on this order has not yet expired (read only)."""
+        claimed = order.renewal_claimed_at
+        return claimed is not None and claimed >= cluster_utc_now() - LEASE_DURATION
+
     def _held(self):
         return AcmeClientOrder.query.filter(
             AcmeClientOrder.id == self.order_id, AcmeClientOrder.renewal_claimed_at == self.token)
