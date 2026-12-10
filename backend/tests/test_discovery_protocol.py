@@ -184,8 +184,14 @@ def test_the_list_and_the_export_show_the_protocol(app, auth_client):
         r = auth_client.get(f'/api/v2/discovery?search={target}')
         assert [i['protocol'] for i in r.get_json()['data']['items']] == ['smtp']
         r = auth_client.get(f'/api/v2/discovery/export?format=csv&search={target}')
+        header = next(csv.reader(io.StringIO(r.get_data(as_text=True))))
         rows = list(csv.DictReader(io.StringIO(r.get_data(as_text=True))))
         assert [row['protocol'] for row in rows] == ['smtp']
+        # The columns from before keep their place; protocol comes last
+        assert header == ['target', 'port', 'sni_hostname', 'dns_hostname', 'subject', 'issuer', 'serial_number',
+                          'not_before', 'not_after', 'fingerprint_sha256', 'status',
+                          'first_seen', 'last_seen', 'is_expired', 'days_until_expiry',
+                          'san_dns_names', 'san_ip_addresses', 'scan_error', 'protocol']
     finally:
         with app.app_context():
             DiscoveredCertificate.query.filter_by(target=target).delete()

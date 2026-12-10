@@ -468,10 +468,11 @@ def export_discovered():
 
     # CSV export
     output = io.StringIO()
-    fields = ['target', 'port', 'protocol', 'sni_hostname', 'dns_hostname', 'subject', 'issuer', 'serial_number',
+    # New columns go last: a consumer that reads by position keeps its columns
+    fields = ['target', 'port', 'sni_hostname', 'dns_hostname', 'subject', 'issuer', 'serial_number',
               'not_before', 'not_after', 'fingerprint_sha256', 'status',
               'first_seen', 'last_seen', 'is_expired', 'days_until_expiry',
-              'san_dns_names', 'san_ip_addresses', 'scan_error']
+              'san_dns_names', 'san_ip_addresses', 'scan_error', 'protocol']
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction='ignore')
     writer.writeheader()
     for item in items:
