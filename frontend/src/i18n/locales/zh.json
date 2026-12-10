@@ -1849,7 +1849,10 @@
       "intermediate": "中间",
       "intermediateN": "中间，级别 {{level}}",
       "option": "{{name}} ({{kind}})",
-      "optionUnder": "{{name}} ({{kind}}，上级：{{parent}})"
+      "optionUnder": "{{name}} ({{kind}}，上级：{{parent}})",
+      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "withId": "{{label}} #{{id}}"
     }
   },
   "csrs": {

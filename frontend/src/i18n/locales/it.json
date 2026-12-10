@@ -1849,7 +1849,10 @@
       "intermediate": "Intermedia",
       "intermediateN": "Intermedia, livello {{level}}",
       "option": "{{name}} ({{kind}})",
-      "optionUnder": "{{name}} ({{kind}}, padre: {{parent}})"
+      "optionUnder": "{{name}} ({{kind}}, padre: {{parent}})",
+      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "withId": "{{label}} #{{id}}"
     }
   },
   "csrs": {

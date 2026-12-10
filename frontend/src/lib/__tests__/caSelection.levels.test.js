@@ -7,6 +7,9 @@ const tr = (key, o = {}) => ({
   'cas.level.intermediateN': `Intermediate, level ${o.level}`,
   'cas.level.option': `${o.name} (${o.kind})`,
   'cas.level.optionUnder': `${o.name} (${o.kind}, under ${o.parent})`,
+  'cas.level.optionUntil': `${o.name} (${o.kind}, valid until ${o.date})`,
+  'cas.level.optionUnderUntil': `${o.name} (${o.kind}, under ${o.parent}, valid until ${o.date})`,
+  'cas.level.withId': `${o.label} #${o.id}`,
 }[key])
 const nameOf = (ca) => ca.name
 const label = (all, listed = all) => caOptionLabeler(tr, all, listed, nameOf)
@@ -47,5 +50,43 @@ describe('CA levels in pickers (#492)', () => {
     const a = { id: 5, refid: 'a', name: 'A', type: 'intermediate', is_root: false, parent_id: 6 }
     const b = { id: 6, refid: 'b', name: 'B', type: 'intermediate', is_root: false, parent_id: 5 }
     expect(label([a, b])(a)).toBe('A (Intermediate)')
+  })
+
+  describe('homonyms', () => {
+    const until = (d) => ({ valid_to: `${d}T00:00:00Z` })
+    it('tells two roots of one name apart by their end date', () => {
+      const r1 = { ...root, id: 10, refid: 'r1', ...until('2031-05-01') }
+      const r2 = { ...root, id: 11, refid: 'r2', ...until('2035-05-01') }
+      const f = label([r1, r2])
+      expect(f(r1)).toMatch(/^Acme \(Root, valid until .+\)$/)
+      expect(f(r1)).not.toBe(f(r2))
+    })
+
+    it('tells apart intermediates of one name under homonymous roots', () => {
+      const r1 = { ...root, id: 10, refid: 'r1', ...until('2031-05-01') }
+      const r2 = { ...root, id: 11, refid: 'r2', ...until('2035-05-01') }
+      const m1 = { ...mid, id: 12, refid: 'm1', name: 'Acme', parent_id: 10, caref: 'r1', ...until('2029-03-12') }
+      const m2 = { ...mid, id: 13, refid: 'm2', name: 'Acme', parent_id: 11, caref: 'r2', ...until('2029-04-12') }
+      const f = label([r1, r2, m1, m2])
+      expect(f(m1)).toMatch(/^Acme \(Intermediate, level 2, under Acme, valid until .+\)$/)
+      expect(new Set([r1, r2, m1, m2].map(f)).size).toBe(4)
+    })
+
+    it('falls back to the id without an end date or when the dates match', () => {
+      const r1 = { ...root, id: 10, refid: 'r1' }
+      const r2 = { ...root, id: 11, refid: 'r2', ...until('2031-05-01') }
+      const f = label([r1, r2])
+      expect(f(r1)).toBe('Acme (Root) #10')
+      expect(f(r2)).toMatch(/valid until/)
+      const r3 = { ...root, id: 12, refid: 'r3', ...until('2031-05-01') }
+      const g = label([r2, r3])
+      expect(g(r2)).toMatch(/valid until .+ #11$/)
+      expect(g(r3)).toMatch(/valid until .+ #12$/)
+    })
+
+    it('leaves a unique label bare', () => {
+      const r1 = { ...root, ...until('2031-05-01') }
+      expect(label([r1, mid])(r1)).toBe('Acme (Root)')
+    })
   })
 })

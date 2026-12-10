@@ -1849,7 +1849,10 @@
       "intermediate": "Zwischen-CA",
       "intermediateN": "Zwischen-CA, Ebene {{level}}",
       "option": "{{name}} ({{kind}})",
-      "optionUnder": "{{name}} ({{kind}}, übergeordnet: {{parent}})"
+      "optionUnder": "{{name}} ({{kind}}, übergeordnet: {{parent}})",
+      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "withId": "{{label}} #{{id}}"
     }
   },
   "csrs": {
