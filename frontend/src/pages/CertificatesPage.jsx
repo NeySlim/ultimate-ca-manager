@@ -558,7 +558,7 @@ export default function CertificatesPage() {
 
   const issueDialog = (
     <IssueCertificateDialog open={dialog === 'issue'} onOpenChange={(open) => { if (!open) { setDialog(null); setIssueInitialData(null) } }}
-      cas={cas} initialData={issueInitialData} onMutate={muteToasts}
+      cas={cas} casListed={casListed} initialData={issueInitialData} onMutate={muteToasts}
       onIssued={() => { setIssueInitialData(null); loadData() }}
       onOpen={(issued) => { if (issued?.id) handleSelectCert(issued) }} />
   )

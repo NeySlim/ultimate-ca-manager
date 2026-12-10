@@ -500,6 +500,7 @@ export default function CAsPage() {
         open={!!issueCA}
         onOpenChange={(open) => { if (!open) setIssueCA(null) }}
         cas={cas}
+        casListed={loaded}
         initialData={issueCA ? { ca_id: issueCA.id } : null}
         onMutate={muteToasts}
         onIssued={() => loadCAs()}

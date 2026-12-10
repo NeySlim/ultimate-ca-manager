@@ -69,14 +69,17 @@ function Result({ result, onClose, onOpen, canSeeApprovals, inRouter, t }) {
  * @param {'issue'|'renew'} [p.mode]
  * @param {object} [p.certificate]  the certificate a renewal starts from
  * @param {object[]} [p.cas]  the CAs to choose from; loaded here when absent
+ * @param {boolean} [p.casListed]  false while the opener's `cas` is not read yet: the dialog reads its own
  * @param {object} [p.initialData]  a prefill (duplicate of a CSR or a certificate, the authority an issuance starts from)
  * @param {(issued: object|null) => void} [p.onIssued]  once a certificate was issued or renewed
  * @param {(issued: object) => void} [p.onOpen]  "View the certificate" of the result screen
  * @param {() => void} [p.onMutate]  just before a mutating request
  */
 export function IssueCertificateDialog({
-  open, onOpenChange, mode = 'issue', certificate = null, cas, initialData, onIssued, onOpen, onMutate,
+  open, onOpenChange, mode = 'issue', certificate = null, cas: openerCas, casListed, initialData, onIssued, onOpen, onMutate,
 }) {
+  // An opener's list not read yet is no list: a duplicate's CA judged against it would be lost
+  const cas = casListed === false ? null : openerCas
   const { t } = useTranslation()
   const { showConfirm } = useNotification()
   const { hasPermission, scopeOf, canOnCa, canAny } = usePermission()
