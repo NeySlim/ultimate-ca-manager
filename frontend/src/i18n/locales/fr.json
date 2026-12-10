@@ -1105,6 +1105,7 @@
   },
   "cas": {
     "chainRevoked": "Révoquée en amont",
+    "chainOnHold": "Suspendue en amont",
     "chainRevokedBanner": "Une AC au-dessus de celle-ci est révoquée : cette AC ne peut plus signer de certificats ni de CRL, ni les AC en dessous d’elle.",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "La CRL de l’AC parente n’a pas pu être régénérée : la CRL servie actuellement ne liste pas encore cette AC. Vérifiez l’AC parente et régénérez sa CRL.",

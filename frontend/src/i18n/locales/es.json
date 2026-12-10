@@ -1292,6 +1292,7 @@
   },
   "cas": {
     "chainRevoked": "Revocada aguas arriba",
+    "chainOnHold": "Suspendida aguas arriba",
     "chainRevokedBanner": "Una CA por encima de esta está revocada: esta CA ya no puede firmar certificados ni CRL, ni las CA por debajo de ella.",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "No se pudo regenerar la CRL de la CA padre: la CRL servida actualmente aún no incluye esta CA. Revise la CA padre y regenere su CRL.",

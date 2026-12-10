@@ -125,6 +125,13 @@ describe('chainNeedsAttention', () => {
 })
 
 describe('caMarks', () => {
+  it('says a hold above, not a revocation, for a CA below a CA on hold (#494)', () => {
+    const t = (key) => key
+    const held = caMarks(ca(3, { revoked_in_chain: true, on_hold_in_chain: true }), t).find((m) => m.id === 'chain')
+    expect([held.label, held.title]).toEqual(['cas.chainOnHold', 'cas.side.blocked.chainOnHold'])
+    const revoked = caMarks(ca(4, { revoked_in_chain: true, on_hold_in_chain: false }), t).find((m) => m.id === 'chain')
+    expect([revoked.label, revoked.title]).toEqual(['cas.chainRevoked', 'cas.chainRevokedBanner'])
+  })
   it('marks a CA whose certificate does not conform, and no other', () => {
     const t = (key) => key
     const flagged = caMarks(ca(1, { conformity_issues: [{ code: 'serial_non_positive' }] }), t)

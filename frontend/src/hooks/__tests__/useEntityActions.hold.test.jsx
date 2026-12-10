@@ -61,6 +61,8 @@ describe('Revoke CA on a CA on hold', () => {
     ['active', { revoked: false, on_hold: false }, true],
     ['on hold', { revoked: true, on_hold: true, revoke_reason: 'certificateHold', status: 'Revoked' }, true],
     ['revoked for good', { revoked: true, on_hold: false, revoke_reason: 'keyCompromise', status: 'Revoked' }, false],
+    ['below a CA on hold', { revoked: false, on_hold: false, revoked_in_chain: true, on_hold_in_chain: true }, true],
+    ['below a revoked CA', { revoked: false, on_hold: false, revoked_in_chain: true, on_hold_in_chain: false }, false],
   ])('%s', (_name, state, offered) => {
     render(<ActionsHarness type="ca" entity={{ ...ca, ...state }} permissions={ALLOW} />)
     expect(!!screen.queryByText(en.cas.revoke)).toBe(offered)

@@ -1292,6 +1292,7 @@
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
+    "chainOnHold": "Sospesa a monte",
     "chainRevokedBanner": "Una CA a monte di questa è revocata: questa CA non può più firmare certificati o CRL, e nemmeno le CA sottostanti.",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "La CRL della CA padre non è stata rigenerata: la CRL attualmente servita non elenca ancora questa CA. Controlla la CA padre e rigenera la sua CRL.",

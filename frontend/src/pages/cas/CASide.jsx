@@ -169,7 +169,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
           reason: t(`revocation.reasons.${ca.revoke_reason || 'unspecified'}`),
         })}</p>
       )}
-      {ca.revoked_in_chain && !revokedCa && <p className="notice bad"><Icon name="block" />{t('cas.chainRevokedBanner')}</p>}
+      {ca.revoked_in_chain && !revokedCa && <p className="notice bad"><Icon name="block" />{t(ca.on_hold_in_chain ? 'cas.side.blocked.chainOnHold' : 'cas.chainRevokedBanner')}</p>}
       {ca.offline && <p className="notice warn"><Icon name="lock" />{t('cas.side.offlineNote')}</p>}
       <SerialConformitySection ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
       <ParentConfirmationSection ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />

@@ -1292,6 +1292,7 @@
   },
   "cas": {
     "chainRevoked": "上游已吊销",
+    "chainOnHold": "上游已暂停",
     "chainRevokedBanner": "此 CA 的上级 CA 已吊销：此 CA 及其下级 CA 无法再签发证书或 CRL。",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "无法重新生成父 CA 的 CRL：当前提供的 CRL 尚未列出此 CA。请检查父 CA 并重新生成其 CRL。",

@@ -397,3 +397,18 @@ describe('CASide of an account limited to some CAs (#464)', () => {
     expect(screen.queryByText('cas.side.viewCertificates')).toBeNull()
   })
 })
+
+// A CA above only on hold in its issuer's CRL (#494): the banner says the hold, not a revocation
+describe('CASide chain banner', () => {
+  it.each([
+    [true, 'cas.side.blocked.chainOnHold'],
+    [false, 'cas.chainRevokedBanner'],
+  ])('on_hold_in_chain %s', async (held, key) => {
+    const cas = family().map((c) => (c.id === 3 ? { ...c, revoked_in_chain: true, on_hold_in_chain: held } : c))
+    api.getById.mockImplementation((id) => Promise.resolve({ data: cas.find((c) => c.id === id) }))
+    const { container } = renderSide(3, { cas })
+    await screen.findAllByText(key)
+    const banners = [...container.querySelectorAll('p.notice.bad')].map((p) => p.textContent)
+    expect(banners).toContain(key)
+  })
+})

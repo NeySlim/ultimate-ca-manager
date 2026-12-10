@@ -1292,6 +1292,7 @@
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
+    "chainOnHold": "On hold upstream",
     "chainRevokedBanner": "A CA above this one is revoked: this CA can no longer sign certificates or CRLs, and neither can the CAs below it.",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "The parent CA's CRL could not be regenerated: the CRL currently served does not list this CA yet. Check the parent CA and regenerate its CRL.",

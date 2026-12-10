@@ -146,7 +146,10 @@ export function caMarks(ca, t, { orphan = false } = {}) {
     })
   }
   if (ca.revoked_in_chain && !ca.revoked) {
-    marks.push({ id: 'chain', icon: 'warning', tone: 'bad', label: t('cas.chainRevoked'), title: t('cas.chainRevokedBanner') })
+    // A CA above only on hold in its issuer's CRL (#494) blocks issuance without revoking anything
+    const held = !!ca.on_hold_in_chain
+    marks.push({ id: 'chain', icon: 'warning', tone: 'bad', label: t(held ? 'cas.chainOnHold' : 'cas.chainRevoked'),
+      title: t(held ? 'cas.side.blocked.chainOnHold' : 'cas.chainRevokedBanner') })
   }
   // RFC 5280 §4.1.2.2, or a certificate the cryptography library refuses: listed, marked
   if (ca.conformity_issues?.length) {

@@ -1292,6 +1292,7 @@
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
+    "chainOnHold": "Übergeordnet ausgesetzt",
     "chainRevokedBanner": "Eine übergeordnete CA ist gesperrt: Diese CA und die CAs darunter können keine Zertifikate oder CRLs mehr signieren.",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "Die CRL der übergeordneten CA konnte nicht neu erzeugt werden: Die derzeit ausgelieferte CRL führt diese CA noch nicht auf. Prüfen Sie die übergeordnete CA und erzeugen Sie ihre CRL neu.",

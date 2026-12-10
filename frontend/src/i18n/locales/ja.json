@@ -1292,6 +1292,7 @@
   },
   "cas": {
     "chainRevoked": "上位で失効",
+    "chainOnHold": "上位で一時停止",
     "chainRevokedBanner": "この CA の上位の CA が失効しています。この CA とその下位の CA は証明書や CRL に署名できません。",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "親 CA の CRL を再生成できませんでした。現在配信中の CRL にはこの CA がまだ含まれていません。親 CA を確認し、CRL を再生成してください。",

@@ -489,7 +489,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       // A certificate on hold can still be revoked for good (RFC 5280 §5.2.4);
       // a CA is revoked by its parent, so it needs one held in UCM (#343); on hold in its issuer's CRL too (#494)
       visible: ((isCert || isUserCert) && canWrite(resource) && (!data.revoked || onHold))
-        || (isCA && canWrite('cas') && (!data.revoked || !!data.on_hold) && !data.revoked_in_chain && !data.pending
+        || (isCA && canWrite('cas') && (!data.revoked || !!data.on_hold) && (!data.revoked_in_chain || !!data.on_hold_in_chain) && !data.pending
           && !data.is_root && data.type !== 'root' && !!data.parent_id) }),
     row({ id: 'unhold', label: t('certificates.removeHold', 'Remove Hold'), icon: ArrowsClockwise, tone: 'success',
       onClick: handleUnhold, visible: isCert && canWrite('certificates') && onHold }),
