@@ -1349,6 +1349,8 @@ Each credential can be restricted to the **domains it may request certificates f
 
 Restrictions are enforced on new-order and new-authz, on both the built-in ACME server and the proxy. They are only meaningful when **EAB is required**: otherwise clients can simply register without a credential.
 
+Each credential can also be limited to **validation types** (DV, OV, IV, EV, or *No type* for a certificate without a CA/Browser Forum policy), read from the template bound to the ACME profile, and to **ACME profiles**. **Issuance limits** count the certificates issued to the accounts bound to the credential over a sliding window, from 1 second to 10 years, for every type or one (for example 10 DV every 10 minutes and 5 OV every 5 hours); every limit applies. A type or profile left out refuses new-order with \`unauthorized\`; a limit reached refuses new-order and finalize with \`rateLimited\` and a Retry-After that says when the order may succeed. The list shows each limit with its use (\`3 / 10 in 10 minutes\`). These limits apply to the built-in ACME server only.
+
 ### Accounts
 View registered ACME client accounts:
 - Account ID and contact email

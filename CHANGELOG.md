@@ -16,6 +16,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - CAs: those revocations are made in the caller's name: write:certificates on each CA, and a revocation policy requiring approval refuses the deletion for anyone but an administrator; a suspended certificate is revoked for good and a pending revocation request is closed with the deletion (#490).
 - CAs: deleting a CA, alone or with its tree, is refused while another record of the same subject and key publishes its revocations, and the refusal names the way out (#490).
 - CAs: one deletion of a CA with what it issued takes at most 2,000 certificates; a larger tree is deleted sub-CA by sub-CA (#490).
+- ACME: an EAB credential can restrict its accounts to validation types (DV, OV, IV, EV or none) and ACME profiles, and limit the certificates issued over sliding windows from 1 second to 10 years; newOrder answers `unauthorized`, or `rateLimited` with Retry-After, and the EAB list shows each limit with its use (#491) (#477).
 
 ### Changed
 

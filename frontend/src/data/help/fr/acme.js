@@ -125,6 +125,7 @@ export default {
           { label: 'Révocation', text: 'Révoquer un kid à tout moment, les comptes existants continuent, les nouvelles liaisons sont refusées. Pour faire une rotation, créez un nouveau kid et révoquez l’ancien' },
           { label: 'Audit', text: 'Émission, rotation et révocation sont auditées sous l’opérateur qui les a effectuées' },
           { label: 'Restrictions de domaines', text: 'Limiter un identifiant aux domaines qu’il peut demander : * (tous), *.example.com (tous les sous-domaines), ou une liste explicite, une liste vide bloque entièrement l’émission. Appliqué sur new-order/new-authz, serveur et proxy ; pertinent seulement quand l’EAB est exigé' },
+          { label: 'Types de validation, profils et limites', text: 'Limiter un identifiant à des types de validation (DV, OV, IV, EV, ou Sans type : aucune politique du CA/Browser Forum), lus dans le modèle du profil ACME, et à des profils ACME ; ajouter des limites d’émission, par exemple 10 certificats toutes les 10 minutes, pour tous les types ou un seul. Un type ou un profil exclu refuse new-order (unauthorized) ; une limite atteinte refuse new-order et finalize (rateLimited, avec Retry-After). Serveur ACME intégré seulement' },
         ]
       },
       {
@@ -490,6 +491,8 @@ Chaque identifiant peut être restreint aux **domaines pour lesquels il peut dem
 - Une **liste vide bloque entièrement l’émission** pour cet identifiant
 
 Les restrictions sont appliquées sur new-order et new-authz, à la fois sur le serveur ACME intégré et sur le proxy. Elles n’ont de sens que quand l'**EAB est exigé** : sinon les clients peuvent simplement s’enregistrer sans identifiant.
+
+Chaque identifiant peut aussi être limité à des **types de validation** (DV, OV, IV, EV, ou *Sans type* pour un certificat sans politique du CA/Browser Forum), lus dans le modèle lié au profil ACME, et à des **profils ACME**. Les **limites d’émission** comptent les certificats émis pour les comptes liés à l’identifiant sur une fenêtre glissante, de 1 seconde à 10 ans, pour tous les types ou un seul (par exemple 10 DV toutes les 10 minutes et 5 OV toutes les 5 heures) ; toutes les limites s’appliquent. Un type ou un profil exclu refuse new-order avec \`unauthorized\` ; une limite atteinte refuse new-order et finalize avec \`rateLimited\` et un Retry-After qui dit quand la commande pourra aboutir. La liste montre chaque limite avec son usage (\`3 / 10 in 10 minutes\`). Ces limites ne s’appliquent qu’au serveur ACME intégré.
 
 ### Comptes
 Voir les comptes clients ACME enregistrés :

@@ -2399,6 +2399,13 @@ PUT /api/v2/acme/eab-required
 ```
 Reads need `read:acme`, writes `write:acme`, `DELETE` `delete:acme`. `POST` body: optional `label` (255 characters at most), `expires_in_days` (a positive integer, `400` otherwise) and `allowed_domains` (a list of patterns, `["*"]` for any); the response carries the credential and, once only, its `hmac_key`. `PATCH` changes `allowed_domains` (never `null`) and `notes`. `DELETE` revokes an active credential (and its DNS UPDATE keys); a credential already revoked or used is deleted for good (`204`). The list never shows an `hmac_key`; it pages with `page` and `per_page` (default 200, 200 at most), `meta` carries `total`, and it sorts by `sort_by`: `created_at` (default, newest first), `label`, `kid`, `status`, `expires_at`, `used_at` (see [Sorting](#sorting)). `eab-required` reads or sets `{"eab_required": true}` (`PATCH` and `PUT` are the same route).
 
+`POST` and `PATCH` also take the restrictions of the accounts bound to the credential (#491); `null`, or absent at creation, restricts nothing:
+- `allowed_validation_types`: a list among `dv`, `ov`, `iv`, `ev` and `none` (a certificate without a CA/Browser Forum reserved policy), case-insensitive. The type of an order is the one of the template bound to its ACME profile, else the one a CA in CA/Browser Forum mode adds, else `none`. `[]` allows nothing.
+- `allowed_profiles`: a list of ACME profile names; an order without a profile is allowed only by `null`. `[]` allows nothing.
+- `quotas`: at most 20 rules `{"count": 10, "window_seconds": 600, "validation_type": null}`; `count` from 1 to 1,000,000, `window_seconds` from 1 to 315,360,000 (ten years), `validation_type` `null` for every type or one of the types above. Every rule applies; each counts the certificates issued to the bound accounts over the sliding window, renewals included.
+
+Any other value answers `400` and changes nothing. Each credential of the list and of `GET` carries `quota_usage`: its rules, each with `used`, the certificates it counts now. On the ACME server, a type or profile not allowed refuses newOrder with `urn:ietf:params:acme:error:unauthorized` (`403`, RFC 8555 §6.7), and finalize too when it changed since the order (which becomes `invalid`); a quota reached refuses newOrder and finalize with `urn:ietf:params:acme:error:rateLimited` (`429`, RFC 8555 §6.6) and `Retry-After`, the seconds until the most constraining rule allows one more certificate; the order stays `ready`. The ACME proxy applies `allowed_domains` only.
+
 ---
 
 ## SCEP
