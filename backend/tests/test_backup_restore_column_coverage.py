@@ -40,6 +40,8 @@ _PARTICULAR = {
     ('sso_providers', 'oauth2_tenants'): f'["{_TENANT}"]',          # tenant ids (GUIDs)
     ('sso_providers', 'oauth2_role_tenants'): f'["{_TENANT}"]',     # among the accepted tenants
     ('user_sso_identities', 'expected_tenant'): _TENANT,            # a lower-case GUID
+    ('scan_profiles', 'protocol'): 'smtp',                          # a protocol UCM speaks
+    ('discovered_certificates', 'protocol'): 'smtp',
 }
 
 
