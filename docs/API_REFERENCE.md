@@ -2821,6 +2821,7 @@ POST /api/v2/discovery/bulk-resolve-dns
 GET /api/v2/discovery/bulk-resolve-dns
 ```
 - The list returns `items` and `total`; `search` matches the subject, issuer, target, serial number, SNI name (`sni_hostname`) and reverse DNS name (`dns_hostname`). It pages with `limit` (default 50, 200 at most) and `offset`, or with `page` and `per_page` when either is given. `status` may be repeated. `expiry=expired` keeps the certificates past their end date, `expiry=expiring` those ending within 30 days; both leave out the records in error, as the `expired` and `expiring_soon` counters of `stats` do, and another value answers `400`. `sort_by`: `last_seen` (default, most recent first), `first_seen`, `not_after`, `target`, `issuer`, `subject`, `status` (error, unmanaged, managed); see [Sorting](#sorting).
+- Each record carries `protocol`, the one its certificate was read with: `tls` for direct TLS (every record found before 3.8), else `smtp`, `imap`, `pop3`, `ldap` or `ftp`; the CSV export has it as a column.
 - `GET /{disc_id}` adds the parsed `extensions`, key and signature details and the SHA-1 and SHA-256 fingerprints; `404` when unknown. `DELETE /{disc_id}` answers `204`.
 - `DELETE /api/v2/discovery` (`admin:system`) deletes every record, or those of `profile_id`, and returns `deleted`.
 - `export` returns CSV (default) or JSON (`format=json`) as a download, for the same `profile_id`, `status`, `expiry` and `search` filters as the list (10 000 rows at most). A CSV text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula.
@@ -2839,10 +2840,10 @@ POST /api/v2/discovery/scan
 GET /api/v2/discovery/runs?profile_id=1
 GET /api/v2/discovery/runs/{run_id}
 ```
-- `POST /profiles` (`201`): `name` (required, unique: `409`), `targets` (required, a non-empty list of at most 1000 hostnames, IP addresses or CIDR ranges), `ports` (a non-empty list of at most 100 integers from 1 to 65535), and optionally `description`, `schedule_enabled`, `schedule_interval_minutes` (1440 by default), `notify_on_new`, `notify_on_change`, `notify_on_expiry` (all true by default), `notify_email` (one valid address), `timeout` (1 to 30, default 5), `max_workers` (1 to 50, default 20) and `resolve_dns`. `PUT` updates the same fields; `DELETE` answers `204`.
+- `POST /profiles` (`201`): `name` (required, unique: `409`), `targets` (required, a non-empty list of at most 1000 hostnames, IP addresses or CIDR ranges), `ports` (a non-empty list of at most 100 integers from 1 to 65535), and optionally `description`, `schedule_enabled`, `schedule_interval_minutes` (1440 by default), `notify_on_new`, `notify_on_change`, `notify_on_expiry` (all true by default), `notify_email` (one valid address), `timeout` (1 to 30, default 5), `max_workers` (1 to 50, default 20), `resolve_dns` and `protocol`, which applies to every port of the profile (see the [SSL checker](#check-ssltls); a profile reads `auto` when none was set). `PUT` updates the same fields; `DELETE` answers `204`.
 - `PUT /profiles/{profile_id}`: a new `schedule_interval_minutes` on a scheduled profile, or `schedule_enabled` turned on again, sets `next_scan_at` to now plus the interval, as creation does; any other update leaves it.
 - `POST /profiles/{profile_id}/scan` starts a scan with the profile's settings and returns `scan_run_id`.
-- `POST /scan` scans without a saved profile: `targets` (at most 500) or `subnet` (at most 1024 addresses), one of the two being required, plus `ports` (default `[443]`), `timeout` (1 to 30, default 5), `max_workers` (1 to 50, default 20) and `resolve_dns`. It returns `scan_run_id`.
+- `POST /scan` scans without a saved profile: `targets` (at most 500) or `subnet` (at most 1024 addresses), one of the two being required, plus `ports` (default `[443]`), `timeout` (1 to 30, default 5), `max_workers` (1 to 50, default 20), `resolve_dns` and `protocol` (as a profile's). It returns `scan_run_id`.
 - `runs` lists scan runs (`items`, `total`); `runs/{run_id}` reads one, `404` when unknown.
 
 ---
@@ -4747,12 +4748,17 @@ Content-Type: application/json
 
 {
   "hostname": "example.com",
-  "port": 443
+  "port": 443,
+  "protocol": "auto"
 }
 ```
 Permission `admin:system`, as the discovery scans. The name is resolved once and the connection goes to the addresses checked: cloud metadata, loopback, unspecified, link-local and multicast addresses answer `403`, a port outside 1 to 65535 `400`. A host named in `SSRF_ALLOWED_DOMAINS` may be loopback or link-local, never cloud metadata.
 
+`protocol` says what is spoken before the TLS handshake: `auto` (the default) uses STARTTLS on ports 25 and 587 (SMTP, RFC 3207), 143 (IMAP, RFC 3501), 110 (POP3, RFC 2595), 389 (LDAP, RFC 4511) and 21 (FTP, RFC 4217) and direct TLS on any other port; `tls`, `smtp`, `imap`, `pop3`, `ldap` or `ftp` forces one, whatever the port. Another value answers `400`. The STARTTLS exchange sends no credentials and no command past STARTTLS, and shares the 15 seconds the check has per host with the name resolution, the connection and the handshake. A server that does not offer STARTTLS, or refuses it, answers `400` with a message naming the protocol, such as `the server does not offer STARTTLS on SMTP` or `the server refused STARTTLS on SMTP (454)`.
+
 The answer describes the server certificate (subject, issuer, validity, key, SANs, fingerprints, `tls_version`, `cipher`, `hostname_match`, `issues`) and adds:
+
+- `protocol`: the protocol used, `tls` for direct TLS or the STARTTLS one.
 
 - `pem`: the server certificate in PEM.
 - `chain`: every certificate the server presented, read on the same connection, the server certificate first, then each one whose subject is the previous one's issuer, then any other presented in the order sent. The server's order is not trusted and the chain is not verified. Each entry has `pem`, `subject`, `issuer`, `serial_number`, `not_valid_before`, `not_valid_after`, `status`, `days_until_expiry`, `is_ca`, `self_signed`, `fingerprints` `presented_index`, its position in what the server sent (0 for the server certificate), and `on_path`, true for the server certificate and the certificates of its issuance path (whole names compared), false for the others. The server certificate's entry also has `completes_pending_request`, as the [decoder](#decode-certificate) says it.

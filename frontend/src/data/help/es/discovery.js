@@ -18,6 +18,7 @@ export default {
           { label: 'Escaneo rápido', text: 'Escaneo puntual sin guardar un perfil: introducir objetivos y puertos, los resultados llegan en directo' },
           { label: 'Objetivos', text: 'Uno por línea, o separados por comas: nombre de host, IP, rango IPv4 (192.0.2.0/24) o host:puerto (mail.example.com:465). Un comodín DNS (*.example.com), un rango IPv6 y un rango IPv4 de más de 65 536 hosts se rechazan en el formulario: el escáner no alcanza ningún host en los dos primeros y rechaza el tercero' },
           { label: 'Puertos', text: 'Puertos TCP separados por comas (por ejemplo 443, 8443, 636), o el preajuste de puertos habituales' },
+          { label: 'Protocolo', text: 'Lo que se intercambia antes de TLS, para cada puerto del análisis o del escaneo rápido: Automático abre STARTTLS en los puertos 25 y 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) y 21 (FTP) y usa TLS directo en los demás; elija SMTP, IMAP, POP3, LDAP o FTP para un servicio así en otro puerto. Un certificado encontrado muestra el protocolo con el que se leyó, y un reintento lo conserva' },
           { label: 'Opciones avanzadas', text: 'Resolución DNS inversa (registros PTR), desactivada por defecto: activada, cada escaneo busca el nombre de cada host que presentó un certificado, dos segundos como máximo cada uno, y actualiza los nombres guardados. Tiempo de espera y concurrencia' },
           { label: 'Nombres DNS inversos', text: 'La columna Host muestra el nombre de un host (su nombre SNI o, si no, su nombre DNS inverso) encima de su dirección, y la búsqueda cubre ambos. Resolver todos los nombres, o Resolver los nombres de este perfil cuando la lista está filtrada por un análisis, busca los nombres en segundo plano, ocho a la vez y dos segundos como máximo cada uno; Resolver el nombre, en el panel de un certificado, lo hace para un host. Un nombre que encuentra el sistema (archivo hosts incluido) sustituye al anterior. Cuando no encuentra ninguno, el registro PTR se pide directamente a los servidores DNS: un nombre inexistente o sin registro PTR borra el anterior, un tiempo de espera agotado o un servidor que no responde lo conserva' },
           { label: 'Programación', text: 'Los perfiles se ejecutan manualmente o de forma automática cada 1h / 6h / 12h / 24h / 7d' },
@@ -72,6 +73,8 @@ Ejecutar un escaneo puntual sin guardar un perfil:
 3. Introducir los **puertos**: puertos TCP separados por comas (por ejemplo \`443, 8443, 636\`), o elegir el preajuste de puertos habituales
 4. Opcionalmente, ajustar las **opciones avanzadas**: resolución DNS inversa (registros PTR), tiempo de espera, concurrencia
 5. Hacer clic en **Iniciar escaneo**: el progreso se actualiza en directo mediante WebSocket
+
+El **Protocolo** de un análisis o de un escaneo rápido se aplica a todos sus puertos: **Automático** abre STARTTLS en los puertos 25 y 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) y 21 (FTP) y usa TLS directo en cualquier otro puerto; elija SMTP, IMAP, POP3, LDAP o FTP para un servicio así en otro puerto. Un certificado encontrado muestra el protocolo con el que se leyó, un servidor que no ofrece STARTTLS aparece en error y un reintento conserva el protocolo.
 
 ## Perfiles de escaneo
 

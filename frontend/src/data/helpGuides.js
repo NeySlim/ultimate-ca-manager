@@ -2659,6 +2659,8 @@ Inspect a remote server's SSL/TLS certificate. The checker opens a connection to
 2. Optionally change the **port** (default: 443), used for a line that gives none
 3. Click **Check SSL**; a list that meets UCM's request limit waits the time the server gives, then tries the host again (**Stop** ends the wait)
 
+**Protocol** says what is spoken before TLS, for every host of the list: **Automatic** opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP) and uses direct TLS on any other port; **Direct TLS**, SMTP, IMAP, POP3, LDAP or FTP forces one. STARTTLS sends no credentials and counts in the 15 seconds per host; a server that does not offer it, or refuses it, is named with its protocol. The result shows the protocol used.
+
 Results include:
 - Certificate subject and issuer
 - Validity dates
@@ -3512,6 +3514,8 @@ Run an ad-hoc scan without saving a profile:
 3. Enter **ports**: comma-separated TCP ports (e.g. \`443, 8443, 636\`), or pick the common-ports preset
 4. Optionally tune **advanced options**: reverse DNS resolution (PTR records), timeout, concurrency
 5. Click **Start Scan**: progress updates live via WebSocket
+
+The **Protocol** of an analysis or a quick scan applies to all its ports: **Automatic** opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP) and uses direct TLS on any other port; choose SMTP, IMAP, POP3, LDAP or FTP for such a service on another port. A found certificate shows the protocol it was read with, a server that does not offer STARTTLS is listed in error, and a retry keeps the protocol.
 
 ## Scan Profiles
 

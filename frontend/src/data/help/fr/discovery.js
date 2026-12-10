@@ -18,6 +18,7 @@ export default {
           { label: 'Scan rapide', text: 'Scan ponctuel sans enregistrer de profil, saisissez cibles et ports, les résultats arrivent en direct' },
           { label: 'Cibles', text: 'Une par ligne, ou séparées par des virgules : nom d’hôte, IP, plage IPv4 (192.0.2.0/24) ou hôte:port (mail.example.com:465). Un joker DNS (*.example.com), une plage IPv6 et une plage IPv4 de plus de 65 536 hôtes sont refusés dans le formulaire : l’analyse n’atteint aucun hôte pour les deux premiers et refuse le troisième' },
           { label: 'Ports', text: 'Ports TCP séparés par des virgules (p. ex. 443, 8443, 636), ou le préréglage des ports courants' },
+          { label: 'Protocole', text: 'Ce qui est échangé avant TLS, pour chaque port de l’analyse ou de l’analyse rapide : Automatique ouvre STARTTLS sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP) et TLS direct ailleurs ; choisissez SMTP, IMAP, POP3, LDAP ou FTP pour un tel service sur un autre port. Un certificat trouvé indique le protocole avec lequel il a été lu, et une nouvelle tentative le conserve' },
           { label: 'Options avancées', text: 'Résolution DNS inverse (enregistrements PTR), désactivée par défaut : active, chaque scan cherche le nom de chaque hôte qui a présenté un certificat, deux secondes au plus chacun, et rafraîchit les noms gardés. Délai d’attente et concurrence' },
           { label: 'Noms DNS inverses', text: 'La colonne Hôte montre le nom d’un hôte (son nom SNI, sinon son nom DNS inverse) au-dessus de son adresse, et la recherche porte sur les deux. Résoudre tous les noms, ou Résoudre les noms de ce profil quand la liste est filtrée sur une analyse, cherche les noms en tâche de fond, huit à la fois et deux secondes au plus chacun ; Résoudre le nom, dans le panneau d’un certificat, le fait pour un hôte. Un nom trouvé par le système (fichier hosts compris) remplace l’ancien. Quand il n’en trouve pas, l’enregistrement PTR est demandé directement aux serveurs DNS : un nom inexistant ou sans enregistrement PTR efface l’ancien, un délai dépassé ou un serveur qui ne répond pas le garde' },
           { label: 'Planification', text: 'Les profils s’exécutent manuellement ou automatiquement toutes les 1h / 6h / 12h / 24h / 7j' },
@@ -72,6 +73,8 @@ Lancez un scan ponctuel sans enregistrer de profil :
 3. Saisissez les **ports** : ports TCP séparés par des virgules (p. ex. \`443, 8443, 636\`), ou choisissez le préréglage des ports courants
 4. Ajustez éventuellement les **options avancées** : résolution DNS inverse (enregistrements PTR), délai d’attente, concurrence
 5. Cliquez sur **Démarrer le scan** : la progression s’affiche en direct via WebSocket
+
+Le **Protocole** d’une analyse ou d’une analyse rapide vaut pour tous ses ports : **Automatique** ouvre STARTTLS sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP) et TLS direct sur tout autre port ; choisissez SMTP, IMAP, POP3, LDAP ou FTP pour un tel service sur un autre port. Un certificat trouvé indique le protocole avec lequel il a été lu, un serveur qui ne propose pas STARTTLS est listé en erreur, et une nouvelle tentative garde le protocole.
 
 ## Profils de scan
 

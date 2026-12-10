@@ -34,6 +34,7 @@ export default {
     ],
     tips: [
       'El Verificador SSL admite puertos personalizados: úselo para comprobar cualquier servicio TLS',
+      'El campo Protocolo abre STARTTLS antes de leer el certificado de un servidor de correo, de directorio o de archivos: Automático lo hace en los puertos 25 y 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) y 21 (FTP); elija el protocolo para un servicio así en otro puerto',
       'El Comparador de claves compara las claves públicas, ML-DSA incluida: una clave privada ML-DSA debe incluir su semilla, y un archivo de clave que solo contiene la forma expandida se rechaza',
       'El Convertidor conserva la cadena completa de certificados al crear un PKCS#12',
       'Los decodificadores nombran una clave poscuántica con su nivel de seguridad NIST, p. ej. ML-DSA-65 (nivel 3), sin tamaño en bits',
@@ -54,6 +55,8 @@ Inspeccionar el certificado SSL/TLS de un servidor remoto. El verificador abre u
 1. Introduzca un **host** por línea (por ejemplo, \`google.com\`): un host, \`host:puerto\`, \`[IPv6]:puerto\` o una URL https, tantos como sea necesario; bajo el campo, su número y la duración máxima de la verificación si ninguno responde (15 segundos por host)
 2. Opcionalmente cambie el **puerto** (por defecto: 443), usado para una línea que no indica ninguno
 3. Haga clic en **Verificar SSL**; una lista que alcanza el límite de solicitudes de UCM espera el tiempo que da el servidor y luego vuelve a intentar el host (**Detener** pone fin a la espera)
+
+**Protocolo** indica lo que se intercambia antes de TLS, para cada host de la lista: **Automático** abre STARTTLS en los puertos 25 y 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) y 21 (FTP) y usa TLS directo en cualquier otro puerto; **TLS directo**, SMTP, IMAP, POP3, LDAP o FTP impone uno. STARTTLS no envía credenciales y cuenta en los 15 segundos por host; un servidor que no lo ofrece, o lo rechaza, se indica con su protocolo. El resultado muestra el protocolo usado.
 
 Los resultados incluyen:
 - Sujeto y emisor del certificado

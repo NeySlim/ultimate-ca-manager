@@ -34,6 +34,7 @@ export default {
     ],
     tips: [
       'Le vérificateur SSL prend en charge les ports personnalisés : utilisez-le pour vérifier tout service TLS',
+      'Le champ Protocole ouvre STARTTLS avant de lire le certificat d’un serveur de messagerie, d’annuaire ou de fichiers : Automatique le fait sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP) ; choisissez le protocole pour un tel service sur un autre port',
       'Le vérificateur de correspondance de clé compare les clés publiques, ML-DSA compris : une clé privée ML-DSA doit contenir sa graine, un fichier de clé ne contenant que la forme étendue est refusé',
       'Le convertisseur préserve la chaîne de certificats complète lors de la création de PKCS#12',
       'Les décodeurs nomment une clé post-quantique avec son niveau de sécurité NIST, par ex. ML-DSA-65 (niveau 3), sans taille en bits',
@@ -54,6 +55,8 @@ Inspecter le certificat SSL/TLS d’un serveur distant. Le vérificateur ouvre u
 1. Entrez un **hôte** par ligne (par ex. \`google.com\`) : un hôte, \`hôte:port\`, \`[IPv6]:port\` ou une URL https, autant qu’il en faut ; sous le champ, leur nombre et la durée maximale de la vérification si aucun ne répond (15 secondes par hôte)
 2. Changez optionnellement le **port** (par défaut : 443), pris pour une ligne qui n’en donne pas
 3. Cliquez sur **Vérifier SSL** ; une liste qui atteint la limite de requêtes d’UCM attend le délai donné par le serveur, puis réessaie l’hôte (**Arrêter** met fin à l’attente)
+
+**Protocole** dit ce qui est échangé avant TLS, pour chaque hôte de la liste : **Automatique** ouvre STARTTLS sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP) et TLS direct sur tout autre port ; **TLS direct**, SMTP, IMAP, POP3, LDAP ou FTP en impose un. STARTTLS n’envoie aucun identifiant et compte dans les 15 secondes par hôte ; un serveur qui ne le propose pas, ou le refuse, est signalé avec son protocole. Le résultat indique le protocole utilisé.
 
 Les résultats incluent :
 - Sujet et émetteur du certificat

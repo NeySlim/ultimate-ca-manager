@@ -185,7 +185,7 @@ Open **Modules** > **PKI** > **User Certificates**. It lists the mutual TLS clie
 
 Open **Modules** > **PKI** > **Certificate Tools**:
 
-- **SSL Checker**: test the certificate of a remote server, list the chain it presents, download the certificate (PEM or DER, the chain in PEM) or import it into UCM
+- **SSL Checker**: test the certificate of a remote server, list the chain it presents, download the certificate (PEM or DER, the chain in PEM) or import it into UCM. **Protocol** opens STARTTLS first for a mail, directory or file server: Automatic does it on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), or choose the protocol for another port
 - **CSR Decoder**: inspect the subject, names, key type and extensions of a CSR
 - **Certificate Decoder**: view all the fields of a PEM certificate
 - **Key Matcher**: verify that a key, a certificate and a CSR match
@@ -270,6 +270,8 @@ Open **Modules** > **Governance** > **Certificate Discovery**. It scans your net
 2. Run it with **Analyse now** in its dock or let it run on schedule
 3. Review **Found certificates**: each certificate is In UCM, Unknown to UCM or In error, and a changed certificate is flagged; the **Expiring within 30 days** and **Expired** views list those near or past their end date
 4. **Run history** lists past runs
+
+The **Protocol** of an analysis or a quick scan applies to all its ports: Automatic uses STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP) and direct TLS elsewhere; choose SMTP, IMAP, POP3, LDAP or FTP for such a service on another port. Each found certificate shows the protocol it was read with.
 
 **Quick scan…** scans targets without saving an analysis. A DNS wildcard, an IPv6 range and an IPv4 range of more than 65,536 hosts are refused. Running scans and managing analyses requires administrator rights.
 

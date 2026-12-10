@@ -1637,6 +1637,7 @@ export const helpContent = {
     ],
     tips: [
       'SSL Checker supports custom ports: use it to check any TLS service',
+      'The Protocol field opens STARTTLS before reading the certificate of a mail, directory or file server: Automatic does it on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP); choose the protocol for such a service on another port',
       'Key Matcher compares public keys, ML-DSA included: an ML-DSA private key must carry its seed, a key file holding only the expanded form is refused',
       'Converter preserves the full certificate chain when creating PKCS#12',
       'Decoders name a post-quantum key with its NIST security level, e.g. ML-DSA-65 (level 3), without a size in bits',
@@ -2114,6 +2115,7 @@ export const helpContent = {
           { label: 'Quick Scan', text: 'Ad-hoc scan without saving a profile, enter targets and ports, results stream live' },
           { label: 'Targets', text: 'One per line, or separated by commas: hostname, IP, IPv4 range (192.0.2.0/24) or host:port (mail.example.com:465). A DNS wildcard (*.example.com), an IPv6 range and an IPv4 range of more than 65,536 hosts are refused in the form: the scanner reaches no host for the first two and refuses the third' },
           { label: 'Ports', text: 'Comma-separated TCP ports (e.g. 443, 8443, 636), or the common-ports preset' },
+          { label: 'Protocol', text: 'What is spoken before TLS, for every port of the analysis or quick scan: Automatic opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP) and uses direct TLS elsewhere; choose SMTP, IMAP, POP3, LDAP or FTP for such a service on another port. A found certificate shows the protocol it was read with, and a retry keeps it' },
           { label: 'Advanced options', text: 'Reverse DNS resolution (PTR records), off by default: when on, each scan looks up the name of every host that answered with a certificate, two seconds at most each, and refreshes the stored names. Timeout, and concurrency' },
           { label: 'Reverse DNS names', text: 'The host column shows the name of a host (its SNI name, else its reverse DNS name) above its address, and the search matches both. Resolve all names, or Resolve this profile\'s names when the list is filtered on an analysis, looks the names up in the background, eight at a time and two seconds at most each; Resolve name in a certificate\'s panel does it for one host. A name the system finds (the hosts file included) replaces the old one. When it finds none, the DNS servers are asked for the PTR record directly: a name that does not exist or has no PTR record clears the old one, a time-out or a server that does not answer keeps it' },
           { label: 'Schedule', text: 'Profiles run manually or automatically every 1h / 6h / 12h / 24h / 7d' },
