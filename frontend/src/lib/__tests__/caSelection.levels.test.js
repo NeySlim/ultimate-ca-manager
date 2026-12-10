@@ -19,20 +19,20 @@ describe('CA levels in pickers (#492)', () => {
   it('names the root, the first and the second generation', () => {
     const f = label([root, mid, leaf])
     expect(f(root)).toBe('Acme (Root)')
-    expect(f(mid)).toBe('Issuing (Intermediate, level 1)')
-    expect(f(leaf)).toBe('Leaf (Intermediate, level 2)')
+    expect(f(mid)).toBe('Issuing (Intermediate, level 2)')
+    expect(f(leaf)).toBe('Leaf (Intermediate, level 3)')
   })
 
   it('adds the parent only to CAs that share a name', () => {
     const twin = { ...mid, name: 'Acme' }
     const f = label([root, twin])
     expect(f(root)).toBe('Acme (Root)')
-    expect(f(twin)).toBe('Acme (Intermediate, level 1, under Acme)')
-    expect(label([root, mid])(mid)).toBe('Issuing (Intermediate, level 1)')
+    expect(f(twin)).toBe('Acme (Intermediate, level 2, under Acme)')
+    expect(label([root, mid])(mid)).toBe('Issuing (Intermediate, level 2)')
   })
 
   it('reads the level through a parent the picker leaves out', () => {
-    expect(label([root, mid, leaf], [leaf])(leaf)).toBe('Leaf (Intermediate, level 2)')
+    expect(label([root, mid, leaf], [leaf])(leaf)).toBe('Leaf (Intermediate, level 3)')
   })
 
   it('shows a bare Intermediate when the parent is outside UCM', () => {
@@ -43,7 +43,7 @@ describe('CA levels in pickers (#492)', () => {
 
   it('follows caref when parent_id is missing and survives a loop', () => {
     const byRef = { ...mid, parent_id: null }
-    expect(label([root, byRef])(byRef)).toBe('Issuing (Intermediate, level 1)')
+    expect(label([root, byRef])(byRef)).toBe('Issuing (Intermediate, level 2)')
     const a = { id: 5, refid: 'a', name: 'A', type: 'intermediate', is_root: false, parent_id: 6 }
     const b = { id: 6, refid: 'b', name: 'B', type: 'intermediate', is_root: false, parent_id: 5 }
     expect(label([a, b])(a)).toBe('A (Intermediate)')

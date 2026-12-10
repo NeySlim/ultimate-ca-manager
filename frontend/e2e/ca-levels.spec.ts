@@ -25,8 +25,8 @@ test('the parent, issuing and ACME CA lists show levels and tell same-named CAs 
   await expect(parent.locator('option', { hasText: name }).first()).toBeAttached()
   let list = await texts(parent)
   expect(list).toContain(`${name} (Root)`)
-  expect(list).toContain(`${name} (Intermediate, level 1, parent: ${name})`)
-  expect(list.some((s) => s.startsWith(leaf.common_name) && s.endsWith('(Intermediate, level 2)'))).toBe(true)
+  expect(list).toContain(`${name} (Intermediate, level 2, parent: ${name})`)
+  expect(list.some((s) => s.startsWith(leaf.common_name) && s.endsWith('(Intermediate, level 3)'))).toBe(true)
   await shoot(page, 'create-ca-parent', parent)
 
   await page.goto('/certificates?action=create')
@@ -35,7 +35,7 @@ test('the parent, issuing and ACME CA lists show levels and tell same-named CAs 
   await expect(authority.locator('option', { hasText: name }).first()).toBeAttached()
   list = await texts(authority)
   expect(list).toContain(`${name} (Root)`)
-  expect(list).toContain(`${name} (Intermediate, level 1, parent: ${name})`)
+  expect(list).toContain(`${name} (Intermediate, level 2, parent: ${name})`)
   await shoot(page, 'issue-ca', authority)
 
   await page.goto('/acme?tab=config')
@@ -43,6 +43,6 @@ test('the parent, issuing and ACME CA lists show levels and tell same-named CAs 
   await expect(acme.locator('option', { hasText: name }).first()).toBeAttached()
   list = await texts(acme)
   expect(list).toContain(`${name} (Root)`)
-  expect(list).toContain(`${name} (Intermediate, level 1, parent: ${name})`)
+  expect(list).toContain(`${name} (Intermediate, level 2, parent: ${name})`)
   await shoot(page, 'acme-default-ca', acme)
 })

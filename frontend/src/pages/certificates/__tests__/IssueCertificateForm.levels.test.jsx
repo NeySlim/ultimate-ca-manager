@@ -24,5 +24,5 @@ it('labels each issuing CA with its level and tells same-named ones apart by par
   render(<IssueCertificateForm cas={CAS} onCancel={() => {}} onSubmit={vi.fn()} t={levelT} />)
   const texts = [...screen.getByLabelText(LABEL.ca).querySelectorAll('option')].map((o) => o.textContent)
   expect(texts).toEqual(expect.arrayContaining([
-    'Acme (Root)', 'Acme (Intermediate, level 1, parent: Acme)', 'Leaf (Intermediate, level 2)']))
+    'Acme (Root)', 'Acme (Intermediate, level 2, parent: Acme)', 'Leaf (Intermediate, level 3)']))
 })

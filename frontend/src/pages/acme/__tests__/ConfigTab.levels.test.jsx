@@ -22,5 +22,5 @@ it('labels the options with their level and the parent of a same-named CA', () =
   const field = screen.getByRole('combobox', { name: 'acme.defaultIssuingCA' }).closest('.field')
   const texts = within(field).getAllByRole('option').map((o) => o.textContent)
   expect(texts).toEqual(expect.arrayContaining([
-    'Acme (Root)', 'Acme (Intermediate, level 1, parent: Acme)', 'Leaf (Intermediate, level 2)']))
+    'Acme (Root)', 'Acme (Intermediate, level 2, parent: Acme)', 'Leaf (Intermediate, level 3)']))
 })

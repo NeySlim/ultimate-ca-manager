@@ -95,7 +95,7 @@ const parentOfCa = (ca, byId, byRef) => {
 
 /**
  * How a CA reads in a picker: its depth below the root known to UCM and its parent.
- * `level` is 0 for a root, N for the Nth generation below it, null when the chain
+ * `level` is 1 for a root, 2 for its children (as the CA tree numbers), null when the chain
  * does not reach a root (parent outside UCM or unreadable, loop).
  */
 export const caPlacement = (ca, cas) => {
@@ -103,7 +103,7 @@ export const caPlacement = (ca, cas) => {
   const byRef = new Map((cas || []).filter(c => c.refid).map(c => [String(c.refid), c]))
   const isRoot = (c) => c.is_root === true || c.type === 'root'
   const parent = isRoot(ca) ? undefined : parentOfCa(ca, byId, byRef)
-  let level = 0
+  let level = 1
   let cur = ca
   const seen = new Set()
   while (!isRoot(cur)) {

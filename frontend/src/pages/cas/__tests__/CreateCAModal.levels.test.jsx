@@ -35,6 +35,6 @@ it('labels the parent options with their level and the parent of a same-named CA
   fireEvent.change(screen.getByLabelText('common.type'), { target: { value: 'intermediate' } })
   const texts = [...screen.getByLabelText('cas.parentCA').querySelectorAll('option')].map((o) => o.textContent)
   expect(texts).toContain('Acme (Root)')
-  expect(texts).toContain('Acme (Intermediate, level 1, parent: Acme)')
-  expect(texts).toContain('Leaf (Intermediate, level 2)')
+  expect(texts).toContain('Acme (Intermediate, level 2, parent: Acme)')
+  expect(texts).toContain('Leaf (Intermediate, level 3)')
 })
