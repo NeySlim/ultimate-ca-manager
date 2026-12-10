@@ -448,7 +448,7 @@ class CA(db.Model):
         not end within MAX_CHAIN_DEPTH is reported as revoked: stopping the
         walk and answering "not revoked" would let a loop, or a hierarchy
         deep enough to hide the revoked ancestor, sign again (#343 review)."""
-        return self.chain_revocation is not None or self.crl_listing_in_chain() is not None
+        return self.chain_block() is not None
 
     def issuer_crl_listing(self):
         """``('hold' | 'revoked', facts)`` while the latest base CRL of the issuer, an uploaded one,
@@ -479,22 +479,32 @@ class CA(db.Model):
         return found is not None and found[0] == 'revoked'
 
     def crl_listing_in_chain(self):
-        """``(CA, 'hold' | 'revoked')`` for the CA nearest to this one, itself included, that the
-        uploaded CRL of its issuer lists; None otherwise."""
+        """``(CA, 'hold' | 'revoked')``: the CA, this one included, that the uploaded CRL of its issuer
+        lists, the nearest revoked one before any hold; None when none is listed."""
         from services.crl.external import _any_external_crl
         if not _any_external_crl():
             return None
-        ca, seen = self, set()
+        ca, seen, held = self, set(), None
         while ca is not None and len(seen) <= CA.MAX_CHAIN_DEPTH:
             found = ca.issuer_crl_listing()
             if found is not None:
-                return ca, found[0]
+                if found[0] == 'revoked':
+                    return ca, 'revoked'
+                held = held or (ca, 'hold')
             if ca.id is not None:
                 if ca.id in seen:
-                    return None  # a loop: chain_revocation reports it as broken
+                    break  # a loop: chain_revocation reports it as broken
                 seen.add(ca.id)
             ca = ca.issuing_ca()
-        return None
+        return held
+
+    def chain_block(self) -> Optional[str]:
+        """'revoked' when this CA or one above is revoked (or the chain is broken), 'hold' when one
+        is only on hold in its issuer's uploaded CRL, None when the chain can sign."""
+        if self.chain_revocation is not None:
+            return 'revoked'
+        found = self.crl_listing_in_chain()
+        return None if found is None else found[1]
 
     @property
     def chain_revocation(self) -> Optional[str]:
@@ -766,6 +776,7 @@ class CA(db.Model):
             revoked, (revoked_at, revoke_reason), invalidity_at = True, hold, None
         elif listed is not None:
             revoked, (revoked_at, revoke_reason, invalidity_at) = True, listed[1]
+        chain_block = self.chain_block() if (not revoked) and self.crt and not file_only else None
         status = "Active"
         if self.is_pending:
             status = "Pending"
@@ -854,7 +865,9 @@ class CA(db.Model):
             "on_hold": hold is not None,
             # A CA above this one is revoked: this CA can no longer sign
             # either, whatever its own state says (#343)
-            "revoked_in_chain": (not revoked) and bool(self.crt) and not file_only and self.revoked_in_chain,
+            "revoked_in_chain": chain_block is not None,
+            # What stops it above is only a hold in an issuer's uploaded CRL (#494)
+            "on_hold_in_chain": chain_block == 'hold',
             # External-CSR lifecycle (#298)
             "pending": self.is_pending,
             "has_csr": bool(self.csr),

@@ -1714,6 +1714,7 @@
         "revoked": "Autorità revocata: non può più emettere. I suoi certificati restano consultabili.",
         "onHold": "Autorità sospesa (certificateHold) nella CRL del suo emittente: non può emettere finché l'ultima CRL del suo emittente la elenca come sospesa.",
         "chainRevoked": "Un'autorità superiore a questa è revocata: non può più emettere.",
+        "chainOnHold": "Un'autorità superiore a questa è sospesa (certificateHold): non può emettere finché la sospensione non è tolta.",
         "expired": "Autorità scaduta: non può più emettere.",
         "offline": "Autorità offline: ripristinala per emettere.",
         "noKey": "UCM non detiene la sua chiave privata: questa autorità non può emettere."

@@ -385,8 +385,12 @@ class TestBelowAndAfter:
         assert _problem(app, grandchild['id']) is None
         _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
             (h['child_cert'].serial_number, _seconds_ago(1), reason, None)]))
-        assert _problem(app, grandchild['id']) is not None
+        held = reason == x509.ReasonFlags.certificate_hold
+        assert _problem(app, grandchild['id']) == ('A CA above this one is on hold' if held
+                                                   else 'A CA above this one is revoked')
         assert _issue(auth_client, grandchild['id']).status_code >= 400
+        data = _get(auth_client, grandchild['id'])
+        assert data['revoked_in_chain'] is True and data['on_hold_in_chain'] is held
         from models import CA, db
         with app.app_context():
             assert db.session.get(CA, grandchild['id']).revoked_in_chain is True

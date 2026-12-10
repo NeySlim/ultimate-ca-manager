@@ -45,4 +45,11 @@ describe('issueBlockReason', () => {
       .toBe('cas.side.blocked.onHold')
     expect(issueBlockReason({ status: 'Revoked', revoked: true, on_hold: false }, t)).toBe('cas.side.blocked.revoked')
   })
+
+  it('says a CA above is on hold rather than revoked', () => {
+    expect(issueBlockReason({ status: 'Active', revoked_in_chain: true, on_hold_in_chain: true }, t))
+      .toBe('cas.side.blocked.chainOnHold')
+    expect(issueBlockReason({ status: 'Active', revoked_in_chain: true, on_hold_in_chain: false }, t))
+      .toBe('cas.side.blocked.chainRevoked')
+  })
 })

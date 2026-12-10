@@ -1714,6 +1714,7 @@
         "revoked": "Revoked authority: it can no longer issue. Its certificates remain viewable.",
         "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue while the latest CRL of its issuer lists it on hold.",
         "chainRevoked": "An authority above this one is revoked: it can no longer issue.",
+        "chainOnHold": "An authority above this one is on hold (certificateHold): this one cannot issue until the hold is lifted.",
         "expired": "Expired authority: it can no longer issue.",
         "offline": "Offline authority: restore it to issue.",
         "noKey": "UCM does not hold its private key: this authority cannot issue."

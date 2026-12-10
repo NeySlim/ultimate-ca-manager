@@ -130,7 +130,8 @@ def prefill_certificate():
 # What a CA's detail says of its row, its parent's records or its chain: a file has none
 _CA_RECORD = {
     'parent_candidate': None, 'revoked': False, 'revoked_at': None, 'revoke_reason': None,
-    'invalidity_at': None, 'revoked_in_chain': False, 'certs': 0, 'previous_certificates': [],
+    'invalidity_at': None, 'revoked_in_chain': False, 'on_hold_in_chain': False, 'certs': 0,
+    'previous_certificates': [],
     'cross_certificate_count': 0, 'cross_certificate_served': False,
 }
 

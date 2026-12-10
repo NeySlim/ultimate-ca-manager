@@ -174,7 +174,7 @@ export function issueBlockReason(ca, t) {
   // A hold in the issuer's CRL reads as a revocation with certificateHold, as a held certificate does
   if (ca.on_hold) return t('cas.side.blocked.onHold')
   if (ca.revoked || ca.status === 'Revoked') return t('cas.side.blocked.revoked')
-  if (ca.revoked_in_chain) return t('cas.side.blocked.chainRevoked')
+  if (ca.revoked_in_chain) return t(ca.on_hold_in_chain ? 'cas.side.blocked.chainOnHold' : 'cas.side.blocked.chainRevoked')
   if (ca.status === 'Expired' || (ca.valid_to && serverMs(ca.valid_to) < Date.now())) return t('cas.side.blocked.expired')
   if (ca.offline) return t('cas.side.blocked.offline')
   if (!ca.has_private_key && !ca.uses_hsm) return t('cas.side.blocked.noKey')

@@ -17,7 +17,10 @@ def signing_ca_problem(ca):
         return 'CA is revoked'
     if ca.on_hold:
         return "CA is on hold in its issuer's CRL"
-    if ca.revoked_in_chain:
+    block = ca.chain_block()
+    if block == 'hold':
+        return 'A CA above this one is on hold'
+    if block is not None:
         return 'A CA above this one is revoked'
     if ca.offline:
         return 'CA is offline'

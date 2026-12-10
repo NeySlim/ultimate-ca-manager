@@ -1527,6 +1527,7 @@
         "revoked": "Autorité révoquée : elle ne peut plus émettre. Ses certificats restent consultables.",
         "onHold": "AC suspendue (certificateHold) dans la CRL de son émetteur : elle ne peut pas émettre tant que la dernière CRL de son émetteur la liste en suspension.",
         "chainRevoked": "Une autorité au-dessus de celle-ci est révoquée : elle ne peut plus émettre.",
+        "chainOnHold": "Une AC au-dessus de celle-ci est suspendue (certificateHold) : celle-ci ne peut pas émettre tant que la suspension n’est pas levée.",
         "expired": "Autorité expirée : elle ne peut plus émettre.",
         "offline": "Autorité hors ligne : restaurez-la pour émettre.",
         "noKey": "UCM ne détient pas sa clé privée : cette autorité ne peut pas émettre."
