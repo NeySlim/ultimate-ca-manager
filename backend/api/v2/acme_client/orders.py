@@ -34,6 +34,7 @@ from services.acme.acme_client_service import (
     fips_private_key_refusal,
 )
 from services.audit_service import AuditService
+from services.deletion_blockers import parse_bulk_ids
 from services.acme.compromised_keys import CompromisedKey, refuse_compromised_csr
 from services.acme.http01 import wait_for_http01
 from services.acme.order_lease import BUSY, OrderLease
@@ -126,37 +127,130 @@ def get_order(order_id):
     return success_response(data=order.to_dict())
 
 
+def _usable_dns_provider(dns_provider_id):
+    """The enabled DnsProvider for an id, else ``(None, (message, status))``."""
+    provider = db.session.get(DnsProvider, dns_provider_id)
+    if not provider:
+        return None, ('DNS provider not found', 404)
+    if not provider.enabled:
+        return None, ('DNS provider is disabled', 400)
+    return provider, None
+
+
+def _dns_provider_change_refusal(order, dns_provider_id):
+    """Why this order may not move to that provider: ``(provider, None)`` or ``(None, (message, status))``."""
+    if order.is_proxy_order:
+        return None, ('A proxy order is renewed by the ACME client that placed it', 409)
+    if order.renewal_of_order_id is not None:
+        return None, (f'This order belongs to a renewal of order {order.renewal_of_order_id}: '
+                      'change that order', 409)
+    if (order.challenge_type or 'dns-01') != 'dns-01':
+        return None, ('Only a DNS-01 order has a DNS provider', 400)
+    if isinstance(dns_provider_id, bool) or not isinstance(dns_provider_id, int):
+        return None, ('dns_provider_id must be an integer', 400)
+    provider, refusal = _usable_dns_provider(dns_provider_id)
+    if refusal:
+        return None, refusal
+    txt = AcmeClientService.single_txt_value_refusal(order.domains_list, provider.id)
+    if txt:
+        return None, (txt, 400)
+    return provider, None
+
+
+def _provider_name(provider_id):
+    row = db.session.get(DnsProvider, provider_id) if provider_id else None
+    return row.name if row else 'none'
+
+
+def _apply_dns_provider(order, provider):
+    """Move the order to the provider and audit it; the caller commits."""
+    old = _provider_name(order.dns_provider_id)
+    order.dns_provider_id = provider.id
+    AuditService.log_action(
+        action='acme_order_update',
+        resource_type='acme_order',
+        resource_id=str(order.id),
+        resource_name=order.primary_domain,
+        details=f'DNS provider of ACME order {order.id} changed from {old} to {provider.name}',
+        success=True,
+    )
+
+
 @bp.route('/api/v2/acme/client/orders/<int:order_id>', methods=['PATCH'])
 @require_auth(['write:acme'])
 def update_order(order_id):
-    """Turn an order's automatic renewal on or off: ``{"renewal_enabled": bool}``."""
+    """Change an order's automatic renewal and/or DNS provider: ``{"renewal_enabled": bool, "dns_provider_id": int}``."""
     order = db.session.get(AcmeClientOrder, order_id)
     if not order:
         return error_response('Order not found', 404)
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or set(data) != {'renewal_enabled'} \
-            or not isinstance(data['renewal_enabled'], bool):
-        return error_response('Expected {"renewal_enabled": true|false}', 400)
+    allowed = {'renewal_enabled', 'dns_provider_id'}
+    if not isinstance(data, dict) or not data or not set(data) <= allowed \
+            or ('renewal_enabled' in data and not isinstance(data['renewal_enabled'], bool)):
+        return error_response('Expected {"renewal_enabled": true|false} and/or {"dns_provider_id": id}', 400)
     if order.is_proxy_order:
         return error_response('A proxy order is renewed by the ACME client that placed it', 409)
     if order.renewal_of_order_id is not None:
         return error_response(
             f'This order belongs to a renewal of order {order.renewal_of_order_id}: change that order', 409)
 
-    enabled = data['renewal_enabled']
-    order.renewal_enabled = enabled
+    provider = None
+    if 'dns_provider_id' in data:
+        provider, refusal = _dns_provider_change_refusal(order, data['dns_provider_id'])
+        if refusal:
+            return error_response(*refusal)
+    if 'renewal_enabled' in data:
+        order.renewal_enabled = data['renewal_enabled']
+    if provider is not None:
+        _apply_dns_provider(order, provider)
     ok, err = safe_commit(logger, 'Failed to update ACME order')
     if not ok:
         return err
-    AuditService.log_action(
-        action='acme_order_update',
-        resource_type='acme_order',
-        resource_id=str(order_id),
-        resource_name=order.primary_domain,
-        details=f"Automatic renewal turned {'on' if enabled else 'off'} for ACME order {order_id}",
-        success=True,
-    )
+    if 'renewal_enabled' in data:
+        AuditService.log_action(
+            action='acme_order_update',
+            resource_type='acme_order',
+            resource_id=str(order_id),
+            resource_name=order.primary_domain,
+            details=f"Automatic renewal turned {'on' if data['renewal_enabled'] else 'off'} for ACME order {order_id}",
+            success=True,
+        )
     return success_response(data=order.to_dict())
+
+
+@bp.route('/api/v2/acme/client/orders/bulk/dns-provider', methods=['POST'])
+@require_auth(['write:acme'])
+def bulk_change_dns_provider():
+    """Move several orders to one DNS provider; each order is judged and committed on its own."""
+    data = request.get_json(silent=True)
+    ids, ids_error = parse_bulk_ids(data)
+    if ids_error:
+        return ids_error
+    provider_id = data.get('dns_provider_id')
+    if isinstance(provider_id, bool) or not isinstance(provider_id, int):
+        return error_response('dns_provider_id must be an integer', 400)
+    _, refusal = _usable_dns_provider(provider_id)
+    if refusal:
+        return error_response(*refusal)
+
+    results = {'success': [], 'failed': []}
+    for order_id in ids:
+        order = db.session.get(AcmeClientOrder, order_id) if isinstance(order_id, int) else None
+        if order is None:
+            results['failed'].append({'id': order_id, 'error': 'Order not found'})
+            continue
+        provider, refusal = _dns_provider_change_refusal(order, provider_id)
+        if refusal:
+            results['failed'].append({'id': order_id, 'error': refusal[0]})
+            continue
+        _apply_dns_provider(order, provider)
+        ok, _err = safe_commit(logger, 'Failed to update ACME order')
+        if ok:
+            results['success'].append(order_id)
+        else:
+            results['failed'].append({'id': order_id, 'error': 'Failed to update ACME order'})
+    return success_response(
+        data=results, message=f'{len(results["success"])} order(s) moved to the DNS provider')
 
 
 @bp.route('/api/v2/acme/client/request', methods=['POST'])
@@ -253,11 +347,9 @@ def request_certificate():
     dns_provider_id = data.get('dns_provider_id')
     provider = None
     if challenge_type == 'dns-01' and dns_provider_id:
-        provider = db.session.get(DnsProvider, dns_provider_id)
-        if not provider:
-            return error_response('DNS provider not found', 404)
-        if not provider.enabled:
-            return error_response('DNS provider is disabled', 400)
+        provider, refusal = _usable_dns_provider(dns_provider_id)
+        if refusal:
+            return error_response(*refusal)
 
     # Wildcard domains require dns-01
     has_wildcard = any(d.startswith('*.') for d in domains)
