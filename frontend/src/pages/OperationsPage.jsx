@@ -15,7 +15,7 @@ import { useNotification } from '../contexts'
 import { usePermission } from '../hooks'
 import { formatDate, extractCN, downloadBlob, warnSkippedExport } from '../lib/utils'
 import { soleImported } from '../lib/importResult'
-import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../lib/caSelection'
+import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas, withLevels } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useBulkAction } from '../hooks/useBulkAction'
@@ -565,7 +565,7 @@ export default function OperationsPage() {
                   { value: 'revoked', label: t('common.revoked') },
                 ]} />
               <FilterSelect id="ops-ca" label={t('common.certificateAuthority')} value={caFilter} onChange={(v) => { setCaFilter(v); setBulkPage(1) }}
-                options={[{ value: '', label: t('common.allCAs') }, ...cas.map(ca => ({ value: String(ca.id), label: ca.descr || ca.subject || `CA #${ca.id}` }))]} />
+                options={[{ value: '', label: t('common.allCAs') }, ...withLevels(t, cas, cas, (ca) => ca.descr || ca.subject || `CA #${ca.id}`).map(ca => ({ value: String(ca.id), label: ca.levelLabel }))]} />
             </>
           )}
         </>}
@@ -612,7 +612,7 @@ export default function OperationsPage() {
           <p>{t('operations.selectCAForSign')}</p>
           <div className="form-fields">
             <Select id="ops-sign-ca" full label={t('common.certificateAuthority')} value={bulkSignCaId} onChange={setBulkSignCaId} placeholder={t('common.selectCA')}
-              options={listedForIssuance(signingCas(cas), showHiddenCas, bulkSignCaId).map(ca => ({ value: String(ca.id), label: ca.descr || ca.subject }))}
+              options={withLevels(t, cas, listedForIssuance(signingCas(cas), showHiddenCas, bulkSignCaId), (ca) => ca.descr || ca.subject).map(ca => ({ value: String(ca.id), label: ca.levelLabel }))}
               hint={(unlisted > 0 || hidden > 0) && <>
                 {unlisted > 0 && t('cas.notListedForSigning', { count: unlisted })}{' '}
                 <HiddenCasToggle count={hidden} shown={showHiddenCas} onToggle={() => setShowHiddenCas(v => !v)} />

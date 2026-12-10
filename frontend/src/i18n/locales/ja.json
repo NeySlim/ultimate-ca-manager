@@ -1843,6 +1843,16 @@
       "typeName": "確認のため、CA の名前を入力してください:",
       "submit": "すべて削除",
       "deleted": "削除しました: CA、{{subCas}}、{{certificates}}"
+    },
+    "level": {
+      "root": "ルート",
+      "intermediate": "中間",
+      "intermediateN": "中間、レベル {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}、親: {{parent}})",
+      "optionUntil": "{{name}} ({{kind}}、有効期限 {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}、親: {{parent}}、有効期限 {{date}})",
+      "withId": "{{label}} #{{id}}"
     }
   },
   "csrs": {

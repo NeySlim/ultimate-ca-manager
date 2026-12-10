@@ -21,7 +21,7 @@ import { usePermission, useClipboard } from '../hooks'
 import { useLinkedId } from '../hooks/useLinkedId'
 import { useDockParam, useDockSelection, asId } from '../components/atelier/useDockParam'
 import { stateLabel } from '../lib/stateLabel'
-import { scepPickerCas, unlistedScepPickerCas } from '../lib/caSelection'
+import { scepPickerCas, unlistedScepPickerCas, withLevels } from '../lib/caSelection'
 import { extractData } from '../lib/utils'
 import { reportFailure } from '../lib/cabfReport'
 import { serialHex } from '../lib/certificateDetail'
@@ -461,7 +461,7 @@ export default function SCEPPage() {
           {
             key: 'ca_id', label: t('common.issuingCA'), disabled: off,
             hint: unlisted > 0 ? t('cas.notListedForScep', { count: unlisted }) : undefined,
-            options: [['__none__', t('common.none')], ...scepPickerCas(cas, config.ca_id).map((ca) => [String(ca.id), ca.name || ca.subject])],
+            options: [['__none__', t('common.none')], ...withLevels(t, cas, scepPickerCas(cas, config.ca_id), (ca) => ca.name || ca.subject).map((ca) => [String(ca.id), ca.levelLabel])],
           },
         ],
       }],

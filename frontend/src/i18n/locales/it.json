@@ -1843,6 +1843,16 @@
       "typeName": "Per confermare, digita il nome della CA:",
       "submit": "Elimina tutto",
       "deleted": "Eliminati: la CA, {{subCas}} e {{certificates}}"
+    },
+    "level": {
+      "root": "Radice",
+      "intermediate": "Intermedia",
+      "intermediateN": "Intermedia, livello {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}, padre: {{parent}})",
+      "optionUntil": "{{name}} ({{kind}}, valida fino al {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, padre: {{parent}}, valida fino al {{date}})",
+      "withId": "{{label}} #{{id}}"
     }
   },
   "csrs": {

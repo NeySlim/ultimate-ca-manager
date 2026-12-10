@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router'
 const mocks = vi.hoisted(() => ({
   t: (key, opts) => {
     if (!opts) return key
+    if (key === 'cas.level.option') return opts.name
     return `${key}|${Object.entries(opts).map(([k, v]) => `${k}=${v}`).join('|')}`
   },
   notify: { showSuccess: vi.fn(), showError: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn() },

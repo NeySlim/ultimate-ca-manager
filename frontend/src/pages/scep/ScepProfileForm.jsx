@@ -4,7 +4,7 @@ import { Icon } from '../../components/atelier'
 import { Input, SecretInput, Select, Modal, ToggleSwitch } from '../../components/atelier/Form'
 import { scepService } from '../../services'
 import { useNotification } from '../../contexts'
-import { scepPickerCas, unlistedScepPickerCas } from '../../lib/caSelection'
+import { scepPickerCas, unlistedScepPickerCas, withLevels } from '../../lib/caSelection'
 import { extractData } from '../../lib/utils'
 
 const EMPTY_FORM = {
@@ -103,7 +103,7 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
           <Input id="scep-profile-description" label={t('common.description')} full value={formData.description} onChange={(e) => update('description', e.target.value)} />
           <Select id="scep-profile-ca" label={t('common.certificateAuthority')} value={formData.ca_id} onChange={(val) => update('ca_id', val)}
             placeholder={t('certificates.selectCA')}
-            options={scepPickerCas(cas, formData.ca_id).map(ca => ({ value: String(ca.id), label: ca.descr || ca.name || ca.common_name }))}
+            options={withLevels(t, cas, scepPickerCas(cas, formData.ca_id), (ca) => ca.descr || ca.name || ca.common_name).map(ca => ({ value: String(ca.id), label: ca.levelLabel }))}
             helperText={unlistedScepPickerCas(cas, formData.ca_id) > 0 ? t('cas.notListedForScep', { count: unlistedScepPickerCas(cas, formData.ca_id) }) : undefined} />
           <Select id="scep-profile-template" label={t('scep.profileTemplate')} value={formData.template_id} onChange={(val) => update('template_id', val)}
             placeholder={t('scep.noTemplate')} helperText={t('scep.profileTemplateHelp')}

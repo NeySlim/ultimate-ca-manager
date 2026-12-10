@@ -19,7 +19,7 @@ import { usePermission } from '../hooks'
 import { useDockParam } from '../components/atelier/useDockParam'
 
 import { durationBody, durationErrorText, durationFromStored, durationProblem, durationWords } from '../lib/duration'
-import { pickerCas, unlistedPickerCas } from '../lib/caSelection'
+import { pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
 import { copyRow, fact } from '../components/atelier/facts'
 import { repeatedRows } from './protocols/protocolStates'
@@ -196,7 +196,7 @@ export default function ESTPage() {
 
   const onChange = (key, value) => setDraft((d) => ({ ...d, [key]: value }))
   const off = !canEdit
-  const labelOptions = pickerCas(cas, ...Object.values(labels)).filter((ca) => ca.refid)
+  const labelOptions = withLevels(t, cas, pickerCas(cas, ...Object.values(labels)).filter((ca) => ca.refid), (ca) => ca.name || ca.subject)
   const unlistedLabels = unlistedPickerCas(cas, ...Object.values(labels))
   const updateRow = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const labelErrors = tried && repeated.size ? 'error' : ''
@@ -210,7 +210,7 @@ export default function ESTPage() {
           {
             key: 'ca_id', label: t('common.issuingCA'), disabled: off || !draft.enabled,
             hint: unlistedPickerCas(cas, config.ca_id) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, config.ca_id) }) : undefined,
-            options: [['', t('common.acmeSelectCA')], ...pickerCas(cas, config.ca_id).map((ca) => [String(ca.id), ca.name || ca.subject])],
+            options: [['', t('common.acmeSelectCA')], ...withLevels(t, cas, pickerCas(cas, config.ca_id), (ca) => ca.name || ca.subject).map((ca) => [String(ca.id), ca.levelLabel])],
           },
           { key: 'validity', label: t('est.validityDays'), hint: t('est.validityDaysHelp'), duration: true, disabled: off || !draft.enabled,
             error: tried ? durationErrorText(draft.validity, t) : '' },
@@ -236,7 +236,7 @@ export default function ESTPage() {
                   <label className="sr-only" htmlFor={`est-label-ca-${i}`}>{t('common.issuingCA')} {i + 1}</label>
                   <select id={`est-label-ca-${i}`} value={row.val} disabled={off || undefined} onChange={(e) => updateRow(row.id, { val: e.target.value })}>
                     <option value="">{t('common.acmeSelectCA')}</option>
-                    {labelOptions.map((ca) => <option key={ca.refid} value={ca.refid}>{ca.name || ca.subject}</option>)}
+                    {labelOptions.map((ca) => <option key={ca.refid} value={ca.refid}>{ca.levelLabel}</option>)}
                   </select>
                   <IconBtn icon="close" label={t('est.removeLabel', { label: row.key || i + 1 })} disabled={off || undefined}
                     onClick={() => setRows((rs) => rs.filter((r) => r.id !== row.id))} />

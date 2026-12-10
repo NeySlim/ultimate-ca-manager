@@ -8,7 +8,7 @@ import { Btn, SettingsView } from '../../components/atelier'
 import { Input, Textarea, Modal } from '../../components/atelier/Form'
 import { MARKDOWN_COMPONENTS } from '../../components/atelier/markdown'
 import ProfilesEditor from './ProfilesEditor'
-import { pickerCas, unlistedPickerCas } from '../../lib/caSelection'
+import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import { Field, Notice, soleLegendsOff } from '../protocols/atelierParts'
 import { WithTip } from '../../components/atelier/HelpTip'
 import { hintAsTip } from '../../components/atelier/hintRule'
@@ -129,7 +129,7 @@ export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedPro
         { key: 'enabled', label: t('acme.enableAcmeServer'), hint: t('acme.enableAcmeServerDesc'), checkbox: true, disabled: off },
         { key: 'issuing_ca_id', label: t('acme.defaultIssuingCA'), disabled: !acmeSettings.enabled || off,
           hint: unlisted > 0 ? t('cas.notListedForSigning', { count: unlisted }) : undefined,
-          options: [['', t('common.acmeSelectCA')], ...pickerCas(cas, acmeSettings.issuing_ca_id).map(ca => [ca.id.toString(), ca.name || ca.common_name])] },
+          options: [['', t('common.acmeSelectCA')], ...withLevels(t, cas, pickerCas(cas, acmeSettings.issuing_ca_id), (ca) => ca.name || ca.common_name).map(ca => [ca.id.toString(), ca.levelLabel])] },
       ] }],
     },
     {

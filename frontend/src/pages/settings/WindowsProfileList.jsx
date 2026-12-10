@@ -5,6 +5,7 @@ import { windowsProfilesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { PROFILE_STATES } from '../../lib/windowsProfile'
 import { useSectionLoad } from '../../hooks/useSectionLoad'
+import { withLevels } from '../../lib/caSelection'
 
 const DEBOUNCE_MS = 300
 const STATE_TONE = { complete: 'good', keytab_missing: 'warn', connector_failing: 'bad', disabled: 'muted' }
@@ -95,7 +96,8 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
     ...(row.is_default ? [] : [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => remove(row) }]),
   ] : []
 
-  const caOptions = (cas || []).filter(c => c.refid).map(c => ({ value: c.refid, label: c.descr || c.common_name }))
+  const caOptions = withLevels(t, cas, (cas || []).filter(c => c.refid), (c) => c.descr || c.common_name)
+    .map(c => ({ value: c.refid, label: c.levelLabel }))
   const pages = Math.max(1, Math.ceil(total / perPage))
   const number = new Intl.NumberFormat(i18n?.language || undefined)
   const filtered = Boolean(query || ca || state)

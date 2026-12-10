@@ -7,7 +7,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({
   getIntuneApps: vi.fn().mockResolvedValue({ data: [] }),
-  t: (key, vars) => (vars?.count !== undefined ? `${key}:${vars.count}` : key),
+  t: (key, vars) => (key === 'cas.level.option' ? vars.name : vars?.count !== undefined ? `${key}:${vars.count}` : key),
 }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: mocks.t }) }))

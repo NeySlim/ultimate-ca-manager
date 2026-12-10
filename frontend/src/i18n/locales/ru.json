@@ -1925,6 +1925,16 @@
       "typeName": "Для подтверждения введите имя ЦС:",
       "submit": "Удалить всё",
       "deleted": "Удалено: ЦС, {{subCas}} и {{certificates}}"
+    },
+    "level": {
+      "root": "Корневой",
+      "intermediate": "Промежуточный",
+      "intermediateN": "Промежуточный, уровень {{level}}",
+      "option": "{{name}} ({{kind}})",
+      "optionUnder": "{{name}} ({{kind}}, родитель: {{parent}})",
+      "optionUntil": "{{name}} ({{kind}}, действителен до {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, родитель: {{parent}}, действителен до {{date}})",
+      "withId": "{{label}} #{{id}}"
     }
   },
   "csrs": {

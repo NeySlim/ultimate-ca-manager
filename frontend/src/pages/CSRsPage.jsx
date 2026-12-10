@@ -24,7 +24,7 @@ import { extractData, downloadBlob } from '../lib/utils'
 import { dnLabel } from '../lib/dnLabel'
 import { getSanValidationError, sanRowsToPayload } from '../lib/sanValidate'
 import { VALIDITY } from '../constants/config'
-import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../lib/caSelection'
+import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas, withLevels } from '../lib/caSelection'
 import { withHiddenCas, pickOrToggle } from '../components/cas/hiddenCasOption'
 import { soleImported } from '../lib/importResult'
 import {
@@ -738,7 +738,7 @@ export default function CSRsPage() {
   const closeKey = () => { setShowKeyModal(false); setKeyPem(''); setKeyPassphrase('') }
   const uploadTooLarge = uploadFile && uploadFile.size > 1024 * 1024
   const signOptions = withHiddenCas(
-    listedForIssuance(signingCas(cas), showHiddenCas, signCA).map(ca => ({ value: String(ca.id), label: ca.descr || ca.name || ca.common_name })),
+    withLevels(t, cas, listedForIssuance(signingCas(cas), showHiddenCas, signCA), (ca) => ca.descr || ca.name || ca.common_name).map(ca => ({ value: String(ca.id), label: ca.levelLabel })),
     { count: hiddenFromIssuance(signingCas(cas), signCA), shown: showHiddenCas, t })
 
   const dialogs = (
