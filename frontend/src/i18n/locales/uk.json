@@ -1383,6 +1383,7 @@
     "uploadCrlPick": "Вибрати файл CRL (PEM або DER)",
     "uploadCrlTooLarge": "Файл завеликий (макс. 5 МБ)",
     "crlInstalled": "Зовнішній CRL встановлено",
+    "crlInstalledCas": "External CRL installed. Authorities revoked: {{revoked}}, on hold: {{held}}",
     "crlInstallFailed": "Не вдалося встановити CRL",
     "renewViaCsr": "Оновити через CSR",
     "signatureScheme": "Схема підпису RSA",
@@ -1775,6 +1776,7 @@
       "blocked": {
         "pending": "Очікує свого сертифіката: цей ЦС ще не може видавати.",
         "revoked": "ЦС відкликано: він більше не може видавати. Його сертифікати залишаються доступними для перегляду.",
+        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue until a newer CRL no longer lists it.",
         "chainRevoked": "ЦС вище за цей відкликано: він більше не може видавати.",
         "expired": "ЦС прострочено: він більше не може видавати.",
         "offline": "ЦС офлайн: відновіть його, щоб видавати.",

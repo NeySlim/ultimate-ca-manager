@@ -1383,6 +1383,7 @@
     "uploadCrlPick": "Выберите файл CRL (PEM или DER)",
     "uploadCrlTooLarge": "Файл слишком большой (максимум 5 МБ)",
     "crlInstalled": "Внешний CRL установлен",
+    "crlInstalledCas": "External CRL installed. Authorities revoked: {{revoked}}, on hold: {{held}}",
     "crlInstallFailed": "Не удалось установить CRL",
     "renewViaCsr": "Продлить через CSR",
     "signatureScheme": "Схема подписи RSA",
@@ -1775,6 +1776,7 @@
       "blocked": {
         "pending": "Ожидает свой сертификат: этот центр пока не может выпускать.",
         "revoked": "Отозванный центр: он больше не может выпускать. Его сертификаты остаются доступны для просмотра.",
+        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue until a newer CRL no longer lists it.",
         "chainRevoked": "Вышестоящий центр отозван: этот центр больше не может выпускать.",
         "expired": "Центр с истёкшим сроком: он больше не может выпускать.",
         "offline": "Автономный центр: восстановите его, чтобы выпускать.",

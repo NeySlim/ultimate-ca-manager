@@ -1349,6 +1349,7 @@
     "uploadCrlPick": "Choose a CRL file (PEM or DER)",
     "uploadCrlTooLarge": "File too large (max 5 MB)",
     "crlInstalled": "External CRL installed",
+    "crlInstalledCas": "External CRL installed. Authorities revoked: {{revoked}}, on hold: {{held}}",
     "crlInstallFailed": "Failed to install CRL",
     "renewViaCsr": "Renew via CSR",
     "signatureScheme": "RSA signature scheme",
@@ -1711,6 +1712,7 @@
       "blocked": {
         "pending": "Awaiting its certificate: this authority cannot issue yet.",
         "revoked": "Revoked authority: it can no longer issue. Its certificates remain viewable.",
+        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue until a newer CRL no longer lists it.",
         "chainRevoked": "An authority above this one is revoked: it can no longer issue.",
         "expired": "Expired authority: it can no longer issue.",
         "offline": "Offline authority: restore it to issue.",

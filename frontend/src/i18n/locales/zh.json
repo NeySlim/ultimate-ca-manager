@@ -1349,6 +1349,7 @@
     "uploadCrlPick": "选择 CRL 文件（PEM 或 DER）",
     "uploadCrlTooLarge": "文件过大（最大 5 MB）",
     "crlInstalled": "外部 CRL 已安装",
+    "crlInstalledCas": "External CRL installed. Authorities revoked: {{revoked}}, on hold: {{held}}",
     "crlInstallFailed": "CRL 安装失败",
     "renewViaCsr": "通过 CSR 续期",
     "signatureScheme": "RSA 签名方案",
@@ -1711,6 +1712,7 @@
       "blocked": {
         "pending": "正在等待其证书：该机构尚不能签发。",
         "revoked": "已吊销的机构：不能再签发。其证书仍可查看。",
+        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue until a newer CRL no longer lists it.",
         "chainRevoked": "其上级机构已吊销：该机构不能再签发。",
         "expired": "已过期的机构：不能再签发。",
         "offline": "离线机构：恢复后才能签发。",

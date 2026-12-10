@@ -171,6 +171,8 @@ export function caMarks(ca, t, { orphan = false } = {}) {
 export function issueBlockReason(ca, t) {
   if (!ca) return ''
   if (ca.pending || ca.status === 'Pending') return t('cas.side.blocked.pending')
+  // A hold in the issuer's CRL reads as a revocation with certificateHold, as a held certificate does
+  if (ca.on_hold) return t('cas.side.blocked.onHold')
   if (ca.revoked || ca.status === 'Revoked') return t('cas.side.blocked.revoked')
   if (ca.revoked_in_chain) return t('cas.side.blocked.chainRevoked')
   if (ca.status === 'Expired' || (ca.valid_to && serverMs(ca.valid_to) < Date.now())) return t('cas.side.blocked.expired')

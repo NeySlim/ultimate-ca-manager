@@ -40,11 +40,13 @@ export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
     if (!canSubmit) return
     setSubmitting(true)
     try {
-      await casService.uploadCrl(ca.id, {
+      const response = await casService.uploadCrl(ca.id, {
         pemContent: crlFile ? undefined : pemContent.trim(),
         file: crlFile || undefined,
       })
-      showSuccess(t('cas.crlInstalled'))
+      // The managed CAs the CRL revoked or put on hold (#494)
+      const { revoked_cas: revoked = 0, held_cas: held = 0 } = response?.data || {}
+      showSuccess(revoked || held ? t('cas.crlInstalledCas', { revoked, held }) : t('cas.crlInstalled'))
       window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
       onSuccess?.()
       reset()
