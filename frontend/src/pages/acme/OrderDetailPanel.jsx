@@ -4,6 +4,7 @@
  * check, finalize, view, download, renew, automatic renewal, delete).
  */
 import { useTranslation } from 'react-i18next'
+import { Select } from '../../components/atelier/Form'
 import { Btn, Dock, DockBody, Section, Facts, Pill } from '../../components/atelier'
 import { downloadBlob } from '../../lib/utils'
 import { stateLabel } from '../../lib/stateLabel'
@@ -15,13 +16,16 @@ import { http01Url } from '../protocols/protocolStates'
 const ORDER_TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
 
 export default function OrderDetailPanel({ order, onClose, onDownloadCert, onViewCertificate, onRenewCertificate, onVerifyChallenge, onCheckOrderStatus,
-  onFinalizeOrder, onDeleteOrder, onToggleRenewal, canWrite = false, canDelete = false }) {
+  onFinalizeOrder, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, canWrite = false, canDelete = false }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const name = order.primary_domain || order.domains?.[0] || t('common.unknown')
   const status = String(order.status || '').toLowerCase()
   const proxy = order.is_proxy_order
   const pill = <Pill label={stateLabel(t, order.status)} tone={ORDER_TONES[status] || 'muted'} />
+  const canChangeProvider = canWrite && !proxy && !order.opened_by_renewal && order.challenge_type === 'dns-01' && !!onChangeDnsProvider
+  const providerOptions = dnsProviders.filter((p) => p.enabled !== false || p.id === order.dns_provider_id)
+    .map((p) => ({ value: String(p.id), label: p.name }))
   const issued = status === 'issued' || (status === 'valid' && (order.certificate_id || order.error_message))
 
   return (
@@ -46,7 +50,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
               { label: t('acme.domains'), value: (order.domains || []).join(', ') || name, long: (order.domains || []).length > 1 },
               [t('acme.environment'), t(order.environment === 'production' ? 'acme.production' : 'acme.staging')],
               fact(t('acme.method'), order.challenge_type?.toUpperCase()),
-              [t('acme.provider'), order.dns_provider_name || t('acme.manualDns')],
+              !canChangeProvider && [t('acme.provider'), order.dns_provider_name || t('acme.manualDns')],
               order.is_proxy_order && (order.account_email || order.account_short_id) && [t('acme.account'), order.account_email || `${order.account_short_id}…`],
               [t('atelier.state'), pill],
               fact(t('common.created'), dateTimeOf(order.created_at, locale)),
@@ -59,6 +63,10 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
             {order.error_message && <Notice tone="bad" role="alert">{order.error_message}</Notice>}
             {order.renewal_retry_daily && <Notice tone="warn">{t('acme.renewalRetryDaily')}</Notice>}
             {proxy && <Notice>{t('acme.proxyOrderClientDriven')}</Notice>}
+            {canChangeProvider && (
+              <Select id="order-dns-provider" label={t('acme.changeDnsProvider')} value={order.dns_provider_id == null ? '' : String(order.dns_provider_id)}
+                placeholder={order.dns_provider_id == null ? t('acme.manualDns') : undefined} options={providerOptions} onChange={(v) => v && onChangeDnsProvider(order, Number(v))} />
+            )}
             {!proxy && !order.opened_by_renewal && onToggleRenewal && (
               <label className="checkbox-line">
                 <input type="checkbox" checked={order.renewal_enabled !== false} disabled={!canWrite || undefined} onChange={(e) => onToggleRenewal(order, e.target.checked)} />

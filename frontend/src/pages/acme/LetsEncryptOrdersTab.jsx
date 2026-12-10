@@ -5,12 +5,15 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ListView, Toolbar, IconBtn, Pill, EmptyBlock, NoMatch, useClientList, useSortParam } from '../../components/atelier'
+import { ListView, Toolbar, IconBtn, Btn, BatchBar, Pill, EmptyBlock, NoMatch, useClientList, useSortParam } from '../../components/atelier'
 import { stateLabel } from '../../lib/stateLabel'
 import { dateOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
 import { SlotDock } from '../protocols/dockSlot'
 import OrderDetailPanel from './OrderDetailPanel'
+import ChangeDnsProviderDialog from './ChangeDnsProviderDialog'
+import { useBulkAction } from '../../hooks/useBulkAction'
+import { acmeService } from '../../services'
 
 const ORDER_STATUSES = ['pending', 'processing', 'validating', 'ready', 'valid', 'issued', 'invalid']
 const TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
@@ -20,11 +23,13 @@ const SORT_KEYS = ['name', 'account', 'env', 'method', 'created', 'failures', 's
 
 export default function LetsEncryptOrdersTab({
   clientOrders = [], partial = null, selectedClientOrder, onSelectOrder, onRefresh, onCheckOrderStatus, onVerifyChallenge, onFinalizeOrder,
-  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, canDelete = false, canWrite = false, loading = false,
+  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, canDelete = false, canWrite = false, loading = false,
 }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const [status, setStatus] = useState('')
+  const [picked, setPicked] = useState(() => new Set())
+  const [choosing, setChoosing] = useState(false)
   const statusOf = (o) => String(o.status || '').toLowerCase()
   const visibleOrders = status ? clientOrders.filter((o) => statusOf(o) === status) : clientOrders
   const present = ORDER_STATUSES.filter((s) => clientOrders.some((o) => statusOf(o) === s))
@@ -44,6 +49,20 @@ export default function LetsEncryptOrdersTab({
     },
   })
 
+  const pickedOrders = clientOrders.filter((o) => picked.has(o.id))
+  const bulk = useBulkAction({
+    type: 'acme-orders', nameOf: name, lookup: (id) => clientOrders.find((o) => o.id === id),
+    onDone: () => { setPicked(new Set()); setChoosing(false); onRefresh?.() },
+  })
+  const change = (providerId) => bulk.execute('changeDnsProvider', pickedOrders, (ids) => acmeService.bulkChangeDnsProvider(ids, providerId))
+  const toggle = (id) => setPicked((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x })
+  const shownIds = list.rows.map((o) => o.id)
+  const batch = pickedOrders.length > 0 && (
+    <BatchBar count={t('table.selectedCount', { count: pickedOrders.length })} onClear={() => setPicked(new Set())}>
+      {canWrite && <Btn icon="refresh" write data-action="bulk-dns-provider" onClick={() => setChoosing(true)}>{t('acme.changeDnsProvider')}</Btn>}
+    </BatchBar>
+  )
+
   return (
     <>
       {partial && <Notice tone="warn" role="status">{t('acme.ordersListPartial', { loaded: partial.loaded, total: partial.total })}</Notice>}
@@ -52,6 +71,8 @@ export default function LetsEncryptOrdersTab({
           views: [{ id: '', label: t('common.all'), count: clientOrders.length }, ...present.map((s) => ({ id: s, label: stateLabel(t, s), count: clientOrders.filter((o) => statusOf(o) === s).length }))],
           active: status, onChange: setStatus, label: t('acme.filterByState'),
         }}
+        batch={batch}
+        selection={canWrite ? { selected: picked, onToggle: toggle, onTogglePage: (on) => setPicked(on ? new Set(shownIds) : new Set()) } : undefined}
         toolbar={<Toolbar><span className="spacer" /><IconBtn icon="refresh" label={t('common.refresh')} onClick={onRefresh} /></Toolbar>}
         title={name} status={pill} openedId={selectedClientOrder?.id} onOpen={onSelectOrder}
         columns={[
@@ -73,9 +94,12 @@ export default function LetsEncryptOrdersTab({
           <OrderDetailPanel order={selectedClientOrder} onClose={() => onSelectOrder(null)} onDownloadCert={onDownloadCertificate}
             onViewCertificate={onViewCertificate} onRenewCertificate={onRenewCertificate} onVerifyChallenge={onVerifyChallenge}
             onCheckOrderStatus={onCheckOrderStatus} onFinalizeOrder={onFinalizeOrder} onDeleteOrder={onDeleteOrder}
-            onToggleRenewal={onToggleRenewal} canWrite={canWrite} canDelete={canDelete} />
+            onToggleRenewal={onToggleRenewal} dnsProviders={dnsProviders} onChangeDnsProvider={onChangeDnsProvider} canWrite={canWrite} canDelete={canDelete} />
         )}
       </SlotDock>
+      {choosing && <ChangeDnsProviderDialog items={pickedOrders.map((o) => ({ id: o.id, name: name(o) }))} providers={dnsProviders}
+        loading={bulk.busy} onConfirm={change} onClose={() => { if (!bulk.busy) setChoosing(false) }} />}
+      {bulk.dialogs}
     </>
   )
 }

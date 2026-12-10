@@ -485,7 +485,8 @@
         "years": "年"
       },
       "wholeDays": "证书颁发机构的有效期以整天计：请选择天或年"
-    }
+    },
+    "changeDnsProvider": "更改 DNS 提供商"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -3093,7 +3094,11 @@
       "wildcard": "通配符",
       "orders": "订单"
     },
-    "addUpstreamCa": "添加 CA"
+    "addUpstreamCa": "添加 CA",
+    "changeDnsProvider": "更改 DNS 提供商",
+    "changeDnsProviderConfirm": "将所选订单改用其他 DNS 提供商。下次续期将使用它。",
+    "chooseDnsProvider": "选择 DNS 提供商",
+    "orderDnsProviderUpdated": "DNS 提供商已更新"
   },
   "scep": {
     "title": "SCEP 协议",

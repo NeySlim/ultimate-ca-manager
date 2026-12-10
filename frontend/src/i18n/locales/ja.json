@@ -485,7 +485,8 @@
         "years": "年"
       },
       "wholeDays": "認証局の有効期間は日単位です: 日または年を選択してください"
-    }
+    },
+    "changeDnsProvider": "DNSプロバイダーを変更"
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -3093,7 +3094,11 @@
       "wildcard": "ワイルドカード",
       "orders": "オーダー"
     },
-    "addUpstreamCa": "CA を追加"
+    "addUpstreamCa": "CA を追加",
+    "changeDnsProvider": "DNSプロバイダーを変更",
+    "changeDnsProviderConfirm": "選択したオーダーを別のDNSプロバイダーに移します。次回の更新から使用されます。",
+    "chooseDnsProvider": "DNSプロバイダーを選択",
+    "orderDnsProviderUpdated": "DNSプロバイダーを更新しました"
   },
   "scep": {
     "title": "SCEPプロトコル",

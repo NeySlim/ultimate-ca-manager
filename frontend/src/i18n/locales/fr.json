@@ -844,7 +844,11 @@
       "wildcard": "Générique",
       "orders": "Commandes"
     },
-    "addUpstreamCa": "Ajouter une AC"
+    "addUpstreamCa": "Ajouter une AC",
+    "changeDnsProvider": "Changer de fournisseur DNS",
+    "changeDnsProviderConfirm": "Passer les commandes sélectionnées sur un autre fournisseur DNS. Le prochain renouvellement l’utilisera.",
+    "chooseDnsProvider": "Choisir un fournisseur DNS",
+    "orderDnsProviderUpdated": "Fournisseur DNS mis à jour"
   },
   "audit": {
     "event": "Événement",
@@ -2770,7 +2774,8 @@
         "years": "années"
       },
       "wholeDays": "Une AC dure des jours entiers : choisissez des jours ou des années"
-    }
+    },
+    "changeDnsProvider": "Changer de fournisseur DNS"
   },
   "compare": {
     "title": "Comparer les certificats",

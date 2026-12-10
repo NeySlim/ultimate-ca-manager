@@ -485,7 +485,8 @@
         "years": "anos"
       },
       "wholeDays": "Uma autoridade dura dias completos: escolha dias ou anos"
-    }
+    },
+    "changeDnsProvider": "Alterar o provedor DNS"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página ou ação…",
@@ -3093,7 +3094,11 @@
       "wildcard": "Curinga",
       "orders": "Pedidos"
     },
-    "addUpstreamCa": "Adicionar uma AC"
+    "addUpstreamCa": "Adicionar uma AC",
+    "changeDnsProvider": "Alterar o provedor DNS",
+    "changeDnsProviderConfirm": "Mover os pedidos selecionados para outro provedor DNS. A próxima renovação o usará.",
+    "chooseDnsProvider": "Escolher um provedor DNS",
+    "orderDnsProviderUpdated": "Provedor DNS atualizado"
   },
   "scep": {
     "title": "Protocolo SCEP",

@@ -485,7 +485,8 @@
         "years": "Jahre"
       },
       "wholeDays": "Eine Zertifizierungsstelle gilt ganze Tage: wählen Sie Tage oder Jahre"
-    }
+    },
+    "changeDnsProvider": "DNS-Anbieter ändern"
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -3093,7 +3094,11 @@
       "wildcard": "Wildcard",
       "orders": "Bestellungen"
     },
-    "addUpstreamCa": "CA hinzufügen"
+    "addUpstreamCa": "CA hinzufügen",
+    "changeDnsProvider": "DNS-Anbieter ändern",
+    "changeDnsProviderConfirm": "Die ausgewählten Bestellungen auf einen anderen DNS-Anbieter umstellen. Die nächste Erneuerung verwendet ihn.",
+    "chooseDnsProvider": "DNS-Anbieter wählen",
+    "orderDnsProviderUpdated": "DNS-Anbieter aktualisiert"
   },
   "scep": {
     "title": "SCEP-Protokoll",

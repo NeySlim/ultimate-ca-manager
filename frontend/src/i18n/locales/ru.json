@@ -487,7 +487,8 @@
         "years": "годы"
       },
       "wholeDays": "Срок действия ЦС задаётся в целых днях: выберите дни или годы"
-    }
+    },
+    "changeDnsProvider": "Сменить DNS-провайдера"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертификат, страница или действие…",
@@ -3233,7 +3234,11 @@
       "wildcard": "Подстановка",
       "orders": "Заказы"
     },
-    "addUpstreamCa": "Добавить ЦС"
+    "addUpstreamCa": "Добавить ЦС",
+    "changeDnsProvider": "Сменить DNS-провайдера",
+    "changeDnsProviderConfirm": "Перевести выбранные заказы на другого DNS-провайдера. Следующее продление будет использовать его.",
+    "chooseDnsProvider": "Выберите DNS-провайдера",
+    "orderDnsProviderUpdated": "DNS-провайдер обновлён"
   },
   "scep": {
     "title": "Протокол SCEP",

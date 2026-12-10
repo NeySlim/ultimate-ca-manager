@@ -1,6 +1,7 @@
 /**
  * ACME Service
  */
+import { runInBatches } from '../lib/bulkChunks'
 import { apiClient, buildQueryString } from './apiClient'
 import { connectionTest } from './connectionTest'
 
@@ -229,6 +230,12 @@ export const acmeService = {
 
   async updateOrder(orderId, data) {
     return apiClient.patch(`/acme/client/orders/${orderId}`, data)
+  },
+
+  // Move several orders to one DNS provider; the route answers per order (success, failed)
+  async bulkChangeDnsProvider(ids, dnsProviderId) {
+    return runInBatches(ids, (batch) =>
+      apiClient.post('/acme/client/orders/bulk/dns-provider', { ids: batch, dns_provider_id: dnsProviderId }))
   },
 
   async renewOrder(orderId) {

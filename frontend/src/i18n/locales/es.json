@@ -485,7 +485,8 @@
         "years": "años"
       },
       "wholeDays": "Una autoridad dura días completos: elija días o años"
-    }
+    },
+    "changeDnsProvider": "Cambiar el proveedor DNS"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página o acción…",
@@ -3093,7 +3094,11 @@
       "wildcard": "Comodín",
       "orders": "Pedidos"
     },
-    "addUpstreamCa": "Añadir una CA"
+    "addUpstreamCa": "Añadir una CA",
+    "changeDnsProvider": "Cambiar el proveedor DNS",
+    "changeDnsProviderConfirm": "Pasar los pedidos seleccionados a otro proveedor DNS. La próxima renovación lo usará.",
+    "chooseDnsProvider": "Elegir un proveedor DNS",
+    "orderDnsProviderUpdated": "Proveedor DNS actualizado"
   },
   "scep": {
     "title": "Protocolo SCEP",

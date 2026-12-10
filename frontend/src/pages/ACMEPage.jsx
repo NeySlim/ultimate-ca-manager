@@ -720,6 +720,16 @@ export default function ACMEPage() {
     }
   }
 
+  const handleChangeOrderProvider = async (order, dnsProviderId) => {
+    try {
+      await acmeService.updateOrder(order.id, { dns_provider_id: dnsProviderId })
+      showSuccess(t('acme.orderDnsProviderUpdated'))
+      loadData()
+    } catch (error) {
+      showError(error.message || t('messages.errors.updateFailed.generic'))
+    }
+  }
+
   // Manual renewal
   const handleRenewCertificate = async (order) => {
     try {
@@ -1024,6 +1034,7 @@ export default function ACMEPage() {
         onSelectOrder={setSelectedClientOrder} onRefresh={loadData} onCheckOrderStatus={handleCheckOrderStatus} onVerifyChallenge={handleVerifyChallenge}
         onFinalizeOrder={handleFinalizeOrder} onViewCertificate={handleViewCertificate} onDownloadCertificate={handleDownloadCertificate}
         onRenewCertificate={handleRenewCertificate} onDeleteOrder={handleDeleteClientOrder} onToggleRenewal={handleToggleOrderRenewal}
+        dnsProviders={dnsProviders} onChangeDnsProvider={handleChangeOrderProvider}
         canDelete={canDelete('acme')} canWrite={canWrite('acme')} />
     ),
     upstream: (

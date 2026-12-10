@@ -485,7 +485,8 @@
         "years": "anni"
       },
       "wholeDays": "Un’autorità dura giorni interi: scegliere giorni o anni"
-    }
+    },
+    "changeDnsProvider": "Cambia provider DNS"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificato, pagina o azione…",
@@ -3093,7 +3094,11 @@
       "wildcard": "Wildcard",
       "orders": "Ordini"
     },
-    "addUpstreamCa": "Aggiungi una CA"
+    "addUpstreamCa": "Aggiungi una CA",
+    "changeDnsProvider": "Cambia provider DNS",
+    "changeDnsProviderConfirm": "Sposta gli ordini selezionati su un altro provider DNS. Il prossimo rinnovo lo userà.",
+    "chooseDnsProvider": "Scegli un provider DNS",
+    "orderDnsProviderUpdated": "Provider DNS aggiornato"
   },
   "scep": {
     "title": "Protocollo SCEP",
