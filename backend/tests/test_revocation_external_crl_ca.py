@@ -217,6 +217,23 @@ class TestPermanentEntry:
         assert child['status'] == 'Revoked' and child['revoke_reason'] == 'unspecified'
         assert len(_records(app, h['root']['refid'], h['child_cert'].serial_number)) == 1
 
+    @pytest.mark.parametrize('reason', [None, x509.ReasonFlags.key_compromise])
+    def test_ocsp_answers_the_child_as_the_served_crl_lists_it(self, app, auth_client, hierarchy, reason):
+        """RFC 6960 4.2.1: revocationReason is optional; RFC 5280 5.3.1: unspecified SHOULD NOT be used.
+        The parent's responder answers what its served CRL says, a reason only when the entry has one."""
+        h = hierarchy
+        revoked_at = _seconds_ago(3)
+        assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
+            (h['child_cert'].serial_number, revoked_at, reason, None)])).status_code == 200
+        from models import CA, db
+        from services.ocsp_service import OCSPService
+        with app.app_context():
+            db.session.expire_all()
+            _, status, at, answered = OCSPService._status_for_serial(
+                db.session.get(CA, h['root']['id']), h['child_cert'].serial_number)
+        assert status == 'revoked' and answered == reason
+        assert at.replace(tzinfo=None) == revoked_at.replace(tzinfo=None)
+
     def test_a_later_crl_without_the_entry_lifts_nothing(self, app, auth_client, hierarchy):
         h = hierarchy
         assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=1, entries=[
