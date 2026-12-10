@@ -1,4 +1,4 @@
 {
-  "_doc": "The longest the SSL Checker waits on one host that does not answer: the name resolution, the connections to its addresses and the TLS handshake share this one deadline (backend/api/v2/tools/ssl_checker.py CHECK_DEADLINE). The page multiplies it by the number of hosts to say how long a list can take at most (frontend/src/lib/sslTargets.js SSL_CHECK_SECONDS).",
+  "_doc": "The longest the SSL Checker waits on one host that does not answer: the name resolution, the connections to its addresses, the STARTTLS exchange when there is one and the TLS handshake share this one deadline (backend/api/v2/tools/ssl_checker.py CHECK_DEADLINE). The page multiplies it by the number of hosts to say how long a list can take at most (frontend/src/lib/sslTargets.js SSL_CHECK_SECONDS).",
   "seconds_per_host": 15
 }

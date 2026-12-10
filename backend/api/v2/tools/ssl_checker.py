@@ -16,6 +16,7 @@ from cryptography.x509.oid import ExtensionOID
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.ssrf_protection import validated_addresses
+from services.tls_starttls import StartTLSError, negotiate, resolve_protocol
 
 from . import tools_bp, cert_to_dict, get_extension_value, logger
 from .chain import chain_entry, issuance_order
@@ -148,6 +149,10 @@ def check_ssl():
         port = 443
     if not 1 <= port <= 65535:
         return error_response('Port must be between 1 and 65535', 400)
+    try:
+        protocol = resolve_protocol(data.get('protocol'), port)
+    except ValueError as exc:
+        return error_response(str(exc), 400)
 
     deadline = monotonic() + CHECK_DEADLINE
     try:
@@ -171,6 +176,8 @@ def check_ssl():
         # Connect to the vetted addresses; the name still goes in SNI
         sni = None if _is_ip(hostname) else hostname
         with _connect(addresses, port, deadline) as sock:
+            # STARTTLS spends the same deadline: the handshake gets what it leaves
+            negotiate(sock, protocol, deadline, clock=monotonic)
             with context.wrap_socket(sock, server_hostname=sni) as ssock:
                 # Get certificate chain
                 der_cert = ssock.getpeercert(binary_form=True)
@@ -184,6 +191,7 @@ def check_ssl():
                 cert_info = cert_to_dict(cert)
                 cert_info['hostname'] = hostname
                 cert_info['port'] = port
+                cert_info['protocol'] = protocol
                 cert_info['cipher'] = {
                     'name': cipher[0] if cipher else None,
                     'version': cipher[1] if cipher else None,
@@ -239,6 +247,8 @@ def check_ssl():
         return error_response(f'Connection timeout to {hostname}:{port}', 400)
     except socket.gaierror:
         return error_response(f'Could not resolve hostname: {hostname}', 400)
+    except StartTLSError as exc:
+        return error_response(str(exc), 400)
     except ConnectionRefusedError:
         return error_response(f'Connection refused by {hostname}:{port}', 400)
     except Exception as e:

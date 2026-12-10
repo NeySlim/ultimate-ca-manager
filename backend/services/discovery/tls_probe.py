@@ -6,10 +6,13 @@ import ssl
 import hashlib
 import ipaddress
 import logging
+import time
 from typing import Dict
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
+
+from services.tls_starttls import StartTLSError, negotiate, resolve_protocol
 
 from .helpers import _is_blocked_ip
 from .reverse_dns import FOUND, reverse_lookup
@@ -41,13 +44,16 @@ class TLSProbeMixin:
         return ptr_host
 
     def probe_tls(self, host: str, port: int = 443, timeout: int = None,
-                  resolve_dns: bool = False, sni_hostname: str = None) -> Dict:
+                  resolve_dns: bool = False, sni_hostname: str = None,
+                  protocol: str = 'auto') -> Dict:
         """Connect to host:port via TLS and return certificate info.
+        ``protocol`` (auto, tls, smtp, imap, pop3, ldap, ftp) says whether STARTTLS comes first.
         If sni_hostname is set, connect to host but use sni_hostname for TLS SNI.
         For IP targets, avoids sending IP as SNI per RFC 6066.
         On TLSV1_UNRECOGNIZED_NAME, retries without SNI then with PTR hostname."""
         connect_timeout = timeout or self.timeout
-        result = {'target': host, 'port': port}
+        used = resolve_protocol(protocol, port)
+        result = {'target': host, 'port': port, 'protocol': used}
         if sni_hostname:
             result['sni_hostname'] = sni_hostname
 
@@ -97,6 +103,10 @@ class TLSProbeMixin:
                     break  # No usable PTR hostname — nothing left to try
             try:
                 with socket.create_connection((host, port), timeout=connect_timeout) as sock:
+                    if used != 'tls':
+                        # The cleartext exchange gets the probe's timeout in all, the handshake its own
+                        negotiate(sock, used, time.monotonic() + connect_timeout)
+                        sock.settimeout(connect_timeout)
                     kwargs = {}
                     if sni:
                         kwargs['server_hostname'] = sni
@@ -156,6 +166,10 @@ class TLSProbeMixin:
                     continue  # Try next SNI strategy
                 result['error'] = str(e)
                 result['error_type'] = 'tls'
+                return result
+            except StartTLSError as e:
+                result['error'] = str(e)
+                result['error_type'] = 'starttls'
                 return result
             except ConnectionRefusedError:
                 result['error'] = 'Connection refused'

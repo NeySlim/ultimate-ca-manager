@@ -38,6 +38,7 @@
     "is_ca": false,
     "hostname": "tls.example.com",
     "port": 443,
+    "protocol": "tls",
     "cipher": {
       "name": "TLS_AES_256_GCM_SHA384",
       "version": "TLSv1.3",
