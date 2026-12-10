@@ -448,34 +448,47 @@ class CA(db.Model):
         not end within MAX_CHAIN_DEPTH is reported as revoked: stopping the
         walk and answering "not revoked" would let a loop, or a hierarchy
         deep enough to hide the revoked ancestor, sign again (#343 review)."""
-        return self.chain_revocation is not None or self.hold_in_chain() is not None
+        return self.chain_revocation is not None or self.crl_listing_in_chain() is not None
 
-    def external_hold(self):
-        """``(held since, 'certificateHold')`` while the latest base CRL of the issuer, an uploaded
-        one, lists this CA's current certificate on hold (#494); None otherwise."""
+    def issuer_crl_listing(self):
+        """``('hold' | 'revoked', facts)`` while the latest base CRL of the issuer, an uploaded one,
+        lists this CA's current certificate (#494), recorded or not; None otherwise."""
         cache = _request_cache('_ucm_external_hold')
         key = (self.id, hash(self.crt or ''))
         if cache is not None and key in cache:
             return cache[key]
-        from services.crl.external import hold_entry
-        value = hold_entry(self)
+        from services.crl.external import listing
+        value = listing(self)
         if cache is not None and self.id is not None:
             cache[key] = value
         return value
+
+    def external_hold(self):
+        """``(held since, 'certificateHold')`` while the issuer's uploaded CRL lists this CA on hold."""
+        found = self.issuer_crl_listing()
+        return found[1] if found is not None and found[0] == 'hold' else None
 
     @property
     def on_hold(self) -> bool:
         return self.external_hold() is not None
 
-    def hold_in_chain(self):
-        """The CA nearest to this one, itself included, that is on hold; None otherwise."""
+    @property
+    def listed_revoked(self) -> bool:
+        """Revoked for good by the issuer's served CRL, even where no import step recorded it."""
+        found = self.issuer_crl_listing()
+        return found is not None and found[0] == 'revoked'
+
+    def crl_listing_in_chain(self):
+        """``(CA, 'hold' | 'revoked')`` for the CA nearest to this one, itself included, that the
+        uploaded CRL of its issuer lists; None otherwise."""
         from services.crl.external import _any_external_crl
         if not _any_external_crl():
             return None
         ca, seen = self, set()
         while ca is not None and len(seen) <= CA.MAX_CHAIN_DEPTH:
-            if ca.external_hold() is not None:
-                return ca
+            found = ca.issuer_crl_listing()
+            if found is not None:
+                return ca, found[0]
             if ca.id is not None:
                 if ca.id in seen:
                     return None  # a loop: chain_revocation reports it as broken
@@ -746,10 +759,13 @@ class CA(db.Model):
         revoked_at = self.revoked_at if self.revoked else (record.revoked_at if record else None)
         revoke_reason = self.revoke_reason if self.revoked else (record.revoke_reason if record else None)
         invalidity_at = self.invalidity_at if self.revoked else (record.invalidity_at if record else None)
-        # On hold in the issuer's CRL (#494): revoked with certificateHold, as a held certificate reads
-        hold = None if revoked or file_only or self.is_pending else self.external_hold()
+        # Listed by the issuer's uploaded CRL (#494): on hold reads as revoked with certificateHold
+        listed = None if revoked or file_only or self.is_pending else self.issuer_crl_listing()
+        hold = listed[1] if listed is not None and listed[0] == 'hold' else None
         if hold is not None:
             revoked, (revoked_at, revoke_reason), invalidity_at = True, hold, None
+        elif listed is not None:
+            revoked, (revoked_at, revoke_reason, invalidity_at) = True, listed[1]
         status = "Active"
         if self.is_pending:
             status = "Pending"

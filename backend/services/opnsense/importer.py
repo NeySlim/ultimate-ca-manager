@@ -115,6 +115,10 @@ class ImportMixin:
                     x509.load_pem_x509_certificate(base64.b64decode(ca.crt)), None, exclude_ca_id=ca.id)
             except ValueError:
                 continue
+        # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
+        from services.ca_service import CAService
+        for ca in created:
+            CAService.apply_persisted_revocation(ca)
         # BR 1.1: a refusal (CabfRefused) refuses the whole import
         from services.cabf import activation as cabf_activation
         try:

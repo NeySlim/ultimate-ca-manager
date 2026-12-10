@@ -13,7 +13,7 @@ def signing_ca_problem(ca):
         return 'CA not found'
     if ca.is_pending or not ca.crt:
         return 'CA is awaiting its certificate'
-    if ca.is_revoked:
+    if ca.is_revoked or ca.listed_revoked:
         return 'CA is revoked'
     if ca.on_hold:
         return "CA is on hold in its issuer's CRL"

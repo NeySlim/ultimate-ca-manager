@@ -147,8 +147,8 @@ class CAOperationsMixin:
         ca = db.session.get(CA, ca_id)
         if not ca:
             raise ValueError("CA not found")
-        if ca.is_revoked:
-            # The parent's record is authoritative: a row whose flag was lost
+        if ca.is_revoked or ca.listed_revoked:
+            # The parent's record, or its served CRL (#494), is authoritative: a row whose flag was lost
             # (restore, import before its parent) gets it back rather than a
             # second revocation with a later date (RFC 5280 §5.3)
             if not ca.revoked and CAOperationsMixin.apply_persisted_revocation(ca):

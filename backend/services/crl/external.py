@@ -146,15 +146,25 @@ def _issuer_entry(ca):
     return _served_entries(row.ca_id, row.id).get(serial)
 
 
-def hold_entry(ca):
-    """(held since, 'certificateHold') while the latest base CRL of *ca*'s issuer lists its current
-    certificate on hold; None otherwise. A permanently revoked CA is not on hold."""
+def listing(ca):
+    """What the latest base CRL of *ca*'s issuer, an uploaded one, says of its current certificate:
+    ('hold', (since, 'certificateHold')), ('revoked', (revoked_at, reason, invalidity)) or None.
+    None once the CA row is revoked; removeFromCRL is ignored in a base CRL."""
     if ca.revoked:
         return None
     entry = _issuer_entry(ca)
-    if entry is None or entry[1] != x509.ReasonFlags.certificate_hold:
+    if entry is None or entry[1] == x509.ReasonFlags.remove_from_crl:
         return None
-    return entry[0], 'certificateHold'
+    if entry[1] == x509.ReasonFlags.certificate_hold:
+        return 'hold', (entry[0], 'certificateHold')
+    return 'revoked', (entry[0], _reason_name(entry[1]), entry[2])
+
+
+def hold_entry(ca):
+    """(held since, 'certificateHold') while the latest base CRL of *ca*'s issuer lists its current
+    certificate on hold; None otherwise. A permanently revoked CA is not on hold."""
+    found = listing(ca)
+    return found[1] if found is not None and found[0] == 'hold' else None
 
 
 def _permanent(entry) -> bool:

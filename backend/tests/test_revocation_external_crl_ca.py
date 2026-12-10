@@ -17,7 +17,7 @@ from cryptography.x509.oid import NameOID
 
 from tests.conftest import get_json
 
-pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+pytestmark = pytest.mark.usefixtures('drop_new_users', 'drop_new_cas_and_certificates')
 
 BASE = '/api/v2/cas'
 
@@ -497,3 +497,124 @@ class TestCost:
                                           other_root, other_key), leaf_key)
         big = self._queries(app, listing)
         assert big <= small + 4, (small, big)
+
+
+def _revoked_root_and_child(auth_client, reason=x509.ReasonFlags.key_compromise):
+    """A key-less root whose served CRL already lists a child CA certificate UCM does not hold yet."""
+    root_key = _key()
+    root_cert = _ca_cert(f'494 Path Root {uuid.uuid4().hex[:8]}', root_key)
+    root = _import(auth_client, root_cert)
+    child_key = _key()
+    child_cert = _ca_cert(f'494 Path Sub {uuid.uuid4().hex[:8]}', child_key, root_cert, root_key)
+    revoked_at = _seconds_ago(2)
+    assert _upload(auth_client, root['id'], _crl(root_key, root_cert, entries=[
+        (child_cert.serial_number, revoked_at, reason, None)])).status_code == 200
+    return root, child_cert, child_key, revoked_at
+
+
+def _stored_revoked(app, refid):
+    from models import CA, db
+    with app.app_context():
+        db.session.expire_all()
+        row = CA.query.filter_by(refid=refid).one()
+        return bool(row.revoked), row.revoke_reason, row.id
+
+
+def _raw_ca(app, cert, key, caref):
+    """A CA row inserted as is: no import step applies what the issuer revoked."""
+    import base64
+    from models import CA, db
+    from utils.key_codec import store_pem_bytes
+    with app.app_context():
+        row = CA(refid=f'494-raw-{uuid.uuid4().hex[:10]}', descr=f'494 raw {uuid.uuid4().hex[:6]}',
+                 serial=0, crt=base64.b64encode(_pem(cert).encode()).decode(),
+                 prv=store_pem_bytes(base64.b64encode(_key_pem(key).encode()).decode()),
+                 subject=cert.subject.rfc4514_string(), issuer=cert.issuer.rfc4514_string(),
+                 serial_number=str(cert.serial_number), caref=caref)
+        db.session.add(row)
+        db.session.commit()
+        return row.id
+
+
+class TestOtherImporters:
+    """Every route that creates a CA from a certificate applies what the issuer already revoked."""
+
+    def test_the_opnsense_route_imports_the_child_revoked(self, app, auth_client, monkeypatch):
+        import base64
+        from api.v2 import import_opnsense
+        from tests.test_opnsense_import import _Session
+        root, child_cert, child_key, revoked_at = _revoked_root_and_child(auth_client)
+        refid = uuid.uuid4().hex[:13]
+        row = {'uuid': str(uuid.uuid4()), 'refid': refid, 'descr': f'494 opn {refid}', 'serial': '1',
+               'crt': base64.b64encode(_pem(child_cert).encode()).decode(),
+               'prv': base64.b64encode(_key_pem(child_key).encode()).decode()}
+        monkeypatch.setattr(import_opnsense, 'create_session', lambda verify_ssl=True: _Session([row], []))
+        r = auth_client.post('/api/v2/import/opnsense/import', json={
+            'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's',
+            'verify_ssl': False, 'items': []})
+        assert r.status_code == 200, r.data[:400]
+        revoked, reason, ca_id = _stored_revoked(app, refid)
+        assert (revoked, reason) == (True, 'keyCompromise')
+        assert len(_records(app, root['refid'], child_cert.serial_number)) == 1
+        assert _parse(_get(auth_client, ca_id)['revoked_at']) == revoked_at
+
+    def test_the_opnsense_service_imports_the_child_revoked(self, app, auth_client):
+        import base64
+        from models import CA, db
+        from services.opnsense import importer
+        root, child_cert, child_key, _ = _revoked_root_and_child(auth_client, x509.ReasonFlags.ca_compromise)
+        refid = uuid.uuid4().hex[:13]
+        with app.app_context():
+            stats = importer.ImportMixin().import_cas([{
+                'refid': refid, 'descr': f'494 opn svc {refid}', 'is_root': False,
+                'crt': base64.b64encode(_pem(child_cert).encode()).decode(),
+                'subject': child_cert.subject.rfc4514_string(), 'issuer': child_cert.issuer.rfc4514_string()}])
+            assert stats['imported'] == 1, stats
+        try:
+            revoked, reason, _ = _stored_revoked(app, refid)
+            assert (revoked, reason) == (True, 'cACompromise')
+            assert len(_records(app, root['refid'], child_cert.serial_number)) == 1
+        finally:
+            with app.app_context():
+                CA.query.filter_by(refid=refid).delete()
+                db.session.commit()
+
+    def test_a_ca_stored_by_a_path_that_applies_nothing_cannot_sign(self, app, auth_client):
+        """The issuance guard reads the issuer's served CRL itself: a CA row written without the
+        import step (direct insert here) is still refused, and so is a CA below it."""
+        from models import CA, db
+        from services.hsm.ca_key_loader import get_ca_signing_key
+        root, child_cert, child_key, _ = _revoked_root_and_child(auth_client)
+        grand_key = _key()
+        grand_cert = _ca_cert(f'494 Path Grand {uuid.uuid4().hex[:8]}', grand_key, child_cert, child_key)
+        ids = [_raw_ca(app, child_cert, child_key, root['refid'])]
+        ids.append(_raw_ca(app, grand_cert, grand_key, _get(auth_client, ids[0])['refid']))
+        assert _records(app, root['refid'], child_cert.serial_number) == []
+        assert _problem(app, ids[0]) == 'CA is revoked'
+        assert _problem(app, ids[1]) == 'A CA above this one is revoked'
+        with app.app_context():
+            for ca_id in ids:
+                with pytest.raises(ValueError):
+                    get_ca_signing_key(db.session.get(CA, ca_id))
+        assert _issue(auth_client, ids[0]).status_code >= 400
+        assert _get(auth_client, ids[0])['status'] == 'Revoked'
+        # Revoking it again in UCM records what the CRL says, not a second date
+        r = auth_client.post(f'{BASE}/{ids[0]}/revoke', data=json.dumps({'reason': 'superseded'}),
+                             content_type='application/json')
+        assert r.status_code == 409, r.data[:300]
+        records = _records(app, root['refid'], child_cert.serial_number)
+        assert len(records) == 1 and records[0].revoke_reason == 'keyCompromise'
+
+    def test_a_revocation_policy_does_not_queue_a_ca_its_issuer_crl_revoked(self, app, auth_client, create_user):
+        from tests.test_approval_revoke_renew import _drop_policy, _login, _policy
+        root, child_cert, child_key, _ = _revoked_root_and_child(auth_client)
+        ca_id = _raw_ca(app, child_cert, child_key, root['refid'])
+        pid = _policy(app, root['id'], f'494-rv-{uuid.uuid4().hex[:6]}', ['revocation'])
+        try:
+            operator, _ = _login(app, create_user)
+            r = operator.post(f'{BASE}/{ca_id}/revoke', data=json.dumps({'reason': 'superseded'}),
+                              content_type='application/json')
+            assert r.status_code == 409, r.data[:300]
+            assert _stored_revoked(app, _get(auth_client, ca_id)['refid'])[:2] == (True, 'keyCompromise')
+        finally:
+            _drop_policy(app, pid)

@@ -1381,8 +1381,8 @@ def revoke_ca(ca_id):
 
     # Refused at once when no revocation could honour it, then queued when a
     # policy requires approval for revocations under the parent (fail closed).
-    # A CA the parent already revoked is left to revoke_ca (409, flag restored)
-    if not ca.is_revoked:
+    # A CA the parent already revoked, by a record or its served CRL, is left to revoke_ca (409, flag restored)
+    if not (ca.is_revoked or ca.listed_revoked):
         from services.cabf import CabfRefused
         try:
             parent = CAService.revocation_issuer(ca, reason)

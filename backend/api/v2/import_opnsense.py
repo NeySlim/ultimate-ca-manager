@@ -737,8 +737,12 @@ def import_items():
 
         # Linked once the whole batch exists, so a CA listed before its parent is chained too
         db.session.flush()
+        from services.ca_service import CAService
         for ca in created_cas:
             ca.caref = _signing_parent(ca)
+        # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
+        for ca in created_cas:
+            CAService.apply_persisted_revocation(ca)
         # BR 1.1: a refusal (CabfRefused) refuses the whole import
         from services.cabf import activation as cabf_activation
         cabf_activation.flow_down_linked(created_cas)
