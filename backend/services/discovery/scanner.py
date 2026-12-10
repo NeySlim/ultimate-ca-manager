@@ -454,3 +454,9 @@ class ScannerMixin:
                 db.session.rollback()
                 logger.error(f"Commit failed in services/discovery/scanner.py:378: {_commit_err}", exc_info=True)
                 raise
+            # A retry chain waits on scan_complete: a failed run ends with it too
+            try:
+                from websocket.emitters import on_discovery_scan_complete
+                on_discovery_scan_complete(run_id, {'status': 'failed'})
+            except Exception:
+                logger.debug('scan_complete not sent for failed run %s', run_id, exc_info=True)

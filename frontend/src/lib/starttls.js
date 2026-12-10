@@ -12,7 +12,8 @@ export const AUTO_PORTS = { 25: 'smtp', 587: 'smtp', 143: 'imap', 110: 'pop3', 3
 export const autoProtocol = (port) => AUTO_PORTS[Number(port)] || 'tls'
 
 /** The protocol a retry sends: auto when auto would choose the stored one, else the stored one. */
-export const retryProtocol = (protocol, port) => (!protocol || protocol === autoProtocol(port) ? 'auto' : protocol)
+export const retryProtocol = (protocol, port) =>
+  (!PROTOCOLS.includes(protocol) || protocol === autoProtocol(port) ? 'auto' : protocol)
 
 const NAMES = { smtp: 'SMTP', imap: 'IMAP', pop3: 'POP3', ldap: 'LDAP', ftp: 'FTP' }
 

@@ -27,4 +27,8 @@ describe('STARTTLS protocol choice (#496)', () => {
     expect(retryProtocol('smtp', 2525)).toBe('smtp')
     expect(retryProtocol('imap', 25)).toBe('imap')
   })
+
+  it('retries in auto a protocol it does not know (an edited archive)', () => {
+    expect(retryProtocol('gopher', 587)).toBe('auto')
+  })
 })

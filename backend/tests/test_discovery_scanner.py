@@ -211,3 +211,16 @@ def test_probe_refused_does_no_ptr_lookup(app, service, monkeypatch):
     time.sleep(0.2)
     assert result['error_type'] == 'refused'
     assert asked == [], 'gethostbyaddr must not be called for a dead host'
+
+
+def test_a_failed_run_still_ends_with_scan_complete(app, service, monkeypatch):
+    """A retry chain waits on scan_complete: a run that fails must send it too (#496)."""
+    sent = []
+    monkeypatch.setattr('websocket.emitters.on_discovery_scan_complete', lambda rid, summary: sent.append((rid, summary)))
+    with app.app_context():
+        run = ScanRun(status='running', triggered_by='manual')
+        db.session.add(run)
+        db.session.commit()
+        service._fail_run(run.id, 'boom')
+        assert db.session.get(ScanRun, run.id).status == 'failed'
+        assert sent == [(run.id, {'status': 'failed'})]
