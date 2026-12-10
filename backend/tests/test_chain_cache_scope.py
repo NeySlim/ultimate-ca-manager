@@ -74,6 +74,16 @@ def test_an_entry_point_outside_a_request_costs_the_same_for_3_and_12_cas(app, n
     assert len(many) == len(few), '\n'.join(many)
 
 
+def test_work_queue_costs_the_same_for_1_and_6_same_key_pairs(app):
+    """Records sharing a subject and key (a renewal keeping its key) are paired from the CA list
+    already read, not by a lookup per record."""
+    with cas_in_database(app, 3, same_key_pairs=1):
+        few, _ = _statements(app, _work_queue)
+    with cas_in_database(app, 3, same_key_pairs=6):
+        many, _ = _statements(app, _work_queue)
+    assert len(many) == len(few), '\n'.join(many)
+
+
 def test_the_answers_outside_a_request_are_those_of_a_request(app):
     from models import CA
     with cas_in_database(app, 4):

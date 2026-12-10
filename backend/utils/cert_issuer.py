@@ -327,18 +327,35 @@ def self_signed_first(cas):
     return sorted(cas, key=lambda ca: 0 if _is_self_signed_record(ca) else 1)
 
 
-def same_key_refids(ca):
+def _spki_der(crt):
+    return x509.load_pem_x509_certificate(base64.b64decode(crt)).public_key().public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+
+
+def same_key_refids(ca, records=None):
     """Refids of every stored CA record with *ca*'s subject and public key, *ca* included.
 
     A root and its cross-certificate stored as two records share them; what was
-    linked to one is the same issuer's for status purposes."""
+    linked to one is the same issuer's for status purposes. *records*, when given,
+    is every CA record already read: they are searched instead of the database."""
     from models import CA
     refids = [ca.refid]
     try:
-        wanted = x509.load_pem_x509_certificate(base64.b64decode(ca.crt)).public_key().public_bytes(
-            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        wanted = _spki_der(ca.crt)
     except Exception:
         return refids
+    if records is None:
+        others = CA.query.filter(CA.subject == ca.subject, CA.id != ca.id, CA.crt.isnot(None)).all()
+    else:
+        others = [o for o in records if o.subject == ca.subject and o.id != ca.id and o.crt is not None]
+    for other in others:
+        try:
+            spki = _spki_der(other.crt)
+        except Exception:
+            continue
+        if spki == wanted:
+            refids.append(other.refid)
+    return refids
     for other in CA.query.filter(CA.subject == ca.subject, CA.id != ca.id, CA.crt.isnot(None)).all():
         try:
             spki = x509.load_pem_x509_certificate(base64.b64decode(other.crt)).public_key().public_bytes(

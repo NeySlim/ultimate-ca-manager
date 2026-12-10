@@ -72,6 +72,17 @@ def make_cas(n):
     return root.refid
 
 
+def make_same_key_pairs(k):
+    """*k* roots stored twice under the same subject and key, both records publishing a CRL (the
+    records a renewal keeping its key leaves). Call inside an app context."""
+    from models import db
+    for _ in range(k):
+        key = ec.generate_private_key(ec.SECP256R1())
+        cn = f'{MARK} twin {uuid.uuid4().hex[:6]}'
+        db.session.add_all([_row(_cert(cn, key)), _row(_cert(cn, key))])
+    db.session.commit()
+
+
 def drop_cas():
     """Remove what make_cas wrote. Call inside an app context."""
     from models import CA, db
@@ -85,9 +96,10 @@ def drop_cas():
 
 
 @contextmanager
-def cas_in_database(app, n):
+def cas_in_database(app, n, same_key_pairs=0):
     with app.app_context():
         make_cas(n)
+        make_same_key_pairs(same_key_pairs)
     try:
         yield
     finally:

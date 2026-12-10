@@ -123,9 +123,11 @@ def _crl_rows(kinds):
 
 def _same_key_pairs(publishing):
     """(refid, other refid) of the CA records *publishing* that share their subject and key with
-    another record (same_key_refids), few enough to correlate in SQL."""
+    another record, matched within the CA list already read: no statement per record."""
+    from services.cert.chain_revocation import every_ca_of_request
     from utils.cert_issuer import same_key_refids
-    return [(ca.refid, other) for ca in publishing for other in same_key_refids(ca) if other != ca.refid]
+    every = every_ca_of_request() if publishing else []
+    return [(ca.refid, other) for ca in publishing for other in same_key_refids(ca, every) if other != ca.refid]
 
 
 def _active_ca(now):
