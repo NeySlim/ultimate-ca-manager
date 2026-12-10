@@ -117,8 +117,9 @@ echo "== Playwright"
 cd frontend || exit 2
 npx playwright install chromium || { echo "e2e: browser download failed" >&2; exit 2; }
 # UCM_E2E_MANAGED: the instance is this script's own, so the setup may change it and restore over it;
+# UCM_E2E_DB (the instance's SQLite file) lets a spec place the ACME client orders no test CA can issue;
 # UCM_E2E_PYTHON (the instance's, with cryptography) makes the test material node:crypto cannot
-UCM_E2E_MANAGED=1 UCM_E2E_BASE_URL="$BASE_URL" UCM_E2E_ADMIN_PASSWORD="$PASSWORD" UCM_E2E_PYTHON="$PY" npx playwright test "$@"
+UCM_E2E_MANAGED=1 UCM_E2E_DB="$WORK/data/ucm.db" UCM_E2E_BASE_URL="$BASE_URL" UCM_E2E_ADMIN_PASSWORD="$PASSWORD" UCM_E2E_PYTHON="$PY" npx playwright test "$@"
 RC=$?
 if [ "$RC" -ne 0 ]; then dump_logs; fi
 exit "$RC"
