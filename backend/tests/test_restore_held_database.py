@@ -155,51 +155,91 @@ def _timed(call, *args, **kwargs):
     return response, time.monotonic() - started
 
 
-def test_the_job_is_read_and_cancelled_while_the_transaction_holds_the_database(restore_held):
+@contextlib.contextmanager
+def lock_waits(app, monkeypatch):
+    """What each statement and request of the block did with a lock, as the product counts it:
+    statements as (waited in Python, sqlite3 busy timeout in ms), requests as seconds on locks."""
+    from flask import g, request_tearing_down
+    from utils import sqlite_wait
+    seen = types.SimpleNamespace(statements=[], requests=[])
+    real = sqlite_wait._execute
+
+    def recording(cursor, statement, parameters, context, many=False):
+        info = context.root_connection.connection.info if context is not None else {}
+        handled = True
+        try:
+            handled = real(cursor, statement, parameters, context, many) is not None
+            return handled
+        finally:
+            seen.statements.append((handled, info.get(sqlite_wait._BUSY_INFO)))
+
+    def ended(sender, **extra):
+        seen.requests.append(g.get(sqlite_wait._WAITED, 0.0))
+    monkeypatch.setattr(sqlite_wait, '_execute', recording)
+    request_tearing_down.connect(ended, app)
+    try:
+        yield seen
+    finally:
+        request_tearing_down.disconnect(ended, app)
+
+
+def _never_waited(waits):
+    """Counted, not timed: no statement retried a lock in Python nor waited past IN_C_MS in
+    sqlite3, so a loaded host may stretch the wall clock without failing the check."""
+    from utils import sqlite_wait
+    assert all(handled and timeout == sqlite_wait.IN_C_MS
+               for handled, timeout in waits.statements), waits.statements
+    assert waits.requests and all(w == 0.0 for w in waits.requests), waits.requests
+
+
+def test_the_job_is_read_and_cancelled_while_the_transaction_holds_the_database(restore_held,
+                                                                               monkeypatch):
     job_id, admin = restore_held.job_id, restore_held.admin
     url = f'/api/v2/system/jobs/{job_id}'
     # Checked against the database once the restore began
     assert admin.get(url).status_code == 200
-    with restore_held.hold():
-        seen, took = _timed(admin.get, url)
+    with restore_held.hold(), lock_waits(restore_held.app, monkeypatch) as waits:
+        seen = admin.get(url)
         assert seen.status_code == 200, seen.data
-        assert took < FAST, f'the job read waited {took:.1f}s on the held database'
         data = seen.get_json()['data']
         assert data['id'] == job_id and data['phase'] == restore_job.APPLYING
         assert 'held' not in data
-        cancelled, took = _timed(admin.post, f'{url}/cancel')
+        cancelled = admin.post(f'{url}/cancel')
         assert cancelled.status_code == 200, cancelled.data
-        assert took < FAST
         assert cancelled.get_json()['data']['cancel_requested'] is True
+    _never_waited(waits)
     assert restore_job.cancel_flagged(job_id), 'the cancellation was not taken'
 
 
-def test_an_ordinary_request_answers_503_with_retry_after_at_once(restore_held):
+def test_an_ordinary_request_answers_503_with_retry_after_at_once(restore_held, monkeypatch):
+    """The file stays held for the whole block: each answer came without waiting for it."""
     app, admin = restore_held.app, restore_held.admin
     assert admin.get('/api/v2/groups').status_code == 200
-    with restore_held.hold():
-        refused, took = _timed(admin.get, '/api/v2/groups')
-        live, live_took = _timed(admin.get, '/health/live')
-        anonymous, anonymous_took = _timed(app.test_client().get, '/api/v2/cas')
+    with restore_held.hold(), lock_waits(app, monkeypatch) as waits:
+        refused = admin.get('/api/v2/groups')
+        live = admin.get('/health/live')
+        anonymous = app.test_client().get('/api/v2/cas')
     assert refused.status_code == 503, refused.data
     assert refused.headers['Retry-After'] == str(cluster_maintenance.RETRY_AFTER_SECONDS)
-    assert took < FAST, f'the refusal took {took:.1f}s'
-    assert anonymous.status_code == 503 and anonymous_took < FAST
-    assert live.status_code == 200 and live_took < FAST
+    assert anonymous.status_code == 503, anonymous.data
+    assert live.status_code == 200, live.data
+    assert len(waits.requests) == 3, waits.requests
+    _never_waited(waits)
 
 
-def test_revocation_status_answers_try_later_or_503_at_once(restore_held):
+def test_revocation_status_answers_try_later_or_503_at_once(restore_held, monkeypatch):
     """OCSP says tryLater (RFC 6960 section 2.3); a CRL answers 503 with Retry-After."""
     from cryptography.x509 import ocsp
     client = restore_held.app.test_client()
-    with restore_held.hold():
-        status, took = _timed(client.post, '/ocsp', data=b'0', content_type='application/ocsp-request')
-        crl, crl_took = _timed(client.get, '/cdp/held-test.crl')
-    assert status.status_code == 200 and took < FAST
+    with restore_held.hold(), lock_waits(restore_held.app, monkeypatch) as waits:
+        status = client.post('/ocsp', data=b'0', content_type='application/ocsp-request')
+        crl = client.get('/cdp/held-test.crl')
+    assert status.status_code == 200
     assert status.headers['Content-Type'] == 'application/ocsp-response'
     assert ocsp.load_der_ocsp_response(status.data).response_status == \
         ocsp.OCSPResponseStatus.TRY_LATER
-    assert crl.status_code == 503 and crl.headers['Retry-After'] and crl_took < FAST
+    assert crl.status_code == 503 and crl.headers['Retry-After']
+    _never_waited(waits)
 
 
 def test_the_web_workers_own_threads_never_wait_in_sqlite(restore_held, monkeypatch):
@@ -498,34 +538,6 @@ def test_a_check_made_on_one_host_is_not_used_on_another(restore_held):
         elsewhere = other.get(url, base_url='http://acme.elsewhere.test')
     assert here.status_code == 200, here.data
     assert elsewhere.status_code == 503, elsewhere.data
-
-
-@contextlib.contextmanager
-def lock_waits(app, monkeypatch):
-    """What each statement and request of the block did with a lock, as the product counts it:
-    statements as (waited in Python, sqlite3 busy timeout in ms), requests as seconds on locks."""
-    from flask import g, request_tearing_down
-    from utils import sqlite_wait
-    seen = types.SimpleNamespace(statements=[], requests=[])
-    real = sqlite_wait._execute
-
-    def recording(cursor, statement, parameters, context, many=False):
-        info = context.root_connection.connection.info if context is not None else {}
-        handled = True
-        try:
-            handled = real(cursor, statement, parameters, context, many) is not None
-            return handled
-        finally:
-            seen.statements.append((handled, info.get(sqlite_wait._BUSY_INFO)))
-
-    def ended(sender, **extra):
-        seen.requests.append(g.get(sqlite_wait._WAITED, 0.0))
-    monkeypatch.setattr(sqlite_wait, '_execute', recording)
-    request_tearing_down.connect(ended, app)
-    try:
-        yield seen
-    finally:
-        request_tearing_down.disconnect(ended, app)
 
 
 def test_a_cancellation_on_a_locked_database_before_the_mark_is_taken(restore_held, monkeypatch):
