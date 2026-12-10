@@ -616,7 +616,7 @@ GET /api/v2/cas?page=1&per_page=20
 GET /api/v2/cas?for=write:certificates
 ```
 
-Permission `read:cas`, held on every CA or on some (see [CA scope](#what-a-limited-account-gets)): the list holds the CAs the caller reads. With `for=<permission>` no permission is required: the list holds the CAs on which the caller holds that permission and only them (the CAs it may issue from with `for=write:certificates`, none when it holds it nowhere), and the caller acts on each with that permission even without `read:cas`; a CA it does not read through `read:cas` carries only `id`, `refid`, `descr`, `name`, `common_name`, `caref`, `parent_id`, `is_root`, `type`, `status`, `revoked`, `revoked_in_chain`, `pending`, `offline`, `has_private_key`, `uses_hsm`, `issuance_hidden`, `valid_from`, `valid_to`, `issued`, `expires` and `expiry`. A `for` value that is not a permission a role may limit to CAs (`meta.scopable` of `GET /api/v2/rbac/permissions`) answers `400`: `read:audit`, `write:cas` and a wildcard (`read:*`) included. Each CA's certificate count is that of the certificates the caller reads: 0 for a CA outside its `read:certificates` scope.
+Permission `read:cas`, held on every CA or on some (see [CA scope](#what-a-limited-account-gets)): the list holds the CAs the caller reads. With `for=<permission>` no permission is required: the list holds the CAs on which the caller holds that permission and only them (the CAs it may issue from with `for=write:certificates`, none when it holds it nowhere), and the caller acts on each with that permission even without `read:cas`; a CA it does not read through `read:cas` carries only `id`, `refid`, `descr`, `name`, `common_name`, `caref`, `parent_id`, `is_root`, `type`, `status`, `revoked`, `revoked_in_chain`, `on_hold`, `on_hold_in_chain`, `pending`, `offline`, `has_private_key`, `uses_hsm`, `issuance_hidden`, `valid_from`, `valid_to`, `issued`, `expires` and `expiry`. A `for` value that is not a permission a role may limit to CAs (`meta.scopable` of `GET /api/v2/rbac/permissions`) answers `400`: `read:audit`, `write:cas` and a wildcard (`read:*`) included. Each CA's certificate count is that of the certificates the caller reads: 0 for a CA outside its `read:certificates` scope.
 
 **Response:**
 ```json
@@ -730,6 +730,8 @@ resolving). Returned as `url_slug` (null when not opted in).
 ```http
 GET /api/v2/cas/{ca_id}
 ```
+
+`on_hold` is true while the latest CRL of the CA's issuer lists its certificate as `certificateHold`: the CA then reads `revoked` true with status `Revoked` and cannot issue until a later CRL no longer lists it. `revoked_in_chain` is true when this CA or a CA above it is revoked or on hold; `on_hold_in_chain` tells that the cause is a hold, not a revocation (#494).
 
 ### Read a CA Certificate File (Prefill)
 ```http

@@ -669,11 +669,12 @@ class OCSPService:
             child_ca = _child_ca_for_serial(ca, cert_serial, variants)
             if child_ca is not None:
                 if child_ca.revoked:
-                    # Listed by this issuer's served external CRL: answered as that entry,
-                    # with no reason when the entry has none (RFC 5280 5.3.1, #494)
+                    # Listed for good by this issuer's served external CRL: answered as that entry,
+                    # with no reason when the entry has none (RFC 5280 5.3.1, #494); a hold
+                    # made final in UCM answers from its record
                     from services.crl_service import CRLService
                     ext = CRLService.get_external_revocation(ca.id, cert_serial)
-                    if ext and ext[1] != x509.ReasonFlags.remove_from_crl:
+                    if ext and ext[1] not in (x509.ReasonFlags.remove_from_crl, x509.ReasonFlags.certificate_hold):
                         return child_ca, 'revoked', ext[0] or utc_now(), ext[1]
                     return (child_ca, 'revoked', *_answered(ca, child_ca, cert_serial))
                 certificate = child_ca

@@ -312,8 +312,8 @@ def _normalize_name_constraints(value, field):
 
 # What a CA picker shows of a CA its caller may not read (#464): naming, state, validity, place
 _PICKER_FIELDS = ('id', 'refid', 'descr', 'name', 'common_name', 'caref', 'parent_id', 'is_root', 'type',
-                  'status', 'revoked', 'revoked_in_chain', 'pending', 'offline', 'has_private_key',
-                  'uses_hsm', 'issuance_hidden', 'valid_from', 'valid_to', 'issued', 'expires', 'expiry')
+                  'status', 'revoked', 'revoked_in_chain', 'on_hold', 'on_hold_in_chain', 'pending', 'offline',
+                  'has_private_key', 'uses_hsm', 'issuance_hidden', 'valid_from', 'valid_to', 'issued', 'expires', 'expiry')
 
 
 def _is_permission(name) -> bool:

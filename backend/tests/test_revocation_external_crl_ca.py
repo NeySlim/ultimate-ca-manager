@@ -292,6 +292,23 @@ class TestHold:
         assert child['status'] == 'Revoked' and child['revoke_reason'] == 'keyCompromise'
         assert child['on_hold'] is False
         assert len(_records(app, h['root']['refid'], serial)) == 1
+        # The parent's OCSP answers the revocation made in UCM, not the hold the CRL still lists
+        from models import CA, db
+        from services.ocsp_service import OCSPService
+        with app.app_context():
+            db.session.expire_all()
+            _, status, _, answered = OCSPService._status_for_serial(db.session.get(CA, h['root']['id']), serial)
+        assert status == 'revoked' and answered == x509.ReasonFlags.key_compromise
+
+    def test_the_signing_key_of_a_ca_on_hold_is_refused_as_on_hold(self, app, auth_client, hierarchy):
+        h = hierarchy
+        _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.certificate_hold, None)]))
+        from models import CA, db
+        from services.hsm.ca_key_loader import get_ca_signing_key
+        with app.app_context():
+            with pytest.raises(ValueError, match='on hold'):
+                get_ca_signing_key(db.session.get(CA, h['child']['id']))
 
 
 class TestWhatTouchesNothing:
@@ -687,3 +704,20 @@ class TestOtherImporters:
             assert _stored_revoked(app, _get(auth_client, ca_id)['refid'])[:2] == (True, 'keyCompromise')
         finally:
             _drop_policy(app, pid)
+
+
+def test_the_picker_list_of_an_unreadable_ca_says_its_hold(app):
+    """A CA the caller may issue from but not read (#464) still tells a hold from a revocation."""
+    from tests.ca_scope_support import World
+    world = World(app)
+    try:
+        ca_id = world.ca()
+        user = world.user(custom_role=world.role(scoped=['write:certificates'], ca_ids=[ca_id]))
+        client, _ = world.login(user)
+        r = client.get('/api/v2/cas?for=write:certificates&per_page=100')
+        assert r.status_code == 200, r.data[:300]
+        row = next(c for c in r.get_json()['data'] if c['id'] == ca_id)
+        assert 'subject' not in row                       # the reduced picker shape
+        assert {'on_hold', 'on_hold_in_chain'} <= set(row)
+    finally:
+        world.clean()
