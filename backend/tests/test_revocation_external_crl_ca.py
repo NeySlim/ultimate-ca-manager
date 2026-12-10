@@ -67,15 +67,22 @@ def _import(auth_client, cert, key=None):
     return get_json(r)['data']
 
 
-def _crl(root_key, root_cert, entries=(), number=1, this_update=None):
-    """``entries``: (serial, revoked_at, reason or None, invalidity date or None)."""
+def _crl(root_key, root_cert, entries=(), number=1, this_update=None, indirect=False):
+    """``entries``: (serial, revoked_at, reason or None, invalidity date or None[, certificateIssuer Name])."""
     now = this_update or datetime.now(timezone.utc)
     builder = (x509.CertificateRevocationListBuilder()
                .issuer_name(root_cert.subject)
                .last_update(now).next_update(now + timedelta(days=7))
                .add_extension(x509.CRLNumber(number), critical=False))
-    for serial, revoked_at, reason, invalidity in entries:
+    if indirect:
+        builder = builder.add_extension(x509.IssuingDistributionPoint(
+            full_name=None, relative_name=None, only_contains_user_certs=False,
+            only_contains_ca_certs=False, only_some_reasons=None, indirect_crl=True,
+            only_contains_attribute_certs=False), critical=True)
+    for serial, revoked_at, reason, invalidity, *issuer in entries:
         rb = x509.RevokedCertificateBuilder().serial_number(serial).revocation_date(revoked_at)
+        if issuer:
+            rb = rb.add_extension(x509.CertificateIssuer([x509.DirectoryName(issuer[0])]), critical=True)
         if reason is not None:
             rb = rb.add_extension(x509.CRLReason(reason), critical=False)
         if invalidity is not None:
@@ -282,6 +289,57 @@ class TestWhatTouchesNothing:
         assert any('removeFromCRL' in rec.getMessage() for rec in caplog.records if rec.levelno == logging.WARNING)
         assert _get(auth_client, h['child']['id'])['status'] == 'Active'
         assert _problem(app, h['child']['id']) is None
+
+
+class TestIndirectCrl:
+    """RFC 5280 5.3.3: in an indirect CRL an entry belongs to the issuer its certificateIssuer names,
+    and the entries after it inherit that issuer; only the CRL issuer's own entries touch its CAs."""
+
+    def _other(self):
+        return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f'494 Other issuer {uuid.uuid4().hex[:8]}')])
+
+    @pytest.mark.parametrize('reason', [x509.ReasonFlags.key_compromise, x509.ReasonFlags.certificate_hold])
+    def test_an_entry_of_another_issuer_leaves_the_child_intact(self, app, auth_client, hierarchy, reason):
+        h = hierarchy
+        serial = h['child_cert'].serial_number
+        crl = _crl(h['root_key'], h['root_cert'], indirect=True, entries=[
+            (serial, _seconds_ago(1), reason, None, self._other())])
+        r = _upload(auth_client, h['root']['id'], crl)
+        assert r.status_code == 200, r.data[:300]
+        assert (get_json(r)['data']['revoked_cas'], get_json(r)['data']['held_cas']) == (0, 0)
+        child = _get(auth_client, h['child']['id'])
+        assert child['status'] == 'Active' and child['on_hold'] is False
+        assert _problem(app, h['child']['id']) is None
+        assert _records(app, h['root']['refid'], serial) == []
+
+    def test_ocsp_ignores_an_entry_of_another_issuer(self, app, auth_client, hierarchy):
+        h = hierarchy
+        crl = _crl(h['root_key'], h['root_cert'], indirect=True, entries=[
+            (4242, _seconds_ago(2), x509.ReasonFlags.key_compromise, None, self._other()),
+            (4343, _seconds_ago(1), x509.ReasonFlags.key_compromise, None, h['root_cert'].subject)])
+        assert _upload(auth_client, h['root']['id'], crl).status_code == 200
+        from services.crl import CRLService
+        with app.app_context():
+            assert CRLService.get_external_revocation(h['root']['id'], 4242) is None
+            assert CRLService.get_external_revocation(h['root']['id'], 4343) is not None
+
+    def test_a_following_entry_inherits_the_other_issuer(self, app, auth_client, hierarchy):
+        h = hierarchy
+        serial = h['child_cert'].serial_number
+        crl = _crl(h['root_key'], h['root_cert'], indirect=True, entries=[
+            (serial - 1, _seconds_ago(2), x509.ReasonFlags.key_compromise, None, self._other()),
+            (serial, _seconds_ago(1), x509.ReasonFlags.key_compromise, None)])
+        assert get_json(_upload(auth_client, h['root']['id'], crl))['data']['revoked_cas'] == 0
+        assert _get(auth_client, h['child']['id'])['status'] == 'Active'
+
+    def test_an_entry_naming_the_crl_issuer_again_applies(self, app, auth_client, hierarchy):
+        h = hierarchy
+        serial = h['child_cert'].serial_number
+        crl = _crl(h['root_key'], h['root_cert'], indirect=True, entries=[
+            (serial, _seconds_ago(2), x509.ReasonFlags.key_compromise, None, self._other()),
+            (serial, _seconds_ago(1), x509.ReasonFlags.key_compromise, None, h['root_cert'].subject)])
+        assert get_json(_upload(auth_client, h['root']['id'], crl))['data']['revoked_cas'] == 1
+        assert _get(auth_client, h['child']['id'])['status'] == 'Revoked'
 
 
 class TestBelowAndAfter:

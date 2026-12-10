@@ -49,6 +49,21 @@ def _load_crl(raw: bytes) -> x509.CertificateRevocationList:
     return x509.load_der_x509_crl(raw, default_backend())
 
 
+def _own_entries(crl):
+    """The entries of *crl* that belong to its issuer. RFC 5280 5.3.3: in an indirect CRL an entry
+    belongs to the issuer its certificateIssuer names, and the following entries inherit it."""
+    own = True
+    for entry in crl:
+        try:
+            names = entry.extensions.get_extension_for_class(x509.CertificateIssuer).value
+        except x509.ExtensionNotFound:
+            names = None
+        if names is not None:
+            own = crl.issuer in names.get_values_for_type(x509.DirectoryName)
+        if own:
+            yield entry
+
+
 def _crl_number(crl: x509.CertificateRevocationList) -> Optional[int]:
     try:
         return crl.extensions.get_extension_for_class(x509.CRLNumber).value.crl_number
@@ -206,7 +221,7 @@ def _managed_children(ca):
 def _sync_listed_cas(ca, crl, children):
     """Apply what *crl* says of *children* (``(child, parent, held before)``): a permanent entry revokes,
     certificateHold suspends (read at issuance, nothing stored). Returns the effects to audit."""
-    entries = {entry.serial_number: entry for entry in crl}
+    entries = {entry.serial_number: entry for entry in _own_entries(crl)}
     effects = []
     for child, parent, held_before in children:
         entry = entries.get(child.certificate_serial)
@@ -368,7 +383,7 @@ class ExternalCRLMixin:
                     f"CRL number {number} is already used by another CRL of this CA")
             stored_number = number
 
-        for entry in crl:
+        for entry in _own_entries(crl):
             if _entry_reason(entry) == x509.ReasonFlags.remove_from_crl:
                 # RFC 5280 5.3.1: removeFromCRL belongs to delta CRLs only
                 logger.warning("External CRL of CA %s lists serial %x with removeFromCRL: ignored in a base CRL",
@@ -393,7 +408,7 @@ class ExternalCRLMixin:
         db.session.add(crl_metadata)
         # What this CRL lists reaches relying parties: its records may never be lifted (#450)
         from services.cert.local_revocation import publish_serials
-        publish_serials(ca, [entry.serial_number for entry in crl])
+        publish_serials(ca, [entry.serial_number for entry in _own_entries(crl)])
         # Same transaction as the CRL: a refused CRL revokes nothing (#494)
         effects = _sync_listed_cas(ca, crl, children)
 
@@ -489,7 +504,7 @@ def _served_entries(ca_id: int, row_id: int) -> dict:
         entry.serial_number: (
             _naive_utc(entry.revocation_date_utc), _entry_reason(entry), _entry_invalidity(entry)
         )
-        for entry in crl
+        for entry in _own_entries(crl)
     }
     with _ENTRY_CACHE_GUARD:
         if len(_ENTRY_CACHE) >= _ENTRY_CACHE_MAX_CAS:
