@@ -24,7 +24,9 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
   const status = String(order.status || '').toLowerCase()
   const proxy = order.is_proxy_order
   const pill = <Pill label={stateLabel(t, order.status)} tone={ORDER_TONES[status] || 'muted'} />
-  const canChangeProvider = canWrite && !proxy && !order.opened_by_renewal && order.challenge_type === 'dns-01' && !!onChangeDnsProvider
+  // Same states as the API: a finished order, or a valid one that holds its certificate
+  const settled = ['issued', 'invalid', 'expired'].includes(status) || (status === 'valid' && !!order.certificate_id)
+  const canChangeProvider = canWrite && settled && !proxy && !order.opened_by_renewal && order.challenge_type === 'dns-01' && !!onChangeDnsProvider
   // 'manual' stands for a null dns_provider_id: an order placed with manual DNS has no provider row
   const providerOptions = [{ value: MANUAL_DNS, label: t('acme.manualDns') }, ...dnsProviders
     .filter((p) => p.enabled !== false || p.id === order.dns_provider_id).map((p) => ({ value: String(p.id), label: p.name }))]

@@ -76,6 +76,16 @@ describe('DNS provider of an order', () => {
     expect(screen.queryByLabelText('acme.changeDnsProvider')).not.toBeInTheDocument()
   })
 
+  it.each([['pending'], ['validating'], ['processing'], ['valid']])('offers no choice on an order in %s without a certificate', (status) => {
+    renderTab({ selectedClientOrder: { ...orders[0], status, certificate_id: null }, onChangeDnsProvider: vi.fn() })
+    expect(screen.queryByLabelText('acme.changeDnsProvider')).not.toBeInTheDocument()
+  })
+
+  it.each([['issued', null], ['invalid', null], ['expired', null], ['valid', 7]])('offers the choice on a settled %s order', (status, certificate_id) => {
+    renderTab({ selectedClientOrder: { ...orders[0], status, certificate_id }, onChangeDnsProvider: vi.fn() })
+    expect(screen.getByLabelText('acme.changeDnsProvider')).toBeInTheDocument()
+  })
+
   it('moves the ticked orders and names the refused one', async () => {
     mocks.bulk.mockResolvedValue({ data: { success: [1, 3], failed: [{ id: 2, error: 'Only a DNS-01 order has a DNS provider' }] } })
     const onRefresh = vi.fn()
