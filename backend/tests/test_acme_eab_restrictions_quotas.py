@@ -340,6 +340,17 @@ def test_a_rule_of_one_is_worded_in_the_singular(app, bind, clock):
         refusal = eab_limits.quota_refusal(db.session.get(AcmeEabCredential, cred_id), 'dv', T0)
     assert refusal.detail.endswith('reached: 1 certificate every 10 minutes; 1 DV certificate every 1 hour')
 
+
+def test_a_rule_without_validation_type_reads_as_a_noun_phrase(app, bind, clock):
+    cred_id, kid = bind({'account_id': 'nobody'}, quotas=[{'count': 2, 'window_seconds': 600, 'validation_type': 'none'}])
+    with app.app_context():
+        for s in (100, 50):
+            db.session.add(AcmeEabIssuance(eab_kid=kid, validation_type='none', issued_at=T0 - timedelta(seconds=s)))
+        db.session.commit()
+        refusal = eab_limits.quota_refusal(db.session.get(AcmeEabCredential, cred_id), 'none', T0)
+    assert refusal.detail.endswith('reached: 2 certificates without validation type every 10 minutes')
+
+
 def test_an_unreadable_quota_refuses_issuance(app, client, profiles, served, bind):
     account, domain = served
     cred_id, _ = bind(account)

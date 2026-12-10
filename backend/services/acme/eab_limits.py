@@ -121,7 +121,9 @@ def quota_refusal(cred: AcmeEabCredential, kind: str, now=None) -> Optional[Quot
             leaves = times[len(times) - rule['count']] + timedelta(seconds=window)
             waits.append(max(1, math.ceil((leaves - now).total_seconds())))
         noun = 'certificate' if rule['count'] == 1 else 'certificates'
-        scope = f"{TYPE_NAMES[rule['validation_type']]} {noun}" if rule['validation_type'] else noun
+        kind = rule['validation_type']
+        scope = (f'{noun} {TYPE_NAMES[kind]}' if kind == 'none'      # 'without validation type' follows
+                 else f'{TYPE_NAMES[kind]} {noun}' if kind else noun)
         broken.append(f"{rule['count']} {scope} every {_window_text(window)}")
     if not broken:
         return None
@@ -161,7 +163,8 @@ def reserve(cred_id: int, order_id: str, kind: str, commit: bool = True):
     see each other's rows, and the lock is not held while the CA signs. With ``commit=False`` (an
     approval's transaction) the row is only flushed: the caller's commit or rollback decides it,
     together with the approver's vote, and the row lock stays held through the signing (HSM, CT)
-    until the approval route commits, holding back only the finalizes of the same credential.
+    until the approval route commits, holding back the other writes of that credential row (on
+    SQLite, of the whole database).
     A refusal leaves the transaction to the caller."""
     try:
         cred = _lock(cred_id)
