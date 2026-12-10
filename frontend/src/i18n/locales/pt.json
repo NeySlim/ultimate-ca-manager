@@ -1712,7 +1712,7 @@
       "blocked": {
         "pending": "Aguardando o certificado: esta autoridade ainda não pode emitir.",
         "revoked": "Autoridade revogada: já não pode emitir. Os respectivos certificados continuam visíveis.",
-        "onHold": "Autoridade suspensa (certificateHold) na CRL do respetivo emissor: não pode emitir enquanto uma CRL mais recente a listar.",
+        "onHold": "Autoridade suspensa (certificateHold) na CRL do respetivo emissor: não pode emitir enquanto a CRL mais recente do emissor a listar como suspensa.",
         "chainRevoked": "Uma autoridade acima desta está revogada: já não pode emitir.",
         "expired": "Autoridade expirada: já não pode emitir.",
         "offline": "Autoridade offline: restaure-a para emitir.",

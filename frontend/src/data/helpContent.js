@@ -283,7 +283,7 @@ export const helpContent = {
           { label: 'Monotonicity', text: 'An upload older than the currently served CRL (CRL number or thisUpdate) is refused, issue it with a higher CRL number' },
           { label: 'Serving', text: "The uploaded CRL is served at the CA's existing CDP path, and OCSP answers revoked for the serials it lists" },
           { label: 'Workflow', text: 'Revoke at the offline root, generate the root CRL in the air-gapped environment, upload it here, the root key never goes online' },
-          { label: 'Sub-CAs', text: "A sub-CA managed in UCM whose current certificate the CRL lists is revoked for good, with the date, reason and invalidity date of the entry; listed on hold (certificateHold), it cannot issue while a newer CRL still lists it. Each one is audited and counted in the upload message" },
+          { label: 'Sub-CAs', text: "A sub-CA managed in UCM whose current certificate the CRL lists is revoked for good, with the date, reason and invalidity date of the entry; listed on hold (certificateHold), it cannot issue while the latest CRL of its issuer lists it on hold. Each one is audited and counted in the upload message" },
         ]
       },
       {

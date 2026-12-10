@@ -1712,7 +1712,7 @@
       "blocked": {
         "pending": "正在等待其证书：该机构尚不能签发。",
         "revoked": "已吊销的机构：不能再签发。其证书仍可查看。",
-        "onHold": "机构在其签发者的 CRL 中被暂停（certificateHold）：在更新的 CRL 不再列出它之前，它不能签发。",
+        "onHold": "机构在其签发者的 CRL 中被暂停（certificateHold）：只要其签发者的最新 CRL 仍将其列为暂停，它就不能签发。",
         "chainRevoked": "其上级机构已吊销：该机构不能再签发。",
         "expired": "已过期的机构：不能再签发。",
         "offline": "离线机构：恢复后才能签发。",

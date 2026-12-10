@@ -1712,7 +1712,7 @@
       "blocked": {
         "pending": "Wartet auf ihr Zertifikat: Diese CA kann noch nicht ausstellen.",
         "revoked": "Widerrufene CA: Sie kann nicht mehr ausstellen. Ihre Zertifikate bleiben einsehbar.",
-        "onHold": "CA gesperrt (certificateHold) in der CRL ihres Ausstellers: Sie kann nicht ausstellen, bis eine neuere CRL sie nicht mehr aufführt.",
+        "onHold": "CA gesperrt (certificateHold) in der CRL ihres Ausstellers: Sie kann nicht ausstellen, solange die neueste CRL ihres Ausstellers sie als gesperrt aufführt.",
         "chainRevoked": "Eine übergeordnete CA ist widerrufen: Diese CA kann nicht mehr ausstellen.",
         "expired": "Abgelaufene CA: Sie kann nicht mehr ausstellen.",
         "offline": "Offline-CA: Stellen Sie sie wieder her, um auszustellen.",

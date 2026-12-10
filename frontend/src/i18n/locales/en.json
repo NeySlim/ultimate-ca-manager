@@ -1712,7 +1712,7 @@
       "blocked": {
         "pending": "Awaiting its certificate: this authority cannot issue yet.",
         "revoked": "Revoked authority: it can no longer issue. Its certificates remain viewable.",
-        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue until a newer CRL no longer lists it.",
+        "onHold": "Authority on hold (certificateHold) in its issuer's CRL: it cannot issue while the latest CRL of its issuer lists it on hold.",
         "chainRevoked": "An authority above this one is revoked: it can no longer issue.",
         "expired": "Expired authority: it can no longer issue.",
         "offline": "Offline authority: restore it to issue.",

@@ -1525,7 +1525,7 @@
       "blocked": {
         "pending": "En attente de son certificat : cette autorité ne peut pas encore émettre.",
         "revoked": "Autorité révoquée : elle ne peut plus émettre. Ses certificats restent consultables.",
-        "onHold": "AC suspendue (certificateHold) dans la CRL de son émetteur : elle ne peut pas émettre tant qu’une CRL plus récente la liste.",
+        "onHold": "AC suspendue (certificateHold) dans la CRL de son émetteur : elle ne peut pas émettre tant que la dernière CRL de son émetteur la liste en suspension.",
         "chainRevoked": "Une autorité au-dessus de celle-ci est révoquée : elle ne peut plus émettre.",
         "expired": "Autorité expirée : elle ne peut plus émettre.",
         "offline": "Autorité hors ligne : restaurez-la pour émettre.",
