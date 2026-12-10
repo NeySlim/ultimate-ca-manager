@@ -90,6 +90,27 @@ def test_going_back_to_manual_is_allowed(make, auth_client):
     assert _provider_of(order.id) == manual.id
 
 
+def test_null_goes_back_to_manual_dns_like_an_order_placed_without_provider(make, auth_client):
+    auto = make.provider('gandi')
+    order = make.order()
+    assert _patch(auth_client, order.id, {'dns_provider_id': auto.id}).status_code == 200
+    r = _patch(auth_client, order.id, {'dns_provider_id': None})
+    assert r.status_code == 200 and r.get_json()['data']['dns_provider_id'] is None
+    assert _provider_of(order.id) is None
+    entry = (AuditLog.query.filter_by(action='acme_order_update', resource_id=str(order.id))
+             .order_by(AuditLog.id.desc()).first())
+    assert auto.name in entry.details and 'manual DNS' in entry.details
+
+
+@pytest.mark.parametrize('fields, code', [({'challenge_type': 'http-01'}, 400), ({'is_proxy_order': True}, 409),
+                                          ({'status': 'pending'}, 409)])
+def test_null_keeps_the_order_checks(make, auth_client, fields, code):
+    auto = make.provider('gandi')
+    order = make.order(dns_provider_id=auto.id, **fields)
+    assert _patch(auth_client, order.id, {'dns_provider_id': None}).status_code == code
+    assert _provider_of(order.id) == auto.id
+
+
 def test_provider_and_renewal_flag_together(make, auth_client):
     auto = make.provider('gandi')
     order = make.order(renewal_enabled=True)
@@ -111,7 +132,7 @@ def test_an_unknown_provider_is_refused(make, auth_client):
     assert _patch(auth_client, order.id, {'dns_provider_id': 99999999}).status_code == 404
 
 
-@pytest.mark.parametrize('value', ['3', True, None, 1.5])
+@pytest.mark.parametrize('value', ['3', True, 1.5])
 def test_a_provider_id_that_is_not_an_integer_is_refused(make, auth_client, value):
     order = make.order()
     assert _patch(auth_client, order.id, {'dns_provider_id': value}).status_code == 400
@@ -171,6 +192,14 @@ def test_bulk_moves_two_and_reports_the_refused_one(make, auth_client):
     assert 'proxy' in next(f for f in data['failed'] if f['id'] == proxy.id)['error']
     assert _provider_of(a.id) == auto.id and _provider_of(b.id) == auto.id
     assert _provider_of(proxy.id) is None
+
+
+def test_bulk_moves_orders_back_to_manual_dns(make, auth_client):
+    auto = make.provider('gandi')
+    a, b = make.order(dns_provider_id=auto.id), make.order(dns_provider_id=auto.id, challenge_type='http-01')
+    data = _bulk(auth_client, {'ids': [a.id, b.id], 'dns_provider_id': None}).get_json()['data']
+    assert data['success'] == [a.id] and [f['id'] for f in data['failed']] == [b.id]
+    assert _provider_of(a.id) is None and _provider_of(b.id) == auto.id
 
 
 def test_bulk_refuses_a_disabled_provider_and_bad_bodies(make, auth_client):

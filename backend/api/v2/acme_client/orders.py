@@ -144,7 +144,9 @@ def _settled(order):
 
 
 def _dns_provider_change_refusal(order, dns_provider_id):
-    """Why this order may not move to that provider: ``(provider, None)`` or ``(None, (message, status))``."""
+    """Why this order may not move to that provider: ``(provider, None)`` or ``(None, (message, status))``.
+
+    A null id is manual DNS, the state of an order placed without a provider: ``(None, None)``."""
     if order.is_proxy_order:
         return None, ('A proxy order is renewed by the ACME client that placed it', 409)
     if order.renewal_of_order_id is not None:
@@ -156,8 +158,10 @@ def _dns_provider_change_refusal(order, dns_provider_id):
         return None, ('The order is still in progress: change its DNS provider once it is issued or failed', 409)
     if OrderLease.is_live(order):
         return None, (BUSY, 409)
+    if dns_provider_id is None:
+        return None, None
     if isinstance(dns_provider_id, bool) or not isinstance(dns_provider_id, int):
-        return None, ('dns_provider_id must be an integer', 400)
+        return None, ('dns_provider_id must be an integer or null', 400)
     provider, refusal = _usable_dns_provider(dns_provider_id)
     if refusal:
         return None, refusal
@@ -169,13 +173,13 @@ def _dns_provider_change_refusal(order, dns_provider_id):
 
 def _provider_name(provider_id):
     row = db.session.get(DnsProvider, provider_id) if provider_id else None
-    return row.name if row else 'none'
+    return row.name if row else 'manual DNS'
 
 
 def _apply_dns_provider(order, provider):
-    """Move the order to the provider and stage its audit entry; the caller commits both together."""
+    """Move the order to the provider (None: manual DNS) and stage its audit entry; the caller commits both."""
     old = _provider_name(order.dns_provider_id)
-    order.dns_provider_id = provider.id
+    order.dns_provider_id = provider.id if provider else None
     user = getattr(g, 'current_user', None)
     stage_audit_entry(
         username=user.username if user else 'anonymous',
@@ -183,7 +187,7 @@ def _apply_dns_provider(order, provider):
         resource_type='acme_order',
         resource_id=str(order.id),
         resource_name=order.primary_domain,
-        details=f'DNS provider of ACME order {order.id} changed from {old} to {provider.name}',
+        details=f'DNS provider of ACME order {order.id} changed from {old} to {provider.name if provider else _provider_name(None)}',
         success=True,
     )
 
@@ -191,7 +195,7 @@ def _apply_dns_provider(order, provider):
 @bp.route('/api/v2/acme/client/orders/<int:order_id>', methods=['PATCH'])
 @require_auth(['write:acme'])
 def update_order(order_id):
-    """Change an order's automatic renewal and/or DNS provider: ``{"renewal_enabled": bool, "dns_provider_id": int}``."""
+    """Change an order's automatic renewal and/or DNS provider: ``{"renewal_enabled": bool, "dns_provider_id": int|null}``."""
     order = db.session.get(AcmeClientOrder, order_id)
     if not order:
         return error_response('Order not found', 404)
@@ -206,15 +210,13 @@ def update_order(order_id):
         return error_response(
             f'This order belongs to a renewal of order {order.renewal_of_order_id}: change that order', 409)
 
-    provider = None
     if 'dns_provider_id' in data:
         provider, refusal = _dns_provider_change_refusal(order, data['dns_provider_id'])
         if refusal:
             return error_response(*refusal)
+        _apply_dns_provider(order, provider)
     if 'renewal_enabled' in data:
         order.renewal_enabled = data['renewal_enabled']
-    if provider is not None:
-        _apply_dns_provider(order, provider)
     ok, err = safe_commit(logger, 'Failed to update ACME order')
     if not ok:
         return err
@@ -238,12 +240,15 @@ def bulk_change_dns_provider():
     ids, ids_error = parse_bulk_ids(data)
     if ids_error:
         return ids_error
-    provider_id = data.get('dns_provider_id')
-    if isinstance(provider_id, bool) or not isinstance(provider_id, int):
-        return error_response('dns_provider_id must be an integer', 400)
-    _, refusal = _usable_dns_provider(provider_id)
-    if refusal:
-        return error_response(*refusal)
+    if 'dns_provider_id' not in data:
+        return error_response('dns_provider_id is required (null for manual DNS)', 400)
+    provider_id = data['dns_provider_id']
+    if provider_id is not None:
+        if isinstance(provider_id, bool) or not isinstance(provider_id, int):
+            return error_response('dns_provider_id must be an integer or null', 400)
+        _, refusal = _usable_dns_provider(provider_id)
+        if refusal:
+            return error_response(*refusal)
 
     results = {'success': [], 'failed': []}
     for order_id in ids:

@@ -5144,7 +5144,8 @@ Content-Type: application/json
 
 `dns_provider_id` can be sent alone or with `renewal_enabled`; any other key is refused with
 `400`. The next renewal uses the new provider, so a manual DNS-01 order can move to an
-automatic provider (and back). The checks are those of the request: `404` for an unknown
+automatic provider and back: `null` is manual DNS, as for an order placed without a provider,
+and keeps every order check. The checks are those of the request: `404` for an unknown
 provider, `400` for a disabled one, for a non-integer id, for an order that is not DNS-01 and
 for a provider that cannot validate the order's names in one order; `409` on a proxy order and
 on an order a renewal opened, on an order still in progress (`pending`, `validating`,
@@ -5163,7 +5164,8 @@ Content-Type: application/json
 }
 ```
 
-Needs `write:acme`. Up to 100 ids (`400` beyond); the provider is checked once (`404`, `400`).
+Needs `write:acme`. Up to 100 ids (`400` beyond); `dns_provider_id` is required, `null` for
+manual DNS; the provider is checked once (`404`, `400`).
 Each order is judged and committed on its own, as the other bulk routes do, with the refusals
 of the single route. The answer lists `success` (ids moved) and `failed` (`id`, `error`).
 
