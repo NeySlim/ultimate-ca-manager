@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key, vars) => (vars?.issuer ? `${key}:${vars.issuer}` : vars?.count !== undefined ? `${key}:${vars.count}` : key) }),
+  useTranslation: () => ({ t: (key, vars) => (key === 'cas.level.option' ? `${vars.name} (${vars.kind})` : vars?.level ? `${key}:${vars.level}` : vars?.issuer ? `${key}:${vars.issuer}` : vars?.count !== undefined ? `${key}:${vars.count}` : key) }),
 }))
 vi.mock('../../../contexts', () => ({
   useNotification: () => ({
@@ -167,5 +167,19 @@ describe('CrossCertificatesSection', () => {
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(dialog.textContent).toContain('cas.notListedForSigning:2'))
     expect(dialog.textContent).not.toContain('Under revoked')
+  })
+
+  it('keeps the level of a descendant of the CA being signed', async () => {
+    const base = { status: 'Active', has_private_key: true, crt: 'x' }
+    mocks.getAll.mockResolvedValue({ data: [
+      { ...base, id: 1, refid: 'r', name: 'Root', is_root: true, type: 'root' },
+      { ...base, id: 2, refid: 'm', name: 'Mid', is_root: false, type: 'intermediate', parent_id: 1, caref: 'r' },
+      { ...base, id: 3, refid: 'l', name: 'Leaf', is_root: false, type: 'intermediate', parent_id: 2, caref: 'm' },
+    ] })
+    render(<CrossCertificatesSection ca={{ id: 2, name: 'Mid' }} canWrite />)
+    fireEvent.click(await screen.findByText('crossCerts.sign'))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.querySelectorAll('option')).toHaveLength(3))
+    expect(dialog.textContent).toContain('Leaf (cas.level.intermediateN:3)')
   })
 })

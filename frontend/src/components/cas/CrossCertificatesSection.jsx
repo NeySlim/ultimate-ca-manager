@@ -91,9 +91,10 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
     let cancelled = false
     casService.getAll().then((res) => {
       if (cancelled) return
-      const others = (extractData(res) || []).filter(c => c.id !== ca.id)
+      const all = extractData(res) || []
+      const others = all.filter(c => c.id !== ca.id)
       const usable = signingCas(others).filter(c => c.status === 'Active')
-      setIssuers(withLevels(t, others, usable, (c) => c.name || c.common_name))
+      setIssuers(withLevels(t, all, usable, (c) => c.name || c.common_name))
       setUnlistedIssuers(others.length - signingCas(others).length)
     }).catch(() => { if (!cancelled) { setIssuers([]); setUnlistedIssuers(0) } })
     return () => { cancelled = true }
