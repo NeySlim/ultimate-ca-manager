@@ -2796,7 +2796,7 @@
       "limitsSub": "検証タイプ、ACME プロファイル、発行上限",
       "editLimitsTitle": "制限とクォータを編集",
       "validationTypes": "検証タイプ",
-      "validationTypesHelp": "他のタイプの証明書の注文は拒否されます。タイプは ACME プロファイルにバインドされた証明書テンプレートのものです。",
+      "validationTypesHelp": "他のタイプの証明書の注文は拒否されます。タイプは ACME プロファイルにバインドされた証明書テンプレートから、なければ CA の CA/Browser Forum モードから、なければ CPS 付きの CA 自身のポリシーが予約 OID の場合はそのポリシーから取られます。それ以外はタイプなしです。",
       "allTypes": "すべてのタイプ",
       "typeNone": "タイプなし",
       "profiles": "ACME プロファイル",

@@ -2796,7 +2796,7 @@
       "limitsSub": "Validation types, ACME profiles and issuance limits",
       "editLimitsTitle": "Edit restrictions and quotas",
       "validationTypes": "Validation types",
-      "validationTypesHelp": "Orders for certificates of another type are refused. The type is the one of the certificate template bound to the ACME profile.",
+      "validationTypesHelp": "Orders for certificates of another type are refused. The type comes from the certificate template bound to the ACME profile, else from the CA/Browser Forum mode of the CA, else from the CA's own policy with its CPS when it is a reserved OID; otherwise No type.",
       "allTypes": "All types",
       "typeNone": "No type",
       "profiles": "ACME profiles",

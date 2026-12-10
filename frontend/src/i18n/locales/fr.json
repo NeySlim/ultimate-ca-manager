@@ -557,7 +557,7 @@
       "limitsSub": "Types de validation, profils ACME et limites d’émission",
       "editLimitsTitle": "Modifier les restrictions et quotas",
       "validationTypes": "Types de validation",
-      "validationTypesHelp": "Les commandes de certificats d’un autre type sont refusées. Le type est celui du modèle de certificat lié au profil ACME.",
+      "validationTypesHelp": "Les commandes de certificats d’un autre type sont refusées. Le type vient du modèle de certificat lié au profil ACME, sinon du mode CA/Browser Forum de l’AC, sinon de la politique propre de l’AC avec sa CPS quand c’est un OID réservé ; à défaut, Sans type.",
       "allTypes": "Tous les types",
       "typeNone": "Sans type",
       "profiles": "Profils ACME",

@@ -2796,7 +2796,7 @@
       "limitsSub": "Validierungstypen, ACME-Profile und Ausstellungslimits",
       "editLimitsTitle": "Einschränkungen und Kontingente bearbeiten",
       "validationTypes": "Validierungstypen",
-      "validationTypesHelp": "Bestellungen für Zertifikate eines anderen Typs werden abgelehnt. Der Typ ist der der Zertifikatvorlage, die an das ACME-Profil gebunden ist.",
+      "validationTypesHelp": "Bestellungen für Zertifikate eines anderen Typs werden abgelehnt. Der Typ kommt aus der an das ACME-Profil gebundenen Zertifikatvorlage, sonst aus dem CA/Browser-Forum-Modus der CA, sonst aus der eigenen Richtlinie der CA mit ihrem CPS, wenn sie eine reservierte OID ist; andernfalls Ohne Typ.",
       "allTypes": "Alle Typen",
       "typeNone": "Ohne Typ",
       "profiles": "ACME-Profile",

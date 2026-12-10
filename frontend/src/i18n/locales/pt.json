@@ -2796,7 +2796,7 @@
       "limitsSub": "Tipos de validação, perfis ACME e limites de emissão",
       "editLimitsTitle": "Editar restrições e cotas",
       "validationTypes": "Tipos de validação",
-      "validationTypesHelp": "Pedidos de certificados de outro tipo são recusados. O tipo é o do modelo de certificado vinculado ao perfil ACME.",
+      "validationTypesHelp": "Pedidos de certificados de outro tipo são recusados. O tipo vem do modelo de certificado vinculado ao perfil ACME, senão do modo CA/Browser Forum da CA, senão da política própria da CA com a sua CPS quando é um OID reservado; caso contrário, Sem tipo.",
       "allTypes": "Todos os tipos",
       "typeNone": "Sem tipo",
       "profiles": "Perfis ACME",

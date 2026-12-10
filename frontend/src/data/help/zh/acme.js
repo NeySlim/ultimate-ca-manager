@@ -125,7 +125,7 @@ export default {
           { label: '撤销', text: '随时撤销 kid，现有账户继续工作，新绑定被拒绝。如需轮换，请创建新的 kid 并撤销旧的' },
           { label: '审计', text: '签发、轮换和撤销在执行操作员名下进行审计' },
           { label: '域名限制', text: '将凭据限制为其可申请的域名：*（任意）、*.example.com（所有子域名）或显式列表，空列表将完全阻止签发。在 new-order/new-authz 上强制执行，服务器和代理均适用；仅在要求 EAB 时有意义' },
-          { label: '验证类型、配置文件和限额', text: '将凭据限制为某些验证类型（DV、OV、IV、EV，或“无类型”：没有 CA/Browser Forum 策略），类型取自 ACME 配置文件绑定的模板，并限制为某些 ACME 配置文件；添加签发限额，例如每 10 分钟 10 张证书，适用于所有类型或某一类型。未允许的类型或配置文件会拒绝 new-order（unauthorized）；达到限额会拒绝 new-order 和 finalize（rateLimited，并带 Retry-After）。仅适用于内置 ACME 服务器' },
+          { label: '验证类型、配置文件和限额', text: '将凭据限制为某些验证类型（DV、OV、IV、EV，或“无类型”：没有 CA/Browser Forum 策略），类型取自 ACME 配置文件绑定的模板，否则取自 CA 的 CA/Browser Forum 模式，否则在 CA 自身带 CPS 的策略为保留 OID 时取自该策略，并限制为某些 ACME 配置文件；添加签发限额，例如每 10 分钟 10 张证书，适用于所有类型或某一类型。未允许的类型或配置文件会拒绝 new-order（unauthorized）；达到限额会拒绝 new-order 和 finalize（rateLimited，并带 Retry-After）。仅适用于内置 ACME 服务器' },
         ]
       },
       {
@@ -492,7 +492,7 @@ certbot、acme.sh 或 Caddy 等客户端使用此 URL 来发现 ACME 端点。
 
 限制在 new-order 和 new-authz 上强制执行，内置 ACME 服务器和代理均适用。仅在**要求 EAB** 时才有意义：否则客户端无需凭据即可注册。
 
-每个凭据还可以限制为某些**验证类型**（DV、OV、IV、EV，或用于没有 CA/Browser Forum 策略的证书的*无类型*），类型取自 ACME 配置文件绑定的模板，并限制为某些 **ACME 配置文件**。**签发限额**统计在滑动时间窗口内（1 秒到 10 年）为绑定到该凭据的账户签发的证书，适用于所有类型或某一类型（例如每 10 分钟 10 张 DV、每 5 小时 5 张 OV）；所有限额同时生效。未允许的类型或配置文件会以 \`unauthorized\` 拒绝 new-order；达到限额会以 \`rateLimited\` 拒绝 new-order 和 finalize，并通过 Retry-After 说明订单何时可以成功。列表显示每个限额及其使用情况（\`3 / 10 in 10 minutes\`）。这些限额仅适用于内置 ACME 服务器。
+每个凭据还可以限制为某些**验证类型**（DV、OV、IV、EV，或用于没有 CA/Browser Forum 策略的证书的*无类型*），类型取自 ACME 配置文件绑定的模板，否则取自 CA 的 CA/Browser Forum 模式，否则在 CA 自身带 CPS 的策略为保留 OID 时取自该策略，并限制为某些 **ACME 配置文件**。**签发限额**统计在滑动时间窗口内（1 秒到 10 年）为绑定到该凭据的账户签发的证书，适用于所有类型或某一类型（例如每 10 分钟 10 张 DV、每 5 小时 5 张 OV）；所有限额同时生效。未允许的类型或配置文件会以 \`unauthorized\` 拒绝 new-order；达到限额会以 \`rateLimited\` 拒绝 new-order 和 finalize，并通过 Retry-After 说明订单何时可以成功。列表显示每个限额及其使用情况（\`3 / 10 in 10 minutes\`）。这些限额仅适用于内置 ACME 服务器。
 
 ### 账户
 查看已注册的 ACME 客户端账户：

@@ -2796,7 +2796,7 @@
       "limitsSub": "验证类型、ACME 配置文件和签发限额",
       "editLimitsTitle": "编辑限制和限额",
       "validationTypes": "验证类型",
-      "validationTypesHelp": "其他类型证书的订单将被拒绝。类型取自 ACME 配置文件绑定的证书模板。",
+      "validationTypesHelp": "其他类型证书的订单将被拒绝。类型取自 ACME 配置文件绑定的证书模板，否则取自 CA 的 CA/Browser Forum 模式，否则在 CA 自身带 CPS 的策略为保留 OID 时取自该策略；其余情况为无类型。",
       "allTypes": "所有类型",
       "typeNone": "无类型",
       "profiles": "ACME 配置文件",
