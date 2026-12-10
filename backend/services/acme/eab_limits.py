@@ -153,16 +153,15 @@ def reserve(cred_id: int, order_id: str, kind: str):
 
     Returns (issuance id, None) or (None, QuotaRefusal). The check and the row are one transaction
     under the credential's row lock, committed before signing: concurrent finalizes, on any node,
-    see each other's rows, and the lock is not held while the CA signs."""
+    see each other's rows, and the lock is not held while the CA signs. A refusal leaves the
+    transaction to the caller, whose next commit or rollback (an approval's included) releases it."""
     try:
         cred = _lock(cred_id)
         if cred is None:
-            db.session.rollback()
             return None, None
         now = _now()
         refusal = quota_refusal(cred, kind, now)
         if refusal is not None:
-            db.session.rollback()
             return None, refusal
         db.session.query(AcmeEabIssuance).filter(
             AcmeEabIssuance.eab_kid == cred.kid,
