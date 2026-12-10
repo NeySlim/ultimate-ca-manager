@@ -292,3 +292,30 @@ def test_a_recovered_orphan_run_ends_with_scan_complete(app, monkeypatch):
         db.session.commit()
         assert DiscoverySchedulerTask.recover_stale_runs() >= 1
         assert (run.id, {'status': 'failed'}) in sent
+
+
+def test_a_run_that_ends_during_the_recovery_is_not_announced_failed(app, monkeypatch):
+    """Only the rows the recovery actually failed are announced (#496)."""
+    from sqlalchemy import event, text
+    sent = []
+    monkeypatch.setattr('websocket.emitters.on_discovery_scan_complete', lambda rid, summary: sent.append((rid, summary)))
+    with app.app_context():
+        lost, alive = ScanRun(status='running', triggered_by='manual'), ScanRun(status='running', triggered_by='manual')
+        db.session.add_all([lost, alive])
+        db.session.commit()
+        lost_id, alive_id, fired = lost.id, alive.id, []
+
+        def finish_alive(state):
+            if state.is_update and not fired:
+                fired.append(1)
+                state.session.execute(text(f"UPDATE {ScanRun.__tablename__} SET status = 'completed' WHERE id = :i"),
+                                      {'i': alive_id})
+
+        event.listen(db.session, 'do_orm_execute', finish_alive)
+        try:
+            DiscoverySchedulerTask.recover_stale_runs()
+        finally:
+            event.remove(db.session, 'do_orm_execute', finish_alive)
+        assert db.session.get(ScanRun, alive_id).status == 'completed'
+        assert (lost_id, {'status': 'failed'}) in sent
+        assert (alive_id, {'status': 'failed'}) not in sent
