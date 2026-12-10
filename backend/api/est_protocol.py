@@ -454,10 +454,11 @@ def _presented_certificate_refusal(ca):
         if issuer is None:
             return None
         # §6.1.3(a)(3) holds for every certificate of the path, not the leaf alone
-        if issuer.revoked_in_chain:
-            logger.warning('EST: client certificate issuer %s is revoked, serial=%s',
-                           issuer.descr, cert.serial_number)
-            return Response('Client certificate issuer has been revoked', status=403)
+        from utils.signing_ca import issuer_refusal
+        refusal = issuer_refusal(issuer, 'Client certificate')
+        if refusal:
+            logger.warning('EST: %s (%s), serial=%s', refusal, issuer.descr, cert.serial_number)
+            return Response(refusal, status=403)
         _row, status = issued_certificate_status(issuer, cert)
         if status not in (REVOKED, EXPIRED, NOT_YET_VALID):
             return None
