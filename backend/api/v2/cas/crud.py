@@ -21,6 +21,7 @@ from services.hsm.key_binding import HsmKeyBound
 from utils.process_lock import LockBusyError
 from utils.protocol_url import get_protocol_base_url
 from utils.decorators import require_json_body
+from utils.signing_ca import chain_refusal
 from utils.validity import coerce_validity_days
 from utils.db_transaction import safe_commit
 import fips_mode
@@ -513,8 +514,9 @@ def create_ca():
                 return error_response('Parent CA has no private key', 400)
             if not parent_ca.crt:
                 return error_response('Parent CA is awaiting its certificate', 400)
-            if parent_ca.revoked_in_chain:
-                return error_response('Parent CA is revoked and can no longer sign', 400)
+            refusal = chain_refusal(parent_ca, 'Parent CA is revoked and can no longer sign')
+            if refusal:
+                return error_response(refusal, 400)
             # The parent must be inside its own validity window
             parent_cert = x509.load_pem_x509_certificate(
                 base64.b64decode(parent_ca.crt), default_backend()

@@ -28,6 +28,7 @@ from utils.datetime_utils import utc_now
 from utils.leaf_key_usage import key_usage_for_key
 from utils.serial_format import canonical_serial
 from utils.revocation_reasons import HOLD_REASONS
+from utils.signing_ca import chain_refusal
 
 logger = logging.getLogger(__name__)
 
@@ -122,8 +123,9 @@ def verify_request(req, now=None):
     ca_cert = row_certificate(ca) if ca is not None else None
     if ca_cert is None or not certificate_signed_by(cert_a, ca_cert):
         raise RelatedCertificateRefused('The related certificate was not issued by a CA of this instance')
-    if ca.revoked_in_chain:
-        raise RelatedCertificateRefused('The CA of the related certificate is revoked')
+    refusal = chain_refusal(ca, 'The CA of the related certificate is revoked')
+    if refusal:
+        raise RelatedCertificateRefused(refusal)
     _check_chain(ca, now)
     _check_location(req, cert_a)
     return row, cert_a

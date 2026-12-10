@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 bp = Blueprint('policies_pro', __name__)
 
 
+from utils.signing_ca import chain_refusal
 from utils.validity import (MAX_VALIDITY_SECONDS as _MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
                             SECONDS_PER_DAY as _DAY,
                             coerce_validity_seconds, stored_validity, validity_seconds_in_range)
@@ -603,8 +604,9 @@ def _issue_approved_certificate(approval):
         raise ValueError("CA is awaiting its certificate")
     if ca.offline:
         raise ValueError("CA is offline; restore it before issuing")
-    if ca.revoked_in_chain:
-        raise ValueError("CA is revoked and can no longer issue certificates")
+    refusal = chain_refusal(ca, "CA is revoked and can no longer issue certificates")
+    if refusal:
+        raise ValueError(refusal)
 
     # Load CA cert and key
     ca_cert_pem = base64.b64decode(ca.crt)

@@ -19,6 +19,7 @@ from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.cert_profiles import profile_for
 from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested_key_usage,
                                   requested_key_usage_names, template_key_usage_flags)
+from utils.signing_ca import chain_refusal
 from utils.signing_hash import rsa_padding_for
 from models import Certificate, CertificateTemplate, CA, db
 from services.trust_store.constraints_mixin import validate_name_constraints
@@ -168,8 +169,9 @@ def create_certificate():
     if ca.offline:
         return error_response('CA is offline; restore it before issuing', 400)
 
-    if ca.revoked_in_chain:
-        return error_response('CA is revoked and can no longer issue certificates', 400)
+    refusal = chain_refusal(ca, 'CA is revoked and can no longer issue certificates')
+    if refusal:
+        return error_response(refusal, 400)
     # The CA must be inside its own validity window, refused here with the
     # other state checks rather than after the approval workflow queued a
     # request no CA can honour

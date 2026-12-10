@@ -15,6 +15,7 @@ from fips_mode import FipsRestricted
 from models import CA, SystemConfig, db
 from services.scep.crypto_helpers import create_degenerate_pkcs7, create_signed_pkcs7
 from services.scep.scep_service import SCEPService
+from utils.signing_ca import chain_refusal
 from utils.trusted_proxy import client_ip
 
 logger = logging.getLogger(__name__)
@@ -134,8 +135,9 @@ def get_scep_service(profile_slug=None, with_ra=False):
     if ca.offline:
         return _reject(f"CA {ca.descr!r} is offline; restore it before using it for SCEP")
 
-    if ca.revoked_in_chain:
-        return _reject(f"CA {ca.descr!r} is revoked and can no longer sign")
+    refusal = chain_refusal(ca, f"CA {ca.descr!r} is revoked and can no longer sign")
+    if refusal:
+        return _reject(refusal)
 
     # SCEP enrollment decrypts the client's PKCS#7 envelope with the CA's
     # RSA private key (RFC 8894 §3.4). HSM-resident signing keys do not

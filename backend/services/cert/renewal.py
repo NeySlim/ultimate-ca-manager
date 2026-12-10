@@ -32,6 +32,7 @@ from utils.key_type import validate_enrollment_public_key
 import fips_mode
 from fips_mode import FipsRestricted
 from utils.eku_validation import add_ocsp_nocheck_if_responder
+from utils.signing_ca import chain_refusal
 from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
                             SECONDS_PER_DAY)
 from utils.x509_aki import authority_key_identifier_from_issuer
@@ -637,8 +638,9 @@ def _signing_ca(cert, ca, trigger='manual'):
         raise RenewalError('Issuing CA is awaiting its certificate', 400)
     if ca.offline:
         raise RenewalError('CA is offline; restore it before renewing', 400)
-    if ca.revoked_in_chain:
-        raise RenewalError('CA is revoked and can no longer renew certificates', 400)
+    refusal = chain_refusal(ca, 'CA is revoked and can no longer renew certificates')
+    if refusal:
+        raise RenewalError(refusal, 400)
     # The row's caref is not proof of issuance: only a certificate this CA signed renews under it
     from utils.cert_issuer import ca_signed
     if not ca_signed(ca, x509.load_pem_x509_certificate(b64decode(cert.crt))):

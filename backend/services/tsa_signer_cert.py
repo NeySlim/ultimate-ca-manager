@@ -42,6 +42,7 @@ DEFAULT_CN = 'UCM Timestamping Authority'
 DEFAULT_VALIDITY_DAYS = 397
 DEFAULT_KEY_TYPE = 'rsa'
 _MIN_RSA_BITS = 3072  # a TSA signer outlives a leaf: never below this
+from utils.signing_ca import chain_refusal
 from utils.validity import MAX_VALIDITY_DAYS  # noqa: F401  (re-exported here)
 
 from security.encryption import encrypt_private_key
@@ -114,8 +115,9 @@ def issue_tsa_signer_certificate(*, ca, cn=None, validity_days=None,
         raise TsaSignerIssueError('CA is awaiting its certificate', 400)
     if ca.offline:
         raise TsaSignerIssueError('CA is offline; restore it before issuing', 400)
-    if ca.revoked_in_chain:
-        raise TsaSignerIssueError('CA is revoked and can no longer issue certificates', 400)
+    refusal = chain_refusal(ca, 'CA is revoked and can no longer issue certificates')
+    if refusal:
+        raise TsaSignerIssueError(refusal, 400)
 
     if cn is not None and not isinstance(cn, str):
         raise TsaSignerIssueError('cn must be a string', 400)

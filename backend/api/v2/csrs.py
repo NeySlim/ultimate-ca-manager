@@ -47,6 +47,7 @@ from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 from security.encryption import encrypt_private_key
+from utils.signing_ca import chain_refusal
 from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, MIN_VALIDITY_SECONDS,
                             SECONDS_PER_DAY, coerce_validity_days, days_view, format_duration,
                             requested_seconds, validity_days_in_range)
@@ -1267,8 +1268,9 @@ def sign_csr(csr_id):
             f"CA is offline: {ca.offline_reason or 'no reason provided'}",
             400
         )
-    if ca.revoked_in_chain:
-        return error_response('CA is revoked and can no longer sign', 400)
+    refusal = chain_refusal(ca, 'CA is revoked and can no longer sign')
+    if refusal:
+        return error_response(refusal, 400)
 
     from services.template_service import disabled_template_error
     disabled = disabled_template_error(data.get('template_id'))

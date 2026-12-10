@@ -56,6 +56,7 @@ def _csr_pem_bytes(stored: str) -> bytes:
 
 from security.encryption import decrypt_private_key, encrypt_private_key
 from utils.key_codec import load_pem_bytes
+from utils.signing_ca import chain_refusal
 
 
 def _supersede_msca_requests(csr_id, username, commit):
@@ -296,8 +297,9 @@ class CSRMixin:
         if ca.offline:
             raise ValueError("CA is offline")
 
-        if ca.revoked_in_chain:
-            raise ValueError("CA is revoked and can no longer sign")
+        refusal = chain_refusal(ca, "CA is revoked and can no longer sign")
+        if refusal:
+            raise ValueError(refusal)
         # For an approval replayed too, a CA is issued in whole days
         if cert_type == 'intermediate_ca' and validity_seconds and validity_seconds % 86400:
             raise ValueError("An intermediate CA is issued for a whole number of days")

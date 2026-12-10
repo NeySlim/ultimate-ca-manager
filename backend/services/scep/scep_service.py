@@ -33,6 +33,7 @@ from utils.csr_extensions import csr_extensions
 from utils.ca_serial_counter import next_ca_serial
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject, successor_holder
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now
+from utils.signing_ca import chain_refusal
 from utils.validity import MIN_VALIDITY_SECONDS, SECONDS_PER_DAY, stored_validity
 from utils.file_naming import cert_cert_path
 
@@ -1563,8 +1564,9 @@ class SCEPService:
             raise ValueError(
                 f"CA is offline: {self.ca.offline_reason or 'no reason provided'}"
             )
-        if self.ca.revoked_in_chain:
-            raise SCEPRequestRefused("CA is revoked and can no longer sign")
+        refusal = chain_refusal(self.ca, "CA is revoked and can no longer sign")
+        if refusal:
+            raise SCEPRequestRefused(refusal)
         from utils.ca_signing_window import check_issuer_window
         check_issuer_window(self.ca_cert)
         if renewal_of is not None:

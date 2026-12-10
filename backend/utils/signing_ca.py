@@ -29,6 +29,20 @@ def signing_ca_problem(ca):
     return None
 
 
+def hold_refusal(ca):
+    """The refusal of a CA that, or whose ancestor, is on hold in its issuer's CRL (#494)."""
+    return (f"CA '{getattr(ca, 'descr', ca)}' or a CA above it is on hold "
+            "and can no longer sign until the hold is lifted")
+
+
+def chain_refusal(ca, revoked_message):
+    """Why *ca* cannot sign by its chain, or None: a hold says so, anything else is *revoked_message*.
+    A revocation anywhere above wins over a hold (CA.chain_block)."""
+    if not ca.revoked_in_chain:
+        return None
+    return hold_refusal(ca) if ca.chain_block() == 'hold' else revoked_message
+
+
 def scep_ca_problem(ca):
     """Why *ca* cannot serve SCEP, or None: clients encrypt their request to the CA's RSA key."""
     problem = signing_ca_problem(ca)

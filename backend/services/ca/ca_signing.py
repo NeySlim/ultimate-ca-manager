@@ -15,6 +15,7 @@ from models import CA, Certificate, db
 from utils.ca_serial_counter import (
     log_commit_failure, next_ca_serial, retry_on_serial_collision,
     rollback_unless_serial_collision)
+from utils.signing_ca import chain_refusal
 from models.certificate_template import CertificateTemplate
 from services.audit_service import AuditService
 from services.trust_store import TrustStoreService
@@ -135,8 +136,9 @@ class CASigningMixin:
             raise CAOfflineError(
                 f"CA '{ca.descr}' is offline: {ca.offline_reason or 'no reason provided'}"
             )
-        if ca.revoked_in_chain:
-            raise CAOfflineError(f"CA '{ca.descr}' is revoked and can no longer sign")
+        refusal = chain_refusal(ca, f"CA '{ca.descr}' is revoked and can no longer sign")
+        if refusal:
+            raise CAOfflineError(refusal)
         if ca.is_pending:
             raise CAOfflineError(
                 f"CA '{ca.descr}' is awaiting its certificate and cannot sign"

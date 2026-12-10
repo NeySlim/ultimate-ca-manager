@@ -17,6 +17,7 @@ from utils.ca_serial_counter import (
     log_commit_failure, next_ca_serial, retry_on_serial_collision,
     rollback_unless_serial_collision)
 from models.compromised_key import remember_if_compromised
+from utils.signing_ca import chain_refusal
 from utils.validity import DEFAULT_CERTIFICATE_VALIDITY_DAYS, SECONDS_PER_DAY, stored_validity
 from utils.key_type import issue_key_type_from_template
 from services.file_regen_service import mirror_private_key
@@ -204,8 +205,9 @@ class LifecycleMixin:
             raise ValueError("CA is awaiting its certificate - cannot sign certificates")
         if ca.offline:
             raise ValueError("CA is offline; restore it before issuing")
-        if ca.revoked_in_chain:
-            raise ValueError("CA is revoked and can no longer sign")
+        refusal = chain_refusal(ca, "CA is revoked and can no longer sign")
+        if refusal:
+            raise ValueError(refusal)
 
         # Load CA certificate
         ca_cert_pem = base64.b64decode(ca.crt)
