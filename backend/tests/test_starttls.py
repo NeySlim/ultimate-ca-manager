@@ -134,7 +134,7 @@ def test_a_line_without_end_is_cut_by_the_line_bound(serve):
     started = time.monotonic()
     with pytest.raises(StartTLSError) as err:
         _negotiate(server, 'smtp', seconds=3)
-    assert err.value.reason == 'too_long'
+    assert str(err.value) == 'SMTP STARTTLS: a reply line is too long'
     assert time.monotonic() - started < 1
 
 
@@ -142,7 +142,7 @@ def test_lines_without_end_are_cut_by_the_line_count(serve):
     server = serve(fake.endless_lines())
     with pytest.raises(StartTLSError) as err:
         _negotiate(server, 'smtp', seconds=3)
-    assert err.value.reason == 'too_long'
+    assert str(err.value) == 'SMTP STARTTLS: the server sent too many reply lines'
 
 
 def test_bytes_without_limit_are_cut_by_the_byte_bound(monkeypatch, serve):
@@ -150,7 +150,7 @@ def test_bytes_without_limit_are_cut_by_the_byte_bound(monkeypatch, serve):
     server = serve(fake.endless_line())
     with pytest.raises(StartTLSError) as err:
         _negotiate(server, 'smtp', seconds=3)
-    assert err.value.reason == 'too_long'
+    assert str(err.value) == 'SMTP STARTTLS: the server sent too much data before TLS'
 
 
 def test_a_server_that_dribbles_ends_at_the_deadline(serve):
