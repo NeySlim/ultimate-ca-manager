@@ -291,6 +291,21 @@ class TestWhatTouchesNothing:
         assert _problem(app, h['child']['id']) is None
 
 
+    def test_remove_from_crl_after_a_hold_lifts_it_with_its_audit(self, app, auth_client, hierarchy):
+        """In a base CRL the entry is ignored: the CA is no longer listed, so the hold is lifted."""
+        h = hierarchy
+        serial = h['child_cert'].serial_number
+        assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=1, entries=[
+            (serial, _seconds_ago(2), x509.ReasonFlags.certificate_hold, None)])).status_code == 200
+        r = _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=2, entries=[
+            (serial, _seconds_ago(1), x509.ReasonFlags.remove_from_crl, None)]))
+        assert r.status_code == 200
+        assert get_json(r)['data']['held_cas'] == 0
+        assert _get(auth_client, h['child']['id'])['on_hold'] is False
+        assert _problem(app, h['child']['id']) is None
+        assert len(_audits(app, 'ca_hold_lifted_by_external_crl', h['child']['id'])) == 1
+
+
 class TestIndirectCrl:
     """RFC 5280 5.3.3: in an indirect CRL an entry belongs to the issuer its certificateIssuer names,
     and the entries after it inherit that issuer; only the CRL issuer's own entries touch its CAs."""

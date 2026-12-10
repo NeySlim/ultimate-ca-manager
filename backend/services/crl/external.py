@@ -231,7 +231,9 @@ def _managed_children(ca):
 def _sync_listed_cas(ca, crl, children):
     """Apply what *crl* says of *children* (``(child, parent, held before)``): a permanent entry revokes,
     certificateHold suspends (read at issuance, nothing stored). Returns the effects to audit."""
-    entries = {entry.serial_number: entry for entry in _own_entries(crl)}
+    # removeFromCRL is ignored in a base CRL (warned above): its serial reads as not listed
+    entries = {entry.serial_number: entry for entry in _own_entries(crl)
+               if _entry_reason(entry) != x509.ReasonFlags.remove_from_crl}
     effects = []
     for child, parent, held_before in children:
         entry = entries.get(child.certificate_serial)
@@ -240,8 +242,6 @@ def _sync_listed_cas(ca, crl, children):
                 effects.append(('lifted', child, None))
             continue
         flag = _entry_reason(entry)
-        if flag == x509.ReasonFlags.remove_from_crl:
-            continue  # warned with the other entries of this kind
         facts = (_naive_utc(entry.revocation_date_utc), flag, _entry_invalidity(entry))
         if flag == x509.ReasonFlags.certificate_hold:
             if not child.revoked:
