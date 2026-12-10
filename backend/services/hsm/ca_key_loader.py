@@ -53,9 +53,10 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
         raise ValueError("CA is required")
 
     if not allow_revoked and getattr(ca, 'revoked_in_chain', False):
-        from utils.signing_ca import signing_ca_problem
-        if 'hold' in (signing_ca_problem(ca) or ''):
-            raise ValueError(f"CA '{getattr(ca, 'descr', ca)}' is on hold and cannot sign until the hold is lifted")
+        # A revocation in the chain wins over a hold; ACME reads 'can no longer sign' as a server fault
+        if ca.chain_block() == 'hold':
+            raise ValueError(f"CA '{getattr(ca, 'descr', ca)}' or a CA above it is on hold "
+                             "and can no longer sign until the hold is lifted")
         raise ValueError(
             f"CA '{getattr(ca, 'descr', ca)}' is revoked and can no longer sign"
         )

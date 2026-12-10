@@ -426,6 +426,35 @@ class TestIndirectCrl:
 
 class TestBelowAndAfter:
 
+    def test_the_signing_key_says_a_revocation_above_before_its_own_hold(self, app, auth_client):
+        """Lifting a hold gives nothing back under a revoked CA: the key loader names the revocation."""
+        root_key, a_key, b_key = _key(), _key(), _key()
+        root_cert = _ca_cert(f'494 R {uuid.uuid4().hex[:8]}', root_key)
+        a_cert = _ca_cert(f'494 A {uuid.uuid4().hex[:8]}', a_key, root_cert, root_key)
+        b_cert = _ca_cert(f'494 B {uuid.uuid4().hex[:8]}', b_key, a_cert, a_key)
+        root, a = _import(auth_client, root_cert), _import(auth_client, a_cert)
+        b = _import(auth_client, b_cert, b_key)
+        assert _upload(auth_client, root['id'], _crl(root_key, root_cert, entries=[
+            (a_cert.serial_number, _seconds_ago(2), x509.ReasonFlags.key_compromise, None)])).status_code == 200
+        assert _upload(auth_client, a['id'], _crl(a_key, a_cert, entries=[
+            (b_cert.serial_number, _seconds_ago(1), x509.ReasonFlags.certificate_hold, None)])).status_code == 200
+        from models import CA, db
+        from services.hsm.ca_key_loader import get_ca_signing_key
+        with app.app_context():
+            with pytest.raises(ValueError, match='is revoked and can no longer sign'):
+                get_ca_signing_key(db.session.get(CA, b['id']))
+
+    def test_the_signing_key_of_a_ca_below_a_hold_names_the_hold_above(self, app, auth_client, hierarchy):
+        h = hierarchy
+        grandchild = self._grandchild(auth_client, h)
+        _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
+            (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.certificate_hold, None)]))
+        from models import CA, db
+        from services.hsm.ca_key_loader import get_ca_signing_key
+        with app.app_context():
+            with pytest.raises(ValueError, match='or a CA above it is on hold'):
+                get_ca_signing_key(db.session.get(CA, grandchild['id']))
+
     def _grandchild(self, auth_client, h):
         key = _key()
         cert = _ca_cert(f'494 Issuing {uuid.uuid4().hex[:8]}', key, h['child_cert'], h['child_key'])

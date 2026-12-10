@@ -731,7 +731,7 @@ resolving). Returned as `url_slug` (null when not opted in).
 GET /api/v2/cas/{ca_id}
 ```
 
-`on_hold` is true while the latest CRL of the CA's issuer lists its certificate as `certificateHold`: the CA then reads `revoked` true with status `Revoked` and cannot issue until a later CRL no longer lists it. `revoked_in_chain` is true when this CA or a CA above it is revoked or on hold; `on_hold_in_chain` tells that the cause is a hold, not a revocation (#494).
+`on_hold` is true while the latest CRL of the CA's issuer lists its certificate as `certificateHold`: the CA then reads `revoked` true with status `Revoked` and cannot issue until a later CRL no longer lists it. `revoked_in_chain` is true when a CA above this one is revoked or on hold (false when this CA itself reads `revoked`); `on_hold_in_chain` tells that the cause is a hold, not a revocation (#494).
 
 ### Read a CA Certificate File (Prefill)
 ```http
