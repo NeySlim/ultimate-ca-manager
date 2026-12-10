@@ -75,6 +75,11 @@ def test_ldap_gets_the_certificate_after_the_extended_operation(serve):
     assert server.received == [fake.LDAP_STARTTLS]
 
 
+def test_ldap_reads_four_byte_ber_lengths(serve):
+    server = serve(fake.ldap(long_lengths=True))
+    assert _negotiate(server, 'ldap') == _der(server)
+
+
 def test_pop3_without_capa_still_tries_stls(serve):
     server = serve(fake.pop3(capa=(b'-ERR unknown command',)))
     assert _negotiate(server, 'pop3') == _der(server)

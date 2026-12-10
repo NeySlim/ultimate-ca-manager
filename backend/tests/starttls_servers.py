@@ -28,10 +28,13 @@ def make_certificate(cn='starttls.test'):
     return cert, key
 
 
-def ldap_extended_response(code, message_id=1):
+def ldap_extended_response(code, message_id=1, long_lengths=False):
+    # long_lengths: constructed lengths as 0x84 + 4 bytes, the form Active Directory sends
+    def length(n):
+        return b'\x84' + n.to_bytes(4, 'big') if long_lengths else bytes([n])
     body = b'\x0a\x01' + bytes([code]) + b'\x04\x00\x04\x00'
-    inner = b'\x02\x01' + bytes([message_id]) + b'\x78' + bytes([len(body)]) + body
-    return b'\x30' + bytes([len(inner)]) + inner
+    inner = b'\x02\x01' + bytes([message_id]) + b'\x78' + length(len(body)) + body
+    return b'\x30' + length(len(inner)) + inner
 
 
 class FakeServer:
@@ -159,10 +162,10 @@ def pop3(capa=(b'+OK Capability list follows', b'USER', b'STLS', b'.'), answer=b
     return dialog
 
 
-def ldap(code=0, message_id=1):
+def ldap(code=0, message_id=1, long_lengths=False):
     def dialog(server, conn):
         server.read_ldap(conn)
-        conn.sendall(ldap_extended_response(code, message_id))
+        conn.sendall(ldap_extended_response(code, message_id, long_lengths))
         return code == 0 and message_id == 1
     return dialog
 

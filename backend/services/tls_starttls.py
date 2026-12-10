@@ -262,14 +262,15 @@ _LDAP_STARTTLS_REQUEST = (
 
 
 def _ber_length(data, offset, protocol='ldap'):
-    """(length, offset after it) of the definite-length BER length at ``offset``."""
+    """(length, offset after it) of the definite-length BER length at ``offset``.
+    Up to 4 length bytes: Active Directory sends 0x84 + 4 bytes on every constructed element."""
     if offset >= len(data):
         raise _malformed(protocol, 'truncated reply')
     first = data[offset]
     if first < 0x80:
         return first, offset + 1
     count = first & 0x7F
-    if count == 0 or count > 3 or offset + 1 + count > len(data):
+    if count == 0 or count > 4 or offset + 1 + count > len(data):
         raise _malformed(protocol, 'unexpected reply length')
     return int.from_bytes(data[offset + 1:offset + 1 + count], 'big'), offset + 1 + count
 
@@ -291,7 +292,7 @@ def _read_ldap_message(reader):
         raise _malformed('ldap')
     if head[1] & 0x80:
         count = head[1] & 0x7F
-        if count == 0 or count > 3:
+        if count == 0 or count > 4:
             raise _malformed('ldap', 'unexpected reply length')
         extra = reader.exactly(count)
         length = int.from_bytes(extra, 'big')
