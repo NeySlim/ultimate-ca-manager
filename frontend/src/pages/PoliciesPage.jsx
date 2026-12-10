@@ -5,9 +5,9 @@
  * removal) takes the mockup's toolbar, further columns, dock actions and sections, and its form
  * dialog. The mockup's Exceptions column and « En observation » state have no data.
  */
-import { withLevels } from '../lib/caSelection'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { withLevels } from '../lib/caSelection'
 import {
   Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, LoadError, LoadCause, EmptyBlock, NoMatch, AtelierDialog, useClientList, useSortParam,

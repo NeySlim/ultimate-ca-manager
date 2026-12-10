@@ -4,10 +4,10 @@
  * the whole inventory. A certificate's name or chevron opens it in the zone's inspector, where its
  * actions live.
  */
-import { caOptionLabeler } from '../lib/caSelection'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useLocation } from 'react-router'
+import { caOptionLabeler } from '../lib/caSelection'
 import {
   Zone, PageHead, Btn, IconBtn, TextLink, StateFilters, TableView, SearchField, FilterSelect, AppliedFilters, BatchBar,
   TableFooter, LoadError, LoadCause, EmptyBlock, NoMatch, useSortParam,
