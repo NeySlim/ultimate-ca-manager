@@ -252,11 +252,17 @@ def test_an_order_whose_lease_is_held_keeps_its_provider(make, auth_client):
 def test_bulk_does_not_take_a_boolean_for_an_order_id(make, auth_client):
     manual, auto = make.provider('manual'), make.provider('gandi')
     order = db.session.get(AcmeClientOrder, 1) or make.order(id=1)
+    original = order.dns_provider_id  # order 1 may belong to another test: put it back
     order.dns_provider_id = manual.id
     db.session.commit()
-    data = _bulk(auth_client, {'ids': [True], 'dns_provider_id': auto.id}).get_json()['data']
-    assert data['success'] == [] and data['failed'][0]['error'] == 'Order not found'
-    assert _provider_of(1) == manual.id
+    try:
+        data = _bulk(auth_client, {'ids': [True], 'dns_provider_id': auto.id}).get_json()['data']
+        assert data['success'] == [] and data['failed'][0]['error'] == 'Order not found'
+        assert _provider_of(1) == manual.id
+    finally:
+        db.session.rollback()
+        db.session.get(AcmeClientOrder, 1).dns_provider_id = original
+        db.session.commit()
 
 
 def test_bulk_treats_a_repeated_id_once(make, auth_client):

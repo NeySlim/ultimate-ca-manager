@@ -18,7 +18,7 @@ db.commit()
 print(cur.lastrowid)
 `
 
-/** A settled DNS-01 order for `domain`, on the DNS provider `providerId` (none: manual DNS); its id. */
+/** A DNS-01 order in `status` (issued by default) for `domain`, on the DNS provider `providerId` (none: manual DNS); its id. */
 export function seedOrder(domain: string, providerId: number | null, status = 'issued'): number {
   const out = execFileSync(PYTHON, ['-I', '-c', INSERT, process.env.UCM_E2E_DB!, domain, status, providerId ? String(providerId) : ''], { encoding: 'utf8' })
   return Number(out.trim())

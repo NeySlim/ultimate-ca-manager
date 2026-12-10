@@ -279,7 +279,7 @@ def bulk_change_dns_provider():
         else:
             results['failed'].append({'id': order_id, 'error': 'Failed to update ACME order'})
     return success_response(
-        data=results, message=f'{len(results["success"])} order(s) moved to the DNS provider')
+        data=results, message=f'{len(results["success"])} order(s) now on the DNS provider')
 
 
 @bp.route('/api/v2/acme/client/request', methods=['POST'])
