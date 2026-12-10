@@ -63,6 +63,7 @@ def test_a_manual_order_moves_to_an_automatic_provider_and_is_audited(make, auth
     entry = (AuditLog.query.filter_by(action='acme_order_update', resource_id=str(order.id))
              .order_by(AuditLog.id.desc()).first())
     assert manual.name in entry.details and auto.name in entry.details
+    assert entry.username == 'admin' and entry.entry_hash
 
 
 def test_the_next_renewal_uses_the_new_provider(make, auth_client):
@@ -180,3 +181,13 @@ def test_bulk_refuses_a_disabled_provider_and_bad_bodies(make, auth_client):
     assert _bulk(auth_client, {'ids': [order.id]}).status_code == 400
     assert _bulk(auth_client, {'dns_provider_id': off.id}).status_code == 400
     assert _bulk(auth_client, {'ids': list(range(101)), 'dns_provider_id': off.id}).status_code == 400
+
+
+def test_a_failed_audit_write_does_not_undo_the_provider_change(make, auth_client):
+    a, b = make.provider('manual'), make.provider('gandi')
+    single, bulked = make.order(dns_provider_id=a.id), make.order(dns_provider_id=a.id)
+    with patch('services.audit.core.append_entry', side_effect=RuntimeError('ledger down')):
+        assert _patch(auth_client, single.id, {'dns_provider_id': b.id}).status_code == 200
+        data = _bulk(auth_client, {'ids': [bulked.id], 'dns_provider_id': b.id}).get_json()['data']
+    assert _provider_of(single.id) == b.id
+    assert data['success'] == [bulked.id] and _provider_of(bulked.id) == b.id

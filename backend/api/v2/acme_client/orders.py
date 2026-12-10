@@ -16,7 +16,7 @@ import threading
 
 import requests
 import time
-from flask import request, current_app
+from flask import request, current_app, g
 
 from api.v2.acme_client import bp
 from auth import ca_scope
@@ -34,6 +34,7 @@ from services.acme.acme_client_service import (
     fips_private_key_refusal,
 )
 from services.audit_service import AuditService
+from services.audit.staging import stage_audit_entry
 from services.deletion_blockers import parse_bulk_ids
 from services.acme.compromised_keys import CompromisedKey, refuse_compromised_csr
 from services.acme.http01 import wait_for_http01
@@ -163,10 +164,12 @@ def _provider_name(provider_id):
 
 
 def _apply_dns_provider(order, provider):
-    """Move the order to the provider and audit it; the caller commits."""
+    """Move the order to the provider and stage its audit entry; the caller commits both together."""
     old = _provider_name(order.dns_provider_id)
     order.dns_provider_id = provider.id
-    AuditService.log_action(
+    user = getattr(g, 'current_user', None)
+    stage_audit_entry(
+        username=user.username if user else 'anonymous',
         action='acme_order_update',
         resource_type='acme_order',
         resource_id=str(order.id),
