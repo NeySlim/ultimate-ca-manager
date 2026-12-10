@@ -243,6 +243,20 @@ class TestHold:
         assert child['status'] == 'Revoked' and child['revoke_reason'] == 'keyCompromise' and child['on_hold'] is False
         assert len(_records(app, h['root']['refid'], serial)) == 1
 
+    def test_a_ca_on_hold_can_be_revoked_for_good_in_ucm(self, app, auth_client, hierarchy):
+        """RFC 5280 5.2.4: a hold may become a permanent revocation; the UI offers it (on_hold)."""
+        h = hierarchy
+        serial = h['child_cert'].serial_number
+        _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
+            (serial, _seconds_ago(1), x509.ReasonFlags.certificate_hold, None)]))
+        r = auth_client.post(f"{BASE}/{h['child']['id']}/revoke", data=json.dumps({'reason': 'keyCompromise'}),
+                             content_type='application/json')
+        assert r.status_code == 200, r.data[:300]
+        child = _get(auth_client, h['child']['id'])
+        assert child['status'] == 'Revoked' and child['revoke_reason'] == 'keyCompromise'
+        assert child['on_hold'] is False
+        assert len(_records(app, h['root']['refid'], serial)) == 1
+
 
 class TestWhatTouchesNothing:
 

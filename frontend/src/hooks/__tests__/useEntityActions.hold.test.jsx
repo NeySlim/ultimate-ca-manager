@@ -50,3 +50,19 @@ describe('isOnHold', () => {
     [null, false],
   ])('%j', (cert, held) => expect(isOnHold(cert)).toBe(held))
 })
+
+// A CA on hold in its issuer's CRL arrives revoked with certificateHold (#494): revoking it is allowed
+describe('Revoke CA on a CA on hold', () => {
+  const ca = {
+    id: 31, common_name: 'Held Sub', subject: 'CN=Held Sub', type: 'intermediate', is_root: false,
+    parent_id: 3, valid_to: '2030-01-01T00:00:00Z', key_type: 'RSA-2048',
+  }
+  it.each([
+    ['active', { revoked: false, on_hold: false }, true],
+    ['on hold', { revoked: true, on_hold: true, revoke_reason: 'certificateHold', status: 'Revoked' }, true],
+    ['revoked for good', { revoked: true, on_hold: false, revoke_reason: 'keyCompromise', status: 'Revoked' }, false],
+  ])('%s', (_name, state, offered) => {
+    render(<ActionsHarness type="ca" entity={{ ...ca, ...state }} permissions={ALLOW} />)
+    expect(!!screen.queryByText(en.cas.revoke)).toBe(offered)
+  })
+})
