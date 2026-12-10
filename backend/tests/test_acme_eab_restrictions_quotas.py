@@ -207,6 +207,47 @@ def test_the_type_of_a_profile_without_one_is_that_of_a_cabf_ca(app, profiles):
         assert eab_limits.order_validation_type('plain', Ca()) == 'dv'
 
 
+def _ca_policy(app, domain, oid, enabled=True):
+    with app.app_context():
+        ca = db.session.get(CA, AcmeLocalDomain.query.filter_by(domain=domain).one().issuing_ca_id)
+        ca.cps_enabled, ca.cps_uri, ca.cps_oid = enabled, 'https://pki.example/cps', oid
+        db.session.commit()
+
+
+def test_the_reserved_policy_of_the_ca_types_a_profile_without_one(app, client, profiles, served, bind):
+    account, domain = served
+    _ca_policy(app, domain, POLICY['ov'])
+    _, kid = bind(account, allowed_validation_types=['none'])
+    r = _new_order(client, account, domain, 'plain')
+    assert r.status_code == 403 and r.get_json()['type'] == UNAUTHORIZED, r.get_json()
+    assert 'OV' in r.get_json()['detail']
+    with app.app_context():
+        AcmeEabCredential.query.filter_by(kid=kid).one().allowed_validation_types = ['ov']
+        db.session.commit()
+    order_id = _ready(app, account, domain, 'plain')
+    _issued(client, account, order_id, _finalize(client, account, order_id, domain))
+    with app.app_context():
+        assert AcmeEabIssuance.query.filter_by(eab_kid=kid).one().validation_type == 'ov'
+
+
+def test_a_ca_policy_types_nothing_when_its_cps_is_off_or_the_template_or_mode_wins(app, profiles):
+    class Ca:
+        cabf_mode, cabf_validation_type = False, None
+        cps_enabled, cps_uri, cps_oid = True, 'https://pki.example/cps', POLICY['ov']
+
+    with app.app_context():
+        assert eab_limits.order_validation_type('plain', Ca()) == 'ov'
+        assert eab_limits.order_validation_type('dv', Ca()) == 'dv'
+        Ca.cps_enabled = False
+        assert eab_limits.order_validation_type('plain', Ca()) == 'none'
+        Ca.cps_enabled, Ca.cps_uri = True, None
+        assert eab_limits.order_validation_type('plain', Ca()) == 'none'
+        Ca.cps_uri, Ca.cps_oid = 'https://pki.example/cps', '1.3.6.1.4.1.99999.1'
+        assert eab_limits.order_validation_type('plain', Ca()) == 'none'
+        Ca.cps_oid, Ca.cabf_mode = POLICY['ov'], True
+        assert eab_limits.order_validation_type('plain', Ca()) == 'dv'
+
+
 # --- quotas -----------------------------------------------------------------------------------------
 
 def test_two_per_ten_minutes_refuses_the_third_until_the_window_moves(app, client, profiles, served, bind,

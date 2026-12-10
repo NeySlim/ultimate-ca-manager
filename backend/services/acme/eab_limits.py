@@ -49,11 +49,15 @@ def template_validation_type(template_id) -> Optional[str]:
 
 def order_validation_type(profile_name, ca=None) -> str:
     """The validation type of certificates issued under *profile_name*: the template's, else the
-    one a CA in the CA/Browser Forum mode adds (BR 7.1.2.7.9), else 'none'."""
+    one a CA in the CA/Browser Forum mode adds (BR 7.1.2.7.9), else the CA's own CPS policy
+    when it is reserved (build_certificate_policies emits it), else 'none'."""
     from services.acme import profiles as acme_profiles
+    from utils.qc_statements import RESERVED_POLICY_OIDS
     kind = template_validation_type(acme_profiles.issuance_params(profile_name).get('template_id'))
     if kind is None and ca is not None and getattr(ca, 'cabf_mode', False) is True:
         kind = getattr(ca, 'cabf_validation_type', None) or 'dv'
+    if kind is None and ca is not None and getattr(ca, 'cps_enabled', False) and getattr(ca, 'cps_uri', None):
+        kind = RESERVED_POLICY_OIDS.get(getattr(ca, 'cps_oid', None))
     return kind or 'none'
 
 
