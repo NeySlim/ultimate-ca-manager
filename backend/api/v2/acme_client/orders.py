@@ -183,6 +183,11 @@ def _apply_dns_provider(order, provider):
         return
     old = _provider_name(order.dns_provider_id)
     order.dns_provider_id = new_id
+    if (order.renewal_failures or 0) > 0 or order.last_error_at is not None:
+        # A new provider gives the renewal a fresh start, like a completed renewal does.
+        order.renewal_failures = 0
+        order.error_message = None
+        order.last_error_at = None
     user = getattr(g, 'current_user', None)
     stage_audit_entry(
         username=user.username if user else 'anonymous',

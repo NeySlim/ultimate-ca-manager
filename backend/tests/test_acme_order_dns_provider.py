@@ -1,5 +1,6 @@
 """Changing the DNS provider of an existing ACME client order, one at a time and in bulk (#495)."""
 import json
+from datetime import datetime
 import uuid
 from unittest.mock import MagicMock, patch
 
@@ -277,3 +278,24 @@ def test_the_same_provider_writes_and_audits_nothing(make, auth_client):
     data = _bulk(auth_client, {'ids': [order.id], 'dns_provider_id': auto.id}).get_json()['data']
     assert data['success'] == [order.id]
     assert count() == before
+
+
+def test_a_provider_change_clears_the_renewal_failure_state(make, auth_client):
+    auto = make.provider('gandi')
+    msg = 'No automatic DNS provider is set for this order'
+    order = make.order(dns_provider_id=None, renewal_failures=6, error_message=msg,
+                       last_error_at=datetime.utcnow())
+    assert order.renewal_retry_daily
+    assert _patch(auth_client, order.id, {'dns_provider_id': auto.id}).status_code == 200
+    db.session.expire_all()
+    row = db.session.get(AcmeClientOrder, order.id)
+    assert (row.renewal_failures, row.error_message, row.last_error_at) == (0, None, None)
+    assert not row.renewal_retry_daily
+
+
+def test_a_provider_change_keeps_the_issuance_error_of_an_order_without_renewal_failures(make, auth_client):
+    auto = make.provider('gandi')
+    order = make.order(status='invalid', error_message='challenge failed', renewal_failures=0)
+    assert _patch(auth_client, order.id, {'dns_provider_id': auto.id}).status_code == 200
+    db.session.expire_all()
+    assert db.session.get(AcmeClientOrder, order.id).error_message == 'challenge failed'
