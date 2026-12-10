@@ -196,7 +196,7 @@ export default function ESTPage() {
 
   const onChange = (key, value) => setDraft((d) => ({ ...d, [key]: value }))
   const off = !canEdit
-  const labelOptions = pickerCas(cas, ...Object.values(labels)).filter((ca) => ca.refid)
+  const labelOptions = withLevels(t, cas, pickerCas(cas, ...Object.values(labels)).filter((ca) => ca.refid), (ca) => ca.name || ca.subject)
   const unlistedLabels = unlistedPickerCas(cas, ...Object.values(labels))
   const updateRow = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const labelErrors = tried && repeated.size ? 'error' : ''
@@ -236,7 +236,7 @@ export default function ESTPage() {
                   <label className="sr-only" htmlFor={`est-label-ca-${i}`}>{t('common.issuingCA')} {i + 1}</label>
                   <select id={`est-label-ca-${i}`} value={row.val} disabled={off || undefined} onChange={(e) => updateRow(row.id, { val: e.target.value })}>
                     <option value="">{t('common.acmeSelectCA')}</option>
-                    {labelOptions.map((ca) => <option key={ca.refid} value={ca.refid}>{ca.name || ca.subject}</option>)}
+                    {labelOptions.map((ca) => <option key={ca.refid} value={ca.refid}>{ca.levelLabel}</option>)}
                   </select>
                   <IconBtn icon="close" label={t('est.removeLabel', { label: row.key || i + 1 })} disabled={off || undefined}
                     onClick={() => setRows((rs) => rs.filter((r) => r.id !== row.id))} />
