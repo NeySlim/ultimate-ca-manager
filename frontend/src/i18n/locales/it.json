@@ -1850,8 +1850,8 @@
       "intermediateN": "Intermedia, livello {{level}}",
       "option": "{{name}} ({{kind}})",
       "optionUnder": "{{name}} ({{kind}}, padre: {{parent}})",
-      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
-      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "optionUntil": "{{name}} ({{kind}}, valida fino al {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, padre: {{parent}}, valida fino al {{date}})",
       "withId": "{{label}} #{{id}}"
     }
   },

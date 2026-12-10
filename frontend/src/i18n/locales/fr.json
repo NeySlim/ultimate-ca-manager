@@ -1663,8 +1663,8 @@
       "intermediateN": "Intermédiaire, niveau {{level}}",
       "option": "{{name}} ({{kind}})",
       "optionUnder": "{{name}} ({{kind}}, parent : {{parent}})",
-      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
-      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "optionUntil": "{{name}} ({{kind}}, valide jusqu’au {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, parent : {{parent}}, valide jusqu’au {{date}})",
       "withId": "{{label}} #{{id}}"
     }
   },

@@ -84,6 +84,13 @@ describe('CA levels in pickers (#492)', () => {
       expect(g(r3)).toMatch(/valid until .+ #12$/)
     })
 
+    it('reads an unreadable end date as none, so the id tells them apart', () => {
+      const r1 = { ...root, id: 10, refid: 'r1', valid_to: 'not a date' }
+      const r2 = { ...root, id: 11, refid: 'r2', valid_to: 'not a date' }
+      const f = label([r1, r2])
+      expect([f(r1), f(r2)]).toEqual(['Acme (Root) #10', 'Acme (Root) #11'])
+    })
+
     it('leaves a unique label bare', () => {
       const r1 = { ...root, ...until('2031-05-01') }
       expect(label([r1, mid])(r1)).toBe('Acme (Root)')

@@ -1850,8 +1850,8 @@
       "intermediateN": "中間、レベル {{level}}",
       "option": "{{name}} ({{kind}})",
       "optionUnder": "{{name}} ({{kind}}、親: {{parent}})",
-      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
-      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "optionUntil": "{{name}} ({{kind}}、有効期限 {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}、親: {{parent}}、有効期限 {{date}})",
       "withId": "{{label}} #{{id}}"
     }
   },

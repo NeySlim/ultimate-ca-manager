@@ -149,7 +149,11 @@ export const caOptionLabeler = (t, all, listed, nameOf) => {
     }
     return p.parent ? t('cas.level.optionUnder', p) : t('cas.level.option', p)
   }
-  const dateOf = (ca) => (ca.valid_to ? formatDate(ca.valid_to, { time: false }) : null)
+  // formatDate answers '-' for a date it cannot read: no date then, the id tells them apart
+  const dateOf = (ca) => {
+    const d = ca.valid_to ? formatDate(ca.valid_to, { time: false }) : null
+    return d && d !== '-' ? d : null
+  }
   const key = (ca) => String(ca.id)
   const pieces = new Map((listed || []).map(ca => [key(ca), parts(ca)]))
   const tally = (labels) => {

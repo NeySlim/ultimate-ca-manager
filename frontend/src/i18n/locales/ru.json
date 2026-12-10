@@ -1932,8 +1932,8 @@
       "intermediateN": "Промежуточный, уровень {{level}}",
       "option": "{{name}} ({{kind}})",
       "optionUnder": "{{name}} ({{kind}}, родитель: {{parent}})",
-      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
-      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "optionUntil": "{{name}} ({{kind}}, действителен до {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, родитель: {{parent}}, действителен до {{date}})",
       "withId": "{{label}} #{{id}}"
     }
   },

@@ -1850,8 +1850,8 @@
       "intermediateN": "中间，级别 {{level}}",
       "option": "{{name}} ({{kind}})",
       "optionUnder": "{{name}} ({{kind}}，上级：{{parent}})",
-      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
-      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "optionUntil": "{{name}} ({{kind}}，有效期至 {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}，上级：{{parent}}，有效期至 {{date}})",
       "withId": "{{label}} #{{id}}"
     }
   },

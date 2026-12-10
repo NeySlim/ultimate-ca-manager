@@ -1932,8 +1932,8 @@
       "intermediateN": "Проміжний, рівень {{level}}",
       "option": "{{name}} ({{kind}})",
       "optionUnder": "{{name}} ({{kind}}, батьківський: {{parent}})",
-      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
-      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "optionUntil": "{{name}} ({{kind}}, дійсний до {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, батьківський: {{parent}}, дійсний до {{date}})",
       "withId": "{{label}} #{{id}}"
     }
   },

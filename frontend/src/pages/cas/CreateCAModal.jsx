@@ -22,7 +22,7 @@ import { useNotification } from '../../contexts'
 import { useWebSocket } from '../../hooks'
 import { extractData, downloadBlob } from '../../lib/utils'
 import { dnLabel } from '../../lib/dnLabel'
-import { signingCas, unlistedSigningCas, caOptionLabeler, withLevels } from '../../lib/caSelection'
+import { signingCas, unlistedSigningCas, withLevels } from '../../lib/caSelection'
 import { CA_KEY_CHOICES, POLICY_DIGESTS, caKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { PSS_HSM_TYPES } from '../../lib/signatureName'
 import {

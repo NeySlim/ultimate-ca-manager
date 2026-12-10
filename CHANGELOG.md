@@ -19,7 +19,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
-- CA pickers: the CA selectors of certificate and CSR issuance and signing, cross-signing, parent CA, ACME, EST, SCEP, Windows, TSA, policy and mTLS settings, and the CA filters of the certificate and operations pages show Root or Intermediate with its level, and the parent's name when two listed CAs share a name; CAs that still read the same get their end date, then their id (#492).
+- CA pickers: the CA selectors of certificate and CSR issuance and signing, cross-signing, parent CA, ACME, EST, SCEP, Windows, TSA, policy and mTLS settings, and the CA filters of the certificate, operations and Windows profiles pages show Root or Intermediate with its level, and the parent's name when two listed CAs share a name; CAs that still read the same get their end date, then their id (#492).
 - Tools: the SSL Checker takes any number of hosts instead of 10, checked one after the other. It says how long the list can take at most (15 seconds per silent host) and waits out the request limit (#480).
 - SSO, HSM, certificate policies and the Microsoft AD CS connector are documented as stable, and the Microsoft AD CS settings no longer show an Experimental badge; mTLS client certificate sign-in stays experimental.
 

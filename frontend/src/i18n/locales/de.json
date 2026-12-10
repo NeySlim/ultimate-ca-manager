@@ -1850,8 +1850,8 @@
       "intermediateN": "Zwischen-CA, Ebene {{level}}",
       "option": "{{name}} ({{kind}})",
       "optionUnder": "{{name}} ({{kind}}, übergeordnet: {{parent}})",
-      "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
-      "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
+      "optionUntil": "{{name}} ({{kind}}, gültig bis {{date}})",
+      "optionUnderUntil": "{{name}} ({{kind}}, übergeordnet: {{parent}}, gültig bis {{date}})",
       "withId": "{{label}} #{{id}}"
     }
   },
