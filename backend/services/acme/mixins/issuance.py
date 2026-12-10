@@ -197,6 +197,14 @@ class IssuanceMixin:
             if refusal:
                 return self._refuse_order(order, 'unauthorized', refusal, approval)
 
+        if approval is None and eab_cred is not None:
+            # A quota already reached opens no approval request; reserve() at approval stays the authority
+            quota = eab_limits.quota_refusal(eab_cred, eab_kind)
+            if quota is not None:
+                self._last_finalize_error_type = 'rateLimited'
+                self._last_finalize_retry_after = quota.retry_after
+                return False, quota.detail
+
         if approval is None:
             held, gate_error = self._approval_gate(order, csr, csr_pem, ca_refid)
             if gate_error:

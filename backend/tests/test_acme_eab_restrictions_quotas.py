@@ -341,6 +341,54 @@ def test_an_unreadable_quota_refuses_issuance(app, client, profiles, served, bin
     assert r.status_code == 429 and r.get_json()['type'] == RATE_LIMITED
 
 
+# --- quotas and approval ----------------------------------------------------------------------------
+
+def _ca_of(app, domain):
+    with app.app_context():
+        return AcmeLocalDomain.query.filter_by(domain=domain).one().issuing_ca_id
+
+
+def test_a_quota_reached_refuses_the_finalize_before_any_approval_request(app, client, profiles, served,
+                                                                          bind, clock):
+    from tests.protocol_approval_support import approval_policy, requests_of
+    account, domain = served
+    _, kid = bind(account, quotas=[{'count': 1, 'window_seconds': 600, 'validation_type': None}])
+    with app.app_context():
+        db.session.add(AcmeEabIssuance(eab_kid=kid, validation_type='dv', issued_at=T0 - timedelta(seconds=100)))
+        db.session.commit()
+    order_id = _ready(app, account, domain, 'dv')
+    with approval_policy(app, _ca_of(app, domain), f'eab-quota-held-{uuid.uuid4().hex[:6]}') as pid:
+        _rate_limited(_finalize(client, account, order_id, domain), 500)
+        assert _read(client, account, order_id)['status'] == 'ready'
+        assert requests_of(app, pid) == []
+    assert _ledger(app, kid) == 1
+
+
+def test_a_quota_filled_while_the_request_waits_closes_it_at_approval(app, client, auth_client, profiles,
+                                                                      served, bind, clock):
+    from tests.protocol_approval_support import approval_policy, requests_of
+    account, domain = served
+    _, kid = bind(account, quotas=[{'count': 1, 'window_seconds': 600, 'validation_type': None}])
+    order_id = _ready(app, account, domain, 'dv')
+    with approval_policy(app, _ca_of(app, domain), f'eab-quota-wait-{uuid.uuid4().hex[:6]}') as pid:
+        r = _finalize(client, account, order_id, domain)
+        assert r.status_code == 200 and r.get_json()['status'] == 'processing', r.get_json()
+        (approval_id, status, *_), = requests_of(app, pid, 'acme_order')
+        assert status == 'pending'
+        # Another order of the same EAB fills the quota while the request waits
+        with app.app_context():
+            db.session.add(AcmeEabIssuance(eab_kid=kid, validation_type='dv', issued_at=T0))
+            db.session.commit()
+        r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
+        assert r.status_code == 200, r.get_json()
+        assert r.get_json()['message'] == 'Request closed'
+        assert requests_of(app, pid, 'acme_order')[0][1] == 'rejected'
+        order = _read(client, account, order_id)
+        assert order['status'] == 'invalid'
+        assert order['error']['type'] == RATE_LIMITED
+    assert _ledger(app, kid) == 1
+
+
 # --- what does not change ---------------------------------------------------------------------------
 
 def test_an_account_without_eab_is_unchanged(app, client, profiles, served):
