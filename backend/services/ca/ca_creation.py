@@ -944,6 +944,11 @@ class CACreationMixin:
             cabf_activation.flow_down_linked([ca])
         else:  # a key that came with the certificate (had_key False) publishes as one imported alone
             cabf_activation.key_arrived(ca, had_key)
+        # A certificate the issuer's served external CRL already revoked for good arrives revoked (#494)
+        revoked_by_crl = False
+        if not ca.revoked:
+            from services.crl.external import revoke_from_served_crl
+            revoked_by_crl = revoke_from_served_crl(ca)
 
         try:
             db.session.commit()
@@ -973,6 +978,7 @@ class CACreationMixin:
             f'External certificate installed (issuer: {cert.issuer.rfc4514_string()}, '
             f'chained: {bool(ca.caref)}, renewal: {not was_pending}'
             + (f", superseded serial: {superseded['serial']}" if superseded else '')
+            + (f", revoked by the issuer's external CRL: {ca.revoke_reason}" if revoked_by_crl else '')
             + ')'
         )
         parent_confirmation.audit_dropped(ca)

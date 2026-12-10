@@ -373,3 +373,27 @@ class TestHighAvailability:
         with external._ENTRY_CACHE_GUARD:
             external._ENTRY_CACHE[h['root']['id']] = stale
         assert _problem(app, h['child']['id']) is None
+
+
+class TestCertificateInstall:
+
+    def test_a_certificate_installed_after_the_crl_revoked_it_arrives_revoked(self, app, auth_client, hierarchy):
+        """The renewal of a sub-CA under an offline root (#298): the certificate POSTed to the CA was
+        already revoked for good by the root's served CRL, so the CA comes out revoked."""
+        h = hierarchy
+        renewed = _ca_cert(h['child_cert'].subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value,
+                           h['child_key'], h['root_cert'], h['root_key'])
+        revoked_at = _seconds_ago(4)
+        r = _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
+            (renewed.serial_number, revoked_at, x509.ReasonFlags.key_compromise, None)]))
+        assert get_json(r)['data']['revoked_cas'] == 0  # not the CA's certificate yet
+        r = auth_client.post(f"{BASE}/{h['child']['id']}/certificate",
+                             data=json.dumps({'pem_content': _pem(renewed)}), content_type='application/json')
+        assert r.status_code == 200, r.data[:400]
+        assert get_json(r)['data']['status'] == 'Revoked'
+        child = _get(auth_client, h['child']['id'])
+        assert child['status'] == 'Revoked' and child['revoke_reason'] == 'keyCompromise'
+        assert _parse(child['revoked_at']) == revoked_at
+        assert _problem(app, h['child']['id']) is not None
+        assert _issue(auth_client, h['child']['id']).status_code >= 400
+        assert len(_records(app, h['root']['refid'], renewed.serial_number)) == 1
