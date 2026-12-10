@@ -788,6 +788,11 @@ class AcmeEabCredential(db.Model):
     notes = db.Column(db.Text, nullable=True)
     # JSON list of domain patterns; NULL = unrestricted, [] = nothing allowed.
     _allowed_domains = db.Column('allowed_domains', db.Text, nullable=True)
+    # JSON lists (#491): validation types (dv, ov, iv, ev, none) and ACME profile names,
+    # NULL = unrestricted, [] = nothing; quota rules {count, window_seconds, validation_type}.
+    _allowed_validation_types = db.Column('allowed_validation_types', db.Text, nullable=True)
+    _allowed_profiles = db.Column('allowed_profiles', db.Text, nullable=True)
+    _quotas = db.Column('quotas', db.Text, nullable=True)
 
     # --- Encrypted property accessor ---
 
@@ -832,6 +837,9 @@ class AcmeEabCredential(db.Model):
             'used_by_account_id': self.used_by_account_id,
             'revoked_at': utc_isoformat(self.revoked_at) if self.revoked_at else None,
             'allowed_domains': self.allowed_domains,
+            'allowed_validation_types': self.allowed_validation_types,
+            'allowed_profiles': self.allowed_profiles,
+            'quotas': self.quotas,
         }
         if include_secret:
             data['hmac_key'] = self.hmac_key_b64
@@ -905,6 +913,70 @@ class AcmeEabCredential(db.Model):
                 patterns.append(pattern)
         return patterns
 
+    # --- Validation type, profile and quota restrictions (#491) ---
+
+    @staticmethod
+    def _json_list(raw):
+        """The stored list; None for NULL; [] when unreadable, so it blocks everything."""
+        if raw is None:
+            return None
+        try:
+            parsed = json.loads(raw)
+        except (TypeError, ValueError):
+            return []
+        return parsed if isinstance(parsed, list) else []
+
+    @staticmethod
+    def _dump_list(value, field):
+        if value is None:
+            return None
+        if isinstance(value, (list, tuple)):
+            return json.dumps(list(value))
+        raise TypeError(f'{field} must be a list or None')
+
+    @property
+    def allowed_validation_types(self):
+        kinds = self._json_list(self._allowed_validation_types)
+        if kinds is None:
+            return None
+        return [k for k in dict.fromkeys(str(k).lower() for k in kinds if isinstance(k, str))
+                if k in EAB_VALIDATION_TYPES]
+
+    @allowed_validation_types.setter
+    def allowed_validation_types(self, value):
+        self._allowed_validation_types = self._dump_list(value, 'allowed_validation_types')
+
+    @property
+    def allowed_profiles(self):
+        names = self._json_list(self._allowed_profiles)
+        if names is None:
+            return None
+        return list(dict.fromkeys(n for n in names if isinstance(n, str) and n))
+
+    @allowed_profiles.setter
+    def allowed_profiles(self, value):
+        self._allowed_profiles = self._dump_list(value, 'allowed_profiles')
+
+    @property
+    def quotas(self):
+        """The quota rules; None when unlimited. An unreadable rule reads as a limit of zero."""
+        rules = self._json_list(self._quotas)
+        if rules is None:
+            return None
+        if not rules and self._quotas.strip() != '[]':
+            return [_NOTHING_ALLOWED]
+        out = []
+        for rule in rules:
+            try:
+                out.extend(clean_eab_quotas([rule]))
+            except ValueError:
+                out.append(_NOTHING_ALLOWED)
+        return out
+
+    @quotas.setter
+    def quotas(self, value):
+        self._quotas = self._dump_list(value, 'quotas')
+
     def allows_identifier(self, identifier: dict) -> bool:
         """Whether this credential may request ``identifier`` ({type, value})."""
         patterns = self.allowed_domains
@@ -926,6 +998,89 @@ class AcmeEabCredential(db.Model):
             elif pattern == value:
                 return True
         return False
+
+
+# The validation types an EAB may restrict: those of certificates.validation_type, and 'none'
+# for a certificate without a CA/Browser Forum reserved policy
+EAB_VALIDATION_TYPES = ('dv', 'ov', 'iv', 'ev', 'none')
+EAB_QUOTA_MAX_RULES = 20
+EAB_QUOTA_MAX_COUNT = 1_000_000
+EAB_QUOTA_MIN_WINDOW = 1
+EAB_QUOTA_MAX_WINDOW = 3650 * 86400  # utils.validity.MAX_VALIDITY_DAYS, ten years
+_NOTHING_ALLOWED = {'count': 0, 'window_seconds': EAB_QUOTA_MAX_WINDOW, 'validation_type': None}
+
+
+def _whole(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def clean_eab_validation_types(raw):
+    """None, or the validated lower-case list; ValueError with a message."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not all(isinstance(k, str) for k in raw):
+        raise ValueError('allowed_validation_types must be null or an array of strings')
+    kinds = list(dict.fromkeys(k.strip().lower() for k in raw))
+    unknown = [k for k in kinds if k not in EAB_VALIDATION_TYPES]
+    if unknown:
+        raise ValueError(f"Unknown validation type: {', '.join(unknown)} "
+                         f"(expected {', '.join(EAB_VALIDATION_TYPES)})")
+    return kinds
+
+
+def clean_eab_profiles(raw):
+    """None, or the list of profile names, de-duplicated; ValueError with a message."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
+        raise ValueError('allowed_profiles must be null or an array of strings')
+    names = list(dict.fromkeys(n.strip() for n in raw if n.strip()))
+    if len(names) > 100 or any(len(n) > 255 for n in names):
+        raise ValueError('allowed_profiles accepts at most 100 names of 255 characters')
+    return names
+
+
+def clean_eab_quotas(raw):
+    """None, or the list of rules {count, window_seconds, validation_type}; ValueError."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        raise ValueError('quotas must be null or an array of rules')
+    if len(raw) > EAB_QUOTA_MAX_RULES:
+        raise ValueError(f'quotas accepts at most {EAB_QUOTA_MAX_RULES} rules')
+    rules = []
+    for rule in raw:
+        if not isinstance(rule, dict):
+            raise ValueError('Each quota rule must be an object {count, window_seconds, validation_type}')
+        count, window, kind = rule.get('count'), rule.get('window_seconds'), rule.get('validation_type')
+        if not _whole(count) or not 1 <= count <= EAB_QUOTA_MAX_COUNT:
+            raise ValueError(f'Quota count must be a whole number from 1 to {EAB_QUOTA_MAX_COUNT}')
+        if not _whole(window) or not EAB_QUOTA_MIN_WINDOW <= window <= EAB_QUOTA_MAX_WINDOW:
+            raise ValueError(f'Quota window_seconds must be a whole number from {EAB_QUOTA_MIN_WINDOW} '
+                             f'to {EAB_QUOTA_MAX_WINDOW} (ten years)')
+        if kind is not None:
+            if not isinstance(kind, str) or kind.strip().lower() not in EAB_VALIDATION_TYPES:
+                raise ValueError(f"Unknown quota validation type: {kind} "
+                                 f"(expected null or one of {', '.join(EAB_VALIDATION_TYPES)})")
+            kind = kind.strip().lower()
+        rules.append({'count': count, 'window_seconds': window, 'validation_type': kind})
+    return rules
+
+
+class AcmeEabIssuance(db.Model):
+    """One certificate issued, or being issued, under an EAB credential: what its quotas count (#491).
+
+    Keyed on the credential's kid, which a restore keeps and no other credential reuses; a row is
+    written under the credential's row lock before signing and removed when the signing fails.
+    """
+    __tablename__ = 'acme_eab_issuances'
+    __table_args__ = (db.Index('ix_acme_eab_issuances_kid_issued_at', 'eab_kid', 'issued_at'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    eab_kid = db.Column(db.String(255), nullable=False)
+    order_id = db.Column(db.String(64))
+    validation_type = db.Column(db.String(4), nullable=False)
+    issued_at = db.Column(db.DateTime, nullable=False)
 
 
 _LABEL_RE = re.compile(r'^(?!-)[a-z0-9_-]{1,63}(?<!-)$')
