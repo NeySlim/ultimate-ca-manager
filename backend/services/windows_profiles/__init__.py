@@ -369,7 +369,7 @@ def revoked_issuing_ca_refusal(profile, ca=None):
         from utils.signing_ca import chain_refusal
         what = f'The issuing CA {ca.descr or ca.refid} of the Windows enrollment profile {profile.name}'
         return chain_refusal(ca, f'{what} is revoked, itself or up its chain',
-                             f'{what} is on hold in its issuer CRL, itself or up its chain')
+                             f'{what} is on hold, itself or up its chain')
     return None
 
 
@@ -417,7 +417,7 @@ def former_ca_refusal(ca):
     """Why a former CA of a profile renews nothing, None while it may: revoked, itself or up its chain."""
     from utils.signing_ca import chain_refusal
     what = f'The former CA {ca.descr or ca.refid} of this profile'
-    return chain_refusal(ca, f'{what} is revoked', f'{what} is on hold in its issuer CRL')
+    return chain_refusal(ca, f'{what} is revoked', f'{what} is on hold, or sits under a CA on hold')
 
 
 def _connector_values(connector):
