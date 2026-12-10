@@ -356,12 +356,3 @@ def same_key_refids(ca, records=None):
         if spki == wanted:
             refids.append(other.refid)
     return refids
-    for other in CA.query.filter(CA.subject == ca.subject, CA.id != ca.id, CA.crt.isnot(None)).all():
-        try:
-            spki = x509.load_pem_x509_certificate(base64.b64decode(other.crt)).public_key().public_bytes(
-                serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-        except Exception:
-            continue
-        if spki == wanted:
-            refids.append(other.refid)
-    return refids

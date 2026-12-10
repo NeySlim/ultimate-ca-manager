@@ -29,6 +29,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Dashboard: the work queue and the CA chain checks run the same number of database queries however many CAs there are, also outside a web request, instead of a few per CA since the uploaded CRL check (#494).
 - ACME: saving the default issuing CA in the ACME settings failed with HTTP 500 since 3.7; it is saved again (#493).
 - CAs: a sub-CA whose certificate the uploaded CRL of its offline parent lists stayed active and kept issuing; it is now revoked with the date and reason of the entry, or refused issuance while the CRL lists it on hold; in an indirect CRL, entries of another issuer touch neither its CAs nor its OCSP answers (#494).
 - CAs: a sub-CA created, imported, signed from a request or completed under a parent CA deleted at the same moment is refused with 409 instead of an error or an orphan CA (#490).

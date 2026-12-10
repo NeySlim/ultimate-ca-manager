@@ -73,7 +73,7 @@ def make_cas(n):
 
 
 def make_same_key_pairs(k):
-    """*k* roots stored twice under the same subject and key, both records publishing a CRL (the
+    """*k* roots stored twice under the same subject and key, both with CDP enabled (the
     records a renewal keeping its key leaves). Call inside an app context."""
     from models import db
     for _ in range(k):
