@@ -27,7 +27,7 @@ class ExternalCRLConflict(ValueError):
     """Upload refused because of CA state or CRL monotonicity, not content."""
 
 
-# Parsed-entry cache for OCSP lookups: ca_id -> (crl_metadata_id, {serial: (revoked_at, reason)}).
+# Parsed-entry cache: ca_id -> (crl_metadata_id, {serial: (revoked_at, reason flag, invalidity)}).
 # Invalidated when a newer CRL row is served (id mismatch) or on upload.
 _ENTRY_CACHE_GUARD = threading.Lock()
 _ENTRY_CACHE = {}

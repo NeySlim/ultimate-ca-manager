@@ -127,8 +127,9 @@ def every_ca_of_request():
 
 
 def own_chain_revoked_refids():
-    """The refids of the CAs whose own chain is revoked or broken (CA.revoked_in_chain), the
-    refusal of renewal (services/cert/renewal.py): a served cross path does not count."""
+    """The refids of the CAs whose own chain is revoked, broken, or listed by an issuer's uploaded
+    CRL, on hold included (CA.revoked_in_chain): the refusal of renewal (services/cert/renewal.py).
+    A served cross path does not count."""
     cache = _request_cache(_CACHE)
     if cache is not None and _OWN in cache:
         return cache[_OWN]
