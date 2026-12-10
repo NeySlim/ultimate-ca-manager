@@ -486,7 +486,10 @@
       },
       "wholeDays": "Un’autorità dura giorni interi: scegliere giorni o anni"
     },
-    "changeDnsProvider": "Cambia provider DNS"
+    "changeDnsProvider": "Cambia provider DNS",
+    "protocol": "Protocollo",
+    "protocolAuto": "Automatico (in base alla porta)",
+    "protocolTls": "TLS diretto"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificato, pagina o azione…",
@@ -3830,7 +3833,8 @@
     "pkcs12KeyNotImported": "Viene importato solo il certificato: la chiave privata del PKCS#12 non lo è mai.",
     "includeChainHintDecoded": "Download (PEM): il certificato decodificato, poi i certificati di CA del suo percorso di emissione, senza la radice autofirmata. Importazione: i certificati di CA di quel percorso, radice inclusa, vanno anche nell'archivio attendibilità. Gli altri certificati letti sono esclusi.",
     "chainNeedsTruststoreDecoded": "Aggiungere la catena all'archivio attendibilità richiede il permesso write:truststore: verrà importato solo il certificato decodificato.",
-    "derSubjectOnly": "Il DER contiene solo il certificato decodificato."
+    "derSubjectOnly": "Il DER contiene solo il certificato decodificato.",
+    "protocolHint": "Automatico usa STARTTLS sulle porte 25 e 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) e 21 (FTP), e TLS diretto su qualsiasi altra porta."
   },
   "audit": {
     "event": "Evento",
@@ -7501,7 +7505,9 @@
       "progress": "Risoluzione dei nomi: {{done}} di {{total}}",
       "done": "{{updated}} nomi aggiornati su {{total}}",
       "failed": "Risoluzione dei nomi non riuscita"
-    }
+    },
+    "protocolHint": "Si applica a ogni porta dell'analisi. Automatico usa STARTTLS sulle porte 25 e 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) e 21 (FTP), e TLS diretto su qualsiasi altra porta.",
+    "errorHintStartTls": "Questa porta potrebbe attendere STARTTLS prima di TLS: scegli il suo protocollo nelle impostazioni dell'analisi."
   },
   "compliance": {
     "title": "Punteggio di conformità",

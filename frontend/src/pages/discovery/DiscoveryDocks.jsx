@@ -12,6 +12,7 @@ import { formatDate } from '../../lib/utils'
 import { extensionRows, serialHex } from '../../lib/certificateDetail'
 import { digestHex } from '../../lib/digestHex'
 import { keyAlgorithmLabel } from '../../lib/keyAlgorithms'
+import { protocolLabel } from '../../lib/starttls'
 import { FOUND_TONES, RUN_TONES, SCAN_TONES, dnParts, durationLabel, errorHint, foundState, portsOf, runState, targetsOf, runTitle, foundTitle, useScanFacts } from './discoveryModel'
 
 const when = (d) => (d ? formatDate(d, { time: true }) : '—')
@@ -63,6 +64,7 @@ export function ScanDock({ profile, run, runs, state, section, onSection, onClos
                 [t('discovery.scans.last'), facts.last(profile, run)],
                 { label: t('atelier.state'), state: [SCAN_TONES[state], t(`discovery.scans.state.${state}`)] },
                 [t('discovery.ports'), portsOf(profile).join(', ')],
+                [t('common.protocol'), protocolLabel(profile.protocol, t)],
                 [t('discovery.schedule'), facts.schedule(profile)],
                 profile.schedule_enabled && profile.next_scan_at && [t('discovery.scans.next'), when(profile.next_scan_at)],
                 profile.notify_email && [t('discovery.notifyEmail'), profile.notify_email],
@@ -139,6 +141,7 @@ export function FoundDock({ cert, onClose, actions }) {
           <Section title={t('atelier.properties')}>
             <Facts items={[
               { label: t('discovery.host'), value: `${cert.target}:${cert.port || 443}`, kind: 'url' },
+              [t('common.protocol'), protocolLabel(cert.protocol || 'tls', t)],
               cert.sni_hostname && ['SNI', mono(cert.sni_hostname)],
               cert.dns_hostname ? [t('discovery.reverseDnsName'), cert.dns_hostname] : { label: t('discovery.reverseDnsName'), absent: '—' },
               { label: t('atelier.state'), state: [FOUND_TONES[foundState(cert)], t(`discovery.found.state.${foundState(cert)}`)] },

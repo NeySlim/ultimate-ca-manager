@@ -161,10 +161,15 @@ export default function DiscoveryPage() {
     if (ok) { setDialog(null); loadProfiles().catch(() => {}) }
   }
   const quickScan = (payload) => { setDialog(null); startScan(() => discoveryService.scan(payload)) }
-  const retry = (c) => startScan(() => discoveryService.scan({ targets: [`${c.target}:${c.port}`], ports: [c.port], timeout: 10 }))
+  // A retry keeps the STARTTLS protocol of the probe; direct TLS retries as auto, which is direct TLS
+  // except on the STARTTLS ports, where a probe from before #496 failed
+  const retryProtocol = (c) => (c.protocol && c.protocol !== 'tls' ? c.protocol : 'auto')
+  const retry = (c) => startScan(() => discoveryService.scan({ targets: [`${c.target}:${c.port}`], ports: [c.port], timeout: 10, protocol: retryProtocol(c) }))
   const retryErrors = () => {
-    const targets = found.items.filter((c) => c.status === 'error').map((c) => `${c.target}:${c.port}`)
-    if (targets.length) startScan(() => discoveryService.scan({ targets, timeout: 10 }))
+    const byProtocol = {}
+    for (const c of found.items.filter((x) => x.status === 'error')) (byProtocol[retryProtocol(c)] ||= []).push(`${c.target}:${c.port}`)
+    const groups = Object.entries(byProtocol)
+    if (groups.length) startScan(async () => { for (const [protocol, targets] of groups) await discoveryService.scan({ targets, timeout: 10, protocol }) })
   }
   const remove = async () => {
     const d = dialog

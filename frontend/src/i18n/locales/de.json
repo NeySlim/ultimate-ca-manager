@@ -486,7 +486,10 @@
       },
       "wholeDays": "Eine Zertifizierungsstelle gilt ganze Tage: wählen Sie Tage oder Jahre"
     },
-    "changeDnsProvider": "DNS-Anbieter ändern"
+    "changeDnsProvider": "DNS-Anbieter ändern",
+    "protocol": "Protokoll",
+    "protocolAuto": "Automatisch (nach Port)",
+    "protocolTls": "Direktes TLS"
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -3830,7 +3833,8 @@
     "pkcs12KeyNotImported": "Es wird nur das Zertifikat importiert: Der private Schlüssel der PKCS#12-Datei nie.",
     "includeChainHintDecoded": "Download (PEM): das dekodierte Zertifikat, dann die CA-Zertifikate seines Ausstellungspfads, ohne das selbstsignierte Stammzertifikat. Import: Die CA-Zertifikate dieses Pfads, einschließlich des Stammzertifikats, gelangen ebenfalls in den Vertrauensspeicher. Weitere gelesene Zertifikate bleiben außen vor.",
     "chainNeedsTruststoreDecoded": "Für das Hinzufügen der Kette zum Vertrauensspeicher ist die Berechtigung write:truststore erforderlich: Es wird nur das dekodierte Zertifikat importiert.",
-    "derSubjectOnly": "DER enthält nur das dekodierte Zertifikat."
+    "derSubjectOnly": "DER enthält nur das dekodierte Zertifikat.",
+    "protocolHint": "Automatisch nutzt STARTTLS auf den Ports 25 und 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) und 21 (FTP), auf allen anderen Ports direktes TLS."
   },
   "audit": {
     "event": "Ereignis",
@@ -7501,7 +7505,9 @@
       "progress": "Namen werden aufgelöst: {{done}} von {{total}}",
       "done": "{{updated}} Namen von {{total}} aktualisiert",
       "failed": "Die Namensauflösung ist fehlgeschlagen"
-    }
+    },
+    "protocolHint": "Gilt für jeden Port der Analyse. Automatisch nutzt STARTTLS auf den Ports 25 und 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) und 21 (FTP), auf allen anderen Ports direktes TLS.",
+    "errorHintStartTls": "Dieser Port erwartet möglicherweise STARTTLS vor TLS: Wählen Sie sein Protokoll in den Einstellungen der Analyse."
   },
   "compliance": {
     "title": "Konformitätsbewertung",

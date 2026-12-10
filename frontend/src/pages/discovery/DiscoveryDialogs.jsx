@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Btn, Icon } from '../../components/atelier'
+import { protocolOptions } from '../../lib/starttls'
 import { PORT_PRESETS, SCHEDULES, MAX_RANGE_HOSTS, portsOf, splitList, targetProblem, targetsOf, validPorts } from './discoveryModel'
 
 const clamp = (v, lo, hi, d) => Math.min(Math.max(parseInt(v, 10) || d, lo), hi)
@@ -23,6 +24,7 @@ export function ScanDialog({ quick = false, profile, busy, onSubmit, onClose, re
     notify_on_change: profile?.notify_on_change !== false,
     notify_on_expiry: profile?.notify_on_expiry !== false,
     resolve_dns: !!profile?.resolve_dns,
+    protocol: profile?.protocol || 'auto',
     timeout: profile?.timeout || 5,
     max_workers: profile?.max_workers || 20,
   }))
@@ -48,7 +50,7 @@ export function ScanDialog({ quick = false, profile, busy, onSubmit, onClose, re
       document.getElementById(!quick && !f.name.trim() ? 'scan-name' : 'scan-targets')?.focus()
       return
     }
-    const common = { targets, ports: ports.length ? ports : [443], timeout: f.timeout, max_workers: f.max_workers, resolve_dns: f.resolve_dns }
+    const common = { targets, ports: ports.length ? ports : [443], timeout: f.timeout, max_workers: f.max_workers, resolve_dns: f.resolve_dns, protocol: f.protocol }
     onSubmit(quick ? common : {
       ...common,
       name: f.name.trim(),
@@ -114,6 +116,13 @@ export function ScanDialog({ quick = false, profile, busy, onSubmit, onClose, re
               onChange={(e) => set('ports', e.target.value)} />
             {error('scan-ports', errs.ports)}
             <small id="hint-scan-ports">{t('discovery.portsHelp')}</small>
+          </div>
+          <div className="field">
+            <label htmlFor="scan-protocol">{t('common.protocol')}</label>
+            <select id="scan-protocol" value={f.protocol} aria-describedby="hint-scan-protocol" onChange={(e) => set('protocol', e.target.value)}>
+              {protocolOptions(t).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <small id="hint-scan-protocol">{t('discovery.protocolHint')}</small>
           </div>
           {!quick && (
             <div className="field">

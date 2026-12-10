@@ -486,7 +486,10 @@
       },
       "wholeDays": "证书颁发机构的有效期以整天计：请选择天或年"
     },
-    "changeDnsProvider": "更改 DNS 提供商"
+    "changeDnsProvider": "更改 DNS 提供商",
+    "protocol": "协议",
+    "protocolAuto": "自动（按端口）",
+    "protocolTls": "直接 TLS"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -3830,7 +3833,8 @@
     "pkcs12KeyNotImported": "仅导入证书：PKCS#12 中的私钥永远不会导入。",
     "includeChainHintDecoded": "下载 (PEM)：已解码的证书，以及其签发路径上的 CA 证书，不含自签名根证书。导入：该路径上的 CA 证书（包括根证书）也会进入信任存储。读取到的其他证书不包含在内。",
     "chainNeedsTruststoreDecoded": "将证书链加入信任存储需要 write:truststore 权限：仅会导入已解码的证书。",
-    "derSubjectOnly": "DER 仅包含已解码的证书。"
+    "derSubjectOnly": "DER 仅包含已解码的证书。",
+    "protocolHint": "自动模式在端口 25 和 587 (SMTP)、143 (IMAP)、110 (POP3)、389 (LDAP) 和 21 (FTP) 上使用 STARTTLS，在其他端口上使用直接 TLS。"
   },
   "audit": {
     "event": "事件",
@@ -7501,7 +7505,9 @@
       "progress": "正在解析名称：{{done}} / {{total}}",
       "done": "已更新 {{updated}} 个名称，共 {{total}} 个",
       "failed": "名称解析失败"
-    }
+    },
+    "protocolHint": "适用于分析的每个端口。自动模式在端口 25 和 587 (SMTP)、143 (IMAP)、110 (POP3)、389 (LDAP) 和 21 (FTP) 上使用 STARTTLS，在其他端口上使用直接 TLS。",
+    "errorHintStartTls": "此端口可能需要先进行 STARTTLS 再进行 TLS：请在分析设置中选择其协议。"
   },
   "compliance": {
     "title": "合规评分",

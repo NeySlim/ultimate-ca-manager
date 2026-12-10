@@ -2775,7 +2775,10 @@
       },
       "wholeDays": "Une AC dure des jours entiers : choisissez des jours ou des années"
     },
-    "changeDnsProvider": "Changer de fournisseur DNS"
+    "changeDnsProvider": "Changer de fournisseur DNS",
+    "protocol": "Protocole",
+    "protocolAuto": "Automatique (selon le port)",
+    "protocolTls": "TLS direct"
   },
   "compare": {
     "title": "Comparer les certificats",
@@ -5714,7 +5717,8 @@
     "pkcs12KeyNotImported": "Seul le certificat est importé : la clé privée du PKCS#12 ne l’est jamais.",
     "includeChainHintDecoded": "Téléchargement (PEM) : le certificat décodé, puis les certificats d’AC de son chemin d’émission, sans la racine auto-signée. Import : les certificats d’AC de ce chemin, racine comprise, vont aussi dans le magasin de confiance. Les autres certificats lus sont laissés de côté.",
     "chainNeedsTruststoreDecoded": "Ajouter la chaîne au magasin de confiance demande la permission write:truststore : seul le certificat décodé sera importé.",
-    "derSubjectOnly": "Le DER ne contient que le certificat décodé."
+    "derSubjectOnly": "Le DER ne contient que le certificat décodé.",
+    "protocolHint": "Automatique ouvre STARTTLS sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP), et TLS direct sur tout autre port."
   },
   "crlDeploy": {
     "title": "Déploiement de CRL",
@@ -7501,7 +7505,9 @@
       "progress": "Résolution des noms : {{done}} sur {{total}}",
       "done": "{{updated}} noms mis à jour sur {{total}}",
       "failed": "La résolution des noms a échoué"
-    }
+    },
+    "protocolHint": "S’applique à chaque port de l’analyse. Automatique ouvre STARTTLS sur les ports 25 et 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) et 21 (FTP), et TLS direct sur tout autre port.",
+    "errorHintStartTls": "Ce port attend peut-être STARTTLS avant TLS : choisissez son protocole dans les réglages de l’analyse."
   },
   "compliance": {
     "title": "Score de conformité",

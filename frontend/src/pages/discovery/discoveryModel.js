@@ -109,6 +109,8 @@ export function errorHint(error) {
   const e = (error || '').toLowerCase()
   if (!e) return null
   if (e.includes('unrecognized_name') || e.includes('sni')) return 'discovery.errorHintSni'
+  // A plaintext answer where TLS was expected: a STARTTLS port probed in direct TLS
+  if (e.includes('wrong_version_number')) return 'discovery.errorHintStartTls'
   if (e.includes('connection refused') || e.includes('errno 111')) return 'discovery.errorHintRefused'
   if (e.includes('timed out') || e.includes('errno 110')) return 'discovery.errorHintTimeout'
   if (e.includes('no route') || e.includes('errno 113') || e.includes('network unreachable')) return 'discovery.errorHintNoRoute'

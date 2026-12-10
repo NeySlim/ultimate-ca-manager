@@ -12,6 +12,7 @@ import { usePermission } from '../hooks/usePermission'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
 import { maxCheckSeconds, parseSslTargets } from '../lib/sslTargets'
+import { protocolLabel, protocolOptions } from '../lib/starttls'
 import { waitShort } from '../lib/relativeTime'
 import { CertificateSave } from './tools/CertificateSave'
 import { certName } from './tools/chain'
@@ -60,6 +61,8 @@ export default function CertificateToolsPage() {
 
   const [sslHostname, setSslHostname] = useState('')
   const [sslPort, setSslPort] = useState('443')
+  // STARTTLS before the handshake, for every host of the list: auto reads each host's port
+  const [sslProtocol, setSslProtocol] = useState('auto')
   // Lines of the host list that cannot be checked, named before any check
   const [sslProblems, setSslProblems] = useState(null)
   const [sslBatch, setSslBatch] = useState(null)
@@ -97,7 +100,7 @@ export default function CertificateToolsPage() {
   const checkOne = async (target) => {
     setLoading(true)
     try {
-      const response = await toolsService.checkSsl({ hostname: target.hostname, port: target.port })
+      const response = await toolsService.checkSsl({ hostname: target.hostname, port: target.port, protocol: sslProtocol })
       setResult({ type: 'ssl', tool: 'ssl-checker', data: response.data })
     } catch (error) {
       showError(error.message || t('tools.failedToCheckSsl'))
@@ -130,7 +133,7 @@ export default function CertificateToolsPage() {
       show(true)
       for (;;) {
         try {
-          const response = await toolsService.checkSsl({ hostname: item.hostname, port: item.port })
+          const response = await toolsService.checkSsl({ hostname: item.hostname, port: item.port, protocol: sslProtocol })
           Object.assign(item, { state: response.data?.has_issues ? 'issues' : 'ok', data: response.data })
         } catch (error) {
           // The request limit: wait the time the server gives (1 s without one), then the same host again
@@ -372,6 +375,8 @@ export default function CertificateToolsPage() {
           )} />
         <NumberInput id="tool-port" label={t('common.portLabel')} placeholder={t('common.portPlaceholder')} value={sslPort}
           hint={t('tools.portHint')} onChange={(e) => setSslPort(e.target.value)} />
+        <Select id="tool-protocol" label={t('common.protocol')} value={sslProtocol} onChange={setSslProtocol}
+          options={protocolOptions(t)} hint={t('tools.protocolHint')} />
       </SettingsGroup>
       {sslProblems && (
         <Notice tone="bad">
@@ -504,6 +509,7 @@ export default function CertificateToolsPage() {
         fact(t('common.validUntil'), dated(d.not_valid_after)),
         fact(t('tools.daysLeft'), d.days_until_expiry),
         { label: t('common.status'), state: [d.status === 'valid' ? 'good' : 'bad', d.status] },
+        fact(t('common.protocol'), d.protocol && protocolLabel(d.protocol, t)),
         fact(t('tools.tlsVersion'), d.tls_version),
         fact(t('tools.cipher'), d.cipher?.name),
         fact(t('common.keyType'), publicKeyText(d.public_key, t, '-bit')),

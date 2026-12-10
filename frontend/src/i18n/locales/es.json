@@ -486,7 +486,10 @@
       },
       "wholeDays": "Una autoridad dura días completos: elija días o años"
     },
-    "changeDnsProvider": "Cambiar el proveedor DNS"
+    "changeDnsProvider": "Cambiar el proveedor DNS",
+    "protocol": "Protocolo",
+    "protocolAuto": "Automático (según el puerto)",
+    "protocolTls": "TLS directo"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página o acción…",
@@ -3831,7 +3834,8 @@
     "includeChainHintDecoded": "Descarga (PEM): el certificado decodificado y luego los certificados de CA de su ruta de emisión, sin la raíz autofirmada. Importación: los certificados de CA de esa ruta, raíz incluida, también van al almacén de confianza. Los demás certificados leídos se dejan de lado.",
     "chainNeedsTruststoreDecoded": "Añadir la cadena al almacén de confianza requiere el permiso write:truststore: solo se importará el certificado decodificado.",
     "derSubjectOnly": "DER contiene únicamente el certificado decodificado.",
-    "targetsDuplicates_many": "Se eliminaron {{count}} líneas repetidas."
+    "targetsDuplicates_many": "Se eliminaron {{count}} líneas repetidas.",
+    "protocolHint": "Automático usa STARTTLS en los puertos 25 y 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) y 21 (FTP), y TLS directo en cualquier otro puerto."
   },
   "audit": {
     "event": "Evento",
@@ -7502,7 +7506,9 @@
       "progress": "Resolviendo nombres: {{done}} de {{total}}",
       "done": "{{updated}} nombres actualizados de {{total}}",
       "failed": "La resolución de nombres ha fallado"
-    }
+    },
+    "protocolHint": "Se aplica a cada puerto del análisis. Automático usa STARTTLS en los puertos 25 y 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) y 21 (FTP), y TLS directo en cualquier otro puerto.",
+    "errorHintStartTls": "Este puerto quizá espera STARTTLS antes de TLS: elija su protocolo en la configuración del análisis."
   },
   "compliance": {
     "title": "Puntuación de cumplimiento",

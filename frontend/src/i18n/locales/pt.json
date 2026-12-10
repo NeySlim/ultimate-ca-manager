@@ -486,7 +486,10 @@
       },
       "wholeDays": "Uma autoridade dura dias completos: escolha dias ou anos"
     },
-    "changeDnsProvider": "Alterar o provedor DNS"
+    "changeDnsProvider": "Alterar o provedor DNS",
+    "protocol": "Protocolo",
+    "protocolAuto": "Automático (conforme a porta)",
+    "protocolTls": "TLS direto"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificado, página ou ação…",
@@ -3830,7 +3833,8 @@
     "pkcs12KeyNotImported": "Só o certificado é importado: a chave privada do PKCS#12 nunca o é.",
     "includeChainHintDecoded": "Transferência (PEM): o certificado descodificado e depois os certificados de CA do seu caminho de emissão, sem a raiz autoassinada. Importação: os certificados de CA desse caminho, raiz incluída, vão também para a loja de confiança. Os outros certificados lidos ficam de fora.",
     "chainNeedsTruststoreDecoded": "Adicionar a cadeia à loja de confiança requer a permissão write:truststore: só o certificado descodificado será importado.",
-    "derSubjectOnly": "O DER contém apenas o certificado descodificado."
+    "derSubjectOnly": "O DER contém apenas o certificado descodificado.",
+    "protocolHint": "Automático usa STARTTLS nas portas 25 e 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) e 21 (FTP), e TLS direto em qualquer outra porta."
   },
   "audit": {
     "event": "Evento",
@@ -7501,7 +7505,9 @@
       "progress": "Resolvendo nomes: {{done}} de {{total}}",
       "done": "{{updated}} nomes atualizados de {{total}}",
       "failed": "A resolução de nomes falhou"
-    }
+    },
+    "protocolHint": "Aplica-se a cada porta da análise. Automático usa STARTTLS nas portas 25 e 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) e 21 (FTP), e TLS direto em qualquer outra porta.",
+    "errorHintStartTls": "Esta porta talvez espere STARTTLS antes do TLS: escolha o protocolo nas configurações da análise."
   },
   "compliance": {
     "title": "Pontuação de conformidade",

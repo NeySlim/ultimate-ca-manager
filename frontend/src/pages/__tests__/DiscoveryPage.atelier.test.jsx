@@ -249,7 +249,7 @@ describe('DiscoveryPage found certificates and history (the product views)', () 
     const dock = screen.getByRole('complementary', { name: 'atelier.detailOf' })
     expect(within(dock).getByRole('note')).toHaveTextContent('discovery.errorHintRefused')
     fireEvent.click(within(dock).getByRole('button', { name: 'discovery.retry' }))
-    await waitFor(() => expect(svc.scan).toHaveBeenCalledWith({ targets: ['192.0.2.11:443'], ports: [443], timeout: 10 }))
+    await waitFor(() => expect(svc.scan).toHaveBeenCalledWith({ targets: ['192.0.2.11:443'], ports: [443], timeout: 10, protocol: 'auto' }))
   })
 
   it('lists the runs newest first, a quick scan under its own name', async () => {

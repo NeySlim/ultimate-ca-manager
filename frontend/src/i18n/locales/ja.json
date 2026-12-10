@@ -486,7 +486,10 @@
       },
       "wholeDays": "認証局の有効期間は日単位です: 日または年を選択してください"
     },
-    "changeDnsProvider": "DNSプロバイダーを変更"
+    "changeDnsProvider": "DNSプロバイダーを変更",
+    "protocol": "プロトコル",
+    "protocolAuto": "自動（ポートに応じて）",
+    "protocolTls": "直接 TLS"
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -3830,7 +3833,8 @@
     "pkcs12KeyNotImported": "証明書のみがインポートされます。PKCS#12 の秘密鍵は一切インポートされません。",
     "includeChainHintDecoded": "ダウンロード (PEM): デコードした証明書と、発行パスの CA 証明書 (自己署名ルートを除く)。インポート: そのパスの CA 証明書 (ルートを含む) もトラストストアに追加されます。読み込んだその他の証明書は対象外です。",
     "chainNeedsTruststoreDecoded": "チェーンをトラストストアに追加するには write:truststore 権限が必要です。デコードした証明書のみがインポートされます。",
-    "derSubjectOnly": "DER にはデコードした証明書のみが含まれます。"
+    "derSubjectOnly": "DER にはデコードした証明書のみが含まれます。",
+    "protocolHint": "自動では、ポート 25 と 587 (SMTP)、143 (IMAP)、110 (POP3)、389 (LDAP)、21 (FTP) で STARTTLS を使い、その他のポートでは直接 TLS を使います。"
   },
   "audit": {
     "event": "イベント",
@@ -7501,7 +7505,9 @@
       "progress": "名前を解決中: {{done}} / {{total}}",
       "done": "{{total}}件中{{updated}}件の名前を更新しました",
       "failed": "名前の解決に失敗しました"
-    }
+    },
+    "protocolHint": "分析のすべてのポートに適用されます。自動では、ポート 25 と 587 (SMTP)、143 (IMAP)、110 (POP3)、389 (LDAP)、21 (FTP) で STARTTLS を使い、その他のポートでは直接 TLS を使います。",
+    "errorHintStartTls": "このポートは TLS の前に STARTTLS を必要とする可能性があります。分析の設定でプロトコルを選択してください。"
   },
   "compliance": {
     "title": "コンプライアンススコア",

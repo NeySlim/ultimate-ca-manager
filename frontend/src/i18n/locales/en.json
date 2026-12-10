@@ -486,7 +486,10 @@
       },
       "wholeDays": "An authority lasts whole days: choose days or years"
     },
-    "changeDnsProvider": "Change DNS provider"
+    "changeDnsProvider": "Change DNS provider",
+    "protocol": "Protocol",
+    "protocolAuto": "Automatic (by port)",
+    "protocolTls": "Direct TLS"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificate, page or action…",
@@ -3830,7 +3833,8 @@
     "pkcs12KeyNotImported": "Only the certificate is imported: the private key of the PKCS#12 never is.",
     "includeChainHintDecoded": "Download (PEM): the decoded certificate, then the CA certificates of its issuance path, without the self-signed root. Import: the CA certificates of that path, the root included, also go to the trust store. Other certificates read are left out.",
     "chainNeedsTruststoreDecoded": "Adding the chain to the trust store needs the write:truststore permission: only the decoded certificate will be imported.",
-    "derSubjectOnly": "DER holds the decoded certificate alone."
+    "derSubjectOnly": "DER holds the decoded certificate alone.",
+    "protocolHint": "Automatic opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), direct TLS on any other port."
   },
   "audit": {
     "event": "Event",
@@ -7501,7 +7505,9 @@
       "progress": "Resolving names: {{done}} of {{total}}",
       "done": "{{updated}} names updated out of {{total}}",
       "failed": "The name resolution failed"
-    }
+    },
+    "protocolHint": "Applies to every port of the analysis. Automatic opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), direct TLS on any other port.",
+    "errorHintStartTls": "This port may expect STARTTLS before TLS: choose its protocol in the analysis settings."
   },
   "compliance": {
     "title": "Compliance Score",

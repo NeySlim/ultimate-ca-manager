@@ -69,7 +69,8 @@ describe('SSL Checker: a list of hosts', () => {
     open('one.example.com\ndown.example.com\n[2001:db8::1]:8443')
     await through(3, 3)
     expect(calls.check.mock.calls.map(([body]) => body)).toEqual([
-      { hostname: 'one.example.com', port: 443 }, { hostname: 'down.example.com', port: 443 }, { hostname: '2001:db8::1', port: 8443 },
+      { hostname: 'one.example.com', port: 443, protocol: 'auto' }, { hostname: 'down.example.com', port: 443, protocol: 'auto' },
+      { hostname: '2001:db8::1', port: 8443, protocol: 'auto' },
     ])
     expect(rows().map((r) => r.dataset.host)).toEqual(['one.example.com:443', 'down.example.com:443', '[2001:db8::1]:8443'])
     expect(rows()[0]).toHaveTextContent(t.certificateOk)
@@ -228,7 +229,24 @@ describe('SSL Checker: a list of hosts', () => {
   it('keeps the single result for a single host', async () => {
     open('https://one.example.com:8443/')
     await screen.findByText(t.sslCheckResult)
-    expect(calls.check).toHaveBeenCalledWith({ hostname: 'one.example.com', port: 8443 })
+    expect(calls.check).toHaveBeenCalledWith({ hostname: 'one.example.com', port: 8443, protocol: 'auto' })
     expect(screen.queryByRole('region', { name: t.batchResults })).toBeNull()
+  })
+
+  it('checks every host of the list with the protocol chosen, and shows the one used (#496)', async () => {
+    calls.check = vi.fn(({ hostname, port, protocol }) => Promise.resolve({ data: { ...answerFor(hostname, port).data, protocol } }))
+    render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)
+    const select = screen.getByLabelText(en.common.protocol)
+    expect(select).toHaveValue('auto')
+    expect([...select.querySelectorAll('option')].map((o) => o.value)).toEqual(['auto', 'tls', 'smtp', 'imap', 'pop3', 'ldap', 'ftp'])
+    fireEvent.change(select, { target: { value: 'smtp' } })
+    fireEvent.change(screen.getByLabelText(t.hosts), { target: { value: 'mx1.example.com:2525\nmx2.example.com:2525' } })
+    fireEvent.click(screen.getByText(t.checkSSL))
+    await through(2, 2)
+    expect(calls.check.mock.calls.map(([body]) => body.protocol)).toEqual(['smtp', 'smtp'])
+    fireEvent.click(within(rows()[0]).getByRole('button', { name: /mx1\.example\.com/ }))
+    const detail = document.getElementById('tool-ssl-row-0')
+    expect(within(detail).getByText(en.common.protocol)).toBeInTheDocument()
+    expect(within(detail).getByText('SMTP (STARTTLS)')).toBeInTheDocument()
   })
 })

@@ -488,7 +488,10 @@
       },
       "wholeDays": "Строк дії ЦС задається в цілих днях: виберіть дні або роки"
     },
-    "changeDnsProvider": "Змінити DNS-провайдера"
+    "changeDnsProvider": "Змінити DNS-провайдера",
+    "protocol": "Протокол",
+    "protocolAuto": "Автоматично (за портом)",
+    "protocolTls": "Прямий TLS"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертифікат, сторінка або дія…",
@@ -4018,7 +4021,8 @@
     "chainNeedsTruststoreDecoded": "Додавання ланцюжка до сховища довіри потребує дозволу write:truststore: буде імпортовано лише декодований сертифікат.",
     "derSubjectOnly": "DER містить лише декодований сертифікат.",
     "targetsDuplicates_few": "Видалено {{count}} повторювані рядки.",
-    "targetsDuplicates_many": "Видалено {{count}} повторюваних рядків."
+    "targetsDuplicates_many": "Видалено {{count}} повторюваних рядків.",
+    "protocolHint": "В автоматичному режимі STARTTLS використовується на портах 25 і 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) і 21 (FTP), на інших портах використовується прямий TLS."
   },
   "audit": {
     "event": "Подія",
@@ -7871,7 +7875,9 @@
       "progress": "Визначення імен: {{done}} з {{total}}",
       "done": "Оновлено імен: {{updated}} із {{total}}",
       "failed": "Не вдалося визначити імена"
-    }
+    },
+    "protocolHint": "Застосовується до всіх портів аналізу. В автоматичному режимі STARTTLS використовується на портах 25 і 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) і 21 (FTP), на інших портах використовується прямий TLS.",
+    "errorHintStartTls": "Можливо, цей порт очікує STARTTLS перед TLS: виберіть його протокол у налаштуваннях аналізу."
   },
   "compliance": {
     "title": "Оцінка відповідності",
