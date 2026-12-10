@@ -160,7 +160,9 @@ def reserve(cred_id: int, order_id: str, kind: str, commit: bool = True):
     under the credential's row lock, committed before signing: concurrent finalizes, on any node,
     see each other's rows, and the lock is not held while the CA signs. With ``commit=False`` (an
     approval's transaction) the row is only flushed: the caller's commit or rollback decides it,
-    together with the approver's vote. A refusal leaves the transaction to the caller."""
+    together with the approver's vote, and the row lock stays held through the signing (HSM, CT)
+    until the approval route commits, holding back only the finalizes of the same credential.
+    A refusal leaves the transaction to the caller."""
     try:
         cred = _lock(cred_id)
         if cred is None:
