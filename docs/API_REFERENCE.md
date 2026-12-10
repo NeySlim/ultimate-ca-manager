@@ -5132,6 +5132,39 @@ Content-Type: application/json
 Takes a JSON boolean only (`400` otherwise). Refused with `409` on a proxy order and on an
 order a renewal opened.
 
+### Change the DNS Provider of an Order
+```http
+PATCH /api/v2/acme/client/orders/{order_id}
+Content-Type: application/json
+
+{
+  "dns_provider_id": 4
+}
+```
+
+`dns_provider_id` can be sent alone or with `renewal_enabled`; any other key is refused with
+`400`. The next renewal uses the new provider, so a manual DNS-01 order can move to an
+automatic provider (and back). The checks are those of the request: `404` for an unknown
+provider, `400` for a disabled one, for a non-integer id, for an order that is not DNS-01 and
+for a provider that cannot validate the order's names in one order; `409` on a proxy order and
+on an order a renewal opened. The audit entry `acme_order_update` names the old and the new
+provider.
+
+### Change the DNS Provider of Several Orders
+```http
+POST /api/v2/acme/client/orders/bulk/dns-provider
+Content-Type: application/json
+
+{
+  "ids": [12, 13, 14],
+  "dns_provider_id": 4
+}
+```
+
+Needs `write:acme`. Up to 100 ids (`400` beyond); the provider is checked once (`404`, `400`).
+Each order is judged and committed on its own, as the other bulk routes do, with the refusals
+of the single route. The answer lists `success` (ids moved) and `failed` (`id`, `error`).
+
 ### Request Certificate
 ```http
 POST /api/v2/acme/client/request
