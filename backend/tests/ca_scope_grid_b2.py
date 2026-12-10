@@ -216,6 +216,7 @@ B2_GRID = {
     ('GET', '/api/v2/acme/client/orders'): GLOBAL_ONLY,
     ('GET', '/api/v2/acme/client/orders/<int:order_id>'): GLOBAL_ONLY,
     ('PATCH', '/api/v2/acme/client/orders/<int:order_id>'): GLOBAL_ONLY,
+    ('POST', '/api/v2/acme/client/orders/bulk/dns-provider'): GLOBAL_ONLY,
     ('POST', '/api/v2/acme/client/request'): SCOPED,
     ('POST', '/api/v2/acme/client/orders/<int:order_id>/verify'): GLOBAL_ONLY,
     ('GET', '/api/v2/acme/client/orders/<int:order_id>/status'): GLOBAL_ONLY,
