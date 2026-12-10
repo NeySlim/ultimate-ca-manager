@@ -408,6 +408,7 @@ class ScannerMixin:
                     raise
 
         summary = {
+            'status': 'completed',
             'total_targets': len(jobs),
             'certs_found': found,
             'new_certs': new_certs,

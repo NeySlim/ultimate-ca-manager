@@ -903,7 +903,7 @@ class RestoreCoreMixin:
         self._restore_ssh_cas(backup_data, results, master_key, plan)
         self._restore_ssh_certificates(backup_data, results, plan)
         self._restore_microsoft_cas(backup_data, results)
-        self._restore_scan_profiles(backup_data, results)
+        self._restore_scan_profiles(backup_data, results, plan)
         self._restore_hsm_keys(backup_data, results, plan)
         self._restore_approval_requests(backup_data, results, plan)
         self._restore_acme_client_orders(backup_data, results, plan)

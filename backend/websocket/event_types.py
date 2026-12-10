@@ -83,7 +83,7 @@ EVENT_DESCRIPTIONS = {
     EventType.SYSTEM_ALERT: "A system alert has been triggered",
     EventType.AUDIT_CRITICAL: "A critical action has been logged",
     EventType.DISCOVERY_SCAN_STARTED: "A network discovery scan has started",
-    EventType.DISCOVERY_SCAN_COMPLETE: "A network discovery scan has completed",
+    EventType.DISCOVERY_SCAN_COMPLETE: "A network discovery scan has ended (summary.status: completed or failed)",
     EventType.DISCOVERY_NEW_CERT: "A new unmanaged certificate was discovered",
     EventType.DISCOVERY_CERT_CHANGED: "A certificate on a monitored endpoint has changed",
 }

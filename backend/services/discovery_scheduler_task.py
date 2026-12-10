@@ -81,13 +81,21 @@ class DiscoverySchedulerTask:
                         ScanRun.node_id.notin_(list(nodes) or [''])))
             if own_node is not None:
                 query = query.filter(ScanRun.node_id == own_node)
-            stale = query.update(
+            ids = [run_id for (run_id,) in query.with_entities(ScanRun.id).all()]
+            stale = ScanRun.query.filter(ScanRun.id.in_(ids), ScanRun.status == 'running').update(
                 {'status': 'failed', 'completed_at': utc_now()},
                 synchronize_session=False,
-            )
+            ) if ids else 0
             db.session.commit()
             if stale:
                 logger.warning(f"Marked {stale} orphaned discovery scan run(s) as failed")
+                # A page or retry chain waiting on these runs learns they ended
+                try:
+                    from websocket.emitters import on_discovery_scan_complete
+                    for run_id in ids:
+                        on_discovery_scan_complete(run_id, {'status': 'failed'})
+                except Exception:
+                    logger.debug('scan_complete not sent for recovered runs', exc_info=True)
             return stale
         except Exception as e:
             db.session.rollback()

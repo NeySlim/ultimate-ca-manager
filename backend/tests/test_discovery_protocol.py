@@ -258,3 +258,37 @@ def test_a_restored_result_keeps_a_known_protocol_only(app, archived, stored):
         finally:
             DiscoveredCertificate.query.filter_by(target=target).delete()
             db.session.commit()
+
+
+def test_a_full_restore_names_a_profile_with_an_unknown_protocol(app):
+    """Through restore_backup, not the restorer alone: the warning reaches the result (#496)."""
+    from services.backup import manifest
+    from services.backup_service import BackupService
+    name = _name()
+    with app.app_context():
+        db.session.add(ScanProfile(name=name, targets='["mx.example.com"]', ports='[25]', protocol='gopher'))
+        db.session.commit()
+        service = BackupService()
+        blob = service.create_backup('Correct-Horse-Battery-9',
+                                     include={n: n == 'scan_profiles' for n in manifest.SECTIONS})
+        ScanProfile.query.filter_by(name=name).delete()
+        db.session.commit()
+        try:
+            results = service.restore_backup(blob, 'Correct-Horse-Battery-9', mode='merge')
+            assert ScanProfile.query.filter_by(name=name).one().protocol is None
+            assert any(name in w for w in results.get('warnings', []))
+        finally:
+            ScanProfile.query.filter_by(name=name).delete()
+            db.session.commit()
+
+
+def test_a_recovered_orphan_run_ends_with_scan_complete(app, monkeypatch):
+    """A page or retry chain waiting on a run lost to a restart is told it ended (#496)."""
+    sent = []
+    monkeypatch.setattr('websocket.emitters.on_discovery_scan_complete', lambda rid, summary: sent.append((rid, summary)))
+    with app.app_context():
+        run = ScanRun(status='running', triggered_by='manual')
+        db.session.add(run)
+        db.session.commit()
+        assert DiscoverySchedulerTask.recover_stale_runs() >= 1
+        assert (run.id, {'status': 'failed'}) in sent
