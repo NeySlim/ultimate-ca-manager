@@ -124,9 +124,12 @@ def _gate(app, job_id):
 
 
 @pytest.fixture
-def restore_held(held_app):
+def restore_held(held_app, monkeypatch):
     """A restore whose gate is up; ``hold()`` then marks its transaction as holding the file."""
+    from utils import admin_allowlist
     app, path = held_app
+    # The allowlist hook, ahead of the gate, reads the database on every request
+    monkeypatch.setattr(admin_allowlist, '_CACHE_TTL_SECONDS', 0.0)
     job_id = _restore_job(app)
     admin = _client(app, 'admin', 'changeme123')  # a login is a write: before the gate
     gate = _gate(app, job_id).raise_gate()
@@ -135,6 +138,9 @@ def restore_held(held_app):
     @contextlib.contextmanager
     def hold():
         gate.set_view(phase=restore_job.APPLYING, held=True)
+        # The worker has read the held state (its gate hook does on each request): the hooks
+        # ahead of that one see it too, from the first request of the block
+        cluster_maintenance.observe_local(app)
         with holding(path):
             yield
     state.hold = hold
