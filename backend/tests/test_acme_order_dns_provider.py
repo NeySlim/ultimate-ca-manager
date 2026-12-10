@@ -265,3 +265,15 @@ def test_bulk_treats_a_repeated_id_once(make, auth_client):
     data = _bulk(auth_client, {'ids': [a.id, b.id, a.id], 'dns_provider_id': auto.id}).get_json()['data']
     assert data['success'] == [a.id, b.id] and data['failed'] == []
     assert AuditLog.query.filter_by(action='acme_order_update', resource_id=str(a.id)).count() == before + 1
+
+
+def test_the_same_provider_writes_and_audits_nothing(make, auth_client):
+    auto = make.provider('gandi')
+    order = make.order(dns_provider_id=auto.id)
+    count = lambda: AuditLog.query.filter_by(action='acme_order_update', resource_id=str(order.id)).count()  # noqa: E731
+    before = count()
+    r = _patch(auth_client, order.id, {'dns_provider_id': auto.id})
+    assert r.status_code == 200 and r.get_json()['data']['id'] == order.id
+    data = _bulk(auth_client, {'ids': [order.id], 'dns_provider_id': auto.id}).get_json()['data']
+    assert data['success'] == [order.id]
+    assert count() == before

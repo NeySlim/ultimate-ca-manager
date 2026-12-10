@@ -178,8 +178,11 @@ def _provider_name(provider_id):
 
 def _apply_dns_provider(order, provider):
     """Move the order to the provider (None: manual DNS) and stage its audit entry; the caller commits both."""
+    new_id = provider.id if provider else None
+    if new_id == order.dns_provider_id:
+        return
     old = _provider_name(order.dns_provider_id)
-    order.dns_provider_id = provider.id if provider else None
+    order.dns_provider_id = new_id
     user = getattr(g, 'current_user', None)
     stage_audit_entry(
         username=user.username if user else 'anonymous',
