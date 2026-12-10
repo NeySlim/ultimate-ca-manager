@@ -13,6 +13,7 @@ import { Notice } from '../protocols/atelierParts'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { http01Url } from '../protocols/protocolStates'
 
+export const MANUAL_DNS = 'manual'
 const ORDER_TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
 
 export default function OrderDetailPanel({ order, onClose, onDownloadCert, onViewCertificate, onRenewCertificate, onVerifyChallenge, onCheckOrderStatus,
@@ -24,8 +25,9 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
   const proxy = order.is_proxy_order
   const pill = <Pill label={stateLabel(t, order.status)} tone={ORDER_TONES[status] || 'muted'} />
   const canChangeProvider = canWrite && !proxy && !order.opened_by_renewal && order.challenge_type === 'dns-01' && !!onChangeDnsProvider
-  const providerOptions = dnsProviders.filter((p) => p.enabled !== false || p.id === order.dns_provider_id)
-    .map((p) => ({ value: String(p.id), label: p.name }))
+  // 'manual' stands for a null dns_provider_id: an order placed with manual DNS has no provider row
+  const providerOptions = [{ value: MANUAL_DNS, label: t('acme.manualDns') }, ...dnsProviders
+    .filter((p) => p.enabled !== false || p.id === order.dns_provider_id).map((p) => ({ value: String(p.id), label: p.name }))]
   const issued = status === 'issued' || (status === 'valid' && (order.certificate_id || order.error_message))
 
   return (
@@ -64,8 +66,8 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
             {order.renewal_retry_daily && <Notice tone="warn">{t('acme.renewalRetryDaily')}</Notice>}
             {proxy && <Notice>{t('acme.proxyOrderClientDriven')}</Notice>}
             {canChangeProvider && (
-              <Select id="order-dns-provider" label={t('acme.changeDnsProvider')} value={order.dns_provider_id == null ? '' : String(order.dns_provider_id)}
-                placeholder={order.dns_provider_id == null ? t('acme.manualDns') : undefined} options={providerOptions} onChange={(v) => v && onChangeDnsProvider(order, Number(v))} />
+              <Select id="order-dns-provider" label={t('acme.changeDnsProvider')} value={order.dns_provider_id == null ? MANUAL_DNS : String(order.dns_provider_id)}
+                options={providerOptions} onChange={(v) => v && onChangeDnsProvider(order, v === MANUAL_DNS ? null : Number(v))} />
             )}
             {!proxy && !order.opened_by_renewal && onToggleRenewal && (
               <label className="checkbox-line">

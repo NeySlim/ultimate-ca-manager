@@ -42,9 +42,33 @@ describe('DNS provider of an order', () => {
     const onChangeDnsProvider = vi.fn()
     renderTab({ selectedClientOrder: orders[0], onChangeDnsProvider })
     const select = screen.getByLabelText('acme.changeDnsProvider')
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Manual', 'Cloudflare'])
+    expect([...select.options].map((o) => o.textContent)).toEqual(['acme.manualDns', 'Manual', 'Cloudflare'])
     fireEvent.change(select, { target: { value: '2' } })
     expect(onChangeDnsProvider).toHaveBeenCalledWith(orders[0], 2)
+  })
+
+  it('shows an order placed without provider as manual DNS and sends null to go back to it', () => {
+    const onChangeDnsProvider = vi.fn()
+    const { unmount } = renderTab({ selectedClientOrder: { ...orders[0], dns_provider_id: null, dns_provider_name: null }, onChangeDnsProvider })
+    const select = screen.getByLabelText('acme.changeDnsProvider')
+    expect(select.selectedOptions[0].textContent).toBe('acme.manualDns')
+    unmount()
+    renderTab({ selectedClientOrder: { ...orders[0], dns_provider_id: 2 }, onChangeDnsProvider })
+    fireEvent.change(screen.getByLabelText('acme.changeDnsProvider'), { target: { value: 'manual' } })
+    expect(onChangeDnsProvider).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), null)
+  })
+
+  it('moves the ticked orders back to manual DNS', async () => {
+    mocks.bulk.mockResolvedValue({ data: { success: [1], failed: [] } })
+    const { container } = renderTab()
+    fireEvent.click(container.querySelector('input[data-select="1"]'))
+    fireEvent.click(screen.getByRole('button', { name: 'acme.changeDnsProvider' }))
+    const dialog = screen.getByTestId('change-dns-provider')
+    const confirm = within(dialog).getAllByRole('button', { name: 'acme.changeDnsProvider' }).pop()
+    expect(confirm).toBeDisabled()
+    fireEvent.change(within(dialog).getByLabelText('acme.provider'), { target: { value: 'manual' } })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(mocks.bulk).toHaveBeenCalledWith([1], null))
   })
 
   it.each([[{ is_proxy_order: true }], [{ opened_by_renewal: true }], [{ challenge_type: 'http-01' }]])('offers no choice on %j', (fields) => {
