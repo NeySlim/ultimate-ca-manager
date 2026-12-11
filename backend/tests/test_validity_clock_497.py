@@ -57,3 +57,28 @@ class TestCsrSignedAtALaterClock:
         assert r.status_code == 200, r.get_json()
         failed = r.get_json()['data']['failed']
         assert [f['id'] for f in failed] == [csr_id] and NO_EXPIRY_TEXT in failed[0]['error'], failed
+
+
+class TestApprovedWithoutExpiry:
+    def test_a_second_between_two_readings_does_not_cap_it(self, app, auth_client, create_user):
+        """The approved request without expiry is issued, not refused by its own approving policy."""
+        from tests.test_approval_on_sign_and_renew import _drop_policy, _operator, _policy
+        ca = _forever_root(auth_client)
+        pid = _policy(app, ca['id'], 'vc-approval')
+        operator = _operator(app, create_user)
+        cn = f'vc-{uuid.uuid4().hex[:8]}.example.test'
+        try:
+            r = operator.post('/api/v2/certificates', json={'cn': cn, 'ca_id': ca['id'], 'san_dns': [cn],
+                                                            'no_expiry': True})
+            assert r.status_code in (200, 201) and r.get_json()['data'].get('approval_required'), r.get_json()
+            approval_id = r.get_json()['data']['approval_id']
+            real, ticks = seconds_before_no_expiry, iter(range(0, 1000))
+
+            def later_each_call(start=None):
+                return real(start) - next(ticks)  # every reading one second later than the one before
+            with mock.patch('api.v2.policies.seconds_before_no_expiry', later_each_call):
+                r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
+            assert r.status_code == 200, r.get_json()
+            assert r.get_json()['data'].get('certificate_issued'), r.get_json()['data']
+        finally:
+            _drop_policy(app, pid)

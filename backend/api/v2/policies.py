@@ -591,9 +591,11 @@ def _issue_approved_certificate(approval):
     #      In seconds (#477): the exact duration stored with the request, else its days
     requested_validity = _stored_request_seconds(data, template)
     no_expiry = data.get('no_expiry') is True  # checked by the issue route before it was queued (#497)
+    # One reading of the clock: a second between two would read as a policy cap
+    longest = seconds_before_no_expiry() - 1
     if no_expiry:
-        requested_validity = seconds_before_no_expiry() - 1
-    effective_max = seconds_before_no_expiry() - 1
+        requested_validity = longest
+    effective_max = longest
     try:
         if approval.policy and approval.policy.is_active:
             policy_rules = approval.policy.get_rules() or {}
