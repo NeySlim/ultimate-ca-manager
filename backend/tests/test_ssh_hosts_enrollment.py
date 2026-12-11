@@ -93,6 +93,18 @@ class TestTokens:
         r = post_json(auth_client, '/api/v2/ssh/enrollment-tokens', {'ca_id': ca['id'], **body})
         assert r.status_code == status, r.data
 
+    @pytest.mark.parametrize('seconds', [10, 'past_end'])
+    def test_the_validity_refusal_names_a_fixed_rule(self, auth_client, seconds):
+        """The same words at every second, never a bound that moves with the clock (#497)."""
+        from utils.validity import seconds_before_no_expiry
+        ca = _host_ca(auth_client, f'Token rule CA {seconds}')
+        value = seconds_before_no_expiry() if seconds == 'past_end' else seconds
+        r = post_json(auth_client, '/api/v2/ssh/enrollment-tokens',
+                      {'ca_id': ca['id'], 'principals': ['a.example.com'], 'validity_seconds': value})
+        assert r.status_code == 400, r.data
+        assert r.get_json()['message'] == ('validity_seconds must be at least 60 and end before '
+                                           '9999-12-31T23:59:59Z')
+
     def test_a_user_ca_or_a_name_outside_the_ca_is_refused(self, auth_client):
         user_ca = _create_ssh_ca(auth_client, descr='Token user CA')
         assert post_json(auth_client, '/api/v2/ssh/enrollment-tokens',
