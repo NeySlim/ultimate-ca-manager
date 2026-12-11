@@ -323,3 +323,21 @@ class TestTemplateImport:
         assert f'{name} (no_expiry must be true or false)' in r.get_json()['data']['skipped_items']
         with app.app_context():
             assert CertificateTemplate.query.filter_by(name=name).first() is None
+
+    def test_an_import_does_not_turn_a_bound_template_without_expiry(self, app, auth_client, templates):
+        import json
+        from models.certificate_template import CertificateTemplate
+        finite = templates()
+        assert auth_client.patch('/api/v2/acme/settings', json={
+            'profiles': {'ne': {'template_id': finite['id']}}}).status_code == 200
+        try:
+            r = auth_client.post('/api/v2/templates/import', data={
+                'update_existing': 'true',
+                'json_content': json.dumps({'name': finite['name'], 'no_expiry': True})})
+            assert r.status_code == 200 and r.get_json()['data']['updated'] == 0, r.get_json()
+            skipped = ' '.join(r.get_json()['data']['skipped_items'])
+            assert finite['name'] in skipped and 'ACME profile ne' in skipped, skipped
+            with app.app_context():
+                assert db.session.get(CertificateTemplate, finite['id']).no_expiry is False
+        finally:
+            auth_client.patch('/api/v2/acme/settings', json={'profiles': {}})

@@ -56,6 +56,19 @@ from utils.validity import (coerce_validity_days, days_rule, requested_seconds, 
                             validity_days_in_range)
 
 
+def _bound_no_expiry_refusal(template, data):
+    """Why *data* cannot turn *template* without expiry: a protocol profile it backs issues
+    for a duration (#497); None otherwise."""
+    if data.get('no_expiry') is not True or template.no_expiry:
+        return None
+    from utils.no_expiry import bound_protocol_profiles
+    bound = bound_protocol_profiles(template.id)
+    if bound:
+        return (f"Template '{template.name}' is bound to {', '.join(bound)}: "
+                'a template without expiry cannot back a protocol profile')
+    return None
+
+
 def _apply_validity(template, data):
     """Write the duration *data* names (#477). ``validity_days`` alone and equal to the
     stored day count keeps the exact seconds a client that knows only days sent back."""
@@ -526,13 +539,9 @@ def update_template(template_id):
     if 'key_type' in data:
         template.key_type = data['key_type']
 
-    # A template bound to a protocol profile issues for a duration (#497)
-    if data.get('no_expiry') and not template.no_expiry:
-        from utils.no_expiry import bound_protocol_profiles
-        bound = bound_protocol_profiles(template.id)
-        if bound:
-            return error_response(f"Template '{template.name}' is bound to {', '.join(bound)}: "
-                                  'a template without expiry cannot back a protocol profile', 400)
+    refusal = _bound_no_expiry_refusal(template, data)
+    if refusal:
+        return error_response(refusal, 400)
     # Already coerced by _validate_template_payload
     _apply_validity(template, data)
 
@@ -891,6 +900,11 @@ def import_template():
                     skipped.append(f"{tpl_data['name']} ({err})")
                     continue
                 
+                err = _bound_no_expiry_refusal(existing, tpl_data)
+                if err:
+                    skipped.append(f"{tpl_data['name']} ({err})")
+                    continue
+
                 # Update existing
                 existing.description = tpl_data.get('description', existing.description)
                 existing.template_type = tpl_data.get('template_type', existing.template_type)
