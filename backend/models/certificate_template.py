@@ -24,7 +24,9 @@ class CertificateTemplate(db.Model):
     validity_days = db.Column(db.Integer,
                               default=DEFAULT_TEMPLATE_VALIDITY_DAYS)
     # The exact duration (#477), validity_days then being its ceiling in days; NULL: days alone
-    validity_seconds = db.Column(db.Integer)
+    validity_seconds = db.Column(db.BigInteger)
+    # notAfter 99991231235959Z (RFC 5280 §4.1.2.5), never bound to a protocol profile (#497)
+    no_expiry = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     digest = db.Column(db.String(20), default='sha256')
     
     # DN Template (JSON) - Can use variables like {username}, {email}, {hostname}
@@ -126,6 +128,7 @@ class CertificateTemplate(db.Model):
             "key_type": self.key_type,
             "validity_days": self.validity_days,
             "validity_seconds": stored_validity(self),
+            "no_expiry": bool(self.no_expiry),
             "digest": self.digest,
             "dn_template": json.loads(self.dn_template) if self.dn_template else {},
             "extensions_template": json.loads(self.extensions_template) if self.extensions_template else {},
