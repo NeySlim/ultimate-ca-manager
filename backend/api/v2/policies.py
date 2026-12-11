@@ -283,12 +283,21 @@ def _issue_approved_csr(approval, data):
         raise ValueError('The signing CA no longer exists')
     duplicate_ids = _close_duplicate_requests(approval, 'csr_id', cert.id)
     sign_notices = []
+    from cryptography.x509 import load_pem_x509_certificate
+    from utils import no_expiry as no_expiry_mod
+    no_expiry = data.get('no_expiry') is True  # checked before it was queued (#497), again here
+    if no_expiry:
+        refusal = no_expiry_mod.issuer_refusal(
+            load_pem_x509_certificate(base64.b64decode(ca.crt)).not_valid_after_utc, ca)
+        if refusal:
+            raise ValueError(refusal)
     from services.cabf.context import requested_validity
     with requested_validity(data.get('validity_explicit') is True):
         signed = CertificateService.sign_csr(
             cert_id=cert.id, caref=ca.refid,
             validity_days=int(data.get('validity_days') or 365),
             validity_seconds=_stored_request_seconds(data) if data.get('validity_seconds') else None,
+            not_after=no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else None,
             cert_type=data.get('cert_type') or 'server_cert',
             extra_ekus=data.get('extra_ekus'),
             allow_sensitive_ekus=True,
@@ -580,6 +589,9 @@ def _issue_approved_certificate(approval):
     #      the same way — the template's digest is imposed at signing)
     #      In seconds (#477): the exact duration stored with the request, else its days
     requested_validity = _stored_request_seconds(data, template)
+    no_expiry = data.get('no_expiry') is True  # checked by the issue route before it was queued (#497)
+    if no_expiry:
+        requested_validity = seconds_before_no_expiry() - 1
     effective_max = seconds_before_no_expiry() - 1
     try:
         if approval.policy and approval.policy.is_active:
@@ -612,6 +624,11 @@ def _issue_approved_certificate(approval):
     ca_cert = x509.load_pem_x509_certificate(ca_cert_pem, default_backend())
     from utils.ca_signing_window import check_issuer_window
     check_issuer_window(ca_cert)
+    if no_expiry:
+        from utils.no_expiry import issuer_refusal
+        refusal = issuer_refusal(ca_cert.not_valid_after_utc, ca)
+        if refusal:
+            raise ValueError(refusal)
     from services.hsm.ca_key_loader import get_ca_signing_key
     ca_key = get_ca_signing_key(ca)
     
@@ -664,6 +681,9 @@ def _issue_approved_certificate(approval):
     # Reported to the approver like the issue form reports it to the requester
     _notices = []
     _capper = _capped_by or (approval.policy.name if approval.policy and effective_max < requested_validity else None)
+    if no_expiry and _capper:
+        from utils.no_expiry import policy_refusal
+        raise PolicyViolation(policy_refusal(_capper))
     if _capper and validity_seconds < requested_validity:
         _notices.append(notices_mod.duration_shortened(
             requested_validity, validity_seconds,
@@ -683,7 +703,8 @@ def _issue_approved_certificate(approval):
     
     subject = x509.Name(subject_attrs)
     now = utc_now()
-    not_after = now + timedelta(seconds=validity_seconds)
+    from utils.validity import NO_EXPIRY_NOT_AFTER
+    not_after = NO_EXPIRY_NOT_AFTER if no_expiry else now + timedelta(seconds=validity_seconds)
 
     # CA-chain sanity: validity must not extend past the CA's own certificate
     ca_not_after = ca_cert.not_valid_after_utc.replace(tzinfo=None)
@@ -878,7 +899,7 @@ def _issue_approved_certificate(approval):
     # name), so it reflects a `curve` override too; compute_template_overrides
     # normalizes it to the template's label form for the divergence check.
     template_overrides = compute_template_overrides(
-        template, key_type=normalized_key, validity_seconds=validity_seconds,
+        template, key_type=normalized_key, validity_seconds=None if no_expiry else validity_seconds,
         digest=template.digest if template else None,
         key_usage=requested_ku, inherited_key_usage=inherited_ku,
         public_key=new_key.public_key(), ekus=base_ekus,

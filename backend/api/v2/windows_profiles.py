@@ -446,6 +446,10 @@ def _template_id_list(value):
     found = {t.id for t in CertificateTemplate.query.filter(CertificateTemplate.id.in_(ids)).all()} if ids else set()
     if found != set(ids):
         return None, f'template not found: {sorted(set(ids) - found)}'
+    from utils.no_expiry import binding_refusal
+    refusal = binding_refusal(ids)
+    if refusal:
+        return None, refusal
     return ids, None
 
 

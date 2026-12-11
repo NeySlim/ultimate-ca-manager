@@ -33,8 +33,9 @@ import fips_mode
 from fips_mode import FipsRestricted
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.signing_ca import chain_refusal
+from utils import no_expiry as no_expiry_mod
 from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MIN_VALIDITY_SECONDS, SECONDS_PER_DAY,
-                            seconds_before_no_expiry)
+                            is_no_expiry, seconds_before_no_expiry)
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.ca_pointer_extensions import (NO_REV_AVAIL_OID, ShortLivedMustStaple, add_ca_pointer_extensions,
                                          apply_short_lived)
@@ -533,14 +534,22 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     _check_key(public_key, rekey)
 
     seconds = _requested_seconds(original, validity_days, validity_seconds)
+    # A certificate without expiry renews without expiry unless a duration is asked (#497)
+    no_expiry = validity_days is None and validity_seconds is None and is_no_expiry(original.not_valid_after_utc)
+    if no_expiry:
+        refusal = no_expiry_mod.issuer_refusal(ca_cert.not_valid_after_utc, ca)
+        if refusal:
+            raise RenewalError(f'Cannot renew without expiry: {refusal}', 400)
     sign_hash, granted, notices = _apply_policies(cert, ca, ca_key, original, seconds,
                                                   pq_hybrid=related_to is not None)
+    if no_expiry and granted < seconds:
+        raise RenewalError('Cannot renew without expiry: a policy caps the validity', 400)
     from services.cabf import profile as cabf_profile, ucm_generated_keys
     if not _is_ca_certificate(original):  # BR 6.3.2: a configured duration capped in the mode
         granted = cabf_profile.configured_duration(ca_key, granted, int(CERT_NOT_BEFORE_SKEW.total_seconds()),
                                                    notices)
     now = utc_now()
-    wanted = now + timedelta(seconds=granted)
+    wanted = no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else now + timedelta(seconds=granted)
     not_after = clamp_not_after(wanted, ca_cert)
     if not_after < wanted:
         left = (not_after - now).total_seconds()

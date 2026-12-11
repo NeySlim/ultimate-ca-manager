@@ -131,6 +131,10 @@ def template_binding_error(profile_name, template_id):
         return f"profile '{profile_name}': template {template_id} not found"
     if template.template_type == 'ca':
         return f"profile '{profile_name}': CA templates cannot be bound to an ACME profile"
+    from utils.no_expiry import protocol_template_refusal
+    refusal = protocol_template_refusal(template)
+    if refusal:
+        return f"profile '{profile_name}': {refusal}"
     ekus = template_extensions(template).get('extended_key_usage')
     if isinstance(ekus, list) and ekus:
         oids, err = normalize_extra_ekus(ekus)

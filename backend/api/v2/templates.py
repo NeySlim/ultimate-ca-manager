@@ -59,6 +59,8 @@ from utils.validity import (coerce_validity_days, days_rule, requested_seconds, 
 def _apply_validity(template, data):
     """Write the duration *data* names (#477). ``validity_days`` alone and equal to the
     stored day count keeps the exact seconds a client that knows only days sent back."""
+    if 'no_expiry' in data:
+        template.no_expiry = data['no_expiry']
     if data.get('validity_seconds') is not None:
         template.validity_days, template.validity_seconds = data['validity_days'], data['validity_seconds']
     elif 'validity_seconds' in data or (
@@ -175,6 +177,11 @@ def _validate_template_payload(data, *, partial=False):
     elif not partial:
         # default applied at object creation, no-op
         pass
+    if 'no_expiry' in data:
+        if data['no_expiry'] is None:
+            data['no_expiry'] = False
+        if not isinstance(data['no_expiry'], bool):
+            return False, 'no_expiry must be true or false'
     if 'validity_seconds' in data:
         if data['validity_seconds'] in (None, ''):
             data['validity_seconds'] = None   # the days alone
@@ -388,6 +395,7 @@ def create_template():
         validity_days=data.get('validity_days',
                                 DEFAULT_TEMPLATE_VALIDITY_DAYS),
         validity_seconds=data.get('validity_seconds'),
+        no_expiry=bool(data.get('no_expiry', False)),
         digest=data.get('digest', 'sha256'),
         dn_template=json.dumps(data.get('dn_template', {})),
         extensions_template=json.dumps(extensions),
@@ -518,6 +526,13 @@ def update_template(template_id):
     if 'key_type' in data:
         template.key_type = data['key_type']
 
+    # A template bound to a protocol profile issues for a duration (#497)
+    if data.get('no_expiry') and not template.no_expiry:
+        from utils.no_expiry import bound_protocol_profiles
+        bound = bound_protocol_profiles(template.id)
+        if bound:
+            return error_response(f"Template '{template.name}' is bound to {', '.join(bound)}: "
+                                  'a template without expiry cannot back a protocol profile', 400)
     # Already coerced by _validate_template_payload
     _apply_validity(template, data)
 
@@ -692,6 +707,7 @@ def duplicate_template(template_id):
         key_type=template.key_type,
         validity_days=template.validity_days,
         validity_seconds=template.validity_seconds,
+        no_expiry=bool(template.no_expiry),
         digest=template.digest,
         dn_template=template.dn_template,
         extensions_template=template.extensions_template,
@@ -743,6 +759,7 @@ def _template_export_dict(template):
         'validity_days': template.validity_days,
         # NULL for days alone; an older version reads validity_days, the ceiling in days
         'validity_seconds': template.validity_seconds,
+        'no_expiry': bool(template.no_expiry),
         'digest': template.digest,
         'dn_template': template.dn_template,
         'extensions_template': template.extensions_template,
@@ -917,6 +934,7 @@ def import_template():
                     validity_days=tpl_data.get(
                         'validity_days', DEFAULT_TEMPLATE_VALIDITY_DAYS),
                     validity_seconds=tpl_data.get('validity_seconds'),
+                    no_expiry=bool(tpl_data.get('no_expiry', False)),
                     digest=tpl_data.get('digest', 'sha256'),
                     dn_template=json.dumps(tpl_data.get('dn_template') or {}),
                     extensions_template=json.dumps(tpl_data.get('extensions_template') or {}),

@@ -306,6 +306,10 @@ def announced_templates(ca, templates, *, log=True):
             logger.log(level, msg, *args)
 
     for template in templates:
+        if getattr(template, 'no_expiry', False):
+            # WSTEP issues for a duration and refuses it (#497)
+            say(logging.INFO, "XCEP: template %r left out, it issues certificates without expiry", template.name)
+            continue
         if issues_only_capped_ekus(template):
             # WSTEP refuses it (OCSP Signing): announcing it would have the client enroll in vain
             say(logging.INFO, "XCEP: template %r left out, its EKUs are never issued to an enrollee",

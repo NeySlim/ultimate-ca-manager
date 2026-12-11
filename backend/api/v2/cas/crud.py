@@ -528,11 +528,29 @@ def create_ca():
 
         username = g.user.username if hasattr(g, 'user') else (g.current_user.username if hasattr(g, 'current_user') else 'system')
 
-        # No ceiling of policy (#497): the duration only ends before 9999-12-31T23:59:59Z.
+        # No ceiling of policy (#497): the duration only ends before 9999-12-31T23:59:59Z, or
+        # never with no_expiry (notAfter 99991231235959Z), under a parent without expiry.
         # validityDays, when given, takes precedence for a CA that does not
         # last a whole number of years (#378).
+        from utils import no_expiry as no_expiry_mod
+        if 'noExpiry' in data and 'no_expiry' not in data:
+            data['no_expiry'] = data['noExpiry']
+        no_expiry, no_expiry_err = no_expiry_mod.requested(data, 'validityDays', 'validityYears')
+        if no_expiry_err:
+            return error_response(no_expiry_err, 400)
+        if no_expiry and data.get('type') not in ('root', 'intermediate', None):
+            return error_response('no_expiry applies to a root or an intermediate CA', 400)
+        if no_expiry and data.get('cabfMode', data.get('cabf_mode')) is True:
+            return error_response('A CA in CA/Browser Forum mode cannot be without expiry '
+                                  '(BR 6.3.2 sets a maximum validity)', 400)
+        if no_expiry and caref:
+            refusal = no_expiry_mod.issuer_refusal(parent_cert.not_valid_after_utc, parent_ca, 'parent CA')
+            if refusal:
+                return error_response(refusal[0].upper() + refusal[1:], 400)
         raw_days = data.get('validityDays')
-        if raw_days is not None and raw_days != '':
+        if no_expiry:
+            validity_days = None
+        elif raw_days is not None and raw_days != '':
             validity_days = coerce_validity_days(raw_days)
             if validity_days is None or not validity_days_in_range(validity_days):
                 return error_response(f'validityDays must be an integer ({days_rule()})', 400)
@@ -742,6 +760,7 @@ def create_ca():
             dn=dn,
             key_type=key_type,
             validity_days=validity_days,
+            no_expiry=no_expiry,
             digest=digest,
             caref=caref,
             username=username,

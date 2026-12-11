@@ -262,6 +262,20 @@ def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=(), 
     return None, validity_seconds, notices_mod.collect(notice, advisories)
 
 
+def _no_expiry_refusal(ca, granted, probe):
+    """Why *ca* cannot sign without expiry, or the policy that capped *probe* to *granted* (#497)."""
+    from utils import no_expiry as no_expiry_mod
+    ca_cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
+    return (no_expiry_mod.issuer_refusal(ca_cert.not_valid_after_utc, ca)
+            or ('A policy caps the validity: a certificate without expiry is refused' if granted < probe else None))
+
+
+def _no_expiry_probe(whole_days):
+    from utils import no_expiry as no_expiry_mod
+    probe = no_expiry_mod.policy_probe_seconds()
+    return probe - probe % SECONDS_PER_DAY if whole_days else probe
+
+
 def _validity_request_data(seconds):
     """The duration an approval stores: the days, and the exact seconds when not whole days."""
     data = {'validity_days': days_view(seconds)}
@@ -340,7 +354,7 @@ def _ca_signing_refusal(backend_cert_type, extra_san):
 
 
 def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_ekus, validity_notice=None,
-                      extra_san=None, custom_extensions=None, override=False):
+                      extra_san=None, custom_extensions=None, override=False, no_expiry=False):
     """Queue the signing for approval when a policy requires it: ``(policy,
     approval)`` or ``(None, None)``. Raises on evaluation error."""
     from services.approval_gate import queue_if_approval_required
@@ -363,6 +377,7 @@ def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_e
             'validity_explicit': 'validity_days' in data or 'validity_seconds' in data,
             # The requester's override of a taken unique subject, shown to the approver
             OVERRIDE_FIELD: override,
+            **({'no_expiry': True} if no_expiry else {}),
         },
         comment=data.get('approval_comment'),
     )
@@ -1211,6 +1226,10 @@ def sign_csr(csr_id):
     data = request.get_json(silent=True) or {}
     override = override_requested(data)
     ca_id = data.get('ca_id')
+    from utils import no_expiry as no_expiry_mod
+    no_expiry, no_expiry_err = no_expiry_mod.requested(data)
+    if no_expiry_err:
+        return error_response(no_expiry_err, 400)
     validity_days = coerce_validity_days(data.get('validity_days', 365))
     if validity_days is None:
         return error_response('validity_days must be an integer', 400)
@@ -1248,7 +1267,9 @@ def sign_csr(csr_id):
         return error_response(*ca_refusal)
     # A CA is issued in whole days
     signs_ca = backend_cert_type in _CA_CERT_TYPES
-    if signs_ca and validity_seconds % SECONDS_PER_DAY:
+    if no_expiry:  # the policies see the longest finite duration: a cap refuses it
+        validity_seconds = _no_expiry_probe(signs_ca)
+    elif signs_ca and validity_seconds % SECONDS_PER_DAY:
         return error_response('An intermediate CA is issued for a whole number of days: '
                               'validity_seconds must be a multiple of 86400', 400)
 
@@ -1288,18 +1309,23 @@ def sign_csr(csr_id):
     if malformed:
         return error_response(malformed, 400)
 
+    probe = validity_seconds
     refusal, validity_seconds, validity_notice = _policy_rule_refusal(
         ca, cert, data.get('template_id'), validity_seconds,
         extra_dns=(extra_san or {}).get('san_dns') or (), whole_days=signs_ca)
     if refusal:
         return error_response(refusal, 400)
+    if no_expiry:
+        refusal = _no_expiry_refusal(ca, validity_seconds, probe)
+        if refusal:
+            return error_response(refusal, 400)
     # An issuance policy that requires approval binds this path as it binds
     # the issue form (administrators bypass). Fail closed on any error.
     try:
         policy, approval = _approval_for_csr(
             g.current_user, ca, cert, data, validity_seconds, backend_cert_type, extra_ekus,
             validity_notice=validity_notice, extra_san=extra_san, custom_extensions=custom_extensions,
-            override=override)
+            override=override, no_expiry=no_expiry)
     except Exception as e:
         refused = locked_refusal(e)
         if refused is not None:
@@ -1313,12 +1339,13 @@ def sign_csr(csr_id):
                                 message='CSR signing submitted for approval',
                                 meta=notices_mod.meta_with_notices(notices_mod.collect(validity_notice)))
 
-    # Clamp validity to CA expiration
+    # Clamp validity to CA expiration (a certificate without expiry is never clamped)
     ca_clamp_notice = None
     try:
-        validity_seconds, ca_clamp_notice, expired = _ca_clamped_validity(ca, validity_seconds)
-        if expired:
-            return error_response(expired, 400)
+        if not no_expiry:
+            validity_seconds, ca_clamp_notice, expired = _ca_clamped_validity(ca, validity_seconds)
+            if expired:
+                return error_response(expired, 400)
     except Exception as e:
         logger.warning(f"Could not clamp validity to CA expiration: {e}")
 
@@ -1332,6 +1359,7 @@ def sign_csr(csr_id):
                 caref=ca.refid,
                 validity_days=days_view(validity_seconds),
                 validity_seconds=validity_seconds,
+                not_after=no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else None,
                 cert_type=backend_cert_type,
                 extra_ekus=extra_ekus,
                 # An operator explicitly signing a CSR may issue delegated
@@ -1356,7 +1384,7 @@ def sign_csr(csr_id):
             resource_type='ca' if is_ca_result else 'certificate',
             resource_id=signed_result.id,
             resource_name=signed_result.descr if is_ca_result else cert.subject,
-            details=f'CSR signed as {"Intermediate CA" if is_ca_result else "certificate"} by CA {ca.descr} (id={ca_id}), validity={_validity_words(validity_seconds)}'
+            details=f'CSR signed as {"Intermediate CA" if is_ca_result else "certificate"} by CA {ca.descr} (id={ca_id}), validity={"without expiry" if no_expiry else _validity_words(validity_seconds)}'
                     + (f', names added: {", ".join(v for vs in extra_san.values() for v in vs)}' if extra_san else '')
         )
         
@@ -1422,6 +1450,10 @@ def bulk_sign_csrs():
     data = request.get_json()
 
     ca_id = data.get('ca_id')
+    from utils import no_expiry as no_expiry_mod
+    no_expiry, no_expiry_err = no_expiry_mod.requested(data)
+    if no_expiry_err:
+        return error_response(no_expiry_err, 400)
     validity_days = coerce_validity_days(data.get('validity_days', 365))
     if validity_days is None:
         return error_response('validity_days must be an integer', 400)
@@ -1443,12 +1475,18 @@ def bulk_sign_csrs():
     if disabled:
         return error_response(disabled, 400)
 
-    # Clamp validity to CA expiration
+    if no_expiry:
+        refusal = _no_expiry_refusal(ca, 1, 0)
+        if refusal:
+            return error_response(refusal, 400)
+        validity_seconds = _no_expiry_probe(False)
+    # Clamp validity to CA expiration (a certificate without expiry is never clamped)
     bulk_clamp_notice = None
     try:
-        validity_seconds, bulk_clamp_notice, expired = _ca_clamped_validity(ca, validity_seconds)
-        if expired:
-            return error_response(expired, 400)
+        if not no_expiry:
+            validity_seconds, bulk_clamp_notice, expired = _ca_clamped_validity(ca, validity_seconds)
+            if expired:
+                return error_response(expired, 400)
     except Exception as e:
         logger.warning(f"Could not clamp validity to CA expiration: {e}")
 
@@ -1478,13 +1516,15 @@ def bulk_sign_csrs():
                 continue
             refusal, item_validity, _item_notice = _policy_rule_refusal(
                 ca, cert, data.get('template_id'), validity_seconds)
+            if not refusal and no_expiry:
+                refusal = _no_expiry_refusal(ca, item_validity, validity_seconds)
             if refusal:
                 results['failed'].append({'id': csr_id, 'error': refusal})
                 continue
             try:
                 policy, approval = _approval_for_csr(
                     g.current_user, ca, cert, data, item_validity, 'server_cert', None,
-                    validity_notice=_item_notice)
+                    validity_notice=_item_notice, no_expiry=no_expiry)
             except Exception as e:
                 # Rolled back: a failed flush would otherwise fail every request after this one
                 db.session.rollback()
@@ -1507,6 +1547,7 @@ def bulk_sign_csrs():
                 signed_cert = CertificateService.sign_csr(
                     cert_id=csr_id, caref=ca.refid, validity_days=days_view(item_validity),
                     validity_seconds=item_validity,
+                    not_after=no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else None,
                     allow_sensitive_ekus=True,
                     username=getattr(g.current_user, 'username', 'system'),
                     policy_template_id=data.get('template_id'), notices=item_notices)

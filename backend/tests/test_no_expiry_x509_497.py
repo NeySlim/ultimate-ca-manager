@@ -1,0 +1,199 @@
+"""X.509 certificates without expiry (#497): notAfter 99991231235959Z (RFC 5280 §4.1.2.5), asked for
+with ``no_expiry: true`` or by a template, refused under an issuing CA that ends (never clamped),
+in CA/Browser Forum mode, beyond a policy cap, and as the template of a protocol profile."""
+import base64
+import uuid
+from datetime import datetime, timezone
+
+import pytest
+from cryptography import x509
+
+from models import CA, Certificate, db
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
+
+NO_EXPIRY = datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+GENERALIZED = b'\x18\x0f99991231235959Z'
+REFUSED = 'a certificate without expiry needs an issuing CA without expiry'
+
+
+def _ca(auth_client, cn=None, **body):
+    data = {'type': 'root', 'commonName': cn or f'NE {uuid.uuid4().hex[:8]}', 'keyAlgo': 'EC', 'keySize': 256,
+            **body}
+    return auth_client.post('/api/v2/cas', json=data)
+
+
+def _ca_cert(app, ca_id):
+    with app.app_context():
+        return x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca_id).crt))
+
+
+def _leaf(app, cert_id):
+    with app.app_context():
+        return x509.load_pem_x509_certificate(base64.b64decode(db.session.get(Certificate, cert_id).crt))
+
+
+@pytest.fixture
+def forever_root(auth_client):
+    r = _ca(auth_client, no_expiry=True)
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()['data']
+
+
+@pytest.fixture
+def templates(auth_client):
+    made = []
+
+    def make(**body):
+        r = auth_client.post('/api/v2/templates', json={
+            'name': f'ne-{uuid.uuid4().hex[:8]}', 'template_type': 'web_server', **body})
+        assert r.status_code == 201, r.get_json()
+        made.append(r.get_json()['data']['id'])
+        return r.get_json()['data']
+    yield make
+    for template_id in made:
+        auth_client.delete(f'/api/v2/templates/{template_id}')
+
+
+def _issue(auth_client, ca, **body):
+    cn = f'ne-{uuid.uuid4().hex[:8]}.example.test'
+    return auth_client.post('/api/v2/certificates', json={'cn': cn, 'ca_id': ca['id'], 'san_dns': [cn], **body})
+
+
+def _csr_id(auth_client):
+    r = auth_client.post('/api/v2/csrs', json={'cn': f'nec-{uuid.uuid4().hex[:8]}.example.test'})
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()['data']['id']
+
+
+class TestAuthorities:
+    def test_a_root_without_expiry_is_generalized_time_9999(self, app, forever_root):
+        cert = _ca_cert(app, forever_root['id'])
+        assert cert.not_valid_after_utc == NO_EXPIRY
+        assert GENERALIZED in cert.tbs_certificate_bytes
+
+    def test_an_intermediate_needs_a_parent_without_expiry(self, app, auth_client, forever_root, create_ca):
+        ok = _ca(auth_client, type='intermediate', parentCAId=forever_root['id'], no_expiry=True)
+        assert ok.status_code == 201, ok.get_json()
+        assert _ca_cert(app, ok.get_json()['data']['id']).not_valid_after_utc == NO_EXPIRY
+        finite = create_ca(cn=f'NE finite {uuid.uuid4().hex[:6]}')
+        refused = _ca(auth_client, type='intermediate', parentCAId=finite['id'], no_expiry=True)
+        assert refused.status_code == 400
+        assert 'a CA without expiry needs a parent CA without expiry' in refused.get_json()['message']
+
+    def test_refused_in_cabf_mode_and_with_a_duration(self, auth_client):
+        assert _ca(auth_client, no_expiry=True, cabfMode=True, keyAlgo='EC-P256').status_code == 400
+        assert _ca(auth_client, no_expiry=True, validityYears=10).status_code == 400
+        assert _ca(auth_client, no_expiry='yes').status_code == 400
+
+
+class TestLeaves:
+    def test_issued_under_a_ca_without_expiry(self, app, auth_client, forever_root):
+        r = _issue(auth_client, forever_root, no_expiry=True)
+        assert r.status_code == 201, r.get_json()
+        cert = _leaf(app, r.get_json()['data']['id'])
+        assert cert.not_valid_after_utc == NO_EXPIRY and GENERALIZED in cert.tbs_certificate_bytes
+
+    @pytest.mark.parametrize('door', ['issue', 'csr_sign', 'csr_bulk_sign'])
+    def test_refused_under_a_ca_that_ends(self, auth_client, create_ca, door):
+        ca = create_ca(cn=f'NE ends {uuid.uuid4().hex[:6]}')
+        if door == 'issue':
+            r = _issue(auth_client, ca, no_expiry=True)
+        elif door == 'csr_sign':
+            r = auth_client.post(f'/api/v2/csrs/{_csr_id(auth_client)}/sign', json={'ca_id': ca['id'],
+                                                                                  'no_expiry': True})
+        else:
+            r = auth_client.post('/api/v2/csrs/bulk/sign', json={'ids': [_csr_id(auth_client)], 'ca_id': ca['id'],
+                                                                 'no_expiry': True})
+        assert r.status_code == 400, r.get_json()
+        assert REFUSED in r.get_json()['message']
+
+    @pytest.mark.parametrize('bulk', [False, True])
+    def test_a_csr_signed_without_expiry(self, app, auth_client, forever_root, bulk):
+        csr_id = _csr_id(auth_client)
+        if bulk:
+            r = auth_client.post('/api/v2/csrs/bulk/sign', json={'ids': [csr_id], 'ca_id': forever_root['id'],
+                                                                 'no_expiry': True})
+            assert r.status_code == 200 and r.get_json()['data']['success'] == [csr_id], r.get_json()
+        else:
+            r = auth_client.post(f'/api/v2/csrs/{csr_id}/sign', json={'ca_id': forever_root['id'], 'no_expiry': True})
+            assert r.status_code == 200, r.get_json()
+        assert _leaf(app, csr_id).not_valid_after_utc == NO_EXPIRY
+
+    def test_not_with_a_duration(self, auth_client, forever_root):
+        r = _issue(auth_client, forever_root, no_expiry=True, validity_days=30)
+        assert r.status_code == 400 and 'no_expiry' in r.get_json()['message']
+
+    def test_a_policy_cap_refuses_it(self, app, auth_client, forever_root):
+        from models.policy import CertificatePolicy
+        with app.app_context():
+            pol = CertificatePolicy(name=f'ne-cap-{uuid.uuid4().hex[:6]}', policy_type='issuance',
+                                    ca_id=forever_root['id'], requires_approval=False, is_active=True, priority=1)
+            pol.set_rules({'max_validity_days': 365})
+            db.session.add(pol)
+            db.session.commit()
+            pid = pol.id
+        try:
+            r = _issue(auth_client, forever_root, no_expiry=True)
+            assert r.status_code == 400 and 'without expiry' in r.get_json()['message'], r.get_json()
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(CertificatePolicy, pid))
+                db.session.commit()
+
+    def test_renewed_without_expiry(self, app, auth_client, forever_root):
+        cert_id = _issue(auth_client, forever_root, no_expiry=True).get_json()['data']['id']
+        r = auth_client.post(f'/api/v2/certificates/{cert_id}/renew', json={})
+        assert r.status_code == 200, r.get_json()
+        assert _leaf(app, cert_id).not_valid_after_utc == NO_EXPIRY
+
+
+class TestTemplates:
+    def test_a_template_without_expiry_issues_without_expiry(self, app, auth_client, forever_root, templates):
+        tpl = templates(no_expiry=True)
+        assert tpl['no_expiry'] is True
+        r = _issue(auth_client, forever_root, template_id=tpl['id'])
+        assert r.status_code == 201, r.get_json()
+        assert _leaf(app, r.get_json()['data']['id']).not_valid_after_utc == NO_EXPIRY
+        # A duration named by the request wins over the template's
+        r = _issue(auth_client, forever_root, template_id=tpl['id'], validity_days=30)
+        assert r.status_code == 201, r.get_json()
+
+    def test_under_a_ca_that_ends_it_is_refused(self, auth_client, create_ca, templates):
+        tpl = templates(no_expiry=True)
+        r = _issue(auth_client, create_ca(cn=f'NE tpl {uuid.uuid4().hex[:6]}'), template_id=tpl['id'])
+        assert r.status_code == 400 and REFUSED in r.get_json()['message']
+
+    def test_never_bound_to_a_protocol_profile(self, app, auth_client, templates):
+        forever, finite = templates(no_expiry=True), templates()
+        r = auth_client.patch('/api/v2/acme/settings', json={'profiles': {'ne': {'template_id': forever['id']}}})
+        assert r.status_code == 400 and 'without expiry' in r.get_json()['message']
+        with app.app_context():
+            from api.v2.scep import _validate_profile_payload
+            ok, err = _validate_profile_payload({'name': 'ne', 'template_id': forever['id']}, partial=True)
+            assert not ok and 'without expiry' in err
+            from api.v2.windows_profiles import _template_id_list
+            ids, err = _template_id_list([forever['id']])
+            assert ids is None and 'without expiry' in err
+        # A template bound to a profile cannot become one without expiry
+        assert auth_client.patch('/api/v2/acme/settings', json={
+            'profiles': {'ne': {'template_id': finite['id']}}}).status_code == 200
+        try:
+            r = auth_client.put(f'/api/v2/templates/{finite["id"]}', json={'no_expiry': True})
+            assert r.status_code == 400 and 'ACME profile ne' in r.get_json()['message']
+        finally:
+            auth_client.patch('/api/v2/acme/settings', json={'profiles': {}})
+
+    def test_a_binding_made_before_refuses_issuance(self, app, templates):
+        tpl = templates()
+        from models.certificate_template import CertificateTemplate
+        from utils.no_expiry import NoExpiryTemplate
+        from services.wstep.wstep_service import _template_seconds
+        with app.app_context():
+            row = db.session.get(CertificateTemplate, tpl['id'])
+            row.no_expiry = True
+            db.session.commit()
+            with pytest.raises(NoExpiryTemplate):
+                _template_seconds(row, 30)
+            from services.xcep.policy_builder import announced_templates
+            assert list(announced_templates(None, [row], log=False)) == []

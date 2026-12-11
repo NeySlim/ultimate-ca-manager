@@ -1602,8 +1602,9 @@ class SCEPService:
         tpl_ext = {}
         validity_seconds = int(validity_days) * SECONDS_PER_DAY
         if self.template is not None:
-            # The template's exact duration (#477), else its days
-            validity_seconds = stored_validity(self.template) or validity_seconds
+            # The template's exact duration (#477), else its days; never one without expiry (#497)
+            from utils.no_expiry import protocol_seconds
+            validity_seconds = protocol_seconds(self.template) or validity_seconds
             raw_ext = self.template.extensions_template
             try:
                 for _ in range(2):  # tolerate double-encoded JSON
