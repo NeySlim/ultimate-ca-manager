@@ -42,9 +42,21 @@ test('an order moves to another DNS provider, alone and with others, and the res
   const dialog = page.getByTestId('change-dns-provider')
   await dialog.getByLabel('DNS Provider').selectOption({ label: second.name })
   await shoot(page, 'bulk-dialog')
+  // The toast line shows the latest message alone, and another test's live event can replace it at
+  // once: every message the line shows from the click on is recorded
+  await page.evaluate(() => {
+    const shown: string[] = []
+    ;(window as any).__toastsShown = shown
+    new MutationObserver(() => {
+      const line = document.getElementById('toast')
+      const text = line?.classList.contains('visible') ? line.textContent?.trim() : ''
+      if (text && shown[shown.length - 1] !== text) shown.push(text)
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] })
+  })
   await dialog.getByRole('button', { name: 'Change DNS provider' }).click()
+  await expect.poll(() => page.evaluate(() => (window as any).__toastsShown as string[]))
+    .toContainEqual(expect.stringContaining('Change DNS provider: 2 succeeded'))
   await expect.poll(async () => (await api.get(`/acme/client/orders/${two}`)).dns_provider_id).toBe(second.id)
   await expect.poll(async () => (await api.get(`/acme/client/orders/${three}`)).dns_provider_id).toBe(second.id)
-  await expect(page.getByText('Change DNS provider: 2 succeeded')).toBeVisible()
   await shoot(page, 'bulk-result')
 })
