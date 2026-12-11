@@ -121,3 +121,35 @@ class TestCaCreatedAtALaterClock:
             r = auth_client.post('/api/v2/cas', json={'type': 'root', 'commonName': f'VC {uuid.uuid4().hex[:8]}',
                                                       'keyAlgo': 'EC', 'keySize': 256, 'validityDays': days})
         assert r.status_code == 400 and NO_EXPIRY_TEXT in r.get_json()['message'], r.get_json()
+
+
+def _late_clock(days, past):
+    from utils.validity import NO_EXPIRY_NOT_AFTER
+    return NO_EXPIRY_NOT_AFTER - timedelta(days=days) + past  # *days* from it ends at the instant plus *past*
+
+
+class TestTsaSignerAtALaterClock:
+    @pytest.mark.parametrize('past', [timedelta(days=2), timedelta(microseconds=500000)])
+    def test_the_signer_never_reaches_the_no_expiry_instant(self, app, auth_client, past):
+        """Under a CA without expiry the one-click clamp cuts nothing: a 400 naming the bound,
+        never an OverflowError in a 500 nor a finite signer ending at 99991231235959Z."""
+        ca = _forever_root(auth_client)
+        days = (seconds_before_no_expiry() - 1) // 86400
+        with mock.patch('services.tsa_signer_cert.utc_now', lambda: _late_clock(days, past)):
+            r = auth_client.post('/api/v2/tsa/signer-certificate',
+                                 json={'ca_id': ca['id'], 'validity_days': days, 'select': False})
+        assert r.status_code == 400 and NO_EXPIRY_TEXT in r.get_json()['message'], r.get_json()
+
+
+class TestCrossSignedAtALaterClock:
+    def test_the_issuer_expiry_notice_does_not_overflow(self, app, auth_client, create_ca):
+        """The issuer's end cuts the cross-certificate; the notice that says so reads the
+        requested end bounded, not ``now + timedelta`` past year 9999 after the commit."""
+        issuer = create_ca(cn=f'VC cross issuer {uuid.uuid4().hex[:6]}')
+        subject = create_ca(cn=f'VC cross subject {uuid.uuid4().hex[:6]}')
+        days = (seconds_before_no_expiry() - 1) // 86400
+        with mock.patch('services.ca.cross_signing.utc_now', lambda: _late_clock(days, timedelta(days=2))):
+            r = auth_client.post(f"/api/v2/cas/{issuer['id']}/cross-sign",
+                                 json={'subject_ca_id': subject['id'], 'validity_days': days})
+        assert r.status_code == 201, r.get_json()
+        assert r.get_json()['data']['warnings'], r.get_json()

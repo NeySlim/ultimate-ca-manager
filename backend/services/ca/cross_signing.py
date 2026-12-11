@@ -5,7 +5,6 @@ needed) under the issuer's signature, and is stored beside the subject's own cer
 """
 import base64
 import logging
-from datetime import timedelta
 from typing import List, Optional, Tuple
 
 from cryptography import x509
@@ -129,7 +128,7 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     from services.trust_store import TrustStoreService
     from utils.ca_signing_window import IssuerWindowError, check_issuer_window
 
-    from utils.validity import days_rule, validity_days_in_range
+    from utils.validity import SECONDS_PER_DAY, bounded_end, days_rule, validity_days_in_range
     if isinstance(validity_days, bool) or not isinstance(validity_days, int) \
             or not validity_days_in_range(validity_days):
         raise CrossCertError(f'validity_days must be an integer ({days_rule()})')
@@ -211,8 +210,10 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     if capped_by and validity_days < requested_days:
         notices.append(notices_mod.validity_shortened(
             requested_days, validity_days, notices_mod.policy_validity_reason(capped_by, validity_days)))
-    if to_naive_utc(issuer_cert.not_valid_after_utc) < utc_now() + timedelta(days=validity_days):
-        granted = max((to_naive_utc(cert.not_valid_after_utc) - utc_now()).days, 0)
+    # One clock, and the requested end bounded: never an OverflowError after the commit
+    now = utc_now()
+    if to_naive_utc(issuer_cert.not_valid_after_utc) < bounded_end(now, validity_days * SECONDS_PER_DAY):
+        granted = max((to_naive_utc(cert.not_valid_after_utc) - now).days, 0)
         notices.append(notices_mod.validity_shortened(
             validity_days, granted, notices_mod.issuer_expiry_reason(issuer_cert.not_valid_after_utc)))
     return row, warnings + notices
