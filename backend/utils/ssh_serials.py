@@ -62,6 +62,18 @@ _TOMBSTONE_KEY_ID = ('SELECT id FROM ssh_revocation_tombstones WHERE ssh_ca_id =
                      'AND key_id = :k ORDER BY id LIMIT 1')
 _TOMBSTONE_SERIAL = ('SELECT id FROM ssh_revocation_tombstones WHERE ssh_ca_id = :ca AND serial = :s '
                      'ORDER BY id LIMIT 1')
+# A tombstone's KRL line revokes c: its non-zero serial, or for serial 0 its key ID (#497)
+_TOMBSTONE_REVOKES = ('t.ssh_ca_id = c.ssh_ca_id AND ((t.serial <> 0 AND c.serial = t.serial) '
+                      'OR (t.serial = 0 AND t.key_id = c.key_id))')
+_UNREVOKED_BY_TOMBSTONE = (
+    f'SELECT c.id, (SELECT t.id FROM ssh_revocation_tombstones t WHERE {_TOMBSTONE_REVOKES} '
+    'ORDER BY CASE WHEN t.revoked_at IS NULL THEN 1 ELSE 0 END, t.revoked_at, t.id LIMIT 1) '
+    'FROM ssh_certificates c WHERE NOT COALESCE(c.revoked, FALSE) AND EXISTS '
+    f'(SELECT 1 FROM ssh_revocation_tombstones t WHERE {_TOMBSTONE_REVOKES}) ORDER BY c.id')
+_REVOKE_AS_TOMBSTONE = ('UPDATE ssh_certificates SET revoked = TRUE, '
+                        'revoked_at = (SELECT t.revoked_at FROM ssh_revocation_tombstones t WHERE t.id = :t), '
+                        'revoke_reason = (SELECT t.revoke_reason FROM ssh_revocation_tombstones t WHERE t.id = :t) '
+                        'WHERE id = :i')
 _REVOKE_AS = ('UPDATE ssh_certificates SET revoked = TRUE, '
               'revoked_at = (SELECT s.revoked_at FROM ssh_certificates s WHERE s.id = :s), '
               'revoke_reason = (SELECT s.revoke_reason FROM ssh_certificates s WHERE s.id = :s) WHERE id = :i')
@@ -153,13 +165,20 @@ def _by_key_id(run: Run, source: int) -> bool:
     return row is not None and row[0] == 0
 
 
-def align_revocations(run: Run) -> Dict[int, int]:
+def align_revocations(run: Run, tombstones: bool = False) -> Dict[int, int]:
     """Each valid certificate the KRL revokes (``_REVOKES``) is revoked with the date and reason of
-    the oldest revocation revoking it, until none is left. {id revoked here: id it was revoked with}."""
+    the oldest revocation revoking it, until none is left. {id revoked here: id it was revoked with}.
+    *tombstones*: the KRL lines of deleted certificates (migration 196) revoke too, given as -tombstone id."""
     aligned: Dict[int, int] = {}
     while True:
+        by_tombstone = dict(run(_UNREVOKED_BY_TOMBSTONE, {}).fetchall()) if tombstones else {}
+        for row_id, tombstone in by_tombstone.items():
+            run(_REVOKE_AS_TOMBSTONE, {'i': row_id, 't': tombstone})
+            logger.warning("SSH certificate #%s revoked: the KRL keeps the line of a deleted revoked "
+                           "certificate without expiry that revokes it", row_id)
+            aligned[row_id] = -tombstone
         diverging = diverging_revocations(run)
-        if not diverging:
+        if not diverging and not by_tombstone:
             return aligned
         for row_id, source in diverging.items():
             run(_REVOKE_AS, {'i': row_id, 's': source})
@@ -176,7 +195,9 @@ def revocation_entries(run: Run, aligned: Dict[int, int]) -> List[Dict]:
         row = run('SELECT serial, key_id FROM ssh_certificates WHERE id = :i', {'i': row_id}).fetchone()
         if row is None:
             continue
-        details = (f'SSH certificate revoked with #{source}, of serial 0 and the same key ID under their CA: '
+        details = ('SSH certificate revoked: the KRL keeps the line of a deleted revoked certificate without '
+                   'expiry, which revokes its serial or key ID' if source < 0 else
+                   f'SSH certificate revoked with #{source}, of serial 0 and the same key ID under their CA: '
                    'the KRL revokes that key ID' if _by_key_id(run, source) else
                    f'SSH certificate revoked with #{source}, which holds serial {row[0]} '
                    'under their CA: the KRL revokes by serial')
@@ -220,10 +241,11 @@ def key_id_revocations(run: Run, aligned: Dict[int, int], groups: List[Dict]) ->
 
 def settle_marks(run: Run) -> Dict[int, int]:
     """The oldest holder of each serial under the index, every other one marked; marks first, so
-    no statement ever puts two holders under the index. Then ``align_revocations``, returned."""
+    no statement ever puts two holders under the index. Then ``align_revocations`` with the tombstones
+    (run after a restore, when table 196 exists), returned."""
     mark_duplicates(run)
     run(f'UPDATE ssh_certificates SET {FLAG} = FALSE WHERE {FLAG} AND NOT {_OLDER}', {})
-    return align_revocations(run)
+    return align_revocations(run, tombstones=True)
 
 
 def describe(entry: Dict) -> str:
