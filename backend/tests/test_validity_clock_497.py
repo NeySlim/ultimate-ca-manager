@@ -109,6 +109,29 @@ class TestApprovedSubCaCsr:
         assert str(refused.value) == 'A CA without expiry cannot be issued under a CA in CA/Browser Forum mode'
 
 
+class TestApprovedCertificateRequest:
+    def test_a_certificate_is_never_refused_as_a_ca(self, app, auth_client):
+        """The certificate path issues end-entity certificates only: a stored ``cert_type`` naming a
+        sub-CA does not turn the CA/Browser Forum refusal into the one of a CA."""
+        from api.v2.policies import _issue_approved_certificate
+        from models.policy import ApprovalRequest
+        ca = _forever_root(auth_client)
+        with app.app_context():
+            row = db.session.get(CA, ca['id'])
+            row.cabf_mode = True
+            data = {'cn': 'vc.example.test', 'ca_id': ca['id'], 'san_dns': ['vc.example.test'],
+                    'cert_type': 'intermediate_ca', 'no_expiry': True}
+            approval = ApprovalRequest(request_type='certificate', request_data=json.dumps(data),
+                                       ca_id=ca['id'], status='approved', required_approvals=1)
+            db.session.add(approval)
+            db.session.flush()
+            try:
+                with pytest.raises(ValueError) as refused:
+                    _issue_approved_certificate(approval)
+            finally:
+                db.session.rollback()
+        assert str(refused.value).startswith('A certificate without expiry cannot be issued'), str(refused.value)
+
 class TestCaCreatedAtALaterClock:
     @pytest.mark.parametrize('past', [timedelta(days=2), timedelta(microseconds=500000)])
     def test_a_root_never_reaches_the_no_expiry_instant(self, app, auth_client, past):
