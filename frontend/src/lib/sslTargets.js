@@ -9,6 +9,11 @@ export const SSL_CHECK_SECONDS = 15
 /** The longest `count` hosts can take, checked one after the other, if none of them answers. */
 export const maxCheckSeconds = (count) => count * SSL_CHECK_SECONDS
 
+// One host and port, whatever the case or a trailing dot: the list's own key, for its repeats and its rows
+export const targetKey = (hostname, port) => `${String(hostname).toLowerCase().replace(/\.$/, '')}|${port}`
+/** host:port as typed, an IPv6 address in brackets. */
+export const hostText = ({ hostname, port }) => `${hostname.includes(':') ? `[${hostname}]` : hostname}:${port}`
+
 const HOST = /^[^\s/@:[\]?#\\]+$/
 const IPV6 = /^[0-9a-f:.]+$/i
 const validPort = (value) => /^\d{1,5}$/.test(value) && Number(value) >= 1 && Number(value) <= 65535
@@ -67,7 +72,7 @@ export function parseSslTargets(text, portField = 443) {
       invalid.push({ line: index + 1, text: entry, reason: read.reason })
       return
     }
-    const key = `${read.hostname.toLowerCase().replace(/\.$/, '')}|${read.port}`
+    const key = targetKey(read.hostname, read.port)
     if (seen.has(key)) {
       duplicates += 1
       return

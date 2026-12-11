@@ -17,6 +17,7 @@ import { waitShort } from '../lib/relativeTime'
 import { CertificateSave } from './tools/CertificateSave'
 import { certName } from './tools/chain'
 import { SslBatch } from './tools/SslBatch'
+import { SslBatchSave } from './tools/SslBatchSave'
 import { Zone, PageHead, Btn, Pill, Facts, RecordList, RecordRow } from '../components/atelier'
 import { copyRow, fact } from '../components/atelier/facts'
 import { digestHex } from '../lib/digestHex'
@@ -66,6 +67,8 @@ export default function CertificateToolsPage() {
   // Lines of the host list that cannot be checked, named before any check
   const [sslProblems, setSslProblems] = useState(null)
   const [sslBatch, setSslBatch] = useState(null)
+  // An import of the list's certificates under way: no new check until it ends
+  const [sslImporting, setSslImporting] = useState(false)
   const sslStop = useRef(false)
   // Leaving the page stops the list: no host is checked once it is gone
   useEffect(() => () => { sslStop.current = true }, [])
@@ -158,6 +161,7 @@ export default function CertificateToolsPage() {
   }
 
   const handleCheckSSL = async () => {
+    if (sslImporting) return
     const parsed = parseSslTargets(sslHostname, sslPort)
     setSslProblems(null)
     if (!parsed.targets.length && !parsed.invalid.length) {
@@ -358,7 +362,7 @@ export default function CertificateToolsPage() {
 
   // « The outcome shows here » points at its own line: it stays under the button
   const runTest = (label, icon, onRun) => (
-    <SettingsTest id={activeTool} label={label} icon={icon} write={false} primary busy={loading} onTest={onRun} result={outcome} hint={t('tools.runHint')} hintMode="inline" />
+    <SettingsTest id={activeTool} label={label} icon={icon} write={false} primary busy={loading || (activeTool === 'ssl-checker' && sslImporting)} onTest={onRun} result={outcome} hint={t('tools.runHint')} hintMode="inline" />
   )
 
   const sslProblemText = (p) => p.invalid.map((line) => t('tools.targetInvalidLine', { line: line.line, text: line.text, reason: t(TARGET_REASONS[line.reason]) }))
@@ -638,6 +642,9 @@ export default function CertificateToolsPage() {
           {FORMS[activeTool]()}
           {activeTool === 'ssl-checker' && sslBatch && (
             <SslBatch key={run} batch={sslBatch} onStop={() => { sslStop.current = true; setSslBatch((was) => was && { ...was, stopped: true }) }} renderResult={renderSSLResult} />
+          )}
+          {activeTool === 'ssl-checker' && sslBatch && !sslBatch.running && (
+            <SslBatchSave key={`save-${run}`} items={sslBatch.items} onBusy={setSslImporting} />
           )}
           {renderDetails()}
         </SettingsFrame>
