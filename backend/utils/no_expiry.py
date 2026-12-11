@@ -9,7 +9,8 @@ from typing import Optional, Tuple
 
 from utils.validity import NO_EXPIRY_NOT_AFTER, NO_EXPIRY_TEXT, is_no_expiry, seconds_before_no_expiry
 
-__all__ = ['NO_EXPIRY_NOT_AFTER', 'NO_EXPIRY_TEXT', 'requested', 'issuer_refusal', 'policy_refusal',
+__all__ = ['NO_EXPIRY_NOT_AFTER', 'NO_EXPIRY_TEXT', 'requested', 'issuer_refusal', 'cabf_ca_refusal',
+           'policy_refusal',
            'PROTOCOL_BINDING_REFUSAL', 'protocol_template_refusal', 'binding_refusal', 'NoExpiryTemplate']
 
 # A protocol profile issues for a duration: a template without expiry cannot back one
@@ -42,9 +43,18 @@ def requested(data, *duration_fields: str) -> Tuple[bool, Optional[str]]:
     return raw, None
 
 
+def cabf_ca_refusal(root: bool) -> str:
+    """A CA in CA/Browser Forum mode cannot be without expiry: BR 7.1.2.1.1 caps a root at 9132 days,
+    BR 7.1.2.10.1 leaves a subordinate's notAfter unspecified (the mode refuses it all the same)."""
+    return ('A CA in CA/Browser Forum mode cannot be without expiry'
+            + (' (BR 7.1.2.1.1: a root CA certificate lasts at most 9132 days)' if root else ''))
+
+
 def issuer_refusal(not_after, ca=None, what: str = 'issuing CA') -> Optional[str]:
     """Why no certificate without expiry can be signed by a CA ending at *not_after*, else None."""
     if ca is not None and getattr(ca, 'cabf_mode', False) is True:
+        if what == 'parent CA':
+            return 'A CA without expiry cannot be issued under a CA in CA/Browser Forum mode'
         return ('A certificate without expiry cannot be issued under a CA in CA/Browser Forum mode '
                 '(BR 6.3.2 sets a maximum validity)')
     if not is_no_expiry(not_after):

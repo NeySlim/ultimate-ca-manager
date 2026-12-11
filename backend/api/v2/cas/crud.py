@@ -541,8 +541,7 @@ def create_ca():
         if no_expiry and data.get('type') not in ('root', 'intermediate', None):
             return error_response('no_expiry applies to a root or an intermediate CA', 400)
         if no_expiry and data.get('cabfMode', data.get('cabf_mode')) is True:
-            return error_response('A CA in CA/Browser Forum mode cannot be without expiry '
-                                  '(BR 6.3.2 sets a maximum validity)', 400)
+            return error_response(no_expiry_mod.cabf_ca_refusal(root=not caref), 400)
         if no_expiry and caref:
             refusal = no_expiry_mod.issuer_refusal(parent_cert.not_valid_after_utc, parent_ca, 'parent CA')
             if refusal:
@@ -1229,7 +1228,8 @@ def update_ca(ca_id):
 def _activation_refused(findings):
     from services.cabf.preflight import blockers
     return error_response('The CA/Browser Forum mode cannot be turned on: '
-                          + '; '.join(f"BR {f['section']}: {f['message']}" for f in blockers(findings)),
+                          + '; '.join((f"BR {f['section']}: " if f['section'] != '-' else '') + f['message']
+                                      for f in blockers(findings)),
                           409, details={'findings': findings})
 
 

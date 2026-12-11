@@ -88,13 +88,31 @@ class TestAuthorities:
         assert _ca(auth_client, no_expiry='yes').status_code == 400
 
     def test_the_mode_is_not_turned_on_for_a_ca_without_expiry(self, app, auth_client, forever_root):
-        # BR 6.3.2 at activation as at creation: a blocker of its own, the CA left out of the mode
+        # At activation as at creation: a blocker of its own, the CA left out of the mode
         r = auth_client.patch(f"/api/v2/cas/{forever_root['id']}", json={'cabf_mode': True})
         assert r.status_code == 409, r.get_json()
-        codes = {f['code'] for f in r.get_json()['details']['findings'] if f['severity'] == 'blocker'}
-        assert 'cabf.ca_without_expiry' in codes
+        sections = {f['code']: f['section'] for f in r.get_json()['details']['findings']
+                    if f['severity'] == 'blocker'}
+        # A root lasts at most 9132 days (BR 7.1.2.1.1); 6.3.2 is the subscriber's
+        assert sections['cabf.ca_without_expiry'] == '7.1.2.1.1'
         with app.app_context():
             assert db.session.get(CA, forever_root['id']).cabf_mode is False
+
+    def test_the_refusal_cites_the_root_validity_section(self, auth_client, forever_root):
+        root = _ca(auth_client, no_expiry=True, cabfMode=True, keyAlgo='EC-P256').get_json()['message']
+        assert 'BR 7.1.2.1.1' in root and '6.3.2' not in root, root
+        # BR 7.1.2.10.1 leaves the notAfter of a subordinate CA unspecified: no section to cite
+        sub = _ca(auth_client, type='intermediate', parentCAId=forever_root['id'], no_expiry=True,
+                  cabfMode=True, keyAlgo='EC-P256').get_json()['message']
+        assert 'cannot be without expiry' in sub and 'BR ' not in sub, sub
+
+    def test_a_subordinate_finding_cites_no_section(self, app, auth_client, forever_root):
+        sub = _ca(auth_client, type='intermediate', parentCAId=forever_root['id'], no_expiry=True)
+        assert sub.status_code == 201, sub.get_json()
+        with app.app_context():
+            from services.cabf.preflight import activation_findings
+            found = activation_findings(db.session.get(CA, sub.get_json()['data']['id']))
+        assert [f['section'] for f in found if f['code'] == 'cabf.ca_without_expiry'] == ['-']
 
 
 class TestLeaves:

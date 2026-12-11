@@ -344,8 +344,7 @@ class CACreationMixin:
             # that ends; the policies see the longest finite duration and a cap refuses it
             from utils import no_expiry as no_expiry_mod
             if cabf_activation.enters_mode(parent, cabf_mode, extended_key_usage) or cabf_root:
-                raise ValueError('A CA in CA/Browser Forum mode cannot be without expiry '
-                                 '(BR 6.3.2 sets a maximum validity)')
+                raise ValueError(no_expiry_mod.cabf_ca_refusal(root=parent is None))
             if parent is not None:
                 refusal = no_expiry_mod.issuer_refusal(parent.valid_to, parent, 'parent CA')
                 if refusal:

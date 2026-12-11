@@ -98,10 +98,11 @@ def activation_findings(ca) -> list:
         except x509.ExtensionNotFound:
             out.append(_finding(BLOCKER, '7.1.2.11.1', 'cabf.ca_ski_missing',
                                 'the CA certificate has no subjectKeyIdentifier for its certificates to name'))
-        # BR 6.3.2 sets a maximum validity: refused at activation as at creation
+        # Refused at activation as at creation: BR 7.1.2.1.1 caps a root at 9132 days; a subordinate's
+        # notAfter is unspecified (BR 7.1.2.10.1), so its blocker is the mode's own, without a section
         from utils.validity import is_no_expiry
         if is_no_expiry(certificate.not_valid_after_utc):
-            out.append(_finding(BLOCKER, '6.3.2', 'cabf.ca_without_expiry',
+            out.append(_finding(BLOCKER, '7.1.2.1.1' if ca.is_root else '-', 'cabf.ca_without_expiry',
                                 'the CA certificate has no expiry (notAfter 99991231235959Z)'))
         if _is_non_tls_ca(certificate):
             out.append(_finding(BLOCKER, '7.1.2.3', 'cabf.non_tls_ca',
