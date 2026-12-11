@@ -197,3 +197,27 @@ class TestTemplates:
                 _template_seconds(row, 30)
             from services.xcep.policy_builder import announced_templates
             assert list(announced_templates(None, [row], log=False)) == []
+
+
+class TestApprovalSummary:
+    """The approver reads that the request is without expiry, never a duration (#497)."""
+
+    @pytest.mark.parametrize('door', ['issue', 'csr'])
+    def test_the_summary_says_without_expiry(self, app, auth_client, forever_root, create_user, door):
+        from tests.test_approval_on_sign_and_renew import _csr_row, _drop_policy, _operator, _policy
+        pid = _policy(app, forever_root['id'], f'ne-approval-{door}')
+        operator = _operator(app, create_user)
+        try:
+            if door == 'issue':
+                r = _issue(operator, forever_root, no_expiry=True)
+            else:
+                csr_id = _csr_row(app, f'ne-approval-{uuid.uuid4().hex[:6]}.example.test')
+                r = operator.post(f'/api/v2/csrs/{csr_id}/sign', json={'ca_id': forever_root['id'],
+                                                                        'no_expiry': True})
+            assert r.status_code in (200, 201) and r.get_json()['data'].get('approval_required'), r.get_json()
+            approval_id = r.get_json()['data']['approval_id']
+            summary = auth_client.get(f'/api/v2/approvals/{approval_id}').get_json()['data']['request_summary']
+            assert summary['no_expiry'] is True
+            assert summary['validity_days'] is None and summary['validity_seconds'] is None
+        finally:
+            _drop_policy(app, pid)

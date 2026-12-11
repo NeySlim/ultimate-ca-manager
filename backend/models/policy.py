@@ -229,13 +229,16 @@ class ApprovalRequest(db.Model):
         if self.request_data:
             try:
                 rd = json.loads(self.request_data)
+                # Without expiry (#497): the approver reads that, not the probe duration stored
+                no_expiry = rd.get('no_expiry') is True
                 result['request_summary'] = {
                     'cn': rd.get('cn'),
                     'ca_id': rd.get('ca_id'),
                     'cert_type': rd.get('cert_type'),
-                    'validity_days': rd.get('validity_days'),
+                    'no_expiry': no_expiry,
+                    'validity_days': None if no_expiry else rd.get('validity_days'),
                     # The exact duration asked when not whole days (#477), else None
-                    'validity_seconds': rd.get('validity_seconds'),
+                    'validity_seconds': None if no_expiry else rd.get('validity_seconds'),
                     'csr_id': rd.get('csr_id'),
                     'certificate_id': rd.get('certificate_id'),
                     'extra_ekus': rd.get('extra_ekus') or [],
