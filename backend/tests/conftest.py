@@ -20,6 +20,7 @@ import shutil
 import sys
 import json
 import tempfile
+import warnings
 from pathlib import Path
 
 import cryptography
@@ -1181,10 +1182,28 @@ class _ReloggingClient:
         return getattr(self._client, name)
 
 
+_SHARED_ADMIN = []
+
+
 @pytest.fixture(scope='session')
 def auth_client(app):
     """Authenticated Flask test client (admin role)."""
-    return admin_client(app)
+    client = admin_client(app)
+    _SHARED_ADMIN.append(client)
+    yield client
+    _SHARED_ADMIN.clear()
+
+
+@pytest.fixture(autouse=True, scope='module')
+def _shared_admin_signed_in_per_module():
+    """A file starts with the shared admin signed in: an earlier file's restore, or the epoch put
+    back after it, ends its session, and only an HTTP 401 signs it back in, not a socket handshake."""
+    for client in _SHARED_ADMIN:
+        try:
+            client.get('/api/v2/account/profile')
+        except AssertionError as e:  # a failed sign-in stays the failure of the tests that use the client
+            warnings.warn(f'shared admin not signed back in before this module: {e}')
+    yield
 
 
 def admin_client(app):
