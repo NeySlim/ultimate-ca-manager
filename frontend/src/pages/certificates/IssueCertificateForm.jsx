@@ -16,6 +16,7 @@ import { templatesService, ekuService, toolsService, csrsService } from '../../s
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { caOptionLabeler, hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { daysRemaining, formatDate } from '../../lib/utils'
+import { isNoExpiry } from '../../lib/expiry'
 import { dnLabel } from '../../lib/dnLabel'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { RENEW_MAX_DAYS, originalDurationSeconds } from '../../lib/renewalPrompt'
@@ -330,7 +331,8 @@ export function IssueCertificateForm({
   const caLimit = (caId) => {
     const ca = cas.find((c) => String(c.id) === String(caId))
     const value = ca?.valid_to || ca?.expires || ca?.expiry
-    const expiry = typeof value === 'string' ? value.split('T')[0] : null
+    // An authority without expiry sets no end to what it signs
+    const expiry = typeof value === 'string' && !isNoExpiry(value) ? value.split('T')[0] : null
     const left = expiry ? daysRemaining(expiry) : null
     const max = Math.max(1, Math.min(MAX_DAYS, left ?? MAX_DAYS))
     return { ca, expiry, max, bound: left != null && left < MAX_DAYS }

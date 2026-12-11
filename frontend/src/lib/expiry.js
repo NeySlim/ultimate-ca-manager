@@ -12,6 +12,8 @@ const NO_EXPIRY_MS = Date.UTC(9999, 11, 31, 23, 59, 59)
 /** Whether a date (server text, Date or milliseconds) is the no-expiry instant or past it. */
 export function isNoExpiry(value) {
   if (value === null || value === undefined || value === '') return false
+  // A date without its time (a date input, a split ISO text) names the no-expiry day
+  if (typeof value === 'string' && value.trim() === '9999-12-31') return true
   const ms = typeof value === 'number' ? value : value instanceof Date ? value.getTime() : serverMs(value)
   return Number.isFinite(ms) && ms >= NO_EXPIRY_MS
 }

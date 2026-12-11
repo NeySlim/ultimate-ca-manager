@@ -23,7 +23,7 @@ const forever = { valid_from: '2026-12-11T00:00:00Z', valid_to: NO_EXPIRY_ISO }
 
 describe('the no-expiry instant', () => {
   it('is read from every form a date takes', () => {
-    for (const v of [NO_EXPIRY_ISO, '9999-12-31T23:59:59', new Date(NO_EXPIRY_ISO), Date.parse(NO_EXPIRY_ISO)]) {
+    for (const v of [NO_EXPIRY_ISO, '9999-12-31T23:59:59', '9999-12-31', new Date(NO_EXPIRY_ISO), Date.parse(NO_EXPIRY_ISO)]) {
       expect(isNoExpiry(v)).toBe(true)
     }
     for (const v of [null, '', '9999-12-31T23:59:58Z', '2099-01-01T00:00:00Z']) expect(isNoExpiry(v)).toBe(false)
