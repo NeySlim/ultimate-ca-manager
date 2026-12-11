@@ -98,9 +98,9 @@ def collect_report_data(where=(), ca_where=()):
 
         if cert.valid_to and not cert.revoked:
             days_left = days_remaining(cert.valid_to, now)
-            if 0 < days_left <= 30:
+            if days_left is not None and 0 < days_left <= 30:
                 expiring_30.append(cert)
-            if 0 < days_left <= 7:
+            if days_left is not None and 0 < days_left <= 7:
                 expiring_7.append(cert)
 
         try:

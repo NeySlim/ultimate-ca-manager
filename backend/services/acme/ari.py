@@ -179,7 +179,8 @@ def suggested_window(
     # window stays between notBefore + lifetime / 2 and notAfter, an hour certificate's too
     half = min(max(timedelta(hours=12), lifetime * 0.02), lifetime / 6)
     start = center - half
-    end = min(center + half, not_after)
+    # Compared before adding: center + half may pass 9999 for a certificate without expiry (#497)
+    end = not_after if half >= not_after - center else center + half
     if end <= start:
         end = start + timedelta(hours=1)
     return start, end

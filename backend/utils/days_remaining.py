@@ -47,8 +47,10 @@ NO_EXPIRY = None
 
 def days_remaining(valid_to: Optional[datetime],
                    now: Optional[datetime] = None) -> Optional[int]:
-    """Whole days until *valid_to*, negative once it is past, None if absent."""
-    if not valid_to:
+    """Whole days until *valid_to*, negative once it is past, None if absent or at
+    9999-12-31T23:59:59Z, the notAfter of a certificate without expiry (#497)."""
+    from utils.validity import is_no_expiry
+    if not valid_to or is_no_expiry(valid_to):
         return NO_EXPIRY
     reference = to_naive_utc(now) if now is not None else utc_now()
     seconds = (to_naive_utc(valid_to) - reference).total_seconds()

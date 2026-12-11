@@ -218,7 +218,7 @@ class MicrosoftCACAControlMixin:
                 'not_after': utc_isoformat(not_after),
                 'days_until_expiry': days_left,
             }
-            if days_left < 90:
+            if days_left is not None and days_left < 90:
                 health['warnings'].append(f'CA certificate expires in {days_left} days')
         except Exception as e:
             health['warnings'].append(f'CA certificate unavailable: {str(e)[:120]}')

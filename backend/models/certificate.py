@@ -7,6 +7,7 @@ from sqlalchemy.orm import validates
 
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
+from utils.validity import is_no_expiry
 
 
 class Certificate(db.Model):
@@ -518,6 +519,7 @@ class Certificate(db.Model):
             "thumbprint_sha256": self.thumbprint_sha256,
             # Computed
             "days_remaining": self.days_remaining,
+            "no_expiry": is_no_expiry(self.valid_to),
             "san_combined": ', '.join(san_entries),
             "san_count": len(san_entries),
             # Ownership (Pro feature)

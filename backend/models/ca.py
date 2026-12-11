@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from typing import Optional
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
+from utils.validity import is_no_expiry
 # Imported for its filter: cryptography's per-load serial warning gives way to one line per CA
 import utils.ca_serial  # noqa: F401
 
@@ -878,6 +879,7 @@ class CA(db.Model):
             "issuer": self.issuer,
             "valid_from": utc_isoformat(self.valid_from),
             "valid_to": utc_isoformat(self.valid_to),
+            "no_expiry": is_no_expiry(self.valid_to),
             "issued": issued,  # Frontend-friendly date
             "expires": expires,  # Frontend-friendly date
             "expiry": expiry,  # Frontend-friendly date
