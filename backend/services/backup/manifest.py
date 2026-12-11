@@ -378,6 +378,13 @@ SECTIONS: Dict[str, Section] = {
                  'challenge_expires_at': 'a pending renewal challenge, valid for minutes'},
         references={'ssh_ca_id': 'ssh_cas', 'certificate_id': 'ssh_certificates'},
     ),
+    # The KRL lines of deleted certificates without expiry (#497): a restore without them unrevokes
+    'ssh_revocation_tombstones': Section(
+        model='models.ssh:SSHRevocationTombstone',
+        identity=('refid',),
+        exclude={**_SURROGATE},
+        references={'ssh_ca_id': 'ssh_cas'},
+    ),
     'microsoft_cas': Section(
         model='models.msca:MicrosoftCA',
         identity=('name',),

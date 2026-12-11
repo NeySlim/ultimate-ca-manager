@@ -89,7 +89,7 @@ class SSHCertificateManagementMixin:
             if not cert.revoked:
                 raise ValueError(
                     "Cannot delete a valid, non-revoked SSH certificate. Revoke it first.")
-            # Without expiry it would wait forever: revoked, it goes (#497)
+            # Without expiry it would wait forever: it goes, its KRL line kept as a tombstone (#497)
             if not cert.no_expiry:
                 raise ValueError(
                     "A revoked SSH certificate stays in the KRL until it expires: "
@@ -97,8 +97,14 @@ class SSHCertificateManagementMixin:
 
         cert_name = cert.key_id
         try:
-            from models.ssh import SSHHost
+            from models.ssh import SSHHost, SSHRevocationTombstone
             SSHHost.query.filter_by(certificate_id=cert.id).update({'certificate_id': None})
+            if cert.revoked and cert.no_expiry:  # its KRL line stays: the KRL does not change
+                from services.ssh_krl_service import _revocation_line
+                db.session.add(SSHRevocationTombstone(
+                    ssh_ca_id=cert.ssh_ca_id, serial=cert.serial or 0, key_id=cert.key_id,
+                    line=_revocation_line(cert), revoked_at=cert.revoked_at,
+                    revoke_reason=cert.revoke_reason, deleted_at=utc_now()))
             db.session.delete(cert)
             db.session.commit()
         except Exception as e:

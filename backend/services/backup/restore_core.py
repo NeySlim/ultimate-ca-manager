@@ -154,6 +154,7 @@ GENERIC_SECTIONS = (
     'acme_dns_update_keys',
     # After the SSH CAs and certificates they name, restored before the generic sections
     'ssh_hosts',
+    'ssh_revocation_tombstones',
     # The history an archive carries only when it is asked for. They were
     # listed as restored and no code path ever wrote them: the export
     # collected them, the restore counted them as applied, and they went

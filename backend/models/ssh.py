@@ -375,6 +375,25 @@ class SSHKRL(db.Model if db else object):
     updated_at = db.Column(db.DateTime, nullable=False)
 
 
+class SSHRevocationTombstone(db.Model if db else object):
+    """The KRL line of a revoked certificate without expiry that was deleted (#497): nothing
+    else would ever end it, so its revocation outlives the row, as revoked_serials does in X.509."""
+
+    __tablename__ = 'ssh_revocation_tombstones'
+
+    id = db.Column(db.Integer, primary_key=True)
+    refid = db.Column(db.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
+    ssh_ca_id = db.Column(db.Integer, db.ForeignKey('ssh_cas.id', ondelete='CASCADE'),
+                          nullable=False, index=True)
+    serial = db.Column(db.Integer, nullable=False, default=0)
+    key_id = db.Column(db.Text)
+    # The ssh-keygen KRL specification line the certificate was revoked by
+    line = db.Column(db.Text, nullable=False)
+    revoked_at = db.Column(db.DateTime)
+    revoke_reason = db.Column(db.String(255))
+    deleted_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+
 class SSHHostEnrollmentToken(db.Model if db else object):
     """A single-use, short-lived token an administrator hands to one server: exchanged once for
     a host certificate of its CA, for the principals it lists. Only the SHA-256 of it is kept."""

@@ -1,5 +1,7 @@
 """SSH validity without a ceiling of policy (#497): the CA's max_ttl is the policy, a
 request beyond it is refused, and an SSH CA with max_ttl 0 may sign without expiry."""
+import shutil
+import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -37,6 +39,14 @@ def _generate(auth_client, ca, **extra):
     return post_json(auth_client, '/api/v2/ssh/certificates/generate', {
         'ca_id': ca['id'], 'key_type': 'ed25519',
         'cert_type': ca['ca_type'], 'principals': ['srv.example.test'], **extra})
+
+
+def _krl_query(tmp_path, krl, certificate):
+    """What ``ssh-keygen -Q`` says of *certificate* against *krl*, as sshd's RevokedKeys reads it."""
+    (tmp_path / 'krl').write_bytes(krl)
+    (tmp_path / 'id-cert.pub').write_text(certificate)
+    return subprocess.run(['ssh-keygen', '-Q', '-f', str(tmp_path / 'krl'), str(tmp_path / 'id-cert.pub')],
+                          capture_output=True, text=True, timeout=30).stdout
 
 
 def _valid_before(cert):
@@ -150,7 +160,8 @@ class TestNoExpiry:
         r = _sign(auth_client, ca, **({'no_expiry': True} | fields))
         assert r.status_code == 400, r.data
 
-    def test_revoke_then_delete_and_the_krl(self, auth_client):
+    @pytest.mark.skipif(not shutil.which('ssh-keygen'), reason='ssh-keygen not available')
+    def test_revoke_then_delete_and_the_krl(self, app, auth_client, tmp_path):
         ca = _ca(auth_client, ca_type='user')
         cert = _sign(auth_client, ca, no_expiry=True).get_json()['data']
         refused = auth_client.delete(f'/api/v2/ssh/certificates/{cert["id"]}')
@@ -162,7 +173,13 @@ class TestNoExpiry:
         krl = auth_client.get(f'/api/v2/ssh/cas/{ca["id"]}/krl')
         assert krl.status_code == 200 and krl.data
         assert auth_client.delete(f'/api/v2/ssh/certificates/{cert["id"]}').status_code == 204
+        # Deleted, it stays revoked: nothing else would ever end it
+        krl = auth_client.get(f'/api/v2/ssh/cas/{ca["id"]}/krl')
+        assert krl.status_code == 200 and 'REVOKED' in _krl_query(tmp_path, krl.data, cert['certificate'])
         assert auth_client.delete(f'/api/v2/ssh/cas/{ca["id"]}').status_code in (200, 204)
+        from models.ssh import SSHRevocationTombstone
+        with app.app_context():
+            assert SSHRevocationTombstone.query.filter_by(ssh_ca_id=ca['id']).count() == 0
 
 
 class TestDecodeAndImport:

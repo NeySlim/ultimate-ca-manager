@@ -28,7 +28,7 @@ def ssh_rows_stay_in_their_module():
                 for row_id in ids(table) - kept:
                     db.session.execute(text(f'DELETE FROM {table} WHERE id = :i'), {'i': row_id})
             # Rows hanging from a deleted CA (SQLite does not cascade without its foreign keys)
-            for table in ('ssh_krls', 'ssh_hosts', 'ssh_host_enrollment_tokens'):
+            for table in ('ssh_krls', 'ssh_hosts', 'ssh_host_enrollment_tokens', 'ssh_revocation_tombstones'):
                 db.session.execute(text(f'DELETE FROM {table} WHERE ssh_ca_id NOT IN (SELECT id FROM ssh_cas)'))
             db.session.commit()
         finally:

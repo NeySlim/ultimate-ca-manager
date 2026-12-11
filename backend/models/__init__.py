@@ -30,7 +30,8 @@ from models.rbac import CustomRole, RolePermission
 from models.ca_scope import CustomRoleCAScope, GroupCAScope
 from models.sso import SSOProvider, SSOSession, SAMLMessageId, SSOSignInTest
 from models.policy import CertificatePolicy, ApprovalRequest
-from models.ssh import SSHCertificateAuthority, SSHCertificate, SSHKRL, SSHHost, SSHHostEnrollmentToken
+from models.ssh import (SSHCertificateAuthority, SSHCertificate, SSHKRL, SSHHost, SSHHostEnrollmentToken,
+                        SSHRevocationTombstone)
 from models.msca import MicrosoftCA, MSCARequest
 from models.ad_connector import ADConnectorConfig
 from models.windows_profile import WindowsEnrollmentProfile, WindowsProfileTemplate
@@ -73,6 +74,7 @@ __all__ = [
     "HsmProvider", "HsmKey",
     "ScanProfile", "ScanRun", "DiscoveredCertificate",
     "SSHCertificateAuthority", "SSHCertificate", "SSHKRL", "SSHHost", "SSHHostEnrollmentToken",
+    "SSHRevocationTombstone",
     "CATemplatePin", "CAPreviousCertificate", "CustomRoleCAScope", "GroupCAScope",
     "WebhookDelivery",
     "KeyRecoveryRequest",
