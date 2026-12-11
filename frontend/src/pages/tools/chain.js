@@ -12,3 +12,8 @@ export const issuancePath = (chain) => {
   return path
 }
 export const certName = (c) => c.subject?.commonName || c.subject?.organizationName || c.serial_number
+
+// A bundle (RFC 8446 §4.4.2): the certificate, then the CAs of its issuance path; the
+// self-signed root is left out, the peer already holds its trust anchors
+export const pemBundle = (leaf, path, includeChain) =>
+  [leaf, ...(includeChain ? path.filter((c) => !c.self_signed) : [])].map((c) => c.pem).join('')

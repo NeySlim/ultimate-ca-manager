@@ -5,7 +5,6 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { certificatesService, truststoreService } from '../../services'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks/usePermission'
 import { downloadBlob } from '../../lib/utils'
@@ -13,23 +12,10 @@ import { sanitizeDownloadName } from '../../lib/filename'
 import { Btn, Pill, RecordList, RecordRow } from '../../components/atelier'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { Notice, SegmentedField, ToggleSwitch } from '../../components/atelier/Form'
-import { certName, issuancePath } from './chain'
+import { certName, issuancePath, pemBundle } from './chain'
+import { importLeaf, importTarget, mayImportLeaf, sendCertificate, trustCa } from './importCertificate'
 
 const pemToDer = (pem) => Uint8Array.from(atob(pem.replace(/-----[A-Z ]+-----|\s/g, '')), (c) => c.charCodeAt(0))
-// A refusal in the page language: its code when the answer carries a known one, else a label
-// for its status followed by the server's own text. Only the already_stored code reads as such:
-// a 409 also answers several matching records or a CA changed during the import
-const REFUSAL_CODES = { cross_certificate_detected: 'tools.importRefusedCrossCertificate' }
-const LABELLED_CODES = { already_stored: 'tools.importRefusedConflict' }
-const REFUSAL_STATUSES = { 403: 'tools.importRefusedForbidden' }
-const refusalText = (t, error) => {
-  const code = error?.data?.details?.code
-  const coded = REFUSAL_CODES[code]
-  if (coded) return t(coded)
-  const detail = error?.data?.detail || error?.message
-  const label = t(LABELLED_CODES[code] || REFUSAL_STATUSES[error?.status] || 'tools.importRefused')
-  return detail ? `${label}: ${detail}` : label
-}
 const TARGET_WORDS = { certificates: 'common.certificates', cas: 'common.cas', truststore: 'common.trustStore' }
 // The words that name the certificate saved: the server's, or the one the decoder read
 const VARIANT_KEYS = {
@@ -52,48 +38,30 @@ export function CertificateSave({ id, leaf, chain = [], fileBase, offerChain = t
   const includeChain = offerChain && withChain
   const path = issuancePath(chain)
 
-  // The certificate import stores a CA certificate among the CAs, which asks write:cas too
   const asCa = Boolean(leaf.is_ca)
-  const mayImport = hasPermission('write:certificates') && (!asCa || hasPermission('write:cas'))
+  const mayImport = mayImportLeaf(leaf, hasPermission)
   const filename = sanitizeDownloadName(fileBase || certName(leaf) || 'certificate',
     format === 'der' ? '.der' : includeChain ? '-fullchain.pem' : '.pem')
 
-  // A bundle (RFC 8446 §4.4.2): the certificate, then the CAs of its issuance path; the
-  // self-signed root is left out, the peer already holds its trust anchors
   const download = () => {
     const blob = format === 'der'
       ? new Blob([pemToDer(leaf.pem)], { type: 'application/pkix-cert' })
-      : new Blob([[leaf, ...(includeChain ? path.filter((c) => !c.self_signed) : [])].map((c) => c.pem).join('')],
-        { type: 'application/x-pem-file' })
+      : new Blob([pemBundle(leaf, path, includeChain)], { type: 'application/x-pem-file' })
     downloadBlob(blob, filename)
     showSuccess(t('tools.downloaded', { filename }))
   }
 
-  // The usual import routes: the certificate alone, never its key nor a replacement of a stored
-  // one; the CAs of its issuance path go to the trust store, the root included
+  // The shared import: the certificate, then the CAs of its path when the chain is included
   const runImport = async () => {
     setImported({ busy: true, items: [] })
-    const items = []
-    const attempt = async (name, target, call) => {
-      try {
-        await call()
-        items.push({ name, target, ok: true })
-      } catch (error) {
-        items.push({ name, target, ok: false, message: refusalText(t, error) })
-      }
-    }
-    const form = new FormData()
-    form.append('pem_content', leaf.pem)
-    form.append('name', certName(leaf))
-    form.append('import_key', 'false')
-    form.append('update_existing', 'false')
-    await attempt(certName(leaf), asCa ? 'cas' : 'certificates', () => certificatesService.import(form))
+    const steps = [{ name: certName(leaf), target: importTarget(leaf), call: importLeaf(leaf) }]
     if (includeChain && hasPermission('write:truststore')) {
-      for (const c of path) {
-        await attempt(certName(c), 'truststore', () => truststoreService.add({
-          name: certName(c), certificate_pem: c.pem, purpose: c.self_signed ? 'root_ca' : 'intermediate_ca',
-        }))
-      }
+      for (const c of path) steps.push({ name: certName(c), target: 'truststore', call: trustCa(c) })
+    }
+    const items = []
+    for (const { name, target, call } of steps) {
+      const { ok, message } = await sendCertificate(call, t)
+      items.push({ name, target, ok, message })
     }
     setImported({ busy: false, items })
     if (items.every((item) => item.ok)) showSuccess(t('tools.importDone'))
