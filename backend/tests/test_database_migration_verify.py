@@ -445,6 +445,32 @@ class TestSSHSerials:
             check_ssh_serials(target)
         assert 'serial_counter' in str(excinfo.value) and 'CA #1' in str(excinfo.value)
 
+    def test_a_counter_behind_a_tombstone_names_the_tombstones(self, target):
+        """A deleted certificate's KRL line keeps its serial (#497): the counter passes it too."""
+        _ssh_ca(target, 1, 3)
+        _ssh_cert(target, 1, 1, 3)
+        with target.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO ssh_revocation_tombstones (id, refid, ssh_ca_id, serial, line, deleted_at) "
+                "VALUES (1, 't-1', 1, 7, 'serial: 7', '2026-01-01')"))
+        with pytest.raises(VerificationError) as excinfo:
+            check_ssh_serials(target)
+        assert 'CA #1 at 3 below serial 7' in str(excinfo.value)
+        assert 'KRL tombstones' in str(excinfo.value), str(excinfo.value)
+
+    def test_a_target_without_the_tombstone_table_is_checked(self, target):
+        """A target before migration 196 has no tombstones: its certificates are checked alone."""
+        with target.begin() as conn:
+            conn.execute(text('DROP TABLE ssh_revocation_tombstones'))
+        _ssh_ca(target, 1, 3)
+        _ssh_cert(target, 1, 1, 3)
+        assert check_ssh_serials(target)['lagging'] == 0
+        _ssh_ca(target, 2, 1)
+        _ssh_cert(target, 2, 2, 4)
+        with pytest.raises(VerificationError) as excinfo:
+            check_ssh_serials(target)
+        assert 'CA #2 at 1 below serial 4' in str(excinfo.value)
+
     def test_an_unmarked_pair_is_refused(self, target):
         # Only a target that lost the index can hold one
         with target.begin() as conn:

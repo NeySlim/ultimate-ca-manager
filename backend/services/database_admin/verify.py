@@ -614,7 +614,7 @@ def check_local_email_flags(engine) -> Dict[str, Any]:
 
 
 def check_ssh_serials(engine) -> Dict[str, Any]:
-    """Every SSH CA counts past its certificates, none holds a serial twice under the index, and
+    """Every SSH CA counts past its certificates and KRL tombstones, none holds a serial twice under the index, and
     every certificate the KRL revokes is revoked: the holders of a serial together, and those
     bearing the key ID of a revoked serial 0 certificate of their CA with it.
 
@@ -630,7 +630,7 @@ def check_ssh_serials(engine) -> Dict[str, Any]:
     with _connect(engine) as conn:
         def run(sql, params=None):
             return conn.execute(text(sql), params or {})
-        lagging = lagging_counters(run)
+        lagging = lagging_counters(run, tombstones='ssh_revocation_tombstones' in table_names)
         unmarked = unmarked_duplicates(run)
         diverging = diverging_revocations(run)
         checked = _scalar(conn, text('SELECT COUNT(*) FROM "ssh_cas"'), what="the SSH CAs")
@@ -638,7 +638,8 @@ def check_ssh_serials(engine) -> Dict[str, Any]:
         listed = ', '.join(f"CA #{ca_id} at {counter} below serial {highest}"
                            for ca_id, _descr, counter, highest in lagging[:10])
         raise VerificationError(
-            f"ssh_cas.serial_counter trails the certificates of {len(lagging)} SSH CA(s) ({listed}): "
+            f"ssh_cas.serial_counter trails the certificates or KRL tombstones of {len(lagging)} SSH CA(s) "
+            f"({listed}): "
             "a serial would be issued twice")
     if unmarked:
         raise VerificationError(

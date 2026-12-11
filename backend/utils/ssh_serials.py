@@ -101,9 +101,14 @@ def raise_counters(run: Run, ca_id: Optional[int] = None, tombstones: bool = Tru
         run(sql + ' AND id = :ca', {'ca': ca_id})
 
 
-def lagging_counters(run: Run) -> List[tuple]:
-    """(id, descr, counter, highest serial) of every CA whose counter trails its certificates."""
-    return [tuple(r) for r in run(_LAGGING, {}).fetchall()]
+_LAGGING_HELD = (f'SELECT id, descr, serial_counter, ({_HIGHEST_HELD}) FROM ssh_cas '
+                 f'WHERE serial_counter < ({_HIGHEST_HELD}) ORDER BY id')
+
+
+def lagging_counters(run: Run, tombstones: bool = True) -> List[tuple]:
+    """(id, descr, counter, highest serial) of every CA whose counter trails its certificates or KRL
+    tombstones; *tombstones* False before table 196 exists."""
+    return [tuple(r) for r in run(_LAGGING if tombstones else _LAGGING_HELD, {}).fetchall()]
 
 
 def unmarked_duplicates(run: Run) -> List[int]:
