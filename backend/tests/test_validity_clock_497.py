@@ -13,7 +13,7 @@ from cryptography import x509
 from models import CA, Certificate, db
 from utils.validity import NO_EXPIRY_TEXT, seconds_before_no_expiry
 
-pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows')
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_config_rows', 'drop_new_users')
 
 
 def _forever_root(auth_client):
