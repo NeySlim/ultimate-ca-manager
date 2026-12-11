@@ -58,7 +58,9 @@ class TestAcmeProfilesSettings:
 
     @pytest.mark.parametrize('payload,fragment', [
         ({'nope': {'validity_days': 0}}, 'validity_days'),
-        ({'nope': {'validity_days': 99999}}, 'validity_days'),
+        # past 9999-12-31T23:59:59Z: the only ceiling left is the technical one (#497)
+        ({'nope': {'validity_days': 3_000_000}}, 'validity_days'),
+        ({'nope': {'validity_days': 10 ** 7}}, 'validity_days'),
         ({'nope': {'digest': 'md5'}}, 'digest'),
         ({'nope': 'not-an-object'}, 'must be an object'),
         ({'x' * 80: {}}, 'too long'),
