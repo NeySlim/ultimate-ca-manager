@@ -359,3 +359,19 @@ class TestTemplateImport:
                 assert db.session.get(CertificateTemplate, finite['id']).no_expiry is False
         finally:
             auth_client.patch('/api/v2/acme/settings', json={'profiles': {}})
+
+
+def test_a_sub_ca_csr_under_a_cabf_ca_is_refused_without_the_subscriber_section(app, auth_client):
+    """BR 6.3.2 covers subscriber certificates: signing a sub-CA CSR without expiry under a
+    CA in CA/Browser Forum mode is refused without citing it; a leaf still cites it."""
+    from api.v2.csrs import _no_expiry_refusal
+    r = _ca(auth_client)
+    assert r.status_code == 201, r.get_json()
+    with app.app_context():
+        row = db.session.get(CA, r.get_json()['data']['id'])
+        row.cabf_mode = True
+        sub = _no_expiry_refusal(row, 1, 1, signs_ca=True)
+        leaf = _no_expiry_refusal(row, 1, 1)
+        db.session.rollback()
+    assert sub == 'A CA without expiry cannot be issued under a CA in CA/Browser Forum mode'
+    assert 'BR 6.3.2' in leaf

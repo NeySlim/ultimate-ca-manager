@@ -262,11 +262,13 @@ def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=(), 
     return None, validity_seconds, notices_mod.collect(notice, advisories)
 
 
-def _no_expiry_refusal(ca, granted, probe):
-    """Why *ca* cannot sign without expiry, or the policy that capped *probe* to *granted* (#497)."""
+def _no_expiry_refusal(ca, granted, probe, signs_ca=False):
+    """Why *ca* cannot sign without expiry, or the policy that capped *probe* to *granted* (#497);
+    a sub-CA is refused as one, BR 6.3.2 covering subscriber certificates only."""
     from utils import no_expiry as no_expiry_mod
     ca_cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
-    return (no_expiry_mod.issuer_refusal(ca_cert.not_valid_after_utc, ca)
+    what = 'parent CA' if signs_ca else 'issuing CA'
+    return (no_expiry_mod.issuer_refusal(ca_cert.not_valid_after_utc, ca, what)
             or ('A policy caps the validity: a certificate without expiry is refused' if granted < probe else None))
 
 
@@ -1317,7 +1319,7 @@ def sign_csr(csr_id):
     if refusal:
         return error_response(refusal, 400)
     if no_expiry:
-        refusal = _no_expiry_refusal(ca, validity_seconds, probe)
+        refusal = _no_expiry_refusal(ca, validity_seconds, probe, signs_ca)
         if refusal:
             return error_response(refusal, 400)
     # An issuance policy that requires approval binds this path as it binds

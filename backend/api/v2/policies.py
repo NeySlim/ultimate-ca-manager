@@ -627,7 +627,8 @@ def _issue_approved_certificate(approval):
     check_issuer_window(ca_cert)
     if no_expiry:
         from utils.no_expiry import issuer_refusal
-        refusal = issuer_refusal(ca_cert.not_valid_after_utc, ca)
+        what = 'parent CA' if data.get('cert_type') == 'intermediate_ca' else 'issuing CA'
+        refusal = issuer_refusal(ca_cert.not_valid_after_utc, ca, what)
         if refusal:
             raise ValueError(refusal)
     from services.hsm.ca_key_loader import get_ca_signing_key
