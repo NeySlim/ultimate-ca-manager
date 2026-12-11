@@ -2,7 +2,10 @@
  * The form state of the validation types, ACME profiles and quotas of an EAB credential (#491), and
  * their words. A list left at « all » is sent as null (no restriction), an emptied one as [].
  */
-import { durationFromStored, durationSeconds, durationWords, MAX_DURATION_SECONDS } from '../../lib/duration'
+import { durationFromStored, durationSeconds, durationWords } from '../../lib/duration'
+
+// The longest quota window the server keeps (models/acme_models.py EAB_QUOTA_MAX_WINDOW, ten years)
+const QUOTA_WINDOW_MAX_SECONDS = 3650 * 86400
 
 export const EAB_TYPES = ['dv', 'ov', 'iv', 'ev', 'none']
 
@@ -19,7 +22,7 @@ export const quotaProblems = (q) => {
   const seconds = durationSeconds(q.window)
   return {
     count: /^\d+$/.test(String(q.count).trim()) && Number(q.count) >= 1 ? null : 'acme.eab.quotaCountInvalid',
-    window: seconds !== null && seconds >= 1 && seconds <= MAX_DURATION_SECONDS ? null : 'acme.eab.quotaWindowInvalid',
+    window: seconds !== null && seconds >= 1 && seconds <= QUOTA_WINDOW_MAX_SECONDS ? null : 'acme.eab.quotaWindowInvalid',
   }
 }
 

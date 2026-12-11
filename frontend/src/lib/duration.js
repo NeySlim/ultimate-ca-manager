@@ -5,15 +5,15 @@
  */
 import { durationLong } from './relativeTime'
 import { formatDate } from './utils'
+import { maxDurationSeconds } from './expiry'
 
 export const DURATION_UNITS = ['seconds', 'minutes', 'hours', 'days', 'years']
 // Authorities and service certificates stay in whole days
 export const DAY_UNITS = ['days', 'years']
 export const UNIT_SECONDS = { seconds: 1, minutes: 60, hours: 3600, days: 86400, years: 365 * 86400 }
 export const DAY_SECONDS = 86400
-// Bounds of backend utils/validity.py
+// Bounds of backend utils/validity.py: 60 s at least, an end before 9999-12-31T23:59:59Z (#497)
 export const MIN_DURATION_SECONDS = 60
-export const MAX_DURATION_SECONDS = 3650 * DAY_SECONDS
 // Below two days the reminder and the remaining time are in hours and minutes
 export const HOURS_BELOW_SECONDS = 2 * DAY_SECONDS
 
@@ -47,9 +47,9 @@ export const daysView = (seconds) => Math.max(1, Math.ceil(Number(seconds) / DAY
 
 /**
  * What is wrong with a duration: 'invalid' (not a whole number above zero), 'tooShort' (under
- * 60 s), 'tooLong' (above *max* seconds, ten years by default), or null.
+ * 60 s), 'tooLong' (above *max* seconds, by default an end at 9999-12-31T23:59:59Z or later), or null.
  */
-export function durationProblem(value, { max = MAX_DURATION_SECONDS } = {}) {
+export function durationProblem(value, { max = maxDurationSeconds() } = {}) {
   const seconds = durationSeconds(value)
   if (seconds === null || seconds < 1) return 'invalid'
   if (seconds < MIN_DURATION_SECONDS) return 'tooShort'
@@ -105,11 +105,12 @@ export function durationOwnError(value, t) {
   return durationSeconds(value) !== null && durationProblem(value) === 'tooShort' ? t('common.duration.tooShort') : ''
 }
 
-/** The words of any problem of a duration (unreadable, under 60 s, beyond *maxDays*), or ''. */
-export function durationErrorText(value, t, { maxDays = 3650 } = {}) {
-  const problem = durationProblem(value, { max: maxDays * 86400 })
+/** The words of any problem of a duration (unreadable, under 60 s, beyond *maxDays*, else past 9999), or ''. */
+export function durationErrorText(value, t, { maxDays } = {}) {
+  const problem = durationProblem(value, maxDays ? { max: maxDays * 86400 } : {})
   if (!problem) return ''
-  return problem === 'tooLong' ? t('common.duration.tooLong', { max: maxDays }) : t(`common.duration.${problem}`)
+  if (problem === 'tooLong') return maxDays ? t('common.duration.tooLong', { max: maxDays }) : t('common.duration.pastEnd')
+  return t(`common.duration.${problem}`)
 }
 
 /** `id` while the reminder of a count of *days* is drawn (the fields that stay in days); undefined otherwise. */

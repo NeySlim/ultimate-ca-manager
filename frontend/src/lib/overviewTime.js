@@ -1,6 +1,7 @@
 /** Relative delays of the overview, written by the browser in the interface language. */
 import { eventDate, eventTime, fullTime } from '../pages/activity/activityDates'
 import { serverMs } from './serverTime'
+import { isNoExpiry } from './expiry'
 
 const MINUTE = 60000
 const HOUR = 60 * MINUTE
@@ -24,7 +25,7 @@ const time = (date) => {
 /** "in 12 days" or "3 hours ago"; null without a readable date. */
 export function relativeTime(date, lang = 'en', now = Date.now()) {
   const at = time(date)
-  if (!Number.isFinite(at)) return null
+  if (!Number.isFinite(at) || isNoExpiry(at)) return null
   const { value, unit } = spanOf(at - now)
   try {
     return new Intl.RelativeTimeFormat(lang, { numeric: 'always' }).format(at < now ? -value : value, unit)
@@ -36,7 +37,7 @@ export function relativeTime(date, lang = 'en', now = Date.now()) {
 /** "6 months", the bare length between now and the date; null without a readable date. */
 export function spanText(date, lang = 'en', now = Date.now()) {
   const at = time(date)
-  if (!Number.isFinite(at)) return null
+  if (!Number.isFinite(at) || isNoExpiry(at)) return null
   const { value, unit } = spanOf(at - now)
   const format = (l) => new Intl.NumberFormat(l, { style: 'unit', unit, unitDisplay: 'long' }).format(value)
   try { return format(lang) } catch { return format('en') }
@@ -45,7 +46,7 @@ export function spanText(date, lang = 'en', now = Date.now()) {
 /** Whole days until the date, rounded up; negative once it is past. */
 export function daysUntil(date, now = Date.now()) {
   const at = time(date)
-  if (!Number.isFinite(at)) return null
+  if (!Number.isFinite(at) || isNoExpiry(at)) return null
   return at >= now ? Math.ceil((at - now) / DAY) : -Math.ceil((now - at) / DAY)
 }
 

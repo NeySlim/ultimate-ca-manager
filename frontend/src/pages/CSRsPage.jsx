@@ -101,6 +101,11 @@ export default function CSRsPage() {
   const setSelectedCSR = csrDock.select
   const [showImportModal, setShowImportModal] = useState(false)
   const [signCA, setSignCA] = useState('')
+  // Without expiry (#497): offered under a signing CA without expiry, outside the CA/Browser Forum mode
+  const [signNoExpiry, setSignNoExpiry] = useState(false)
+  const signCaRow = cas.find((c) => String(c.id) === String(signCA))
+  const signCanNoExpiry = !!signCaRow?.no_expiry && !signCaRow?.cabf_mode
+  const signsNoExpiry = signCanNoExpiry && signNoExpiry
   const [showHiddenCas, setShowHiddenCas] = useState(false)
   // Each opening of the sign dialog starts with the hidden CAs hidden again
   useEffect(() => { if (modals.sign) setShowHiddenCas(false) }, [modals.sign])
@@ -437,7 +442,7 @@ export default function CSRsPage() {
         showError(t('common.selectCA'))
         return
       }
-      const validityError = durationErrorText(validity, t) || (signUnits.includes(validity.unit) ? '' : t('common.duration.wholeDays'))
+      const validityError = signsNoExpiry ? '' : durationErrorText(validity, t) || (signUnits.includes(validity.unit) ? '' : t('common.duration.wholeDays'))
       if (validityError) {
         showError(validityError)
         return
@@ -452,7 +457,7 @@ export default function CSRsPage() {
       }
       try {
         const signed = await issueWithSubjectOverride(options => csrsService.sign(
-          selectedCSR.id, signCA, durationBody(validity), signCertType, signExtraEkus, sanRowsToPayload(addedSans),
+          selectedCSR.id, signCA, signsNoExpiry ? { no_expiry: true } : durationBody(validity), signCertType, signExtraEkus, sanRowsToPayload(addedSans),
           options), showConfirm, t)
         if (signed === null) return  // the operator kept the refusal of a taken subject
         setSignSans([])
@@ -797,8 +802,16 @@ export default function CSRsPage() {
                       { value: 'code_signing', label: t('certificates.certTypes.codeSigning') },
                       { value: 'email', label: t('certificates.certTypes.email') },
                     ]} />
-                  <DurationField id="csr-sign-days" label={t('csrs.validityPeriod')} value={validity} onChange={setValidity} units={signUnits}
-                    error={signUnits.includes(validity.unit) ? undefined : t('common.duration.wholeDays')} />
+                  {!signsNoExpiry && (
+                    <DurationField id="csr-sign-days" label={t('csrs.validityPeriod')} value={validity} onChange={setValidity} units={signUnits}
+                      error={signUnits.includes(validity.unit) ? undefined : t('common.duration.wholeDays')} />
+                  )}
+                  {signCanNoExpiry && (
+                    <label className="checkbox-line field full" htmlFor="csr-sign-no-expiry">
+                      <input id="csr-sign-no-expiry" type="checkbox" checked={signNoExpiry} onChange={(e) => setSignNoExpiry(e.target.checked)} />
+                      <span>{t('common.noExpiryOption')}</span>
+                    </label>
+                  )}
                   <EkuMultiSelect value={signExtraEkus} onChange={setSignExtraEkus} defaults={EKU_DEFAULTS_BY_TYPE[signCertType] || []} knownEkus={knownEkus} />
                   {signCertType !== 'intermediate_ca' && (
                     <SanRows id="csr-sign-san" legend={t('csrs.signAddNames')} hint={t('csrs.signAddNamesHelp')} rows={signSans} onChange={setSignSans}

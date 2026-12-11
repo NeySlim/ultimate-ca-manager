@@ -484,12 +484,17 @@
         "days": "天",
         "years": "年"
       },
-      "wholeDays": "证书颁发机构的有效期以整天计：请选择天或年"
+      "wholeDays": "证书颁发机构的有效期以整天计：请选择天或年",
+      "pastEnd": "The validity must end before 31 December 9999"
     },
     "changeDnsProvider": "更改 DNS 提供商",
     "protocol": "协议",
     "protocolAuto": "自动（按端口）",
-    "protocolTls": "直接 TLS"
+    "protocolTls": "直接 TLS",
+    "noExpiry": "No expiry",
+    "noExpiryOption": "Without expiry",
+    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
+    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -1203,7 +1208,11 @@
       "titleDuplicate": "复制证书",
       "subtitleDuplicate": "以 {{name}} 为基础：修改不同之处，然后检查请求。",
       "validityUntilDuration": "{{duration}}，至 {{date}}",
-      "subtitleFromFile": "来自 {{file}}：修改不同之处，然后检查请求。"
+      "subtitleFromFile": "来自 {{file}}：修改不同之处，然后检查请求。",
+      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
+      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
+      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
+      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在检查器中打开。",
@@ -1292,7 +1301,8 @@
       "tooLarge": "该文件对于单张证书而言过大。",
       "isCa": "这是 CA 证书：请在“证书颁发机构”页面用它预填“创建 CA”。",
       "notCa": "这不是 CA 证书：请在“证书”页面用它预填“签发证书”。"
-    }
+    },
+    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -1857,7 +1867,10 @@
       "optionUntil": "{{name}} ({{kind}}，有效期至 {{date}})",
       "optionUnderUntil": "{{name}} ({{kind}}，上级：{{parent}}，有效期至 {{date}})",
       "withId": "{{label}} #{{id}}"
-    }
+    },
+    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
+    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
   },
   "csrs": {
     "uploadCSR": "上传 CSR",
@@ -2203,7 +2216,8 @@
         "qcTypes": "编辑器不提供的 QC 类型或语义",
         "qcOther": "模板范围之外的 qcStatements {{list}}"
       }
-    }
+    },
+    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
   },
   "users": {
     "securityKeys": {
@@ -8005,7 +8019,8 @@
       "hsmKeyHelper": "HSM 上的 SSH CA 使用未被其他 CA 占用的 RSA 或 ECDSA P-256/P-384/P-521 签名密钥。请在 HSM 管理中添加或同步密钥。",
       "hsmNoUsableKeys": "此提供商没有空闲的 RSA 或 ECDSA 签名密钥。一个 HSM 密钥只能支撑一个 CA，无论是 X.509 还是 SSH。",
       "hsmDerivedKey": "来自 HSM 的密钥类型：{{keyType}}",
-      "hsmNeedsRead": "在 HSM 密钥上创建 SSH CA 需要 read:hsm 权限。"
+      "hsmNeedsRead": "在 HSM 密钥上创建 SSH CA 需要 read:hsm 权限。",
+      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
     },
     "searchPlaceholder": "搜索 SSH CA…",
     "downloadSetupScript": "下载配置脚本",
@@ -8035,7 +8050,8 @@
     "actionsTitle": "SSH CA 操作",
     "agent": "SSH 代理",
     "agentUserDescription": "安装代理：sshd 读取此 CA 的 KRL（每 15 分钟拉取一次），因此已吊销的证书会被拒绝。",
-    "agentHostDescription": "使用注册令牌注册服务器：服务器获得此 CA 的主机证书并自动续期。请在 SSH 主机中创建令牌。"
+    "agentHostDescription": "使用注册令牌注册服务器：服务器获得此 CA 的主机证书并自动续期。请在 SSH 主机中创建令牌。",
+    "noMaximum": "No maximum"
   },
   "sshCertificates": {
     "title": "SSH 证书",
@@ -8127,7 +8143,8 @@
     "pageRange": "第 {{start}}–{{end}} 个，共 {{count}} 个 SSH 证书",
     "grants": "主体和选项",
     "moreActions": "{{name}} 的其他操作",
-    "actionsTitle": "SSH 证书操作"
+    "actionsTitle": "SSH 证书操作",
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
   },
   "sshHosts": {
     "title": "SSH 主机",

@@ -484,12 +484,17 @@
         "days": "giorni",
         "years": "anni"
       },
-      "wholeDays": "Un’autorità dura giorni interi: scegliere giorni o anni"
+      "wholeDays": "Un’autorità dura giorni interi: scegliere giorni o anni",
+      "pastEnd": "The validity must end before 31 December 9999"
     },
     "changeDnsProvider": "Cambia provider DNS",
     "protocol": "Protocollo",
     "protocolAuto": "Automatico (in base alla porta)",
-    "protocolTls": "TLS diretto"
+    "protocolTls": "TLS diretto",
+    "noExpiry": "No expiry",
+    "noExpiryOption": "Without expiry",
+    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
+    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
   },
   "commandPalette": {
     "searchPlaceholder": "Certificato, pagina o azione…",
@@ -1203,7 +1208,11 @@
       "titleDuplicate": "Duplica un certificato",
       "subtitleDuplicate": "A partire da {{name}}: modifica ciò che cambia, poi rivedi la richiesta.",
       "validityUntilDuration": "{{duration}}, fino al {{date}}",
-      "subtitleFromFile": "Da {{file}}: modifica ciò che differisce, poi verifica la richiesta."
+      "subtitleFromFile": "Da {{file}}: modifica ciò che differisce, poi verifica la richiesta.",
+      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
+      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
+      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
+      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
     },
     "tableLabel": "Tabella dei certificati",
     "caption": "Certificati. Attiva un nome per aprire il relativo ispettore.",
@@ -1292,7 +1301,8 @@
       "tooLarge": "Questo file è troppo grande per un certificato.",
       "isCa": "Questo è un certificato di CA: precompila Crea una CA a partire da esso, nella pagina Autorità di certificazione.",
       "notCa": "Questo non è un certificato di CA: precompila Emetti un certificato a partire da esso, nella pagina Certificati."
-    }
+    },
+    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -1857,7 +1867,10 @@
       "optionUntil": "{{name}} ({{kind}}, valida fino al {{date}})",
       "optionUnderUntil": "{{name}} ({{kind}}, padre: {{parent}}, valida fino al {{date}})",
       "withId": "{{label}} #{{id}}"
-    }
+    },
+    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
+    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
   },
   "csrs": {
     "uploadCSR": "Carica CSR",
@@ -2203,7 +2216,8 @@
         "qcTypes": "un tipo o una semantica QC che l’editor non propone",
         "qcOther": "i qcStatements {{list}}, al di fuori di quelli del modello"
       }
-    }
+    },
+    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
   },
   "users": {
     "securityKeys": {
@@ -8005,7 +8019,8 @@
       "hsmKeyHelper": "Una CA SSH su HSM usa una chiave di firma RSA o ECDSA P-256/P-384/P-521 che nessun'altra autorità possiede. Aggiungi o sincronizza le chiavi in Gestione HSM.",
       "hsmNoUsableKeys": "Questo provider non ha chiavi di firma RSA o ECDSA libere. Una chiave HSM serve una sola autorità, X.509 o SSH.",
       "hsmDerivedKey": "Tipo di chiave dall'HSM: {{keyType}}",
-      "hsmNeedsRead": "Creare una CA SSH su una chiave HSM richiede il permesso read:hsm."
+      "hsmNeedsRead": "Creare una CA SSH su una chiave HSM richiede il permesso read:hsm.",
+      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
     },
     "searchPlaceholder": "Cerca CA SSH...",
     "downloadSetupScript": "Scarica script di configurazione",
@@ -8035,7 +8050,8 @@
     "actionsTitle": "Azioni della CA SSH",
     "agent": "Agente SSH",
     "agentUserDescription": "Installa l'agente: sshd legge la KRL di questa CA, scaricata ogni 15 minuti, così un certificato revocato viene rifiutato.",
-    "agentHostDescription": "Registra il server con un token di registrazione: ottiene un certificato host di questa CA e lo rinnova. Crea il token in Host SSH."
+    "agentHostDescription": "Registra il server con un token di registrazione: ottiene un certificato host di questa CA e lo rinnova. Crea il token in Host SSH.",
+    "noMaximum": "No maximum"
   },
   "sshCertificates": {
     "title": "Certificati SSH",
@@ -8127,7 +8143,8 @@
     "pageRange": "{{start}}–{{end}} di {{count}} certificati SSH",
     "grants": "Principal e opzioni",
     "moreActions": "Altre azioni per {{name}}",
-    "actionsTitle": "Azioni del certificato SSH"
+    "actionsTitle": "Azioni del certificato SSH",
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
   },
   "sshHosts": {
     "title": "Host SSH",

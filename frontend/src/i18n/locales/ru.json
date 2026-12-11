@@ -486,12 +486,17 @@
         "days": "дни",
         "years": "годы"
       },
-      "wholeDays": "Срок действия ЦС задаётся в целых днях: выберите дни или годы"
+      "wholeDays": "Срок действия ЦС задаётся в целых днях: выберите дни или годы",
+      "pastEnd": "The validity must end before 31 December 9999"
     },
     "changeDnsProvider": "Сменить DNS-провайдера",
     "protocol": "Протокол",
     "protocolAuto": "Автоматически (по порту)",
-    "protocolTls": "Прямой TLS"
+    "protocolTls": "Прямой TLS",
+    "noExpiry": "No expiry",
+    "noExpiryOption": "Without expiry",
+    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
+    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
   },
   "commandPalette": {
     "searchPlaceholder": "Сертификат, страница или действие…",
@@ -1225,7 +1230,11 @@
       "titleDuplicate": "Дублировать сертификат",
       "subtitleDuplicate": "На основе {{name}}: измените то, что отличается, затем проверьте запрос.",
       "validityUntilDuration": "{{duration}}, до {{date}}",
-      "subtitleFromFile": "Из {{file}}: измените отличающееся, затем проверьте запрос."
+      "subtitleFromFile": "Из {{file}}: измените отличающееся, затем проверьте запрос.",
+      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
+      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
+      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
+      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
     },
     "tableLabel": "Таблица сертификатов",
     "caption": "Сертификаты. Активируйте имя, чтобы открыть его в инспекторе.",
@@ -1322,7 +1331,8 @@
       "tooLarge": "Этот файл слишком велик для одного сертификата.",
       "isCa": "Это сертификат ЦС: заполните из него форму создания ЦС на странице «Центры сертификации».",
       "notCa": "Это не сертификат ЦС: заполните из него форму выпуска сертификата на странице «Сертификаты»."
-    }
+    },
+    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
   },
   "cas": {
     "chainRevoked": "Отозван вышестоящий",
@@ -1939,7 +1949,10 @@
       "optionUntil": "{{name}} ({{kind}}, действителен до {{date}})",
       "optionUnderUntil": "{{name}} ({{kind}}, родитель: {{parent}}, действителен до {{date}})",
       "withId": "{{label}} #{{id}}"
-    }
+    },
+    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
+    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
   },
   "csrs": {
     "uploadCSR": "Загрузить CSR",
@@ -2297,7 +2310,8 @@
         "qcTypes": "тип или семантика QC, которых нет в редакторе",
         "qcOther": "qcStatements {{list}} вне набора шаблона"
       }
-    }
+    },
+    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
   },
   "users": {
     "securityKeys": {
@@ -8389,7 +8403,8 @@
       "hsmKeyHelper": "ЦС SSH на HSM использует ключ подписи RSA или ECDSA P-256/P-384/P-521, который не занят другим центром. Добавьте или синхронизируйте ключи в разделе управления HSM.",
       "hsmNoUsableKeys": "У этого провайдера нет свободного ключа подписи RSA или ECDSA. Ключ HSM обслуживает только один центр, X.509 или SSH.",
       "hsmDerivedKey": "Тип ключа из HSM: {{keyType}}",
-      "hsmNeedsRead": "Для создания ЦС SSH на ключе HSM нужно разрешение read:hsm."
+      "hsmNeedsRead": "Для создания ЦС SSH на ключе HSM нужно разрешение read:hsm.",
+      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
     },
     "searchPlaceholder": "Поиск ЦС SSH...",
     "quickInstall": "Быстрая установка",
@@ -8417,7 +8432,8 @@
     "actionsTitle": "Действия с ЦС SSH",
     "agent": "Агент SSH",
     "agentUserDescription": "Устанавливает агент: sshd читает KRL этого ЦС, загружаемый каждые 15 минут, и отклоняет отозванный сертификат.",
-    "agentHostDescription": "Регистрирует сервер с токеном регистрации: он получает сертификат хоста этого ЦС и продлевает его. Создайте токен в разделе «Хосты SSH»."
+    "agentHostDescription": "Регистрирует сервер с токеном регистрации: он получает сертификат хоста этого ЦС и продлевает его. Создайте токен в разделе «Хосты SSH».",
+    "noMaximum": "No maximum"
   },
   "sshCertificates": {
     "title": "Сертификаты SSH",
@@ -8511,7 +8527,8 @@
     "pageRange": "{{start}}–{{end}} из {{count}} SSH-сертификатов",
     "grants": "Принципалы и параметры",
     "moreActions": "Другие действия для {{name}}",
-    "actionsTitle": "Действия с сертификатом SSH"
+    "actionsTitle": "Действия с сертификатом SSH",
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
   },
   "sshHosts": {
     "title": "Хосты SSH",

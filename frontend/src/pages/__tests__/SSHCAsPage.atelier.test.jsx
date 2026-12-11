@@ -253,12 +253,12 @@ describe('the SSH CA dock in typed rows', () => {
     expect(rowIn(dock, 'sshCas.stats.certificates').querySelector('dd.v')).toHaveTextContent('7')
   })
 
-  it('greys an unset lifetime (0 included) and gives the principal rule as a pill', async () => {
+  it('reads max_ttl 0 as no maximum (#497) and gives the principal rule as a pill', async () => {
     m.getAll.mockResolvedValue({ data: [{ ...USERS, allowed_principals: [], allow_any_principal: false, max_ttl: 0 }] })
     const dock = await openUsers()
     fireEvent.click(within(dock).getByRole('tab', { name: 'sshCas.configuration' }))
     expect(rowIn(dock, 'sshCas.defaultTtl').querySelector('dd.v')).toHaveTextContent('16h')
-    expect(rowIn(dock, 'sshCas.maxTtl').querySelector('dd.absent')).toHaveTextContent('—')
+    expect(rowIn(dock, 'sshCas.maxTtl').querySelector('dd.v')).toHaveTextContent('sshCas.noMaximum')
     expect(rowIn(dock, 'sshCas.allowedPrincipals').querySelector('dd.v .badge.bad')).toHaveTextContent('sshCas.noPrincipalSignsNothing')
     expect(rowIn(dock, 'sshCas.defaultExtensions')).toHaveClass('long')
     expect(rowIn(dock, 'sshCertificates.keyId')).toHaveClass('long')

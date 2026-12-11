@@ -351,7 +351,7 @@ export default function SSHCAsPage() {
               <Facts items={[
                 // A lifetime of 0 is no lifetime set
                 fact(t('sshCas.defaultTtl'), open.default_ttl || null),
-                fact(t('sshCas.maxTtl'), open.max_ttl || null),
+                fact(t('sshCas.maxTtl'), open.max_ttl || t('sshCas.noMaximum')),
                 // A list or a sentence goes under its term in a narrow panel
                 open.default_extensions?.length ? { label: t('sshCas.defaultExtensions'), value: open.default_extensions.join(', '), long: true } : { label: t('sshCas.defaultExtensions'), absent: t('sshCas.noExtensions') },
                 // The principal rule is a state: any principal a warning, none a CA that signs nothing
@@ -577,7 +577,8 @@ function SSHCAModal({ ca, onSave, onClose }) {
       {ca?.key_source === 'hsm' && <Input label={t('cas.detail.hsmKey')} value={ca.hsm_key_label || '—'} disabled full />}
 
       <Input label={t('sshCas.defaultTtl')} value={formData.default_ttl} onChange={(e) => handleChange('default_ttl', e.target.value)} placeholder={t('sshCas.modal.ttlPlaceholder')} />
-      <Input label={t('sshCas.maxTtl')} value={formData.max_ttl} onChange={(e) => handleChange('max_ttl', e.target.value)} placeholder={t('sshCas.modal.ttlPlaceholder')} />
+      <Input label={t('sshCas.maxTtl')} value={formData.max_ttl} onChange={(e) => handleChange('max_ttl', e.target.value)} placeholder={t('sshCas.modal.ttlPlaceholder')}
+        hint={t('sshCas.modal.maxTtlHint')} />
 
       {/* Default extensions: only for user CAs */}
       {formData.ca_type === 'user' && (

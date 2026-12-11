@@ -143,9 +143,9 @@ export function describeRequest(request, {
     row('key', t(`${P}keyAlgorithm`), body.key_type ? { text: keyLabel(label, t) || `${body.key_type} ${body.key_size ?? ''}`.trim() } : none(`${P}keyServerDefault`),
       ['key_type', 'key_size'])
   }
-  row('validity', t(`${P}validity`), secondsLine(body.validity_seconds, t, now)
+  row('validity', t(`${P}validity`), body.no_expiry ? { text: t('common.noExpiry') } : secondsLine(body.validity_seconds, t, now)
     || { text: t(`${P}validityUntil`, { days: body.validity_days ?? body.validity_seconds / 86400, date: endDate(body.validity_days ?? body.validity_seconds / 86400, now) }) },
-  ['validity_days', 'validity_seconds'])
+  ['validity_days', 'validity_seconds', 'no_expiry'])
   // A CSR's names are the server's answer for this body (POST /csrs/preview-sans, the signature's
   // rule), the names added included; an issued certificate's are the body's own
   const names = kind === 'csr'

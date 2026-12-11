@@ -294,12 +294,12 @@ describe('IssueCertificateDialog', () => {
     expect(mocks.renew).toHaveBeenCalledWith(12, {})
   })
 
-  it('refuses a typed renewal duration beyond the bound, even under a longer original one', async () => {
+  it('refuses a typed renewal duration ending past 9999 (#497)', async () => {
     const certificate = { id: 12, cn: 'ad.example.com', valid_from: '2016-01-01T00:00:00Z', valid_to: '2026-11-13T00:00:00Z' }
     renderDialog({ mode: 'renew', certificate, cas: undefined })
-    type(LABEL.days, '3971')
+    type(LABEL.days, '10000000')
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}toReview`) }))
-    expect(await screen.findByText(`${P}validityTooLong`)).toBeTruthy()
+    expect(await screen.findByText('common.duration.pastEnd')).toBeTruthy()
     expect(screen.queryByTestId('issue-review')).toBeNull()
   })
 

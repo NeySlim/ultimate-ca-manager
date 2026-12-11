@@ -105,6 +105,8 @@ function freshDraft({ initialData, certificate, mode }) {
     validity_days: mode === 'renew' ? (original ? original.amount : '') : (prefilled ? prefilled.amount : String(DEFAULT_DAYS)),
     validity_unit: (mode === 'renew' ? original?.unit : prefilled?.unit) || 'days',
     daysBy: prefilled ? 'user' : null, expiry_date: '',
+    // Without expiry (#497): null follows the template, a boolean is the operator's
+    no_expiry: initialData?.no_expiry === true ? true : null,
     sans: sans?.length ? sans : [{ type: 'dns', value: '' }],
     advanced: !!initialData?.duplicate, cert_type: initialData?.cert_type in EKU_DEFAULTS_BY_TYPE ? initialData.cert_type : 'server',
     extra_ekus: extraEkus, ocsp_must_staple: initialData?.ocsp_must_staple === true, key_usage: leafKeyUsages(initialData?.key_usage),
@@ -344,6 +346,9 @@ export function IssueCertificateForm({
   }, [cabfCa, issuingCa?.id])
   const caExpiry = limit.expiry
   const maxDays = renew ? MAX_DAYS : limit.max
+  // Offered under an issuing CA without expiry outside the CA/Browser Forum mode only (#497)
+  const canNoExpiry = !renew && !!selectedCa?.no_expiry && !selectedCa?.cabf_mode
+  const noExpiry = canNoExpiry && (d.no_expiry ?? !!template?.no_expiry)
   const today = useMemo(() => new Date().toISOString().split('T')[0], [])
   const defaultDays = template?.validity_days || DEFAULT_DAYS
   const duration = { amount: d.validity_days, unit: d.validity_unit || 'days' }
@@ -486,16 +491,16 @@ export function IssueCertificateForm({
 
   // --- Request -------------------------------------------------------------------------------
   // An end date is whole days; a duration goes as validity_days in days, validity_seconds in another unit
-  const validityFields = () => (d.validityMode === 'date' && d.expiry_date
+  const validityFields = () => (noExpiry ? { no_expiry: true } : d.validityMode === 'date' && d.expiry_date
     ? { validity_days: Math.max(1, daysRemaining(d.expiry_date) ?? 1) } : durationBody(duration))
 
   const daysError = (value, max, bound) => {
     const problem = durationProblem(value, { max: max * DAY_SECONDS })
-    if (problem === 'invalid') return value.unit === 'days' ? t(`${P}validityInvalid`, { max: num(max) }) : t('common.duration.invalid')
+    if (problem === 'invalid') return value.unit === 'days' && bound ? t(`${P}validityInvalid`, { max: num(max) }) : t('common.duration.invalid')
     if (problem === 'tooShort') return t('common.duration.tooShort')
     if (problem === 'tooLong') {
       return bound ? t(`${P}validityTooLongCa`, { ca: caLabel(selectedCa), date: formatDate(caExpiry, { time: false }), max: num(max) })
-        : t(`${P}validityTooLong`, { max: num(max) })
+        : t('common.duration.pastEnd')
     }
     return null
   }
@@ -527,7 +532,9 @@ export function IssueCertificateForm({
     if (!csrMode && !d.cn.trim()) e.cn = t(`${P}cnRequired`)
     if (csrMode && !d.csr.includes('BEGIN CERTIFICATE REQUEST')) e.csr = t(`${P}csrInvalid`)
     if (noKeyAllowed && !csrMode) e.key = t('certificates.noKeyTypeAllowedByPolicy')
-    if (d.validityMode === 'date') {
+    if (noExpiry) {
+      // nothing to check: the CA has no end either
+    } else if (d.validityMode === 'date') {
       if (!d.expiry_date || d.expiry_date <= today || (caExpiry && d.expiry_date > caExpiry)) {
         e.days = caExpiry ? t(`${P}dateInvalidCa`, { date: formatDate(caExpiry, { time: false }) }) : t(`${P}dateInvalid`)
       }
@@ -788,7 +795,7 @@ export function IssueCertificateForm({
           <Facts items={[
             [t(`${P}hintAuthorities`), certificate?.issuer_name || ''],
             [t(`${P}hintAlgorithms`), certificateKeyLabel(certificate, t)],
-            [t(`${P}hintValidity`), t(`${P}hintRenewValidity`, { max: num(MAX_DAYS) })],
+            [t(`${P}hintValidity`), t(`${P}hintRenewValidityEnd`)],
             [t(`${P}hintSans`), types.length ? types.join(', ') : t(`${P}noneMasc`)],
             [t(`${P}hintCsr`), t(`${P}hintCsrRenew`)],
             [t(`${P}hintHashEku`), [hash, t(`${P}hintRenewKept`)].filter(Boolean).join(' · ')],
@@ -814,7 +821,7 @@ export function IssueCertificateForm({
             value: <span data-testid="hint-algorithms">{singleLabels.length ? singleLabels.map((l) => keyLabel(l, t)).join(', ') : t(`${P}hintAlgorithmsNone`)}</span>,
             sub: pqStandalone && hybridPq.length > 0 && t(`${P}hintPqPairOnly`),
           },
-          [t(`${P}hintValidity`), t(`${P}hintValidityValue`, { days: num(defaultDays), max: num(maxDays) })],
+          [t(`${P}hintValidity`), t(`${P}hintValidityValueEnd`, { days: num(defaultDays) })],
           [t(`${P}hintSans`), <>{sanTypes.map((s) => SAN_LABEL[s]).join(', ')}
             {!enforcedSanTypes && templateSanTypes.length > 0 && <span className="muted"> {t(`${P}hintSansSuggested`)}</span>}</>],
           canUseCsr && [t(`${P}hintCsr`), t(`${P}hintCsrAccepted`)],
@@ -917,10 +924,11 @@ export function IssueCertificateForm({
   const descriptionHint = t(renew ? `${P}descriptionRenewHint` : csrMode ? `${P}descriptionCsrHint` : `${P}descriptionHint`)
   const keyFieldHint = renew ? t(`${P}keyHintRenew`) : keyHint()
   const daysHint = renew
-    ? t(`${P}validityRenewHint`, { max: num(MAX_DAYS), days: durationWords(originalDurationSeconds(certificate), t) })
+    ? (originalDurationSeconds(certificate) ? t(`${P}validityRenewHintEnd`, { days: durationWords(originalDurationSeconds(certificate), t) })
+      : t('common.noExpiryRenewHint'))
     : limit.bound
       ? t(`${P}validityHintCa`, { max: num(maxDays), date: formatDate(caExpiry, { time: false }) })
-      : t(`${P}validityHint`, { max: num(maxDays) })
+      : t(`${P}validityHintEnd`)
   const renderConfigure = () => (
     <form onSubmit={toReview} noValidate>
       {!renew && onPrefillFile && <PrefillFromFile kind="certificate" onRead={onPrefillFile} />}
@@ -1074,7 +1082,16 @@ export function IssueCertificateForm({
                 </button>
               )}
             </div>
-            {d.validityMode === 'date' && !renew ? (
+            {canNoExpiry && (
+              <label className="check" htmlFor={id('no-expiry')}>
+                <input id={id('no-expiry')} type="checkbox" checked={noExpiry}
+                  onChange={(e) => { clearError('days'); set({ no_expiry: e.target.checked }) }} />
+                <span>{t('common.noExpiryOption')}</span>
+              </label>
+            )}
+            {noExpiry ? (
+              <small className="hint" role="note">{t('common.noExpiryHint')}</small>
+            ) : d.validityMode === 'date' && !renew ? (
               <input id={id('date')} type="date" value={d.expiry_date} min={today} max={caExpiry || undefined}
                 {...errorProps('days', 'hint-days')}
                 onChange={(e) => { clearError('days'); set({ expiry_date: e.target.value }) }} />
@@ -1083,7 +1100,7 @@ export function IssueCertificateForm({
                 inputProps={errorProps('days', 'hint-days', durationHintId(duration, id('approx-days')))}
                 onChange={(v) => { clearError('days'); set({ validity_days: v.amount, validity_unit: v.unit, daysBy: 'user' }) }} />
             )}
-            {(d.validityMode !== 'date' || renew) && <DurationHint id={id('approx-days')} value={duration} t={t} />}
+            {!noExpiry && (d.validityMode !== 'date' || renew) && <DurationHint id={id('approx-days')} value={duration} t={t} />}
             {below('hint-days', daysHint)}
             <FieldError id={id('err-days')} message={errors.days} />
           </div>
