@@ -549,8 +549,10 @@ def raise_ssh_serial_counters(engine) -> None:
     from sqlalchemy import inspect
     from utils.ssh_serials import raise_counters
     with engine.begin() as conn:
-        if 'ssh_cas' in inspect(conn).get_table_names():
-            raise_counters(lambda sql, params=None: conn.execute(text(sql), params or {}))
+        tables = inspect(conn).get_table_names()
+        if 'ssh_cas' in tables:
+            raise_counters(lambda sql, params=None: conn.execute(text(sql), params or {}),
+                           tombstones='ssh_revocation_tombstones' in tables)
 
 
 def _type_name(col_type) -> str:

@@ -36,7 +36,7 @@ def _apply(run, tables, columns, add_column):
         list_for_next_start(run, groups)
     run(CREATE_INDEX)
     if 'ssh_cas' in tables:
-        raise_counters(run)
+        raise_counters(run, tombstones=False)
 
 
 def upgrade(conn):

@@ -29,10 +29,20 @@ KEY_ID_KIND = 'revoked_by_key_id'
 REMEDY = ('the KRL revokes by serial, so revoking one revokes them all: '
           'revoke them and issue new certificates')
 
-_HIGHEST = 'SELECT COALESCE(MAX(c.serial), 0) FROM ssh_certificates c WHERE c.ssh_ca_id = ssh_cas.id'
-# The SET re-reads serial_counter: a value another writer stored meanwhile is never lowered
-_RAISE = (f'UPDATE ssh_cas SET serial_counter = CASE WHEN serial_counter < ({_HIGHEST}) '
-          f'THEN ({_HIGHEST}) ELSE serial_counter END WHERE serial_counter < ({_HIGHEST})')
+_HIGHEST_HELD = 'SELECT COALESCE(MAX(c.serial), 0) FROM ssh_certificates c WHERE c.ssh_ca_id = ssh_cas.id'
+# A tombstone's serial stays in the KRL for good (#497): the counter passes it as it passes a certificate's
+_HIGHEST_KEPT = ('SELECT COALESCE(MAX(t.serial), 0) FROM ssh_revocation_tombstones t '
+                 'WHERE t.ssh_ca_id = ssh_cas.id')
+_HIGHEST = (f'SELECT CASE WHEN ({_HIGHEST_HELD}) >= ({_HIGHEST_KEPT}) THEN ({_HIGHEST_HELD}) '
+            f'ELSE ({_HIGHEST_KEPT}) END')
+
+
+def _raise(highest: str) -> str:
+    # The SET re-reads serial_counter: a value another writer stored meanwhile is never lowered
+    return (f'UPDATE ssh_cas SET serial_counter = CASE WHEN serial_counter < ({highest}) '
+            f'THEN ({highest}) ELSE serial_counter END WHERE serial_counter < ({highest})')
+
+
 # An older certificate of the same CA holds the same serial
 _OLDER = ('EXISTS (SELECT 1 FROM ssh_certificates o WHERE o.ssh_ca_id = ssh_certificates.ssh_ca_id '
           'AND o.serial = ssh_certificates.serial AND o.id < ssh_certificates.id)')
@@ -81,12 +91,14 @@ _REVOKE_AS = ('UPDATE ssh_certificates SET revoked = TRUE, '
 Run = Callable[..., object]
 
 
-def raise_counters(run: Run, ca_id: Optional[int] = None) -> None:
-    """Move each CA's counter up to the highest serial it holds, never down; *run(sql, params)*."""
+def raise_counters(run: Run, ca_id: Optional[int] = None, tombstones: bool = True) -> None:
+    """Move each CA's counter up to the highest serial it holds or its tombstones keep, never down;
+    *run(sql, params)*. *tombstones* False before table 196 exists (upgrade step 168)."""
+    sql = _raise(_HIGHEST if tombstones else _HIGHEST_HELD)
     if ca_id is None:
-        run(_RAISE, {})
+        run(sql, {})
     else:
-        run(_RAISE + ' AND id = :ca', {'ca': ca_id})
+        run(sql + ' AND id = :ca', {'ca': ca_id})
 
 
 def lagging_counters(run: Run) -> List[tuple]:

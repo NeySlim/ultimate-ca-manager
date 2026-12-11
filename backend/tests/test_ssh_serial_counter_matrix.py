@@ -308,6 +308,24 @@ def test_the_raise_never_lowers_a_counter(installation):
     assert db.session.execute(text('SELECT 1')).scalar() == 1
 
 
+def test_the_counter_passes_the_tombstones(installation):
+    """A deleted revoked certificate without expiry keeps its serial in the KRL (#497): a counter a
+    restore brings back below it is raised past it, never left to hand that number out again."""
+    from models.ssh import SSHRevocationTombstone
+    from utils.ssh_serials import lagging_counters, raise_counters, session_run
+    ca_id = _ca('tombstone')
+    _sign(ca_id)
+    db.session.add(SSHRevocationTombstone(ssh_ca_id=ca_id, serial=41, key_id='gone-41', line='serial: 41',
+                                          revoked_at=datetime(2026, 6, 1), revoke_reason='superseded'))
+    db.session.commit()
+    _set_counter(ca_id, 1)
+    assert (ca_id, 41) in [(row[0], row[3]) for row in lagging_counters(session_run)]
+    raise_counters(session_run)
+    db.session.commit()
+    assert _counter(ca_id) == 41
+    assert _sign(ca_id) == 42
+
+
 @pytest.mark.parametrize('mode', ('merge', 'replace'))
 def test_an_archive_holding_a_serial_twice_restores_both_marked(installation, mode):
     """A 2.254 archive may carry a pair: both rows come back, marked, under their number."""
