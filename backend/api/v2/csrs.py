@@ -1205,7 +1205,8 @@ def sign_csr(csr_id):
     JSON body:
         ca_id: ID of the CA to sign with
         validity_days: Number of days the certificate should be valid (default: 365)
-        validity_seconds: the exact duration instead (60 to ten years), which must agree with
+        validity_seconds: the exact duration instead (at least 60, ending before
+            9999-12-31T23:59:59Z), which must agree with
             validity_days when both are given
         cert_type: server, client, combined, code_signing, email or intermediate_ca
         extra_ekus: EKU names or OIDs added to the type's own

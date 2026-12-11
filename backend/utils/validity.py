@@ -1,24 +1,12 @@
-"""One ceiling for certificate validity, and one idea of what a day count is.
+"""The technical bounds of a certificate validity, and one idea of what a day count is.
 
-``3650`` was written out eleven times across the issuance paths, each with its
-own comment and none with a source. The number itself never diverged — what
-diverged is the rule around it. The same request body reached three answers:
+A duration lasts at least 60 seconds and ends strictly before 9999-12-31T23:59:59Z, the
+no-expiry instant of RFC 5280 §4.1.2.5 (#497); any ceiling of policy belongs to the
+administrator (templates, profiles, issuance policies). Values are checked as integers
+before any date arithmetic, and a JSON boolean is never a number of days.
 
-    {"validity_days": true}
-
-``int(True)`` is ``1``, so ``POST /api/v2/certificates`` issued a certificate
-valid until tomorrow and ``POST /api/v2/csrs`` accepted the CSR, while the mTLS
-enrolment door refused with a 400 — it was the only one that had thought about
-booleans.
-
-So this module holds two things: the bound, and the shape. Range *reporting*
-stays with each caller, because the doors word their refusals differently and
-those messages are part of their contract.
-
-Not in here, deliberately: audit-log retention, notification alert days, report
-windows and backup retention also cap at 3650 days. They are different
-quantities that happen to share a number, and folding them together would mean
-one of them could never move on its own.
+Range *reporting* stays with each caller: the doors word their refusals differently.
+Audit-log retention, alert days, report windows and backup retention keep their own caps.
 """
 from __future__ import annotations
 
