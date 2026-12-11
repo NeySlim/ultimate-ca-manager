@@ -82,3 +82,28 @@ class TestApprovedWithoutExpiry:
             assert r.get_json()['data'].get('certificate_issued'), r.get_json()['data']
         finally:
             _drop_policy(app, pid)
+
+
+class TestApprovedSubCaCsr:
+    def test_the_refusal_names_the_parent_ca(self, app, auth_client):
+        """A sub-CA CSR approved without expiry, its parent turned to CA/Browser Forum mode since:
+        refused as a CA, BR 6.3.2 covering subscriber certificates only."""
+        from api.v2.policies import _issue_approved_csr
+        from models.policy import ApprovalRequest
+        ca = _forever_root(auth_client)
+        csr_id = _csr_id(auth_client)
+        with app.app_context():
+            row = db.session.get(CA, ca['id'])
+            row.cabf_mode = True
+            data = {'csr_id': csr_id, 'ca_id': ca['id'], 'ca_refid': row.refid, 'cn': 'vc',
+                    'cert_type': 'intermediate_ca', 'no_expiry': True}
+            approval = ApprovalRequest(request_type='csr', request_data=json.dumps(data), ca_id=ca['id'],
+                                       status='approved', required_approvals=1)
+            db.session.add(approval)
+            db.session.flush()
+            try:
+                with pytest.raises(ValueError) as refused:
+                    _issue_approved_csr(approval, data)
+            finally:
+                db.session.rollback()
+        assert str(refused.value) == 'A CA without expiry cannot be issued under a CA in CA/Browser Forum mode'

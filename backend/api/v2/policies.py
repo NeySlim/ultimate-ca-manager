@@ -287,8 +287,10 @@ def _issue_approved_csr(approval, data):
     from utils import no_expiry as no_expiry_mod
     no_expiry = data.get('no_expiry') is True  # checked before it was queued (#497), again here
     if no_expiry:
+        # A sub-CA is refused as one: BR 6.3.2 covers subscriber certificates only
+        what = 'parent CA' if data.get('cert_type') == 'intermediate_ca' else 'issuing CA'
         refusal = no_expiry_mod.issuer_refusal(
-            load_pem_x509_certificate(base64.b64decode(ca.crt)).not_valid_after_utc, ca)
+            load_pem_x509_certificate(base64.b64decode(ca.crt)).not_valid_after_utc, ca, what)
         if refusal:
             raise ValueError(refusal)
     from services.cabf.context import requested_validity
@@ -629,8 +631,7 @@ def _issue_approved_certificate(approval):
     check_issuer_window(ca_cert)
     if no_expiry:
         from utils.no_expiry import issuer_refusal
-        what = 'parent CA' if data.get('cert_type') == 'intermediate_ca' else 'issuing CA'
-        refusal = issuer_refusal(ca_cert.not_valid_after_utc, ca, what)
+        refusal = issuer_refusal(ca_cert.not_valid_after_utc, ca)
         if refusal:
             raise ValueError(refusal)
     from services.hsm.ca_key_loader import get_ca_signing_key
