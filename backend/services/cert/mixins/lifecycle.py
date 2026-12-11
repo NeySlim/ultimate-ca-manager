@@ -160,7 +160,8 @@ class LifecycleMixin:
                     key_type = (issue_key_type_from_template(template.key_type)
                                 or key_type)
                 if validity_days is None and validity_seconds is None:
-                    validity_seconds = stored_validity(template)
+                    from utils.no_expiry import protocol_seconds  # never without expiry here (#497)
+                    validity_seconds = protocol_seconds(template)
                 from services.template_service import bucket_san_refusal
                 san_refusal = bucket_san_refusal(template, {
                     'san_dns': san_dns, 'san_ip': san_ip, 'san_uri': san_uri, 'san_email': san_email})

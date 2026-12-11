@@ -9,8 +9,7 @@ from services.approval_gate import PairApprovalConflict
 from services.audit_service import AuditService
 from services.cert.renewal import RenewalError, renew_certificate_in_place, check_renewable
 from utils import notices as notices_mod
-from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days, requested_seconds,
-                            validity_days_in_range)
+from utils.validity import coerce_validity_days, days_rule, requested_seconds, validity_days_in_range
 from . import bp
 from fips_mode import FipsRestricted
 
@@ -24,7 +23,7 @@ def _requested_validity(data):
         return None, None
     days = coerce_validity_days(raw)
     if days is None or not validity_days_in_range(days):
-        return None, f'validity_days must be an integer from {MIN_VALIDITY_DAYS} to {MAX_VALIDITY_DAYS}'
+        return None, f'validity_days must be an integer ({days_rule()})'
     return days, None
 
 

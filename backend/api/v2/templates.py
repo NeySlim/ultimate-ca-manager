@@ -52,14 +52,28 @@ from utils.datetime_utils import utc_now
 bp = Blueprint('templates_v2', __name__)
 
 
-from utils.validity import (MAX_VALIDITY_DAYS as _MAX_VALIDITY_DAYS,
-                            MIN_VALIDITY_DAYS as _MIN_VALIDITY_DAYS,
-                            coerce_validity_days, requested_seconds, stored_pair)
+from utils.validity import (coerce_validity_days, days_rule, requested_seconds, stored_pair,
+                            validity_days_in_range)
+
+
+def _bound_no_expiry_refusal(template, data):
+    """Why *data* cannot turn *template* without expiry: a protocol profile it backs issues
+    for a duration (#497); None otherwise."""
+    if data.get('no_expiry') is not True or template.no_expiry:
+        return None
+    from utils.no_expiry import bound_protocol_profiles
+    bound = bound_protocol_profiles(template.id)
+    if bound:
+        return (f"Template '{template.name}' is bound to {', '.join(bound)}: "
+                'a template without expiry cannot back a protocol profile')
+    return None
 
 
 def _apply_validity(template, data):
     """Write the duration *data* names (#477). ``validity_days`` alone and equal to the
     stored day count keeps the exact seconds a client that knows only days sent back."""
+    if 'no_expiry' in data:
+        template.no_expiry = data['no_expiry']
     if data.get('validity_seconds') is not None:
         template.validity_days, template.validity_seconds = data['validity_days'], data['validity_seconds']
     elif 'validity_seconds' in data or (
@@ -170,12 +184,17 @@ def _validate_template_payload(data, *, partial=False):
         v = coerce_validity_days(data['validity_days'])
         if v is None:
             return False, 'validity_days must be an integer'
-        if v < _MIN_VALIDITY_DAYS or v > _MAX_VALIDITY_DAYS:
-            return False, f'validity_days must be between {_MIN_VALIDITY_DAYS} and {_MAX_VALIDITY_DAYS}'
+        if not validity_days_in_range(v):
+            return False, f'validity_days must be {days_rule()}'
         data['validity_days'] = v
     elif not partial:
         # default applied at object creation, no-op
         pass
+    if 'no_expiry' in data:
+        if data['no_expiry'] is None:
+            data['no_expiry'] = False
+        if not isinstance(data['no_expiry'], bool):
+            return False, 'no_expiry must be true or false'
     if 'validity_seconds' in data:
         if data['validity_seconds'] in (None, ''):
             data['validity_seconds'] = None   # the days alone
@@ -389,6 +408,7 @@ def create_template():
         validity_days=data.get('validity_days',
                                 DEFAULT_TEMPLATE_VALIDITY_DAYS),
         validity_seconds=data.get('validity_seconds'),
+        no_expiry=data.get('no_expiry') is True,
         digest=data.get('digest', 'sha256'),
         dn_template=json.dumps(data.get('dn_template', {})),
         extensions_template=json.dumps(extensions),
@@ -519,6 +539,9 @@ def update_template(template_id):
     if 'key_type' in data:
         template.key_type = data['key_type']
 
+    refusal = _bound_no_expiry_refusal(template, data)
+    if refusal:
+        return error_response(refusal, 400)
     # Already coerced by _validate_template_payload
     _apply_validity(template, data)
 
@@ -693,6 +716,7 @@ def duplicate_template(template_id):
         key_type=template.key_type,
         validity_days=template.validity_days,
         validity_seconds=template.validity_seconds,
+        no_expiry=bool(template.no_expiry),
         digest=template.digest,
         dn_template=template.dn_template,
         extensions_template=template.extensions_template,
@@ -744,6 +768,7 @@ def _template_export_dict(template):
         'validity_days': template.validity_days,
         # NULL for days alone; an older version reads validity_days, the ceiling in days
         'validity_seconds': template.validity_seconds,
+        'no_expiry': bool(template.no_expiry),
         'digest': template.digest,
         'dn_template': template.dn_template,
         'extensions_template': template.extensions_template,
@@ -875,6 +900,11 @@ def import_template():
                     skipped.append(f"{tpl_data['name']} ({err})")
                     continue
                 
+                err = _bound_no_expiry_refusal(existing, tpl_data)
+                if err:
+                    skipped.append(f"{tpl_data['name']} ({err})")
+                    continue
+
                 # Update existing
                 existing.description = tpl_data.get('description', existing.description)
                 existing.template_type = tpl_data.get('template_type', existing.template_type)
@@ -918,6 +948,7 @@ def import_template():
                     validity_days=tpl_data.get(
                         'validity_days', DEFAULT_TEMPLATE_VALIDITY_DAYS),
                     validity_seconds=tpl_data.get('validity_seconds'),
+                    no_expiry=tpl_data.get('no_expiry') is True,  # a JSON boolean, never a truthy text
                     digest=tpl_data.get('digest', 'sha256'),
                     dn_template=json.dumps(tpl_data.get('dn_template') or {}),
                     extensions_template=json.dumps(tpl_data.get('extensions_template') or {}),

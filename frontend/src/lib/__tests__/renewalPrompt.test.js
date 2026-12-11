@@ -33,10 +33,14 @@ describe('askRenewal', () => {
     expect(await askRenewal(cert27, deps(null))).toBeNull()
   })
 
-  it.each(['0', '3651', '1.5', '-3', 'abc'])('refuses %s with the bounds', async (bad) => {
+  it.each(['0', '10000000', '1.5', '-3', 'abc'])('refuses %s with the bounds', async (bad) => {
     const d = deps(bad)
     expect(await askRenewal(cert27, d)).toBeNull()
-    expect(d.showError).toHaveBeenCalledWith('certificates.renewDaysInvalid:1-3650')
+    expect(d.showError).toHaveBeenCalledWith('certificates.renewDaysInvalidEnd')
+  })
+
+  it('takes twenty years (#497)', async () => {
+    expect(await askRenewal(cert27, deps('7300'))).toEqual({ validity_days: 7300 })
   })
 
   it('a Microsoft CA certificate is only confirmed, never given a duration', async () => {

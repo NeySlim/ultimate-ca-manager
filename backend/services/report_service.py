@@ -15,6 +15,7 @@ from utils.config_cas import config_compare_and_set
 import logging
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
+from utils.validity import is_no_expiry
 
 logger = logging.getLogger(__name__)
 
@@ -434,6 +435,8 @@ class ReportService:
                 val = item.get(col, '')
                 if isinstance(val, (dict, list)):
                     val = json.dumps(val)
+                elif isinstance(val, datetime) and is_no_expiry(val):
+                    val = 'No expiry'  # notAfter 99991231235959Z (#497)
                 flat_item[col] = val
             writer.writerow(csv_dict(flat_item))
         return output.getvalue()

@@ -52,10 +52,10 @@ class SSHCertificateAuthority(db.Model if db else object):
     serial_counter = db.Column(db.Integer, default=0, nullable=False)
 
     # Default validity (seconds) — overridable per cert
-    default_ttl = db.Column(db.Integer, default=86400)  # 24h for user, 31536000 for host
+    default_ttl = db.Column(db.BigInteger, default=86400)  # 24h for user, 31536000 for host
 
     # Max allowed validity (seconds) — 0 means unlimited
-    max_ttl = db.Column(db.Integer, default=0)
+    max_ttl = db.Column(db.BigInteger, default=0)
 
     # Default extensions for user certs (JSON list of extension names)
     default_extensions = db.Column(db.Text)
@@ -293,6 +293,12 @@ class SSHCertificate(db.Model if db else object):
         return self.valid_to < utc_now()
 
     @property
+    def no_expiry(self):
+        """valid_before all-1s, stored as 9999-12-31T23:59:59 (#497)."""
+        from utils.validity import is_no_expiry
+        return is_no_expiry(self.valid_to)
+
+    @property
     def status(self):
         """Compute certificate status"""
         if self.revoked:
@@ -335,6 +341,7 @@ class SSHCertificate(db.Model if db else object):
                                    .get((self.ssh_ca_id, self.serial), []) if i != self.id] if self.serial else [],
             'valid_from': utc_isoformat(self.valid_from),
             'valid_to': utc_isoformat(self.valid_to),
+            'no_expiry': self.no_expiry,
             'key_type': self.key_type,
             'fingerprint': self.fingerprint,
             'extensions': self.get_extensions(),
@@ -368,6 +375,25 @@ class SSHKRL(db.Model if db else object):
     updated_at = db.Column(db.DateTime, nullable=False)
 
 
+class SSHRevocationTombstone(db.Model if db else object):
+    """The KRL line of a revoked certificate without expiry that was deleted (#497): nothing
+    else would ever end it, so its revocation outlives the row, as revoked_serials does in X.509."""
+
+    __tablename__ = 'ssh_revocation_tombstones'
+
+    id = db.Column(db.Integer, primary_key=True)
+    refid = db.Column(db.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
+    ssh_ca_id = db.Column(db.Integer, db.ForeignKey('ssh_cas.id', ondelete='CASCADE'),
+                          nullable=False, index=True)
+    serial = db.Column(db.Integer, nullable=False, default=0)
+    key_id = db.Column(db.Text)
+    # The ssh-keygen KRL specification line the certificate was revoked by
+    line = db.Column(db.Text, nullable=False)
+    revoked_at = db.Column(db.DateTime)
+    revoke_reason = db.Column(db.String(255))
+    deleted_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+
 class SSHHostEnrollmentToken(db.Model if db else object):
     """A single-use, short-lived token an administrator hands to one server: exchanged once for
     a host certificate of its CA, for the principals it lists. Only the SHA-256 of it is kept."""
@@ -381,7 +407,7 @@ class SSHHostEnrollmentToken(db.Model if db else object):
     descr = db.Column(db.String(255))
     principals = db.Column(db.Text, nullable=False)
     # None: the CA's default validity
-    validity_seconds = db.Column(db.Integer)
+    validity_seconds = db.Column(db.BigInteger)
     renew_percent = db.Column(db.Integer, nullable=False, default=30, server_default='30')
     expires_at = db.Column(db.DateTime, nullable=False)
     used_at = db.Column(db.DateTime)
@@ -442,7 +468,7 @@ class SSHHost(db.Model if db else object):
     public_key = db.Column(db.Text, nullable=False)
     key_type = db.Column(db.String(20), nullable=False)
     fingerprint = db.Column(db.String(100), nullable=False, index=True)
-    validity_seconds = db.Column(db.Integer)
+    validity_seconds = db.Column(db.BigInteger)
     renew_percent = db.Column(db.Integer, nullable=False, default=30, server_default='30')
     certificate_id = db.Column(db.Integer, db.ForeignKey('ssh_certificates.id', ondelete='SET NULL'))
     auto_renew = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())

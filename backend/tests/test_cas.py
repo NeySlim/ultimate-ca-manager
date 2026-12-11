@@ -1097,7 +1097,7 @@ class TestCaValidityDays:
         assert self._lifetime_days(data) < 90.1
         auth_client.delete(f"/api/v2/cas/{data['id']}")
 
-    @pytest.mark.parametrize('bad', [0, -1, 18251, 'abc', True, 2.5])
+    @pytest.mark.parametrize('bad', [0, -1, 10 ** 7, 'abc', True, 2.5])
     def test_out_of_bounds_days_are_refused(self, auth_client, bad):
         r = self._create(auth_client, validityDays=bad)
         assert_error(r, 400)

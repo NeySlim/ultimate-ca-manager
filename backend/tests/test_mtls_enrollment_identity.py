@@ -254,7 +254,7 @@ class TestListingsAndInputs:
                 db.session.delete(cert)
             db.session.commit()
 
-    @pytest.mark.parametrize('value', [True, 1.9, '7.5', 'abc', 0, 3651, [30]])
+    @pytest.mark.parametrize('value', [True, 1.9, '7.5', 'abc', 0, 10 ** 7, [30]])
     def test_validity_parser_rejects_non_integers(self, value):
         assert parse_validity_days(value) is None
 

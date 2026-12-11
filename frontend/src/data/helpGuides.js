@@ -108,7 +108,7 @@ Flat table with sortable columns, beside the side panel, 25 authorities a page (
 1. Click **Create CA** and choose the root type in the dialog
 2. Fill in the Subject fields (CN, O, OU, C, ST, L)
 3. Select the key algorithm (RSA 2048/3072/4096, ECDSA P-256/P-384/P-521, ML-DSA 44/65/87, EdDSA Ed25519/Ed448): RSA-3072 by default
-4. Set the validity period: 1, 2, 3, 5, 10, 15 or 20 years, or **Custom (days)** up to 50 years (typically 10-20 years for Root CAs)
+4. Set the validity period: 1, 2, 3, 5, 10, 15 or 20 years, **Custom (days)**, or **Without expiry** (notAfter 9999-12-31) for a root, or an intermediate under a CA without expiry (typically 10-20 years for Root CAs)
 5. Click **Create**
 
 ### Create Intermediate CA

@@ -35,6 +35,7 @@ import { duplicateCA, resolveDuplicateDigest, resolveDuplicateHsm, resolveDuplic
 import { PrefillFromFile } from '../../components/PrefillFromFile'
 import { VALIDATION_TYPES, cabfRefusalOf } from '../../lib/cabf'
 import { CabfRefusal } from '../../components/cabf/CabfRefusal'
+import { maxDurationSeconds } from '../../lib/expiry'
 
 const CA_FAMILY_OPTIONS = keyFamilyOptions('ca')
 const [DEFAULT_KEY_ALGO, DEFAULT_KEY_SIZE] = findAlgorithm(CA_DEFAULT_LABELS[0]).ca
@@ -43,8 +44,8 @@ const CUSTOM_VALIDITY = 'custom'
 // ANSSI PG-083 accepts RSA below 3072 bits until the end of 2030, ETSI TS 119 312 until the end of 2026
 const SHORT_RSA_BITS = 3072
 const SHORT_RSA_HORIZON = Date.UTC(2031, 0, 1)
-// The API ceiling: 50 years
-const MAX_CA_VALIDITY_DAYS = 18250
+// Without expiry (#497): notAfter 99991231235959Z, a root or an intermediate under a parent without expiry
+const NO_EXPIRY_VALIDITY = 'never'
 // serverAuth and anyExtendedKeyUsage: a CA certificate with either may issue TLS server certificates
 const TLS_EKUS = ['1.3.6.1.5.5.7.3.1', '2.5.29.37.0']
 
@@ -148,7 +149,8 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   const [createFormKeyAlgo, setCreateFormKeyAlgo] = useState(dup?.key?.keyAlgo ?? DEFAULT_KEY_ALGO)
   const [createFormKeySize, setCreateFormKeySize] = useState(dup?.key?.keySize ?? DEFAULT_KEY_SIZE)
   const [createFormValidity, setCreateFormValidity] = useState(
-    dup?.validity?.years ? String(dup.validity.years) : dup?.validity?.days ? CUSTOM_VALIDITY : '10')
+    dup?.validity?.noExpiry ? NO_EXPIRY_VALIDITY
+      : dup?.validity?.years ? String(dup.validity.years) : dup?.validity?.days ? CUSTOM_VALIDITY : '10')
   const [createFormValidityDays, setCreateFormValidityDays] = useState(dup?.validity?.days ? String(dup.validity.days) : '')
   const [showAdvanced, setShowAdvanced] = useState(!!dup)
   const [createFormPathLength, setCreateFormPathLength] = useState(dup?.pathLength ?? '')
@@ -340,7 +342,8 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   useEffect(() => {
     if (dup && !digestPicked.current) setCreateFormDigest(resolveDuplicateDigest(dup, parentKeyType, keyRow?.digest))
   }, [parentKeyType]) // eslint-disable-line react-hooks/exhaustive-deps
-  const validityDaysValue = createFormValidity === CUSTOM_VALIDITY
+  // Without expiry the horizons below are always passed: the days up to 9999
+  const validityDaysValue = createFormValidity === NO_EXPIRY_VALIDITY ? Math.floor(maxDurationSeconds() / 86400) : createFormValidity === CUSTOM_VALIDITY
     ? parseInt(createFormValidityDays) : parseInt(createFormValidity) * 365
   // Load HSM signing keys when provider selected and "use existing" mode active
   useEffect(() => {
@@ -399,6 +402,8 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   const tlsSubordinate = createFormEkuServerAuth || !ekuKept.length || ekuKept.some((o) => TLS_EKUS.includes(o))
   const cabfInherited = !!parentCa?.cabf_mode && tlsSubordinate
   const cabfOn = (createFormType === 'root' && createFormCabf) || cabfInherited
+  const canNoExpiry = !cabfOn && (createFormType === 'root' || (createFormType === 'intermediate' && !!parentCa?.no_expiry))
+  const noExpiry = canNoExpiry && createFormValidity === NO_EXPIRY_VALIDITY
   const policyBlocksCreate = noDigestAllowed || noSchemeAllowed || (keyStorage === 'local'
     ? noKeyAllowed
     : createFormHsmKeyMode === 'generate' && hsmAlgorithmOptions.length === 0)
@@ -472,7 +477,8 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
         type: createFormType,
         // Validity and parent are decided by the external signer in external mode
         ...(createFormType !== 'external' && {
-          ...(createFormValidity === CUSTOM_VALIDITY
+          // Chosen where it is refused (a parent that ends), the server says why
+          ...(createFormValidity === NO_EXPIRY_VALIDITY ? { no_expiry: true } : createFormValidity === CUSTOM_VALIDITY
             ? { validityDays: parseInt(createFormValidityDays) }
             : { validityYears: parseInt(createFormValidity) }),
           parentCAId: createFormType === 'intermediate' ? createFormParentCAId : null,
@@ -752,14 +758,15 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
               {field('ca-validity', t('common.validityPeriod'), select('ca-validity', createFormValidity, (value) => setCreateFormValidity(value), [
                 ...VALIDITY_YEAR_PRESETS.map((years) => ({ value: String(years), label: t('cas.yearsValidity', { count: years }) })),
                 { value: CUSTOM_VALIDITY, label: t('cas.customValidityDays') },
-              ]))}
+                ...(canNoExpiry || createFormValidity === NO_EXPIRY_VALIDITY ? [{ value: NO_EXPIRY_VALIDITY, label: t('common.noExpiryOption') }] : []),
+              ]), noExpiry ? { text: t('cas.noExpiryHelp') } : createFormValidity === NO_EXPIRY_VALIDITY ? { text: t('cas.noExpiryRefused') } : undefined)}
               {createFormValidity === CUSTOM_VALIDITY && field('ca-validity-days', t('cas.validityDays'),
                 <>
-                  <input id="ca-validity-days" name="validityDays" type="number" min={1} max={MAX_CA_VALIDITY_DAYS} required value={createFormValidityDays}
+                  <input id="ca-validity-days" name="validityDays" type="number" min={1} required value={createFormValidityDays}
                     aria-describedby={['hint-ca-validity-days', validityHintId(createFormValidityDays, 'approx-ca-validity-days')].filter(Boolean).join(' ')} onChange={(e) => setCreateFormValidityDays(e.target.value)} />
                   <ValidityDaysHint id="approx-ca-validity-days" days={createFormValidityDays} />
                 </>,
-                { text: t('cas.validityDaysHelp', { max: MAX_CA_VALIDITY_DAYS }) })}
+                { text: t('cas.validityDaysHelpEnd') })}
             </>
           )}
 

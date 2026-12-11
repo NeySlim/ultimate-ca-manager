@@ -9,6 +9,21 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Added
+
+- Certificates and CAs without expiry: a root, an intermediate under a CA without expiry, a certificate, a signed CSR or a template can be issued with notAfter 99991231235959Z (RFC 5280), refused under an issuing CA that has an end, in the CA/Browser Forum mode and for a protocol profile's template; renewing one keeps it without expiry (#497).
+- SSH: under a CA whose maximum TTL is 0, a certificate can be signed without expiry (valid_before all ones); it reads "No expiry" and only the KRL withdraws it; deleted once revoked, its KRL entry stays: it revokes its key ID for a serial 0 certificate, else its serial, so a certificate bearing that key ID is refused at issuance and import, and one holding that serial at import (issuance never reuses a serial) (#497).
+
+### Changed
+
+- Validity: the ten-year ceiling of certificates and SSH certificates and the fifty-year ceiling of CAs are gone; a duration lasts at least 60 seconds and ends before 9999-12-31T23:59:59Z, and a value out of range is a 400 (#497).
+- SSH: the CA's maximum TTL is the policy: an explicit duration, range or enrollment token beyond it is refused instead of capped, and a default TTL above the maximum is refused when saved; a CA created with only a maximum takes the default of its type brought within it (#497).
+- Display: an expiry of 9999-12-31T23:59:59Z reads "No expiry" in the interface, the API (`days_remaining` null, `no_expiry` true), emails, reports, CSV and webhooks (#497).
+
+### Fixed
+
+- System: an HTTPS certificate validity that is not a whole number is a 400 instead of a server error, and the ACME renewal window of a very long certificate no longer fails (#497).
+
 ## [3.8] - 2026-12-11
 
 ### Added

@@ -615,6 +615,9 @@ def _validate_profile_payload(data, *, partial=False, profile_id=None):
             return False, 'Template not found'
         if tpl.template_type == 'ca':
             return False, 'CA templates cannot be used for SCEP profiles'
+        from utils.no_expiry import protocol_template_refusal
+        if protocol_template_refusal(tpl):
+            return False, protocol_template_refusal(tpl)
         # A disabled template cannot be newly bound; an existing binding stays
         saved_tpl = getattr(db.session.get(ScepProfile, profile_id), 'template_id', None) if profile_id else None
         if not tpl.is_active and 'template_id' in data and tpl.id != saved_tpl:

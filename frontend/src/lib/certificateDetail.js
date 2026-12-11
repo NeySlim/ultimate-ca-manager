@@ -56,7 +56,7 @@ export function validityFacts(cert, now = new Date()) {
   const from = toMs(cert?.valid_from)
   const to = toMs(cert?.valid_to)
   const state = cert?.revoked ? 'revoked' : (cert?.status || 'valid')
-  const days = to === null ? null : daysRemaining(cert.valid_to, now)
+  const days = to === null ? null : daysRemaining(cert.valid_to, now)  // null without expiry (#497)
   const span = from !== null && to !== null ? to - from : 0
   const left = to === null ? 0 : to - new Date(now).getTime()
   const ratio = span > 0 ? Math.max(0, Math.min(100, (left / span) * 100)) : 0

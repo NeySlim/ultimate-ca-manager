@@ -64,6 +64,7 @@ class CACertificateCreationMixin:
         subject_key_identifier: Optional[x509.SubjectKeyIdentifier] = None,
         copied_extensions: Optional[List[x509.Extension]] = None,
         policy_oids: Optional[List[str]] = None,
+        no_expiry: bool = False,
     ) -> Tuple[bytes, bytes]:
         """Create a CA certificate; *subject_public_key* certifies a key this call does not hold."""
         public_key = subject_public_key or private_key.public_key()
@@ -88,7 +89,9 @@ class CACertificateCreationMixin:
             serial if serial else x509.random_serial_number()
         )
         builder = builder.not_valid_before(cert_not_before())
-        not_after = utc_now() + timedelta(days=validity_days)
+        # Without expiry: 99991231235959Z (RFC 5280 §4.1.2.5), a parent ending sooner refused upstream
+        from utils.validity import NO_EXPIRY_NOT_AFTER
+        not_after = NO_EXPIRY_NOT_AFTER if no_expiry else utc_now() + timedelta(days=validity_days)
         max_end = to_naive_utc(not_valid_after_max)
         if max_end is not None and not_after > max_end:
             not_after = max_end

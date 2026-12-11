@@ -22,7 +22,7 @@ from services.audit_service import AuditService
 from utils.key_codec import load_pem_bytes
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
 from utils.issuance_defaults import browser_key_type
-from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_seconds
+from utils.validity import days_rule, requested_seconds
 from utils import notices as notices_mod
 from services.mtls_enrollment import parse_validity_days, remove_enrolment
 
@@ -182,7 +182,7 @@ def create_user_mtls_certificate(user_id):
 
         validity_days = parse_validity_days(validity_days)
         if validity_days is None:
-            return error_response(f'validity_days must be an integer between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+            return error_response(f'validity_days must be an integer ({days_rule()})', 400)
         validity_seconds, validity_err = requested_seconds(data, validity_days)
         if validity_err:
             return error_response(validity_err, 400)

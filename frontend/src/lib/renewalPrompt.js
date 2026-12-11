@@ -1,12 +1,15 @@
 import { durationWords } from './duration'
+import { isNoExpiry, maxDurationSeconds } from './expiry'
 
-// Bounds the renew route enforces (backend utils/validity.py)
+// Bounds the renew route enforces (backend utils/validity.py): no ceiling of ten years (#497),
+// a duration ends before 9999-12-31T23:59:59Z
 export const RENEW_MIN_DAYS = 1
-export const RENEW_MAX_DAYS = 3650
+export const RENEW_MAX_DAYS = Math.floor(maxDurationSeconds() / 86400)
 
 const DAY_MS = 86400000
 
 export function originalDurationDays(cert) {
+  if (isNoExpiry(cert?.valid_to)) return null
   const from = Date.parse(cert?.valid_from)
   const to = Date.parse(cert?.valid_to)
   if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null
@@ -31,6 +34,7 @@ function wholeDays(seconds) {
  * backdating (60 at least); null without dates.
  */
 export function originalDurationSeconds(cert) {
+  if (isNoExpiry(cert?.valid_to)) return null  // renewed without expiry when none is sent
   const from = Date.parse(cert?.valid_from)
   const to = Date.parse(cert?.valid_to)
   if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null
@@ -79,7 +83,7 @@ export async function askRenewal(cert, { showPrompt, showConfirm, showError, t }
   if (text === '' || (original && text === String(original))) return {}
   const days = /^\d+$/.test(text) ? Number(text) : NaN
   if (!(days >= RENEW_MIN_DAYS && days <= RENEW_MAX_DAYS)) {
-    showError(t('certificates.renewDaysInvalid', { min: RENEW_MIN_DAYS, max: RENEW_MAX_DAYS }))
+    showError(t('certificates.renewDaysInvalidEnd'))
     return null
   }
   return { validity_days: days }

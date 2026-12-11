@@ -235,7 +235,8 @@ def check_ssl():
                     issues.append(f'Hostname mismatch: {hostname} not in SANs')
                 if cert_info['self_signed']:
                     issues.append('Self-signed certificate')
-                if cert_info['days_until_expiry'] < 30 and cert_info['status'] == 'valid':
+                left = cert_info['days_until_expiry']  # None: without expiry (#497)
+                if left is not None and left < 30 and cert_info['status'] == 'valid':
                     issues.append(f'Expires in {cert_info["days_until_expiry"]} days')
 
                 cert_info['issues'] = issues

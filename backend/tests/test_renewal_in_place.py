@@ -20,7 +20,6 @@ from services.cert.renewal import RenewalError, renew_certificate_in_place
 from utils import key_algorithms
 from utils.key_codec import load_pem_bytes, store_pem_bytes
 from utils.datetime_utils import utc_now
-from utils.validity import MAX_VALIDITY_DAYS
 
 
 # --------------------------------------------------------------- helpers
@@ -429,15 +428,16 @@ class TestDuration:
             left = (cert.not_valid_after_utc - _now()).total_seconds()
             assert abs(left - (6 * 3600 - 15 * 60)) <= 2
 
-    def test_bounded_by_the_shared_ceiling(self, app, ca, leaf):
+    def test_no_ceiling_of_ten_years(self, app, ca, leaf):
+        """#497: twenty years under a thirty-year CA are twenty years."""
         _install_ca_cert(app, ca['id'], not_before=_now() - timedelta(days=1),
                          not_after=_now() + timedelta(days=30 * 365))
         cid = leaf()
-        _renew(app, cid, validity_days=MAX_VALIDITY_DAYS + 100)
+        _renew(app, cid, validity_days=20 * 365)
         with app.app_context():
             cert = _x509(db.session.get(Certificate, cid))
             span = (cert.not_valid_after_utc - _now()).total_seconds() / 86400
-            assert MAX_VALIDITY_DAYS - 1 < span <= MAX_VALIDITY_DAYS + 0.01
+            assert 20 * 365 - 1 < span <= 20 * 365 + 0.01
 
     def test_policy_cap_gives_one_notice(self, app, ca, leaf, rows):
         cid = leaf(days=90, issued_days_ago=0)

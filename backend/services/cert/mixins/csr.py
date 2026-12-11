@@ -237,6 +237,7 @@ class CSRMixin:
         source: str = 'csr',
         subject_dns: list = None,
         validity_seconds: int = None,
+        no_expiry: bool = False,
     ) -> Certificate:
         """
         Sign a CSR with a CA
@@ -419,6 +420,7 @@ class CSRMixin:
                 notices=notices,
                 not_before=not_before,
                 not_after=not_after,
+                no_expiry=no_expiry,
                 # Without the lock, before the CT logs see a pre-certificate; checked again under it
                 before_publication=None if override_unique_subject else (lambda leaf: refuse_taken_subject(
                     ca, leaf, own=[certificate], renews=[named_by(leaf, related_a)],

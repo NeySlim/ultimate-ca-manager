@@ -121,8 +121,10 @@ describe('duplicateCertificate', () => {
       extensions: { key_usage: { usages: ['digitalSignature', 'keyCertSign'] },
         extended_key_usage: { usages: [{ name: 'anyExtendedKeyUsage', oid: '2.5.29.37.0' }] } },
     })
-    expect(keys(odd.notes)).toEqual(expect.arrayContaining(['noCommonName', 'key', 'validity', 'caKeyUsage', 'anyEku', 'hybrid', 'protocol']))
-    expect(odd.initialData).toMatchObject({ key_usage: ['digitalSignature'], cert_type: 'custom', extra_ekus: [], validity_days: 3650 })
+    // Twenty years are kept: no ceiling of ten years (#497)
+    expect(keys(odd.notes)).toEqual(expect.arrayContaining(['noCommonName', 'key', 'caKeyUsage', 'anyEku', 'hybrid', 'protocol']))
+    expect(keys(odd.notes)).not.toContain('validity')
+    expect(odd.initialData).toMatchObject({ key_usage: ['digitalSignature'], cert_type: 'custom', extra_ekus: [], validity_days: 7305 })
     expect(odd.initialData).not.toHaveProperty('key_type')
   })
 

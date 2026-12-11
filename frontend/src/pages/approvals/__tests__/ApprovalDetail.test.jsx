@@ -96,6 +96,13 @@ describe('ApprovalDetail', () => {
     expect(value('Validité')).toHaveTextContent('4 heures')
   })
 
+  it('reads a request without expiry as such, never as its stored duration (#497)', () => {
+    show({ ...PROTOCOL, request_type: 'csr', request_summary: { cn: 'forever.example.com', ca_id: 4, no_expiry: true, validity_days: 2914000 } })
+    const value = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling
+    expect(value('Validité')).toHaveTextContent('Sans expiration')
+    expect(screen.queryByText(/2914000|2 914 000/)).toBeNull()
+  })
+
   it('shows the key usage the approval will grant', () => {
     show({ ...PROTOCOL, request_type: 'certificate', request_summary: { cn: 'sig.example', key_usage: ['digitalSignature', 'nonRepudiation'] } })
     const value = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling

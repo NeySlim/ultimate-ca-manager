@@ -3,6 +3,7 @@ import { Pill } from '../../components/atelier'
 import { formatDate } from '../../lib/utils'
 import { serverMs } from '../../lib/serverTime'
 import { relativeShort } from '../../lib/relativeTime'
+import { isNoExpiry } from '../../lib/expiry'
 import { STATES, stateOf } from './certState'
 import { isShortLived } from '../../lib/shortLived'
 import { ChainRevokedMark } from './ChainRevokedMark'
@@ -22,6 +23,10 @@ export function CertBadge({ cert, t }) {
 export function ExpiryCell({ row, t }) {
   if (!row.valid_to) return <span className="expiry-cell">—</span>
   const state = stateOf(row)
+  // 9999-12-31T23:59:59Z (#497): no date and nothing left to count
+  if (isNoExpiry(row.valid_to)) {
+    return <span className="expiry-cell">{t('common.noExpiry')}{state === 'revoked' && <span className="remaining muted">{t('common.revoked')}</span>}</span>
+  }
   const lapsed = serverMs(row.valid_to) <= Date.now()
   const left = state === 'revoked' ? t('common.revoked') : relativeShort(row.valid_to, t)
   return (

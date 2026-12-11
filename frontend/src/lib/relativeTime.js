@@ -5,6 +5,7 @@
  */
 import { daysRemaining } from './utils'
 import { serverMs } from './serverTime'
+import { isNoExpiry } from './expiry'
 
 const HOUR = 3600000
 const DAY = 24 * HOUR
@@ -25,6 +26,7 @@ const toTime = (date) => {
 export function relativeParts(date, { now = new Date(), mode = 'due', minutes = false } = {}) {
   const ms = toTime(date)
   if (ms === null) return null
+  if (isNoExpiry(ms)) return { key: 'common.noExpiry' }
   const left = ms - new Date(now).getTime()
   if (minutes && Math.abs(left) < HOUR && (left > 0 || mode === 'event')) {
     return { key: left > 0 ? 'time.inMinutes' : 'time.minutesAgo', count: Math.max(1, Math.round(Math.abs(left) / 60000)) }
@@ -70,7 +72,7 @@ export const compactRun = (date, t, opts) => {
 /** 'bad' once the date is past, 'warn' inside warnDays, '' beyond or without a date. */
 export function dueTone(date, { now = new Date(), warnDays = 7 } = {}) {
   const ms = toTime(date)
-  if (ms === null) return ''
+  if (ms === null || isNoExpiry(ms)) return ''
   const left = ms - new Date(now).getTime()
   if (left <= 0) return 'bad'
   return left < warnDays * DAY ? 'warn' : ''
@@ -86,6 +88,7 @@ const MONTH_DAYS = 30.44
 export function shortParts(date, { now = new Date() } = {}) {
   const ms = toTime(date)
   if (ms === null) return null
+  if (isNoExpiry(ms)) return { key: 'common.noExpiry' }
   const left = ms - new Date(now).getTime()
   if (left <= 0) return { key: 'time.short.expired' }
   // Under two days in hours and minutes (#477): a certificate of an hour is no « 1 d »

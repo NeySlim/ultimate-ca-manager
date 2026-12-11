@@ -783,9 +783,11 @@ class SCEPService:
                         self._audit_renewal_refusal(signer_cert, getattr(e, 'audited', None) or str(e), client_ip)
                     # A refusal for the request's content is the device's to read (RFC 8894 §3.2.1.4)
                     from utils.request_names import RequestRejected
+                    from utils.no_expiry import NoExpiryTemplate
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST,
-                        str(e) if isinstance(e, (RequestRejected, SubjectTaken)) else "Server error issuing certificate",
+                        str(e) if isinstance(e, (RequestRejected, SubjectTaken))
+                        else e.public_message if isinstance(e, NoExpiryTemplate) else "Server error issuing certificate",
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
                     ), 200
 
@@ -1602,8 +1604,9 @@ class SCEPService:
         tpl_ext = {}
         validity_seconds = int(validity_days) * SECONDS_PER_DAY
         if self.template is not None:
-            # The template's exact duration (#477), else its days
-            validity_seconds = stored_validity(self.template) or validity_seconds
+            # The template's exact duration (#477), else its days; never one without expiry (#497)
+            from utils.no_expiry import protocol_seconds
+            validity_seconds = protocol_seconds(self.template) or validity_seconds
             raw_ext = self.template.extensions_template
             try:
                 for _ in range(2):  # tolerate double-encoded JSON
@@ -1632,7 +1635,8 @@ class SCEPService:
         now = utc_now()
         # Backdated as every other path (#207): the duration runs from now
         not_before = now - CERT_NOT_BEFORE_SKEW
-        requested_not_after = now + timedelta(seconds=validity_seconds)
+        from utils.validity import bounded_end  # a stored duration applied now never overflows (#497)
+        requested_not_after = bounded_end(now, validity_seconds)
         # not_valid_after_utc is timezone-aware; utc_now() is naive-UTC (project
         # convention). Drop the tzinfo so the comparisons below stay naive-vs-naive
         # — mixing the two raises "can't compare offset-naive and offset-aware".

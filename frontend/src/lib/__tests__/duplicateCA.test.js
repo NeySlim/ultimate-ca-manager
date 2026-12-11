@@ -114,11 +114,15 @@ describe('duplicateCA', () => {
     expect(keys(notes)).not.toContain('cdp')
   })
 
-  it('a duration outside the presets is kept in days, bounded to 50 years', () => {
+  it('a duration outside the presets is kept in days, past 50 years too (#497)', () => {
     expect(duplicateCA({ ...ROOT, valid_to: '2026-07-20T00:00:00Z' }).initialData.validity).toEqual({ days: 200 })
     const { initialData, notes } = duplicateCA({ ...ROOT, valid_to: '2086-01-01T00:00:00Z' })
-    expect(initialData.validity).toEqual({ days: 18250 })
-    expect(keys(notes)).toContain('validity')
+    expect(initialData.validity).toEqual({ days: 21915 })
+    expect(keys(notes)).not.toContain('validity')
+  })
+
+  it('a CA without expiry is duplicated without expiry (#497)', () => {
+    expect(duplicateCA({ ...ROOT, valid_to: '9999-12-31T23:59:59Z' }).initialData.validity).toEqual({ noExpiry: true })
   })
 
   it('an extension of the certificate that no setting carries is said', () => {

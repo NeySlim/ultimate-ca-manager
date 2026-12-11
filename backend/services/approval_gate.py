@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from models import db
 from models.policy import ApprovalRequest, CertificatePolicy
-from utils.validity import days_view
+from utils.validity import days_view, is_no_expiry
 from services.policy_service import (APPROVAL_REQUEST_LIFETIME, RENEWAL_OPERATIONS,
                                      PolicyEvaluationService)
 
@@ -184,6 +184,8 @@ def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = No
     if validity_seconds is not None:
         # The exact duration (#477); validity_days is its ceiling in days, for older readers
         data.update(validity_seconds=validity_seconds, validity_days=days_view(validity_seconds))
+    elif validity_days is None and is_no_expiry(cert.valid_to):
+        data['no_expiry'] = True  # renewed without expiry (#497): the approver reads it so
     if scheduled_by:
         data.update(trigger='auto', requested_by=scheduled_by, serial_number=cert.serial_number)
     operation = 'renewal' if scheduled_by else RENEWAL_OPERATIONS

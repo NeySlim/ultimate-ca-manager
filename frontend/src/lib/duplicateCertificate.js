@@ -13,6 +13,7 @@ import { QC_SEMANTICS, QC_TYPES, VALIDATION_TYPES } from './templateExtensions'
 import { SOURCE_LABEL_KEYS } from './certificateSourceLabels'
 import { signingCas } from './caSelection'
 import { serverMs } from './serverTime'
+import { isNoExpiry } from './expiry'
 import { COMPLIANCE_PROFILE_NAMES } from './complianceProfiles'
 
 const N = 'certificates.duplicate.notes.'
@@ -108,6 +109,7 @@ const keyRow = (cert) => algorithmForKeyType(cert?.key_type)
  * seconds when not whole days under 7 days; from 7 days up the whole days, the hours left rounded down.
  */
 function validityOf(cert) {
+  if (isNoExpiry(cert?.valid_to)) return { days: null, noExpiry: true }
   const days = originalDurationDays(cert)
   const seconds = originalDurationSeconds(cert)
   if (seconds && seconds % 86400 !== 0 && seconds < 7 * 86400) return { days: null, seconds }
@@ -187,6 +189,7 @@ export function duplicateCertificate(cert, { file = null } = {}) {
       sans,
       ...(validity.days && { validity_days: validity.days }),
       ...(validity.seconds && { validity_seconds: validity.seconds }),
+      ...(validity.noExpiry && { no_expiry: true }),
       cert_type: certType,
       extra_ekus: kept.filter((oid) => !implied.includes(oid)),
       key_usage: leafKeyUsages(usages),
@@ -231,7 +234,6 @@ const canote = (key, params) => ({ key: `${C}${key}`, ...(params && { params }) 
 const CA_FORM_KU = ['digitalSignature', 'keyCertSign', 'cRLSign']
 const CA_FORM_NC = new Set(['dns', 'ip', 'email'])
 const CA_VALIDITY_YEARS = [1, 2, 3, 5, 10, 15, 20]
-const CA_MAX_DAYS = 18250
 const SERVER_AUTH = '1.3.6.1.5.5.7.3.1'
 // What create_ca takes in an intermediate's EKU (utils/eku_validation.py)
 const EKU_OID = /^[0-2](?:\.(?:0|[1-9]\d*)){1,15}$/
@@ -287,12 +289,12 @@ export function resolveDuplicateDigest(initialData, parentKeyType, keyDigest = i
   return d ? autoUnless(d.hash, keyDigest, parentKeyType) : 'auto'
 }
 
-/** `{ years }` when a preset of the form, else `{ days }` bounded to the API ceiling, and its note. */
+/** `{ noExpiry }` for a CA without expiry (#497), `{ years }` when a preset of the form, else `{ days }`. */
 function caValidityOf(ca) {
+  if (isNoExpiry(ca?.valid_to)) return { validity: { noExpiry: true } }
   const days = originalDurationDays(ca)
   if (!days) return { validity: null }
   if (CA_VALIDITY_YEARS.includes(days / 365)) return { validity: { years: days / 365 } }
-  if (days > CA_MAX_DAYS) return { validity: { days: CA_MAX_DAYS }, note: note('validity', { days, max: CA_MAX_DAYS }) }
   return { validity: { days } }
 }
 
@@ -564,6 +566,7 @@ export function templateSeedFromCertificate(cert, { name, nameFor, fallbackCn = 
     key_type: keyType,
     ...(validity.days && { validity_days: validity.days }),
     ...(validity.seconds && { validity_seconds: validity.seconds }),
+    ...(validity.noExpiry && { no_expiry: true }),
     dn_template: dn,
     extensions_template: {
       key_usage: keyUsage,

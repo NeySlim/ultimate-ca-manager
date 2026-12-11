@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import secrets
+import time
 from datetime import timedelta
 
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
@@ -20,7 +21,7 @@ from sqlalchemy import or_, update
 
 from models import db
 from models.ssh import SSHCertificate, SSHCertificateAuthority, SSHHost, SSHHostEnrollmentToken
-from services.ssh_cert.signing import MAX_VALIDITY_SECONDS
+from services.ssh_cert.signing import NO_EXPIRY_EPOCH
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -128,7 +129,8 @@ def create_token(ca_id, principals, *, validity_seconds=None, lifetime_seconds=N
         raise ValueError('Enrollment tokens are for host CAs')
     names = checked_principals(principals)
     _check_against_ca(ca, names)
-    validity = _ranged(validity_seconds, 'validity_seconds', 60, MAX_VALIDITY_SECONDS, None)
+    # A host certificate always ends: before 9999-12-31T23:59:59Z, within the CA's max_ttl
+    validity = _ranged(validity_seconds, 'validity_seconds', 60, NO_EXPIRY_EPOCH - int(time.time()) - 1, None)
     if validity and ca.max_ttl and validity > ca.max_ttl:
         raise ValueError(f"validity_seconds exceeds this CA's max_ttl ({ca.max_ttl} seconds)")
     lifetime = _ranged(lifetime_seconds, 'lifetime_seconds', *TOKEN_LIFETIME_RANGE, TOKEN_LIFETIME_DEFAULT)

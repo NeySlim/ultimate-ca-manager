@@ -31,3 +31,14 @@ describe('the duration under the validity in days', () => {
     expect(hint()).toBeNull()
   })
 })
+
+describe('under an authority without expiry (#497)', () => {
+  it.each(['9999-12-31T23:59:59Z', '9999-12-31'])('says no authority limit for an end at %s', (end) => {
+    render(<IssueCertificateForm cas={[{ id: 1, descr: 'Forever CA', has_private_key: true, valid_to: end }]}
+      onCancel={() => {}} onSubmit={vi.fn()} t={t} />)
+    expect(document.body.textContent).not.toContain(`${P}validityHintCa`)
+    expect(document.body.textContent).toContain(`${P}validityHintEnd`)
+    fireEvent.click(screen.getByRole('button', { name: `${P}useDate` }))
+    expect(document.querySelector('input[type="date"]').getAttribute('max')).toBeNull()
+  })
+})

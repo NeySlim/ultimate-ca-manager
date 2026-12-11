@@ -18,7 +18,7 @@ import time
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
-from models.ssh import SSHCertificateAuthority, SSHCertificate, SSHKRL
+from models.ssh import SSHCertificateAuthority, SSHCertificate, SSHKRL, SSHRevocationTombstone
 from models import db
 from utils.datetime_utils import utc_now
 
@@ -37,14 +37,20 @@ def _revocation_line(cert):
     return f"{certificate}\n"
 
 
+def _revocation_lines(ca_id):
+    """Every KRL line of the CA: its revoked certificates, and those deleted without expiry."""
+    revoked = SSHCertificate.query.filter_by(ssh_ca_id=ca_id, revoked=True).all()
+    kept = SSHRevocationTombstone.query.filter_by(ssh_ca_id=ca_id).all()
+    return [_revocation_line(cert) for cert in revoked] + [row.line for row in kept]
+
+
 class SSHKRLService:
     """Service for generating SSH Key Revocation Lists"""
 
     @staticmethod
     def revocation_digest(ca):
         """SHA-256 of the CA key and its sorted revocation lines: what a KRL of *ca* holds."""
-        revoked = SSHCertificate.query.filter_by(ssh_ca_id=ca.id, revoked=True).all()
-        lines = sorted(_revocation_line(cert) for cert in revoked)
+        lines = sorted(_revocation_lines(ca.id))
         material = (ca.public_key or '').strip() + '\n' + ''.join(lines)
         return hashlib.sha256(material.encode('utf-8')).hexdigest()
 
@@ -114,11 +120,7 @@ class SSHKRLService:
         if not ca:
             raise ValueError(f"SSH CA not found: {ca_id}")
 
-        # Get all revoked certificates for this CA
-        revoked_certs = SSHCertificate.query.filter_by(
-            ssh_ca_id=ca_id,
-            revoked=True
-        ).all()
+        lines = _revocation_lines(ca_id)
 
         tmpdir = tempfile.mkdtemp(prefix='ucm_krl_')
         krl_path = os.path.join(tmpdir, 'revoked_keys')
@@ -131,8 +133,7 @@ class SSHKRLService:
                 f.write(ca.public_key)
 
             with open(revoked_serials_path, 'w') as f:
-                for cert in revoked_certs:
-                    f.write(_revocation_line(cert))
+                f.write(''.join(lines))
 
             # PROTOCOL.krl: krl_version increases each time the KRL changes; without one
             # given, a generation is a new KRL and takes its time in milliseconds
@@ -152,7 +153,7 @@ class SSHKRLService:
             with open(krl_path, 'rb') as f:
                 krl_data = f.read()
 
-            logger.info(f"Generated KRL for CA '{ca.descr}' with {len(revoked_certs)} revoked cert(s)")
+            logger.info(f"Generated KRL for CA '{ca.descr}' with {len(lines)} revoked cert(s)")
             return krl_data
 
         finally:

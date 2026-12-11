@@ -6,6 +6,7 @@ import { getDateFormat, getShowTime } from '../stores/dateFormatStore'
 import { sanitizeDownloadName } from './filename'
 import { csvCell } from './csv'
 import { serverDate } from './serverTime'
+import { isNoExpiry } from './expiry'
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs))
@@ -100,6 +101,8 @@ export function extractData(obj, key, fallback = null) {
  */
 export function formatDate(date, { time, ...options } = {}) {
   if (!date) return '-'
+  // 9999-12-31T23:59:59Z is « No expiry » (#497), which a time zone ahead of UTC would push into year 10000
+  if (isNoExpiry(date)) return i18next.t('common.noExpiry')
   try {
     const tz = getAppTimezone()
     const fmt = getDateFormat()
@@ -274,7 +277,7 @@ export function publicBaseUrl(configured, fallbackPath) {
  * payload has one; CA payloads do not.
  */
 export function daysRemaining(validTo, now = new Date()) {
-  if (!validTo) return null
+  if (!validTo || isNoExpiry(validTo)) return null
   const end = serverDate(validTo)
   if (Number.isNaN(end.getTime())) return null
   const millis = end - new Date(now)

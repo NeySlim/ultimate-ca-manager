@@ -11,6 +11,7 @@ from services.ca.ca_signing import AlreadySuperseded, SubjectTaken
 from services.est_key_generator import DelegateRenewedMeanwhile
 from services.policy_service import PolicyViolation
 from utils.request_names import RequestRejected
+from utils.validity import ValidityOutOfRange
 from services.audit_service import AuditService
 from utils import key_algorithms
 from utils.client_cert import trusted_client_cert
@@ -904,7 +905,7 @@ def simple_enroll(label=None):
     except PolicyViolation as e:
         logger.warning(f"EST simpleenroll refused by policy: {e}")
         return Response(f"Policy violation: {e}", status=400)
-    except (RequestRejected, SubjectTaken, CabfRefused) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
+    except (RequestRejected, SubjectTaken, CabfRefused, ValidityOutOfRange) as e:  # RFC 7030 §4.2.3: plaintext 4xx
         logger.warning(f"EST simpleenroll refused: {e}")
         return Response(str(e), status=400)
     except Exception as e:
@@ -1037,7 +1038,7 @@ def simple_reenroll(label=None):
     except PolicyViolation as e:
         logger.warning(f"EST simplereenroll refused by policy: {e}")
         return Response(f"Policy violation: {e}", status=400)
-    except (RequestRejected, SubjectTaken, CabfRefused) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
+    except (RequestRejected, SubjectTaken, CabfRefused, ValidityOutOfRange) as e:  # RFC 7030 §4.2.3: plaintext 4xx
         logger.warning(f"EST simplereenroll refused: {e}")
         return Response(str(e), status=400)
     except Exception as e:
@@ -1327,7 +1328,7 @@ Content-Transfer-Encoding: base64\r
         logger.warning(f"EST serverkeygen refused by policy: {e}")
         _refuse_claim(approved)
         return Response(f"Policy violation: {e}", status=400)
-    except (RequestRejected, SubjectTaken, CabfRefused) as e:  # RFC 7030 §4.2.3: a 4xx with a plaintext reason
+    except (RequestRejected, SubjectTaken, CabfRefused, ValidityOutOfRange) as e:  # RFC 7030 §4.2.3: plaintext 4xx
         logger.warning(f"EST serverkeygen refused: {e}")
         _refuse_claim(approved)
         return Response(str(e), status=400)

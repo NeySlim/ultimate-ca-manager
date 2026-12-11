@@ -1006,7 +1006,7 @@ EAB_VALIDATION_TYPES = ('dv', 'ov', 'iv', 'ev', 'none')
 EAB_QUOTA_MAX_RULES = 20
 EAB_QUOTA_MAX_COUNT = 1_000_000
 EAB_QUOTA_MIN_WINDOW = 1
-EAB_QUOTA_MAX_WINDOW = 3650 * 86400  # utils.validity.MAX_VALIDITY_DAYS, ten years
+EAB_QUOTA_MAX_WINDOW = 3650 * 86400  # ten years: the quota window's own bound, not a certificate validity
 _NOTHING_ALLOWED = {'count': 0, 'window_seconds': EAB_QUOTA_MAX_WINDOW, 'validation_type': None}
 
 

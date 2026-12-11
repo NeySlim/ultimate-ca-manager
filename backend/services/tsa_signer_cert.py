@@ -43,7 +43,7 @@ DEFAULT_VALIDITY_DAYS = 397
 DEFAULT_KEY_TYPE = 'rsa'
 _MIN_RSA_BITS = 3072  # a TSA signer outlives a leaf: never below this
 from utils.signing_ca import chain_refusal
-from utils.validity import MAX_VALIDITY_DAYS  # noqa: F401  (re-exported here)
+from utils.validity import days_rule, validity_days_in_range
 
 from security.encryption import encrypt_private_key
 
@@ -130,7 +130,9 @@ def issue_tsa_signer_certificate(*, ca, cn=None, validity_days=None,
         raise TsaSignerIssueError('validity_days must be an integer', 400)
     if raw_validity < 1:
         raise TsaSignerIssueError('validity_days must be positive', 400)
-    validity_days = min(raw_validity, MAX_VALIDITY_DAYS)
+    if not validity_days_in_range(raw_validity):
+        raise TsaSignerIssueError(f'validity_days must be {days_rule()}', 400)
+    validity_days = raw_validity
 
     ca_cert = x509.load_pem_x509_certificate(
         base64.b64decode(ca.crt), default_backend())

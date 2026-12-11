@@ -1,5 +1,5 @@
 """Durations in seconds beside the days (#477): every REST issuance door takes
-``validity_seconds``, from 60 seconds to ten years, issued to the second with the
+``validity_seconds``, from 60 seconds to the no-expiry instant (#497), issued to the second with the
 usual 15 minutes of backdating; days alone issue what they always did."""
 import base64
 import json
@@ -14,7 +14,7 @@ from models.certificate_template import CertificateTemplate
 from models.policy import ApprovalRequest, CertificatePolicy
 from tests.test_approval_on_sign_and_renew import _csr_row, _drop_policy, _drop_rows, _operator
 from tests.test_ca_validity_window import _ca_material, _install
-from utils.validity import (MAX_VALIDITY_SECONDS, days_view, format_duration, requested_seconds,
+from utils.validity import (days_view, format_duration, requested_seconds,
                             stored_pair, stored_validity)
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_users', 'drop_new_config_rows')
@@ -65,12 +65,12 @@ class TestTheShape:
         ({'validity_seconds': 3600}, (3600, None)),
         ({'validity_seconds': '60'}, (60, None)),
         ({'validity_seconds': 60.0}, (60, None)),
-        ({'validity_seconds': 59}, (None, 'validity_seconds must be between 60 and 315360000')),
-        ({'validity_seconds': MAX_VALIDITY_SECONDS + 1}, (None, 'validity_seconds must be between 60 and 315360000')),
-        ({'validity_seconds': MAX_VALIDITY_SECONDS}, (MAX_VALIDITY_SECONDS, None)),
-        ({'validity_seconds': True}, (None, 'validity_seconds must be an integer (60..315360000)')),
-        ({'validity_seconds': 90.5}, (None, 'validity_seconds must be an integer (60..315360000)')),
-        ({'validity_seconds': 'an hour'}, (None, 'validity_seconds must be an integer (60..315360000)')),
+        ({'validity_seconds': 59}, (None, 'validity_seconds must be at least 60 and end before 9999-12-31T23:59:59Z')),
+        ({'validity_seconds': 2 ** 63 - 1}, (None, 'validity_seconds must be at least 60 and end before 9999-12-31T23:59:59Z')),
+        ({'validity_seconds': 100 * 365 * 86400}, (100 * 365 * 86400, None)),
+        ({'validity_seconds': True}, (None, 'validity_seconds must be an integer (at least 60 and end before 9999-12-31T23:59:59Z)')),
+        ({'validity_seconds': 90.5}, (None, 'validity_seconds must be an integer (at least 60 and end before 9999-12-31T23:59:59Z)')),
+        ({'validity_seconds': 'an hour'}, (None, 'validity_seconds must be an integer (at least 60 and end before 9999-12-31T23:59:59Z)')),
         ({'validity_days': 1, 'validity_seconds': 3600}, (3600, None)),
         ({'validity_days': 2, 'validity_seconds': 172800}, (172800, None)),
         ({'validity_days': 2, 'validity_seconds': 3600}, (None, 'validity_days and validity_seconds disagree')),
@@ -99,7 +99,7 @@ class TestCertificatesDoor:
         assert r.status_code == 201, r.get_json()
         _assert_issued_for(_leaf(app, r.get_json()['data']['id']), HOUR)
 
-    @pytest.mark.parametrize('value,status', [(59, 400), (60, 201), (MAX_VALIDITY_SECONDS + 1, 400),
+    @pytest.mark.parametrize('value,status', [(59, 400), (60, 201), (2 ** 63 - 1, 400),
                                               (True, 400), (1.5, 400), ('soon', 400)])
     def test_the_bounds_and_the_shape(self, auth_client, create_ca, value, status):
         r = _issue(auth_client, create_ca(cn=f'Seconds bounds CA {uuid.uuid4().hex[:6]}'), validity_seconds=value)
@@ -149,7 +149,7 @@ def _policy_name(app, pid):
 
 
 class TestPolicyRule:
-    @pytest.mark.parametrize('value', [59, True, 'a day', MAX_VALIDITY_SECONDS + 1])
+    @pytest.mark.parametrize('value', [59, True, 'a day', 2 ** 63 - 1])
     def test_the_rule_is_checked_on_save(self, auth_client, value):
         r = _json(auth_client, 'post', '/api/v2/policies', {
             'name': f'bad-seconds-{uuid.uuid4().hex[:6]}', 'policy_type': 'issuance', 'is_active': False,

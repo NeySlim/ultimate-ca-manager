@@ -484,12 +484,17 @@
         "days": "days",
         "years": "years"
       },
-      "wholeDays": "An authority lasts whole days: choose days or years"
+      "wholeDays": "An authority lasts whole days: choose days or years",
+      "pastEnd": "The validity must end before 31 December 9999"
     },
     "changeDnsProvider": "Change DNS provider",
     "protocol": "Protocol",
     "protocolAuto": "Automatic (by port)",
-    "protocolTls": "Direct TLS"
+    "protocolTls": "Direct TLS",
+    "noExpiry": "No expiry",
+    "noExpiryOption": "Without expiry",
+    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
+    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
   },
   "commandPalette": {
     "searchPlaceholder": "Certificate, page or action…",
@@ -1203,7 +1208,11 @@
       "titleDuplicate": "Duplicate a certificate",
       "subtitleDuplicate": "From {{name}}: change what differs, then review the request.",
       "validityUntilDuration": "{{duration}}, until {{date}}",
-      "subtitleFromFile": "From {{file}}: change what differs, then review the request."
+      "subtitleFromFile": "From {{file}}: change what differs, then review the request.",
+      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
+      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
+      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
+      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
     },
     "tableLabel": "Certificates table",
     "caption": "Certificates. Activate a name to open its inspector.",
@@ -1292,7 +1301,8 @@
       "tooLarge": "This file is too large for one certificate.",
       "isCa": "This is a CA certificate: prefill Create a CA from it, on the Certificate Authorities page.",
       "notCa": "This is not a CA certificate: prefill Issue a certificate from it, on the Certificates page."
-    }
+    },
+    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
   },
   "cas": {
     "chainRevoked": "Revoked upstream",
@@ -1857,7 +1867,10 @@
       "optionUntil": "{{name}} ({{kind}}, valid until {{date}})",
       "optionUnderUntil": "{{name}} ({{kind}}, parent: {{parent}}, valid until {{date}})",
       "withId": "{{label}} #{{id}}"
-    }
+    },
+    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
+    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
   },
   "csrs": {
     "uploadCSR": "Upload CSR",
@@ -2203,7 +2216,8 @@
         "qcTypes": "a QC type or semantics the editor does not offer",
         "qcOther": "the qcStatements {{list}}, outside the template's"
       }
-    }
+    },
+    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
   },
   "users": {
     "securityKeys": {
@@ -8007,7 +8021,8 @@
       "hsmKeyHelper": "An SSH CA on an HSM uses an RSA or ECDSA P-256/P-384/P-521 signing key that no other authority holds. Add or sync keys in HSM Management.",
       "hsmNoUsableKeys": "This provider has no free RSA or ECDSA signing key. An HSM key backs one authority, X.509 or SSH.",
       "hsmDerivedKey": "Key type from the HSM: {{keyType}}",
-      "hsmNeedsRead": "Creating an SSH CA on an HSM key requires the read:hsm permission."
+      "hsmNeedsRead": "Creating an SSH CA on an HSM key requires the read:hsm permission.",
+      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
     },
     "searchPlaceholder": "Search SSH CAs...",
     "quickInstall": "Quick Install",
@@ -8035,7 +8050,8 @@
     "actionsTitle": "SSH CA actions",
     "agent": "SSH agent",
     "agentUserDescription": "Installs the agent: sshd reads this CA's KRL, pulled every 15 minutes, so a revoked certificate is refused.",
-    "agentHostDescription": "Enrolls the server with an enrollment token: it gets a host certificate of this CA and renews it. Create the token in SSH Hosts."
+    "agentHostDescription": "Enrolls the server with an enrollment token: it gets a host certificate of this CA and renews it. Create the token in SSH Hosts.",
+    "noMaximum": "No maximum"
   },
   "sshCertificates": {
     "title": "SSH Certificates",
@@ -8127,7 +8143,8 @@
     "pageRange": "{{start}}–{{end}} of {{count}} SSH certificates",
     "grants": "Principals and options",
     "moreActions": "Other actions for {{name}}",
-    "actionsTitle": "SSH certificate actions"
+    "actionsTitle": "SSH certificate actions",
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
   },
   "sshHosts": {
     "title": "SSH Hosts",
@@ -9592,6 +9609,7 @@
       "ca_key_rsa_size": "The CA key is RSA-{{bits}}: at least 2048 bits, a multiple of 8",
       "ca_revocation_reason_missing": "CA certificates revoked without a reason the mode publishes: {{cas}}. Revoke each again with its reason first",
       "ca_ski_missing": "The CA certificate has no subjectKeyIdentifier for its certificates to name",
+      "ca_without_expiry": "The CA certificate has no expiry (notAfter 99991231235959Z)",
       "caa": "{{name}}: its CAA records do not name this CA, or their lookup failed ({{reason}})",
       "caa_identity_missing": "No CAA issuer domain name is configured (acme_caa_identifiers or acme_public_vhost): the CA cannot tell whether CAA records name it",
       "cdp_not_http": "CRL distribution point {{url}} is not http",

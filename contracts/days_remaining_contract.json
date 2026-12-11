@@ -30,6 +30,11 @@
     { "hours_from_now": -9888, "expected": -412, "why": "long expired, and the screen says how long" },
     { "hours_from_now": null, "expected": null, "why": "no expiry date is not the same as expired" }
   ],
+  "no_expiry": {
+    "valid_to": "9999-12-31T23:59:59Z",
+    "expected": null,
+    "why": "RFC 5280 4.1.2.5: the notAfter of a certificate without expiry (#497) has no days to count"
+  },
   "buckets": [
     { "days_remaining": null, "bucket": "none", "why": "nothing to say about a row with no expiry date" },
     { "days_remaining": -412, "bucket": "expired" },

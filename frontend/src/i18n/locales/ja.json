@@ -484,12 +484,17 @@
         "days": "日",
         "years": "年"
       },
-      "wholeDays": "認証局の有効期間は日単位です: 日または年を選択してください"
+      "wholeDays": "認証局の有効期間は日単位です: 日または年を選択してください",
+      "pastEnd": "The validity must end before 31 December 9999"
     },
     "changeDnsProvider": "DNSプロバイダーを変更",
     "protocol": "プロトコル",
     "protocolAuto": "自動（ポートに応じて）",
-    "protocolTls": "直接 TLS"
+    "protocolTls": "直接 TLS",
+    "noExpiry": "No expiry",
+    "noExpiryOption": "Without expiry",
+    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
+    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -1203,7 +1208,11 @@
       "titleDuplicate": "証明書を複製",
       "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。",
       "validityUntilDuration": "{{duration}}、{{date}}まで",
-      "subtitleFromFile": "{{file}} から: 異なる箇所を変更し、リクエストを確認してください。"
+      "subtitleFromFile": "{{file}} から: 異なる箇所を変更し、リクエストを確認してください。",
+      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
+      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
+      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
+      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
@@ -1292,7 +1301,8 @@
       "tooLarge": "このファイルは証明書 1 件としては大きすぎます。",
       "isCa": "これは CA 証明書です。認証局ページの「CA を作成」から入力してください。",
       "notCa": "これは CA 証明書ではありません。証明書ページの「証明書を発行」から入力してください。"
-    }
+    },
+    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -1857,7 +1867,10 @@
       "optionUntil": "{{name}} ({{kind}}、有効期限 {{date}})",
       "optionUnderUntil": "{{name}} ({{kind}}、親: {{parent}}、有効期限 {{date}})",
       "withId": "{{label}} #{{id}}"
-    }
+    },
+    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
+    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
   },
   "csrs": {
     "uploadCSR": "CSRをアップロード",
@@ -2203,7 +2216,8 @@
         "qcTypes": "エディターにない QC タイプまたはセマンティクス",
         "qcOther": "テンプレート対象外の qcStatements {{list}}"
       }
-    }
+    },
+    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
   },
   "users": {
     "securityKeys": {
@@ -8005,7 +8019,8 @@
       "hsmKeyHelper": "HSM上のSSH CAは、他の認証局が使用していないRSAまたはECDSA P-256/P-384/P-521の署名キーを使います。HSM管理でキーを追加または同期してください。",
       "hsmNoUsableKeys": "このプロバイダーには空いているRSAまたはECDSA署名キーがありません。HSMキーは、X.509またはSSHのいずれか1つの認証局にのみ使われます。",
       "hsmDerivedKey": "HSMからのキータイプ: {{keyType}}",
-      "hsmNeedsRead": "HSMキー上にSSH CAを作成するには、read:hsm権限が必要です。"
+      "hsmNeedsRead": "HSMキー上にSSH CAを作成するには、read:hsm権限が必要です。",
+      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
     },
     "searchPlaceholder": "SSH CAを検索...",
     "downloadSetupScript": "セットアップスクリプトをダウンロード",
@@ -8035,7 +8050,8 @@
     "actionsTitle": "SSH CA の操作",
     "agent": "SSHエージェント",
     "agentUserDescription": "エージェントをインストールします。sshdは15分ごとに取得されるこのCAのKRLを読み込むため、失効した証明書は拒否されます。",
-    "agentHostDescription": "登録トークンでサーバーを登録します。サーバーはこのCAのホスト証明書を取得し、更新します。トークンはSSHホストで作成してください。"
+    "agentHostDescription": "登録トークンでサーバーを登録します。サーバーはこのCAのホスト証明書を取得し、更新します。トークンはSSHホストで作成してください。",
+    "noMaximum": "No maximum"
   },
   "sshCertificates": {
     "title": "SSH証明書",
@@ -8127,7 +8143,8 @@
     "pageRange": "{{count}} 件中 {{start}}〜{{end}} 件目のSSH証明書",
     "grants": "プリンシパルとオプション",
     "moreActions": "{{name}} のその他の操作",
-    "actionsTitle": "SSH 証明書の操作"
+    "actionsTitle": "SSH 証明書の操作",
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
   },
   "sshHosts": {
     "title": "SSHホスト",
@@ -9592,6 +9609,7 @@
       "ca_key_rsa_size": "CA の鍵は RSA-{{bits}} です。2048 ビット以上で 8 の倍数が必要です",
       "ca_revocation_reason_missing": "モードが公開する理由なしで失効した CA 証明書: {{cas}}。先にそれぞれを理由付きで再度失効させてください",
       "ca_ski_missing": "CA 証明書に、発行する証明書が参照する subjectKeyIdentifier がありません",
+      "ca_without_expiry": "CA 証明書に有効期限がありません (notAfter 99991231235959Z)",
       "caa": "{{name}}: CAA レコードがこの CA を指定していないか、その検索に失敗しました（{{reason}}）",
       "caa_identity_missing": "CAA の発行者ドメイン名が設定されていません (acme_caa_identifiers または acme_public_vhost)。CA は CAA レコードが自分を指定しているか判断できません",
       "cdp_not_http": "CRL 配布ポイント {{url}} は http ではありません",

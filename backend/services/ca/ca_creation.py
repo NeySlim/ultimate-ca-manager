@@ -302,6 +302,7 @@ class CACreationMixin:
         compliance_profile: Optional[str] = None,
         cabf_mode: Optional[bool] = None,
         cabf_validation_type: Optional[str] = None,
+        no_expiry: bool = False,
     ) -> CA:
         """
         Create an internal Certificate Authority.
@@ -338,6 +339,17 @@ class CACreationMixin:
         parent = CA.query.filter_by(refid=caref).first() if caref else None
         from services.cabf import activation as cabf_activation
         cabf_root = cabf_activation.requested_for_new_ca(parent, cabf_mode, extended_key_usage) and not caref
+        if no_expiry:
+            # notAfter 99991231235959Z (#497): never in CA/Browser Forum mode, never under a parent
+            # that ends; the policies see the longest finite duration and a cap refuses it
+            from utils import no_expiry as no_expiry_mod
+            if cabf_activation.enters_mode(parent, cabf_mode, extended_key_usage) or cabf_root:
+                raise ValueError(no_expiry_mod.cabf_ca_refusal(root=parent is None))
+            if parent is not None:
+                refusal = no_expiry_mod.issuer_refusal(parent.valid_to, parent, 'parent CA')
+                if refusal:
+                    raise ValueError(refusal[0].upper() + refusal[1:])
+            validity_days = no_expiry_mod.policy_probe_seconds() // 86400
         cabf_base_url = None
         if cabf_activation.enters_mode(parent, cabf_mode, extended_key_usage):
             from utils.protocol_url import get_protocol_base_url
@@ -360,12 +372,16 @@ class CACreationMixin:
             key_label, signature_scheme, hsm_key_id, hsm_provider_id)
         planned_certification = _planned_certification(hsm_key_id, hsm_provider_id)
         # The signer is the parent for an intermediate, the new key for a root
-        _refuse_on_violations(PolicyEvaluationService.enforce_rules(
+        violations, _granted, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_label, digest=digest, context=rule_context,
             validity_days=validity_days, signer=parent_row,
             signer_scheme=None if parent_row else planned_scheme,
             signer_storage=None if parent_row else planned_storage,
-            signer_certification=None if parent_row else planned_certification)[0])
+            signer_certification=None if parent_row else planned_certification)
+        _refuse_on_violations(violations)
+        if no_expiry and capped_by:
+            from utils.no_expiry import policy_refusal
+            raise ValueError(policy_refusal(capped_by))
         if compliance_profile:
             _refuse_on_violations(PolicyEvaluationService.enforce_rules(
                 [compliance_profiles.profile_policy(compliance_profile)], key_type=key_label,
@@ -490,6 +506,7 @@ class CACreationMixin:
                 extended_key_usage=extended_key_usage,
                 not_valid_after_max=parent_not_after,
                 policy_oids=['2.5.29.32.0'] if cabf_parent else None,
+                no_expiry=no_expiry,
             )
 
             # If using local key, use the generated key PEM

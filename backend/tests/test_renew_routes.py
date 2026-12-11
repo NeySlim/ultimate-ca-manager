@@ -17,7 +17,7 @@ from tests.test_approval_on_sign_and_renew import _cert_row, _drop_policy, _drop
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_users')
 
-BAD_DURATION = 'validity_days must be an integer from 1 to 3650'
+BAD_DURATION = 'validity_days must be an integer (at least 1 and end before 9999-12-31T23:59:59Z)'
 
 
 def _row(app, cert_id):
@@ -78,7 +78,7 @@ def _admin_id(app):
 
 class TestSingleRenew:
 
-    @pytest.mark.parametrize('bad', [True, 0, 3651, 'abc', 12.5])
+    @pytest.mark.parametrize('bad', [True, 0, 10 ** 7, 'abc', 12.5])
     def test_invalid_duration_is_refused_without_writing(self, app, auth_client, create_ca, spy_routine, bad):
         ca = create_ca(cn='Renew route bad duration CA')
         cert_id = _cert_row(app, ca['id'], 'renew-route-bad.example.test')

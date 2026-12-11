@@ -1698,7 +1698,10 @@
       "optionUntil": "{{name}} ({{kind}}, valide jusqu’au {{date}})",
       "optionUnderUntil": "{{name}} ({{kind}}, parent : {{parent}}, valide jusqu’au {{date}})",
       "withId": "{{label}} #{{id}}"
-    }
+    },
+    "validityDaysHelpEnd": "Au moins 1 jour, fin avant le 31 décembre 9999. Une AC intermédiaire ne survit jamais à son parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280) : l’AC n’expire jamais, seule sa révocation y met fin. Elle peut alors émettre des certificats sans expiration.",
+    "noExpiryRefused": "Sans expiration demande une racine, ou une AC parente sans expiration, hors mode CA/Browser Forum."
   },
   "certificates": {
     "bulkTickedOnly": "Agit uniquement sur les lignes cochées : conservez la sélection de cette page pour l’utiliser",
@@ -2197,7 +2200,11 @@
       "titleDuplicate": "Dupliquer un certificat",
       "subtitleDuplicate": "D’après {{name}} : changez ce qui diffère, puis relisez la demande.",
       "validityUntilDuration": "{{duration}}, jusqu’au {{date}}",
-      "subtitleFromFile": "D’après {{file}} : changez ce qui diffère, puis relisez la demande."
+      "subtitleFromFile": "D’après {{file}} : changez ce qui diffère, puis relisez la demande.",
+      "validityHintEnd": "À partir de 60 secondes, fin avant le 31 décembre 9999.",
+      "validityRenewHintEnd": "À partir de 60 secondes, fin avant le 31 décembre 9999, {{days}} à l’origine.",
+      "hintRenewValidityEnd": "Durée d’origine par défaut, fin avant le 31 décembre 9999",
+      "hintValidityValueEnd": "{{days}} jours par défaut, jamais au-delà de l’expiration de l’autorité"
     },
     "tableLabel": "Tableau des certificats",
     "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",
@@ -2286,7 +2293,8 @@
       "tooLarge": "Ce fichier est trop volumineux pour un certificat.",
       "isCa": "C’est un certificat d’AC : préremplissez Créer une autorité de certification avec lui, dans la page Autorités de certification.",
       "notCa": "Ce n’est pas un certificat d’AC : préremplissez Émettre un certificat avec lui, dans la page Certificats."
-    }
+    },
+    "renewDaysInvalidEnd": "Saisissez un nombre entier de jours supérieur à zéro, avec une fin avant le 31 décembre 9999."
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -2773,12 +2781,17 @@
         "days": "jours",
         "years": "années"
       },
-      "wholeDays": "Une AC dure des jours entiers : choisissez des jours ou des années"
+      "wholeDays": "Une AC dure des jours entiers : choisissez des jours ou des années",
+      "pastEnd": "La validité doit finir avant le 31 décembre 9999"
     },
     "changeDnsProvider": "Changer de fournisseur DNS",
     "protocol": "Protocole",
     "protocolAuto": "Automatique (selon le port)",
-    "protocolTls": "TLS direct"
+    "protocolTls": "TLS direct",
+    "noExpiry": "Sans expiration",
+    "noExpiryOption": "Sans expiration",
+    "noExpiryHint": "Le certificat n’expire jamais (notAfter 9999-12-31) : seule sa révocation y met fin.",
+    "noExpiryRenewHint": "Renouvelé sans expiration, sauf si une durée est saisie."
   },
   "compare": {
     "title": "Comparer les certificats",
@@ -5481,7 +5494,8 @@
         "qcTypes": "un type ou une sémantique QC que l’éditeur ne propose pas",
         "qcOther": "les qcStatements {{list}}, hors de ceux du modèle"
       }
-    }
+    },
+    "noExpiryHint": "Les certificats émis depuis ce modèle n’expirent jamais, sous une AC sans expiration seulement. Un tel modèle ne peut pas servir à un profil ACME, SCEP ou d’inscription Windows."
   },
   "time": {
     "today": "Aujourd’hui",
@@ -8005,7 +8019,8 @@
       "hsmKeyHelper": "Une AC SSH sur HSM utilise une clé de signature RSA ou ECDSA P-256/P-384/P-521 qu’aucune autre autorité ne détient. Ajoutez ou synchronisez les clés dans la gestion HSM.",
       "hsmNoUsableKeys": "Ce fournisseur n’a aucune clé de signature RSA ou ECDSA libre. Une clé HSM sert une seule autorité, X.509 ou SSH.",
       "hsmDerivedKey": "Type de clé issu du HSM : {{keyType}}",
-      "hsmNeedsRead": "Créer une AC SSH sur une clé HSM exige la permission read:hsm."
+      "hsmNeedsRead": "Créer une AC SSH sur une clé HSM exige la permission read:hsm.",
+      "maxTtlHint": "0 ou vide : pas de maximum, et les certificats sans expiration deviennent possibles. Une demande au-delà du maximum est refusée."
     },
     "searchPlaceholder": "Rechercher les AC SSH...",
     "downloadSetupScript": "Télécharger le script de configuration",
@@ -8035,7 +8050,8 @@
     "actionsTitle": "Actions de l’AC SSH",
     "agent": "Agent SSH",
     "agentUserDescription": "Installe l’agent : sshd lit la KRL de cette AC, récupérée toutes les 15 minutes, et refuse ainsi un certificat révoqué.",
-    "agentHostDescription": "Enrôle le serveur avec un jeton d’enrôlement : il obtient un certificat d’hôte de cette AC et le renouvelle. Créez le jeton dans Hôtes SSH."
+    "agentHostDescription": "Enrôle le serveur avec un jeton d’enrôlement : il obtient un certificat d’hôte de cette AC et le renouvelle. Créez le jeton dans Hôtes SSH.",
+    "noMaximum": "Pas de maximum"
   },
   "sshCertificates": {
     "title": "Certificats SSH",
@@ -8127,7 +8143,8 @@
     "pageRange": "{{start}}–{{end}} sur {{count}} certificats SSH",
     "grants": "Principaux et options",
     "moreActions": "Autres actions de {{name}}",
-    "actionsTitle": "Actions du certificat SSH"
+    "actionsTitle": "Actions du certificat SSH",
+    "noExpiryWarning": "Ce certificat n’expire jamais : seule la KRL déployée sur les serveurs le retire."
   },
   "sshHosts": {
     "title": "Hôtes SSH",
@@ -9592,6 +9609,7 @@
       "ca_key_rsa_size": "La clé de l’AC est RSA-{{bits}} : au moins 2048 bits, un multiple de 8",
       "ca_revocation_reason_missing": "Certificats d’AC révoqués sans motif que le mode publie : {{cas}}. Révoquez d’abord chacun de nouveau avec son motif",
       "ca_ski_missing": "Le certificat de l’AC n’a pas de subjectKeyIdentifier que ses certificats puissent désigner",
+      "ca_without_expiry": "Le certificat de l’AC n’a pas d’expiration (notAfter 99991231235959Z)",
       "caa": "{{name}} : ses enregistrements CAA ne nomment pas cette AC, ou leur recherche a échoué ({{reason}})",
       "caa_identity_missing": "Aucun nom de domaine d’émetteur CAA n’est configuré (acme_caa_identifiers ou acme_public_vhost) : l’AC ne peut pas savoir si des enregistrements CAA la nomment",
       "cdp_not_http": "Le point de distribution de CRL {{url}} n’est pas en http",

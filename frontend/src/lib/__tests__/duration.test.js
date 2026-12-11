@@ -38,8 +38,9 @@ describe('durationProblem', () => {
   it('refuses zero, an unreadable amount, and beyond the ceiling', () => {
     expect(durationProblem(d(0, 'days'))).toBe('invalid')
     expect(durationProblem(d('', 'days'))).toBe('invalid')
-    expect(durationProblem(d(3651, 'days'))).toBe('tooLong')
-    expect(durationProblem(d(3650, 'days'))).toBeNull()
+    // No ceiling of ten years (#497): only an end at 9999-12-31T23:59:59Z or later
+    expect(durationProblem(d(3651, 'days'))).toBeNull()
+    expect(durationProblem(d(10 ** 7, 'days'))).toBe('tooLong')
     expect(durationProblem(d(2, 'days'), { max: 86400 })).toBe('tooLong')
   })
 })

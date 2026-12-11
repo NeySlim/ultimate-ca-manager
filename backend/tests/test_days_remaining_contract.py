@@ -48,6 +48,12 @@ class TestTheServerPublishesWhatTheContractSays:
         valid_to = None if hours is None else now + timedelta(hours=hours)
         assert days_remaining(valid_to, now) == expected
 
+    def test_the_no_expiry_instant_is_not_a_number(self):
+        from datetime import datetime
+        row = _DOC['no_expiry']
+        valid_to = datetime.fromisoformat(row['valid_to'].replace('Z', '+00:00'))
+        assert days_remaining(valid_to) == row['expected'] and has_expired(valid_to) is False
+
     def test_no_expiry_date_is_not_a_number(self):
         assert days_remaining(None) is None, (
             'a row with no expiry date used to answer -1, and every reader '

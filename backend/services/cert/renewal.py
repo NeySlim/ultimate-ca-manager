@@ -33,8 +33,9 @@ import fips_mode
 from fips_mode import FipsRestricted
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.signing_ca import chain_refusal
-from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
-                            SECONDS_PER_DAY)
+from utils import no_expiry as no_expiry_mod
+from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MIN_VALIDITY_SECONDS, NO_EXPIRY_TEXT,
+                            SECONDS_PER_DAY, bounded_end, is_no_expiry, seconds_before_no_expiry)
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.ca_pointer_extensions import (NO_REV_AVAIL_OID, ShortLivedMustStaple, add_ca_pointer_extensions,
                                          apply_short_lived)
@@ -533,15 +534,29 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     _check_key(public_key, rekey)
 
     seconds = _requested_seconds(original, validity_days, validity_seconds)
+    # A certificate without expiry renews without expiry unless a duration is asked (#497)
+    no_expiry = validity_days is None and validity_seconds is None and is_no_expiry(original.not_valid_after_utc)
+    if no_expiry:
+        refusal = no_expiry_mod.issuer_refusal(ca_cert.not_valid_after_utc, ca)
+        if refusal:
+            raise RenewalError(f'Cannot renew without expiry: {refusal}', 400)
     sign_hash, granted, notices = _apply_policies(cert, ca, ca_key, original, seconds,
                                                   pq_hybrid=related_to is not None)
+    if no_expiry and granted < seconds:
+        raise RenewalError('Cannot renew without expiry: a policy caps the validity', 400)
     from services.cabf import profile as cabf_profile, ucm_generated_keys
     if not _is_ca_certificate(original):  # BR 6.3.2: a configured duration capped in the mode
         granted = cabf_profile.configured_duration(ca_key, granted, int(CERT_NOT_BEFORE_SKEW.total_seconds()),
                                                    notices)
     now = utc_now()
-    wanted = now + timedelta(seconds=granted)
+    # Bounded at the clock of the signature, not of _requested_seconds: never an overflow
+    if validity_days is None and validity_seconds is None:
+        # The original's span, capped at the clock of _requested_seconds, stays capped at this one
+        granted = min(granted, seconds_before_no_expiry(now) - 1)
+    wanted = no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else bounded_end(now, granted)
     not_after = clamp_not_after(wanted, ca_cert)
+    if not no_expiry and is_no_expiry(not_after):
+        raise RenewalError(f'Cannot renew: the validity must end before {NO_EXPIRY_TEXT}', 400)
     if not_after < wanted:
         left = (not_after - now).total_seconds()
         if left < MIN_VALIDITY_SECONDS:
@@ -689,7 +704,7 @@ def _whole_days(seconds: int) -> int:
 def _requested_seconds(original, validity_days, validity_seconds=None) -> int:
     """The duration asked for in seconds, else the original's (#477): whole days when its span,
     with or without the backdating, is whole days, else its own seconds less the backdating, never
-    under the floor or over the ceiling."""
+    under the floor nor reaching 9999-12-31T23:59:59Z."""
     if validity_seconds is not None:
         seconds = int(validity_seconds)
     elif validity_days is not None:
@@ -704,7 +719,7 @@ def _requested_seconds(original, validity_days, validity_seconds=None) -> int:
             seconds = max(MIN_VALIDITY_SECONDS, net)
         else:
             seconds = DEFAULT_CERTIFICATE_VALIDITY_DAYS * SECONDS_PER_DAY
-    return min(seconds, MAX_VALIDITY_SECONDS)
+    return min(seconds, seconds_before_no_expiry() - 1)
 
 
 def _common_name(certificate):

@@ -122,18 +122,15 @@ def update_est_config():
         from utils.password_hash import hash_password
         set_config('est_password', hash_password(data['password']))
     if 'validity_days' in data or 'validity_seconds' in data:
-        # Bound to PKI-internal cap (10 years).
-        from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days,
-                                    requested_seconds, stored_pair, validity_days_in_range)
+        from utils.validity import (coerce_validity_days, days_rule, requested_seconds, stored_pair,
+                                    validity_days_in_range)
         vd = None
         if 'validity_days' in data:
             vd = coerce_validity_days(data['validity_days'])
             if vd is None:
                 return error_response('validity_days must be an integer', 400)
             if not validity_days_in_range(vd):
-                return error_response(
-                    f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}',
-                    400)
+                return error_response(f'validity_days must be {days_rule()}', 400)
         if data.get('validity_seconds') not in (None, ''):
             seconds, err = requested_seconds(data, vd)
             if err:

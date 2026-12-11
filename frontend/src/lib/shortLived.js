@@ -4,6 +4,7 @@
  * certificate is « expiring » only in the last third of its life, not all its life long.
  */
 import { serverMs } from './serverTime'
+import { isNoExpiry } from './expiry'
 
 export const SHORT_LIVED_MAX_SECONDS = 7 * 86400
 
@@ -17,7 +18,7 @@ const msOf = (date) => {
 export function lifetimeSeconds(cert) {
   const from = msOf(cert?.valid_from)
   const to = msOf(cert?.valid_to)
-  if (from === null || to === null || to < from) return null
+  if (from === null || to === null || to < from || isNoExpiry(to)) return null
   return Math.floor((to - from) / 1000) + 1
 }
 

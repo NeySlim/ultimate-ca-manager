@@ -376,3 +376,18 @@ def test_renew_refusal_gives_its_reason(client, app, wstep_renew_config, monkeyp
     r = client.post(RENEW_URL, data=signed)
     assert r.status_code == 400
     assert b'marker' in r.data
+
+
+def test_renew_under_a_template_without_expiry_says_so(client, app, wstep_renew_config, monkeypatch, caplog):
+    """An older binding reaching a template without expiry (#497): a clear fault, the template in the log."""
+    from utils.no_expiry import NoExpiryTemplate
+    cert, key = _issue_test_cert(app, wstep_renew_config, common_name='renew-forever.example.test')
+    signed = _build_signed_rst(cert, key, _renewal_csr(cert.subject, key),
+                               message_id='urn:uuid:renew-forever')
+
+    def refuse(**_kw):
+        raise NoExpiryTemplate("Template 'forever-marker' issues certificates without expiry")
+    monkeypatch.setattr(CAService, 'sign_csr_from_crypto', refuse)
+    r = client.post(RENEW_URL, data=signed)
+    assert b'without expiry' in r.data and b'forever-marker' not in r.data
+    assert any('forever-marker' in rec.getMessage() for rec in caplog.records)

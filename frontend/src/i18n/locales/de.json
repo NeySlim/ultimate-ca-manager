@@ -484,12 +484,17 @@
         "days": "Tage",
         "years": "Jahre"
       },
-      "wholeDays": "Eine Zertifizierungsstelle gilt ganze Tage: wählen Sie Tage oder Jahre"
+      "wholeDays": "Eine Zertifizierungsstelle gilt ganze Tage: wählen Sie Tage oder Jahre",
+      "pastEnd": "The validity must end before 31 December 9999"
     },
     "changeDnsProvider": "DNS-Anbieter ändern",
     "protocol": "Protokoll",
     "protocolAuto": "Automatisch (nach Port)",
-    "protocolTls": "Direktes TLS"
+    "protocolTls": "Direktes TLS",
+    "noExpiry": "No expiry",
+    "noExpiryOption": "Without expiry",
+    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
+    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -1203,7 +1208,11 @@
       "titleDuplicate": "Zertifikat duplizieren",
       "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage.",
       "validityUntilDuration": "{{duration}}, bis {{date}}",
-      "subtitleFromFile": "Aus {{file}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage."
+      "subtitleFromFile": "Aus {{file}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage.",
+      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
+      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
+      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
+      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
     },
     "tableLabel": "Zertifikatstabelle",
     "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
@@ -1292,7 +1301,8 @@
       "tooLarge": "Diese Datei ist für ein einzelnes Zertifikat zu groß.",
       "isCa": "Dies ist ein CA-Zertifikat: Füllen Sie daraus CA erstellen aus, auf der Seite Zertifizierungsstellen.",
       "notCa": "Dies ist kein CA-Zertifikat: Füllen Sie daraus Zertifikat ausstellen aus, auf der Seite Zertifikate."
-    }
+    },
+    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -1857,7 +1867,10 @@
       "optionUntil": "{{name}} ({{kind}}, gültig bis {{date}})",
       "optionUnderUntil": "{{name}} ({{kind}}, übergeordnet: {{parent}}, gültig bis {{date}})",
       "withId": "{{label}} #{{id}}"
-    }
+    },
+    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
+    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
   },
   "csrs": {
     "uploadCSR": "CSR hochladen",
@@ -2203,7 +2216,8 @@
         "qcTypes": "ein QC-Typ oder eine QC-Semantik, die der Editor nicht anbietet",
         "qcOther": "die qcStatements {{list}}, außerhalb derer der Vorlage"
       }
-    }
+    },
+    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
   },
   "users": {
     "securityKeys": {
@@ -8005,7 +8019,8 @@
       "hsmKeyHelper": "Eine SSH-CA auf einem HSM nutzt einen RSA- oder ECDSA-P-256/P-384/P-521-Signaturschlüssel, den keine andere Instanz hält. Schlüssel in der HSM-Verwaltung hinzufügen oder synchronisieren.",
       "hsmNoUsableKeys": "Dieser Anbieter hat keinen freien RSA- oder ECDSA-Signaturschlüssel. Ein HSM-Schlüssel dient nur einer Instanz, X.509 oder SSH.",
       "hsmDerivedKey": "Schlüsseltyp vom HSM: {{keyType}}",
-      "hsmNeedsRead": "Das Anlegen einer SSH-CA auf einem HSM-Schlüssel erfordert die Berechtigung read:hsm."
+      "hsmNeedsRead": "Das Anlegen einer SSH-CA auf einem HSM-Schlüssel erfordert die Berechtigung read:hsm.",
+      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
     },
     "searchPlaceholder": "SSH-CAs durchsuchen...",
     "downloadSetupScript": "Einrichtungsskript herunterladen",
@@ -8035,7 +8050,8 @@
     "actionsTitle": "Aktionen der SSH-CA",
     "agent": "SSH-Agent",
     "agentUserDescription": "Installiert den Agenten: sshd liest die KRL dieser CA, die alle 15 Minuten abgerufen wird, sodass ein widerrufenes Zertifikat abgelehnt wird.",
-    "agentHostDescription": "Registriert den Server mit einem Registrierungstoken: Er erhält ein Host-Zertifikat dieser CA und erneuert es. Erstellen Sie das Token unter SSH-Hosts."
+    "agentHostDescription": "Registriert den Server mit einem Registrierungstoken: Er erhält ein Host-Zertifikat dieser CA und erneuert es. Erstellen Sie das Token unter SSH-Hosts.",
+    "noMaximum": "No maximum"
   },
   "sshCertificates": {
     "title": "SSH-Zertifikate",
@@ -8127,7 +8143,8 @@
     "pageRange": "{{start}}–{{end}} von {{count}} SSH-Zertifikaten",
     "grants": "Principals und Optionen",
     "moreActions": "Weitere Aktionen für {{name}}",
-    "actionsTitle": "Aktionen des SSH-Zertifikats"
+    "actionsTitle": "Aktionen des SSH-Zertifikats",
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
   },
   "sshHosts": {
     "title": "SSH-Hosts",
@@ -9592,6 +9609,7 @@
       "ca_key_rsa_size": "Der CA-Schlüssel ist RSA-{{bits}}: mindestens 2048 Bit, ein Vielfaches von 8",
       "ca_revocation_reason_missing": "Ohne einen vom Modus veröffentlichten Grund widerrufene CA-Zertifikate: {{cas}}. Widerrufen Sie zuerst jedes erneut mit seinem Grund",
       "ca_ski_missing": "Das CA-Zertifikat hat keinen subjectKeyIdentifier, den seine Zertifikate nennen könnten",
+      "ca_without_expiry": "Das CA-Zertifikat hat kein Ablaufdatum (notAfter 99991231235959Z)",
       "caa": "{{name}}: seine CAA-Einträge nennen diese CA nicht, oder ihre Abfrage ist fehlgeschlagen ({{reason}})",
       "caa_identity_missing": "Kein CAA-Ausstellerdomänenname ist konfiguriert (acme_caa_identifiers oder acme_public_vhost): die CA kann nicht feststellen, ob CAA-Einträge sie nennen",
       "cdp_not_http": "Der CRL-Verteilungspunkt {{url}} ist nicht http",

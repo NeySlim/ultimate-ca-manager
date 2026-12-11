@@ -261,7 +261,8 @@ export default function TemplatesPage() {
   const tplSource = (tpl) => (tpl.is_system ? t('templates.system') : t('templates.custom'))
   const tplName = (tpl) => templateText(t, tpl, 'name')
   // A template shorter than a day, or between whole days, reads in hours and minutes (#477)
-  const tplValidity = (tpl) => subDayWords(tpl.validity_seconds, t) || t('templates.module.validity', { count: tpl.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS })
+  const tplValidity = (tpl) => (tpl.no_expiry ? t('common.noExpiry')
+    : subDayWords(tpl.validity_seconds, t) || t('templates.module.validity', { count: tpl.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS }))
   const tplKey = (tpl) => keyLabel(tpl.key_type) || '—'
   const tplUses = (tpl) => t('templates.module.usesCount', { count: tpl.usage_count || 0 })
   const searched = useMemo(() => {
@@ -520,6 +521,7 @@ function buildInitialState(template) {
       name: '', description: '', template_type: 'web_server',
       key_type: '', digest: DEFAULT_DIGEST,
       validity: daysDuration(VALIDITY.TEMPLATE_DEFAULT_DAYS),
+      no_expiry: false,
       subject: { C: '', ST: '', L: '', O: '', OU: '', CN: '', emailAddress: '' },
       key_usage: ['digitalSignature', 'keyEncipherment'],
       extended_key_usage: ['serverAuth'],
@@ -546,6 +548,7 @@ function buildInitialState(template) {
     key_type: template.key_type || '',
     digest: template.digest || DEFAULT_DIGEST,
     validity: durationFromStored(template.validity_days || VALIDITY.TEMPLATE_DEFAULT_DAYS, template.validity_seconds),
+    no_expiry: template.no_expiry === true,
     subject: {
       C: dn.C || '', ST: dn.ST || '', L: dn.L || '',
       O: dn.O || '', OU: dn.OU || '', CN: dn.CN || '',
@@ -707,7 +710,7 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!formData.name.trim() || !customExt.valid || durationProblem(formData.validity)) return
+    if (!formData.name.trim() || !customExt.valid || (!formData.no_expiry && durationProblem(formData.validity))) return
     setLoading(true)
     try {
       await onSubmit({
@@ -717,7 +720,9 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         ...(formData.key_type ? { key_type: formData.key_type } : {}),
         digest: formData.digest,
         // Whole days clear the exact seconds a shorter duration stored; any other unit sends them
-        ...(formData.validity.unit === 'days' ? { ...durationBody(formData.validity), validity_seconds: null } : durationBody(formData.validity)),
+        ...(formData.no_expiry ? {} : formData.validity.unit === 'days'
+          ? { ...durationBody(formData.validity), validity_seconds: null } : durationBody(formData.validity)),
+        no_expiry: formData.no_expiry,
         dn_template: { ...formData.subject },
         extensions_template: buildExtensionsTemplate(template?.extensions_template, formData),
         enforce_san_types: formData.enforce_san_types,
@@ -780,9 +785,18 @@ export function TemplateForm({ template, onSubmit, onCancel }) {
         </fieldset>
 
         {/* Validity */}
-        <DurationField id="tpl-validity" label={t('templates.defaultValidity')} value={formData.validity}
-          onChange={(v) => set('validity', v)} hint={t('templates.maxValidityHint')}
-          error={durationErrorText(formData.validity, t) || undefined} />
+        {!formData.no_expiry && (
+          <DurationField id="tpl-validity" label={t('templates.defaultValidity')} value={formData.validity}
+            onChange={(v) => set('validity', v)} hint={t('templates.maxValidityHint')}
+            error={durationErrorText(formData.validity, t) || undefined} />
+        )}
+        {/* Without expiry (#497): under a CA without expiry only, never for a protocol profile */}
+        <label className="checkbox-line field full" htmlFor="tpl-no-expiry">
+          <input id="tpl-no-expiry" type="checkbox" checked={formData.no_expiry} aria-describedby="hint-tpl-no-expiry"
+            onChange={(e) => set('no_expiry', e.target.checked)} />
+          <span>{t('common.noExpiryOption')}</span>
+        </label>
+        <small id="hint-tpl-no-expiry" className="field full">{t('templates.noExpiryHint')}</small>
 
         {/* Subject Template */}
         <fieldset className="field full">

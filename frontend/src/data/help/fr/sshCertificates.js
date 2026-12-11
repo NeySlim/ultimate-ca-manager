@@ -16,7 +16,7 @@ export default {
         items: [
           { label: 'Key ID', text: 'Identifiant que sshd journalise pour le titulaire. L’AC le définit à principals@nom de l’AC, sauf si elle laisse les demandeurs le choisir.' },
           { label: 'Principals', text: 'Noms d’utilisateur (certificat utilisateur) ou noms d’hôte (certificat hôte) pour lesquels ce certificat est valide. Séparés par des virgules.' },
-          { label: 'Validité', text: 'Durée de vie du certificat. Choisissez un préréglage (1h, 8h, 24h, 7j, 30j, 90j, 365j) ou définissez une durée personnalisée en secondes. Valide dès 5 minutes avant l’émission, pour les serveurs dont l’horloge retarde (v2.252).' },
+          { label: 'Validité', text: 'Durée de vie du certificat. Choisissez un préréglage (1h, 8h, 24h, 7j, 30j, 90j, 365j) ou définissez une durée personnalisée en secondes. Valide dès 5 minutes avant l’émission, pour les serveurs dont l’horloge retarde (v2.252). Le TTL max de l’AC est la limite : une demande plus longue est refusée et les préréglages au-delà ne sont pas proposés. Sous une AC sans maximum (0), Sans expiration signe un certificat valable jusqu’à sa révocation, que seule la KRL déployée sur les serveurs retire.' },
           { label: 'Extensions', text: 'Extensions SSH telles que permit-pty, permit-agent-forwarding. Applicables uniquement aux certificats utilisateur.' },
           { label: 'Critical Options', text: 'Certificats utilisateur uniquement : force-command, source-address (adresses ou réseaux CIDR, séparés par des virgules) et verify-required, plus les options de fournisseur nommées name@domain. Les certificats d’hôte n’en portent aucune, et toute autre option est refusée (v2.252).' },
         ]

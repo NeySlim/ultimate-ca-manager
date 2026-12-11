@@ -1,4 +1,28 @@
 import { daysRemaining } from './utils'
+import { serverMs } from './serverTime'
+
+/**
+ * Without expiry (#497): the notAfter 99991231235959Z of RFC 5280 §4.1.2.5, and the all-1s
+ * valid_before of an SSH certificate, which the server stores and sends as that instant.
+ * One helper reads it for every screen: « No expiry », never a date in year 9999.
+ */
+export const NO_EXPIRY_ISO = '9999-12-31T23:59:59Z'
+const NO_EXPIRY_MS = Date.UTC(9999, 11, 31, 23, 59, 59)
+
+/** Whether a date (server text, Date or milliseconds) is the no-expiry instant or past it. */
+export function isNoExpiry(value) {
+  if (value === null || value === undefined || value === '') return false
+  // A date without its time (a date input, a split ISO text) names the no-expiry day
+  if (typeof value === 'string' && value.trim() === '9999-12-31') return true
+  const ms = typeof value === 'number' ? value : value instanceof Date ? value.getTime() : serverMs(value)
+  return Number.isFinite(ms) && ms >= NO_EXPIRY_MS
+}
+
+/** Whole seconds a finite duration may last from *now*: it ends before the no-expiry instant. */
+export const maxDurationSeconds = (now = Date.now()) => Math.floor((NO_EXPIRY_MS - new Date(now).getTime()) / 1000) - 1
+
+/** « No expiry » for the no-expiry instant, else *format*(value). */
+export const expiryText = (value, t, format) => (isNoExpiry(value) ? t('common.noExpiry') : format(value))
 
 /**
  * What a `days_remaining` value means.

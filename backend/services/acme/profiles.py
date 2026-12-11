@@ -61,9 +61,8 @@ _MAX_NAME_LEN = 64
 from utils.eku_validation import PROTOCOL_UNBINDABLE_EKU_OIDS as _UNBINDABLE_EKU_OIDS
 _ALLOWED_DIGESTS = ('sha256', 'sha384', 'sha512')
 # Same hard cap as every other issuance path.
-from utils.validity import MAX_VALIDITY_DAYS as _MAX_VALIDITY_DAYS
-from utils.validity import (SECONDS_PER_DAY, coerce_validity_seconds, days_view, requested_seconds,
-                            stored_pair, validity_seconds_in_range)
+from utils.validity import (SECONDS_PER_DAY, coerce_validity_seconds, days_rule, days_view, requested_seconds,
+                            stored_pair, validity_days_in_range, validity_seconds_in_range)
 
 
 def get_default_digest():
@@ -132,6 +131,10 @@ def template_binding_error(profile_name, template_id):
         return f"profile '{profile_name}': template {template_id} not found"
     if template.template_type == 'ca':
         return f"profile '{profile_name}': CA templates cannot be bound to an ACME profile"
+    from utils.no_expiry import protocol_template_refusal
+    refusal = protocol_template_refusal(template)
+    if refusal:
+        return f"profile '{profile_name}': {refusal}"
     ekus = template_extensions(template).get('extended_key_usage')
     if isinstance(ekus, list) and ekus:
         oids, err = normalize_extra_ekus(ekus)
@@ -269,10 +272,9 @@ def _sanitize(name, spec):
         validity = int(validity)
     except (TypeError, ValueError, OverflowError):
         validity = DEFAULT_VALIDITY_DAYS
-    if validity < 1:
+    # No ceiling of policy (#497): a stored value the issuance bounds refuse counts as absent
+    if not validity_days_in_range(validity):
         validity = DEFAULT_VALIDITY_DAYS
-    if validity > _MAX_VALIDITY_DAYS:
-        validity = _MAX_VALIDITY_DAYS
     seconds = _stored_seconds(spec, validity)
 
     digest = spec.get('digest', None)
@@ -323,11 +325,8 @@ def validate_config(obj):
                 validity = int(spec['validity_days'])
             except (TypeError, ValueError, OverflowError):
                 return False, f"profile '{name}': validity_days must be an integer"
-            if validity < 1 or validity > _MAX_VALIDITY_DAYS:
-                return False, (
-                    f"profile '{name}': validity_days must be between 1 "
-                    f"and {_MAX_VALIDITY_DAYS}"
-                )
+            if not validity_days_in_range(validity):
+                return False, f"profile '{name}': validity_days must be {days_rule()}"
         if spec.get('validity_seconds') not in (None, ''):
             _seconds, err = requested_seconds(spec, validity if 'validity_days' in spec else None)
             if err:

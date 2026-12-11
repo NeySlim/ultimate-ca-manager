@@ -43,7 +43,7 @@ def test_an_absent_key_leaves_both_alone(auth_client):
 
 
 def test_an_emptied_maximum_stops_capping(auth_client):
-    ca = _ca(auth_client, max_ttl='1h')
+    ca = _ca(auth_client, max_ttl='1h', default_ttl='30m')
     put_json(auth_client, f'/api/v2/ssh/cas/{ca["id"]}', {'max_ttl': None})
     r = post_json(auth_client, '/api/v2/ssh/certificates', {
         'ca_id': ca['id'], 'public_key': _generate_test_ssh_key(), 'cert_type': 'user',

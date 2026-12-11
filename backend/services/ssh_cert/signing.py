@@ -20,7 +20,18 @@ from .utils import SSHCertificateUtilsMixin
 logger = logging.getLogger(__name__)
 
 BACKDATE_SECONDS = 300
-MAX_VALIDITY_SECONDS = 10 * 365 * 24 * 3600  # 10 years
+# draft-ietf-sshm-cert §2.1.1: an all-1s valid_before is "no end expiry date"; a finite end
+# stays before 9999-12-31T23:59:59Z, stored as the no-expiry sentinel otherwise (#497)
+SSH_NO_EXPIRY = 0xFFFFFFFFFFFFFFFF
+NO_EXPIRY_EPOCH = 253402300799
+
+
+def ssh_instant(epoch):
+    """The naive UTC moment of an SSH timestamp; from 9999-12-31T23:59:59Z on, that instant."""
+    from utils.validity import NO_EXPIRY_NOT_AFTER
+    if epoch >= NO_EXPIRY_EPOCH:
+        return NO_EXPIRY_NOT_AFTER
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).replace(tzinfo=None)
 # PROTOCOL.certkeys: the critical options OpenSSH defines, all for user certificates
 USER_CRITICAL_OPTIONS = ('force-command', 'source-address', 'verify-required')
 
@@ -73,7 +84,7 @@ class SSHCertificateSigningMixin:
                          validity_seconds=None, key_id=None,
                          extensions=None, critical_options=None,
                          descr=None, source='web', username=None,
-                         owner_group_id=None, valid_from=None, valid_to=None):
+                         owner_group_id=None, valid_from=None, valid_to=None, no_expiry=False):
         ca = db.session.get(SSHCertificateAuthority, ca_id)
         if not ca:
             raise ValueError(f"SSH CA not found: {ca_id}")
@@ -129,19 +140,28 @@ class SSHCertificateSigningMixin:
         # Backdated so a server whose clock lags behind still accepts it at once
         now_ts = int(time.time())
         max_ttl = int(ca.max_ttl) if ca.max_ttl else 0
-        if valid_to is not None:
+        # The CA's max_ttl is the policy (0: none): what a request names beyond it is refused,
+        # only the CA's own default is brought down to it
+        if no_expiry:
+            if valid_to is not None or valid_from is not None or validity_seconds is not None:
+                raise ValueError('no_expiry cannot be combined with validity_seconds, valid_from or valid_to')
+            if max_ttl > 0:
+                raise ValueError(f"This SSH CA has a max_ttl ({max_ttl} seconds): a certificate without "
+                                 "expiry needs an SSH CA whose max_ttl is 0")
+            valid_after = now_ts - BACKDATE_SECONDS
+            valid_before = SSH_NO_EXPIRY
+        elif valid_to is not None:
             # A typed range is applied as given, or refused: never truncated
             if valid_from is not None and valid_from < now_ts - BACKDATE_SECONDS:
                 raise ValueError('valid_from is in the past')
             if valid_to <= now_ts:
                 raise ValueError('valid_to is in the past')
-            if valid_to > now_ts + MAX_VALIDITY_SECONDS:
-                raise ValueError(f'valid_to is more than {MAX_VALIDITY_SECONDS} seconds from now')
+            if valid_to >= NO_EXPIRY_EPOCH:
+                raise ValueError('valid_to must be before 9999-12-31T23:59:59Z')
             start = valid_from if valid_from is not None else now_ts
             span = valid_to - start
-            if span < 60 or span > MAX_VALIDITY_SECONDS:
-                raise ValueError(
-                    f'The range from valid_from to valid_to must last between 60 and {MAX_VALIDITY_SECONDS} seconds')
+            if span < 60:
+                raise ValueError('The range from valid_from to valid_to must last at least 60 seconds')
             if max_ttl > 0 and span > max_ttl:
                 raise ValueError(f"The range exceeds this CA's max_ttl ({max_ttl} seconds)")
             valid_after = valid_from if valid_from is not None else now_ts - BACKDATE_SECONDS
@@ -151,8 +171,15 @@ class SSHCertificateSigningMixin:
                 # An emptied default is the creation default of the CA type
                 validity_seconds = int(ca.default_ttl) if ca.default_ttl else (
                     DEFAULT_USER_TTL if ca.ca_type == 'user' else DEFAULT_HOST_TTL)
-            if max_ttl > 0 and validity_seconds > max_ttl:
-                validity_seconds = max_ttl
+                if max_ttl > 0 and validity_seconds > max_ttl:
+                    validity_seconds = max_ttl
+            else:
+                if validity_seconds < 60:
+                    raise ValueError('validity_seconds must be at least 60')
+                if max_ttl > 0 and validity_seconds > max_ttl:
+                    raise ValueError(f"validity_seconds exceeds this CA's max_ttl ({max_ttl} seconds)")
+            if now_ts + validity_seconds >= NO_EXPIRY_EPOCH:
+                raise ValueError('validity_seconds must end before 9999-12-31T23:59:59Z')
             valid_after = now_ts - BACKDATE_SECONDS
             valid_before = now_ts + validity_seconds
 
@@ -225,8 +252,8 @@ class SSHCertificateSigningMixin:
 
             pub_openssh = ssh_serialization.serialize_ssh_public_key(public_key).decode('utf-8')
 
-            valid_from_dt = datetime.fromtimestamp(valid_after, tz=timezone.utc)
-            valid_to_dt = datetime.fromtimestamp(valid_before, tz=timezone.utc)
+            valid_from_dt = ssh_instant(valid_after)
+            valid_to_dt = ssh_instant(valid_before)
 
             if not descr:
                 descr = f"{cert_type.capitalize()} cert for {', '.join(principals)}"
@@ -307,7 +334,7 @@ class SSHCertificateSigningMixin:
                           validity_seconds=None, key_id=None,
                           extensions=None, critical_options=None,
                           descr=None, source='web', username=None,
-                          owner_group_id=None, valid_from=None, valid_to=None):
+                          owner_group_id=None, valid_from=None, valid_to=None, no_expiry=False):
         from cryptography.hazmat.primitives.serialization import (
             Encoding, NoEncryption, PrivateFormat,
         )
@@ -326,6 +353,7 @@ class SSHCertificateSigningMixin:
             validity_seconds=validity_seconds,
             valid_from=valid_from,
             valid_to=valid_to,
+            no_expiry=no_expiry,
             key_id=key_id,
             extensions=extensions,
             critical_options=critical_options,

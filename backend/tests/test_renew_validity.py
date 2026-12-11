@@ -60,7 +60,8 @@ class TestRenewDuration:
         assert r.status_code == 200, r.get_json()
         assert 29 < _days_left(app, cert_id) <= 30.01
 
-    @pytest.mark.parametrize('bad', [0, -3, 3651, 'abc', True, 1.5])
+    # No ten-year ceiling any more (#497): beyond the technical bounds only
+    @pytest.mark.parametrize('bad', [0, -3, 10 ** 7, 2 ** 63 - 1, 'abc', True, 1.5])
     def test_out_of_bounds_is_refused_before_renewing(self, app, auth_client, cert_30d, bad):
         _, cert_id = cert_30d
         before = _serial(app, cert_id)
@@ -68,6 +69,12 @@ class TestRenewDuration:
         assert r.status_code == 400
         assert 'validity_days' in r.get_json()['message']
         assert _serial(app, cert_id) == before
+
+    def test_beyond_ten_years_is_renewed_within_its_ca(self, app, auth_client, cert_30d):
+        ca, cert_id = cert_30d
+        r = _json(auth_client, 'post', f'/api/v2/certificates/{cert_id}/renew', {'validity_days': 3651})
+        assert r.status_code == 200, r.get_json()
+        assert _days_left(app, cert_id) > 30
 
     def test_non_object_body_renews_with_the_original_duration(self, app, auth_client, cert_30d):
         _, cert_id = cert_30d

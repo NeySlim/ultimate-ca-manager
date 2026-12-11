@@ -21,7 +21,6 @@ from utils.datetime_utils import to_naive_utc, utc_now
 
 logger = logging.getLogger(__name__)
 
-MAX_VALIDITY_DAYS = 3650
 DEFAULT_VALIDITY_DAYS = 1825
 _UNSET = object()
 
@@ -130,7 +129,10 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     from services.trust_store import TrustStoreService
     from utils.ca_signing_window import IssuerWindowError, check_issuer_window
 
-    validity_days = _int_in(validity_days, 1, MAX_VALIDITY_DAYS, 'validity_days')
+    from utils.validity import days_rule, validity_days_in_range
+    if isinstance(validity_days, bool) or not isinstance(validity_days, int) \
+            or not validity_days_in_range(validity_days):
+        raise CrossCertError(f'validity_days must be an integer ({days_rule()})')
     if path_length is not _UNSET and path_length is not None:
         _int_in(path_length, 0, 255, 'path_length')
     issuer_cert = _own_certificate(issuer, 'issuing')
