@@ -42,4 +42,13 @@ describe.each([
     for (const v of ['', 'soon', '9999-13-01T00:00', '9999-02-30T00:00']) expect(sshLocalEndWithin(v)).toBe(false)
     expect(sshLocalToDate('2030-06-01T12:00').getTime()).toBe(new Date(2030, 5, 1, 12, 0).getTime())
   })
+
+  it('refuses an hour, minute or second out of range instead of rolling it into another day', () => {
+    inZone()
+    for (const v of ['2030-06-01T25:70', '2030-06-01T24:00', '2030-06-01T12:60', '2030-06-01T12:00:60']) {
+      expect(sshLocalToDate(v)).toBeNull()
+      expect(sshLocalEndWithin(v)).toBe(false)
+    }
+    expect(sshLocalToDate('2030-06-01T23:59:59').getTime()).toBe(new Date(2030, 5, 1, 23, 59, 59).getTime())
+  })
 })

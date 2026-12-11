@@ -33,6 +33,8 @@ export function sshLocalToDate(value) {
   const m = LOCAL_RE.exec(String(value ?? ''))
   if (!m) return null
   const [y, mo, d, h, mi, s] = m.slice(1).map((v) => Number(v || 0))
+  // An out-of-range time is refused, never rolled into the next day or hour
+  if (h > 23 || mi > 59 || s > 59) return null
   const date = new Date(2000, 0, 1, 0, 0, 0, 0)
   date.setFullYear(y, mo - 1, d)
   date.setHours(h, mi, s, 0)
