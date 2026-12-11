@@ -9609,7 +9609,7 @@
       "ca_key_rsa_size": "La chiave della CA è RSA-{{bits}}: almeno 2048 bit, multiplo di 8",
       "ca_revocation_reason_missing": "Certificati CA revocati senza un motivo che la modalità pubblichi: {{cas}}. Revocate prima ciascuno di nuovo con il suo motivo",
       "ca_ski_missing": "Il certificato della CA non ha un subjectKeyIdentifier che i suoi certificati possano indicare",
-      "ca_without_expiry": "The CA certificate has no expiry (notAfter 99991231235959Z)",
+      "ca_without_expiry": "Il certificato della CA non ha scadenza (notAfter 99991231235959Z)",
       "caa": "{{name}}: i suoi record CAA non nominano questa CA, oppure la loro ricerca non è riuscita ({{reason}})",
       "caa_identity_missing": "Nessun nome di dominio emittente CAA è configurato (acme_caa_identifiers o acme_public_vhost): la CA non può sapere se i record CAA la nominano",
       "cdp_not_http": "Il punto di distribuzione CRL {{url}} non è http",

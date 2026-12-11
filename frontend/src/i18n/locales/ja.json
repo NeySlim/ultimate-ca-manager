@@ -9609,7 +9609,7 @@
       "ca_key_rsa_size": "CA の鍵は RSA-{{bits}} です。2048 ビット以上で 8 の倍数が必要です",
       "ca_revocation_reason_missing": "モードが公開する理由なしで失効した CA 証明書: {{cas}}。先にそれぞれを理由付きで再度失効させてください",
       "ca_ski_missing": "CA 証明書に、発行する証明書が参照する subjectKeyIdentifier がありません",
-      "ca_without_expiry": "The CA certificate has no expiry (notAfter 99991231235959Z)",
+      "ca_without_expiry": "CA 証明書に有効期限がありません (notAfter 99991231235959Z)",
       "caa": "{{name}}: CAA レコードがこの CA を指定していないか、その検索に失敗しました（{{reason}}）",
       "caa_identity_missing": "CAA の発行者ドメイン名が設定されていません (acme_caa_identifiers または acme_public_vhost)。CA は CAA レコードが自分を指定しているか判断できません",
       "cdp_not_http": "CRL 配布ポイント {{url}} は http ではありません",
