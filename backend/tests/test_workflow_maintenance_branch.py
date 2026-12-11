@@ -280,16 +280,22 @@ DOCKER_JOBS = ('build-docker', 'build-docker-fips', 'docker-manifest', 'docker-f
 
 
 def test_only_the_publishing_jobs_read_docker_hub_secrets():
-    """The secrets live in the release environment (open to v* tags): every job reading them names it."""
-    jobs = _load('build-release.yml')['jobs']
-    assert {name for name, job in jobs.items() if 'secrets.DOCKERHUB' in str(job)} == set(DOCKER_JOBS)
+    """No workflow, workflow-level env or other job reads the Docker Hub secrets outside the four jobs."""
+    for path in WORKFLOWS.glob('*.y*ml'):
+        data = yaml.safe_load(path.read_text())
+        jobs = data.get('jobs', {})
+        rest = {k: v for k, v in data.items() if k != 'jobs'}
+        assert 'secrets.DOCKERHUB' not in str(rest), path.name
+        readers = {name for name, job in jobs.items() if 'secrets.DOCKERHUB' in str(job)}
+        assert readers == (set(DOCKER_JOBS) if path.name == 'build-release.yml' else set()), path.name
 
 
 @pytest.mark.parametrize('job', DOCKER_JOBS)
 @pytest.mark.parametrize('ref,expected', [
     ('refs/tags/v2.254.10', 'release'),       # a publication
-    ('refs/heads/v2.x', ''),                  # a run by hand on the branch reads no secret
+    ('refs/heads/v2.x', ''),                  # a run by hand on the branch builds no image, reads no secret
 ])
 def test_a_tag_alone_enters_the_release_environment(job, ref, expected):
-    env = _load('build-release.yml')['jobs'][job]['environment']
-    assert render(env, {'github.ref': ref}) == expected
+    spec = _load('build-release.yml')['jobs'][job]
+    assert _truthy(evaluate(spec['if'], {'github.ref': ref})) is bool(expected)
+    assert render(spec['environment'], {'github.ref': ref}) == expected

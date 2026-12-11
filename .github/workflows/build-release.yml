@@ -284,7 +284,8 @@ jobs:
   build-docker:
     name: Build Docker Image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    # Docker Hub secrets live in the release environment, open to v* tags: a publication only
+    # Docker Hub secrets live in the release environment, open to v* tags: images are built for a tag only
+    if: startsWith(github.ref, 'refs/tags/')
     environment: ${{ startsWith(github.ref, 'refs/tags/') && 'release' || '' }}
     needs: build-deb
     timeout-minutes: 60
@@ -385,7 +386,8 @@ jobs:
   docker-manifest:
     name: Publish Docker Image
     runs-on: ubuntu-latest
-    # Docker Hub secrets live in the release environment, open to v* tags: a publication only
+    # Docker Hub secrets live in the release environment, open to v* tags: images are built for a tag only
+    if: startsWith(github.ref, 'refs/tags/')
     environment: ${{ startsWith(github.ref, 'refs/tags/') && 'release' || '' }}
     needs: [build-deb, build-docker]
 
@@ -506,7 +508,8 @@ jobs:
   build-docker-fips:
     name: Build Docker Image (FIPS, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    # Docker Hub secrets live in the release environment, open to v* tags: a publication only
+    # Docker Hub secrets live in the release environment, open to v* tags: images are built for a tag only
+    if: startsWith(github.ref, 'refs/tags/')
     environment: ${{ startsWith(github.ref, 'refs/tags/') && 'release' || '' }}
     needs: build-deb
     continue-on-error: true
@@ -630,7 +633,8 @@ jobs:
   docker-fips-manifest:
     name: Publish Docker Image (FIPS)
     runs-on: ubuntu-latest
-    # Docker Hub secrets live in the release environment, open to v* tags: a publication only
+    # Docker Hub secrets live in the release environment, open to v* tags: images are built for a tag only
+    if: startsWith(github.ref, 'refs/tags/')
     environment: ${{ startsWith(github.ref, 'refs/tags/') && 'release' || '' }}
     needs: [build-deb, build-docker-fips]
     continue-on-error: true
