@@ -245,6 +245,28 @@ class TestATombstoneKeepsGuarding:
         assert r.status_code == 201, r.data
         return r.get_json()['data']['id']
 
+    def test_every_finite_bearer_to_wait_for_is_named(self, app, auth_client):
+        ca, key = self._ca_with_key(auth_client)
+        first = self._import(auth_client, ca, self._finite(key, 'twice-497'))
+        # A second finite serial 0 bearer, as an upgrade from 2.x or a restore leaves one
+        import uuid
+        from models import db
+        from models.ssh import SSHCertificate
+        with app.app_context():
+            row = db.session.get(SSHCertificate, first)
+            twin = SSHCertificate(**{c.name: getattr(row, c.name) for c in SSHCertificate.__table__.columns
+                                     if c.name not in ('id', 'refid')})
+            twin.refid = str(uuid.uuid4())
+            db.session.add(twin)
+            db.session.commit()
+            second = twin.id
+        assert post_json(auth_client, f'/api/v2/ssh/certificates/{first}/revoke',
+                         {'reason': 'test'}).status_code == 200
+        r = _sign(auth_client, ca, key_id='twice-497')
+        assert r.status_code == 400, r.data
+        message = r.get_json()['message']
+        assert f'delete certificates #{first}, #{second} once they have expired' in message, message
+
     @pytest.mark.parametrize('forever_deleted', [False, True])
     def test_no_expiry_to_wait_for_while_another_bearer_never_ends(self, app, auth_client, forever_deleted):
         # The oldest revoked bearer ends, but another bearer, or its tombstone, never does

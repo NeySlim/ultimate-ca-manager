@@ -116,12 +116,6 @@ def diverging_revocations(run: Run) -> Dict[int, int]:
     return {row_id: source for row_id, source in run(_UNREVOKED, {}).fetchall()}
 
 
-def revoking_key_id(run: Run, ca_id: int, key_id: str) -> Optional[int]:
-    """The revoked certificate of serial 0 of the CA bearing *key_id*, whose KRL entry revokes it."""
-    row = run(_ZERO_BEARING, {'ca': ca_id, 'k': key_id}).fetchone()
-    return row[0] if row else None
-
-
 class RevokedKeyId(ValueError):
     """The key ID of a new certificate is one the KRL of its CA revokes."""
 
@@ -145,15 +139,19 @@ def refuse_revoked_key_id(ca_id: int, key_id: str, imported: bool = False, named
     elif tombstone:
         bearer = "a deleted revoked certificate of serial 0 and without expiry bore"
     elif bearers:
-        source = bearers[0].id
+        # Every finite bearer keeps the KRL line until it has expired and is deleted: name them all
+        ids = ', '.join(f'#{b.id}' for b in bearers)
+        held = (f"revoked certificate {ids} of serial 0 bears" if len(bearers) == 1
+                else f"revoked certificates {ids} of serial 0 bear")
+        wait = (f"delete certificate {ids} once it has expired" if len(bearers) == 1
+                else f"delete certificates {ids} once they have expired")
         raise RevokedKeyId(
-            f"The KRL of this SSH CA revokes key ID '{key_id}', which revoked certificate "
-            f"#{source} of serial 0 bears: a certificate bearing it would be revoked from the start. "
-            + (f"Delete certificate #{source} once it has expired, then import again" if imported
-               else f'Change the principals, or tick "Let requesters set the key ID" on the CA to '
-                    f"use another key ID, or delete certificate #{source} once it has expired"
-               if named_by_ca
-               else f"Use another key ID, or delete certificate #{source} once it has expired"))
+            f"The KRL of this SSH CA revokes key ID '{key_id}', which {held}: "
+            "a certificate bearing it would be revoked from the start. "
+            + (f"{wait[0].upper()}{wait[1:]}, then import again" if imported
+               else 'Change the principals, or tick "Let requesters set the key ID" on the CA to '
+                    f"use another key ID, or {wait}" if named_by_ca
+               else f"Use another key ID, or {wait}"))
     else:
         return
     raise RevokedKeyId(f"The KRL of this SSH CA revokes key ID '{key_id}' for good, which {bearer}: "
