@@ -25,9 +25,24 @@ export function sshLastLocalEnd() {
   return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+const LOCAL_RE = /^(\d{4,6})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+
+/** A datetime-local value as a Date in the browser's zone, or null. Read by components:
+ * east of UTC the last end is in local year 10000, which `new Date(text)` does not parse. */
+export function sshLocalToDate(value) {
+  const m = LOCAL_RE.exec(String(value ?? ''))
+  if (!m) return null
+  const [y, mo, d, h, mi, s] = m.slice(1).map((v) => Number(v || 0))
+  const date = new Date(2000, 0, 1, 0, 0, 0, 0)
+  date.setFullYear(y, mo - 1, d)
+  date.setHours(h, mi, s, 0)
+  const valid = date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d
+  return valid && Number.isFinite(date.getTime()) ? date : null
+}
+
 /** Whether a datetime-local value (local time) names an instant before the no-expiry one. */
 export function sshLocalEndWithin(value) {
-  const ms = new Date(value).getTime()
+  const ms = sshLocalToDate(value)?.getTime()
   return Number.isFinite(ms) && ms < NO_EXPIRY_MS
 }
 

@@ -20,7 +20,7 @@ import { copyRow, fact } from '../components/atelier/facts'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { CertMenu } from './certificates/inspector/CertMenu'
 import { formatDate, downloadBlob } from '../lib/utils'
-import { SSH_VALIDITY_PRESETS, sshLastLocalEnd, sshLocalEndWithin, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
+import { SSH_VALIDITY_PRESETS, sshLastLocalEnd, sshLocalEndWithin, sshLocalToDate, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
 import { serverMs } from '../lib/serverTime'
 import { sanitizeDownloadName } from '../lib/filename'
 import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
@@ -515,8 +515,8 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
       else data.key_type = keyAlgorithm
       if (validityPreset === 'custom') {
         // The inputs hold local time without an offset: the server reads UTC
-        if (customFrom) data.valid_from = new Date(customFrom).toISOString()
-        if (customTo) data.valid_to = new Date(customTo).toISOString()
+        if (customFrom) data.valid_from = sshLocalToDate(customFrom).toISOString()
+        if (customTo) data.valid_to = sshLocalToDate(customTo).toISOString()
       }
       const critical = {}
       if (certType === 'user' && forceCommand.trim()) critical['force-command'] = forceCommand.trim()
