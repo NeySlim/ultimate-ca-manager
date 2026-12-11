@@ -1699,9 +1699,9 @@
       "optionUnderUntil": "{{name}} ({{kind}}, parent : {{parent}}, valide jusqu’au {{date}})",
       "withId": "{{label}} #{{id}}"
     },
-    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
-    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
-    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
+    "validityDaysHelpEnd": "Au moins 1 jour, fin avant le 31 décembre 9999. Une AC intermédiaire ne survit jamais à son parent.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280) : l’AC n’expire jamais, seule sa révocation y met fin. Elle peut alors émettre des certificats sans expiration.",
+    "noExpiryRefused": "Sans expiration demande une racine, ou une AC parente sans expiration, hors mode CA/Browser Forum."
   },
   "certificates": {
     "bulkTickedOnly": "Agit uniquement sur les lignes cochées : conservez la sélection de cette page pour l’utiliser",
@@ -2201,10 +2201,10 @@
       "subtitleDuplicate": "D’après {{name}} : changez ce qui diffère, puis relisez la demande.",
       "validityUntilDuration": "{{duration}}, jusqu’au {{date}}",
       "subtitleFromFile": "D’après {{file}} : changez ce qui diffère, puis relisez la demande.",
-      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
-      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
-      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
-      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
+      "validityHintEnd": "À partir de 60 secondes, fin avant le 31 décembre 9999.",
+      "validityRenewHintEnd": "À partir de 60 secondes, fin avant le 31 décembre 9999, {{days}} à l’origine.",
+      "hintRenewValidityEnd": "Durée d’origine par défaut, fin avant le 31 décembre 9999",
+      "hintValidityValueEnd": "{{days}} jours par défaut, jamais au-delà de l’expiration de l’autorité"
     },
     "tableLabel": "Tableau des certificats",
     "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",
@@ -2294,7 +2294,7 @@
       "isCa": "C’est un certificat d’AC : préremplissez Créer une autorité de certification avec lui, dans la page Autorités de certification.",
       "notCa": "Ce n’est pas un certificat d’AC : préremplissez Émettre un certificat avec lui, dans la page Certificats."
     },
-    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
+    "renewDaysInvalidEnd": "Saisissez un nombre entier de jours supérieur à zéro, avec une fin avant le 31 décembre 9999."
   },
   "common": {
     "duplicateKey": "Une ligne plus haut utilise déjà « {{key}} » : une seule des deux peut être enregistrée",
@@ -2782,16 +2782,16 @@
         "years": "années"
       },
       "wholeDays": "Une AC dure des jours entiers : choisissez des jours ou des années",
-      "pastEnd": "The validity must end before 31 December 9999"
+      "pastEnd": "La validité doit finir avant le 31 décembre 9999"
     },
     "changeDnsProvider": "Changer de fournisseur DNS",
     "protocol": "Protocole",
     "protocolAuto": "Automatique (selon le port)",
     "protocolTls": "TLS direct",
-    "noExpiry": "No expiry",
-    "noExpiryOption": "Without expiry",
-    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
-    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
+    "noExpiry": "Sans expiration",
+    "noExpiryOption": "Sans expiration",
+    "noExpiryHint": "Le certificat n’expire jamais (notAfter 9999-12-31) : seule sa révocation y met fin.",
+    "noExpiryRenewHint": "Renouvelé sans expiration, sauf si une durée est saisie."
   },
   "compare": {
     "title": "Comparer les certificats",
@@ -5495,7 +5495,7 @@
         "qcOther": "les qcStatements {{list}}, hors de ceux du modèle"
       }
     },
-    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
+    "noExpiryHint": "Les certificats émis depuis ce modèle n’expirent jamais, sous une AC sans expiration seulement. Un tel modèle ne peut pas servir à un profil ACME, SCEP ou d’inscription Windows."
   },
   "time": {
     "today": "Aujourd’hui",
@@ -8020,7 +8020,7 @@
       "hsmNoUsableKeys": "Ce fournisseur n’a aucune clé de signature RSA ou ECDSA libre. Une clé HSM sert une seule autorité, X.509 ou SSH.",
       "hsmDerivedKey": "Type de clé issu du HSM : {{keyType}}",
       "hsmNeedsRead": "Créer une AC SSH sur une clé HSM exige la permission read:hsm.",
-      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
+      "maxTtlHint": "0 ou vide : pas de maximum, et les certificats sans expiration deviennent possibles. Une demande au-delà du maximum est refusée."
     },
     "searchPlaceholder": "Rechercher les AC SSH...",
     "downloadSetupScript": "Télécharger le script de configuration",
@@ -8051,7 +8051,7 @@
     "agent": "Agent SSH",
     "agentUserDescription": "Installe l’agent : sshd lit la KRL de cette AC, récupérée toutes les 15 minutes, et refuse ainsi un certificat révoqué.",
     "agentHostDescription": "Enrôle le serveur avec un jeton d’enrôlement : il obtient un certificat d’hôte de cette AC et le renouvelle. Créez le jeton dans Hôtes SSH.",
-    "noMaximum": "No maximum"
+    "noMaximum": "Pas de maximum"
   },
   "sshCertificates": {
     "title": "Certificats SSH",
@@ -8144,7 +8144,7 @@
     "grants": "Principaux et options",
     "moreActions": "Autres actions de {{name}}",
     "actionsTitle": "Actions du certificat SSH",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
+    "noExpiryWarning": "Ce certificat n’expire jamais : seule la KRL déployée sur les serveurs le retire."
   },
   "sshHosts": {
     "title": "Hôtes SSH",
