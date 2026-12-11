@@ -72,13 +72,15 @@ class TestProfileConfiguration:
         """Bad values fall back to defaults rather than reaching issuance."""
         with app.app_context():
             db.session.add(SystemConfig(key=acme_profiles.CONFIG_KEY, value=json.dumps({
-                'weird': {'validity_days': 99999, 'digest': 'md5'},
+                'weird': {'validity_days': 10 ** 7, 'digest': 'md5'},
                 'negative': {'validity_days': -5},
+                'century': {'validity_days': 36500},
             })))
             db.session.commit()
             profiles = acme_profiles.get_profiles()
-            # Validity capped at the global 3650-day maximum, digest rejected.
-            assert profiles['weird']['validity_days'] == 3650
+            # A validity ending past 9999 reads as the default (#497), digest rejected.
+            assert profiles['weird']['validity_days'] == 90
+            assert profiles['century']['validity_days'] == 36500
             assert profiles['weird']['digest'] == 'sha256'
             assert profiles['negative']['validity_days'] == 90
             # Missing description falls back to the profile name.

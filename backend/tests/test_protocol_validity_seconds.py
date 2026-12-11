@@ -106,7 +106,7 @@ class TestAcmeProfiles:
             assert acme_profiles.issuance_params('hour')['validity_seconds'] == HOUR
 
     @pytest.mark.parametrize('spec,message', [
-        ({'validity_seconds': 59}, 'validity_seconds must be between 60 and 315360000'),
+        ({'validity_seconds': 59}, 'validity_seconds must be at least 60 and end before 9999-12-31T23:59:59Z'),
         ({'validity_seconds': True}, 'validity_seconds must be an integer'),
         ({'validity_days': 2, 'validity_seconds': HOUR}, 'validity_days and validity_seconds disagree'),
     ])
@@ -215,7 +215,7 @@ class TestEst:
         _assert_issued_for(self._sign(app, create_ca(cn='EST days CA')['id']), 30 * DAY)
 
     @pytest.mark.parametrize('body,message', [
-        ({'validity_seconds': 59}, 'validity_seconds must be between 60 and 315360000'),
+        ({'validity_seconds': 59}, 'validity_seconds must be at least 60 and end before 9999-12-31T23:59:59Z'),
         ({'validity_seconds': 'soon'}, 'validity_seconds must be an integer'),
         ({'validity_days': 2, 'validity_seconds': HOUR}, 'validity_days and validity_seconds disagree'),
     ])

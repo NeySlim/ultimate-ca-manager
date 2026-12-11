@@ -52,9 +52,8 @@ from utils.datetime_utils import utc_now
 bp = Blueprint('templates_v2', __name__)
 
 
-from utils.validity import (MAX_VALIDITY_DAYS as _MAX_VALIDITY_DAYS,
-                            MIN_VALIDITY_DAYS as _MIN_VALIDITY_DAYS,
-                            coerce_validity_days, requested_seconds, stored_pair)
+from utils.validity import (coerce_validity_days, days_rule, requested_seconds, stored_pair,
+                            validity_days_in_range)
 
 
 def _apply_validity(template, data):
@@ -170,8 +169,8 @@ def _validate_template_payload(data, *, partial=False):
         v = coerce_validity_days(data['validity_days'])
         if v is None:
             return False, 'validity_days must be an integer'
-        if v < _MIN_VALIDITY_DAYS or v > _MAX_VALIDITY_DAYS:
-            return False, f'validity_days must be between {_MIN_VALIDITY_DAYS} and {_MAX_VALIDITY_DAYS}'
+        if not validity_days_in_range(v):
+            return False, f'validity_days must be {days_rule()}'
         data['validity_days'] = v
     elif not partial:
         # default applied at object creation, no-op

@@ -23,8 +23,7 @@ from utils.db_transaction import safe_commit
 from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.response import error_response, success_response
 from utils.signing_ca import signing_ca_problem, xcep_ca_problem
-from utils.validity import (MAX_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_DAYS, WINDOWS_MIN_VALIDITY_SECONDS,
-                            coerce_validity_days, coerce_validity_seconds, requested_seconds,
+from utils.validity import (WINDOWS_MIN_VALIDITY_SECONDS, coerce_validity_days, days_rule, seconds_rule, coerce_validity_seconds, requested_seconds,
                             stored_pair, stored_validity, validity_days_in_range)
 
 logger = logging.getLogger(__name__)
@@ -339,12 +338,12 @@ def _apply_validity(profile, data):
         if days is None:
             return 'validity_days must be an integer', 400
         if not validity_days_in_range(days):
-            return f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400
+            return f'validity_days must be {days_rule()}', 400
     if data.get('validity_seconds') not in (None, ''):
         seconds, err = requested_seconds(data, days)
         given = coerce_validity_seconds(data['validity_seconds'])
         if given is not None and given < MIN_PROFILE_VALIDITY_SECONDS:
-            err = f'validity_seconds must be between {MIN_PROFILE_VALIDITY_SECONDS} and {MAX_VALIDITY_SECONDS}'
+            err = f'validity_seconds must be {seconds_rule(MIN_PROFILE_VALIDITY_SECONDS)}'
         if err:
             return err, 400
         profile.validity_days, profile.validity_seconds = stored_pair(seconds)

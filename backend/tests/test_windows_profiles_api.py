@@ -170,7 +170,7 @@ def test_validity_in_seconds_down_to_an_hour(app, auth_client):
     p = _created(auth_client, validity_seconds=4 * 3600)
     assert (p['validity_seconds'], p['validity_days']) == (4 * 3600, 1)
     url = f"{URL}/{p['id']}"
-    for body, message in (({'validity_seconds': 3599}, 'validity_seconds must be between 3600 and 315360000'),
+    for body, message in (({'validity_seconds': 3599}, 'validity_seconds must be at least 3600 and end before 9999-12-31T23:59:59Z'),
                           ({'validity_seconds': 1.5}, 'validity_seconds must be an integer'),
                           ({'validity_days': 2, 'validity_seconds': 3600},
                            'validity_days and validity_seconds disagree')):

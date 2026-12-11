@@ -13,7 +13,7 @@ from fips_mode import FipsRestricted
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import parse_request_pagination, parse_request_sort
 from services.ssh_cert_service import SSHCertificateService
-from services.ssh_cert.signing import MAX_VALIDITY_SECONDS, SSHSerialConflict
+from services.ssh_cert.signing import SSHSerialConflict
 from services.ssh_ca_service import normalize_key_type
 from services.audit_service import AuditService
 from sqlalchemy import or_, and_, case, select
@@ -35,7 +35,6 @@ _MAX_PRINCIPAL_LEN = 256
 _MAX_KEY_ID_LEN = 256
 _MAX_EXT_OR_OPTS = 32
 _MAX_OPT_VALUE_LEN = 1024
-_MAX_VALIDITY_SECONDS = MAX_VALIDITY_SECONDS
 _VALID_CERT_TYPES = ('user', 'host')
 _VALID_KEY_TYPES = ('ed25519', 'rsa', 'ecdsa-p256', 'ecdsa-p384', 'ecdsa-p521')
 
@@ -96,11 +95,16 @@ def _validate_ssh_sign_payload(data, *, require_pubkey):
     if validity_seconds is not None:
         try:
             validity_seconds = int(validity_seconds)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None, error_response('validity_seconds must be an integer', 400)
-        if validity_seconds < 60 or validity_seconds > _MAX_VALIDITY_SECONDS:
-            return None, error_response(
-                f'validity_seconds must be between 60 and {_MAX_VALIDITY_SECONDS}', 400)
+        # The end and the CA's max_ttl are the signer's to check
+        if validity_seconds < 60:
+            return None, error_response('validity_seconds must be at least 60', 400)
+    no_expiry = data.get('no_expiry', False)
+    if no_expiry is None:
+        no_expiry = False
+    if not isinstance(no_expiry, bool):
+        return None, error_response('no_expiry must be true or false', 400)
 
     valid_from, err = _parse_instant(data, 'valid_from')
     if err:
@@ -162,6 +166,7 @@ def _validate_ssh_sign_payload(data, *, require_pubkey):
         'validity_seconds': validity_seconds,
         'valid_from': valid_from,
         'valid_to': valid_to,
+        'no_expiry': no_expiry,
         'key_id': key_id,
         'extensions': extensions,
         'critical_options': critical_options,
@@ -366,6 +371,7 @@ def sign_ssh_certificate():
             validity_seconds=validated['validity_seconds'],
             valid_from=validated['valid_from'],
             valid_to=validated['valid_to'],
+            no_expiry=validated['no_expiry'],
             key_id=validated['key_id'],
             extensions=validated['extensions'],
             critical_options=validated['critical_options'],
@@ -379,7 +385,8 @@ def sign_ssh_certificate():
             resource_type='ssh_certificate',
             resource_id=str(cert.id),
             resource_name=cert.key_id,
-            details=f'SSH {validated["cert_type"]} certificate issued for {", ".join(validated["principals"])} (serial: {cert.serial})',
+            details=f'SSH {validated["cert_type"]} certificate issued for {", ".join(validated["principals"])} '
+                    f'(serial: {cert.serial})' + (', without expiry' if validated['no_expiry'] else ''),
             success=True,
             username=username,
         )
@@ -435,6 +442,7 @@ def generate_ssh_certificate():
             validity_seconds=validated['validity_seconds'],
             valid_from=validated['valid_from'],
             valid_to=validated['valid_to'],
+            no_expiry=validated['no_expiry'],
             key_id=validated['key_id'],
             extensions=validated['extensions'],
             critical_options=validated['critical_options'],
@@ -450,7 +458,8 @@ def generate_ssh_certificate():
             resource_type='ssh_certificate',
             resource_id=str(cert.id),
             resource_name=cert.key_id,
-            details=f'SSH {validated["cert_type"]} certificate generated with new {key_type} key',
+            details=f'SSH {validated["cert_type"]} certificate generated with new {key_type} key'
+                    + (', without expiry' if validated['no_expiry'] else ''),
             success=True,
             username=username,
         )

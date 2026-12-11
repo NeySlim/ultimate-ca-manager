@@ -89,9 +89,11 @@ class SSHCertificateManagementMixin:
             if not cert.revoked:
                 raise ValueError(
                     "Cannot delete a valid, non-revoked SSH certificate. Revoke it first.")
-            raise ValueError(
-                "A revoked SSH certificate stays in the KRL until it expires: "
-                f"it can be deleted after {cert.valid_to:%Y-%m-%d %H:%M} UTC.")
+            # Without expiry it would wait forever: revoked, it goes (#497)
+            if not cert.no_expiry:
+                raise ValueError(
+                    "A revoked SSH certificate stays in the KRL until it expires: "
+                    f"it can be deleted after {cert.valid_to:%Y-%m-%d %H:%M} UTC.")
 
         cert_name = cert.key_id
         try:

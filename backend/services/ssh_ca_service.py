@@ -62,6 +62,15 @@ DEFAULT_USER_TTL = 86400       # 24 hours
 DEFAULT_HOST_TTL = 31536000    # 365 days
 
 
+def check_ttls(default_ttl, max_ttl):
+    """ValueError for a default the CA could never sign with as saved: beyond its max_ttl
+    (0: no maximum), or ending at 9999-12-31T23:59:59Z or later (#497)."""
+    if default_ttl and max_ttl and default_ttl > max_ttl:
+        raise ValueError(f"default_ttl ({default_ttl} seconds) exceeds max_ttl ({max_ttl} seconds)")
+    if default_ttl and int(time.time()) + default_ttl >= 253402300799:
+        raise ValueError('default_ttl must end before 9999-12-31T23:59:59Z')
+
+
 def _prove_hsm_ssh_signer(wrapper):
     """Prove possession using the digest the SSH encoder will actually name."""
     public = wrapper.public_key()
@@ -197,6 +206,7 @@ class SSHCAService:
 
         if max_ttl is not None:
             max_ttl = parse_duration_seconds(max_ttl, field='max_ttl')
+        check_ttls(default_ttl, max_ttl)
 
         # Generate key pair
         private_key = SSHCAService._generate_key(key_type)
@@ -300,6 +310,7 @@ class SSHCAService:
             default_ttl = parse_duration_seconds(default_ttl, field='default_ttl')
         if max_ttl is not None:
             max_ttl = parse_duration_seconds(max_ttl, field='max_ttl')
+        check_ttls(default_ttl, max_ttl)
 
         default_extensions = list(SSHCertificateAuthority.STANDARD_EXTENSIONS) if ca_type == 'user' else None
 
@@ -420,6 +431,7 @@ class SSHCAService:
             default_ttl = parse_duration_seconds(default_ttl, field='default_ttl')
         if max_ttl is not None:
             max_ttl = parse_duration_seconds(max_ttl, field='max_ttl')
+        check_ttls(default_ttl, max_ttl)
 
         # The public key the loader cached (or repaired) is committed first: nothing else is pending
         # here, and the token round trip then holds no lock; the binding is checked again after it
@@ -492,6 +504,13 @@ class SSHCAService:
                 if field in ('default_ttl', 'max_ttl') and value is not None:
                     value = parse_duration_seconds(value, field=field)
                 setattr(ca, field, value)
+        # Checked when saved; a CA saved before the rule still signs, its default brought down
+        if 'default_ttl' in kwargs or 'max_ttl' in kwargs:
+            try:
+                check_ttls(ca.default_ttl, ca.max_ttl)
+            except ValueError:
+                db.session.rollback()
+                raise
 
         if 'default_extensions' in kwargs:
             ca.set_default_extensions(kwargs['default_extensions'])

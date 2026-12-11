@@ -21,7 +21,6 @@ from utils.datetime_utils import cert_not_before, to_naive_utc, utc_now
 
 logger = logging.getLogger(__name__)
 
-MAX_VALIDITY_DAYS = 36500
 
 
 class ReissueRefused(Exception):
@@ -180,8 +179,9 @@ def validity_from(value) -> Optional[int]:
     """Days asked for, None for the remaining validity; ValueError for anything else."""
     if value is None or value == '':
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= MAX_VALIDITY_DAYS:
-        raise ValueError(f'validity_days must be a whole number of days between 1 and {MAX_VALIDITY_DAYS}')
+    from utils.validity import days_rule, validity_days_in_range
+    if isinstance(value, bool) or not isinstance(value, int) or not validity_days_in_range(value):
+        raise ValueError(f'validity_days must be a whole number of days ({days_rule()})')
     return value
 
 

@@ -33,8 +33,8 @@ import fips_mode
 from fips_mode import FipsRestricted
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.signing_ca import chain_refusal
-from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
-                            SECONDS_PER_DAY)
+from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MIN_VALIDITY_SECONDS, SECONDS_PER_DAY,
+                            seconds_before_no_expiry)
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.ca_pointer_extensions import (NO_REV_AVAIL_OID, ShortLivedMustStaple, add_ca_pointer_extensions,
                                          apply_short_lived)
@@ -689,7 +689,7 @@ def _whole_days(seconds: int) -> int:
 def _requested_seconds(original, validity_days, validity_seconds=None) -> int:
     """The duration asked for in seconds, else the original's (#477): whole days when its span,
     with or without the backdating, is whole days, else its own seconds less the backdating, never
-    under the floor or over the ceiling."""
+    under the floor nor reaching 9999-12-31T23:59:59Z."""
     if validity_seconds is not None:
         seconds = int(validity_seconds)
     elif validity_days is not None:
@@ -704,7 +704,7 @@ def _requested_seconds(original, validity_days, validity_seconds=None) -> int:
             seconds = max(MIN_VALIDITY_SECONDS, net)
         else:
             seconds = DEFAULT_CERTIFICATE_VALIDITY_DAYS * SECONDS_PER_DAY
-    return min(seconds, MAX_VALIDITY_SECONDS)
+    return min(seconds, seconds_before_no_expiry() - 1)
 
 
 def _common_name(certificate):

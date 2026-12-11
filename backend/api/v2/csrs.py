@@ -48,7 +48,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 from security.encryption import encrypt_private_key
 from utils.signing_ca import chain_refusal
-from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, MIN_VALIDITY_SECONDS,
+from utils.validity import (MIN_VALIDITY_SECONDS, days_rule,
                             SECONDS_PER_DAY, coerce_validity_days, days_view, format_duration,
                             requested_seconds, validity_days_in_range)
 from utils.datetime_utils import utc_now
@@ -1215,8 +1215,7 @@ def sign_csr(csr_id):
     if validity_days is None:
         return error_response('validity_days must be an integer', 400)
     if not validity_days_in_range(validity_days):
-        return error_response(
-            f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+        return error_response(f'validity_days must be {days_rule()}', 400)
     validity_seconds, validity_err = requested_seconds(data, validity_days)
     if validity_err:
         return error_response(validity_err, 400)
@@ -1427,8 +1426,7 @@ def bulk_sign_csrs():
     if validity_days is None:
         return error_response('validity_days must be an integer', 400)
     if not validity_days_in_range(validity_days):
-        return error_response(
-            f'validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+        return error_response(f'validity_days must be {days_rule()}', 400)
     validity_seconds, validity_err = requested_seconds(data, validity_days)
     if validity_err:
         return error_response(validity_err, 400)

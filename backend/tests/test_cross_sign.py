@@ -107,8 +107,8 @@ def test_rsa_pss_issuer_signs_the_cross_certificate_with_pss(app, auth_client):
     assert ok, out
 
 
-@pytest.mark.parametrize('days', [3651, 0, -5, 'ten', True, 1.5])
-def test_validity_is_capped_at_3650_days(auth_client, world, days):
+@pytest.mark.parametrize('days', [10 ** 7, 0, -5, 'ten', True, 1.5])
+def test_validity_ending_past_9999_is_refused(auth_client, world, days):
     _, a, b = world
     assert _sign(auth_client, a, b, validity_days=days).status_code == 400
 

@@ -38,9 +38,8 @@ bp = Blueprint('policies_pro', __name__)
 
 
 from utils.signing_ca import chain_refusal
-from utils.validity import (MAX_VALIDITY_SECONDS as _MAX_VALIDITY_SECONDS, MIN_VALIDITY_SECONDS,
-                            SECONDS_PER_DAY as _DAY,
-                            coerce_validity_seconds, stored_validity, validity_seconds_in_range)
+from utils.validity import (SECONDS_PER_DAY as _DAY, coerce_validity_seconds, seconds_before_no_expiry,
+                            seconds_rule, stored_validity, validity_seconds_in_range)
 
 
 def _stored_request_seconds(data, template=None):
@@ -581,7 +580,7 @@ def _issue_approved_certificate(approval):
     #      the same way — the template's digest is imposed at signing)
     #      In seconds (#477): the exact duration stored with the request, else its days
     requested_validity = _stored_request_seconds(data, template)
-    effective_max = _MAX_VALIDITY_SECONDS
+    effective_max = seconds_before_no_expiry() - 1
     try:
         if approval.policy and approval.policy.is_active:
             policy_rules = approval.policy.get_rules() or {}
@@ -1080,8 +1079,7 @@ def _validated_max_seconds(rules):
         return None
     seconds = coerce_validity_seconds(value)
     if seconds is None or not validity_seconds_in_range(seconds):
-        return (f'max_validity_seconds must be an integer from {MIN_VALIDITY_SECONDS} '
-                f'to {_MAX_VALIDITY_SECONDS}')
+        return f'max_validity_seconds must be an integer ({seconds_rule()})'
     rules['max_validity_seconds'] = seconds
     return None
 

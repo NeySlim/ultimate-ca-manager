@@ -1,7 +1,7 @@
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import timezone
 
 from cryptography.hazmat.primitives.serialization import ssh as ssh_serialization
 
@@ -10,6 +10,8 @@ from models.ssh import SSHCertificateAuthority, SSHCertificate
 from services.ssh_ca_service import SSHCAService
 from utils.key_codec import refuse_eddsa_key
 from utils import ssh_serials as SSHSerials
+from utils.validity import is_no_expiry
+from .signing import ssh_instant
 from .utils import SSHCertificateUtilsMixin
 
 logger = logging.getLogger(__name__)
@@ -59,8 +61,9 @@ class SSHCertificateDecodeMixin:
             'principals': [p.decode('utf-8') for p in cert.valid_principals],
             'valid_after': cert.valid_after,
             'valid_before': cert.valid_before,
-            'valid_from': datetime.fromtimestamp(cert.valid_after, tz=timezone.utc).isoformat(),
-            'valid_to': datetime.fromtimestamp(cert.valid_before, tz=timezone.utc).isoformat(),
+            'valid_from': ssh_instant(cert.valid_after).replace(tzinfo=timezone.utc).isoformat(),
+            'valid_to': ssh_instant(cert.valid_before).replace(tzinfo=timezone.utc).isoformat(),
+            'no_expiry': is_no_expiry(ssh_instant(cert.valid_before)),
             'key_type': key_type,
             'fingerprint': fingerprint,
             'ca_fingerprint': ca_fingerprint,
@@ -115,8 +118,8 @@ class SSHCertificateDecodeMixin:
         if not descr:
             descr = f"Imported {cert_type} cert for {decoded['key_id']}"
 
-        valid_from_dt = datetime.fromtimestamp(decoded['valid_after'], tz=timezone.utc)
-        valid_to_dt = datetime.fromtimestamp(decoded['valid_before'], tz=timezone.utc)
+        valid_from_dt = ssh_instant(decoded['valid_after'])
+        valid_to_dt = ssh_instant(decoded['valid_before'])
 
         ssh_cert = SSHCertificate(
             refid=str(uuid.uuid4()),

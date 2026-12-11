@@ -85,7 +85,7 @@ def test_a_range_and_a_duration_together_are_refused(auth_client):
 
 
 def test_a_range_beyond_the_ca_maximum_is_refused_not_truncated(auth_client):
-    ca = _ca(auth_client, max_ttl=3600)
+    ca = _ca(auth_client, max_ttl=3600, default_ttl=1800)
     r = _sign(auth_client, ca['id'], valid_from=_iso(timedelta(hours=1)),
               valid_to=_iso(timedelta(hours=4)))
     assert r.status_code == 400
@@ -95,19 +95,20 @@ def test_a_range_beyond_the_ca_maximum_is_refused_not_truncated(auth_client):
     assert ok.status_code == 201, ok.data
 
 
-def test_a_duration_beyond_the_maximum_is_still_capped(auth_client):
-    ca = _ca(auth_client, max_ttl=3600)
+def test_a_duration_beyond_the_maximum_is_refused_not_capped(auth_client):
+    """An explicit duration is the requester's: beyond the CA's max_ttl it is refused (#497)."""
+    ca = _ca(auth_client, max_ttl=3600, default_ttl=1800)
     r = _sign(auth_client, ca['id'], validity_seconds=86400)
-    assert r.status_code == 201, r.data
-    cert = _certificate(r)
-    span = (_parse(cert['valid_to']) - _parse(cert['valid_from'])).total_seconds()
-    assert span <= 3600 + 300 + 1
+    assert r.status_code == 400
+    assert 'max_ttl' in r.get_json()['message']
+    ok = _sign(auth_client, ca['id'], validity_seconds=3600)
+    assert ok.status_code == 201, ok.data
 
 
 @pytest.mark.parametrize('issue', [_sign, _generate])
-def test_a_range_ending_past_the_product_maximum_is_refused(auth_client, issue):
-    """The end of a typed range is at most ten years from now, wherever it starts."""
+def test_a_range_ending_at_the_no_expiry_instant_is_refused(auth_client, issue):
+    """A finite range ends before 9999-12-31T23:59:59Z, reserved for no expiry, wherever it starts."""
     ca = _ca(auth_client)
-    r = issue(auth_client, ca['id'], valid_from='9999-01-01T00:00:00Z', valid_to='9999-01-02T00:00:00Z')
+    r = issue(auth_client, ca['id'], valid_from='9999-01-01T00:00:00Z', valid_to='9999-12-31T23:59:59Z')
     assert r.status_code == 400, r.data
     assert 'valid_to' in r.get_json()['message']

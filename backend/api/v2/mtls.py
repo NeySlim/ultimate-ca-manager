@@ -31,7 +31,7 @@ from utils.key_codec import load_pem_bytes
 from utils.kept_keys import not_kept, refuse_kept_key
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
 from utils.signing_ca import issuer_refusal
-from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, requested_seconds
+from utils.validity import days_rule, requested_seconds
 from utils import notices as notices_mod
 from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
@@ -250,7 +250,7 @@ def create_mtls_certificate():
 
     validity_days = parse_validity_days(data.get('validity_days'))
     if validity_days is None:
-        return error_response(f'validity_days must be an integer between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}', 400)
+        return error_response(f'validity_days must be an integer ({days_rule()})', 400)
     validity_seconds, validity_err = requested_seconds(data, validity_days)
     if validity_err:
         return error_response(validity_err, 400)

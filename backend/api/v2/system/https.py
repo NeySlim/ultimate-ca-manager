@@ -224,7 +224,10 @@ def regenerate_https_cert():
     """Regenerate self-signed HTTPS certificate"""
     data = request.json or {}
     common_name = data.get('common_name', 'localhost')
-    validity_days = data.get('validity_days', 365)
+    from utils.validity import coerce_validity_days, days_rule, validity_days_in_range
+    validity_days = coerce_validity_days(data.get('validity_days', 365))
+    if validity_days is None or not validity_days_in_range(validity_days):
+        return error_response(f'validity_days must be an integer ({days_rule()})', 400)
 
     try:
         # Generate private key

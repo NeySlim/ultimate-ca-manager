@@ -293,6 +293,12 @@ class SSHCertificate(db.Model if db else object):
         return self.valid_to < utc_now()
 
     @property
+    def no_expiry(self):
+        """valid_before all-1s, stored as 9999-12-31T23:59:59 (#497)."""
+        from utils.validity import is_no_expiry
+        return is_no_expiry(self.valid_to)
+
+    @property
     def status(self):
         """Compute certificate status"""
         if self.revoked:
@@ -335,6 +341,7 @@ class SSHCertificate(db.Model if db else object):
                                    .get((self.ssh_ca_id, self.serial), []) if i != self.id] if self.serial else [],
             'valid_from': utc_isoformat(self.valid_from),
             'valid_to': utc_isoformat(self.valid_to),
+            'no_expiry': self.no_expiry,
             'key_type': self.key_type,
             'fingerprint': self.fingerprint,
             'extensions': self.get_extensions(),

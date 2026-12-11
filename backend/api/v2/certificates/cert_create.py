@@ -296,8 +296,8 @@ def create_certificate():
         subject = x509.Name(subject_attrs)
 
         # Validity: the shared bound, rejecting 0/negative/non-int
-        from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS,
-                                    coerce_validity_days, stored_validity)
+        from utils.validity import (ValidityOutOfRange, coerce_validity_days, days_rule, end_after,
+                                    stored_validity, validity_days_in_range)
         # Template validity is the default when the request doesn't set one
         # (same rationale as key_type above); an explicit value still wins.
         raw_validity = data.get('validity_days')
@@ -306,13 +306,9 @@ def create_certificate():
                             else 365)
         validity_days = coerce_validity_days(raw_validity)
         if validity_days is None:
-            return error_response(
-                f"validity_days must be an integer ({MIN_VALIDITY_DAYS}..{MAX_VALIDITY_DAYS})",
-                400)
-        if validity_days < MIN_VALIDITY_DAYS or validity_days > MAX_VALIDITY_DAYS:
-            return error_response(
-                f"validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}",
-                400)
+            return error_response(f"validity_days must be an integer ({days_rule()})", 400)
+        if not validity_days_in_range(validity_days):
+            return error_response(f"validity_days must be {days_rule()}", 400)
         # In seconds from here (#477): the template's exact duration when nothing is asked
         validity_seconds, validity_err = requested_seconds(
             data, validity_days, stored_validity(template) if template else None)
@@ -369,7 +365,10 @@ def create_certificate():
 
         now = utc_now()
         not_before = cert_not_before()
-        not_after = now + timedelta(seconds=validity_seconds)
+        try:
+            not_after = end_after(now, validity_seconds)
+        except ValidityOutOfRange as e:
+            return error_response(str(e), 400)
 
         # Cert validity must not exceed CA cert validity
         ca_not_after = ca_cert.not_valid_after_utc.replace(tzinfo=None)
