@@ -168,8 +168,9 @@ test('offline, the banner says so and the write buttons wait for the network', a
   }
   await expect(page.locator('#offline-banner')).toHaveCount(0)
   await expect(issue).toBeEnabled()
-  // The message of the return is the mockup's pill: 41 px high, 40 px above the window's edge, inverted colours
-  const toast = page.locator('#toast.visible')
+  // The message of the return is the mockup's pill: 41 px high, 40 px above the window's edge, inverted colours.
+  // Its own text: another test's live event can show another message on the line
+  const toast = page.locator('#toast.visible').filter({ hasText: 'Connection restored: actions are available again.' })
   const t = await box(toast)
   expect(Math.abs(t.height - 41)).toBeLessThanOrEqual(EPS)
   expect(Math.abs(1000 - (t.y + t.height) - 40)).toBeLessThanOrEqual(EPS)

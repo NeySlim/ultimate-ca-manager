@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { test, expect, createCA, issueCert, strongPassword, uid, pemBody, type Api } from './support/fixtures'
 import { readPkcs12 } from './support/pkcs12'
 import { externalLeaf, p521Root } from './support/pki'
+import { recordToasts } from './support/toasts'
 
 // Smart Import and the export dialog against the real server: the objects come from the API
 // (issued, exported, then removed), the dialog reads them back in, the API says what was stored.
@@ -88,11 +89,12 @@ test('a P-521 root whose file starts with a line of text is read with its key; a
   const made = p521Root(cn)
 
   const dialog = await openSmartImport(page, '/cas')
+  // The toast also feeds the dialog's screen-reader announcer: the visible toast line alone is recorded
+  const toasts = await recordToasts(page)
   await dialog.locator('input[type="file"]').setInputFiles([
     { name: 'note.pem', mimeType: 'text/plain', buffer: Buffer.from('just a note, no certificate') },
   ])
-  // The toast also feeds the dialog's screen-reader announcer: read the visible toast alone
-  await expect(page.locator('#toast')).toContainText('note.pem is neither PEM text nor a DER or PKCS#12 file: it was not added')
+  await expect.poll(toasts).toContainEqual(expect.stringContaining('note.pem is neither PEM text nor a DER or PKCS#12 file: it was not added'))
   await dialog.locator('input[type="file"]').setInputFiles([
     { name: 'root.crt', mimeType: 'application/x-x509-ca-cert', buffer: Buffer.from(`\ufeffsubject=CN=${cn}\nissuer=CN=${cn}\n${made.certPem}`) },
     { name: 'root.key', mimeType: 'application/octet-stream', buffer: Buffer.from(made.keyPem) },
