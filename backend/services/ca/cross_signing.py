@@ -191,6 +191,8 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     copied = _constraints_of(subject_cert)
     copied.append(_policies_for(subject_cert, cps, issuer.cps_oid if cps else None))
     cps = None
+    # The notice below is judged at the instant of the issuance, not at a later clock
+    now = utc_now()
     pem, _ = TrustStoreService.create_ca_certificate(
         subject=subject_cert.subject, private_key=None, subject_public_key=subject_cert.public_key(),
         issuer=issuer_cert.subject, issuer_private_key=issuer_key, issuer_cert=issuer_cert,
@@ -199,7 +201,7 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
         cps_uri=cps, cps_oid=issuer.cps_oid if cps else None, path_length=path_length,
         not_valid_after_max=to_naive_utc(issuer_cert.not_valid_after_utc),
         copied_extensions=copied, subject_key_identifier=ski,
-        key_usage=_key_usage_names(subject_cert))
+        key_usage=_key_usage_names(subject_cert), now=now)
     cert = x509.load_pem_x509_certificate(pem)
     # A cross-certificate is an issuance of the issuer, counted in the commit that stores it
     from utils.ca_serial_counter import next_ca_serial
@@ -210,8 +212,7 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     if capped_by and validity_days < requested_days:
         notices.append(notices_mod.validity_shortened(
             requested_days, validity_days, notices_mod.policy_validity_reason(capped_by, validity_days)))
-    # One clock, and the requested end bounded: never an OverflowError after the commit
-    now = utc_now()
+    # The issuance's clock, and the requested end bounded: never an OverflowError after the commit
     if to_naive_utc(issuer_cert.not_valid_after_utc) < bounded_end(now, validity_days * SECONDS_PER_DAY):
         granted = max((to_naive_utc(cert.not_valid_after_utc) - now).days, 0)
         notices.append(notices_mod.validity_shortened(

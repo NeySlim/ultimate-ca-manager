@@ -200,6 +200,20 @@ def test_issuer_window_clamp_is_reported_in_the_warnings(app, auth_client):
     assert r.get_json()['data']['warnings'] == []
 
 
+def test_the_issuer_expiry_notice_is_judged_at_the_issuance_clock(app, auth_client):
+    """A clock read after the commit, two days on, must not report a cap the certificate does not bear."""
+    import base64
+    from utils.datetime_utils import utc_now
+    a, b = _pair(app, days_a=200)
+    with app.app_context():
+        issuer_end = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, a).crt)).not_valid_after_utc
+    with mock.patch('services.ca.cross_signing.utc_now', lambda: utc_now() + timedelta(days=2)):
+        r = _sign(auth_client, a, b, validity_days=199)
+    assert r.status_code == 201, r.data
+    said = any('expires on' in w for w in r.get_json()['data']['warnings'])
+    assert said == (_cert_of(r).not_valid_after_utc == issuer_end), r.get_json()['data']['warnings']
+
+
 def test_a_refusal_notifies_policy_recipients_once(app, auth_client):
     a, b = _pair(app)
     pid = _policy(app, a, {'allowed_key_types': ['RSA-4096']})
