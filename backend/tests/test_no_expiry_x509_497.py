@@ -82,7 +82,8 @@ class TestAuthorities:
         assert 'a CA without expiry needs a parent CA without expiry' in refused.get_json()['message']
 
     def test_refused_in_cabf_mode_and_with_a_duration(self, auth_client):
-        assert _ca(auth_client, no_expiry=True, cabfMode=True, keyAlgo='EC-P256').status_code == 400
+        r = _ca(auth_client, no_expiry=True, cabfMode=True, keyAlgo='EC-P256')
+        assert r.status_code == 400 and 'cannot be without expiry' in r.get_json()['message'], r.get_json()
         assert _ca(auth_client, no_expiry=True, validityYears=10).status_code == 400
         assert _ca(auth_client, no_expiry='yes').status_code == 400
 
