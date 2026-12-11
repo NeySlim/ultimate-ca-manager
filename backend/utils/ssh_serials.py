@@ -57,6 +57,11 @@ _UNREVOKED = (f'SELECT c.id, (SELECT o.id FROM ssh_certificates o WHERE {_REVOKE
               'ORDER BY c.id')
 _ZERO_BEARING = ('SELECT id FROM ssh_certificates WHERE ssh_ca_id = :ca AND serial = 0 AND revoked '
                  'AND key_id = :k ORDER BY id LIMIT 1')
+# The KRL line of a deleted revoked certificate without expiry outlives its row (#497)
+_TOMBSTONE_KEY_ID = ('SELECT id FROM ssh_revocation_tombstones WHERE ssh_ca_id = :ca AND serial = 0 '
+                     'AND key_id = :k ORDER BY id LIMIT 1')
+_TOMBSTONE_SERIAL = ('SELECT id FROM ssh_revocation_tombstones WHERE ssh_ca_id = :ca AND serial = :s '
+                     'ORDER BY id LIMIT 1')
 _REVOKE_AS = ('UPDATE ssh_certificates SET revoked = TRUE, '
               'revoked_at = (SELECT s.revoked_at FROM ssh_certificates s WHERE s.id = :s), '
               'revoke_reason = (SELECT s.revoke_reason FROM ssh_certificates s WHERE s.id = :s) WHERE id = :i')
@@ -109,17 +114,38 @@ class RevokedKeyId(ValueError):
     """The key ID of a new certificate is one the KRL of its CA revokes."""
 
 
-def refuse_revoked_key_id(ca_id: int, key_id: str, imported: bool = False, named_by_ca: bool = False) -> None:
-    """A new certificate bearing a key ID its CA's KRL revokes would be revoked from the start."""
+def refuse_revoked_key_id(ca_id: int, key_id: str, imported: bool = False, named_by_ca: bool = False,
+                          serial: int = 0) -> None:
+    """A new certificate bearing a key ID, or a serial, its CA's KRL revokes would be revoked from the
+    start; a revocation without expiry, kept or deleted into a tombstone, never ends."""
+    if serial and session_run(_TOMBSTONE_SERIAL, {'ca': ca_id, 's': serial}).fetchone():
+        raise RevokedKeyId(f"The KRL of this SSH CA revokes serial {serial} for good: a deleted revoked "
+                           "certificate without expiry held it. This certificate cannot be imported")
     source = revoking_key_id(session_run, ca_id, key_id)
     if source is not None:
-        raise RevokedKeyId(f"The KRL of this SSH CA revokes key ID '{key_id}', which revoked certificate "
-                         f"#{source} of serial 0 bears: a certificate bearing it would be revoked from the start. "
-                         + (f"Delete certificate #{source} once it has expired, then import again" if imported
-                            else f'Change the principals, or tick "Let requesters set the key ID" on the CA to '
-                                 f"use another key ID, or delete certificate #{source} once it has expired"
-                            if named_by_ca
-                            else f"Use another key ID, or delete certificate #{source} once it has expired"))
+        from models import db
+        from models.ssh import SSHCertificate
+        held = db.session.get(SSHCertificate, source)
+        if held is None or not held.no_expiry:
+            raise RevokedKeyId(
+                f"The KRL of this SSH CA revokes key ID '{key_id}', which revoked certificate "
+                f"#{source} of serial 0 bears: a certificate bearing it would be revoked from the start. "
+                + (f"Delete certificate #{source} once it has expired, then import again" if imported
+                   else f'Change the principals, or tick "Let requesters set the key ID" on the CA to '
+                        f"use another key ID, or delete certificate #{source} once it has expired"
+                   if named_by_ca
+                   else f"Use another key ID, or delete certificate #{source} once it has expired"))
+        bearer = f"revoked certificate #{source} of serial 0 and without expiry bears"
+    elif session_run(_TOMBSTONE_KEY_ID, {'ca': ca_id, 'k': key_id}).fetchone():
+        bearer = "a deleted revoked certificate of serial 0 and without expiry bore"
+    else:
+        return
+    raise RevokedKeyId(f"The KRL of this SSH CA revokes key ID '{key_id}' for good, which {bearer}: "
+                       "a certificate bearing it would be revoked from the start. "
+                       + ("This certificate cannot be imported" if imported
+                          else 'Change the principals, or tick "Let requesters set the key ID" on the CA to '
+                               "use another key ID" if named_by_ca
+                          else "Use another key ID"))
 
 
 def _by_key_id(run: Run, source: int) -> bool:

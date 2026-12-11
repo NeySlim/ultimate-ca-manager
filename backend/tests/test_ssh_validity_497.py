@@ -207,3 +207,66 @@ class TestDecodeAndImport:
                              {'certificate': text, 'ssh_ca_id': ca['id']})
         assert imported.status_code == 201, imported.data
         assert imported.get_json()['data']['no_expiry'] is True
+
+
+class TestATombstoneKeepsGuarding:
+    """A deleted revoked certificate without expiry stays in the KRL: no certificate UCM issues or
+    imports may bear what that KRL line revokes, and the refusal names no expiry to wait for."""
+
+    @staticmethod
+    def _ca_with_key(auth_client):
+        key = ed25519.Ed25519PrivateKey.generate()
+        pem = key.private_bytes(Encoding.PEM, PrivateFormat.OpenSSH, NoEncryption()).decode()
+        r = post_json(auth_client, '/api/v2/ssh/cas/import', {
+            'private_key': pem, 'descr': '497 tombstone CA', 'ca_type': 'user',
+            'allow_any_principal': True, 'allow_custom_key_id': True})
+        assert r.status_code == 201, r.data
+        return r.get_json()['data'], key
+
+    @staticmethod
+    def _forever(key, serial, key_id):
+        subject = ed25519.Ed25519PrivateKey.generate().public_key()
+        cert = (ssh_ser.SSHCertificateBuilder().public_key(subject).serial(serial)
+                .type(ssh_ser.SSHCertificateType.USER).key_id(key_id.encode())
+                .valid_principals([b'alice']).valid_after(0).valid_before(ALL_ONES).sign(key))
+        return cert.public_bytes().decode()
+
+    @staticmethod
+    def _import_revoke_delete(auth_client, ca, text):
+        imported = post_json(auth_client, '/api/v2/ssh/certificates/import',
+                             {'certificate': text, 'ssh_ca_id': ca['id']})
+        assert imported.status_code == 201, imported.data
+        cert_id = imported.get_json()['data']['id']
+        assert post_json(auth_client, f'/api/v2/ssh/certificates/{cert_id}/revoke',
+                         {'reason': 'test'}).status_code == 200
+        return cert_id
+
+    def test_the_key_id_of_a_deleted_serial_0_certificate_stays_refused(self, auth_client):
+        ca, key = self._ca_with_key(auth_client)
+        cert_id = self._import_revoke_delete(auth_client, ca, self._forever(key, 0, 'alice-497'))
+        before = _sign(auth_client, ca, key_id='alice-497')
+        assert before.status_code == 400, before.data
+        assert 'once it has expired' not in before.get_json()['message']
+        assert auth_client.delete(f'/api/v2/ssh/certificates/{cert_id}').status_code == 204
+        signed = _sign(auth_client, ca, key_id='alice-497')
+        assert signed.status_code == 400, signed.data
+        message = signed.get_json()['message']
+        assert "revokes key ID 'alice-497'" in message and 'once it has expired' not in message
+        again = post_json(auth_client, '/api/v2/ssh/certificates/import',
+                          {'certificate': self._forever(key, 0, 'alice-497'), 'ssh_ca_id': ca['id']})
+        assert again.status_code == 400, again.data
+        assert 'once it has expired' not in again.get_json()['message']
+
+    def test_the_serial_of_a_deleted_certificate_cannot_be_imported_again(self, auth_client):
+        ca, key = self._ca_with_key(auth_client)
+        text = self._forever(key, 7, 'serial-7')
+        cert_id = self._import_revoke_delete(auth_client, ca, text)
+        assert auth_client.delete(f'/api/v2/ssh/certificates/{cert_id}').status_code == 204
+        again = post_json(auth_client, '/api/v2/ssh/certificates/import',
+                          {'certificate': text, 'ssh_ca_id': ca['id']})
+        assert again.status_code == 400, again.data
+        assert 'serial 7' in again.get_json()['message']
+        # A serial of no tombstone still imports
+        other = post_json(auth_client, '/api/v2/ssh/certificates/import',
+                          {'certificate': self._forever(key, 8, 'serial-8'), 'ssh_ca_id': ca['id']})
+        assert other.status_code == 201, other.data

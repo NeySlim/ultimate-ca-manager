@@ -12,7 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - Certificates and CAs without expiry: a root, an intermediate under a CA without expiry, a certificate, a signed CSR or a template can be issued with notAfter 99991231235959Z (RFC 5280), refused under an issuing CA that has an end, in the CA/Browser Forum mode and for a protocol profile's template; renewing one keeps it without expiry (#497).
-- SSH: under a CA whose maximum TTL is 0, a certificate can be signed without expiry (valid_before all ones); it reads "No expiry" and only the KRL withdraws it; deleted once revoked, it stays in the KRL (#497).
+- SSH: under a CA whose maximum TTL is 0, a certificate can be signed without expiry (valid_before all ones); it reads "No expiry" and only the KRL withdraws it; deleted once revoked, it stays in the KRL, and no certificate bearing its key ID or serial is issued or imported again (#497).
 
 ### Changed
 

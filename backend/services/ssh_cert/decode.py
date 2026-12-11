@@ -110,7 +110,8 @@ class SSHCertificateDecodeMixin:
                 f"A certificate with serial {decoded['serial']} from this CA already exists"
             )
 
-        SSHSerials.refuse_revoked_key_id(matched_ca.id, decoded['key_id'], imported=True)
+        SSHSerials.refuse_revoked_key_id(matched_ca.id, decoded['key_id'], imported=True,
+                                         serial=decoded['serial'])
 
         principals = decoded['principals']
         cert_type = decoded['type']
@@ -148,7 +149,8 @@ class SSHCertificateDecodeMixin:
             db.session.flush()
             # Under the CA row, and after the write (SQLite's write lock): a revocation of
             # the key ID that committed meanwhile is seen here
-            SSHSerials.refuse_revoked_key_id(matched_ca.id, decoded['key_id'], imported=True)
+            SSHSerials.refuse_revoked_key_id(matched_ca.id, decoded['key_id'], imported=True,
+                                             serial=decoded['serial'])
             # The CA chose this serial outside UCM: the next one UCM gives out comes after it
             SSHCAService.raise_serial_counter(matched_ca.id)
             db.session.commit()
