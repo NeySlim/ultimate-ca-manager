@@ -69,6 +69,8 @@ test('the inspector shows the certificate the row names', async ({ page, api }) 
 test('a certificate chosen in the search on another page opens in the Certificates dock', async ({ page, api }) => {
   const cert = await issueCert(api, (await createCA(api)).id)
   await page.goto('/cas')
+  // The shell and its Ctrl K are up before the session is checked; a record chosen then opens nothing
+  await expect(page.getByRole('heading', { name: 'Certificate Authorities', level: 1 })).toBeVisible()
   await page.keyboard.press('Control+k')
   const palette = page.getByTestId('command-palette')
   await palette.getByPlaceholder('Certificate, page or action…').fill(cert.common_name)
