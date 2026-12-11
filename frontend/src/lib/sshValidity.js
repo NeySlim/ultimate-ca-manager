@@ -48,6 +48,16 @@ export function sshLocalEndWithin(value) {
   return Number.isFinite(ms) && ms < NO_EXPIRY_MS
 }
 
+/** The custom range of the issue form, read once: the instants sent are the ones checked.
+ * `refused` when a typed value is unreadable or not before the no-expiry instant. */
+export function sshCustomRange(fromText, toText) {
+  const read = (text) => (text ? sshLocalToDate(text) : undefined)
+  const from = read(fromText)
+  const to = read(toText)
+  const within = (date) => date === undefined || (date !== null && date.getTime() < NO_EXPIRY_MS)
+  return { refused: !within(from) || !within(to), valid_from: from?.toISOString(), valid_to: to?.toISOString() }
+}
+
 /** The presets *ca* signs: within its max_ttl, « No expiry » only without one. */
 export function sshPresetsFor(ca) {
   const max = Number(ca?.max_ttl) || 0

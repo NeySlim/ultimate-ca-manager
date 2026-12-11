@@ -20,7 +20,7 @@ import { copyRow, fact } from '../components/atelier/facts'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { CertMenu } from './certificates/inspector/CertMenu'
 import { formatDate, downloadBlob } from '../lib/utils'
-import { SSH_VALIDITY_PRESETS, sshLastLocalEnd, sshLocalEndWithin, sshLocalToDate, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
+import { SSH_VALIDITY_PRESETS, sshCustomRange, sshLastLocalEnd, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
 import { serverMs } from '../lib/serverTime'
 import { sanitizeDownloadName } from '../lib/filename'
 import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
@@ -494,10 +494,11 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
     e.preventDefault()
     if (!caId) return
     if (mode === 'sign' && !publicKey.trim()) return
-    // West of UTC a local 9999-12-31 can fall in year 10000: refused here, never sent as "+010000-…"
-    const pastLast = validityPreset === 'custom' && [customFrom, customTo].some((v) => v && !sshLocalEndWithin(v))
-    setRangeError(pastLast ? t('sshCertificates.endPastLast') : null)
-    if (pastLast) return
+    // West of UTC a local 9999-12-31 can fall in year 10000: refused here, never sent as "+010000-…".
+    // The instants sent below are the ones this check read
+    const range = validityPreset === 'custom' ? sshCustomRange(customFrom, customTo) : null
+    setRangeError(range?.refused ? t('sshCertificates.endPastLast') : null)
+    if (range?.refused) return
     setLoading(true)
     try {
       const preset = SSH_VALIDITY_PRESETS.find((p) => p.value === validityPreset)
@@ -513,10 +514,10 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
       if (preset?.noExpiry) data.no_expiry = true
       if (mode === 'sign') data.public_key = publicKey.trim()
       else data.key_type = keyAlgorithm
-      if (validityPreset === 'custom') {
+      if (range) {
         // The inputs hold local time without an offset: the server reads UTC
-        if (customFrom) data.valid_from = sshLocalToDate(customFrom).toISOString()
-        if (customTo) data.valid_to = sshLocalToDate(customTo).toISOString()
+        if (range.valid_from) data.valid_from = range.valid_from
+        if (range.valid_to) data.valid_to = range.valid_to
       }
       const critical = {}
       if (certType === 'user' && forceCommand.trim()) critical['force-command'] = forceCommand.trim()
