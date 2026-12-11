@@ -170,3 +170,24 @@ def test_a_renewal_judged_a_moment_earlier_never_overflows(app, auth_client, mon
             with pytest.raises(renewal.RenewalError) as e:
                 renewal.renew_certificate_in_place(cert, validity_seconds=seconds_before_no_expiry() - 1)
             assert e.value.status == 400 and 'end before 9999-12-31T23:59:59Z' in str(e.value)
+
+
+def test_a_renewal_without_a_duration_stays_finite_when_the_clock_moves(app, auth_client, monkeypatch):
+    """The original's span, near the no-expiry instant, renews finite even when a second passes
+    between the duration and the signature: clamped, never refused at random."""
+    from models import Certificate
+    from services.cert import renewal
+    from utils.datetime_utils import utc_now
+    ca = _root(auth_client, no_expiry=True)
+    cn = f'sv-{uuid.uuid4().hex[:8]}.example.test'
+    r = auth_client.post('/api/v2/certificates', json={'cn': cn, 'ca_id': ca['id'], 'san_dns': [cn],
+                                                       'validity_seconds': seconds_before_no_expiry() - 5})
+    assert r.status_code == 201, r.get_json()
+    later = utc_now() + timedelta(seconds=30)
+    monkeypatch.setattr(renewal, 'utc_now', lambda: later)
+    with app.app_context():
+        cert = db.session.get(Certificate, r.get_json()['data']['id'])
+        renewal.renew_certificate_in_place(cert)
+        leaf = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(Certificate, cert.id).crt))
+        assert leaf.not_valid_after_utc.replace(tzinfo=None) < NO_EXPIRY_NOT_AFTER.replace(tzinfo=None)
+        assert leaf.not_valid_after_utc.year == 9999

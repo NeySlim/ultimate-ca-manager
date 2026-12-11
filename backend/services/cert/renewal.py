@@ -550,6 +550,9 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
                                                    notices)
     now = utc_now()
     # Bounded at the clock of the signature, not of _requested_seconds: never an overflow
+    if validity_days is None and validity_seconds is None:
+        # The original's span, capped at the clock of _requested_seconds, stays capped at this one
+        granted = min(granted, seconds_before_no_expiry(now) - 1)
     wanted = no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else bounded_end(now, granted)
     not_after = clamp_not_after(wanted, ca_cert)
     if not no_expiry and is_no_expiry(not_after):
