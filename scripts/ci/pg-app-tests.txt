@@ -83,6 +83,7 @@ tests/test_ca_scope_*.py
 tests/test_builtin_role_none.py
 tests/test_ssh_serial_counter_matrix.py
 tests/test_ssh_serial_unique.py
+tests/test_ssh_validity_497.py
 tests/test_restore_tsa_ca_signer.py
 tests/test_upgrade_from_2_254.py
 tests/test_major_upgrade_guard.py
