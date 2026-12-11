@@ -23,7 +23,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - System: an HTTPS certificate validity that is not a whole number is a 400 instead of a server error, and the ACME renewal window of a very long certificate no longer fails (#497).
-- Command palette: it no longer opens while the session is still being checked, when a chosen certificate or CA opened nothing without a word.
+- Command palette: opened while the session was still being checked, a chosen certificate or CA opened nothing without a word; the palette now waits for the check, then opens.
 
 ## [3.8] - 2026-12-11
 

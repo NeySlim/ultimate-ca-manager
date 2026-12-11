@@ -60,19 +60,22 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'ok', version: '3.0.0' }) }))
 })
 
+const tree = () => (
+  <InspectorProvider>
+    <MemoryRouter initialEntries={['/certificates']}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="*" element={<p>page body <button type="button">outside</button></p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  </InspectorProvider>
+)
+
 function setup() {
   const user = userEvent.setup()
-  render(
-    <InspectorProvider>
-      <MemoryRouter initialEntries={['/certificates']}>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route path="*" element={<p>page body <button type="button">outside</button></p>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </InspectorProvider>
-  )
+  const { rerender } = render(tree())
+  user.rerender = () => rerender(tree())
   return user
 }
 
@@ -95,13 +98,23 @@ const MODALS = ['help', 'palette']
 const pairs = names.flatMap((a) => names.filter((b) => b !== a && !(MODALS.includes(a) && POPOVERS.includes(b))).map((b) => [a, b]))
 
 describe('the palette and the session check', () => {
-  // Rights unknown until the check answers: a chosen entry would open nothing and say nothing
-  it('neither Ctrl K nor the search button opens it before the session is checked', async () => {
+  // Rights unknown until the check answers: the request waits for it, then the palette opens
+  it('neither Ctrl K nor the search button shows it before the session is checked', async () => {
     auth.checked = false
     const user = setup()
     await user.keyboard('{Control>}k{/Control}')
     await user.click(button('shell-search'))
     expect(screen.getByTestId('palette').dataset.open).toBe('false')
+  })
+
+  it('a Ctrl K pressed before the check opens it once the session is checked', async () => {
+    auth.checked = false
+    const user = setup()
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.getByTestId('palette').dataset.open).toBe('false')
+    auth.checked = true
+    user.rerender()
+    await waitFor(() => expect(screen.getByTestId('palette').dataset.open).toBe('true'))
   })
 
   it('Ctrl K opens it once the session is checked', async () => {

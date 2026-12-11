@@ -58,10 +58,11 @@ export function AppShell() {
   const notice = (text) => messages?.showInfo?.(text)
   // The palette and the help are panels of the shell: opening one closes the bar's menu or panel open
   const [paletteAsked, setCommandPaletteOpen] = usePanel('palette')
-  // Before the session check the rights are unknown and a chosen entry would open nothing: no palette
+  // Before the session check the rights are unknown and a chosen entry would open nothing: the request
+  // waits for the check and the palette shows once it has answered
   const { sessionChecked } = useAuth()
   const commandPaletteOpen = paletteAsked && sessionChecked
-  const openPalette = () => { if (sessionChecked) setCommandPaletteOpen(true) }
+  const openPalette = () => setCommandPaletteOpen(true)
   // The help asked: { key } requested by the shell itself (navigation help, else the page's), { returnTo } the
   // id that takes the focus back
   const [helpOpen, setHelpOpen] = usePanel('help')
