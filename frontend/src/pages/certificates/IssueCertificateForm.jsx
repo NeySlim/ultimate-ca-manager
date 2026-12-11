@@ -16,7 +16,7 @@ import { templatesService, ekuService, toolsService, csrsService } from '../../s
 import { getSanValidationError, getAutoSansFromCn } from '../../lib/sanValidate'
 import { caOptionLabeler, hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas } from '../../lib/caSelection'
 import { daysRemaining, formatDate } from '../../lib/utils'
-import { isNoExpiry } from '../../lib/expiry'
+import { LAST_FINITE_DATE, isNoExpiry } from '../../lib/expiry'
 import { dnLabel } from '../../lib/dnLabel'
 import { ISSUE_KEY_CHOICES, issueKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
 import { RENEW_MAX_DAYS, originalDurationSeconds } from '../../lib/renewalPrompt'
@@ -537,7 +537,10 @@ export function IssueCertificateForm({
     if (noExpiry) {
       // nothing to check: the CA has no end either
     } else if (d.validityMode === 'date') {
-      if (!d.expiry_date || d.expiry_date <= today || (caExpiry && d.expiry_date > caExpiry)) {
+      // A date that names the no-expiry day is no finite end: never sent as a duration of a day
+      if (d.expiry_date > LAST_FINITE_DATE || d.expiry_date.length > LAST_FINITE_DATE.length) {
+        e.days = t(`${P}dateNoExpiry`)
+      } else if (!d.expiry_date || d.expiry_date <= today || (caExpiry && d.expiry_date > caExpiry)) {
         e.days = caExpiry ? t(`${P}dateInvalidCa`, { date: formatDate(caExpiry, { time: false }) }) : t(`${P}dateInvalid`)
       }
     } else {
@@ -1094,7 +1097,7 @@ export function IssueCertificateForm({
             {noExpiry ? (
               <small className="hint" role="note">{t('common.noExpiryHint')}</small>
             ) : d.validityMode === 'date' && !renew ? (
-              <input id={id('date')} type="date" value={d.expiry_date} min={today} max={caExpiry || undefined}
+              <input id={id('date')} type="date" value={d.expiry_date} min={today} max={caExpiry || LAST_FINITE_DATE}
                 {...errorProps('days', 'hint-days')}
                 onChange={(e) => { clearError('days'); set({ expiry_date: e.target.value }) }} />
             ) : (

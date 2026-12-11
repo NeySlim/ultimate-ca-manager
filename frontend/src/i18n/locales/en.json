@@ -1055,6 +1055,7 @@
       "validityFitted": "Validity brought down to {{days}} days: {{ca}} expires on {{date}}.",
       "dateInvalid": "Choose an end date after today.",
       "dateInvalidCa": "Choose an end date between tomorrow and {{date}}.",
+      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
       "sansLegend": "Alternative names (SAN)",
       "sansHint": "Allowed types: {{types}}.",
       "sansHintEnforced": "Types the template allows: {{types}}.",

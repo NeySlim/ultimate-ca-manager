@@ -1071,6 +1071,7 @@
       "validityFitted": "Срок сокращён до {{days}} дней: {{ca}} истекает {{date}}.",
       "dateInvalid": "Выберите дату окончания после сегодняшнего дня.",
       "dateInvalidCa": "Выберите дату окончания между завтрашним днём и {{date}}.",
+      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
       "sansLegend": "Альтернативные имена (SAN)",
       "sansHint": "Допустимые типы: {{types}}.",
       "sansHintEnforced": "Типы, разрешённые шаблоном: {{types}}.",

@@ -1055,6 +1055,7 @@
       "validityFitted": "Validade reduzida para {{days}} dias: {{ca}} expira em {{date}}.",
       "dateInvalid": "Escolha uma data de fim posterior a hoje.",
       "dateInvalidCa": "Escolha uma data de fim entre amanhã e {{date}}.",
+      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
       "sansLegend": "Nomes alternativos (SAN)",
       "sansHint": "Tipos permitidos: {{types}}.",
       "sansHintEnforced": "Tipos que o modelo permite: {{types}}.",

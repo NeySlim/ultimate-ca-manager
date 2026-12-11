@@ -39,6 +39,19 @@ describe('under an authority without expiry (#497)', () => {
     expect(document.body.textContent).not.toContain(`${P}validityHintCa`)
     expect(document.body.textContent).toContain(`${P}validityHintEnd`)
     fireEvent.click(screen.getByRole('button', { name: `${P}useDate` }))
-    expect(document.querySelector('input[type="date"]').getAttribute('max')).toBeNull()
+    // 9999-12-31 is the no-expiry day: the last date a finite certificate may end on is the day before
+    expect(document.querySelector('input[type="date"]').getAttribute('max')).toBe('9999-12-30')
+  })
+
+  it('refuses an end date of 9999-12-31 instead of issuing for a day', async () => {
+    render(<IssueCertificateForm cas={[{ id: 1, descr: 'Forever CA', has_private_key: true, valid_to: '9999-12-31T23:59:59Z' }]}
+      onCancel={() => {}} onSubmit={vi.fn()} t={t} />)
+    fireEvent.change(screen.getByLabelText(LABEL.ca), { target: { value: '1' } })
+    type(LABEL.cn, 'service.example.com')
+    fireEvent.click(screen.getByRole('button', { name: `${P}useDate` }))
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: '9999-12-31' } })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}toReview`) }))
+    expect(await screen.findByText(`${P}dateNoExpiry`)).toBeInTheDocument()
+    expect(screen.queryByTestId('issue-review')).toBeNull()
   })
 })

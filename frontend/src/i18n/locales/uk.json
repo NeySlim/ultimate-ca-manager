@@ -1071,6 +1071,7 @@
       "validityFitted": "Термін дії зменшено до {{days}} днів: {{ca}} закінчується {{date}}.",
       "dateInvalid": "Виберіть дату завершення після сьогоднішньої.",
       "dateInvalidCa": "Виберіть дату завершення між завтрашнім днем і {{date}}.",
+      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
       "sansLegend": "Альтернативні імена (SAN)",
       "sansHint": "Дозволені типи: {{types}}.",
       "sansHintEnforced": "Типи, які дозволяє шаблон: {{types}}.",

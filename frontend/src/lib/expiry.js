@@ -8,6 +8,8 @@ import { serverMs } from './serverTime'
  */
 export const NO_EXPIRY_ISO = '9999-12-31T23:59:59Z'
 const NO_EXPIRY_MS = Date.UTC(9999, 11, 31, 23, 59, 59)
+/** The last end date a finite certificate may be given in a date field: 9999-12-31 means no expiry. */
+export const LAST_FINITE_DATE = '9999-12-30'
 
 /** Whether a date (server text, Date or milliseconds) is the no-expiry instant or past it. */
 export function isNoExpiry(value) {

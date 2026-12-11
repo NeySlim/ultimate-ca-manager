@@ -2047,6 +2047,7 @@
       "validityFitted": "Validité ramenée à {{days}} jours : {{ca}} expire le {{date}}.",
       "dateInvalid": "Choisissez une date de fin après aujourd’hui.",
       "dateInvalidCa": "Choisissez une date de fin entre demain et le {{date}}.",
+      "dateNoExpiry": "Le 9999-12-31 signifie sans expiration : choisissez une date de fin antérieure.",
       "sansLegend": "Noms alternatifs (SAN)",
       "sansHint": "Types permis : {{types}}.",
       "sansHintEnforced": "Types permis par le modèle : {{types}}.",
