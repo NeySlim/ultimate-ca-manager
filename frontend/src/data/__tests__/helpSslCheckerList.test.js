@@ -43,6 +43,15 @@ describe('SSL Checker help', () => {
     expect(text).toMatch(RATE_LIMIT[lang])
   })
 
+  it.each(Object.keys(LIMIT))('in %s, describes the list saved at once and its trust store confirmation (#480)', async (lang) => {
+    const text = lang === 'en'
+      ? strings([helpContent.certTools, helpGuides.certTools]).join('\n')
+      : strings((await import(`../help/${lang}/certTools.js`)).default).join('\n')
+    expect(text).toContain('ssl-certificates.zip')
+    expect(text).toContain('SHA-256')
+    expect(text).toContain('write:truststore')
+  })
+
   it.each(Object.keys(LIMIT))('in %s, sets no limit on the hosts and gives the wait per host', async (lang) => {
     const text = lang === 'en'
       ? strings([helpContent.certTools, helpGuides.certTools]).join('\n')

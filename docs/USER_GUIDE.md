@@ -185,7 +185,7 @@ Open **Modules** > **PKI** > **User Certificates**. It lists the mutual TLS clie
 
 Open **Modules** > **PKI** > **Certificate Tools**:
 
-- **SSL Checker**: test the certificate of a remote server, list the chain it presents, download the certificate (PEM or DER, the chain in PEM) or import it into UCM. **Protocol** opens STARTTLS first for a mail, directory or file server: Automatic does it on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), or choose the protocol for another port
+- **SSL Checker**: test the certificate of a remote server, list the chain it presents, download the certificate (PEM or DER, the chain in PEM) or import it into UCM. **Protocol** opens STARTTLS first for a mail, directory or file server: Automatic does it on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), or choose the protocol for another port. For a list of hosts, **Save the certificates of the list** downloads them as one ZIP or imports them at once after a confirmation that lists every CA bound for the trust store, and **Keep the current results** adds the next check to the list instead of replacing it
 - **CSR Decoder**: inspect the subject, names, key type and extensions of a CSR
 - **Certificate Decoder**: view all the fields of a PEM certificate
 - **Key Matcher**: verify that a key, a certificate and a CSR match
