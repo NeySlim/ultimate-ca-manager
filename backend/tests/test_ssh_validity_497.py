@@ -84,6 +84,13 @@ class TestMaxTtlIsThePolicy:
             r = put_json(auth_client, f'/api/v2/ssh/cas/{ca["id"]}', {'default_ttl': '8d'})
         assert r.status_code == 400 and 'max_ttl' in r.get_json()['message']
 
+    @pytest.mark.parametrize('ca_type,type_default', [('user', 86400), ('host', YEAR)])
+    def test_a_max_ttl_alone_brings_the_type_default_within_it(self, auth_client, ca_type, type_default):
+        short = _ca(auth_client, ca_type=ca_type, max_ttl=3600)
+        assert (short['max_ttl'], short['default_ttl']) == (3600, 3600)
+        wide = _ca(auth_client, ca_type=ca_type, max_ttl=100 * YEAR)
+        assert (wide['max_ttl'], wide['default_ttl']) == (100 * YEAR, type_default)
+
     def test_a_100_year_max_ttl_is_kept(self, auth_client):
         ca = _ca(auth_client, max_ttl='100y', default_ttl='30y')
         assert (ca['max_ttl'], ca['default_ttl']) == (100 * YEAR, 30 * YEAR)

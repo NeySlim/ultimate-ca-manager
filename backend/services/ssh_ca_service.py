@@ -71,6 +71,19 @@ def check_ttls(default_ttl, max_ttl):
         raise ValueError('default_ttl must end before 9999-12-31T23:59:59Z')
 
 
+def initial_ttls(ca_type, default_ttl, max_ttl):
+    """(default_ttl, max_ttl) of a new CA in seconds: a default the caller gave is checked against
+    max_ttl; one left out is the type's, brought within max_ttl rather than refused."""
+    if max_ttl is not None:
+        max_ttl = parse_duration_seconds(max_ttl, field='max_ttl')
+    if default_ttl is None:
+        default_ttl = DEFAULT_USER_TTL if ca_type == 'user' else DEFAULT_HOST_TTL
+        return (min(default_ttl, max_ttl) if max_ttl else default_ttl), max_ttl
+    default_ttl = parse_duration_seconds(default_ttl, field='default_ttl')
+    check_ttls(default_ttl, max_ttl)
+    return default_ttl, max_ttl
+
+
 def _prove_hsm_ssh_signer(wrapper):
     """Prove possession using the digest the SSH encoder will actually name."""
     public = wrapper.public_key()
@@ -199,14 +212,8 @@ class SSHCAService:
                              f"Valid: {', '.join(KEY_TYPE_MAP.keys())}")
 
         # Validate/normalize TTL before burning a keygen on an invalid request
-        if default_ttl is None:
-            default_ttl = DEFAULT_USER_TTL if ca_type == 'user' else DEFAULT_HOST_TTL
-        else:
-            default_ttl = parse_duration_seconds(default_ttl, field='default_ttl')
 
-        if max_ttl is not None:
-            max_ttl = parse_duration_seconds(max_ttl, field='max_ttl')
-        check_ttls(default_ttl, max_ttl)
+        default_ttl, max_ttl = initial_ttls(ca_type, default_ttl, max_ttl)
 
         # Generate key pair
         private_key = SSHCAService._generate_key(key_type)
@@ -304,13 +311,7 @@ class SSHCAService:
         pub_openssh = ssh_serialization.serialize_ssh_public_key(public_key).decode('utf-8')
         prv_stored = SSHCAService._serialize_private_key(private_key)
 
-        if default_ttl is None:
-            default_ttl = DEFAULT_USER_TTL if ca_type == 'user' else DEFAULT_HOST_TTL
-        else:
-            default_ttl = parse_duration_seconds(default_ttl, field='default_ttl')
-        if max_ttl is not None:
-            max_ttl = parse_duration_seconds(max_ttl, field='max_ttl')
-        check_ttls(default_ttl, max_ttl)
+        default_ttl, max_ttl = initial_ttls(ca_type, default_ttl, max_ttl)
 
         default_extensions = list(SSHCertificateAuthority.STANDARD_EXTENSIONS) if ca_type == 'user' else None
 
@@ -425,13 +426,7 @@ class SSHCAService:
         refuse_same_public_key()
         key_binding.refuse_same_token_key(key_row, public_key)
 
-        if default_ttl is None:
-            default_ttl = DEFAULT_USER_TTL if ca_type == 'user' else DEFAULT_HOST_TTL
-        else:
-            default_ttl = parse_duration_seconds(default_ttl, field='default_ttl')
-        if max_ttl is not None:
-            max_ttl = parse_duration_seconds(max_ttl, field='max_ttl')
-        check_ttls(default_ttl, max_ttl)
+        default_ttl, max_ttl = initial_ttls(ca_type, default_ttl, max_ttl)
 
         # The public key the loader cached (or repaired) is committed first: nothing else is pending
         # here, and the token round trip then holds no lock; the binding is checked again after it
