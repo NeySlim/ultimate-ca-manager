@@ -7,7 +7,7 @@ import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '../../lib/utils'
 import { waitShort } from '../../lib/relativeTime'
-import { maxCheckSeconds } from '../../lib/sslTargets'
+import { hostText, maxCheckSeconds, targetKey } from '../../lib/sslTargets'
 import { Btn, Icon, Pill } from '../../components/atelier'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
 
@@ -19,18 +19,21 @@ const STATE_WORDS = {
   ok: 'tools.certificateOk', issues: 'tools.issuesFound', error: 'tools.stateFailed',
   running: 'tools.stateChecking', pending: 'tools.stateWaiting', skipped: 'tools.stateNotChecked',
 }
-const hostText = ({ hostname, port }) => `${hostname.includes(':') ? `[${hostname}]` : hostname}:${port}`
 
-/** batch: { items: [{ hostname, port, state, data, error }], running, stopped, duplicates } */
+/**
+ * batch: { items: [{ hostname, port, state, data, error, inRound, checkedIn }], running, stopped, duplicates,
+ * round }; the progress counts the rows of this round, done once checked in it; rows open by host and port.
+ */
 export function SslBatch({ batch, onStop, renderResult }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(() => new Set())
-  const done = batch.items.filter((item) => ['ok', 'issues', 'error'].includes(item.state)).length
-  const total = batch.items.length
-  const toggle = (i) => setOpen((was) => {
+  const round = batch.items.filter((item) => item.inRound)
+  const done = round.filter((item) => item.checkedIn === batch.round).length
+  const total = round.length
+  const toggle = (key) => setOpen((was) => {
     const next = new Set(was)
-    if (next.has(i)) next.delete(i)
-    else next.add(i)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
     return next
   })
   return (
@@ -63,14 +66,15 @@ export function SslBatch({ batch, onStop, renderResult }) {
             <tbody>
               {batch.items.map((item, i) => {
                 const d = item.data
-                const expanded = Boolean(d) && open.has(i)
+                const key = targetKey(item.hostname, item.port)
+                const expanded = Boolean(d) && open.has(key)
                 return (
-                  <Fragment key={`${item.hostname}|${item.port}`}>
+                  <Fragment key={key}>
                     <tr data-host={hostText(item)}>
                       <td>
                         {d ? (
                           <button type="button" className="text-link" aria-expanded={expanded} aria-controls={`tool-ssl-row-${i}`}
-                            onClick={() => toggle(i)}>
+                            onClick={() => toggle(key)}>
                             <Icon name={expanded ? 'down' : 'right'} /><span className="mono">{hostText(item)}</span>
                           </button>
                         ) : <span className="mono">{hostText(item)}</span>}
@@ -82,7 +86,7 @@ export function SslBatch({ batch, onStop, renderResult }) {
                     </tr>
                     {expanded && (
                       <tr id={`tool-ssl-row-${i}`} className="ssl-batch-detail">
-                        <td colSpan={5}><div className="ssl-batch-result">{renderResult(d, i)}</div></td>
+                        <td colSpan={5}><div className="ssl-batch-result">{renderResult(d, i, item)}</div></td>
                       </tr>
                     )}
                   </Fragment>

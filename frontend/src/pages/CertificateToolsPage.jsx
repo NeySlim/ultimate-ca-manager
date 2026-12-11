@@ -11,7 +11,7 @@ import { useClipboard } from '../hooks'
 import { usePermission } from '../hooks/usePermission'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
-import { maxCheckSeconds, parseSslTargets } from '../lib/sslTargets'
+import { maxCheckSeconds, parseSslTargets, targetKey } from '../lib/sslTargets'
 import { protocolLabel, protocolOptions } from '../lib/starttls'
 import { waitShort } from '../lib/relativeTime'
 import { CertificateSave } from './tools/CertificateSave'
@@ -22,7 +22,7 @@ import { Zone, PageHead, Btn, Pill, Facts, RecordList, RecordRow } from '../comp
 import { copyRow, fact } from '../components/atelier/facts'
 import { digestHex } from '../lib/digestHex'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
-import { Input, NumberInput, Notice, PemField, SecretInput, Select, Textarea } from '../components/atelier/Form'
+import { Input, NumberInput, Notice, PemField, SecretInput, Select, Textarea, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
 
 // 'RSA 2048-bit', 'EC secp384r1', 'ML-DSA-65 (level 3)': no size for a key that has none
@@ -69,6 +69,9 @@ export default function CertificateToolsPage() {
   const [sslBatch, setSslBatch] = useState(null)
   // An import of the list's certificates under way: no new check until it ends
   const [sslImporting, setSslImporting] = useState(false)
+  // Add the next check to the list shown rather than replace it; each replacement is a new list
+  const [sslKeep, setSslKeep] = useState(false)
+  const [sslList, setSslList] = useState(0)
   const sslStop = useRef(false)
   // Leaving the page stops the list: no host is checked once it is gone
   useEffect(() => () => { sslStop.current = true }, [])
@@ -123,31 +126,44 @@ export default function CertificateToolsPage() {
   }
 
   // One host after the other through the route of a single check (its SSRF guard on each call);
-  // the stop button lets the check under way finish and leaves the rest unchecked
-  const checkList = async (targets, duplicates) => {
+  // the stop button lets the check under way finish and leaves the rest unchecked. `kept`: the rows
+  // shown, a host among them checked again in its own row; `round`: the run that checks them
+  const checkList = async (targets, duplicates, round, kept = []) => {
     sslStop.current = false
-    const items = targets.map((target) => ({ ...target, state: 'pending' }))
-    const show = (running) => setSslBatch({ items: items.map((item) => ({ ...item })), running, stopped: sslStop.current, duplicates })
+    const items = kept.map((item) => ({ ...item, inRound: false }))
+    const byKey = new Map(items.map((item) => [targetKey(item.hostname, item.port), item]))
+    const queue = targets.map((target) => {
+      const listed = byKey.get(targetKey(target.hostname, target.port))
+      if (listed) return Object.assign(listed, { previous: listed.state, state: 'pending', inRound: true })
+      const item = { ...target, state: 'pending', inRound: true }
+      items.push(item)
+      return item
+    })
+    const show = (running) => setSslBatch({ items: items.map((item) => ({ ...item })), running, stopped: sslStop.current, duplicates, round })
     setLoading(true)
     show(true)
-    for (const item of items) {
+    for (const item of queue) {
       if (sslStop.current) break
       item.state = 'running'
       show(true)
       for (;;) {
         try {
           const response = await toolsService.checkSsl({ hostname: item.hostname, port: item.port, protocol: sslProtocol })
-          Object.assign(item, { state: response.data?.has_issues ? 'issues' : 'ok', data: response.data })
+          Object.assign(item, { state: response.data?.has_issues ? 'issues' : 'ok', data: response.data, error: undefined, checkedIn: round })
         } catch (error) {
           // The request limit: wait the time the server gives (1 s without one), then the same host again
           if (error?.status === 429 && await waitUnlessStopped(Number.isFinite(error.retryAfter) ? error.retryAfter : 1)) continue
           if (error?.status === 429 && sslStop.current) item.state = 'pending'
-          else Object.assign(item, { state: 'error', error: error.message || t('tools.failedToCheckSsl') })
+          else Object.assign(item, { state: 'error', error: error.message || t('tools.failedToCheckSsl'), data: undefined, checkedIn: round })
         }
         break
       }
     }
-    for (const item of items) if (item.state === 'pending') item.state = 'skipped'
+    // A listed row the stop left unchecked keeps its earlier result; a new one reads not checked
+    for (const item of items) {
+      if (item.state === 'pending') item.state = item.previous ?? 'skipped'
+      delete item.previous
+    }
     show(false)
     setLoading(false)
     const checked = items.filter((item) => item.state !== 'skipped')
@@ -172,11 +188,17 @@ export default function CertificateToolsPage() {
       setSslProblems(parsed)
       return
     }
+    // Kept, even a single host goes through the list, which it joins
+    const kept = sslKeep && sslBatch && !sslBatch.running ? sslBatch.items : null
+    const round = run + 1
     resetResult()
-    setSslBatch(null)
-    setRun((n) => n + 1)
-    if (parsed.targets.length === 1) await checkOne(parsed.targets[0])
-    else await checkList(parsed.targets, parsed.duplicates)
+    setRun(round)
+    if (!kept) {
+      setSslBatch(null)
+      setSslList((n) => n + 1)
+    }
+    if (!kept && parsed.targets.length === 1) await checkOne(parsed.targets[0])
+    else await checkList(parsed.targets, parsed.duplicates, round, kept || [])
   }
 
   const handleDecodeCSR = async () => {
@@ -388,6 +410,10 @@ export default function CertificateToolsPage() {
           {sslProblemText(sslProblems).map((line) => <Fragment key={line}><br />{line}</Fragment>)}
         </Notice>
       )}
+      {sslBatch && (
+        <ToggleSwitch id="tool-ssl-keep" label={t('tools.keepResults')} description={t('tools.keepResultsHint')}
+          checked={sslKeep} onChange={setSslKeep} disabled={loading} />
+      )}
       {runTest(t('tools.checkSSL'), 'globe', handleCheckSSL)}
     </>
   )
@@ -502,7 +528,8 @@ export default function CertificateToolsPage() {
     legend: t('tools.presentedChain'), hint: t('tools.presentedChainHint'), first: 'tools.chainRoleServer', position: 'tools.chainSentAt',
   })
 
-  const renderSSLResult = (d, row) => (
+  // panel: the key of a row's save panel, new each time the row is checked again
+  const renderSSLResult = (d, row, panel) => (
     <>
     <SettingsGroup legend={t('tools.sslCheckResult')} grid={false} wide>
       {d.issues?.length > 0 && <Notice tone="bad">{d.issues.join(' · ')}</Notice>}
@@ -524,7 +551,7 @@ export default function CertificateToolsPage() {
     </SettingsGroup>
     {d.chain?.length > 0 && renderSSLChain(d)}
     {d.pem && d.chain?.length > 0 && (
-      <CertificateSave key={`${run}-${row ?? 'one'}`} id={row === undefined ? 'tool-ssl' : `tool-ssl-${row}`} leaf={d.chain[0]}
+      <CertificateSave key={panel ?? `${run}-one`} id={row === undefined ? 'tool-ssl' : `tool-ssl-${row}`} leaf={d.chain[0]}
         chain={d.chain.slice(1)} fileBase={d.hostname} />
     )}
     </>
@@ -641,7 +668,8 @@ export default function CertificateToolsPage() {
         <SettingsFrame id={active.id} label={active.label} desc={active.description}>
           {FORMS[activeTool]()}
           {activeTool === 'ssl-checker' && sslBatch && (
-            <SslBatch key={run} batch={sslBatch} onStop={() => { sslStop.current = true; setSslBatch((was) => was && { ...was, stopped: true }) }} renderResult={renderSSLResult} />
+            <SslBatch key={sslList} batch={sslBatch} onStop={() => { sslStop.current = true; setSslBatch((was) => was && { ...was, stopped: true }) }} 
+              renderResult={(d, i, item) => renderSSLResult(d, i, `${targetKey(item.hostname, item.port)}|${item.checkedIn}`)} />
           )}
           {activeTool === 'ssl-checker' && sslBatch && !sslBatch.running && (
             <SslBatchSave key={`save-${run}`} items={sslBatch.items} onBusy={setSslImporting} />
