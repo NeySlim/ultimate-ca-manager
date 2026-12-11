@@ -783,9 +783,11 @@ class SCEPService:
                         self._audit_renewal_refusal(signer_cert, getattr(e, 'audited', None) or str(e), client_ip)
                     # A refusal for the request's content is the device's to read (RFC 8894 §3.2.1.4)
                     from utils.request_names import RequestRejected
+                    from utils.no_expiry import NoExpiryTemplate
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST,
-                        str(e) if isinstance(e, (RequestRejected, SubjectTaken)) else "Server error issuing certificate",
+                        str(e) if isinstance(e, (RequestRejected, SubjectTaken))
+                        else e.public_message if isinstance(e, NoExpiryTemplate) else "Server error issuing certificate",
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
                     ), 200
 

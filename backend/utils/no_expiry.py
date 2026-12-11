@@ -18,7 +18,10 @@ PROTOCOL_BINDING_REFUSAL = ("Template '{name}' issues certificates without expir
 
 
 class NoExpiryTemplate(ValueError):
-    """A protocol issuance reached a template without expiry."""
+    """A protocol issuance reached a template without expiry; the client reads public_message,
+    the log names the template."""
+    public_message = ('The certificate template of this enrollment issues certificates without expiry, '
+                      'which an enrollment protocol cannot issue')
 
 
 def _given(value) -> bool:

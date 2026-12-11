@@ -231,3 +231,61 @@ class TestApprovalSummary:
             assert summary['validity_days'] is None and summary['validity_seconds'] is None
         finally:
             _drop_policy(app, pid)
+
+
+class TestOlderProtocolBinding:
+    """A protocol binding made before the template went without expiry: a clear refusal to the
+    client within the protocol, the template named in the log, never a generic server error."""
+
+    def _template(self, app):
+        from tests.test_policy_algorithms_397_paths import _template
+        from models.certificate_template import CertificateTemplate
+        with app.app_context():
+            tid = _template()
+            row = db.session.get(CertificateTemplate, tid)
+            row.no_expiry = True
+            db.session.commit()
+            return tid, row.name
+
+    def test_scep_names_the_cause(self, app, create_ca, caplog):
+        from tests.test_policy_algorithms_397_paths import CHALLENGE, _cleanup, _rsa, _scep_request
+        from tests.test_scep_rfc8894_operations import FAIL_INFO_OID, PKI_STATUS_OID, _load_ca_material, \
+            _response_attributes
+        from models.certificate_template import CertificateTemplate
+        from services.scep.scep_service import SCEPService
+        ca_data = create_ca(cn=f'NE scep {uuid.uuid4().hex[:6]}')
+        tid, name = self._template(app)
+        try:
+            with app.app_context():
+                ca, ca_cert, _ = _load_ca_material(ca_data['id'])
+                svc = SCEPService(ca.refid, challenge_password=CHALLENGE, auto_approve=True,
+                                  template=db.session.get(CertificateTemplate, tid))
+                response, _ = svc.process_pkcs_req(
+                    _scep_request(ca_cert, _rsa(2048), 'ne-scep.example.test'), '127.0.0.1')
+                attrs = _response_attributes(response)
+                assert attrs[PKI_STATUS_OID] == '2' and attrs[FAIL_INFO_OID] == '2'
+                assert 'without expiry' in attrs['1.3.6.1.5.5.7.24.1']
+                assert name not in attrs['1.3.6.1.5.5.7.24.1']
+            assert any(name in r.getMessage() and 'without expiry' in r.getMessage() for r in caplog.records)
+        finally:
+            _cleanup(app, ca_data['id'], template_ids=[tid])
+
+    def test_wstep_names_the_cause(self, app, create_ca, caplog):
+        from cryptography.hazmat.primitives import serialization
+        from tests.test_policy_algorithms_397_paths import _cleanup, _rsa, _wstep_csr
+        from models.ca_template_pin import CATemplatePin
+        from services.wstep import wstep_service
+        ca_data = create_ca(cn=f'NE wstep {uuid.uuid4().hex[:6]}')
+        tid, name = self._template(app)
+        try:
+            with app.app_context():
+                db.session.add(CATemplatePin(ca_id=ca_data['id'], template_id=tid))
+                db.session.commit()
+                cert_pem, err = wstep_service.issue(
+                    db.session.get(CA, ca_data['id']), _wstep_csr(_rsa(2048), 'ne-wstep.example.test')
+                    .public_bytes(serialization.Encoding.DER), validity_days=30, profile=None)
+                assert cert_pem is None
+                assert isinstance(err, str) and 'without expiry' in err and name not in err, err
+            assert any(name in r.getMessage() and 'without expiry' in r.getMessage() for r in caplog.records)
+        finally:
+            _cleanup(app, ca_data['id'], template_ids=[tid])
