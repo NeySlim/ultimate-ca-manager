@@ -10229,6 +10229,7 @@
       "ca_key_rsa_size": "Ключ ЦС имеет тип RSA-{{bits}}: не менее 2048 бит, кратно 8",
       "ca_revocation_reason_missing": "Сертификаты ЦС, отозванные без причины, которую публикует режим: {{cas}}. Сначала отзовите каждый повторно с указанием причины",
       "ca_ski_missing": "В сертификате ЦС нет subjectKeyIdentifier, на который могли бы ссылаться его сертификаты",
+      "ca_without_expiry": "The CA certificate has no expiry (notAfter 99991231235959Z)",
       "caa": "{{name}}: его записи CAA не называют этот ЦС, либо их поиск не удался ({{reason}})",
       "caa_identity_missing": "Не настроено доменное имя эмитента CAA (acme_caa_identifiers или acme_public_vhost): ЦС не может определить, называют ли его записи CAA",
       "cdp_not_http": "Точка распространения CRL {{url}} не использует http",

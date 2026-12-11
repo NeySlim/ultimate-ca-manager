@@ -9609,6 +9609,7 @@
       "ca_key_rsa_size": "The CA key is RSA-{{bits}}: at least 2048 bits, a multiple of 8",
       "ca_revocation_reason_missing": "CA certificates revoked without a reason the mode publishes: {{cas}}. Revoke each again with its reason first",
       "ca_ski_missing": "The CA certificate has no subjectKeyIdentifier for its certificates to name",
+      "ca_without_expiry": "The CA certificate has no expiry (notAfter 99991231235959Z)",
       "caa": "{{name}}: its CAA records do not name this CA, or their lookup failed ({{reason}})",
       "caa_identity_missing": "No CAA issuer domain name is configured (acme_caa_identifiers or acme_public_vhost): the CA cannot tell whether CAA records name it",
       "cdp_not_http": "CRL distribution point {{url}} is not http",

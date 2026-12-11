@@ -87,6 +87,15 @@ class TestAuthorities:
         assert _ca(auth_client, no_expiry=True, validityYears=10).status_code == 400
         assert _ca(auth_client, no_expiry='yes').status_code == 400
 
+    def test_the_mode_is_not_turned_on_for_a_ca_without_expiry(self, app, auth_client, forever_root):
+        # BR 6.3.2 at activation as at creation: a blocker of its own, the CA left out of the mode
+        r = auth_client.patch(f"/api/v2/cas/{forever_root['id']}", json={'cabf_mode': True})
+        assert r.status_code == 409, r.get_json()
+        codes = {f['code'] for f in r.get_json()['details']['findings'] if f['severity'] == 'blocker'}
+        assert 'cabf.ca_without_expiry' in codes
+        with app.app_context():
+            assert db.session.get(CA, forever_root['id']).cabf_mode is False
+
 
 class TestLeaves:
     def test_issued_under_a_ca_without_expiry(self, app, auth_client, forever_root):

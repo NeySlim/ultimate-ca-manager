@@ -98,6 +98,11 @@ def activation_findings(ca) -> list:
         except x509.ExtensionNotFound:
             out.append(_finding(BLOCKER, '7.1.2.11.1', 'cabf.ca_ski_missing',
                                 'the CA certificate has no subjectKeyIdentifier for its certificates to name'))
+        # BR 6.3.2 sets a maximum validity: refused at activation as at creation
+        from utils.validity import is_no_expiry
+        if is_no_expiry(certificate.not_valid_after_utc):
+            out.append(_finding(BLOCKER, '6.3.2', 'cabf.ca_without_expiry',
+                                'the CA certificate has no expiry (notAfter 99991231235959Z)'))
         if _is_non_tls_ca(certificate):
             out.append(_finding(BLOCKER, '7.1.2.3', 'cabf.non_tls_ca',
                                 'the CA certificate excludes serverAuth: what it issues is out of scope of '
