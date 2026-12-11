@@ -395,7 +395,7 @@ def create_template():
         validity_days=data.get('validity_days',
                                 DEFAULT_TEMPLATE_VALIDITY_DAYS),
         validity_seconds=data.get('validity_seconds'),
-        no_expiry=bool(data.get('no_expiry', False)),
+        no_expiry=data.get('no_expiry') is True,
         digest=data.get('digest', 'sha256'),
         dn_template=json.dumps(data.get('dn_template', {})),
         extensions_template=json.dumps(extensions),
@@ -934,7 +934,7 @@ def import_template():
                     validity_days=tpl_data.get(
                         'validity_days', DEFAULT_TEMPLATE_VALIDITY_DAYS),
                     validity_seconds=tpl_data.get('validity_seconds'),
-                    no_expiry=bool(tpl_data.get('no_expiry', False)),
+                    no_expiry=tpl_data.get('no_expiry') is True,  # a JSON boolean, never a truthy text
                     digest=tpl_data.get('digest', 'sha256'),
                     dn_template=json.dumps(tpl_data.get('dn_template') or {}),
                     extensions_template=json.dumps(tpl_data.get('extensions_template') or {}),

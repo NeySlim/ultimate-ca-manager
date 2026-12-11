@@ -289,3 +289,18 @@ class TestOlderProtocolBinding:
             assert any(name in r.getMessage() and 'without expiry' in r.getMessage() for r in caplog.records)
         finally:
             _cleanup(app, ca_data['id'], template_ids=[tid])
+
+
+class TestTemplateImport:
+    @pytest.mark.parametrize('value', ['false', 'true', 1, 0])
+    def test_no_expiry_is_a_json_boolean(self, app, auth_client, value):
+        import json
+        from models.certificate_template import CertificateTemplate
+        name = f'ne-import-{uuid.uuid4().hex[:8]}'
+        r = auth_client.post('/api/v2/templates/import', data={
+            'json_content': json.dumps({'name': name, 'template_type': 'custom', 'no_expiry': value})})
+        # A batch import skips an invalid entry with its reason, as for any other field
+        assert r.status_code == 200 and r.get_json()['data']['imported'] == 0, r.get_json()
+        assert f'{name} (no_expiry must be true or false)' in r.get_json()['data']['skipped_items']
+        with app.app_context():
+            assert CertificateTemplate.query.filter_by(name=name).first() is None
