@@ -23,7 +23,7 @@ describe('sshCustomRange', () => {
   })
 
   it('refuses a value unreadable or not before the no-expiry instant, in either field', () => {
-    for (const [from, to] of [['', '10000-01-01T01:00'], ['10000-01-01T01:00', ''], ['2031-03-04T25:70', '2031-03-05T10:00'], ['', 'soon']]) {
+    for (const [from, to] of [['', '10000-01-01T01:00'], ['10000-01-01T01:00', ''], ['2031-03-04T12:60', '2031-03-05T10:00'], ['', 'soon']]) {
       expect(sshCustomRange(from, to).refused, `${from} ${to}`).toBe(true)
     }
     expect(sshCustomRange('', '10000-01-01T00:30').refused).toBe(false)
