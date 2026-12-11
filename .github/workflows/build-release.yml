@@ -90,7 +90,7 @@ jobs:
     name: Build DEB Package
     runs-on: ubuntu-latest
     needs: [validate-tag]
-    # A tag is built once validated; a run by hand on a branch (no tag to validate) builds packages only
+    # A tag is built once validated; a run by hand on a branch (no tag to validate) builds the DEB only
     if: always() && (needs.validate-tag.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.validate-tag.result == 'skipped'))
     
     outputs:

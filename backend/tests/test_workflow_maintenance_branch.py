@@ -322,7 +322,7 @@ def test_a_dispatched_version_is_the_version_of_its_tag(event, ref, version, ok)
     ('push', 'success', True),
     ('push', 'failure', False),
     ('workflow_dispatch', 'failure', False),   # a refused dispatch on a tag stops there
-    ('workflow_dispatch', 'skipped', True),    # by hand on a branch: packages, no image
+    ('workflow_dispatch', 'skipped', True),    # by hand on a branch: the DEB, no image
 ])
 def test_packages_are_built_after_a_validated_tag_only(event, validated, builds):
     cond = _load('build-release.yml')['jobs']['build-deb']['if'].replace('always() && ', '', 1)
