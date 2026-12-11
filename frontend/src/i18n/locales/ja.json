@@ -485,16 +485,16 @@
         "years": "年"
       },
       "wholeDays": "認証局の有効期間は日単位です: 日または年を選択してください",
-      "pastEnd": "The validity must end before 31 December 9999"
+      "pastEnd": "有効期間は 9999 年 12 月 31 日より前に終了する必要があります"
     },
     "changeDnsProvider": "DNSプロバイダーを変更",
     "protocol": "プロトコル",
     "protocolAuto": "自動（ポートに応じて）",
     "protocolTls": "直接 TLS",
-    "noExpiry": "No expiry",
-    "noExpiryOption": "Without expiry",
-    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
-    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
+    "noExpiry": "有効期限なし",
+    "noExpiryOption": "有効期限なし",
+    "noExpiryHint": "証明書は期限切れになりません (notAfter 9999-12-31)。失効させた場合のみ無効になります。",
+    "noExpiryRenewHint": "期間を入力しない限り、有効期限なしで更新されます。"
   },
   "commandPalette": {
     "searchPlaceholder": "証明書、ページ、操作…",
@@ -1055,7 +1055,7 @@
       "validityFitted": "有効期間を{{days}}日に短縮しました。{{ca}}は{{date}}に期限が切れます。",
       "dateInvalid": "今日より後の終了日を選択してください。",
       "dateInvalidCa": "明日から{{date}}までの終了日を選択してください。",
-      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
+      "dateNoExpiry": "9999-12-31 は有効期限なしを意味します。これより前の終了日を選択してください。",
       "sansLegend": "サブジェクト代替名 (SAN)",
       "sansHint": "使用可能なタイプ: {{types}}。",
       "sansHintEnforced": "テンプレートが許可するタイプ: {{types}}。",
@@ -1210,10 +1210,10 @@
       "subtitleDuplicate": "{{name}} をもとに、異なる部分を変更してからリクエストを確認してください。",
       "validityUntilDuration": "{{duration}}、{{date}}まで",
       "subtitleFromFile": "{{file}} から: 異なる箇所を変更し、リクエストを確認してください。",
-      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
-      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
-      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
-      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
+      "validityHintEnd": "60 秒以上、9999 年 12 月 31 日より前に終了する期間。",
+      "validityRenewHintEnd": "60 秒以上、9999 年 12 月 31 日より前に終了する期間。元の期間は {{days}} です。",
+      "hintRenewValidityEnd": "既定は元の期間で、9999 年 12 月 31 日より前に終了する必要があります",
+      "hintValidityValueEnd": "既定は {{days}} 日で、認証局の有効期限を超えることはありません"
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
@@ -1303,7 +1303,7 @@
       "isCa": "これは CA 証明書です。認証局ページの「CA を作成」から入力してください。",
       "notCa": "これは CA 証明書ではありません。証明書ページの「証明書を発行」から入力してください。"
     },
-    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
+    "renewDaysInvalidEnd": "0 より大きい整数の日数を入力してください。9999 年 12 月 31 日より前に終了する必要があります。"
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -1869,9 +1869,9 @@
       "optionUnderUntil": "{{name}} ({{kind}}、親: {{parent}}、有効期限 {{date}})",
       "withId": "{{label}} #{{id}}"
     },
-    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
-    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
-    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
+    "validityDaysHelpEnd": "1 日以上で、9999 年 12 月 31 日より前に終了する必要があります。中間 CA が親 CA より長く有効になることはありません。",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280)：この CA は期限切れにならず、失効させた場合のみ無効になります。有効期限なしの証明書を発行できます。",
+    "noExpiryRefused": "有効期限なしにするには、ルート CA、または有効期限のない親 CA が必要です (CA/Browser Forum モード以外)。"
   },
   "csrs": {
     "uploadCSR": "CSRをアップロード",
@@ -2218,7 +2218,7 @@
         "qcOther": "テンプレート対象外の qcStatements {{list}}"
       }
     },
-    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
+    "noExpiryHint": "このテンプレートから発行される証明書は期限切れになりません。有効期限のない CA の下でのみ使用できます。このようなテンプレートは ACME、SCEP、Windows 登録プロファイルでは使用できません。"
   },
   "users": {
     "securityKeys": {
@@ -8021,7 +8021,7 @@
       "hsmNoUsableKeys": "このプロバイダーには空いているRSAまたはECDSA署名キーがありません。HSMキーは、X.509またはSSHのいずれか1つの認証局にのみ使われます。",
       "hsmDerivedKey": "HSMからのキータイプ: {{keyType}}",
       "hsmNeedsRead": "HSMキー上にSSH CAを作成するには、read:hsm権限が必要です。",
-      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
+      "maxTtlHint": "0 または空：上限なし。有効期限のない証明書も可能になります。上限を超える要求は拒否されます。"
     },
     "searchPlaceholder": "SSH CAを検索...",
     "downloadSetupScript": "セットアップスクリプトをダウンロード",
@@ -8052,7 +8052,7 @@
     "agent": "SSHエージェント",
     "agentUserDescription": "エージェントをインストールします。sshdは15分ごとに取得されるこのCAのKRLを読み込むため、失効した証明書は拒否されます。",
     "agentHostDescription": "登録トークンでサーバーを登録します。サーバーはこのCAのホスト証明書を取得し、更新します。トークンはSSHホストで作成してください。",
-    "noMaximum": "No maximum"
+    "noMaximum": "上限なし"
   },
   "sshCertificates": {
     "title": "SSH証明書",
@@ -8145,8 +8145,8 @@
     "grants": "プリンシパルとオプション",
     "moreActions": "{{name}} のその他の操作",
     "actionsTitle": "SSH 証明書の操作",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
-    "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
+    "noExpiryWarning": "この証明書は期限切れになりません。サーバーに配置された KRL によってのみ無効化されます。",
+    "endPastLast": "日付は 9999-12-31T23:59:59Z より前である必要があります。この時刻は有効期限なしのために予約されています。"
   },
   "sshHosts": {
     "title": "SSHホスト",

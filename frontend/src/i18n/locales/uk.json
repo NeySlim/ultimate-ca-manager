@@ -487,16 +487,16 @@
         "years": "роки"
       },
       "wholeDays": "Строк дії ЦС задається в цілих днях: виберіть дні або роки",
-      "pastEnd": "The validity must end before 31 December 9999"
+      "pastEnd": "Термін дії має закінчуватися раніше 31 грудня 9999 року"
     },
     "changeDnsProvider": "Змінити DNS-провайдера",
     "protocol": "Протокол",
     "protocolAuto": "Автоматично (за портом)",
     "protocolTls": "Прямий TLS",
-    "noExpiry": "No expiry",
-    "noExpiryOption": "Without expiry",
-    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
-    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
+    "noExpiry": "Без терміну дії",
+    "noExpiryOption": "Без терміну дії",
+    "noExpiryHint": "Сертифікат ніколи не втрачає чинності (notAfter 9999-12-31): його дію припиняє лише відкликання.",
+    "noExpiryRenewHint": "Буде поновлено без терміну дії, якщо не вказано тривалість."
   },
   "commandPalette": {
     "searchPlaceholder": "Сертифікат, сторінка або дія…",
@@ -1071,7 +1071,7 @@
       "validityFitted": "Термін дії зменшено до {{days}} днів: {{ca}} закінчується {{date}}.",
       "dateInvalid": "Виберіть дату завершення після сьогоднішньої.",
       "dateInvalidCa": "Виберіть дату завершення між завтрашнім днем і {{date}}.",
-      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
+      "dateNoExpiry": "9999-12-31 означає відсутність терміну дії: виберіть ранішу дату завершення.",
       "sansLegend": "Альтернативні імена (SAN)",
       "sansHint": "Дозволені типи: {{types}}.",
       "sansHintEnforced": "Типи, які дозволяє шаблон: {{types}}.",
@@ -1232,10 +1232,10 @@
       "subtitleDuplicate": "На основі {{name}}: змініть те, що відрізняється, а потім перевірте запит.",
       "validityUntilDuration": "{{duration}}, до {{date}}",
       "subtitleFromFile": "З {{file}}: змініть те, що відрізняється, потім перегляньте запит.",
-      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
-      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
-      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
-      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
+      "validityHintEnd": "Від 60 секунд, із завершенням раніше 31 грудня 9999 року.",
+      "validityRenewHintEnd": "Від 60 секунд, із завершенням раніше 31 грудня 9999 року, спочатку {{days}}.",
+      "hintRenewValidityEnd": "Початкова тривалість за замовчуванням, із завершенням раніше 31 грудня 9999 року",
+      "hintValidityValueEnd": "{{days}} днів за замовчуванням, але не довше за термін дії центру сертифікації"
     },
     "tableLabel": "Таблиця сертифікатів",
     "caption": "Сертифікати. Активуйте назву, щоб відкрити її в інспекторі.",
@@ -1333,7 +1333,7 @@
       "isCa": "Це сертифікат ЦС: заповніть із нього форму Створити ЦС на сторінці Центри сертифікації.",
       "notCa": "Це не сертифікат ЦС: заповніть із нього форму Видати сертифікат на сторінці Сертифікати."
     },
-    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
+    "renewDaysInvalidEnd": "Введіть ціле число днів більше нуля, із завершенням раніше 31 грудня 9999 року."
   },
   "cas": {
     "chainRevoked": "Відкликано вище",
@@ -1951,9 +1951,9 @@
       "optionUnderUntil": "{{name}} ({{kind}}, батьківський: {{parent}}, дійсний до {{date}})",
       "withId": "{{label}} #{{id}}"
     },
-    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
-    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
-    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
+    "validityDaysHelpEnd": "Щонайменше 1 день, із завершенням раніше 31 грудня 9999 року. Проміжний ЦС ніколи не живе довше за батьківський.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): ЦС ніколи не втрачає чинності, його дію припиняє лише відкликання. Тоді він може видавати сертифікати без терміну дії.",
+    "noExpiryRefused": "Без терміну дії можливий для кореневого ЦС або батьківського ЦС без терміну дії, поза режимом CA/Browser Forum."
   },
   "csrs": {
     "uploadCSR": "Завантажити CSR",
@@ -2312,7 +2312,7 @@
         "qcOther": "qcStatements {{list}}, поза тими, що є в шаблоні"
       }
     },
-    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
+    "noExpiryHint": "Сертифікати, видані за цим шаблоном, не мають терміну дії, лише під ЦС без терміну дії. Такий шаблон не може бути основою профілю реєстрації ACME, SCEP або Windows."
   },
   "users": {
     "securityKeys": {
@@ -8403,7 +8403,7 @@
       "hsmNoUsableKeys": "У цього провайдера немає вільного ключа підпису RSA або ECDSA. Ключ HSM обслуговує лише один центр, X.509 або SSH.",
       "hsmDerivedKey": "Тип ключа з HSM: {{keyType}}",
       "hsmNeedsRead": "Для створення ЦС SSH на ключі HSM потрібен дозвіл read:hsm.",
-      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
+      "maxTtlHint": "0 або порожньо: без максимуму, і стають можливими сертифікати без терміну дії. Запит понад максимум відхиляється."
     },
     "searchPlaceholder": "Шукати ЦС SSH...",
     "downloadSetupScript": "Завантажити скрипт налаштування",
@@ -8434,7 +8434,7 @@
     "agent": "Агент SSH",
     "agentUserDescription": "Встановлює агента: sshd читає KRL цього ЦС, що завантажується кожні 15 хвилин, тож відкликаний сертифікат відхиляється.",
     "agentHostDescription": "Реєструє сервер за токеном реєстрації: він отримує сертифікат хоста цього ЦС і поновлює його. Створіть токен у розділі «Хости SSH».",
-    "noMaximum": "No maximum"
+    "noMaximum": "Без максимуму"
   },
   "sshCertificates": {
     "title": "SSH-сертифікати",
@@ -8529,8 +8529,8 @@
     "grants": "Принципали та параметри",
     "moreActions": "Інші дії для {{name}}",
     "actionsTitle": "Дії із сертифікатом SSH",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
-    "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
+    "noExpiryWarning": "Цей сертифікат не має терміну дії: його відкликає лише KRL, розгорнутий на серверах.",
+    "endPastLast": "Дати мають бути раніше 9999-12-31T23:59:59Z, моменту, зарезервованого для відсутності терміну дії."
   },
   "sshHosts": {
     "title": "Хости SSH",
@@ -10231,7 +10231,7 @@
       "ca_key_rsa_size": "Ключ УЦ є RSA-{{bits}}: щонайменше 2048 біт, кратно 8",
       "ca_revocation_reason_missing": "Сертифікати УЦ, відкликані без причини, яку публікує режим: {{cas}}. Спочатку відкличте кожен повторно із зазначенням причини",
       "ca_ski_missing": "Сертифікат УЦ не має subjectKeyIdentifier, на який могли б посилатися його сертифікати",
-      "ca_without_expiry": "Сертифікат УЦ не має терміну дії (notAfter 99991231235959Z)",
+      "ca_without_expiry": "Сертифікат ЦС не має терміну дії (notAfter 99991231235959Z)",
       "caa": "{{name}}: його записи CAA не називають цей УЦ, або їх пошук не вдався ({{reason}})",
       "caa_identity_missing": "Не налаштовано доменного імені емітента CAA (acme_caa_identifiers або acme_public_vhost): УЦ не може визначити, чи називають його записи CAA",
       "cdp_not_http": "Точка розповсюдження CRL {{url}} не використовує http",

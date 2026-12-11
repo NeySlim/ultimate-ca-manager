@@ -485,16 +485,16 @@
         "years": "anni"
       },
       "wholeDays": "Un’autorità dura giorni interi: scegliere giorni o anni",
-      "pastEnd": "The validity must end before 31 December 9999"
+      "pastEnd": "La validità deve terminare prima del 31 dicembre 9999"
     },
     "changeDnsProvider": "Cambia provider DNS",
     "protocol": "Protocollo",
     "protocolAuto": "Automatico (in base alla porta)",
     "protocolTls": "TLS diretto",
-    "noExpiry": "No expiry",
-    "noExpiryOption": "Without expiry",
-    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
-    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
+    "noExpiry": "Senza scadenza",
+    "noExpiryOption": "Senza scadenza",
+    "noExpiryHint": "Il certificato non scade mai (notAfter 9999-12-31): solo la revoca lo termina.",
+    "noExpiryRenewHint": "Rinnovato senza scadenza, a meno che non venga indicata una durata."
   },
   "commandPalette": {
     "searchPlaceholder": "Certificato, pagina o azione…",
@@ -1055,7 +1055,7 @@
       "validityFitted": "Validità ridotta a {{days}} giorni: {{ca}} scade il {{date}}.",
       "dateInvalid": "Scegli una data di fine successiva a oggi.",
       "dateInvalidCa": "Scegli una data di fine compresa tra domani e il {{date}}.",
-      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
+      "dateNoExpiry": "9999-12-31 significa senza scadenza: scegliere una data di fine precedente.",
       "sansLegend": "Nomi alternativi (SAN)",
       "sansHint": "Tipi consentiti: {{types}}.",
       "sansHintEnforced": "Tipi consentiti dal modello: {{types}}.",
@@ -1210,10 +1210,10 @@
       "subtitleDuplicate": "A partire da {{name}}: modifica ciò che cambia, poi rivedi la richiesta.",
       "validityUntilDuration": "{{duration}}, fino al {{date}}",
       "subtitleFromFile": "Da {{file}}: modifica ciò che differisce, poi verifica la richiesta.",
-      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
-      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
-      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
-      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
+      "validityHintEnd": "Da 60 secondi, con fine prima del 31 dicembre 9999.",
+      "validityRenewHintEnd": "Da 60 secondi, con fine prima del 31 dicembre 9999, {{days}} in origine.",
+      "hintRenewValidityEnd": "Durata originale per impostazione predefinita, con fine prima del 31 dicembre 9999",
+      "hintValidityValueEnd": "{{days}} giorni per impostazione predefinita, mai oltre la scadenza dell'autorità"
     },
     "tableLabel": "Tabella dei certificati",
     "caption": "Certificati. Attiva un nome per aprire il relativo ispettore.",
@@ -1303,7 +1303,7 @@
       "isCa": "Questo è un certificato di CA: precompila Crea una CA a partire da esso, nella pagina Autorità di certificazione.",
       "notCa": "Questo non è un certificato di CA: precompila Emetti un certificato a partire da esso, nella pagina Certificati."
     },
-    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
+    "renewDaysInvalidEnd": "Inserire un numero intero di giorni maggiore di zero, con fine prima del 31 dicembre 9999."
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -1869,9 +1869,9 @@
       "optionUnderUntil": "{{name}} ({{kind}}, padre: {{parent}}, valida fino al {{date}})",
       "withId": "{{label}} #{{id}}"
     },
-    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
-    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
-    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
+    "validityDaysHelpEnd": "Almeno 1 giorno, con fine prima del 31 dicembre 9999. Una CA intermedia non sopravvive mai alla sua CA superiore.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): la CA non scade mai, solo la sua revoca la termina. Può quindi emettere certificati senza scadenza.",
+    "noExpiryRefused": "Senza scadenza richiede una radice, o una CA superiore senza scadenza, fuori dalla modalità CA/Browser Forum."
   },
   "csrs": {
     "uploadCSR": "Carica CSR",
@@ -2218,7 +2218,7 @@
         "qcOther": "i qcStatements {{list}}, al di fuori di quelli del modello"
       }
     },
-    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
+    "noExpiryHint": "I certificati emessi da questo modello non scadono mai, solo sotto una CA senza scadenza. Un tale modello non può essere alla base di un profilo di registrazione ACME, SCEP o Windows."
   },
   "users": {
     "securityKeys": {
@@ -8021,7 +8021,7 @@
       "hsmNoUsableKeys": "Questo provider non ha chiavi di firma RSA o ECDSA libere. Una chiave HSM serve una sola autorità, X.509 o SSH.",
       "hsmDerivedKey": "Tipo di chiave dall'HSM: {{keyType}}",
       "hsmNeedsRead": "Creare una CA SSH su una chiave HSM richiede il permesso read:hsm.",
-      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
+      "maxTtlHint": "0 o vuoto: nessun massimo, e diventano possibili certificati senza scadenza. Una richiesta oltre il massimo viene rifiutata."
     },
     "searchPlaceholder": "Cerca CA SSH...",
     "downloadSetupScript": "Scarica script di configurazione",
@@ -8052,7 +8052,7 @@
     "agent": "Agente SSH",
     "agentUserDescription": "Installa l'agente: sshd legge la KRL di questa CA, scaricata ogni 15 minuti, così un certificato revocato viene rifiutato.",
     "agentHostDescription": "Registra il server con un token di registrazione: ottiene un certificato host di questa CA e lo rinnova. Crea il token in Host SSH.",
-    "noMaximum": "No maximum"
+    "noMaximum": "Nessun massimo"
   },
   "sshCertificates": {
     "title": "Certificati SSH",
@@ -8145,8 +8145,8 @@
     "grants": "Principal e opzioni",
     "moreActions": "Altre azioni per {{name}}",
     "actionsTitle": "Azioni del certificato SSH",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
-    "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
+    "noExpiryWarning": "Questo certificato non scade mai: solo la KRL distribuita sui server lo ritira.",
+    "endPastLast": "Le date devono essere precedenti a 9999-12-31T23:59:59Z, l'istante riservato a nessuna scadenza."
   },
   "sshHosts": {
     "title": "Host SSH",

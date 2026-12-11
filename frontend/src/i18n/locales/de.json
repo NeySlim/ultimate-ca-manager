@@ -485,16 +485,16 @@
         "years": "Jahre"
       },
       "wholeDays": "Eine Zertifizierungsstelle gilt ganze Tage: wählen Sie Tage oder Jahre",
-      "pastEnd": "The validity must end before 31 December 9999"
+      "pastEnd": "Die Gültigkeit muss vor dem 31. Dezember 9999 enden"
     },
     "changeDnsProvider": "DNS-Anbieter ändern",
     "protocol": "Protokoll",
     "protocolAuto": "Automatisch (nach Port)",
     "protocolTls": "Direktes TLS",
-    "noExpiry": "No expiry",
-    "noExpiryOption": "Without expiry",
-    "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
-    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
+    "noExpiry": "Kein Ablauf",
+    "noExpiryOption": "Ohne Ablauf",
+    "noExpiryHint": "Das Zertifikat läuft nie ab (notAfter 9999-12-31): Nur seine Sperrung beendet es.",
+    "noExpiryRenewHint": "Wird ohne Ablauf erneuert, sofern keine Dauer eingegeben wird."
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -1055,7 +1055,7 @@
       "validityFitted": "Gültigkeit auf {{days}} Tage reduziert: {{ca}} läuft am {{date}} ab.",
       "dateInvalid": "Wählen Sie ein Enddatum nach heute.",
       "dateInvalidCa": "Wählen Sie ein Enddatum zwischen morgen und dem {{date}}.",
-      "dateNoExpiry": "9999-12-31 means no expiry: choose an earlier end date.",
+      "dateNoExpiry": "9999-12-31 bedeutet kein Ablauf: Wählen Sie ein früheres Enddatum.",
       "sansLegend": "Alternative Namen (SAN)",
       "sansHint": "Zulässige Typen: {{types}}.",
       "sansHintEnforced": "Von der Vorlage zugelassene Typen: {{types}}.",
@@ -1210,10 +1210,10 @@
       "subtitleDuplicate": "Ausgehend von {{name}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage.",
       "validityUntilDuration": "{{duration}}, bis {{date}}",
       "subtitleFromFile": "Aus {{file}}: Ändern Sie, was abweicht, und prüfen Sie dann die Anfrage.",
-      "validityHintEnd": "From 60 seconds, ending before 31 December 9999.",
-      "validityRenewHintEnd": "From 60 seconds, ending before 31 December 9999, {{days}} originally.",
-      "hintRenewValidityEnd": "Original duration by default, ending before 31 December 9999",
-      "hintValidityValueEnd": "{{days}} days by default, never beyond the authority's expiry"
+      "validityHintEnd": "Ab 60 Sekunden, Ende vor dem 31. Dezember 9999.",
+      "validityRenewHintEnd": "Ab 60 Sekunden, Ende vor dem 31. Dezember 9999, ursprünglich {{days}}.",
+      "hintRenewValidityEnd": "Standardmäßig die ursprüngliche Dauer, Ende vor dem 31. Dezember 9999",
+      "hintValidityValueEnd": "Standardmäßig {{days}} Tage, nie über den Ablauf der Zertifizierungsstelle hinaus"
     },
     "tableLabel": "Zertifikatstabelle",
     "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
@@ -1303,7 +1303,7 @@
       "isCa": "Dies ist ein CA-Zertifikat: Füllen Sie daraus CA erstellen aus, auf der Seite Zertifizierungsstellen.",
       "notCa": "Dies ist kein CA-Zertifikat: Füllen Sie daraus Zertifikat ausstellen aus, auf der Seite Zertifikate."
     },
-    "renewDaysInvalidEnd": "Enter a whole number of days above zero, ending before 31 December 9999."
+    "renewDaysInvalidEnd": "Geben Sie eine ganze Zahl von Tagen größer als null ein, Ende vor dem 31. Dezember 9999."
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -1869,9 +1869,9 @@
       "optionUnderUntil": "{{name}} ({{kind}}, übergeordnet: {{parent}}, gültig bis {{date}})",
       "withId": "{{label}} #{{id}}"
     },
-    "validityDaysHelpEnd": "At least 1 day, ending before 31 December 9999. An intermediate CA never outlives its parent.",
-    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): the CA never expires, only its revocation ends it. It may then issue certificates without expiry.",
-    "noExpiryRefused": "Without expiry needs a root, or a parent CA without expiry, outside the CA/Browser Forum mode."
+    "validityDaysHelpEnd": "Mindestens 1 Tag, Ende vor dem 31. Dezember 9999. Eine Zwischen-CA überdauert ihre übergeordnete CA nie.",
+    "noExpiryHelp": "notAfter 9999-12-31 (RFC 5280): Die CA läuft nie ab, nur ihre Sperrung beendet sie. Sie darf dann Zertifikate ohne Ablauf ausstellen.",
+    "noExpiryRefused": "Ohne Ablauf erfordert eine Root-CA oder eine übergeordnete CA ohne Ablauf, außerhalb des CA/Browser-Forum-Modus."
   },
   "csrs": {
     "uploadCSR": "CSR hochladen",
@@ -2218,7 +2218,7 @@
         "qcOther": "die qcStatements {{list}}, außerhalb derer der Vorlage"
       }
     },
-    "noExpiryHint": "Certificates issued from this template never expire, under a CA without expiry only. Such a template cannot back an ACME, SCEP or Windows enrollment profile."
+    "noExpiryHint": "Aus dieser Vorlage ausgestellte Zertifikate laufen nie ab, nur unter einer CA ohne Ablauf. Eine solche Vorlage kann kein ACME-, SCEP- oder Windows-Enrollment-Profil stützen."
   },
   "users": {
     "securityKeys": {
@@ -8021,7 +8021,7 @@
       "hsmNoUsableKeys": "Dieser Anbieter hat keinen freien RSA- oder ECDSA-Signaturschlüssel. Ein HSM-Schlüssel dient nur einer Instanz, X.509 oder SSH.",
       "hsmDerivedKey": "Schlüsseltyp vom HSM: {{keyType}}",
       "hsmNeedsRead": "Das Anlegen einer SSH-CA auf einem HSM-Schlüssel erfordert die Berechtigung read:hsm.",
-      "maxTtlHint": "0 or empty: no maximum, and certificates without expiry become possible. A request beyond the maximum is refused."
+      "maxTtlHint": "0 oder leer: kein Maximum, und Zertifikate ohne Ablauf werden möglich. Eine Anfrage über dem Maximum wird abgelehnt."
     },
     "searchPlaceholder": "SSH-CAs durchsuchen...",
     "downloadSetupScript": "Einrichtungsskript herunterladen",
@@ -8052,7 +8052,7 @@
     "agent": "SSH-Agent",
     "agentUserDescription": "Installiert den Agenten: sshd liest die KRL dieser CA, die alle 15 Minuten abgerufen wird, sodass ein widerrufenes Zertifikat abgelehnt wird.",
     "agentHostDescription": "Registriert den Server mit einem Registrierungstoken: Er erhält ein Host-Zertifikat dieser CA und erneuert es. Erstellen Sie das Token unter SSH-Hosts.",
-    "noMaximum": "No maximum"
+    "noMaximum": "Kein Maximum"
   },
   "sshCertificates": {
     "title": "SSH-Zertifikate",
@@ -8145,8 +8145,8 @@
     "grants": "Principals und Optionen",
     "moreActions": "Weitere Aktionen für {{name}}",
     "actionsTitle": "Aktionen des SSH-Zertifikats",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
-    "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
+    "noExpiryWarning": "Dieses Zertifikat läuft nie ab: Nur die auf den Servern bereitgestellte KRL zieht es zurück.",
+    "endPastLast": "Die Daten müssen vor 9999-12-31T23:59:59Z liegen, dem für „kein Ablauf“ reservierten Zeitpunkt."
   },
   "sshHosts": {
     "title": "SSH-Hosts",
@@ -9611,7 +9611,7 @@
       "ca_key_rsa_size": "Der CA-Schlüssel ist RSA-{{bits}}: mindestens 2048 Bit, ein Vielfaches von 8",
       "ca_revocation_reason_missing": "Ohne einen vom Modus veröffentlichten Grund widerrufene CA-Zertifikate: {{cas}}. Widerrufen Sie zuerst jedes erneut mit seinem Grund",
       "ca_ski_missing": "Das CA-Zertifikat hat keinen subjectKeyIdentifier, den seine Zertifikate nennen könnten",
-      "ca_without_expiry": "Das CA-Zertifikat hat kein Ablaufdatum (notAfter 99991231235959Z)",
+      "ca_without_expiry": "Das CA-Zertifikat hat keinen Ablauf (notAfter 99991231235959Z)",
       "caa": "{{name}}: seine CAA-Einträge nennen diese CA nicht, oder ihre Abfrage ist fehlgeschlagen ({{reason}})",
       "caa_identity_missing": "Kein CAA-Ausstellerdomänenname ist konfiguriert (acme_caa_identifiers oder acme_public_vhost): die CA kann nicht feststellen, ob CAA-Einträge sie nennen",
       "cdp_not_http": "Der CRL-Verteilungspunkt {{url}} ist nicht http",
