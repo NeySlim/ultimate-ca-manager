@@ -84,6 +84,17 @@ describe('API Client', () => {
     await expect(apiClient.get('/acme/client/orders')).rejects.toMatchObject({ status: 429, retryAfter: 7 })
   })
 
+  it('keeps the Retry-After of a 429 on an upload error, the bulk import waits it out (#480)', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      headers: new Headers({ 'content-type': 'application/json', 'retry-after': '9' }),
+      json: () => Promise.resolve({ error: 'Rate limit exceeded' })
+    })
+    const { apiClient } = await import('../apiClient')
+    await expect(apiClient.upload('/certificates/import', new FormData())).rejects.toMatchObject({ status: 429, retryAfter: 9 })
+  })
+
   it('reads Retry-After as seconds or as an HTTP date', async () => {
     const { parseRetryAfter } = await import('../apiClient')
     expect(parseRetryAfter('12')).toBe(12)

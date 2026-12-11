@@ -170,6 +170,7 @@ function xhrUpload(url, config, onProgress) {
     xhr.onload = () => resolve({
       ok: xhr.status >= 200 && xhr.status < 300,
       status: xhr.status,
+      headers: { get: (name) => xhr.getResponseHeader?.(name) ?? null },
       json: async () => JSON.parse(xhr.responseText),
     })
     xhr.onerror = () => reject(new TypeError('Network error'))
@@ -436,6 +437,8 @@ class APIClient {
         const error = new Error(msg)
         error.status = response.status
         error.data = data
+        // A 429 says how long to wait, as request() keeps it
+        error.retryAfter = parseRetryAfter(response.headers?.get?.('retry-after'))
         throw error
       }
 
