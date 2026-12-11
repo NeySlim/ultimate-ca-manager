@@ -272,3 +272,24 @@ def test_the_release_smoke_can_be_run_by_hand_with_a_version():
     """Guard: the documented manual run of a maintenance release needs this entry point."""
     on = _on(_load('release-smoke.yml'))
     assert on['workflow_dispatch']['inputs']['version']['required'] is True
+
+
+# ---- 7. Docker Hub secrets ---------------------------------------------------------------------
+
+DOCKER_JOBS = ('build-docker', 'build-docker-fips', 'docker-manifest', 'docker-fips-manifest')
+
+
+def test_only_the_publishing_jobs_read_docker_hub_secrets():
+    """The secrets live in the release environment (open to v* tags): every job reading them names it."""
+    jobs = _load('build-release.yml')['jobs']
+    assert {name for name, job in jobs.items() if 'secrets.DOCKERHUB' in str(job)} == set(DOCKER_JOBS)
+
+
+@pytest.mark.parametrize('job', DOCKER_JOBS)
+@pytest.mark.parametrize('ref,expected', [
+    ('refs/tags/v2.254.10', 'release'),       # a publication
+    ('refs/heads/v2.x', ''),                  # a run by hand on the branch reads no secret
+])
+def test_a_tag_alone_enters_the_release_environment(job, ref, expected):
+    env = _load('build-release.yml')['jobs'][job]['environment']
+    assert render(env, {'github.ref': ref}) == expected
