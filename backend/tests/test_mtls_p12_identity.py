@@ -187,11 +187,13 @@ class TestAdminUserMtlsInputs:
 
     def test_validity_days_is_validated(self, auth_client, create_ca):
         ca_data = create_ca(cn='mTLS identity validity CA')
-        for bad in ('abc', 0, -5, 99999):
+        # 3 000 000 and 10**7 days end past 9999-12-31T23:59:59Z: out of the technical bounds
+        for bad in ('abc', 0, -5, 3_000_000, 10 ** 7, 2 ** 63):
             r = _post(auth_client, '/api/v2/users/1/mtls/certificates',
                       {'mode': 'generate', 'ca_id': ca_data['id'], 'validity_days': bad,
                        'password': 'changeme123'})
             assert r.status_code == 400, (bad, r.status_code, r.get_json())
+            assert 'validity_days' in r.get_json()['message'], (bad, r.get_json())
 
     def test_non_numeric_ca_id_is_not_found(self, auth_client):
         r = _post(auth_client, '/api/v2/users/1/mtls/certificates',
