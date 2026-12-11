@@ -432,9 +432,9 @@ def test_every_section_with_a_revoked_state_is_covered():
         if columns & {'revoked', 'revoked_at'}:
             revocable.add(name)
     # X.509 certificates and CAs keep theirs in restore_core (_kept_revocation), with the hold rules;
-    # a revoked serial or compromised key is a record of a revocation, added, never lowered
+    # a revoked serial, compromised key or SSH tombstone is a record of a revocation, added, never lowered
     assert revocable - {'certificates', 'certificate_authorities', 'revoked_serials',
-                        'compromised_keys'} <= set(KEPT_STATES)
+                        'compromised_keys', 'ssh_revocation_tombstones'} <= set(KEPT_STATES)
     assert set(KEPT_STATES) == {name.split(':')[0] for name in CASES}
 
 
