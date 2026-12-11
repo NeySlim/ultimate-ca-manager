@@ -70,6 +70,8 @@ export function SslBatchSave({ items, onBusy }) {
     }
     show(false)
     onBusy?.(false)
+    // A stop asked, or the page left: the status line says it all, no message on top
+    if (stop.current) return
     if (results.some((r) => !r.ok && !r.already)) showError(t('tools.importPartlyFailed'))
     else showSuccess(t('tools.importDone'))
   }

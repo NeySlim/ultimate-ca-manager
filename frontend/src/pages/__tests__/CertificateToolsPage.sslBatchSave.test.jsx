@@ -221,6 +221,7 @@ describe('SSL Checker list: import', () => {
     await waitFor(() => expect(within(group()).getByRole('status')).toHaveTextContent('1 imported · 0 already stored · 0 failed · 2 not sent'))
     expect(calls.importCert).toHaveBeenCalledTimes(1)
     expect(document.getElementById('test-ssl-checker')).not.toBeDisabled()
+    expect(calls.error).not.toHaveBeenCalled()
   })
 
   it('sends nothing more once the page is left mid-import', async () => {
@@ -234,6 +235,7 @@ describe('SSL Checker list: import', () => {
     release()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(calls.importCert).toHaveBeenCalledTimes(1)
+    expect(calls.error).not.toHaveBeenCalled()
   })
 
   it('offers no import without write:certificates, the download still', async () => {
