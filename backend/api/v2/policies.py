@@ -298,6 +298,7 @@ def _issue_approved_csr(approval, data):
             validity_days=int(data.get('validity_days') or 365),
             validity_seconds=_stored_request_seconds(data) if data.get('validity_seconds') else None,
             not_after=no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else None,
+            no_expiry=no_expiry,
             cert_type=data.get('cert_type') or 'server_cert',
             extra_ekus=data.get('extra_ekus'),
             allow_sensitive_ekus=True,

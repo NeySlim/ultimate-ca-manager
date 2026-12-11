@@ -8,7 +8,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now
-from utils.validity import MIN_VALIDITY_SECONDS, SECONDS_PER_DAY, bounded_end, format_duration
+from utils.validity import (MIN_VALIDITY_SECONDS, NO_EXPIRY_TEXT, SECONDS_PER_DAY, bounded_end, format_duration,
+                            is_no_expiry)
 
 
 class RequestedValidityError(ValueError):
@@ -27,7 +28,10 @@ def parse_order_time(value, field: str) -> Optional[datetime]:
     except ValueError:
         raise RequestedValidityError(f'{field} must be an RFC 3339 date-time') from None
     if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+        try:
+            parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+        except OverflowError:  # past year 9999 in UTC: beyond the no-expiry instant
+            raise RequestedValidityError(f'{field} must be earlier than {NO_EXPIRY_TEXT}') from None
     return parsed
 
 
@@ -50,6 +54,9 @@ def window_error(not_before: Optional[datetime], not_after: Optional[datetime],
         return 'notBefore must be earlier than notAfter'
     if not_after and not_after <= now:
         return 'notAfter is in the past'
+    # 9999-12-31T23:59:59Z means "no expiry", which a protocol never issues (#497)
+    if not_after and is_no_expiry(not_after):
+        return f'notAfter must be earlier than {NO_EXPIRY_TEXT}'
     if at_order and not_before and not_before < now - CERT_NOT_BEFORE_SKEW:
         return 'notBefore is in the past'
     # The time left to use, as granted at finalize: never under the minimum validity

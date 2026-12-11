@@ -1361,6 +1361,7 @@ def sign_csr(csr_id):
                 validity_days=days_view(validity_seconds),
                 validity_seconds=validity_seconds,
                 not_after=no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else None,
+                no_expiry=no_expiry,
                 cert_type=backend_cert_type,
                 extra_ekus=extra_ekus,
                 # An operator explicitly signing a CSR may issue delegated
@@ -1549,6 +1550,7 @@ def bulk_sign_csrs():
                     cert_id=csr_id, caref=ca.refid, validity_days=days_view(item_validity),
                     validity_seconds=item_validity,
                     not_after=no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else None,
+                    no_expiry=no_expiry,
                     allow_sensitive_ekus=True,
                     username=getattr(g.current_user, 'username', 'system'),
                     policy_template_id=data.get('template_id'), notices=item_notices)

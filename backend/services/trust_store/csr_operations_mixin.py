@@ -20,7 +20,7 @@ from cryptography.hazmat.backends import default_backend
 
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now, cert_not_before
 from utils.ca_signing_window import check_issuer_window, clamp_not_after, granted_not_after
-from utils.validity import SECONDS_PER_DAY, format_duration
+from utils.validity import NO_EXPIRY_TEXT, SECONDS_PER_DAY, ValidityOutOfRange, format_duration, is_no_expiry
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.leaf_key_usage import builder_key_usage, constrain_builder_key_usage, key_usage_notice
 from .constants import hash_algorithm
@@ -747,6 +747,7 @@ class CSROperationsMixin:
         not_after: Optional[datetime] = None,
         before_publication=None,
         validity_seconds: Optional[int] = None,
+        no_expiry: bool = False,
     ) -> bytes:
         """Sign a CSR with a CA. ``validity_seconds``: the exact duration (#477), which wins
         over ``validity_days``. ``before_publication``: called with the signed leaf before
@@ -802,7 +803,9 @@ class CSROperationsMixin:
         land on a leaf (WSTEP passes its matched template; EST and mTLS pass none).
         ``notices``: list that receives what was granted otherwise than asked.
         ``custom_extensions``: validated ``{oid, critical, value}`` entries
-        (utils.custom_extensions) added verbatim."""
+        (utils.custom_extensions) added verbatim.
+        ``no_expiry``: the caller asked for a certificate without expiry, the only way
+        a ``not_after`` at 9999-12-31T23:59:59Z is signed."""
         from utils.eku_validation import normalize_extra_ekus, to_object_identifiers, merge_eku_lists
 
         # Load CSR
@@ -836,6 +839,9 @@ class CSROperationsMixin:
         # never outlives it (RFC 5280 §6.1) -- checked here for every caller
         # of this trunk rather than by each of them
         check_issuer_window(ca_cert)
+        # The no-expiry instant is signed only when asked for as such, never as a requested date
+        if not_after is not None and is_no_expiry(not_after) and no_expiry is not True:
+            raise ValidityOutOfRange(f'notAfter must be earlier than {NO_EXPIRY_TEXT}')
 
         # Issuance policies: key type and signature hash (#397)
         from services.policy_service import (DnsNameCountRefused, PolicyEvaluationService, PolicyViolation,
