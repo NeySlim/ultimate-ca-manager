@@ -2,7 +2,7 @@
 CA certificate creation mixin for TrustStoreService
 """
 import ipaddress
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import List, Optional, Tuple
 
 from cryptography import x509
@@ -90,11 +90,16 @@ class CACertificateCreationMixin:
         )
         builder = builder.not_valid_before(cert_not_before())
         # Without expiry: 99991231235959Z (RFC 5280 §4.1.2.5), a parent ending sooner refused upstream
-        from utils.validity import NO_EXPIRY_NOT_AFTER
-        not_after = NO_EXPIRY_NOT_AFTER if no_expiry else utc_now() + timedelta(days=validity_days)
+        from utils.validity import (NO_EXPIRY_NOT_AFTER, NO_EXPIRY_TEXT, SECONDS_PER_DAY, ValidityOutOfRange,
+                                    bounded_end, is_no_expiry)
+        not_after = (NO_EXPIRY_NOT_AFTER if no_expiry
+                     else bounded_end(utc_now(), int(validity_days) * SECONDS_PER_DAY))
         max_end = to_naive_utc(not_valid_after_max)
         if max_end is not None and not_after > max_end:
             not_after = max_end
+        # A finite duration ends before the no-expiry instant at the clock of the signature too
+        if not no_expiry and is_no_expiry(not_after):
+            raise ValidityOutOfRange(f'The validity must end before {NO_EXPIRY_TEXT}')
         builder = builder.not_valid_after(not_after)
 
         # CA extensions — BasicConstraints with configurable pathLenConstraint,

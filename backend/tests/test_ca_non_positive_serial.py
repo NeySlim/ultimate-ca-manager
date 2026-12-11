@@ -555,3 +555,17 @@ def test_cross_certificates_citing_the_old_serial_are_counted(app, auth_client):
     data = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
     assert data['aki_serial_bound'] == 1
     assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 409
+
+
+def test_reissue_bounds_the_end_at_its_own_clock(app, auth_client):
+    """Days accepted at the route's clock that reach 9999-12-31T23:59:59Z at the signature's: a 400
+    naming the bound, never an OverflowError in a 500 (#497)."""
+    from unittest import mock
+    from utils.datetime_utils import utc_now
+    from utils.validity import NO_EXPIRY_TEXT, seconds_before_no_expiry
+    cn, key, der = _root('late clock', 'zero')
+    ca_id, _ = _store(app, cn, der, key)
+    days = (seconds_before_no_expiry() - 1) // 86400
+    with mock.patch('services.ca.serial_reissue.utc_now', lambda: utc_now() + timedelta(days=2)):
+        r = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={'validity_days': days})
+    assert r.status_code == 400 and NO_EXPIRY_TEXT in r.get_json()['message'], r.get_json()

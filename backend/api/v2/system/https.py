@@ -12,7 +12,7 @@ from models import Certificate, db, SystemConfig
 from services.audit_service import AuditService
 from pathlib import Path
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import logging
 from utils.datetime_utils import to_naive_utc, utc_now, utc_isoformat
 from cryptography import x509
@@ -224,7 +224,8 @@ def regenerate_https_cert():
     """Regenerate self-signed HTTPS certificate"""
     data = request.json or {}
     common_name = data.get('common_name', 'localhost')
-    from utils.validity import coerce_validity_days, days_rule, validity_days_in_range
+    from utils.validity import (SECONDS_PER_DAY, ValidityOutOfRange, coerce_validity_days, days_rule, end_after,
+                                validity_days_in_range)
     validity_days = coerce_validity_days(data.get('validity_days', 365))
     if validity_days is None or not validity_days_in_range(validity_days):
         return error_response(f'validity_days must be an integer ({days_rule()})', 400)
@@ -252,7 +253,7 @@ def regenerate_https_cert():
             .public_key(private_key.public_key())
             .serial_number(x509.random_serial_number())
             .not_valid_before(now)
-            .not_valid_after(now + timedelta(days=validity_days))
+            .not_valid_after(end_after(now, validity_days * SECONDS_PER_DAY))
             .add_extension(
                 x509.SubjectAlternativeName([
                     x509.DNSName(common_name),
@@ -309,6 +310,9 @@ def regenerate_https_cert():
 
         return _served_answer("Certificate regenerated")
 
+    except ValidityOutOfRange as e:
+        # Accepted at the route's clock, the end reaches 9999-12-31T23:59:59Z at the signature's
+        return error_response(str(e), 400)
     except Exception as e:
         current_app.logger.error(f"Failed to regenerate HTTPS cert: {e}")
         return error_response("Failed to regenerate certificate", 500)

@@ -107,3 +107,17 @@ class TestApprovedSubCaCsr:
             finally:
                 db.session.rollback()
         assert str(refused.value) == 'A CA without expiry cannot be issued under a CA in CA/Browser Forum mode'
+
+
+class TestCaCreatedAtALaterClock:
+    @pytest.mark.parametrize('past', [timedelta(days=2), timedelta(microseconds=500000)])
+    def test_a_root_never_reaches_the_no_expiry_instant(self, app, auth_client, past):
+        """Days accepted at the route's clock, signed at a later one: a 400 naming the bound, never
+        an OverflowError in a 500 (past year 9999) nor a finite root signed in its last second."""
+        from utils.validity import NO_EXPIRY_NOT_AFTER
+        days = (seconds_before_no_expiry() - 1) // 86400
+        signed_at = NO_EXPIRY_NOT_AFTER - timedelta(days=days) + past  # the end: the instant plus *past*
+        with mock.patch('services.trust_store.ca_certificate_creation_mixin.utc_now', lambda: signed_at):
+            r = auth_client.post('/api/v2/cas', json={'type': 'root', 'commonName': f'VC {uuid.uuid4().hex[:8]}',
+                                                      'keyAlgo': 'EC', 'keySize': 256, 'validityDays': days})
+        assert r.status_code == 400 and NO_EXPIRY_TEXT in r.get_json()['message'], r.get_json()

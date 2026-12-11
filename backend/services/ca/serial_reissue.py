@@ -8,7 +8,6 @@ import base64
 import hashlib
 import logging
 import math
-from datetime import timedelta
 from typing import Optional
 
 from cryptography import x509
@@ -208,8 +207,13 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
             'Confirm to reissue anyway.', details={'aki_serial_bound': bound})
 
     now = utc_now()
-    not_after = (now + timedelta(days=validity_days) if validity_days
-                 else to_naive_utc(old.not_valid_after_utc))
+    from utils.validity import SECONDS_PER_DAY, ValidityOutOfRange, end_after
+    try:
+        # Days accepted at the route's clock still end before 9999-12-31T23:59:59Z at this one
+        not_after = (end_after(now, validity_days * SECONDS_PER_DAY) if validity_days
+                     else to_naive_utc(old.not_valid_after_utc))
+    except ValidityOutOfRange as e:
+        raise ReissueRefused(str(e), 400) from e
     if not_after <= now:
         raise ReissueRefused('The CA certificate has expired: choose a validity for the new certificate')
 
