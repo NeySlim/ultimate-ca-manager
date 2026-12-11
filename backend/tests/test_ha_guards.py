@@ -125,8 +125,8 @@ USUAL = {
     '/api/v2/system/security/rotate-secrets': (400, {'new_secret': 'short'}),
     '/api/v2/system/updates/install': (400, {}),
     '/api/v2/system/https/unbind': (400, {}),
-    # a string validity fails before any file is written
-    '/api/v2/system/https/regenerate': (500, {'validity_days': 'x'}),
+    # a string validity is a 400 before any file is written (#497: no longer a 500)
+    '/api/v2/system/https/regenerate': (400, {'validity_days': 'x'}),
     '/api/v2/system/https/apply': (400, {}),
 }
 
