@@ -144,3 +144,29 @@ def test_wstep_says_why_a_stored_duration_past_the_end_is_refused(app, auth_clie
             assert cert_pem is None and 'end before 9999-12-31T23:59:59Z' in err, err
     finally:
         _cleanup(app, ca['id'], template_ids=[tid])
+
+
+@pytest.mark.parametrize('ends', [False, True])
+def test_a_renewal_judged_a_moment_earlier_never_overflows(app, auth_client, monkeypatch, ends):
+    """The duration is bounded at one instant, the end computed at the next: clamped to a CA
+    that ends, refused under one without expiry, never an OverflowError nor the instant itself."""
+    from models import Certificate
+    from services.cert import renewal
+    from utils.datetime_utils import utc_now
+    ca = _root(auth_client, **({'validityYears': 30} if ends else {'no_expiry': True}))
+    cn = f'sv-{uuid.uuid4().hex[:8]}.example.test'
+    r = auth_client.post('/api/v2/certificates', json={'cn': cn, 'ca_id': ca['id'], 'san_dns': [cn],
+                                                       'validity_days': 30})
+    assert r.status_code == 201, r.get_json()
+    later = utc_now() + timedelta(seconds=30)
+    monkeypatch.setattr(renewal, 'utc_now', lambda: later)
+    with app.app_context():
+        cert = db.session.get(Certificate, r.get_json()['data']['id'])
+        if ends:
+            renewal.renew_certificate_in_place(cert, validity_seconds=seconds_before_no_expiry() - 1)
+            leaf = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(Certificate, cert.id).crt))
+            assert leaf.not_valid_after_utc == _cert(app, ca['id']).not_valid_after_utc
+        else:
+            with pytest.raises(renewal.RenewalError) as e:
+                renewal.renew_certificate_in_place(cert, validity_seconds=seconds_before_no_expiry() - 1)
+            assert e.value.status == 400 and 'end before 9999-12-31T23:59:59Z' in str(e.value)

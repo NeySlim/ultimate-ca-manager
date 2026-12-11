@@ -34,8 +34,8 @@ from fips_mode import FipsRestricted
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.signing_ca import chain_refusal
 from utils import no_expiry as no_expiry_mod
-from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MIN_VALIDITY_SECONDS, SECONDS_PER_DAY,
-                            is_no_expiry, seconds_before_no_expiry)
+from utils.validity import (DEFAULT_CERTIFICATE_VALIDITY_DAYS, MIN_VALIDITY_SECONDS, NO_EXPIRY_TEXT,
+                            SECONDS_PER_DAY, bounded_end, is_no_expiry, seconds_before_no_expiry)
 from utils.x509_aki import authority_key_identifier_from_issuer
 from utils.ca_pointer_extensions import (NO_REV_AVAIL_OID, ShortLivedMustStaple, add_ca_pointer_extensions,
                                          apply_short_lived)
@@ -549,8 +549,11 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
         granted = cabf_profile.configured_duration(ca_key, granted, int(CERT_NOT_BEFORE_SKEW.total_seconds()),
                                                    notices)
     now = utc_now()
-    wanted = no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else now + timedelta(seconds=granted)
+    # Bounded at the clock of the signature, not of _requested_seconds: never an overflow
+    wanted = no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else bounded_end(now, granted)
     not_after = clamp_not_after(wanted, ca_cert)
+    if not no_expiry and is_no_expiry(not_after):
+        raise RenewalError(f'Cannot renew: the validity must end before {NO_EXPIRY_TEXT}', 400)
     if not_after < wanted:
         left = (not_after - now).total_seconds()
         if left < MIN_VALIDITY_SECONDS:
