@@ -121,10 +121,15 @@ def test_readiness_gives_up_on_a_database_that_does_not_answer(app, client, ha, 
         took = time.monotonic() - began
         assert first.status_code == 503 and 0.4 < took < 3, took
         assert first.get_json()['checks']['database']['status'] == 'error'
-        # The check still pending: the next probe answers at once and starts no other one
-        began = time.monotonic()
+        # The check still pending: the next probe waits for nothing and starts no other one.
+        # The wait is read, not timed: a busy runner stretches a request whatever the code does.
+        pending = hr._database_check._run.done
+        waits = []
+        monkeypatch.setattr(pending, 'wait', lambda t=None: waits.append(t) or False)
         second = client.get('/health/ready')
-        assert second.status_code == 503 and time.monotonic() - began < 0.4
+        assert second.status_code == 503
+        assert second.get_json()['checks']['database']['status'] == 'error'
+        assert len(waits) == 1 and waits[0] == 0.0, waits
         assert calls == [1]
     finally:
         release.set()
