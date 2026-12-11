@@ -16,7 +16,7 @@ export default {
         items: [
           { label: 'Key ID', text: 'sshd 记录的持有者标识符。由 CA 设置为 principals@CA name，除非该 CA 允许请求者自行选择。' },
           { label: 'Principals', text: '此证书有效的用户名（用户证书）或主机名（主机证书）。以逗号分隔。' },
-          { label: '有效期', text: '证书的生命周期。选择预设（1h、8h、24h、7d、30d、90d、365d）或设置自定义秒数。在签发前 5 分钟起生效，适用于时钟落后的服务器 (v2.252)。' },
+          { label: '有效期', text: '证书的生命周期。选择预设（1h、8h、24h、7d、30d、90d、365d）或设置自定义秒数。在签发前 5 分钟起生效，适用于时钟落后的服务器 (v2.252)。CA 的最大 TTL 即为上限：超出的请求会被拒绝，超出它的预设不会提供。在没有最大值（0）的 CA 下，“无到期时间”签发一个在吊销前一直有效的证书，只有部署到服务器上的 KRL 才能撤回它。' },
           { label: 'Extensions', text: 'SSH扩展，如permit-pty、permit-agent-forwarding。仅适用于用户证书。' },
           { label: 'Critical Options', text: '仅限用户证书：force-command、source-address（地址或 CIDR 网络，以逗号分隔）和 verify-required，以及形如 name@domain 的厂商选项。主机证书不带任何选项，其他任何选项都会被拒绝 (v2.252)。' },
         ]

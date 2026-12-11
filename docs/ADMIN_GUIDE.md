@@ -851,7 +851,9 @@ seconds, minutes, hours, days or years (365 days), days by default. The field re
 and the end it would have if issued now, to the hour under two days. A duration in days is sent as
 `validity_days`, any other unit as the exact `validity_seconds`; the unit is not stored, a saved
 duration reads back in the largest unit that divides it (two years saved read 730 days). The bounds
-are 60 seconds and ten years. Certificate authorities, cross-certificates, serial reissues and the
+are 60 seconds and an end before 9999-12-31T23:59:59Z: there is no ceiling of ten years. Under a CA
+without expiry (outside the CA/Browser Forum mode), Without expiry issues a certificate whose notAfter
+is 99991231235959Z (RFC 5280); it is refused under a CA that has an end. Certificate authorities, cross-certificates, serial reissues and the
 TSA signer stay in whole days.
 
 UCM backdates notBefore by 15 minutes against clock skew, so a certificate of 60 seconds has a

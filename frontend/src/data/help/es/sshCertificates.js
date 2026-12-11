@@ -16,7 +16,7 @@ export default {
         items: [
           { label: 'ID de clave', text: 'Identificador que sshd registra para el titular. La CA lo fija como principals@nombre de la CA, salvo que permita a los solicitantes elegirlo.' },
           { label: 'Principales', text: 'Nombres de usuario (certificado de usuario) o nombres de host (certificado de host) para los que este certificado es válido. Separados por comas.' },
-          { label: 'Validez', text: 'Duración del certificado. Elegir un valor predefinido (1h, 8h, 24h, 7d, 30d, 90d, 365d) o indicar segundos personalizados. Válido desde 5 minutos antes de la emisión, para los servidores cuyo reloj va con retraso (v2.252).' },
+          { label: 'Validez', text: 'Duración del certificado. Elegir un valor predefinido (1h, 8h, 24h, 7d, 30d, 90d, 365d) o indicar segundos personalizados. Válido desde 5 minutos antes de la emisión, para los servidores cuyo reloj va con retraso (v2.252). El TTL máximo de la CA es el límite: una solicitud más larga se rechaza y los valores predefinidos que lo superan no se ofrecen. Bajo una CA sin máximo (0), Sin expiración firma un certificado válido hasta su revocación, que solo la KRL desplegada en los servidores retira.' },
           { label: 'Extensiones', text: 'Extensiones SSH como permit-pty, permit-agent-forwarding. Solo aplicables a los certificados de usuario.' },
           { label: 'Opciones críticas', text: 'Solo certificados de usuario: force-command, source-address (direcciones o redes CIDR, separadas por comas) y verify-required, más las opciones de proveedor con la forma nombre@dominio. Los certificados de host no llevan ninguna, y cualquier otra opción se rechaza (v2.252).' },
         ]

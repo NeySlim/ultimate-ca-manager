@@ -342,7 +342,7 @@ Second consolidated audit. Operator-transparent unless noted.
 | **TSA (RFC 3161/5035)** | `signing-certificate-v2` mandatory, body cap 64 KiB, correct `PKIStatus` separation | None |
 | **EST (RFC 7030)** | `serverkeygen` encrypts the generated key under the **client mTLS pubkey**, not the issued cert | None |
 | **SCEP (RFC 8894)** | Renewal rejected when signer cert expired or not yet valid | None |
-| **CA/cert/CSR APIs** | Whitelisted key params, capped validity (≤3650 d), URL validation (CRL DP / AIA / OCSP / IDP), HSM key lock on bind, EC curve whitelist, CSR proof-of-possession (`is_signature_valid`) | None |
+| **CA/cert/CSR APIs** | Whitelisted key params, validity bounded to an end before 9999-12-31 (no expiry only under an issuer without expiry), URL validation (CRL DP / AIA / OCSP / IDP), HSM key lock on bind, EC curve whitelist, CSR proof-of-possession (`is_signature_valid`) | None |
 | **RBAC** | Reserved role names rejected (the built-in roles: `admin`, `operator`, `auditor`, `viewer`, `none`), permission whitelist with wildcard, system roles immutable | Use custom role names |
 | **SSO OIDC** | PKCE (S256) + nonce on auth flow | None |
 | **HSM** | Provider secrets encrypted at rest, sign payload cap 1 MiB, FK-guarded deletes | None |
