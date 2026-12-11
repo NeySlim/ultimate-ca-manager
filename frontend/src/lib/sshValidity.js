@@ -14,8 +14,22 @@ export const SSH_VALIDITY_PRESETS = [
   { value: 'custom', seconds: 0 },
 ]
 
-// A datetime-local input ends before 9999-12-31T23:59:59Z, the no-expiry instant
-export const SSH_LAST_END = '9999-12-31T23:58'
+// A finite end is before 9999-12-31T23:59:59Z, the no-expiry instant; minutes: 23:59Z is the last
+const NO_EXPIRY_MS = Date.UTC(9999, 11, 31, 23, 59, 59)
+const LAST_END_MS = Date.UTC(9999, 11, 31, 23, 59)
+const pad = (n, size = 2) => String(n).padStart(size, '0')
+
+/** The latest value of a datetime-local input, in the browser's zone: 9999-12-31T23:59Z read locally. */
+export function sshLastLocalEnd() {
+  const d = new Date(LAST_END_MS)
+  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** Whether a datetime-local value (local time) names an instant before the no-expiry one. */
+export function sshLocalEndWithin(value) {
+  const ms = new Date(value).getTime()
+  return Number.isFinite(ms) && ms < NO_EXPIRY_MS
+}
 
 /** The presets *ca* signs: within its max_ttl, « No expiry » only without one. */
 export function sshPresetsFor(ca) {

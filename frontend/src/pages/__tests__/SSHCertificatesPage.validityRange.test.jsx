@@ -1,7 +1,7 @@
 /**
  * SSHCertificatesPage: the custom validity range reaches the server, as UTC.
  */
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -95,5 +95,38 @@ describe('SSHCertificatesPage: validity range', () => {
     expect(sent.valid_from).toBe(new Date('2031-03-04T10:00').toISOString())
     expect(sent.valid_to).toBe(new Date('2031-03-05T10:00').toISOString())
     expect(sent.validity_seconds).toBeUndefined()
+  })
+
+  describe('west of UTC (#497)', () => {
+    let zone
+    beforeEach(() => { zone = process.env.TZ; process.env.TZ = 'America/New_York' })
+    afterEach(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone })
+
+    const customRange = async () => {
+      render(<MemoryRouter><SSHCertificatesPage /></MemoryRouter>)
+      await waitFor(() => expect(getAll).toHaveBeenCalled())
+      fireEvent.click(screen.getByText('sshCertificates.issueCertificate'))
+      fireEvent.click(await screen.findByText('sshCertificates.generateKeyPair'))
+      const form = document.querySelector('form')
+      fireEvent.change(screen.getByPlaceholderText('sshCertificates.modal.principalsPlaceholder'), { target: { value: 'alice' } })
+      await userEvent.selectOptions(screen.getByLabelText('sshCertificates.validityPreset'), 'custom')
+      return form
+    }
+
+    it('bounds the end field at 9999-12-31T23:59Z read in local time', async () => {
+      const form = await customRange()
+      const to = form.querySelectorAll('input[type="datetime-local"]')[1]
+      expect(to.getAttribute('max')).toBe('9999-12-31T18:59')
+    })
+
+    it('refuses a local end past the no-expiry instant instead of sending a year 10000', async () => {
+      const form = await customRange()
+      const to = form.querySelectorAll('input[type="datetime-local"]')[1]
+      fireEvent.change(to, { target: { value: '9999-12-31T23:58' } })
+      // Submitted past the field's max, as a browser without constraint validation would
+      fireEvent.submit(form)
+      expect(await screen.findByText('sshCertificates.endPastLast')).toBeInTheDocument()
+      expect(generate).not.toHaveBeenCalled()
+    })
   })
 })

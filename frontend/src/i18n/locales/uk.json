@@ -8529,7 +8529,8 @@
     "grants": "Принципали та параметри",
     "moreActions": "Інші дії для {{name}}",
     "actionsTitle": "Дії із сертифікатом SSH",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
+    "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
   },
   "sshHosts": {
     "title": "Хости SSH",

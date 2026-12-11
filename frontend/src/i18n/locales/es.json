@@ -8146,7 +8146,8 @@
     "grants": "Principales y opciones",
     "moreActions": "Otras acciones para {{name}}",
     "actionsTitle": "Acciones del certificado SSH",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
+    "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
   },
   "sshHosts": {
     "title": "Hosts SSH",

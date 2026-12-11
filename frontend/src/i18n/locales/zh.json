@@ -8145,7 +8145,8 @@
     "grants": "主体和选项",
     "moreActions": "{{name}} 的其他操作",
     "actionsTitle": "SSH 证书操作",
-    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it."
+    "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
+    "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
   },
   "sshHosts": {
     "title": "SSH 主机",

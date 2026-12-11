@@ -20,7 +20,7 @@ import { copyRow, fact } from '../components/atelier/facts'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { CertMenu } from './certificates/inspector/CertMenu'
 import { formatDate, downloadBlob } from '../lib/utils'
-import { SSH_LAST_END, SSH_VALIDITY_PRESETS, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
+import { SSH_VALIDITY_PRESETS, sshLastLocalEnd, sshLocalEndWithin, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
 import { serverMs } from '../lib/serverTime'
 import { sanitizeDownloadName } from '../lib/filename'
 import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
@@ -459,6 +459,7 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
   const [validityPreset, setValidityPreset] = useState('24h')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
+  const [rangeError, setRangeError] = useState(null)
   const [extensions, setExtensions] = useState([...DEFAULT_EXTENSIONS])
   const [showCriticalOptions, setShowCriticalOptions] = useState(false)
   const [forceCommand, setForceCommand] = useState('')
@@ -493,6 +494,10 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
     e.preventDefault()
     if (!caId) return
     if (mode === 'sign' && !publicKey.trim()) return
+    // West of UTC a local 9999-12-31 can fall in year 10000: refused here, never sent as "+010000-…"
+    const pastLast = validityPreset === 'custom' && [customFrom, customTo].some((v) => v && !sshLocalEndWithin(v))
+    setRangeError(pastLast ? t('sshCertificates.endPastLast') : null)
+    if (pastLast) return
     setLoading(true)
     try {
       const preset = SSH_VALIDITY_PRESETS.find((p) => p.value === validityPreset)
@@ -568,8 +573,8 @@ function IssueCertificateForm({ cas, canListCas = true, onSubmit, onCancel }) {
           <p className="notice warn full" role="note"><Icon name="warning" /><span>{t('sshCertificates.noExpiryWarning')}</span></p>
         )}
         {validityPreset === 'custom' && <>
-          <Input type="datetime-local" label={t('sshCertificates.validFrom')} value={customFrom} max={SSH_LAST_END} onChange={(e) => setCustomFrom(e.target.value)} />
-          <Input type="datetime-local" label={t('sshCertificates.validTo')} required value={customTo} max={SSH_LAST_END} onChange={(e) => setCustomTo(e.target.value)} />
+          <Input type="datetime-local" label={t('sshCertificates.validFrom')} value={customFrom} max={sshLastLocalEnd()} onChange={(e) => { setRangeError(null); setCustomFrom(e.target.value) }} />
+          <Input type="datetime-local" label={t('sshCertificates.validTo')} required value={customTo} max={sshLastLocalEnd()} error={rangeError || undefined} onChange={(e) => { setRangeError(null); setCustomTo(e.target.value) }} />
         </>}
 
         {/* Extensions: user certificates only */}
