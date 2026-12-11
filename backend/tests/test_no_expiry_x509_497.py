@@ -233,6 +233,25 @@ class TestApprovalSummary:
             _drop_policy(app, pid)
 
 
+class TestApprovedRenewal:
+    def test_the_renewal_summary_says_without_expiry(self, app, auth_client, forever_root, create_user):
+        from tests.test_approval_on_sign_and_renew import _drop_policy, _operator, _policy
+        cert_id = _issue(auth_client, forever_root, no_expiry=True).get_json()['data']['id']
+        pid = _policy(app, forever_root['id'], 'ne-approval-renew')
+        operator = _operator(app, create_user)
+        try:
+            r = operator.post(f'/api/v2/certificates/{cert_id}/renew', json={})
+            assert r.status_code in (200, 202) and r.get_json()['data'].get('approval_required'), r.get_json()
+            approval_id = r.get_json()['data']['approval_id']
+            summary = auth_client.get(f'/api/v2/approvals/{approval_id}').get_json()['data']['request_summary']
+            assert summary['no_expiry'] is True and summary['validity_days'] is None
+            r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
+            assert r.status_code == 200 and r.get_json()['data'].get('certificate_issued'), r.get_json()
+            assert _leaf(app, cert_id).not_valid_after_utc == NO_EXPIRY
+        finally:
+            _drop_policy(app, pid)
+
+
 class TestOlderProtocolBinding:
     """A protocol binding made before the template went without expiry: a clear refusal to the
     client within the protocol, the template named in the log, never a generic server error."""
