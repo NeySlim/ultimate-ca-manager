@@ -35,6 +35,7 @@ from utils.issuance_defaults import default_issue_key_type
 from utils.key_type import validate_enrollment_csr
 from utils.request_names import RequestRejected
 from utils.no_expiry import NoExpiryTemplate
+from utils.validity import ValidityOutOfRange
 from utils.san_parse import is_valid_san_email
 from utils.upn_san import build_upn_other_name
 
@@ -1401,6 +1402,9 @@ def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos
     except NoExpiryTemplate as e:
         logger.error('WSTEP issue refused: %s', e)
         return None, ServerError(e.public_message)
+    except ValidityOutOfRange as e:  # a stored duration that now reaches 9999-12-31T23:59:59Z
+        logger.error('WSTEP issue refused: %s', e)
+        return None, ServerError(str(e))
     except Exception as e:
         logger.error('WSTEP issue failed: %s', e)
         return None, ServerError('Certificate issuance failed')
@@ -1873,6 +1877,9 @@ def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require
     except NoExpiryTemplate as e:
         logger.error('WSTEP renew refused: %s', e)
         return None, ServerError(e.public_message)
+    except ValidityOutOfRange as e:  # a stored duration that now reaches 9999-12-31T23:59:59Z
+        logger.error('WSTEP renew refused: %s', e)
+        return None, ServerError(str(e))
     except Exception as e:
         logger.error('WSTEP renew failed: %s', e)
         return None, ServerError('Certificate renewal failed')

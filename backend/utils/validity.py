@@ -95,6 +95,14 @@ class ValidityOutOfRange(ValueError):
     """A duration that would reach the no-expiry instant."""
 
 
+def bounded_end(start: datetime, seconds: int) -> datetime:
+    """``start + seconds``, or the no-expiry instant when it would reach it: a duration
+    stored earlier, compared or clamped now, never overflows."""
+    if int(seconds) >= seconds_before_no_expiry(start):
+        return NO_EXPIRY_NOT_AFTER.replace(tzinfo=start.tzinfo)
+    return start + timedelta(seconds=int(seconds))
+
+
 def end_after(start: datetime, seconds: int) -> datetime:
     """``start + seconds``, refused with :class:`ValidityOutOfRange` instead of an
     OverflowError or the no-expiry instant itself."""
@@ -181,6 +189,7 @@ __all__ = [
     'MIN_VALIDITY_DAYS',
     'NO_EXPIRY_NOT_AFTER',
     'NO_EXPIRY_TEXT',
+    'bounded_end',
     'SECONDS_PER_DAY',
     'MIN_VALIDITY_SECONDS',
     'ValidityOutOfRange',

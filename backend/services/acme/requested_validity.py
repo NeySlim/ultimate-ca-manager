@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now
-from utils.validity import MIN_VALIDITY_SECONDS, SECONDS_PER_DAY, format_duration
+from utils.validity import MIN_VALIDITY_SECONDS, SECONDS_PER_DAY, bounded_end, format_duration
 
 
 class RequestedValidityError(ValueError):
@@ -56,7 +56,7 @@ def window_error(not_before: Optional[datetime], not_after: Optional[datetime],
     if not_after and (not_after - max(not_before or now, now)).total_seconds() < MIN_VALIDITY_SECONDS:
         return (f'The requested validity is shorter than the {MIN_VALIDITY_SECONDS} seconds '
                 f'a certificate must stay valid')
-    if not_after and not_after > (not_before or now) + timedelta(seconds=validity_seconds) + CERT_NOT_BEFORE_SKEW:
+    if not_after and not_after - CERT_NOT_BEFORE_SKEW > bounded_end(not_before or now, validity_seconds):
         return f'The requested validity exceeds the {_duration_words(validity_seconds)} this profile allows'
     if ca_window:
         ca_not_before, ca_not_after = ca_window

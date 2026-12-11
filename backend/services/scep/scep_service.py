@@ -1635,7 +1635,8 @@ class SCEPService:
         now = utc_now()
         # Backdated as every other path (#207): the duration runs from now
         not_before = now - CERT_NOT_BEFORE_SKEW
-        requested_not_after = now + timedelta(seconds=validity_seconds)
+        from utils.validity import bounded_end  # a stored duration applied now never overflows (#497)
+        requested_not_after = bounded_end(now, validity_seconds)
         # not_valid_after_utc is timezone-aware; utc_now() is naive-UTC (project
         # convention). Drop the tzinfo so the comparisons below stay naive-vs-naive
         # — mixing the two raises "can't compare offset-naive and offset-aware".

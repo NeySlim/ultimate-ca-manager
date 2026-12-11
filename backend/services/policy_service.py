@@ -436,7 +436,8 @@ class PolicyEvaluationService:
         today = utc_now().date()
         end = not_after
         if end is None and effective is not None:
-            end = ((not_before or utc_now()) + timedelta(seconds=effective)).date()
+            from utils.validity import bounded_end
+            end = bounded_end(not_before or utc_now(), effective).date()
         req = {'key_type': key_type, 'digest': digest, 'signer_scheme': signer_scheme,
                'signer_storage': signer_storage, 'signer_certification': signer_certification,
                'not_after': end, 'today': today,

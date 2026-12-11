@@ -704,7 +704,8 @@ def _issue_approved_certificate(approval):
     subject = x509.Name(subject_attrs)
     now = utc_now()
     from utils.validity import NO_EXPIRY_NOT_AFTER
-    not_after = NO_EXPIRY_NOT_AFTER if no_expiry else now + timedelta(seconds=validity_seconds)
+    from utils.validity import end_after  # stored, checked when queued: refused if it now reaches 9999
+    not_after = NO_EXPIRY_NOT_AFTER if no_expiry else end_after(now, validity_seconds)
 
     # CA-chain sanity: validity must not extend past the CA's own certificate
     ca_not_after = ca_cert.not_valid_after_utc.replace(tzinfo=None)

@@ -65,10 +65,13 @@ def granted_not_after(start: datetime, seconds: int, ca_cert: x509.Certificate,
     """``start + seconds`` clamped to the CA certificate's expiry; raises
     :class:`IssuerWindowError` when the clamp leaves less than the minimum validity
     from now, so no leaf is issued dead on arrival."""
-    from datetime import timedelta
-    from utils.validity import MIN_VALIDITY_SECONDS
-    wanted = _naive_utc(start) + timedelta(seconds=int(seconds))
+    from utils.validity import (MIN_VALIDITY_SECONDS, NO_EXPIRY_TEXT, ValidityOutOfRange, bounded_end,
+                                is_no_expiry)
+    wanted = bounded_end(_naive_utc(start), seconds)
     end = clamp_not_after(wanted, ca_cert)
+    # A finite duration never reaches the no-expiry instant: clamped to a CA that ends, else refused
+    if is_no_expiry(end):
+        raise ValidityOutOfRange(f'The validity must end before {NO_EXPIRY_TEXT}')
     left = (end - (_naive_utc(now) if now is not None else utc_now())).total_seconds()
     if end < wanted and left < MIN_VALIDITY_SECONDS:
         raise IssuerWindowError(
