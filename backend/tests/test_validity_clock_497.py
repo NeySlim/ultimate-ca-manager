@@ -1,14 +1,12 @@
 """A duration read at one clock and signed at a later one, a second or more apart: the end is
 bounded or refused with a 400, never a 500, and a no-expiry request is never judged by two
 readings of the clock (#497)."""
-import base64
 import json
 import uuid
 from datetime import timedelta
 from unittest import mock
 
 import pytest
-from cryptography import x509
 
 from models import CA, Certificate, db
 from utils.validity import NO_EXPIRY_TEXT, seconds_before_no_expiry
@@ -131,6 +129,7 @@ class TestApprovedCertificateRequest:
             finally:
                 db.session.rollback()
         assert str(refused.value).startswith('A certificate without expiry cannot be issued'), str(refused.value)
+
 
 class TestCaCreatedAtALaterClock:
     @pytest.mark.parametrize('past', [timedelta(days=2), timedelta(microseconds=500000)])
