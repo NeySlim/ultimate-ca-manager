@@ -48,7 +48,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 from security.encryption import encrypt_private_key
 from utils.signing_ca import chain_refusal
-from utils.validity import (MIN_VALIDITY_SECONDS, days_rule,
+from utils.validity import (MIN_VALIDITY_SECONDS, days_rule, ValidityOutOfRange,
                             SECONDS_PER_DAY, coerce_validity_days, days_view, format_duration,
                             requested_seconds, validity_days_in_range)
 from utils.datetime_utils import utc_now
@@ -1415,6 +1415,9 @@ def sign_csr(csr_id):
         return error_response(f'Policy violation: {e}', 400)
     except (TemplateConfigError, RequestRejected) as e:
         return error_response(str(e), 400)
+    except ValidityOutOfRange as e:
+        # Accepted at the route's clock, it reaches 9999-12-31T23:59:59Z at the signature's
+        return error_response(str(e), 400)
     except ValueError as e:
         if 'another request' in str(e):
             return error_response('CSR was signed by another request; reload it', 409)
@@ -1563,7 +1566,7 @@ def bulk_sign_csrs():
             results['failed'].append({'id': csr_id, 'error': f'Policy violation: {e}'})
         except SubjectTaken as e:
             results['failed'].append({'id': csr_id, 'error': e.audited})
-        except (FipsRestricted, TemplateConfigError, RequestRejected) as e:
+        except (FipsRestricted, TemplateConfigError, RequestRejected, ValidityOutOfRange) as e:
             results['failed'].append({'id': csr_id, 'error': str(e)})
         except Exception as e:
             # Rolled back: the next requests go on, this one is sent again by its caller
