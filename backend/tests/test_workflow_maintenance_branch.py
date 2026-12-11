@@ -4,8 +4,11 @@ Each `if:`, concurrency key and image tag is evaluated on concrete cases by a sm
 GitHub expression subset the workflows use. It proves what the expressions compute for these contexts;
 it does not prove that GitHub fills the contexts this way, nor that a run really starts (only a real run does).
 """
+import os
 import pathlib
 import re
+import shutil
+import subprocess
 
 import pytest
 import yaml
@@ -299,3 +302,29 @@ def test_a_tag_alone_enters_the_release_environment(job, ref, expected):
     spec = _load('build-release.yml')['jobs'][job]
     assert _truthy(evaluate(spec['if'], {'github.ref': ref})) is bool(expected)
     assert render(spec['environment'], {'github.ref': ref}) == expected
+
+
+@pytest.mark.parametrize('event,ref,version,ok', [
+    ('push', 'refs/tags/v2.254.10', '', True),                        # the tag push
+    ('workflow_dispatch', 'refs/tags/v2.254.10', '2.254.10', True),   # by hand on the tag, its own version
+    ('workflow_dispatch', 'refs/tags/v2.254.9', '2.254.10', False),   # an old tag under a newer version
+    ('workflow_dispatch', 'refs/tags/v2.254.10', '3.9', False),       # a tag under another line's version
+])
+def test_a_dispatched_version_is_the_version_of_its_tag(event, ref, version, ok):
+    step = next(s for s in _steps('validate-tag') if s.get('name') == 'Check the dispatched version')
+    assert step['env']['INPUT_VERSION'] == '${{ github.event.inputs.version }}'
+    env = {**os.environ, 'GITHUB_EVENT_NAME': event, 'GITHUB_REF': ref, 'INPUT_VERSION': version}
+    done = subprocess.run([shutil.which('bash'), '-e', '-c', step['run']], env=env, capture_output=True, text=True)
+    assert (done.returncode == 0) is ok, done.stdout
+
+
+@pytest.mark.parametrize('event,validated,builds', [
+    ('push', 'success', True),
+    ('push', 'failure', False),
+    ('workflow_dispatch', 'failure', False),   # a refused dispatch on a tag stops there
+    ('workflow_dispatch', 'skipped', True),    # by hand on a branch: packages, no image
+])
+def test_packages_are_built_after_a_validated_tag_only(event, validated, builds):
+    cond = _load('build-release.yml')['jobs']['build-deb']['if'].replace('always() && ', '', 1)
+    ctx = {'github.event_name': event, 'needs.validate-tag.result': validated}
+    assert _truthy(evaluate(cond, ctx)) is builds
