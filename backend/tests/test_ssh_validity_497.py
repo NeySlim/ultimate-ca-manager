@@ -232,6 +232,49 @@ class TestATombstoneKeepsGuarding:
         return cert.public_bytes().decode()
 
     @staticmethod
+    def _finite(key, key_id):
+        subject = ed25519.Ed25519PrivateKey.generate().public_key()
+        cert = (ssh_ser.SSHCertificateBuilder().public_key(subject).serial(0)
+                .type(ssh_ser.SSHCertificateType.USER).key_id(key_id.encode())
+                .valid_principals([b'alice']).valid_after(0).valid_before(int(time.time()) + YEAR).sign(key))
+        return cert.public_bytes().decode()
+
+    @staticmethod
+    def _import(auth_client, ca, text):
+        r = post_json(auth_client, '/api/v2/ssh/certificates/import', {'certificate': text, 'ssh_ca_id': ca['id']})
+        assert r.status_code == 201, r.data
+        return r.get_json()['data']['id']
+
+    @pytest.mark.parametrize('forever_deleted', [False, True])
+    def test_no_expiry_to_wait_for_while_another_bearer_never_ends(self, app, auth_client, forever_deleted):
+        # The oldest revoked bearer ends, but another bearer, or its tombstone, never does
+        ca, key = self._ca_with_key(auth_client)
+        finite = self._import(auth_client, ca, self._finite(key, 'both-497'))
+        # A second serial 0 bearer, as an upgrade from 2.x or a restore leaves one
+        import uuid
+        from models import db
+        from models.ssh import SSHCertificate
+        with app.app_context():
+            row = db.session.get(SSHCertificate, finite)
+            twin = SSHCertificate(**{c.name: getattr(row, c.name) for c in SSHCertificate.__table__.columns
+                                     if c.name not in ('id', 'refid')})
+            twin.refid, twin.valid_to = str(uuid.uuid4()), datetime(9999, 12, 31, 23, 59, 59)
+            db.session.add(twin)
+            db.session.commit()
+            forever = twin.id
+        assert post_json(auth_client, f'/api/v2/ssh/certificates/{forever}/revoke',
+                         {'reason': 'test'}).status_code == 200
+        assert auth_client.get(f'/api/v2/ssh/certificates/{finite}').get_json()['data']['revoked'] is True
+        if forever_deleted:
+            assert auth_client.delete(f'/api/v2/ssh/certificates/{forever}').status_code == 204
+        for r in (_sign(auth_client, ca, key_id='both-497'),
+                  post_json(auth_client, '/api/v2/ssh/certificates/import',
+                            {'certificate': self._forever(key, 5, 'both-497'), 'ssh_ca_id': ca['id']})):
+            assert r.status_code == 400, r.data
+            message = r.get_json()['message']
+            assert "revokes key ID 'both-497' for good" in message and 'once it has expired' not in message
+
+    @staticmethod
     def _import_revoke_delete(auth_client, ca, text):
         imported = post_json(auth_client, '/api/v2/ssh/certificates/import',
                              {'certificate': text, 'ssh_ca_id': ca['id']})

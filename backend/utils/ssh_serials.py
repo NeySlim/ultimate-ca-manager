@@ -133,23 +133,27 @@ def refuse_revoked_key_id(ca_id: int, key_id: str, imported: bool = False, named
     if serial and session_run(_TOMBSTONE_SERIAL, {'ca': ca_id, 's': serial}).fetchone():
         raise RevokedKeyId(f"The KRL of this SSH CA revokes serial {serial} for good: a deleted revoked "
                            "certificate without expiry held it. This certificate cannot be imported")
-    source = revoking_key_id(session_run, ca_id, key_id)
-    if source is not None:
-        from models import db
-        from models.ssh import SSHCertificate
-        held = db.session.get(SSHCertificate, source)
-        if held is None or not held.no_expiry:
-            raise RevokedKeyId(
-                f"The KRL of this SSH CA revokes key ID '{key_id}', which revoked certificate "
-                f"#{source} of serial 0 bears: a certificate bearing it would be revoked from the start. "
-                + (f"Delete certificate #{source} once it has expired, then import again" if imported
-                   else f'Change the principals, or tick "Let requesters set the key ID" on the CA to '
-                        f"use another key ID, or delete certificate #{source} once it has expired"
-                   if named_by_ca
-                   else f"Use another key ID, or delete certificate #{source} once it has expired"))
-        bearer = f"revoked certificate #{source} of serial 0 and without expiry bears"
-    elif session_run(_TOMBSTONE_KEY_ID, {'ca': ca_id, 'k': key_id}).fetchone():
+    # A bearer without expiry, or a tombstone, revokes for good: no "once it has expired" then
+    from models import db
+    from models.ssh import SSHCertificate
+    bearers = [db.session.get(SSHCertificate, r[0]) for r in
+               session_run(_ZERO_BEARING.replace(' LIMIT 1', ''), {'ca': ca_id, 'k': key_id}).fetchall()]
+    forever = next((b for b in bearers if b.no_expiry), None)
+    tombstone = session_run(_TOMBSTONE_KEY_ID, {'ca': ca_id, 'k': key_id}).fetchone()
+    if forever is not None:
+        bearer = f"revoked certificate #{forever.id} of serial 0 and without expiry bears"
+    elif tombstone:
         bearer = "a deleted revoked certificate of serial 0 and without expiry bore"
+    elif bearers:
+        source = bearers[0].id
+        raise RevokedKeyId(
+            f"The KRL of this SSH CA revokes key ID '{key_id}', which revoked certificate "
+            f"#{source} of serial 0 bears: a certificate bearing it would be revoked from the start. "
+            + (f"Delete certificate #{source} once it has expired, then import again" if imported
+               else f'Change the principals, or tick "Let requesters set the key ID" on the CA to '
+                    f"use another key ID, or delete certificate #{source} once it has expired"
+               if named_by_ca
+               else f"Use another key ID, or delete certificate #{source} once it has expired"))
     else:
         return
     raise RevokedKeyId(f"The KRL of this SSH CA revokes key ID '{key_id}' for good, which {bearer}: "
