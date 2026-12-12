@@ -999,6 +999,10 @@ class CACreationMixin:
             + ')'
         )
         parent_confirmation.audit_dropped(ca)
+        if revoked_by_crl:  # an active CA renewed into a revoked serial: the sessions under it end
+            from auth.certificate_sessions import close_sessions_under_ca
+            close_sessions_under_ca(ca, f"their CA {ca.descr} was revoked by its issuer's external CRL "
+                                        'when its certificate was installed', username=username)
 
         save_ca_files(ca, cert_pem, None)
 

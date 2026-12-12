@@ -158,6 +158,7 @@ def import_ca():
                 return success_response(data=data, message=message)
 
             old_labels = (existing_ca.descr, existing_ca.description)
+            was_revoked = bool(existing_ca.revoked)
             try:
                 key_dropped = update_ca_from_import(
                     existing_ca, cert, cert_pem, cert_info,
@@ -182,6 +183,10 @@ def import_ca():
             )
             from services.ca import parent_confirmation
             parent_confirmation.audit_dropped(existing_ca)
+            # A renewal its issuer revoked (served CRL, parent's record) ends the sessions under the CA
+            from auth.certificate_sessions import close_if_now_revoked
+            close_if_now_revoked(existing_ca, was_revoked, f'their CA {existing_ca.descr} was revoked by its issuer '
+                                 'when its certificate was imported', username=username)
 
             message = f'CA "{existing_ca.descr}" updated (already existed)'
             if key_dropped:

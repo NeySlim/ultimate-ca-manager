@@ -170,7 +170,7 @@ def offline(app, auth_client, create_cert, enrol, mtls_on):
     session = _certificate_session(app, held)
     password = _password_session(app, held)
     return {'root_key': root_key, 'root_cert': root_cert, 'root': root, 'child_cert': child_cert,
-            'held': held, 'session': session, 'password': password}
+            'child_key': child_key, 'child': child, 'held': held, 'session': session, 'password': password}
 
 
 @pytest.mark.parametrize('reason', [None, 'key_compromise', 'certificate_hold'])
@@ -191,3 +191,41 @@ def test_an_uploaded_crl_that_lists_no_ca_closes_nothing(app, auth_client, offli
     o = offline
     assert _upload(auth_client, o['root']['id'], _crl(o['root_key'], o['root_cert'])).status_code == 200
     assert _profile(o['session']) == 200
+
+
+def _renewal_revoked_by_the_served_crl(auth_client, o):
+    """A renewal of the active child (same key, same issuer) whose serial the root's uploaded CRL lists."""
+    from tests.test_revocation_external_crl_ca import _ca_cert, _crl, _seconds_ago, _upload
+    renewal = _ca_cert(o['child_cert'].subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value,
+                       o['child_key'], o['root_cert'], o['root_key'])
+    r = _upload(auth_client, o['root']['id'], _crl(o['root_key'], o['root_cert'], entries=[
+        (renewal.serial_number, _seconds_ago(1), x509.ReasonFlags.superseded, None)]))
+    assert r.status_code == 200, r.data[:300]
+    assert _profile(o['session']) == 200, 'the CRL lists no certificate the child holds yet'
+    return renewal
+
+
+def _closed_by_the_renewal(app, o):
+    with app.app_context():
+        assert db.session.get(CA, o['child']['id']).revoked is True
+    assert _profile(o['session']) == 401
+    assert _profile(o['password']) == 200
+    assert _closure_audited(app, o['held']) == 1
+
+
+@pytest.mark.parametrize('route', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_an_imported_renewal_the_served_crl_revokes(app, auth_client, offline, route):
+    from tests.test_revocation_external_crl_ca import _pem
+    renewal = _renewal_revoked_by_the_served_crl(auth_client, offline)
+    r = auth_client.post(route, data={'pem_content': _pem(renewal), 'import_key': 'false'})
+    assert r.status_code in (200, 201), r.data[:400]
+    _closed_by_the_renewal(app, offline)
+
+
+def test_an_installed_renewal_the_served_crl_revokes(app, auth_client, offline):
+    from tests.test_revocation_external_crl_ca import _pem
+    renewal = _renewal_revoked_by_the_served_crl(auth_client, offline)
+    r = auth_client.post(f"/api/v2/cas/{offline['child']['id']}/certificate",
+                         data=json.dumps({'pem_content': _pem(renewal)}), content_type='application/json')
+    assert r.status_code == 200, r.data[:400]
+    _closed_by_the_renewal(app, offline)

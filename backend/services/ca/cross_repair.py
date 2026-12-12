@@ -330,6 +330,7 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
                              'use convert-to-cross on this duplicate', 409, 'root_held')
     from cryptography.hazmat.primitives import serialization
     pem = new.public_bytes(serialization.Encoding.PEM)
+    was_revoked = bool(record.revoked)
     try:
         update_ca_from_import(record, new, pem, extract_cert_info(new), name=record.descr)
         row, warnings = cross_certs.attach_certificate(record, old, username, commit=False)
@@ -345,5 +346,8 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
                         f'Self-signed certificate restored on CA {record.descr}', username=username)
     from services.ca import parent_confirmation
     parent_confirmation.audit_dropped(record, username=username)
+    from auth.certificate_sessions import close_if_now_revoked
+    close_if_now_revoked(record, was_revoked, f'their CA {record.descr} was revoked when its '
+                         'self-signed certificate was restored', username=username)
     cross_certs.announce(record, 'attached', row, username, {'restored_primary': True})
     return record, row, warnings

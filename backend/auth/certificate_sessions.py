@@ -101,3 +101,11 @@ def close_sessions_under_ca(ca, why, username=None):
                      name, exc, exc_info=True)
         return None
     return close_certificate_sessions(enrolments, why, username=username)
+
+
+def close_if_now_revoked(ca, was_revoked, why, username=None):
+    """After the commit of a change that may revoke ``ca`` (an import, an installed renewal): the
+    sessions under it end when it went from active to revoked. Never raises."""
+    if was_revoked or not getattr(ca, 'revoked', False):
+        return 0
+    return close_sessions_under_ca(ca, why, username=username)
