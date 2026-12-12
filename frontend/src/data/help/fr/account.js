@@ -115,10 +115,12 @@ Avec la 2FA activée ou imposée, une clé enregistrée peut aussi valider la se
 Sans application d’authentification, activez **Clé de sécurité comme second facteur** dans la section Authentification à deux facteurs : chaque connexion par mot de passe demande alors l’une de vos clés, et la dernière clé ne peut pas être supprimée tant que l’option est active.
 
 ### Certificats mTLS
-Gérez les certificats client pour l’authentification TLS mutuel :
-- Téléverser un certificat client
-- Télécharger vos certificats enregistrés
-- Supprimer les anciens certificats
+Gérez les certificats client pour l’authentification TLS mutuel. **Ajouter un certificat** propose trois façons :
+- **Générer** : UCM émet pour vous un certificat et sa clé (permission write:user_certificates requise)
+- **Importer** : collez un certificat PEM ou choisissez son fichier
+- **Assigner existant** : choisissez un certificat client déjà dans UCM et pas encore enrôlé, créé pour votre compte (un administrateur les voit tous)
+
+Chaque certificat de la liste propose **Exporter** et **Supprimer**.
 
 ## Clés API
 

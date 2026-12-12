@@ -2536,10 +2536,12 @@ With 2FA enabled or enforced, a registered key can also answer the second step o
 Without an authenticator app, turn on **Security key as second factor** in the Two-Factor Authentication section: every password login then asks for one of your keys, and the last key cannot be removed while it is on.
 
 ### mTLS Certificates
-Manage client certificates for mutual TLS authentication:
-- Upload a client certificate
-- Download your registered certificates
-- Delete old certificates
+Manage client certificates for mutual TLS authentication. **Add Certificate** offers three ways:
+- **Generate**: UCM issues a certificate and its key for you (needs the write:user_certificates permission)
+- **Import**: paste a PEM certificate or choose its file
+- **Assign Existing**: pick a client certificate already in UCM and not yet enrolled, made for your account (an administrator sees them all)
+
+Each certificate of the list offers **Export** and **Delete**.
 
 ## API Keys
 

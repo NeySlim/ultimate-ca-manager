@@ -115,10 +115,12 @@ Con el 2FA activado o impuesto, una llave registrada también puede responder al
 Sin una aplicación de autenticación, activar **Llave de seguridad como segundo factor** en la sección Autenticación de dos factores: cada inicio de sesión con contraseña pide entonces una de las llaves, y la última llave no puede quitarse mientras esté activado.
 
 ### Certificados mTLS
-Gestionar los certificados de cliente para la autenticación TLS mutua:
-- Subir un certificado de cliente
-- Descargar los certificados registrados
-- Eliminar los certificados antiguos
+Gestionar los certificados de cliente para la autenticación TLS mutua. **Agregar Certificado** ofrece tres formas:
+- **Generar**: UCM emite un certificado y su clave (requiere el permiso write:user_certificates)
+- **Importar**: pegar un certificado PEM o elegir su archivo
+- **Asignar existente**: elegir un certificado de cliente que ya está en UCM y aún no inscrito, creado para su cuenta (un administrador los ve todos)
+
+Cada certificado de la lista ofrece **Exportar** y **Eliminar**.
 
 ## Claves API
 
