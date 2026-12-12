@@ -344,3 +344,20 @@ def test_the_audit_names_only_the_certificates_whose_session_closed(app, auth_cl
                                       AuditLog.details.like(f"%{active['username']} (serial%")).one()
         assert entry.resource_name == active['username']
         assert idle['username'] not in entry.details
+
+
+def test_an_unreadable_stored_certificate_skips_only_its_enrolment(app, auth_client, world):
+    from utils.serial_format import canonical_serial
+    serial = x509.load_der_x509_certificate(world['held']['sibling']['der']).serial_number
+    with app.app_context():
+        row = Certificate.query.filter_by(serial_number=canonical_serial(serial)).one()
+        row.crt = 'abc'  # not base64: decoding it raises
+        db.session.commit()
+    r = auth_client.post(f"/api/v2/cas/{world['sub']['id']}/revoke",
+                         data=json.dumps({'reason': 'superseded'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    s = world['sessions']
+    assert _profile(s['sub']) == 401
+    assert _profile(s['sub2']) == 401
+    assert _profile(s['password']) == 200
+    assert _closure_audited(app, world['held']['sub']) == 1

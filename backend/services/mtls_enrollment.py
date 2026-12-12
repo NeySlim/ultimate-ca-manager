@@ -574,13 +574,17 @@ def enrolments_under(ca) -> list:
     from models.auth_certificate import AuthCertificate
     found = []
     for enrolment in AuthCertificate.query.order_by(AuthCertificate.id).all():
-        step, seen = enrolment_issuer(enrolment)[1], set()
-        while step is not None and step.id not in seen and len(seen) <= CA.MAX_CHAIN_DEPTH:
-            if step.id == ca.id:
-                found.append(enrolment)
-                break
-            seen.add(step.id)
-            step = step.issuing_ca()
+        # One unreadable record is skipped: the others are still looked up
+        try:
+            step, seen = enrolment_issuer(enrolment)[1], set()
+            while step is not None and step.id not in seen and len(seen) <= CA.MAX_CHAIN_DEPTH:
+                if step.id == ca.id:
+                    found.append(enrolment)
+                    break
+                seen.add(step.id)
+                step = step.issuing_ca()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("mTLS: the issuer of enrolment #%s was not read: %s", enrolment.id, exc)
     return found
 
 
