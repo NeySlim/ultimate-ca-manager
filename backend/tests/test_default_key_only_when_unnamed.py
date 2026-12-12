@@ -108,6 +108,7 @@ def test_tsa_signer_of_the_only_allowed_key(auth_client, create_ca, only, tsa_se
 def test_approval_issue_error_is_prefixed_once(app, auth_client, create_ca, create_user, only):
     ca = create_ca(cn=f'Named key prefix CA {uuid.uuid4().hex[:6]}')
     only(['RSA-4096'], ca_id=ca['id'])
+    only(['EC-P521'], ca_id=ca['id'])  # no key in common: no default passes
     requester = create_user(role='operator')
     approval_id = _mk_approval_id(app, requester['id'], {
         'cn': 'prefix-once.example.test', 'ca_id': ca['id'], 'validity_days': 30})

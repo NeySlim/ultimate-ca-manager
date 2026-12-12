@@ -198,7 +198,8 @@ def test_xcep_and_wstep_default_follows_the_profile_of_their_ca(app, monkeypatch
 def _scoped_policy(app, ca_id, template_id, allowed):
     from models import CertificatePolicy, db
     with app.app_context():
-        pol = CertificatePolicy(name=f'default-key-{ca_id}-{template_id}', policy_type='issuance',
+        name = f'default-key-{ca_id}-{template_id}-{"-".join(allowed)}'
+        pol = CertificatePolicy(name=name, policy_type='issuance',
                                 ca_id=ca_id, template_id=template_id, requires_approval=False,
                                 min_approvers=1, is_active=True, priority=100)
         pol.set_rules({'allowed_key_types': allowed})
@@ -237,6 +238,7 @@ def test_default_key_with_no_allowed_candidate_is_refused_not_rsa_2048(app, auth
     from services.policy_service import PolicyViolation
     ca = create_ca(cn='Default key refused CA')
     pid = _scoped_policy(app, ca['id'], None, ['RSA-4096'])
+    other = _scoped_policy(app, ca['id'], None, ['EC-P521'])  # no key in common
     try:
         with app.app_context():
             with pytest.raises(PolicyViolation, match='no default key type is allowed'):
@@ -247,6 +249,7 @@ def test_default_key_with_no_allowed_candidate_is_refused_not_rsa_2048(app, auth
         assert 'RSA-2048' in json.dumps(r.get_json())
     finally:
         _drop_policy(app, pid)
+        _drop_policy(app, other)
 
 
 def test_default_ca_digest_follows_the_hsm_key_algorithm(app):
@@ -289,9 +292,11 @@ def test_effective_route_announces_the_default_key_of_the_ca_and_template(app, a
 def test_effective_route_with_no_candidate_gives_a_readable_error_not_a_key(app, auth_client, create_ca):
     ca = create_ca(cn='Effective refused CA')
     pid = _scoped_policy(app, ca['id'], None, ['RSA-4096'])
+    other = _scoped_policy(app, ca['id'], None, ['EC-P521'])  # no key in common
     try:
         data = _effective(auth_client, ca_id=ca['id'])
         assert data['default_key_type'] is None
         assert 'no default key type is allowed' in data['default_key_error']
     finally:
         _drop_policy(app, pid)
+        _drop_policy(app, other)
