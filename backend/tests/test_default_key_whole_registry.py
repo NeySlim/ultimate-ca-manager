@@ -125,7 +125,7 @@ def test_conflicting_policies_fail_closed_with_a_bounded_message(app, auth_clien
     # One refusal per policy in conflict: each names its own allowed list
     assert message.count('Key type ') == 2
     assert '(allowed: RSA-4096)' in message and '(allowed: EC-P521)' in message
-    assert 'other refusals' in message
+    assert 'other key types refused' in message
     data = _effective(auth_client, ca['id'])
     assert data['default_key_type'] is None and data['default_key_error'] == message
 
@@ -158,3 +158,45 @@ def test_a_keyless_xcep_template_under_an_ml_dsa_default_asks_sha512(app, ca, on
     template = SimpleNamespace(id=None, name='keyless', key_type=None, digest='sha256')
     with app.app_context():
         assert policy_builder._request_hash(template, None, ca['id']) == ('2.16.840.1.101.3.4.2.3', 'sha512')
+
+
+def _named(app, name, rules, ca_id):
+    with app.app_context():
+        pol = CertificatePolicy(name=name, policy_type='issuance', ca_id=ca_id, requires_approval=False,
+                                min_approvers=1, is_active=True, priority=100)
+        pol.set_rules(rules)
+        db.session.add(pol)
+        db.session.commit()
+        return pol.id
+
+
+def _drop(app, ids):
+    with app.app_context():
+        CertificatePolicy.query.filter(CertificatePolicy.id.in_(ids)).delete(synchronize_session=False)
+        db.session.commit()
+
+
+def test_a_policy_named_after_a_key_type_is_quoted_once(app, ca):
+    ids = [_named(app, f'EC-P256 only {uuid.uuid4().hex[:6]}', {'allowed_key_types': ['bogus-key']}, ca['id'])]
+    try:
+        with pytest.raises(PolicyViolation) as exc:
+            _default(app, ca['id'])
+        assert str(exc.value).count('lists no known key type') == 1
+    finally:
+        _drop(app, ids)
+
+
+def test_every_policy_in_conflict_is_named_before_any_repeats(app, ca):
+    """A policy refusing each key for its own reason does not crowd out the other one."""
+    first = f'dated {uuid.uuid4().hex[:6]}'
+    second = f'unknown {uuid.uuid4().hex[:6]}'
+    until = {label: f'2001-01-{1 + i:02d}' for i, label in enumerate(issuance_defaults._issue_key_candidates())}
+    ids = [_named(app, first, {'key_type_issue_until': until}, ca['id']),
+           _named(app, second, {'allowed_key_types': ['bogus-key']}, ca['id'])]
+    try:
+        with pytest.raises(PolicyViolation) as exc:
+            _default(app, ca['id'])
+        message = str(exc.value)
+        assert f'"{first}"' in message and f'"{second}"' in message
+    finally:
+        _drop(app, ids)

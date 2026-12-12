@@ -6,6 +6,8 @@ WSTEP, Sign CSR, renewals and the keys UCM generates for a requester.
 """
 from __future__ import annotations
 
+import re
+
 from utils import key_algorithms
 
 # NIST curves: the EC leaf keys UCM generates, the ones browsers present
@@ -101,6 +103,8 @@ _ISSUE_KEY_FALLBACKS = ('RSA-3072', 'EC-P256', 'EC-P384', 'RSA-4096', 'EC-P521')
 _NON_RSA_DEFAULT_RSA = 'RSA-3072'
 # Refusals quoted when no candidate passes; the others are counted
 _REFUSALS_SHOWN = 4
+# The policy a refusal names, as PolicyEvaluationService words it
+_POLICY_NAME = re.compile(r'[Pp]olicy "([^"]*)"')
 
 
 def _issue_key_candidates() -> tuple[str, ...]:
@@ -120,7 +124,7 @@ def default_issue_key_type(ca_id=None, profile=None, template_id=None) -> str:
     the first that the policies in scope allow wins. In scope: FIPS mode, the compliance profile
     of *ca_id* (or *profile* for a CA not created yet) and the active policies of *ca_id* and
     *template_id* (not the CN or SANs, unknown here). PolicyViolation (HTTP 400 at issuance)
-    when no candidate passes, quoting the first distinct refusals and counting the rest.
+    when no candidate passes, quoting the first refusal of each policy and counting the other key types.
     """
     import compliance_profiles
     from services.policy_service import PolicyEvaluationService, PolicyViolation
@@ -133,14 +137,18 @@ def default_issue_key_type(ca_id=None, profile=None, template_id=None) -> str:
             policies, key_type=label, ca_id=ca_id, notify=False)
         if not violations:
             return label
-        refused.append((label, violations[0]))
-    # One refusal per distinct reason (the text without its candidate), so each policy in conflict is named
+        refused.append((label, violations))
+    # The first refusal of each policy, so every policy in conflict is named before any is repeated
     reasons = {}
-    for label, text in refused:
-        reasons.setdefault(text.replace(label, '{}', 1), text)
-    shown = list(reasons.values())[:_REFUSALS_SHOWN]
-    if len(refused) > len(shown):
-        shown.append(f'and {len(refused) - len(shown)} other refusals')
+    for label, texts in refused:
+        for text in texts:
+            named = _POLICY_NAME.search(text)
+            reasons.setdefault(named.group(1) if named else text, (label, text))
+    kept = list(reasons.values())[:_REFUSALS_SHOWN]
+    shown = [text for _label, text in kept]
+    others = len(refused) - len({label for label, _text in kept})
+    if others:
+        shown.append(f'and {others} other key types refused')
     raise PolicyViolation('Policy violation: no default key type is allowed (' + '; '.join(shown) + ')')
 
 
