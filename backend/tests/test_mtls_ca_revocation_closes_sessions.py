@@ -381,3 +381,18 @@ def test_an_unreadable_state_before_keeps_the_caller_s_transaction(app, create_c
         db.session.commit()
         db.session.expire_all()
         assert db.session.get(CA, ca_id).description == note
+
+
+def test_reading_the_state_before_flushes_nothing_of_the_caller(app, create_ca):
+    """blocked_before runs between a change and its commit: the change stays pending, so a flush-time
+    guard (lock_parents_on_flush) still fires at the caller's commit, not inside the read."""
+    from sqlalchemy import inspect
+    from auth.certificate_sessions import blocked_before
+    ca_id = create_ca(cn=f'CaRev Pending {uuid.uuid4().hex[:6]}')['id']
+    with app.app_context():
+        ca = db.session.get(CA, ca_id)
+        ca.description = f'pending {uuid.uuid4().hex[:6]}'
+        assert blocked_before(ca) is False
+        assert ca in db.session.dirty
+        assert inspect(ca).attrs.description.history.has_changes()
+        db.session.rollback()

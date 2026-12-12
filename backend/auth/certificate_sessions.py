@@ -120,11 +120,18 @@ def signs_no_one_in(ca):
 
 
 def _read_in_savepoint(ca):
-    """signs_no_one_in in a savepoint: a failed read rolls back to it, never aborting the caller's
-    transaction (PostgreSQL), whose pending changes are flushed before it."""
+    """signs_no_one_in in a connection savepoint: a failed read rolls back to it without aborting the
+    caller's transaction (PostgreSQL), and, unlike Session.begin_nested, flushes none of its changes."""
     from models import db
-    with db.session.begin_nested():
-        return signs_no_one_in(ca)
+    with db.session.no_autoflush:
+        savepoint = db.session.connection().begin_nested()
+        try:
+            blocked = signs_no_one_in(ca)
+        except BaseException:
+            savepoint.rollback()
+            raise
+        savepoint.commit()
+        return blocked
 
 
 def blocked_before(ca):
