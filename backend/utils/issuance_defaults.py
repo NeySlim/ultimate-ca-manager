@@ -94,16 +94,33 @@ BASELINE_ISSUE_KEY = 'RSA-2048'
 DEFAULT_ACME_ACCOUNT_KEY_TYPE = 'RSA-2048'
 # Key type of the certificates the ACME client orders when its setting is unset
 DEFAULT_ACME_CLIENT_CERT_KEY_TYPE = 'RSA-2048'
-_ISSUE_KEY_FALLBACKS = ('RSA-3072', 'EC-P256', 'EC-P384')
+# Tried after the baseline, before the rest of the registry: the defaults of earlier
+# releases first, so a policy allowing one of them keeps the default it had (#500)
+_ISSUE_KEY_FALLBACKS = ('RSA-3072', 'EC-P256', 'EC-P384', 'RSA-4096', 'EC-P521')
+# RSA size of a request naming bare 'rsa' when the default key is not RSA
+_NON_RSA_DEFAULT_RSA = 'RSA-3072'
+# Refusals quoted when no candidate passes; the others are counted
+_REFUSALS_SHOWN = 4
+
+
+def _issue_key_candidates() -> tuple[str, ...]:
+    """Labels tried as the default key, in order: the baseline, the fallbacks, then every
+    other key a leaf is issued under on this build (a KEY_TYPES id: no EdDSA, which is
+    for CAs only; ML-DSA only where the build has it), in registry order."""
+    issuable = [a.label for a in key_algorithms.algorithms() if a.trust_store_id is not None]
+    preferred = [label for label in (BASELINE_ISSUE_KEY, *_ISSUE_KEY_FALLBACKS) if label in issuable]
+    return tuple(dict.fromkeys([*preferred, *issuable]))
 
 
 def default_issue_key_type(ca_id=None, profile=None, template_id=None) -> str:
     """Registry label of the key issued when nothing names one.
 
-    Candidates in order: RSA-2048, RSA-3072, EC-P256, EC-P384; the first that the policies
-    in scope allow wins. In scope: FIPS mode, the compliance profile of *ca_id* (or *profile*
-    for a CA not created yet) and the active policies of *ca_id* and *template_id* (not the
-    CN or SANs, unknown here). PolicyViolation (HTTP 400 at issuance) when no candidate passes.
+    Candidates in order: RSA-2048, RSA-3072, EC-P256, EC-P384, RSA-4096, EC-P521, then the
+    other keys UCM issues to a leaf on this build, in registry order (``_issue_key_candidates``);
+    the first that the policies in scope allow wins. In scope: FIPS mode, the compliance profile
+    of *ca_id* (or *profile* for a CA not created yet) and the active policies of *ca_id* and
+    *template_id* (not the CN or SANs, unknown here). PolicyViolation (HTTP 400 at issuance)
+    when no candidate passes, quoting the first distinct refusals and counting the rest.
     """
     import compliance_profiles
     from services.policy_service import PolicyEvaluationService, PolicyViolation
@@ -111,13 +128,17 @@ def default_issue_key_type(ca_id=None, profile=None, template_id=None) -> str:
     if profile:
         policies = [*policies, compliance_profiles.profile_policy(profile)]
     refused = []
-    for label in (BASELINE_ISSUE_KEY, *_ISSUE_KEY_FALLBACKS):
+    for label in _issue_key_candidates():
         violations, _, _ = PolicyEvaluationService.enforce_rules(
             policies, key_type=label, ca_id=ca_id, notify=False)
         if not violations:
             return label
         refused.append(violations[0])
-    raise PolicyViolation('Policy violation: no default key type is allowed (' + '; '.join(refused) + ')')
+    refused = list(dict.fromkeys(refused))
+    shown = refused[:_REFUSALS_SHOWN]
+    if len(refused) > len(shown):
+        shown.append(f'and {len(refused) - len(shown)} other refusals')
+    raise PolicyViolation('Policy violation: no default key type is allowed (' + '; '.join(shown) + ')')
 
 
 def default_issue_key_id(ca_id=None, profile=None, template_id=None) -> str:
@@ -128,12 +149,12 @@ def default_issue_key_id(ca_id=None, profile=None, template_id=None) -> str:
 def _rsa_key_size(label) -> str:
     alg = key_algorithms.get(label)
     if alg.family != 'RSA':
-        alg = key_algorithms.get(_ISSUE_KEY_FALLBACKS[0])
+        alg = key_algorithms.get(_NON_RSA_DEFAULT_RSA)
     return str(alg.key_size)
 
 
 def default_rsa_key_size(ca_id=None, template_id=None) -> str:
-    """RSA modulus size of the default key; the first fallback's when the default is not RSA."""
+    """RSA modulus size of the default key; RSA-3072's when the default is not RSA."""
     return _rsa_key_size(default_issue_key_type(ca_id, template_id=template_id))
 
 

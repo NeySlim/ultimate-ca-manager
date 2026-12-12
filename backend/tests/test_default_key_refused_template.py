@@ -25,28 +25,32 @@ def _templates_stay_in_this_module(app):
 
 
 @pytest.fixture
-def rsa4096_only(app):
+def no_default_key(app):
+    """Two global policies with no key in common: no default key can pass both."""
+    pids = []
     with app.app_context():
-        pol = CertificatePolicy(name=f'rsa4096-only-{uuid.uuid4().hex[:8]}', policy_type='issuance',
-                                requires_approval=False, min_approvers=1, is_active=True, priority=100)
-        pol.set_rules({'allowed_key_types': ['RSA-4096']})
-        db.session.add(pol)
-        db.session.commit()
-        pid = pol.id
+        for allowed in ('RSA-4096', 'EC-P521'):
+            pol = CertificatePolicy(name=f'only-{allowed}-{uuid.uuid4().hex[:8]}', policy_type='issuance',
+                                    requires_approval=False, min_approvers=1, is_active=True, priority=100)
+            pol.set_rules({'allowed_key_types': [allowed]})
+            db.session.add(pol)
+            db.session.commit()
+            pids.append(pol.id)
     yield
     with app.app_context():
-        db.session.delete(db.session.get(CertificatePolicy, pid))
+        for pid in pids:
+            db.session.delete(db.session.get(CertificatePolicy, pid))
         db.session.commit()
 
 
-def test_creating_a_template_without_key_is_a_400(auth_client, rsa4096_only):
+def test_creating_a_template_without_key_is_a_400(auth_client, no_default_key):
     r = auth_client.post('/api/v2/templates', content_type='application/json', data=json.dumps(
         {'name': f'no-key-{uuid.uuid4().hex[:6]}', 'template_type': 'web_server'}))
     assert r.status_code == 400, r.get_json()
     assert 'no default key type is allowed' in json.dumps(r.get_json())
 
 
-def test_importing_a_template_without_key_is_a_400(auth_client, rsa4096_only):
+def test_importing_a_template_without_key_is_a_400(auth_client, no_default_key):
     body = json.dumps({'name': f'no-key-import-{uuid.uuid4().hex[:6]}', 'template_type': 'custom'})
     r = auth_client.post('/api/v2/templates/import', content_type='multipart/form-data',
                          data={'file': (io.BytesIO(body.encode()), 'tpl.json')})
@@ -54,7 +58,7 @@ def test_importing_a_template_without_key_is_a_400(auth_client, rsa4096_only):
     assert 'no default key type is allowed' in json.dumps(r.get_json())
 
 
-def test_the_service_refuses_a_template_without_key_as_a_value_error(app, rsa4096_only):
+def test_the_service_refuses_a_template_without_key_as_a_value_error(app, no_default_key):
     from services.template_service import TemplateService
     with app.app_context():
         with pytest.raises(ValueError, match='no default key type is allowed'):
