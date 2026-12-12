@@ -13,7 +13,6 @@ vi.mock('../../../components', () => ({
   ),
   Badge: ({ children }) => <span>{children}</span>,
   LoadingSpinner: () => <span>loading</span>,
-  ExperimentalBadge: () => <span>experimental</span>,
 }))
 
 
@@ -72,6 +71,14 @@ describe('SecuritySection private key mirror status', () => {
     expect(screen.getByText('settings.keyFilesOnDisk')).toBeInTheDocument()
     expect(screen.getByText('0')).toBeInTheDocument()
     expect(screen.queryByText('settings.keyFilesRemovalPending')).not.toBeInTheDocument()
+  })
+})
+
+describe('SecuritySection mTLS group', () => {
+  it('carries no Experimental badge: mTLS is stable', () => {
+    renderSection({ enabled: false, total_keys: 0, encrypted_count: 0, unencrypted_count: 0, key_files_on_disk: 0 })
+    expect(screen.getByText('settings.mtls.title')).toBeInTheDocument()
+    expect(screen.queryByText('common.experimental')).not.toBeInTheDocument()
   })
 })
 

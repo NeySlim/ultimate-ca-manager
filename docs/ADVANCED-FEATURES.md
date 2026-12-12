@@ -20,7 +20,7 @@ All features are included in UCM as core functionality. There is no separate "Pr
 | Custom RBAC Roles | Stable | `api/v2/rbac.py` |
 | SSO (LDAP/OAuth2/SAML) | Stable | `api/v2/sso/` |
 | HSM Integration | Stable | `api/v2/hsm.py`, `services/hsm/` |
-| mTLS Authentication | Experimental | `api/v2/mtls.py`, `services/mtls_auth_service.py` |
+| mTLS Authentication | Stable | `api/v2/mtls.py`, `services/mtls_auth_service.py` |
 | WebAuthn/FIDO2 | Stable | `api/v2/webauthn.py` |
 | TOTP 2FA | Stable | `api/v2/account/twofa.py` |
 | Certificate Policies and Approvals | Stable | `api/v2/policies.py`, `services/policy_service.py`, `services/approval_gate.py` |
@@ -36,7 +36,7 @@ All features are included in UCM as core functionality. There is no separate "Pr
 | Certificate Discovery | Stable | `api/v2/discovery.py`, `services/discovery_service.py` |
 | Backups | Stable | `api/v2/system/backup.py`, `services/backup_service.py`, `services/backup/` |
 
-Paths are relative to `backend/`. Only mTLS client certificate authentication is marked **Experimental**; it is the only feature that displays an "Experimental" badge in the UI.
+Paths are relative to `backend/`. No feature is marked **Experimental**, and the UI shows no such badge.
 
 ---
 

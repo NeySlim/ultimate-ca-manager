@@ -130,3 +130,12 @@ describe('The badge of an own mTLS certificate', () => {
     expect(within(row).getByText('common.active')).toBeTruthy()
   })
 })
+
+describe('The Client Certificates section', () => {
+  it('carries no Experimental badge: mTLS is stable', async () => {
+    authState.permissions = ['*']
+    await badgeOf({ enabled: true, revoked: false })
+    expect(screen.getByText('account.clientCertificates')).toBeTruthy()
+    expect(screen.queryByText('common.experimental')).toBeNull()
+  })
+})

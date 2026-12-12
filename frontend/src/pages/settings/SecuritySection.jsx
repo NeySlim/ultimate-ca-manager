@@ -228,7 +228,7 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
           onChange={(e) => updateSetting('session_max_lifetime', typedNumber(e, (h) => h * 3600))}
           hint={t('settings.sessionDurationHelper')} error={fieldErrors.session_max_lifetime} />
       </SettingsGroup>
-      <SettingsGroup legend={<>{t('settings.mtls.title')}{' '}<Pill tone="warn" icon="sparkles" label={t('common.experimental')} /></>}>
+      <SettingsGroup legend={t('settings.mtls.title')}>
         {mtlsLoading ? (
           <div className="field full"><SkeletonPanel label={t('common.loading')} /></div>
         ) : (

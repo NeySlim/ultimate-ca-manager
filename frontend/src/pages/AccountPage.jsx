@@ -699,7 +699,7 @@ export default function AccountPage() {
           <Btn write icon="plus" id="account-add-key" onClick={() => setShowWebAuthnModal(true)}>{t('account.addKey')}</Btn>
         </div>
       </SettingsGroup>
-      <SettingsGroup legend={<>{t('account.clientCertificates')}{' '}<Pill tone="warn" icon="sparkles" label={t('common.experimental')} /></>}
+      <SettingsGroup legend={t('account.clientCertificates')}
         hint={t('account.useMTLSCerts')} grid={false}>
         <RecordList empty={t('account.noCertificatesEnrolled')}>
           {mtlsCertificates.map((cert) => {

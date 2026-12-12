@@ -21,6 +21,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Validity: the ten-year ceiling of certificates and SSH certificates and the fifty-year ceiling of CAs are gone; a duration lasts at least 60 seconds and ends before 9999-12-31T23:59:59Z, and a value out of range is a 400 (#497).
 - SSH: the CA's maximum TTL is the policy: an explicit duration, range or enrollment token beyond it is refused instead of capped, and a default TTL above the maximum is refused when saved; a CA created with only a maximum takes the default of its type brought within it (#497).
 - Display: an expiry of 9999-12-31T23:59:59Z reads "No expiry" in the interface, the API (`days_remaining` null, `no_expiry` true), emails, reports, CSV and webhooks (#497).
+- mTLS client certificate authentication is no longer experimental: its "Experimental" badge is gone from Settings and My Account.
 
 ### Fixed
 
