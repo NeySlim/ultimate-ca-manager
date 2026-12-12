@@ -1,5 +1,5 @@
-"""Sessions a client certificate opened end when that certificate is withdrawn: revoked in UCM,
-or its enrolment disabled or removed. The store is the one every node shares in HA."""
+"""Sessions a client certificate opened end when that certificate is withdrawn: revoked in UCM, its CA
+or a CA above it revoked, or its enrolment disabled or removed. The store is the one every node shares in HA."""
 import logging
 from types import SimpleNamespace
 
@@ -85,3 +85,19 @@ def close_certificate_sessions(enrolments, why, username=None):
         except Exception as exc:  # noqa: BLE001
             logger.warning("mTLS: closing the sessions of %s not audited: %s", names, exc)
     return closed
+
+
+def close_sessions_under_ca(ca, why, username=None):
+    """Ends the sessions opened with a client certificate whose path climbs through ``ca``, now
+    revoked or on hold; as close_certificate_sessions, never raises: the CA's state stands."""
+    name = getattr(ca, 'descr', None) or f'#{getattr(ca, "id", "?")}'
+    try:
+        from services.mtls_enrollment import enrolments_under
+        enrolments = enrolments_under(ca)
+    except Exception as exc:  # noqa: BLE001 - a new sign-in is refused by the issuer check anyway
+        from models import db
+        db.session.rollback()
+        logger.error("mTLS: the sessions of the certificates under CA %s were not looked up: %s",
+                     name, exc, exc_info=True)
+        return None
+    return close_certificate_sessions(enrolments, why, username=username)

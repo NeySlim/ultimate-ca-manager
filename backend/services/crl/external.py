@@ -460,6 +460,13 @@ class ExternalCRLMixin:
         record_cancellations()
         from models.ca import clear_request_caches
         clear_request_caches()
+        # A CA this CRL revokes or holds signs no one in: the sessions of its certificates end now
+        from auth.certificate_sessions import close_sessions_under_ca
+        for kind, child, _ in effects:
+            if kind in ('revoked', 'held'):
+                state = 'revoked' if kind == 'revoked' else 'put on hold'
+                close_sessions_under_ca(child, f'their CA {child.descr} was {state} by the external CRL '
+                                               f'#{stored_number} of CA {ca.descr}', username=username)
         crl_metadata.ca_effects = {
             'revoked_cas': sum(1 for kind, _, _ in effects if kind == 'revoked'),
             'held_cas': sum(1 for kind, _, _ in effects if kind in ('held', 'still_held')),

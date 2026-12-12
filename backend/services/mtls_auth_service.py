@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from models import db, User
 from models.auth_certificate import AuthCertificate
 from services.certificate_parser import CertificateParser
-import base64
 import logging
 import threading
 from time import monotonic
@@ -120,29 +119,15 @@ class MTLSAuthService:
         
         # A revoked certificate opens no session, whatever the proxy checked:
         # the enrolment's own row (or its persistent revocation record)
-        from services.mtls_enrollment import certificate_row_for, issuing_ca_for
+        from services.mtls_enrollment import certificate_row_for
         row = certificate_row_for(auth_cert)
         revoked = bool(row is not None and row.revoked)
         if not revoked:
             try:
-                from cryptography import x509 as _x509
                 from models import CA as _CA
                 from services.cert.issued_lookup import REVOKED, issued_certificate_status
-                enrolled = None
-                if row is not None and row.crt:
-                    enrolled = _x509.load_pem_x509_certificate(base64.b64decode(row.crt))
-                elif auth_cert.cert_pem:
-                    enrolled = _x509.load_pem_x509_certificate(bytes(auth_cert.cert_pem))
-                issuer = None
-                if row is not None and row.caref:
-                    issuer = _CA.query.filter_by(refid=row.caref).first()
-                if issuer is None and enrolled is not None:
-                    issuer = issuing_ca_for(enrolled)
-                # The name stands for the issuer only when no certificate can be read to check it
-                if issuer is None and enrolled is None and auth_cert.cert_issuer:
-                    from utils.cert_issuer import self_signed_first
-                    issuer = next(iter(self_signed_first(
-                        _CA.query.filter(_CA.subject == auth_cert.cert_issuer).order_by(_CA.id).all())), None)
+                from services.mtls_enrollment import enrolment_issuer
+                enrolled, issuer = enrolment_issuer(auth_cert, row)
                 if issuer is None and row is None:
                     # RFC 5280 §6.3: neither issuer nor certificate record, no status to read; never
                     # taken for not revoked (a foreign certificate imported keeps its row's status)
