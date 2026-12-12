@@ -361,3 +361,23 @@ def test_an_unreadable_stored_certificate_skips_only_its_enrolment(app, auth_cli
     assert _profile(s['sub2']) == 401
     assert _profile(s['password']) == 200
     assert _closure_audited(app, world['held']['sub']) == 1
+
+
+def test_an_unreadable_state_before_keeps_the_caller_s_transaction(app, create_ca, monkeypatch):
+    """On PostgreSQL a failed read aborts the transaction it ran in: it runs in a savepoint, so the
+    caller's pending change still commits."""
+    from sqlalchemy import text
+    from auth.certificate_sessions import blocked_before
+    ca_id = create_ca(cn=f'CaRev Nested {uuid.uuid4().hex[:6]}')['id']
+    note = f'kept {uuid.uuid4().hex[:6]}'
+
+    def broken(self):
+        db.session.execute(text('SELECT no_such_column FROM no_such_table'))
+    with app.app_context():
+        ca = db.session.get(CA, ca_id)
+        ca.description = note
+        monkeypatch.setattr(CA, 'chain_block', broken)
+        assert blocked_before(ca) is False
+        db.session.commit()
+        db.session.expire_all()
+        assert db.session.get(CA, ca_id).description == note

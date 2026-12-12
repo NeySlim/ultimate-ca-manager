@@ -119,11 +119,19 @@ def signs_no_one_in(ca):
         return bool(getattr(ca, 'revoked', False)) or ca.chain_block() is not None
 
 
+def _read_in_savepoint(ca):
+    """signs_no_one_in in a savepoint: a failed read rolls back to it, never aborting the caller's
+    transaction (PostgreSQL), whose pending changes are flushed before it."""
+    from models import db
+    with db.session.begin_nested():
+        return signs_no_one_in(ca)
+
+
 def blocked_before(ca):
     """signs_no_one_in read before a change; an unreadable state counts as active, so a change
     that blocks the CA still closes its sessions. Never raises."""
     try:
-        return signs_no_one_in(ca)
+        return _read_in_savepoint(ca)
     except Exception as exc:  # noqa: BLE001
         logger.warning("mTLS: the state of CA %s before its change was not read: %s",
                        getattr(ca, 'descr', None), exc)
@@ -138,7 +146,7 @@ def close_if_now_blocked(ca, was_blocked, why, username=None):
     try:
         from models.ca import clear_request_caches
         clear_request_caches()
-        if not signs_no_one_in(ca):
+        if not _read_in_savepoint(ca):
             return 0
     except Exception as exc:  # noqa: BLE001 - the change stands; a new sign-in is still checked
         logger.error("mTLS: the state of CA %s after its change was not read: %s",
