@@ -103,9 +103,36 @@ def close_sessions_under_ca(ca, why, username=None):
     return close_certificate_sessions(enrolments, why, username=username)
 
 
-def close_if_now_revoked(ca, was_revoked, why, username=None):
-    """After the commit of a change that may revoke ``ca`` (an import, an installed renewal): the
-    sessions under it end when it went from active to revoked. Never raises."""
-    if was_revoked or not getattr(ca, 'revoked', False):
+def signs_no_one_in(ca):
+    """Whether ``ca`` refuses a new sign-in: revoked, or its chain revoked or on hold (#494)."""
+    from models import db
+    with db.session.no_autoflush:
+        return bool(getattr(ca, 'revoked', False)) or ca.chain_block() is not None
+
+
+def blocked_before(ca):
+    """signs_no_one_in read before a change; an unreadable state counts as active, so a change
+    that blocks the CA still closes its sessions. Never raises."""
+    try:
+        return signs_no_one_in(ca)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("mTLS: the state of CA %s before its change was not read: %s",
+                       getattr(ca, 'descr', None), exc)
+        return False
+
+
+def close_if_now_blocked(ca, was_blocked, why, username=None):
+    """After the commit of a change that may revoke or hold ``ca`` (an import, an installed renewal):
+    the sessions under it end when it went from signing in to refusing. Never raises."""
+    if was_blocked:
         return 0
+    try:
+        from models.ca import clear_request_caches
+        clear_request_caches()
+        if not signs_no_one_in(ca):
+            return 0
+    except Exception as exc:  # noqa: BLE001 - the change stands; a new sign-in is still checked
+        logger.error("mTLS: the state of CA %s after its change was not read: %s",
+                     getattr(ca, 'descr', None), exc, exc_info=True)
+        return None
     return close_sessions_under_ca(ca, why, username=username)
