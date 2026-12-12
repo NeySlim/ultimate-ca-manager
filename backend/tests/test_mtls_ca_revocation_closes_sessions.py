@@ -78,6 +78,12 @@ def _closure_audited(app, held):
                                      AuditLog.details.like(f"%{held['username']} (serial%")).count()
 
 
+def _closure_reason(app, held):
+    with app.app_context():
+        return AuditLog.query.filter(AuditLog.action == 'session_revoke',
+                                     AuditLog.details.like(f"%{held['username']} (serial%")).one().details
+
+
 @pytest.fixture
 def world(app, auth_client, create_ca, create_cert, enrol, mtls_on):
     """Root > Sub > Sub2 and Root > Sibling; one enrolled certificate under Sub, Sub2 and Sibling,
@@ -296,6 +302,7 @@ def test_a_new_ca_imported_blocked_closes_the_sessions_below_it(app, auth_client
     assert _profile(o['session']) == 401
     assert _profile(o['password']) == 200
     assert _closure_audited(app, o['held']) == 1
+    assert _closure_reason(app, o['held']).endswith('was imported into a revoked or held chain')
 
 
 def test_a_new_ca_imported_active_closes_nothing(app, auth_client, orphan):
@@ -326,6 +333,8 @@ def test_a_parent_confirmed_by_hand_that_is_revoked_closes_the_sessions(app, aut
     assert _profile(session) == 401
     assert _profile(password) == 200
     assert _closure_audited(app, held) == 1
+    assert _closure_reason(app, held).endswith(
+        f"was linked by hand under {root['descr']} into a revoked or held chain")
 
 
 def test_the_audit_names_only_the_certificates_whose_session_closed(app, auth_client, create_ca, create_cert,
