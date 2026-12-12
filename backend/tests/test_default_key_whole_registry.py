@@ -122,7 +122,9 @@ def test_conflicting_policies_fail_closed_with_a_bounded_message(app, auth_clien
         _default(app, ca['id'])
     message = str(exc.value)
     assert message.startswith('Policy violation: no default key type is allowed (')
-    assert message.count('Key type ') == issuance_defaults._REFUSALS_SHOWN
+    # One refusal per policy in conflict: each names its own allowed list
+    assert message.count('Key type ') == 2
+    assert '(allowed: RSA-4096)' in message and '(allowed: EC-P521)' in message
     assert 'other refusals' in message
     data = _effective(auth_client, ca['id'])
     assert data['default_key_type'] is None and data['default_key_error'] == message
@@ -144,3 +146,15 @@ def test_fips_mode_skips_to_the_first_key_its_module_approves(app, ca, only, mon
     monkeypatch.setattr(fips_mode, 'enabled', lambda: True)
     monkeypatch.setattr(fips_mode, 'module_approves', lambda algorithm: algorithm == 'ML-DSA-65')
     assert _default(app, ca['id']) == 'ML-DSA-65'
+
+
+def test_a_keyless_xcep_template_under_an_ml_dsa_default_asks_sha512(app, ca, only):
+    """RFC 9882 §3.3: the request hash follows the key the template will really issue."""
+    if not key_algorithms.mldsa_supported():
+        pytest.skip('this build has no ML-DSA')
+    from types import SimpleNamespace
+    from services.xcep import policy_builder
+    only(['ML-DSA-65'], ca_id=ca['id'])
+    template = SimpleNamespace(id=None, name='keyless', key_type=None, digest='sha256')
+    with app.app_context():
+        assert policy_builder._request_hash(template, None, ca['id']) == ('2.16.840.1.101.3.4.2.3', 'sha512')

@@ -89,7 +89,7 @@ describe('IssueCertificateForm server default key', () => {
     await waitFor(() => expect(state('common.keySize')).toBe('384'))
   })
 
-  it('preselects RSA-4096 when a policy allows only it and the server names it default (#500)', async () => {
+  it('issues RSA-4096 when a policy allows only it (#500; the allowed list alone already gives it)', async () => {
     mocks.getEffective.mockResolvedValue({ data: { allowed_key_types: ['RSA-4096'], default_key_type: 'RSA-4096' } })
     const onSubmit = renderForm()
     pickCa('3')

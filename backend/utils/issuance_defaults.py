@@ -133,9 +133,12 @@ def default_issue_key_type(ca_id=None, profile=None, template_id=None) -> str:
             policies, key_type=label, ca_id=ca_id, notify=False)
         if not violations:
             return label
-        refused.append(violations[0])
-    refused = list(dict.fromkeys(refused))
-    shown = refused[:_REFUSALS_SHOWN]
+        refused.append((label, violations[0]))
+    # One refusal per distinct reason (the text without its candidate), so each policy in conflict is named
+    reasons = {}
+    for label, text in refused:
+        reasons.setdefault(text.replace(label, '{}', 1), text)
+    shown = list(reasons.values())[:_REFUSALS_SHOWN]
     if len(refused) > len(shown):
         shown.append(f'and {len(refused) - len(shown)} other refusals')
     raise PolicyViolation('Policy violation: no default key type is allowed (' + '; '.join(shown) + ')')
