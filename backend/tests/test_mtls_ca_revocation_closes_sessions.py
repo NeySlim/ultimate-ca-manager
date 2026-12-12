@@ -405,3 +405,20 @@ def test_reading_the_state_before_flushes_nothing_of_the_caller(app, create_ca):
         assert ca in db.session.dirty
         assert inspect(ca).attrs.description.history.has_changes()
         db.session.rollback()
+
+
+def test_new_cas_are_read_by_id_inside_the_guard(app, world, monkeypatch):
+    """close_under_new_cas takes ids read after the commit: a row gone or a failed read skips that id only."""
+    from auth.certificate_sessions import close_under_new_cas
+    with app.app_context():
+        db.session.get(CA, world['sub']['id']).revoked = True
+        db.session.commit()
+        real_get = db.session.get
+
+        def get(model, ident, *a, **kw):
+            if ident == -1:
+                raise RuntimeError('read failed')
+            return real_get(model, ident, *a, **kw)
+        monkeypatch.setattr(db.session, 'get', get)
+        close_under_new_cas([-1, None, 2 ** 31 - 1, world['sub']['id']], username='import')
+    _closed_under_sub(app, world)

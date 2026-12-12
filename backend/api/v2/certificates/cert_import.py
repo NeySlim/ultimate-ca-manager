@@ -295,7 +295,7 @@ def import_certificate():
                 success=True
             )
             from auth.certificate_sessions import close_under_new_cas
-            close_under_new_cas([ca], username=username)
+            close_under_new_cas([ca.id], username=username)
             from services.webhook_service import emit_ca_created
             emit_ca_created(ca.to_dict(), actor=username)
 

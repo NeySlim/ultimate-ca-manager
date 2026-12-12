@@ -162,14 +162,19 @@ def close_if_now_blocked(ca, was_blocked, why, username=None):
     return close_sessions_under_ca(ca, why, username=username)
 
 
-def close_under_new_cas(cas, username=None):
-    """After the commit that created ``cas``: one imported into a revoked or held chain (itself or a
-    CA above it) ends the sessions of the CAs already held below it. Never raises."""
-    for ca in cas:
-        if ca is None:
+def close_under_new_cas(ca_ids, username=None):
+    """After the commit that created the CAs ``ca_ids``: one imported into a revoked or held chain
+    (itself or a CA above it) ends the sessions of the CAs already held below it. Never raises."""
+    from models import CA, db
+    for ca_id in ca_ids:
+        if ca_id is None:
             continue
         try:
+            ca = db.session.get(CA, ca_id)
+            if ca is None:
+                continue
             why = f'their CA {ca.descr} was imported into a revoked or held chain'
-        except Exception:  # noqa: BLE001 - a row gone since the commit has nothing below it
+        except Exception as exc:  # noqa: BLE001 - the import stands; a new sign-in is still checked
+            logger.warning("mTLS: imported CA #%s not read after its commit: %s", ca_id, exc)
             continue
         close_if_now_blocked(ca, False, why, username=username)
