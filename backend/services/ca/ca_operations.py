@@ -225,6 +225,9 @@ class CAOperationsMixin:
         )
         from services.approval_gate import record_cancellations
         record_cancellations()
+        # The certificates under a revoked CA sign no one in, and the sessions they opened end now
+        from auth.certificate_sessions import close_sessions_under_ca
+        close_sessions_under_ca(ca, f'their CA {ca.descr} was revoked ({reason})', username=username)
 
         # The parent publishes the revocation: CRL now, OCSP on next answer.
         # Each warning comes with a code the UI can translate

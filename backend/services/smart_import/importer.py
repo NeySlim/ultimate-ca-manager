@@ -371,6 +371,8 @@ class SmartImporter:
             submitted = [db.session.get(Certificate, cid).to_dict()
                          for cid in result.imported_ids.get('csrs', [])]
             db.session.commit()
+            from auth.certificate_sessions import close_under_new_cas
+            close_under_new_cas(result.imported_ids.get('cas', []), username=username)
             from services.ca import cross_certs
             for target, row in self._attached_cross:
                 cross_certs.announce(target, 'attached', row, username)

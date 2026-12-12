@@ -130,12 +130,16 @@ class ImportMixin:
         from services.ca import parent_confirmation
         stats['unverifiable_parents'] = parent_confirmation.notices(
             [ca for ca in created if not ca.caref and ca.crt])
+        created_ids = [ca.id for ca in created]  # flushed one by one, read before the commit expires them
 
         try:
             db.session.commit()
         except Exception as e:
             db.session.rollback()
             stats['errors'].append(f"Database commit failed: {e}")
+        else:
+            from auth.certificate_sessions import close_under_new_cas
+            close_under_new_cas(created_ids, username='import')
 
         return stats
 

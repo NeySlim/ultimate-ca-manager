@@ -544,6 +544,50 @@ def enrolments_issued_by(cas) -> list:
     return sorted((e for found in enrolments_by_issuer(cas).values() for e in found), key=lambda e: e.id)
 
 
+_ROW = object()
+
+
+def enrolment_issuer(auth_cert, row=_ROW):
+    """``(certificate, issuer CA)`` of an enrolment as the sign-in reads them: the row's CA, else the
+    CA whose signature verifies; the recorded issuer name only when no certificate can be read."""
+    if row is _ROW:
+        row = certificate_row_for(auth_cert)
+    if row is not None and row.crt:
+        enrolled = _load(base64.b64decode(row.crt))
+    else:
+        enrolled = _load(auth_cert.cert_pem)
+    issuer = None
+    if row is not None and row.caref:
+        issuer = CA.query.filter_by(refid=row.caref).first()
+    if issuer is None and enrolled is not None:
+        issuer = issuing_ca_for(enrolled)
+    if issuer is None and enrolled is None and auth_cert.cert_issuer:
+        from utils.cert_issuer import self_signed_first
+        issuer = next(iter(self_signed_first(
+            CA.query.filter(CA.subject == auth_cert.cert_issuer).order_by(CA.id).all())), None)
+    return enrolled, issuer
+
+
+def enrolments_under(ca) -> list:
+    """The enrolments whose issuer, read as the sign-in reads it, is ``ca`` or a CA below it: the
+    climb the sign-in's chain check makes (``CA.chain_revocation_cause``)."""
+    from models.auth_certificate import AuthCertificate
+    found = []
+    for enrolment in AuthCertificate.query.order_by(AuthCertificate.id).all():
+        # One unreadable record is skipped: the others are still looked up
+        try:
+            step, seen = enrolment_issuer(enrolment)[1], set()
+            while step is not None and step.id not in seen and len(seen) <= CA.MAX_CHAIN_DEPTH:
+                if step.id == ca.id:
+                    found.append(enrolment)
+                    break
+                seen.add(step.id)
+                step = step.issuing_ca()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("mTLS: the issuer of enrolment #%s was not read: %s", enrolment.id, exc)
+    return found
+
+
 def made_for_account(certificate, user) -> bool:
     """Whether ``created_by`` names this very account: a record older than the
     account was made for an earlier holder of the name, and an undated one

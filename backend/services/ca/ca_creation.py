@@ -946,6 +946,8 @@ class CACreationMixin:
                           if old_serial_int is not None else ca.serial_number,
                 'valid_to': utc_isoformat(ca.valid_to),
             }
+        from auth.certificate_sessions import blocked_before, close_if_now_blocked
+        was_blocked = blocked_before(ca)
         ca.crt = base64.b64encode(cert_pem).decode('utf-8')
         ca.subject = cert_subject
         ca.issuer = cert.issuer.rfc4514_string()
@@ -999,6 +1001,9 @@ class CACreationMixin:
             + ')'
         )
         parent_confirmation.audit_dropped(ca)
+        # An active CA renewed into a serial its issuer revoked or holds: the sessions under it end
+        close_if_now_blocked(ca, was_blocked, f"their CA {ca.descr} was revoked or put on hold by its "
+                             "issuer when its certificate was installed", username=username)
 
         save_ca_files(ca, cert_pem, None)
 

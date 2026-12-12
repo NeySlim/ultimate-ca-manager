@@ -158,6 +158,8 @@ def import_ca():
                 return success_response(data=data, message=message)
 
             old_labels = (existing_ca.descr, existing_ca.description)
+            from auth.certificate_sessions import blocked_before
+            was_blocked = blocked_before(existing_ca)
             try:
                 key_dropped = update_ca_from_import(
                     existing_ca, cert, cert_pem, cert_info,
@@ -182,6 +184,10 @@ def import_ca():
             )
             from services.ca import parent_confirmation
             parent_confirmation.audit_dropped(existing_ca)
+            # A renewal its issuer revoked or held (served CRL, parent's record) ends the sessions under the CA
+            from auth.certificate_sessions import close_if_now_blocked
+            close_if_now_blocked(existing_ca, was_blocked, f'their CA {existing_ca.descr} was revoked or put on hold '
+                                 'by its issuer when its certificate was imported', username=username)
 
             message = f'CA "{existing_ca.descr}" updated (already existed)'
             if key_dropped:
@@ -242,6 +248,8 @@ def import_ca():
         # Single lifecycle event — bus fans out to webhook + email + WebSocket.
         # Snapshot before emit: subscribers may commit and expire the instance.
         username = g.current_user.username if hasattr(g, 'current_user') else 'system'
+        from auth.certificate_sessions import close_under_new_cas
+        close_under_new_cas([ca.id], username=username)
         ca_dict = ca.to_dict()
         ca_descr = ca.descr
         from services.webhook_service import emit_ca_created

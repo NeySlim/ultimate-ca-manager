@@ -21,7 +21,6 @@ vi.mock('../../../components', () => ({
   FileUpload: () => <div />,
   Badge: ({ children }) => <span>{children}</span>,
   LoadingSpinner: () => <span>loading</span>,
-  ExperimentalBadge: () => <span>experimental</span>,
 }))
 
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))

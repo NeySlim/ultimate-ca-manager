@@ -19,7 +19,6 @@ vi.mock('../../../components', () => ({
   ),
   Badge: ({ children }) => <span>{children}</span>,
   LoadingSpinner: () => <span>loading</span>,
-  ExperimentalBadge: () => <span>experimental</span>,
 }))
 
 import SecuritySection from '../SecuritySection'

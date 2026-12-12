@@ -313,6 +313,7 @@ def backfill_ski_aki():
         CA.crt.isnot(None), CA.crt != ''
     ).all()
 
+    rechained = []
     for ca in orphan_cas_list:
         try:
             pem = base64.b64decode(ca.crt)
@@ -337,6 +338,8 @@ def backfill_ski_aki():
             parent_refid = relink_parent_caref(cert_obj, None, exclude_ca_id=ca.id)
             parent = CA.query.filter_by(refid=parent_refid).first() if parent_refid else None
             if parent:
+                from auth.certificate_sessions import blocked_before
+                rechained.append((ca, ca.descr, blocked_before(ca)))
                 ca.caref = parent.refid
                 stats['rechained_cas'] += 1
                 logger.info(f"SKI/AKI backfill: re-chained CA '{ca.descr}' -> parent '{parent.descr}'")
@@ -344,6 +347,11 @@ def backfill_ski_aki():
             pass
     if stats['rechained_cas']:
         _commit(db, 'CA re-chaining')
+        # Linked under a revoked or held parent: the sessions of the certificates below it end
+        from auth.certificate_sessions import close_if_now_blocked
+        for ca, name, was_blocked in rechained:
+            close_if_now_blocked(ca, was_blocked, f'their CA {name} was linked by chain repair '
+                                 'under a revoked or held parent')
 
     # --- Phase 3: Re-chain orphan certificates ---
     # Include certs with NULL/empty caref AND certs whose caref points to a non-existent CA

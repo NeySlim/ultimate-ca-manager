@@ -2536,10 +2536,12 @@ With 2FA enabled or enforced, a registered key can also answer the second step o
 Without an authenticator app, turn on **Security key as second factor** in the Two-Factor Authentication section: every password login then asks for one of your keys, and the last key cannot be removed while it is on.
 
 ### mTLS Certificates
-Manage client certificates for mutual TLS authentication:
-- Upload a client certificate
-- Download your registered certificates
-- Delete old certificates
+Manage client certificates for mutual TLS authentication. **Add Certificate** offers three ways:
+- **Generate**: UCM issues a certificate and its key for you (needs the write:user_certificates permission)
+- **Import**: paste a PEM certificate or choose its file
+- **Assign Existing**: pick a client certificate already in UCM and not yet enrolled, made for your account (an administrator sees them all)
+
+Each certificate of the list offers **Export** and **Delete**.
 
 ## API Keys
 
@@ -3162,7 +3164,7 @@ Let users log in with a client certificate instead of a password:
 - **Trusted CA**: The CA whose client certificates are accepted at login, and the default issuer when a user generates one. Any CA whose certificate is not revoked can be chosen, keyless or offline included: such a CA issues nothing, so its users upload certificates issued elsewhere (v2.248). It is the only trust anchor of the HTTPS port: a client certificate from its parent or from a sibling CA is refused at the TLS handshake, so trust a root to accept its whole hierarchy (v2.252)
 - **Require client certificate**: The HTTPS port then refuses every connection without a valid client certificate (the web UI, ACME, SCEP and EST clients, the TSA, Windows enrollment CEP/CES with Kerberos or password, the SSH KRL and setup scripts /ssh/krl and /ssh/setup, API keys that present none). The HTTP protocol port (CRL, OCSP, AIA, and SCEP over plain HTTP) stays open. It can be turned on only from an account holding a valid certificate issued by the trusted CA or by a CA under it (the browser must then also send the intermediate certificates)
 - Saved mTLS changes apply without a manual restart: the TLS listener reloads (in a cluster, the nodes restart one after another)
-- **Revoked issuer**: A client certificate issued under a revoked CA, at any level of its chain, opens no session and can be neither enrolled nor imported (v2.252)
+- **Revoked issuer**: A client certificate issued under a revoked CA, at any level of its chain, opens no session and can be neither enrolled nor imported (v2.252). When that CA or a CA above it becomes revoked or on hold (in UCM, by its issuer's uploaded CRL, or by an import or a parent link that places it in such a chain), the sessions its client certificates had already opened are closed
 
 ## Required Permissions
 
