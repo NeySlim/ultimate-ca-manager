@@ -89,6 +89,23 @@ describe('IssueCertificateForm server default key', () => {
     await waitFor(() => expect(state('common.keySize')).toBe('384'))
   })
 
+  it('preselects RSA-4096 when a policy allows only it and the server names it default (#500)', async () => {
+    mocks.getEffective.mockResolvedValue({ data: { allowed_key_types: ['RSA-4096'], default_key_type: 'RSA-4096' } })
+    const onSubmit = renderForm()
+    pickCa('3')
+    await waitFor(() => expect([state('common.keyType'), state('common.keySize')]).toEqual(['rsa', '4096']))
+    type(LABEL.cn, 'host.example.test')
+    const sent = await reviewAndIssue(onSubmit)
+    expect([sent.key_type, sent.key_size]).toEqual(['rsa', '4096'])
+  })
+
+  it('preselects a default beyond the historical four with no allowed list (date rules, #500)', async () => {
+    mocks.getEffective.mockResolvedValue({ data: { allowed_key_types: null, default_key_type: 'RSA-4096' } })
+    renderForm()
+    pickCa('3')
+    await waitFor(() => expect([state('common.keyType'), state('common.keySize')]).toEqual(['rsa', '4096']))
+  })
+
   it('preselects nothing and submits no key when the server does not answer', async () => {
     mocks.getEffective.mockRejectedValue(new Error('down'))
     const onSubmit = renderForm()
