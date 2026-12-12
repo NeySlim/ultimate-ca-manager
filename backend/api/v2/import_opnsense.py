@@ -829,6 +829,8 @@ def import_items():
         ok, _err = safe_commit(logger, "Failed to import OPNsense data")
         if not ok:
             return _err
+        from auth.certificate_sessions import close_under_new_cas
+        close_under_new_cas(created_cas, username=g.current_user.username)
         for ca, row in attached_cross:
             cross_certs.announce(ca, 'attached', row, 'import')
         from services.webhook_service import emit_cert_imported

@@ -136,3 +136,16 @@ def close_if_now_blocked(ca, was_blocked, why, username=None):
                      getattr(ca, 'descr', None), exc, exc_info=True)
         return None
     return close_sessions_under_ca(ca, why, username=username)
+
+
+def close_under_new_cas(cas, username=None):
+    """After the commit that created ``cas``: one that arrived revoked or on hold (its issuer's
+    record or served CRL) ends the sessions of the CAs already held below it. Never raises."""
+    for ca in cas:
+        if ca is None:
+            continue
+        try:
+            why = f'their CA {ca.descr} arrived revoked or on hold when it was imported'
+        except Exception:  # noqa: BLE001 - a row gone since the commit has nothing below it
+            continue
+        close_if_now_blocked(ca, False, why, username=username)

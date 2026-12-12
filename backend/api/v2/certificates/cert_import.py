@@ -294,6 +294,8 @@ def import_certificate():
                 details=f'Imported CA (auto-detected): {ca.descr}',
                 success=True
             )
+            from auth.certificate_sessions import close_under_new_cas
+            close_under_new_cas([ca], username=username)
             from services.webhook_service import emit_ca_created
             emit_ca_created(ca.to_dict(), actor=username)
 

@@ -248,6 +248,8 @@ def import_ca():
         # Single lifecycle event — bus fans out to webhook + email + WebSocket.
         # Snapshot before emit: subscribers may commit and expire the instance.
         username = g.current_user.username if hasattr(g, 'current_user') else 'system'
+        from auth.certificate_sessions import close_under_new_cas
+        close_under_new_cas([ca], username=username)
         ca_dict = ca.to_dict()
         ca_descr = ca.descr
         from services.webhook_service import emit_ca_created

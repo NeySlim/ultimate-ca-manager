@@ -232,3 +232,72 @@ def test_an_installed_renewal_the_served_crl_revokes(app, auth_client, offline, 
                          data=json.dumps({'pem_content': _pem(renewal)}), content_type='application/json')
     assert r.status_code == 200, r.data[:400]
     _closed_by_the_renewal(app, offline, reason)
+
+
+@pytest.fixture
+def orphan(app, auth_client, create_cert, enrol, mtls_on):
+    """A key-less root P, a CA I imported with its key while its issuer X is absent, one enrolled
+    certificate under I with a certificate session, and a password session of its holder."""
+    from tests.test_revocation_external_crl_ca import _ca_cert, _import, _key
+    p_key, x_key, i_key = _key(), _key(), _key()
+    p_cert = _ca_cert(f'CaRev P {uuid.uuid4().hex[:8]}', p_key)
+    x_cert = _ca_cert(f'CaRev X {uuid.uuid4().hex[:8]}', x_key, p_cert, p_key)
+    i_cert = _ca_cert(f'CaRev I {uuid.uuid4().hex[:8]}', i_key, x_cert, x_key)
+    p = _import(auth_client, p_cert)
+    i = _import(auth_client, i_cert, i_key)
+    held = enrol(create_cert(cn=f'carev-orphan-{uuid.uuid4().hex[:6]}.example.test', ca_id=i['id'])['id'])
+    return {'p_key': p_key, 'p_cert': p_cert, 'p': p, 'x_cert': x_cert, 'held': held,
+            'session': _certificate_session(app, held), 'password': _password_session(app, held)}
+
+
+def _import_new_ca(app, auth_client, monkeypatch, route, cert):
+    from tests.test_revocation_external_crl_ca import _pem
+    pem_text = _pem(cert)
+    b64 = base64.b64encode(pem_text.encode()).decode()
+    if route in ('/api/v2/cas/import', '/api/v2/certificates/import'):
+        r = auth_client.post(route, data={'pem_content': pem_text, 'import_key': 'false'})
+        assert r.status_code in (200, 201), r.data[:400]
+    elif route == 'smart':
+        r = auth_client.post('/api/v2/import/execute', json={'content': pem_text})
+        assert r.status_code == 200, r.data[:400]
+        assert r.get_json()['data']['cas_imported'] == 1, r.data[:400]
+    elif route == 'opnsense':
+        from api.v2 import import_opnsense
+        from tests.test_opnsense_import import _Session
+        row = {'uuid': str(uuid.uuid4()), 'refid': uuid.uuid4().hex[:13], 'descr': f'opn {uuid.uuid4().hex[:6]}',
+               'crt': b64, 'serial': '1'}
+        monkeypatch.setattr(import_opnsense, 'create_session', lambda verify_ssl=True: _Session([row], []))
+        r = auth_client.post('/api/v2/import/opnsense/import', json={
+            'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's', 'verify_ssl': False, 'items': []})
+        assert r.status_code == 200, r.data[:400]
+        assert r.get_json()['data']['imported']['cas'] == 1, r.data[:400]
+    else:
+        from services.opnsense.importer import ImportMixin
+        with app.app_context():
+            assert ImportMixin().import_cas([{
+                'refid': uuid.uuid4().hex[:13], 'descr': f'opn {uuid.uuid4().hex[:6]}', 'crt': b64,
+                'subject': cert.subject.rfc4514_string(), 'issuer': cert.issuer.rfc4514_string()}])['imported'] == 1
+
+
+@pytest.mark.parametrize('reason', ['key_compromise', 'certificate_hold'])
+@pytest.mark.parametrize('route', ['/api/v2/cas/import', '/api/v2/certificates/import', 'smart',
+                                   'opnsense', 'opnsense-service'])
+def test_a_new_ca_imported_blocked_closes_the_sessions_below_it(app, auth_client, orphan, monkeypatch,
+                                                              route, reason):
+    from tests.test_revocation_external_crl_ca import _crl, _seconds_ago, _upload
+    o = orphan
+    r = _upload(auth_client, o['p']['id'], _crl(o['p_key'], o['p_cert'], entries=[
+        (o['x_cert'].serial_number, _seconds_ago(1), getattr(x509.ReasonFlags, reason), None)]))
+    assert r.status_code == 200, r.data[:300]
+    assert _profile(o['session']) == 200, 'I hangs under no CA UCM holds yet'
+    _import_new_ca(app, auth_client, monkeypatch, route, o['x_cert'])
+    assert app.test_client().get('/api/v2/account/profile', environ_overrides={
+        'peercert': o['held']['der']}).status_code == 401
+    assert _profile(o['session']) == 401
+    assert _profile(o['password']) == 200
+    assert _closure_audited(app, o['held']) == 1
+
+
+def test_a_new_ca_imported_active_closes_nothing(app, auth_client, orphan):
+    _import_new_ca(app, auth_client, None, '/api/v2/cas/import', orphan['x_cert'])
+    assert _profile(orphan['session']) == 200

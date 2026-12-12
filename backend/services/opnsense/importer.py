@@ -136,6 +136,9 @@ class ImportMixin:
         except Exception as e:
             db.session.rollback()
             stats['errors'].append(f"Database commit failed: {e}")
+        else:
+            from auth.certificate_sessions import close_under_new_cas
+            close_under_new_cas(created, username='import')
 
         return stats
 
