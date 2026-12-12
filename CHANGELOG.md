@@ -27,7 +27,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - System: an HTTPS certificate validity that is not a whole number is a 400 instead of a server error, and the ACME renewal window of a very long certificate no longer fails (#497).
 - Command palette: opened while the session was still being checked, a chosen certificate or CA opened nothing without a word; the palette now waits for the check, then opens.
-- mTLS: a CA that became revoked or on hold (in UCM, through an approved request, by its issuer's CRL, or brought into a revoked or held chain by an import or a parent link) left signed in the sessions its client certificates and those of the CAs below it had opened; they are now closed and audited (`session_revoke`).
+- mTLS: a CA that became revoked or on hold (in UCM, through an approved request, by its issuer's uploaded CRL, or brought into a revoked or held chain by an import or a parent link) left signed in the sessions its client certificates and those of the CAs below it had opened; they are now closed and audited (`session_revoke`).
 
 ## [3.8] - 2026-12-11
 
