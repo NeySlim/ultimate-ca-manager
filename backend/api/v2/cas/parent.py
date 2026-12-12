@@ -40,6 +40,8 @@ def confirm_ca_parent(ca_id):
     if ca is None:
         return error_response('CA not found', 404)
     username = getattr(getattr(g, 'current_user', None), 'username', None) or 'system'
+    from auth.certificate_sessions import blocked_before, close_if_now_blocked
+    was_blocked = blocked_before(ca)
     try:
         found = parent_confirmation.confirm(ca, db.session.get(CA, parent_id), username)
     except parent_confirmation.ConfirmationRefused as e:
@@ -53,6 +55,9 @@ def confirm_ca_parent(ca_id):
         action='ca_parent_confirmed', resource_type='ca', resource_id=ca_id, resource_name=ca_name,
         details=f'Parent "{parent_name}" (id {parent_id}) confirmed by hand: {found.reason}', success=True)
     clear_request_caches()  # the chain walks cached before the change are stale
+    # Linked under a revoked or held parent: the sessions of the certificates below the CA end
+    close_if_now_blocked(ca, was_blocked, f'their CA {ca_name} was linked by hand under {parent_name}, '
+                         'revoked or on hold', username=username)
     return success_response(data=db.session.get(CA, ca_id).to_dict(),
                             message=f'CA "{ca_name}" linked under "{parent_name}"')
 

@@ -301,3 +301,28 @@ def test_a_new_ca_imported_blocked_closes_the_sessions_below_it(app, auth_client
 def test_a_new_ca_imported_active_closes_nothing(app, auth_client, orphan):
     _import_new_ca(app, auth_client, None, '/api/v2/cas/import', orphan['x_cert'])
     assert _profile(orphan['session']) == 200
+
+
+def test_a_parent_confirmed_by_hand_that_is_revoked_closes_the_sessions(app, auth_client, create_cert,
+                                                                        enrol, mtls_on):
+    """A child whose GOST root cannot check its signature, its issuer DN differing only by case, hangs
+    under no CA until its parent is confirmed by hand; once linked under that revoked root, its certificates' sessions end."""
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from tests.test_ca_parent_confirmation import _confirm, _gost_pem, _import
+    from tests.test_revocation_external_crl_ca import _key_pem
+    tag, ski, child_key = uuid.uuid4().hex[:8], uuid.uuid4().bytes, rsa.generate_private_key(65537, 2048)
+    root = _import(auth_client, _gost_pem(f'CaRev Gost Root {tag}', serial=uuid.uuid4().int >> 66, ski=ski))
+    child = _import(auth_client, _gost_pem(f'CaRev Gost Child {tag}', issuer_cn=f'CAREV GOST ROOT {tag}',
+                                           serial=uuid.uuid4().int >> 66, aki=ski, key=child_key)
+                    + _key_pem(child_key), import_key='true')
+    with app.app_context():
+        db.session.get(CA, root['id']).revoked = True
+        db.session.commit()
+    held = enrol(create_cert(cn=f'carev-gost-{tag}.example.test', ca_id=child['id'])['id'])
+    session, password = _certificate_session(app, held), _password_session(app, held)
+    assert _profile(session) == 200
+    r = _confirm(auth_client, child['id'], root['id'])
+    assert r.status_code == 200, r.data[:400]
+    assert _profile(session) == 401
+    assert _profile(password) == 200
+    assert _closure_audited(app, held) == 1
