@@ -60,9 +60,17 @@ def close_certificate_sessions(enrolments, why, username=None):
              for e in enrolments if e is not None]
     if not marks:
         return 0
+    hit = {}  # the enrolments one of whose sessions matched: only those are named
+
+    def matches(data):
+        mark = next((m for m in marks if opened_with(data, m)), None)
+        if mark is not None:
+            hit.setdefault(mark.id, mark)
+        return mark is not None
+
     try:
         from utils.session_census import remove_sessions
-        closed = remove_sessions(lambda data: any(opened_with(data, mark) for mark in marks))
+        closed = remove_sessions(matches)
     except Exception as exc:  # noqa: BLE001 - the withdrawal stands; its sessions end at expiry
         logger.error("mTLS: the sessions of withdrawn certificate(s) %s were not closed: %s",
                      ', '.join(m.cert_serial or f'#{m.id}' for m in marks), exc, exc_info=True)
@@ -73,12 +81,13 @@ def close_certificate_sessions(enrolments, why, username=None):
                        ', '.join(m.cert_serial or f'#{m.id}' for m in marks))
         return None
     if closed:
-        names = ', '.join(f'{m.name} (serial {m.cert_serial})' for m in marks)
+        named = [m for m in marks if m.id in hit] or marks
+        names = ', '.join(f'{m.name} (serial {m.cert_serial})' for m in named)
         logger.info("mTLS: %s session(s) opened with %s closed: %s", closed, names, why)
         try:
             from services.audit_service import AuditService
             AuditService.log_action(
-                action='session_revoke', resource_type='session', resource_name=marks[0].name,
+                action='session_revoke', resource_type='session', resource_name=named[0].name,
                 details=f"{closed} session{'' if closed == 1 else 's'} opened with client "
                         f"certificate {names} closed: {why}",
                 success=True, username=username)

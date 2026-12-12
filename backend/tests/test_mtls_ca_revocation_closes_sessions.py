@@ -326,3 +326,21 @@ def test_a_parent_confirmed_by_hand_that_is_revoked_closes_the_sessions(app, aut
     assert _profile(session) == 401
     assert _profile(password) == 200
     assert _closure_audited(app, held) == 1
+
+
+def test_the_audit_names_only_the_certificates_whose_session_closed(app, auth_client, create_ca, create_cert,
+                                                                    enrol, mtls_on):
+    tag = uuid.uuid4().hex[:6]
+    sub = _intermediate(auth_client, create_ca(cn=f'CaRev Audit Root {tag}'), f'CaRev Audit Sub {tag}')
+    idle = enrol(create_cert(cn=f'carev-idle-{tag}.example.test', ca_id=sub['id'])['id'])
+    active = enrol(create_cert(cn=f'carev-active-{tag}.example.test', ca_id=sub['id'])['id'])
+    session = _certificate_session(app, active)
+    r = auth_client.post(f"/api/v2/cas/{sub['id']}/revoke",
+                         data=json.dumps({'reason': 'superseded'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    assert _profile(session) == 401
+    with app.app_context():
+        entry = AuditLog.query.filter(AuditLog.action == 'session_revoke',
+                                      AuditLog.details.like(f"%{active['username']} (serial%")).one()
+        assert entry.resource_name == active['username']
+        assert idle['username'] not in entry.details
