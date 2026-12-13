@@ -19,14 +19,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Changed
 
 - Validity: the ten-year ceiling of certificates and SSH certificates and the fifty-year ceiling of CAs are gone; a duration lasts at least 60 seconds and ends before 9999-12-31T23:59:59Z, and a value out of range is a 400 (#497).
-- SSH: the CA's maximum TTL is the policy: an explicit duration, range or enrollment token beyond it is refused instead of capped, and a default TTL above the maximum is refused when saved; a CA created with only a maximum takes the default of its type brought within it (#497).
-- Display: an expiry of 9999-12-31T23:59:59Z reads "No expiry" in the interface and CSV reports; the API and webhooks answer `no_expiry` true and `days_remaining` null (#497).
+- SSH: the CA's maximum TTL is the policy: an explicit duration beyond it, an enrollment token's included, is refused instead of capped, as a range already was, and a default TTL above the maximum is refused when saved; a CA created with only a maximum takes the default of its type brought within it (#497).
+- Display: an expiry of 9999-12-31T23:59:59Z reads "No expiry" in the interface and CSV reports; the API and webhooks answer `no_expiry` true, and a certificate `days_remaining` null (#497).
 - mTLS client certificate authentication is no longer experimental: its "Experimental" badge is gone from Settings and My Account.
 
 ### Fixed
 
 - System: an HTTPS certificate validity that is not a whole number is a 400 instead of a server error, and the ACME renewal window of a very long certificate no longer fails (#497).
-- Policies: a policy allowing only RSA-4096, EC-P521, a Brainpool curve or ML-DSA refused every request that named no key; the default key is now the first key the policies allow, the four historical defaults first, then RSA-4096, EC-P521 and the other keys UCM issues, and a refusal names the policies in conflict, each once (#500).
+- Policies: a policy allowing only RSA-4096, EC-P521, a Brainpool curve or ML-DSA refused every request that named no key; the default key is now the first key the policies allow, the four historical defaults first, then RSA-4096, EC-P521 and the other keys UCM issues, and a refusal names the policies in conflict (up to four), each once (#500).
 - Command palette: opened while the session was still being checked, a chosen certificate or CA opened nothing without a word; the palette now waits for the check, then opens.
 - mTLS: a CA that became revoked or on hold (in UCM, through an approved request, by its issuer's uploaded CRL, or brought into a revoked or held chain by an import or a parent link) left signed in the sessions its client certificates and those of the CAs below it had opened; they are now closed and audited (`session_revoke`).
 
