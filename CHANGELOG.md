@@ -36,7 +36,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
-- Discovery and SSL Checker: certificates behind STARTTLS (SMTP, IMAP, POP3, LDAP, FTP) are read, chosen by port (25, 587, 143, 110, 389, 21) or per analysis and check; a found certificate shows its protocol (#496).
+- Discovery and SSL Checker: certificates behind STARTTLS (SMTP, IMAP, POP3, LDAP, FTP) are read, chosen by port (25, 587, 143, 110, 389, 21) or per analysis and check; a found certificate shows its protocol, and the CSV export of discovered certificates ends with a `protocol` column (#496).
 - ACME: the DNS provider of an existing client order can be changed, from its detail or on several ticked orders at once (Change DNS provider), so a manual DNS-01 order can move to an automatic provider; the next renewal uses it (#495).
 - CAs: the deletion of a CA that issued sub-CAs or certificates offers to delete them with it, once its name is typed: the whole tree goes in one transaction or nothing does, a binding on any CA of the tree still refuses it, and each deletion is audited (#490).
 - CAs: deleting a tree that holds a CA in CA/Browser Forum mode first revokes the certificates of that CA still valid, for the reason chosen in the dialog (Cessation of operation by default); those revocations stay if the deletion then fails (#490).
@@ -44,6 +44,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - CAs: deleting a CA, alone or with its tree, is refused while another record of the same subject and key publishes its revocations, and the refusal names the way out (#490).
 - CAs: one deletion of a CA with what it issued takes at most 2,000 certificates; a larger tree is deleted sub-CA by sub-CA (#490).
 - ACME: an EAB credential can restrict its accounts to validation types (DV, OV, IV, EV or none) and ACME profiles, and limit the certificates issued over sliding windows from 1 second to 10 years; newOrder answers `unauthorized`, or `rateLimited` with Retry-After, and the EAB list shows each limit with its use (#491) (#477).
+- ACME: those EAB limits are checked again at finalize and at approval, and an order without a profile is refused once the credential lists profiles; the ACME proxy applies only the domain restrictions (#491).
 
 ### Changed
 
@@ -62,7 +63,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - CAs: a sub-CA created, imported, signed from a request or completed under a parent CA deleted at the same moment is refused with 409 instead of an error or an orphan CA (#490).
 - mTLS: signing in with a client certificate is refused while mTLS is turned off.
 - mTLS: turning mTLS off now signs out every session a client certificate opened or unlocked, and such a session is refused while mTLS stays off.
-- mTLS: deleting a CA now withdraws the mTLS enrolments of the certificates it issued and closes their sessions; the deletion dialog says how many (#490).
+- mTLS: deleting a CA now withdraws the mTLS enrolments of the certificates it issued and closes their sessions; the dialog that deletes a CA with what it issued says how many (#490).
 - mTLS: an enrolled certificate whose issuer is no longer in UCM no longer signs anyone in, its revocation status being unknown.
 - mTLS: a request authenticated by an API key that also presented a client certificate opened a session for the certificate's holder and wrote a `login_success` each time; the key alone now authenticates it.
 - mTLS: `auth_method` read `certificate` after the automatic sign-in by certificate but `mtls` after `/auth/login/mtls` or an unlock; every session a client certificate opens now reads `mtls`.
