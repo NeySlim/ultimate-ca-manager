@@ -87,6 +87,12 @@ test('a CA imported on the authorities page from its PKCS#12 keeps its key and o
 test('a P-521 root whose file starts with a line of text is read with its key; a file it cannot read is named (#482)', async ({ page, api }) => {
   const cn = uid('p521-root')
   const made = p521Root(cn)
+  // The socket of this tab delivers no event: the notices of tests beside would take the toast line
+  await page.routeWebSocket(/socket\.io/, ws => {
+    const server = ws.connectToServer()
+    ws.onMessage(message => server.send(message))
+    server.onMessage(message => { if (!String(message).startsWith('42["event"')) ws.send(message) })
+  })
 
   const dialog = await openSmartImport(page, '/cas')
   // The toast also feeds the dialog's screen-reader announcer: the visible toast line alone is recorded
