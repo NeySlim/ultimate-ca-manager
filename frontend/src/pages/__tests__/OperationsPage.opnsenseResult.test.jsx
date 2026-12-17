@@ -75,6 +75,7 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     for (const [key, count] of [['countImported', 1], ['countCompleted', 1], ['countSkipped', 13]]) {
       expect(within(dialog).getByText(k(key, { count }))).toBeTruthy()
     }
+    expect(within(dialog).getByText(k('countImported', { count: 1 })).closest('.badge').className).toContain('good')
     expect(within(dialog).getByText(k('refusedNotice', { count: 1 }))).toBeTruthy()
     const toggles = [...dialog.querySelectorAll('button[aria-expanded]')]
     expect(toggles.map((b) => b.textContent)).toEqual([
@@ -105,6 +106,14 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     fireEvent.click(within(dialog).getByText(k('heldAsCa', { name: 'Held 3' })))
     expect(openEntity).toHaveBeenCalledWith('ca', 103)
     await waitFor(() => expect(screen.queryByTestId('opnsense-report')).toBeNull())
+  })
+
+  it('shows a count of zero in a neutral tone and no completed CA count at zero', async () => {
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 12, errors: held.map((m) => m.text), messages: held })
+    const imported = within(dialog).getByText(k('countImported', { count: 0 })).closest('.badge')
+    expect(imported.className).toContain('muted')
+    expect(imported.className).not.toContain('good')
+    expect(within(dialog).queryByText(/countCompleted/)).toBeNull()
   })
 
   it('names the record held without a dead link for a reader who cannot open it', async () => {

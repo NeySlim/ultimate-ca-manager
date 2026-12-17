@@ -72,8 +72,8 @@ export function OpnsenseReportDialog({ report, onClose, onOpen }) {
     <AtelierDialog title={t('importExport.opnsense.reportTitle')} size="narrow" onClose={onClose} testId="opnsense-report"
       returnTo="test-opnsense" skipReturn={() => opened.current}>
       <div className="opn-report-counts">
-        <Pill label={k('countImported', { count: report.imported })} tone="good" icon="upload" />
-        <Pill label={k('countCompleted', { count: report.completed })} tone="good" />
+        <Pill label={k('countImported', { count: report.imported })} tone={report.imported ? 'good' : 'muted'} icon="upload" />
+        {report.completed > 0 && <Pill label={k('countCompleted', { count: report.completed })} tone="good" />}
         <Pill label={k('countSkipped', { count: report.skipped })} tone="muted" />
       </div>
       {refused > 0 && <div className="notice warn"><Icon name="warning" /><span>{k('refusedNotice', { count: refused })}</span></div>}
