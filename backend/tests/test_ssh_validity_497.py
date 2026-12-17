@@ -145,7 +145,7 @@ class TestNoExpiry:
         assert auth_client.get(f'/api/v2/ssh/certificates/{cert["id"]}').get_json()['data']['status'] == 'valid'
         from models import AuditLog
         with app.app_context():
-            entry = AuditLog.query.filter_by(resource_type='ssh_certificate', resource_id=str(cert['id'])).first()
+            entry = AuditLog.query.filter_by(resource_type='ssh_certificate', resource_id=str(cert['id'])).order_by(AuditLog.id.desc()).first()
             assert 'without expiry' in entry.details
 
     def test_a_ca_with_max_ttl_refuses_it(self, auth_client):
