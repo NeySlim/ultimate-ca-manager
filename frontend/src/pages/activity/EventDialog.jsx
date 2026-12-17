@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { AtelierDialog } from '../../components/atelier/AtelierDialog'
 import { CodeValue, Facts } from '../../components/atelier/Detail'
 import { Breakable } from '../../components/atelier/Breakable'
+import { Icon } from '../../components/atelier/Icon'
 import { actionLabel } from './activityTypes'
 import { actionDetail } from './actionDetails'
 import { fullTime } from './activityDates'
@@ -33,7 +34,7 @@ export function EventDialog({ log, locale, resource, onClose, onInspect, canInsp
           log.user_agent && { label: t('audit.client'), value: log.user_agent, long: true },
         ]} />
         {/* Any marked entry says why its id leads nowhere, button or not: text, not a tooltip */}
-        {log.foreign_resource && <p className="notice" role="note">{t('audit.foreignResource')}</p>}
+        {log.foreign_resource && <p className="notice" role="note"><Icon name="help" /><span>{t('audit.foreignResource')}</span></p>}
       </div>
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" onClick={onClose}>{t('common.close')}</button>

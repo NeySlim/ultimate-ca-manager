@@ -87,4 +87,12 @@ describe('the event dialog', () => {
     expect(screen.queryByRole('button', { name: /audit\.(inspectCertificate|viewAuthority)/ })).toBeNull()
     expect(screen.getByRole('note')).toHaveTextContent('audit.foreignResource')
   })
+
+  it('draws the note as every other notice: an icon, then its text in a span', () => {
+    render(<EventDialog log={{ ...LOG, foreign_resource: true }} locale="en" resource="x"
+      onClose={vi.fn()} onInspect={vi.fn()} canInspect={() => true} />)
+    const note = screen.getByRole('note')
+    expect(note.firstElementChild).toHaveClass('icon')
+    expect(note.querySelector(':scope > span')).toHaveTextContent('audit.foreignResource')
+  })
 })
