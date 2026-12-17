@@ -500,9 +500,10 @@ def _reset_pg_sequences(engine, raise_only=False):
     logger.info("Reset %d PostgreSQL sequence(s), %d failed", done, failed)
 
 
-# Tables whose ids are never handed out again (150, 183, 197): a backend switch carries
+# Tables whose ids are never handed out again (150, 183, 197, 199): a backend switch carries
 # their counter, since audit entries and other rows still name a deleted id
-NEVER_REUSED_IDS = ('users', 'certificates', 'certificate_authorities', 'certificate_templates')
+NEVER_REUSED_IDS = ('users', 'certificates', 'certificate_authorities', 'certificate_templates',
+                    'ssh_cas', 'ssh_certificates', 'ssh_hosts')
 _PG_LAST_VALUE_SQL = text(
     "SELECT pg_sequence_last_value(CAST(pg_get_serial_sequence(:t, 'id') AS regclass))")
 

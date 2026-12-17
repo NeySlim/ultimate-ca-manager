@@ -24,8 +24,10 @@ class SSHCertificateAuthority(db.Model if db else object):
     """SSH Certificate Authority — manages OpenSSH CA key pairs"""
 
     __tablename__ = 'ssh_cas'
-    # One HSM key backs one SSH CA at most (migration 163); NULLs stay distinct
-    __table_args__ = (db.Index('uq_ssh_cas_hsm_key_id', 'hsm_key_id', unique=True),) if db else ()
+    # One HSM key backs one SSH CA at most (migration 163); NULLs stay distinct. An id is
+    # never handed out again (199): the audit names a deleted CA by it
+    __table_args__ = (db.Index('uq_ssh_cas_hsm_key_id', 'hsm_key_id', unique=True),
+                      {'sqlite_autoincrement': True}) if db else ()
 
     id = db.Column(db.Integer, primary_key=True)
     refid = db.Column(db.String(36), unique=True, nullable=False, index=True,
@@ -182,10 +184,12 @@ class SSHCertificate(db.Model if db else object):
 
     __tablename__ = 'ssh_certificates'
     # A KRL revokes by serial (PROTOCOL.krl): a non-zero serial once per CA; rows issued twice
-    # before 3.0 keep their number, marked by upgrade step 168 (utils/ssh_serials.py)
+    # before 3.0 keep their number, marked by upgrade step 168 (utils/ssh_serials.py). An id is
+    # never handed out again (199): the audit names a deleted certificate by it
     __table_args__ = (db.Index('uq_ssh_certificates_ca_serial', 'ssh_ca_id', 'serial', unique=True,
                                sqlite_where=db.text('serial <> 0 AND NOT serial_duplicate'),
-                               postgresql_where=db.text('serial <> 0 AND NOT serial_duplicate')),) if db else ()
+                               postgresql_where=db.text('serial <> 0 AND NOT serial_duplicate')),
+                      {'sqlite_autoincrement': True}) if db else ()
 
     id = db.Column(db.Integer, primary_key=True)
     refid = db.Column(db.String(36), unique=True, nullable=False, index=True,
@@ -459,6 +463,8 @@ class SSHHost(db.Model if db else object):
     the certificate it presents now, renewed by proof of possession of that key."""
 
     __tablename__ = 'ssh_hosts'
+    # An id is never handed out again (199): the audit names a host deleted with its CA by it
+    __table_args__ = {'sqlite_autoincrement': True}
 
     id = db.Column(db.Integer, primary_key=True)
     refid = db.Column(db.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
