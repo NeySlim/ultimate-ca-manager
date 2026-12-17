@@ -6267,7 +6267,7 @@
       "failed": "non riuscito",
       "noAudit": "Il tuo ruolo non può leggere il log di audit: vengono mostrate solo le date del record del certificato.",
       "auditFailed": "Impossibile leggere il log di audit: vengono mostrate solo le date del record del certificato.",
-      "scope": "Voci del log di audit tra le ultime {{count}} operazioni sui certificati, e le date del record del certificato."
+      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
     "detach": "Stacca in una finestra"
   },

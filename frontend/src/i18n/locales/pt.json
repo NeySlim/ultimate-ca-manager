@@ -6267,7 +6267,7 @@
       "failed": "falhou",
       "noAudit": "Sua função não pode ler o registro de auditoria: apenas são exibidas as datas do registro do certificado.",
       "auditFailed": "Não foi possível ler o registro de auditoria: apenas são exibidas as datas do registro do certificado.",
-      "scope": "Entradas do registro de auditoria entre as últimas {{count}} operações sobre certificados e as datas do registro do certificado."
+      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
     "detach": "Destacar em uma janela"
   },

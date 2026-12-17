@@ -6267,7 +6267,7 @@
       "failed": "fehlgeschlagen",
       "noAudit": "Ihre Rolle darf das Audit-Protokoll nicht lesen: Es werden nur die Daten des Zertifikatseintrags angezeigt.",
       "auditFailed": "Das Audit-Protokoll konnte nicht gelesen werden: Es werden nur die Daten des Zertifikatseintrags angezeigt.",
-      "scope": "Einträge des Audit-Protokolls unter den letzten {{count}} Vorgängen an Zertifikaten sowie die Daten des Zertifikatseintrags."
+      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
     "detach": "In ein Fenster lösen"
   },

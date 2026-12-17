@@ -6267,7 +6267,7 @@
       "failed": "失败",
       "noAudit": "您的角色无法读取审计日志：仅显示证书记录中的日期。",
       "auditFailed": "无法读取审计日志：仅显示证书记录中的日期。",
-      "scope": "最近 {{count}} 次证书操作中的审计日志条目，以及证书记录中的日期。"
+      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
     "detach": "分离为窗口"
   },

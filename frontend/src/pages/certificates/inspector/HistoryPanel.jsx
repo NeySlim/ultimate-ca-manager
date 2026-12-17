@@ -24,11 +24,14 @@ export function HistoryPanel({ cert }) {
     if (!canAudit) return undefined
     let cancelled = false
     setState('loading')
-    auditService.getLogs({ resource_type: 'certificate', per_page: AUDIT_WINDOW })
+    // This certificate's entries only, none older than its record: an id SQLite handed out
+    // again never shows the history of the certificate that held it before
+    const since = cert.created_at ? { date_from: cert.created_at } : {}
+    auditService.getLogs({ resource_type: 'certificate', resource_id: cert.id, ...since, per_page: AUDIT_WINDOW })
       .then((res) => { if (!cancelled) { setLogs(res?.data || []); setState('ready') } })
       .catch(() => { if (!cancelled) setState('failed') })
     return () => { cancelled = true }
-  }, [canAudit, cert.id])
+  }, [canAudit, cert.id, cert.created_at])
 
   const entries = historyEntries(cert, logs)
   const label = (e) => {

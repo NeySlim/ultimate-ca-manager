@@ -6267,7 +6267,7 @@
       "failed": "échec",
       "noAudit": "Votre rôle ne peut pas lire le journal d’audit : seules les dates de la fiche du certificat sont affichées.",
       "auditFailed": "Le journal d’audit n’a pas pu être lu : seules les dates de la fiche du certificat sont affichées.",
-      "scope": "Entrées du journal d’audit parmi les {{count}} dernières opérations sur les certificats, et dates de la fiche du certificat."
+      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
     "detach": "Détacher dans une fenêtre"
   },

@@ -6267,7 +6267,7 @@
       "failed": "失敗",
       "noAudit": "このロールでは監査ログを読み取れないため、証明書レコードの日付のみ表示しています。",
       "auditFailed": "監査ログを読み取れなかったため、証明書レコードの日付のみ表示しています。",
-      "scope": "証明書に対する直近 {{count}} 件の操作に含まれる監査ログのエントリと、証明書レコードの日付。"
+      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
     "detach": "ウィンドウに切り離す"
   },
