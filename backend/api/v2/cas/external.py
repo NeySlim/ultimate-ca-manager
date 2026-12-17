@@ -100,8 +100,6 @@ def install_ca_certificate(ca_id):
     ca = db.session.get(CA, ca_id)
     if not ca:
         return error_response('CA not found', 404)
-    if ca.offline:
-        return error_response('CA is offline; restore it before installing a certificate', 409)
 
     cert_data = None
     if 'file' in request.files and request.files['file'].filename:
@@ -136,6 +134,9 @@ def install_ca_certificate(ca_id):
         same = False  # unreadable here: complete_external_ca gives the refusal
     if same:
         return _already_installed(ca)
+    # After the held certificate, as under the lock in complete_external_ca
+    if ca.offline:
+        return error_response('CA is offline; restore it before installing a certificate', 409)
 
     username = _actor_username()
     try:

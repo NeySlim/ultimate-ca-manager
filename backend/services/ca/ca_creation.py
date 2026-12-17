@@ -890,11 +890,12 @@ class CACreationMixin:
         # Every decision below is made on the row locked until the caller's commit (#504)
         if lock_ca_row(ca.id) is None:
             raise CADeletedDuringImport('CA was deleted during the operation')
-        if ca.offline:
-            raise CAOffline()
-        # Installed meanwhile by another request: answered as the sequential case, nothing written
+        # Installed meanwhile by another request: answered as the sequential case, nothing written;
+        # held before offline, the order of the routes
         if holds_certificate(ca, cert) and (ca.has_private_key or not arriving_prv):
             raise CertificateAlreadyHeld()
+        if ca.offline:
+            raise CAOffline()
         if (ca.prv, ca.hsm_key_id) != decided_on:
             raise CAKeyChanged()
         was_pending = ca.is_pending

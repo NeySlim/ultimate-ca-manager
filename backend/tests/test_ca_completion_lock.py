@@ -249,6 +249,83 @@ def test_a_renewal_request_made_before_the_lock_is_not_kept_by_the_update(app, a
     assert (after['crt'], after['csr']) == (_b64(held), csr)
 
 
+def _assert_already_installed(response, route):
+    assert response.status_code == 200, response.data
+    if route == 'smart':
+        result = get_json(response)['data']
+        assert result['success'] is True and result['cas_completed'] == 0 and result['cas_imported'] == 0, result
+    else:
+        assert get_json(response)['message'] == 'CA certificate already installed', response.data
+
+
+def _offline_holding(app, ca_id, cert):
+    with app.app_context():
+        from models import db, CA
+        row = db.session.get(CA, ca_id)
+        row.crt, row.serial_number, row.csr = _b64(cert), str(cert.serial_number), None
+        row.offline, row.offline_mode = True, 'password_protected'
+        db.session.commit()
+
+
+@pytest.mark.parametrize('raced', [False, True])
+@pytest.mark.parametrize('route', ROUTES)
+def test_the_certificate_an_offline_ca_holds_is_already_installed_with_or_without_a_race(
+        app, auth_client, monkeypatch, announced, route, raced):
+    """Held before offline, under the lock as in the routes: the same 200, nothing written."""
+    cn = f'Lock Offline Held {_tag(route)} {raced} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, held_days=200)
+    c2 = _signed(cn, key, root, root_key, 10)
+    if raced:
+        hit = _race(monkeypatch, ca_id, crt=_b64(c2), serial_number=str(c2.serial_number), csr=None,
+                    offline=True, offline_mode='password_protected')
+    else:
+        _offline_holding(app, ca_id, c2)
+    before, audits = _state(app, ca_id), _audits(app, ca_id)
+    r = _send(auth_client, route, ca_id, c2)
+    assert not raced or hit, 'the CA row was never locked'
+    _assert_already_installed(r, route)
+    expected = {**before, 'crt': _b64(c2), 'serial_number': str(c2.serial_number), 'csr': None}
+    assert _state(app, ca_id) == expected
+    assert _audits(app, ca_id) == audits and announced == []
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_the_certificate_installed_meanwhile_on_a_ca_taken_offline_is_already_installed_on_the_update(
+        app, auth_client, monkeypatch, announced, path):
+    """No renewal request: the update path reads the held certificate before offline too."""
+    cn = f'Lock Offline Held NoCsr {_tag(path)} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, csr=False, held_days=200)
+    c2 = _signed(cn, key, root, root_key, 10)
+    hit = _race(monkeypatch, ca_id, crt=_b64(c2), serial_number=str(c2.serial_number),
+                offline=True, offline_mode='password_protected')
+    before, audits = _state(app, ca_id), _audits(app, ca_id)
+    r = _send(auth_client, path, ca_id, c2)
+    assert hit, 'the CA row was never locked'
+    _assert_already_installed(r, path)
+    assert _state(app, ca_id) == {**before, 'crt': _b64(c2), 'serial_number': str(c2.serial_number)}
+    assert _audits(app, ca_id) == audits and announced == []
+
+
+@pytest.mark.parametrize('raced', [False, True])
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_the_labels_given_with_the_certificate_an_offline_ca_holds_are_not_applied(
+        app, auth_client, monkeypatch, announced, path, raced):
+    cn = f'Lock Offline Labels {_tag(path)} {raced} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, held_days=200)
+    c2 = _signed(cn, key, root, root_key, 10)
+    if raced:
+        _race(monkeypatch, ca_id, crt=_b64(c2), serial_number=str(c2.serial_number), csr=None,
+              offline=True, offline_mode='password_protected')
+    else:
+        _offline_holding(app, ca_id, c2)
+    before, audits = _state(app, ca_id), _audits(app, ca_id)
+    r = _send(auth_client, path, ca_id, c2, name='Lock Offline Renamed 504', description='Lock offline described')
+    _assert_already_installed(r, path)
+    expected = {**before, 'crt': _b64(c2), 'serial_number': str(c2.serial_number), 'csr': None}
+    assert _state(app, ca_id) == expected
+    assert _audits(app, ca_id) == audits and announced == []
+
+
 # --- Offline and restore decide on the locked row ------------------------------------------------
 
 def test_taking_offline_a_ca_taken_offline_meanwhile_is_refused(app, auth_client, monkeypatch):

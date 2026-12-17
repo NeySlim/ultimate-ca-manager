@@ -479,13 +479,14 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     # The key state is read again under the CA row lock: an HSM key attached since the decision is seen
     if lock_ca_row(existing_ca.id) is None:
         raise CADeletedDuringImport('CA was deleted during the operation')
+    # Installed meanwhile by another request: the sequential "already installed" answer, nothing written;
+    # held before offline, the order of the routes
+    if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
+        raise CertificateAlreadyHeld()
     # An offline CA takes neither a certificate nor a key through an import; restore-primary's
     # same-key swap passes refuse_offline=False and leaves the key state as it is
     if existing_ca.offline and refuse_offline:
         raise CAOffline()
-    # Installed meanwhile by another request: the sequential "already installed" answer, nothing written
-    if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
-        raise CertificateAlreadyHeld()
     if (existing_ca.is_pending, existing_ca.csr) != chosen_path:
         raise CAChangedMeanwhile('This CA changed meanwhile; import the certificate again')
     if not key_pem and (existing_ca.prv, existing_ca.hsm_key_id) != decided_on:
@@ -895,15 +896,16 @@ def holds_certificate(ca, cert):
 
 def keep_held_certificate(ca, *, name=None, description=None, scope=None, username='system'):
     """The very certificate *ca* holds, imported again: key, request and chain stay as they are, only
-    the labels given apply (audited and announced as ca.updated when they change). Returns (data,
-    error response or None)."""
+    the labels given apply (audited and announced as ca.updated when they change), none on an offline
+    CA, which an import does not change. Returns (data, error response or None)."""
     from services.audit_service import AuditService
     from services.ca import labels as ca_labels
     import logging
     from utils.db_transaction import safe_commit
     old_name, old_description = ca.descr, ca.description
-    ca.descr = name or ca.descr
-    ca.description = description or ca.description
+    if not ca.offline:
+        ca.descr = name or ca.descr
+        ca.description = description or ca.description
     changed = ca_labels.changes(old_name, old_description, ca)
     if changed:
         ok, err = safe_commit(logging.getLogger(__name__), "Failed to update CA")
