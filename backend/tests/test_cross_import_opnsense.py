@@ -74,3 +74,18 @@ def test_certificates_naming_an_attached_entry_link_to_its_counterpart_and_its_k
         root = CA.query.filter_by(descr=pki.name_b).one()
         assert Certificate.query.filter_by(descr=f'leaf {pki.tag}').one().caref == root.refid
         assert root.prv and load_pem_bytes(root.prv)
+
+
+def test_a_cross_certificate_the_attachment_refuses_is_a_typed_refusal(auth_client, monkeypatch):
+    from services.ca import cross_certs
+
+    def refuse(crt, source):
+        raise cross_certs.CrossCertError('refused for the test')
+    monkeypatch.setattr(cross_certs, 'attach_to_counterpart', refuse)
+    pki = build_cross_pki()
+    body = _run(auth_client, monkeypatch, [_row(pki.cross_b, 'B cross')])
+    [entry] = body['messages']
+    assert (entry['kind'], entry['type'], entry['code'], entry['held']) == (
+        'refused', 'ca', 'cross_certificate_refused', None), entry
+    assert entry['name'] == 'B cross' and entry['params'] == {'reason': 'refused for the test'}, entry
+    assert body['errors'] == [entry['text']]

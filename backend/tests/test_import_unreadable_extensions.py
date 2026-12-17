@@ -86,6 +86,9 @@ def test_the_opnsense_import_skips_the_unreadable_row_and_names_why(app, auth_cl
     data = get_json(r)['data']
     assert data['skipped'] == 1 and data['imported'] == {'cas': 0, 'certificates': 0}
     assert len(data['errors']) == 1 and cn in data['errors'][0] and 'extension' in data['errors'][0]
+    [entry] = data['messages']
+    assert (entry['kind'], entry['type'], entry['code'], entry['held']) == (
+        'refused', 'ca' if ca else 'certificate', 'unreadable_certificate', None), entry
     with app.app_context():
         assert CA.query.filter_by(refid=rows[0]['refid']).count() == 0
         assert Certificate.query.filter_by(refid=rows[0]['refid']).count() == 0

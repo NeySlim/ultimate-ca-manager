@@ -620,6 +620,38 @@ class TestRacesUnderTheCaLock:
         expected = {'id': ca_id, 'name': cn} if readable else None
         assert _typed(data, 'already held') == ('held', 'ca', 'held_meanwhile', expected), data
 
+    @pytest.mark.parametrize('race, code', [({'offline': True}, 'pending_offline'),
+                                            ({'prv': 'another key'}, 'pending_key_changed'),
+                                            ('deleted', 'pending_deleted'), ('changed', 'pending_changed')])
+    def test_a_waiting_ca_changed_under_its_lock_refuses_the_row_typed(
+            self, app, auth_client, monkeypatch, race, code):
+        from services import import_service
+        from tests.test_ca_completion_lock import _race
+        cn = f'OPN Lock Race {uuid.uuid4().hex[:6]}'
+        root, root_key = _external_root(cn)
+        key = _gen()
+        pending_id = _pending(app, cn, key)
+        if isinstance(race, str):
+            # Deleted: the lock finds no row; changed: as the lock of another install path answers
+            real = import_service.lock_ca_row
+
+            def lock(i):
+                if i != pending_id:
+                    return real(i)
+                if race == 'changed':
+                    raise import_service.CAChangedMeanwhile('This CA changed meanwhile')
+            monkeypatch.setattr(import_service, 'lock_ca_row', lock)
+        else:
+            _race(monkeypatch, pending_id, commit=False, **race)
+
+        data = _import(auth_client, monkeypatch, [_ca_row(_cert(cn, key, issuer_cert=root, signer=root_key),
+                                                          f'{cn} raced')])
+
+        assert data['cas_completed'] == 0 and data['imported']['cas'] == 0, data
+        assert _typed(data, f'{cn} raced') == ('refused', 'ca', code, None), data
+        assert data['messages'][0]['params']['target'] == cn, data
+        assert _row(app, pending_id)['crt'] == ''
+
     def test_a_deadlock_under_the_ca_lock_answers_409_try_again(self, app, auth_client, monkeypatch):
         from tests.test_ca_completion_lock import _deadlock
         tag = uuid.uuid4().hex[:6]
