@@ -293,6 +293,110 @@ class TestAUserIdCrossesTheSwitchUnused:
         assert _next_user_id(pg_target) > gone
 
 
+_FIRST_ROW_AFTER_THE_SWITCH = {
+    'certificates': "INSERT INTO certificates (refid, descr) "
+                    "VALUES ('after-switch', 'after switch') RETURNING id",
+    'certificate_authorities': "INSERT INTO certificate_authorities (refid, descr, crt) "
+                               "VALUES ('after-switch', 'after switch', 'x') RETURNING id",
+    'certificate_templates': "INSERT INTO certificate_templates (name, template_type, extensions_template) "
+                             "VALUES ('after switch', 'custom', '{}') RETURNING id",
+}
+
+
+def _next_id(url, table):
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            return conn.execute(text(_FIRST_ROW_AFTER_THE_SWITCH[table])).scalar()
+    finally:
+        engine.dispose()
+
+
+def _deleted_last_certificate(auth_client, create_cert):
+    """The id of a certificate issued, revoked and deleted: the highest ever handed out."""
+    made = create_cert(cn='switch-high-water.example.com')
+    r = auth_client.post(f"/api/v2/certificates/{made['id']}/revoke",
+                         data=json.dumps({'reason': 'unspecified'}), content_type='application/json')
+    assert r.status_code == 200, r.data
+    assert auth_client.delete(f"/api/v2/certificates/{made['id']}").status_code in (200, 204)
+    return made['id']
+
+
+class TestACertificateIdCrossesTheSwitchUnused:
+    """A deleted certificate's id stays retired on the target: its audit entries name it."""
+
+    def test_migration_to_sqlite(self, app, auth_client, create_cert, sqlite_target):
+        gone = _deleted_last_certificate(auth_client, create_cert)
+        with app.app_context():
+            ok, message, _ = migration.migrate_data(sqlite_target)
+        assert ok is True, message
+        assert _next_id(sqlite_target, 'certificates') > gone
+
+    def test_bootstrap_to_sqlite(self, app, auth_client, create_cert, sqlite_target):
+        gone = _deleted_last_certificate(auth_client, create_cert)
+        with app.app_context():
+            ok, message, _ = migration.bootstrap_auth_to_target(sqlite_target)
+        assert ok is True, message
+        assert _next_id(sqlite_target, 'certificates') > gone
+
+    @_needs_pg
+    def test_migration_to_postgresql(self, app, auth_client, create_cert, pg_target):
+        gone = _deleted_last_certificate(auth_client, create_cert)
+        with app.app_context():
+            ok, message, _ = migration.migrate_data(pg_target)
+        assert ok is True, message
+        assert _next_id(pg_target, 'certificates') > gone
+
+    @_needs_pg
+    def test_bootstrap_to_postgresql(self, app, auth_client, create_cert, pg_target):
+        gone = _deleted_last_certificate(auth_client, create_cert)
+        with app.app_context():
+            ok, message, _ = migration.bootstrap_auth_to_target(pg_target)
+        assert ok is True, message
+        assert _next_id(pg_target, 'certificates') > gone
+
+
+def _deleted_last_ca(auth_client, create_ca):
+    made = create_ca(cn='Switch High Water CA')
+    assert auth_client.delete(f"/api/v2/cas/{made['id']}").status_code in (200, 204)
+    return made['id']
+
+
+def _deleted_last_template(app):
+    from models.certificate_template import CertificateTemplate
+    with app.app_context():
+        made = CertificateTemplate(name='switch high water', template_type='custom',
+                                   extensions_template='{}')
+        db.session.add(made)
+        db.session.commit()
+        gone = made.id
+        db.session.delete(made)
+        db.session.commit()
+    return gone
+
+
+class TestACaOrTemplateIdCrossesTheSwitchUnused:
+    """Same rule for the AC and template ids that 183 retired on upgrade."""
+
+    @pytest.mark.parametrize('target', ['sqlite', pytest.param('pg', marks=_needs_pg)])
+    def test_a_deleted_ca(self, app, auth_client, create_ca, target, request):
+        url = request.getfixturevalue('sqlite_target' if target == 'sqlite' else 'pg_target')
+        gone = _deleted_last_ca(auth_client, create_ca)
+        with app.app_context():
+            ok, message, _ = migration.migrate_data(url)
+        assert ok is True, message
+        assert _next_id(url, 'certificate_authorities') > gone
+
+    @pytest.mark.parametrize('target', ['sqlite', pytest.param('pg', marks=_needs_pg)])
+    def test_a_deleted_template(self, app, target, request):
+        url = request.getfixturevalue('sqlite_target' if target == 'sqlite' else 'pg_target')
+        gone = _deleted_last_template(app)
+        with app.app_context():
+            ok, message, _ = migration.migrate_data(url)
+        assert ok is True, message
+        assert _next_id(url, 'certificate_templates') > gone
+
+
 class TestTheDataKeysCrossTheSwitch:
     """A switch without data carries values under the DEK: it carries the DEK rows too."""
 
