@@ -203,7 +203,7 @@ def _renewal_revoked_by_the_served_crl(auth_client, o, reason='superseded'):
     """A renewal of the active child (same key, same issuer) whose serial the root's uploaded CRL lists."""
     from tests.test_revocation_external_crl_ca import _ca_cert, _crl, _seconds_ago, _upload
     renewal = _ca_cert(o['child_cert'].subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value,
-                       o['child_key'], o['root_cert'], o['root_key'])
+                       o['child_key'], o['root_cert'], o['root_key'], days_ago=0)
     r = _upload(auth_client, o['root']['id'], _crl(o['root_key'], o['root_cert'], entries=[
         (renewal.serial_number, _seconds_ago(1), getattr(x509.ReasonFlags, reason), None)]))
     assert r.status_code == 200, r.data[:300]

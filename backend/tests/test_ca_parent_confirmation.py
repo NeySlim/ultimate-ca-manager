@@ -54,11 +54,11 @@ def _gost_pem(cn, issuer_cn=None, serial=1, ski=None, aki=None, key=None):
     return x509.load_der_x509_certificate(der).public_bytes(serialization.Encoding.PEM).decode()
 
 
-def _rsa_pem(cn, key, issuer_cn=None, signer=None, serial=1):
+def _rsa_pem(cn, key, issuer_cn=None, signer=None, serial=1, not_before=dt.datetime(2026, 1, 1)):
     name = lambda v: x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, v)])  # noqa: E731
     cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(name(issuer_cn or cn))
             .public_key(key.public_key()).serial_number(serial)
-            .not_valid_before(dt.datetime(2026, 1, 1)).not_valid_after(dt.datetime(2036, 1, 1))
+            .not_valid_before(not_before).not_valid_after(dt.datetime(2036, 1, 1))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .sign(signer or key, hashes.SHA256()))
     return cert.public_bytes(serialization.Encoding.PEM).decode()

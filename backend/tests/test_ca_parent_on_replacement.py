@@ -657,7 +657,8 @@ def test_a_subject_change_on_install_warns_that_the_cas_issued_under_the_former_
     if revoked:
         _revoke_by_flag(app, sub['id'])
     r = auth_client.post(f"/api/v2/cas/{w['child']['id']}/certificate", content_type='multipart/form-data', data={
-        'pem_content': _rsa_pem(f"{w['cn']} Renamed", w['key'], w['root_cn'], w['root_key'], serial=_serial())})
+        'pem_content': _rsa_pem(f"{w['cn']} Renamed", w['key'], w['root_cn'], w['root_key'], serial=_serial(),
+                                not_before=dt.datetime(2026, 2, 1))})
     assert r.status_code == 200, r.data
     said = [m for m in get_json(r)['data']['warnings'] if m.startswith('Certificate subject differs')]
     assert len(said) == 1
@@ -683,7 +684,8 @@ def test_a_subject_change_does_not_warn_of_a_parent_confirmed_by_hand(app, auth_
         confirmed.parent_confirmed_by, confirmed.parent_confirmed_at = 'admin', dt.datetime(2026, 3, 1)
         db.session.commit()
     r = auth_client.post(f"/api/v2/cas/{w['child']['id']}/certificate", content_type='multipart/form-data', data={
-        'pem_content': _rsa_pem(f"{w['cn']} Renamed", w['key'], w['root_cn'], w['root_key'], serial=_serial())})
+        'pem_content': _rsa_pem(f"{w['cn']} Renamed", w['key'], w['root_cn'], w['root_key'], serial=_serial(),
+                                not_before=dt.datetime(2026, 2, 1))})
     assert r.status_code == 200, r.data
     said = [m for m in get_json(r)['data']['warnings'] if m.startswith('Certificate subject differs')]
     assert len(said) == 1

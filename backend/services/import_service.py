@@ -255,6 +255,10 @@ class ImportConflict(ValueError):
     """The record cannot be updated from the imported certificate; nothing was changed."""
 
 
+class LaterCertificateHeld(ValueError):
+    """The CA holds a certificate of this key issued after the uploaded one (#504)."""
+
+
 def _spki(public_key):
     return public_key.public_bytes(
         encoding=serialization.Encoding.DER,

@@ -136,13 +136,13 @@ class TestExternalCaUnderRevokedAncestor:
             sub_cert = x509.load_pem_x509_certificate(base64.b64decode(sub_obj.crt))
             root_cert = x509.load_pem_x509_certificate(base64.b64decode(root_obj.crt))
             now = datetime.now(timezone.utc)
-            def issued_by(issuer_cert, issuer_key):
+            def issued_by(issuer_cert, issuer_key, days_ago=1):
                 return (x509.CertificateBuilder().subject_name(csr.subject).issuer_name(issuer_cert.subject)
                         .public_key(csr.public_key()).serial_number(x509.random_serial_number())
-                        .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=365))
+                        .not_valid_before(now - timedelta(days=days_ago)).not_valid_after(now + timedelta(days=365))
                         .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
                         .sign(issuer_key, hashes.SHA256()))
-            first = issued_by(sub_cert, get_ca_signing_key(sub_obj))
+            first = issued_by(sub_cert, get_ca_signing_key(sub_obj), days_ago=2)
             healthy = issued_by(root_cert, get_ca_signing_key(root_obj))
         pem = lambda c: c.public_bytes(serialization.Encoding.PEM).decode()
         r = auth_client.post(f"/api/v2/cas/{ext['id']}/certificate", data={'pem_content': pem(first)}, content_type='multipart/form-data')

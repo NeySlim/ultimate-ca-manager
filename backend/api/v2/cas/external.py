@@ -12,16 +12,18 @@ from flask import request, g, Response
 import base64
 import logging
 
+from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
 from auth import ca_scope
 from auth.unified import require_auth
-from utils.response import success_response, error_response
+from utils.response import success_response, error_response, LATER_CERTIFICATE_HELD
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import content_disposition
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
-from services.import_service import CrossCertificateImport, cross_mode_from, keyless_duplicate_warnings
+from services.import_service import (
+    CrossCertificateImport, LaterCertificateHeld, cross_mode_from, holds_certificate, keyless_duplicate_warnings)
 from utils.certificate_readability import UnreadableCertificate, load_certificate, require_readable_extensions
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
@@ -116,10 +118,23 @@ def install_ca_certificate(ca_id):
     if cross_mode not in ('auto', 'replace'):
         return error_response('cross_mode must be auto or replace on this route', 400)
 
+    # The certificate held again is a no-op: the outstanding request is kept
+    try:
+        same = holds_certificate(ca, x509.load_pem_x509_certificate(cert_pem))
+    except Exception:
+        same = False  # unreadable here: complete_external_ca gives the refusal
+    if same:
+        duplicates, duplicate_details = keyless_duplicate_warnings(ca, ca_scope.read_scope_of('read:cas'))
+        return success_response(data={**ca.to_dict(), 'warnings': duplicates, 'warning_details': duplicate_details},
+                                message='CA certificate already installed')
+
     username = _actor_username()
     try:
         ca, warnings, superseded = CAService.complete_external_ca(
-            ca, cert_pem, username=username, replace_cross=cross_mode == 'replace')
+            ca, cert_pem, username=username, replace_cross=cross_mode == 'replace', refuse_earlier=True)
+    except LaterCertificateHeld as e:
+        db.session.rollback()
+        return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
     except CrossCertificateImport as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details)

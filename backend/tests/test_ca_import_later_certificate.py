@@ -142,3 +142,53 @@ def test_same_date_other_serial_is_installed_on_a_renewing_ca(app, auth_client, 
     r = _post(auth_client, path, twin)
     assert r.status_code == 200, r.data
     assert _state(app, ca_id)['serial_number'] == str(twin.serial_number)
+
+
+@pytest.mark.parametrize('days_ago', [200, 10])
+def test_upload_of_an_older_or_same_date_certificate_is_refused(app, auth_client, days_ago):
+    cn = f'Later Upload {days_ago} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, revoked=True)
+    before = _state(app, ca_id)
+    r = _upload(auth_client, ca_id, _signed(cn, key, root, root_key, days_ago))
+    _assert_later_held(r, ca_id, cn)
+    assert _state(app, ca_id) == before
+
+
+def test_upload_of_the_same_certificate_keeps_the_request(app, auth_client):
+    cn = 'Later Upload Same 504'
+    ca_id, held, *_ = _ca(app, cn)
+    before = _state(app, ca_id)
+    r = _upload(auth_client, ca_id, held)
+    assert r.status_code == 200, r.data
+    assert _state(app, ca_id) == before and before['csr']
+
+
+def test_upload_of_a_later_certificate_is_installed(app, auth_client):
+    cn = 'Later Upload Newer 504'
+    ca_id, _, key, root, root_key = _ca(app, cn)
+    newer = _signed(cn, key, root, root_key, 1)
+    r = _upload(auth_client, ca_id, newer)
+    assert r.status_code == 200, r.data
+    assert _state(app, ca_id)['serial_number'] == str(newer.serial_number)
+
+
+@pytest.mark.parametrize('case, installs', [('older', False), ('same_date', False), ('same', False),
+                                            ('newer', True)])
+def test_smart_import_and_upload_agree(app, auth_client, case, installs):
+    """The smart import (ca_awaits_certificate) and the dedicated upload install the same certificates."""
+    verdicts = []
+    for route in ('smart', 'upload'):
+        cn = f'Later Agree {case} {route} 504'
+        ca_id, held, key, root, root_key = _ca(app, cn)
+        cert = held if case == 'same' else _signed(
+            cn, key, root, root_key, {'older': 200, 'same_date': 10, 'newer': 1}[case])
+        before = _state(app, ca_id)
+        if route == 'smart':
+            r = auth_client.post('/api/v2/import/execute',
+                                 json={'content': _pem(cert), 'options': {'import_cas': True}})
+            assert r.status_code == 200, r.data
+        else:
+            r = _upload(auth_client, ca_id, cert)
+            assert r.status_code in (200, 409), r.data
+        verdicts.append(_state(app, ca_id) != before)
+    assert verdicts == [installs, installs], verdicts

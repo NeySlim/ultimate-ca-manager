@@ -3,6 +3,7 @@ a CSR signed as an intermediate CA, and a sub-CA imported by the CA import or th
 import base64
 import json
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from cryptography import x509
@@ -122,7 +123,9 @@ def _pending_sub(app, tag, renewal=False):
     sub_key = new_key()
     issuer_cn = cert.subject.rfc4514_string()[3:]
     sub_cert = make_cert(f'Gone490 sub {tag}', sub_key, issuer_cn, key, path_length=0)
-    old = make_cert(f'Gone490 sub {tag}', sub_key, issuer_cn, key, path_length=0) if renewal else None
+    # The held certificate is the earlier one: an install never rolls a CA back (#504)
+    old = make_cert(f'Gone490 sub {tag}', sub_key, issuer_cn, key, path_length=0,
+                    not_before=datetime.now(timezone.utc) - timedelta(days=2)) if renewal else None
     with app.app_context():
         row = CA(refid=str(uuid.uuid4()), descr=f'Gone490 pending {tag}', serial=0,
                  crt=base64.b64encode(pem(old).encode()).decode() if old else '',

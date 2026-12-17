@@ -17,7 +17,7 @@ BASE = '/api/v2/cas'
 
 def _active_under(auth_client, root_key, root_cert):
     data = _create_external(auth_client)
-    signed = _sign_csr_as_external_root(data['csr_pem'], root_key, root_cert, days=90)
+    signed = _sign_csr_as_external_root(data['csr_pem'], root_key, root_cert, days=90, backdate=2)
     assert post_json(auth_client, f"{BASE}/{data['id']}/certificate", {'pem_content': signed}).status_code == 200
     renewed = json.loads(post_json(auth_client, f"{BASE}/{data['id']}/renew-csr", {}).data)['data']
     return data['id'], renewed['csr_pem'], signed

@@ -26,7 +26,7 @@ def _key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def _ca_cert(subject_cn, key, issuer_cert=None, issuer_key=None, serial=None):
+def _ca_cert(subject_cn, key, issuer_cert=None, issuer_key=None, serial=None, days_ago=1):
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject_cn),
                       x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Offline Org')])
     now = datetime.now(timezone.utc)
@@ -35,7 +35,7 @@ def _ca_cert(subject_cn, key, issuer_cert=None, issuer_key=None, serial=None):
                .issuer_name(issuer_cert.subject if issuer_cert else name)
                .public_key(key.public_key())
                .serial_number(serial or x509.random_serial_number())
-               .not_valid_before(now - timedelta(days=1))
+               .not_valid_before(now - timedelta(days=days_ago))
                .not_valid_after(now + timedelta(days=1000 if issuer_cert else 3650))
                .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
                .add_extension(x509.KeyUsage(
@@ -555,7 +555,7 @@ class TestCertificateInstall:
         already revoked for good by the root's served CRL, so the CA comes out revoked."""
         h = hierarchy
         renewed = _ca_cert(h['child_cert'].subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value,
-                           h['child_key'], h['root_cert'], h['root_key'])
+                           h['child_key'], h['root_cert'], h['root_key'], days_ago=0)
         revoked_at = _seconds_ago(4)
         r = _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], entries=[
             (renewed.serial_number, revoked_at, x509.ReasonFlags.key_compromise, None)]))

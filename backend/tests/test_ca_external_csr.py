@@ -63,13 +63,13 @@ def _make_external_root(cn='Offline Test Root'):
 
 def _sign_csr_as_external_root(csr_pem, root_key, root_cert, days=365,
                                pathlen=0, ca_true=True, ku_certsign=True,
-                               with_ku=True, expired=False):
+                               with_ku=True, expired=False, backdate=1):
     """Reproduce what an offline root does with the CSR."""
     csr = x509.load_pem_x509_csr(
         csr_pem.encode() if isinstance(csr_pem, str) else csr_pem, default_backend()
     )
     now = datetime.now(timezone.utc)
-    not_before = now - timedelta(days=730 if expired else 1)
+    not_before = now - timedelta(days=730 if expired else backdate)
     not_after = (now - timedelta(days=365)) if expired else (now + timedelta(days=days))
     builder = (
         x509.CertificateBuilder()
@@ -280,7 +280,7 @@ class TestRenewExternalCA:
         root_key, root_cert = _make_external_root(cn=_next_cn('RenewRoot'))
         data = _create_external(auth_client)
         signed = _sign_csr_as_external_root(data['csr_pem'], root_key, root_cert,
-                                            days=90)
+                                            days=90, backdate=2)
         out = assert_success(post_json(
             auth_client, f"{BASE}/{data['id']}/certificate", {'pem_content': signed}))
         old_valid_to = out['valid_to']
