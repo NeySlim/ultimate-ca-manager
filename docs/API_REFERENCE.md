@@ -3443,7 +3443,7 @@ GET /api/v2/audit/logs?resource_type=certificate&resource_id=42&date_from=2026-0
 | `action` | string | Filter by action type |
 | `resource_type` | string | Filter by resource type (`certificate`, `ca`, `user`...); repeatable |
 | `resource_id` | string | Entries of one resource: exact match on its id, with `resource_type` to name its kind (a bulk entry listing several ids is not matched) |
-| `include_foreign` | boolean | With `resource_id`: also the entries a restore marked `foreign_resource` (they name an object of another installation), left out by default |
+| `include_foreign` | boolean | With `resource_id`: also the entries a restore marked `foreign_resource` (their id names another object here, or none), left out by default |
 | `success` | boolean | Filter by success/failure |
 | `date_from` | string | Start date (ISO format) |
 | `date_to` | string | End date (ISO format) |

@@ -187,7 +187,8 @@ def append_entry(entry, session=None, purge_from=None):
 
 def attest_marks(ids, username=None):
     """Seal, after the entries a restore marked or that arrived marked, the list of those that
-    verify under this key, in records of at most 300 spans: the walk accepts their mark. Nothing without a key, or for no id.
+    verify under this key, in records of at most 300 spans: the walk accepts their mark.
+    Nothing without a key, or for no id.
     Raises when one cannot be staged: the restore must not commit marks it does not attest.
     The caller commits."""
     ids = sorted(set(ids))
