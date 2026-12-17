@@ -94,6 +94,10 @@ def _signing_parent(ca):
     return relink_parent_caref(cert, None, exclude_ca_id=ca.id)
 
 
+# Completion warnings about the parent, void once the CA is chained by signature in the batch
+_PARENT_WARNINGS = ('Issuing CA ', 'A CA matching the issuer was found but signature verification failed')
+
+
 def _chained_after_completion(ca, notes, errors, deferreds):
     """A completed CA chained under a parent of the same batch: its missing-parent warnings are
     dropped and its installation audit, written after the commit, tells the final chaining."""
@@ -103,7 +107,10 @@ def _chained_after_completion(ca, notes, errors, deferreds):
     for deferred in deferreds:
         for entry in deferred.audits:
             if entry['action'] == 'ca_certificate_installed' and entry['resource_id'] == str(ca.id):
-                entry['details'] = entry['details'].replace('chained: False', 'chained: True', 1)
+                # The flag follows the issuer DN, which may itself hold the text: rewrite the last one
+                head, sep, tail = entry['details'].rpartition('chained: False, renewal: ')
+                if sep:
+                    entry['details'] = head + 'chained: True, renewal: ' + tail
 
 
 def _keep_attached_key(ca, entry, stats):
@@ -224,9 +231,10 @@ def _complete_pending_csr(cert_data, label, crt, caref, username):
 def _preview_fields(row):
     # The preview is read only and never fails the connection test: a row it cannot judge has no status
     try:
-        found = _preview_status(row)
+        with db.session.begin_nested():
+            found = _preview_status(row)
     except Exception as exc:
-        logger.debug(f"OPNsense preview skipped a CA row: {exc}")
+        logger.warning(f"OPNsense preview skipped a CA row: {exc}")
         return {}
     return {} if found is None else {'status': found[0], 'target': found[1]}
 
@@ -824,7 +832,7 @@ def import_items():
                 completed_cas.append((pending, was_pending))
                 stats['cas_completed'] += 1
                 parent_notes[pending.id] = [f"CA '{pending.descr}': {w}" for w in warnings
-                                            if w.startswith('Issuing CA ')]
+                                            if w.startswith(_PARENT_WARNINGS)]
                 stats['errors'].extend(f"CA '{pending.descr}': {w}" for w in warnings)
                 if key_stored:
                     keys_stored.append(pending)

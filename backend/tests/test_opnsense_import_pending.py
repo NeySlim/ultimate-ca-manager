@@ -226,7 +226,8 @@ class TestPendingCaCompleted:
         tag = uuid.uuid4().hex[:6]
         root, root_key = _external_root(f'OPN Order {tag}')
         int_key, key = _gen(), _gen()
-        inter = _cert(f'OPN Order Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        # The issuer DN carries the flag's own text: only the flag itself is rewritten
+        inter = _cert(f'OPN Order Int, chained: False, renewal: {tag}', int_key, issuer_cert=root, signer=root_key)
         pending_id = _pending(app, f'OPN Order Sub {tag}', key)
         signed = _cert(f'OPN Order Sub {tag}', key, issuer_cert=inter, signer=int_key)
         root_row, int_row, sub_row = (_ca_row(root, f'root {tag}'), _ca_row(inter, f'int {tag}'),
@@ -244,7 +245,34 @@ class TestPendingCaCompleted:
         with app.app_context():
             from models.audit_log import AuditLog
             [entry] = AuditLog.query.filter_by(action='ca_certificate_installed', resource_id=str(pending_id)).all()
-            assert 'chained: True' in entry.details, entry.details
+            assert entry.details.endswith('chained: True, renewal: False)'), entry.details
+            assert 'Int\\, chained: False\\, renewal: ' in entry.details, entry.details
+
+    def test_a_signature_warning_is_dropped_once_chained_in_the_batch(self, app, auth_client, monkeypatch):
+        """A CA of the issuer's name but another key fails the signature check at completion; the parent
+        created later in the batch chains it by signature, so that warning is void."""
+        import builtins
+        from api.v2 import import_opnsense
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Sig {tag}')
+        int_key, key = _gen(), _gen()
+        inter = _cert(f'OPN Sig Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        decoy = _cert(f'OPN Sig Int {tag}', _gen())
+        r = auth_client.post('/api/v2/import/execute', json={'content': _pem(decoy), 'options': {'import_cas': True}})
+        assert r.status_code == 200, r.data
+        pending_id = _pending(app, f'OPN Sig Sub {tag}', key)
+        signed = _cert(f'OPN Sig Sub {tag}', key, issuer_cert=inter, signer=int_key)
+        root_row, int_row, sub_row = (_ca_row(root, f'root {tag}'), _ca_row(inter, f'int {tag}'),
+                                      _ca_row(signed, f'sub {tag}'))
+        rank = [sub_row['uuid'], int_row['uuid']]
+        monkeypatch.setattr(import_opnsense, 'sorted', lambda ids, key: builtins.sorted(
+            builtins.sorted(ids, key=lambda i: rank.index(i) if i in rank else -1), key=key), raising=False)
+
+        data = _import(auth_client, monkeypatch, [root_row, int_row, sub_row])
+
+        assert data['cas_completed'] == 1, data
+        assert _row(app, pending_id)['caref'] == int_row['refid']
+        assert not [e for e in data['errors'] if 'signature verification failed' in e], data
 
     def test_a_renewal_chained_after_the_batch_does_not_inherit_the_mode(self, app, auth_client, monkeypatch):
         """Only a CA that was pending flows down the CA/Browser Forum mode, as complete_external_ca does."""
