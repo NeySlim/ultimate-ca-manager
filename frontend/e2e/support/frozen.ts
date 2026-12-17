@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Page, Route } from '@playwright/test'
 
 type Kept = { status: number, headers: Record<string, string>, body: Buffer }
 export type Frozen = Map<string, Kept>
@@ -11,12 +11,21 @@ const CLOSED = /Test ended|has been closed|Target closed/
  * Every GET of the API answered, after its first time, as it was then (across the pages and contexts given the same
  * `kept`): a geometry measured twice reads the same counters, not the certificates other tests issue meanwhile.
  */
+/** The answer given, unless the test, page or context ended meanwhile: then the route is dropped. */
+async function fulfill(route: Route, answer: Kept) {
+  try {
+    await route.fulfill(answer)
+  } catch (error) {
+    if (!CLOSED.test(String((error as Error)?.message))) throw error
+  }
+}
+
 export async function freezeApi(target: Page | BrowserContext, kept: Frozen = new Map()) {
   await target.route('**/api/v2/**', async (route) => {
     const request = route.request()
     if (request.method() !== 'GET' || LIVE.test(request.url())) return route.fallback()
     const seen = kept.get(request.url())
-    if (seen) return route.fulfill(seen)
+    if (seen) return fulfill(route, seen)
     let answer: Kept, ok: boolean
     try {
       const response = await route.fetch()
@@ -31,7 +40,7 @@ export async function freezeApi(target: Page | BrowserContext, kept: Frozen = ne
       throw error
     }
     if (ok) kept.set(request.url(), answer)
-    return route.fulfill(answer)
+    return fulfill(route, answer)
   })
   return kept
 }

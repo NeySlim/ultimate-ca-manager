@@ -29,6 +29,13 @@ describe('freezeApi', () => {
     expect(route.fulfill).not.toHaveBeenCalled()
   })
 
+  it('drops a request whose test ended while it was answered', async () => {
+    const response = { headers: () => ({}), status: () => 200, ok: () => true, body: async () => Buffer.from('{}') }
+    const { route, done } = await handle(async () => response)
+    route.fulfill.mockImplementation(async () => { throw new Error('route.fulfill: Test ended.') })
+    await expect(done).resolves.toBeUndefined()
+  })
+
   it('still raises any other failure', async () => {
     const { done } = await handle(async () => { throw new Error('net::ERR_CONNECTION_REFUSED') })
     await expect(done).rejects.toThrow('ERR_CONNECTION_REFUSED')
