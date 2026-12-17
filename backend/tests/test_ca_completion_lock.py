@@ -456,6 +456,39 @@ def test_a_deadlock_under_the_ca_lock_answers_409_try_again(app, auth_client, mo
     assert _state(app, ca_id) == before
 
 
+@pytest.mark.parametrize('module, path', [('api.v2.cas.import_', '/api/v2/cas/import'),
+                                          ('api.v2.certificates.cert_import', '/api/v2/certificates/import')])
+def test_a_deadlock_at_the_commit_of_the_update_answers_409_try_again(app, auth_client, monkeypatch, module, path):
+    """The parent's lock is taken at the flush (models/ca_parent_lock.py): its deadlock surfaces at the commit."""
+    import importlib
+    from models import db
+    route = importlib.import_module(module)
+    real_update, real_commit, armed = route.update_ca_from_import, db.session.commit, []
+
+    class Deadlock(Exception):
+        sqlstate = '40P01'
+
+    def update(*args, **kwargs):
+        armed.append(True)
+        return real_update(*args, **kwargs)
+
+    def commit():
+        if armed:
+            armed.clear()
+            raise OperationalError('COMMIT', {}, Deadlock())
+        return real_commit()
+    monkeypatch.setattr(route, 'update_ca_from_import', update)
+    monkeypatch.setattr(db.session, 'commit', commit)
+    cn = f'Lock Deadlock Commit {_tag(path)} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, csr=False, held_days=200)
+    before = _state(app, ca_id)
+    r = _send(auth_client, path, ca_id, _signed(cn, key, root, root_key, 10))
+    assert r.status_code == 409, r.data
+    assert 'Try again' in get_json(r)['message'], r.data
+    monkeypatch.undo()
+    assert _state(app, ca_id) == before
+
+
 def test_a_deadlock_in_the_smart_import_cancels_it_with_try_again(app, auth_client, monkeypatch):
     cn = 'Lock Deadlock smart 504'
     ca_id, _, key, root, root_key = _ca(app, cn, held_days=200)

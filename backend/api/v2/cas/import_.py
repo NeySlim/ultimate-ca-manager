@@ -211,7 +211,7 @@ def import_ca():
                 db.session.rollback()
                 return error_response(str(e), 409, e.details)
 
-            ok, err = safe_commit(logger, "Failed to update CA")
+            ok, err = safe_commit(logger, "Failed to update CA", deadlock_retry=True)
             if not ok:
                 return err
             AuditService.log_action(
