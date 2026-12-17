@@ -9,7 +9,7 @@ import logging
 import traceback
 import uuid
 
-from auth.ca_scope import scope_of
+from auth.ca_scope import read_scope_of
 from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import safe_commit
@@ -157,7 +157,7 @@ def import_ca():
                 except ValueError as e:
                     db.session.rollback()
                     return error_response(str(e), 400)
-                duplicates, duplicate_details = keyless_duplicate_warnings(existing_ca, scope_of('read:cas'))
+                duplicates, duplicate_details = keyless_duplicate_warnings(existing_ca, read_scope_of('read:cas'))
                 warnings = warnings + duplicates
                 message = f'CA "{ca_dict["descr"]}" certificate installed'
                 if warnings:

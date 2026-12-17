@@ -172,3 +172,28 @@ def test_homonym_holding_another_key_is_not_rekeyed(app, auth_client, path):
     assert r.get_json()['data']['id'] == pending_id, r.data
     assert _row(app, pending_id)['csr'] is None and _row(app, pending_id)['crt']
     assert _row(app, held_id) == before
+
+
+@pytest.mark.parametrize('path', ['upload', '/api/v2/cas/import', '/api/v2/certificates/import', 'smart'])
+def test_copy_named_within_the_callers_read_scope(app, path):
+    """read:cas limited to the CA in waiting and its copy: the copy is named, on a route not declared ca_scoped too."""
+    from tests.ca_scope_support import World
+    world = World(app)
+    try:
+        cn = f'Copy Seen {path[-6:]} 504'
+        pending_id, copy_id, signed = _pending_with_copy(app, cn)
+        role = world.role(permissions=['write:cas', 'read:certificates', 'write:certificates'],
+                          scoped=['read:cas'], ca_ids=[pending_id, copy_id])
+        client, _ = world.login(world.user(custom_role=role))
+        if path == 'upload':
+            r = client.post(f'/api/v2/cas/{pending_id}/certificate', json={'pem_content': _pem(signed)})
+        elif path == 'smart':
+            r = client.post('/api/v2/import/execute', json={'content': _pem(signed), 'options': {'import_cas': True}})
+        else:
+            r = client.post(path, data={'pem_content': _pem(signed)}, content_type='multipart/form-data')
+        assert r.status_code == 200, r.data
+        data = r.get_json()['data']
+        assert [d['duplicate_id'] for d in data['warning_details']
+                if d['code'] == 'keyless_duplicate_ca'] == [copy_id], data
+    finally:
+        world.clean()

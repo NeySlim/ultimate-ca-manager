@@ -143,7 +143,7 @@ def install_ca_certificate(ca_id):
     from services.webhook_service import emit_ca_updated
     emit_ca_updated(ca_dict, actor=username, changes={'certificate': 'installed'})
 
-    duplicates, duplicate_details = keyless_duplicate_warnings(ca, ca_scope.scope_of('read:cas'))
+    duplicates, duplicate_details = keyless_duplicate_warnings(ca, ca_scope.read_scope_of('read:cas'))
     data = {**ca_dict, 'warnings': warnings + duplicates, 'warning_details': duplicate_details}
     if superseded:
         # Renewal: the replaced certificate stays valid until its notAfter —

@@ -577,7 +577,7 @@ class SmartImporter:
     def _complete_pending_ca(self, ca_obj, objects, matching, result, username, labels):
         """The CA waiting here for this certificate, once installed on it (#504); None when no
         CA of the caller's write:cas scope waits for its key. A refusal refuses the import."""
-        from auth.ca_scope import ALL, scope_of
+        from auth.ca_scope import ALL, read_scope_of, scope_of
         from services.ca.deferred import Deferred
         from services.import_service import (
             AmbiguousImportTarget, _record_identity, find_pending_ca_for_certificate, install_on_pending_ca,
@@ -618,7 +618,7 @@ class SmartImporter:
         result.imported_ids["completed_cas"].append(pending.id)
         result.warnings.append(f"Certificate of CA {cn} installed on '{waiting_name}', which was waiting for it")
         result.warnings.extend(f"CA '{pending.descr}': {w}" for w in warnings)
-        texts, details = keyless_duplicate_warnings(pending, scope_of('read:cas') if has_request_context() else ALL)
+        texts, details = keyless_duplicate_warnings(pending, read_scope_of('read:cas') if has_request_context() else ALL)
         result.warnings.extend(texts)
         result.warning_details.extend(details)
         return pending
