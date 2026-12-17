@@ -715,8 +715,9 @@ def _awaited_spki(record):
 
 
 def find_pending_ca_for_certificate(cert, scope=None):
-    """The CA waiting for *cert* (pending, or holding a renewal request) whose
-    request key is the certificate's, or None (#504).
+    """The CA waiting for *cert* (ca_awaits_certificate: pending, or holding a renewal request and
+    a certificate whose notBefore is earlier than *cert*'s) whose request key is the
+    certificate's, or None (#504).
 
     Found by the key alone, as find_pending_csr_for_certificate: the signer
     may change the subject. A CA outside *scope* (a scope_of answer, every CA
