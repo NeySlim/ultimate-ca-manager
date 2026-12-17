@@ -145,18 +145,6 @@ class TestAnImportAppliesThePersistedRevocation:
         assert r.status_code == 200, r.data
         assert _states(app, real) == _revoked_under(refid)
 
-    def test_the_legacy_opnsense_service(self, app, issuer, monkeypatch, tmp_path):
-        from services.opnsense import importer
-        _, refid, ca_cert, ca_key = issuer
-        real, _ = _leaf('reimported-legacy.example.test', ca_cert, ca_key)
-        _record(app, refid, real)
-        entries = [{'refid': uuid.uuid4().hex[:13], 'caref': refid, 'descr': 'legacy revoked',
-                    'crt': base64.b64encode(_pem(real).encode()).decode(),
-                    'serial_number': str(real.serial_number)}]
-        with app.app_context():
-            assert importer.ImportMixin().import_certificates(entries)['imported'] == 1
-        assert _states(app, real) == _revoked_under(refid)
-
     def test_an_admin_mtls_import_is_refused(self, app, auth_client, issuer):
         """Enrolling a revoked certificate is refused outright, as on the self-service route."""
         _, refid, ca_cert, ca_key = issuer

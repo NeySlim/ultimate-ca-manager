@@ -288,18 +288,6 @@ def test_an_opnsense_import_the_mode_refuses_stores_nothing(app, auth_client, cr
     assert _cas(app) == before
 
 
-def test_a_chain_the_opnsense_service_imports_under_a_ca_in_the_mode_is_in_it(app, create_ca):
-    from services.opnsense import importer
-    _root_id, pairs = _chain(app, create_ca)
-    with app.app_context():
-        rows = [dict(row, is_root=False, subject=c.subject.rfc4514_string(), issuer=c.issuer.rfc4514_string())
-                for row, (c, _k) in zip(_opnsense_rows(pairs), pairs)]  # as parse_trust_data reads them
-        stats = importer.ImportMixin().import_cas(rows)
-    assert stats['imported'] == 2, stats
-    for ca_id in _ids_of(app, pairs):
-        _assert_in_mode(app, ca_id)
-
-
 def _install_on_pending(app, auth_client, create_ca, before_install=lambda: None, route=None):
     """(pending CA id, response): a CA waiting for its certificate gets the one the root signed outside UCM."""
     root = _root(app, create_ca)

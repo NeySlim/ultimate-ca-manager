@@ -277,17 +277,10 @@ def _import_new_ca(app, auth_client, monkeypatch, route, cert):
             'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's', 'verify_ssl': False, 'items': []})
         assert r.status_code == 200, r.data[:400]
         assert r.get_json()['data']['imported']['cas'] == 1, r.data[:400]
-    else:
-        from services.opnsense.importer import ImportMixin
-        with app.app_context():
-            assert ImportMixin().import_cas([{
-                'refid': uuid.uuid4().hex[:13], 'descr': f'opn {uuid.uuid4().hex[:6]}', 'crt': b64,
-                'subject': cert.subject.rfc4514_string(), 'issuer': cert.issuer.rfc4514_string()}])['imported'] == 1
 
 
 @pytest.mark.parametrize('reason', ['key_compromise', 'certificate_hold'])
-@pytest.mark.parametrize('route', ['/api/v2/cas/import', '/api/v2/certificates/import', 'smart',
-                                   'opnsense', 'opnsense-service'])
+@pytest.mark.parametrize('route', ['/api/v2/cas/import', '/api/v2/certificates/import', 'smart', 'opnsense'])
 def test_a_new_ca_imported_blocked_closes_the_sessions_below_it(app, auth_client, orphan, monkeypatch,
                                                               route, reason):
     from tests.test_revocation_external_crl_ca import _crl, _seconds_ago, _upload

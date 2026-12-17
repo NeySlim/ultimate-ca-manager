@@ -974,8 +974,8 @@ When none does, a parent linked without a confirmation stays unless the chain re
 signature), audited as `ca_parent_unlinked` when dropped; a revoked CA keeps its parent while the
 certificate keeps its serial number.
 
-`POST /api/v2/import/execute` (smart import), `POST /api/v2/import/opnsense/import` and the
-result of the OPNsense file importer list such CAs in `unverifiable_parents`: `ca_id`, `ca_name`, `candidate`
+`POST /api/v2/import/execute` (smart import) and `POST /api/v2/import/opnsense/import`
+list such CAs in `unverifiable_parents`: `ca_id`, `ca_name`, `candidate`
 (`id`, `name`), `algorithm` and `reason`. `POST /api/v2/cas/import` and
 `POST /api/v2/certificates/import` return the CA object with its `parent_candidate`.
 

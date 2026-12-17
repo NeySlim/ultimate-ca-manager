@@ -119,21 +119,3 @@ def test_opnsense_route_skips_a_second_row_with_the_same_ca_serial(app, auth_cli
             _cleanup(ca_refid)
 
 
-def test_opnsense_service_skips_a_second_row_with_the_same_ca_serial(app, monkeypatch, tmp_path):
-    from services.opnsense import importer
-    ca_pem, leaf_pem = _pki()
-    ca_refid = uuid.uuid4().hex[:13]
-    rows = [{'refid': uuid.uuid4().hex[:13], 'caref': ca_refid, 'descr': f'copy {i}',
-             'crt': base64.b64encode(leaf_pem).decode(), 'serial_number': '4242'} for i in range(2)]
-    with app.app_context():
-        try:
-            assert importer.ImportMixin().import_cas(
-                [{'refid': ca_refid, 'descr': 'root', 'crt': base64.b64encode(ca_pem).decode(),
-                  'is_root': True}])['imported'] == 1
-            stats = importer.ImportMixin().import_certificates(rows)
-            assert stats['imported'] == 1 and stats['skipped'] == 1 and stats['failed'] == 0, stats
-            assert any('already stored under this CA' in e for e in stats['errors'])
-            assert Certificate.query.filter_by(caref=ca_refid).count() == 1
-        finally:
-            db.session.rollback()
-            _cleanup(ca_refid)

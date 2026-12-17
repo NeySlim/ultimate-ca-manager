@@ -48,24 +48,26 @@ def _b64(text):
     return base64.b64encode(text.encode()).decode()
 
 
-def test_opnsense_import_writes_canonical_files_under_data_dir_only(app, plaintext_mirrors):
-    from services.opnsense.importer import ImportMixin
+def test_opnsense_import_writes_canonical_files_under_data_dir_only(app, auth_client, monkeypatch,
+                                                                   plaintext_mirrors):
+    from api.v2 import import_opnsense
+    from tests.test_opnsense_import import _Session
     tag = uuid.uuid4().hex[:8]
     ca, ca_key, leaf, leaf_key = _pair(tag)
     ca_refid, cert_refid = uuid.uuid4().hex[:13], uuid.uuid4().hex[:13]
+    ca_rows = [{'uuid': str(uuid.uuid4()), 'refid': ca_refid, 'descr': f'opn ca {tag}',
+                'crt': _b64(pem(ca)), 'prv': _b64(key_pem(ca_key))}]
+    cert_rows = [{'uuid': str(uuid.uuid4()), 'refid': cert_refid, 'caref': ca_refid, 'descr': f'opn leaf {tag}',
+                  'crt': _b64(pem(leaf)), 'prv': _b64(key_pem(leaf_key))}]
+    monkeypatch.setattr(import_opnsense, 'create_session', lambda verify_ssl=True: _Session(ca_rows, cert_rows))
     tree_before = _files(TREE_DIRS)
     assert Path(Config.DATA_DIR).resolve() != (BACKEND_DIR / 'data').resolve()
     try:
+        r = auth_client.post('/api/v2/import/opnsense/import', json={
+            'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's', 'verify_ssl': False, 'items': []})
+        assert r.status_code == 200, r.data
+        assert r.get_json()['data']['imported'] == {'cas': 1, 'certificates': 1}
         with app.app_context():
-            assert ImportMixin().import_cas([{
-                'refid': ca_refid, 'descr': f'opn ca {tag}', 'is_root': True,
-                'crt': _b64(pem(ca)), 'prv': _b64(key_pem(ca_key)),
-                'subject': ca.subject.rfc4514_string(), 'issuer': ca.issuer.rfc4514_string(),
-            }])['imported'] == 1
-            assert ImportMixin().import_certificates([{
-                'refid': cert_refid, 'caref': ca_refid, 'descr': f'opn leaf {tag}',
-                'crt': _b64(pem(leaf)), 'prv': _b64(key_pem(leaf_key)),
-            }])['imported'] == 1
             ca_row = CA.query.filter_by(refid=ca_refid).one()
             cert_row = Certificate.query.filter_by(refid=cert_refid).one()
             # The same files, at the same paths, as any other CA or certificate
