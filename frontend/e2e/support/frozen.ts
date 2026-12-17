@@ -7,10 +7,6 @@ export type Frozen = Map<string, Kept>
 const LIVE = /\/api\/v2\/(auth|account)\//
 const CLOSED = /Test ended|has been closed|Target closed/
 
-/**
- * Every GET of the API answered, after its first time, as it was then (across the pages and contexts given the same
- * `kept`): a geometry measured twice reads the same counters, not the certificates other tests issue meanwhile.
- */
 /** The answer given, unless the test, page or context ended meanwhile: then the route is dropped. */
 async function fulfill(route: Route, answer: Kept) {
   try {
@@ -20,6 +16,10 @@ async function fulfill(route: Route, answer: Kept) {
   }
 }
 
+/**
+ * Every GET of the API answered, after its first time, as it was then (across the pages and contexts given the same
+ * `kept`): a geometry measured twice reads the same counters, not the certificates other tests issue meanwhile.
+ */
 export async function freezeApi(target: Page | BrowserContext, kept: Frozen = new Map()) {
   await target.route('**/api/v2/**', async (route) => {
     const request = route.request()
