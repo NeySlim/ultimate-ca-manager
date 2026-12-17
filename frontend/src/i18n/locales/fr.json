@@ -1185,7 +1185,7 @@
     "uploadCertPaste": "Coller le certificat PEM",
     "uploadCertPick": "Choisir un fichier de certificat (PEM ou DER)",
     "uploadCertTooLarge": "Fichier trop volumineux (max 256 Ko)",
-    "keylessDuplicate": "L’AC « {{name}} » (ID {{id}}) porte le même certificat sans sa clé : c’est un doublon laissé par un import précédent, elle peut être supprimée",
+    "keylessDuplicate": "L’AC « {{name}} » (ID {{id}}) porte le même certificat sans sa clé : c’est un doublon laissé par un import précédent, elle peut être supprimée",
     "crlNone": "Aucune CRL n’est actuellement servie pour cette AC.",
     "crlEntries": "Entrées révoquées",
     "crlExternal": "CRL externe",
