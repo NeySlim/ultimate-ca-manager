@@ -445,7 +445,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     The stored key is checked before anything is changed, then the CA row is locked until the
     caller's commit. Raises ImportConflict when the key cannot be checked (HSM unreachable, key
     unreadable), when it changed meanwhile, or when the CA was deleted; CAOffline when the locked row
-    is offline and refuse_offline is true; LaterCertificateHeld when the locked row holds a
+    is offline and refuse_offline is true; CAChangedMeanwhile when its pending state or renewal request
+    changed since the call; LaterCertificateHeld when the locked row holds a
     certificate of the key issued no earlier; CertificateAlreadyHeld when it holds this very one.
     The caller commits.
     """
@@ -453,6 +454,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     from utils.cert_issuer import stored_private_key_matches, hsm_key_binding_matches
     # The key state the decision below is made on, compared again under the CA row lock
     decided_on = (existing_ca.prv, existing_ca.hsm_key_id)
+    # What chose this update over install_on_pending_ca: a request stored since must not be left outstanding
+    chosen_path = (existing_ca.is_pending, existing_ca.csr)
     # An HSM lookup flushes its public key cache, so the key is decided before the record is touched
     key_dropped = False
     if key_pem:
@@ -483,6 +486,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     # Installed meanwhile by another request: the sequential "already installed" answer, nothing written
     if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
         raise CertificateAlreadyHeld()
+    if (existing_ca.is_pending, existing_ca.csr) != chosen_path:
+        raise CAChangedMeanwhile('This CA changed meanwhile; import the certificate again')
     if not key_pem and (existing_ca.prv, existing_ca.hsm_key_id) != decided_on:
         raise CAKeyChanged()
     # A later certificate installed since the caller's check wins: the date rule is decided on the locked row

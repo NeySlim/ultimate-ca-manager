@@ -234,6 +234,21 @@ def test_a_ca_with_no_renewal_request_taken_offline_before_the_lock_is_refused(a
     assert after['prv'] is None and after['crt'] == _b64(held)
 
 
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_a_renewal_request_made_before_the_lock_is_not_kept_by_the_update(app, auth_client, monkeypatch, path):
+    """The update path was chosen with no request: one stored meanwhile is a 409, never left outstanding."""
+    from tests.test_smart_import_pending_ca import _csr_b64
+    cn = f'Lock Csr Meanwhile {_tag(path)} 504'
+    ca_id, held, key, root, root_key = _ca(app, cn, csr=False, held_days=200)
+    csr = _csr_b64(cn, key)
+    raced = _race(monkeypatch, ca_id, csr=csr)
+    r = _send(auth_client, path, ca_id, _signed(cn, key, root, root_key, 10))
+    assert raced, 'the CA row was never locked'
+    _assert_refused(r, path, 'ca_changed', 'changed meanwhile')
+    after = _state(app, ca_id)
+    assert (after['crt'], after['csr']) == (_b64(held), csr)
+
+
 # --- Offline and restore decide on the locked row ------------------------------------------------
 
 def test_taking_offline_a_ca_taken_offline_meanwhile_is_refused(app, auth_client, monkeypatch):
