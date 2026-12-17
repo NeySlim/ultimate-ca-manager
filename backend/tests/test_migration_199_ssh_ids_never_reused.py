@@ -217,6 +217,22 @@ def test_the_counter_starts_above_every_id_another_row_still_names(table):
     assert _new_row(conn, table) == FLOORS[table][-1][1] + 1
 
 
+@pytest.mark.parametrize('table', TABLES)
+def test_a_counter_already_above_the_floor_never_goes_back(table):
+    """A table already in AUTOINCREMENT whose counter passed MAX(id), nothing else naming an id."""
+    conn = _model_schema(MODELS[table])
+    for name, statement in SIDE_TABLES.items():
+        if name != table:
+            conn.execute(statement)
+    for _ in range(5):
+        _new_row(conn, table)
+    conn.execute(f"DELETE FROM {table} WHERE id = 5")
+    conn.commit()
+    assert _seq(conn, table) == 5
+    _migration().upgrade(conn)
+    assert _seq(conn, table) == 5 and _new_row(conn, table) == 6
+
+
 def test_a_floor_beyond_the_limit_is_not_applied_and_is_logged(caplog):
     conn = _model_schema(SSHCertificate, without_autoincrement=True)
     conn.execute(SIDE_TABLES['audit_logs'])
@@ -388,5 +404,9 @@ def test_postgresql_moves_the_sequence_above_the_same_floor_only(table):
                 conn.execute(text(_audit(audit_type, ID_LIMIT + 1)))
                 _migration().upgrade(conn)
                 assert _next() == 13
+                # A sequence already above the floor is left where it is
+                conn.execute(text(f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), 30)"))
+                _migration().upgrade(conn)
+                assert _next() == 31
         finally:
             engine.dispose()
