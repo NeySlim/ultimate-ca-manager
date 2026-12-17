@@ -1147,7 +1147,7 @@ issued certificates and settings to the root and deletes the duplicate; `restore
 self-signed certificate back and keeps the replaced one as a cross-certificate. `restore-primary` answers
 `409` with `details.code` `not_restorable` (the record holds no certificate to replace, or a self-signed one), `root_held`
 (another record holds that self-signed root), `key_unverifiable` (the stored or HSM key cannot be checked
-against the certificate), `ca_key_changed` (the key changed during the operation), `later_certificate_held` or `ca_deleted` (the CA was deleted during the operation). `convert-to-cross` reads the record and its root under their row locks and answers `409` with `details.code` `ca_deleted` or `changed` when one was deleted or another root took its place meanwhile: nothing is changed and the request may be sent again.
+against the certificate), `later_certificate_held` or `ca_deleted` (the CA was deleted during the operation). `convert-to-cross` reads the record and its root under their row locks and answers `409` with `details.code` `ca_deleted` or `changed` when one was deleted or another root took its place meanwhile: nothing is changed and the request may be sent again.
 A self-signed root that was
 overwritten or deleted only comes back from a backup or through `restore-primary`.
 
