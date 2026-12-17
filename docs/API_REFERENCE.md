@@ -4711,6 +4711,16 @@ Smart Import (`POST /api/v2/import/execute`) attaches a cross-certificate found 
 reports it in `warning_details` with `code` `cross_certificate_attached` or `cross_certificate_skipped`
 (the self-signed CA is kept in both cases); its `cas_imported` does not count it.
 
+A CA certificate whose key is the one a CA waits for (a pending CA, or one holding a renewal request,
+its key stored or in an HSM) is installed on that CA, found by the key whatever the subject (#504):
+Smart Import counts it in `cas_completed` and lists its id in `imported_ids.completed_cas`, not in
+`cas_imported`. Several CAs waiting for the same key, or a certificate the CA refuses (its HSM out of
+reach included), fail the whole import with an error naming the certificate. Installing a certificate
+on a CA (this import, `POST /api/v2/cas/import`, `POST /api/v2/certificates/import` or
+`POST /api/v2/cas/{ca_id}/certificate`) adds to `warning_details` an entry with `code`
+`keyless_duplicate_ca`, `duplicate_id`, `duplicate_name` and `message` for each other CA holding the
+same certificate without a key, readable by the caller; nothing is deleted.
+
 ### OPNsense Import
 ```http
 # Test connection

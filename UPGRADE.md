@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.10
+
+- **Keyless copy of a pending CA (#504).** Before 3.10, the Smart Import of a certificate signed elsewhere for a CA waiting here created a second CA holding that certificate without its key. Completing a CA that is still pending (Smart Import, CA import or the upload on the CA) now names such a copy in a warning; nothing is deleted for you. For a CA already completed in 3.9, look in the CA list for two CAs with the same subject and serial number: the one without a private key is the copy and can be deleted.
+
 ### Upgrading to v3.9
 
 - **No ceiling of ten years (#497).** A certificate, an SSH certificate or a CA longer than ten years (fifty for a CA) is no longer refused with a `400`: the only bounds are 60 seconds and an end before 9999-12-31T23:59:59Z. A policy's maximum validity still caps what it covers.

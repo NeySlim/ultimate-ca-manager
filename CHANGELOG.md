@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- Smart Import: the certificate signed elsewhere for a CA waiting here (key stored or in an HSM) completes that CA, found by its key, instead of creating a keyless copy beside it; completing a CA now warns about such a copy left by an earlier import (#504).
+
 ## [3.9] - 2026-12-13
 
 ### Added
