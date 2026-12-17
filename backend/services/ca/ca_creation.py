@@ -854,7 +854,7 @@ class CACreationMixin:
         # Imported here: import_service imports smart_import, which imports this module
         from services.import_service import (
             CrossCertificateImport, LaterCertificateHeld, holds_later_certificate, later_certificate_held_message,
-            refused_as_cross_certificate)
+            lock_ca_row, refused_as_cross_certificate)
         from utils.ca_profile import validate_ca_certificate
         from utils.key_match import certificate_matches_private_key
 
@@ -878,6 +878,11 @@ class CACreationMixin:
             raise ValueError("CA private key is not available")
         if not certificate_matches_private_key(cert, private_key):
             raise ValueError("Certificate public key does not match this CA's private key")
+        if refuse_earlier:
+            # The certificate held is read on the row locked until the caller's commit (#504)
+            if lock_ca_row(ca.id) is None:
+                raise ValueError("CA was deleted during the upload")
+            was_pending = ca.is_pending
         # A certificate from another issuer than the stored one, while that one is
         # still valid, is a cross-certificate (#400); replace_cross lets an intermediate
         # be overwritten, never a self-signed root. Under a revoked ancestor the stored one is

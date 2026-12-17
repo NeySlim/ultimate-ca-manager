@@ -34,12 +34,12 @@ def _signed(cn, key, root, root_key, days_ago):
             .sign(root_key, hashes.SHA256()))
 
 
-def _ca(app, cn, *, csr=True, revoked=False, key=None, hsm_key_id=None, keyless=False):
+def _ca(app, cn, *, csr=True, revoked=False, key=None, hsm_key_id=None, keyless=False, held_days=10):
     """An active CA holding C2 (notBefore 10 days ago) and its key, with or without a renewal request;
     with *hsm_key_id* the key is that HSM key's and no software key is stored."""
     root, root_key = _external_root(cn)
     key = key or _gen()
-    held = _signed(cn, key, root, root_key, 10)
+    held = _signed(cn, key, root, root_key, held_days)
     with app.app_context():
         from models import db, CA
         from services.import_service import extract_cert_info
@@ -285,3 +285,31 @@ def test_same_certificate_gives_its_key_to_a_keyless_ca(app, auth_client, path):
     assert r.status_code == 200, r.data
     after = _state(app, ca_id)
     assert after['prv'] and after['serial_number'] == str(held.serial_number)
+
+
+@pytest.mark.parametrize('route, csr', [('/api/v2/cas/import', False), ('/api/v2/cas/import', True),
+                                        ('/api/v2/certificates/import', False), ('upload', True)])
+def test_a_later_certificate_installed_meanwhile_is_seen_under_the_lock(app, auth_client, monkeypatch, route, csr):
+    """The date rule is decided again on the locked row: another import that installed a later
+    certificate between the first check and the lock wins, this one is refused."""
+    import services.import_service as import_service
+    from sqlalchemy import update
+    cn = f'Later Race {route[8:11]} {csr} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, csr=csr, held_days=200)
+    meanwhile = _signed(cn, key, root, root_key, 10)
+    real_lock, raced = import_service.lock_ca_row, []
+
+    def lock_after_a_concurrent_install(row_id):
+        from models import db, CA
+        if row_id == ca_id and not raced:
+            raced.append(row_id)
+            db.session.execute(update(CA.__table__).where(CA.__table__.c.id == ca_id).values(
+                crt=base64.b64encode(_pem(meanwhile).encode()).decode(),
+                serial_number=str(meanwhile.serial_number)))
+        return real_lock(row_id)
+
+    monkeypatch.setattr(import_service, 'lock_ca_row', lock_after_a_concurrent_install)
+    cert = _signed(cn, key, root, root_key, 100)
+    r = _upload(auth_client, ca_id, cert) if route == 'upload' else _post(auth_client, route, cert)
+    assert raced, 'the CA row was never locked'
+    _assert_later_held(r, ca_id, cn)

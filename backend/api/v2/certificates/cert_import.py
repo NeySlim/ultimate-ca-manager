@@ -23,7 +23,7 @@ from services.import_service import (
     resolve_ca_import_target, cross_mode_from, finish_cross_attach,
     find_existing_certificate, find_pending_csr_for_certificate,
     keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
-    later_certificate_held_message, keep_held_certificate,
+    later_certificate_held_message, keep_held_certificate, LaterCertificateHeld,
     AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import, install_on_pending_ca, stored_certificate_serial,
     serialize_cert_to_pem, serialize_key_to_pem, relink_parent_caref
 )
@@ -201,7 +201,10 @@ def import_certificate():
                     try:
                         ca_dict, warnings, superseded = install_on_pending_ca(
                             existing_ca, cert_pem, username, encrypted_prv=encrypted_prv, name=name or None,
-                            description=description)
+                            description=description, refuse_earlier=True)
+                    except LaterCertificateHeld as e:
+                        db.session.rollback()
+                        return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
                     except CrossCertificateImport as e:
                         db.session.rollback()
                         return error_response(str(e), 409, e.details)
@@ -228,9 +231,13 @@ def import_certificate():
                 try:
                     key_dropped = update_ca_from_import(
                         existing_ca, cert, cert_pem, cert_info,
-                        key_pem=key_pem, encrypted_prv=encrypted_prv, name=name)
+                        key_pem=key_pem, encrypted_prv=encrypted_prv, name=name,
+                        replace_cross=cross_mode == 'replace')
                     if description:
                         existing_ca.description = description
+                except LaterCertificateHeld as e:
+                    db.session.rollback()
+                    return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
                 except ImportConflict as e:
                     db.session.rollback()
                     return error_response(str(e), 409)

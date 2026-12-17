@@ -99,7 +99,9 @@ def _self_signed(key, like):
     from cryptography.hazmat.primitives import hashes
     builder = (x509.CertificateBuilder().subject_name(like.subject).issuer_name(like.subject)
                .public_key(key.public_key()).serial_number(x509.random_serial_number())
-               .not_valid_before(like.not_valid_before_utc).not_valid_after(like.not_valid_after_utc + timedelta(days=1)))
+               # A renewal is later than the certificate held: only such a one replaces it (#504)
+               .not_valid_before(like.not_valid_before_utc + timedelta(seconds=1))
+               .not_valid_after(like.not_valid_after_utc + timedelta(days=1)))
     for ext in like.extensions:
         builder = builder.add_extension(ext.value, ext.critical)
     return builder.sign(key, hashes.SHA256())

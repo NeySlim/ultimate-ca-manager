@@ -404,12 +404,14 @@ def lock_ca_row(ca_id):
     return CA.query.filter_by(id=ca_id).with_for_update().populate_existing().one_or_none()
 
 
-def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=None, encrypted_prv=None, name=None):
+def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=None, encrypted_prv=None, name=None,
+                          replace_cross=False):
     """Apply an imported CA certificate to its existing record; returns whether the stored key was unbound.
 
     The stored key is checked before anything is changed, then the CA row is locked until the
     caller's commit. Raises ImportConflict when the key cannot be checked (HSM unreachable, key
-    unreadable), when it changed meanwhile, or when the CA was deleted. The caller commits.
+    unreadable), when it changed meanwhile, or when the CA was deleted; LaterCertificateHeld when
+    the locked row holds a certificate of the key issued no earlier. The caller commits.
     """
     from services.ca_service import CAService
     from utils.cert_issuer import stored_private_key_matches, hsm_key_binding_matches
@@ -440,6 +442,9 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
         raise ImportConflict('CA was deleted during the import')
     if not key_pem and (existing_ca.prv, existing_ca.hsm_key_id) != decided_on:
         raise ImportConflict('The key of this CA changed during the import; import the certificate again')
+    # A later certificate installed since the caller's check wins: the date rule is decided on the locked row
+    if holds_later_certificate(existing_ca, cert, replace_cross=replace_cross):
+        raise LaterCertificateHeld(later_certificate_held_message(existing_ca))
 
     old_serial = stored_certificate_serial(existing_ca)
     # A name given since the first import is the operator's: only one given now replaces it
@@ -648,7 +653,7 @@ def _select_existing(candidates, cert, kind, replace_cross=False, any_validity=F
 
 
 def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=None, description=None,
-                          replace_cross=False, deferred=None):
+                          replace_cross=False, deferred=None, refuse_earlier=False):
     """Install *cert_pem* on a CA waiting for its certificate, or holding an
     outstanding renewal request, through the same path as the dedicated
     upload (key match, validity, chain to the issuer, activation, the
@@ -673,7 +678,8 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
     ca.description = description or ca.description
     changed = ca_labels.changes(old_name, old_description, ca)
     ca, warnings, superseded = CAService.complete_external_ca(
-        ca, cert_pem, username=username, replace_cross=replace_cross, had_key=had_key, deferred=deferred)
+        ca, cert_pem, username=username, replace_cross=replace_cross, had_key=had_key, deferred=deferred,
+        refuse_earlier=refuse_earlier)
     if deferred is not None:
         if changed:
             deferred.note_audit('ca_updated', 'ca', ca.id, ca.descr,
