@@ -79,11 +79,12 @@ def _authority_row(refid, number=None):
     return row, key, certificate
 
 
-def _certificate_row(refid, issuer):
+def _certificate_row(refid, issuer, number=None):
+    """*number* gives it an id a deleted certificate held, as SQLite did before migration 197."""
     from models import Certificate
     ca, ca_key, ca_certificate = issuer
     key, certificate = _leaf(f'{refid}.example.test', ca_key, ca_certificate)
-    row = Certificate(refid=refid, descr=refid, caref=ca.refid,
+    row = Certificate(id=number, refid=refid, descr=refid, caref=ca.refid,
                       crt=_stored_certificate(certificate), prv=_stored_key(key),
                       subject_cn=f'{refid}.example.test',
                       serial_number=format(certificate.serial_number, 'x'),
@@ -92,6 +93,14 @@ def _certificate_row(refid, issuer):
     db.session.add(row)
     db.session.flush()
     return row
+
+
+def _certificate_counter_back_to(number):
+    """The next SQLite certificate takes *number* once its holder goes, as before migration 197."""
+    from sqlalchemy import text
+    db.session.execute(text("UPDATE sqlite_sequence SET seq = :n WHERE name = 'certificates'"),
+                       {'n': number - 1})
+    db.session.commit()
 
 
 def _user(username):
@@ -456,7 +465,7 @@ def test_a_row_still_needed_after_the_writes_is_refused_not_orphaned(target):
 # -- integer links without a foreign key --------------------------------------
 
 def test_a_reused_certificate_number_reaches_no_request(target):
-    """SQLite hands a removed certificate's number to the next one inserted."""
+    """SQLite before migration 197 handed a removed certificate's number to the next one."""
     from api.v2.key_recovery import _requested_certificate
     from models import Certificate
     from models.key_recovery import KeyRecoveryRequest
@@ -470,13 +479,14 @@ def test_a_reused_certificate_number_reaches_no_request(target):
     number = second.id
     db.session.delete(second)
     db.session.flush()
-    other = _certificate_row('replace-kr-x', issuer)
+    other = _certificate_row('replace-kr-x', issuer, number if target == 'sqlite' else None)
     db.session.add(KeyRecoveryRequest(cert_id=other.id, cert_refid=other.refid,
                                       reason='offboarding', status='approved',
                                       requested_by='replace-admin', requested_at=utc_now()))
     db.session.commit()
     if target == 'sqlite':
         assert other.id == number
+        _certificate_counter_back_to(number)
 
     results = _restore(blob)
 
@@ -506,7 +516,7 @@ def test_a_request_on_a_certificate_gone_before_the_export_does_not_hold_the_res
     db.session.delete(gone)
     blob = _snapshot('users', 'certificate_authorities', 'certificates', 'key_recovery_requests')
 
-    other = _certificate_row('replace-gone-x', issuer)
+    other = _certificate_row('replace-gone-x', issuer, number if target == 'sqlite' else None)
     db.session.commit()
     if target == 'sqlite':
         assert other.id == number
