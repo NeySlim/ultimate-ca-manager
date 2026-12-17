@@ -85,6 +85,9 @@ def install_ca_certificate(ca_id):
     `cross_mode` is `auto` (default) or `replace`: a cross-certificate (another issuer
     name, or a homonymous root UCM does not hold) is refused with 409 unless `replace`
     is given; over a self-signed root it is always refused, under a revoked chain accepted.
+    409 `later_certificate_held` when the CA holds another certificate of this key issued no
+    earlier (a certificate of another issuer passes with `replace`); the very certificate it holds
+    answers 200 "CA certificate already installed" and changes nothing.
     """
     ca = db.session.get(CA, ca_id)
     if not ca:
