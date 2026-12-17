@@ -1,4 +1,5 @@
-const KINDS = [['ca', 'cas'], ['certificate', 'certificates'], ['csr', 'csrs']]
+// A CA the import completed opens as a CA it created (#504)
+const KINDS = [['ca', 'cas'], ['ca', 'completed_cas'], ['certificate', 'certificates'], ['csr', 'csrs']]
 
 // The one object a Smart Import created, or null when it created none or several
 export function soleImported(result) {

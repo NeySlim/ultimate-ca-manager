@@ -10,6 +10,11 @@ describe('soleImported', () => {
     expect(soleImported(result({ csrs: [9] }))).toEqual({ type: 'csr', id: 9 })
   })
 
+  it('names the one CA an import completed as a CA (#504)', () => {
+    expect(soleImported(result({ completed_cas: [5] }))).toEqual({ type: 'ca', id: 5 })
+    expect(soleImported(result({ completed_cas: [5], certificates: [2] }))).toBeNull()
+  })
+
   it('names none when several were created, across types or not', () => {
     expect(soleImported(result({ cas: [1], certificates: [2] }))).toBeNull()
     expect(soleImported(result({ certificates: [2, 3] }))).toBeNull()
