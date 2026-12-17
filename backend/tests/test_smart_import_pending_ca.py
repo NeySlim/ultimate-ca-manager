@@ -495,3 +495,23 @@ def test_a_failure_after_the_commit_keeps_the_counts(app, monkeypatch):
     assert calls, 'the cross-certificate was attached and announced'
     assert result.success and result.cas_imported == 1 and stored == 1, result.to_dict()
     assert any(d['code'] == 'cross_certificate_attached' for d in result.warning_details), result.to_dict()
+
+
+def test_one_failing_announcement_spares_the_other_cas(app, monkeypatch):
+    """Each CA created is announced on its own: the first one raising does not silence the next."""
+    import services.webhook_service as webhooks
+    from services.smart_import.importer import SmartImporter
+    from tests.fixtures.cross_pki import build_cross_pki, pem
+    pki = build_cross_pki()
+    announced = []
+
+    def first_fails(ca, **kwargs):
+        announced.append(ca['id'])
+        if len(announced) == 1:
+            raise RuntimeError('webhook failed')
+
+    monkeypatch.setattr(webhooks, 'emit_ca_created', first_fails)
+    with app.app_context():
+        result = SmartImporter().execute(pem(pki.root_a) + pem(pki.root_b))
+    assert result.success and result.cas_imported == 2, result.to_dict()
+    assert sorted(announced) == sorted(result.imported_ids['cas'])

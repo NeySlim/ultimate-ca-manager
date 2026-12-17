@@ -412,29 +412,29 @@ class SmartImporter:
         return result
 
     def _after_commit(self, result: ImportResult, submitted, username):
-        """Sessions, announcements and webhooks once the import holds: each is best effort,
-        a failure is logged and never cancels what was committed."""
+        """Sessions, announcements and webhooks once the import holds: each step, one per object
+        for the webhooks, is best effort, a failure is logged and never cancels what was committed."""
         from auth.certificate_sessions import close_under_new_cas
         from services.ca import cross_certs
         from services.webhook_service import emit_ca_created, emit_cert_imported, emit_csr_submitted
 
-        def ca_created():
-            for ca_id in result.imported_ids.get('cas', []):
-                ca_obj = db.session.get(CA, ca_id)
-                if ca_obj:
-                    emit_ca_created(ca_obj.to_dict(), actor=username)
+        def ca_created(ca_id):
+            ca_obj = db.session.get(CA, ca_id)
+            if ca_obj:
+                emit_ca_created(ca_obj.to_dict(), actor=username)
 
-        def cert_imported():
-            for cid in result.imported_ids.get('certificates', []):
-                obj = db.session.get(Certificate, cid)
-                if obj:
-                    emit_cert_imported(obj.to_dict(), ca_refid=obj.caref)
+        def cert_imported(cid):
+            obj = db.session.get(Certificate, cid)
+            if obj:
+                emit_cert_imported(obj.to_dict(), ca_refid=obj.caref)
 
         steps = [deferred.run_after_commit for deferred in self._deferred]
         steps.append(lambda: close_under_new_cas(result.imported_ids.get('cas', []), username=username))
         steps.extend((lambda t=target, r=row: cross_certs.announce(t, 'attached', r, username))
                      for target, row in self._attached_cross)
-        steps += [ca_created, cert_imported]
+        steps.extend((lambda i=ca_id: ca_created(i)) for ca_id in result.imported_ids.get('cas', []))
+        steps.extend((lambda i=cid: cert_imported(i))
+                     for cid in result.imported_ids.get('certificates', []))
         steps.extend((lambda c=csr: emit_csr_submitted(c, actor=username)) for csr in submitted)
         for step in steps:
             try:
