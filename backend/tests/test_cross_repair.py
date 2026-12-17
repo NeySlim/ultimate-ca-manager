@@ -676,6 +676,20 @@ def test_restore_primary_answers_a_date_refusal_with_a_409(app, auth_client, mon
         assert db.session.get(CA, ids['x']).caref
 
 
+def test_restore_primary_on_an_offline_ca_whose_key_went_to_a_file_puts_the_root_back(app, auth_client):
+    pki, ids = _world(app, with_root_b=False)
+    with app.app_context():
+        record = db.session.get(CA, ids['x'])
+        record.prv, record.offline, record.offline_mode = None, True, 'file_exported'
+        db.session.commit()
+    r = auth_client.post(f"/api/v2/cas/{ids['x']}/restore-primary", json={'certificate': pem(pki.root_b)})
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        record = db.session.get(CA, ids['x'])
+        assert x509.load_pem_x509_certificate(base64.b64decode(record.crt)) == pki.root_b
+        assert record.offline and record.prv is None and record.hsm_key_id is None
+
+
 def test_restore_primary_on_a_deleted_ca_names_the_deletion(app, auth_client, monkeypatch):
     from services import import_service
     pki, ids = _world(app, with_root_b=False)

@@ -352,7 +352,7 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
     try:
         # An explicit swap of another issuer's certificate: the held cross never wins by its date
         import_service.update_ca_from_import(record, new, pem, extract_cert_info(new), name=record.descr,
-                                             replace_cross=True)
+                                             replace_cross=True, refuse_offline=False)
         row, warnings = cross_certs.attach_certificate(record, old, username, commit=False)
     except LaterCertificateHeld as e:
         db.session.rollback()

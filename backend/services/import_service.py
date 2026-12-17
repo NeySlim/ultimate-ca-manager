@@ -439,14 +439,15 @@ def lock_ca_row(ca_id):
 
 
 def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=None, encrypted_prv=None, name=None,
-                          replace_cross=False):
+                          replace_cross=False, refuse_offline=True):
     """Apply an imported CA certificate to its existing record; returns whether the stored key was unbound.
 
     The stored key is checked before anything is changed, then the CA row is locked until the
     caller's commit. Raises ImportConflict when the key cannot be checked (HSM unreachable, key
     unreadable), when it changed meanwhile, or when the CA was deleted; CAOffline when the locked row
-    is offline; LaterCertificateHeld when the locked row holds a certificate of the key issued no
-    earlier; CertificateAlreadyHeld when it holds this very one. The caller commits.
+    is offline and refuse_offline is true; LaterCertificateHeld when the locked row holds a
+    certificate of the key issued no earlier; CertificateAlreadyHeld when it holds this very one.
+    The caller commits.
     """
     from services.ca_service import CAService
     from utils.cert_issuer import stored_private_key_matches, hsm_key_binding_matches
@@ -475,8 +476,9 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     # The key state is read again under the CA row lock: an HSM key attached since the decision is seen
     if lock_ca_row(existing_ca.id) is None:
         raise CADeletedDuringImport('CA was deleted during the operation')
-    # An offline CA takes neither a certificate nor a key, whether or not it awaits one
-    if existing_ca.offline:
+    # An offline CA takes neither a certificate nor a key through an import; restore-primary's
+    # same-key swap passes refuse_offline=False and leaves the key state as it is
+    if existing_ca.offline and refuse_offline:
         raise CAOffline()
     # Installed meanwhile by another request: the sequential "already installed" answer, nothing written
     if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
