@@ -603,6 +603,11 @@ def _select_existing(candidates, cert, kind, replace_cross=False, any_validity=F
         if stored_cert.serial_number == cert.serial_number:
             exact.append(record)
     if exact:
+        # A CA waiting for this certificate wins over a keyless copy of it (#504)
+        if kind == 'CA' and not any(r.has_private_key for r in exact):
+            waiting = [r for r in same_key if r not in exact and r.has_private_key and (not r.crt or r.csr)]
+            if len(waiting) == 1:
+                return waiting[0]
         return exact[0]
     if len(same_issuer) == 1:
         return same_issuer[0]
@@ -639,7 +644,7 @@ def _select_existing(candidates, cert, kind, replace_cross=False, any_validity=F
 
 
 def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=None, description=None,
-                          replace_cross=False):
+                          replace_cross=False, deferred=None):
     """Install *cert_pem* on a CA waiting for its certificate, or holding an
     outstanding renewal request, through the same path as the dedicated
     upload (key match, validity, chain to the issuer, activation, the
@@ -649,6 +654,7 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
     becomes the record's when it holds none, as after a restore without
     keys. Returns (ca_dict, warnings, superseded); raises ValueError with a
     user-safe message when the certificate is refused (#347 review).
+    With *deferred* the caller owns the transaction, as complete_external_ca has it.
     """
     from services.ca_service import CAService
     from services.webhook_service import emit_ca_updated
@@ -663,7 +669,14 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
     ca.description = description or ca.description
     changed = ca_labels.changes(old_name, old_description, ca)
     ca, warnings, superseded = CAService.complete_external_ca(
-        ca, cert_pem, username=username, replace_cross=replace_cross, had_key=had_key)
+        ca, cert_pem, username=username, replace_cross=replace_cross, had_key=had_key, deferred=deferred)
+    if deferred is not None:
+        if changed:
+            deferred.note_audit('ca_updated', 'ca', ca.id, ca.descr,
+                           ca_labels.audit_details(f'CA {ca.descr} labelled at import', changed))
+        deferred.after_commit(lambda: emit_ca_updated(ca.to_dict(), actor=username,
+                                                      changes={'certificate': 'installed'}))
+        return ca.to_dict(), warnings, superseded
     if changed:
         AuditService.log_action(action='ca_updated', resource_type='ca', resource_id=ca.id,
                                 resource_name=ca.descr, success=True,
@@ -672,6 +685,94 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
     ca_dict = ca.to_dict()
     emit_ca_updated(ca_dict, actor=username, changes={'certificate': 'installed'})
     return ca_dict, warnings, superseded
+
+
+def _awaited_spki(record):
+    """The public key a CA waits for a certificate of: its outstanding request's, else its
+    stored key's, else the cached public key of its HSM key. Never asks the HSM."""
+    stored = record.csr
+    if stored:
+        try:
+            pem = stored.encode('utf-8') if stored.startswith('-----BEGIN') else base64.b64decode(stored)
+            return _spki_of(x509.load_pem_x509_csr(pem, default_backend()))
+        except Exception:
+            pass
+    if record.prv:
+        try:
+            from utils.key_codec import load_pem_bytes
+            key = serialization.load_pem_private_key(
+                load_pem_bytes(record.prv, context=f"CA {record.id}"), password=None)
+            return _spki(key.public_key())
+        except Exception:
+            pass
+    cached = getattr(getattr(record, 'hsm_key', None), 'public_key_pem', None)
+    if cached:
+        try:
+            return _spki(serialization.load_pem_public_key(cached.encode() if isinstance(cached, str) else cached))
+        except Exception:
+            pass
+    return None
+
+
+def find_pending_ca_for_certificate(cert, scope=None):
+    """The CA waiting for *cert* (pending, or holding a renewal request) whose
+    request key is the certificate's, or None (#504).
+
+    Found by the key alone, as find_pending_csr_for_certificate: the signer
+    may change the subject. A CA outside *scope* (a scope_of answer, every CA
+    when None) is neither returned nor counted. AmbiguousImportTarget when
+    several CAs wait for this key.
+    """
+    from sqlalchemy import and_, or_
+    from models import CA
+    from auth.ca_scope import ALL, covers
+    scope = ALL if scope is None else scope
+    wanted = _spki_of(cert)
+    der = cert.public_bytes(serialization.Encoding.DER)
+    waiting = CA.query.filter(or_(CA.crt.is_(None), CA.crt == '',
+                                  and_(CA.csr.isnot(None), CA.csr != ''))).order_by(CA.id).all()
+    found = []
+    for record in waiting:
+        if not covers(scope, record.id) or _awaited_spki(record) != wanted:
+            continue
+        stored = _record_identity(record)[0] if record.crt else None
+        if stored is not None and stored.public_bytes(serialization.Encoding.DER) == der:
+            continue  # it already holds this very certificate: its request is still unanswered
+        found.append(record)
+    if len(found) > 1:
+        raise AmbiguousImportTarget(
+            f"{len(found)} CAs waiting for a certificate hold this certificate's key; "
+            f"the one to complete cannot be determined")
+    return found[0] if found else None
+
+
+KEYLESS_DUPLICATE = 'keyless_duplicate_ca'
+
+
+def keyless_duplicate_warnings(ca, scope=None):
+    """``(texts, details)`` naming each other CA that holds *ca*'s certificate without a
+    key: a copy an earlier import made beside the CA waiting for it (#504), left for the
+    operator to delete. Only CAs of *scope* (read:cas, every CA when None) are named."""
+    from models import CA
+    from auth.ca_scope import ALL, covers
+    scope = ALL if scope is None else scope
+    stored = _record_identity(ca)[0] if ca.crt else None
+    if stored is None:
+        return [], []
+    der = stored.public_bytes(serialization.Encoding.DER)
+    texts, details = [], []
+    for row in CA.query.filter(CA.id != ca.id, CA.serial_number == str(stored.serial_number)).order_by(CA.id):
+        if row.has_private_key or not covers(scope, row.id):
+            continue
+        held = _record_identity(row)[0] if row.crt else None
+        if held is None or held.public_bytes(serialization.Encoding.DER) != der:
+            continue
+        text = (f'CA "{row.descr}" (ID {row.id}) holds the same certificate without its key: '
+                f'it is a duplicate left by an earlier import and can be deleted')
+        texts.append(text)
+        details.append({'code': KEYLESS_DUPLICATE, 'ca_id': ca.id, 'duplicate_id': row.id,
+                        'duplicate_name': row.descr, 'message': text})
+    return texts, details
 
 
 def find_existing_ca(cert_info, cert, replace_cross=False, any_validity=False):

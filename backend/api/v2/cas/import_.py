@@ -9,6 +9,7 @@ import logging
 import traceback
 import uuid
 
+from auth.ca_scope import scope_of
 from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import safe_commit
@@ -19,7 +20,8 @@ from utils.cert_issuer import private_key_matches
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
     KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, find_existing_ca_for_import, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import,
-    install_on_pending_ca, find_pending_csr_for_certificate,
+    install_on_pending_ca, find_pending_csr_for_certificate, find_pending_ca_for_certificate,
+    keyless_duplicate_warnings,
     relink_parent_caref,
     serialize_cert_to_pem, serialize_key_to_pem
 )
@@ -123,6 +125,12 @@ def import_ca():
         if attached:
             data = finish_cross_attach(existing_ca, attached, username)
             return created_response(data=data, message=f'Cross-certificate attached to CA "{existing_ca.descr}"')
+        if existing_ca is None:
+            # The signer may change the subject: the CA waiting for this key is found by the key (#504)
+            try:
+                existing_ca = find_pending_ca_for_certificate(cert)
+            except AmbiguousImportTarget as e:
+                return error_response(str(e), 409, e.details)
 
         if existing_ca:
             if not update_existing:
@@ -148,10 +156,12 @@ def import_ca():
                 except ValueError as e:
                     db.session.rollback()
                     return error_response(str(e), 400)
+                duplicates, duplicate_details = keyless_duplicate_warnings(existing_ca, scope_of('read:cas'))
+                warnings = warnings + duplicates
                 message = f'CA "{ca_dict["descr"]}" certificate installed'
                 if warnings:
                     message += '; ' + '; '.join(warnings)
-                data = {**ca_dict, 'warnings': warnings}
+                data = {**ca_dict, 'warnings': warnings, 'warning_details': duplicate_details}
                 if superseded:
                     data['superseded_serial'] = superseded['serial']
                     data['superseded_valid_to'] = superseded['valid_to']

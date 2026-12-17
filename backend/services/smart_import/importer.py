@@ -99,6 +99,10 @@ def _ca_labels(objects: List[ParsedObject], options: Dict):
     return labels, None
 
 
+class _ItemRefused(Exception):
+    """An object of the bundle that refuses the whole import, with the message naming it."""
+
+
 def _is_ca_import_target(obj: ParsedObject) -> bool:
     """True when a certificate belongs in the CA import path (permission-sensitive).
 
@@ -115,6 +119,8 @@ class ImportResult:
     success: bool = True
     certificates_imported: int = 0
     cas_imported: int = 0
+    # CAs waiting here (pending, or holding a renewal request) that received their certificate
+    cas_completed: int = 0
     keys_matched: int = 0
     csrs_imported: int = 0
     errors: List[str] = field(default_factory=list)
@@ -123,6 +129,7 @@ class ImportResult:
     imported_ids: Dict[str, List[int]] = field(default_factory=lambda: {
         "certificates": [],
         "cas": [],
+        "completed_cas": [],
         "csrs": []
     })
     # CAs left without a parent whose signature cannot be checked here, with the one proposed
@@ -133,6 +140,7 @@ class ImportResult:
             "success": self.success,
             "certificates_imported": self.certificates_imported,
             "cas_imported": self.cas_imported,
+            "cas_completed": self.cas_completed,
             "keys_matched": self.keys_matched,
             "csrs_imported": self.csrs_imported,
             "errors": self.errors,
@@ -183,6 +191,7 @@ class SmartImporter:
         self.validator = ImportValidator()
         self._pending_audit = []
         self._attached_cross = []
+        self._deferred = []
         self._parsed = None
 
     def _parse(self, content, password) -> List[ParsedObject]:
@@ -316,6 +325,7 @@ class SmartImporter:
         result = ImportResult()
         self._pending_audit = []
         self._attached_cross = []
+        self._deferred = []
 
         try:
             # Parse; a block or a file that gave no object is reported, never skipped in silence
@@ -366,11 +376,16 @@ class SmartImporter:
             if import_csrs:
                 self._import_csrs(objects, matching, result, desc_prefix, username)
 
+            for deferred in self._deferred:
+                self._pending_audit.extend(dict(entry, username=username, success=True)
+                                           for entry in deferred.audits)
             self._stage_audit()
             # Snapshotted before the commit expires the rows, announced once it holds
             submitted = [db.session.get(Certificate, cid).to_dict()
                          for cid in result.imported_ids.get('csrs', [])]
             db.session.commit()
+            for deferred in self._deferred:
+                deferred.run_after_commit()
             from auth.certificate_sessions import close_under_new_cas
             close_under_new_cas(result.imported_ids.get('cas', []), username=username)
             from services.ca import cross_certs
@@ -396,6 +411,11 @@ class SmartImporter:
         except (FipsRestricted, UnreadableCertificate, ParentGone):
             db.session.rollback()
             raise
+        except _ItemRefused as e:
+            # Nothing of the bundle is kept: the CA waiting for the certificate stays as it was
+            db.session.rollback()
+            result.success = False
+            result.errors.append(str(e))
         except IntegrityError:
             # A row stored concurrently under the same (CA, serial): no SQL reaches the user
             db.session.rollback()
@@ -454,6 +474,14 @@ class SmartImporter:
                         'code': 'cross_certificate_skipped', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
                 if counterpart:
                     subject_to_refid.setdefault(ca_obj.subject, counterpart)
+                continue
+
+            # Before the duplicate check: a CA holding a renewal request has this SKI already
+            completed = self._complete_pending_ca(ca_obj, objects, matching, result, username, labels)
+            if completed is not None:
+                subject_to_refid[ca_obj.subject] = completed.refid
+                if completed.ski:
+                    ski_to_refid[completed.ski] = completed.refid
                 continue
 
             # Check duplicate by SKI first, then (serial_number, issuer) + fingerprint (#85)
@@ -546,6 +574,51 @@ class SmartImporter:
         from services.ca import parent_confirmation
         result.unverifiable_parents = parent_confirmation.notices([ca for ca in unlinked if not ca.caref])
     
+    def _complete_pending_ca(self, ca_obj, objects, matching, result, username, labels):
+        """The CA waiting here for this certificate, once installed on it (#504); None when no
+        CA of the caller's write:cas scope waits for its key. A refusal refuses the import."""
+        from auth.ca_scope import ALL, scope_of
+        from services.ca.deferred import Deferred
+        from services.import_service import (
+            AmbiguousImportTarget, find_pending_ca_for_certificate, install_on_pending_ca,
+            keyless_duplicate_warnings)
+        cn = self._get_cn(ca_obj)
+        cert = x509.load_pem_x509_certificate(ca_obj.raw_pem.encode(), default_backend())
+        try:
+            pending = find_pending_ca_for_certificate(
+                cert, scope_of('write:cas') if has_request_context() else ALL)
+        except AmbiguousImportTarget as e:
+            raise _ItemRefused(f"CA '{cn}' not imported: {e}") from e
+        if pending is None:
+            return None
+        key_obj = next((objects[k] for k, c in matching.get("matched_pairs", []) if objects[c] == ca_obj), None)
+        refused = key_obj is not None and weak_ca_key_refusal(key_obj.raw_pem)
+        if refused:
+            raise _ItemRefused(f"CA '{cn}' not installed on '{pending.descr}': {refused}")
+        had_key, waiting_name = pending.has_private_key, pending.descr
+        name, description = (labels or {}).get(id(ca_obj), (None, None))
+        deferred = Deferred()
+        try:
+            _, warnings, _ = install_on_pending_ca(
+                pending, ca_obj.raw_pem.encode(), username,
+                encrypted_prv=_encrypt_prv(key_obj.raw_pem) if key_obj is not None else None,
+                name=name, description=description, deferred=deferred)
+        except FipsRestricted:
+            raise
+        except ValueError as e:  # the key unreachable, the certificate refused: never a keyless copy instead
+            raise _ItemRefused(f"CA '{cn}' not installed on '{waiting_name}': {e}") from e
+        self._deferred.append(deferred)
+        if key_obj is not None and not had_key:
+            result.keys_matched += 1
+        result.cas_completed += 1
+        result.imported_ids["completed_cas"].append(pending.id)
+        result.warnings.append(f"Certificate of CA {cn} installed on '{waiting_name}', which was waiting for it")
+        result.warnings.extend(f"CA '{pending.descr}': {w}" for w in warnings)
+        texts, details = keyless_duplicate_warnings(pending, scope_of('read:cas') if has_request_context() else ALL)
+        result.warnings.extend(texts)
+        result.warning_details.extend(details)
+        return pending
+
     @staticmethod
     def _is_self_signed_record(ca) -> bool:
         cert = _stored_cert(ca)

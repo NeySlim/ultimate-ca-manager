@@ -1,0 +1,79 @@
+"""A keyless copy of a pending CA's certificate, as a 3.9 smart import left it (#504).
+
+Completing the CA in waiting, by any of the three paths, lands on that CA
+(never on the copy) and names the copy so the operator can delete it.
+"""
+import base64
+import uuid
+
+import pytest
+
+from tests.test_smart_import_pending_ca import (
+    _cert, _csr_b64, _enc, _external_root, _gen, _name, _pem, _row)
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+
+def _pending_with_copy(app, cn):
+    """A CA waiting with its key, and a keyless CA already holding its signed certificate."""
+    root, root_key = _external_root(cn)
+    key = _gen()
+    signed = _cert(cn, key, issuer_cert=root, signer=root_key)
+    with app.app_context():
+        from models import db, CA
+        from services.import_service import extract_cert_info
+        info = extract_cert_info(signed)
+        pending = CA(refid=str(uuid.uuid4()), descr=cn, crt='', serial=0, csr=_csr_b64(cn, key),
+                     prv=_enc(key), subject=_name(cn).rfc4514_string(), imported_from='external_csr')
+        copy = CA(refid=uuid.uuid4().hex[:16], descr=f'{cn} copy', serial=0,
+                  crt=base64.b64encode(_pem(signed).encode()).decode(), prv=None,
+                  subject=info['subject'], issuer=info['issuer'], ski=info['ski'],
+                  serial_number=str(signed.serial_number), imported_from='smart_import')
+        db.session.add_all([pending, copy])
+        db.session.commit()
+        return pending.id, copy.id, signed
+
+
+def _assert_completed_and_named(app, data, pending_id, copy_id, cn):
+    assert data['id'] == pending_id, data
+    assert _row(app, pending_id)['crt'] and _row(app, pending_id)['csr'] is None
+    details = [d for d in data['warning_details'] if d['code'] == 'keyless_duplicate_ca']
+    assert [(d['duplicate_id'], d['duplicate_name']) for d in details] == [(copy_id, f'{cn} copy')]
+    assert details[0]['message'] in data['warnings']
+    assert _row(app, copy_id) is not None, 'the copy is left for the operator to delete'
+
+
+def test_dedicated_upload(app, auth_client):
+    pending_id, copy_id, signed = _pending_with_copy(app, 'Copy Upload 504')
+    r = auth_client.post(f'/api/v2/cas/{pending_id}/certificate', json={'pem_content': _pem(signed)})
+    assert r.status_code == 200, r.data
+    _assert_completed_and_named(app, r.get_json()['data'], pending_id, copy_id, 'Copy Upload 504')
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_manual_import_completes_the_pending_ca_not_the_copy(app, auth_client, path):
+    pending_id, copy_id, signed = _pending_with_copy(app, 'Copy Manual 504')
+    r = auth_client.post(path, data={'pem_content': _pem(signed)}, content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    _assert_completed_and_named(app, r.get_json()['data'], pending_id, copy_id, 'Copy Manual 504')
+
+
+def test_smart_import(app, auth_client):
+    pending_id, copy_id, signed = _pending_with_copy(app, 'Copy Smart 504')
+    r = auth_client.post('/api/v2/import/execute', json={'content': _pem(signed), 'options': {'import_cas': True}})
+    assert r.status_code == 200, r.data
+    data = r.get_json()['data']
+    assert data['imported_ids']['completed_cas'] == [pending_id] and data['cas_imported'] == 0
+    _assert_completed_and_named(app, {**data, 'id': pending_id}, pending_id, copy_id, 'Copy Smart 504')
+
+
+def test_copy_outside_the_read_scope_is_not_named(app, auth_client):
+    pending_id, copy_id, signed = _pending_with_copy(app, 'Copy Hidden 504')
+    r = auth_client.post(f'/api/v2/cas/{pending_id}/certificate', json={'pem_content': _pem(signed)})
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        from models import db, CA
+        from services.import_service import keyless_duplicate_warnings
+        ca = db.session.get(CA, pending_id)
+        assert keyless_duplicate_warnings(ca, frozenset({pending_id})) == ([], [])
+        assert keyless_duplicate_warnings(ca, frozenset({copy_id}))[1][0]['duplicate_id'] == copy_id
