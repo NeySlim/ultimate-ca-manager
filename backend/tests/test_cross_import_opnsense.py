@@ -89,3 +89,18 @@ def test_a_cross_certificate_the_attachment_refuses_is_a_typed_refusal(auth_clie
         'refused', 'ca', 'cross_certificate_refused', None), entry
     assert entry['name'] == 'B cross' and entry['params'] == {'reason': 'refused for the test'}, entry
     assert body['errors'] == [entry['text']]
+
+
+def test_a_refused_cross_certificate_without_descr_is_named_by_its_label(auth_client, monkeypatch):
+    from services.ca import cross_certs
+
+    def refuse(crt, source):
+        raise cross_certs.CrossCertError('refused for the test')
+    monkeypatch.setattr(cross_certs, 'attach_to_counterpart', refuse)
+    pki = build_cross_pki()
+    row = _row(pki.cross_b, 'B cross')
+    del row['descr']
+    body = _run(auth_client, monkeypatch, [row])
+    [entry] = body['messages']
+    assert entry['name'] and 'None' not in entry['text'], entry
+    assert entry['text'].startswith(f"CA '{entry['name']}':"), entry

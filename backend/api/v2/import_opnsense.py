@@ -915,7 +915,7 @@ def import_items():
             except cross_certs.CrossCertError as e:
                 stats['cas_skipped'] += 1
                 stats['messages'].append(_message('refused', 'ca', label, 'cross_certificate_refused',
-                                                  f"CA '{ca_data.get('descr')}': {e.message}", {'reason': e.message}))
+                                                  f"CA '{label}': {e.message}", {'reason': e.message}))
                 continue
             if attached:
                 attached_cross.append(attached)
