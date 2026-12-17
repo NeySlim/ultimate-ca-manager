@@ -219,7 +219,8 @@ class TestPendingCaCompleted:
     @pytest.mark.parametrize('pending_first', [True, False])
     def test_a_completed_ca_is_linked_under_a_parent_the_same_import_creates(
             self, app, auth_client, monkeypatch, pending_first):
-        """The rows that are not self-signed come in any order: the completed CA is chained either way."""
+        """The rows that are not self-signed come in any order: the completed CA is chained either way.
+        [False] is the control case (parent row first, chained at completion): it proves nothing alone."""
         import builtins
         from api.v2 import import_opnsense
         tag = uuid.uuid4().hex[:6]
