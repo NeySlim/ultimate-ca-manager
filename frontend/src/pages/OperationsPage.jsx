@@ -364,10 +364,12 @@ export default function OperationsPage() {
       })
       const imported = (result.imported?.cas || 0) + (result.imported?.certificates || 0)
       const completed = result.cas_completed || 0
-      // Refusals, rows already held and notes on completed CAs: a report lists them all with the counts
-      const messages = result.errors || []
-      if (messages.length) {
-        setOpnsenseReport({ imported, completed, skipped: result.skipped || 0, messages })
+      // Refusals, rows already held and notes on completed CAs: a report lists them all with the counts;
+      // a server without typed messages leaves its lines of errors
+      const lines = result.errors || []
+      const messages = Array.isArray(result.messages) ? result.messages : null
+      if ((messages || lines).length) {
+        setOpnsenseReport({ imported, completed, skipped: result.skipped || 0, messages, lines })
       } else {
         // A pending CA completed by the appliance is an import too (#504), as in the Smart Import
         showSuccess(t('importExport.opnsense.importSuccess', { count: imported + completed, skipped: result.skipped || 0 }))
@@ -655,7 +657,7 @@ export default function OperationsPage() {
           <SettingsFrame id={active.id} label={active.label} desc={active.description}>{content[activeTab]()}</SettingsFrame>
         </SettingsLayout>
       </Zone>
-      {opnsenseReport && <OpnsenseReportDialog report={opnsenseReport} onClose={() => setOpnsenseReport(null)} />}
+      {opnsenseReport && <OpnsenseReportDialog report={opnsenseReport} onClose={() => setOpnsenseReport(null)} onOpen={openEntity} />}
       <SmartImportModal isOpen={smartImport} onClose={() => setSmartImport(false)}
         onImportComplete={(result) => { setSmartImport(false); handleImportComplete(result) }} />
     </>

@@ -590,3 +590,11 @@
 .atl .eab-quota-row>.field{margin:0;min-width:0}
 .atl .eab-quota-row>.icon-btn{margin-bottom:4px}
 @media (max-width:640px){.atl .eab-quota-row{grid-template-columns:1fr 1fr}.atl .eab-quota-row>.duration-field{grid-column:1/-1}}
+/* OPNsense import report (#504): counts as pills, then groups folded by a toggle */
+.atl .opn-report-counts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.atl .opn-report-group{margin-top:14px}
+.atl .opn-report-group>h3{margin:0 0 2px}
+.atl .opn-report-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 4px;font-weight:600;text-align:left;border-bottom:1px solid var(--line)}
+.atl .opn-report-toggle .icon{width:15px;height:15px}
+.atl .opn-report-toggle[aria-expanded=false]{border-bottom-color:transparent}
+.atl .opn-report-group .record-list>li .chip{align-self:flex-start}

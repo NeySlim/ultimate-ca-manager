@@ -1,7 +1,7 @@
 /**
  * OPNsense import (#504): the preview says which CA rows complete a pending CA or are already
- * held; an import with messages opens a report dialog that counts the outcome and lists every
- * message, an import without one ends on the success toast alone.
+ * held; an import with messages opens a report dialog that counts the outcome and groups the
+ * typed messages, an import without one ends on the success toast alone.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -10,6 +10,9 @@ import { notificationSpies } from './pageRenderingSetup.jsx'
 
 import OperationsPage from '../OperationsPage'
 import { opnsenseService } from '../../services/opnsense.service'
+
+const openEntity = vi.hoisted(() => vi.fn())
+vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => openEntity }))
 
 const mount = () => render(<MemoryRouter initialEntries={['/operations']}><OperationsPage /></MemoryRouter>)
 
@@ -33,24 +36,71 @@ describe('OperationsPage: OPNsense import result and preview', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('reports the counts and every message of the import in a dialog', async () => {
+  const held = Array.from({ length: 12 }, (_, i) => ({
+    kind: 'held', type: 'ca', name: `appliance row ${i}`, code: 'ca_held', params: {},
+    text: `CA 'appliance row ${i}' is already held as 'Held ${i}' (ID ${100 + i})`, held: { id: 100 + i, name: `Held ${i}` },
+  }))
+  const refused = {
+    kind: 'refused', type: 'ca', name: 'Bad row', code: 'pending_key_mismatch', params: { target: 'Waiting CA' },
+    text: "CA 'Bad row' not installed on 'Waiting CA': its private key does not match its certificate", held: null,
+  }
+  const note = {
+    kind: 'note', type: 'ca', name: 'Sub row', code: 'completion_warning', params: { target: 'Sub', reason: 'Issuing CA X not found' },
+    text: "CA 'Sub': Issuing CA X not found", held: null,
+  }
+  const messages = [...held.slice(0, 6), refused, ...held.slice(6), note]
+  const report = async (result) => {
     await connect([{ id: 'a', refid: 'a', type: 'CA', name: 'Sub', selected: true }])
-    const held = Array.from({ length: 12 }, (_, i) => `CA 'held ${i}' is already held`)
-    const refused = "CA 'x' not installed on 'Sub': its private key does not match its certificate"
-    opnsenseService.import.mockResolvedValueOnce({
-      imported: { cas: 0, certificates: 1 }, cas_completed: 1, skipped: 13, errors: [...held, refused],
-    })
+    opnsenseService.import.mockResolvedValueOnce(result)
     fireEvent.click(await screen.findByText(/importExport\.opnsense\.importSelected/))
-    const dialog = await screen.findByTestId('opnsense-report')
-    expect(within(dialog).getByText(`importExport.opnsense.reportSummary|${JSON.stringify(
-      { imported: 1, completed: 1, skipped: 13, messages: 13 })}`)).toBeTruthy()
-    // The refusal after a dozen rows already held is reachable, nothing is cut from the list
-    const more = within(dialog).queryByRole('button', { name: /work\.historyMore/ })
-    if (more) fireEvent.click(more)
-    const rows = [...within(dialog).getByRole('list').querySelectorAll('li')].map(li => li.textContent)
-    expect(rows).toEqual([...held, refused])
+    return screen.findByTestId('opnsense-report')
+  }
+  const k = (key, opts) => `importExport.opnsense.report.${key}|${JSON.stringify(opts)}`
+
+  it('groups the typed messages: refusals first and shown, notices, rows already present folded', async () => {
+    const dialog = await report({
+      imported: { cas: 0, certificates: 1 }, cas_completed: 1, skipped: 13, errors: messages.map((m) => m.text), messages,
+    })
+    for (const [key, count] of [['countImported', 1], ['countCompleted', 1], ['countSkipped', 13]]) {
+      expect(within(dialog).getByText(k(key, { count }))).toBeTruthy()
+    }
+    expect(within(dialog).getByText(k('refusedNotice', { count: 1 }))).toBeTruthy()
+    const toggles = [...dialog.querySelectorAll('button[aria-expanded]')]
+    expect(toggles.map((b) => b.textContent)).toEqual([
+      k('groupRefused', { count: 1 }), k('groupNotes', { count: 1 }), k('groupHeld', { count: 12 })])
+    expect(toggles.map((b) => b.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'false'])
+    // The refusal is read without a click: its row name, its type and its motif translated from the code
+    const refusedRow = within(dialog).getByText('Bad row').closest('li')
+    expect(refusedRow.closest('[hidden]')).toBeNull()
+    expect(within(refusedRow).getByText('importExport.opnsense.report.typeCa')).toBeTruthy()
+    expect(within(refusedRow).getByText(`importExport.opnsense.report.codes.pending_key_mismatch|${JSON.stringify(
+      { target: 'Waiting CA', defaultValue: refused.text })}`)).toBeTruthy()
+    const noteRow = within(dialog).getByText('Sub row').closest('li')
+    expect(within(noteRow).getByText('Issuing CA X not found')).toBeTruthy()
+    // Rows already present wait folded, then unfold on a click
+    expect(within(dialog).getByText('appliance row 0').closest('[hidden]')).not.toBeNull()
+    fireEvent.click(toggles[2])
+    expect(toggles[2].getAttribute('aria-expanded')).toBe('true')
+    expect(within(dialog).getByText('appliance row 0').closest('[hidden]')).toBeNull()
     expect(notificationSpies.showWarning).not.toHaveBeenCalled()
     expect(notificationSpies.showSuccess.mock.calls.flat().join()).not.toContain('importSuccess')
+  })
+
+  it('opens the record already holding a row and closes the report', async () => {
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 12, errors: held.map((m) => m.text), messages: held })
+    expect(within(dialog).queryByText(k('refusedNotice', { count: 1 }))).toBeNull()
+    expect(dialog.querySelector('.notice.warn')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { expanded: false }))
+    fireEvent.click(within(dialog).getByText(k('heldAsCa', { name: 'Held 3' })))
+    expect(openEntity).toHaveBeenCalledWith('ca', 103)
+    await waitFor(() => expect(screen.queryByTestId('opnsense-report')).toBeNull())
+  })
+
+  it('lists the lines of errors when the server sends no typed messages', async () => {
+    const lines = ["CA 'x' is already held", "CA 'y' not imported: weak"]
+    const dialog = await report({ imported: { cas: 0, certificates: 1 }, cas_completed: 0, skipped: 2, errors: lines })
+    expect([...within(dialog).getByRole('list').querySelectorAll('li')].map((li) => li.textContent)).toEqual(lines)
+    expect(dialog.querySelectorAll('button[aria-expanded]')).toHaveLength(0)
     fireEvent.click(within(dialog).getByText('common.close'))
     await waitFor(() => expect(screen.queryByTestId('opnsense-report')).toBeNull())
   })
