@@ -3443,6 +3443,7 @@ GET /api/v2/audit/logs?resource_type=certificate&resource_id=42&date_from=2026-0
 | `action` | string | Filter by action type |
 | `resource_type` | string | Filter by resource type (`certificate`, `ca`, `user`...); repeatable |
 | `resource_id` | string | Entries of one resource: exact match on its id, with `resource_type` to name its kind (a bulk entry listing several ids is not matched) |
+| `include_foreign` | boolean | With `resource_id`: also the entries a restore marked `foreign_resource` (they name an object of another installation), left out by default |
 | `success` | boolean | Filter by success/failure |
 | `date_from` | string | Start date (ISO format) |
 | `date_to` | string | End date (ISO format) |
@@ -3464,12 +3465,15 @@ GET /api/v2/audit/logs?resource_type=certificate&resource_id=42&date_from=2026-0
       "details": "Password login successful",
       "ip_address": "192.168.1.100",
       "user_agent": "Mozilla/5.0...",
-      "success": true
+      "success": true,
+      "foreign_resource": false
     }
   ],
   "meta": { "page": 1, "per_page": 50, "total": 100 }
 }
 ```
+
+`foreign_resource` is true on an entry a restore marked: its `resource_id` is an id of another installation (or of an object restored under a new id), and no object here is its subject. It is outside the entry's seal.
 
 ### Get Audit Log by ID
 ```http
@@ -3512,7 +3516,7 @@ GET /api/v2/audit/export?format=json&limit=10000
 GET /api/v2/audit/export?format=csv&date_from=2026-01-01
 ```
 
-The export takes the filters of the list (`username`, `action` and `resource_type`, repeatable, `resource_id`, `category`, `success`, `search`, `date_from`, `date_to`) and holds only the rows they select. A CSV text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula.
+The export takes the filters of the list (`username`, `action` and `resource_type`, repeatable, `resource_id`, `include_foreign`, `category`, `success`, `search`, `date_from`, `date_to`) and holds only the rows they select. A CSV text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula.
 
 ### Cleanup Old Logs
 ```http
@@ -3576,7 +3580,8 @@ a longer one answers `202 Accepted` with a `Location` to follow, its result then
   `tampered`, `link` (does not follow the entry before it), `not_sealed_by_key` (written
   without the key after it took over), `unattested_key` (claims a key no rotation of the
   current one recorded), `truncated` (entries removed from the start outside a purge),
-  `before_start` (an entry added before where the log started) or `unknown_version`. `errors` lists up to 1000 of the `error_count` violations.
+  `before_start` (an entry added before where the log started), `marked_here` (an entry sealed
+  under this server's key that is marked `foreign_resource`) or `unknown_version`. `errors` lists up to 1000 of the `error_count` violations.
 - `unprotected`: no master key, or no entry sealed under it yet (entries are sealed with
   SHA-256 then, which anyone able to write the database can recompute), or entries under
   another key that this server has no record of rotating from (`rotation_attested: false`,
