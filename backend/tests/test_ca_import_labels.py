@@ -184,3 +184,21 @@ def test_the_install_path_writes_the_labels_with_the_certificate(app, auth_clien
     with app.app_context():
         ca = db.session.get(CA, r.get_json()['data']['id'])
         assert (ca.descr, ca.description) == ('Together', 'One commit')
+
+
+@pytest.mark.parametrize('route', ROUTES)
+def test_the_same_certificate_again_announces_only_a_label_change(app, auth_client, monkeypatch, route):
+    from services.events import event_bus
+    cn, cert = _ca_pem('announced')
+    ca_id = _import(auth_client, pem_content=cert).get_json()['data']['id']
+    seen, real = [], event_bus.emit
+
+    def record(event_type, payload, ca_refid=None, meta=None):
+        if event_type.startswith('ca.'):
+            seen.append((event_type, ((payload or {}).get('ca') or {}).get('descr')))
+        return real(event_type, payload, ca_refid, meta)
+    monkeypatch.setattr(event_bus, 'emit', record)
+    assert _import(auth_client, route, pem_content=cert).status_code == 200
+    assert seen == []
+    assert _import(auth_client, route, pem_content=cert, name='Renamed again').status_code == 200
+    assert seen == [('ca.updated', 'Renamed again')]

@@ -841,7 +841,7 @@ def holds_certificate(ca, cert):
         cert.public_bytes(serialization.Encoding.DER)
 
 
-def keep_held_certificate(ca, *, name=None, description=None, scope=None):
+def keep_held_certificate(ca, *, name=None, description=None, scope=None, username='system'):
     """The very certificate *ca* holds, imported again: key, request and chain stay as they are, only
     the labels given apply (audited when they change). Returns (data, error response or None)."""
     from services.audit_service import AuditService
@@ -859,6 +859,11 @@ def keep_held_certificate(ca, *, name=None, description=None, scope=None):
         AuditService.log_action(action='ca_updated', resource_type='ca', resource_id=ca.id,
                                 resource_name=ca.descr, success=True,
                                 details=ca_labels.audit_details(f'CA {ca.descr} labelled at import', changed))
+        # Subscribers learn of a relabelling as they learn of a PATCH; an unchanged CA announces nothing
+        from services.webhook_service import emit_ca_updated
+        labels = {'name': (old_name, ca.descr), 'description': (old_description, ca.description)}
+        emit_ca_updated(ca.to_dict(), actor=username,
+                        changes={k: new for k, (old, new) in labels.items() if (old or '') != (new or '')})
     duplicates, duplicate_details = keyless_duplicate_warnings(ca, scope)
     return {**ca.to_dict(), 'warnings': duplicates, 'warning_details': duplicate_details}, None
 

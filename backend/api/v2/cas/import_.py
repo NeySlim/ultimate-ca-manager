@@ -143,7 +143,7 @@ def import_ca():
             # The very certificate again changes nothing but the labels given; a key only joins a keyless CA
             if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
                 data, err = keep_held_certificate(existing_ca, name=name or None, description=description,
-                                                  scope=read_scope_of('read:cas'))
+                                                  scope=read_scope_of('read:cas'), username=username)
                 return err or success_response(data=data, message='CA certificate already installed')
 
             # The held certificate with the key of a keyless CA updates it below, its request kept
