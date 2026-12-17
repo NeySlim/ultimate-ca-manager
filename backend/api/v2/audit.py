@@ -44,7 +44,7 @@ def get_logs():
         resource_type: Filter by resource type
         resource_id: Filter by the id of one resource (exact match, with resource_type)
         include_foreign: true to keep, under resource_id, the entries a restore marked as
-            naming an object of another installation (foreign_resource)
+            naming another object here, or none (foreign_resource)
         success: Filter by success (true/false)
         date_from: Filter from date (ISO format)
         date_to: Filter to date (ISO format)

@@ -48,8 +48,8 @@ class AuditLog(db.Model):
     # On the first entry under a key: JSON {key id: last entry id} of the
     # other keys in the ledger, the only entries left unattested after a rotation.
     retired_keys = db.Column(db.Text)
-    # Outside the seal: set by a restore on an entry whose resource_id is an id of another
-    # installation, which the history of the object holding that id here leaves out
+    # Outside the seal: set by a restore on an entry whose resource_id names another object
+    # here, or none; the history of the object holding that id here leaves it out
     foreign_resource = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     def compute_hash(self, prev_hash: str = None, key: bytes = None) -> str:

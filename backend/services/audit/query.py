@@ -35,8 +35,8 @@ class AuditQueryMixin:
         include_foreign: bool = False,
     ):
         """The filters of the list, shared with the export so both select the same rows.
-        By resource_id, an entry naming an object of another installation (foreign_resource)
-        is left out unless *include_foreign*."""
+        By resource_id, an entry a restore marked as naming another object here, or none
+        (foreign_resource), is left out unless *include_foreign*."""
         query = AuditLog.query
 
         if username:
