@@ -24,6 +24,8 @@ class Certificate(db.Model):
         db.Index('ix_certificates_caref_subject_cn', 'caref', 'subject_cn'),
         # The list's validation type filter (upgrade step 187)
         db.Index('ix_certificates_validation_type', 'validation_type'),
+        # An id is never handed out again (upgrade step 197): audit entries keep naming it
+        {'sqlite_autoincrement': True},
     )
     
     id = db.Column(db.Integer, primary_key=True)
