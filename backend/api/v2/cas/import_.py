@@ -19,8 +19,8 @@ from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.cert_issuer import private_key_matches
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
-    KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, find_existing_ca_for_import, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import,
-    install_on_pending_ca, find_pending_csr_for_certificate, find_pending_ca_for_certificate,
+    KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import,
+    install_on_pending_ca, find_pending_csr_for_certificate,
     keyless_duplicate_warnings,
     relink_parent_caref,
     serialize_cert_to_pem, serialize_key_to_pem
@@ -116,7 +116,7 @@ def import_ca():
         # Check for existing CA with same subject
         username = getattr(getattr(g, 'current_user', None), 'username', None) or 'system'
         try:
-            existing_ca, attached = find_existing_ca_for_import(cert_info, cert, cross_mode, username)
+            existing_ca, attached = resolve_ca_import_target(cert_info, cert, cross_mode, username)
         except AmbiguousImportTarget as e:
             return error_response(str(e), 409, e.details)
         except ImportConflict as e:
@@ -125,18 +125,13 @@ def import_ca():
         if attached:
             data = finish_cross_attach(existing_ca, attached, username)
             return created_response(data=data, message=f'Cross-certificate attached to CA "{existing_ca.descr}"')
-        if existing_ca is None or not (existing_ca.is_pending or existing_ca.csr):
-            # The CA waiting for this key wins over a subject match: the signer may change
-            # the subject, onto a keyless copy or a homonym of another key (#504)
-            try:
-                existing_ca = find_pending_ca_for_certificate(cert) or existing_ca
-            except AmbiguousImportTarget as e:
-                return error_response(str(e), 409, e.details)
 
         if existing_ca:
             if not update_existing:
                 return error_response(
-                    f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})',
+                    (f'CA "{existing_ca.descr}" (ID: {existing_ca.id}) is waiting for this certificate'
+                    if existing_ca.is_pending or existing_ca.csr else
+                    f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})'),
                     409, ALREADY_STORED
                 )
 

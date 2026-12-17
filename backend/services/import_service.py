@@ -821,6 +821,24 @@ def find_existing_ca_for_import(cert_info, cert, cross_mode='auto', username='sy
             raise ImportConflict(err.message) from err
 
 
+def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='system'):
+    """find_existing_ca_for_import, where the CA waiting for this certificate's key wins over a
+    subject match: the signer may move the subject onto a keyless copy or a homonym (#504)."""
+    try:
+        existing, attached = find_existing_ca_for_import(cert_info, cert, cross_mode, username)
+    except AmbiguousImportTarget:
+        waiting = find_pending_ca_for_certificate(cert)
+        if waiting is None:
+            raise
+        return waiting, None
+    if attached:
+        return existing, attached
+    if (existing is not None and (existing.is_pending or existing.csr)
+            and _awaited_spki(existing) == _spki_of(cert)):
+        return existing, None
+    return find_pending_ca_for_certificate(cert) or existing, None
+
+
 def find_existing_certificate(cert_info, cert):
     """
     The existing certificate record *cert* belongs to, by subject + issuer,

@@ -197,3 +197,64 @@ def test_copy_named_within_the_callers_read_scope(app, path):
                 if d['code'] == 'keyless_duplicate_ca'] == [copy_id], data
     finally:
         world.clean()
+
+
+def _set_csr(app, ca_id, cn, key):
+    with app.app_context():
+        from models import db, CA
+        db.session.get(CA, ca_id).csr = _csr_b64(cn, key)
+        db.session.commit()
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_renewing_homonym_of_another_key_does_not_hide_the_ca_in_waiting(app, auth_client, path):
+    """The subject match holds a renewal request of ANOTHER key: the CA waiting for this key is completed."""
+    cn = f'RenewHom {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    other_key = _gen()
+    held_id = _held(app, _cert(f'{cn} Taken', other_key, issuer_cert=root, signer=root_key), other_key, f'{cn} held')
+    _set_csr(app, held_id, f'{cn} Taken', other_key)
+    before = _row(app, held_id)
+    key = _gen()
+    pending_id = _waiting(app, cn, key)
+    signed = _cert(f'{cn} Taken', key, issuer_cert=root, signer=root_key)
+    r = auth_client.post(path, data={'pem_content': _pem(signed)}, content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['id'] == pending_id, r.data
+    assert _row(app, pending_id)['csr'] is None and _row(app, pending_id)['crt']
+    assert _row(app, held_id) == before
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_ambiguous_homonyms_do_not_hide_the_ca_in_waiting(app, auth_client, path):
+    """Two active homonyms of other keys make the subject search ambiguous; the key still finds the CA in waiting."""
+    cn = f'AmbHom {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    held = []
+    for i in (1, 2):
+        k = _gen()
+        held.append(_held(app, _cert(f'{cn} Taken', k, issuer_cert=root, signer=root_key), k, f'{cn} held {i}'))
+    before = [_row(app, h) for h in held]
+    key = _gen()
+    pending_id = _waiting(app, cn, key)
+    signed = _cert(f'{cn} Taken', key, issuer_cert=root, signer=root_key)
+    r = auth_client.post(path, data={'pem_content': _pem(signed)}, content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['id'] == pending_id, r.data
+    assert [_row(app, h) for h in held] == before
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_no_update_names_the_ca_in_waiting(app, auth_client, path):
+    """update_existing=false: the 409 names the CA in waiting, not a subject no stored CA has."""
+    cn = f'NoUpd {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    key = _gen()
+    pending_id = _waiting(app, cn, key)
+    signed = _cert(f'{cn} Signed', key, issuer_cert=root, signer=root_key)
+    r = auth_client.post(path, data={'pem_content': _pem(signed), 'update_existing': 'false'},
+                         content_type='multipart/form-data')
+    assert r.status_code == 409, r.data
+
+    assert f'"{cn}" (ID: {pending_id}) is waiting for this certificate' in str(r.get_json()), r.data
+    assert _row(app, pending_id)['crt'] in ('', None)

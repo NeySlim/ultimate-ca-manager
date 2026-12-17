@@ -576,7 +576,8 @@ class SmartImporter:
     
     def _complete_pending_ca(self, ca_obj, objects, matching, result, username, labels):
         """The CA waiting here for this certificate, once installed on it (#504); None when no
-        CA of the caller's write:cas scope waits for its key. A refusal refuses the import."""
+        CA of the caller's write:cas scope waits for its key, or when the certificate is a
+        cross-certificate of a CA already holding one. A refusal refuses the import."""
         from auth.ca_scope import ALL, read_scope_of, scope_of
         from services.ca.deferred import Deferred
         from services.import_service import (
