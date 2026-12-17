@@ -21,7 +21,6 @@ from utils.ca_serial_counter import next_ca_serial
 from models.hsm import HsmKey, HsmProvider
 from services.audit_service import AuditService
 from services.trust_store import TrustStoreService
-from services.import_service import CrossCertificateImport, refused_as_cross_certificate
 from utils.cert_issuer import authority_key_identifier_hex, cas_by_ski, is_self_signed, self_signed_first
 from utils.key_type import weak_ca_key_refusal
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
@@ -849,6 +848,8 @@ class CACreationMixin:
         the audit entry and the work after the commit are left to the caller.
         """
         from services.hsm.ca_key_loader import get_ca_signing_key
+        # Imported here: import_service imports smart_import, which imports this module
+        from services.import_service import CrossCertificateImport, refused_as_cross_certificate
         from utils.ca_profile import validate_ca_certificate
         from utils.key_match import certificate_matches_private_key
 
