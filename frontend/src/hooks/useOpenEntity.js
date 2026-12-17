@@ -9,15 +9,16 @@ const RESOURCES = {
   truststore: 'truststore',
 }
 
-/** Open an entity's detail in the inspector, from any page. */
+/** Open an entity's detail in the inspector, from any page; true when it was opened. */
 export function useOpenEntity() {
   const { openEntity } = useInspector()
   const { canRead } = usePermission()
   return useCallback((type, id, opts) => {
     const resource = RESOURCES[type]
-    if (!id || !resource || !canRead(resource)) return
+    if (!id || !resource || !canRead(resource)) return false
     // The options argument is passed only when there is one
     if (opts) openEntity(type, id, opts)
     else openEntity(type, id)
+    return true
   }, [openEntity, canRead])
 }

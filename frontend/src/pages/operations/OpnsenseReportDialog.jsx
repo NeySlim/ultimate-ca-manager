@@ -5,6 +5,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon, Pill, RecordList, RecordRow } from '../../components/atelier'
+import { usePermission } from '../../hooks'
 
 const GROUPS = [
   { kind: 'refused', label: 'groupRefused', open: true },
@@ -33,14 +34,16 @@ function ReportGroup({ kind, label, open: initial, step, children }) {
 /** report: { imported, completed, skipped, messages: typed entries, or null with lines: [string] } */
 export function OpnsenseReportDialog({ report, onClose, onOpen }) {
   const { t } = useTranslation()
+  const { canRead } = usePermission()
   const opened = useRef(false)
   const k = (key, opts) => t(`importExport.opnsense.report.${key}`, opts)
   const typed = report.messages
   const refused = typed ? typed.filter((m) => m.kind === 'refused').length : 0
 
+  // Closed, focus left to the inspector, only once the record was opened
   const open = (type, id) => {
+    if (!onOpen?.(type, id)) return
     opened.current = true
-    onOpen?.(type, id)
     onClose()
   }
 
@@ -56,11 +59,11 @@ export function OpnsenseReportDialog({ report, onClose, onOpen }) {
         meta={motif}
         extra={<>
           {reason && <span className="rl-meta opn-report-reason">{reason}</span>}
-          {entry.held && (
+          {entry.held && (canRead(isCa ? 'cas' : 'certificates') ? (
             <button type="button" className="text-link" data-write="false" onClick={() => open(entry.type, entry.held.id)}>
               {k(isCa ? 'heldAsCa' : 'heldAsCertificate', { name: entry.held.name })}
             </button>
-          )}
+          ) : <span className="rl-meta">{k(isCa ? 'heldAsCa' : 'heldAsCertificate', { name: entry.held.name })}</span>)}
         </>} />
     )
   }

@@ -29,7 +29,7 @@ describe('useOpenEntity', () => {
   })
 
   it('opens the inspector', () => {
-    open()('ca', 5)
+    expect(open()('ca', 5)).toBe(true)
     expect(openEntity).toHaveBeenCalledWith('ca', 5)
     expect(navigate).not.toHaveBeenCalled()
   })
@@ -43,7 +43,7 @@ describe('useOpenEntity', () => {
 
   it('opens nothing the user cannot read', () => {
     readable = (resource) => resource !== 'certificates'
-    open()('certificate', 8)
+    expect(open()('certificate', 8)).toBe(false)
     expect(openEntity).not.toHaveBeenCalled()
     open()('ca', 8)
     expect(openEntity).toHaveBeenCalledWith('ca', 8)

@@ -13,6 +13,15 @@ import { opnsenseService } from '../../services/opnsense.service'
 
 const openEntity = vi.hoisted(() => vi.fn())
 vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => openEntity }))
+// What the reader may open: the inspector opens only what canRead allows (useOpenEntity)
+const access = vi.hoisted(() => ({ readable: ['cas', 'certificates'] }))
+vi.mock('../../hooks/usePermission', () => ({
+  usePermission: () => ({
+    hasPermission: () => false, canRead: (r) => access.readable.includes(r), canWrite: () => false,
+    canDelete: () => false, isAdmin: () => false, canAny: () => false, canOnCa: () => false, scopeOf: () => [],
+    permissions: [],
+  }),
+}))
 
 const mount = () => render(<MemoryRouter initialEntries={['/operations']}><OperationsPage /></MemoryRouter>)
 
@@ -29,6 +38,8 @@ async function connect(items) {
 describe('OperationsPage: OPNsense import result and preview', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    openEntity.mockReturnValue(true)
+    access.readable = ['cas', 'certificates']
     sessionStorage.clear()
     // The interpolated values are shown, so a test reads what the reader is told
     const { useTranslation } = await import('react-i18next')
@@ -94,6 +105,26 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     fireEvent.click(within(dialog).getByText(k('heldAsCa', { name: 'Held 3' })))
     expect(openEntity).toHaveBeenCalledWith('ca', 103)
     await waitFor(() => expect(screen.queryByTestId('opnsense-report')).toBeNull())
+  })
+
+  it('names the record held without a dead link for a reader who cannot open it', async () => {
+    access.readable = ['certificates']
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 12, errors: held.map((m) => m.text), messages: held })
+    fireEvent.click(within(dialog).getByRole('button', { expanded: false }))
+    const line = within(dialog).getByText(k('heldAsCa', { name: 'Held 3' }))
+    expect(line.closest('button')).toBeNull()
+    fireEvent.click(line)
+    expect(openEntity).not.toHaveBeenCalled()
+    expect(screen.getByTestId('opnsense-report')).toBeTruthy()
+  })
+
+  it('keeps the report open when the record could not be opened', async () => {
+    openEntity.mockReturnValue(false)
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 12, errors: held.map((m) => m.text), messages: held })
+    fireEvent.click(within(dialog).getByRole('button', { expanded: false }))
+    fireEvent.click(within(dialog).getByText(k('heldAsCa', { name: 'Held 3' })))
+    expect(openEntity).toHaveBeenCalledWith('ca', 103)
+    expect(screen.getByTestId('opnsense-report')).toBeTruthy()
   })
 
   it('lists the lines of errors when the server sends no typed messages', async () => {
