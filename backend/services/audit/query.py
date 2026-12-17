@@ -32,8 +32,11 @@ class AuditQueryMixin:
         search: Optional[str] = None,
         category: Optional[str] = None,
         resource_id: Optional[str] = None,
+        include_foreign: bool = False,
     ):
-        """The filters of the list, shared with the export so both select the same rows."""
+        """The filters of the list, shared with the export so both select the same rows.
+        By resource_id, an entry naming an object of another installation (foreign_resource)
+        is left out unless *include_foreign*."""
         query = AuditLog.query
 
         if username:
@@ -61,6 +64,8 @@ class AuditQueryMixin:
             query = query.filter(
                 AuditLog.resource_id == str(resource_id),
                 literal_column(byte_length) <= literal_column(str(AuditLog.RESOURCE_ID_INDEXED)))
+            if not include_foreign:
+                query = query.filter(AuditLog.foreign_resource.is_(False))
 
         if success is not None:
             query = query.filter(AuditLog.success == success)
@@ -96,12 +101,13 @@ class AuditQueryMixin:
         category: Optional[str] = None,
         order_by=None,
         resource_id: Optional[str] = None,
+        include_foreign: bool = False,
     ) -> tuple:
         """*order_by* defaults to the newest first, the id settling equal timestamps."""
         query = AuditQueryMixin._filtered_query(
             username=username, action=action, resource_type=resource_type, success=success,
             date_from=date_from, date_to=date_to, search=search, category=category,
-            resource_id=resource_id)
+            resource_id=resource_id, include_foreign=include_foreign)
         query = query.order_by(*(order_by or (AuditLog.timestamp.desc(), AuditLog.id.desc())))
 
         total = query.count()
@@ -191,8 +197,8 @@ class AuditQueryMixin:
         limit: int = 10000,
         **filters
     ) -> str:
-        """*filters* are those of get_logs: username, action, resource_type, resource_id, success, search,
-        category."""
+        """*filters* are those of get_logs: username, action, resource_type, resource_id,
+        include_foreign, success, search, category."""
         query = AuditQueryMixin._filtered_query(date_from=date_from, date_to=date_to, **filters)
 
         query = query.order_by(AuditLog.timestamp.desc()).limit(limit)

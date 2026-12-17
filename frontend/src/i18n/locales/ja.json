@@ -3955,6 +3955,7 @@
     "perPageLabel": "1ページあたりのイベント数",
     "dateTime": "日付 / 時刻",
     "client": "クライアント",
+    "foreignResource": "Restored from another installation: this id names no object here",
     "inspectCertificate": "証明書を確認",
     "resourceReplaced": "このエントリは削除済みの証明書を指しています。その番号は現在、後から作成された証明書のものであり、その証明書は開かれません。",
     "viewAuthority": "認証局を表示",

@@ -75,6 +75,15 @@ class RestorePlan:
         # carrying them), else the number of those written under ids of this installation
         self.keep_audit_ids = False
         self.audit_new = 0
+        # Certificates and authorities written back under their archived ids (object_ids.py):
+        # per section, (archived id, row written); the ids handed out, the sections without ids,
+        # the counters before the writes, and the audit entries this restore created
+        self.keep_object_ids = False
+        self.object_rows: Dict[str, List[Tuple[Any, Any]]] = {}
+        self.ids_taken: Dict[str, set] = {}
+        self.ids_missing: set = set()
+        self.counters_here: Dict[str, int] = {}
+        self.audit_created: List[Any] = []
         # Columns of a final state kept here (kept_states.put_back), per section and row identity
         self.kept: Dict[Tuple[str, Tuple], frozenset] = {}
 
@@ -94,6 +103,8 @@ class RestorePlan:
         from .audit_ids import SECTION as _AUDIT, carried_ids, ceiling
         replacing = _AUDIT in plan.pruned
         plan.keep_audit_ids = carried_ids(plan.rows.get(_AUDIT), ceiling(replacing)) and replacing
+        from .object_ids import settle_keeping
+        settle_keeping(plan)
         plan._index_target_rows(backup_data)
         plan._warn_shared_identities(pruned)
         return plan

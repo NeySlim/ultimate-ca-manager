@@ -3955,6 +3955,7 @@
     "perPageLabel": "每页事件数",
     "dateTime": "日期 / 时间",
     "client": "客户端",
+    "foreignResource": "Restored from another installation: this id names no object here",
     "inspectCertificate": "查看证书",
     "resourceReplaced": "此条目指向一个已删除的证书：其编号现属于之后创建的证书，该证书不会被打开。",
     "viewAuthority": "查看证书颁发机构",

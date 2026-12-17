@@ -48,6 +48,9 @@ class AuditLog(db.Model):
     # On the first entry under a key: JSON {key id: last entry id} of the
     # other keys in the ledger, the only entries left unattested after a rotation.
     retired_keys = db.Column(db.Text)
+    # Outside the seal: set by a restore on an entry whose resource_id is an id of another
+    # installation, which the history of the object holding that id here leaves out
+    foreign_resource = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     def compute_hash(self, prev_hash: str = None, key: bytes = None) -> str:
         """Seal of this entry: SHA-256 without a key, HMAC-SHA256 with one."""
@@ -83,4 +86,5 @@ class AuditLog(db.Model):
             "success": self.success,
             "entry_hash": self.entry_hash,
             "prev_hash": self.prev_hash,
+            "foreign_resource": bool(self.foreign_resource),
         }

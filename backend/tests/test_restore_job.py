@@ -592,6 +592,18 @@ def test_the_gate_is_down_before_the_job_says_it_is_over(app, archive, created, 
     assert seen == [False], 'the job concluded while the write gate was still up'
 
 
+def test_the_restore_runs_as_the_account_that_asked_for_it(app, archive, created, monkeypatch, no_restart):
+    """What the restore records itself (audit_marks_attested) names the requester, not 'system'."""
+    from services.backup.restore import transaction
+    seen = []
+    monkeypatch.setattr('services.backup_service.BackupService.restore_backup_from_stream',
+                        lambda self, *a, **k: seen.append(transaction.acting_user()) or {'sections_carried': []})
+    before = _lines_in(app)
+    job_id, name = _start(app, archive, created)
+    _assert_final(app, job_id, 'succeeded', 'done', before, name, False)
+    assert seen == ['restore-requester']
+
+
 @pytest.mark.parametrize('carried', [True, False], ids=['restored', 'nothing_carried'])
 def test_a_lease_lapsed_during_the_restore_lets_no_recovery_take_the_job_before_its_end(
         app, archive, created, monkeypatch, no_restart, carried):

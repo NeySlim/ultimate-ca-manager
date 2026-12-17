@@ -5,6 +5,7 @@ so rewriting the ledger takes that key and not only the database. Without a
 master key they are sealed with SHA-256, which anyone can recompute, and the
 verification says so.
 """
+import bisect
 import hmac as _hmac
 import json
 import logging
@@ -27,6 +28,10 @@ _KEY_LABEL = b'ucm audit chain v2'
 _APPEND_LOCK = 0x75636D61756469  # PostgreSQL advisory lock id for appends
 _ERROR_LIST_CAP = 1000
 KEYRING_NAME = 'audit-chain.keys'
+# A sealed entry listing the ids a restore marked foreign_resource: those marks are not anomalies
+MARKS_ACTION = 'audit_marks_attested'
+# Spans per marks record: under 8 KB of details at worst, one syslog message each
+_MARKS_PER_RECORD = 300
 _PENDING_KEYRING = 'ucm_audit_keyring'
 
 
@@ -180,6 +185,69 @@ def append_entry(entry, session=None, purge_from=None):
     return entry
 
 
+def attest_marks(ids, username=None):
+    """Seal, after the entries a restore marked or that arrived marked, the list of those that
+    verify under this key, in records of at most 300 spans: the walk accepts their mark.
+    Nothing without a key, or for no id.
+    Raises when one cannot be staged: the restore must not commit marks it does not attest.
+    The caller commits."""
+    ids = sorted(set(ids))
+    if not ids or chain_key() is None:
+        return []
+    spans = []
+    for value in ids:
+        if spans and value == spans[-1][1] + 1:
+            spans[-1][1] = value
+        else:
+            spans.append([value, value])
+    from flask import g, has_request_context
+    from services.audit.staging import stage_audit_entry  # staging imports this module
+    if username is None and has_request_context():
+        username = getattr(getattr(g, 'current_user', None), 'username', None)
+    records = []
+    for start in range(0, len(spans), _MARKS_PER_RECORD):
+        record = stage_audit_entry(
+            action=MARKS_ACTION, resource_type='audit_log', username=username or 'system',
+            details=json.dumps({'marked': spans[start:start + _MARKS_PER_RECORD]},
+                               separators=(',', ':')))
+        if record is None:
+            raise RuntimeError('The record of the audit entries this restore marked could not be written')
+        records.append(record)
+    return records
+
+
+def _attested_marks(key):
+    """Ids the marks records sealed under `key` attest, read from the table: a range verified
+    without them still accepts their marks."""
+    spans = []
+    query = (db.session.query(AuditLog).filter(AuditLog.action == MARKS_ACTION,
+                                               AuditLog.hash_version == KEYED_CHAIN,
+                                               AuditLog.hash_key_id == key[1]))
+    for record in query.yield_per(100):
+        if not record.entry_hash or not _hmac.compare_digest(
+                record.compute_hash(record.prev_hash, key[0]), record.entry_hash):
+            continue
+        try:
+            marked = json.loads(record.details or '{}').get('marked') or []
+            spans.extend((int(first), int(last)) for first, last in marked)
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return spans
+
+
+def _merged(spans):
+    """Starts and ends of the spans sorted and merged: no two overlap, so one bisect finds
+    the only span that can hold an id."""
+    starts, ends = [], []
+    for first, last in sorted(spans):
+        if ends and first <= ends[-1] + 1:
+            ends[-1] = max(ends[-1], last)
+        else:
+            starts.append(first)
+            ends.append(last)
+    return starts, ends
+
+
 class _Walk:
     """State of one verification pass, fed one entry at a time."""
 
@@ -200,6 +268,7 @@ class _Walk:
         self.keyed_start = None     # chain_start of entries verified under the key
         self.keyed_min_start = None
         self.any_start = None
+        self.marked_here = []       # sealed under the key here, yet marked foreign_resource
 
     def error(self, entry_id, code, message, **extra):
         self.error_count += 1
@@ -255,6 +324,9 @@ class _Walk:
         else:
             self.error(log.id, 'unknown_version', f'unknown hash version {version}')
         self.prev_hash = log.entry_hash
+        # Its own key sealed it here, so its resource_id is an id here: the mark would hide it
+        if keyed_ok and getattr(log, 'foreign_resource', False):
+            self.marked_here.append(log.id)
 
         if log.chain_start is not None and self.error_count == errors_before:
             self.any_start = max(self.any_start or log.chain_start, log.chain_start)
@@ -290,6 +362,14 @@ class _Walk:
             self._check_retired(upper_id)
         if whole_table and self.first is not None:
             self._check_chain_start()
+        starts, ends = _merged(_attested_marks((self.key_bytes, self.key_id))
+                               if self.marked_here else ())
+        for entry_id in self.marked_here:
+            at = bisect.bisect_right(starts, entry_id) - 1
+            if at >= 0 and entry_id <= ends[at]:
+                continue
+            self.error(entry_id, 'marked_here',
+                       'entry sealed on this installation is marked as naming no object here')
 
         if self.error_count:
             status = 'broken'

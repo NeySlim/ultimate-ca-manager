@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - API: `GET /api/v2/audit/logs` and the audit export take a `resource_id` filter, served by a new index (#503).
+- API: audit entries carry `foreign_resource`, and `include_foreign=true` keeps the marked entries under a `resource_id` filter (#503).
 
 ### Fixed
 
@@ -19,6 +20,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Activity: **Inspect the certificate** on an entry older than the certificate now holding its id warns that the certificate it names was deleted instead of opening the later one (#503).
 - Database: a switch between SQLite and PostgreSQL no longer hands out again the id of a deleted certificate, CA or template (#503).
 - SSH: under SQLite a new SSH CA, SSH certificate or enrolled SSH host could take the id of a deleted one and show its audit history; these ids are never reused, on upgrade and across a switch between SQLite and PostgreSQL (#503).
+- Backup: a replacement whose audit log comes from the archive, or that restores the same database, gives certificates and CAs back their archived ids, so their history stays theirs; restored audit entries naming an id that is not their object's here are marked, left out of that object's history and no longer inspectable (#503).
+- Backup: after a restore, a new user, certificate, CA, template, SSH CA, SSH certificate or SSH host no longer takes an id the restored audit entries name (#503).
 - Smart Import: the certificate signed elsewhere for a CA waiting here (key stored or in an HSM) completes that CA, found by its key, instead of creating a keyless copy beside it; CA import and certificate import also find the CA in waiting by its key when the signer changed the subject, instead of re-keying an active CA of that name; completing a CA now warns about such a copy left by an earlier import (#504).
 - CAs: importing or uploading a certificate of a CA's key older than the one it holds, or of the same date under another serial number, rolled the CA back and consumed its renewal request; it is now refused with `409` `later_certificate_held`, and the same certificate sent again keeps the request and no longer replaces the CA's key, software or HSM, with a key carried in the file; `/cas/import` now announces `ca.updated` when it replaces a CA's certificate, as `/certificates/import` does (#504).
 - CAs: two requests installing a certificate on one CA at once could leave it with one's certificate and the other's key, install the same certificate twice (a second audit entry and `ca.updated`), or answer `200` on a CA taken offline meanwhile; each decision is now made under the CA row lock: `409` `ca_key_changed`, `409` `ca_offline`, or `200` `CA certificate already installed` with nothing written, and the imports and Smart Import no longer install a certificate or a key on an offline CA (#504).

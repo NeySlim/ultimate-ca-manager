@@ -255,7 +255,9 @@ export function historyEntries(cert, logs = []) {
   }
   if (cert?.renewed_at) out.push({ id: 'renewed', at: cert.renewed_at, kind: 'renewed', actor: '', ok: true })
   if (cert?.revoked && cert?.revoked_at) out.push({ id: 'revoked', at: cert.revoked_at, kind: 'revoked', actor: '', reason: cert.revoke_reason, ok: true })
-  const mine = (logs || []).filter((l) => String(l.resource_id) === String(cert?.id) && (!l.resource_type || l.resource_type === 'certificate'))
+  // An entry a restore marked (foreign_resource) names a certificate of another installation
+  const mine = (logs || []).filter((l) => String(l.resource_id) === String(cert?.id) && !l.foreign_resource
+    && (!l.resource_type || l.resource_type === 'certificate'))
   const audit = mine.map((l) => ({ id: `audit-${l.id}`, at: l.timestamp, kind: 'audit', action: l.action || '', details: l.details, actor: l.username || '', ok: l.success !== false }))
   // A record date the audit log also holds (same operation within two minutes) is shown once, as the audit entry
   const WORD = { issued: /creat|issu/, imported: /import/, renewed: /renew/, revoked: /revok/ }

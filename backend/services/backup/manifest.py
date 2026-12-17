@@ -99,7 +99,8 @@ SECTIONS: Dict[str, Section] = {
     'certificate_authorities': Section(
         model='models:CA',
         identity=('refid',),
-        exclude={**_SURROGATE},
+        # The id is carried: a replacement may write it back (restore/object_ids.py)
+        exclude={},
         references={'hsm_key_id': 'hsm_keys', 'owner_group_id': 'groups'},
         custom=True,
         handled={'crt': 'certificate_pem', 'prv': 'private_key_pem_encrypted',
@@ -108,8 +109,8 @@ SECTIONS: Dict[str, Section] = {
     'certificates': Section(
         model='models:Certificate',
         identity=('refid',),
-        exclude={**_SURROGATE,
-                 'key_bits': 'derived from crt on restore, by the listener on Certificate.crt',
+        # The id is carried: a replacement may write it back (restore/object_ids.py)
+        exclude={'key_bits': 'derived from crt on restore, by the listener on Certificate.crt',
                  'sig_hash': 'derived from crt on restore, by the listener on Certificate.crt',
                  'subject_key': 'derived from crt on restore, by the listener on Certificate.crt',
                  'validation_type': 'derived from crt on restore, by the listener on Certificate.crt',

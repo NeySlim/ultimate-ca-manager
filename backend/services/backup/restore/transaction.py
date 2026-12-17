@@ -32,6 +32,23 @@ def marking(mark):
         _commit_mark.reset(token)
 
 
+# The account the restore runs for: what it records itself is named after it
+_actor = contextvars.ContextVar('ucm_restore_actor', default=None)
+
+
+@contextmanager
+def acting(username):
+    token = _actor.set(username)
+    try:
+        yield
+    finally:
+        _actor.reset(token)
+
+
+def acting_user():
+    return _actor.get()
+
+
 _progress = contextvars.ContextVar('ucm_restore_progress', default=None)
 _row = contextvars.ContextVar('ucm_restore_row', default=None)
 _inside = contextvars.ContextVar('ucm_restore_inside', default=False)

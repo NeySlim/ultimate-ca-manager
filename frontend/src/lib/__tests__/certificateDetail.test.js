@@ -149,6 +149,11 @@ describe('historyEntries', () => {
     expect(historyEntries(cert, logs).filter((e) => e.kind === 'revoked' || /revok/.test(e.action || ''))).toHaveLength(1)
   })
 
+  it('leaves out an entry naming an object of another installation', () => {
+    const logs = [{ id: 4, resource_id: 7, resource_type: 'certificate', action: 'certificate_exported', timestamp: at(-5), foreign_resource: true }]
+    expect(historyEntries(cert, logs).filter((e) => e.kind === 'audit')).toHaveLength(0)
+  })
+
   it('calls an uploaded certificate imported', () => {
     expect(historyEntries({ id: 1, created_at: at(-1), source: 'upload' })[0].kind).toBe('imported')
   })

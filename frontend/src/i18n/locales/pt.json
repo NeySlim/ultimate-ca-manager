@@ -3955,6 +3955,7 @@
     "perPageLabel": "Eventos por página",
     "dateTime": "Data / hora",
     "client": "Cliente",
+    "foreignResource": "Restored from another installation: this id names no object here",
     "inspectCertificate": "Inspecionar o certificado",
     "resourceReplaced": "Esta entrada se refere a um certificado já excluído: o número dele pertence agora a um certificado posterior, que não é aberto.",
     "viewAuthority": "Ver a autoridade",

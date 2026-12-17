@@ -429,7 +429,7 @@ def _restore(ctx, current, stream, password):
                 try:
                     with database_migration_lock(purpose='the restore'), \
                             backup_operation_lock(purpose='the restore', fail_open=False), \
-                            transaction.marking(current.mark), \
+                            transaction.marking(current.mark), transaction.acting(actor), \
                             transaction.progressing(current.checkpoint, current.row):
                         try:
                             try:
