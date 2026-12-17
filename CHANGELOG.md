@@ -12,7 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - API: `GET /api/v2/audit/logs` and the audit export take a `resource_id` filter, served by a new index (#503).
-- API: audit entries carry `foreign_resource`, and `include_foreign=true` keeps the marked entries under a `resource_id` filter (#503).
+- API: audit entries carry `foreign_resource`, and `include_foreign=true` keeps the marked entries under a `resource_id` filter; the CSV export ends with a `foreign_resource` column (#503).
 
 ### Fixed
 

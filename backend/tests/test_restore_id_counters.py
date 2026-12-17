@@ -3,7 +3,8 @@ above every id the restored rows name (#503).
 
 An audit entry restored from another installation names a user, a certificate, an authority,
 a template, an SSH CA, an SSH certificate or an SSH host by its id there; the next one created
-here must not take that id and inherit its history. Each case runs on installations of its own, on SQLite and on PostgreSQL.
+here must not take that id and inherit its history. Each case runs on installations of its
+own, on SQLite and on PostgreSQL.
 """
 import pytest
 from sqlalchemy import text
