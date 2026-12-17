@@ -441,6 +441,8 @@ class SmartImporter:
                 step()
             except Exception as e:  # noqa: BLE001 - the import is committed, the rest is best effort
                 logger.error(f"Work after the import commit failed: {e}", exc_info=True)
+                # A database error leaves the transaction aborted (PostgreSQL): the next step starts clean
+                db.session.rollback()
     
     def _import_cas(
         self,

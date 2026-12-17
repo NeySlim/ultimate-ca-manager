@@ -515,3 +515,26 @@ def test_one_failing_announcement_spares_the_other_cas(app, monkeypatch):
         result = SmartImporter().execute(pem(pki.root_a) + pem(pki.root_b))
     assert result.success and result.cas_imported == 2, result.to_dict()
     assert sorted(announced) == sorted(result.imported_ids['cas'])
+
+
+def test_a_database_error_in_one_step_spares_the_next(app, monkeypatch):
+    """A step that fails in the database is rolled back: on PostgreSQL the next one still reads it."""
+    import services.webhook_service as webhooks
+    from sqlalchemy import text
+    from models import db
+    from services.smart_import.importer import SmartImporter
+    from tests.fixtures.cross_pki import build_cross_pki, pem
+    pki = build_cross_pki()
+    announced, read = [], []
+
+    def first_breaks(ca, **kwargs):
+        announced.append(ca['id'])
+        if len(announced) == 1:
+            db.session.execute(text('SELECT * FROM no_such_table_504'))
+        read.append(db.session.execute(text('SELECT 1')).scalar())
+
+    monkeypatch.setattr(webhooks, 'emit_ca_created', first_breaks)
+    with app.app_context():
+        result = SmartImporter().execute(pem(pki.root_a) + pem(pki.root_b))
+    assert result.success and result.cas_imported == 2, result.to_dict()
+    assert len(announced) == 2 and read == [1], (announced, read)
