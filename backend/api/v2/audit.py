@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 bp = Blueprint('audit_v2', __name__)
 
 
+def _flag(name):
+    return (request.args.get(name) or '').lower() == 'true'
+
+
 def _timestamp_order(descending):
     # Every row is stamped on insert: no NULLS clause, which would keep PostgreSQL off the index
     return [AuditLog.timestamp.desc() if descending else AuditLog.timestamp.asc()]
@@ -39,6 +43,8 @@ def get_logs():
         category: Filter by category (auth, users, certificates, etc.)
         resource_type: Filter by resource type
         resource_id: Filter by the id of one resource (exact match, with resource_type)
+        include_foreign: true to keep, under resource_id, the entries a restore marked as
+            naming an object of another installation (foreign_resource)
         success: Filter by success (true/false)
         date_from: Filter from date (ISO format)
         date_to: Filter to date (ISO format)
@@ -60,6 +66,7 @@ def get_logs():
         category = request.args.get('category')
         resource_type_list = request.args.getlist('resource_type')
         resource_id = request.args.get('resource_id') or None
+        include_foreign = _flag('include_foreign')
         search = request.args.get('search')
         
         # Parse success filter
@@ -80,6 +87,7 @@ def get_logs():
             category=category,
             resource_type=resource_type_list if resource_type_list else None,
             resource_id=resource_id,
+            include_foreign=include_foreign,
             success=success,
             date_from=date_from,
             date_to=date_to,
@@ -154,8 +162,8 @@ def export_logs():
         date_from: Start date (ISO format)
         date_to: End date (ISO format)
         limit: Max records (default: 10000)
-        username, action (repeatable), category, resource_type (repeatable), resource_id, success,
-            search: the filters of the list
+        username, action (repeatable), category, resource_type (repeatable), resource_id,
+            include_foreign, success, search: the filters of the list
     """
     format = request.args.get('format', 'json')
     limit = parse_request_limit(10000, 50000)
@@ -176,6 +184,7 @@ def export_logs():
         category=request.args.get('category'),
         resource_type=resource_type_list or None,
         resource_id=request.args.get('resource_id') or None,
+        include_foreign=_flag('include_foreign'),
         success=None if success_param is None else success_param.lower() == 'true',
         search=request.args.get('search'),
     )

@@ -200,6 +200,7 @@ class _Walk:
         self.keyed_start = None     # chain_start of entries verified under the key
         self.keyed_min_start = None
         self.any_start = None
+        self.marked_here = []       # sealed under the key here, yet marked foreign_resource
 
     def error(self, entry_id, code, message, **extra):
         self.error_count += 1
@@ -255,6 +256,9 @@ class _Walk:
         else:
             self.error(log.id, 'unknown_version', f'unknown hash version {version}')
         self.prev_hash = log.entry_hash
+        # Its own key sealed it here, so its resource_id is an id here: the mark would hide it
+        if keyed_ok and getattr(log, 'foreign_resource', False):
+            self.marked_here.append(log.id)
 
         if log.chain_start is not None and self.error_count == errors_before:
             self.any_start = max(self.any_start or log.chain_start, log.chain_start)
@@ -290,6 +294,9 @@ class _Walk:
             self._check_retired(upper_id)
         if whole_table and self.first is not None:
             self._check_chain_start()
+        for entry_id in self.marked_here:
+            self.error(entry_id, 'marked_here',
+                       'entry sealed on this installation is marked as naming no object here')
 
         if self.error_count:
             status = 'broken'

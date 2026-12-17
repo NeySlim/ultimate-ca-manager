@@ -27,7 +27,7 @@ STEPS = (
     '187_certificate_validation_type', '188_validity_seconds', '189_certificate_no_rev_avail',
     '190_scep_ra_certs', '191_ca_cabf_mode', '192_generated_keys', '193_eab_restrictions_quotas',
     '194_discovery_protocol', '195_validity_bigint', '196_ssh_revocation_tombstones',
-    '197_certificate_ids_never_reused', '198_audit_resource_index',
+    '197_certificate_ids_never_reused', '198_audit_resource_index', '200_audit_foreign_resource',
 )
 
 

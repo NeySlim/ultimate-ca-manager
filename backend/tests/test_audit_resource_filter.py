@@ -160,3 +160,33 @@ def test_the_filter_reads_the_resource_index(app):
     with app.app_context():
         query = AuditQueryMixin._filtered_query(resource_type='certificate', resource_id='42')
         assert 'ix_audit_logs_resource' in _plan(query)
+
+
+def _mark(app, entry_id):
+    with app.app_context():
+        db.session.execute(text("UPDATE audit_logs SET foreign_resource = :t WHERE id = :i"),
+                           {'t': True, 'i': entry_id})
+        db.session.commit()
+
+
+def test_an_entry_naming_no_object_here_is_left_out_of_a_resource_unless_asked(app, auth_client):
+    """An entry a restore marks (foreign_resource) names an id of another installation: the history
+    of the object holding that id here leaves it out; include_foreign=true brings it back."""
+    base = 600000 + uuid.uuid4().int % 90000
+    own = _log(app, 'certificate', base)
+    foreign = _log(app, 'certificate', base)
+    _mark(app, foreign)
+    rows, total = _entries(auth_client, resource_type='certificate', resource_id=base)
+    assert [r['id'] for r in rows] == [own] and total == 1
+    assert rows[0]['foreign_resource'] is False
+    rows, total = _entries(auth_client, resource_type='certificate', resource_id=base, include_foreign='true')
+    assert sorted(r['id'] for r in rows) == sorted([own, foreign]) and total == 2
+    assert {r['id']: r['foreign_resource'] for r in rows}[foreign] is True
+    # The journal itself still lists it, marked
+    rows, _ = _entries(auth_client, search='probe', resource_type='certificate', per_page=100)
+    assert {r['id']: r['foreign_resource'] for r in rows}.get(foreign) is True
+    r = auth_client.get(f'/api/v2/audit/export?format=json&resource_type=certificate&resource_id={base}')
+    assert [e['id'] for e in json.loads(r.data)] == [own]
+    r = auth_client.get(f'/api/v2/audit/export?format=json&resource_type=certificate&resource_id={base}'
+                        '&include_foreign=true')
+    assert sorted(e['id'] for e in json.loads(r.data)) == sorted([own, foreign])
