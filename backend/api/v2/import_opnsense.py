@@ -871,7 +871,8 @@ def import_items():
         # Only a CA that was pending inherits the mode, as complete_external_ca has it
         cabf_activation.flow_down_linked(created_cas + [ca for ca, was_pending in relinked if was_pending])
         from services.ca import parent_confirmation
-        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas + [c for c, _ in relinked] if not ca.caref])
+        # A completed CA left unlinked is already named by its completion warning, as in the smart import
+        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas if not ca.caref])
 
         for item_id in selected_ids:
             if item_id in all_certs:

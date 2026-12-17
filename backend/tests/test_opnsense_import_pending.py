@@ -9,6 +9,7 @@ import uuid
 
 import pytest
 from cryptography import x509
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -70,7 +71,11 @@ def _cas_of_key(app, cert):
             if not row.crt:
                 continue
             held = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
-            if _spki(held) == _spki(cert):
+            try:
+                same = _spki(held) == _spki(cert)
+            except UnsupportedAlgorithm:  # a GOST root another test of the module stored
+                continue
+            if same:
                 out.append(row.id)
         return out
 
@@ -264,6 +269,27 @@ class TestPendingCaCompleted:
         with app.app_context():
             from models import db, CA
             assert db.session.get(CA, ca_id).cabf_mode is not True
+
+    def test_a_completed_ca_left_without_parent_is_reported_once(self, app, auth_client, monkeypatch):
+        """Its completion warning names the unverifiable parent; unverifiable_parents does not repeat it."""
+        from tests.test_ca_parent_confirmation import _gost_pem, _serial
+        tag, ski = uuid.uuid4().hex[:6], uuid.uuid4().bytes
+        root_pem = _gost_pem(f'OPN Gost Root {tag}', serial=_serial(), ski=ski)
+        r = auth_client.post('/api/v2/cas/import', data={'pem_content': root_pem},
+                             content_type='multipart/form-data')
+        assert r.status_code in (200, 201), r.data
+        key = _gen()
+        pending_id = _pending(app, f'OPN Gost Sub {tag}', key)
+        signed = x509.load_pem_x509_certificate(_gost_pem(
+            f'OPN Gost Sub {tag}', f'OPN Gost Root {tag}', serial=_serial(), aki=ski, key=key).encode())
+
+        data = _import(auth_client, monkeypatch, [_ca_row(signed, f'gost sub {tag}')])
+
+        assert data['cas_completed'] == 1, data
+        assert _row(app, pending_id)['caref'] is None
+        named = [e for e in data['errors'] if f'OPN Gost Root {tag}' in e]
+        assert len(named) == 1, data
+        assert data['unverifiable_parents'] == [], data
 
 
 class TestScope:
