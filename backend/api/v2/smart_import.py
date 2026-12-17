@@ -144,9 +144,10 @@ def execute_import():
     `objects` list; all of them when absent).
 
     Response `data` carries the counts (`certificates_imported`,
-    `cas_imported`, `keys_matched`, `csrs_imported`), plus `errors`,
-    `warnings` (the blocks and files that gave no object come first) and
-    `imported_ids`.
+    `cas_imported`, `cas_completed`, `keys_matched`, `csrs_imported`), plus `errors`,
+    `warnings` (the blocks and files that gave no object come first),
+    `warning_details` and `imported_ids` (`completed_cas`: the CAs waiting
+    here that received their certificate, #504).
 
     Prose rather than a JSON example, for the reason given on
     `analyze_import` above.

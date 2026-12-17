@@ -20,8 +20,9 @@ from utils.cert_issuer import ca_signature_verdict, ca_signed, private_key_match
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
     KeyPasswordError, UnreadableCertificate, parse_certificate_file, is_ca_certificate, extract_cert_info,
-    find_existing_ca_for_import, cross_mode_from, finish_cross_attach,
+    resolve_ca_import_target, cross_mode_from, finish_cross_attach,
     find_existing_certificate, find_pending_csr_for_certificate,
+    keyless_duplicate_warnings,
     AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import, install_on_pending_ca, stored_certificate_serial,
     serialize_cert_to_pem, serialize_key_to_pem, relink_parent_caref
 )
@@ -161,7 +162,7 @@ def import_certificate():
             description = ca_labels.stored_description(description)
             username = getattr(getattr(g, 'current_user', None), 'username', None) or 'system'
             try:
-                existing_ca, attached = find_existing_ca_for_import(cert_info, cert, cross_mode, username)
+                existing_ca, attached = resolve_ca_import_target(cert_info, cert, cross_mode, username)
             except AmbiguousImportTarget as e:
                 return error_response(str(e), 409, e.details)
             except ImportConflict as e:
@@ -174,7 +175,9 @@ def import_certificate():
             if existing_ca:
                 if not update_existing:
                     return error_response(
-                        f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})',
+                        (f'CA "{existing_ca.descr}" (ID: {existing_ca.id}) is waiting for this certificate'
+                    if existing_ca.is_pending or existing_ca.csr else
+                    f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})'),
                         409, ALREADY_STORED
                     )
 
@@ -196,10 +199,12 @@ def import_certificate():
                     except ValueError as e:
                         db.session.rollback()
                         return error_response(str(e), 400)
+                    duplicates, duplicate_details = keyless_duplicate_warnings(existing_ca, scope_of('read:cas'))
+                    warnings = warnings + duplicates
                     message = f'CA "{ca_dict["descr"]}" certificate installed'
                     if warnings:
                         message += '; ' + '; '.join(warnings)
-                    data = {**ca_dict, 'warnings': warnings}
+                    data = {**ca_dict, 'warnings': warnings, 'warning_details': duplicate_details}
                     if superseded:
                         data['superseded_serial'] = superseded['serial']
                         data['superseded_valid_to'] = superseded['valid_to']

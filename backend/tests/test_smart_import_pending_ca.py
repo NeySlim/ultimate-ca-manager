@@ -1,0 +1,405 @@
+"""Smart import of a certificate issued elsewhere for a CA waiting here (#504).
+
+The CA in waiting (key here or in an HSM, CSR sent out) is completed by the
+signed certificate, found by its public key, instead of a keyless copy being
+created next to it.
+"""
+import base64
+import uuid
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
+
+from tests.seeded_rows import delete_cas
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+EXECUTE = '/api/v2/import/execute'
+
+
+def _name(cn):
+    return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+
+
+def _gen():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def _cert(cn, key, *, issuer_cert=None, signer=None, ca=True, days=60):
+    now = datetime.now(timezone.utc)
+    signing_key = signer or key
+    b = (x509.CertificateBuilder().subject_name(_name(cn))
+         .issuer_name(issuer_cert.subject if issuer_cert is not None else _name(cn))
+         .public_key(key.public_key()).serial_number(x509.random_serial_number())
+         .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=days))
+         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+         .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(signing_key.public_key()),
+                        critical=False))
+    return b.sign(signing_key, hashes.SHA256())
+
+
+def _pem(cert):
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+def _enc(key):
+    from security.encryption import encrypt_private_key
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.NoEncryption())
+    return encrypt_private_key(base64.b64encode(pem).decode())
+
+
+def _csr_b64(cn, key):
+    csr = (x509.CertificateSigningRequestBuilder().subject_name(_name(cn))
+           .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+           .sign(key, hashes.SHA256()))
+    return base64.b64encode(csr.public_bytes(serialization.Encoding.PEM)).decode()
+
+
+def _external_root(tag):
+    key = _gen()
+    return _cert(f'External Root {tag}', key), key
+
+
+def _pending(app, cn, key, *, prv=True, hsm_key_id=None, descr=None):
+    """A CA waiting for its certificate, as create_external_ca leaves it."""
+    with app.app_context():
+        from models import db, CA
+        row = CA(refid=str(uuid.uuid4()), descr=descr or cn, crt='', serial=0,
+                 csr=_csr_b64(cn, key), prv=_enc(key) if prv else None, hsm_key_id=hsm_key_id,
+                 subject=_name(cn).rfc4514_string(), imported_from='external_csr')
+        db.session.add(row)
+        db.session.commit()
+        return row.id
+
+
+def _row(app, ca_id):
+    with app.app_context():
+        from models import db, CA
+        db.session.expire_all()
+        row = db.session.get(CA, ca_id)
+        return None if row is None else dict(
+            crt=row.crt, csr=row.csr, prv=row.prv, hsm_key_id=row.hsm_key_id,
+            serial_number=row.serial_number, caref=row.caref)
+
+
+def _cas_holding(app, cert):
+    """Ids of the CAs whose certificate is *cert*."""
+    der = cert.public_bytes(serialization.Encoding.DER)
+    with app.app_context():
+        from models import CA
+        out = []
+        for row in CA.query.filter_by(serial_number=str(cert.serial_number)).all():
+            if row.crt and x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_bytes(
+                    serialization.Encoding.DER) == der:
+                out.append(row.id)
+        return out
+
+
+def _execute(auth_client, *certs, **options):
+    r = auth_client.post(EXECUTE, json={'content': ''.join(_pem(c) for c in certs),
+                                        'options': {'import_cas': True, 'import_certs': True, **options}})
+    assert r.status_code == 200, r.data
+    return r.get_json()['data']
+
+
+def _audited(app, action, ca_id):
+    with app.app_context():
+        from models import AuditLog
+        return AuditLog.query.filter_by(action=action, resource_id=str(ca_id)).count()
+
+
+@pytest.fixture
+def hsm_key(app, request):
+    """A stub HSM key whose public key is cached, backed by a local key."""
+    suffix = uuid.uuid4().hex[:8]
+    real_key = _gen()
+    pub_pem = real_key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    cached = getattr(request, 'param', True)
+    with app.app_context():
+        from models import db
+        from models.hsm import HsmProvider, HsmKey
+        provider = HsmProvider(name=f'pending-504-{suffix}', type='pkcs11', config='{}')
+        db.session.add(provider)
+        db.session.commit()
+        key = HsmKey(provider_id=provider.id, key_identifier=f'k-{suffix}', label=f'pending-504-{suffix}',
+                     algorithm='RSA-2048', key_type='asymmetric', purpose='signing',
+                     public_key_pem=pub_pem if cached else None)
+        db.session.add(key)
+        db.session.commit()
+        ids = provider.id, key.id
+    yield {'id': ids[1], 'key': real_key, 'pub_pem': pub_pem}
+    with app.app_context():
+        from models import db, CA
+        from models.hsm import HsmProvider, HsmKey
+        db.session.rollback()
+        delete_cas(CA.query.filter_by(hsm_key_id=ids[1]))
+        HsmKey.query.filter_by(id=ids[1]).delete()
+        HsmProvider.query.filter_by(id=ids[0]).delete()
+        db.session.commit()
+
+
+class TestPendingCaCompleted:
+    def test_software_key(self, app, auth_client):
+        root, root_key = _external_root('Soft 504')
+        key = _gen()
+        pending_id = _pending(app, 'Pending Soft 504', key)
+        before = _row(app, pending_id)
+        signed = _cert('Pending Soft 504', key, issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, signed)
+
+        assert data['success'] is True, data
+        assert data['cas_imported'] == 0 and data['cas_completed'] == 1
+        assert data['imported_ids']['completed_cas'] == [pending_id]
+        assert _cas_holding(app, signed) == [pending_id]
+        row = _row(app, pending_id)
+        assert row['crt'] and row['csr'] is None and row['prv'] == before['prv']
+        assert row['serial_number'] == str(signed.serial_number)
+        assert _audited(app, 'ca_certificate_installed', pending_id) == 1
+        assert not any('Skipped duplicate' in w for w in data['warnings'])
+
+    def test_hsm_key_read_from_the_stored_request(self, app, auth_client, hsm_key):
+        root, root_key = _external_root('HSM 504')
+        pending_id = _pending(app, 'Pending HSM 504', hsm_key['key'], prv=False, hsm_key_id=hsm_key['id'])
+        signed = _cert('Pending HSM 504', hsm_key['key'], issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, signed)
+
+        assert data['success'] is True, data
+        assert _cas_holding(app, signed) == [pending_id]
+        row = _row(app, pending_id)
+        assert row['crt'] and row['csr'] is None
+        assert row['hsm_key_id'] == hsm_key['id'] and row['prv'] is None
+
+    @pytest.mark.parametrize('hsm_key', [False], indirect=True)
+    def test_unreachable_hsm_is_an_error_never_a_keyless_ca(self, app, auth_client, hsm_key):
+        from services.hsm.base_provider import HsmOperationError
+        root, root_key = _external_root('HSM Down 504')
+        pending_id = _pending(app, 'Pending HSM Down 504', hsm_key['key'], prv=False, hsm_key_id=hsm_key['id'])
+        signed = _cert('Pending HSM Down 504', hsm_key['key'], issuer_cert=root, signer=root_key)
+
+        with patch('services.hsm.HsmService.get_public_key', side_effect=HsmOperationError('unreachable')):
+            data = _execute(auth_client, signed)
+
+        assert data['success'] is False
+        assert any('Pending HSM Down 504' in e for e in data['errors']), data
+        assert _cas_holding(app, signed) == []
+        row = _row(app, pending_id)
+        assert row['crt'] == '' and row['csr']
+
+    def test_subject_changed_by_the_signer(self, app, auth_client):
+        root, root_key = _external_root('Renamed 504')
+        key = _gen()
+        pending_id = _pending(app, 'Pending As Requested 504', key)
+        signed = _cert('Pending As Signed 504', key, issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, signed)
+
+        assert data['success'] is True, data
+        assert _cas_holding(app, signed) == [pending_id]
+
+    def test_leaf_of_the_bundle_is_linked_to_the_completed_ca(self, app, auth_client):
+        root, root_key = _external_root('Bundle 504')
+        key = _gen()
+        pending_id = _pending(app, 'Pending Bundle 504', key)
+        signed = _cert('Pending Bundle 504', key, issuer_cert=root, signer=root_key)
+        leaf = _cert('leaf-504.example.com', _gen(), issuer_cert=signed, signer=key, ca=False)
+
+        data = _execute(auth_client, signed, leaf)
+
+        assert data['success'] is True, data
+        with app.app_context():
+            from models import db, CA, Certificate
+            refid = db.session.get(CA, pending_id).refid
+            stored = Certificate.query.filter_by(serial_number=str(leaf.serial_number)).one()
+            assert stored.caref == refid
+
+    def test_renewal_request_of_an_active_ca_is_fulfilled_not_skipped(self, app, auth_client):
+        root, root_key = _external_root('Renewal 504')
+        key = _gen()
+        first = _cert('Active Renewing 504', key, issuer_cert=root, signer=root_key)
+        with app.app_context():
+            from models import db, CA
+            from services.import_service import extract_cert_info
+            info = extract_cert_info(first)
+            row = CA(refid=str(uuid.uuid4()), descr='Active Renewing 504', serial=0,
+                     crt=base64.b64encode(_pem(first).encode()).decode(), prv=_enc(key),
+                     csr=_csr_b64('Active Renewing 504', key), subject=info['subject'],
+                     issuer=info['issuer'], ski=info['ski'], serial_number=str(first.serial_number),
+                     imported_from='external_csr')
+            db.session.add(row)
+            db.session.commit()
+            ca_id = row.id
+        renewed = _cert('Active Renewing 504', key, issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, renewed)
+
+        assert data['success'] is True, data
+        assert not any('Skipped duplicate' in w for w in data['warnings']), data
+        row = _row(app, ca_id)
+        assert row['serial_number'] == str(renewed.serial_number) and row['csr'] is None
+
+    def test_current_certificate_of_a_renewing_ca_is_a_duplicate(self, app, auth_client):
+        root, root_key = _external_root('Current 504')
+        key = _gen()
+        current = _cert('Active Current 504', key, issuer_cert=root, signer=root_key)
+        with app.app_context():
+            from models import db, CA
+            from services.import_service import extract_cert_info
+            info = extract_cert_info(current)
+            row = CA(refid=str(uuid.uuid4()), descr='Active Current 504', serial=0,
+                     crt=base64.b64encode(_pem(current).encode()).decode(), prv=_enc(key),
+                     csr=_csr_b64('Active Current 504', key), subject=info['subject'],
+                     issuer=info['issuer'], ski=info['ski'], serial_number=str(current.serial_number),
+                     imported_from='external_csr')
+            db.session.add(row)
+            db.session.commit()
+            ca_id = row.id
+
+        data = _execute(auth_client, current)
+
+        assert any('Skipped duplicate' in w for w in data['warnings']), data
+        assert _row(app, ca_id)['csr'], 'the renewal request is still outstanding'
+
+    def test_cross_certificate_of_a_renewing_ca_is_skipped_and_the_batch_imported(self, app, auth_client):
+        """Same key, another issuer: not installed on the renewing CA, the rest of the batch is imported."""
+        root, root_key = _external_root('Cross Renewing 504')
+        other_root, other_key = _external_root('Cross Other 504')
+        key = _gen()
+        current = _cert('Active Cross 504', key, issuer_cert=root, signer=root_key)
+        with app.app_context():
+            from models import db, CA
+            from services.import_service import extract_cert_info
+            info = extract_cert_info(current)
+            row = CA(refid=str(uuid.uuid4()), descr='Active Cross 504', serial=0,
+                     crt=base64.b64encode(_pem(current).encode()).decode(), prv=_enc(key),
+                     csr=_csr_b64('Active Cross 504', key), subject=info['subject'],
+                     issuer=info['issuer'], ski=info['ski'], serial_number=str(current.serial_number),
+                     imported_from='external_csr')
+            db.session.add(row)
+            db.session.commit()
+            ca_id = row.id
+        cross = _cert('Active Cross 504', key, issuer_cert=other_root, signer=other_key)
+        unrelated = _cert('Unrelated Cross Batch 504', _gen(), issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, cross, unrelated)
+
+        assert data['success'] is True, data
+        assert any('Skipped duplicate' in w for w in data['warnings']), data
+        assert len(_cas_holding(app, unrelated)) == 1 and data['cas_completed'] == 0
+        row = _row(app, ca_id)
+        assert row['serial_number'] == str(current.serial_number) and row['csr']
+
+
+class TestNotCompleted:
+    def test_ca_certificate_without_a_pending_ca_is_a_new_ca(self, app, auth_client):
+        root, root_key = _external_root('New 504')
+        signed = _cert('Brand New 504', _gen(), issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, signed)
+
+        assert data['cas_imported'] == 1 and data['cas_completed'] == 0
+        assert _cas_holding(app, signed) == data['imported_ids']['cas']
+
+    def test_same_subject_other_key_is_a_new_ca(self, app, auth_client):
+        root, root_key = _external_root('Homonym 504')
+        pending_id = _pending(app, 'Pending Homonym 504', _gen())
+        signed = _cert('Pending Homonym 504', _gen(), issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, signed)
+
+        assert data['cas_imported'] == 1 and data['cas_completed'] == 0
+        assert pending_id not in _cas_holding(app, signed)
+        assert _row(app, pending_id)['crt'] == ''
+
+    def test_two_pending_candidates_are_an_error(self, app, auth_client):
+        root, root_key = _external_root('Twins 504')
+        key = _gen()
+        first = _pending(app, 'Pending Twin 504', key)
+        second = _pending(app, 'Pending Twin 504', key, descr='Pending Twin 504 bis')
+        signed = _cert('Pending Twin 504', key, issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, signed)
+
+        assert data['success'] is False
+        assert data['errors'] and _cas_holding(app, signed) == []
+        assert _row(app, first)['crt'] == '' and _row(app, second)['crt'] == ''
+
+    def test_a_later_failure_leaves_nothing_of_the_completion(self, app, auth_client):
+        from services.smart_import.importer import SmartImporter
+        root, root_key = _external_root('Late 504')
+        key = _gen()
+        pending_id = _pending(app, 'Pending Late 504', key)
+        signed = _cert('Pending Late 504', key, issuer_cert=root, signer=root_key)
+        leaf = _cert('late-504.example.com', _gen(), issuer_cert=signed, signer=key, ca=False)
+
+        with patch.object(SmartImporter, '_import_certificates', side_effect=RuntimeError('boom')):
+            data = _execute(auth_client, signed, leaf)
+
+        assert data['success'] is False
+        row = _row(app, pending_id)
+        assert row['crt'] == '' and row['csr'] and row['serial_number'] is None
+        assert _audited(app, 'ca_certificate_installed', pending_id) == 0
+
+
+class TestScope:
+    def test_pending_ca_outside_the_scope_is_neither_completed_nor_named(self, app):
+        from flask import g
+        from services.smart_import.importer import SmartImporter
+        root, root_key = _external_root('Scope 504')
+        key = _gen()
+        pending_id = _pending(app, 'Pending Hidden 504', key, descr='Hidden Pending Name 504')
+        signed = _cert('Pending Hidden 504', key, issuer_cert=root, signer=root_key)
+
+        with app.test_request_context('/'):
+            g.permissions = ['write:certificates', 'read:certificates']
+            g.ca_scope = {'write:cas': frozenset({pending_id + 100000}),
+                          'read:cas': frozenset({pending_id + 100000})}
+            result = SmartImporter().execute(_pem(signed), options={'import_cas': True}, username='scoped')
+
+        assert result.cas_completed == 0
+        assert 'Hidden Pending Name 504' not in repr(result.to_dict())
+        assert _row(app, pending_id)['crt'] == ''
+
+    def test_route_refuses_a_holder_without_write_cas_on_every_ca(self, app):
+        from tests.ca_scope_support import World
+        world = World(app)
+        try:
+            other = world.ca()
+            role = world.role(permissions=['read:certificates', 'write:certificates'],
+                              scoped=['write:cas'], ca_ids=[other])
+            client, _ = world.login(world.user(custom_role=role))
+            root, root_key = _external_root('Route Scope 504')
+            key = _gen()
+            pending_id = _pending(app, 'Pending Route 504', key, descr='Route Pending Name 504')
+            signed = _cert('Pending Route 504', key, issuer_cert=root, signer=root_key)
+
+            r = client.post(EXECUTE, json={'content': _pem(signed), 'options': {'import_cas': True}})
+
+            assert r.status_code == 403
+            assert b'Route Pending Name 504' not in r.data
+            assert _row(app, pending_id)['crt'] == ''
+        finally:
+            world.clean()
+
+
+class TestPreview:
+    def test_analysis_leaves_the_pending_ca_alone_and_unnamed(self, app, auth_client):
+        root, root_key = _external_root('Preview 504')
+        key = _gen()
+        pending_id = _pending(app, 'Pending Preview 504', key, descr='Preview Pending Name 504')
+        signed = _cert('Pending Preview 504', key, issuer_cert=root, signer=root_key)
+
+        r = auth_client.post('/api/v2/import/analyze', json={'content': _pem(signed)})
+
+        assert r.status_code == 200, r.data
+        assert b'Preview Pending Name 504' not in r.data
+        assert _row(app, pending_id)['crt'] == ''

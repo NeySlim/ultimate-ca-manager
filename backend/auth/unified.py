@@ -540,6 +540,8 @@ def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=F
             g.auth_method = auth_result['auth_method']
             g.permissions = auth_result['permissions']
             g.ca_scope = ca_scope
+            # Every limited permission, read only to narrow what an answer names (ca_scope.read_scope_of)
+            g.ca_scope_held = dict(auth_result.get('ca_scope') or {})
             g.user_id = auth_result['user_id']
             g.api_key_id = auth_result.get('api_key_id')
             # Checked against the database during a restore's gate: kept for its held window

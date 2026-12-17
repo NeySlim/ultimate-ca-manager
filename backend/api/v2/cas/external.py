@@ -21,7 +21,7 @@ from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import content_disposition
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
-from services.import_service import CrossCertificateImport, cross_mode_from
+from services.import_service import CrossCertificateImport, cross_mode_from, keyless_duplicate_warnings
 from utils.certificate_readability import UnreadableCertificate, load_certificate, require_readable_extensions
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
@@ -143,7 +143,8 @@ def install_ca_certificate(ca_id):
     from services.webhook_service import emit_ca_updated
     emit_ca_updated(ca_dict, actor=username, changes={'certificate': 'installed'})
 
-    data = {**ca_dict, 'warnings': warnings}
+    duplicates, duplicate_details = keyless_duplicate_warnings(ca, ca_scope.read_scope_of('read:cas'))
+    data = {**ca_dict, 'warnings': warnings + duplicates, 'warning_details': duplicate_details}
     if superseded:
         # Renewal: the replaced certificate stays valid until its notAfter —
         # only the external root can revoke it, so surface what to revoke.

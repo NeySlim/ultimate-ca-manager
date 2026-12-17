@@ -31,6 +31,17 @@ from .helpers import save_ca_files, save_ca_key_file
 logger = logging.getLogger(__name__)
 
 
+def _enable_cdp(ca) -> bool:
+    """First activation: the CDP enabled as create_internal_ca enables it; whether it was set."""
+    from utils.protocol_url import get_protocol_base_url
+    base_url = get_protocol_base_url()
+    if not base_url:
+        return False
+    ca.cdp_enabled = True
+    ca.set_cdp_urls([f"{base_url}/cdp/{ca.url_ref}.crl"])
+    return True
+
+
 def _key_default_digest(private_key) -> Optional[str]:
     """The digest 'auto' picks for this key (#366): see ``issuance_defaults.digest_for_key``."""
     from utils.issuance_defaults import digest_for_key
@@ -817,6 +828,7 @@ class CACreationMixin:
         username: str = 'system',
         replace_cross: bool = False,
         had_key: bool = True,
+        deferred=None,
     ) -> Tuple[CA, List[str]]:
         """Install the externally signed certificate on an external-CSR CA.
 
@@ -832,6 +844,9 @@ class CACreationMixin:
         which stays valid until its notAfter unless revoked at the external
         root (UCM cannot publish that revocation: the issuer's key is not
         held here, see #298).
+
+        With *deferred* (a services.ca.deferred.Deferred) nothing is committed:
+        the audit entry and the work after the commit are left to the caller.
         """
         from services.hsm.ca_key_loader import get_ca_signing_key
         from utils.ca_profile import validate_ca_certificate
@@ -953,8 +968,9 @@ class CACreationMixin:
         ca.issuer = cert.issuer.rfc4514_string()
         ca.serial_number = str(cert.serial_number)
         ca.ski = new_ski
-        ca.valid_from = cert.not_valid_before_utc
-        ca.valid_to = cert.not_valid_after_utc
+        # Naive UTC as the column holds it: a deferred caller reads the row before any reload
+        ca.valid_from = to_naive_utc(cert.not_valid_before_utc)
+        ca.valid_to = to_naive_utc(cert.not_valid_after_utc)
         ca.path_length = new_path_length
         ca.csr = None  # the outstanding CSR is fulfilled
         from services.cabf import activation as cabf_activation
@@ -969,6 +985,29 @@ class CACreationMixin:
             from services.crl.external import revoke_from_served_crl
             revoked_by_crl = revoke_from_served_crl(ca)
 
+        installed = (
+            f'External certificate installed (issuer: {cert.issuer.rfc4514_string()}, '
+            f'chained: {bool(ca.caref)}, renewal: {not was_pending}'
+            + (f", superseded serial: {superseded['serial']}" if superseded else '')
+            + (f", revoked by the issuer's external CRL: {ca.revoke_reason}" if revoked_by_crl else '')
+            + ')'
+        )
+        blocked_why = (f"their CA {ca.descr} was revoked or put on hold by its "
+                       "issuer when its certificate was installed")
+        if deferred is not None:
+            # The caller's transaction: its commit carries the certificate and the audit entry
+            db.session.flush()
+            if was_pending:
+                try:
+                    _enable_cdp(ca)
+                except Exception as e:  # noqa: BLE001 - the certificate stands without its CDP, as below
+                    logger.warning(f"CDP not enabled on CA {ca.id}: {e}")
+            deferred.note_audit('ca_certificate_installed', 'ca', ca.id, ca.descr, installed)
+            deferred.after_commit(parent_confirmation.audit_dropped, ca)
+            deferred.after_commit(close_if_now_blocked, ca, was_blocked, blocked_why, username=username)
+            deferred.after_commit(save_ca_files, ca, cert_pem, None)
+            return ca, warnings, superseded
+
         try:
             db.session.commit()
         except ParentGone:
@@ -982,28 +1021,16 @@ class CACreationMixin:
         # First activation: auto-enable CDP like create_internal_ca does
         if was_pending:
             try:
-                from utils.protocol_url import get_protocol_base_url
-                base_url = get_protocol_base_url()
-                if base_url:
-                    ca.cdp_enabled = True
-                    ca.set_cdp_urls([f"{base_url}/cdp/{ca.url_ref}.crl"])
+                if _enable_cdp(ca):
                     db.session.commit()
             except Exception:
                 # The certificate is installed: a CDP that could not be set is not left for the audit to commit
                 db.session.rollback()
 
-        AuditService.log_ca(
-            'ca_certificate_installed', ca,
-            f'External certificate installed (issuer: {cert.issuer.rfc4514_string()}, '
-            f'chained: {bool(ca.caref)}, renewal: {not was_pending}'
-            + (f", superseded serial: {superseded['serial']}" if superseded else '')
-            + (f", revoked by the issuer's external CRL: {ca.revoke_reason}" if revoked_by_crl else '')
-            + ')'
-        )
+        AuditService.log_ca('ca_certificate_installed', ca, installed)
         parent_confirmation.audit_dropped(ca)
         # An active CA renewed into a serial its issuer revoked or holds: the sessions under it end
-        close_if_now_blocked(ca, was_blocked, f"their CA {ca.descr} was revoked or put on hold by its "
-                             "issuer when its certificate was installed", username=username)
+        close_if_now_blocked(ca, was_blocked, blocked_why, username=username)
 
         save_ca_files(ca, cert_pem, None)
 

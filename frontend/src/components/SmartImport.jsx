@@ -16,7 +16,7 @@ import { apiClient as api } from '../services'
 import { useNotification } from '../contexts/NotificationContext'
 import { formatDate } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
-import { crossSummary } from '../lib/importResult'
+import { crossSummary, translatedWarnings } from '../lib/importResult'
 import { MAX_IMPORT_PARTS, readImportFile } from '../lib/importFile'
 import { HelpTip } from './atelier/HelpTip'
 import { hintAsTip } from './atelier/hintRule'
@@ -134,9 +134,10 @@ export function ImportResultStep({ importResult, onReset, onDone }) {
   const { t } = useTranslation()
   const totalImported = (importResult?.csrs_imported || 0) +
                        (importResult?.certificates_imported || 0) +
-                       (importResult?.cas_imported || 0)
+                       (importResult?.cas_imported || 0) +
+                       (importResult?.cas_completed || 0)
   const errors = importResult?.errors || []
-  const warnings = importResult?.warnings || []
+  const warnings = translatedWarnings(importResult, t)
   const unverifiableParents = importResult?.unverifiable_parents || []
   const cross = crossSummary(importResult)
   const done = totalImported > 0 || cross.attached > 0
@@ -153,6 +154,7 @@ export function ImportResultStep({ importResult, onReset, onDone }) {
             {importResult?.csrs_imported > 0 && <RecordRow key="csrs" title={plural(importResult.csrs_imported, 'CSR')} />}
             {importResult?.certificates_imported > 0 && <RecordRow key="certs" title={`${importResult.certificates_imported} ${t('common.certificate')}${importResult.certificates_imported > 1 ? 's' : ''}`} />}
             {importResult?.cas_imported > 0 && <RecordRow key="cas" title={plural(importResult.cas_imported, 'CA')} />}
+            {importResult?.cas_completed > 0 && <RecordRow key="completed" title={<span data-testid="cas-completed">{t('import.casCompleted', { count: importResult.cas_completed })}</span>} />}
             {cross.attached > 0 && <RecordRow key="cross" title={<span data-testid="cross-attached">{t('import.crossAttached', { count: cross.attached })}</span>} />}
             {importResult?.keys_matched > 0 && <RecordRow key="keys" title={t('import.privateKeysMatched', { count: importResult.keys_matched })} />}
           </RecordList>
@@ -374,7 +376,8 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
       // Count total imports
       const totalImported = (result.csrs_imported || 0) + 
                            (result.certificates_imported || 0) + 
-                           (result.cas_imported || 0)
+                           (result.cas_imported || 0) +
+                           (result.cas_completed || 0)
       if (totalImported > 0) {
         showSuccess(t('import.successImported', { count: totalImported }))
       }

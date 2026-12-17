@@ -12,6 +12,8 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
   the scope. A NULL or orphan ``caref`` passes only for ``ALL`` (certificates without a CA of UCM
   are for global holders only).
 * ``ca_filter(perm)`` -> SQL condition on ``CA``.
+* ``read_scope_of(perm)`` -> ``scope_of`` that also counts a limited permission on a route not
+  declared ``ca_scoped``, to narrow what an answer names (never to let an action pass).
 * ``covers(scope, ca_id)`` -> whether a ``scope_of`` answer covers that CA (None: no CA of UCM).
 * ``readable_certificate(cert_id, perm='read:certificates')`` -> the ``Certificate``; raises
   ``OutOfScope`` 404 ``Certificate not found`` when absent or outside the ``read:certificates``
@@ -81,6 +83,15 @@ def scope_of(perm):
         return ALL
     scoped = (getattr(g, 'ca_scope', None) or {}) if has_request_context() else {}
     return frozenset(scoped.get(perm) or ())
+
+
+def read_scope_of(perm):
+    """``scope_of``, with a permission held on some CAs counted on a route not declared
+    ``ca_scoped`` too: only to narrow what an answer names, never to let an action pass."""
+    scope = scope_of(perm)
+    if scope is ALL or scope or not has_request_context():
+        return scope
+    return frozenset((getattr(g, 'ca_scope_held', None) or {}).get(perm) or ())
 
 
 def _covers(scope, ca_id) -> bool:
