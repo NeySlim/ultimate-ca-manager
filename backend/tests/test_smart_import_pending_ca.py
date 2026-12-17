@@ -472,3 +472,26 @@ class TestPreview:
         assert r.status_code == 200, r.data
         assert b'Preview Pending Name 504' not in r.data
         assert _row(app, pending_id)['crt'] == ''
+
+
+def test_a_failure_after_the_commit_keeps_the_counts(app, monkeypatch):
+    """The import is committed: a cross-certificate announcement that raises afterwards cancels nothing."""
+    from services.ca import cross_certs
+    from services.smart_import.importer import SmartImporter
+    from tests.fixtures.cross_pki import build_cross_pki, pem
+    pki = build_cross_pki()
+    calls = []
+
+    def failing_announce(*args, **kwargs):
+        calls.append(args)
+        raise RuntimeError('announce failed')
+
+    monkeypatch.setattr(cross_certs, 'announce', failing_announce)
+    with app.app_context():
+        SmartImporter().execute(pem(pki.root_b))
+        result = SmartImporter().execute(pem(pki.root_a) + pem(pki.cross_b))
+        from models import CA
+        stored = CA.query.filter_by(descr=pki.name_a).count()
+    assert calls, 'the cross-certificate was attached and announced'
+    assert result.success and result.cas_imported == 1 and stored == 1, result.to_dict()
+    assert any(d['code'] == 'cross_certificate_attached' for d in result.warning_details), result.to_dict()

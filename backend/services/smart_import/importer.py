@@ -331,6 +331,7 @@ class SmartImporter:
         self._pending_audit = []
         self._attached_cross = []
         self._deferred = []
+        committed, submitted = False, []
 
         try:
             # Parse; a block or a file that gave no object is reported, never skipped in silence
@@ -389,30 +390,7 @@ class SmartImporter:
             submitted = [db.session.get(Certificate, cid).to_dict()
                          for cid in result.imported_ids.get('csrs', [])]
             db.session.commit()
-            for deferred in self._deferred:
-                deferred.run_after_commit()
-            from auth.certificate_sessions import close_under_new_cas
-            close_under_new_cas(result.imported_ids.get('cas', []), username=username)
-            from services.ca import cross_certs
-            for target, row in self._attached_cross:
-                cross_certs.announce(target, 'attached', row, username)
-
-            # ca.created for each imported CA, certificate.imported for each certificate
-            try:
-                from services.webhook_service import emit_ca_created, emit_cert_imported, emit_csr_submitted
-                for ca_id in result.imported_ids.get('cas', []):
-                    ca_obj = db.session.get(CA, ca_id)
-                    if ca_obj:
-                        emit_ca_created(ca_obj.to_dict(), actor=username)
-                for cid in result.imported_ids.get('certificates', []):
-                    obj = db.session.get(Certificate, cid)
-                    if obj:
-                        emit_cert_imported(obj.to_dict(), ca_refid=obj.caref)
-                for csr in submitted:
-                    emit_csr_submitted(csr, actor=username)
-            except Exception as e:
-                logger.error(f"Webhook emit (import) failed: {e}")
-
+            committed = True
         except (FipsRestricted, UnreadableCertificate, ParentGone):
             db.session.rollback()
             raise
@@ -429,7 +407,40 @@ class SmartImporter:
             db.session.rollback()
             result.cancel(f"Import failed: {str(e)}")
 
+        if committed:
+            self._after_commit(result, submitted, username)
         return result
+
+    def _after_commit(self, result: ImportResult, submitted, username):
+        """Sessions, announcements and webhooks once the import holds: each is best effort,
+        a failure is logged and never cancels what was committed."""
+        from auth.certificate_sessions import close_under_new_cas
+        from services.ca import cross_certs
+        from services.webhook_service import emit_ca_created, emit_cert_imported, emit_csr_submitted
+
+        def ca_created():
+            for ca_id in result.imported_ids.get('cas', []):
+                ca_obj = db.session.get(CA, ca_id)
+                if ca_obj:
+                    emit_ca_created(ca_obj.to_dict(), actor=username)
+
+        def cert_imported():
+            for cid in result.imported_ids.get('certificates', []):
+                obj = db.session.get(Certificate, cid)
+                if obj:
+                    emit_cert_imported(obj.to_dict(), ca_refid=obj.caref)
+
+        steps = [deferred.run_after_commit for deferred in self._deferred]
+        steps.append(lambda: close_under_new_cas(result.imported_ids.get('cas', []), username=username))
+        steps.extend((lambda t=target, r=row: cross_certs.announce(t, 'attached', r, username))
+                     for target, row in self._attached_cross)
+        steps += [ca_created, cert_imported]
+        steps.extend((lambda c=csr: emit_csr_submitted(c, actor=username)) for csr in submitted)
+        for step in steps:
+            try:
+                step()
+            except Exception as e:  # noqa: BLE001 - the import is committed, the rest is best effort
+                logger.error(f"Work after the import commit failed: {e}", exc_info=True)
     
     def _import_cas(
         self,
