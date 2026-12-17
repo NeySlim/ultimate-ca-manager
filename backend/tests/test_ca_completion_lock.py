@@ -199,6 +199,41 @@ def test_an_offline_ca_without_its_key_does_not_take_the_key_given_with_its_cert
     assert after['prv'] is None and after['crt'] == _b64(held)
 
 
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_an_offline_ca_with_no_renewal_request_does_not_take_a_certificate_and_its_key(app, auth_client, path):
+    """The update path (no CSR) refuses an offline CA too: no certificate, no key written."""
+    from tests.test_ca_import_later_certificate import _key_pem
+    cn = f'Lock Exported NoCsr {_tag(path)} 504'
+    ca_id, held, key, root, root_key = _ca(app, cn, csr=False, held_days=200)
+    with app.app_context():
+        from models import db, CA
+        row = db.session.get(CA, ca_id)
+        row.prv, row.offline, row.offline_mode = None, True, 'file_exported'
+        db.session.commit()
+    c2 = _signed(cn, key, root, root_key, 10)
+    r = auth_client.post(path, data={'pem_content': _pem(c2) + _key_pem(key)}, content_type='multipart/form-data')
+    assert r.status_code == 409, r.data
+    assert _code(r) == 'ca_offline', r.data
+    after = _state(app, ca_id)
+    assert after['prv'] is None and after['crt'] == _b64(held)
+
+
+@pytest.mark.parametrize('with_key', [True, False])
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_a_ca_with_no_renewal_request_taken_offline_before_the_lock_is_refused(app, auth_client, monkeypatch, path,
+                                                                               with_key):
+    from tests.test_ca_import_later_certificate import _key_pem
+    cn = f'Lock Offline NoCsr {_tag(path)} {with_key} 504'
+    ca_id, held, key, root, root_key = _ca(app, cn, csr=False, held_days=200)
+    raced = _race(monkeypatch, ca_id, offline=True, offline_mode='file_exported', prv=None)
+    content = _pem(_signed(cn, key, root, root_key, 10)) + (_key_pem(key) if with_key else '')
+    r = auth_client.post(path, data={'pem_content': content}, content_type='multipart/form-data')
+    assert raced, 'the CA row was never locked'
+    _assert_refused(r, path, 'ca_offline', 'CA is offline')
+    after = _state(app, ca_id)
+    assert after['prv'] is None and after['crt'] == _b64(held)
+
+
 # --- Offline and restore decide on the locked row ------------------------------------------------
 
 def test_taking_offline_a_ca_taken_offline_meanwhile_is_refused(app, auth_client, monkeypatch):

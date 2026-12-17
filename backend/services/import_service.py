@@ -444,9 +444,9 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
 
     The stored key is checked before anything is changed, then the CA row is locked until the
     caller's commit. Raises ImportConflict when the key cannot be checked (HSM unreachable, key
-    unreadable), when it changed meanwhile, or when the CA was deleted; LaterCertificateHeld when
-    the locked row holds a certificate of the key issued no earlier; CertificateAlreadyHeld when it
-    holds this very one. The caller commits.
+    unreadable), when it changed meanwhile, or when the CA was deleted; CAOffline when the locked row
+    is offline; LaterCertificateHeld when the locked row holds a certificate of the key issued no
+    earlier; CertificateAlreadyHeld when it holds this very one. The caller commits.
     """
     from services.ca_service import CAService
     from utils.cert_issuer import stored_private_key_matches, hsm_key_binding_matches
@@ -475,6 +475,9 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     # The key state is read again under the CA row lock: an HSM key attached since the decision is seen
     if lock_ca_row(existing_ca.id) is None:
         raise CADeletedDuringImport('CA was deleted during the operation')
+    # An offline CA takes neither a certificate nor a key, whether or not it awaits one
+    if existing_ca.offline:
+        raise CAOffline()
     # Installed meanwhile by another request: the sequential "already installed" answer, nothing written
     if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
         raise CertificateAlreadyHeld()
