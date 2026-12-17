@@ -1,9 +1,11 @@
 """The mark of an audit entry naming no object here (foreign_resource, #503) is outside its seal:
 setting it changes no seal and no verification, except that an entry sealed under this
 installation's own key cannot carry it unseen (it would hide a local entry from a history)."""
+import json
+
 import pytest
 from cryptography.fernet import Fernet
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 
 from models import AuditLog, db
 from tests.test_restore_audit_ids import _entries, _verify, world  # noqa: F401 (fixture)
@@ -56,7 +58,7 @@ def test_a_marks_record_whose_seal_fails_attests_nothing(world):
     with here.on():
         from services.audit.chain import attest_marks
         ids = _entries('mark', 3)
-        record = attest_marks([ids[0]]).id
+        record = attest_marks([ids[0]])[0].id
         db.session.commit()
         _mark(ids[0])
         assert _verify()['error_count'] == 0
@@ -67,6 +69,35 @@ def test_a_marks_record_whose_seal_fails_attests_nothing(world):
         _mark(ids[1])
         codes = {(e['id'], e['code']) for e in _verify()['errors']}
         assert {(ids[0], 'marked_here'), (ids[1], 'marked_here'), (record, 'tampered')} <= codes, codes
+
+
+def test_a_long_list_of_marks_is_sealed_in_records_of_300_spans(world, monkeypatch):
+    from services.audit import chain, staging
+    from utils.datetime_utils import utc_now
+    here = world('here', Fernet.generate_key().decode('ascii'))
+    with here.on():
+        ids = [chain.append_entry(AuditLog(timestamp=utc_now(), username='marks', action=f'many_{n}',
+                                           resource_type='certificate', resource_id=str(n), success=True)).id
+               for n in range(1400)]
+        db.session.commit()
+        marked = ids[::2]           # 700 entries, none next to another: 700 spans
+        staged, real = [], staging.stage_audit_entry
+        monkeypatch.setattr(staging, 'stage_audit_entry', lambda **f: staged.append(f['action']) or real(**f))
+        records = chain.attest_marks(marked, username='marks')
+        db.session.commit()
+        assert staged == [chain.MARKS_ACTION] * 3
+        # Each one a syslog message: at most 300 spans, the list whole across them
+        spans = [json.loads(db.session.get(AuditLog, r.id).details)['marked'] for r in records]
+        assert [len(part) for part in spans] == [300, 300, 100]
+        assert [first for part in spans for first, last in part] == marked
+        assert max(len(db.session.get(AuditLog, r.id).details) for r in records) < 8192
+        for start in range(0, len(marked), 500):
+            db.session.execute(text("UPDATE audit_logs SET foreign_resource = :t WHERE id IN :ids")
+                               .bindparams(bindparam('ids', expanding=True)),
+                               {'t': True, 'ids': marked[start:start + 500]})
+        db.session.commit()
+        report = _verify()
+        assert report['error_count'] == 0, report['errors'][:3]
 
 
 def _finish_with(monkeypatch, marked, spans):

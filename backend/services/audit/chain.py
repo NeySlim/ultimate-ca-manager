@@ -30,6 +30,8 @@ _ERROR_LIST_CAP = 1000
 KEYRING_NAME = 'audit-chain.keys'
 # A sealed entry listing the ids a restore marked foreign_resource: those marks are not anomalies
 MARKS_ACTION = 'audit_marks_attested'
+# Spans per marks record: under 8 KB of details at worst, one syslog message each
+_MARKS_PER_RECORD = 300
 _PENDING_KEYRING = 'ucm_audit_keyring'
 
 
@@ -184,12 +186,13 @@ def append_entry(entry, session=None, purge_from=None):
 
 
 def attest_marks(ids, username=None):
-    """Seal, after the entries a restore marked, the list of those this key seals: the walk
-    accepts their mark. Nothing without a key, or for no id. Raises when it cannot be staged:
-    the restore must not commit marks it does not attest. The caller commits."""
+    """Seal, after the entries a restore marked, the list of those this key seals, in records
+    of at most 300 spans: the walk accepts their mark. Nothing without a key, or for no id.
+    Raises when one cannot be staged: the restore must not commit marks it does not attest.
+    The caller commits."""
     ids = sorted(set(ids))
     if not ids or chain_key() is None:
-        return None
+        return []
     spans = []
     for value in ids:
         if spans and value == spans[-1][1] + 1:
@@ -200,12 +203,16 @@ def attest_marks(ids, username=None):
     from services.audit.staging import stage_audit_entry  # staging imports this module
     if username is None and has_request_context():
         username = getattr(getattr(g, 'current_user', None), 'username', None)
-    record = stage_audit_entry(action=MARKS_ACTION, resource_type='audit_log',
-                               username=username or 'system',
-                               details=json.dumps({'marked': spans}, separators=(',', ':')))
-    if record is None:
-        raise RuntimeError('The record of the audit entries this restore marked could not be written')
-    return record
+    records = []
+    for start in range(0, len(spans), _MARKS_PER_RECORD):
+        record = stage_audit_entry(
+            action=MARKS_ACTION, resource_type='audit_log', username=username or 'system',
+            details=json.dumps({'marked': spans[start:start + _MARKS_PER_RECORD]},
+                               separators=(',', ':')))
+        if record is None:
+            raise RuntimeError('The record of the audit entries this restore marked could not be written')
+        records.append(record)
+    return records
 
 
 def _attested_marks(key):
