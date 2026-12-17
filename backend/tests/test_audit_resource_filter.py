@@ -4,6 +4,7 @@ certificate keeps its entries whatever happens to other certificates, and an id 
 out again shows nothing of the certificate that held it before."""
 import json
 import uuid
+from datetime import timedelta, timezone
 
 import pytest
 from sqlalchemy import text
@@ -104,6 +105,26 @@ def test_a_reused_id_shows_nothing_of_the_certificate_that_held_it(app, auth_cli
     assert actions and not [a for a in actions if 'revok' in a or 'delet' in a]
     assert 'certificate_created' in actions
     assert len(rows) < len(everything)
+
+
+@pytest.mark.parametrize('zone, bound', [('Asia/Tokyo', 'date_from'), ('America/New_York', 'date_to')])
+def test_an_aware_bound_is_read_in_utc_whatever_the_session_zone(app, zone, bound):
+    """PostgreSQL reads a naive column against an aware bound in the session zone: the bound is
+    made naive UTC first, so a session outside UTC selects the same rows."""
+    with app.app_context():
+        if db.engine.dialect.name != 'postgresql':
+            pytest.skip('SQLite ignores the zone of a bound')
+        rid = f'tz-{uuid.uuid4().hex}'
+        entry_id = _log(app, 'certificate', rid)
+        stamp = db.session.get(AuditLog, entry_id).timestamp
+        shift = timedelta(minutes=30) if bound == 'date_to' else -timedelta(minutes=30)
+        limit = (stamp + shift).replace(tzinfo=timezone.utc)
+        try:
+            db.session.execute(text(f"SET LOCAL TIME ZONE '{zone}'"))
+            rows = AuditQueryMixin._filtered_query(resource_id=rid, **{bound: limit}).all()
+            assert [r.id for r in rows] == [entry_id]
+        finally:
+            db.session.rollback()
 
 
 def _plan(query):
