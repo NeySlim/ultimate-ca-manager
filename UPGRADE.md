@@ -179,6 +179,12 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.10
+
+- **Migration 197: the certificates table is rebuilt once on SQLite (#503).** A certificate id is never handed out again, as user, CA and template ids already were. The first start of 3.10 copies the certificates table (about 2 seconds for 100,000 certificates on a test machine); the database file grows by about the size of that table, space SQLite reuses afterwards (`VACUUM` gives it back). Check that the disk holds that much free space before upgrading. PostgreSQL never reused an id: its sequence is only moved above any id another table still names.
+- **Migration 198.** A new index on `audit_logs (resource_type, resource_id)` serves the `resource_id` filter of `GET /api/v2/audit/logs`; it is built at the first start, in a time that grows with the size of the audit log.
+- **History of a certificate.** The History tab now lists the latest 100 audit entries of the certificate itself, written since its creation; it listed its entries among the latest 100 on all certificates.
+
 ### Upgrading to v3.9
 
 - **No ceiling of ten years (#497).** A certificate, an SSH certificate or a CA longer than ten years (fifty for a CA) is no longer refused with a `400`: the only bounds are 60 seconds and an end before 9999-12-31T23:59:59Z. A policy's maximum validity still caps what it covers.
