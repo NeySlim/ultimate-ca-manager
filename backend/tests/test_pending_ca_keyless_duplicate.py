@@ -288,3 +288,19 @@ def test_older_certificate_of_a_renewing_ca_resolves_to_its_subject_match(app):
         assert find_pending_ca_for_certificate(older) is None
         target, attached = resolve_ca_import_target(info, older)
         assert target.id == ca_id and attached is None
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_no_update_on_a_ca_waiting_for_another_key_says_it_exists(app, auth_client, path):
+    """update_existing=false: a subject match waiting for ANOTHER key is not said to wait for this certificate."""
+    cn = f'NoUpdOther {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    held_key = _gen()
+    held_id = _held(app, _cert(cn, held_key, issuer_cert=root, signer=root_key), held_key, f'{cn} held')
+    _set_csr(app, held_id, cn, _gen())
+    signed = _cert(cn, _gen(), issuer_cert=root, signer=root_key)
+    r = auth_client.post(path, data={'pem_content': _pem(signed), 'update_existing': 'false'},
+                         content_type='multipart/form-data')
+    assert r.status_code == 409, r.data
+    body = str(r.get_json())
+    assert f'already exists (ID: {held_id})' in body and 'is waiting for this certificate' not in body, body

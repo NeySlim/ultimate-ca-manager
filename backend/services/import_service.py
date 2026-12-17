@@ -823,6 +823,11 @@ def find_existing_ca_for_import(cert_info, cert, cross_mode='auto', username='sy
             raise ImportConflict(err.message) from err
 
 
+def awaits_certificate(ca, cert):
+    """True when *ca* waits (pending, or holding a renewal request) for a certificate of *cert*'s key."""
+    return bool(ca.is_pending or ca.csr) and _awaited_spki(ca) == _spki_of(cert)
+
+
 def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='system'):
     """find_existing_ca_for_import, where the CA waiting for this certificate's key wins over a
     subject match: the signer may move the subject onto a keyless copy or a homonym (#504)."""
@@ -835,8 +840,7 @@ def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='syste
         return waiting, None
     if attached:
         return existing, attached
-    if (existing is not None and (existing.is_pending or existing.csr)
-            and _awaited_spki(existing) == _spki_of(cert)):
+    if existing is not None and awaits_certificate(existing, cert):
         return existing, None
     return find_pending_ca_for_certificate(cert) or existing, None
 

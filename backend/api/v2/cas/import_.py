@@ -21,7 +21,7 @@ from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
     KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import,
     install_on_pending_ca, find_pending_csr_for_certificate,
-    keyless_duplicate_warnings,
+    keyless_duplicate_warnings, awaits_certificate,
     relink_parent_caref,
     serialize_cert_to_pem, serialize_key_to_pem
 )
@@ -130,7 +130,7 @@ def import_ca():
             if not update_existing:
                 return error_response(
                     (f'CA "{existing_ca.descr}" (ID: {existing_ca.id}) is waiting for this certificate'
-                    if existing_ca.is_pending or existing_ca.csr else
+                    if awaits_certificate(existing_ca, cert) else
                     f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})'),
                     409, ALREADY_STORED
                 )
