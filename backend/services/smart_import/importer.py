@@ -405,7 +405,8 @@ class SmartImporter:
             result.cancel(f"Import failed: a certificate is {Certificate.DUPLICATE_SERIAL}")
         except Exception as e:
             db.session.rollback()
-            result.cancel(f"Import failed: {str(e)}")
+            from utils.db_transaction import DEADLOCK_RETRY, is_deadlock
+            result.cancel(DEADLOCK_RETRY if is_deadlock(e) else f"Import failed: {str(e)}")
 
         if committed:
             self._after_commit(result, submitted, username)
@@ -596,8 +597,8 @@ class SmartImporter:
         from auth.ca_scope import ALL, read_scope_of, scope_of
         from services.ca.deferred import Deferred
         from services.import_service import (
-            AmbiguousImportTarget, _record_identity, find_pending_ca_for_certificate, install_on_pending_ca,
-            keyless_duplicate_warnings, refused_as_cross_certificate)
+            AmbiguousImportTarget, CertificateAlreadyHeld, _record_identity, find_pending_ca_for_certificate,
+            install_on_pending_ca, keyless_duplicate_warnings, refused_as_cross_certificate)
         cn = self._get_cn(ca_obj)
         cert = x509.load_pem_x509_certificate(ca_obj.raw_pem.encode(), default_backend())
         try:
@@ -623,6 +624,10 @@ class SmartImporter:
                 pending, ca_obj.raw_pem.encode(), username,
                 encrypted_prv=_encrypt_prv(key_obj.raw_pem) if key_obj is not None else None,
                 name=name, description=description, deferred=deferred, refuse_earlier=True)
+        except CertificateAlreadyHeld:
+            # Installed meanwhile by another request: a duplicate, nothing written, nothing completed
+            result.warnings.append(f"Skipped duplicate CA: {cn}")
+            return pending
         except FipsRestricted:
             raise
         except ValueError as e:  # the key unreachable, the certificate refused: never a keyless copy instead

@@ -23,13 +23,14 @@ from utils.sanitize import content_disposition
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
 from services.import_service import (
-    CrossCertificateImport, ImportConflict, LaterCertificateHeld, cross_mode_from, holds_certificate,
-    keyless_duplicate_warnings)
+    CertificateAlreadyHeld, CrossCertificateImport, ImportConflict, LaterCertificateHeld, cross_mode_from,
+    holds_certificate, keyless_duplicate_warnings)
 from utils.certificate_readability import UnreadableCertificate, load_certificate, require_readable_extensions
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
 from models.ca_parent_lock import PARENT_GONE, ParentGone
 from utils import key_algorithms, notices as notices_mod
+from utils.db_transaction import DEADLOCK_RETRY, is_deadlock
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,12 @@ def download_ca_csr(ca_id):
     )
 
 
+def _already_installed(ca):
+    duplicates, duplicate_details = keyless_duplicate_warnings(ca, ca_scope.read_scope_of('read:cas'))
+    return success_response(data={**ca.to_dict(), 'warnings': duplicates, 'warning_details': duplicate_details},
+                            message='CA certificate already installed')
+
+
 @bp.route('/api/v2/cas/<int:ca_id>/certificate', methods=['POST'])
 @require_auth(['write:cas'])
 def install_ca_certificate(ca_id):
@@ -93,8 +100,6 @@ def install_ca_certificate(ca_id):
     ca = db.session.get(CA, ca_id)
     if not ca:
         return error_response('CA not found', 404)
-    if ca.offline:
-        return error_response('CA is offline; restore it before installing a certificate', 409)
 
     cert_data = None
     if 'file' in request.files and request.files['file'].filename:
@@ -128,20 +133,26 @@ def install_ca_certificate(ca_id):
     except Exception:
         same = False  # unreadable here: complete_external_ca gives the refusal
     if same:
-        duplicates, duplicate_details = keyless_duplicate_warnings(ca, ca_scope.read_scope_of('read:cas'))
-        return success_response(data={**ca.to_dict(), 'warnings': duplicates, 'warning_details': duplicate_details},
-                                message='CA certificate already installed')
+        return _already_installed(ca)
+    # After the held certificate, as under the lock in complete_external_ca
+    if ca.offline:
+        return error_response('CA is offline; restore it before installing a certificate', 409)
 
     username = _actor_username()
     try:
         ca, warnings, superseded = CAService.complete_external_ca(
             ca, cert_pem, username=username, replace_cross=cross_mode == 'replace', refuse_earlier=True)
+    except CertificateAlreadyHeld:
+        # Installed meanwhile by another request: the same answer, nothing written or announced
+        db.session.rollback()
+        ca = db.session.get(CA, ca_id)
+        return _already_installed(ca) if ca is not None else error_response('CA not found', 404)
     except LaterCertificateHeld as e:
         db.session.rollback()
         return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
     except ImportConflict as e:
         db.session.rollback()
-        return error_response(str(e), 409)
+        return error_response(str(e), 409, e.details)
     except CrossCertificateImport as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details)
@@ -157,6 +168,8 @@ def install_ca_certificate(ca_id):
         return error_response(str(e), 400)
     except Exception as e:
         db.session.rollback()
+        if is_deadlock(e):
+            return error_response(DEADLOCK_RETRY, 409)
         logger.error(f"Failed to install certificate on CA {ca_id}: {e}", exc_info=True)
         return error_response('Failed to install CA certificate', 500)
 
@@ -272,13 +285,18 @@ def renew_ca_csr(ca_id):
 
     username = _actor_username()
     try:
-        CAService.regenerate_ca_csr(ca, digest=digest, username=username)
+        CAService.regenerate_ca_csr(ca, digest=digest, username=username, refuse_revoked=True)
+    except ImportConflict as e:
+        db.session.rollback()
+        return error_response(str(e), 409, e.details)
     except ValueError as e:
         db.session.rollback()
         logger.info(f"CSR renewal refused for CA {ca_id}: {e}")
         return error_response(str(e), 400)
     except Exception as e:
         db.session.rollback()
+        if is_deadlock(e):
+            return error_response(DEADLOCK_RETRY, 409)
         logger.error(f"Failed to renew CSR for CA {ca_id}: {e}", exc_info=True)
         return error_response('Failed to generate CSR', 500)
 

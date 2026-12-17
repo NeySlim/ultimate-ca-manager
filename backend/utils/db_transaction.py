@@ -9,6 +9,10 @@ from models import db
 from utils.response import error_response
 
 
+# What a route answers, 409, when PostgreSQL chose its transaction as a deadlock's victim
+DEADLOCK_RETRY = 'Another operation locked the same records at the same time: nothing was changed. Try again.'
+
+
 def is_deadlock(exc) -> bool:
     """Whether ``exc`` is PostgreSQL's deadlock_detected (40P01)."""
     orig = getattr(exc, 'orig', None)
@@ -23,7 +27,7 @@ def deadlock_savepoint():
     return db.session.begin_nested()
 
 
-def safe_commit(logger_instance, error_msg="Database operation failed", on_conflict=None):
+def safe_commit(logger_instance, error_msg="Database operation failed", on_conflict=None, deadlock_retry=False):
     """
     Attempt db.session.commit(); roll back and return an error response on failure.
 
@@ -41,6 +45,8 @@ def safe_commit(logger_instance, error_msg="Database operation failed", on_confl
 
     ``on_conflict``: called after the rollback of an IntegrityError; the response it returns,
     if any, answers instead of the 500 (a constraint a concurrent request won first).
+    ``deadlock_retry``: a PostgreSQL deadlock at the commit answers 409 DEADLOCK_RETRY, for a
+    caller whose whole work is this one transaction.
     """
     from sqlalchemy.exc import IntegrityError
     try:
@@ -52,6 +58,9 @@ def safe_commit(logger_instance, error_msg="Database operation failed", on_confl
         if isinstance(e, ParentGone):
             logger_instance.warning(f"{error_msg}: {e}")
             return False, error_response(PARENT_GONE, 409)
+        if deadlock_retry and is_deadlock(e):
+            logger_instance.warning(f"{error_msg}: {e}")
+            return False, error_response(DEADLOCK_RETRY, 409)
         if on_conflict is not None and isinstance(e, IntegrityError):
             answer = on_conflict()
             if answer is not None:

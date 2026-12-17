@@ -1147,7 +1147,7 @@ issued certificates and settings to the root and deletes the duplicate; `restore
 self-signed certificate back and keeps the replaced one as a cross-certificate. `restore-primary` answers
 `409` with `details.code` `not_restorable` (the record holds no certificate to replace, or a self-signed one), `root_held`
 (another record holds that self-signed root), `key_unverifiable` (the stored or HSM key cannot be checked
-against the certificate), `later_certificate_held` or `ca_deleted` (the CA was deleted during the operation).
+against the certificate), `later_certificate_held` or `ca_deleted` (the CA was deleted during the operation). `convert-to-cross` reads the record and its root under their row locks and answers `409` with `details.code` `ca_deleted` or `changed` when one was deleted or another root took its place meanwhile: nothing is changed and the request may be sent again.
 A self-signed root that was
 overwritten or deleted only comes back from a backup or through `restore-primary`.
 
@@ -1194,19 +1194,19 @@ POST /api/v2/cas/{ca_id}/crl
 POST /api/v2/cas/{ca_id}/renew-csr
 ```
 - `csr` (`read:cas`) downloads the outstanding CSR as PEM; `404` when there is none.
-- `certificate` (`write:cas`) installs the signed certificate: a multipart `file`, or `pem_content` in a form field or a JSON body, and optionally `cross_mode` (`auto` or `replace`, else `400`). `409` when the CA is offline, when its parent CA was deleted meanwhile, or when the certificate conflicts with the CA's current one (the response details say how: `cross_certificate_detected`, or `later_certificate_held` for a certificate of its key issued no later than the one it holds, except one of another issuer with `cross_mode` `replace`).
+- `certificate` (`write:cas`) installs the signed certificate: a multipart `file`, or `pem_content` in a form field or a JSON body, and optionally `cross_mode` (`auto` or `replace`, else `400`). `409` when the CA is offline (`details.code` `ca_offline` when it went offline during the request), when its key changed during the request (`ca_key_changed`), when its parent CA was deleted meanwhile, or when the certificate conflicts with the CA's current one (the response details say how: `cross_certificate_detected`, or `later_certificate_held` for a certificate of its key issued no later than the one it holds, except one of another issuer with `cross_mode` `replace`). The certificate the CA holds, installed by another request meanwhile or on an offline CA included, answers `200` `CA certificate already installed` and changes nothing.
 - `key` (`write:cas`) attaches the private key to a CA that holds only its certificate: JSON `key` (PEM or base64 PEM, required) and optional `passphrase`. `409` for a pending CA, `400` when the CA already has a key, lives in an HSM, is offline, or the key does not match the certificate or is refused as weak.
 - `hsm-keys` (`write:cas` and `read:hsm`) reads the keys of HSM provider `provider_id` on the token and lists, in `data.keys`, those whose public key (SubjectPublicKeyInfo) is the certificate's: `key_identifier`, `label`, `algorithm`, `hsm_key_id` (the key's record, or null), `held_by` (the authority already on it, or null) and `refusal` (why the provider cannot sign with it, or null). Same refusals as below, `400` when `provider_id` is absent or not an integer, `404` for an unknown provider.
 - `hsm-key` (`write:cas` and `read:hsm`) attaches one of those keys to a CA that holds only its certificate: JSON `provider_id` (integer) and `key_identifier`. The key must sign a test CRL that the certificate's public key verifies before the CA takes it; audited as `ca_hsm_key_attached`. `400` when the CA already has a key or the key does not match the certificate or does not sign for it, `404` for an unknown provider or a key absent from the token, `409` for a pending or offline CA or a key another authority holds, `502` when the provider cannot be reached, `403` without `read:hsm`.
 - `crl` (`write:crl`) installs a CRL generated elsewhere on a key-less or offline CA: a multipart `file` or `pem_content`. Returns the installed CRL's `next_update` and `revoked_count`, with `revoked_cas`, the number of CAs managed in UCM this CRL revoked for good, and `held_cas`, the number it lists on hold (`certificateHold`); `409` or `400` when it is refused. For a CA in the CA/Browser Forum mode the CRL is checked and linted as one UCM signs, `400` with `urn:ucm:problem:cabf-refused` and its violations otherwise.
-- `renew-csr` (`write:cas`) issues a new CSR from the CA's existing key. Optional `digest` (`sha256`, `sha384` or `sha512`). `409` when the CA is offline or revoked, `400` when it has no key.
+- `renew-csr` (`write:cas`) issues a new CSR from the CA's existing key. Optional `digest` (`sha256`, `sha384` or `sha512`). `409` when the CA is offline or revoked, or with `details.code` `ca_changed` when its key or certificate changed while the CSR was signed (nothing stored); `400` when it has no key.
 
 ### Offline CAs
 ```http
 POST /api/v2/cas/{ca_id}/offline
 POST /api/v2/cas/{ca_id}/restore
 ```
-Both need `write:cas`. `offline` takes `{"password": "...", "mode": "password_protected"}`: the key is re-encrypted under the password and kept (`password_protected`, the default), or returned as a `.key` download and removed from UCM (`file_exported`, which also needs `read:private_keys`). The password must meet the password policy (`400`). `409` when the CA is already offline, revoked or pending; `400` when it has no key in UCM (HSM-backed, for instance). `restore` takes the `password` (JSON or form) and, for a `file_exported` CA, the uploaded `key_file`; `401` for a wrong password, `400` when the file is not this CA's key, `409` when the CA is not offline.
+Both need `write:cas`. `offline` takes `{"password": "...", "mode": "password_protected"}`: the key is re-encrypted under the password and kept (`password_protected`, the default), or returned as a `.key` download and removed from UCM (`file_exported`, which also needs `read:private_keys`). The password must meet the password policy (`400`). `409` when the CA is already offline, revoked or pending, or with `details.code` `ca_key_changed` when its key changed during the request; `400` when it has no key in UCM (HSM-backed, for instance). `restore` takes the `password` (JSON or form) and, for a `file_exported` CA, the uploaded `key_file`; `401` for a wrong password, `400` when the file is not this CA's key, `409` when the CA is not offline, or with `details.code` `ca_changed` when it changed during the request.
 
 ### Revoke a CA
 ```http
@@ -4729,8 +4729,9 @@ follows, which skips it): `409` with `details.code` `later_certificate_held`, th
 unchanged. With `cross_mode` `replace`, a certificate of another issuer is installed whatever its date.
 The very certificate the CA holds, sent again, answers `200` `CA certificate already installed` and
 changes nothing: the CA keeps its key (software or HSM, even when the file carries one), its request
-and its parent; on the two import routes only a `name` or `description` given is applied, audited as
+and its parent; on the two import routes only a `name` or `description` given is applied (none on an offline CA), audited as
 `ca_updated` and announced by a `ca.updated` webhook when it changes. With that same certificate, a key in the file is stored only on a CA that holds none.
+Every decision is made again under the CA row lock: the certificate installed meanwhile by another request answers as above, without its own audit entry or webhook (Smart Import skips it as a duplicate, not counted in `cas_completed`); a CA whose key changed during the request answers `409` `ca_key_changed`, one that took a renewal request meanwhile `409` `ca_changed` (`/cas/import` and `/certificates/import`, whose update path decides on the request), an offline CA `409` `ca_offline` (Smart Import fails the import with the same message), a deadlock with another writer `409` (`Another operation locked the same records at the same time: nothing was changed. Try again.`).
 Several CAs waiting for the same key, or a certificate the CA refuses (its HSM out of
 reach included), fail the whole import with an error naming the certificate. Installing a certificate
 on a CA (this import, `POST /api/v2/cas/import`, `POST /api/v2/certificates/import` or

@@ -1468,6 +1468,12 @@ def create_app(config_name=None):
         if refused is not None:
             app.logger.warning("Database busy on %s: answered 503", request.path)
             return refused
+        # Two transactions that locked the same rows in opposite orders (PostgreSQL): nothing kept, retried
+        from utils.db_transaction import DEADLOCK_RETRY, is_deadlock
+        if is_deadlock(e):
+            db.session.rollback()
+            app.logger.warning("Deadlock on %s: answered 409", request.path)
+            return _json_error(409, DEADLOCK_RETRY)
         app.logger.error("Unhandled exception on %s: %s", request.path, e, exc_info=True)
         return _json_error(500, 'Internal server error')
 

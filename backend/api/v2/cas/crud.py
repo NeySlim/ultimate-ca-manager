@@ -23,7 +23,7 @@ from utils.protocol_url import get_protocol_base_url
 from utils.decorators import require_json_body
 from utils.signing_ca import chain_refusal
 from utils.validity import coerce_validity_days, days_rule, validity_days_in_range
-from utils.db_transaction import safe_commit
+from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
 import fips_mode
 from fips_mode import FipsRestricted
 from utils.ha import HaRestricted
@@ -1469,6 +1469,27 @@ def _give_revocation_reason(ca, reason, data):
     return success_response(data=ca.to_dict(), message=f'Revocation reason of CA "{ca.descr}" set')
 
 
+def _offline_refusal(ca):
+    """The answer refusing to take *ca* offline, or None."""
+    if ca.offline:
+        return error_response('CA is already offline', 409)
+    if ca.is_revoked:
+        # Offline would hide the revocation in the tree; a revoked CA has
+        # nothing left to protect from use (review of #343)
+        return error_response('A revoked CA is not taken offline: it stays visibly revoked', 409)
+    if ca.is_pending:
+        return error_response(
+            'Cannot take a pending CA offline: install its certificate first', 409
+        )
+    if not ca.prv:
+        return error_response(
+            'CA has no in-DB private key to take offline (HSM-backed or '
+            'externally-stored CAs cannot be taken offline through this flow)',
+            400
+        )
+    return None
+
+
 @bp.route('/api/v2/cas/<int:ca_id>/offline', methods=['POST'])
 @require_auth(['write:cas'])
 def take_ca_offline(ca_id):
@@ -1498,26 +1519,10 @@ def take_ca_offline(ca_id):
     ca = db.session.get(CA, ca_id)
     if not ca:
         return error_response('CA not found', 404)
-
-    if ca.offline:
-        return error_response('CA is already offline', 409)
-
-    if ca.is_revoked:
-        # Offline would hide the revocation in the tree; a revoked CA has
-        # nothing left to protect from use (review of #343)
-        return error_response('A revoked CA is not taken offline: it stays visibly revoked', 409)
-
-    if ca.is_pending:
-        return error_response(
-            'Cannot take a pending CA offline: install its certificate first', 409
-        )
-
-    if not ca.prv:
-        return error_response(
-            'CA has no in-DB private key to take offline (HSM-backed or '
-            'externally-stored CAs cannot be taken offline through this flow)',
-            400
-        )
+    refusal = _offline_refusal(ca)
+    if refusal:
+        return refusal
+    decided_prv = ca.prv
 
     # Accept JSON OR multipart (multipart unused for offline today, kept
     # symmetric with /restore which DOES need multipart for file_exported)
@@ -1564,6 +1569,16 @@ def take_ca_offline(ca_id):
         return error_response('Failed to encrypt CA private key', 500)
 
     try:
+        # Decided again on the row locked until the commit: a concurrent offline, restore or import (#504)
+        from services.import_service import lock_ca_row
+        if lock_ca_row(ca_id) is None:
+            db.session.rollback()
+            return error_response('CA not found', 404)
+        refusal = _offline_refusal(ca)
+        if refusal or ca.prv != decided_prv:
+            db.session.rollback()
+            return refusal or error_response('The key of this CA changed meanwhile; try again', 409,
+                                              {'code': 'ca_key_changed'})
         if mode == 'password_protected':
             # Store user-encrypted PEM under master-key wrap (defense-in-depth)
             ca.prv = encrypt_private_key(store_pem_bytes(encrypted_pem))
@@ -1603,6 +1618,8 @@ def take_ca_offline(ca_id):
         return success_response(data=ca.to_dict(), message='CA taken offline')
     except Exception as e:
         db.session.rollback()
+        if is_deadlock(e):
+            return error_response(DEADLOCK_RETRY, 409)
         logger.error(f"take_ca_offline: DB write failed for CA {ca_id}: {e}")
         return error_response('Failed to take CA offline', 500)
 
@@ -1632,6 +1649,7 @@ def restore_ca(ca_id):
         return error_response('CA is not offline', 409)
 
     mode = ca.offline_mode or 'password_protected'
+    decided_on = (ca.prv, ca.offline_mode, ca.crt)
 
     # Detect transport: multipart for file upload, JSON otherwise.
     if request.content_type and request.content_type.startswith('multipart/'):
@@ -1708,6 +1726,17 @@ def restore_ca(ca_id):
             format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.NoEncryption(),
         )
+        # The key was decrypted and matched off the lock: written only on the state it was decided on (#504)
+        from services.import_service import lock_ca_row
+        if lock_ca_row(ca_id) is None:
+            db.session.rollback()
+            return error_response('CA not found', 404)
+        if not ca.offline:
+            db.session.rollback()
+            return error_response('CA is not offline', 409)
+        if (ca.prv, ca.offline_mode, ca.crt) != decided_on:
+            db.session.rollback()
+            return error_response('This CA changed meanwhile; try again', 409, {'code': 'ca_changed'})
         ca.prv = encrypt_private_key(store_pem_bytes(plain_pem))
         ca.offline = False
         ca.offline_mode = None
@@ -1725,5 +1754,7 @@ def restore_ca(ca_id):
         return success_response(data=ca.to_dict(), message='CA restored to online state')
     except Exception as e:
         db.session.rollback()
+        if is_deadlock(e):
+            return error_response(DEADLOCK_RETRY, 409)
         logger.error(f"restore_ca: DB write failed for CA {ca_id}: {e}")
         return error_response('Failed to restore CA', 500)
