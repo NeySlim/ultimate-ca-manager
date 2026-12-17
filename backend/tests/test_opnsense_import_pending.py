@@ -568,3 +568,38 @@ class TestRacesUnderTheCaLock:
             from models import AuditLog
             assert AuditLog.query.filter_by(action='ca_certificate_installed',
                                             resource_id=str(ca_id)).count() == 0
+
+    def test_a_deadlock_under_the_ca_lock_answers_409_try_again(self, app, auth_client, monkeypatch):
+        from tests.test_ca_completion_lock import _deadlock
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Deadlock {tag}')
+        key = _gen()
+        _pending(app, f'OPN Deadlock {tag}', key)
+        _deadlock(monkeypatch)
+
+        r = _post(auth_client, monkeypatch, [_ca_row(_cert(f'OPN Deadlock {tag}', key, issuer_cert=root,
+                                                            signer=root_key), 'deadlocked')])
+
+        assert r.status_code == 409, r.data
+        assert 'Try again' in r.get_json()['message'], r.data
+
+    def test_a_deadlock_at_the_commit_answers_409_try_again(self, app, auth_client, monkeypatch):
+        from sqlalchemy.exc import OperationalError
+        from models import db
+        real_commit = db.session.commit
+
+        class Deadlock(Exception):
+            sqlstate = '40P01'
+
+        def commit():
+            monkeypatch.setattr(db.session, 'commit', real_commit)
+            raise OperationalError('COMMIT', {}, Deadlock())
+        root, _ = _external_root(f'OPN Deadlock Commit {uuid.uuid4().hex[:6]}')
+        monkeypatch.setattr(db.session, 'commit', commit)
+
+        r = _post(auth_client, monkeypatch, [_ca_row(root, 'deadlocked at the commit')])
+
+        monkeypatch.undo()
+        assert r.status_code == 409, r.data
+        assert 'Try again' in r.get_json()['message'], r.data
+        assert _cas_of_key(app, root) == []

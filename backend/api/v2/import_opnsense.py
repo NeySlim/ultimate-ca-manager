@@ -17,7 +17,7 @@ from auth.unified import require_auth, has_permission
 from models import db, CA, Certificate
 from models.ca_parent_lock import PARENT_GONE, ParentGone
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
-from utils.db_transaction import safe_commit
+from utils.db_transaction import DEADLOCK_RETRY, is_deadlock, safe_commit
 from utils.key_codec import store_pem_bytes
 from fips_mode import FipsRestricted
 from utils.key_type import weak_ca_key_refusal
@@ -1052,7 +1052,7 @@ def import_items():
         
         created_ca_ids = [ca.id for ca in created_cas]  # flushed above, read before the commit expires them
         # Commit all changes
-        ok, _err = safe_commit(logger, "Failed to import OPNsense data")
+        ok, _err = safe_commit(logger, "Failed to import OPNsense data", deadlock_retry=True)
         if not ok:
             return _err
         for deferred in deferreds:
@@ -1120,5 +1120,8 @@ def import_items():
         return error_response(PARENT_GONE, 409)
     except Exception as e:
         db.session.rollback()
+        if is_deadlock(e):  # PostgreSQL chose this import as a deadlock's victim: nothing was kept
+            logger.warning(f"OpnSense import failed: {e}")
+            return error_response(DEADLOCK_RETRY, 409)
         logger.exception(f"OpnSense import failed: {str(e)}")
         return error_response("Import failed", 500)
