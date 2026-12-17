@@ -146,8 +146,12 @@ def test_the_counter_starts_above_every_id_another_row_still_names():
 
 def test_rows_referring_to_a_certificate_keep_their_link_and_their_foreign_key():
     conn = _model_schema(Certificate, EstSignerCert, without_autoincrement=True)
+    conn.executescript("""
+        CREATE TABLE certificate_authorities (id INTEGER PRIMARY KEY, refid VARCHAR(36) UNIQUE);
+        CREATE TABLE certificate_templates (id INTEGER PRIMARY KEY);
+        CREATE TABLE groups (id INTEGER PRIMARY KEY);
+    """)
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("CREATE TABLE certificate_authorities (id INTEGER PRIMARY KEY, refid VARCHAR(36) UNIQUE)")
     conn.execute("INSERT INTO certificate_authorities (id, refid) VALUES (1, 'ca')")
     first, second = _new_cert(conn), _new_cert(conn)
     conn.execute("INSERT INTO est_signer_certs (ca_id, certificate_id, serial_number, issuer_fingerprint) "

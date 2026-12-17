@@ -64,7 +64,7 @@ def test_the_history_of_a_certificate_outlives_150_operations_on_others(app, aut
     assert not [r for r in rows if r['resource_id'] == str(cert['id'])]
     rows, total = _entries(auth_client, resource_type='certificate', resource_id=cert['id'], per_page=100)
     assert total >= 1 and all(r['resource_id'] == str(cert['id']) for r in rows)
-    assert 'cert_created' in [r['action'] for r in rows]
+    assert 'certificate_created' in [r['action'] for r in rows]
 
 
 def _hand_the_last_id_out_again(cert_id):
@@ -102,7 +102,7 @@ def test_a_reused_id_shows_nothing_of_the_certificate_that_held_it(app, auth_cli
                        date_from=created_at.replace('+', '%2B'))
     actions = [e['action'] for e in rows]
     assert actions and not [a for a in actions if 'revok' in a or 'delet' in a]
-    assert 'cert_created' in actions
+    assert 'certificate_created' in actions
     assert len(rows) < len(everything)
 
 
