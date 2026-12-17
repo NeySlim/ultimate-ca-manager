@@ -98,12 +98,31 @@ def _signing_parent(ca):
 _PARENT_WARNINGS = ('Issuing CA ', 'A CA matching the issuer was found but signature verification failed')
 
 
-def _chained_after_completion(ca, notes, errors, deferreds):
+def _message(kind, type_, name, code, text, params=None, held=None):
+    """One typed report entry (#504): kind refused, held or note; ``text`` is the line of ``errors``."""
+    return {'kind': kind, 'type': type_, 'name': name, 'code': code, 'params': params or {},
+            'text': text, 'held': held}
+
+
+def _held_ca_ref(ca):
+    """The CA holding a row, named only within the caller's read:cas scope."""
+    return {'id': ca.id, 'name': ca.descr} if covers(read_scope_of('read:cas'), ca.id) else None
+
+
+def _held_certificate_ref(cert):
+    """The certificate holding a row, named only when read:certificates covers its CA."""
+    ca = CA.query.filter_by(refid=cert.caref).first() if cert.caref else None
+    readable = covers(read_scope_of('read:certificates'), ca.id if ca is not None else None)
+    return {'id': cert.id, 'name': cert.descr} if readable else None
+
+
+def _chained_after_completion(ca, notes, messages, deferreds):
     """A completed CA chained under a parent of the same batch: its missing-parent warnings are
     dropped and its installation audit, written after the commit, tells the final chaining."""
     for note in notes:
-        if note in errors:
-            errors.remove(note)
+        dropped = next((m for m in messages if m['text'] == note), None)
+        if dropped is not None:
+            messages.remove(dropped)
     for deferred in deferreds:
         for entry in deferred.audits:
             if entry['action'] == 'ca_certificate_installed' and entry['resource_id'] == str(ca.id):
@@ -121,28 +140,32 @@ def _keep_attached_key(ca, entry, stats):
     if not key:
         return
     label = f"Private key of cross-certificate '{entry.get('descr')}' not imported: CA '{ca.descr}'"
+
+    def note(code, text, **params):
+        stats['messages'].append(_message('note', 'ca', entry.get('descr'), code, text,
+                                          dict(params, target=ca.descr)))
     if ca.offline or ca.hsm_key_id or ca.is_pending:
-        stats['errors'].append(f"{label} is offline, HSM-bound or awaiting its certificate")
+        note('cross_key_unavailable', f"{label} is offline, HSM-bound or awaiting its certificate")
         return
     try:
         from cryptography.hazmat.primitives import serialization
         from utils.key_codec import load_pem_bytes
         loaded = serialization.load_pem_private_key(load_pem_bytes(key), password=None)
     except Exception:
-        stats['errors'].append(f"{label}: the key could not be read")
+        note('cross_key_unreadable', f"{label}: the key could not be read")
         return
     weak = weak_ca_key_refusal(loaded)
     if weak:
-        stats['errors'].append(f"{label}: {weak}")
+        note('cross_key_weak', f"{label}: {weak}", reason=weak)
         return
     cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
     if ca.prv:
         if stored_private_key_matches(ca.prv, cert) is not True or \
                 stored_private_key_matches(key, cert) is not True:
-            stats['errors'].append(f"{label} already has a different key")
+            note('cross_key_conflict', f"{label} already has a different key")
         return
     if stored_private_key_matches(key, cert) is not True:
-        stats['errors'].append(f"{label}: the key does not match its certificate")
+        note('cross_key_mismatch', f"{label}: the key does not match its certificate")
         return
     ca.prv = key
     return True
@@ -151,13 +174,28 @@ def _keep_attached_key(ca, entry, stats):
 class _RowRefused(Exception):
     """An appliance row refused: reported, nothing of it kept, the other rows go on."""
 
+    def __init__(self, message, code, **params):
+        super().__init__(message)
+        self.code, self.params = code, params
+
 
 class _RowHeld(Exception):
     """The waiting CA took this very certificate meanwhile: the row is skipped, its leaves land on that CA."""
 
-    def __init__(self, message, ca):
+    def __init__(self, message, ca, target):
         super().__init__(message)
-        self.ca = ca
+        self.ca, self.target = ca, target
+
+
+def _pending_refusal_code(error):
+    """The report code of a refused installation on a waiting CA."""
+    from services import import_service as s
+    for kind, code in ((s.CAOffline, 'pending_offline'), (s.CAKeyChanged, 'pending_key_changed'),
+                       (s.CAChangedMeanwhile, 'pending_changed'), (s.CADeletedDuringImport, 'pending_deleted'),
+                       (s.LaterCertificateHeld, 'pending_later_held')):
+        if isinstance(error, kind):
+            return code
+    return 'pending_refused'
 
 
 def _complete_pending_ca(ca_data, label, crt, username, deferreds):
@@ -171,7 +209,7 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
     try:
         pending = import_service.find_pending_ca_for_certificate(cert, scope_of('write:cas'))
     except import_service.AmbiguousImportTarget as e:
-        raise _RowRefused(f"CA '{label}' not imported: {e}") from e
+        raise _RowRefused(f"CA '{label}' not imported: {e}", 'ambiguous_target', reason=str(e)) from e
     if pending is None:
         return None
     stored = import_service._record_identity(pending)[0] if pending.crt else None
@@ -182,10 +220,12 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
     if key:
         weak = weak_ca_key_refusal(_decoded_private_key(ca_data))
         if weak:
-            raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {weak}")
+            raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {weak}", 'pending_weak_key',
+                              target=waiting_name, reason=weak)
         if stored_private_key_matches(key, cert) is not True:
             raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': "
-                              "its private key does not match its certificate")
+                              "its private key does not match its certificate", 'pending_key_mismatch',
+                              target=waiting_name)
     deferred = Deferred()
     try:
         with db.session.begin_nested():
@@ -194,11 +234,12 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
     except import_service.CertificateAlreadyHeld as e:
         # Installed meanwhile by another request: nothing written, nothing completed, no audit kept
         shown = f" (ID {pending.id})" if covers(read_scope_of('read:cas'), pending.id) else ''
-        raise _RowHeld(f"CA '{label}' is already held as '{waiting_name}'{shown}", pending) from e
+        raise _RowHeld(f"CA '{label}' is already held as '{waiting_name}'{shown}", pending, waiting_name) from e
     except FipsRestricted:
         raise
     except ValueError as e:  # refused certificate, unreachable key, later certificate held: never a copy
-        raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {e}") from e
+        raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {e}", _pending_refusal_code(e),
+                          target=waiting_name, reason=str(e)) from e
     deferreds.append(deferred)
     texts, _details = import_service.keyless_duplicate_warnings(pending, read_scope_of('read:cas'))
     # Pending as read under the CA row lock: another request may have completed it before
@@ -730,7 +771,8 @@ def import_items():
         },
         "cas_completed": 0,
         "skipped": 1,
-        "errors": []
+        "errors": [],
+        "messages": []
     }
     """
     data = request.get_json() or {}
@@ -774,7 +816,8 @@ def import_items():
         "cas_skipped": 0,
         "certs_imported": 0,
         "certs_skipped": 0,
-        "errors": []
+        # Typed report entries; the response's errors are their texts, in the same order (#504)
+        "messages": []
     }
     # Announced once committed: certificate.imported per row created
     created_certs = []
@@ -820,29 +863,32 @@ def import_items():
             ca_refid = _refid(ca_data)
             crt = _encoded_cert(ca_data)
 
+            label = _display_name(ca_data, item_id)
             if not ca_refid or not crt:
                 stats['cas_skipped'] += 1
-                stats['errors'].append(f"CA '{_display_name(ca_data, item_id)}' is missing refid or certificate data")
+                stats['messages'].append(_message('refused', 'ca', label, 'missing_data',
+                                                  f"CA '{label}' is missing refid or certificate data"))
                 continue
             
             unreadable = stored_pem_refusal(crt)
             if unreadable:
                 stats['cas_skipped'] += 1
-                stats['errors'].append(f"CA '{_display_name(ca_data, item_id)}': {unreadable}")
+                stats['messages'].append(_message('refused', 'ca', label, 'unreadable_certificate',
+                                                  f"CA '{label}': {unreadable}", {'reason': unreadable}))
                 continue
 
             # Before the refid match: a CA imported from the appliance and then renewed keeps its refid
-            label = _display_name(ca_data, item_id)
             try:
                 completed = _complete_pending_ca(ca_data, label, crt, username, deferreds)
             except _RowRefused as e:
                 stats['cas_skipped'] += 1
-                stats['errors'].append(str(e))
+                stats['messages'].append(_message('refused', 'ca', label, e.code, str(e), e.params))
                 continue
             except _RowHeld as e:
                 attached_refids[ca_refid] = e.ca.refid
                 stats['cas_skipped'] += 1
-                stats['errors'].append(str(e))
+                stats['messages'].append(_message('held', 'ca', label, 'held_meanwhile', str(e),
+                                                  {'target': e.target}, _held_ca_ref(e.ca)))
                 continue
             if completed is not None:
                 pending, warnings, key_stored, was_pending = completed
@@ -851,7 +897,9 @@ def import_items():
                 stats['cas_completed'] += 1
                 parent_notes[pending.id] = [f"CA '{pending.descr}': {w}" for w in warnings
                                             if w.startswith(_PARENT_WARNINGS)]
-                stats['errors'].extend(f"CA '{pending.descr}': {w}" for w in warnings)
+                stats['messages'].extend(_message('note', 'ca', label, 'completion_warning',
+                                                  f"CA '{pending.descr}': {w}", {'target': pending.descr, 'reason': w})
+                                         for w in warnings)
                 if key_stored:
                     keys_stored.append(pending)
                 continue
@@ -867,7 +915,8 @@ def import_items():
                 attached = cross_certs.attach_to_counterpart(crt, 'import')
             except cross_certs.CrossCertError as e:
                 stats['cas_skipped'] += 1
-                stats['errors'].append(f"CA '{ca_data.get('descr')}': {e.message}")
+                stats['messages'].append(_message('refused', 'ca', label, 'cross_certificate_refused',
+                                                  f"CA '{ca_data.get('descr')}': {e.message}", {'reason': e.message}))
                 continue
             if attached:
                 attached_cross.append(attached)
@@ -886,9 +935,11 @@ def import_items():
                 # The CA held is named only within the caller's read:cas scope
                 message = (f"CA '{label}' is already held as '{held.descr}' (ID {held.id})"
                            if covers(read_scope_of('read:cas'), held.id) else f"CA '{label}' is already held")
+                code = 'ca_held'
                 if _encoded_private_key(ca_data) and not held.has_private_key:
                     message += "; its private key was not imported, the CA's key import stores it"
-                stats['errors'].append(message)
+                    code = 'ca_held_key_skipped'
+                stats['messages'].append(_message('held', 'ca', label, code, message, held=_held_ca_ref(held)))
                 continue
 
             # Check for duplicate by description (same CA, different refid from OPNsense)
@@ -900,13 +951,17 @@ def import_items():
             if duplicate_by_name:
                 # Skip duplicate - same CA already imported with different refid
                 stats['cas_skipped'] += 1
-                stats['errors'].append(f"CA '{ca_data.get('descr')}' already exists with refid {duplicate_by_name.refid}")
+                stats['messages'].append(_message(
+                    'held', 'ca', label, 'same_name',
+                    f"CA '{ca_data.get('descr')}' already exists with refid {duplicate_by_name.refid}",
+                    {'refid': duplicate_by_name.refid}, _held_ca_ref(duplicate_by_name)))
                 continue
             
             weak = weak_ca_key_refusal(_decoded_private_key(ca_data))
             if weak:
                 stats['cas_skipped'] += 1
-                stats['errors'].append(f"CA '{_display_name(ca_data, item_id)}' not imported: {weak}")
+                stats['messages'].append(_message('refused', 'ca', label, 'weak_key',
+                                                  f"CA '{label}' not imported: {weak}", {'reason': weak}))
                 continue
 
             try:
@@ -945,7 +1000,7 @@ def import_items():
         for ca, _ in relinked:
             ca.caref = _signing_parent(ca)
             if ca.caref:
-                _chained_after_completion(ca, parent_notes.get(ca.id, ()), stats['errors'], deferreds)
+                _chained_after_completion(ca, parent_notes.get(ca.id, ()), stats['messages'], deferreds)
         # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
         for ca in created_cas:
             CAService.apply_persisted_revocation(ca)
@@ -964,15 +1019,18 @@ def import_items():
                 cert_refid = _refid(cert_data)
                 crt = _encoded_cert(cert_data)
 
+                label = _display_name(cert_data, item_id)
                 if not cert_refid or not crt:
                     stats['certs_skipped'] += 1
-                    stats['errors'].append(f"Certificate '{_display_name(cert_data, item_id)}' is missing refid or certificate data")
+                    stats['messages'].append(_message('refused', 'certificate', label, 'missing_data',
+                                                      f"Certificate '{label}' is missing refid or certificate data"))
                     continue
                 
                 unreadable = stored_pem_refusal(crt)
                 if unreadable:
                     stats['certs_skipped'] += 1
-                    stats['errors'].append(f"Certificate '{_display_name(cert_data, item_id)}': {unreadable}")
+                    stats['messages'].append(_message('refused', 'certificate', label, 'unreadable_certificate',
+                                                      f"Certificate '{label}': {unreadable}", {'reason': unreadable}))
                     continue
 
                 # Check if already exists by refid
@@ -990,7 +1048,10 @@ def import_items():
                 if duplicate_by_name:
                     # Skip duplicate
                     stats['certs_skipped'] += 1
-                    stats['errors'].append(f"Certificate '{cert_data.get('descr')}' already exists with refid {duplicate_by_name.refid}")
+                    stats['messages'].append(_message(
+                        'held', 'certificate', label, 'same_name',
+                        f"Certificate '{cert_data.get('descr')}' already exists with refid {duplicate_by_name.refid}",
+                        {'refid': duplicate_by_name.refid}, _held_certificate_ref(duplicate_by_name)))
                     continue
                 
                 cert_info = _parse_cert(crt)
@@ -1007,12 +1068,13 @@ def import_items():
                 # uix_certificates_ca_serial: a config may hold the same certificate twice
                 if Certificate.stored_under(caref, cert_info['serial_number']):
                     stats['certs_skipped'] += 1
-                    stats['errors'].append(f"Certificate '{_display_name(cert_data, item_id)}': serial "
-                                           f"{cert_info['serial_number']} {Certificate.DUPLICATE_SERIAL}")
+                    stats['messages'].append(_message(
+                        'refused', 'certificate', label, 'duplicate_serial',
+                        f"Certificate '{label}': serial {cert_info['serial_number']} {Certificate.DUPLICATE_SERIAL}",
+                        {'serial': cert_info['serial_number']}))
                     continue
 
                 # Issued for a request pending here: that record holds it and keeps its key (#341)
-                label = _display_name(cert_data, item_id)
                 try:
                     request_row = _complete_pending_csr(cert_data, label, crt, caref, username)
                 except ValueError as e:  # signed meanwhile by another request, which rolled the session back
@@ -1099,7 +1161,9 @@ def import_items():
             # CAs waiting here for their certificate that received it from the appliance (#504)
             "cas_completed": stats['cas_completed'],
             "skipped": stats['cas_skipped'] + stats['certs_skipped'],
-            "errors": stats['errors'],
+            "errors": [m['text'] for m in stats['messages']],
+            # The same messages typed: kind, type, row name, stable code and params, the record held (#504)
+            "messages": stats['messages'],
             # CAs left without a parent whose signature cannot be checked here, with the one proposed
             "unverifiable_parents": unverifiable_parents,
         })

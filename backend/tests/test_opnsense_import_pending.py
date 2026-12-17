@@ -54,7 +54,20 @@ def _post(client, monkeypatch, ca_rows, cert_rows=()):
 def _import(client, monkeypatch, ca_rows, cert_rows=()):
     r = _post(client, monkeypatch, ca_rows, cert_rows)
     assert r.status_code == 200, r.data
-    return r.get_json()['data']
+    data = r.get_json()['data']
+    _same_texts(data)
+    return data
+
+
+def _same_texts(data):
+    """errors and messages tell the same messages, one typed entry per text, in the same order."""
+    assert [m['text'] for m in data['messages']] == data['errors'], data
+
+
+def _typed(data, needle):
+    """The one typed entry whose text holds *needle*, as (kind, type, code, held)."""
+    [entry] = [m for m in data['messages'] if needle in m['text']]
+    return entry['kind'], entry['type'], entry['code'], entry['held']
 
 
 def _spki(cert):
@@ -170,6 +183,10 @@ class TestPendingCaCompleted:
 
         assert data['cas_completed'] == 0 and data['imported']['cas'] == 0, data
         assert any(f'bad {bad}' in e for e in data['errors']), data
+        code = 'pending_weak_key' if bad == 'weak' else 'pending_key_mismatch'
+        assert _typed(data, f'bad {bad}') == ('refused', 'ca', code, None), data
+        [entry] = data['messages']
+        assert entry['name'] == f'bad {bad}' and entry['params']['target'] == f'OPN Bad Key {bad}', entry
         assert _cas_of_key(app, signed) == []
         row = _row(app, pending_id)
         assert row['crt'] == '' and bool(row['prv']) is own_key and row['csr']
@@ -185,6 +202,7 @@ class TestPendingCaCompleted:
 
         assert data['cas_completed'] == 0 and data['imported']['cas'] == 0, data
         assert any('cannot be determined' in e for e in data['errors']), data
+        assert _typed(data, 'cannot be determined') == ('refused', 'ca', 'ambiguous_target', None), data
         assert _cas_of_key(app, signed) == []
         assert _row(app, first)['crt'] == '' and _row(app, second)['crt'] == ''
 
@@ -208,6 +226,9 @@ class TestPendingCaCompleted:
 
         assert data['imported']['cas'] == 1 and data['cas_completed'] == 0, data
         assert any('refused late' in e for e in data['errors']), data
+        assert _typed(data, 'refused late') == ('refused', 'ca', 'pending_later_held', None), data
+        [entry] = data['messages']
+        assert entry['params'] == {'target': 'OPN Partial Name 504', 'reason': 'refused late'}, entry
         row = _row(app, pending_id)
         assert row['crt'] == '' and row['csr'] and row['serial_number'] is None
         with app.app_context():
@@ -326,6 +347,9 @@ class TestPendingCaCompleted:
         assert _row(app, pending_id)['caref'] is None
         named = [e for e in data['errors'] if f'OPN Gost Root {tag}' in e]
         assert len(named) == 1, data
+        assert _typed(data, f'OPN Gost Root {tag}') == ('note', 'ca', 'completion_warning', None), data
+        [entry] = [m for m in data['messages'] if f'OPN Gost Root {tag}' in m['text']]
+        assert entry['name'] == f'gost sub {tag}' and f'OPN Gost Root {tag}' in entry['params']['reason'], entry
         assert data['unverifiable_parents'] == [], data
 
 
@@ -411,6 +435,8 @@ class TestHeldCa:
 
         assert data['imported']['cas'] == 0 and data['skipped'] == 1, data
         assert any(f'keyed {tag}' in e and f'ID {root_id}' in e and 'private key' in e for e in data['errors'])
+        assert _typed(data, f'keyed {tag}') == ('held', 'ca', 'ca_held_key_skipped', {
+            'id': root_id, 'name': f'External Root OPN Held Key {tag}'}), data
         assert _row(app, root_id)['prv'] is None and _cas_of_key(app, root) == [root_id]
 
     def test_a_held_ca_outside_the_read_scope_is_not_named(self, app, auth_client, monkeypatch):
@@ -435,8 +461,10 @@ class TestHeldCa:
 
             assert r.status_code == 200, r.data
             data = r.get_json()['data']
+            _same_texts(data)
             assert data['imported']['cas'] == 0 and data['skipped'] == 1, data
             assert any(f'appliance hidden {tag}' in e for e in data['errors']), data
+            assert _typed(data, f'appliance hidden {tag}') == ('held', 'ca', 'ca_held', None), data
             assert f'OPN Hidden Held {tag}'.encode() not in r.data and f'ID {root_id}'.encode() not in r.data
         finally:
             world.clean()
@@ -453,6 +481,7 @@ class TestHeldCa:
 
         assert data['imported']['certificates'] == 0, data
         assert any(f'twin {tag}' in e and 'already stored under this CA' in e for e in data['errors']), data
+        assert _typed(data, f'twin {tag}') == ('refused', 'certificate', 'duplicate_serial', None), data
 
 
 class TestPendingCsrCompleted:
@@ -562,6 +591,7 @@ class TestRacesUnderTheCaLock:
         assert data['cas_completed'] == 0 and data['imported'] == {'cas': 0, 'certificates': 1}, data
         assert data['skipped'] == 1, data
         assert any('already held' in e for e in data['errors']), data
+        assert _typed(data, 'already held') == ('held', 'ca', 'held_meanwhile', {'id': ca_id, 'name': cn}), data
         assert [caref for _, caref in _certs_holding(app, leaf)] == [_refid(app, ca_id)]
         assert _state(app, ca_id)['crt'] == _crt(held)  # the simulated write is rolled back with the row
         with app.app_context():
@@ -587,6 +617,8 @@ class TestRacesUnderTheCaLock:
         held = [e for e in data['errors'] if 'already held' in e]
         assert held, data
         assert any(f'(ID {ca_id})' in e for e in held) is readable, held
+        expected = {'id': ca_id, 'name': cn} if readable else None
+        assert _typed(data, 'already held') == ('held', 'ca', 'held_meanwhile', expected), data
 
     def test_a_deadlock_under_the_ca_lock_answers_409_try_again(self, app, auth_client, monkeypatch):
         from tests.test_ca_completion_lock import _deadlock

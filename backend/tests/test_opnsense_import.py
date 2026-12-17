@@ -302,3 +302,66 @@ def test_opnsense_explicit_verify_ssl_false_is_honored(app, auth_client, monkeyp
     )
     assert r.status_code == 200, r.data
     assert captured['verify_ssl'] is False
+
+
+def _import_rows(client, monkeypatch, ca_rows, cert_rows):
+    from api.v2 import import_opnsense
+    monkeypatch.setattr(import_opnsense, "create_session", lambda verify_ssl=True: _Session(ca_rows, cert_rows))
+    r = client.post('/api/v2/import/opnsense/import', json={
+        "host": "192.0.2.10", "port": 443, "api_key": "k", "api_secret": "s", "verify_ssl": False, "items": []})
+    assert r.status_code == 200, r.data
+    data = r.get_json()["data"]
+    # One typed entry per message of errors, same text, same order (#504)
+    assert [m["text"] for m in data["messages"]] == data["errors"], data
+    return data
+
+
+def test_opnsense_rows_without_certificate_are_typed_refusals(app, auth_client, monkeypatch):
+    data = _import_rows(auth_client, monkeypatch,
+                        [{"uuid": "c-1", "refid": "opn-typed-ca", "descr": "OPN Typed CA"}],
+                        [{"uuid": "c-2", "refid": "opn-typed-cert", "descr": "OPN Typed Cert"}])
+
+    assert [(m["kind"], m["type"], m["name"], m["code"], m["held"]) for m in data["messages"]] == [
+        ("refused", "ca", "OPN Typed CA", "missing_data", None),
+        ("refused", "certificate", "OPN Typed Cert", "missing_data", None),
+    ], data
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_opnsense_same_name_rows_name_the_record_held_within_the_read_scope(
+        app, auth_client, monkeypatch, readable):
+    import uuid
+    from api.v2 import import_opnsense
+    tag = uuid.uuid4().hex[:6]
+    ca_key, cert_key = rsa.generate_private_key(65537, 2048), rsa.generate_private_key(65537, 2048)
+    ca_pem = _cert_pem(f"OPN Same {tag}", f"OPN Same {tag}", ca_key, serial=int(tag, 16) + 1)
+    cert_pem = _cert_pem(f"same-{tag}.example.test", f"OPN Same {tag}", cert_key, issuer_key=ca_key,
+                         serial=int(tag, 16) + 2)
+    ca_row = {"uuid": f"ca-{tag}", "refid": f"ca-{tag}", "descr": f"OPN Same CA {tag}",
+              "crt": base64.b64encode(ca_pem).decode(), "serial": "1"}
+    cert_row = {"uuid": f"ce-{tag}", "refid": f"ce-{tag}", "caref": f"ca-{tag}", "descr": f"OPN Same Cert {tag}",
+                "crt": base64.b64encode(cert_pem).decode(), "cert_type": "server_cert"}
+    _import_rows(auth_client, monkeypatch, [ca_row], [cert_row])
+    with app.app_context():
+        from models import CA, Certificate
+        ca_id = CA.query.filter_by(refid=f"ca-{tag}").one().id
+        cert_id = Certificate.query.filter_by(refid=f"ce-{tag}").one().id
+    # Other refids, other certificates, same names: the rows held under those names are reported
+    other_ca = _cert_pem(f"OPN Same Other {tag}", f"OPN Same Other {tag}", ca_key, serial=int(tag, 16) + 3)
+    other_cert = _cert_pem(f"same2-{tag}.example.test", f"OPN Same {tag}", cert_key, issuer_key=ca_key,
+                           serial=int(tag, 16) + 4)
+    if not readable:
+        monkeypatch.setattr(import_opnsense, "read_scope_of", lambda perm: frozenset({ca_id + 100000}))
+
+    data = _import_rows(auth_client, monkeypatch,
+                        [dict(ca_row, uuid=f"ca2-{tag}", refid=f"ca2-{tag}", crt=base64.b64encode(other_ca).decode())],
+                        [dict(cert_row, uuid=f"ce2-{tag}", refid=f"ce2-{tag}",
+                              crt=base64.b64encode(other_cert).decode())])
+
+    typed = [(m["kind"], m["type"], m["code"], m["params"], m["held"]) for m in data["messages"]]
+    assert typed == [
+        ("held", "ca", "same_name", {"refid": f"ca-{tag}"},
+         {"id": ca_id, "name": f"OPN Same CA {tag}"} if readable else None),
+        ("held", "certificate", "same_name", {"refid": f"ce-{tag}"},
+         {"id": cert_id, "name": f"OPN Same Cert {tag}"} if readable else None),
+    ], data
