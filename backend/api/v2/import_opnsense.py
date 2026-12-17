@@ -177,7 +177,7 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
     stored = import_service._record_identity(pending)[0] if pending.crt else None
     if stored is not None and import_service.refused_as_cross_certificate(pending, stored, cert):
         return None
-    waiting_name, had_key, was_pending = pending.descr, pending.has_private_key, pending.is_pending
+    waiting_name, had_key = pending.descr, pending.has_private_key
     key = _encoded_private_key(ca_data)
     if key:
         weak = weak_ca_key_refusal(_decoded_private_key(ca_data))
@@ -200,7 +200,8 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
         raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {e}") from e
     deferreds.append(deferred)
     texts, _details = import_service.keyless_duplicate_warnings(pending, read_scope_of('read:cas'))
-    return pending, warnings + texts, bool(key) and not had_key, was_pending
+    # Pending as read under the CA row lock: another request may have completed it before
+    return pending, warnings + texts, bool(key) and not had_key, deferred.was_pending
 
 
 def _held_ca(cert_info, crt):

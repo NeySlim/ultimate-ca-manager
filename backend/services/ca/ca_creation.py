@@ -899,6 +899,8 @@ class CACreationMixin:
         if (ca.prv, ca.hsm_key_id) != decided_on:
             raise CAKeyChanged()
         was_pending = ca.is_pending
+        if deferred is not None:
+            deferred.was_pending = was_pending
         # A certificate from another issuer than the stored one, while that one is
         # still valid, is a cross-certificate (#400); replace_cross lets an intermediate
         # be overwritten, never a self-signed root. Under a revoked ancestor the stored one is

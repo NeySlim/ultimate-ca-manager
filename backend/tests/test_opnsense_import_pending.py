@@ -603,3 +603,28 @@ class TestRacesUnderTheCaLock:
         assert r.status_code == 409, r.data
         assert 'Try again' in r.get_json()['message'], r.data
         assert _cas_of_key(app, root) == []
+
+    def test_a_ca_completed_meanwhile_is_a_renewal_for_the_mode(self, app, auth_client, monkeypatch):
+        """Pending when found, holding an earlier certificate at the lock: the CA/B Forum mode does
+        not flow down to it, as complete_external_ca decides on the locked row."""
+        from tests.test_ca_completion_lock import _b64 as _crt, _race
+        from services.cabf import activation
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Lock Pending {tag}')
+        key = _gen()
+        pending_id = _pending(app, f'OPN Lock Pending {tag}', key)
+        c1 = _cert(f'OPN Lock Pending {tag}', key, issuer_cert=root, signer=root_key, start=30)
+        c2 = _cert(f'OPN Lock Pending {tag}', key, issuer_cert=root, signer=root_key, start=1)
+        raced = _race(monkeypatch, pending_id, commit=False, crt=_crt(c1), serial_number=str(c1.serial_number))
+        flowed, real = [], activation.flow_down_linked
+
+        def flow_down(cas):
+            flowed.extend(ca.id for ca in cas)
+            return real(cas)
+        monkeypatch.setattr(activation, 'flow_down_linked', flow_down)
+
+        data = _import(auth_client, monkeypatch, [_ca_row(c2, 'renewed meanwhile')])
+
+        assert raced, 'the CA row was never locked'
+        assert data['cas_completed'] == 1, data
+        assert pending_id not in flowed

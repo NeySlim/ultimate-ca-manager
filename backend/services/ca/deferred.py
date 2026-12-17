@@ -11,6 +11,8 @@ class Deferred:
     def __init__(self):
         self.audits = []
         self._after = []
+        # Whether the CA was pending as read under its row lock, set by complete_external_ca
+        self.was_pending = None
 
     def note_audit(self, action, resource_type, resource_id, resource_name, details):
         self.audits.append(dict(action=action, resource_type=resource_type, resource_id=str(resource_id),
