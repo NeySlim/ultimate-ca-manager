@@ -79,6 +79,9 @@ function UploadBody({ onClose, ca, onSuccess }) {
           attach: crossAttachOffered(err),
           replace: crossReplaceOffered(err),
         })
+      } else if (err?.status === 409 && err?.data?.details?.code === 'later_certificate_held') {
+        // An earlier certificate of the key the CA holds: refused, nothing changed (#504)
+        showError(t('cas.laterCertificateHeld'))
       } else showError(err?.message || t('cas.certInstallFailed'))
       setSubmitting(false)
     }

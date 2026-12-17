@@ -1237,6 +1237,7 @@
     "csrDownloadFailed": "Échec du téléchargement de la CSR",
     "certInstalled": "Certificat d’AC installé",
     "certInstallFailed": "Échec de l’installation du certificat d’AC",
+    "laterCertificateHeld": "Cette AC détient déjà un certificat plus récent pour cette clé. L’ancien n’a pas été installé.",
     "certSupersededNotice": "Le certificat précédent (numéro de série {{serial}}) reste valide jusqu’au {{date}} : révoquez-le auprès de votre AC racine externe s’il ne doit plus être approuvé",
     "yearsValidity": "{{count}} ans",
     "yearsValidity_one": "{{count}} an",

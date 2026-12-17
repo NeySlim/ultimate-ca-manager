@@ -9,7 +9,10 @@ import { certName } from './chain'
 // A refusal in the page language: its code when the answer carries a known one, else a label
 // for its status followed by the server's own text. Only the already_stored code reads as such:
 // a 409 also answers several matching records or a CA changed during the import
-const REFUSAL_CODES = { cross_certificate_detected: 'tools.importRefusedCrossCertificate' }
+const REFUSAL_CODES = {
+  cross_certificate_detected: 'tools.importRefusedCrossCertificate',
+  later_certificate_held: 'cas.laterCertificateHeld',
+}
 const LABELLED_CODES = { already_stored: 'tools.importRefusedConflict' }
 const REFUSAL_STATUSES = { 403: 'tools.importRefusedForbidden' }
 export const refusalText = (t, error) => {

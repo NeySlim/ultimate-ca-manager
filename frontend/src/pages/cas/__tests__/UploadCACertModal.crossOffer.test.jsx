@@ -75,6 +75,17 @@ describe('UploadCACertModal cross-certificate offer', () => {
     expect(screen.queryByText('crossCerts.replaceCurrent')).toBeNull()
   })
 
+  it('says in the page language that the CA holds a later certificate (#504)', async () => {
+    const message = 'CA "Root" (ID 5) already holds a later certificate for this key'
+    uploadCertificate.mockRejectedValue(Object.assign(new Error(message), {
+      status: 409, data: { message, detail: message, details: { code: 'later_certificate_held' } } }))
+    const onSuccess = await submit()
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('cas.laterCertificateHeld'))
+    expect(screen.queryByText('crossCerts.attachAsCross')).toBeNull()
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
+
   it('shows the error of any other refusal and offers nothing', async () => {
     uploadCertificate.mockRejectedValue(Object.assign(new Error('nope'), { status: 400, data: {} }))
     await submit()
