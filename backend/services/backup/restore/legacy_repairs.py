@@ -237,59 +237,6 @@ DROP_LEFTOVERS = """
 """
 
 
-# -- 150: the highest user id the database still names -----------------------------------------
-TABLE = 'users'
-# Columns that keep a user id after the account is gone, or until it is purged
-REFERENCES = (
-    ('user_sessions', 'user_id'), ('api_keys', 'user_id'), ('auth_certificates', 'user_id'),
-    ('webauthn_credentials', 'user_id'), ('webauthn_challenges', 'user_id'),
-    ('group_members', 'user_id'), ('pro_sso_sessions', 'user_id'),
-    ('approval_requests', 'requester_id'), ('hsm_providers', 'created_by'),
-    ('acme_eab_credentials', 'created_by_user_id'), ('acme_eab_credentials', 'revoked_by_user_id'),
-    ('acme_dns_update_keys', 'created_by_user_id'),
-)
-
-
-def _ids_in_approvals(rows):
-    """User ids named in the JSON approval lists of ``approval_requests``."""
-    for (approvals,) in rows:
-        try:
-            entries = json.loads(approvals) if approvals else []
-        except (TypeError, ValueError):
-            continue
-        for entry in entries if isinstance(entries, list) else []:
-            value = entry.get('user_id') if isinstance(entry, dict) else None
-            if isinstance(value, int) and not isinstance(value, bool):
-                yield value
-
-
-# Above the int4 range PostgreSQL's users sequence cannot take it: not an id it handed out
-_MAX_ID = 2 ** 31 - 1
-
-
-def _ids_in_audit(rows):
-    """User ids in ``audit_logs.resource_id``: one id, or a comma list for a bulk delete."""
-    for (value,) in rows:
-        for part in (value or '').split(','):
-            part = part.strip()
-            if part.isascii() and part.isdigit() and int(part) <= _MAX_ID:
-                yield int(part)
-
-
-def highest_named(scalar, rows, has_column):
-    """The highest user id the database still names anywhere (0 if none)."""
-    highest = scalar(f"SELECT MAX(id) FROM {TABLE}") or 0
-    for table, column in REFERENCES:
-        if has_column(table, column):
-            highest = max(highest, scalar(f"SELECT MAX({column}) FROM {table}") or 0)
-    if has_column('approval_requests', 'approvals'):
-        highest = max([highest, *_ids_in_approvals(rows("SELECT approvals FROM approval_requests"))])
-    if has_column('audit_logs', 'resource_id') and has_column('audit_logs', 'resource_type'):
-        highest = max([highest, *_ids_in_audit(rows(
-            "SELECT resource_id FROM audit_logs WHERE resource_type = 'user'"))])
-    return int(highest)
-
-
 # -- 154: suspension records left behind a lifted hold ----------------------------------------
 def ca_key(crt):
     """(subject, public key) of a stored CA certificate, None when unreadable."""

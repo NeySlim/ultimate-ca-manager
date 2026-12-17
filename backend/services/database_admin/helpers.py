@@ -503,6 +503,13 @@ def _reset_pg_sequences(engine, raise_only=False):
 # Tables whose ids are never handed out again (150, 183, 197): a backend switch carries
 # their counter, since audit entries and other rows still name a deleted id
 NEVER_REUSED_IDS = ('users', 'certificates', 'certificate_authorities', 'certificate_templates')
+# The audit resource_type naming a row of each table: a table added above is named here too,
+# so a restore raises its counter past the ids its restored audit entries name
+AUDIT_TYPES = {
+    'users': ('user',), 'certificates': ('certificate', 'csr'), 'certificate_authorities': ('ca',),
+    'certificate_templates': ('template',), 'ssh_cas': ('ssh_ca',),
+    'ssh_certificates': ('ssh_certificate',),
+}
 _PG_LAST_VALUE_SQL = text(
     "SELECT pg_sequence_last_value(CAST(pg_get_serial_sequence(:t, 'id') AS regclass))")
 
