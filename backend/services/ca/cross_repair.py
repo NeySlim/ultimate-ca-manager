@@ -301,7 +301,8 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
     """Put a self-signed certificate back on a record that holds a cross-certificate of its key.
 
     The replaced certificate is kept as a cross-certificate; returns ``(record, row, warnings)``."""
-    from services.import_service import extract_cert_info, lock_ca_row, update_ca_from_import, ImportConflict
+    from services import import_service
+    from services.import_service import extract_cert_info, lock_ca_row, ImportConflict, LaterCertificateHeld
     from utils.cert_issuer import is_self_signed
     # The certificate replaced and the subject and key checks are read under the CA row lock
     record = lock_ca_row(ca_id)
@@ -331,8 +332,13 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
     from cryptography.hazmat.primitives import serialization
     pem = new.public_bytes(serialization.Encoding.PEM)
     try:
-        update_ca_from_import(record, new, pem, extract_cert_info(new), name=record.descr)
+        # An explicit swap of another issuer's certificate: the held cross never wins by its date
+        import_service.update_ca_from_import(record, new, pem, extract_cert_info(new), name=record.descr,
+                                             replace_cross=True)
         row, warnings = cross_certs.attach_certificate(record, old, username, commit=False)
+    except LaterCertificateHeld as e:
+        db.session.rollback()
+        raise CrossCertError(str(e), 409, 'later_certificate_held') from e
     except ImportConflict as e:
         db.session.rollback()
         raise CrossCertError(str(e), 409, 'key_unverifiable') from e
