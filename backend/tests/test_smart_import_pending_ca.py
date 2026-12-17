@@ -329,6 +329,21 @@ class TestPendingCaCompleted:
         assert any('Skipped duplicate' in w for w in data['warnings']), data
         assert _row(app, ca_id) == before
 
+    def test_expired_older_certificate_is_skipped_and_the_batch_imported(self, app, auth_client):
+        root, root_key = _external_root('Expired Older 504')
+        key = _gen()
+        current = _cert('Active Expired Older 504', key, issuer_cert=root, signer=root_key, start=1)
+        ca_id = _renewing(app, 'Active Expired Older 504', current, key)
+        before = _row(app, ca_id)
+        expired = _cert('Active Expired Older 504', key, issuer_cert=root, signer=root_key, start=400, days=-30)
+        unrelated = _cert('Unrelated Expired Batch 504', _gen(), issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, expired, unrelated)
+
+        assert data['success'] is True, data
+        assert data['cas_completed'] == 0 and len(_cas_holding(app, unrelated)) == 1, data
+        assert _row(app, ca_id) == before
+
 
 class TestNotCompleted:
     def test_ca_certificate_without_a_pending_ca_is_a_new_ca(self, app, auth_client):
