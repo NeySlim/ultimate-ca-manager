@@ -82,15 +82,18 @@ def test_a_counter_stops_at_the_limit_and_the_report_says_so(world):
 
 
 @pytest.mark.parametrize('table, resource_type', NAMED[-3:])
-def test_an_ssh_counter_stops_at_the_limit_and_the_report_says_so(world, table, resource_type):
+def test_an_ssh_counter_stops_at_the_limit_and_the_report_says_so(world, caplog, table, resource_type):
     source, target = world('source'), world('target')
     with source.on():
         _audit(resource_type, ID_LIMIT + 3)
         blob = _audit_archive()
     with target.on():
-        results = _service().restore_backup(blob, PASSWORD, mode='merge')
+        with caplog.at_level('WARNING'):
+            results = _service().restore_backup(blob, PASSWORD, mode='merge')
         assert _counter_of(table) == ID_LIMIT
         assert any(table in w and str(ID_LIMIT) in w for w in results['warnings']), results['warnings']
+        # The report says it; the upgrade step's line, "not applied to the id counter", is not logged
+        assert not [r for r in caplog.records if '[199]' in r.getMessage()]
 
 
 def test_a_table_added_to_the_tuple_is_covered_by_its_audit_type(world, monkeypatch):

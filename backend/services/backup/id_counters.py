@@ -37,11 +37,11 @@ FLOORS = {
 
 
 def _ssh_floor(table):
-    """199's floor, which leaves out ids beyond ID_LIMIT: the audit floor still sees them,
-    so the report says so."""
+    """199's floor, which leaves out ids beyond ID_LIMIT, without its log line: the report warns
+    for an id of the table or of its audit entries beyond it, not for one another table names."""
     def floor(*a):
         from services.database_admin.helpers import AUDIT_TYPES
-        return max(_199._highest_named(table, *a), _audit_floor(table, AUDIT_TYPES[table])(*a))
+        return max(_199._highest_named(table, *a, warn=False), _audit_floor(table, AUDIT_TYPES[table])(*a))
     return floor
 
 

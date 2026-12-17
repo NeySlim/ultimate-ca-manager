@@ -62,8 +62,9 @@ def _ids_in_marked(table, rows):
                     yield found
 
 
-def _highest_named(table, scalar, rows, has_column):
-    """The highest id of *table* the database still names anywhere, up to ID_LIMIT (0 if none)."""
+def _highest_named(table, scalar, rows, has_column, *, warn=True):
+    """The highest id of *table* the database still names anywhere, up to ID_LIMIT (0 if none);
+    *warn* False leaves an id beyond the limit to the caller's own report."""
     references, resource_type = TABLES[table]
     named, beyond = [], []
     for other, column in ((table, 'id'), *references):
@@ -76,7 +77,7 @@ def _highest_named(table, scalar, rows, has_column):
     if has_column('system_config', 'key'):
         named += _ids_in_marked(table, rows(f"SELECT value FROM system_config WHERE key = '{MARKED_KEY}'"))
     beyond += [i for i in named if i > ID_LIMIT]
-    if max(beyond, default=0):
+    if warn and max(beyond, default=0):
         logger.warning("[199] %s: id %d is named but beyond %d, not applied to the id counter",
                        table, max(beyond), ID_LIMIT)
     return int(max((i for i in named if i <= ID_LIMIT), default=0))
