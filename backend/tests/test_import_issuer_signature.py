@@ -229,19 +229,6 @@ class TestImportLinksOnlyTheSigningCa:
         assert [caref for _, caref in _rows(app, forged)] == [None]
         assert [caref for _, caref in _rows(app, real)] == [refid]
 
-    def test_the_legacy_opnsense_service_does_not_link_it_either(self, app, issuer, monkeypatch, tmp_path):
-        from services.opnsense import importer
-        _, refid, ca_cert, ca_key = issuer
-        forged, _ = _leaf('forged-legacy.example.test', ca_cert, _gen())
-        real, _ = _leaf('real-legacy.example.test', ca_cert, ca_key)
-        entries = [{'refid': uuid.uuid4().hex[:13], 'caref': refid, 'descr': 'legacy',
-                    'crt': base64.b64encode(_pem(cert).encode()).decode(),
-                    'serial_number': str(cert.serial_number)} for cert in (forged, real)]
-        with app.app_context():
-            assert importer.ImportMixin().import_certificates(entries)['imported'] == 2
-        assert [caref for _, caref in _rows(app, forged)] == [None]
-        assert [caref for _, caref in _rows(app, real)] == [refid]
-
     def test_the_chain_repair_task_does_not_link_it_by_aki(self, app, issuer):
         from services.ski_aki_backfill import backfill_ski_aki
         _, refid, ca_cert, ca_key = issuer
@@ -504,18 +491,21 @@ class TestACaIsChainedOnlyUnderTheCaThatSignedIt:
             backfill_ski_aki()
         assert _ca_carefs(app, refids) == [None, refid]
 
-    def test_the_legacy_opnsense_service(self, app, issuer, monkeypatch, tmp_path, created):
-        from services.opnsense import importer
+    def test_the_opnsense_import_route(self, app, auth_client, issuer, monkeypatch, created):
+        from api.v2 import import_opnsense
+        from tests.test_opnsense_import import _Session
         _, refid, root_cert, root_key = issuer
-        entries = [{'refid': uuid.uuid4().hex[:13], 'descr': 'legacy sub', 'is_root': False,
-                    'crt': base64.b64encode(_pem(cert).encode()).decode(),
-                    'subject': cert.subject.rfc4514_string(), 'issuer': cert.issuer.rfc4514_string()}
-                   for cert in (_sub_ca(f'forged-opn-sub-{uuid.uuid4().hex[:6]}', root_cert, _gen()),
-                                _sub_ca(f'real-opn-sub-{uuid.uuid4().hex[:6]}', root_cert, root_key))]
-        created.extend(e['refid'] for e in entries)
-        with app.app_context():
-            assert importer.ImportMixin().import_cas(entries)['imported'] == 2
-        assert _ca_carefs(app, [e['refid'] for e in entries]) == [None, refid]
+        rows = [{'uuid': str(uuid.uuid4()), 'refid': uuid.uuid4().hex[:13], 'descr': f'opn sub {name}',
+                 'crt': base64.b64encode(_pem(cert).encode()).decode()}
+                for name, cert in (('forged', _sub_ca(f'forged-opn-sub-{uuid.uuid4().hex[:6]}', root_cert, _gen())),
+                                   ('real', _sub_ca(f'real-opn-sub-{uuid.uuid4().hex[:6]}', root_cert, root_key)))]
+        created.extend(row['refid'] for row in rows)
+        monkeypatch.setattr(import_opnsense, 'create_session', lambda verify_ssl=True: _Session(rows, []))
+        r = auth_client.post('/api/v2/import/opnsense/import', json={
+            'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's',
+            'verify_ssl': False, 'items': []})
+        assert r.status_code == 200 and r.get_json()['data']['imported']['cas'] == 2, r.data
+        assert _ca_carefs(app, [row['refid'] for row in rows]) == [None, refid]
 
 
 class TestAnOpnsenseEntryNamingTheWrongCaFindsItsSigner:
@@ -538,18 +528,6 @@ class TestAnOpnsenseEntryNamingTheWrongCaFindsItsSigner:
             'verify_ssl': False, 'items': []})
         assert r.status_code == 200, r.data
         assert [caref for _, caref in _rows(app, real)] == [refid]
-
-    def test_the_legacy_service(self, app, issuer, other_refid, monkeypatch, tmp_path):
-        from services.opnsense import importer
-        _, refid, ca_cert, ca_key = issuer
-        real, _ = _leaf('misnamed-legacy.example.test', ca_cert, ca_key)
-        entries = [{'refid': uuid.uuid4().hex[:13], 'caref': other_refid, 'descr': 'legacy misnamed',
-                    'crt': base64.b64encode(_pem(real).encode()).decode(),
-                    'serial_number': str(real.serial_number)}]
-        with app.app_context():
-            assert importer.ImportMixin().import_certificates(entries)['imported'] == 1
-        assert [caref for _, caref in _rows(app, real)] == [refid]
-
 
 class TestTheChainOfAnUnlinkedRowNamesOnlyTheSigningCa:
 

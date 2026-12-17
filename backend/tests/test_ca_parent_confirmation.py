@@ -199,27 +199,6 @@ def test_opnsense_api_import_names_the_candidate(app, auth_client, monkeypatch, 
     assert json.loads(r.data)['data']['unverifiable_parents'] == [expected]
 
 
-def test_opnsense_file_importer_names_the_candidate(app, monkeypatch, tmp_path, made):
-    from services.opnsense import importer
-    tag, ski = _tag(), uuid.uuid4().bytes
-    rows = [{'refid': uuid.uuid4().hex[:13], 'descr': f'Gost FC {tag}', 'is_root': False,
-             'crt': base64.b64encode(_gost_pem(f'Gost FC {tag}', f'Gost FR {tag}', serial=_serial(),
-                                               aki=ski).encode()).decode(),
-             'subject': f'CN=Gost FC {tag}', 'issuer': f'CN=Gost FR {tag}'},
-            {'refid': uuid.uuid4().hex[:13], 'descr': f'Gost FR {tag}', 'is_root': True,
-             'crt': base64.b64encode(_gost_pem(f'Gost FR {tag}', serial=_serial(), ski=ski).encode()).decode(),
-             'subject': f'CN=Gost FR {tag}', 'issuer': f'CN=Gost FR {tag}'}]
-    with app.app_context():
-        stats = importer.ImportMixin().import_cas(rows)
-        root = CA.query.filter_by(refid=rows[1]['refid']).one()
-        child = CA.query.filter_by(refid=rows[0]['refid']).one()
-        made.extend([root.id, child.id])
-        assert child.caref is None
-        assert stats['unverifiable_parents'] == [{
-            'ca_id': child.id, 'ca_name': child.descr, 'candidate': {'id': root.id, 'name': root.descr},
-            'algorithm': GOST, 'reason': REASON}]
-
-
 # ------------------------------------------------- the candidate
 
 def test_a_namesake_whose_key_identifier_differs_is_no_candidate(auth_client, made):

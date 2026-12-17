@@ -172,18 +172,6 @@ def test_smart_import_parses_and_links_a_self_issued_subordinate(app):
         assert CA.query.filter_by(serial_number=str(own_root.serial_number)).count() == 1
 
 
-def test_the_opnsense_parser_does_not_take_it_for_a_root():
-    from services.opnsense.parser import ParserMixin
-    _, root, sub, _ = _same_dn_pair('opnsense')
-    flags = []
-    for cert in (root, sub):
-        element = Element('ca')
-        SubElement(element, 'refid').text = uuid.uuid4().hex
-        SubElement(element, 'crt').text = base64.b64encode(_pem(cert).encode()).decode()
-        flags.append(ParserMixin()._parse_ca_element(element)['is_root'])
-    assert flags == [True, False]
-
-
 def test_a_tsa_chain_ending_on_it_does_not_reach_a_root(monkeypatch):
     from services import tsa_service
     _, root, sub, sub_key = _same_dn_pair('tsa')

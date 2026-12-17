@@ -91,21 +91,6 @@ def test_the_opnsense_import_skips_the_unreadable_row_and_names_why(app, auth_cl
         assert Certificate.query.filter_by(refid=rows[0]['refid']).count() == 0
 
 
-@pytest.mark.parametrize('ca', [True, False])
-def test_the_opnsense_file_importer_refuses_the_unreadable_row(app, monkeypatch, tmp_path, ca):
-    from services.opnsense import importer
-    cn = f'Dup File {uuid.uuid4().hex[:8]}'
-    row = {**_opnsense_row(_pem_with_repeated_extension(cn, ca=ca), cn), 'is_root': True,
-           'subject': f'CN={cn}', 'issuer': f'CN={cn}', 'serial_number': '1'}
-    with app.app_context():
-        mixin = importer.ImportMixin()
-        stats = mixin.import_cas([row]) if ca else mixin.import_certificates([row])
-        assert stats['imported'] == 0 and stats['failed'] == 1
-        assert 'extension' in stats['errors'][0] and cn in stats['errors'][0]
-        assert CA.query.filter_by(refid=row['refid']).count() == 0
-        assert Certificate.query.filter_by(refid=row['refid']).count() == 0
-
-
 def test_installing_an_unreadable_certificate_on_a_ca_says_why(app, auth_client):
     cn = f'Dup Host {uuid.uuid4().hex[:8]}'
     with app.app_context():

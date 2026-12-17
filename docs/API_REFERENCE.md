@@ -974,8 +974,8 @@ When none does, a parent linked without a confirmation stays unless the chain re
 signature), audited as `ca_parent_unlinked` when dropped; a revoked CA keeps its parent while the
 certificate keeps its serial number.
 
-`POST /api/v2/import/execute` (smart import), `POST /api/v2/import/opnsense/import` and the
-result of the OPNsense file importer list such CAs in `unverifiable_parents`: `ca_id`, `ca_name`, `candidate`
+`POST /api/v2/import/execute` (smart import) and `POST /api/v2/import/opnsense/import`
+list such CAs in `unverifiable_parents`: `ca_id`, `ca_name`, `candidate`
 (`id`, `name`), `algorithm` and `reason`. `POST /api/v2/cas/import` and
 `POST /api/v2/certificates/import` return the CA object with its `parent_candidate`.
 
@@ -4764,6 +4764,10 @@ Content-Type: application/json
 ```
 
 `items` lists the ids of the CAs and certificates to import; an empty list imports every CA and certificate. Optional `port` (default 443) and `verify_ssl` (default `true`). Both routes need `write:certificates`, and importing a CA needs `write:cas` too.
+
+The import lands on what UCM already holds. A CA waiting here for its certificate (pending, or holding a renewal request) is completed by the row whose certificate has its key, counted in `cas_completed`; the key the row carries is stored on it when it has none. The row is refused in `errors`, without creating anything, when the key it carries does not match its certificate or is too weak, when the waiting CA holds no key and the row carries none, or when several waiting CAs hold its certificate's key. A CA already held is skipped: a self-signed row matches a self-signed CA of the same subject key identifier, another row any CA of that identifier, and either one the same serial number, issuer and fingerprint. A certificate already held is skipped too, and the certificates the appliance files under a CA held are linked to it. A certificate issued for a request pending here completes that request, which keeps its private key.
+
+For a caller holding `write:cas`, the connection test marks each CA row the import would not create: `status` `completes`, with `target` the name of the CA waiting for it, or `held`, with `target` the name of the CA held (`null` outside the caller's `read:cas` scope). A row without `status` is in neither case: the import may create it, attach it as a cross-certificate, or refuse it (same name as a CA imported before from OPNsense, weak key, unreadable certificate). `completes` is a forecast: the import still refuses the row when its key does not match its certificate or is too weak, or when the waiting CA holds no key and the row carries none.
 
 The OPNsense test follows the [connection test](#connection-tests) contract: a timeout, a TLS failure, an unreachable host and refused API credentials have `details.reason` `timeout`, `tls`, `unreachable` and `auth` (it answered `408` or `503` before).
 

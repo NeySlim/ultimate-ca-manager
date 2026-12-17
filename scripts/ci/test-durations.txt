@@ -757,7 +757,6 @@
 0.09 tests/test_one_api_description.py
 0.48 tests/test_opnsense_import.py
 0.10 tests/test_opnsense_import_data_dir.py
-5.36 tests/test_opnsense_importers_agree.py
 2.26 tests/test_opnsense_url_authority.py
 28.72 tests/test_optional_backends.py
 41.90 tests/test_order_seed.py

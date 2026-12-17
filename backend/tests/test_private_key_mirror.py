@@ -307,50 +307,50 @@ def test_renew_import_csr_and_restore_do_not_recreate_encrypted_key_mirrors(
         _cleanup_models(app, cert_ids, ca_data['id'])
 
 
-def test_legacy_opnsense_import_skips_key_mirrors_when_encrypted(
-    app, encryption_enabled
+def test_opnsense_import_skips_key_mirrors_when_encrypted(
+    app, auth_client, monkeypatch, encryption_enabled
 ):
     import base64
 
-    from services.opnsense import importer
+    from api.v2 import import_opnsense
+    from tests.fixtures.cross_pki import key_pem, make_cert, new_key, pem
+    from tests.test_opnsense_import import _Session
 
-    encoded_key = base64.b64encode(KEY_PEM).decode()
-    encoded_cert = base64.b64encode(b'public certificate').decode()
-    # A CA key is read before it is admitted: this one has to be a real key
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
-    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    tag = uuid.uuid4().hex[:8]
+    ca_key, leaf_key = new_key(), new_key()
+    ca = make_cert(f'OPN encrypted CA {tag}', ca_key)
+    leaf = make_cert(f'opn-enc-{tag}.example.test', leaf_key, f'OPN encrypted CA {tag}', ca_key, ca=False)
+    ca_refid, cert_refid = uuid.uuid4().hex[:13], uuid.uuid4().hex[:13]
+
+    def b64(text):
+        return base64.b64encode(text.encode()).decode()
+    ca_rows = [{'uuid': str(uuid.uuid4()), 'refid': ca_refid, 'descr': f'OPN encrypted CA {tag}',
+                'crt': b64(pem(ca)), 'prv': b64(key_pem(ca_key))}]
+    cert_rows = [{'uuid': str(uuid.uuid4()), 'refid': cert_refid, 'caref': ca_refid,
+                  'descr': f'OPN encrypted certificate {tag}', 'crt': b64(pem(leaf)), 'prv': b64(key_pem(leaf_key))}]
+    monkeypatch.setattr(import_opnsense, 'create_session', lambda verify_ssl=True: _Session(ca_rows, cert_rows))
+
+    r = auth_client.post('/api/v2/import/opnsense/import', json={
+        'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's', 'verify_ssl': False, 'items': []})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['imported'] == {'cas': 1, 'certificates': 1}
 
     with app.app_context():
-        ca_refid = str(uuid.uuid4())
-        cert_refid = str(uuid.uuid4())
-        ca_result = importer.ImportMixin().import_cas([{
-            'refid': ca_refid,
-            'descr': 'Legacy OPNsense encrypted CA',
-            'crt': encoded_cert,
-            'prv': base64.b64encode(ca_key).decode(),
-            'is_root': True,
-        }])
-        cert_result = importer.ImportMixin().import_certificates([{
-            'refid': cert_refid,
-            'descr': 'Legacy OPNsense encrypted certificate',
-            'crt': encoded_cert,
-            'prv': encoded_key,
-        }])
-
-        assert ca_result['imported'] == 1
-        assert cert_result['imported'] == 1
-        ca = CA.query.filter_by(refid=ca_refid).one()
-        cert = Certificate.query.filter_by(refid=cert_refid).one()
-        assert ca_cert_path(ca).exists() and cert_cert_path(cert).exists()
-        assert not ca_key_path(ca).exists() and not cert_key_path(cert).exists()
-
-        ca_cert_path(ca).unlink()
-        cert_cert_path(cert).unlink()
-        CA.query.filter_by(refid=ca_refid).delete()
-        Certificate.query.filter_by(refid=cert_refid).delete()
-        db.session.commit()
+        ca_row = CA.query.filter_by(refid=ca_refid).one()
+        cert_row = Certificate.query.filter_by(refid=cert_refid).one()
+        try:
+            # Encrypted at rest, base64("ENC:" + token), and never mirrored in the clear
+            for row, key in ((ca_row, ca_key), (cert_row, leaf_key)):
+                assert base64.b64decode(row.prv).startswith(b'ENC:')
+                assert base64.b64decode(encryption_enabled.decrypt_private_key(row.prv)).decode() == key_pem(key)
+            assert ca_cert_path(ca_row).exists() and cert_cert_path(cert_row).exists()
+            assert not ca_key_path(ca_row).exists() and not cert_key_path(cert_row).exists()
+        finally:
+            ca_cert_path(ca_row).unlink()
+            cert_cert_path(cert_row).unlink()
+            Certificate.query.filter_by(refid=cert_refid).delete()
+            CA.query.filter_by(refid=ca_refid).delete()
+            db.session.commit()
 
 
 def test_api_creation_keeps_key_mirrors_when_encryption_disabled(

@@ -3658,7 +3658,10 @@
       "importSuccess": "成功导入 {{count}} 个项目（跳过 {{skipped}} 个）",
       "noItemsSelected": "请至少选择一个要导入的项目",
       "ignoreCert": "忽略 SSL 证书（自签名）",
-      "sslWarning": "⚠ SSL 验证已禁用。连接容易受到中间人攻击。"
+      "sslWarning": "⚠ SSL 验证已禁用。连接容易受到中间人攻击。",
+      "completesPending": "Completes the pending CA {{name}}",
+      "alreadyHeld": "Already held",
+      "alreadyHeldAs": "Already held as {{name}}"
     },
     "export": {
       "allCertsTitle": "导出所有证书",

@@ -673,27 +673,6 @@ class TestOtherImporters:
         assert len(_records(app, root['refid'], child_cert.serial_number)) == 1
         assert _parse(_get(auth_client, ca_id)['revoked_at']) == revoked_at
 
-    def test_the_opnsense_service_imports_the_child_revoked(self, app, auth_client):
-        import base64
-        from models import CA, db
-        from services.opnsense import importer
-        root, child_cert, child_key, _ = _revoked_root_and_child(auth_client, x509.ReasonFlags.ca_compromise)
-        refid = uuid.uuid4().hex[:13]
-        with app.app_context():
-            stats = importer.ImportMixin().import_cas([{
-                'refid': refid, 'descr': f'494 opn svc {refid}', 'is_root': False,
-                'crt': base64.b64encode(_pem(child_cert).encode()).decode(),
-                'subject': child_cert.subject.rfc4514_string(), 'issuer': child_cert.issuer.rfc4514_string()}])
-            assert stats['imported'] == 1, stats
-        try:
-            revoked, reason, _ = _stored_revoked(app, refid)
-            assert (revoked, reason) == (True, 'cACompromise')
-            assert len(_records(app, root['refid'], child_cert.serial_number)) == 1
-        finally:
-            with app.app_context():
-                CA.query.filter_by(refid=refid).delete()
-                db.session.commit()
-
     def test_a_ca_stored_by_a_path_that_applies_nothing_cannot_sign(self, app, auth_client):
         """The issuance guard reads the issuer's served CRL itself: a CA row written without the
         import step (direct insert here) is still refused, and so is a CA below it."""

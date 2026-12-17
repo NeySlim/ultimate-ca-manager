@@ -3658,7 +3658,10 @@
       "importSuccess": "Successfully imported {{count}} items ({{skipped}} skipped)",
       "noItemsSelected": "Please select at least one item to import",
       "ignoreCert": "Ignore SSL certificate (self-signed)",
-      "sslWarning": "⚠ SSL verification is disabled. Connections are vulnerable to man-in-the-middle attacks."
+      "sslWarning": "⚠ SSL verification is disabled. Connections are vulnerable to man-in-the-middle attacks.",
+      "completesPending": "Completes the pending CA {{name}}",
+      "alreadyHeld": "Already held",
+      "alreadyHeldAs": "Already held as {{name}}"
     },
     "export": {
       "allCertsTitle": "Export All Certificates",

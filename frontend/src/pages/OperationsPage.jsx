@@ -360,8 +360,11 @@ export default function OperationsPage() {
         verify_ssl: opnsenseVerifySsl,
         items: selectedItems
       })
-      const imported = (result.imported?.cas || 0) + (result.imported?.certificates || 0)
+      // A pending CA completed by the appliance is an import too (#504), as in the Smart Import
+      const imported = (result.imported?.cas || 0) + (result.imported?.certificates || 0) +
+                       (result.cas_completed || 0)
       showSuccess(t('importExport.opnsense.importSuccess', { count: imported, skipped: result.skipped || 0 }))
+      for (const message of result.errors || []) showWarning(message)
       for (const p of result.unverifiable_parents || []) {
         showWarning(t('import.unverifiableParent', { ca: p.ca_name, parent: p.candidate?.name, algorithm: p.algorithm }))
       }
@@ -485,6 +488,10 @@ export default function OperationsPage() {
                     <input type="checkbox" checked={item.selected} onChange={() => toggleItemSelection(item.id)} />
                     {item.name || t('common.unnamed')}{' '}
                     <Pill tone="muted" icon={item.type === 'CA' ? 'shield' : 'cert'} label={item.type === 'CA' ? t('common.ca') : t('common.certificate')} />
+                    {item.status === 'completes' && <> <Pill tone="good" icon="link" label={t('importExport.opnsense.completesPending', { name: item.target })} /></>}
+                    {item.status === 'held' && <> <Pill tone="muted" label={item.target
+                      ? t('importExport.opnsense.alreadyHeldAs', { name: item.target })
+                      : t('importExport.opnsense.alreadyHeld')} /></>}
                   </label>
                 ))}
               </div>

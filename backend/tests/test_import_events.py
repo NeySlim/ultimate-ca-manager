@@ -164,25 +164,3 @@ def test_opnsense_route_fires_imported_per_created_certificate(app, auth_client,
     finally:
         with app.app_context():
             _cleanup(ca_refid)
-
-
-def test_opnsense_service_fires_imported_per_created_certificate(app, monkeypatch, tmp_path, events, committed):
-    import uuid
-    from services.opnsense import importer
-    from tests.test_import_ca_serial_unique import _cleanup
-    ca_refid, ca_pem, leaf_pem = _opnsense_rows()
-    rows = [{'refid': uuid.uuid4().hex[:13], 'caref': ca_refid, 'descr': f'copy {i}',
-             'crt': base64.b64encode(leaf_pem).decode(), 'serial_number': '4242'} for i in range(2)]
-    with app.app_context():
-        try:
-            importer.ImportMixin().import_cas(
-                [{'refid': ca_refid, 'descr': 'root', 'crt': base64.b64encode(ca_pem).decode(),
-                  'is_root': True}])
-            assert importer.ImportMixin().import_certificates(rows)['imported'] == 1
-            [cert_id] = [c.id for c in Certificate.query.filter_by(caref=ca_refid)]
-            assert cert_events(events, cert_id) == [('certificate.imported', cert_id)]
-            assert [e for e, _ in events if e.startswith('certificate.')] == ['certificate.imported']
-            assert committed == [True]
-        finally:
-            db.session.rollback()
-            _cleanup(ca_refid)

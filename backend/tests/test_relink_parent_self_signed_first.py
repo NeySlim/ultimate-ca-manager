@@ -171,19 +171,22 @@ def test_an_export_completes_a_chain_with_the_root_not_another_record_of_its_key
         assert _resolve_issuer_cert(child) == pki.root_b
 
 
-def test_the_opnsense_file_importer_chains_a_ca_listed_before_its_parent(app, rows, monkeypatch, tmp_path):
-    """Roots are stored first; an intermediate listed before the intermediate that signed it is not."""
-    from services.opnsense import importer
+def test_the_opnsense_import_chains_a_ca_listed_before_its_parent(app, auth_client, rows, monkeypatch):
+    """Roots are stored first; an intermediate listed before the intermediate that signed it is chained too."""
+    from api.v2 import import_opnsense
+    from tests.test_opnsense_import import _Session
     pki = build_cross_pki()
     deep = make_cert(f'Deep CA {pki.tag}', new_key(), f'Cross Int B {pki.tag}', pki.key_int)
 
-    def entry(cert, is_root=False):
-        return {'refid': uuid.uuid4().hex[:13], 'descr': f'file import {pki.tag}', 'is_root': is_root,
-                'crt': base64.b64encode(pem(cert).encode()).decode(),
-                'subject': cert.subject.rfc4514_string(), 'issuer': cert.issuer.rfc4514_string()}
-    low, mid, root = entry(deep), entry(pki.int_b), entry(pki.root_b, True)
+    def entry(cert, name):
+        return {'uuid': str(uuid.uuid4()), 'refid': uuid.uuid4().hex[:13], 'descr': f'{name} {pki.tag}',
+                'crt': base64.b64encode(pem(cert).encode()).decode()}
+    low, mid, root = entry(deep, 'low'), entry(pki.int_b, 'mid'), entry(pki.root_b, 'root')
+    monkeypatch.setattr(import_opnsense, 'create_session', lambda verify_ssl=True: _Session([low, mid, root], []))
+    r = auth_client.post('/api/v2/import/opnsense/import', json={
+        'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's', 'verify_ssl': False, 'items': []})
+    assert r.status_code == 200 and r.get_json()['data']['imported']['cas'] == 3, r.data
     with app.app_context():
-        assert importer.ImportMixin().import_cas([low, mid, root])['imported'] == 3
         stored = {e['refid']: CA.query.filter_by(refid=e['refid']).one() for e in (low, mid, root)}
         rows.extend(r.id for r in stored.values())
         assert [stored[e['refid']].caref for e in (low, mid, root)] == [mid['refid'], root['refid'], None]
