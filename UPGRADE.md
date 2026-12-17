@@ -181,7 +181,7 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.10
 
-- **Keyless copy of a pending CA (#504).** Before 3.10, the Smart Import of a certificate signed elsewhere for a CA waiting here created a second CA holding that certificate without its key. Completing a CA that is still pending (Smart Import, CA import or the upload on the CA) now names such a copy in a warning; nothing is deleted for you. For a CA already completed in 3.9, look in the CA list for two CAs with the same subject and serial number: the one without a private key is the copy and can be deleted.
+- **Keyless copy of a pending CA (#504).** Before 3.10, the Smart Import of a certificate signed elsewhere for a CA waiting here created a second CA holding that certificate without its key. Completing a CA that is still pending (Smart Import, CA or certificate import, or the upload on the CA) now lands on that CA, found by its key even when the signer changed the subject, and names such a copy in a warning; nothing is deleted for you. For a CA already completed in 3.9, look in the CA list for two CAs with the same subject and serial number: the one without a private key is the copy and can be deleted.
 
 ### Upgrading to v3.9
 

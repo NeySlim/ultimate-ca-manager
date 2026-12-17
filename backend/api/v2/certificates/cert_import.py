@@ -171,10 +171,11 @@ def import_certificate():
             if attached:
                 data = finish_cross_attach(existing_ca, attached, username)
                 return created_response(data=data, message=f'Cross-certificate attached to CA "{existing_ca.descr}"')
-            if existing_ca is None:
-                # The signer may change the subject: the CA waiting for this key is found by the key (#504)
+            if existing_ca is None or not (existing_ca.is_pending or existing_ca.csr):
+                # The CA waiting for this key wins over a subject match: the signer may change
+                # the subject, onto a keyless copy or a homonym of another key (#504)
                 try:
-                    existing_ca = find_pending_ca_for_certificate(cert)
+                    existing_ca = find_pending_ca_for_certificate(cert) or existing_ca
                 except AmbiguousImportTarget as e:
                     return error_response(str(e), 409, e.details)
 

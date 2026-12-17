@@ -104,3 +104,71 @@ def test_no_copy_named_outside_the_callers_read_scope(app, path):
         assert data['warning_details'] == [] and f'{cn} copy'.encode() not in r.data
     finally:
         world.clean()
+
+
+def _waiting(app, cn, key):
+    with app.app_context():
+        from models import db, CA
+        row = CA(refid=str(uuid.uuid4()), descr=cn, crt='', serial=0, csr=_csr_b64(cn, key),
+                 prv=_enc(key), subject=_name(cn).rfc4514_string(), imported_from='external_csr')
+        db.session.add(row)
+        db.session.commit()
+        return row.id
+
+
+def _held(app, cert, key, descr):
+    """An active CA holding *cert* and its *key*."""
+    with app.app_context():
+        from models import db, CA
+        from services.import_service import extract_cert_info
+        info = extract_cert_info(cert)
+        row = CA(refid=uuid.uuid4().hex[:16], descr=descr, serial=0,
+                 crt=base64.b64encode(_pem(cert).encode()).decode(), prv=_enc(key),
+                 subject=info['subject'], issuer=info['issuer'], ski=info['ski'],
+                 serial_number=str(cert.serial_number), imported_from='import')
+        db.session.add(row)
+        db.session.commit()
+        return row.id
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_subject_changed_by_the_signer_completes_the_pending_ca_not_the_copy(app, auth_client, path):
+    """The copy holds the signer's subject, the CA in waiting its own: found by the key all the same."""
+    cn = f'Renamed {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    key = _gen()
+    pending_id = _waiting(app, cn, key)
+    signed = _cert(f'{cn} Signed', key, issuer_cert=root, signer=root_key)
+    with app.app_context():
+        from models import db, CA
+        from services.import_service import extract_cert_info
+        info = extract_cert_info(signed)
+        copy = CA(refid=uuid.uuid4().hex[:16], descr=f'{cn} copy', serial=0,
+                  crt=base64.b64encode(_pem(signed).encode()).decode(), prv=None,
+                  subject=info['subject'], issuer=info['issuer'], ski=info['ski'],
+                  serial_number=str(signed.serial_number), imported_from='smart_import')
+        db.session.add(copy)
+        db.session.commit()
+        copy_id = copy.id
+    r = auth_client.post(path, data={'pem_content': _pem(signed)}, content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    _assert_completed_and_named(app, r.get_json()['data'], pending_id, copy_id, cn)
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_homonym_holding_another_key_is_not_rekeyed(app, auth_client, path):
+    """The signer named the CA in waiting after an active CA of another key: the CA in waiting is completed."""
+    cn = f'Homonym {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    other_key = _gen()
+    held_cert = _cert(f'{cn} Taken', other_key, issuer_cert=root, signer=root_key)
+    held_id = _held(app, held_cert, other_key, f'{cn} held')
+    before = _row(app, held_id)
+    key = _gen()
+    pending_id = _waiting(app, cn, key)
+    signed = _cert(f'{cn} Taken', key, issuer_cert=root, signer=root_key)
+    r = auth_client.post(path, data={'pem_content': _pem(signed)}, content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['id'] == pending_id, r.data
+    assert _row(app, pending_id)['csr'] is None and _row(app, pending_id)['crt']
+    assert _row(app, held_id) == before
