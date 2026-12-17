@@ -1404,7 +1404,7 @@
     "csrDownloadFailed": "CSRのダウンロードに失敗しました",
     "certInstalled": "CA証明書をインストールしました",
     "certInstallFailed": "CA証明書のインストールに失敗しました",
-    "laterCertificateHeld": "この CA はこの鍵のより新しい証明書を既に保持しています。古い証明書はインストールされませんでした。",
+    "laterCertificateHeld": "この CA は、この証明書と同時またはそれ以降に発行された、この鍵の証明書を既に保持しています。この証明書はインストールされませんでした。",
     "certSupersededNotice": "以前の証明書（シリアル番号 {{serial}}）は {{date}} まで有効です。信頼すべきでない場合は、外部ルートCAで失効させてください",
     "yearsValidity": "{{count}}年",
     "yearsValidity_one": "{{count}}年",

@@ -835,19 +835,20 @@ def holds_certificate(ca, cert):
         cert.public_bytes(serialization.Encoding.DER)
 
 
-def holds_later_certificate(ca, cert, *, same_date=False):
-    """Whether *ca* holds another certificate of *cert*'s key with a strictly later notBefore
-    (#504); with *same_date*, also one of the same notBefore and another serial number."""
+def holds_later_certificate(ca, cert):
+    """Whether *ca* holds another certificate of *cert*'s key issued no earlier (#504): the one
+    rule of ca_awaits_certificate, a held certificate is replaced only by a strictly later notBefore."""
     stored = _record_identity(ca)[0] if ca.crt else None
     if stored is None or _spki_of(stored) != _spki_of(cert):
         return False
     if stored.not_valid_before_utc != cert.not_valid_before_utc:
         return stored.not_valid_before_utc > cert.not_valid_before_utc
-    return same_date and stored.serial_number != cert.serial_number
+    return stored.serial_number != cert.serial_number
 
 
 def later_certificate_held_message(ca):
-    return f'CA "{ca.descr}" (ID {ca.id}) already holds a later certificate for this key'
+    return (f'CA "{ca.descr}" (ID {ca.id}) already holds a certificate of this key '
+            'issued no earlier than this one')
 
 
 def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='system'):

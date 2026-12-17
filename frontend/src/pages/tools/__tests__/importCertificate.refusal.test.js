@@ -7,7 +7,7 @@ import { isAlreadyStored, refusalText } from '../importCertificate'
 
 const t = (key) => key
 const refusal = (code) => {
-  const message = 'CA "Root" (ID 5) already holds a later certificate for this key'
+  const message = 'CA "Root" (ID 5) already holds a certificate of this key issued no earlier than this one'
   return Object.assign(new Error(message), { status: 409, data: { message, detail: message, details: { code } } })
 }
 

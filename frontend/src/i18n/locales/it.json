@@ -1404,7 +1404,7 @@
     "csrDownloadFailed": "Download della CSR non riuscito",
     "certInstalled": "Certificato CA installato",
     "certInstallFailed": "Installazione del certificato CA non riuscita",
-    "laterCertificateHeld": "Questa CA ha già un certificato più recente per questa chiave. Quello precedente non è stato installato.",
+    "laterCertificateHeld": "Questa CA ha già un certificato di questa chiave emesso non prima di questo. Questo non è stato installato.",
     "certSupersededNotice": "Il certificato precedente (numero di serie {{serial}}) resta valido fino al {{date}}: revocalo presso la tua CA radice esterna se non deve più essere considerato attendibile",
     "yearsValidity": "{{count}} anni",
     "yearsValidity_one": "{{count}} anno",

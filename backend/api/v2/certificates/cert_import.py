@@ -182,7 +182,7 @@ def import_certificate():
                         409, ALREADY_STORED
                     )
 
-                # An earlier certificate of the key the CA holds never rolls it back, request or not
+                # Only a strictly later certificate of the key the CA holds replaces it, request or not
                 if holds_later_certificate(existing_ca, cert):
                     return error_response(later_certificate_held_message(existing_ca), 409, LATER_CERTIFICATE_HELD)
 

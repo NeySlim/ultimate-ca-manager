@@ -1,7 +1,8 @@
 """A certificate older than the one a CA holds for the same key never rolls the CA back (#504).
 
-The manual imports and the dedicated upload refuse it with 409 later_certificate_held; the very
-same certificate again changes nothing and keeps the CA's request; a later one is installed.
+The manual imports and the dedicated upload refuse it, or one of the same notBefore, with 409
+later_certificate_held; the very same certificate again changes nothing and keeps the CA's
+request; a later one is installed.
 """
 import base64
 import uuid
@@ -78,7 +79,8 @@ def _upload(auth_client, ca_id, cert):
 def _assert_later_held(response, ca_id, cn):
     assert response.status_code == 409, response.data
     assert _code(response) == 'later_certificate_held', response.data
-    assert f'CA "{cn}" (ID {ca_id}) already holds a later certificate for this key' in str(get_json(response))
+    assert (f'CA "{cn}" (ID {ca_id}) already holds a certificate of this key issued no earlier than this one'
+            in str(get_json(response)))
 
 
 @pytest.mark.parametrize('path', IMPORTS)
@@ -135,13 +137,15 @@ def test_later_certificate_is_installed(app, auth_client, path):
 
 
 @pytest.mark.parametrize('path', IMPORTS)
-def test_same_date_other_serial_is_installed_on_a_renewing_ca(app, auth_client, path):
-    cn = f'Later Equal {path[8:11]} 504'
-    ca_id, _, key, root, root_key = _ca(app, cn)
-    twin = _signed(cn, key, root, root_key, 10)
-    r = _post(auth_client, path, twin)
-    assert r.status_code == 200, r.data
-    assert _state(app, ca_id)['serial_number'] == str(twin.serial_number)
+@pytest.mark.parametrize('csr', [True, False])
+def test_same_date_other_serial_is_refused(app, auth_client, path, csr):
+    """One rule on every path: only a strictly later notBefore replaces the certificate a CA holds."""
+    cn = f'Later Equal {path[8:11]} {csr} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, csr=csr)
+    before = _state(app, ca_id)
+    r = _post(auth_client, path, _signed(cn, key, root, root_key, 10))
+    _assert_later_held(r, ca_id, cn)
+    assert _state(app, ca_id) == before
 
 
 @pytest.mark.parametrize('days_ago', [200, 10])

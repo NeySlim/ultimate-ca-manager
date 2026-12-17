@@ -848,7 +848,7 @@ class CACreationMixin:
         With *deferred* (a services.ca.deferred.Deferred) nothing is committed:
         the audit entry and the work after the commit are left to the caller.
         With *refuse_earlier*, LaterCertificateHeld when the CA holds another certificate of
-        this key whose notBefore is later or the same (#504).
+        this key issued no earlier (holds_later_certificate, #504).
         """
         from services.hsm.ca_key_loader import get_ca_signing_key
         # Imported here: import_service imports smart_import, which imports this module
@@ -889,7 +889,7 @@ class CACreationMixin:
                     "This certificate is a cross-certificate of this CA; installing it "
                     "would replace the CA's own certificate, so it is refused", record=ca)
         # Never rolled back to an earlier certificate of its key, as the smart import never awaits one
-        if refuse_earlier and holds_later_certificate(ca, cert, same_date=True):
+        if refuse_earlier and holds_later_certificate(ca, cert):
             raise LaterCertificateHeld(later_certificate_held_message(ca))
 
         # 2. CA constraints (same rules as CA import)

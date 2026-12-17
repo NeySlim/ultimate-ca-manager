@@ -1404,7 +1404,7 @@
     "csrDownloadFailed": "下载 CSR 失败",
     "certInstalled": "CA 证书已安装",
     "certInstallFailed": "安装 CA 证书失败",
-    "laterCertificateHeld": "此 CA 已持有该密钥的较新证书。较旧的证书未安装。",
+    "laterCertificateHeld": "此 CA 已持有该密钥签发时间不早于此证书的证书。此证书未安装。",
     "certSupersededNotice": "先前的证书（序列号 {{serial}}）在 {{date}} 之前仍然有效：如果不应再信任它，请在您的外部根 CA 上将其吊销。",
     "yearsValidity": "{{count}}年",
     "yearsValidity_one": "{{count}}年",
