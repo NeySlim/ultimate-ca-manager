@@ -109,8 +109,9 @@ def test_opnsense_route_skips_a_second_row_with_the_same_ca_serial(app, auth_cli
             'verify_ssl': False, 'items': []})
         assert r.status_code == 200, r.data
         body = json.loads(r.data)['data']
-        assert body['imported'] == {'cas': 1, 'certificates': 1}
-        assert any('already stored under this CA' in e for e in body['errors'])
+        # The very same certificate twice: the copy is skipped without a word (#504)
+        assert body['imported'] == {'cas': 1, 'certificates': 1} and body['skipped'] == 1
+        assert body['errors'] == []
         with app.app_context():
             assert Certificate.query.filter_by(caref=ca_refid).count() == 1
     finally:

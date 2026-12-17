@@ -1,0 +1,325 @@
+"""The OPNsense import lands on what UCM already holds (#504).
+
+A CA waiting here for its certificate is completed by the appliance's row,
+found by its key; a CA or a certificate already held is not stored twice;
+a certificate issued for a CSR pending here completes that request (#341).
+"""
+import base64
+import uuid
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from tests.test_opnsense_import import _Session
+from tests.test_smart_import_pending_ca import _cas_holding, _cert, _external_root, _gen, _pem, _pending, _row
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+IMPORT = '/api/v2/import/opnsense/import'
+
+
+def _b64(text):
+    return base64.b64encode(text.encode() if isinstance(text, str) else text).decode()
+
+
+def _key_pem(key):
+    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.NoEncryption())
+
+
+def _ca_row(cert, descr, key=None, refid=None):
+    row = {'uuid': str(uuid.uuid4()), 'refid': refid or uuid.uuid4().hex[:13], 'descr': descr,
+           'crt': _b64(_pem(cert)), 'serial': '1'}
+    if key is not None:
+        row['prv'] = _b64(_key_pem(key))
+    return row
+
+
+def _cert_row(cert, descr, caref=None):
+    return {'uuid': str(uuid.uuid4()), 'refid': uuid.uuid4().hex[:13], 'descr': descr,
+            'crt': _b64(_pem(cert)), 'caref': caref, 'cert_type': 'server_cert'}
+
+
+def _post(client, monkeypatch, ca_rows, cert_rows=()):
+    from api.v2 import import_opnsense
+    monkeypatch.setattr(import_opnsense, 'create_session',
+                        lambda verify_ssl=True: _Session(list(ca_rows), list(cert_rows)))
+    return client.post(IMPORT, json={'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's',
+                                     'verify_ssl': False, 'items': []})
+
+
+def _import(client, monkeypatch, ca_rows, cert_rows=()):
+    r = _post(client, monkeypatch, ca_rows, cert_rows)
+    assert r.status_code == 200, r.data
+    return r.get_json()['data']
+
+
+def _spki(cert):
+    return cert.public_key().public_bytes(serialization.Encoding.DER,
+                                          serialization.PublicFormat.SubjectPublicKeyInfo)
+
+
+def _cas_of_key(app, cert):
+    """Ids of the CAs whose stored certificate has *cert*'s public key."""
+    with app.app_context():
+        from models import CA
+        out = []
+        for row in CA.query.all():
+            if not row.crt:
+                continue
+            held = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
+            if _spki(held) == _spki(cert):
+                out.append(row.id)
+        return out
+
+
+def _certs_holding(app, cert):
+    der = cert.public_bytes(serialization.Encoding.DER)
+    with app.app_context():
+        from models import Certificate
+        out = []
+        for row in Certificate.query.filter_by(serial_number=str(cert.serial_number)).all():
+            if row.crt and x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_bytes(
+                    serialization.Encoding.DER) == der:
+                out.append((row.id, row.caref))
+        return out
+
+
+def _refid(app, ca_id):
+    with app.app_context():
+        from models import db, CA
+        return db.session.get(CA, ca_id).refid
+
+
+class TestPendingCaCompleted:
+    def test_a_ca_created_by_the_external_csr_route_is_completed(self, app, auth_client, monkeypatch):
+        from tests.test_ca_external_csr import _create_external, _make_external_root, _sign_csr_as_external_root
+        root_key, root = _make_external_root(f'OPN Ext Root {uuid.uuid4().hex[:6]}')
+        created = _create_external(auth_client, cn=f'OPN Pending {uuid.uuid4().hex[:6]}')
+        signed = x509.load_pem_x509_certificate(
+            _sign_csr_as_external_root(created['csr_pem'], root_key, root).encode())
+
+        data = _import(auth_client, monkeypatch, [_ca_row(signed, 'Pending on the appliance')])
+
+        assert data['imported']['cas'] == 0 and data['cas_completed'] == 1, data
+        assert _cas_of_key(app, signed) == [created['id']]
+        assert _row(app, created['id'])['csr'] is None
+        with app.app_context():
+            from models import AuditLog
+            assert AuditLog.query.filter_by(action='ca_certificate_installed',
+                                            resource_id=str(created['id'])).count() == 1
+
+    def test_a_leaf_naming_the_appliance_refid_lands_on_the_completed_ca(self, app, auth_client, monkeypatch):
+        root, root_key = _external_root('OPN Leaf 504')
+        key = _gen()
+        pending_id = _pending(app, 'OPN Pending Leaf 504', key)
+        signed = _cert('OPN Pending Leaf 504', key, issuer_cert=root, signer=root_key)
+        leaf = _cert('opn-leaf-504.example.test', _gen(), issuer_cert=signed, signer=key, ca=False)
+        ca_row = _ca_row(signed, 'appliance copy')
+
+        data = _import(auth_client, monkeypatch, [ca_row], [_cert_row(leaf, 'leaf', caref=ca_row['refid'])])
+
+        assert data['cas_completed'] == 1 and data['imported'] == {'cas': 0, 'certificates': 1}, data
+        assert _certs_holding(app, leaf) == [(_certs_holding(app, leaf)[0][0], _refid(app, pending_id))]
+        assert _cas_of_key(app, signed) == [pending_id]
+
+    def test_a_renewal_of_a_ca_imported_under_the_same_refid_is_installed(self, app, auth_client, monkeypatch):
+        """The refid match does not skip a CA waiting for this certificate."""
+        from tests.test_smart_import_pending_ca import _renewing
+        root, root_key = _external_root('OPN Renew 504')
+        key = _gen()
+        current = _cert('OPN Renew 504', key, issuer_cert=root, signer=root_key, start=10)
+        ca_id = _renewing(app, 'OPN Renew 504', current, key)
+        renewed = _cert('OPN Renew 504', key, issuer_cert=root, signer=root_key, days=400)
+
+        data = _import(auth_client, monkeypatch, [_ca_row(renewed, 'renewed', refid=_refid(app, ca_id))])
+
+        assert data['cas_completed'] == 1, data
+        assert _row(app, ca_id)['serial_number'] == str(renewed.serial_number)
+
+    def test_a_matching_key_is_stored_on_a_pending_ca_without_one(self, app, auth_client, monkeypatch):
+        root, root_key = _external_root('OPN Key 504')
+        key = _gen()
+        pending_id = _pending(app, 'OPN Key 504', key, prv=False)
+        signed = _cert('OPN Key 504', key, issuer_cert=root, signer=root_key)
+
+        data = _import(auth_client, monkeypatch, [_ca_row(signed, 'with key', key=key)])
+
+        assert data['cas_completed'] == 1 and data['imported']['cas'] == 0, data
+        assert _row(app, pending_id)['prv'] and _cas_of_key(app, signed) == [pending_id]
+
+    @pytest.mark.parametrize('bad', ['other', 'other beside its own', 'weak'])
+    def test_a_wrong_or_weak_key_refuses_the_row(self, app, auth_client, monkeypatch, bad):
+        root, root_key = _external_root(f'OPN Bad Key {bad}')
+        key = rsa.generate_private_key(65537, 1024) if bad == 'weak' else _gen()
+        own_key = bad == 'other beside its own'
+        pending_id = _pending(app, f'OPN Bad Key {bad}', key, prv=own_key)
+        signed = _cert(f'OPN Bad Key {bad}', key, issuer_cert=root, signer=root_key)
+        carried = key if bad == 'weak' else _gen()
+
+        data = _import(auth_client, monkeypatch, [_ca_row(signed, f'bad {bad}', key=carried)])
+
+        assert data['cas_completed'] == 0 and data['imported']['cas'] == 0, data
+        assert any(f'bad {bad}' in e for e in data['errors']), data
+        assert _cas_of_key(app, signed) == []
+        row = _row(app, pending_id)
+        assert row['crt'] == '' and bool(row['prv']) is own_key and row['csr']
+
+    def test_two_pending_cas_of_the_key_refuse_the_row(self, app, auth_client, monkeypatch):
+        root, root_key = _external_root('OPN Twins 504')
+        key = _gen()
+        first = _pending(app, 'OPN Twin 504', key)
+        second = _pending(app, 'OPN Twin 504', key, descr='OPN Twin 504 bis')
+        signed = _cert('OPN Twin 504', key, issuer_cert=root, signer=root_key)
+
+        data = _import(auth_client, monkeypatch, [_ca_row(signed, 'twin')])
+
+        assert data['cas_completed'] == 0 and data['imported']['cas'] == 0, data
+        assert any('cannot be determined' in e for e in data['errors']), data
+        assert _cas_of_key(app, signed) == []
+        assert _row(app, first)['crt'] == '' and _row(app, second)['crt'] == ''
+
+    def test_a_refused_completion_leaves_the_other_rows_imported(self, app, auth_client, monkeypatch):
+        """The refused row rolls back to its savepoint, nothing more."""
+        from services import import_service
+        root, root_key = _external_root('OPN Partial 504')
+        key = _gen()
+        pending_id = _pending(app, 'OPN Partial 504', key, descr='OPN Partial Name 504')
+        signed = _cert('OPN Partial 504', key, issuer_cert=root, signer=root_key)
+        other_root, _ = _external_root('OPN Partial Other 504')
+        real = import_service.install_on_pending_ca
+
+        def refused(ca, *args, **kwargs):
+            ca.descr = 'renamed before the refusal'
+            real(ca, *args, **kwargs)
+            raise import_service.LaterCertificateHeld('refused late')
+        monkeypatch.setattr(import_service, 'install_on_pending_ca', refused)
+
+        data = _import(auth_client, monkeypatch, [_ca_row(other_root, 'other root'), _ca_row(signed, 'late')])
+
+        assert data['imported']['cas'] == 1 and data['cas_completed'] == 0, data
+        assert any('refused late' in e for e in data['errors']), data
+        row = _row(app, pending_id)
+        assert row['crt'] == '' and row['csr'] and row['serial_number'] is None
+        with app.app_context():
+            from models import db, CA
+            assert db.session.get(CA, pending_id).descr == 'OPN Partial Name 504'
+        assert len(_cas_holding(app, other_root)) == 1
+
+
+class TestScope:
+    def test_a_pending_ca_outside_the_write_scope_is_neither_completed_nor_named(
+            self, app, auth_client, monkeypatch):
+        from api.v2 import import_opnsense
+        root, root_key = _external_root('OPN Scope 504')
+        key = _gen()
+        pending_id = _pending(app, 'OPN Scope 504', key, descr='OPN Hidden Pending 504')
+        signed = _cert('OPN Scope 504', key, issuer_cert=root, signer=root_key)
+        monkeypatch.setattr(import_opnsense, 'scope_of', lambda perm: frozenset({pending_id + 100000}))
+        monkeypatch.setattr(import_opnsense, 'read_scope_of', lambda perm: frozenset({pending_id + 100000}))
+
+        r = _post(auth_client, monkeypatch, [_ca_row(signed, 'scoped')])
+
+        assert r.status_code == 200, r.data
+        assert r.get_json()['data']['cas_completed'] == 0
+        assert b'OPN Hidden Pending 504' not in r.data
+        assert _row(app, pending_id)['crt'] == ''
+
+    def test_the_route_refuses_a_holder_of_write_cas_on_some_cas(self, app, monkeypatch):
+        from tests.ca_scope_support import World
+        world = World(app)
+        try:
+            other = world.ca()
+            role = world.role(permissions=['read:certificates', 'write:certificates'],
+                              scoped=['write:cas'], ca_ids=[other])
+            client, _ = world.login(world.user(custom_role=role))
+            root, root_key = _external_root('OPN Route Scope 504')
+            key = _gen()
+            pending_id = _pending(app, 'OPN Route Scope 504', key, descr='OPN Route Hidden 504')
+            signed = _cert('OPN Route Scope 504', key, issuer_cert=root, signer=root_key)
+
+            r = _post(client, monkeypatch, [_ca_row(signed, 'route scoped')])
+
+            assert r.status_code == 403
+            assert b'OPN Route Hidden 504' not in r.data
+            assert _row(app, pending_id)['crt'] == ''
+        finally:
+            world.clean()
+
+
+class TestHeldCa:
+    @staticmethod
+    def _held_chain(app, auth_client):
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Held {tag}')
+        int_key = _gen()
+        inter = _cert(f'OPN Held Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        held_leaf = _cert(f'held-{tag}.example.test', _gen(), issuer_cert=inter, signer=int_key, ca=False)
+        r = auth_client.post('/api/v2/import/execute', json={
+            'content': _pem(root) + _pem(inter) + _pem(held_leaf),
+            'options': {'import_cas': True, 'import_certs': True}})
+        assert r.status_code == 200 and r.get_json()['data']['cas_imported'] == 2, r.data
+        return tag, root, inter, int_key, held_leaf
+
+    def test_a_held_root_and_intermediate_are_not_stored_twice(self, app, auth_client, monkeypatch):
+        tag, root, inter, int_key, held_leaf = self._held_chain(app, auth_client)
+        new_leaf = _cert(f'new-{tag}.example.test', _gen(), issuer_cert=inter, signer=int_key, ca=False)
+        [root_id], [int_id] = _cas_holding(app, root), _cas_holding(app, inter)
+        root_row, int_row = _ca_row(root, f'appliance root {tag}'), _ca_row(inter, f'appliance int {tag}')
+
+        data = _import(auth_client, monkeypatch, [root_row, int_row], [
+            _cert_row(held_leaf, f'held leaf {tag}', caref=int_row['refid']),
+            _cert_row(new_leaf, f'new leaf {tag}', caref=int_row['refid'])])
+
+        assert data['imported'] == {'cas': 0, 'certificates': 1}, data
+        assert data['skipped'] == 3, data
+        assert _cas_of_key(app, root) == [root_id] and _cas_of_key(app, inter) == [int_id]
+        assert len(_certs_holding(app, held_leaf)) == 1
+        assert [caref for _, caref in _certs_holding(app, new_leaf)] == [_refid(app, int_id)]
+        assert not any(f'held leaf {tag}' in e for e in data['errors']), data
+
+    def test_a_held_ca_is_named_and_its_key_left_to_the_key_import(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Held Key {tag}')
+        r = auth_client.post('/api/v2/import/execute', json={'content': _pem(root), 'options': {'import_cas': True}})
+        assert r.status_code == 200, r.data
+        [root_id] = _cas_holding(app, root)
+
+        data = _import(auth_client, monkeypatch, [_ca_row(root, f'keyed {tag}', key=root_key)])
+
+        assert data['imported']['cas'] == 0 and data['skipped'] == 1, data
+        assert any(f'keyed {tag}' in e and f'ID {root_id}' in e and 'private key' in e for e in data['errors'])
+        assert _row(app, root_id)['prv'] is None and _cas_of_key(app, root) == [root_id]
+
+    def test_another_certificate_with_a_held_serial_is_still_refused(self, app, auth_client, monkeypatch):
+        tag, root, inter, int_key, held_leaf = self._held_chain(app, auth_client)
+        twin = (x509.CertificateBuilder().subject_name(held_leaf.subject).issuer_name(inter.subject)
+                .public_key(_gen().public_key()).serial_number(held_leaf.serial_number)
+                .not_valid_before(held_leaf.not_valid_before_utc).not_valid_after(held_leaf.not_valid_after_utc)
+                .sign(int_key, held_leaf.signature_hash_algorithm))
+        int_row = _ca_row(inter, f'appliance int {tag}')
+
+        data = _import(auth_client, monkeypatch, [int_row], [_cert_row(twin, f'twin {tag}', caref=int_row['refid'])])
+
+        assert data['imported']['certificates'] == 0, data
+        assert any(f'twin {tag}' in e and 'already stored under this CA' in e for e in data['errors']), data
+
+
+class TestPendingCsrCompleted:
+    def test_a_certificate_row_completes_the_pending_request(self, app, auth_client, monkeypatch):
+        from tests.test_csr_external_certificate import _create_csr, _csr_pem, _external_ca, _sign_externally
+        tag = uuid.uuid4().hex[:6]
+        csr = _create_csr(auth_client, f'opn-csr-{tag}.example.test')
+        ca_key, ca_cert = _external_ca(f'OPN CSR Root {tag}')
+        signed = x509.load_pem_x509_certificate(_sign_externally(ca_key, ca_cert, _csr_pem(auth_client, csr['id'])))
+
+        data = _import(auth_client, monkeypatch, [], [_cert_row(signed, f'csr leaf {tag}')])
+
+        assert data['imported']['certificates'] == 1, data
+        assert [cid for cid, _ in _certs_holding(app, signed)] == [csr['id']]
+        with app.app_context():
+            from models import db, Certificate
+            row = db.session.get(Certificate, csr['id'])
+            assert row.prv and row.crt and row.imported_from != 'opnsense'

@@ -4764,6 +4764,8 @@ Content-Type: application/json
 
 `items` lists the ids of the CAs and certificates to import; an empty list imports every CA and certificate. Optional `port` (default 443) and `verify_ssl` (default `true`). Both routes need `write:certificates`, and importing a CA needs `write:cas` too.
 
+The import lands on what UCM already holds. A CA waiting here for its certificate (pending, or holding a renewal request) is completed by the row whose certificate has its key, counted in `cas_completed`; the key the row carries is stored on it when it has none, and a row whose key does not match, is too weak, or matches several waiting CAs is refused in `errors` without creating anything. A CA already held (same subject key identifier, or same serial number, issuer and fingerprint) and a certificate already held are skipped, and the certificates the appliance files under that CA are linked to the CA held. A certificate issued for a request pending here completes that request, which keeps its private key.
+
 The OPNsense test follows the [connection test](#connection-tests) contract: a timeout, a TLS failure, an unreachable host and refused API credentials have `details.reason` `timeout`, `tls`, `unreachable` and `auth` (it answered `408` or `503` before).
 
 ---

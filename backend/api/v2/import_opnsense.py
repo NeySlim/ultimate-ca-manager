@@ -12,6 +12,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.x509.oid import ExtensionOID
 from utils.cert_issuer import is_self_signed, stored_private_key_matches
 from flask import Blueprint, request, g
+from auth.ca_scope import ALL, read_scope_of, request_in_scope, scope_of
 from auth.unified import require_auth, has_permission
 from models import db, CA, Certificate
 from models.ca_parent_lock import PARENT_GONE, ParentGone
@@ -126,6 +127,86 @@ def _keep_attached_key(ca, entry, stats):
         return
     ca.prv = key
     return True
+
+
+class _RowRefused(Exception):
+    """An appliance row refused: reported, nothing of it kept, the other rows go on."""
+
+
+def _complete_pending_ca(ca_data, label, crt, username, deferreds):
+    """The CA of the caller's write:cas scope waiting for this row's certificate, once installed
+    on it in a savepoint (#504); None when none waits, or when the row is a cross-certificate of a
+    CA holding one. _RowRefused rather than a keyless copy when the row cannot complete it."""
+    from services.ca.deferred import Deferred
+    from services import import_service
+    cert_pem = base64.b64decode(crt)
+    cert = x509.load_pem_x509_certificate(cert_pem)
+    try:
+        pending = import_service.find_pending_ca_for_certificate(cert, scope_of('write:cas'))
+    except import_service.AmbiguousImportTarget as e:
+        raise _RowRefused(f"CA '{label}' not imported: {e}") from e
+    if pending is None:
+        return None
+    stored = import_service._record_identity(pending)[0] if pending.crt else None
+    if stored is not None and import_service.refused_as_cross_certificate(pending, stored, cert):
+        return None
+    waiting_name, had_key = pending.descr, pending.has_private_key
+    key = _encoded_private_key(ca_data)
+    if key:
+        weak = weak_ca_key_refusal(_decoded_private_key(ca_data))
+        if weak:
+            raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {weak}")
+        if stored_private_key_matches(key, cert) is not True:
+            raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': "
+                              "its private key does not match its certificate")
+    deferred = Deferred()
+    try:
+        with db.session.begin_nested():
+            _, warnings, _ = import_service.install_on_pending_ca(
+                pending, cert_pem, username, encrypted_prv=key, deferred=deferred, refuse_earlier=True)
+    except FipsRestricted:
+        raise
+    except ValueError as e:  # refused certificate, unreachable key, later certificate held: never a copy
+        raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {e}") from e
+    deferreds.append(deferred)
+    texts, _details = import_service.keyless_duplicate_warnings(pending, read_scope_of('read:cas'))
+    return pending, warnings + texts, bool(key) and not had_key
+
+
+def _held_ca(cert_info, crt):
+    """The stored CA holding this certificate, as the smart import finds it: a self-signed record of
+    its SKI, any record of its SKI for a certificate that is not self-signed, then the identity."""
+    from services.smart_import.validator import find_existing_cert_by_identity
+    self_signed = _is_self_signed(crt)
+    if cert_info['ski']:
+        same_ski = CA.query.filter_by(ski=cert_info['ski']).order_by(CA.id).all()
+        held = next((c for c in same_ski if c.crt and _is_self_signed(c.crt)), None)
+        if held is None and not self_signed and same_ski:
+            held = same_ski[0]
+        if held is not None:
+            return held
+    return find_existing_cert_by_identity(CA, cert_info['serial_number'], cert_info['issuer'],
+                                          base64.b64decode(crt).decode('ascii', 'replace'))
+
+
+def _complete_pending_csr(cert_data, label, crt, caref, username):
+    """The pending request this row's certificate was issued for, completed in the import's
+    transaction (#341); None when no request the caller may reach waits for its key."""
+    from services.import_service import find_pending_csr_for_certificate
+    from services.cert_service import CertificateService
+    cert_pem = base64.b64decode(crt)
+    cert = x509.load_pem_x509_certificate(cert_pem)
+    pending = find_pending_csr_for_certificate(cert)
+    if pending is None:
+        return None
+    if scope_of('write:certificates') is not ALL and not request_in_scope(pending, 'read:csrs'):
+        return None
+    key = _encoded_private_key(cert_data)
+    key_pem = _decoded_private_key(cert_data) if key and stored_private_key_matches(key, cert) is True else None
+    if isinstance(key_pem, str):
+        key_pem = key_pem.encode()
+    return CertificateService.complete_external_csr(
+        pending, cert, cert_pem, caref=caref, key_pem=key_pem, username=username, commit=False)
 
 
 def _is_self_signed(encoded_crt):
@@ -574,6 +655,7 @@ def import_items():
             "cas": 2,
             "certificates": 3
         },
+        "cas_completed": 0,
         "skipped": 1,
         "errors": []
     }
@@ -651,6 +733,11 @@ def import_items():
         attached_cross = []
         keys_stored = []
         attached_refids = {}
+        # Audits and work (files, sessions, ca.updated) of the completed CAs, played after the commit
+        deferreds = []
+        completed_csrs = []
+        username = g.current_user.username
+        stats['cas_completed'] = 0
         for item_id in sorted((i for i in selected_ids if i in all_cas),
                               key=lambda i: not _is_self_signed(_encoded_cert(all_cas[i]))):
 
@@ -667,6 +754,23 @@ def import_items():
             if unreadable:
                 stats['cas_skipped'] += 1
                 stats['errors'].append(f"CA '{_display_name(ca_data, item_id)}': {unreadable}")
+                continue
+
+            # Before the refid match: a CA imported from the appliance and then renewed keeps its refid
+            label = _display_name(ca_data, item_id)
+            try:
+                completed = _complete_pending_ca(ca_data, label, crt, username, deferreds)
+            except _RowRefused as e:
+                stats['cas_skipped'] += 1
+                stats['errors'].append(str(e))
+                continue
+            if completed is not None:
+                pending, warnings, key_stored = completed
+                attached_refids[ca_refid] = pending.refid
+                stats['cas_completed'] += 1
+                stats['errors'].extend(f"CA '{pending.descr}': {w}" for w in warnings)
+                if key_stored:
+                    keys_stored.append(pending)
                 continue
 
             # Check if already exists by refid
@@ -690,6 +794,18 @@ def import_items():
                     keys_stored.append(attached[0])
                 continue
 
+            # After the cross attachment (a cross-certificate has its root's SKI): a CA held is not stored twice
+            cert_info = _parse_cert(crt)
+            held = _held_ca(cert_info, crt)
+            if held is not None:
+                attached_refids[ca_refid] = held.refid
+                stats['cas_skipped'] += 1
+                message = f"CA '{label}' is already held as '{held.descr}' (ID {held.id})"
+                if _encoded_private_key(ca_data) and not held.has_private_key:
+                    message += "; its private key was not imported, the CA's key import stores it"
+                stats['errors'].append(message)
+                continue
+
             # Check for duplicate by description (same CA, different refid from OPNsense)
             duplicate_by_name = CA.query.filter_by(
                 descr=ca_data.get('descr'),
@@ -708,7 +824,6 @@ def import_items():
                 stats['errors'].append(f"CA '{_display_name(ca_data, item_id)}' not imported: {weak}")
                 continue
 
-            cert_info = _parse_cert(crt)
             try:
                 serial = int(ca_data.get('serial') or 0)
             except (TypeError, ValueError):
@@ -790,13 +905,32 @@ def import_items():
                 caref = attached_refids.get(caref, caref)
                 if caref:
                     caref = _entry_issuer_refid(CA.query.filter_by(refid=caref).first(), crt)
+                # The very certificate already held (same DER): skipped without a word
+                from services.smart_import.validator import find_existing_cert_by_identity
+                if find_existing_cert_by_identity(Certificate, cert_info['serial_number'], cert_info['issuer'],
+                                                  base64.b64decode(crt).decode('ascii', 'replace')):
+                    stats['certs_skipped'] += 1
+                    continue
                 # uix_certificates_ca_serial: a config may hold the same certificate twice
                 if Certificate.stored_under(caref, cert_info['serial_number']):
                     stats['certs_skipped'] += 1
                     stats['errors'].append(f"Certificate '{_display_name(cert_data, item_id)}': serial "
                                            f"{cert_info['serial_number']} {Certificate.DUPLICATE_SERIAL}")
                     continue
-                 
+
+                # Issued for a request pending here: that record holds it and keeps its key (#341)
+                label = _display_name(cert_data, item_id)
+                try:
+                    request_row = _complete_pending_csr(cert_data, label, crt, caref, username)
+                except ValueError as e:  # signed meanwhile by another request, which rolled the session back
+                    db.session.rollback()
+                    return error_response(f"Certificate '{label}': {e}", 409)
+                if request_row is not None:
+                    created_certs.append(request_row)
+                    completed_csrs.append(request_row)
+                    stats['certs_imported'] += 1
+                    continue
+
                 # Create certificate
                 cert = Certificate(
                     refid=cert_refid,
@@ -830,6 +964,14 @@ def import_items():
         ok, _err = safe_commit(logger, "Failed to import OPNsense data")
         if not ok:
             return _err
+        for deferred in deferreds:
+            for entry in deferred.audits:
+                AuditService.log_action(**entry, username=username, success=True)
+            deferred.run_after_commit()
+        for row in completed_csrs:
+            AuditService.log_certificate(
+                'certificate_imported', row, 'Certificate issued externally attached to its pending CSR '
+                f'(private key {"kept" if row.prv else "absent"})', username=username)
         from auth.certificate_sessions import close_under_new_cas
         close_under_new_cas(created_ca_ids, username=g.current_user.username)
         for ca, row in attached_cross:
@@ -846,7 +988,8 @@ def import_items():
             action='opnsense_import',
             resource_type='import',
             resource_name=f'OPNsense ({host})',
-            details=f'Imported from OPNsense: {stats["cas_imported"]} CAs, {stats["certs_imported"]} certificates',
+            details=(f'Imported from OPNsense: {stats["cas_imported"]} CAs, {stats["cas_completed"]} pending CAs '
+                     f'completed, {stats["certs_imported"]} certificates'),
             success=True
         )
         
@@ -858,6 +1001,8 @@ def import_items():
                 "certificates": stats['certs_imported']
             },
             "cross_certificates_attached": stats.get('cas_cross_attached', 0),
+            # CAs waiting here for their certificate that received it from the appliance (#504)
+            "cas_completed": stats['cas_completed'],
             "skipped": stats['cas_skipped'] + stats['certs_skipped'],
             "errors": stats['errors'],
             # CAs left without a parent whose signature cannot be checked here, with the one proposed
