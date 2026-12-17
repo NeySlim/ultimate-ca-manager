@@ -4773,6 +4773,35 @@ Content-Type: application/json
 
 The import lands on what UCM already holds. A CA waiting here for its certificate (pending, or holding a renewal request) is completed by the row whose certificate has its key, counted in `cas_completed`; the key the row carries is stored on it when it has none. The row is refused in `errors`, without creating anything, when the key it carries does not match its certificate or is too weak, when the waiting CA holds no key and the row carries none, when the waiting CA is offline, when its key changed during the import, when it already holds a certificate of this key issued no earlier, or when several waiting CAs hold its certificate's key. A waiting CA that took this very certificate during the import is skipped, as a CA already held. A CA already held is skipped: a self-signed row matches a self-signed CA of the same subject key identifier, another row any CA of that identifier, and either one the same serial number, issuer and fingerprint. A certificate already held is skipped too, and the certificates the appliance files under a CA held are linked to it. A certificate issued for a request pending here completes that request, which keeps its private key.
 
+`errors` lists the import's messages as English lines. `messages` lists the same messages in the same order, one entry each: `{"kind", "type", "name", "code", "params", "text", "held"}`. `kind` is `refused` (the row was not imported), `held` (the CA or certificate is already in UCM, the row is skipped) or `note` (a notice on a row imported or a CA completed); `type` is `ca` or `certificate`; `name` is the row's name on the appliance; `text` is the line of `errors`; `held` is `{"id", "name"}` of the record already holding the row, `null` when there is none or when the caller's `read:cas` scope (`read:certificates` for a certificate) does not cover it. `params.reason` is an English text taken from the check that refused the row, `params.target` the name of the CA concerned. The codes:
+
+| `code` | `kind` | `params` |
+|---|---|---|
+| `missing_data` | `refused` | none: the row has no refid or certificate |
+| `unreadable_certificate` | `refused` | `reason` |
+| `ambiguous_target` | `refused` | `reason`: several waiting CAs hold the key |
+| `pending_weak_key` | `refused` | `target`, `reason` |
+| `pending_key_mismatch` | `refused` | `target`: the key carried does not match the certificate |
+| `pending_offline` | `refused` | `target`, `reason` |
+| `pending_key_changed` | `refused` | `target`, `reason` |
+| `pending_changed` | `refused` | `target`, `reason` |
+| `pending_deleted` | `refused` | `target`, `reason` |
+| `pending_later_held` | `refused` | `target`, `reason`: the CA holds a certificate of this key issued no earlier |
+| `pending_refused` | `refused` | `target`, `reason`: any other refusal of the waiting CA |
+| `cross_certificate_refused` | `refused` | `reason` |
+| `weak_key` | `refused` | `reason` |
+| `duplicate_serial` | `refused` | `serial`: another certificate of this serial number under the CA |
+| `held_meanwhile` | `held` | `target`: the waiting CA took this certificate during the import |
+| `ca_held` | `held` | none |
+| `ca_held_key_skipped` | `held` | none: the key the row carries is left to the CA's key import |
+| `same_name` | `held` | `refid` of the record imported before from OPNsense under this name |
+| `completion_warning` | `note` | `target`, `reason`: a warning on the completed CA |
+| `cross_key_unavailable` | `note` | `target`: the counterpart CA is offline, HSM-bound or awaiting its certificate |
+| `cross_key_unreadable` | `note` | `target` |
+| `cross_key_weak` | `note` | `target`, `reason` |
+| `cross_key_conflict` | `note` | `target`: the CA already has another key |
+| `cross_key_mismatch` | `note` | `target`: the key does not match the certificate |
+
 For a caller holding `write:cas`, the connection test marks each CA row the import would not create: `status` `completes`, with `target` the name of the CA waiting for it, or `held`, with `target` the name of the CA held (`null` outside the caller's `read:cas` scope). A row without `status` is in neither case: the import may create it, attach it as a cross-certificate, or refuse it (same name as a CA imported before from OPNsense, weak key, unreadable certificate). `completes` is a forecast: the import still refuses the row when its key does not match its certificate or is too weak, when the waiting CA holds no key and the row carries none, or when it is offline.
 
 The OPNsense test follows the [connection test](#connection-tests) contract: a timeout, a TLS failure, an unreachable host and refused API credentials have `details.reason` `timeout`, `tls`, `unreachable` and `auth` (it answered `408` or `503` before).
