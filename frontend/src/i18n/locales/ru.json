@@ -3837,6 +3837,8 @@
       "importSelected": "Импортировать выбранные ({{count}})",
       "importSuccess": "Импортировано элементов: {{count}} (пропущено: {{skipped}})",
       "importMessages": "Сообщения импорта: {{count}}",
+      "reportTitle": "Отчёт об импорте OPNsense",
+      "reportSummary": "Импортировано {{imported}}, завершено ЦС {{completed}}, пропущено {{skipped}}, сообщений {{messages}}.",
       "noItemsSelected": "Выберите хотя бы один элемент для импорта",
       "ignoreCert": "Игнорировать сертификат SSL (самоподписанный)",
       "sslWarning": "⚠ Проверка SSL отключена. Соединения уязвимы для атак «человек посередине».",

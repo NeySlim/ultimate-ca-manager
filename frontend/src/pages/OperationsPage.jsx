@@ -7,6 +7,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SmartImportModal } from '../components/SmartImport'
+import { OpnsenseReportDialog } from './operations/OpnsenseReportDialog'
 import {
   opnsenseService, casService, certificatesService,
   csrsService, templatesService, usersService
@@ -150,6 +151,7 @@ export default function OperationsPage() {
   const [opnsenseVerifySsl, setOpnsenseVerifySsl] = useState(true)
   const [testResult, setTestResult] = useState(null)
   const [testItems, setTestItems] = useState([])
+  const [opnsenseReport, setOpnsenseReport] = useState(null)
 
   const [bulkResourceType, setBulkResourceType] = useState(() => {
     try { const kept = localStorage.getItem(TYPE_KEY); return TYPES.includes(kept) ? kept : 'certificates' } catch { return 'certificates' }
@@ -360,18 +362,15 @@ export default function OperationsPage() {
         verify_ssl: opnsenseVerifySsl,
         items: selectedItems
       })
-      // A pending CA completed by the appliance is an import too (#504), as in the Smart Import
-      const imported = (result.imported?.cas || 0) + (result.imported?.certificates || 0) +
-                       (result.cas_completed || 0)
-      showSuccess(t('importExport.opnsense.importSuccess', { count: imported, skipped: result.skipped || 0 }))
-      // Refusals, rows already held and notes on completed CAs alike: one persistent list, none cut
+      const imported = (result.imported?.cas || 0) + (result.imported?.certificates || 0)
+      const completed = result.cas_completed || 0
+      // Refusals, rows already held and notes on completed CAs: a report lists them all with the counts
       const messages = result.errors || []
       if (messages.length) {
-        showWarning(
-          <span className="toast-lines">
-            <span>{t('importExport.opnsense.importMessages', { count: messages.length })}</span>
-            <ul>{messages.map((message, i) => <li key={i}>{message}</li>)}</ul>
-          </span>, { duration: 0 })
+        setOpnsenseReport({ imported, completed, skipped: result.skipped || 0, messages })
+      } else {
+        // A pending CA completed by the appliance is an import too (#504), as in the Smart Import
+        showSuccess(t('importExport.opnsense.importSuccess', { count: imported + completed, skipped: result.skipped || 0 }))
       }
       for (const p of result.unverifiable_parents || []) {
         showWarning(t('import.unverifiableParent', { ca: p.ca_name, parent: p.candidate?.name, algorithm: p.algorithm }))
@@ -656,6 +655,7 @@ export default function OperationsPage() {
           <SettingsFrame id={active.id} label={active.label} desc={active.description}>{content[activeTab]()}</SettingsFrame>
         </SettingsLayout>
       </Zone>
+      {opnsenseReport && <OpnsenseReportDialog report={opnsenseReport} onClose={() => setOpnsenseReport(null)} />}
       <SmartImportModal isOpen={smartImport} onClose={() => setSmartImport(false)}
         onImportComplete={(result) => { setSmartImport(false); handleImportComplete(result) }} />
     </>

@@ -3837,6 +3837,8 @@
       "importSelected": "Імпортувати {{count}} вибраних",
       "importSuccess": "Успішно імпортовано {{count}} елементів ({{skipped}} пропущено)",
       "importMessages": "Повідомлення імпорту: {{count}}",
+      "reportTitle": "Звіт про імпорт OPNsense",
+      "reportSummary": "Імпортовано {{imported}}, завершено ЦС {{completed}}, пропущено {{skipped}}, повідомлень {{messages}}.",
       "noItemsSelected": "Будь ласка, виберіть хоча б один елемент для імпорту",
       "ignoreCert": "Ігнорувати SSL-сертифікат (самопідписаний)",
       "sslWarning": "⚠ Перевірку SSL вимкнено. З'єднання вразливі до атак типу man-in-the-middle.",

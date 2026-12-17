@@ -119,9 +119,6 @@
 .atl #toast.failure.tone-good .toast-msg .icon{color:var(--good)}
 .atl #toast.failure.tone-accent{border-left-color:var(--accent)}
 .atl #toast.failure.tone-accent .toast-msg .icon{color:var(--accent)}
-/* A list of messages in one toast: every line kept, scrolled when long */
-.atl #toast .toast-lines{display:flex;flex-direction:column;gap:4px}
-.atl #toast .toast-lines ul{margin:0;padding-left:18px;max-height:40vh;overflow-y:auto;overflow-wrap:anywhere}
 /*
  * Sign-in pages (components/auth/AuthFrame.jsx). The zone fills the window and scrolls itself
  * (the product's body never scrolls; the mockup's does under 800 px).

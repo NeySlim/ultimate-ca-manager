@@ -3657,6 +3657,8 @@
       "importSelected": "Importar {{count}} selecionados",
       "importSuccess": "{{count}} itens importados com sucesso ({{skipped}} ignorados)",
       "importMessages": "Mensagens da importação: {{count}}",
+      "reportTitle": "Relatório da importação OPNsense",
+      "reportSummary": "Importados {{imported}}, CAs concluídas {{completed}}, ignorados {{skipped}}, mensagens {{messages}}.",
       "noItemsSelected": "Selecione pelo menos um item para importar",
       "ignoreCert": "Ignorar certificado SSL (autoassinado)",
       "sslWarning": "⚠ A verificação SSL está desativada. As conexões são vulneráveis a ataques man-in-the-middle.",
