@@ -57,7 +57,13 @@ def test_the_ca_number_follows_its_refid(target):
     ca2, _k, _c = _authority_row('scope-backup-ca2')
     _holders([ca1.id, ca2.id], [ca2.id])
     archived_ca2 = ca2.id
-    blob = _snapshot()
+
+    def numbered_elsewhere(data):
+        # Without the CA's id in the archive (before 3.10), it is numbered here anew (#503)
+        for row in data['certificate_authorities']:
+            if row['refid'] == 'scope-backup-ca2':
+                row.pop('id', None)
+    blob = _edited(_snapshot(), numbered_elsewhere)
     _forget('scope-backup-ca2')
     # Another installation's numbering: a CA of its own takes the next number first
     _authority_row('scope-backup-other')
