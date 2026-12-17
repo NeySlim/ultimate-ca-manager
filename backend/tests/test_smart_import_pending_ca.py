@@ -269,6 +269,35 @@ class TestPendingCaCompleted:
         assert any('Skipped duplicate' in w for w in data['warnings']), data
         assert _row(app, ca_id)['csr'], 'the renewal request is still outstanding'
 
+    def test_cross_certificate_of_a_renewing_ca_is_skipped_and_the_batch_imported(self, app, auth_client):
+        """Same key, another issuer: not installed on the renewing CA, the rest of the batch is imported."""
+        root, root_key = _external_root('Cross Renewing 504')
+        other_root, other_key = _external_root('Cross Other 504')
+        key = _gen()
+        current = _cert('Active Cross 504', key, issuer_cert=root, signer=root_key)
+        with app.app_context():
+            from models import db, CA
+            from services.import_service import extract_cert_info
+            info = extract_cert_info(current)
+            row = CA(refid=str(uuid.uuid4()), descr='Active Cross 504', serial=0,
+                     crt=base64.b64encode(_pem(current).encode()).decode(), prv=_enc(key),
+                     csr=_csr_b64('Active Cross 504', key), subject=info['subject'],
+                     issuer=info['issuer'], ski=info['ski'], serial_number=str(current.serial_number),
+                     imported_from='external_csr')
+            db.session.add(row)
+            db.session.commit()
+            ca_id = row.id
+        cross = _cert('Active Cross 504', key, issuer_cert=other_root, signer=other_key)
+        unrelated = _cert('Unrelated Cross Batch 504', _gen(), issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, cross, unrelated)
+
+        assert data['success'] is True, data
+        assert any('Skipped duplicate' in w for w in data['warnings']), data
+        assert len(_cas_holding(app, unrelated)) == 1 and data['cas_completed'] == 0
+        row = _row(app, ca_id)
+        assert row['serial_number'] == str(current.serial_number) and row['csr']
+
 
 class TestNotCompleted:
     def test_ca_certificate_without_a_pending_ca_is_a_new_ca(self, app, auth_client):

@@ -580,8 +580,8 @@ class SmartImporter:
         from auth.ca_scope import ALL, scope_of
         from services.ca.deferred import Deferred
         from services.import_service import (
-            AmbiguousImportTarget, find_pending_ca_for_certificate, install_on_pending_ca,
-            keyless_duplicate_warnings)
+            AmbiguousImportTarget, _record_identity, find_pending_ca_for_certificate, install_on_pending_ca,
+            keyless_duplicate_warnings, refused_as_cross_certificate)
         cn = self._get_cn(ca_obj)
         cert = x509.load_pem_x509_certificate(ca_obj.raw_pem.encode(), default_backend())
         try:
@@ -590,6 +590,10 @@ class SmartImporter:
         except AmbiguousImportTarget as e:
             raise _ItemRefused(f"CA '{cn}' not imported: {e}") from e
         if pending is None:
+            return None
+        # A cross-certificate of a CA holding one is not its renewal: left to the duplicate check
+        stored = _record_identity(pending)[0] if pending.crt else None
+        if stored is not None and refused_as_cross_certificate(pending, stored, cert):
             return None
         key_obj = next((objects[k] for k, c in matching.get("matched_pairs", []) if objects[c] == ca_obj), None)
         refused = key_obj is not None and weak_ca_key_refusal(key_obj.raw_pem)
