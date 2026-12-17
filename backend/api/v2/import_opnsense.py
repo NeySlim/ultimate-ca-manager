@@ -150,7 +150,7 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
     stored = import_service._record_identity(pending)[0] if pending.crt else None
     if stored is not None and import_service.refused_as_cross_certificate(pending, stored, cert):
         return None
-    waiting_name, had_key = pending.descr, pending.has_private_key
+    waiting_name, had_key, was_pending = pending.descr, pending.has_private_key, pending.is_pending
     key = _encoded_private_key(ca_data)
     if key:
         weak = weak_ca_key_refusal(_decoded_private_key(ca_data))
@@ -170,7 +170,7 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
         raise _RowRefused(f"CA '{label}' not installed on '{waiting_name}': {e}") from e
     deferreds.append(deferred)
     texts, _details = import_service.keyless_duplicate_warnings(pending, read_scope_of('read:cas'))
-    return pending, warnings + texts, bool(key) and not had_key
+    return pending, warnings + texts, bool(key) and not had_key, was_pending
 
 
 def _held_ca(cert_info, crt):
@@ -766,9 +766,9 @@ def import_items():
                 stats['errors'].append(str(e))
                 continue
             if completed is not None:
-                pending, warnings, key_stored = completed
+                pending, warnings, key_stored, was_pending = completed
                 attached_refids[ca_refid] = pending.refid
-                completed_cas.append(pending)
+                completed_cas.append((pending, was_pending))
                 stats['cas_completed'] += 1
                 stats['errors'].extend(f"CA '{pending.descr}': {w}" for w in warnings)
                 if key_stored:
@@ -860,17 +860,18 @@ def import_items():
         for ca in created_cas:
             ca.caref = _signing_parent(ca)
         # A completed CA reached before its parent's row (set order) is chained once the batch exists too
-        relinked = [ca for ca in completed_cas if not ca.caref]
-        for ca in relinked:
+        relinked = [(ca, was_pending) for ca, was_pending in completed_cas if not ca.caref]
+        for ca, _ in relinked:
             ca.caref = _signing_parent(ca)
         # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
         for ca in created_cas:
             CAService.apply_persisted_revocation(ca)
         # BR 1.1: a refusal (CabfRefused) refuses the whole import
         from services.cabf import activation as cabf_activation
-        cabf_activation.flow_down_linked(created_cas + relinked)
+        # Only a CA that was pending inherits the mode, as complete_external_ca has it
+        cabf_activation.flow_down_linked(created_cas + [ca for ca, was_pending in relinked if was_pending])
         from services.ca import parent_confirmation
-        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas + relinked if not ca.caref])
+        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas + [c for c, _ in relinked] if not ca.caref])
 
         for item_id in selected_ids:
             if item_id in all_certs:

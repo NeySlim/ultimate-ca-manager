@@ -232,6 +232,39 @@ class TestPendingCaCompleted:
         assert data['imported']['cas'] == 2 and data['cas_completed'] == 1, data
         assert _row(app, pending_id)['caref'] == int_row['refid']
 
+    def test_a_renewal_chained_after_the_batch_does_not_inherit_the_mode(self, app, auth_client, monkeypatch):
+        """Only a CA that was pending flows down the CA/Browser Forum mode, as complete_external_ca does."""
+        import builtins
+        from api.v2 import import_opnsense
+        from tests.test_smart_import_pending_ca import _renewing
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Cabf {tag}')
+        r = auth_client.post('/api/v2/import/execute', json={'content': _pem(root), 'options': {'import_cas': True}})
+        assert r.status_code == 200, r.data
+        [root_id] = _cas_holding(app, root)
+        with app.app_context():
+            from models import db, CA
+            db.session.get(CA, root_id).cabf_mode = True
+            db.session.commit()
+        int_key, key = _gen(), _gen()
+        inter = _cert(f'OPN Cabf Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        current = _cert(f'OPN Cabf Sub {tag}', key, issuer_cert=inter, signer=int_key, start=10)
+        ca_id = _renewing(app, f'OPN Cabf Sub {tag}', current, key)
+        renewed = _cert(f'OPN Cabf Sub {tag}', key, issuer_cert=inter, signer=int_key, days=400)
+        int_row, sub_row = _ca_row(inter, f'int {tag}'), _ca_row(renewed, f'sub {tag}')
+        rank = [sub_row['uuid'], int_row['uuid']]
+        monkeypatch.setattr(import_opnsense, 'sorted', lambda ids, key: builtins.sorted(
+            builtins.sorted(ids, key=lambda i: rank.index(i) if i in rank else -1), key=key), raising=False)
+
+        data = _import(auth_client, monkeypatch, [int_row, sub_row])
+
+        assert data['imported']['cas'] == 1 and data['cas_completed'] == 1, data
+        row = _row(app, ca_id)
+        assert row['caref'] == int_row['refid'] and row['serial_number'] == str(renewed.serial_number)
+        with app.app_context():
+            from models import db, CA
+            assert db.session.get(CA, ca_id).cabf_mode is not True
+
 
 class TestScope:
     def test_a_pending_ca_outside_the_write_scope_is_neither_completed_nor_named(
