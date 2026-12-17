@@ -361,4 +361,4 @@ def test_ca_import_of_a_later_certificate_is_announced(app, auth_client, monkeyp
     r = _post(auth_client, '/api/v2/cas/import', newer)
     assert r.status_code == 200, r.data
     assert _state(app, ca_id)['serial_number'] == str(newer.serial_number)
-    assert (ca_id, {'certificate': 'imported'}) in sent, sent
+    assert [s for s in sent if s[0] == ca_id] == [(ca_id, {'certificate': 'imported'})], sent

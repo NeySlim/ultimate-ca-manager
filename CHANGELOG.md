@@ -19,7 +19,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Activity: **Inspect the certificate** on an entry older than the certificate now holding its id warns that the certificate it names was deleted instead of opening the later one (#503).
 - Database: a switch between SQLite and PostgreSQL no longer hands out again the id of a deleted certificate, CA or template (#503).
 - Smart Import: the certificate signed elsewhere for a CA waiting here (key stored or in an HSM) completes that CA, found by its key, instead of creating a keyless copy beside it; CA import and certificate import also find the CA in waiting by its key when the signer changed the subject, instead of re-keying an active CA of that name; completing a CA now warns about such a copy left by an earlier import (#504).
-- CAs: importing or uploading a certificate of a CA's key older than the one it holds, or of the same date under another serial number, rolled the CA back and consumed its renewal request; it is now refused with `409` `later_certificate_held`, and the same certificate sent again keeps the request and no longer replaces the CA's key, software or HSM, with a key carried in the file (#504).
+- CAs: importing or uploading a certificate of a CA's key older than the one it holds, or of the same date under another serial number, rolled the CA back and consumed its renewal request; it is now refused with `409` `later_certificate_held`, and the same certificate sent again keeps the request and no longer replaces the CA's key, software or HSM, with a key carried in the file; `/cas/import` now announces `ca.updated` when it replaces a CA's certificate, as `/certificates/import` does (#504).
 
 ## [3.9] - 2026-12-13
 

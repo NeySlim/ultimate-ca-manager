@@ -1144,7 +1144,11 @@ POST /api/v2/cas/{ca_id}/restore-primary       # {"certificate": "<self-signed P
 subject and key match a held self-signed root; action `convert_to_cross`) or `same_key_distinct_certs`
 (action `restore_primary` when no self-signed record exists). `convert-to-cross` moves the record's child CAs,
 issued certificates and settings to the root and deletes the duplicate; `restore-primary` puts a
-self-signed certificate back and keeps the replaced one as a cross-certificate. A self-signed root that was
+self-signed certificate back and keeps the replaced one as a cross-certificate. `restore-primary` answers
+`409` with `details.code` `not_restorable` (the record holds no certificate to replace, or a self-signed one), `root_held`
+(another record holds that self-signed root), `key_unverifiable` (the stored or HSM key cannot be checked
+against the certificate), `later_certificate_held` or `ca_deleted` (the CA was deleted during the operation).
+A self-signed root that was
 overwritten or deleted only comes back from a backup or through `restore-primary`.
 
 ### Serial numbers that are not positive
