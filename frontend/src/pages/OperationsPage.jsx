@@ -364,7 +364,15 @@ export default function OperationsPage() {
       const imported = (result.imported?.cas || 0) + (result.imported?.certificates || 0) +
                        (result.cas_completed || 0)
       showSuccess(t('importExport.opnsense.importSuccess', { count: imported, skipped: result.skipped || 0 }))
-      for (const message of result.errors || []) showWarning(message)
+      // Refusals, rows already held and notes on completed CAs alike: one persistent list, none cut
+      const messages = result.errors || []
+      if (messages.length) {
+        showWarning(
+          <span className="toast-lines">
+            <span>{t('importExport.opnsense.importMessages', { count: messages.length })}</span>
+            <ul>{messages.map((message, i) => <li key={i}>{message}</li>)}</ul>
+          </span>, { duration: 0 })
+      }
       for (const p of result.unverifiable_parents || []) {
         showWarning(t('import.unverifiableParent', { ca: p.ca_name, parent: p.candidate?.name, algorithm: p.algorithm }))
       }

@@ -3656,6 +3656,7 @@
       "foundItems": "Items found on the firewall",
       "importSelected": "Import {{count}} selected",
       "importSuccess": "Successfully imported {{count}} items ({{skipped}} skipped)",
+      "importMessages": "Messages from the import: {{count}}",
       "noItemsSelected": "Please select at least one item to import",
       "ignoreCert": "Ignore SSL certificate (self-signed)",
       "sslWarning": "⚠ SSL verification is disabled. Connections are vulnerable to man-in-the-middle attacks.",

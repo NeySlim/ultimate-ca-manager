@@ -1,6 +1,7 @@
 /**
  * OPNsense import (#504): the preview says which CA rows complete a pending CA or are already
- * held, and the end message counts completed CAs and shows each refused row.
+ * held, and the end message counts completed CAs and lists every message of the import in one
+ * warning that stays until closed.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -32,18 +33,31 @@ describe('OperationsPage: OPNsense import result and preview', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('counts a completed pending CA and shows each refused row as a warning', async () => {
+  it('counts a completed pending CA and lists every message in one persistent warning', async () => {
     await connect([{ id: 'a', refid: 'a', type: 'CA', name: 'Sub', selected: true }])
+    const held = Array.from({ length: 12 }, (_, i) => `CA 'held ${i}' is already held`)
+    const refused = "CA 'x' not installed on 'Sub': its private key does not match its certificate"
     opnsenseService.import.mockResolvedValueOnce({
-      imported: { cas: 0, certificates: 1 }, cas_completed: 1, skipped: 2,
-      errors: ["CA 'x' not installed on 'Sub': its private key does not match its certificate", "CA 'y' is already held"],
+      imported: { cas: 0, certificates: 1 }, cas_completed: 1, skipped: 13, errors: [...held, refused],
     })
     fireEvent.click(await screen.findByText(/importExport\.opnsense\.importSelected/))
     await waitFor(() => expect(notificationSpies.showSuccess).toHaveBeenCalledWith(
-      `importExport.opnsense.importSuccess|${JSON.stringify({ count: 2, skipped: 2 })}`))
-    expect(notificationSpies.showWarning).toHaveBeenCalledWith(
-      "CA 'x' not installed on 'Sub': its private key does not match its certificate")
-    expect(notificationSpies.showWarning).toHaveBeenCalledWith("CA 'y' is already held")
+      `importExport.opnsense.importSuccess|${JSON.stringify({ count: 2, skipped: 13 })}`))
+    expect(notificationSpies.showWarning).toHaveBeenCalledTimes(1)
+    const [message, options] = notificationSpies.showWarning.mock.calls[0]
+    expect(options).toEqual({ duration: 0 })
+    const { container } = render(message)
+    expect(container.textContent).toContain(`importExport.opnsense.importMessages|${JSON.stringify({ count: 13 })}`)
+    // The refusal after a dozen rows already held is not cut from the list
+    expect([...container.querySelectorAll('li')].map(li => li.textContent)).toEqual([...held, refused])
+  })
+
+  it('shows no message warning when the import has none', async () => {
+    await connect([{ id: 'a', refid: 'a', type: 'CA', name: 'Sub', selected: true }])
+    opnsenseService.import.mockResolvedValueOnce({ imported: { cas: 1, certificates: 0 }, skipped: 0, errors: [] })
+    fireEvent.click(await screen.findByText(/importExport\.opnsense\.importSelected/))
+    await waitFor(() => expect(notificationSpies.showSuccess).toHaveBeenCalled())
+    expect(notificationSpies.showWarning).not.toHaveBeenCalled()
   })
 
   it('announces a pending CA completed and a CA already held in the preview', async () => {

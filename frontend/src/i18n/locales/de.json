@@ -3656,6 +3656,7 @@
       "foundItems": "Auf der Firewall gefundene Elemente",
       "importSelected": "{{count}} ausgewählte importieren",
       "importSuccess": "{{count}} Elemente erfolgreich importiert ({{skipped}} übersprungen)",
+      "importMessages": "Meldungen des Imports: {{count}}",
       "noItemsSelected": "Bitte wählen Sie mindestens ein Element zum Importieren aus",
       "ignoreCert": "SSL-Zertifikat ignorieren (selbstsigniert)",
       "sslWarning": "⚠ SSL-Überprüfung ist deaktiviert. Verbindungen sind anfällig für Man-in-the-Middle-Angriffe.",

@@ -3656,6 +3656,7 @@
       "foundItems": "Elementos encontrados en el cortafuegos",
       "importSelected": "Importar {{count}} seleccionados",
       "importSuccess": "{{count}} elementos importados con éxito ({{skipped}} omitidos)",
+      "importMessages": "Mensajes de la importación: {{count}}",
       "noItemsSelected": "Seleccione al menos un elemento para importar",
       "ignoreCert": "Ignorar certificado SSL (autofirmado)",
       "sslWarning": "⚠ La verificación SSL está desactivada. Las conexiones son vulnerables a ataques man-in-the-middle.",

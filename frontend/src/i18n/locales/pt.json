@@ -3656,6 +3656,7 @@
       "foundItems": "Itens encontrados na firewall",
       "importSelected": "Importar {{count}} selecionados",
       "importSuccess": "{{count}} itens importados com sucesso ({{skipped}} ignorados)",
+      "importMessages": "Mensagens da importação: {{count}}",
       "noItemsSelected": "Selecione pelo menos um item para importar",
       "ignoreCert": "Ignorar certificado SSL (autoassinado)",
       "sslWarning": "⚠ A verificação SSL está desativada. As conexões são vulneráveis a ataques man-in-the-middle.",

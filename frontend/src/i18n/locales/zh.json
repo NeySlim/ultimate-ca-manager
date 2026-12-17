@@ -3656,6 +3656,7 @@
       "foundItems": "在防火墙上找到的项目",
       "importSelected": "导入 {{count}} 个已选",
       "importSuccess": "成功导入 {{count}} 个项目（跳过 {{skipped}} 个）",
+      "importMessages": "导入消息：{{count}}",
       "noItemsSelected": "请至少选择一个要导入的项目",
       "ignoreCert": "忽略 SSL 证书（自签名）",
       "sslWarning": "⚠ SSL 验证已禁用。连接容易受到中间人攻击。",
