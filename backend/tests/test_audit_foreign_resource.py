@@ -115,12 +115,46 @@ def test_only_marks_outside_every_record_are_anomalies(app, monkeypatch):
     assert [e['id'] for e in report['errors']] == [9, 21, 39, 51, 61]
 
 
+class _Counted(int):
+    """An id that counts the comparisons made on it, and stops the test past its budget."""
+    calls, budget = 0, None
+
+    def _tick(self):
+        _Counted.calls += 1
+        if _Counted.calls > _Counted.budget:
+            raise AssertionError(f'more than {_Counted.budget} comparisons: not near linear')
+
+    def __lt__(self, other):
+        self._tick()
+        return int.__lt__(self, other)
+
+    def __le__(self, other):
+        self._tick()
+        return int.__le__(self, other)
+
+    def __gt__(self, other):
+        self._tick()
+        return int.__gt__(self, other)
+
+    def __ge__(self, other):
+        self._tick()
+        return int.__ge__(self, other)
+
+    def __eq__(self, other):
+        self._tick()
+        return int.__eq__(self, other)
+
+    __hash__ = int.__hash__
+
+
 def test_marks_against_many_records_are_checked_in_near_linear_time(app, monkeypatch):
-    # After a recovery with the original key, marked and unmarked entries alternate
-    import time
-    spans = [(n, n) for n in range(0, 80_000, 4)]
-    marked = list(range(0, 80_000, 2))
-    started = time.monotonic()
+    # After a recovery with the original key, marked and unmarked entries alternate.
+    # Counted, not timed: 695,461 comparisons measured here (12 per id), 400 million for a scan
+    # of every span per entry; the budget is 40 per id
+    n = _Counted
+    spans = [(n(v), n(v)) for v in range(0, 80_000, 4)]
+    marked = [n(v) for v in range(0, 80_000, 2)]
+    monkeypatch.setattr(_Counted, 'calls', 0)
+    monkeypatch.setattr(_Counted, 'budget', 40 * (len(spans) + len(marked)))
     report = _finish_with(monkeypatch, marked, spans)
-    assert time.monotonic() - started < 2
     assert report['error_count'] == 20_000
