@@ -22,7 +22,7 @@ from services.import_service import (
     KeyPasswordError, UnreadableCertificate, parse_certificate_file, is_ca_certificate, extract_cert_info,
     resolve_ca_import_target, cross_mode_from, finish_cross_attach,
     find_existing_certificate, find_pending_csr_for_certificate,
-    keyless_duplicate_warnings, awaits_certificate,
+    keyless_duplicate_warnings, ca_awaits_certificate,
     AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import, install_on_pending_ca, stored_certificate_serial,
     serialize_cert_to_pem, serialize_key_to_pem, relink_parent_caref
 )
@@ -176,7 +176,7 @@ def import_certificate():
                 if not update_existing:
                     return error_response(
                         (f'CA "{existing_ca.descr}" (ID: {existing_ca.id}) is waiting for this certificate'
-                    if awaits_certificate(existing_ca, cert) else
+                    if ca_awaits_certificate(existing_ca, cert) else
                     f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})'),
                         409, ALREADY_STORED
                     )

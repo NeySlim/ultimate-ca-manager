@@ -605,7 +605,7 @@ def _select_existing(candidates, cert, kind, replace_cross=False, any_validity=F
     if exact:
         # A CA waiting for this certificate wins over a keyless copy of it (#504)
         if kind == 'CA' and not any(r.has_private_key for r in exact):
-            waiting = [r for r in same_key if r not in exact and r.has_private_key and awaits_certificate(r, cert)]
+            waiting = [r for r in same_key if r not in exact and r.has_private_key and ca_awaits_certificate(r, cert)]
             if len(waiting) == 1:
                 return waiting[0]
         return exact[0]
@@ -729,7 +729,7 @@ def find_pending_ca_for_certificate(cert, scope=None):
     scope = ALL if scope is None else scope
     waiting = CA.query.filter(or_(CA.crt.is_(None), CA.crt == '',
                                   and_(CA.csr.isnot(None), CA.csr != ''))).order_by(CA.id).all()
-    found = [record for record in waiting if covers(scope, record.id) and awaits_certificate(record, cert)]
+    found = [record for record in waiting if covers(scope, record.id) and ca_awaits_certificate(record, cert)]
     if len(found) > 1:
         raise AmbiguousImportTarget(
             f"{len(found)} CAs waiting for a certificate hold this certificate's key; "
@@ -812,7 +812,7 @@ def find_existing_ca_for_import(cert_info, cert, cross_mode='auto', username='sy
             raise ImportConflict(err.message) from err
 
 
-def awaits_certificate(ca, cert):
+def ca_awaits_certificate(ca, cert):
     """The one rule for "this CA waits for *cert*" (#504): pending, or holding a certificate and a
     request; the awaited key is *cert*'s; a held certificate is older (notBefore strictly earlier)."""
     if ca.crt and not ca.csr:
@@ -835,7 +835,7 @@ def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='syste
         return waiting, None
     if attached:
         return existing, attached
-    if existing is not None and awaits_certificate(existing, cert):
+    if existing is not None and ca_awaits_certificate(existing, cert):
         return existing, None
     return find_pending_ca_for_certificate(cert) or existing, None
 
