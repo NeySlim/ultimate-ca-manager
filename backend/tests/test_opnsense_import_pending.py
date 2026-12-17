@@ -99,16 +99,18 @@ def _refid(app, ca_id):
 
 
 class TestPendingCaCompleted:
-    def test_a_ca_created_by_the_external_csr_route_is_completed(self, app, auth_client, monkeypatch):
+    def test_a_ca_created_by_the_external_csr_route_is_completed(self, app, auth_client, monkeypatch, caplog):
         from tests.test_ca_external_csr import _create_external, _make_external_root, _sign_csr_as_external_root
         root_key, root = _make_external_root(f'OPN Ext Root {uuid.uuid4().hex[:6]}')
         created = _create_external(auth_client, cn=f'OPN Pending {uuid.uuid4().hex[:6]}')
         signed = x509.load_pem_x509_certificate(
             _sign_csr_as_external_root(created['csr_pem'], root_key, root).encode())
 
-        data = _import(auth_client, monkeypatch, [_ca_row(signed, 'Pending on the appliance')])
+        with caplog.at_level('INFO', logger='api.v2.import_opnsense'):
+            data = _import(auth_client, monkeypatch, [_ca_row(signed, 'Pending on the appliance')])
 
         assert data['imported']['cas'] == 0 and data['cas_completed'] == 1, data
+        assert any('OpnSense import complete' in m and '1 pending CAs completed' in m for m in caplog.messages)
         assert _cas_of_key(app, signed) == [created['id']]
         assert _row(app, created['id'])['csr'] is None
         with app.app_context():

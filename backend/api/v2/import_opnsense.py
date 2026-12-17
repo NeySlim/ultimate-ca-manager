@@ -1003,7 +1003,9 @@ def import_items():
             success=True
         )
         
-        logger.info(f"OpnSense import complete: {stats['cas_imported']} CAs, {stats['certs_imported']} certificates imported, {stats['cas_skipped'] + stats['certs_skipped']} skipped")
+        logger.info(f"OpnSense import complete: {stats['cas_imported']} CAs, {stats['cas_completed']} pending CAs "
+                    f"completed, {stats['certs_imported']} certificates imported, "
+                    f"{stats['cas_skipped'] + stats['certs_skipped']} skipped")
         
         return success_response(data={
             "imported": {
