@@ -3595,6 +3595,8 @@
         "typeCertificate": "Certificat",
         "heldAsCa": "Déjà présente : {{name}}",
         "heldAsCertificate": "Déjà présent : {{name}}",
+        "openHeldCa": "Ouvrir l’AC existante",
+        "openHeldCertificate": "Ouvrir le certificat existant",
         "codes": {
           "missing_data": "Ni refid ni certificat dans cette ligne",
           "unreadable_certificate": "Certificat illisible",
@@ -3620,6 +3622,23 @@
           "cross_key_weak": "Clé privée non importée sur {{target}} : trop faible",
           "cross_key_conflict": "Clé privée non importée : {{target}} a déjà une autre clé",
           "cross_key_mismatch": "Clé privée non importée sur {{target}} : elle ne correspond pas au certificat"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "Clé trop faible : non complétée",
+          "pending_key_mismatch": "Sa clé privée ne correspond pas à son certificat : non complétée",
+          "pending_offline": "Hors ligne : restaurez-la, puis relancez l’import",
+          "pending_key_changed": "Sa clé a changé pendant l’import : relancez-le",
+          "pending_changed": "Modifiée pendant l’import : relancez-le",
+          "pending_deleted": "Supprimée pendant l’import",
+          "pending_later_held": "Porte déjà un certificat de cette clé émis au moins aussi tard",
+          "pending_refused": "Non installé",
+          "held_meanwhile": "A reçu ce certificat pendant l’import",
+          "completion_warning": "Complétée, avec un avertissement",
+          "cross_key_unavailable": "Clé privée non importée : l’AC est hors ligne, liée à un HSM ou en attente de son certificat",
+          "cross_key_unreadable": "Clé privée non importée : illisible",
+          "cross_key_weak": "Clé privée non importée : trop faible",
+          "cross_key_conflict": "Clé privée non importée : l’AC a déjà une autre clé",
+          "cross_key_mismatch": "Clé privée non importée : elle ne correspond pas au certificat"
         }
       }
     },

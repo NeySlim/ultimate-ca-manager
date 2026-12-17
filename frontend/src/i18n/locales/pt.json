@@ -3676,6 +3676,8 @@
         "typeCertificate": "Certificado",
         "heldAsCa": "Já presente: {{name}}",
         "heldAsCertificate": "Já presente: {{name}}",
+        "openHeldCa": "Abrir a CA existente",
+        "openHeldCertificate": "Abrir o certificado existente",
         "codes": {
           "missing_data": "Nem refid nem certificado nesta linha",
           "unreadable_certificate": "Certificado ilegível",
@@ -3701,6 +3703,23 @@
           "cross_key_weak": "Chave privada não importada em {{target}}: fraca demais",
           "cross_key_conflict": "Chave privada não importada: {{target}} já tem outra chave",
           "cross_key_mismatch": "Chave privada não importada em {{target}}: não corresponde ao certificado"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "Chave fraca demais: não concluída",
+          "pending_key_mismatch": "Sua chave privada não corresponde ao certificado: não concluída",
+          "pending_offline": "Offline: restaure-a e importe novamente",
+          "pending_key_changed": "Sua chave mudou durante a importação: importe novamente",
+          "pending_changed": "Mudou durante a importação: importe novamente",
+          "pending_deleted": "Excluída durante a importação",
+          "pending_later_held": "Já tem um certificado desta chave emitido não antes",
+          "pending_refused": "Não instalado",
+          "held_meanwhile": "Recebeu este certificado durante a importação",
+          "completion_warning": "Concluída, com um aviso",
+          "cross_key_unavailable": "Chave privada não importada: a CA está offline, vinculada a um HSM ou aguardando seu certificado",
+          "cross_key_unreadable": "Chave privada não importada: ilegível",
+          "cross_key_weak": "Chave privada não importada: fraca demais",
+          "cross_key_conflict": "Chave privada não importada: a CA já tem outra chave",
+          "cross_key_mismatch": "Chave privada não importada: não corresponde ao certificado"
         }
       }
     },

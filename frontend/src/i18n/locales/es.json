@@ -3676,6 +3676,8 @@
         "typeCertificate": "Certificado",
         "heldAsCa": "Ya presente: {{name}}",
         "heldAsCertificate": "Ya presente: {{name}}",
+        "openHeldCa": "Abrir la CA existente",
+        "openHeldCertificate": "Abrir el certificado existente",
         "codes": {
           "missing_data": "Ni refid ni certificado en esta fila",
           "unreadable_certificate": "Certificado ilegible",
@@ -3701,6 +3703,23 @@
           "cross_key_weak": "Clave privada no importada en {{target}}: demasiado débil",
           "cross_key_conflict": "Clave privada no importada: {{target}} ya tiene otra clave",
           "cross_key_mismatch": "Clave privada no importada en {{target}}: no corresponde al certificado"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "Clave demasiado débil: no completada",
+          "pending_key_mismatch": "Su clave privada no corresponde a su certificado: no completada",
+          "pending_offline": "Sin conexión: restáurela y vuelva a importar",
+          "pending_key_changed": "Su clave cambió durante la importación: vuelva a importar",
+          "pending_changed": "Cambió durante la importación: vuelva a importar",
+          "pending_deleted": "Eliminada durante la importación",
+          "pending_later_held": "Ya tiene un certificado de esta clave emitido no antes",
+          "pending_refused": "No instalado",
+          "held_meanwhile": "Recibió este certificado durante la importación",
+          "completion_warning": "Completada, con una advertencia",
+          "cross_key_unavailable": "Clave privada no importada: la CA está sin conexión, vinculada a un HSM o en espera de su certificado",
+          "cross_key_unreadable": "Clave privada no importada: ilegible",
+          "cross_key_weak": "Clave privada no importada: demasiado débil",
+          "cross_key_conflict": "Clave privada no importada: la CA ya tiene otra clave",
+          "cross_key_mismatch": "Clave privada no importada: no corresponde al certificado"
         }
       }
     },

@@ -3676,6 +3676,8 @@
         "typeCertificate": "Certificato",
         "heldAsCa": "Già presente: {{name}}",
         "heldAsCertificate": "Già presente: {{name}}",
+        "openHeldCa": "Apri la CA esistente",
+        "openHeldCertificate": "Apri il certificato esistente",
         "codes": {
           "missing_data": "Né refid né certificato in questa riga",
           "unreadable_certificate": "Certificato illeggibile",
@@ -3701,6 +3703,23 @@
           "cross_key_weak": "Chiave privata non importata su {{target}}: troppo debole",
           "cross_key_conflict": "Chiave privata non importata: {{target}} ha già un'altra chiave",
           "cross_key_mismatch": "Chiave privata non importata su {{target}}: non corrisponde al certificato"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "Chiave troppo debole: non completata",
+          "pending_key_mismatch": "La sua chiave privata non corrisponde al certificato: non completata",
+          "pending_offline": "Offline: ripristinala, poi importa di nuovo",
+          "pending_key_changed": "La sua chiave è cambiata durante l'importazione: importa di nuovo",
+          "pending_changed": "Cambiata durante l'importazione: importa di nuovo",
+          "pending_deleted": "Eliminata durante l'importazione",
+          "pending_later_held": "Possiede già un certificato di questa chiave emesso non prima",
+          "pending_refused": "Non installato",
+          "held_meanwhile": "Ha ricevuto questo certificato durante l'importazione",
+          "completion_warning": "Completata, con un avviso",
+          "cross_key_unavailable": "Chiave privata non importata: la CA è offline, legata a un HSM o in attesa del suo certificato",
+          "cross_key_unreadable": "Chiave privata non importata: illeggibile",
+          "cross_key_weak": "Chiave privata non importata: troppo debole",
+          "cross_key_conflict": "Chiave privata non importata: la CA ha già un'altra chiave",
+          "cross_key_mismatch": "Chiave privata non importata: non corrisponde al certificato"
         }
       }
     },

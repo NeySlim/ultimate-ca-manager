@@ -116,6 +116,30 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     expect(within(dialog).queryByText(/countCompleted/)).toBeNull()
   })
 
+  it('does not repeat the row name in its link or its motif', async () => {
+    const same = { ...held[0], name: 'Same CA [OPNsense]', held: { id: 7, name: 'Same CA' } }
+    const self = { ...refused, name: 'Waiting CA' }
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 2, errors: [same.text, self.text], messages: [same, self] })
+    const motif = within(dialog).getByText(`importExport.opnsense.report.codesSameTarget.pending_key_mismatch|${JSON.stringify(
+      { target: 'Waiting CA', defaultValue: self.text })}`)
+    expect(motif.closest('li').textContent).not.toMatch(/codes\.pending_key_mismatch/)
+    fireEvent.click(within(dialog).getByRole('button', { expanded: false }))
+    expect(within(dialog).queryByText(/heldAsCa/)).toBeNull()
+    fireEvent.click(within(dialog).getByText('importExport.opnsense.report.openHeldCa'))
+    expect(openEntity).toHaveBeenCalledWith('ca', 7)
+  })
+
+  it('says a record of the same name is already present without a link the reader cannot follow', async () => {
+    access.readable = []
+    const same = { ...held[0], name: 'Same CA', held: { id: 7, name: 'Same CA' } }
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 1, errors: [same.text], messages: [same] })
+    fireEvent.click(within(dialog).getByRole('button', { expanded: false }))
+    const row = within(dialog).getByText('Same CA').closest('li')
+    expect(row.querySelector('.text-link')).toBeNull()
+    expect(row.textContent).not.toMatch(/heldAsCa|openHeldCa/)
+    expect(within(row).getByText(`importExport.opnsense.report.codes.ca_held|${JSON.stringify({ defaultValue: same.text })}`)).toBeTruthy()
+  })
+
   it('names the record held without a dead link for a reader who cannot open it', async () => {
     access.readable = ['certificates']
     const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 12, errors: held.map((m) => m.text), messages: held })

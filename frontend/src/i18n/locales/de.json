@@ -3676,6 +3676,8 @@
         "typeCertificate": "Zertifikat",
         "heldAsCa": "Bereits vorhanden: {{name}}",
         "heldAsCertificate": "Bereits vorhanden: {{name}}",
+        "openHeldCa": "Vorhandene CA öffnen",
+        "openHeldCertificate": "Vorhandenes Zertifikat öffnen",
         "codes": {
           "missing_data": "Keine refid und kein Zertifikat in dieser Zeile",
           "unreadable_certificate": "Zertifikat nicht lesbar",
@@ -3701,6 +3703,23 @@
           "cross_key_weak": "Privater Schlüssel auf {{target}} nicht importiert: zu schwach",
           "cross_key_conflict": "Privater Schlüssel nicht importiert: {{target}} hat bereits einen anderen Schlüssel",
           "cross_key_mismatch": "Privater Schlüssel auf {{target}} nicht importiert: passt nicht zum Zertifikat"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "Schlüssel zu schwach: nicht vervollständigt",
+          "pending_key_mismatch": "Sein privater Schlüssel passt nicht zum Zertifikat: nicht vervollständigt",
+          "pending_offline": "Offline: wiederherstellen, dann erneut importieren",
+          "pending_key_changed": "Der Schlüssel hat sich während des Imports geändert: erneut importieren",
+          "pending_changed": "Während des Imports geändert: erneut importieren",
+          "pending_deleted": "Während des Imports gelöscht",
+          "pending_later_held": "Besitzt bereits ein Zertifikat dieses Schlüssels, das nicht früher ausgestellt wurde",
+          "pending_refused": "Nicht installiert",
+          "held_meanwhile": "Hat dieses Zertifikat während des Imports erhalten",
+          "completion_warning": "Vervollständigt, mit einer Warnung",
+          "cross_key_unavailable": "Privater Schlüssel nicht importiert: die CA ist offline, an ein HSM gebunden oder wartet auf ihr Zertifikat",
+          "cross_key_unreadable": "Privater Schlüssel nicht importiert: nicht lesbar",
+          "cross_key_weak": "Privater Schlüssel nicht importiert: zu schwach",
+          "cross_key_conflict": "Privater Schlüssel nicht importiert: die CA hat bereits einen anderen Schlüssel",
+          "cross_key_mismatch": "Privater Schlüssel nicht importiert: passt nicht zum Zertifikat"
         }
       }
     },

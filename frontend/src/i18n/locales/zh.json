@@ -3676,6 +3676,8 @@
         "typeCertificate": "证书",
         "heldAsCa": "已存在：{{name}}",
         "heldAsCertificate": "已存在：{{name}}",
+        "openHeldCa": "打开已有的 CA",
+        "openHeldCertificate": "打开已有的证书",
         "codes": {
           "missing_data": "此行没有 refid 或证书",
           "unreadable_certificate": "证书无法读取",
@@ -3701,6 +3703,23 @@
           "cross_key_weak": "私钥未导入到 {{target}}：太弱",
           "cross_key_conflict": "私钥未导入：{{target}} 已有另一个密钥",
           "cross_key_mismatch": "私钥未导入到 {{target}}：与证书不匹配"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "密钥太弱：未完成",
+          "pending_key_mismatch": "其私钥与证书不匹配：未完成",
+          "pending_offline": "已离线：请恢复后重新导入",
+          "pending_key_changed": "导入期间其密钥已更改：请重新导入",
+          "pending_changed": "导入期间已更改：请重新导入",
+          "pending_deleted": "导入期间已被删除",
+          "pending_later_held": "已持有此密钥签发时间不早于此的证书",
+          "pending_refused": "未安装",
+          "held_meanwhile": "导入期间已收到此证书",
+          "completion_warning": "已完成，但有警告",
+          "cross_key_unavailable": "私钥未导入：该 CA 已离线、绑定到 HSM 或正在等待其证书",
+          "cross_key_unreadable": "私钥未导入：无法读取",
+          "cross_key_weak": "私钥未导入：太弱",
+          "cross_key_conflict": "私钥未导入：该 CA 已有另一个密钥",
+          "cross_key_mismatch": "私钥未导入：与证书不匹配"
         }
       }
     },

@@ -3676,6 +3676,8 @@
         "typeCertificate": "証明書",
         "heldAsCa": "既存: {{name}}",
         "heldAsCertificate": "既存: {{name}}",
+        "openHeldCa": "既存の CA を開く",
+        "openHeldCertificate": "既存の証明書を開く",
         "codes": {
           "missing_data": "この行に refid も証明書もありません",
           "unreadable_certificate": "証明書を読み取れません",
@@ -3701,6 +3703,23 @@
           "cross_key_weak": "{{target}} に秘密鍵はインポートされていません: 弱すぎます",
           "cross_key_conflict": "秘密鍵はインポートされていません: {{target}} はすでに別の鍵を持っています",
           "cross_key_mismatch": "{{target}} に秘密鍵はインポートされていません: 証明書と一致しません"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "鍵が弱すぎます: 未完了です",
+          "pending_key_mismatch": "秘密鍵が証明書と一致しません: 未完了です",
+          "pending_offline": "オフラインです: 復元してから再度インポートしてください",
+          "pending_key_changed": "インポート中に鍵が変更されました: 再度インポートしてください",
+          "pending_changed": "インポート中に変更されました: 再度インポートしてください",
+          "pending_deleted": "インポート中に削除されました",
+          "pending_later_held": "この鍵の同時期以降に発行された証明書をすでに持っています",
+          "pending_refused": "インストールされていません",
+          "held_meanwhile": "インポート中にこの証明書を受け取りました",
+          "completion_warning": "警告付きで完了しました",
+          "cross_key_unavailable": "秘密鍵はインポートされていません: CA はオフライン、HSM 連携、または証明書待ちです",
+          "cross_key_unreadable": "秘密鍵はインポートされていません: 読み取れません",
+          "cross_key_weak": "秘密鍵はインポートされていません: 弱すぎます",
+          "cross_key_conflict": "秘密鍵はインポートされていません: CA はすでに別の鍵を持っています",
+          "cross_key_mismatch": "秘密鍵はインポートされていません: 証明書と一致しません"
         }
       }
     },

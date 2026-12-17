@@ -15,6 +15,13 @@ const GROUPS = [
 // Codes whose params.reason is a free English text from the check, shown as it is under the motif
 const FREE_REASON = new Set(['unreadable_certificate', 'ambiguous_target', 'pending_weak_key', 'pending_refused',
   'cross_certificate_refused', 'weak_key', 'completion_warning', 'cross_key_weak'])
+// Codes naming params.target: a target named as the row is told by codesSameTarget, without the name
+const SAME_TARGET = new Set(['pending_weak_key', 'pending_key_mismatch', 'pending_offline', 'pending_key_changed',
+  'pending_changed', 'pending_deleted', 'pending_later_held', 'pending_refused', 'held_meanwhile', 'completion_warning',
+  'cross_key_unavailable', 'cross_key_unreadable', 'cross_key_weak', 'cross_key_conflict', 'cross_key_mismatch'])
+// Two names are the same once a final ' [OPNsense]' the appliance appends is dropped
+const bare = (name) => (name || '').replace(/ \[OPNsense\]$/, '')
+const sameName = (a, b) => Boolean(a && b) && bare(a) === bare(b)
 
 function ReportGroup({ kind, label, open: initial, step, children }) {
   const [open, setOpen] = useState(initial)
@@ -49,21 +56,32 @@ export function OpnsenseReportDialog({ report, onClose, onOpen }) {
 
   const row = (entry, i) => {
     const params = entry.params || {}
-    const motif = entry.held && entry.code === 'ca_held' ? null
-      : t(`importExport.opnsense.report.codes.${entry.code}`, { ...params, defaultValue: entry.text })
-    const reason = FREE_REASON.has(entry.code) && params.reason
     const isCa = entry.type === 'ca'
+    const openable = entry.held && canRead(isCa ? 'cas' : 'certificates')
+    const sameHeld = entry.held && sameName(entry.held.name, entry.name)
+    // The record held is told by its link, or by its name when another; else the motif says it
+    let heldLine = null
+    if (openable) {
+      heldLine = (
+        <button type="button" className="text-link" data-write="false" onClick={() => open(entry.type, entry.held.id)}>
+          {sameHeld ? k(isCa ? 'openHeldCa' : 'openHeldCertificate')
+            : k(isCa ? 'heldAsCa' : 'heldAsCertificate', { name: entry.held.name })}
+        </button>
+      )
+    } else if (entry.held && !sameHeld) {
+      heldLine = <span className="rl-meta">{k(isCa ? 'heldAsCa' : 'heldAsCertificate', { name: entry.held.name })}</span>
+    }
+    const codes = SAME_TARGET.has(entry.code) && sameName(params.target, entry.name) ? 'codesSameTarget' : 'codes'
+    const motif = heldLine && entry.code === 'ca_held' ? null
+      : t(`importExport.opnsense.report.${codes}.${entry.code}`, { ...params, defaultValue: entry.text })
+    const reason = FREE_REASON.has(entry.code) && params.reason
     return (
       <RecordRow key={i} data-kind={entry.kind} title={entry.name || '—'}
         badge={<span className="chip">{k(isCa ? 'typeCa' : 'typeCertificate')}</span>}
         meta={motif}
         extra={<>
           {reason && <span className="rl-meta opn-report-reason">{reason}</span>}
-          {entry.held && (canRead(isCa ? 'cas' : 'certificates') ? (
-            <button type="button" className="text-link" data-write="false" onClick={() => open(entry.type, entry.held.id)}>
-              {k(isCa ? 'heldAsCa' : 'heldAsCertificate', { name: entry.held.name })}
-            </button>
-          ) : <span className="rl-meta">{k(isCa ? 'heldAsCa' : 'heldAsCertificate', { name: entry.held.name })}</span>)}
+          {heldLine}
         </>} />
     )
   }

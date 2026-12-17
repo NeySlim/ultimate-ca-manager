@@ -3676,6 +3676,8 @@
         "typeCertificate": "Certificate",
         "heldAsCa": "Already present: {{name}}",
         "heldAsCertificate": "Already present: {{name}}",
+        "openHeldCa": "Open the existing CA",
+        "openHeldCertificate": "Open the existing certificate",
         "codes": {
           "missing_data": "No refid or certificate in this row",
           "unreadable_certificate": "Certificate unreadable",
@@ -3701,6 +3703,23 @@
           "cross_key_weak": "Private key not imported on {{target}}: too weak",
           "cross_key_conflict": "Private key not imported: {{target}} already has another key",
           "cross_key_mismatch": "Private key not imported on {{target}}: it does not match the certificate"
+        },
+        "codesSameTarget": {
+          "pending_weak_key": "Key too weak: not completed",
+          "pending_key_mismatch": "Its private key does not match its certificate: not completed",
+          "pending_offline": "Offline: restore it, then import again",
+          "pending_key_changed": "Its key changed during the import: import again",
+          "pending_changed": "Changed during the import: import again",
+          "pending_deleted": "Deleted during the import",
+          "pending_later_held": "Already holds a certificate of this key issued no earlier",
+          "pending_refused": "Not installed",
+          "held_meanwhile": "Received this certificate during the import",
+          "completion_warning": "Completed, with a warning",
+          "cross_key_unavailable": "Private key not imported: the CA is offline, HSM-bound or awaiting its certificate",
+          "cross_key_unreadable": "Private key not imported: unreadable",
+          "cross_key_weak": "Private key not imported: too weak",
+          "cross_key_conflict": "Private key not imported: the CA already has another key",
+          "cross_key_mismatch": "Private key not imported: it does not match the certificate"
         }
       }
     },
