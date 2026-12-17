@@ -17,6 +17,8 @@ import { integrityMessage } from '../lib/auditIntegrity'
 import { usePermission, usePersistedState, useJob } from '../hooks'
 import { acceptedJob } from '../services/jobs.service'
 import auditService from '../services/audit.service'
+import { certificatesService } from '../services/certificates.service'
+import { serverMs } from '../lib/serverTime'
 import { downloadBlob } from '../lib/utils'
 import { reportSilentFailure } from '../lib/silentFailure'
 import { TYPES, typeOf, typeIcon, presentTypes, effectiveActions, actionLabel } from './activity/activityTypes'
@@ -342,6 +344,20 @@ export default function AuditLogsPage() {
     { id: 'user', label: t('audit.colUser'), fit: true, tone: ['muted', 'small'], cell: (e) => e.username || t('common.system'), skeleton: { width: '70px' } },
     { id: 'result', label: t('audit.colResult'), fit: true, cell: badgeOf, skeleton: { width: '74px', kind: 'pill' } },
   ]
+  // A certificate created after the entry holds an id SQLite handed out again: not the one the entry names
+  const inspectEntry = async (log, type, id) => {
+    setDialog(null)
+    if (type === 'certificate') {
+      const cert = await certificatesService.getById(id).then((r) => r?.data, () => null)
+      const born = serverMs(cert?.created_at)
+      const at = serverMs(log.timestamp)
+      if (cert?.created_at && born > at) {
+        showWarning(t('audit.resourceReplaced'))
+        return
+      }
+    }
+    openEntity(type, id)
+  }
   const card = (e) => ({
     title: resourceOf(e),
     meta: [<span key="type" className="audit-type"><Icon name={typeIcon(typeOf(e.action))} />{actionLabel(e.action, t)}</span>, e.username || t('common.system')],
@@ -354,7 +370,7 @@ export default function AuditLogsPage() {
       {dialog?.kind === 'event' && (
         <EventDialog log={dialog.log} locale={locale} resource={resourceOf(dialog.log)} onClose={() => setDialog(null)}
           canInspect={(type) => hasPermission(type === 'ca' ? 'read:cas' : 'read:certificates')}
-          onInspect={(type, id) => { setDialog(null); openEntity(type, id) }} />
+          onInspect={(type, id) => inspectEntry(dialog.log, type, id)} />
       )}
       {dialog === 'export' && (
         <ExportDialog count={total} onExport={handleExport} onClose={() => setDialog(null)} />

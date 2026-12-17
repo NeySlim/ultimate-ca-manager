@@ -3952,6 +3952,7 @@
     "dateTime": "Fecha / hora",
     "client": "Cliente",
     "inspectCertificate": "Inspeccionar el certificado",
+    "resourceReplaced": "Esta entrada se refiere a un certificado ya eliminado: su número pertenece ahora a un certificado posterior, que no se abre.",
     "viewAuthority": "Ver la autoridad",
     "exportScope_one": "{{count, number}} evento, con la búsqueda y los filtros actuales (10 000 como máximo).",
     "exportScope_other": "{{count, number}} eventos, con la búsqueda y los filtros actuales (10 000 como máximo).",
@@ -6268,7 +6269,7 @@
       "failed": "fallida",
       "noAudit": "Su rol no puede leer el registro de auditoría: solo se muestran las fechas del registro del certificado.",
       "auditFailed": "No se pudo leer el registro de auditoría: solo se muestran las fechas del registro del certificado.",
-      "scope": "Entradas del registro de auditoría entre las últimas {{count}} operaciones sobre certificados, y las fechas del registro del certificado."
+      "scope": "Las últimas {{count}} entradas del registro de auditoría de este certificado, y las fechas del registro del certificado."
     },
     "detach": "Separar en una ventana"
   },

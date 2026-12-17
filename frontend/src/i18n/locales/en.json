@@ -3951,6 +3951,7 @@
     "dateTime": "Date / time",
     "client": "Client",
     "inspectCertificate": "Inspect the certificate",
+    "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
     "viewAuthority": "View the authority",
     "exportScope_one": "{{count, number}} event, with the current search and filters (10,000 at most).",
     "exportScope_other": "{{count, number}} events, with the current search and filters (10,000 at most).",
@@ -6267,7 +6268,7 @@
       "failed": "failed",
       "noAudit": "Your role cannot read the audit log: only the dates of the certificate's record are shown.",
       "auditFailed": "The audit log could not be read: only the dates of the certificate's record are shown.",
-      "scope": "Audit log entries among the latest {{count}} operations on certificates, and the dates of the certificate's record."
+      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
     "detach": "Detach into a window"
   },

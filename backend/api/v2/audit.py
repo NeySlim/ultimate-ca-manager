@@ -38,6 +38,7 @@ def get_logs():
         action: Filter by action type
         category: Filter by category (auth, users, certificates, etc.)
         resource_type: Filter by resource type
+        resource_id: Filter by the id of one resource (exact match, with resource_type)
         success: Filter by success (true/false)
         date_from: Filter from date (ISO format)
         date_to: Filter to date (ISO format)
@@ -58,6 +59,7 @@ def get_logs():
         action_list = request.args.getlist('action')
         category = request.args.get('category')
         resource_type_list = request.args.getlist('resource_type')
+        resource_id = request.args.get('resource_id') or None
         search = request.args.get('search')
         
         # Parse success filter
@@ -77,6 +79,7 @@ def get_logs():
             action=action_list if action_list else None,
             category=category,
             resource_type=resource_type_list if resource_type_list else None,
+            resource_id=resource_id,
             success=success,
             date_from=date_from,
             date_to=date_to,
@@ -151,8 +154,8 @@ def export_logs():
         date_from: Start date (ISO format)
         date_to: End date (ISO format)
         limit: Max records (default: 10000)
-        username, action (repeatable), category, resource_type (repeatable), success, search:
-            the filters of the list
+        username, action (repeatable), category, resource_type (repeatable), resource_id, success,
+            search: the filters of the list
     """
     format = request.args.get('format', 'json')
     limit = parse_request_limit(10000, 50000)
@@ -172,6 +175,7 @@ def export_logs():
         action=action_list or None,
         category=request.args.get('category'),
         resource_type=resource_type_list or None,
+        resource_id=request.args.get('resource_id') or None,
         success=None if success_param is None else success_param.lower() == 'true',
         search=request.args.get('search'),
     )

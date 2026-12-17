@@ -242,6 +242,23 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     expect(dock().querySelector('pre.code-preview')).toHaveTextContent('BEGIN CERTIFICATE')
   })
 
+  it('asks the journal for this certificate only, from its record on, and says so', async () => {
+    mount()
+    await open('open-7', 'web.example.com')
+    fireEvent.click(within(dock().querySelector('.detail-tabs')).getByRole('tab', { name: 'inspector.sections.history' }))
+    expect(await within(dock()).findByText('inspector.history.scope:100')).toBeInTheDocument()
+    expect(mocks.getLogs).toHaveBeenCalledWith({ resource_type: 'certificate', resource_id: 7, date_from: CERT.created_at, per_page: 100 })
+  })
+
+  it('reads the whole journal of a certificate whose record has no creation date', async () => {
+    mocks.getById.mockResolvedValue({ data: { ...CERT, created_at: null } })
+    mount()
+    await open('open-7', 'web.example.com')
+    fireEvent.click(within(dock().querySelector('.detail-tabs')).getByRole('tab', { name: 'inspector.sections.history' }))
+    await waitFor(() => expect(mocks.getLogs).toHaveBeenCalled())
+    expect(mocks.getLogs.mock.calls[0][0]).toEqual({ resource_type: 'certificate', resource_id: 7, per_page: 100 })
+  })
+
   it('reads no journal without the audit right, and says so', async () => {
     env.audit = false
     mount()

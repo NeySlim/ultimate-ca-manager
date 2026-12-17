@@ -97,6 +97,7 @@ tests/test_ws_relay*.py
 tests/test_postgres_schema_of_its_own.py
 tests/test_db_error_parameters_hidden.py
 tests/test_audit_oversized_fields.py
+tests/test_audit_resource_filter.py
 tests/test_audit_stats_scale.py
 tests/test_audit_verify_rows.py
 tests/test_sso_login_identity.py
@@ -198,6 +199,8 @@ tests/test_migration_193*.py
 tests/test_migration_194*.py
 tests/test_migration_195*.py
 tests/test_migration_196*.py
+tests/test_migration_197*.py
+tests/test_migration_198*.py
 tests/test_discovery_protocol.py
 tests/test_cabf_generated_keys.py
 tests/test_cabf_generated_key_paths.py

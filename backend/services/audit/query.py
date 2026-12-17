@@ -3,7 +3,9 @@ import logging
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 from models import db, AuditLog
-from utils.datetime_utils import utc_now
+from sqlalchemy import literal_column
+
+from utils.datetime_utils import utc_now, to_naive_utc
 from utils.sqlite_hints import indexed_by
 from ._constants import CATEGORIES
 
@@ -28,7 +30,8 @@ class AuditQueryMixin:
         date_from: Optional[datetime] = None,
         date_to: Optional[datetime] = None,
         search: Optional[str] = None,
-        category: Optional[str] = None
+        category: Optional[str] = None,
+        resource_id: Optional[str] = None,
     ):
         """The filters of the list, shared with the export so both select the same rows."""
         query = AuditLog.query
@@ -51,14 +54,23 @@ class AuditQueryMixin:
             else:
                 query = query.filter(AuditLog.resource_type == resource_type)
 
+        if resource_id is not None:
+            # The predicate of ix_audit_logs_resource, written out so both engines may use it
+            byte_length = AuditLog.RESOURCE_ID_BYTES[db.engine.dialect.name].replace(
+                'resource_id', 'audit_logs.resource_id')
+            query = query.filter(
+                AuditLog.resource_id == str(resource_id),
+                literal_column(byte_length) <= literal_column(str(AuditLog.RESOURCE_ID_INDEXED)))
+
         if success is not None:
             query = query.filter(AuditLog.success == success)
 
+        # Stored timestamps are naive UTC: an aware bound is compared in UTC on both engines
         if date_from:
-            query = query.filter(AuditLog.timestamp >= date_from)
+            query = query.filter(AuditLog.timestamp >= to_naive_utc(date_from))
 
         if date_to:
-            query = query.filter(AuditLog.timestamp <= date_to)
+            query = query.filter(AuditLog.timestamp <= to_naive_utc(date_to))
 
         if search:
             search_filter = f'%{_like_literal(search)}%'
@@ -83,11 +95,13 @@ class AuditQueryMixin:
         search: Optional[str] = None,
         category: Optional[str] = None,
         order_by=None,
+        resource_id: Optional[str] = None,
     ) -> tuple:
         """*order_by* defaults to the newest first, the id settling equal timestamps."""
         query = AuditQueryMixin._filtered_query(
             username=username, action=action, resource_type=resource_type, success=success,
-            date_from=date_from, date_to=date_to, search=search, category=category)
+            date_from=date_from, date_to=date_to, search=search, category=category,
+            resource_id=resource_id)
         query = query.order_by(*(order_by or (AuditLog.timestamp.desc(), AuditLog.id.desc())))
 
         total = query.count()
@@ -177,7 +191,8 @@ class AuditQueryMixin:
         limit: int = 10000,
         **filters
     ) -> str:
-        """*filters* are those of get_logs: username, action, resource_type, success, search, category."""
+        """*filters* are those of get_logs: username, action, resource_type, resource_id, success, search,
+        category."""
         query = AuditQueryMixin._filtered_query(date_from=date_from, date_to=date_to, **filters)
 
         query = query.order_by(AuditLog.timestamp.desc()).limit(limit)

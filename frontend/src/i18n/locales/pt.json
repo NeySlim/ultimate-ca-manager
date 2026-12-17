@@ -3951,6 +3951,7 @@
     "dateTime": "Data / hora",
     "client": "Cliente",
     "inspectCertificate": "Inspecionar o certificado",
+    "resourceReplaced": "Esta entrada se refere a um certificado já excluído: o número dele pertence agora a um certificado posterior, que não é aberto.",
     "viewAuthority": "Ver a autoridade",
     "exportScope_one": "{{count, number}} evento, com a pesquisa e os filtros atuais (10 000 no máximo).",
     "exportScope_other": "{{count, number}} eventos, com a pesquisa e os filtros atuais (10 000 no máximo).",
@@ -6267,7 +6268,7 @@
       "failed": "falhou",
       "noAudit": "Sua função não pode ler o registro de auditoria: apenas são exibidas as datas do registro do certificado.",
       "auditFailed": "Não foi possível ler o registro de auditoria: apenas são exibidas as datas do registro do certificado.",
-      "scope": "Entradas do registro de auditoria entre as últimas {{count}} operações sobre certificados e as datas do registro do certificado."
+      "scope": "As últimas {{count}} entradas do registro de auditoria deste certificado e as datas do registro do certificado."
     },
     "detach": "Destacar em uma janela"
   },

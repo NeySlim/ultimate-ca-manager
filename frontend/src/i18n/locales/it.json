@@ -3951,6 +3951,7 @@
     "dateTime": "Data / ora",
     "client": "Client",
     "inspectCertificate": "Ispeziona il certificato",
+    "resourceReplaced": "Questa voce indica un certificato poi eliminato: il suo numero appartiene ora a un certificato successivo, che non viene aperto.",
     "viewAuthority": "Visualizza l'autorità",
     "exportScope_one": "{{count, number}} evento, con la ricerca e i filtri correnti (10.000 al massimo).",
     "exportScope_other": "{{count, number}} eventi, con la ricerca e i filtri correnti (10.000 al massimo).",
@@ -6267,7 +6268,7 @@
       "failed": "non riuscito",
       "noAudit": "Il tuo ruolo non può leggere il log di audit: vengono mostrate solo le date del record del certificato.",
       "auditFailed": "Impossibile leggere il log di audit: vengono mostrate solo le date del record del certificato.",
-      "scope": "Voci del log di audit tra le ultime {{count}} operazioni sui certificati, e le date del record del certificato."
+      "scope": "Le ultime {{count}} voci del log di audit per questo certificato, e le date del record del certificato."
     },
     "detach": "Stacca in una finestra"
   },
