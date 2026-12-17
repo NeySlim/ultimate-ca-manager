@@ -166,7 +166,14 @@ def mark_foreign(plan) -> None:
     # database's: another installation may share the master key (a recovery with the original)
     doomed, kept_here, attested = [], 0, []
     for entry in created:
-        if entry.id is None or entry.foreign_resource or not foreign(entry):
+        if entry.id is None:
+            continue
+        if entry.foreign_resource:
+            # Marked by another installation: sealed under this key, only a record accepts it
+            if elsewhere and sealed_here(entry):
+                attested.append(entry.id)
+            continue
+        if not foreign(entry):
             continue
         sealed = sealed_here(entry)
         if sealed and not elsewhere:

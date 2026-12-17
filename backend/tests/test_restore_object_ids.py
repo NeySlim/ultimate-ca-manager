@@ -335,3 +335,23 @@ class TestAnotherInstallationSharingTheMasterKey:
             db.session.commit()
             report = _verify()
             assert [(e['id'], e['code']) for e in report['errors']] == [(later, 'marked_here')], report
+
+    def test_entries_marked_elsewhere_and_back_under_the_key_verify(self, world):
+        # Key K, then another key, then K again: the marks set on the middle installation
+        # arrive with entries that verify under K, so this restore attests them
+        master = Fernet.generate_key().decode('ascii')
+        first, middle, last = world('first', master), world('middle', Fernet.generate_key().decode('ascii')), world('last', master)
+        with first.on():
+            _source_pki()
+            _say('user', 5, 'user_created')
+            blob = _backup(*PKI, 'audit_logs')
+        with middle.on():
+            _restore(blob)
+            assert ('user', '5', 'user_created') in _marked()
+            blob = _backup(*PKI, 'audit_logs')
+        with last.on():
+            _restore(blob)
+            assert ('user', '5', 'user_created') in _marked()
+            report = _verify()
+            assert report['error_count'] == 0, report['errors']
+            assert report['status'] == 'intact'
