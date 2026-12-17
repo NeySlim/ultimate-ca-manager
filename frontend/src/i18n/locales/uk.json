@@ -4158,6 +4158,7 @@
     "perPageLabel": "Подій на сторінці",
     "dateTime": "Дата / час",
     "client": "Клієнт",
+    "foreignResource": "Restored from another installation: this id names no object here",
     "inspectCertificate": "Переглянути сертифікат в інспекторі",
     "resourceReplaced": "Цей запис вказує на вже видалений сертифікат: його номер тепер належить пізнішому сертифікату, який не відкривається.",
     "viewAuthority": "Переглянути ЦС",

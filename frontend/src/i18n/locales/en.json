@@ -3952,6 +3952,7 @@
     "perPageLabel": "Events per page",
     "dateTime": "Date / time",
     "client": "Client",
+    "foreignResource": "Restored from another installation: this id names no object here",
     "inspectCertificate": "Inspect the certificate",
     "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
     "viewAuthority": "View the authority",

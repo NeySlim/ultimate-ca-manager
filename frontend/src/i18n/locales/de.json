@@ -3952,6 +3952,7 @@
     "perPageLabel": "Ereignisse pro Seite",
     "dateTime": "Datum / Uhrzeit",
     "client": "Client",
+    "foreignResource": "Restored from another installation: this id names no object here",
     "inspectCertificate": "Zertifikat prüfen",
     "resourceReplaced": "Dieser Eintrag nennt ein inzwischen gelöschtes Zertifikat: Seine Nummer gehört jetzt einem späteren Zertifikat, das nicht geöffnet wird.",
     "viewAuthority": "CA anzeigen",

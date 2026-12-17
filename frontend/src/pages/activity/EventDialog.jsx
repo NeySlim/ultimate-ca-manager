@@ -36,7 +36,9 @@ export function EventDialog({ log, locale, resource, onClose, onInspect, canInsp
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" onClick={onClose}>{t('common.close')}</button>
         {inspect && (
-          <button type="button" className="btn primary" onClick={() => onInspect(target, id)}>
+          // An entry a restore marked names an id of another installation: nothing here to open
+          <button type="button" className="btn primary" disabled={!!log.foreign_resource}
+            title={log.foreign_resource ? t('audit.foreignResource') : undefined} onClick={() => onInspect(target, id)}>
             {t(target === 'ca' ? 'audit.viewAuthority' : 'audit.inspectCertificate')}
           </button>
         )}

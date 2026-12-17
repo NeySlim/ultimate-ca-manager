@@ -59,4 +59,20 @@ describe('the event dialog', () => {
     expect(row('audit.ipAddress')).toBeUndefined()
     expect(row('audit.client')).toBeUndefined()
   })
+
+  it('turns off the way to inspect an entry naming no object here, and says why', () => {
+    for (const [type, label] of [['certificate', 'audit.inspectCertificate'], ['ca', 'audit.viewAuthority']]) {
+      const onInspect = vi.fn()
+      const { unmount } = render(<EventDialog log={{ ...LOG, resource_type: type, foreign_resource: true }} locale="en" resource="x"
+        onClose={vi.fn()} onInspect={onInspect} canInspect={() => true} />)
+      const button = screen.getByRole('button', { name: label })
+      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('title', 'audit.foreignResource')
+      fireEvent.click(button)
+      expect(onInspect).not.toHaveBeenCalled()
+      unmount()
+    }
+    render(<EventDialog log={{ ...LOG, foreign_resource: false }} locale="en" resource="x" onClose={vi.fn()} onInspect={vi.fn()} canInspect={() => true} />)
+    expect(screen.getByRole('button', { name: 'audit.inspectCertificate' })).toBeEnabled()
+  })
 })

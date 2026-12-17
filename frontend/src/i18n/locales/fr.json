@@ -923,6 +923,7 @@
     "perPageLabel": "Événements par page",
     "dateTime": "Date / heure",
     "client": "Client",
+    "foreignResource": "Restored from another installation: this id names no object here",
     "inspectCertificate": "Inspecter le certificat",
     "resourceReplaced": "Cette entrée désigne un certificat supprimé depuis : son numéro appartient désormais à un certificat plus récent, qui n’est pas ouvert.",
     "viewAuthority": "Voir l’autorité",
