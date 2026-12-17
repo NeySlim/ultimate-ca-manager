@@ -317,6 +317,34 @@ class TestHeldCa:
         assert any(f'keyed {tag}' in e and f'ID {root_id}' in e and 'private key' in e for e in data['errors'])
         assert _row(app, root_id)['prv'] is None and _cas_of_key(app, root) == [root_id]
 
+    def test_a_held_ca_outside_the_read_scope_is_not_named(self, app, auth_client, monkeypatch):
+        from tests.ca_scope_support import World
+        tag = uuid.uuid4().hex[:6]
+        root, _ = _external_root(f'OPN Held Hidden {tag}')
+        r = auth_client.post('/api/v2/import/execute', json={'content': _pem(root), 'options': {'import_cas': True}})
+        assert r.status_code == 200, r.data
+        [root_id] = _cas_holding(app, root)
+        with app.app_context():
+            from models import db, CA
+            db.session.get(CA, root_id).descr = f'OPN Hidden Held {tag}'
+            db.session.commit()
+        world = World(app)
+        try:
+            other = world.ca()
+            role = world.role(permissions=['read:certificates', 'write:certificates', 'write:cas'],
+                              scoped=['read:cas'], ca_ids=[other])
+            client, _ = world.login(world.user(custom_role=role))
+
+            r = _post(client, monkeypatch, [_ca_row(root, f'appliance hidden {tag}')])
+
+            assert r.status_code == 200, r.data
+            data = r.get_json()['data']
+            assert data['imported']['cas'] == 0 and data['skipped'] == 1, data
+            assert any(f'appliance hidden {tag}' in e for e in data['errors']), data
+            assert f'OPN Hidden Held {tag}'.encode() not in r.data and f'ID {root_id}'.encode() not in r.data
+        finally:
+            world.clean()
+
     def test_another_certificate_with_a_held_serial_is_still_refused(self, app, auth_client, monkeypatch):
         tag, root, inter, int_key, held_leaf = self._held_chain(app, auth_client)
         twin = (x509.CertificateBuilder().subject_name(held_leaf.subject).issuer_name(inter.subject)

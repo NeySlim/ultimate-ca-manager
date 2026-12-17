@@ -12,7 +12,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.x509.oid import ExtensionOID
 from utils.cert_issuer import is_self_signed, stored_private_key_matches
 from flask import Blueprint, request, g
-from auth.ca_scope import ALL, read_scope_of, request_in_scope, scope_of
+from auth.ca_scope import ALL, covers, read_scope_of, request_in_scope, scope_of
 from auth.unified import require_auth, has_permission
 from models import db, CA, Certificate
 from models.ca_parent_lock import PARENT_GONE, ParentGone
@@ -802,7 +802,9 @@ def import_items():
             if held is not None:
                 attached_refids[ca_refid] = held.refid
                 stats['cas_skipped'] += 1
-                message = f"CA '{label}' is already held as '{held.descr}' (ID {held.id})"
+                # The CA held is named only within the caller's read:cas scope
+                message = (f"CA '{label}' is already held as '{held.descr}' (ID {held.id})"
+                           if covers(read_scope_of('read:cas'), held.id) else f"CA '{label}' is already held")
                 if _encoded_private_key(ca_data) and not held.has_private_key:
                     message += "; its private key was not imported, the CA's key import stores it"
                 stats['errors'].append(message)
