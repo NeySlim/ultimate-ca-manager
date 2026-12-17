@@ -851,6 +851,9 @@ class RestoreCoreMixin:
 
     def _apply_all(self, backup_data, results, master_key, plan):
         """Every write of a restore, inside the one transaction."""
+        # The archive's audit is written last: no row recreated before it may take an id it names
+        from services.backup import id_counters
+        id_counters.raise_past_archived_audit(plan.rows.get('audit_logs'))
         # Core restores
         checkpoint('core')
         self._restore_users(backup_data, results, plan)
@@ -932,7 +935,6 @@ class RestoreCoreMixin:
         object_ids.mark_foreign(plan)
 
         # Rows of another installation can name ids this one has not handed out yet
-        from services.backup import id_counters
         plan.warnings.extend(id_counters.advance_counters())
 
     def _restore_users(self, backup_data: Dict, results: Dict, plan) -> None:

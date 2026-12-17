@@ -122,3 +122,45 @@ def test_an_ssh_floor_counts_the_ids_other_tables_name(table, other, column):
     def scalar(query):
         return 900 if f'FROM {other}' in query and column in query and '<=' in query else 0
     assert id_counters.FLOORS[table](scalar, lambda query: [], lambda *a: True) == 900
+
+
+@pytest.mark.parametrize('mode', ['replace', 'merge'])
+def test_a_row_recreated_from_a_diverged_copy_takes_no_id_its_audit_names(world, mode):
+    """The archive of a copy of this database (same installation id, so nothing is marked) whose
+    audit names user, template and SSH CA ids this one never handed out: a user, a template and
+    an SSH CA recreated under new ids take none of them, whether the audit is replaced or merged."""
+    from models import User
+    from models.certificate_template import CertificateTemplate
+    from models.ssh import SSHCertificateAuthority
+    from services.backup.installation import METADATA_KEY, installation_id
+    from tests.test_restore_extended_secrets import _ssh_key_material
+    from tests.test_restore_object_ids import _forge
+    named = 30
+    source, target = world('source'), world('target')
+    with target.on():
+        here = installation_id(create=True)
+    with source.on():
+        db.session.add(User(username='diverged-user', email='diverged@example.test',
+                            password_hash='x' * 32, role='viewer', active=True))
+        db.session.add(CertificateTemplate(name='diverged-template', template_type='server',
+                                           extensions_template='{}'))
+        db.session.add(SSHCertificateAuthority(
+            refid='diverged-sshca', descr='diverged SSH CA', ca_type='user',
+            public_key='ssh-ed25519 AAAA diverged', private_key=_ssh_key_material(),
+            key_type='ed25519', fingerprint='SHA256:diverged', serial_counter=1))
+        db.session.commit()
+        for value in range(1, named + 1):
+            for resource_type in ('user', 'template', 'ssh_ca'):
+                _audit(resource_type, value)
+        blob = _service().create_backup(PASSWORD, include={
+            name: name in ('users', 'certificate_templates', 'ssh_cas', 'audit_logs')
+            for name in manifest.SECTIONS})
+    blob = _forge(blob, lambda data: data['metadata'].__setitem__(METADATA_KEY, here))
+    with target.on():
+        _service().restore_backup(blob, PASSWORD, mode=mode)
+        recreated = {
+            'users': User.query.filter_by(username='diverged-user').one().id,
+            'certificate_templates': CertificateTemplate.query.filter_by(name='diverged-template').one().id,
+            'ssh_cas': SSHCertificateAuthority.query.filter_by(refid='diverged-sshca').one().id,
+        }
+        assert all(value > named for value in recreated.values()), recreated

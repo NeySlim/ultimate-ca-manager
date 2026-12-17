@@ -73,6 +73,29 @@ def raise_counter(table, seed) -> None:
     _raise(db.session.connection(), table, seed)
 
 
+def raise_past_archived_audit(entries) -> None:
+    """Before a restore's first write, every counter of NEVER_REUSED_IDS past the ids the archive's
+    audit entries name (at most ID_LIMIT): a row recreated under a new id never takes one of them."""
+    from services.backup.restore.audit_ids import ID_LIMIT
+    from services.database_admin.helpers import AUDIT_TYPES, NEVER_REUSED_IDS
+
+    table_of = {kind: table for table in NEVER_REUSED_IDS for kind in AUDIT_TYPES.get(table, ())}
+    highest = {}
+    for entry in entries or ():
+        table = table_of.get(entry.get('resource_type'))
+        if table is None:
+            continue
+        for value in _183._ids_in_audit([(str(entry.get('resource_id') or ''),)]):
+            highest[table] = max(highest.get(table, 0), min(value, ID_LIMIT))
+    if not highest:
+        return
+    conn = db.session.connection()
+    tables = set(inspect(conn).get_table_names())
+    for table, value in highest.items():
+        if table in tables:
+            _raise(conn, table, value)
+
+
 def advance_counters() -> List[str]:
     """Every table of NEVER_REUSED_IDS past the ids named here, at most ID_LIMIT (an archive
     cannot bring a PostgreSQL sequence to the end of its range); returns the report's warnings."""
