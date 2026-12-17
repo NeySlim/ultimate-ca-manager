@@ -150,6 +150,11 @@ class ImportResult:
             "unverifiable_parents": self.unverifiable_parents,
         }
 
+    def cancel(self, error: str):
+        """The import rolled back: nothing it counted, stored or warned about is reported."""
+        fresh = ImportResult(success=False, errors=[*self.errors, error])
+        self.__dict__.update(fresh.__dict__)
+
 
 @dataclass
 class AnalysisResult:
@@ -414,18 +419,15 @@ class SmartImporter:
         except _ItemRefused as e:
             # Nothing of the bundle is kept: the CA waiting for the certificate stays as it was
             db.session.rollback()
-            result.success = False
-            result.errors.append(str(e))
+            result.cancel(str(e))
         except IntegrityError:
             # A row stored concurrently under the same (CA, serial): no SQL reaches the user
             db.session.rollback()
             logger.warning("Smart import refused by a unique constraint", exc_info=True)
-            result.success = False
-            result.errors.append(f"Import failed: a certificate is {Certificate.DUPLICATE_SERIAL}")
+            result.cancel(f"Import failed: a certificate is {Certificate.DUPLICATE_SERIAL}")
         except Exception as e:
             db.session.rollback()
-            result.success = False
-            result.errors.append(f"Import failed: {str(e)}")
+            result.cancel(f"Import failed: {str(e)}")
 
         return result
     

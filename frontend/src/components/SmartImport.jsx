@@ -140,7 +140,8 @@ export function ImportResultStep({ importResult, onReset, onDone }) {
   const warnings = translatedWarnings(importResult, t)
   const unverifiableParents = importResult?.unverifiable_parents || []
   const cross = crossSummary(importResult)
-  const done = totalImported > 0 || cross.attached > 0
+  // A failed import was rolled back: whatever it counted is not stored
+  const done = importResult?.success !== false && (totalImported > 0 || cross.attached > 0)
   const plural = (n, one) => `${n} ${one}${n > 1 ? 's' : ''}`
 
   return (
@@ -378,7 +379,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
                            (result.certificates_imported || 0) + 
                            (result.cas_imported || 0) +
                            (result.cas_completed || 0)
-      if (totalImported > 0) {
+      if (result.success !== false && totalImported > 0) {
         showSuccess(t('import.successImported', { count: totalImported }))
       }
     } catch (err) {

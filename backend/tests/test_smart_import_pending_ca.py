@@ -124,6 +124,14 @@ def _execute(auth_client, *certs, **options):
     return r.get_json()['data']
 
 
+def _assert_nothing_reported(data):
+    """A rolled-back import reports no count, id or warning of what it undid."""
+    assert [data[k] for k in ('certificates_imported', 'cas_imported', 'cas_completed', 'keys_matched',
+                              'csrs_imported')] == [0] * 5, data
+    assert all(v == [] for v in data['imported_ids'].values()), data
+    assert data['warnings'] == [] and data['warning_details'] == [], data
+
+
 def _audited(app, action, ca_id):
     with app.app_context():
         from models import AuditLog
@@ -391,9 +399,24 @@ class TestNotCompleted:
             data = _execute(auth_client, signed, leaf)
 
         assert data['success'] is False
+        _assert_nothing_reported(data)
         row = _row(app, pending_id)
         assert row['crt'] == '' and row['csr'] and row['serial_number'] is None
         assert _audited(app, 'ca_certificate_installed', pending_id) == 0
+
+    def test_a_refused_batch_reports_nothing_imported(self, app, auth_client):
+        """A new root, then a certificate two CAs wait for: the root is rolled back, so not reported."""
+        root, root_key = _external_root('Refused Batch 504')
+        key = _gen()
+        _pending(app, 'Pending Refused 504', key)
+        _pending(app, 'Pending Refused 504', key, descr='Pending Refused 504 bis')
+        signed = _cert('Pending Refused 504', key, issuer_cert=root, signer=root_key)
+
+        data = _execute(auth_client, root, signed)
+
+        assert data['success'] is False and data['errors'], data
+        _assert_nothing_reported(data)
+        assert _cas_holding(app, root) == []
 
 
 class TestScope:
