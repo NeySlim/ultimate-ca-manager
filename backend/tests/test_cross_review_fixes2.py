@@ -33,7 +33,7 @@ def world_attached(app, auth_client):
     return pki, b, r.get_json()['data']['id']
 
 
-def _cross_key_import(app, auth_client, monkeypatch, prepare, key=None):
+def _cross_key_import(app, auth_client, monkeypatch, prepare, key=None, descr='B cross'):
     """Root B held and prepared by *prepare*; an OPNsense import of B's cross entry carrying a key."""
     pki = build_cross_pki()
     with app.app_context():
@@ -41,7 +41,9 @@ def _cross_key_import(app, auth_client, monkeypatch, prepare, key=None):
         root = CA.query.filter_by(descr=pki.name_b).one()
         prepare(root, pki)
         db.session.commit()
-    cross_row = _row(pki.cross_b, 'B cross')
+    cross_row = _row(pki.cross_b, descr)
+    if descr is None:
+        del cross_row['descr']
     cross_row['prv'] = base64.b64encode(_key_pem(key or pki.key_b)).decode()
     body = _run(auth_client, monkeypatch, [_row(pki.root_a, pki.name_a), cross_row])
     return pki, body
@@ -57,6 +59,15 @@ def test_an_offline_ca_does_not_get_its_key_back_from_an_opnsense_cross_entry(ap
         root = CA.query.filter_by(descr=pki.name_b).one()
         assert root.prv is None and root.offline is True
     assert any('offline' in e for e in body['errors'])
+    [entry] = [m for m in body['messages'] if 'offline' in m['text']]
+    assert (entry['kind'], entry['type'], entry['code'], entry['held']) == ('note', 'ca', 'cross_key_unavailable', None)
+    assert entry['name'] == 'B cross' and entry['params'] == {'target': pki.name_b}, entry
+
+
+def test_a_cross_entry_without_descr_is_named_by_its_label(app, auth_client, monkeypatch):
+    pki, body = _cross_key_import(app, auth_client, monkeypatch, _offline, descr=None)
+    [entry] = [m for m in body['messages'] if m['code'] == 'cross_key_unavailable']
+    assert entry['name'] and 'None' not in entry['text'], entry
 
 
 def test_the_same_key_already_held_is_not_an_error(app, auth_client, monkeypatch):
@@ -74,6 +85,8 @@ def test_a_different_key_is_reported_as_a_mismatch_and_not_stored(app, auth_clie
     with app.app_context():
         assert CA.query.filter_by(descr=pki.name_b).one().prv is None
     assert any('does not match' in e for e in body['errors'])
+    [entry] = [m for m in body['messages'] if 'does not match' in m['text']]
+    assert (entry['kind'], entry['type'], entry['code'], entry['held']) == ('note', 'ca', 'cross_key_mismatch', None)
 
 
 def test_a_key_is_stored_and_audited_on_a_certificate_only_ca(app, auth_client, monkeypatch):

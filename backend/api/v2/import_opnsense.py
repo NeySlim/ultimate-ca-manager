@@ -132,17 +132,16 @@ def _chained_after_completion(ca, notes, messages, deferreds):
                     entry['details'] = head + 'chained: True, renewal: ' + tail
 
 
-def _keep_attached_key(ca, entry, stats):
-    """Store the key an OPNsense cross entry carries (the counterpart's own) under the guards of the key import.
-
-    Returns True when stored; the caller records the audit entry after its commit."""
+def _keep_attached_key(ca, entry, name, stats):
+    """Store the key an OPNsense cross entry carries (the counterpart's own) under the guards of the key import;
+    *name* is the row's label in the report. Returns True when stored; the caller audits after its commit."""
     key = _encoded_private_key(entry)
     if not key:
         return
-    label = f"Private key of cross-certificate '{entry.get('descr')}' not imported: CA '{ca.descr}'"
+    label = f"Private key of cross-certificate '{name}' not imported: CA '{ca.descr}'"
 
     def note(code, text, **params):
-        stats['messages'].append(_message('note', 'ca', entry.get('descr'), code, text,
+        stats['messages'].append(_message('note', 'ca', name, code, text,
                                           dict(params, target=ca.descr)))
     if ca.offline or ca.hsm_key_id or ca.is_pending:
         note('cross_key_unavailable', f"{label} is offline, HSM-bound or awaiting its certificate")
@@ -922,7 +921,7 @@ def import_items():
                 attached_cross.append(attached)
                 attached_refids[ca_refid] = attached[0].refid
                 stats['cas_cross_attached'] = stats.get('cas_cross_attached', 0) + 1
-                if _keep_attached_key(attached[0], ca_data, stats):
+                if _keep_attached_key(attached[0], ca_data, label, stats):
                     keys_stored.append(attached[0])
                 continue
 
