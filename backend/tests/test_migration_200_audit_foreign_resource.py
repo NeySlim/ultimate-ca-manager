@@ -15,9 +15,9 @@ def _step():
     return importlib.import_module(f'migrations._from_2_254.{STEP}')
 
 
-def test_the_step_runs_after_198():
+def test_the_step_runs_right_after_199():
     from migrations._from_2_254 import STEPS
-    assert STEP in STEPS and STEPS.index(STEP) > STEPS.index('198_audit_resource_index')
+    assert STEPS.index(STEP) == STEPS.index('199_ssh_ids_never_reused') + 1
 
 
 def test_sqlite_adds_the_column_false_on_every_entry_once():

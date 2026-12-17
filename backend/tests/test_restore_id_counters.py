@@ -1,9 +1,9 @@
 """After a restore, the id counter of every table whose ids are never handed out again stands
 above every id the restored rows name (#503).
 
-An audit entry restored from another installation names a certificate, an authority or a
-template by its id there; the next one issued here must not take that id and inherit its
-history. Each case runs on installations of its own, on SQLite and on PostgreSQL.
+An audit entry restored from another installation names a user, a certificate, an authority,
+a template, an SSH CA, an SSH certificate or an SSH host by its id there; the next one created
+here must not take that id and inherit its history. Each case runs on installations of its own, on SQLite and on PostgreSQL.
 """
 import pytest
 from sqlalchemy import text
