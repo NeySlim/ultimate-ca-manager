@@ -77,3 +77,30 @@ def test_copy_outside_the_read_scope_is_not_named(app, auth_client):
         ca = db.session.get(CA, pending_id)
         assert keyless_duplicate_warnings(ca, frozenset({pending_id})) == ([], [])
         assert keyless_duplicate_warnings(ca, frozenset({copy_id}))[1][0]['duplicate_id'] == copy_id
+
+
+
+@pytest.mark.parametrize('path', ['upload', '/api/v2/cas/import', '/api/v2/certificates/import', 'smart'])
+def test_no_copy_named_outside_the_callers_read_scope(app, path):
+    """write:cas is global, read:cas limited to the CA in waiting: the copy beside it is not named."""
+    from tests.ca_scope_support import World
+    world = World(app)
+    try:
+        cn = f'Copy Scoped {path[-6:]} 504'
+        pending_id, copy_id, signed = _pending_with_copy(app, cn)
+        role = world.role(permissions=['write:cas', 'read:certificates', 'write:certificates'],
+                          scoped=['read:cas'], ca_ids=[pending_id])
+        client, _ = world.login(world.user(custom_role=role))
+        if path == 'upload':
+            r = client.post(f'/api/v2/cas/{pending_id}/certificate', json={'pem_content': _pem(signed)})
+        elif path == 'smart':
+            r = client.post('/api/v2/import/execute', json={'content': _pem(signed), 'options': {'import_cas': True}})
+        else:
+            r = client.post(path, data={'pem_content': _pem(signed)}, content_type='multipart/form-data')
+        assert r.status_code == 200, r.data
+        data = r.get_json()['data']
+        assert _row(app, pending_id)['csr'] is None and _row(app, copy_id) is not None
+        assert data.get('id', pending_id) == pending_id
+        assert data['warning_details'] == [] and f'{cn} copy'.encode() not in r.data
+    finally:
+        world.clean()
