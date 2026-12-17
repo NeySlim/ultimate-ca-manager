@@ -3508,7 +3508,7 @@ GET /api/v2/audit/export?format=json&limit=10000
 GET /api/v2/audit/export?format=csv&date_from=2026-01-01
 ```
 
-The export takes the filters of the list (`username`, `action` and `resource_type`, repeatable, `category`, `success`, `search`, `date_from`, `date_to`) and holds only the rows they select. A CSV text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula.
+The export takes the filters of the list (`username`, `action` and `resource_type`, repeatable, `resource_id`, `category`, `success`, `search`, `date_from`, `date_to`) and holds only the rows they select. A CSV text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula.
 
 ### Cleanup Old Logs
 ```http
