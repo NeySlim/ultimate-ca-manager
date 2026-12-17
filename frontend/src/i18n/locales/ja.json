@@ -3659,9 +3659,9 @@
       "noItemsSelected": "少なくとも1つのアイテムを選択してください",
       "ignoreCert": "SSL証明書を無視する（自己署名）",
       "sslWarning": "⚠ SSL検証が無効です。接続は中間者攻撃に対して脆弱です。",
-      "completesPending": "Completes the pending CA {{name}}",
-      "alreadyHeld": "Already held",
-      "alreadyHeldAs": "Already held as {{name}}"
+      "completesPending": "保留中の認証局 {{name}} を完了します",
+      "alreadyHeld": "登録済み",
+      "alreadyHeldAs": "{{name}} として登録済み"
     },
     "export": {
       "allCertsTitle": "すべての証明書をエクスポート",
@@ -3955,7 +3955,7 @@
     "perPageLabel": "1ページあたりのイベント数",
     "dateTime": "日付 / 時刻",
     "client": "クライアント",
-    "foreignResource": "Restored from another installation: this id names no object here",
+    "foreignResource": "復元されたエントリ: この ID はここでは別のオブジェクトを指すか、該当するオブジェクトがありません",
     "inspectCertificate": "証明書を確認",
     "resourceReplaced": "このエントリは削除済みの証明書を指しています。その番号は現在、後から作成された証明書のものであり、その証明書は開かれません。",
     "viewAuthority": "認証局を表示",

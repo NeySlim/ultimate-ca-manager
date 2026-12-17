@@ -3839,9 +3839,9 @@
       "noItemsSelected": "Выберите хотя бы один элемент для импорта",
       "ignoreCert": "Игнорировать сертификат SSL (самоподписанный)",
       "sslWarning": "⚠ Проверка SSL отключена. Соединения уязвимы для атак «человек посередине».",
-      "completesPending": "Completes the pending CA {{name}}",
-      "alreadyHeld": "Already held",
-      "alreadyHeldAs": "Already held as {{name}}"
+      "completesPending": "Дополняет ожидающий ЦС {{name}}",
+      "alreadyHeld": "Уже есть в UCM",
+      "alreadyHeldAs": "Уже есть как {{name}}"
     },
     "export": {
       "allCertsTitle": "Экспорт всех сертификатов",
@@ -4161,7 +4161,7 @@
     "perPageLabel": "Событий на странице",
     "dateTime": "Дата / время",
     "client": "Клиент",
-    "foreignResource": "Восстановлено из другой установки: этот идентификатор не называет здесь никакой объект",
+    "foreignResource": "Восстановленная запись: этот идентификатор здесь указывает на другой объект или ни на какой",
     "inspectCertificate": "Открыть сертификат",
     "resourceReplaced": "Эта запись указывает на уже удалённый сертификат: его номер теперь принадлежит более позднему сертификату, который не открывается.",
     "viewAuthority": "Открыть центр сертификации",

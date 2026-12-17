@@ -3659,9 +3659,9 @@
       "noItemsSelected": "Seleziona almeno un elemento da importare",
       "ignoreCert": "Ignora certificato SSL (autofirmato)",
       "sslWarning": "⚠ La verifica SSL è disattivata. Le connessioni sono vulnerabili agli attacchi man-in-the-middle.",
-      "completesPending": "Completes the pending CA {{name}}",
-      "alreadyHeld": "Already held",
-      "alreadyHeldAs": "Already held as {{name}}"
+      "completesPending": "Completa la CA in attesa {{name}}",
+      "alreadyHeld": "Già presente",
+      "alreadyHeldAs": "Già presente come {{name}}"
     },
     "export": {
       "allCertsTitle": "Esporta tutti i certificati",
@@ -3955,7 +3955,7 @@
     "perPageLabel": "Eventi per pagina",
     "dateTime": "Data / ora",
     "client": "Client",
-    "foreignResource": "Restored from another installation: this id names no object here",
+    "foreignResource": "Voce ripristinata: questo ID designa qui un altro oggetto, oppure nessuno",
     "inspectCertificate": "Ispeziona il certificato",
     "resourceReplaced": "Questa voce indica un certificato poi eliminato: il suo numero appartiene ora a un certificato successivo, che non viene aperto.",
     "viewAuthority": "Visualizza l'autorità",

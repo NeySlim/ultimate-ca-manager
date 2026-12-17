@@ -3659,9 +3659,9 @@
       "noItemsSelected": "Bitte wählen Sie mindestens ein Element zum Importieren aus",
       "ignoreCert": "SSL-Zertifikat ignorieren (selbstsigniert)",
       "sslWarning": "⚠ SSL-Überprüfung ist deaktiviert. Verbindungen sind anfällig für Man-in-the-Middle-Angriffe.",
-      "completesPending": "Completes the pending CA {{name}}",
-      "alreadyHeld": "Already held",
-      "alreadyHeldAs": "Already held as {{name}}"
+      "completesPending": "Vervollständigt die ausstehende CA {{name}}",
+      "alreadyHeld": "Bereits vorhanden",
+      "alreadyHeldAs": "Bereits vorhanden als {{name}}"
     },
     "export": {
       "allCertsTitle": "Alle Zertifikate exportieren",
@@ -3955,7 +3955,7 @@
     "perPageLabel": "Ereignisse pro Seite",
     "dateTime": "Datum / Uhrzeit",
     "client": "Client",
-    "foreignResource": "Restored from another installation: this id names no object here",
+    "foreignResource": "Wiederhergestellter Eintrag: Diese ID bezeichnet hier ein anderes Objekt oder keines",
     "inspectCertificate": "Zertifikat prüfen",
     "resourceReplaced": "Dieser Eintrag nennt ein inzwischen gelöschtes Zertifikat: Seine Nummer gehört jetzt einem späteren Zertifikat, das nicht geöffnet wird.",
     "viewAuthority": "CA anzeigen",

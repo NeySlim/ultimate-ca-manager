@@ -3659,9 +3659,9 @@
       "noItemsSelected": "请至少选择一个要导入的项目",
       "ignoreCert": "忽略 SSL 证书（自签名）",
       "sslWarning": "⚠ SSL 验证已禁用。连接容易受到中间人攻击。",
-      "completesPending": "Completes the pending CA {{name}}",
-      "alreadyHeld": "Already held",
-      "alreadyHeldAs": "Already held as {{name}}"
+      "completesPending": "完成待处理的 CA {{name}}",
+      "alreadyHeld": "已存在",
+      "alreadyHeldAs": "已存在，名称为 {{name}}"
     },
     "export": {
       "allCertsTitle": "导出所有证书",
@@ -3955,7 +3955,7 @@
     "perPageLabel": "每页事件数",
     "dateTime": "日期 / 时间",
     "client": "客户端",
-    "foreignResource": "Restored from another installation: this id names no object here",
+    "foreignResource": "已恢复的条目：此编号在这里对应另一个对象，或没有对应对象",
     "inspectCertificate": "查看证书",
     "resourceReplaced": "此条目指向一个已删除的证书：其编号现属于之后创建的证书，该证书不会被打开。",
     "viewAuthority": "查看证书颁发机构",

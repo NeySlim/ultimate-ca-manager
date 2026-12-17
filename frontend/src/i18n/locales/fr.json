@@ -923,7 +923,7 @@
     "perPageLabel": "Événements par page",
     "dateTime": "Date / heure",
     "client": "Client",
-    "foreignResource": "Restored from another installation: this id names no object here",
+    "foreignResource": "Entrée restaurée : cet identifiant désigne ici un autre objet, ou aucun",
     "inspectCertificate": "Inspecter le certificat",
     "resourceReplaced": "Cette entrée désigne un certificat supprimé depuis : son numéro appartient désormais à un certificat plus récent, qui n’est pas ouvert.",
     "viewAuthority": "Voir l’autorité",
@@ -3578,9 +3578,9 @@
       "noItemsSelected": "Veuillez sélectionner au moins un élément à importer",
       "ignoreCert": "Ignorer le certificat SSL (auto-signé)",
       "sslWarning": "⚠ La vérification SSL est désactivée. Les connexions sont vulnérables aux attaques de l’homme du milieu (MITM).",
-      "completesPending": "Completes the pending CA {{name}}",
-      "alreadyHeld": "Already held",
-      "alreadyHeldAs": "Already held as {{name}}"
+      "completesPending": "Complète l’AC en attente {{name}}",
+      "alreadyHeld": "Déjà présent",
+      "alreadyHeldAs": "Déjà présent sous le nom {{name}}"
     },
     "export": {
       "allCertsTitle": "Exporter tous les certificats",
