@@ -736,8 +736,10 @@ def find_pending_ca_for_certificate(cert, scope=None):
         if not covers(scope, record.id) or _awaited_spki(record) != wanted:
             continue
         stored = _record_identity(record)[0] if record.crt else None
-        if stored is not None and stored.public_bytes(serialization.Encoding.DER) == der:
-            continue  # it already holds this very certificate: its request is still unanswered
+        # A CA holding a certificate waits only for a later one: an earlier issue is no renewal
+        if stored is not None and (stored.public_bytes(serialization.Encoding.DER) == der
+                                   or cert.not_valid_before_utc <= stored.not_valid_before_utc):
+            continue
         found.append(record)
     if len(found) > 1:
         raise AmbiguousImportTarget(

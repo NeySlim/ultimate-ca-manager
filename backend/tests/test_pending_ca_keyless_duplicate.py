@@ -9,7 +9,7 @@ import uuid
 import pytest
 
 from tests.test_smart_import_pending_ca import (
-    _cert, _csr_b64, _enc, _external_root, _gen, _name, _pem, _row)
+    _cert, _csr_b64, _enc, _external_root, _gen, _name, _pem, _renewing, _row)
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -258,3 +258,33 @@ def test_no_update_names_the_ca_in_waiting(app, auth_client, path):
 
     assert f'"{cn}" (ID: {pending_id}) is waiting for this certificate' in str(r.get_json()), r.data
     assert _row(app, pending_id)['crt'] in ('', None)
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_older_certificate_renamed_by_the_signer_is_a_new_ca(app, auth_client, path):
+    """An earlier certificate of a renewing CA's key, under another subject, is not its renewal: a new CA, as in 3.9."""
+    cn = f'OldRen {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    key = _gen()
+    ca_id = _renewing(app, cn, _cert(cn, key, issuer_cert=root, signer=root_key, start=1), key)
+    before = _row(app, ca_id)
+    older = _cert(f'{cn} Earlier', key, issuer_cert=root, signer=root_key, start=200)
+    r = auth_client.post(path, data={'pem_content': _pem(older)}, content_type='multipart/form-data')
+    assert r.status_code == 201, r.data
+    assert r.get_json()['data']['id'] != ca_id
+    assert _row(app, ca_id) == before
+
+
+def test_older_certificate_of_a_renewing_ca_resolves_to_its_subject_match(app):
+    """Same subject: the manual imports find the CA by its subject, as find_existing_ca_for_import does."""
+    cn = 'OldSame 504'
+    root, root_key = _external_root(cn)
+    key = _gen()
+    ca_id = _renewing(app, cn, _cert(cn, key, issuer_cert=root, signer=root_key, start=1), key)
+    older = _cert(cn, key, issuer_cert=root, signer=root_key, start=200)
+    with app.app_context():
+        from services.import_service import extract_cert_info, find_pending_ca_for_certificate, resolve_ca_import_target
+        info = extract_cert_info(older)
+        assert find_pending_ca_for_certificate(older) is None
+        target, attached = resolve_ca_import_target(info, older)
+        assert target.id == ca_id and attached is None

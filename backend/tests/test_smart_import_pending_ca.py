@@ -30,13 +30,13 @@ def _gen():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def _cert(cn, key, *, issuer_cert=None, signer=None, ca=True, days=60):
+def _cert(cn, key, *, issuer_cert=None, signer=None, ca=True, days=60, start=1):
     now = datetime.now(timezone.utc)
     signing_key = signer or key
     b = (x509.CertificateBuilder().subject_name(_name(cn))
          .issuer_name(issuer_cert.subject if issuer_cert is not None else _name(cn))
          .public_key(key.public_key()).serial_number(x509.random_serial_number())
-         .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=days))
+         .not_valid_before(now - timedelta(days=start)).not_valid_after(now + timedelta(days=days))
          .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
          .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
          .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(signing_key.public_key()),
@@ -74,6 +74,21 @@ def _pending(app, cn, key, *, prv=True, hsm_key_id=None, descr=None):
         row = CA(refid=str(uuid.uuid4()), descr=descr or cn, crt='', serial=0,
                  csr=_csr_b64(cn, key), prv=_enc(key) if prv else None, hsm_key_id=hsm_key_id,
                  subject=_name(cn).rfc4514_string(), imported_from='external_csr')
+        db.session.add(row)
+        db.session.commit()
+        return row.id
+
+
+def _renewing(app, cn, cert, key):
+    """An active CA holding *cert* and its *key*, with a renewal request of the same key."""
+    with app.app_context():
+        from models import db, CA
+        from services.import_service import extract_cert_info
+        info = extract_cert_info(cert)
+        row = CA(refid=str(uuid.uuid4()), descr=cn, serial=0,
+                 crt=base64.b64encode(_pem(cert).encode()).decode(), prv=_enc(key),
+                 csr=_csr_b64(cn, key), subject=info['subject'], issuer=info['issuer'], ski=info['ski'],
+                 serial_number=str(cert.serial_number), imported_from='external_csr')
         db.session.add(row)
         db.session.commit()
         return row.id
@@ -225,7 +240,7 @@ class TestPendingCaCompleted:
     def test_renewal_request_of_an_active_ca_is_fulfilled_not_skipped(self, app, auth_client):
         root, root_key = _external_root('Renewal 504')
         key = _gen()
-        first = _cert('Active Renewing 504', key, issuer_cert=root, signer=root_key)
+        first = _cert('Active Renewing 504', key, issuer_cert=root, signer=root_key, start=30)
         with app.app_context():
             from models import db, CA
             from services.import_service import extract_cert_info
@@ -297,6 +312,22 @@ class TestPendingCaCompleted:
         assert len(_cas_holding(app, unrelated)) == 1 and data['cas_completed'] == 0
         row = _row(app, ca_id)
         assert row['serial_number'] == str(current.serial_number) and row['csr']
+
+
+    def test_older_certificate_of_a_renewing_ca_is_a_duplicate(self, app, auth_client):
+        """An earlier certificate of the same key and issuer is no answer to the renewal request."""
+        root, root_key = _external_root('Older 504')
+        key = _gen()
+        current = _cert('Active Older 504', key, issuer_cert=root, signer=root_key, start=1)
+        ca_id = _renewing(app, 'Active Older 504', current, key)
+        before = _row(app, ca_id)
+        older = _cert('Active Older 504', key, issuer_cert=root, signer=root_key, start=200)
+
+        data = _execute(auth_client, older)
+
+        assert data['cas_completed'] == 0 and data['imported_ids']['completed_cas'] == [], data
+        assert any('Skipped duplicate' in w for w in data['warnings']), data
+        assert _row(app, ca_id) == before
 
 
 class TestNotCompleted:
