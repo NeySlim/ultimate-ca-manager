@@ -605,7 +605,7 @@ def _select_existing(candidates, cert, kind, replace_cross=False, any_validity=F
     if exact:
         # A CA waiting for this certificate wins over a keyless copy of it (#504)
         if kind == 'CA' and not any(r.has_private_key for r in exact):
-            waiting = [r for r in same_key if r not in exact and r.has_private_key and (not r.crt or r.csr)]
+            waiting = [r for r in same_key if r not in exact and r.has_private_key and awaits_certificate(r, cert)]
             if len(waiting) == 1:
                 return waiting[0]
         return exact[0]
@@ -727,20 +727,9 @@ def find_pending_ca_for_certificate(cert, scope=None):
     from models import CA
     from auth.ca_scope import ALL, covers
     scope = ALL if scope is None else scope
-    wanted = _spki_of(cert)
-    der = cert.public_bytes(serialization.Encoding.DER)
     waiting = CA.query.filter(or_(CA.crt.is_(None), CA.crt == '',
                                   and_(CA.csr.isnot(None), CA.csr != ''))).order_by(CA.id).all()
-    found = []
-    for record in waiting:
-        if not covers(scope, record.id) or _awaited_spki(record) != wanted:
-            continue
-        stored = _record_identity(record)[0] if record.crt else None
-        # A CA holding a certificate waits only for a later one: an earlier issue is no renewal
-        if stored is not None and (stored.public_bytes(serialization.Encoding.DER) == der
-                                   or cert.not_valid_before_utc <= stored.not_valid_before_utc):
-            continue
-        found.append(record)
+    found = [record for record in waiting if covers(scope, record.id) and awaits_certificate(record, cert)]
     if len(found) > 1:
         raise AmbiguousImportTarget(
             f"{len(found)} CAs waiting for a certificate hold this certificate's key; "
@@ -824,8 +813,14 @@ def find_existing_ca_for_import(cert_info, cert, cross_mode='auto', username='sy
 
 
 def awaits_certificate(ca, cert):
-    """True when *ca* waits (pending, or holding a renewal request) for a certificate of *cert*'s key."""
-    return bool(ca.is_pending or ca.csr) and _awaited_spki(ca) == _spki_of(cert)
+    """The one rule for "this CA waits for *cert*" (#504): pending, or holding a certificate and a
+    request; the awaited key is *cert*'s; a held certificate is older (notBefore strictly earlier)."""
+    if ca.crt and not ca.csr:
+        return False
+    if _awaited_spki(ca) != _spki_of(cert):
+        return False
+    stored = _record_identity(ca)[0] if ca.crt else None
+    return stored is None or cert.not_valid_before_utc > stored.not_valid_before_utc
 
 
 def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='system'):

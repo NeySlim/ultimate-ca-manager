@@ -304,3 +304,48 @@ def test_no_update_on_a_ca_waiting_for_another_key_says_it_exists(app, auth_clie
     assert r.status_code == 409, r.data
     body = str(r.get_json())
     assert f'already exists (ID: {held_id})' in body and 'is waiting for this certificate' not in body, body
+
+
+def _keyless_copy(app, cert, descr):
+    with app.app_context():
+        from models import db, CA
+        from services.import_service import extract_cert_info
+        info = extract_cert_info(cert)
+        row = CA(refid=uuid.uuid4().hex[:16], descr=descr, serial=0,
+                 crt=base64.b64encode(_pem(cert).encode()).decode(), prv=None,
+                 subject=info['subject'], issuer=info['issuer'], ski=info['ski'],
+                 serial_number=str(cert.serial_number), imported_from='smart_import')
+        db.session.add(row)
+        db.session.commit()
+        return row.id
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_older_certificate_held_by_a_copy_does_not_roll_back_a_renewing_ca(app, auth_client, path):
+    """A renewing CA holds C2 and its request; a keyless copy holds the earlier C1: C1 lands on the copy."""
+    cn = f'OldCopy {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    key = _gen()
+    ca_id = _renewing(app, cn, _cert(cn, key, issuer_cert=root, signer=root_key, start=1), key)
+    older = _cert(cn, key, issuer_cert=root, signer=root_key, start=200)
+    copy_id = _keyless_copy(app, older, f'{cn} copy')
+    before = _row(app, ca_id)
+    r = auth_client.post(path, data={'pem_content': _pem(older)}, content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['id'] == copy_id, r.data
+    assert _row(app, ca_id) == before
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_no_update_with_an_older_certificate_says_it_exists(app, auth_client, path):
+    """update_existing=false, an earlier certificate of a renewing CA's key: it already exists, nothing waits for it."""
+    cn = f'NoUpdOld {path[8:11]} 504'
+    root, root_key = _external_root(cn)
+    key = _gen()
+    ca_id = _renewing(app, cn, _cert(cn, key, issuer_cert=root, signer=root_key, start=1), key)
+    older = _cert(cn, key, issuer_cert=root, signer=root_key, start=200)
+    r = auth_client.post(path, data={'pem_content': _pem(older), 'update_existing': 'false'},
+                         content_type='multipart/form-data')
+    assert r.status_code == 409, r.data
+    body = str(r.get_json())
+    assert f'already exists (ID: {ca_id})' in body and 'is waiting for this certificate' not in body, body
