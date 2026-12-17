@@ -193,7 +193,8 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
                 pending, cert_pem, username, encrypted_prv=key, deferred=deferred, refuse_earlier=True)
     except import_service.CertificateAlreadyHeld as e:
         # Installed meanwhile by another request: nothing written, nothing completed, no audit kept
-        raise _RowHeld(f"CA '{label}' is already held as '{waiting_name}' (ID {pending.id})", pending) from e
+        shown = f" (ID {pending.id})" if covers(read_scope_of('read:cas'), pending.id) else ''
+        raise _RowHeld(f"CA '{label}' is already held as '{waiting_name}'{shown}", pending) from e
     except FipsRestricted:
         raise
     except ValueError as e:  # refused certificate, unreachable key, later certificate held: never a copy

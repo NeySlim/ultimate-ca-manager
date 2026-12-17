@@ -569,6 +569,25 @@ class TestRacesUnderTheCaLock:
             assert AuditLog.query.filter_by(action='ca_certificate_installed',
                                             resource_id=str(ca_id)).count() == 0
 
+    @pytest.mark.parametrize('readable', [True, False])
+    def test_the_row_held_meanwhile_gives_the_ca_id_only_within_the_read_scope(
+            self, app, auth_client, monkeypatch, readable):
+        from api.v2 import import_opnsense
+        from tests.test_ca_completion_lock import _b64 as _crt, _race
+        from tests.test_ca_import_later_certificate import _ca, _signed
+        cn = f'OPN Lock Scope {uuid.uuid4().hex[:6]}'
+        ca_id, _held, key, root, root_key = _ca(app, cn, csr=True, held_days=200)
+        c2 = _signed(cn, key, root, root_key, 10)
+        _race(monkeypatch, ca_id, commit=False, crt=_crt(c2), serial_number=str(c2.serial_number), csr=None)
+        if not readable:
+            monkeypatch.setattr(import_opnsense, 'read_scope_of', lambda perm: frozenset({ca_id + 100000}))
+
+        data = _import(auth_client, monkeypatch, [_ca_row(c2, f'{cn} copy')], [])
+
+        held = [e for e in data['errors'] if 'already held' in e]
+        assert held, data
+        assert any(f'(ID {ca_id})' in e for e in held) is readable, held
+
     def test_a_deadlock_under_the_ca_lock_answers_409_try_again(self, app, auth_client, monkeypatch):
         from tests.test_ca_completion_lock import _deadlock
         tag = uuid.uuid4().hex[:6]
