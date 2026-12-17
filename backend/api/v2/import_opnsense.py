@@ -210,7 +210,12 @@ def _complete_pending_csr(cert_data, label, crt, caref, username):
 
 
 def _preview_fields(row):
-    found = _preview_status(row)
+    # The preview is read only and never fails the connection test: a row it cannot judge has no status
+    try:
+        found = _preview_status(row)
+    except Exception as exc:
+        logger.debug(f"OPNsense preview skipped a CA row: {exc}")
+        return {}
     return {} if found is None else {'status': found[0], 'target': found[1]}
 
 

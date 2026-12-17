@@ -472,6 +472,20 @@ class TestPreview:
         assert new.get('status') is None and new.get('target') is None, new
         assert _row(app, pending_id)['crt'] == '' and _cas_holding(app, held) == [held_id]
 
+    def test_an_unreadable_key_row_has_no_status_and_does_not_fail_the_test(self, app, auth_client, monkeypatch):
+        """A GOST CA under its own name but not self-signed (AKI differs from SKI): no status, still 200."""
+        from tests.test_ca_parent_confirmation import _gost_pem, _serial
+        tag = uuid.uuid4().hex[:6]
+        gost = x509.load_pem_x509_certificate(_gost_pem(
+            f'OPN Preview Gost {tag}', serial=_serial(), ski=uuid.uuid4().bytes, aki=uuid.uuid4().bytes).encode())
+        root, _ = _external_root(f'OPN Preview Beside Gost {tag}')
+        rows = [_ca_row(gost, 'gost'), _ca_row(root, 'new')]
+
+        _, items = self._preview(auth_client, monkeypatch, rows)
+
+        assert set(items) == {row['refid'] for row in rows}
+        assert items[rows[0]['refid']].get('status') is None, items
+
     def test_a_pending_ca_outside_the_scope_is_not_announced(self, app, auth_client, monkeypatch):
         from api.v2 import import_opnsense
         tag = uuid.uuid4().hex[:6]
