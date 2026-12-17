@@ -3473,7 +3473,7 @@ GET /api/v2/audit/logs?resource_type=certificate&resource_id=42&date_from=2026-0
 }
 ```
 
-`foreign_resource` is true on an entry a restore marked: its `resource_id` is an id of another installation (or of an object restored under a new id), and no object here is its subject. It is outside the entry's seal.
+`foreign_resource` is true on an entry a restore marked: its `resource_id` is an id of another installation (or of an object restored under a new id), and it does not name its subject by that subject's id here (the id names another object, or none). It is outside the entry's seal.
 
 ### Get Audit Log by ID
 ```http
