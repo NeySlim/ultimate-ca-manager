@@ -152,6 +152,14 @@ class _RowRefused(Exception):
     """An appliance row refused: reported, nothing of it kept, the other rows go on."""
 
 
+class _RowHeld(Exception):
+    """The waiting CA took this very certificate meanwhile: the row is skipped, its leaves land on that CA."""
+
+    def __init__(self, message, ca):
+        super().__init__(message)
+        self.ca = ca
+
+
 def _complete_pending_ca(ca_data, label, crt, username, deferreds):
     """The CA of the caller's write:cas scope waiting for this row's certificate, once installed
     on it in a savepoint (#504); None when none waits, or when the row is a cross-certificate of a
@@ -183,6 +191,9 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
         with db.session.begin_nested():
             _, warnings, _ = import_service.install_on_pending_ca(
                 pending, cert_pem, username, encrypted_prv=key, deferred=deferred, refuse_earlier=True)
+    except import_service.CertificateAlreadyHeld as e:
+        # Installed meanwhile by another request: nothing written, nothing completed, no audit kept
+        raise _RowHeld(f"CA '{label}' is already held as '{waiting_name}' (ID {pending.id})", pending) from e
     except FipsRestricted:
         raise
     except ValueError as e:  # refused certificate, unreachable key, later certificate held: never a copy
@@ -823,6 +834,11 @@ def import_items():
             try:
                 completed = _complete_pending_ca(ca_data, label, crt, username, deferreds)
             except _RowRefused as e:
+                stats['cas_skipped'] += 1
+                stats['errors'].append(str(e))
+                continue
+            except _RowHeld as e:
+                attached_refids[ca_refid] = e.ca.refid
                 stats['cas_skipped'] += 1
                 stats['errors'].append(str(e))
                 continue

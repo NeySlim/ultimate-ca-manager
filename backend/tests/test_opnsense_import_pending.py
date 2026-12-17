@@ -540,3 +540,31 @@ class TestPreview:
         assert items[held_row['refid']]['status'] == 'held' and items[held_row['refid']]['target'] is None
         assert f'OPN Preview Hidden {tag}'.encode() not in r.data
         assert f'OPN Preview Held Hidden {tag}'.encode() not in r.data
+
+
+class TestRacesUnderTheCaLock:
+    """What another request did to the waiting CA before its lock is read again under it (#504)."""
+
+    def test_the_certificate_installed_meanwhile_skips_the_row_and_keeps_its_leaves(
+            self, app, auth_client, monkeypatch):
+        from tests.test_ca_completion_lock import _b64 as _crt, _race
+        from tests.test_ca_import_later_certificate import _ca, _signed, _state
+        cn = f'OPN Lock Same {uuid.uuid4().hex[:6]}'
+        ca_id, held, key, root, root_key = _ca(app, cn, csr=True, held_days=200)
+        c2 = _signed(cn, key, root, root_key, 10)
+        leaf = _cert(f'opn-lock-{uuid.uuid4().hex[:6]}.example.test', _gen(), issuer_cert=c2, signer=key, ca=False)
+        raced = _race(monkeypatch, ca_id, commit=False, crt=_crt(c2), serial_number=str(c2.serial_number), csr=None)
+        ca_row = _ca_row(c2, f'{cn} copy')
+
+        data = _import(auth_client, monkeypatch, [ca_row], [_cert_row(leaf, f'{cn} leaf', caref=ca_row['refid'])])
+
+        assert raced, 'the CA row was never locked'
+        assert data['cas_completed'] == 0 and data['imported'] == {'cas': 0, 'certificates': 1}, data
+        assert data['skipped'] == 1, data
+        assert any('already held' in e for e in data['errors']), data
+        assert [caref for _, caref in _certs_holding(app, leaf)] == [_refid(app, ca_id)]
+        assert _state(app, ca_id)['crt'] == _crt(held)  # the simulated write is rolled back with the row
+        with app.app_context():
+            from models import AuditLog
+            assert AuditLog.query.filter_by(action='ca_certificate_installed',
+                                            resource_id=str(ca_id)).count() == 0
