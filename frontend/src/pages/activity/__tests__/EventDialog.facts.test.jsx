@@ -67,12 +67,24 @@ describe('the event dialog', () => {
         onClose={vi.fn()} onInspect={onInspect} canInspect={() => true} />)
       const button = screen.getByRole('button', { name: label })
       expect(button).toBeDisabled()
-      expect(button).toHaveAttribute('title', 'audit.foreignResource')
+      expect(button).not.toHaveAttribute('title')
       fireEvent.click(button)
       expect(onInspect).not.toHaveBeenCalled()
+      // The reason is text of the dialog, after its facts: no tooltip on a disabled button to find it
+      expect(screen.getByRole('note')).toHaveTextContent('audit.foreignResource')
+      expect(document.querySelector('.event-detail > dl.kv ~ [role="note"]')).not.toBeNull()
       unmount()
     }
     render(<EventDialog log={{ ...LOG, foreign_resource: false }} locale="en" resource="x" onClose={vi.fn()} onInspect={vi.fn()} canInspect={() => true} />)
     expect(screen.getByRole('button', { name: 'audit.inspectCertificate' })).toBeEnabled()
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('says why on a marked entry with nothing to inspect too', () => {
+    // A user or a template entry is marked as well: no button, the reason still shows
+    render(<EventDialog log={{ ...LOG, resource_type: 'user', resource_id: '7', foreign_resource: true }} locale="en" resource="x"
+      onClose={vi.fn()} onInspect={vi.fn()} canInspect={() => true} />)
+    expect(screen.queryByRole('button', { name: /audit\.(inspectCertificate|viewAuthority)/ })).toBeNull()
+    expect(screen.getByRole('note')).toHaveTextContent('audit.foreignResource')
   })
 })

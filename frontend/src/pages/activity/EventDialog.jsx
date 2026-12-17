@@ -32,13 +32,14 @@ export function EventDialog({ log, locale, resource, onClose, onInspect, canInsp
           log.ip_address && [t('audit.ipAddress'), <CodeValue value={log.ip_address} label={t('audit.ipAddress')} />],
           log.user_agent && { label: t('audit.client'), value: log.user_agent, long: true },
         ]} />
+        {/* Any marked entry says why its id leads nowhere, button or not: text, not a tooltip */}
+        {log.foreign_resource && <p className="notice" role="note">{t('audit.foreignResource')}</p>}
       </div>
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" onClick={onClose}>{t('common.close')}</button>
         {inspect && (
           // An entry a restore marked names an id of another installation: nothing here to open
-          <button type="button" className="btn primary" disabled={!!log.foreign_resource}
-            title={log.foreign_resource ? t('audit.foreignResource') : undefined} onClick={() => onInspect(target, id)}>
+          <button type="button" className="btn primary" disabled={!!log.foreign_resource} onClick={() => onInspect(target, id)}>
             {t(target === 'ca' ? 'audit.viewAuthority' : 'audit.inspectCertificate')}
           </button>
         )}
