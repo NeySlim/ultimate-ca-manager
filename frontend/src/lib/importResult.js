@@ -17,3 +17,12 @@ export function crossSummary(result) {
     skipped: details.filter(d => d.code === 'cross_certificate_skipped').length,
   }
 }
+
+// The server's warnings, the keyless duplicate a completed CA found (#504) in the page language
+export function translatedWarnings(data, t) {
+  const duplicates = (data?.warning_details || []).filter(d => d.code === 'keyless_duplicate_ca')
+  return (data?.warnings || []).map((w) => {
+    const d = duplicates.find(x => x.message === w)
+    return d ? t('cas.keylessDuplicate', { name: d.duplicate_name, id: d.duplicate_id }) : w
+  })
+}

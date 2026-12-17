@@ -46,3 +46,20 @@ describe('ImportResultStep parents to confirm', () => {
     expect(screen.queryByTestId('unverifiable-parents')).toBeNull()
   })
 })
+
+describe('ImportResultStep pending CAs (#504)', () => {
+  it('reports a CA completed in place of a new one as imported', () => {
+    show({ cas_imported: 0, cas_completed: 1, warning_details: [], warnings: [], errors: [] })
+    expect(screen.getByText('import.importComplete')).toBeInTheDocument()
+    expect(screen.getByTestId('cas-completed').textContent).toContain('import.casCompleted:1')
+  })
+
+  it('names the keyless duplicate in the page language, other warnings as sent', () => {
+    const message = 'CA "Copy" (ID 9) holds the same certificate without its key'
+    show({ cas_completed: 1, errors: [], warnings: [message, 'other warning'],
+           warning_details: [{ code: 'keyless_duplicate_ca', duplicate_id: 9, duplicate_name: 'Copy', message }] })
+    expect(screen.getByText('cas.keylessDuplicate')).toBeInTheDocument()
+    expect(screen.queryByText(message)).toBeNull()
+    expect(screen.getByText('other warning')).toBeInTheDocument()
+  })
+})
