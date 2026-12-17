@@ -4158,7 +4158,7 @@
     "perPageLabel": "Событий на странице",
     "dateTime": "Дата / время",
     "client": "Клиент",
-    "foreignResource": "Restored from another installation: this id names no object here",
+    "foreignResource": "Восстановлено из другой установки: этот идентификатор не называет здесь никакой объект",
     "inspectCertificate": "Открыть сертификат",
     "resourceReplaced": "Эта запись указывает на уже удалённый сертификат: его номер теперь принадлежит более позднему сертификату, который не открывается.",
     "viewAuthority": "Открыть центр сертификации",
