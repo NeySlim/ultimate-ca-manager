@@ -189,7 +189,8 @@ def mark_foreign(plan) -> None:
                            .values(foreign_resource=True).execution_options(synchronize_session=False))
     if attested:
         from services.audit.chain import attest_marks
-        attest_marks(attested)
+        from .transaction import acting_user
+        attest_marks(attested, username=acting_user())
     if doomed:
         plan.warnings.append(MARKED.format(count=len(doomed)))
     if kept_here:

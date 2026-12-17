@@ -183,9 +183,10 @@ def append_entry(entry, session=None, purge_from=None):
     return entry
 
 
-def attest_marks(ids, session=None):
+def attest_marks(ids, username=None):
     """Seal, after the entries a restore marked, the list of those this key seals: the walk
-    accepts their mark. Nothing without a key, or for no id. The caller commits."""
+    accepts their mark. Nothing without a key, or for no id. Raises when it cannot be staged:
+    the restore must not commit marks it does not attest. The caller commits."""
     ids = sorted(set(ids))
     if not ids or chain_key() is None:
         return None
@@ -195,11 +196,16 @@ def attest_marks(ids, session=None):
             spans[-1][1] = value
         else:
             spans.append([value, value])
-    from utils.datetime_utils import utc_now
-    entry = AuditLog(timestamp=utc_now(), username='system', action=MARKS_ACTION,
-                     resource_type='audit', success=True,
-                     details=json.dumps({'marked': spans}, separators=(',', ':')))
-    return append_entry(entry, session)
+    from flask import g, has_request_context
+    from services.audit.staging import stage_audit_entry  # staging imports this module
+    if username is None and has_request_context():
+        username = getattr(getattr(g, 'current_user', None), 'username', None)
+    record = stage_audit_entry(action=MARKS_ACTION, resource_type='audit_log',
+                               username=username or 'system',
+                               details=json.dumps({'marked': spans}, separators=(',', ':')))
+    if record is None:
+        raise RuntimeError('The record of the audit entries this restore marked could not be written')
+    return record
 
 
 def _attested_marks(key):

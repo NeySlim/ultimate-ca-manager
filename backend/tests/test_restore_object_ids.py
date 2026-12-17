@@ -291,6 +291,45 @@ class TestAnotherInstallationSharingTheMasterKey:
             db.session.commit()
             assert [(e['id'], e['code']) for e in _verify()['errors']] == [(between, 'marked_here')]
 
+    def test_the_record_names_who_restored_and_leaves_for_syslog(self, world, monkeypatch):
+        from services.audit import staging
+        from services.audit.chain import MARKS_ACTION
+        from services.backup.restore import transaction
+        sent = []
+        monkeypatch.setattr(staging, 'forward_to_syslog', lambda entry, reload=True: sent.append(entry.action))
+        source, target = _shared_world(world)
+        with source.on():
+            _source_pki()
+            blob = _backup(*PKI, 'audit_logs')
+        with target.on():
+            db.session.add(Certificate(id=57, refid='cert-b', descr='cert B here'))
+            db.session.commit()
+            with transaction.acting('alice'):
+                _restore(blob)
+            record = AuditLog.query.filter_by(action=MARKS_ACTION).one()
+            # As the purge record: the journal's own entry, named after the operator
+            assert (record.username, record.resource_type) == ('alice', 'audit_log')
+            assert MARKS_ACTION in sent
+
+    def test_a_record_that_cannot_be_staged_fails_the_restore_whole(self, world, monkeypatch):
+        source, target = _shared_world(world)
+        with source.on():
+            _source_pki()
+            blob = _backup(*PKI, 'audit_logs')
+        with target.on():
+            db.session.add(Certificate(id=57, refid='cert-b', descr='cert B here'))
+            db.session.commit()
+            before = sorted((e.id, e.action) for e in AuditLog.query.all())
+            monkeypatch.setattr('services.audit.staging.stage_audit_entry', lambda **fields: None)
+            with pytest.raises(Exception):
+                _restore(blob)
+            db.session.rollback()
+            db.session.expire_all()
+            # Marks without their record would be anomalies: nothing of the restore is committed
+            assert sorted((e.id, e.action) for e in AuditLog.query.all()) == before
+            assert _marked() == []
+            assert Certificate.query.filter_by(refid='cert-a').first() is None
+
     def test_an_archive_without_object_ids_marks_the_entries_of_those_objects(self, world):
         source, target = _shared_world(world)
         with source.on():
