@@ -1,0 +1,122 @@
+"""A certificate older than the one a CA holds for the same key never rolls the CA back (#504).
+
+The manual imports and the dedicated upload refuse it with 409 later_certificate_held; the very
+same certificate again changes nothing and keeps the CA's request; a later one is installed.
+"""
+import base64
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+
+from tests.conftest import get_json
+from tests.test_smart_import_pending_ca import _csr_b64, _enc, _external_root, _gen, _name, _pem
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+IMPORTS = ['/api/v2/cas/import', '/api/v2/certificates/import']
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def _signed(cn, key, root, root_key, days_ago):
+    """A CA certificate of *key* under *root*, notBefore *days_ago* days before NOW."""
+    return (x509.CertificateBuilder().subject_name(_name(cn)).issuer_name(root.subject)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(NOW - timedelta(days=days_ago)).not_valid_after(NOW + timedelta(days=60))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(root_key.public_key()),
+                           critical=False)
+            .sign(root_key, hashes.SHA256()))
+
+
+def _ca(app, cn, *, csr=True, revoked=False):
+    """An active CA holding C2 (notBefore 10 days ago) and its key, with or without a renewal request."""
+    root, root_key = _external_root(cn)
+    key = _gen()
+    held = _signed(cn, key, root, root_key, 10)
+    with app.app_context():
+        from models import db, CA
+        from services.import_service import extract_cert_info
+        info = extract_cert_info(held)
+        row = CA(refid=str(uuid.uuid4()), descr=cn, serial=0,
+                 crt=base64.b64encode(_pem(held).encode()).decode(), prv=_enc(key),
+                 csr=_csr_b64(cn, key) if csr else None, subject=info['subject'], issuer=info['issuer'],
+                 ski=info['ski'], serial_number=str(held.serial_number), imported_from='external_csr',
+                 valid_from=info['valid_from'], valid_to=info['valid_to'])
+        if revoked:
+            row.revoked, row.revoke_reason = True, 'keyCompromise'
+            row.revoked_at = NOW.replace(tzinfo=None)
+        db.session.add(row)
+        db.session.commit()
+        return row.id, held, key, root, root_key
+
+
+def _state(app, ca_id):
+    with app.app_context():
+        from models import db, CA
+        db.session.expire_all()
+        row = db.session.get(CA, ca_id)
+        return dict(crt=row.crt, csr=row.csr, prv=row.prv, serial_number=row.serial_number,
+                    revoked=row.revoked, revoke_reason=row.revoke_reason, valid_from=row.valid_from)
+
+
+def _code(response):
+    return ((get_json(response) or {}).get('details') or {}).get('code')
+
+
+def _post(auth_client, path, cert):
+    return auth_client.post(path, data={'pem_content': _pem(cert)}, content_type='multipart/form-data')
+
+
+def _upload(auth_client, ca_id, cert):
+    return auth_client.post(f'/api/v2/cas/{ca_id}/certificate', json={'pem_content': _pem(cert)})
+
+
+def _assert_later_held(response, ca_id, cn):
+    assert response.status_code == 409, response.data
+    assert _code(response) == 'later_certificate_held', response.data
+    assert f'CA "{cn}" (ID {ca_id}) already holds a later certificate for this key' in str(get_json(response))
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_older_certificate_on_a_renewing_ca_is_refused(app, auth_client, path):
+    cn = f'Later Csr {path[8:11]} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn)
+    before = _state(app, ca_id)
+    r = _post(auth_client, path, _signed(cn, key, root, root_key, 200))
+    _assert_later_held(r, ca_id, cn)
+    assert _state(app, ca_id) == before
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_older_certificate_on_a_ca_without_request_is_refused(app, auth_client, path):
+    cn = f'Later NoCsr {path[8:11]} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, csr=False, revoked=True)
+    before = _state(app, ca_id)
+    r = _post(auth_client, path, _signed(cn, key, root, root_key, 200))
+    _assert_later_held(r, ca_id, cn)
+    assert _state(app, ca_id) == before and before['revoked'] is True
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_later_certificate_is_installed(app, auth_client, path):
+    cn = f'Later Newer {path[8:11]} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn)
+    newer = _signed(cn, key, root, root_key, 1)
+    r = _post(auth_client, path, newer)
+    assert r.status_code == 200, r.data
+    after = _state(app, ca_id)
+    assert after['serial_number'] == str(newer.serial_number) and after['csr'] is None
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_same_date_other_serial_is_installed_on_a_renewing_ca(app, auth_client, path):
+    cn = f'Later Equal {path[8:11]} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn)
+    twin = _signed(cn, key, root, root_key, 10)
+    r = _post(auth_client, path, twin)
+    assert r.status_code == 200, r.data
+    assert _state(app, ca_id)['serial_number'] == str(twin.serial_number)

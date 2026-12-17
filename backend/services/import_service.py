@@ -824,6 +824,21 @@ def ca_awaits_certificate(ca, cert):
     return stored is None or cert.not_valid_before_utc > stored.not_valid_before_utc
 
 
+def holds_later_certificate(ca, cert, *, same_date=False):
+    """Whether *ca* holds another certificate of *cert*'s key with a strictly later notBefore
+    (#504); with *same_date*, also one of the same notBefore and another serial number."""
+    stored = _record_identity(ca)[0] if ca.crt else None
+    if stored is None or _spki_of(stored) != _spki_of(cert):
+        return False
+    if stored.not_valid_before_utc != cert.not_valid_before_utc:
+        return stored.not_valid_before_utc > cert.not_valid_before_utc
+    return same_date and stored.serial_number != cert.serial_number
+
+
+def later_certificate_held_message(ca):
+    return f'CA "{ca.descr}" (ID {ca.id}) already holds a later certificate for this key'
+
+
 def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='system'):
     """find_existing_ca_for_import, where the CA waiting for this certificate's key wins over a
     subject match: the signer may move the subject onto a keyless copy or a homonym (#504)."""

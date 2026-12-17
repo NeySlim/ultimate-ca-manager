@@ -160,6 +160,7 @@ tests/test_instance_theme.py
 tests/test_list_sort*.py
 tests/test_smart_import_trust_store.py
 tests/test_pending_ca_keyless_duplicate.py
+tests/test_ca_import_later_certificate.py
 tests/test_smart_import_pending_ca.py
 tests/test_websocket_origin.py
 tests/test_cors_dynamic_origins.py

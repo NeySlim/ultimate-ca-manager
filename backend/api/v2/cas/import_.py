@@ -14,14 +14,15 @@ from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from utils.db_transaction import safe_commit
 from utils.key_codec import MalformedKey
-from utils.response import success_response, error_response, created_response, ALREADY_STORED
+from utils.response import success_response, error_response, created_response, ALREADY_STORED, LATER_CERTIFICATE_HELD
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.cert_issuer import private_key_matches
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
     KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import,
     install_on_pending_ca, find_pending_csr_for_certificate,
-    keyless_duplicate_warnings, ca_awaits_certificate,
+    keyless_duplicate_warnings, ca_awaits_certificate, holds_later_certificate,
+    later_certificate_held_message,
     relink_parent_caref,
     serialize_cert_to_pem, serialize_key_to_pem
 )
@@ -134,6 +135,10 @@ def import_ca():
                     f'CA with subject "{cert_info["cn"]}" already exists (ID: {existing_ca.id})'),
                     409, ALREADY_STORED
                 )
+
+            # An earlier certificate of the key the CA holds never rolls it back, request or not
+            if holds_later_certificate(existing_ca, cert):
+                return error_response(later_certificate_held_message(existing_ca), 409, LATER_CERTIFICATE_HELD)
 
             if existing_ca.is_pending or existing_ca.csr:
                 # A CA still waiting for its certificate, or holding a renewal

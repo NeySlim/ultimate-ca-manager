@@ -62,6 +62,8 @@ def success_response(data=None, message=None, meta=None, status=200):
 
 # The details of a 409 that means the record is already stored, told apart from the other conflicts
 ALREADY_STORED = {'code': 'already_stored'}
+# A CA already holds a certificate of this key issued after the imported one (#504)
+LATER_CERTIFICATE_HELD = {'code': 'later_certificate_held'}
 
 
 def build_problem(message, code=400, details=None, problem_type=None, title=None):
