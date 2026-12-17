@@ -255,6 +255,10 @@ class ImportConflict(ValueError):
     """The record cannot be updated from the imported certificate; nothing was changed."""
 
 
+class CADeletedDuringImport(ImportConflict):
+    """The CA row vanished before its lock was taken: a 409 that names no key problem."""
+
+
 class LaterCertificateHeld(ValueError):
     """The CA holds a certificate of this key issued after the uploaded one (#504)."""
 
@@ -439,7 +443,7 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
 
     # The key state is read again under the CA row lock: an HSM key attached since the decision is seen
     if lock_ca_row(existing_ca.id) is None:
-        raise ImportConflict('CA was deleted during the operation')
+        raise CADeletedDuringImport('CA was deleted during the operation')
     if not key_pem and (existing_ca.prv, existing_ca.hsm_key_id) != decided_on:
         raise ImportConflict('The key of this CA changed during the import; import the certificate again')
     # A later certificate installed since the caller's check wins: the date rule is decided on the locked row
@@ -843,7 +847,8 @@ def holds_certificate(ca, cert):
 
 def keep_held_certificate(ca, *, name=None, description=None, scope=None, username='system'):
     """The very certificate *ca* holds, imported again: key, request and chain stay as they are, only
-    the labels given apply (audited when they change). Returns (data, error response or None)."""
+    the labels given apply (audited and announced as ca.updated when they change). Returns (data,
+    error response or None)."""
     from services.audit_service import AuditService
     from services.ca import labels as ca_labels
     import logging

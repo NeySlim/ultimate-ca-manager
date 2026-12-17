@@ -4726,7 +4726,7 @@ unchanged. With `cross_mode` `replace`, a certificate of another issuer is insta
 The very certificate the CA holds, sent again, answers `200` `CA certificate already installed` and
 changes nothing: the CA keeps its key (software or HSM, even when the file carries one), its request
 and its parent; on the two import routes only a `name` or `description` given is applied, audited as
-`ca_updated`. With that same certificate, a key in the file is stored only on a CA that holds none.
+`ca_updated` and announced by a `ca.updated` webhook when it changes. With that same certificate, a key in the file is stored only on a CA that holds none.
 Several CAs waiting for the same key, or a certificate the CA refuses (its HSM out of
 reach included), fail the whole import with an error naming the certificate. Installing a certificate
 on a CA (this import, `POST /api/v2/cas/import`, `POST /api/v2/certificates/import` or

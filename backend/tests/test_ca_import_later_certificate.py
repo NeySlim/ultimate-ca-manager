@@ -330,3 +330,35 @@ def test_a_ca_deleted_before_the_lock_is_a_409(app, auth_client, monkeypatch, ro
     r = _upload(auth_client, ca_id, cert) if route == 'upload' else _post(auth_client, route, cert)
     assert r.status_code == 409, r.data
     assert get_json(r)['message'] == 'CA was deleted during the operation'
+
+
+def test_smart_import_decides_the_date_on_the_locked_row(app, auth_client, monkeypatch):
+    """A CA that took a later certificate after the smart import found it is not rolled back."""
+    cn = 'Later Race smart 504'
+    ca_id, held, key, root, root_key = _ca(app, cn)
+    older = _signed(cn, key, root, root_key, 200)
+    before = _state(app, ca_id)
+    from services import import_service
+
+    def found_before_the_later_certificate(cert, scope=None):
+        from models import db, CA
+        return db.session.get(CA, ca_id)
+    monkeypatch.setattr(import_service, 'find_pending_ca_for_certificate', found_before_the_later_certificate)
+    r = auth_client.post('/api/v2/import/execute', json={'content': _pem(older), 'options': {'import_cas': True}})
+    assert r.status_code == 200, r.data
+    assert get_json(r)['data']['success'] is False, r.data
+    assert _state(app, ca_id) == before
+
+
+def test_ca_import_of_a_later_certificate_is_announced(app, auth_client, monkeypatch):
+    """/cas/import announces a certificate change as /certificates/import does."""
+    cn = 'Later Announce 504'
+    ca_id, held, key, root, root_key = _ca(app, cn, csr=False)
+    newer = _signed(cn, key, root, root_key, 1)
+    from services import webhook_service
+    sent = []
+    monkeypatch.setattr(webhook_service, 'emit_ca_updated', lambda ca_dict, **kw: sent.append((ca_dict['id'], kw.get('changes'))))
+    r = _post(auth_client, '/api/v2/cas/import', newer)
+    assert r.status_code == 200, r.data
+    assert _state(app, ca_id)['serial_number'] == str(newer.serial_number)
+    assert (ca_id, {'certificate': 'imported'}) in sent, sent

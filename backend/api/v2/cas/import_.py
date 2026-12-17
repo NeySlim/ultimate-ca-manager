@@ -215,6 +215,8 @@ def import_ca():
             from auth.certificate_sessions import close_if_now_blocked
             close_if_now_blocked(existing_ca, was_blocked, f'their CA {existing_ca.descr} was revoked or put on hold '
                                  'by its issuer when its certificate was imported', username=username)
+            from services.webhook_service import emit_ca_updated
+            emit_ca_updated(existing_ca.to_dict(), actor=username, changes={'certificate': 'imported'})
 
             message = f'CA "{existing_ca.descr}" updated (already existed)'
             if key_dropped:

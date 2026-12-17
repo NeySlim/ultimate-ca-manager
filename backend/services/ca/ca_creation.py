@@ -853,7 +853,7 @@ class CACreationMixin:
         from services.hsm.ca_key_loader import get_ca_signing_key
         # Imported here: import_service imports smart_import, which imports this module
         from services.import_service import (
-            CrossCertificateImport, ImportConflict, LaterCertificateHeld, holds_later_certificate,
+            CADeletedDuringImport, CrossCertificateImport, LaterCertificateHeld, holds_later_certificate,
             later_certificate_held_message, lock_ca_row, refused_as_cross_certificate)
         from utils.ca_profile import validate_ca_certificate
         from utils.key_match import certificate_matches_private_key
@@ -881,7 +881,7 @@ class CACreationMixin:
         if refuse_earlier:
             # The certificate held is read on the row locked until the caller's commit (#504)
             if lock_ca_row(ca.id) is None:
-                raise ImportConflict('CA was deleted during the operation')
+                raise CADeletedDuringImport('CA was deleted during the operation')
             was_pending = ca.is_pending
         # A certificate from another issuer than the stored one, while that one is
         # still valid, is a cross-certificate (#400); replace_cross lets an intermediate

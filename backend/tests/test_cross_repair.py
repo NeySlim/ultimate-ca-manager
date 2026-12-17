@@ -674,3 +674,15 @@ def test_restore_primary_answers_a_date_refusal_with_a_409(app, auth_client, mon
     assert r.get_json()['details']['code'] == 'later_certificate_held'
     with app.app_context():
         assert db.session.get(CA, ids['x']).caref
+
+
+def test_restore_primary_on_a_deleted_ca_names_the_deletion(app, auth_client, monkeypatch):
+    from services import import_service
+    pki, ids = _world(app, with_root_b=False)
+
+    def deleted(*args, **kwargs):
+        raise import_service.CADeletedDuringImport('CA was deleted during the operation')
+    monkeypatch.setattr(import_service, 'update_ca_from_import', deleted)
+    r = auth_client.post(f"/api/v2/cas/{ids['x']}/restore-primary", json={'certificate': pem(pki.root_b)})
+    assert r.status_code == 409, r.data
+    assert r.get_json()['details']['code'] == 'ca_deleted'

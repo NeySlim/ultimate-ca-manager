@@ -622,7 +622,7 @@ class SmartImporter:
             _, warnings, _ = install_on_pending_ca(
                 pending, ca_obj.raw_pem.encode(), username,
                 encrypted_prv=_encrypt_prv(key_obj.raw_pem) if key_obj is not None else None,
-                name=name, description=description, deferred=deferred)
+                name=name, description=description, deferred=deferred, refuse_earlier=True)
         except FipsRestricted:
             raise
         except ValueError as e:  # the key unreachable, the certificate refused: never a keyless copy instead
