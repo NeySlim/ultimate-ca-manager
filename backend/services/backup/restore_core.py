@@ -27,7 +27,7 @@ from .errors import BackupSchemaError, RestoreFilesUnwritable
 from .export_generic import REFERENCE_SUFFIX
 from .restore import RestorePlan, single_transaction
 from .restore.transaction import checkpoint, expect_rows, tick, ticking
-from .restore import audit_ids
+from .restore import audit_ids, object_ids
 from .restore.kept_states import held_here, put_back
 from .manifest import SECTIONS
 from .section_store import SectionStore, section_kind, section_length
@@ -929,6 +929,7 @@ class RestoreCoreMixin:
             logger.info("Restore: %s key(s) of an archive without generated_keys recorded",
                         _presume_archived_keys(backup_data))
         audit_ids.settle(plan)
+        object_ids.mark_foreign(plan)
 
         # Rows of another installation can name ids this one has not handed out yet
         from services.backup import id_counters
@@ -1336,6 +1337,7 @@ class RestoreCoreMixin:
         plan = plan if plan is not None else RestorePlan.build(backup_data)
         from .restore_extended import _refuse_a_taken_key
         taken = {}
+        object_ids.prepare(plan, 'certificate_authorities')
 
         for ca_data in backup_data.get('certificate_authorities', []):
             ca = CA.query.filter_by(refid=ca_data['refid']).first()
@@ -1355,7 +1357,8 @@ class RestoreCoreMixin:
             was_in_mode = bool(ca is not None and ca.cabf_mode)
             if ca is None:
                 # descr and crt are NOT NULL; both are overwritten below
-                ca = CA(refid=ca_data['refid'], descr=ca_data.get('descr'), crt='')
+                ca = CA(id=object_ids.take(plan, 'certificate_authorities', ca_data, CA),
+                        refid=ca_data['refid'], descr=ca_data.get('descr'), crt='')
                 db.session.add(ca)
 
             # Every column the manifest declares, references resolved through
@@ -1363,6 +1366,7 @@ class RestoreCoreMixin:
             # manifest marks them `handled`): only this method holds the
             # archive's master key, so only it can put them back.
             apply_columns(ca, 'certificate_authorities', ca_data, plan)
+            object_ids.record(plan, 'certificate_authorities', ca_data, ca)
 
             # '' is the sentinel for a CA awaiting its external certificate
             # (migration 079) and the column is NOT NULL: writing None there
@@ -1396,6 +1400,7 @@ class RestoreCoreMixin:
 
         written = []
         kept_revocations = self.__dict__.setdefault('_kept_revocations', [])
+        object_ids.prepare(plan, 'certificates')
         for cert_data in backup_data.get('certificates', []):
             cert = Certificate.query.filter_by(refid=cert_data['refid']).first()
 
@@ -1417,14 +1422,15 @@ class RestoreCoreMixin:
                 revoke_reason=cert.revoke_reason, invalidity_at=cert.invalidity_at)
             if cert is None:
                 # descr is NOT NULL; overwritten by apply_columns below
-                cert = Certificate(refid=cert_data['refid'],
-                                   descr=cert_data.get('descr'))
+                cert = Certificate(id=object_ids.take(plan, 'certificates', cert_data, Certificate),
+                                   refid=cert_data['refid'], descr=cert_data.get('descr'))
                 db.session.add(cert)
 
             # Every column of the section, references resolved through the
             # plan; the PEMs and the key are `handled` and set right after.
             if not apply_columns(cert, 'certificates', cert_data, plan):
                 continue    # left out, and listed: nothing more is written for it
+            object_ids.record(plan, 'certificates', cert_data, cert)
 
             cert.crt = (
                 base64.b64encode(cert_data['certificate_pem'].encode()).decode()

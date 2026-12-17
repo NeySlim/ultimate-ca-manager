@@ -26,6 +26,8 @@ NOT_RESTORED_AS_ARCHIVED = {
         "sealed under each archive's own salt and nonce: never the same bytes twice",
     ('certificates', 'private_key_pem_encrypted'):
         "sealed under each archive's own salt and nonce: never the same bytes twice",
+    ('audit_logs', 'foreign_resource'):
+        "set on an entry merged from another installation: it names an id of the source",
 }
 
 # {(section, column): exception} -- columns whose model refuses a generic value.

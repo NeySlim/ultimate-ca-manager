@@ -172,8 +172,10 @@ def apply_section(section_name: str, rows: List[Dict[str, Any]],
                                attribute_of, plan):
             plan.place(section_name, row, instance)
             applied += 1
-            if created and section_name == audit_ids.SECTION and not keep_ids:
-                plan.audit_new += 1
+            if created and section_name == audit_ids.SECTION:
+                plan.audit_created.append(instance)
+                if not keep_ids:
+                    plan.audit_new += 1
 
     db.session.flush()
     return applied
@@ -255,6 +257,8 @@ def _apply_row(section_name, section, instance, row, columns, attribute_of, plan
             continue          # the dedicated restorer owns this column
         if name == 'id':
             continue          # the target keeps its own key
+        if name == 'foreign_resource' and not new and section_name == audit_ids.SECTION:
+            continue          # an entry here keeps its own mark (restore/object_ids.py)
         if section_name == _PROFILES and name in _PROFILE_IDENTITY:
             continue          # restored_identity decides, below
         column = columns.get(name)
