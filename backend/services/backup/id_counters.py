@@ -49,6 +49,7 @@ def _raise(conn, table, seed) -> int:
     current = conn.execute(text("SELECT pg_sequence_last_value(CAST(:s AS regclass))"),
                            {'s': sequence}).scalar() or 0
     if seed > current:
+        # setval is not undone with the transaction: a failure leaves the counter raised, never lowered
         conn.execute(text("SELECT setval(CAST(:s AS regclass), :n, true)"), {'s': sequence, 'n': seed})
     return max(current, seed)
 
