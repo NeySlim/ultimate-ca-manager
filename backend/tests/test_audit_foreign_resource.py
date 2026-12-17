@@ -158,3 +158,21 @@ def test_marks_against_many_records_are_checked_in_near_linear_time(app, monkeyp
     monkeypatch.setattr(_Counted, 'budget', 40 * (len(spans) + len(marked)))
     report = _finish_with(monkeypatch, marked, spans)
     assert report['error_count'] == 20_000
+
+
+def test_the_csv_export_ends_each_row_with_the_mark(world):
+    import csv
+    import io
+    from services.audit_service import AuditService
+    here = world('here')
+    with here.on():
+        ids = _entries('csv_mark', 2)
+        _mark(ids[1])
+        rows = list(csv.reader(io.StringIO(AuditService.export_logs(format='csv', action='csv_mark_1'))))
+        header, values = rows[0], {int(r[0]): r for r in rows[1:]}
+        assert header[-1] == 'foreign_resource' and header[:-1] == [
+            'id', 'timestamp', 'username', 'action', 'resource_type', 'resource_id', 'details',
+            'ip_address', 'success']
+        assert values[ids[1]][-1] == 'True'
+        rows = list(csv.reader(io.StringIO(AuditService.export_logs(format='csv', action='csv_mark_0'))))
+        assert rows[1][-1] == 'False' and len(rows[1]) == len(header)

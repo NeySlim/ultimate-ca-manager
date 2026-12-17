@@ -212,13 +212,13 @@ class AuditQueryMixin:
             output = io.StringIO()
             writer = csv.writer(output)
             writer.writerow(['id', 'timestamp', 'username', 'action', 'resource_type',
-                             'resource_id', 'details', 'ip_address', 'success'])
+                             'resource_id', 'details', 'ip_address', 'success', 'foreign_resource'])
             from utils.csv_cells import csv_row
             for log in logs:
                 writer.writerow(csv_row([
                     log.id, log.timestamp, log.username, log.action,
                     log.resource_type, log.resource_id, log.details,
-                    log.ip_address, log.success
+                    log.ip_address, log.success, bool(log.foreign_resource)
                 ]))
             return output.getvalue()
 
