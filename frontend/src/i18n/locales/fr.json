@@ -924,7 +924,7 @@
     "dateTime": "Date / heure",
     "client": "Client",
     "inspectCertificate": "Inspecter le certificat",
-    "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
+    "resourceReplaced": "Cette entrée désigne un certificat supprimé depuis : son numéro appartient désormais à un certificat plus récent, qui n’est pas ouvert.",
     "viewAuthority": "Voir l’autorité",
     "exportScope_one": "{{count, number}} événement, avec la recherche et les filtres en cours (10 000 au plus).",
     "exportScope_other": "{{count, number}} événements, avec la recherche et les filtres en cours (10 000 au plus).",
@@ -6268,7 +6268,7 @@
       "failed": "échec",
       "noAudit": "Votre rôle ne peut pas lire le journal d’audit : seules les dates de la fiche du certificat sont affichées.",
       "auditFailed": "Le journal d’audit n’a pas pu être lu : seules les dates de la fiche du certificat sont affichées.",
-      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
+      "scope": "Les {{count}} dernières entrées du journal d’audit pour ce certificat, et les dates de la fiche du certificat."
     },
     "detach": "Détacher dans une fenêtre"
   },

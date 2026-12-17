@@ -3951,7 +3951,7 @@
     "dateTime": "Datum / Uhrzeit",
     "client": "Client",
     "inspectCertificate": "Zertifikat prüfen",
-    "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
+    "resourceReplaced": "Dieser Eintrag nennt ein inzwischen gelöschtes Zertifikat: Seine Nummer gehört jetzt einem späteren Zertifikat, das nicht geöffnet wird.",
     "viewAuthority": "CA anzeigen",
     "exportScope_one": "{{count, number}} Ereignis, mit der aktuellen Suche und den aktuellen Filtern (höchstens 10.000).",
     "exportScope_other": "{{count, number}} Ereignisse, mit der aktuellen Suche und den aktuellen Filtern (höchstens 10.000).",
@@ -6268,7 +6268,7 @@
       "failed": "fehlgeschlagen",
       "noAudit": "Ihre Rolle darf das Audit-Protokoll nicht lesen: Es werden nur die Daten des Zertifikatseintrags angezeigt.",
       "auditFailed": "Das Audit-Protokoll konnte nicht gelesen werden: Es werden nur die Daten des Zertifikatseintrags angezeigt.",
-      "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
+      "scope": "Die letzten {{count}} Einträge des Audit-Protokolls zu diesem Zertifikat sowie die Daten des Zertifikatseintrags."
     },
     "detach": "In ein Fenster lösen"
   },
