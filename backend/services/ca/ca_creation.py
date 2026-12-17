@@ -968,8 +968,9 @@ class CACreationMixin:
         ca.issuer = cert.issuer.rfc4514_string()
         ca.serial_number = str(cert.serial_number)
         ca.ski = new_ski
-        ca.valid_from = cert.not_valid_before_utc
-        ca.valid_to = cert.not_valid_after_utc
+        # Naive UTC as the column holds it: a deferred caller reads the row before any reload
+        ca.valid_from = to_naive_utc(cert.not_valid_before_utc)
+        ca.valid_to = to_naive_utc(cert.not_valid_after_utc)
         ca.path_length = new_path_length
         ca.csr = None  # the outstanding CSR is fulfilled
         from services.cabf import activation as cabf_activation
