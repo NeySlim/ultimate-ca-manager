@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from models import CA, db
 from tests.conftest import get_json
-from tests.test_ca_parent_confirmation import _audits, _gost_pem, _import, _rsa_pem, _serial, _tag
+from tests.test_ca_parent_confirmation import _audits, _gost_pem, _import, _later, _rsa_pem, _serial, _tag
 
 UNLINKED = 'ca_parent_unlinked'
 
@@ -147,7 +147,7 @@ def _aki_pem(cn, key, issuer_cn, signer, signer_ski):
     name = lambda v: x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, v)])  # noqa: E731
     cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(name(issuer_cn))
             .public_key(key.public_key()).serial_number(_serial())
-            .not_valid_before(dt.datetime(2026, 1, 1)).not_valid_after(dt.datetime(2036, 1, 1))
+            .not_valid_before(_later()).not_valid_after(dt.datetime(2036, 1, 1))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .add_extension(x509.AuthorityKeyIdentifier(signer_ski, None, None), critical=False)
             .sign(signer, hashes.SHA256()))
@@ -219,7 +219,7 @@ def _ed_pem(cn, key, issuer_cn=None, signer=None):
     name = lambda v: x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, v)])  # noqa: E731
     cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(name(issuer_cn or cn))
             .public_key(key.public_key()).serial_number(_serial())
-            .not_valid_before(dt.datetime(2026, 1, 1)).not_valid_after(dt.datetime(2036, 1, 1))
+            .not_valid_before(_later()).not_valid_after(dt.datetime(2036, 1, 1))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key((signer or key).public_key()),
@@ -256,7 +256,7 @@ def _kid_pem(cn, key, issuer_cn, signer, named_key):
     name = lambda v: x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, v)])  # noqa: E731
     cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(name(issuer_cn))
             .public_key(key.public_key()).serial_number(_serial())
-            .not_valid_before(dt.datetime(2026, 1, 1)).not_valid_after(dt.datetime(2036, 1, 1))
+            .not_valid_before(_later()).not_valid_after(dt.datetime(2036, 1, 1))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(named_key.public_key()),
@@ -370,7 +370,8 @@ def test_a_move_to_the_root_record_of_the_same_key_is_not_audited_as_a_dropped_p
     pki, ids = _world(app)
     made.extend(ids.values())
     before = _audits(app, UNLINKED, ids['i'])
-    renewed = make_cert(f'Cross Int B {pki.tag}', pki.key_int, pki.name_b, pki.key_b, days=300, path_length=0)
+    renewed = make_cert(f'Cross Int B {pki.tag}', pki.key_int, pki.name_b, pki.key_b, days=300, path_length=0,
+                        not_before=dt.datetime.now(dt.timezone.utc))
     assert _import(auth_client, pem(renewed), cross_mode='replace')['id'] == ids['i']
     with app.app_context():
         assert db.session.get(CA, ids['i']).caref == db.session.get(CA, ids['b']).refid
@@ -498,19 +499,23 @@ def _case_re_keyed(app, auth_client, made):
     tag, old_key = _tag(), _key()
     root = _import(auth_client, pem(make_cert(f'Tbl Rekey {tag}', old_key)))
     made.append(root['id'])
-    child = _import(auth_client, pem(make_cert(f'Tbl Rekey Child {tag}', _key(), f'Tbl Rekey {tag}', old_key)))
+    key = _key()
+    child = _import(auth_client, pem(make_cert(f'Tbl Rekey Child {tag}', key, f'Tbl Rekey {tag}', old_key)))
     made.append(child['id'])
     _import(auth_client, pem(make_cert(f'Tbl Rekey {tag}', _key())), cross_mode='replace')
-    return child['id'], root['refid']
+    return child['id'], root['refid'], lambda: pem(make_cert(
+        f'Tbl Rekey Child {tag}', key, f'Tbl Rekey {tag}', old_key, not_before=dt.datetime.now(dt.timezone.utc)))
 
 
 def _case_other_name(app, auth_client, made):
     tag, root_key = _tag(), _key()
     root = _import(auth_client, _rsa_pem(f'Tbl Root {tag}', root_key, serial=_serial()))
     stray = _import(auth_client, _rsa_pem(f'Tbl Stray {tag}', _key(), serial=_serial()))
-    child = _import(auth_client, _rsa_pem(f'Tbl Child {tag}', _key(), f'Tbl Root {tag}', root_key, serial=_serial()))
+    key = _key()
+    child = _import(auth_client, _rsa_pem(f'Tbl Child {tag}', key, f'Tbl Root {tag}', root_key, serial=_serial()))
     made.extend([root['id'], stray['id'], child['id']])
-    return child['id'], stray['refid']
+    return child['id'], stray['refid'], lambda: _rsa_pem(
+        f'Tbl Child {tag}', key, f'Tbl Root {tag}', root_key, serial=_serial())
 
 
 def _case_named_key_disproves(app, auth_client, made, *, aki=True):
@@ -518,22 +523,25 @@ def _case_named_key_disproves(app, auth_client, made, *, aki=True):
     root_cn = f'Tbl Named {tag}'
     root = _import(auth_client, _kid_pem(root_cn, root_key, root_cn, root_key, root_key))
     made.append(root['id'])
+    key, signer = _key(), _key()
     if aki:
-        pem = _kid_pem(f'Tbl Named Child {tag}', _key(), root_cn, _key(), root_key)
+        build = lambda: _kid_pem(f'Tbl Named Child {tag}', key, root_cn, signer, root_key)  # noqa: E731
     else:
-        pem = _rsa_pem(f'Tbl Named Child {tag}', _key(), root_cn, _key(), serial=_serial())
-    child = _import(auth_client, pem)
+        build = lambda: _rsa_pem(f'Tbl Named Child {tag}', key, root_cn, signer, serial=_serial())  # noqa: E731
+    child = _import(auth_client, build())
     made.append(child['id'])
-    return child['id'], root['refid']
+    return child['id'], root['refid'], build
 
 
 def _case_unverifiable(app, auth_client, made):
     tag, ski = _tag(), uuid.uuid4().bytes
     gost = _import(auth_client, _gost_pem(f'Tbl Gost {tag}', serial=_serial(), ski=ski))
     made.append(gost['id'])
-    child = _import(auth_client, _gost_pem(f'Tbl Gost Child {tag}', f'Tbl Gost {tag}', serial=_serial(), aki=ski))
+    key = _key()
+    build = lambda: _gost_pem(f'Tbl Gost Child {tag}', f'Tbl Gost {tag}', serial=_serial(), aki=ski, key=key)  # noqa: E731
+    child = _import(auth_client, build())
     made.append(child['id'])
-    return child['id'], gost['refid']
+    return child['id'], gost['refid'], build
 
 
 CASES = {
@@ -547,7 +555,7 @@ CASES = {
 
 def _link_kept(app, auth_client, made, case, revoked, path):
     from services.ski_aki_backfill import backfill_ski_aki
-    child_id, parent_refid = CASES[case][0](app, auth_client, made)
+    child_id, parent_refid, renewed = CASES[case][0](app, auth_client, made)
     with app.app_context():
         db.session.get(CA, child_id).caref = parent_refid  # a link left by an earlier version
         db.session.commit()
@@ -557,7 +565,8 @@ def _link_kept(app, auth_client, made, case, revoked, path):
         with app.app_context():
             backfill_ski_aki()
     else:
-        _reimport(app, auth_client, child_id, _stored_pem(app, child_id).decode(), '/api/v2/cas/import')
+        # A later certificate of the same key and issuer: the very same one again changes nothing
+        _reimport(app, auth_client, child_id, renewed(), '/api/v2/cas/import')
     return _caref(app, child_id) == parent_refid
 
 
@@ -565,11 +574,11 @@ def _link_kept(app, auth_client, made, case, revoked, path):
 @pytest.mark.parametrize('case', sorted(CASES))
 def test_the_chain_repair_and_a_certificate_change_keep_or_drop_the_same_links(
         app, auth_client, made, case, revoked):
-    """Both paths ask one question, may this parent be removed: a revoked CA never loses it."""
-    expected = revoked or CASES[case][1]
+    """Both paths ask one question, may this parent be removed: a revoked CA never loses it; the
+    certificate change brings a new certificate, not the revoked one (RFC 5280), so the CA is not revoked."""
     kept = {path: _link_kept(app, auth_client, made, case, revoked, path)
             for path in ('chain repair', 'certificate change')}
-    assert kept == {'chain repair': expected, 'certificate change': expected}
+    assert kept == {'chain repair': revoked or CASES[case][1], 'certificate change': CASES[case][1]}
 
 
 # ------------------------------------------------- a parent of another name left by an earlier version
@@ -701,7 +710,7 @@ def _root_pem(cn, key):
     name = x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, cn)])
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
             .public_key(key.public_key()).serial_number(_serial())
-            .not_valid_before(dt.datetime(2026, 1, 1)).not_valid_after(dt.datetime(2036, 1, 1))
+            .not_valid_before(_later()).not_valid_after(dt.datetime(2036, 1, 1))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False), critical=True)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)

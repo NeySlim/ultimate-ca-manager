@@ -3,6 +3,7 @@ confirmation: proposed at import, confirmed or withdrawn through one audited rou
 Runs on PostgreSQL too through UCM_TEST_APP_PG_URL."""
 import base64
 import datetime as dt
+import itertools
 import json
 import uuid
 
@@ -26,6 +27,15 @@ REASON = f'signature not verifiable here: {GOST}'
 
 # ---------------------------------------------------------------- builders
 
+_SECONDS = itertools.count()
+
+
+def _later():
+    """2026-01-01 moved on one second per call: each certificate built is later than the one before,
+    as a renewal is (only a strictly later notBefore replaces the certificate a CA holds, #504)."""
+    return dt.datetime(2026, 1, 1) + dt.timedelta(seconds=next(_SECONDS))
+
+
 def _gost_pem(cn, issuer_cn=None, serial=1, ski=None, aki=None, key=None):
     """A CA certificate signed by a GOST key; a root holds one, which pyca cannot load, so no
     signature by it can be checked here."""
@@ -37,7 +47,7 @@ def _gost_pem(cn, issuer_cn=None, serial=1, ski=None, aki=None, key=None):
     else:
         spki = _spki(key_alg, uuid.uuid4().bytes * 4)  # a key of its own: two sharing one are cross-certificates
     utc = dt.timezone.utc
-    validity = _seq(core.UTCTime(dt.datetime(2026, 1, 1, tzinfo=utc)),
+    validity = _seq(core.UTCTime(_later().replace(tzinfo=utc)),
                     core.UTCTime(dt.datetime(2046, 1, 1, tzinfo=utc)))
     exts = [{'extn_id': 'basic_constraints', 'critical': True, 'extn_value': {'ca': True}}]
     if ski:
@@ -54,11 +64,11 @@ def _gost_pem(cn, issuer_cn=None, serial=1, ski=None, aki=None, key=None):
     return x509.load_der_x509_certificate(der).public_bytes(serialization.Encoding.PEM).decode()
 
 
-def _rsa_pem(cn, key, issuer_cn=None, signer=None, serial=1, not_before=dt.datetime(2026, 1, 1)):
+def _rsa_pem(cn, key, issuer_cn=None, signer=None, serial=1, not_before=None):
     name = lambda v: x509.Name([x509.NameAttribute(x509.oid.NameOID.COMMON_NAME, v)])  # noqa: E731
     cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(name(issuer_cn or cn))
             .public_key(key.public_key()).serial_number(serial)
-            .not_valid_before(not_before).not_valid_after(dt.datetime(2036, 1, 1))
+            .not_valid_before(not_before or _later()).not_valid_after(dt.datetime(2036, 1, 1))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .sign(signer or key, hashes.SHA256()))
     return cert.public_bytes(serialization.Encoding.PEM).decode()

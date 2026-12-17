@@ -28,12 +28,13 @@ def _gen():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def _cert(cn, key, *, issuer_cert=None, signer=None, ca=False, path_length=None, aki=True, ekus=None, days=30):
+def _cert(cn, key, *, issuer_cert=None, signer=None, ca=False, path_length=None, aki=True, ekus=None, days=30,
+          days_ago=1):
     now = datetime.now(timezone.utc)
     issuer_name = issuer_cert.subject if issuer_cert is not None else _name(cn)
     b = (x509.CertificateBuilder().subject_name(_name(cn)).issuer_name(issuer_name)
          .public_key(key.public_key()).serial_number(x509.random_serial_number())
-         .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=days))
+         .not_valid_before(now - timedelta(days=days_ago)).not_valid_after(now + timedelta(days=days))
          .add_extension(x509.BasicConstraints(ca=ca, path_length=path_length if ca else None), critical=True)
          .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False))
     signing_key = signer or key
@@ -305,7 +306,7 @@ class TestRevocationFollowsTheCertificate:
             db.session.add(RevokedSerial(caref=p_refid, serial_number=str(old.serial_number), revoked_at=now,
                                          revoke_reason='keyCompromise', valid_to=now + timedelta(days=30)))
             db.session.commit()
-        new = _cert('Revoked Sub CA', key, issuer_cert=p_cert, signer=p_key, ca=True)
+        new = _cert('Revoked Sub CA', key, issuer_cert=p_cert, signer=p_key, ca=True, days_ago=0)
         r = _import(auth_client, CA_IMPORT, new)
         assert r.status_code == 200, r.data
         assert json.loads(r.data)['data']['id'] == ca_id
@@ -394,7 +395,7 @@ class TestActiveCaWithRequest:
         ext_cert = _cert('External Root For Renewal', ext, ca=True)
         first = _cert('External CSR CA', key, issuer_cert=ext_cert, signer=ext, ca=True)
         ca_id, _ = _store_ca(app, first, key, imported_from='external_csr', csr=_csr_b64('External CSR CA', key, ca=True))
-        renewed = _cert('External CSR CA', key, issuer_cert=ext_cert, signer=ext, ca=True)
+        renewed = _cert('External CSR CA', key, issuer_cert=ext_cert, signer=ext, ca=True, days_ago=0)
         r = _import(auth_client, CA_IMPORT, renewed)
         assert r.status_code == 200, r.data
         body = json.loads(r.data)

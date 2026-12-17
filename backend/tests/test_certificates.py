@@ -21,12 +21,22 @@ Tests all /api/v2/certificates/* endpoints:
 Uses shared conftest fixtures: app, client, auth_client, create_ca, create_cert.
 """
 import pytest
+import itertools
 import json
 import uuid
 import base64
 from cryptography.hazmat.primitives.serialization import pkcs7
 from models import db, Certificate
 from tests.conftest import get_json, assert_success, assert_error, assert_refused
+
+_SECONDS = itertools.count()
+
+
+def _later_each_time():
+    """Seconds added to a notBefore so that each certificate built is later than the one before, as a
+    renewal is (only a strictly later notBefore replaces the certificate a CA holds, #504)."""
+    from datetime import timedelta
+    return timedelta(seconds=next(_SECONDS))
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_users')
 
@@ -1503,7 +1513,7 @@ class TestHomonymsOnReimport:
         now = datetime.now(timezone.utc)
         b = (x509.CertificateBuilder().subject_name(name).issuer_name(issuer or name)
              .public_key(key.public_key()).serial_number(x509.random_serial_number())
-             .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30)))
+             .not_valid_before(now - timedelta(days=1) + _later_each_time()).not_valid_after(now + timedelta(days=30)))
         if ca:
             b = b.add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
         if aki:
@@ -1830,7 +1840,7 @@ class TestCaImportIdentityColumns:
         now = datetime.now(timezone.utc)
         return (x509.CertificateBuilder().subject_name(name).issuer_name(issuer or name)
                 .public_key(key.public_key()).serial_number(x509.random_serial_number())
-                .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
+                .not_valid_before(now - timedelta(days=1) + _later_each_time()).not_valid_after(now + timedelta(days=30))
                 .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
                 .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
                 .sign(signer or key, hashes.SHA256()))

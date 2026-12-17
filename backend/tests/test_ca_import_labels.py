@@ -3,6 +3,7 @@ description), from the CA import and from the smart import; a re-import keeps a 
 import base64
 import json
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 
@@ -111,7 +112,9 @@ def _pending_reimport(app, auth_client, monkeypatch, route='/api/v2/cas/import',
     import services.webhook_service as webhooks
     sent = []
     monkeypatch.setattr(webhooks, 'emit_ca_updated', lambda ca_dict, **kw: sent.append(dict(ca_dict)))
-    r = auth_client.post(route, data={'pem_content': pem(make_cert(cn, key)), **form},
+    # A renewal: only a strictly later notBefore replaces the certificate the CA holds (#504)
+    renewal = make_cert(cn, key, not_before=datetime.now(timezone.utc))
+    r = auth_client.post(route, data={'pem_content': pem(renewal), **form},
                          content_type='multipart/form-data')
     return r, sent
 

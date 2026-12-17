@@ -20,14 +20,14 @@ from models import db, CA
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
 
-def _cert(subject_key, cn, issuer_key=None, issuer_cn=None, days=365):
+def _cert(subject_key, cn, issuer_key=None, issuer_cn=None, days=365, days_ago=1):
     now = datetime.now(timezone.utc)
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
     issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, issuer_cn or cn)])
     signer = issuer_key or subject_key
     return (x509.CertificateBuilder().subject_name(subject).issuer_name(issuer)
             .public_key(subject_key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=days))
+            .not_valid_before(now - timedelta(days=days_ago)).not_valid_after(now + timedelta(days=days))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(subject_key.public_key()), critical=False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(signer.public_key()), critical=False)
@@ -92,7 +92,7 @@ def test_unknown_cross_mode_is_a_400(auth_client, roots):
 
 def test_reissued_self_signed_root_still_updates_its_record(app, auth_client, roots):
     root_b, _, key_b = roots
-    reissued = _cert(key_b, root_b.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value, days=730)
+    reissued = _cert(key_b, root_b.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value, days=730, days_ago=0)
     r = _import(auth_client, '/api/v2/cas/import', reissued)
     assert r.status_code in (200, 201), r.data
     with app.app_context():
@@ -213,7 +213,7 @@ class TestIntermediateReissuedByAnotherIssuer:
         pki, name, _, _ = self._setup(auth_client)
         key = ec.generate_private_key(ec.SECP256R1())
         first = make_cert(f'{name} same', key, pki.name_b, pki.key_b, days=100)
-        renewed = make_cert(f'{name} same', key, pki.name_b, pki.key_b, days=400)
+        renewed = make_cert(f'{name} same', key, pki.name_b, pki.key_b, days=400, not_before=datetime.now(timezone.utc))
         for cert in (first, renewed):
             r = _import(auth_client, '/api/v2/cas/import', cert)
             assert r.status_code in (200, 201), r.data
@@ -240,13 +240,15 @@ def test_expired_self_signed_root_is_not_replaced_by_a_cross_certificate_either(
 
 @pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
 def test_self_signed_root_replaces_a_stored_cross_certificate(app, auth_client, path):
-    """The recovery from an older overwrite: the root's own PEM becomes the record's certificate again."""
+    """The recovery from an older overwrite: the root's own PEM becomes the record's certificate again,
+    asked by cross_mode=replace, which no later certificate of another issuer refuses (#504)."""
     from tests.fixtures.cross_pki import build_cross_pki, pem
     pki = build_cross_pki()
     for cert in (pki.root_a, pki.cross_b):
         r = auth_client.post('/api/v2/cas/import', data={'pem_content': pem(cert)}, content_type='multipart/form-data')
         assert r.status_code in (200, 201), r.data
-    r = _import(auth_client, path, pki.root_b)
+    r = auth_client.post(path, data={'pem_content': pem(pki.root_b), 'cross_mode': 'replace'},
+                         content_type='multipart/form-data')
     assert r.status_code in (200, 201), r.data
     with app.app_context():
         row = CA.query.filter(CA.descr == pki.name_b).one()

@@ -305,7 +305,7 @@ class TestHsmCaReimport:
     HSM-backed CA must not keep an HSM binding that is no longer its key."""
 
     @staticmethod
-    def _selfsigned(cn, key, signer=None):
+    def _selfsigned(cn, key, signer=None, days_ago=1):
         from datetime import datetime, timedelta, timezone
         from cryptography import x509
         from cryptography.x509.oid import NameOID
@@ -313,7 +313,7 @@ class TestHsmCaReimport:
         now = datetime.now(timezone.utc)
         return (x509.CertificateBuilder().subject_name(name).issuer_name(name)
                 .public_key(key.public_key()).serial_number(x509.random_serial_number())
-                .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=365))
+                .not_valid_before(now - timedelta(days=days_ago)).not_valid_after(now + timedelta(days=365))
                 .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
                 .sign(signer or key, hashes.SHA256()))
 
@@ -361,7 +361,7 @@ class TestHsmCaReimport:
         import json
         fx = hsm_provider_and_key
         ca_id = self._bound_ca(app, fx, 'HSM Renew CA')
-        renewed = self._selfsigned('HSM Renew CA', fx['real_key'])
+        renewed = self._selfsigned('HSM Renew CA', fx['real_key'], days_ago=0)  # later than the one held
         patches = _patch_hsm(fx['real_key'], fx['pub_pem'])
         for p in patches: p.start()
         try:
