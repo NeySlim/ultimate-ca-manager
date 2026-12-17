@@ -315,3 +315,18 @@ def test_a_later_certificate_installed_meanwhile_is_seen_under_the_lock(app, aut
     r = _upload(auth_client, ca_id, cert) if route == 'upload' else _post(auth_client, route, cert)
     assert raced, 'the CA row was never locked'
     _assert_later_held(r, ca_id, cn)
+
+
+@pytest.mark.parametrize('route, csr', [('/api/v2/cas/import', True), ('/api/v2/certificates/import', True),
+                                        ('/api/v2/cas/import', False), ('/api/v2/certificates/import', False),
+                                        ('upload', True)])
+def test_a_ca_deleted_before_the_lock_is_a_409(app, auth_client, monkeypatch, route, csr):
+    """Every path that installs a certificate answers a CA gone under its lock alike: a conflict, worded neutrally."""
+    import services.import_service as import_service
+    cn = f'Later Gone {route[8:11]} {csr} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, csr=csr, held_days=200)
+    monkeypatch.setattr(import_service, 'lock_ca_row', lambda row_id: None)
+    cert = _signed(cn, key, root, root_key, 10)
+    r = _upload(auth_client, ca_id, cert) if route == 'upload' else _post(auth_client, route, cert)
+    assert r.status_code == 409, r.data
+    assert get_json(r)['message'] == 'CA was deleted during the operation'

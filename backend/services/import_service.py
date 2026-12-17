@@ -439,7 +439,7 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
 
     # The key state is read again under the CA row lock: an HSM key attached since the decision is seen
     if lock_ca_row(existing_ca.id) is None:
-        raise ImportConflict('CA was deleted during the import')
+        raise ImportConflict('CA was deleted during the operation')
     if not key_pem and (existing_ca.prv, existing_ca.hsm_key_id) != decided_on:
         raise ImportConflict('The key of this CA changed during the import; import the certificate again')
     # A later certificate installed since the caller's check wins: the date rule is decided on the locked row

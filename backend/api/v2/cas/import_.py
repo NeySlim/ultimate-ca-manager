@@ -159,6 +159,9 @@ def import_ca():
                 except LaterCertificateHeld as e:
                     db.session.rollback()
                     return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
+                except ImportConflict as e:
+                    db.session.rollback()
+                    return error_response(str(e), 409)
                 except CrossCertificateImport as e:
                     db.session.rollback()
                     return error_response(str(e), 409, e.details)

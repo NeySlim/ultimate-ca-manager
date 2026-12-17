@@ -23,7 +23,8 @@ from utils.sanitize import content_disposition
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
 from services.import_service import (
-    CrossCertificateImport, LaterCertificateHeld, cross_mode_from, holds_certificate, keyless_duplicate_warnings)
+    CrossCertificateImport, ImportConflict, LaterCertificateHeld, cross_mode_from, holds_certificate,
+    keyless_duplicate_warnings)
 from utils.certificate_readability import UnreadableCertificate, load_certificate, require_readable_extensions
 from services.crl import CRLService, ExternalCRLConflict
 from models import CA, db
@@ -138,6 +139,9 @@ def install_ca_certificate(ca_id):
     except LaterCertificateHeld as e:
         db.session.rollback()
         return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
+    except ImportConflict as e:
+        db.session.rollback()
+        return error_response(str(e), 409)
     except CrossCertificateImport as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details)
