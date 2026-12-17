@@ -13,7 +13,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 
 from tests.conftest import get_json
-from tests.test_smart_import_pending_ca import _csr_b64, _enc, _external_root, _gen, _name, _pem
+from tests.test_smart_import_pending_ca import (  # noqa: F401 - hsm_key is a fixture
+    _csr_b64, _enc, _external_root, _gen, _name, _pem, hsm_key)
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -33,17 +34,19 @@ def _signed(cn, key, root, root_key, days_ago):
             .sign(root_key, hashes.SHA256()))
 
 
-def _ca(app, cn, *, csr=True, revoked=False):
-    """An active CA holding C2 (notBefore 10 days ago) and its key, with or without a renewal request."""
+def _ca(app, cn, *, csr=True, revoked=False, key=None, hsm_key_id=None, keyless=False):
+    """An active CA holding C2 (notBefore 10 days ago) and its key, with or without a renewal request;
+    with *hsm_key_id* the key is that HSM key's and no software key is stored."""
     root, root_key = _external_root(cn)
-    key = _gen()
+    key = key or _gen()
     held = _signed(cn, key, root, root_key, 10)
     with app.app_context():
         from models import db, CA
         from services.import_service import extract_cert_info
         info = extract_cert_info(held)
         row = CA(refid=str(uuid.uuid4()), descr=cn, serial=0,
-                 crt=base64.b64encode(_pem(held).encode()).decode(), prv=_enc(key),
+                 crt=base64.b64encode(_pem(held).encode()).decode(), prv=None if hsm_key_id or keyless else _enc(key),
+                 hsm_key_id=hsm_key_id,
                  csr=_csr_b64(cn, key) if csr else None, subject=info['subject'], issuer=info['issuer'],
                  ski=info['ski'], serial_number=str(held.serial_number), imported_from='external_csr',
                  valid_from=info['valid_from'], valid_to=info['valid_to'])
@@ -60,7 +63,8 @@ def _state(app, ca_id):
         from models import db, CA
         db.session.expire_all()
         row = db.session.get(CA, ca_id)
-        return dict(crt=row.crt, csr=row.csr, prv=row.prv, serial_number=row.serial_number,
+        return dict(crt=row.crt, csr=row.csr, prv=row.prv, hsm_key_id=row.hsm_key_id, descr=row.descr,
+                    description=row.description, caref=row.caref, serial_number=row.serial_number,
                     revoked=row.revoked, revoke_reason=row.revoke_reason, valid_from=row.valid_from)
 
 
@@ -226,3 +230,58 @@ def test_replace_keeps_refusing_an_earlier_certificate_of_the_same_issuer(app, a
     r = _replace(auth_client, route, ca_id, _signed(cn, key, root, root_key, 200))
     _assert_later_held(r, ca_id, cn)
     assert _state(app, ca_id) == before
+
+
+def _key_pem(key):
+    from cryptography.hazmat.primitives import serialization
+    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.NoEncryption()).decode()
+
+
+def _audits(app, ca_id):
+    with app.app_context():
+        from models import AuditLog
+        return AuditLog.query.filter_by(action='ca_updated', resource_id=str(ca_id)).count()
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+@pytest.mark.parametrize('csr', [True, False])
+def test_same_certificate_with_a_key_keeps_the_hsm_key(app, auth_client, hsm_key, path, csr):
+    """The very certificate again, sent with a key, changes nothing: an HSM CA keeps its HSM key."""
+    cn = f'Later Same Hsm {path[8:11]} {csr} 504'
+    ca_id, held, *_ = _ca(app, cn, csr=csr, key=hsm_key['key'], hsm_key_id=hsm_key['id'])
+    before, audits = _state(app, ca_id), _audits(app, ca_id)
+    r = auth_client.post(path, data={'pem_content': _pem(held) + _key_pem(hsm_key['key'])},
+                         content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    assert get_json(r)['message'] == 'CA certificate already installed', r.data
+    assert _state(app, ca_id) == before and before['hsm_key_id'] == hsm_key['id']
+    assert _audits(app, ca_id) == audits
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_same_certificate_applies_only_the_labels_given(app, auth_client, path):
+    cn = f'Later Same Labels {path[8:11]} 504'
+    ca_id, held, key, *_ = _ca(app, cn)
+    before, audits = _state(app, ca_id), _audits(app, ca_id)
+    r = auth_client.post(path, data={'pem_content': _pem(held) + _key_pem(key),
+                                     'name': 'Renamed 504', 'description': 'Described 504'},
+                         content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    after = _state(app, ca_id)
+    assert (after['descr'], after['description']) == ('Renamed 504', 'Described 504')
+    assert {k: v for k, v in after.items() if k not in ('descr', 'description')} == \
+        {k: v for k, v in before.items() if k not in ('descr', 'description')}
+    assert _audits(app, ca_id) == audits + 1
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_same_certificate_gives_its_key_to_a_keyless_ca(app, auth_client, path):
+    """A key is never replaced by the same certificate again, but joins a CA that holds none."""
+    cn = f'Later Same Keyless {path[8:11]} 504'
+    ca_id, held, key, *_ = _ca(app, cn, csr=False, keyless=True)
+    r = auth_client.post(path, data={'pem_content': _pem(held) + _key_pem(key)},
+                         content_type='multipart/form-data')
+    assert r.status_code == 200, r.data
+    after = _state(app, ca_id)
+    assert after['prv'] and after['serial_number'] == str(held.serial_number)

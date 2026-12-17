@@ -23,7 +23,7 @@ from services.import_service import (
     resolve_ca_import_target, cross_mode_from, finish_cross_attach,
     find_existing_certificate, find_pending_csr_for_certificate,
     keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
-    later_certificate_held_message,
+    later_certificate_held_message, keep_held_certificate,
     AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import, install_on_pending_ca, stored_certificate_serial,
     serialize_cert_to_pem, serialize_key_to_pem, relink_parent_caref
 )
@@ -186,7 +186,13 @@ def import_certificate():
                 if holds_later_certificate(existing_ca, cert, replace_cross=cross_mode == 'replace'):
                     return error_response(later_certificate_held_message(existing_ca), 409, LATER_CERTIFICATE_HELD)
 
-                # The very same certificate again is a no-op update: the CA's request stays outstanding
+                # The very certificate again changes nothing but the labels given; a key only joins a keyless CA
+                if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
+                    data, err = keep_held_certificate(existing_ca, name=name or None, description=description,
+                                                      scope=scope_of('read:cas'))
+                    return err or success_response(data=data, message='CA certificate already installed')
+
+                # The held certificate with the key of a keyless CA updates it below, its request kept
                 if (existing_ca.is_pending or existing_ca.csr) and not holds_certificate(existing_ca, cert):
                     # A CA still waiting for its certificate, or holding a renewal
                     # request, is completed the way the dedicated upload completes

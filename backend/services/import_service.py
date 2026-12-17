@@ -835,6 +835,28 @@ def holds_certificate(ca, cert):
         cert.public_bytes(serialization.Encoding.DER)
 
 
+def keep_held_certificate(ca, *, name=None, description=None, scope=None):
+    """The very certificate *ca* holds, imported again: key, request and chain stay as they are, only
+    the labels given apply (audited when they change). Returns (data, error response or None)."""
+    from services.audit_service import AuditService
+    from services.ca import labels as ca_labels
+    import logging
+    from utils.db_transaction import safe_commit
+    old_name, old_description = ca.descr, ca.description
+    ca.descr = name or ca.descr
+    ca.description = description or ca.description
+    changed = ca_labels.changes(old_name, old_description, ca)
+    if changed:
+        ok, err = safe_commit(logging.getLogger(__name__), "Failed to update CA")
+        if not ok:
+            return None, err
+        AuditService.log_action(action='ca_updated', resource_type='ca', resource_id=ca.id,
+                                resource_name=ca.descr, success=True,
+                                details=ca_labels.audit_details(f'CA {ca.descr} labelled at import', changed))
+    duplicates, duplicate_details = keyless_duplicate_warnings(ca, scope)
+    return {**ca.to_dict(), 'warnings': duplicates, 'warning_details': duplicate_details}, None
+
+
 def holds_later_certificate(ca, cert, *, replace_cross=False):
     """Whether *ca* holds another certificate of *cert*'s key issued no earlier (#504): the one
     rule of ca_awaits_certificate, a held certificate is replaced only by a strictly later notBefore.

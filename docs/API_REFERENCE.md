@@ -4722,7 +4722,11 @@ Smart Import counts it in `cas_completed` and lists its id in `imported_ids.comp
 and `POST /api/v2/cas/{ca_id}/certificate` refuse a certificate of the key a CA holds whose notBefore is
 earlier than that CA's certificate, or the same under another serial number (the rule Smart Import
 follows, which skips it): `409` with `details.code` `later_certificate_held`, the CA, its request and its revocation
-unchanged. With `cross_mode` `replace`, a certificate of another issuer is installed whatever its date. The very certificate the CA holds, sent again, changes nothing and keeps its request.
+unchanged. With `cross_mode` `replace`, a certificate of another issuer is installed whatever its date.
+The very certificate the CA holds, sent again, answers `200` `CA certificate already installed` and
+changes nothing: the CA keeps its key (software or HSM, even when the file carries one), its request
+and its parent; on the two import routes only a `name` or `description` given is applied, audited as
+`ca_updated`. A key in the file is stored only on a CA that holds none.
 Several CAs waiting for the same key, or a certificate the CA refuses (its HSM out of
 reach included), fail the whole import with an error naming the certificate. Installing a certificate
 on a CA (this import, `POST /api/v2/cas/import`, `POST /api/v2/certificates/import` or
