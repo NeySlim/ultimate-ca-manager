@@ -22,7 +22,7 @@ from services.import_service import (
     KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CertificateAlreadyHeld, update_ca_from_import,
     install_on_pending_ca, find_pending_csr_for_certificate,
     keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
-    later_certificate_held_message, keep_held_certificate, LaterCertificateHeld,
+    later_certificate_held_message, keep_held_certificate, LaterCertificateHeld, CAOffline,
     relink_parent_caref,
     serialize_cert_to_pem, serialize_key_to_pem
 )
@@ -143,15 +143,20 @@ def import_ca():
                     409, ALREADY_STORED
                 )
 
-            # Only a strictly later certificate of the key the CA holds replaces it, request or not
-            if holds_later_certificate(existing_ca, cert, replace_cross=cross_mode == 'replace'):
-                return error_response(later_certificate_held_message(existing_ca), 409, LATER_CERTIFICATE_HELD)
-
             # The very certificate again changes nothing but the labels given; a key only joins a keyless CA
             if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
                 data, err = keep_held_certificate(existing_ca, name=name or None, description=description,
                                                   scope=read_scope_of('read:cas'), username=username)
                 return err or success_response(data=data, message='CA certificate already installed')
+
+            # Held, then offline, then the date rule: the order decided again under the lock
+            if existing_ca.offline:
+                refused = CAOffline()
+                return error_response(str(refused), 409, refused.details)
+
+            # Only a strictly later certificate of the key the CA holds replaces it, request or not
+            if holds_later_certificate(existing_ca, cert, replace_cross=cross_mode == 'replace'):
+                return error_response(later_certificate_held_message(existing_ca), 409, LATER_CERTIFICATE_HELD)
 
             # The held certificate with the key of a keyless CA updates it below, its request kept
             if (existing_ca.is_pending or existing_ca.csr) and not holds_certificate(existing_ca, cert):
@@ -276,7 +281,7 @@ def import_ca():
             fulfilled = pending_request.descr or f'request {pending_request.id}'
             db.session.delete(pending_request)
         db.session.add(ca)
-        ok, err = safe_commit(logger, "Failed to import CA")
+        ok, err = safe_commit(logger, "Failed to import CA", deadlock_retry=True)
         if not ok:
             return err
         AuditService.log_action(

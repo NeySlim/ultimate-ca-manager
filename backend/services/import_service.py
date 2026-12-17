@@ -281,7 +281,7 @@ class CAOffline(ImportConflict):
 
 
 class CAChangedMeanwhile(ImportConflict):
-    """The CA's key or certificate changed between a decision and its lock (#504)."""
+    """The CA's key, certificate, pending state or renewal request changed between a decision and its lock (#504)."""
     code = 'ca_changed'
 
 

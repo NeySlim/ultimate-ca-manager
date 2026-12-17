@@ -605,3 +605,56 @@ def test_the_ca_row_stays_locked_until_the_commit(app, tmp_path, monkeypatch, op
             assert row.crt == _b64(cert)
             assert (row.csr is None) == (operation == 'install')
             db.session.remove()
+
+
+@pytest.mark.parametrize('raced', [False, True])
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_an_offline_ca_holding_a_later_certificate_answers_offline_with_or_without_a_race(
+        app, auth_client, monkeypatch, path, raced):
+    """Held, then offline, then the date rule: the route and the lock refuse in the same order."""
+    cn = f'Lock Offline Later {_tag(path)} {raced} 504'
+    if raced:
+        ca_id, _, key, root, root_key = _ca(app, cn, csr=False, held_days=200)
+        later = _signed(cn, key, root, root_key, 10)
+        seen = _race(monkeypatch, ca_id, crt=_b64(later), serial_number=str(later.serial_number),
+                     offline=True, offline_mode='password_protected')
+        sent = _signed(cn, key, root, root_key, 100)
+    else:
+        ca_id, _, key, root, root_key = _ca(app, cn, csr=False, held_days=10)
+        with app.app_context():
+            from models import db, CA
+            row = db.session.get(CA, ca_id)
+            row.offline, row.offline_mode = True, 'password_protected'
+            db.session.commit()
+        seen, sent = [True], _signed(cn, key, root, root_key, 200)
+    kept = _b64(later) if raced else _state(app, ca_id)['crt']
+    r = _send(auth_client, path, ca_id, sent)
+    assert seen, 'the CA row was never locked'
+    _assert_refused(r, path, 'ca_offline', 'CA is offline')
+    assert _state(app, ca_id)['crt'] == kept
+
+
+@pytest.mark.parametrize('path', ['/api/v2/cas/import', '/api/v2/certificates/import'])
+def test_a_deadlock_at_the_commit_of_a_new_ca_answers_409_try_again(app, auth_client, monkeypatch, path):
+    """A new CA's parent lock is taken at the flush too: a deadlock at its commit is a 409, nothing created."""
+    from models import db
+    from tests.test_smart_import_pending_ca import _external_root
+    real_commit, fired = db.session.commit, []
+
+    class Deadlock(Exception):
+        sqlstate = '40P01'
+
+    def commit():
+        if not fired:
+            fired.append(True)
+            raise OperationalError('COMMIT', {}, Deadlock())
+        return real_commit()
+    root, _ = _external_root(f'Lock Deadlock New {_tag(path)} 504')
+    monkeypatch.setattr(db.session, 'commit', commit)
+    r = _send(auth_client, path, None, root)
+    monkeypatch.undo()
+    assert fired, 'nothing was committed'
+    assert r.status_code == 409 and 'Try again' in get_json(r)['message'], r.data
+    with app.app_context():
+        from models import CA
+        assert CA.query.filter_by(serial_number=str(root.serial_number)).count() == 0
