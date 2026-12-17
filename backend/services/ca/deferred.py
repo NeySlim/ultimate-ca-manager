@@ -27,3 +27,6 @@ class Deferred:
                 fn(*args, **kwargs)
             except Exception as e:  # noqa: BLE001 - the change is committed, the rest is best effort
                 logger.error(f"Work after the commit failed ({getattr(fn, '__name__', fn)}): {e}", exc_info=True)
+                # A database error leaves the transaction aborted (PostgreSQL): the next step starts clean
+                from models import db
+                db.session.rollback()

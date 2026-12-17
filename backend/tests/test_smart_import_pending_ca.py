@@ -538,3 +538,17 @@ def test_a_database_error_in_one_step_spares_the_next(app, monkeypatch):
         result = SmartImporter().execute(pem(pki.root_a) + pem(pki.root_b))
     assert result.success and result.cas_imported == 2, result.to_dict()
     assert len(announced) == 2 and read == [1], (announced, read)
+
+
+def test_a_database_error_in_one_deferred_step_spares_the_next(app):
+    """Deferred.run_after_commit rolls a failed step back: on PostgreSQL the next one still reads."""
+    from sqlalchemy import text
+    from models import db
+    from services.ca.deferred import Deferred
+    deferred, read = Deferred(), []
+    deferred.after_commit(lambda: db.session.execute(text('SELECT * FROM no_such_table_504_deferred')))
+    deferred.after_commit(lambda: read.append(db.session.execute(text('SELECT 1')).scalar()))
+    with app.app_context():
+        deferred.run_after_commit()
+        db.session.rollback()
+    assert read == [1], read
