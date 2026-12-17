@@ -18,8 +18,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificates: the History tab lost a certificate's audit entries once 100 operations on other certificates had followed them, and under SQLite a new certificate could show the history of a deleted one that had the same id; the tab now reads this certificate's own entries from its creation on, and certificate ids are never reused (#503).
 - Activity: **Inspect the certificate** on an entry older than the certificate now holding its id warns that the certificate it names was deleted instead of opening the later one (#503).
 - Database: a switch between SQLite and PostgreSQL no longer hands out again the id of a deleted certificate, CA or template (#503).
-### Fixed
-
 - Smart Import: the certificate signed elsewhere for a CA waiting here (key stored or in an HSM) completes that CA, found by its key, instead of creating a keyless copy beside it; CA import and certificate import also find the CA in waiting by its key when the signer changed the subject, instead of re-keying an active CA of that name; completing a CA now warns about such a copy left by an earlier import (#504).
 
 ## [3.9] - 2026-12-13
