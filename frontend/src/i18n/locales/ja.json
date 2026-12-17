@@ -3951,6 +3951,7 @@
     "dateTime": "日付 / 時刻",
     "client": "クライアント",
     "inspectCertificate": "証明書を確認",
+    "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
     "viewAuthority": "認証局を表示",
     "exportScope_one": "現在の検索とフィルターに該当するイベント {{count, number}} 件（最大10,000件）。",
     "exportScope_other": "現在の検索とフィルターに該当するイベント {{count, number}} 件（最大10,000件）。",

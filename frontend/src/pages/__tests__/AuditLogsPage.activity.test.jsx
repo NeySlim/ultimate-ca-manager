@@ -35,6 +35,8 @@ vi.mock('../../services/audit.service', () => ({
     verifyIntegrity: vi.fn(), exportLogs: vi.fn(), cleanupLogs: vi.fn(),
   },
 }))
+const certificates = vi.hoisted(() => ({ getById: vi.fn() }))
+vi.mock('../../services/certificates.service', () => ({ certificatesService: certificates }))
 vi.mock('../../services/jobs.service', async (importOriginal) => {
   const real = await importOriginal()
   return { ...real, default: { get: vi.fn(), list: vi.fn().mockResolvedValue({ data: [] }), cancel: vi.fn() } }
@@ -58,6 +60,7 @@ let rows
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  certificates.getById.mockResolvedValue({ data: { id: 23, created_at: '2026-01-05T09:00:00Z' } })
   auth.permissions = ['*']
   rows = [entry(), entry({ id: 40, action: 'login_failure', resource_type: 'user', resource_id: '1', resource_name: null, success: false, username: 'bob' })]
   // page 1 / per_page 1 is the journal's size; page = size is its oldest entry; the rest is the list
@@ -160,8 +163,30 @@ describe('the detail of an entry', () => {
       expect(within(d).getByText(text)).toBeInTheDocument()
     }
     fireEvent.click(within(d).getByRole('button', { name: 'audit.inspectCertificate' }))
-    expect(inspector.openEntity).toHaveBeenCalledWith('certificate', 23)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(inspector.openEntity).toHaveBeenCalledWith('certificate', 23))
+    expect(certificates.getById).toHaveBeenCalledWith(23)
+    expect(notify.showWarning).not.toHaveBeenCalled()
+  })
+
+  it('opens no certificate created after the entry: its id was handed out again', async () => {
+    certificates.getById.mockResolvedValue({ data: { id: 23, created_at: '2026-11-08T10:42:18.001Z' } })
+    renderPage()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'device-05.example.com' }))
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.inspectCertificate' }))
+    await waitFor(() => expect(notify.showWarning).toHaveBeenCalledWith('audit.resourceReplaced'))
+    expect(inspector.openEntity).not.toHaveBeenCalled()
+  })
+
+  it('opens the certificate the entry names, created the same instant or before', async () => {
+    certificates.getById.mockResolvedValue({ data: { id: 23, created_at: '2026-11-08T10:42:18' } })
+    renderPage()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'device-05.example.com' }))
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.inspectCertificate' }))
+    await waitFor(() => expect(inspector.openEntity).toHaveBeenCalledWith('certificate', 23))
+    expect(notify.showWarning).not.toHaveBeenCalled()
   })
 
   it('copies the IP address, as the former detail did', async () => {

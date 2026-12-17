@@ -4157,6 +4157,7 @@
     "dateTime": "Дата / час",
     "client": "Клієнт",
     "inspectCertificate": "Переглянути сертифікат в інспекторі",
+    "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
     "viewAuthority": "Переглянути ЦС",
     "exportScope_one": "{{count, number}} подія, із поточними пошуком і фільтрами (щонайбільше 10 000).",
     "exportScope_other": "{{count, number}} подій, із поточними пошуком і фільтрами (щонайбільше 10 000).",

@@ -3951,6 +3951,7 @@
     "dateTime": "Datum / Uhrzeit",
     "client": "Client",
     "inspectCertificate": "Zertifikat prüfen",
+    "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
     "viewAuthority": "CA anzeigen",
     "exportScope_one": "{{count, number}} Ereignis, mit der aktuellen Suche und den aktuellen Filtern (höchstens 10.000).",
     "exportScope_other": "{{count, number}} Ereignisse, mit der aktuellen Suche und den aktuellen Filtern (höchstens 10.000).",

@@ -3952,6 +3952,7 @@
     "dateTime": "Fecha / hora",
     "client": "Cliente",
     "inspectCertificate": "Inspeccionar el certificado",
+    "resourceReplaced": "This entry names a certificate since deleted: its number now belongs to a later certificate, which is not opened.",
     "viewAuthority": "Ver la autoridad",
     "exportScope_one": "{{count, number}} evento, con la búsqueda y los filtros actuales (10 000 como máximo).",
     "exportScope_other": "{{count, number}} eventos, con la búsqueda y los filtros actuales (10 000 como máximo).",
