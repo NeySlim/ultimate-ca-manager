@@ -102,6 +102,28 @@ def test_older_certificate_on_a_ca_without_request_is_refused(app, auth_client, 
 
 
 @pytest.mark.parametrize('path', IMPORTS)
+def test_same_certificate_again_keeps_the_request(app, auth_client, path):
+    cn = f'Later Same {path[8:11]} 504'
+    ca_id, held, *_ = _ca(app, cn)
+    before = _state(app, ca_id)
+    r = _post(auth_client, path, held)
+    assert r.status_code == 200, r.data
+    assert _state(app, ca_id) == before and before['csr']
+
+
+@pytest.mark.parametrize('path', IMPORTS)
+def test_certificate_of_another_key_keeps_its_refusal(app, auth_client, path):
+    """Same subject, another key, on a CA holding a request: refused by the key check, never re-keyed."""
+    cn = f'Later Other {path[8:11]} 504'
+    ca_id, _, _, root, root_key = _ca(app, cn)
+    before = _state(app, ca_id)
+    r = _post(auth_client, path, _signed(cn, _gen(), root, root_key, 1))
+    assert r.status_code == 400, r.data
+    assert 'public key does not match' in str(get_json(r)), r.data
+    assert _state(app, ca_id) == before
+
+
+@pytest.mark.parametrize('path', IMPORTS)
 def test_later_certificate_is_installed(app, auth_client, path):
     cn = f'Later Newer {path[8:11]} 504'
     ca_id, _, key, root, root_key = _ca(app, cn)

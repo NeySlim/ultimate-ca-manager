@@ -22,7 +22,7 @@ from services.import_service import (
     KeyPasswordError, UnreadableCertificate, parse_certificate_file, is_ca_certificate, extract_cert_info,
     resolve_ca_import_target, cross_mode_from, finish_cross_attach,
     find_existing_certificate, find_pending_csr_for_certificate,
-    keyless_duplicate_warnings, ca_awaits_certificate, holds_later_certificate,
+    keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
     later_certificate_held_message,
     AmbiguousImportTarget, CrossCertificateImport, ImportConflict, update_ca_from_import, install_on_pending_ca, stored_certificate_serial,
     serialize_cert_to_pem, serialize_key_to_pem, relink_parent_caref
@@ -186,7 +186,8 @@ def import_certificate():
                 if holds_later_certificate(existing_ca, cert):
                     return error_response(later_certificate_held_message(existing_ca), 409, LATER_CERTIFICATE_HELD)
 
-                if existing_ca.is_pending or existing_ca.csr:
+                # The very same certificate again is a no-op update: the CA's request stays outstanding
+                if (existing_ca.is_pending or existing_ca.csr) and not holds_certificate(existing_ca, cert):
                     # A CA still waiting for its certificate, or holding a renewal
                     # request, is completed the way the dedicated upload completes
                     # it (key match, chain, request fulfilled), not patched in place

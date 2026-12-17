@@ -824,6 +824,13 @@ def ca_awaits_certificate(ca, cert):
     return stored is None or cert.not_valid_before_utc > stored.not_valid_before_utc
 
 
+def holds_certificate(ca, cert):
+    """Whether *ca* holds this very certificate (same DER)."""
+    stored = _record_identity(ca)[0] if ca.crt else None
+    return stored is not None and stored.public_bytes(serialization.Encoding.DER) == \
+        cert.public_bytes(serialization.Encoding.DER)
+
+
 def holds_later_certificate(ca, cert, *, same_date=False):
     """Whether *ca* holds another certificate of *cert*'s key with a strictly later notBefore
     (#504); with *same_date*, also one of the same notBefore and another serial number."""
