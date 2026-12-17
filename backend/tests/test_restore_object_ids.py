@@ -8,6 +8,9 @@ here are marked (foreign_resource): the history of an object here leaves them ou
 runs on installations of its own, on SQLite and on PostgreSQL.
 """
 import pytest
+from cryptography.fernet import Fernet
+from sqlalchemy import update
+
 from models import CA, AuditLog, Certificate, db
 from services.backup import manifest
 from tests.test_restore_audit_ids import PASSWORD, _forged, _service, _verify, world  # noqa: F401
@@ -251,3 +254,84 @@ class TestAnOlderRestorer:
             row = {'refid': 'older', 'descr': 'older', 'id': 4242, 'a_column_of_a_later_version': 1}
             assert apply_columns(cert, 'certificates', row, RestorePlan()) is True
             assert cert.id is None
+
+
+def _shared_world(world):
+    """Source and target sealing under one master key, as a recovery with the original key does."""
+    master = Fernet.generate_key().decode('ascii')
+    return world('source', master), world('target', master)
+
+
+class TestAnotherInstallationSharingTheMasterKey:
+    """Entries of the source verify here under the shared key: being sealed by this key says
+    nothing of where they were written, so the restore marks them all the same and seals a
+    record of what it marked, which the verification accepts."""
+
+    def test_an_id_held_here_marks_the_entries_naming_it(self, world):
+        source, target = _shared_world(world)
+        with source.on():
+            _source_pki()
+            blob = _backup(*PKI, 'audit_logs')
+        with target.on():
+            db.session.add(Certificate(id=57, refid='cert-b', descr='cert B here'))
+            db.session.commit()
+            results = _restore(blob)
+
+            assert _history('certificate', 57) == []
+            assert _marked() == [('certificate', '57', 'certificate_issued_a'),
+                                 ('certificate', '60', 'certificate_issued_b')]
+            assert _warned(results, 'sealed on this installation') == []
+            assert _warned(results, '2 restored audit log entries', 'naming no object here')
+            report = _verify()
+            assert report['error_count'] == 0, report['errors']
+            assert report['status'] == 'intact'
+            # The record names the two entries, not the one between them, which it leaves unmarked
+            between = AuditLog.query.filter_by(action='certificate_deleted_gone').one().id
+            db.session.execute(update(AuditLog).where(AuditLog.id == between).values(foreign_resource=True))
+            db.session.commit()
+            assert [(e['id'], e['code']) for e in _verify()['errors']] == [(between, 'marked_here')]
+
+    def test_an_archive_without_object_ids_marks_the_entries_of_those_objects(self, world):
+        source, target = _shared_world(world)
+        with source.on():
+            _source_pki()
+            blob = _forge(_backup(*PKI, 'audit_logs'), _without_object_ids)
+        with target.on():
+            _restore(blob)
+            assert {(t, i) for t, i, _a in _marked()} == {
+                ('ca', '31'), ('certificate', '57'), ('certificate', '58'), ('certificate', '60')}
+            assert _verify()['error_count'] == 0
+
+    def test_a_recovery_onto_a_fresh_installation_reports_no_entry_as_sealed_here(self, world):
+        source, target = _shared_world(world)
+        with source.on():
+            _source_pki()
+            # Entries naming objects the archive does not restore here under their id
+            _say('user', 5, 'user_created')
+            _say('group', 3, 'group_created')
+            blob = _backup(*PKI, 'audit_logs')
+        with target.on():
+            results = _restore(blob)
+            assert _warned(results, 'sealed on this installation') == []
+            assert _history('certificate', 57) == ['certificate_issued_a']
+            assert _history('ca', 31) == ['ca_created']
+            assert _verify()['error_count'] == 0
+
+    def test_the_record_covers_a_range_verified_without_it_and_nothing_marked_later(self, world):
+        from services.audit_service import AuditService
+        source, target = _shared_world(world)
+        with source.on():
+            _source_pki()
+            blob = _forge(_backup(*PKI, 'audit_logs'), _without_object_ids)
+        with target.on():
+            _restore(blob)
+            marked = sorted(e.id for e in AuditLog.query.filter(AuditLog.foreign_resource.is_(True)))
+            assert marked
+            assert AuditService.verify_integrity(marked[0], marked[-1])['error_count'] == 0
+            # A mark set by hand on an entry the restore did not mark is still an anomaly
+            _say('certificate', 57, 'local_after_restore')
+            later = AuditLog.query.filter_by(action='local_after_restore').one().id
+            db.session.execute(update(AuditLog).where(AuditLog.id == later).values(foreign_resource=True))
+            db.session.commit()
+            report = _verify()
+            assert [(e['id'], e['code']) for e in report['errors']] == [(later, 'marked_here')], report

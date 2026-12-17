@@ -3581,7 +3581,8 @@ a longer one answers `202 Accepted` with a `Location` to follow, its result then
   without the key after it took over), `unattested_key` (claims a key no rotation of the
   current one recorded), `truncated` (entries removed from the start outside a purge),
   `before_start` (an entry added before where the log started), `marked_here` (an entry sealed
-  under this server's key that is marked `foreign_resource`) or `unknown_version`. `errors` lists up to 1000 of the `error_count` violations.
+  under this server's key that is marked `foreign_resource`, unless an `audit_marks_attested`
+  entry a restore sealed under that key lists it) or `unknown_version`. `errors` lists up to 1000 of the `error_count` violations.
 - `unprotected`: no master key, or no entry sealed under it yet (entries are sealed with
   SHA-256 then, which anyone able to write the database can recompute), or entries under
   another key that this server has no record of rotating from (`rotation_attested: false`,

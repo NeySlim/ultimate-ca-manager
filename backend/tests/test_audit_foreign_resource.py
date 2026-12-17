@@ -49,3 +49,21 @@ def test_a_marked_entry_sealed_under_the_key_here_is_an_anomaly(world):
         report = _verify()
         assert [(e['id'], e['code']) for e in report['errors']] == [(ids[1], 'marked_here')], report
         assert report['status'] == 'broken'
+
+
+def test_a_marks_record_whose_seal_fails_attests_nothing(world):
+    here = world('here', Fernet.generate_key().decode('ascii'))
+    with here.on():
+        from services.audit.chain import attest_marks
+        ids = _entries('mark', 3)
+        record = attest_marks([ids[0]]).id
+        db.session.commit()
+        _mark(ids[0])
+        assert _verify()['error_count'] == 0
+        # Rewritten without the key to name another entry: neither mark is attested any more
+        db.session.execute(text("UPDATE audit_logs SET details = :d WHERE id = :i"),
+                           {'d': f'{{"marked":[[{ids[0]},{ids[1]}]]}}', 'i': record})
+        db.session.commit()
+        _mark(ids[1])
+        codes = {(e['id'], e['code']) for e in _verify()['errors']}
+        assert {(ids[0], 'marked_here'), (ids[1], 'marked_here'), (record, 'tampered')} <= codes, codes

@@ -5,7 +5,8 @@ renumbered. Invariant: an archived id is written back only when, after the resto
 audit entries here are the archive's (its audit section replaced with its ids), or the
 archive is this very database's; otherwise the row takes a new id, as before. A restored
 entry whose resource_id is then not the id of its object here is marked (foreign_resource):
-the history of the object holding that id here leaves it out.
+the history of the object holding that id here leaves it out. From another installation the
+mark does not depend on the key: one shared master key seals both (services.audit.chain.attest_marks).
 """
 import hmac
 from typing import Any, Dict, Optional
@@ -26,7 +27,7 @@ _BATCH = 500
 WITHOUT_IDS = ("{section}: the archive, written by an earlier version, does not carry the ids of "
                "its rows: those it adds are restored under new ids")
 HELD = ("{label}: its archived id {value} is held here by another row: it is restored under a new "
-        "id, and the restored audit entries naming {value} are marked as naming no object here")
+        "id")
 INVALID = "{label}: its archived id is not a whole number from 1 to {limit}: it is restored under a new id"
 UNISSUED = ("{label}: its archived id {value} was never handed out by this database: it is restored "
             "under a new id")
@@ -161,19 +162,27 @@ def mark_foreign(plan) -> None:
                 and bool(entry.entry_hash) and hmac.compare_digest(
                     entry.compute_hash(entry.prev_hash, key[0]), entry.entry_hash))
 
-    doomed, kept_here = [], 0
+    # Sealed under this key says where an entry was written only when the archive is this
+    # database's: another installation may share the master key (a recovery with the original)
+    doomed, kept_here, attested = [], 0, []
     for entry in created:
         if entry.id is None or entry.foreign_resource or not foreign(entry):
             continue
-        if sealed_here(entry):
+        sealed = sealed_here(entry)
+        if sealed and not elsewhere:
             kept_here += 1
-        else:
-            doomed.append(entry.id)
-            set_committed_value(entry, 'foreign_resource', True)
+            continue
+        if sealed:
+            attested.append(entry.id)
+        doomed.append(entry.id)
+        set_committed_value(entry, 'foreign_resource', True)
     from models import AuditLog
     for start in range(0, len(doomed), _BATCH):
         db.session.execute(update(AuditLog).where(AuditLog.id.in_(doomed[start:start + _BATCH]))
                            .values(foreign_resource=True).execution_options(synchronize_session=False))
+    if attested:
+        from services.audit.chain import attest_marks
+        attest_marks(attested)
     if doomed:
         plan.warnings.append(MARKED.format(count=len(doomed)))
     if kept_here:

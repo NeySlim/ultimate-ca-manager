@@ -27,6 +27,8 @@ _KEY_LABEL = b'ucm audit chain v2'
 _APPEND_LOCK = 0x75636D61756469  # PostgreSQL advisory lock id for appends
 _ERROR_LIST_CAP = 1000
 KEYRING_NAME = 'audit-chain.keys'
+# A sealed entry listing the ids a restore marked foreign_resource: those marks are not anomalies
+MARKS_ACTION = 'audit_marks_attested'
 _PENDING_KEYRING = 'ucm_audit_keyring'
 
 
@@ -180,6 +182,44 @@ def append_entry(entry, session=None, purge_from=None):
     return entry
 
 
+def attest_marks(ids, session=None):
+    """Seal, after the entries a restore marked, the list of those this key seals: the walk
+    accepts their mark. Nothing without a key, or for no id. The caller commits."""
+    ids = sorted(set(ids))
+    if not ids or chain_key() is None:
+        return None
+    spans = []
+    for value in ids:
+        if spans and value == spans[-1][1] + 1:
+            spans[-1][1] = value
+        else:
+            spans.append([value, value])
+    from utils.datetime_utils import utc_now
+    entry = AuditLog(timestamp=utc_now(), username='system', action=MARKS_ACTION,
+                     resource_type='audit', success=True,
+                     details=json.dumps({'marked': spans}, separators=(',', ':')))
+    return append_entry(entry, session)
+
+
+def _attested_marks(key):
+    """Ids the marks records sealed under `key` attest, read from the table: a range verified
+    without them still accepts their marks."""
+    spans = []
+    query = (db.session.query(AuditLog).filter(AuditLog.action == MARKS_ACTION,
+                                               AuditLog.hash_version == KEYED_CHAIN,
+                                               AuditLog.hash_key_id == key[1]))
+    for record in query.yield_per(100):
+        if not record.entry_hash or not _hmac.compare_digest(
+                record.compute_hash(record.prev_hash, key[0]), record.entry_hash):
+            continue
+        try:
+            marked = json.loads(record.details or '{}').get('marked') or []
+            spans.extend((int(first), int(last)) for first, last in marked)
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return spans
+
+
 class _Walk:
     """State of one verification pass, fed one entry at a time."""
 
@@ -294,7 +334,10 @@ class _Walk:
             self._check_retired(upper_id)
         if whole_table and self.first is not None:
             self._check_chain_start()
+        spans = (_attested_marks((self.key_bytes, self.key_id)) if self.marked_here else ())
         for entry_id in self.marked_here:
+            if any(first <= entry_id <= last for first, last in spans):
+                continue
             self.error(entry_id, 'marked_here',
                        'entry sealed on this installation is marked as naming no object here')
 
