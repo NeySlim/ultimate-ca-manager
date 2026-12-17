@@ -206,11 +206,13 @@ def _replace(auth_client, route, ca_id, cert):
     if route == 'upload':
         return auth_client.post(f'/api/v2/cas/{ca_id}/certificate',
                                 json={'pem_content': _pem(cert), 'cross_mode': 'replace'})
-    return auth_client.post('/api/v2/cas/import', data={'pem_content': _pem(cert), 'cross_mode': 'replace'},
+    path = '/api/v2/certificates/import' if route == 'certs' else '/api/v2/cas/import'
+    return auth_client.post(path, data={'pem_content': _pem(cert), 'cross_mode': 'replace'},
                             content_type='multipart/form-data')
 
 
-@pytest.mark.parametrize('route, csr', [('import', True), ('import', False), ('upload', True)])
+@pytest.mark.parametrize('route, csr', [('import', True), ('import', False), ('upload', True),
+                                        ('certs', True), ('certs', False)])
 def test_replace_installs_an_earlier_certificate_of_another_issuer(app, auth_client, route, csr):
     """cross_mode=replace takes back a certificate of another issuer, earlier or not, as in 3.9."""
     cn = f'Later Replace {route} {csr} 504'
@@ -222,7 +224,7 @@ def test_replace_installs_an_earlier_certificate_of_another_issuer(app, auth_cli
     assert _state(app, ca_id)['serial_number'] == str(earlier.serial_number)
 
 
-@pytest.mark.parametrize('route', ['import', 'upload'])
+@pytest.mark.parametrize('route', ['import', 'upload', 'certs'])
 def test_replace_keeps_refusing_an_earlier_certificate_of_the_same_issuer(app, auth_client, route):
     cn = f'Later Replace Same {route} 504'
     ca_id, _, key, root, root_key = _ca(app, cn)

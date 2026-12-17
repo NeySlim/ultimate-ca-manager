@@ -201,7 +201,7 @@ def import_certificate():
                     try:
                         ca_dict, warnings, superseded = install_on_pending_ca(
                             existing_ca, cert_pem, username, encrypted_prv=encrypted_prv, name=name or None,
-                            description=description, refuse_earlier=True)
+                            description=description, replace_cross=cross_mode == 'replace', refuse_earlier=True)
                     except LaterCertificateHeld as e:
                         db.session.rollback()
                         return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
