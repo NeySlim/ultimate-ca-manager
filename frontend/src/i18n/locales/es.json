@@ -3658,7 +3658,10 @@
       "importSuccess": "{{count}} elementos importados con éxito ({{skipped}} omitidos)",
       "noItemsSelected": "Seleccione al menos un elemento para importar",
       "ignoreCert": "Ignorar certificado SSL (autofirmado)",
-      "sslWarning": "⚠ La verificación SSL está desactivada. Las conexiones son vulnerables a ataques man-in-the-middle."
+      "sslWarning": "⚠ La verificación SSL está desactivada. Las conexiones son vulnerables a ataques man-in-the-middle.",
+      "completesPending": "Completes the pending CA {{name}}",
+      "alreadyHeld": "Already held",
+      "alreadyHeldAs": "Already held as {{name}}"
     },
     "export": {
       "allCertsTitle": "Exportar todos los certificados",

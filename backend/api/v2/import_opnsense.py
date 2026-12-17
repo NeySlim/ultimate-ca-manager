@@ -209,6 +209,38 @@ def _complete_pending_csr(cert_data, label, crt, caref, username):
         pending, cert, cert_pem, caref=caref, key_pem=key_pem, username=username, commit=False)
 
 
+def _preview_fields(row):
+    found = _preview_status(row)
+    return {} if found is None else {'status': found[0], 'target': found[1]}
+
+
+def _preview_status(row):
+    """What the import does with this CA row for the caller, read only: ``('completes', name)`` for a
+    CA of its write:cas scope waiting for the certificate, ``('held', name or None)`` for a CA held,
+    named within its read:cas scope; None for a new CA, a cross-certificate or an unreadable row."""
+    from services import import_service
+    crt = _encoded_cert(row)
+    if not crt or stored_pem_refusal(crt) or not has_permission('write:cas', g.permissions):
+        return None
+    try:
+        cert = x509.load_pem_x509_certificate(base64.b64decode(crt))
+        pending = import_service.find_pending_ca_for_certificate(cert, scope_of('write:cas'))
+    except (ValueError, import_service.AmbiguousImportTarget):
+        return None
+    if pending is not None:
+        stored = import_service._record_identity(pending)[0] if pending.crt else None
+        if stored is None or not import_service.refused_as_cross_certificate(pending, stored, cert):
+            return 'completes', pending.descr
+    held = CA.query.filter_by(refid=_refid(row)).first() if _refid(row) else None
+    if held is None:
+        if cross_certs.self_signed_counterpart(cert) is not None:
+            return None
+        held = _held_ca(_parse_cert(crt), crt)
+    if held is None:
+        return None
+    return 'held', held.descr if covers(read_scope_of('read:cas'), held.id) else None
+
+
 def _is_self_signed(encoded_crt):
     try:
         return is_self_signed(x509.load_pem_x509_certificate(base64.b64decode(encoded_crt)))
@@ -518,7 +550,9 @@ def test_connection():
                 "issuer": "CN=Root CA",
                 "validUntil": "2034-02-15",
                 "serialNumber": "01:02:03...",
-                "selected": true
+                "selected": true,
+                "status": "completes" | "held",  # CA rows the import does not create
+                "target": "Pending CA"  # the CA completed or held, null when out of read:cas scope
             }
         ],
         "stats": {
@@ -573,7 +607,8 @@ def test_connection():
                 "issuer": row.get('caref', ''),
                 "validUntil": row.get('valid_to') or row.get('validto_time') or '',
                 "serialNumber": row.get('serial', ''),
-                "selected": True
+                "selected": True,
+                **_preview_fields(row),
             })
 
         cert_rows = _fetch_rows(session, base_url, api_key, api_secret, 'cert', pin)

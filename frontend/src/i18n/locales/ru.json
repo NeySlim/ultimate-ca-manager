@@ -3838,7 +3838,10 @@
       "importSuccess": "Импортировано элементов: {{count}} (пропущено: {{skipped}})",
       "noItemsSelected": "Выберите хотя бы один элемент для импорта",
       "ignoreCert": "Игнорировать сертификат SSL (самоподписанный)",
-      "sslWarning": "⚠ Проверка SSL отключена. Соединения уязвимы для атак «человек посередине»."
+      "sslWarning": "⚠ Проверка SSL отключена. Соединения уязвимы для атак «человек посередине».",
+      "completesPending": "Completes the pending CA {{name}}",
+      "alreadyHeld": "Already held",
+      "alreadyHeldAs": "Already held as {{name}}"
     },
     "export": {
       "allCertsTitle": "Экспорт всех сертификатов",

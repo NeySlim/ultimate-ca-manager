@@ -437,3 +437,58 @@ class TestPendingCsrCompleted:
             from models import db, Certificate
             row = db.session.get(Certificate, csr['id'])
             assert row.prv and row.crt and row.imported_from != 'opnsense'
+
+
+class TestPreview:
+    """The connection test announces what the import will do with each CA row, writing nothing."""
+
+    @staticmethod
+    def _preview(client, monkeypatch, ca_rows):
+        from api.v2 import import_opnsense
+        monkeypatch.setattr(import_opnsense, 'create_session',
+                            lambda verify_ssl=True: _Session(list(ca_rows), []))
+        r = client.post('/api/v2/import/opnsense/test', json={
+            'host': '192.0.2.10', 'port': 443, 'api_key': 'k', 'api_secret': 's', 'verify_ssl': False})
+        assert r.status_code == 200, r.data
+        return r, {item['refid']: item for item in r.get_json()['data']['items']}
+
+    def test_a_pending_ca_a_held_ca_and_a_new_ca_are_told_apart(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Preview {tag}')
+        key = _gen()
+        pending_id = _pending(app, f'OPN Preview Sub {tag}', key, descr=f'OPN Preview Waiting {tag}')
+        signed = _cert(f'OPN Preview Sub {tag}', key, issuer_cert=root, signer=root_key)
+        held, _ = _external_root(f'OPN Preview Held {tag}')
+        r = auth_client.post('/api/v2/import/execute', json={'content': _pem(held), 'options': {'import_cas': True}})
+        assert r.status_code == 200, r.data
+        [held_id] = _cas_holding(app, held)
+        rows = [_ca_row(signed, 'waiting'), _ca_row(held, 'held'), _ca_row(root, 'new')]
+
+        _, items = self._preview(auth_client, monkeypatch, rows)
+
+        waiting, kept, new = (items[row['refid']] for row in rows)
+        assert waiting['status'] == 'completes' and waiting['target'] == f'OPN Preview Waiting {tag}', waiting
+        assert kept['status'] == 'held' and kept['target'] == f'External Root OPN Preview Held {tag}', kept
+        assert new.get('status') is None and new.get('target') is None, new
+        assert _row(app, pending_id)['crt'] == '' and _cas_holding(app, held) == [held_id]
+
+    def test_a_pending_ca_outside_the_scope_is_not_announced(self, app, auth_client, monkeypatch):
+        from api.v2 import import_opnsense
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Preview Scope {tag}')
+        key = _gen()
+        pending_id = _pending(app, f'OPN Preview Scope {tag}', key, descr=f'OPN Preview Hidden {tag}')
+        signed = _cert(f'OPN Preview Scope {tag}', key, issuer_cert=root, signer=root_key)
+        held, _ = _external_root(f'OPN Preview Held Hidden {tag}')
+        r = auth_client.post('/api/v2/import/execute', json={'content': _pem(held), 'options': {'import_cas': True}})
+        assert r.status_code == 200, r.data
+        monkeypatch.setattr(import_opnsense, 'scope_of', lambda perm: frozenset({pending_id + 100000}))
+        monkeypatch.setattr(import_opnsense, 'read_scope_of', lambda perm: frozenset({pending_id + 100000}))
+        row, held_row = _ca_row(signed, 'scoped'), _ca_row(held, 'held hidden')
+
+        r, items = self._preview(auth_client, monkeypatch, [row, held_row])
+
+        assert items[row['refid']].get('status') is None
+        assert items[held_row['refid']]['status'] == 'held' and items[held_row['refid']]['target'] is None
+        assert f'OPN Preview Hidden {tag}'.encode() not in r.data
+        assert f'OPN Preview Held Hidden {tag}'.encode() not in r.data

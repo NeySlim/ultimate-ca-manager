@@ -3658,7 +3658,10 @@
       "importSuccess": "{{count}} Elemente erfolgreich importiert ({{skipped}} übersprungen)",
       "noItemsSelected": "Bitte wählen Sie mindestens ein Element zum Importieren aus",
       "ignoreCert": "SSL-Zertifikat ignorieren (selbstsigniert)",
-      "sslWarning": "⚠ SSL-Überprüfung ist deaktiviert. Verbindungen sind anfällig für Man-in-the-Middle-Angriffe."
+      "sslWarning": "⚠ SSL-Überprüfung ist deaktiviert. Verbindungen sind anfällig für Man-in-the-Middle-Angriffe.",
+      "completesPending": "Completes the pending CA {{name}}",
+      "alreadyHeld": "Already held",
+      "alreadyHeldAs": "Already held as {{name}}"
     },
     "export": {
       "allCertsTitle": "Alle Zertifikate exportieren",

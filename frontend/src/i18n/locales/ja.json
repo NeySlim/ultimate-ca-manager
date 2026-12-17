@@ -3658,7 +3658,10 @@
       "importSuccess": "{{count}} 件を正常にインポートしました（{{skipped}} 件スキップ）",
       "noItemsSelected": "少なくとも1つのアイテムを選択してください",
       "ignoreCert": "SSL証明書を無視する（自己署名）",
-      "sslWarning": "⚠ SSL検証が無効です。接続は中間者攻撃に対して脆弱です。"
+      "sslWarning": "⚠ SSL検証が無効です。接続は中間者攻撃に対して脆弱です。",
+      "completesPending": "Completes the pending CA {{name}}",
+      "alreadyHeld": "Already held",
+      "alreadyHeldAs": "Already held as {{name}}"
     },
     "export": {
       "allCertsTitle": "すべての証明書をエクスポート",
