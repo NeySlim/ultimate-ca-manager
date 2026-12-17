@@ -3,6 +3,7 @@ SQLite and on PostgreSQL (run with UCM_TEST_APP_PG_URL for the latter). The hist
 certificate keeps its entries whatever happens to other certificates, and an id SQLite handed
 out again shows nothing of the certificate that held it before."""
 import json
+import random
 import uuid
 from datetime import timedelta, timezone
 
@@ -125,6 +126,21 @@ def test_an_aware_bound_is_read_in_utc_whatever_the_session_zone(app, zone, boun
             assert [r.id for r in rows] == [entry_id]
         finally:
             db.session.rollback()
+
+
+def test_a_resource_id_of_1024_wide_characters_is_written(app, auth_client):
+    """The index holds a resource_id of at most 1024 bytes: 1024 characters of four bytes each,
+    random so they do not compress, exceed a PostgreSQL index row and stay out of it."""
+    rng = random.Random(503)
+    wide = ''.join(chr(rng.randrange(0x20000, 0x2A6DF)) for _ in range(1024))
+    entry_id = _log(app, 'certificate', wide)
+    with app.app_context():
+        assert db.session.get(AuditLog, entry_id).resource_id == wide
+    short = f'{uuid.uuid4().hex}\u00e9'
+    mine = _log(app, 'certificate', short)
+    with app.app_context():
+        rows = AuditQueryMixin._filtered_query(resource_type='certificate', resource_id=short).all()
+        assert [r.id for r in rows] == [mine]
 
 
 def _plan(query):

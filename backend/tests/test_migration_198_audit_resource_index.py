@@ -2,6 +2,7 @@
 both backends; a second run changes nothing, and an over-long bulk list stays out of it."""
 import importlib
 import os
+import random
 import sqlite3
 
 import pytest
@@ -72,7 +73,11 @@ def test_postgres_creates_the_index_once_whatever_an_old_entry_holds():
             _step().upgrade(conn)
             definition = conn.execute(text("SELECT indexdef FROM pg_indexes WHERE schemaname = :s "
                                            "AND indexname = :i"), {'s': schema, 'i': INDEX}).scalar()
-            assert '(resource_type, resource_id)' in definition and 'length(resource_id) <= 1024' in definition
+            assert '(resource_type, resource_id)' in definition and 'octet_length(resource_id) <= 1024' in definition
+            # 1024 random four-byte characters: too wide for an index row, so kept out of the index
+            rng = random.Random(198)
+            conn.execute(text("INSERT INTO audit_logs (resource_type, resource_id) VALUES ('certificate', :v)"),
+                         {'v': ''.join(chr(rng.randrange(0x20000, 0x2A6DF)) for _ in range(1024))})
         finally:
             conn.rollback()
             conn.execute(text(f'DROP SCHEMA IF EXISTS {schema} CASCADE'))

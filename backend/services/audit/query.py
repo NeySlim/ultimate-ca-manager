@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 from models import db, AuditLog
-from sqlalchemy import func, literal_column
+from sqlalchemy import literal_column
 
 from utils.datetime_utils import utc_now, to_naive_utc
 from utils.sqlite_hints import indexed_by
@@ -56,9 +56,11 @@ class AuditQueryMixin:
 
         if resource_id is not None:
             # The predicate of ix_audit_logs_resource, written out so both engines may use it
+            byte_length = AuditLog.RESOURCE_ID_BYTES[db.engine.dialect.name].replace(
+                'resource_id', 'audit_logs.resource_id')
             query = query.filter(
                 AuditLog.resource_id == str(resource_id),
-                func.length(AuditLog.resource_id) <= literal_column(str(AuditLog.RESOURCE_ID_INDEXED)))
+                literal_column(byte_length) <= literal_column(str(AuditLog.RESOURCE_ID_INDEXED)))
 
         if success is not None:
             query = query.filter(AuditLog.success == success)
