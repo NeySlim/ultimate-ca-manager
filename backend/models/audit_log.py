@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import json
 
+from sqlalchemy import text
+
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat, to_naive_utc
 
@@ -12,6 +14,13 @@ from utils.datetime_utils import utc_now, utc_isoformat, to_naive_utc
 class AuditLog(db.Model):
     """Audit log for all operations"""
     __tablename__ = "audit_logs"
+    # The entries of one resource (upgrade step 198); a longer resource_id is a bulk list, never one id
+    RESOURCE_ID_INDEXED = 1024
+    __table_args__ = (
+        db.Index('ix_audit_logs_resource', 'resource_type', 'resource_id',
+                 sqlite_where=text(f'length(resource_id) <= {RESOURCE_ID_INDEXED}'),
+                 postgresql_where=text(f'length(resource_id) <= {RESOURCE_ID_INDEXED}')),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
     timestamp = db.Column(db.DateTime, default=utc_now, index=True)

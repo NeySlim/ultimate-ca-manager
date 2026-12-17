@@ -3427,6 +3427,7 @@ GET /api/v2/audit/logs
 GET /api/v2/audit/logs?page=1&per_page=50
 GET /api/v2/audit/logs?username=admin&action=login_success
 GET /api/v2/audit/logs?success=false&date_from=2026-01-01
+GET /api/v2/audit/logs?resource_type=certificate&resource_id=42&date_from=2026-03-01T09:15:00.123456Z
 ```
 
 **Query Parameters:**
@@ -3436,6 +3437,8 @@ GET /api/v2/audit/logs?success=false&date_from=2026-01-01
 | `per_page` | integer | Items per page (max: 100) |
 | `username` | string | Filter by username |
 | `action` | string | Filter by action type |
+| `resource_type` | string | Filter by resource type (`certificate`, `ca`, `user`...); repeatable |
+| `resource_id` | string | Entries of one resource: exact match on its id, with `resource_type` to name its kind (a bulk entry listing several ids is not matched) |
 | `success` | boolean | Filter by success/failure |
 | `date_from` | string | Start date (ISO format) |
 | `date_to` | string | End date (ISO format) |
