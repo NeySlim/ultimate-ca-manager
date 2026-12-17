@@ -218,15 +218,10 @@ def _repoint_cross_urls(carrier, old_ca, root):
             alias.value = root.refid
 
 
-def convert_to_cross(ca_id: int, username: str = 'system'):
-    """Turn a non-self-signed record shadowing a held root into that root's cross-certificate.
-
-    Its children, issued certificates and settings move to the root, and its URLs keep resolving to it;
-    returns ``(root, row, warnings)``."""
-    from types import SimpleNamespace
-    from services.ski_aki_backfill import _move_ca_dependents
+def _conversion_target(record):
+    """``(certificate, fingerprint, root, carrier)`` of a conversion of *record*, read only: *carrier*
+    is the cross-certificate row of this certificate to move onto *root*, or None."""
     from models.ca_cross_certificate import CACrossCertificate
-    record = _record(ca_id)
     ident = _identity(record)
     if ident is None:
         _refuse_unconvertible(record, 'Only a record holding a certificate that is not self-signed can be converted',
@@ -237,22 +232,43 @@ def convert_to_cross(ca_id: int, username: str = 'system'):
     cert, fp, spki, _ = ident
     held = _held()
     root = _find_root(cert, spki, fp, held)
-    moved_from = None
-    if root is not None:
-        carrier = CACrossCertificate.query.filter_by(fingerprint_sha256=fp).first()
-        if carrier is not None and carrier.ca_id != root.id:
-            holder = next((r for r, c, _f, k, selfs in held
-                           if r.id == carrier.ca_id and selfs and k == spki and c.subject == cert.subject
-                           and c.not_valid_after_utc > datetime.now(timezone.utc)), None)
-            if holder is not None:
-                root = holder
-            else:
-                moved_from = db.session.get(CA, carrier.ca_id)
-                _repoint_cross_urls(carrier, moved_from, root)
-                carrier.ca_id, carrier.served = root.id, False
     if root is None:
         raise CrossCertError('No self-signed record holds this subject and key: restore a backup, or '
                              'give the self-signed certificate to restore-primary', 409, 'no_root')
+    carrier = CACrossCertificate.query.filter_by(fingerprint_sha256=fp).first()
+    if carrier is not None and carrier.ca_id != root.id:
+        holder = next((r for r, c, _f, k, selfs in held
+                       if r.id == carrier.ca_id and selfs and k == spki and c.subject == cert.subject
+                       and c.not_valid_after_utc > datetime.now(timezone.utc)), None)
+        if holder is not None:
+            root = holder
+    return cert, fp, root, (carrier if carrier is not None and carrier.ca_id != root.id else None)
+
+
+def convert_to_cross(ca_id: int, username: str = 'system'):
+    """Turn a non-self-signed record shadowing a held root into that root's cross-certificate.
+
+    Its children, issued certificates and settings move to the root, and its URLs keep resolving to it;
+    returns ``(root, row, warnings)``."""
+    from types import SimpleNamespace
+    from models.ca_cross_certificate import CACrossCertificate
+    from services.import_service import lock_ca_row
+    from services.ski_aki_backfill import _move_ca_dependents
+    record = _record(ca_id)
+    root = _conversion_target(record)[2]
+    # Record and root locked by ascending id (as _lock_tree), then every decision made again on them (#504)
+    for row_id in sorted({record.id, root.id}):
+        if lock_ca_row(row_id) is None:
+            raise CrossCertError('A CA was deleted meanwhile: nothing was changed. Try again.', 409, 'ca_deleted')
+    cert, fp, locked_root, carrier = _conversion_target(record)
+    if locked_root.id != root.id:
+        raise CrossCertError('The CAs of this conversion changed meanwhile: nothing was changed. Try again.',
+                             409, 'changed')
+    root, moved_from = locked_root, None
+    if carrier is not None and carrier.ca_id != root.id:
+        moved_from = db.session.get(CA, carrier.ca_id)
+        _repoint_cross_urls(carrier, moved_from, root)
+        carrier.ca_id, carrier.served = root.id, False
     snapshot = record.descr
     for row in cross_certs.list_for(record):
         row.served = False
@@ -302,7 +318,9 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
 
     The replaced certificate is kept as a cross-certificate; returns ``(record, row, warnings)``."""
     from services import import_service
-    from services.import_service import extract_cert_info, lock_ca_row, CADeletedDuringImport, ImportConflict, LaterCertificateHeld
+    from services.import_service import (
+        extract_cert_info, lock_ca_row, CADeletedDuringImport, CertificateAlreadyHeld, ImportConflict,
+        LaterCertificateHeld)
     from utils.cert_issuer import is_self_signed
     # The certificate replaced and the subject and key checks are read under the CA row lock
     record = lock_ca_row(ca_id)
@@ -342,9 +360,12 @@ def restore_primary(ca_id: int, certificate, username: str = 'system'):
     except CADeletedDuringImport as e:
         db.session.rollback()
         raise CrossCertError(str(e), 409, 'ca_deleted') from e
+    except CertificateAlreadyHeld as e:
+        db.session.rollback()
+        raise CrossCertError('The record already holds this certificate', 409, 'already_installed') from e
     except ImportConflict as e:
         db.session.rollback()
-        raise CrossCertError(str(e), 409, 'key_unverifiable') from e
+        raise CrossCertError(str(e), 409, e.code or 'key_unverifiable') from e
     except CrossCertError:
         db.session.rollback()
         raise

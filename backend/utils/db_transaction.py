@@ -9,6 +9,10 @@ from models import db
 from utils.response import error_response
 
 
+# What a route answers, 409, when PostgreSQL chose its transaction as a deadlock's victim
+DEADLOCK_RETRY = 'Another operation locked the same records at the same time: nothing was changed. Try again.'
+
+
 def is_deadlock(exc) -> bool:
     """Whether ``exc`` is PostgreSQL's deadlock_detected (40P01)."""
     orig = getattr(exc, 'orig', None)

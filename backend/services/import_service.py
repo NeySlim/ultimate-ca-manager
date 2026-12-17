@@ -253,10 +253,40 @@ class CrossCertificateImport(AmbiguousImportTarget):
 
 class ImportConflict(ValueError):
     """The record cannot be updated from the imported certificate; nothing was changed."""
+    code = None
+
+    @property
+    def details(self):
+        return {'code': self.code} if self.code else None
 
 
 class CADeletedDuringImport(ImportConflict):
     """The CA row vanished before its lock was taken: a 409 that names no key problem."""
+
+
+class CAKeyChanged(ImportConflict):
+    """The key the decision was made on is no longer the CA's under its lock (#504)."""
+    code = 'ca_key_changed'
+
+    def __init__(self, message='The key of this CA changed during the import; import the certificate again'):
+        super().__init__(message)
+
+
+class CAOffline(ImportConflict):
+    """The CA is offline under its lock: no certificate or key is installed on it (#504)."""
+    code = 'ca_offline'
+
+    def __init__(self, message='CA is offline; restore it before installing a certificate'):
+        super().__init__(message)
+
+
+class CAChangedMeanwhile(ImportConflict):
+    """The CA's key or certificate changed between a decision and its lock (#504)."""
+    code = 'ca_changed'
+
+
+class CertificateAlreadyHeld(Exception):
+    """Under its lock, the CA already holds this very certificate: nothing was written (#504)."""
 
 
 class LaterCertificateHeld(ValueError):
@@ -415,7 +445,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     The stored key is checked before anything is changed, then the CA row is locked until the
     caller's commit. Raises ImportConflict when the key cannot be checked (HSM unreachable, key
     unreadable), when it changed meanwhile, or when the CA was deleted; LaterCertificateHeld when
-    the locked row holds a certificate of the key issued no earlier. The caller commits.
+    the locked row holds a certificate of the key issued no earlier; CertificateAlreadyHeld when it
+    holds this very one. The caller commits.
     """
     from services.ca_service import CAService
     from utils.cert_issuer import stored_private_key_matches, hsm_key_binding_matches
@@ -444,8 +475,11 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     # The key state is read again under the CA row lock: an HSM key attached since the decision is seen
     if lock_ca_row(existing_ca.id) is None:
         raise CADeletedDuringImport('CA was deleted during the operation')
+    # Installed meanwhile by another request: the sequential "already installed" answer, nothing written
+    if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
+        raise CertificateAlreadyHeld()
     if not key_pem and (existing_ca.prv, existing_ca.hsm_key_id) != decided_on:
-        raise ImportConflict('The key of this CA changed during the import; import the certificate again')
+        raise CAKeyChanged()
     # A later certificate installed since the caller's check wins: the date rule is decided on the locked row
     if holds_later_certificate(existing_ca, cert, replace_cross=replace_cross):
         raise LaterCertificateHeld(later_certificate_held_message(existing_ca))
@@ -668,22 +702,26 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
     keys. Returns (ca_dict, warnings, superseded); raises ValueError with a
     user-safe message when the certificate is refused (#347 review).
     With *deferred* the caller owns the transaction, as complete_external_ca has it.
+    The key and the labels are written under the CA row lock only; CertificateAlreadyHeld when the
+    locked row already holds this certificate, nothing written.
     """
     from services.ca_service import CAService
     from services.webhook_service import emit_ca_updated
     from services.audit_service import AuditService
     from services.ca import labels as ca_labels
     had_key = ca.has_private_key
-    if encrypted_prv and not ca.prv and not ca.hsm_key_id:
-        ca.prv = encrypted_prv
-    # The labels go in the certificate's own commit: a refused certificate rolls them back with it
-    old_name, old_description = ca.descr, ca.description
-    ca.descr = name or ca.descr
-    ca.description = description or ca.description
-    changed = ca_labels.changes(old_name, old_description, ca)
+    arriving = encrypted_prv if encrypted_prv and not ca.prv and not ca.hsm_key_id else None
+    changed = []
+
+    def apply_labels(locked):
+        # Written under the lock, after every refusal: nothing to undo in a caller's shared transaction
+        old_name, old_description = locked.descr, locked.description
+        locked.descr = name or locked.descr
+        locked.description = description or locked.description
+        changed.extend(ca_labels.changes(old_name, old_description, locked))
     ca, warnings, superseded = CAService.complete_external_ca(
         ca, cert_pem, username=username, replace_cross=replace_cross, had_key=had_key, deferred=deferred,
-        refuse_earlier=refuse_earlier)
+        refuse_earlier=refuse_earlier, arriving_prv=arriving, before_install=apply_labels)
     if deferred is not None:
         if changed:
             deferred.note_audit('ca_updated', 'ca', ca.id, ca.descr,
