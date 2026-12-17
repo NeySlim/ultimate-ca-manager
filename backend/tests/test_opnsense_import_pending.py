@@ -209,6 +209,30 @@ class TestPendingCaCompleted:
         assert len(_cas_holding(app, other_root)) == 1
 
 
+    @pytest.mark.parametrize('pending_first', [True, False])
+    def test_a_completed_ca_is_linked_under_a_parent_the_same_import_creates(
+            self, app, auth_client, monkeypatch, pending_first):
+        """The rows that are not self-signed come in any order: the completed CA is chained either way."""
+        import builtins
+        from api.v2 import import_opnsense
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Order {tag}')
+        int_key, key = _gen(), _gen()
+        inter = _cert(f'OPN Order Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        pending_id = _pending(app, f'OPN Order Sub {tag}', key)
+        signed = _cert(f'OPN Order Sub {tag}', key, issuer_cert=inter, signer=int_key)
+        root_row, int_row, sub_row = (_ca_row(root, f'root {tag}'), _ca_row(inter, f'int {tag}'),
+                                      _ca_row(signed, f'sub {tag}'))
+        rank = [sub_row['uuid'], int_row['uuid']] if pending_first else [int_row['uuid'], sub_row['uuid']]
+        monkeypatch.setattr(import_opnsense, 'sorted', lambda ids, key: builtins.sorted(
+            builtins.sorted(ids, key=lambda i: rank.index(i) if i in rank else -1), key=key), raising=False)
+
+        data = _import(auth_client, monkeypatch, [root_row, int_row, sub_row])
+
+        assert data['imported']['cas'] == 2 and data['cas_completed'] == 1, data
+        assert _row(app, pending_id)['caref'] == int_row['refid']
+
+
 class TestScope:
     def test_a_pending_ca_outside_the_write_scope_is_neither_completed_nor_named(
             self, app, auth_client, monkeypatch):

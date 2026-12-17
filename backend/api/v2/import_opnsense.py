@@ -730,6 +730,7 @@ def import_items():
         # Import CAs first so certificate caref links can resolve in the same transaction;
         # self-signed ones before their cross-certificates, which attach to them.
         created_cas = []
+        completed_cas = []
         attached_cross = []
         keys_stored = []
         attached_refids = {}
@@ -767,6 +768,7 @@ def import_items():
             if completed is not None:
                 pending, warnings, key_stored = completed
                 attached_refids[ca_refid] = pending.refid
+                completed_cas.append(pending)
                 stats['cas_completed'] += 1
                 stats['errors'].extend(f"CA '{pending.descr}': {w}" for w in warnings)
                 if key_stored:
@@ -855,14 +857,18 @@ def import_items():
         from services.ca_service import CAService
         for ca in created_cas:
             ca.caref = _signing_parent(ca)
+        # A completed CA reached before its parent's row (set order) is chained once the batch exists too
+        relinked = [ca for ca in completed_cas if not ca.caref]
+        for ca in relinked:
+            ca.caref = _signing_parent(ca)
         # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
         for ca in created_cas:
             CAService.apply_persisted_revocation(ca)
         # BR 1.1: a refusal (CabfRefused) refuses the whole import
         from services.cabf import activation as cabf_activation
-        cabf_activation.flow_down_linked(created_cas)
+        cabf_activation.flow_down_linked(created_cas + relinked)
         from services.ca import parent_confirmation
-        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas if not ca.caref])
+        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas + relinked if not ca.caref])
 
         for item_id in selected_ids:
             if item_id in all_certs:
