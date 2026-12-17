@@ -835,11 +835,14 @@ def holds_certificate(ca, cert):
         cert.public_bytes(serialization.Encoding.DER)
 
 
-def holds_later_certificate(ca, cert):
+def holds_later_certificate(ca, cert, *, replace_cross=False):
     """Whether *ca* holds another certificate of *cert*'s key issued no earlier (#504): the one
-    rule of ca_awaits_certificate, a held certificate is replaced only by a strictly later notBefore."""
+    rule of ca_awaits_certificate, a held certificate is replaced only by a strictly later notBefore.
+    *replace_cross* (an explicit cross_mode=replace) lets a certificate of another issuer through."""
     stored = _record_identity(ca)[0] if ca.crt else None
     if stored is None or _spki_of(stored) != _spki_of(cert):
+        return False
+    if replace_cross and not _same_issuer(stored, cert, {}):
         return False
     if stored.not_valid_before_utc != cert.not_valid_before_utc:
         return stored.not_valid_before_utc > cert.not_valid_before_utc

@@ -137,7 +137,7 @@ def import_ca():
                 )
 
             # Only a strictly later certificate of the key the CA holds replaces it, request or not
-            if holds_later_certificate(existing_ca, cert):
+            if holds_later_certificate(existing_ca, cert, replace_cross=cross_mode == 'replace'):
                 return error_response(later_certificate_held_message(existing_ca), 409, LATER_CERTIFICATE_HELD)
 
             # The very same certificate again is a no-op update: the CA's request stays outstanding

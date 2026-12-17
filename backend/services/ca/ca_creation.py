@@ -889,7 +889,7 @@ class CACreationMixin:
                     "This certificate is a cross-certificate of this CA; installing it "
                     "would replace the CA's own certificate, so it is refused", record=ca)
         # Never rolled back to an earlier certificate of its key, as the smart import never awaits one
-        if refuse_earlier and holds_later_certificate(ca, cert):
+        if refuse_earlier and holds_later_certificate(ca, cert, replace_cross=replace_cross):
             raise LaterCertificateHeld(later_certificate_held_message(ca))
 
         # 2. CA constraints (same rules as CA import)
