@@ -259,6 +259,27 @@ def test_restoring_a_ca_restored_meanwhile_is_refused(app, auth_client, monkeypa
     assert _state(app, ca_id)['prv'] == marker
 
 
+@pytest.mark.parametrize('changed', ['prv', 'offline_mode', 'crt'])
+def test_restoring_a_ca_changed_meanwhile_but_still_offline_is_refused(app, auth_client, monkeypatch, changed):
+    """The CA stays offline: only the key, the mode or the certificate the restore decided on changed."""
+    cn = f'Lock Restore Changed {changed} 504'
+    ca_id, _, key, root, root_key = _ca(app, cn, csr=False)
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/offline', json={'password': OFFLINE_PWD})
+    assert r.status_code == 200, r.data
+    newer = _signed(cn, key, root, root_key, 1)
+    value = {'prv': _enc(_gen()), 'offline_mode': 'file_exported', 'crt': _b64(newer)}[changed]
+    raced = _race(monkeypatch, ca_id, **{changed: value})
+    r = auth_client.post(f'/api/v2/cas/{ca_id}/restore', json={'password': OFFLINE_PWD})
+    assert raced, 'the CA row was never locked'
+    assert r.status_code == 409, r.data
+    assert _code(r) == 'ca_changed', r.data
+    with app.app_context():
+        from models import db, CA
+        db.session.expire_all()
+        row = db.session.get(CA, ca_id)
+        assert row.offline and getattr(row, changed) == value
+
+
 # --- The renewal request is stored only on the state it was signed from --------------------------
 
 def test_a_renewal_request_signed_before_a_certificate_change_is_refused(app, auth_client, monkeypatch):
