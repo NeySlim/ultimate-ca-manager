@@ -94,6 +94,18 @@ def _signing_parent(ca):
     return relink_parent_caref(cert, None, exclude_ca_id=ca.id)
 
 
+def _chained_after_completion(ca, notes, errors, deferreds):
+    """A completed CA chained under a parent of the same batch: its missing-parent warnings are
+    dropped and its installation audit, written after the commit, tells the final chaining."""
+    for note in notes:
+        if note in errors:
+            errors.remove(note)
+    for deferred in deferreds:
+        for entry in deferred.audits:
+            if entry['action'] == 'ca_certificate_installed' and entry['resource_id'] == str(ca.id):
+                entry['details'] = entry['details'].replace('chained: False', 'chained: True', 1)
+
+
 def _keep_attached_key(ca, entry, stats):
     """Store the key an OPNsense cross entry carries (the counterpart's own) under the guards of the key import.
 
@@ -774,6 +786,7 @@ def import_items():
         attached_cross = []
         keys_stored = []
         attached_refids = {}
+        parent_notes = {}  # completion warnings about the parent, by CA id: void once the CA is chained
         # Audits and work (files, sessions, ca.updated) of the completed CAs, played after the commit
         deferreds = []
         completed_csrs = []
@@ -810,6 +823,8 @@ def import_items():
                 attached_refids[ca_refid] = pending.refid
                 completed_cas.append((pending, was_pending))
                 stats['cas_completed'] += 1
+                parent_notes[pending.id] = [f"CA '{pending.descr}': {w}" for w in warnings
+                                            if w.startswith('Issuing CA ')]
                 stats['errors'].extend(f"CA '{pending.descr}': {w}" for w in warnings)
                 if key_stored:
                     keys_stored.append(pending)
@@ -903,6 +918,8 @@ def import_items():
         relinked = [(ca, was_pending) for ca, was_pending in completed_cas if not ca.caref]
         for ca, _ in relinked:
             ca.caref = _signing_parent(ca)
+            if ca.caref:
+                _chained_after_completion(ca, parent_notes.get(ca.id, ()), stats['errors'], deferreds)
         # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
         for ca in created_cas:
             CAService.apply_persisted_revocation(ca)

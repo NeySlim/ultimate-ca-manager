@@ -239,6 +239,12 @@ class TestPendingCaCompleted:
 
         assert data['imported']['cas'] == 2 and data['cas_completed'] == 1, data
         assert _row(app, pending_id)['caref'] == int_row['refid']
+        # Chained in the end: no missing-parent warning, and the audit says so
+        assert not [e for e in data['errors'] if 'Issuing CA' in e], data
+        with app.app_context():
+            from models.audit_log import AuditLog
+            [entry] = AuditLog.query.filter_by(action='ca_certificate_installed', resource_id=str(pending_id)).all()
+            assert 'chained: True' in entry.details, entry.details
 
     def test_a_renewal_chained_after_the_batch_does_not_inherit_the_mode(self, app, auth_client, monkeypatch):
         """Only a CA that was pending flows down the CA/Browser Forum mode, as complete_external_ca does."""
