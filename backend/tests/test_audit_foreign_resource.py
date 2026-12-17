@@ -67,3 +67,29 @@ def test_a_marks_record_whose_seal_fails_attests_nothing(world):
         _mark(ids[1])
         codes = {(e['id'], e['code']) for e in _verify()['errors']}
         assert {(ids[0], 'marked_here'), (ids[1], 'marked_here'), (record, 'tampered')} <= codes, codes
+
+
+def _finish_with(monkeypatch, marked, spans):
+    from services.audit import chain
+    monkeypatch.setattr(chain, '_attested_marks', lambda key: list(spans))
+    walk = chain._Walk((b'k' * 32, 'key-id'))
+    walk.marked_here = list(marked)
+    return walk.finish(False, None)
+
+
+def test_only_marks_outside_every_record_are_anomalies(app, monkeypatch):
+    # Spans out of order, overlapping and nested, as several records give them
+    spans = [(40, 50), (10, 12), (11, 20), (60, 60), (42, 45)]
+    report = _finish_with(monkeypatch, [9, 10, 15, 20, 21, 39, 40, 50, 51, 60, 61], spans)
+    assert [e['id'] for e in report['errors']] == [9, 21, 39, 51, 61]
+
+
+def test_marks_against_many_records_are_checked_in_near_linear_time(app, monkeypatch):
+    # After a recovery with the original key, marked and unmarked entries alternate
+    import time
+    spans = [(n, n) for n in range(0, 80_000, 4)]
+    marked = list(range(0, 80_000, 2))
+    started = time.monotonic()
+    report = _finish_with(monkeypatch, marked, spans)
+    assert time.monotonic() - started < 2
+    assert report['error_count'] == 20_000

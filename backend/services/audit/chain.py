@@ -5,6 +5,7 @@ so rewriting the ledger takes that key and not only the database. Without a
 master key they are sealed with SHA-256, which anyone can recompute, and the
 verification says so.
 """
+import bisect
 import hmac as _hmac
 import json
 import logging
@@ -220,6 +221,19 @@ def _attested_marks(key):
     return spans
 
 
+def _merged(spans):
+    """Starts and ends of the spans sorted and merged: no two overlap, so one bisect finds
+    the only span that can hold an id."""
+    starts, ends = [], []
+    for first, last in sorted(spans):
+        if ends and first <= ends[-1] + 1:
+            ends[-1] = max(ends[-1], last)
+        else:
+            starts.append(first)
+            ends.append(last)
+    return starts, ends
+
+
 class _Walk:
     """State of one verification pass, fed one entry at a time."""
 
@@ -334,9 +348,11 @@ class _Walk:
             self._check_retired(upper_id)
         if whole_table and self.first is not None:
             self._check_chain_start()
-        spans = (_attested_marks((self.key_bytes, self.key_id)) if self.marked_here else ())
+        starts, ends = _merged(_attested_marks((self.key_bytes, self.key_id))
+                               if self.marked_here else ())
         for entry_id in self.marked_here:
-            if any(first <= entry_id <= last for first, last in spans):
+            at = bisect.bisect_right(starts, entry_id) - 1
+            if at >= 0 and entry_id <= ends[at]:
                 continue
             self.error(entry_id, 'marked_here',
                        'entry sealed on this installation is marked as naming no object here')
