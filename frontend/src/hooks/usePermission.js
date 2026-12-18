@@ -3,6 +3,9 @@
  */
 import { useAuth } from '../contexts/AuthContext'
 
+// A permission held whenever the other one is (backend auth.unified.IMPLIED_BY)
+const IMPLIED_BY = { 'read:cas': 'write:cas' }
+
 export function usePermission() {
   const { permissions, user, caScopes } = useAuth()
 
@@ -26,7 +29,9 @@ export function usePermission() {
       if (permissions.includes(`${category}:*`)) return true
     }
 
-    return false
+    // write:cas is held on every CA, so it reads every CA too (#504), as the server answers
+    const impliedBy = IMPLIED_BY[required]
+    return impliedBy ? hasPermission(impliedBy) : false
   }
 
   /**

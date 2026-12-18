@@ -59,6 +59,19 @@ describe('usePermission and the CA scope of the session', () => {
     expect(can.scopeOf('delete:certificates')).toEqual([])
   })
 
+  it('write:cas holds read:cas on every CA, a limited read:cas beside it included (#504)', () => {
+    for (const held of [['write:cas'], ['write:*']]) {
+      const can = rights({ permissions: held, caScopes: { 'read:cas': [3] } })
+      expect(can.hasPermission('read:cas')).toBe(true)
+      expect(can.canOnCa('read:cas', 9)).toBe(true)
+      expect(can.scopeOf('read:cas')).toBeNull()
+    }
+    const other = rights({ permissions: ['write:certificates', 'delete:cas'], caScopes: { 'read:cas': [3] } })
+    expect(other.hasPermission('read:cas')).toBe(false)
+    expect(other.scopeOf('read:cas')).toEqual([3])
+    expect(rights({ permissions: ['write:certificates'] }).hasPermission('read:certificates')).toBe(false)
+  })
+
   it('a session without ca_scopes reads as before', () => {
     const can = rights({ permissions: ['read:certificates'] })
     expect(can.canAny('write:certificates')).toBe(false)
