@@ -5379,7 +5379,7 @@
       "cell": "CAs",
       "limit": "{{action}}: {{resource}}: nur ausgewählte CAs",
       "allCas": "Alle CAs",
-      "includedIn": "Included in {{permission}}, on all CAs",
+      "includedIn": "In {{permission}} enthalten, für alle CAs",
       "selectedCas": "Ausgewählte CAs",
       "intro": "Die mit CAs markierten Berechtigungen gelten nur für die hier angehakten CAs. Eine CA umfasst ihre untergeordneten CAs nicht.",
       "noneLimited": "Keine Berechtigung ist auf ausgewählte CAs beschränkt: Diese Liste gilt für keine. Markieren Sie eine Berechtigung mit CAs, um sie zu beschränken.",

@@ -5379,7 +5379,7 @@
       "cell": "CA",
       "limit": "{{action}}：{{resource}}：仅限所选 CA",
       "allCas": "所有 CA",
-      "includedIn": "Included in {{permission}}, on all CAs",
+      "includedIn": "已包含在 {{permission}} 中，适用于所有 CA",
       "selectedCas": "所选 CA",
       "intro": "标有 CA 的权限仅适用于此处勾选的 CA。CA 不涵盖其下级 CA。",
       "noneLimited": "没有权限被限制在所选 CA：此列表不适用于任何权限。为权限标记 CA 即可限制。",
