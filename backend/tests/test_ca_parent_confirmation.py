@@ -36,11 +36,11 @@ def _later():
     return dt.datetime(2026, 1, 1) + dt.timedelta(seconds=next(_SECONDS))
 
 
-def _gost_pem(cn, issuer_cn=None, serial=1, ski=None, aki=None, key=None):
+def _gost_pem(cn, issuer_cn=None, serial=1, ski=None, aki=None, key=None, gost_key=False):
     """A CA certificate signed by a GOST key; a root holds one, which pyca cannot load, so no
-    signature by it can be checked here."""
+    signature by it can be checked here. *gost_key* gives a subordinate a GOST key too."""
     key_alg, _, sig_alg = KEYS['gost']
-    if issuer_cn:
+    if issuer_cn and not gost_key:
         # A subordinate holds a key of its own pyca reads; only its issuer's GOST key is unreadable
         spki = core.Sequence.load((key or rsa.generate_private_key(65537, 2048)).public_key().public_bytes(
             serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo))

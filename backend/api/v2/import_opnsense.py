@@ -26,7 +26,7 @@ from utils.safe_requests import create_session
 from utils.ssrf_protection import (
     HostUnresolvable, pin_host, validate_url_not_cloud_metadata, validated_addresses)
 from services.audit_service import AuditService
-from services.ca import cross_certs
+from services.ca import cross_certs, parent_confirmation
 from services.cert.issued_lookup import apply_persisted_revocation
 
 # Setup logging
@@ -94,8 +94,6 @@ def _signing_parent(ca):
     return relink_parent_caref(cert, None, exclude_ca_id=ca.id)
 
 
-# Completion warnings about the parent, void once the CA is chained by signature in the batch
-_PARENT_WARNINGS = ('Issuing CA ', 'A CA matching the issuer was found but signature verification failed')
 
 
 def _message(kind, type_, name, code, text, params=None, held=None):
@@ -114,22 +112,6 @@ def _held_certificate_ref(cert):
     ca = CA.query.filter_by(refid=cert.caref).first() if cert.caref else None
     readable = covers(read_scope_of('read:certificates'), ca.id if ca is not None else None)
     return {'id': cert.id, 'name': cert.descr} if readable else None
-
-
-def _chained_after_completion(ca, notes, messages, deferreds):
-    """A completed CA chained under a parent of the same batch: its missing-parent warnings are
-    dropped and its installation audit, written after the commit, tells the final chaining."""
-    for note in notes:
-        dropped = next((m for m in messages if m['text'] == note), None)
-        if dropped is not None:
-            messages.remove(dropped)
-    for deferred in deferreds:
-        for entry in deferred.audits:
-            if entry['action'] == 'ca_certificate_installed' and entry['resource_id'] == str(ca.id):
-                # The flag follows the issuer DN, which may itself hold the text: rewrite the last one
-                head, sep, tail = entry['details'].rpartition('chained: False, renewal: ')
-                if sep:
-                    entry['details'] = head + 'chained: True, renewal: ' + tail
 
 
 def _keep_attached_key(ca, entry, name, stats):
@@ -241,8 +223,8 @@ def _complete_pending_ca(ca_data, label, crt, username, deferreds):
                           target=waiting_name, reason=str(e)) from e
     deferreds.append(deferred)
     texts, _details = import_service.keyless_duplicate_warnings(pending, read_scope_of('read:cas'))
-    # Pending as read under the CA row lock: another request may have completed it before
-    return pending, warnings + texts, bool(key) and not had_key, deferred.was_pending
+    # deferred.was_pending is read under the CA row lock: another request may have completed it before
+    return pending, warnings + texts, bool(key) and not had_key, deferred
 
 
 def _held_ca(cert_info, crt):
@@ -890,12 +872,12 @@ def import_items():
                                                   {'target': e.target}, _held_ca_ref(e.ca)))
                 continue
             if completed is not None:
-                pending, warnings, key_stored, was_pending = completed
+                pending, warnings, key_stored, deferred = completed
                 attached_refids[ca_refid] = pending.refid
-                completed_cas.append((pending, was_pending))
+                completed_cas.append((pending, deferred.was_pending, deferred))
                 stats['cas_completed'] += 1
                 parent_notes[pending.id] = [f"CA '{pending.descr}': {w}" for w in warnings
-                                            if w.startswith(_PARENT_WARNINGS)]
+                                            if w.startswith(parent_confirmation.PARENT_WARNINGS)]
                 stats['messages'].extend(_message('note', 'ca', label, 'completion_warning',
                                                   f"CA '{pending.descr}': {w}", {'target': pending.descr, 'reason': w})
                                          for w in warnings)
@@ -995,21 +977,21 @@ def import_items():
         for ca in created_cas:
             ca.caref = _signing_parent(ca)
         # A completed CA reached before its parent's row (set order) is chained once the batch exists too
-        relinked = [(ca, was_pending) for ca, was_pending in completed_cas if not ca.caref]
-        for ca, _ in relinked:
+        relinked = [(ca, was_pending, deferred) for ca, was_pending, deferred in completed_cas if not ca.caref]
+        proposed = []
+        for ca, _, deferred in relinked:
             ca.caref = _signing_parent(ca)
-            if ca.caref:
-                _chained_after_completion(ca, parent_notes.get(ca.id, ()), stats['messages'], deferreds)
+            void = parent_confirmation.notes_voided_by_batch(ca, parent_notes.get(ca.id, ()), deferred, proposed)
+            stats['messages'][:] = [m for m in stats['messages'] if m['text'] not in void]
         # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
         for ca in created_cas:
             CAService.apply_persisted_revocation(ca)
         # BR 1.1: a refusal (CabfRefused) refuses the whole import
         from services.cabf import activation as cabf_activation
         # Only a CA that was pending inherits the mode, as complete_external_ca has it
-        cabf_activation.flow_down_linked(created_cas + [ca for ca, was_pending in relinked if was_pending])
-        from services.ca import parent_confirmation
-        # A completed CA left unlinked is already named by its completion warning, as in the smart import
-        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas if not ca.caref])
+        cabf_activation.flow_down_linked(created_cas + [ca for ca, was_pending, _ in relinked if was_pending])
+        # A completed CA left unlinked is named by its completion warning, unless the batch brought its proposal
+        unverifiable_parents = parent_confirmation.notices([ca for ca in created_cas if not ca.caref] + proposed)
 
         for item_id in selected_ids:
             if item_id in all_certs:

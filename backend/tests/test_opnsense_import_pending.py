@@ -353,6 +353,34 @@ class TestPendingCaCompleted:
         assert data['unverifiable_parents'] == [], data
 
 
+    def test_a_parent_proposed_by_the_batch_replaces_the_not_found_warning(self, app, auth_client, monkeypatch):
+        """Completed before an unverifiable parent of the batch: no "not found", one notice."""
+        import builtins
+        from api.v2 import import_opnsense
+        from tests.test_ca_parent_confirmation import _gost_pem, _serial
+        tag, ski = uuid.uuid4().hex[:6], uuid.uuid4().bytes
+        parent = x509.load_pem_x509_certificate(_gost_pem(
+            f'OPN Gost Int {tag}', f'OPN Gost Elsewhere {tag}', serial=_serial(), ski=ski, gost_key=True).encode())
+        key = _gen()
+        pending_id = _pending(app, f'OPN Gost Late {tag}', key)
+        signed = x509.load_pem_x509_certificate(_gost_pem(
+            f'OPN Gost Late {tag}', f'OPN Gost Int {tag}', serial=_serial(), aki=ski, key=key).encode())
+        int_row, sub_row = _ca_row(parent, f'gost int {tag}'), _ca_row(signed, f'gost late {tag}')
+        rank = [sub_row['uuid'], int_row['uuid']]
+        monkeypatch.setattr(import_opnsense, 'sorted', lambda ids, key: builtins.sorted(
+            builtins.sorted(ids, key=lambda i: rank.index(i) if i in rank else -1), key=key), raising=False)
+        # The cross-certificate check reads the key of any row that is not self-signed and refuses a
+        # GOST one; this row cross-certifies nothing
+        monkeypatch.setattr(import_opnsense.cross_certs, 'attach_to_counterpart', lambda crt, username: None)
+
+        data = _import(auth_client, monkeypatch, [int_row, sub_row])
+
+        assert data['imported']['cas'] == 1 and data['cas_completed'] == 1, data
+        assert _row(app, pending_id)['caref'] is None
+        assert not [e for e in data['errors'] if 'Issuing CA' in e], data
+        [notice] = data['unverifiable_parents']
+        assert notice['ca_id'] == pending_id and notice['candidate']['name'] == f'gost int {tag}', notice
+
 class TestScope:
     def test_a_pending_ca_outside_the_write_scope_is_neither_completed_nor_named(
             self, app, auth_client, monkeypatch):

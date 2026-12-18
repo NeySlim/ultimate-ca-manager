@@ -1014,13 +1014,17 @@ class CACreationMixin:
             from services.crl.external import revoke_from_served_crl
             revoked_by_crl = revoke_from_served_crl(ca)
 
-        installed = (
-            f'External certificate installed (issuer: {cert.issuer.rfc4514_string()}, '
-            f'chained: {bool(ca.caref)}, renewal: {not was_pending}'
-            + (f", superseded serial: {superseded['serial']}" if superseded else '')
-            + (f", revoked by the issuer's external CRL: {ca.revoke_reason}" if revoked_by_crl else '')
-            + ')'
-        )
+        chained_here, issuer_name, crl_reason = bool(ca.caref), cert.issuer.rfc4514_string(), ca.revoke_reason
+
+        def installed_text(chained_later=False):
+            return (
+                f'External certificate installed (issuer: {issuer_name}, '
+                f'chained: {chained_here or chained_later}, renewal: {not was_pending}'
+                + (f", superseded serial: {superseded['serial']}" if superseded else '')
+                + (f", revoked by the issuer's external CRL: {crl_reason}" if revoked_by_crl else '')
+                + ')'
+            )
+        installed = installed_text()
         blocked_why = (f"their CA {ca.descr} was revoked or put on hold by its "
                        "issuer when its certificate was installed")
         if deferred is not None:
@@ -1031,7 +1035,8 @@ class CACreationMixin:
                     _enable_cdp(ca)
                 except Exception as e:  # noqa: BLE001 - the certificate stands without its CDP, as below
                     logger.warning(f"CDP not enabled on CA {ca.id}: {e}")
-            deferred.note_audit('ca_certificate_installed', 'ca', ca.id, ca.descr, installed)
+            # Chained by the caller after the install (a parent later in its batch): the entry says so
+            deferred.note_audit('ca_certificate_installed', 'ca', ca.id, ca.descr, installed_text)
             deferred.after_commit(parent_confirmation.audit_dropped, ca)
             deferred.after_commit(close_if_now_blocked, ca, was_blocked, blocked_why, username=username)
             deferred.after_commit(save_ca_files, ca, cert_pem, None)

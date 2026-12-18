@@ -9,14 +9,25 @@ class Deferred:
     (files, events, sessions) that may only run once that commit holds."""
 
     def __init__(self):
-        self.audits = []
+        self._audits = []
+        self._chained = set()
         self._after = []
         # Whether the CA was pending as read under its row lock, set by complete_external_ca
         self.was_pending = None
 
     def note_audit(self, action, resource_type, resource_id, resource_name, details):
-        self.audits.append(dict(action=action, resource_type=resource_type, resource_id=str(resource_id),
-                                resource_name=resource_name, details=details))
+        """*details* is the text, or a function of whether the caller chained the CA (mark_chained)."""
+        self._audits.append(dict(action=action, resource_type=resource_type, resource_id=str(resource_id),
+                                 resource_name=resource_name, details=details))
+
+    def mark_chained(self, ca_id):
+        """The caller linked the CA *ca_id* to its parent after the change: its entries tell the final chaining."""
+        self._chained.add(str(ca_id))
+
+    @property
+    def audits(self):
+        return [dict(entry, details=entry['details'](entry['resource_id'] in self._chained))
+                if callable(entry['details']) else dict(entry) for entry in self._audits]
 
     def after_commit(self, fn, *args, **kwargs):
         self._after.append((fn, args, kwargs))

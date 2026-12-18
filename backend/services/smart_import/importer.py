@@ -197,6 +197,8 @@ class SmartImporter:
         self._pending_audit = []
         self._attached_cross = []
         self._deferred = []
+        # CAs completed here: (CA, its parent warnings as reported, its Deferred)
+        self._completed = []
         self._parsed = None
 
     def _parse(self, content, password) -> List[ParsedObject]:
@@ -331,6 +333,8 @@ class SmartImporter:
         self._pending_audit = []
         self._attached_cross = []
         self._deferred = []
+        # CAs completed here: (CA, its parent warnings as reported, its Deferred)
+        self._completed = []
         committed, submitted = False, []
 
         try:
@@ -578,17 +582,25 @@ class SmartImporter:
             # Audit log
             self._log_audit("import_ca", ca.id, ca.descr, username)
 
-        # A child listed before its parent found no parent at creation: relink once the whole batch is stored
-        unlinked = [ca for ca in CA.query.filter(CA.id.in_(result.imported_ids["cas"])).all() if not ca.caref]
-        for ca in unlinked:
+        # A child listed before its parent found no parent at creation: relink once the whole batch is stored;
+        # a CA completed before its parent of the batch existed as well
+        from services.ca import parent_confirmation
+        created = CA.query.filter(CA.id.in_(result.imported_ids["cas"])).all()
+        unlinked = [ca for ca in created if not ca.caref]
+        completed = [(ca, notes, deferred) for ca, notes, deferred in self._completed if not ca.caref]
+        for ca in unlinked + [ca for ca, _, _ in completed]:
             ca.caref = relink_parent_caref(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)), None,
                                            exclude_ca_id=ca.id)
-        # BR 1.1: once every parent is known; a refusal (CabfRefused) refuses the whole import
+        proposed = []
+        for ca, notes, deferred in completed:
+            void = parent_confirmation.notes_voided_by_batch(ca, notes, deferred, proposed)
+            result.warnings[:] = [w for w in result.warnings if w not in void]
+        # BR 1.1: once every parent is known, in one pass; only a CA that was pending inherits the mode,
+        # as complete_external_ca has it. A refusal (CabfRefused) refuses the whole import
         from services.cabf import activation as cabf_activation
-        cabf_activation.flow_down_linked(CA.query.filter(CA.id.in_(result.imported_ids["cas"])).all())
+        cabf_activation.flow_down_linked(created + [ca for ca, _, deferred in completed if deferred.was_pending])
         db.session.flush()
-        from services.ca import parent_confirmation
-        result.unverifiable_parents = parent_confirmation.notices([ca for ca in unlinked if not ca.caref])
+        result.unverifiable_parents = parent_confirmation.notices([ca for ca in unlinked if not ca.caref] + proposed)
     
     def _complete_pending_ca(self, ca_obj, objects, matching, result, username, labels):
         """The CA waiting here for this certificate, once installed on it (#504); None when no
@@ -639,6 +651,9 @@ class SmartImporter:
         result.imported_ids["completed_cas"].append(pending.id)
         result.warnings.append(f"Certificate of CA {cn} installed on '{waiting_name}', which was waiting for it")
         result.warnings.extend(f"CA '{pending.descr}': {w}" for w in warnings)
+        from services.ca.parent_confirmation import PARENT_WARNINGS
+        self._completed.append((pending, [f"CA '{pending.descr}': {w}" for w in warnings
+                                          if w.startswith(PARENT_WARNINGS)], deferred))
         texts, details = keyless_duplicate_warnings(pending, read_scope_of('read:cas') if has_request_context() else ALL)
         result.warnings.extend(texts)
         result.warning_details.extend(details)

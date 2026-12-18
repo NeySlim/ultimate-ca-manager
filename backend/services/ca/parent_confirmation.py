@@ -131,6 +131,21 @@ def notices(cas):
     return out
 
 
+def notes_voided_by_batch(ca, notes, deferred, proposed):
+    """Which of *notes*, the parent warnings of *ca* completed before its parent of the same import
+    existed, the import made false: all once it is chained (its audit then says so, through
+    *deferred*); the "not found" ones once the import brought a proposal, *ca* then joining
+    *proposed* for the one notice; none otherwise. Each import removes them from its own report."""
+    if ca.caref:
+        deferred.mark_chained(ca.id)
+        return list(notes)
+    not_found = [note for note in notes if note.endswith(PARENT_NOT_FOUND)]
+    if not_found and proposal(ca) is not None:
+        proposed.append(ca)
+        return not_found
+    return []
+
+
 def confirm(ca, parent, username):
     """Link *ca* under *parent* as confirmed by *username*; raises ConfirmationRefused with the
     reason unless *ca* has no parent, *parent* is its proposal and the signature is still unverifiable."""

@@ -353,6 +353,89 @@ class TestPendingCaCompleted:
         assert _row(app, ca_id) == before
 
 
+class TestCompletedBeforeItsParent:
+    """In a bundle of CAs only, the intermediates are taken last listed first: a CA waiting here
+    listed after its parent is completed before that parent exists, then linked with the batch."""
+
+    @staticmethod
+    def _flowed(monkeypatch):
+        from services.cabf import activation
+        calls, real = [], activation.flow_down_linked
+
+        def spy(cas):
+            calls.append([ca.id for ca in cas])
+            return real(cas)
+        monkeypatch.setattr(activation, 'flow_down_linked', spy)
+        return calls
+
+    def test_the_completed_ca_is_linked_under_its_parent_of_the_batch(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'SI Order {tag}')
+        int_key, key = _gen(), _gen()
+        # The issuer DN carries the flag's own text: only the flag itself is rewritten
+        inter = _cert(f'SI Order Int, chained: False, renewal: {tag}', int_key, issuer_cert=root, signer=root_key)
+        pending_id = _pending(app, f'SI Order Sub {tag}', key)
+        signed = _cert(f'SI Order Sub {tag}', key, issuer_cert=inter, signer=int_key)
+        flowed = self._flowed(monkeypatch)
+
+        data = _execute(auth_client, inter, signed)
+
+        assert data['cas_imported'] == 1 and data['cas_completed'] == 1, data
+        [inter_id] = _cas_holding(app, inter)
+        with app.app_context():
+            from models import db, CA
+            inter_refid = db.session.get(CA, inter_id).refid
+        assert _row(app, pending_id)['caref'] == inter_refid
+        assert not [w for w in data['warnings'] if 'Issuing CA' in w], data['warnings']
+        assert data['unverifiable_parents'] == []
+        # One flow-down for the batch, the created and the completed CA together
+        assert sorted(flowed[-1]) == sorted([inter_id, pending_id]), flowed
+        with app.app_context():
+            from models.audit_log import AuditLog
+            [entry] = AuditLog.query.filter_by(action='ca_certificate_installed', resource_id=str(pending_id)).all()
+            assert entry.details.endswith('chained: True, renewal: False)'), entry.details
+            assert 'Int\\, chained: False\\, renewal: ' in entry.details, entry.details
+
+    def test_a_renewal_linked_with_the_batch_does_not_inherit_the_mode(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'SI Renew {tag}')
+        int_key, key = _gen(), _gen()
+        inter = _cert(f'SI Renew Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        current = _cert(f'SI Renew Sub {tag}', key, issuer_cert=inter, signer=int_key, start=10)
+        ca_id = _renewing(app, f'SI Renew Sub {tag}', current, key)
+        renewed = _cert(f'SI Renew Sub {tag}', key, issuer_cert=inter, signer=int_key, days=400)
+        flowed = self._flowed(monkeypatch)
+
+        data = _execute(auth_client, inter, renewed)
+
+        assert data['cas_imported'] == 1 and data['cas_completed'] == 1, data
+        [inter_id] = _cas_holding(app, inter)
+        with app.app_context():
+            from models import db, CA
+            assert _row(app, ca_id)['caref'] == db.session.get(CA, inter_id).refid
+        assert inter_id in flowed[-1] and ca_id not in flowed[-1], flowed
+
+    def test_a_parent_proposed_by_the_batch_replaces_the_not_found_warning(self, app, auth_client):
+        """Completed before an unverifiable parent of the batch: no "not found", one notice."""
+        from tests.test_ca_parent_confirmation import _gost_pem, _serial
+        tag, ski = uuid.uuid4().hex[:6], uuid.uuid4().bytes
+        parent_pem = _gost_pem(f'SI Gost Int {tag}', f'SI Gost Elsewhere {tag}', serial=_serial(), ski=ski,
+                               gost_key=True)
+        key = _gen()
+        pending_id = _pending(app, f'SI Gost Sub {tag}', key)
+        signed_pem = _gost_pem(f'SI Gost Sub {tag}', f'SI Gost Int {tag}', serial=_serial(), aki=ski, key=key)
+
+        r = auth_client.post(EXECUTE, json={'content': parent_pem + signed_pem, 'options': {'import_cas': True}})
+
+        assert r.status_code == 200, r.data
+        data = r.get_json()['data']
+        assert data['cas_imported'] == 1 and data['cas_completed'] == 1, data
+        assert _row(app, pending_id)['caref'] is None
+        assert not [w for w in data['warnings'] if 'Issuing CA' in w], data['warnings']
+        [notice] = data['unverifiable_parents']
+        assert notice['ca_id'] == pending_id and notice['candidate']['name'] == f'SI Gost Int {tag}', notice
+
+
 class TestNotCompleted:
     def test_ca_certificate_without_a_pending_ca_is_a_new_ca(self, app, auth_client):
         root, root_key = _external_root('New 504')
