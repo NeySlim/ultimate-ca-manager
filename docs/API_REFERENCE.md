@@ -982,7 +982,11 @@ list such CAs in `unverifiable_parents`: `ca_id`, `ca_name`, `candidate`
 The proposed parent is named only within the caller's `read:cas` scope: for a parent outside it,
 every response gives `parent_candidate: null`, `candidate: null` in `unverifiable_parents`, and
 the completion warning reads `Issuing CA is not linked, <reason>: the proposed parent is outside
-your read:cas scope`. The `ca.created` and `ca.updated` webhooks are not narrowed.
+your read:cas scope`. The `ca.created` and `ca.updated` webhooks are not narrowed. The refusals
+and success messages of `/parent-confirmation` name a parent, the given one or the proposed one,
+under the same rule: outside the scope they say `the selected parent CA`, `the proposed parent is
+outside your read:cas scope` or `its former parent`; the status is the same. The audit entries
+always name it.
 
 ### Delete CA
 ```http
