@@ -311,6 +311,11 @@ class Node:
         """A process of this node waits at `point` now."""
         return (self.root / f'paused-{point}').exists()
 
+    def sweeps(self) -> int:
+        """Sweeps of this node's job files done so far, by any of its processes (the bench guard counts them)."""
+        path = self.root / 'swept'
+        return path.stat().st_size if path.exists() else 0
+
     def job_file(self, name) -> Path:
         """A job's file on this node's disk (DATA_DIR/tmp)."""
         return self.data_dir / 'tmp' / name

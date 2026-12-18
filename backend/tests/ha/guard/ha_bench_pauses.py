@@ -4,6 +4,7 @@ While ``<UCM_HA_PAUSE_DIR>/pause-<point>`` exists, a process of the node that re
 point waits, with ``paused-<point>`` written beside it; removing the file lets it go on.
 Points: ``claim`` (before a job is taken), ``<kind>`` and ``<kind>-<phase>`` (after a progress
 write of a running job), ``restore-finish`` (a committed restore, before its end steps).
+Each sweep of the node's job files done appends one byte to ``<UCM_HA_PAUSE_DIR>/swept``.
 Nothing in the product reads these files: the functions are wrapped as their modules load.
 """
 import importlib.machinery
@@ -44,6 +45,15 @@ def _patch_store(module):
         pause('claim')
         return claim(*args, **kwargs)
     module.claim_job = claim_job
+    sweep = module.sweep_job_files
+
+    def sweep_job_files(*args, **kwargs):
+        removed = sweep(*args, **kwargs)
+        # Counted once done, so the bench waits for a sweep instead of guessing its time
+        with open(os.path.join(_DIR, 'swept'), 'ab') as out:
+            out.write(b'.')
+        return removed
+    module.sweep_job_files = sweep_job_files
 
 
 def _patch_runner(module):

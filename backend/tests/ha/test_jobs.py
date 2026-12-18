@@ -160,6 +160,22 @@ def _back(node):
     wait_until(node.ready, READY_TIMEOUT, f'node {node.name} ready again')
 
 
+def _swept(node, archive_file, before):
+    """Two sweeps of *node* done since the count *before*: the second started after the first ended,
+    so after anything decided before *before* was read; the file is then gone."""
+    wait_until(lambda: node.sweeps() >= before + 2, READY_TIMEOUT, f'two sweeps of {node.name}')
+    assert not archive_file.exists(), archive_file
+
+
+def _swept_at_return(node, archive_file):
+    """*node* starts again: its first pass sweeps its disk, however long the start takes under load."""
+    assert archive_file.exists()  # on the dead node's disk until its first pass
+    before = node.sweeps()
+    _back(node)
+    wait_until(lambda: node.sweeps() > before, READY_TIMEOUT, f'the first sweep of {node.name} at return')
+    assert not archive_file.exists(), archive_file
+
+
 def _epoch(cluster):
     rows = cluster.sql("SELECT value FROM system_config WHERE key = 'session.restore_epoch'")
     return int(rows[0][0]) if rows and rows[0][0] else 0
@@ -309,8 +325,9 @@ def test_a_restore_is_taken_by_the_follower_that_received_it_and_cancelled_from_
     assert r.status_code == 200 and r.json()['message'] == 'Job cancelled', r.text[:300]
     done = _job(cluster, pending)
     assert (done['state'], done['secret']) == ('cancelled', None), done
+    before = follower.sweeps()
     follower.release('claim')
-    wait_until(lambda: not archive_file.exists(), 3 * RECOVER_SECONDS, 'the archive file swept')
+    _swept(follower, archive_file, before)
     assert _job(cluster, pending)['executor'] is None
     assert _audit_lines(cluster, pending) == 1
 
@@ -462,9 +479,7 @@ def test_a_restore_whose_receiver_dies_before_the_take_is_never_taken(cluster, a
     seen = _login(cluster, leader).get(f'/api/v2/system/jobs/{job_id}').json()['data']
     assert seen['state'] == 'failed' and seen['reason'] == 'not_taken'
     # Its file stays on the dead node's disk until the node's first pass
-    assert archive_file.exists()
-    _back(follower)
-    wait_until(lambda: not archive_file.exists(), 3 * RECOVER_SECONDS, 'the archive file swept at return')
+    _swept_at_return(follower, archive_file)
 
 
 def test_a_restore_whose_receiver_dies_before_the_commit_fails_and_lifts_the_maintenance(
@@ -491,9 +506,7 @@ def test_a_restore_whose_receiver_dies_before_the_commit_fails_and_lifts_the_mai
     assert seen['reason'] == 'executor_lost'
     create_ca(on_leader, 'HA jobs after a lost restore')  # no node stays in 503
     assert 'HA jobs after a lost restore' in _cas(on_leader)
-    assert archive_file.exists()
-    _back(follower)
-    wait_until(lambda: not archive_file.exists(), 3 * RECOVER_SECONDS, 'the archive file swept at return')
+    _swept_at_return(follower, archive_file)
     _writes_accepted(cluster, 'HA jobs after the return')
 
 
@@ -531,9 +544,7 @@ def test_a_restore_whose_node_dies_after_its_commit_is_finished_once(cluster, ar
     wait_until(lambda: _maintenance(cluster) is None, 120, 'the maintenance lifted')
     print(f'committed restore: completed {completed:.0f}s, concluded {took:.0f}s after its node was killed')
     archive_file = follower.job_file(f'job-{job_id}.archive')
-    assert archive_file.exists()
-    _back(follower)
-    wait_until(lambda: not archive_file.exists(), 3 * RECOVER_SECONDS, 'the archive file swept at return')
+    _swept_at_return(follower, archive_file)
     assert _job(cluster, job_id)['by'] == leader.name  # the returning node ran nothing again
     for node in cluster.nodes:
         assert Client(node, cookies=before).get('/api/v2/account/profile').status_code == 401
