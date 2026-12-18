@@ -41,11 +41,11 @@ The **Permissions** tab of an account shows what authorization applies to it, al
 | `read:certificates`, `write:certificates`, `delete:certificates` | the certificate (its issuing CA in UCM) |
 | `read:private_keys` | the certificate whose key is exported or reused |
 | `read:csrs`, `write:csrs`, `delete:csrs` | the signed request's CA; a pending request has no CA yet (see below) |
-| `read:cas` | the CA itself: a CA outside the scope is in no list, count or search |
+| `read:cas` | the CA itself: a CA outside the scope is in no list, count or search; `write:cas` includes `read:cas` on every CA, so a limit beside it has no effect |
 | `read:approvals`, `write:approvals` | the CA the request would issue from or revoke under |
 | `read:key_recovery`, `write:key_recovery` | the certificate whose key is asked for |
 
-Any other permission stays global, even on a role that limits some: CA administration (`write:cas`, `delete:cas`, CRLs, OCSP), templates, policies, the audit log, protocols, SSH and settings. A limited account therefore creates and changes no CA.
+Any other permission stays global, even on a role that limits some: CA administration (`write:cas`, `delete:cas`, CRLs, OCSP), templates, policies, the audit log, protocols, SSH and settings. A limited account therefore creates and changes no CA. `write:cas` includes `read:cas` on every CA: a role or an API key holding `write:cas` reads every CA, whatever `read:cas` it is given, and the session, the account's **Permissions** tab and `GET /api/v2/rbac/effective-permissions/{id}` list `read:cas` among the permissions held on every CA.
 
 ### Setting a scope on a role
 

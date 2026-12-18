@@ -14,6 +14,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - API: `GET /api/v2/audit/logs` and the audit export take a `resource_id` filter, served by a new index (#503).
 - API: audit entries carry `foreign_resource`, and `include_foreign=true` keeps the marked entries under a `resource_id` filter; the CSV export ends with a `foreign_resource` column (#503).
 
+### Changed
+
+- RBAC: `write:cas`, which is always held on every CA, now includes `read:cas` on every CA, for roles, groups and API keys; a `read:cas` limited to some CAs beside it no longer narrows what that account reads (#504).
+
 ### Fixed
 
 - Certificates: the History tab lost a certificate's audit entries once 100 operations on other certificates had followed them, and under SQLite a new certificate could show the history of a deleted one that had the same id; the tab now reads this certificate's own entries from its creation on, and certificate ids are never reused (#503).
@@ -25,8 +29,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Interface: a user whose read rights hold on some CAs only can open, from the lists, palette and approvals, the certificates and CAs of those CAs in the inspector (#504).
 - API reference: `POST /api/v2/cas/{ca_id}/certificate` on an offline CA answers `400` only for a malformed request, `200` for the certificate it holds and `409` for any other certificate; the order is now documented and tested (#504).
 - Smart Import: a CA waiting here completed before its parent listed in the same bundle is now linked under that parent, without the stale "Issuing CA not found" warning, and its audit entry says it is chained; in both the Smart Import and the OPNsense import, a parent proposed by the batch replaces that warning with one notice (#504).
-- CAs: the parent proposed to a CA whose signature cannot be checked here is no longer named to a user whose `read:cas` scope leaves it out, in import warnings and notices, `parent_candidate`, the certificate upload of a CA, the refusals and outcomes of `/parent-confirmation` and the warnings of a cross-certificate revocation, which then refer to it without its name; `/parent-confirmation` answers `404` `Parent CA not found` for a parent outside that scope, before checking its signature or the proposal (#504).
-- CAs: the CA/Browser Forum refusal of a cross-signing named the subject CA to a caller whose `read:cas` scope leaves it out; it now says "The subject CA" to that caller (#504).
+- CAs: the parent proposed to a CA whose signature cannot be checked here is no longer named, in `parent_candidate` and import warnings and notices, to a reader whose `read:cas` scope leaves it out (#504).
 - Smart Import: the certificate signed elsewhere for a CA waiting here (key stored or in an HSM) completes that CA, found by its key, instead of creating a keyless copy beside it; CA import and certificate import also find the CA in waiting by its key when the signer changed the subject, instead of re-keying an active CA of that name; completing a CA now warns about such a copy left by an earlier import (#504).
 - CAs: importing or uploading a certificate of a CA's key older than the one it holds, or of the same date under another serial number, rolled the CA back and consumed its renewal request; it is now refused with `409` `later_certificate_held`, and the same certificate sent again keeps the request and no longer replaces the CA's key, software or HSM, with a key carried in the file; `/cas/import` now announces `ca.updated` when it replaces a CA's certificate, as `/certificates/import` does (#504).
 - CAs: two requests installing a certificate on one CA at once could leave it with one's certificate and the other's key, install the same certificate twice (a second audit entry and `ca.updated`), or answer `200` on a CA taken offline meanwhile; each decision is now made under the CA row lock: `409` `ca_key_changed`, `409` `ca_offline`, or `200` `CA certificate already installed` with nothing written, and the imports and Smart Import no longer install a certificate or a key on an offline CA (#504).
