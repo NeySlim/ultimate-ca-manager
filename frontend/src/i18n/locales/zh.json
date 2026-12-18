@@ -9732,6 +9732,7 @@
       "crl_validity": "此 CA 的 CRL 中 nextUpdate 最多在 thisUpdate 之后 {{limit}} 天：其有效期为 {{days}} 天",
       "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} 不处于 CA/Browser Forum 模式：处于该模式的 CA 只交叉认证其证书受 Baseline Requirements 约束的 CA",
+      "cross_subject_not_in_mode_unnamed": "The subject CA is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA whose certificates are subject to the Baseline Requirements",
       "delta_crl": "处于 CA/Browser Forum 模式的 CA 不发布增量 CRL",
       "ecdsa_digest": "{{curve}} CA 密钥使用 {{wanted}} 签名，而不是 {{digest}}",
       "extension_not_allowed": "扩展 {{oid}} 不在该模式的订户配置文件内",

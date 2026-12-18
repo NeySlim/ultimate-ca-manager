@@ -10368,6 +10368,7 @@
       "crl_validity": "nextUpdate не позже чем через {{limit}} дней после thisUpdate в CRL этого ЦС: её срок действия {{days}} дней",
       "cross_revocation_reason_missing": "Кросс-сертификаты, отозванные без причины, которую публикует режим: {{crosses}}. Сначала отзовите каждый повторно с причиной из кросс-сертификатов ЦС, который он удостоверяет",
       "cross_subject_not_in_mode": "{{ca}} не в режиме CA/Browser Forum: ЦС в этом режиме перекрёстно сертифицирует только ЦС, сертификаты которого подпадают под Baseline Requirements",
+      "cross_subject_not_in_mode_unnamed": "The subject CA is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA whose certificates are subject to the Baseline Requirements",
       "delta_crl": "ЦС в режиме CA/Browser Forum не публикует дельта-CRL",
       "ecdsa_digest": "Ключ ЦС {{curve}} подписывает с {{wanted}}, а не {{digest}}",
       "extension_not_allowed": "Расширение {{oid}} выходит за рамки профиля абонента этого режима",

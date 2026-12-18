@@ -318,6 +318,27 @@ def test_a4_a_ca_out_of_the_mode_is_not_cross_certified(app, auth_client, create
     assert 'cabf.cross_subject_not_in_mode' in {v.code for v in caught.value.violations} and signatures == []
 
 
+
+@pytest.mark.parametrize('covered', [True, False])
+def test_a4_the_refusal_names_the_subject_only_within_the_read_scope(app, create_ca, covered, auth_client):
+    from tests.ca_scope_support import World
+    issuer = _issuing_ca(app, auth_client, create_ca)
+    other = create_ca(cn=f'Plain scoped cross {uuid.uuid4().hex[:6]}')
+    world = World(app)
+    try:
+        role = world.role(permissions=['write:cas'], scoped=['read:cas'],
+                          ca_ids=[issuer['id']] + ([other['id']] if covered else []))
+        client, _ = world.login(world.user(custom_role=role))
+        r = client.post(f"/api/v2/cas/{issuer['id']}/cross-sign", json={'subject_ca_id': other['id']})
+    finally:
+        world.clean()
+    assert r.status_code == 400 and b'cabf.cross_subject_not_in_mode' in r.data, r.data
+    assert (other['descr'].encode() in r.data) is covered, r.data
+    if not covered:
+        assert b'The subject CA is not in CA/Browser Forum mode' in r.data, r.data
+    [found] = [v for v in r.get_json()['details']['violations'] if v['code'] == 'cabf.cross_subject_not_in_mode']
+    assert found['params'] == ({'ca': other['descr']} if covered else {'variant': 'unnamed'}), found
+
 def _responder_row(app, ca, key):
     """A delegated OCSP responder issued before the mode: SAN and CRL pointer, no key usage restriction."""
     from cryptography.hazmat.primitives import hashes, serialization

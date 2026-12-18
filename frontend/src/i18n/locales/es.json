@@ -9733,6 +9733,7 @@
       "crl_validity": "nextUpdate es como máximo {{limit}} días después de thisUpdate en una CRL de esta CA: su validez es de {{days}} días",
       "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} no está en modo CA/Browser Forum: una CA en el modo solo certifica de forma cruzada una CA cuyos certificados están sujetos a los Baseline Requirements",
+      "cross_subject_not_in_mode_unnamed": "The subject CA is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA whose certificates are subject to the Baseline Requirements",
       "delta_crl": "Una CA en modo CA/Browser Forum no publica CRL delta",
       "ecdsa_digest": "Una clave de CA {{curve}} firma con {{wanted}}, no con {{digest}}",
       "extension_not_allowed": "La extensión {{oid}} está fuera del perfil de suscriptor del modo",

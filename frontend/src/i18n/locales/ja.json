@@ -9732,6 +9732,7 @@
       "crl_validity": "この CA の CRL では nextUpdate は thisUpdate から最大 {{limit}} 日後です。有効期間は {{days}} 日です",
       "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} は CA/Browser Forum モードではありません。このモードの CA は、証明書が Baseline Requirements の対象となる CA のみを相互認証します",
+      "cross_subject_not_in_mode_unnamed": "The subject CA is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA whose certificates are subject to the Baseline Requirements",
       "delta_crl": "CA/Browser Forum モードの CA は差分 CRL を公開しません",
       "ecdsa_digest": "{{curve}} の CA 鍵は {{digest}} ではなく {{wanted}} で署名します",
       "extension_not_allowed": "拡張 {{oid}} はこのモードの加入者プロファイルの範囲外です",

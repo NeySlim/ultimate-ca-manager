@@ -1141,7 +1141,9 @@ CA held in UCM with this one and stores the result on the subject CA.
 ```json
 {"subject_ca_id": 5, "validity_days": 1825, "path_length": 0}
 ```
-`validity_days` (default 1825, ending before 9999-12-31T23:59:59Z) and `path_length` are optional.
+`validity_days` (default 1825, ending before 9999-12-31T23:59:59Z) and `path_length` are optional. An issuer in CA/Browser Forum mode
+refuses a subject outside it (`400`, `cabf.cross_subject_not_in_mode`); the refusal names the subject in
+`params.ca` only within the caller's `read:cas` scope, else it says "The subject CA" with `params.variant` `unnamed`.
 
 **Findings and repairs** for records damaged before cross-certificates were modelled. Nothing runs by itself:
 ```http
