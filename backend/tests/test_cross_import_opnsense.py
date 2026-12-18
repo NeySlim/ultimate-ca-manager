@@ -6,7 +6,7 @@ import uuid
 import pytest
 
 from models import CA
-from tests.fixtures.cross_pki import build_cross_pki, make_cert, new_key, pem
+from tests.fixtures.cross_pki import build_cross_pki, make_cert, new_key, pem, reencoded_spki
 from tests.test_opnsense_import import _Session
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
@@ -38,6 +38,19 @@ def test_cross_certificate_listed_before_its_root_is_attached(app, auth_client, 
         root = CA.query.filter_by(descr=pki.name_b).one()
         assert root.subject == root.issuer
         assert [x.serial_number for x in root.cross_certificates] == [str(pki.cross_b.serial_number)]
+
+
+@pytest.mark.parametrize('kind', ['rsa', 'ec'])
+def test_a_cross_certificate_encoding_the_root_key_otherwise_is_attached(app, auth_client, monkeypatch, kind):
+    pki = build_cross_pki(kind)
+    cross = reencoded_spki(pki.cross_b, pki.key_a)
+    body = _run(auth_client, monkeypatch, [_row(pki.root_a, pki.name_a), _row(pki.root_b, pki.name_b),
+                                           _row(cross, 'B cross')])
+    assert body['imported']['cas'] == 2 and body['cross_certificates_attached'] == 1, body
+    with app.app_context():
+        assert CA.query.filter(CA.subject.contains(pki.tag)).count() == 2
+        root = CA.query.filter_by(descr=pki.name_b).one()
+        assert [x.serial_number for x in root.cross_certificates] == [str(cross.serial_number)]
 
 
 def test_importing_the_same_cross_certificate_again_adds_nothing(app, auth_client, monkeypatch):

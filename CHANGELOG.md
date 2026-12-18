@@ -32,6 +32,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - CAs: taking a CA offline, restoring it, renewing its CSR and `convert-to-cross` decide on the locked CA rows and answer `409` when the CA changed meanwhile, so a certificate installed during a conversion is no longer lost; a database deadlock answers `409` to try again instead of `500` (#504).
 - OPNsense import: a CA UCM already held, or one waiting here for its certificate, was stored again as a keyless copy, with the certificates under it; the CA in waiting is now completed (counted in `cas_completed`), a CA or certificate already held is skipped, and a certificate issued for a request pending here completes it (#504, #341). The connection test marks the CAs the import would complete or skip, and the closing message, or the report dialog when the import returns messages, counts the CAs completed and lists every message; the response lists each message typed in `messages`.
 - OPNsense import: an intermediate CA whose key UCM cannot load (GOST, for instance) was refused with "The key algorithm is not supported" even when it cross-certified no CA held here; it is now imported like any CA, and only a cross-certificate of a held CA is refused for its key (#504).
+- Smart Import and OPNsense import: a cross-certificate carrying a held root's key in another encoding (compressed EC point, RSA parameters left out) is attached to that root instead of being refused or stored as a second CA (#504).
 
 ## [3.9] - 2026-12-13
 

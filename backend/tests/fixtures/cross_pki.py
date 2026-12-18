@@ -108,3 +108,33 @@ def openssl_verify(leaf, trusted, untrusted=()):
             cmd += ['-untrusted', str(tmp / 'untrusted.pem')]
         done = subprocess.run(cmd + [str(tmp / 'leaf.pem')], capture_output=True, text=True, timeout=30)
         return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+
+def reencoded_spki(cert, signer_key):
+    """*cert* re-signed by *signer_key* with the same key encoded otherwise: an EC point
+    compressed (RFC 5480 §2.2), RSA parameters absent instead of NULL."""
+    import asn1crypto.x509 as ax
+    from asn1crypto import keys
+    from cryptography.hazmat.primitives.asymmetric import padding
+    parsed = ax.Certificate.load(cert.public_bytes(serialization.Encoding.DER))
+    tbs = parsed['tbs_certificate']
+    key = cert.public_key()
+    if isinstance(key, ec.EllipticCurvePublicKey):
+        spki = keys.PublicKeyInfo.load(key.public_bytes(serialization.Encoding.DER,
+                                                        serialization.PublicFormat.SubjectPublicKeyInfo))
+        spki['public_key'] = key.public_bytes(serialization.Encoding.X962,
+                                              serialization.PublicFormat.CompressedPoint)
+    else:
+        der = key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        rsa_oid = bytes.fromhex('06092a864886f70d010101')
+        body = b'\x30' + bytes([len(rsa_oid)]) + rsa_oid + keys.PublicKeyInfo.load(der)['public_key'].dump()
+        spki = keys.PublicKeyInfo.load(b'\x30\x82' + len(body).to_bytes(2, 'big') + body)
+    tbs['subject_public_key_info'] = spki
+    tbs_der = tbs.dump()
+    if isinstance(signer_key, ec.EllipticCurvePrivateKey):
+        signature = signer_key.sign(tbs_der, ec.ECDSA(hashes.SHA256()))
+    else:
+        signature = signer_key.sign(tbs_der, padding.PKCS1v15(), hashes.SHA256())
+    out = ax.Certificate({'tbs_certificate': tbs, 'signature_algorithm': parsed['signature_algorithm'],
+                          'signature_value': signature})
+    return x509.load_der_x509_certificate(out.dump())

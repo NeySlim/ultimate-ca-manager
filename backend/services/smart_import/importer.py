@@ -38,7 +38,7 @@ def _encrypt_prv(raw_pem: str) -> str:
     like every other import path."""
     return encrypt_private_key(base64.b64encode(raw_pem.encode()).decode())
 from .matcher import KeyMatcher
-from utils.foreign_algorithms import spki_der
+from utils.foreign_algorithms import comparable_spki
 from utils.cert_issuer import signing_ca_for
 from .validator import ImportValidator, ValidationResult
 from utils import key_algorithms
@@ -56,8 +56,8 @@ def _stored_cert(ca):
 
 
 def _spki_der(cert):
-    """DER SubjectPublicKeyInfo, read from the certificate itself so any key type fits."""
-    return spki_der(cert)
+    """SubjectPublicKeyInfo compared the way the cross-certificate attachment compares it."""
+    return comparable_spki(cert)
 
 
 def _selected(objects: List[ParsedObject], options: Dict) -> Optional[List[ParsedObject]]:

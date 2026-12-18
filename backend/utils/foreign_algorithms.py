@@ -52,6 +52,16 @@ def spki_der(obj):
     return _spki(obj).dump()
 
 
+def comparable_spki(cert):
+    """SubjectPublicKeyInfo to compare keys: pyca's normalized DER (one encoding per key,
+    RFC 5480 compressed points and absent RSA NULL folded), the raw DER for a key pyca cannot load."""
+    try:
+        return cert.public_key().public_bytes(serialization.Encoding.DER,
+                                              serialization.PublicFormat.SubjectPublicKeyInfo)
+    except (UnsupportedAlgorithm, ValueError):
+        return spki_der(cert)
+
+
 def _children(der):
     """The (tag, content) of each element inside the DER constructed value *der*."""
     out = []

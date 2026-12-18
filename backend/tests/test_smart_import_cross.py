@@ -9,7 +9,7 @@ from models import CA, db
 from services.smart_import.chain_builder import ChainBuilder
 from services.smart_import.importer import SmartImporter
 from services.smart_import.parser import SmartParser
-from tests.fixtures.cross_pki import build_cross_pki, pem
+from tests.fixtures.cross_pki import build_cross_pki, pem, reencoded_spki
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -59,6 +59,18 @@ def test_cross_certificate_alone_is_attached_to_a_stored_root(app, pki):
         again = SmartImporter().execute(_bundle(pki.cross_b), options={'skip_duplicates': False})
         assert [w['code'] for w in again.to_dict()['warning_details']] == ['cross_certificate_skipped']
         assert len(rows[0][0].cross_certificates) == 1
+
+
+@pytest.mark.parametrize('kind', ['rsa', 'ec'])
+def test_a_cross_certificate_encoding_the_stored_root_key_otherwise_is_attached(app, kind):
+    pki = build_cross_pki(kind)
+    cross = reencoded_spki(pki.cross_b, pki.key_a)
+    with app.app_context():
+        SmartImporter().execute(_bundle(pki.root_a, pki.root_b))
+        result = SmartImporter().execute(_bundle(cross), options={'skip_duplicates': False})
+        assert [w['code'] for w in result.to_dict()['warning_details']] == ['cross_certificate_attached']
+        rows = _rows(pki.name_b)
+        assert len(rows) == 1 and len(rows[0][0].cross_certificates) == 1
 
 
 def test_self_signed_root_is_imported_when_only_its_cross_certificate_is_stored(app, pki):
