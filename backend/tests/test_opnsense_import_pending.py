@@ -490,7 +490,8 @@ class TestHeldCa:
             'id': root_id, 'name': f'External Root OPN Held Key {tag}'}), data
         assert _row(app, root_id)['prv'] is None and _cas_of_key(app, root) == [root_id]
 
-    def test_a_held_ca_outside_the_read_scope_is_not_named(self, app, auth_client, monkeypatch):
+    def test_a_held_ca_is_named_to_a_writer_whatever_its_read_limit(self, app, auth_client, monkeypatch):
+        """Importing CA rows needs write:cas, which holds read:cas on every CA (#504)."""
         from tests.ca_scope_support import World
         tag = uuid.uuid4().hex[:6]
         root, _ = _external_root(f'OPN Held Hidden {tag}')
@@ -515,8 +516,9 @@ class TestHeldCa:
             _same_texts(data)
             assert data['imported']['cas'] == 0 and data['skipped'] == 1, data
             assert any(f'appliance hidden {tag}' in e for e in data['errors']), data
-            assert _typed(data, f'appliance hidden {tag}') == ('held', 'ca', 'ca_held', None), data
-            assert f'OPN Hidden Held {tag}'.encode() not in r.data and f'ID {root_id}'.encode() not in r.data
+            assert _typed(data, f'appliance hidden {tag}') == ('held', 'ca', 'ca_held', {
+                'id': root_id, 'name': f'OPN Hidden Held {tag}'}), data
+            assert f'ID {root_id}'.encode() in r.data, r.data
         finally:
             world.clean()
 

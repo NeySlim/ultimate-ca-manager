@@ -5,6 +5,8 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
 * ``require_auth([...], ca_scoped=True)`` lets a permission held on some CAs only pass; any other
   route refuses such a holder (403), so a route not adapted never leaks.
 * ``g.permissions`` holds the permissions held on EVERY CA, never a limited one.
+* ``write:cas`` (never limited) holds ``read:cas`` on every CA: a limited ``read:cas`` beside it has
+  no effect (``auth.unified.has_permission``, #504).
   ``g.ca_scope`` is ``{permission: frozenset(CA ids)}`` for the limited ones, empty on a route
   not declared ``ca_scoped`` and for an administrator.
 * ``scope_of(perm)`` -> ``ALL`` (held on every CA) or a ``frozenset`` of CA ids (empty: not held).

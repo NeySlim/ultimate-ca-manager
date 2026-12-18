@@ -346,7 +346,8 @@ def get_effective_permissions(user, group_rows=_UNREAD) -> list:
         return perms  # administrator: nothing to add
     for extra in (get_custom_role_permissions(user), get_group_permissions(user, group_rows)):
         perms += [p for p in extra if p not in perms]
-    return perms
+    from auth.unified import with_implied
+    return with_implied(perms)
 
 
 class Access(NamedTuple):

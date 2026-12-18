@@ -1,6 +1,7 @@
 """The parent proposed to a CA whose signature cannot be checked here is named only within the
 caller's read:cas scope (#504): completion warnings, import notices and ``parent_candidate``.
-Runs on PostgreSQL too through UCM_TEST_APP_PG_URL."""
+write:cas holds read:cas on every CA, so a writer is told every name whatever its read:cas limit;
+a reader limited without write:cas is not. Runs on PostgreSQL too through UCM_TEST_APP_PG_URL."""
 import base64
 import uuid
 
@@ -40,9 +41,9 @@ def setting(app, auth_client):
             'root_cn': root_cn, 'tag': tag}
 
 
-def _client(world, read_ids):
-    """write:cas and write:certificates on every CA, read:cas on *read_ids* only."""
-    role = world.role(permissions=['write:cas', 'write:certificates', 'read:certificates'],
+def _client(world, read_ids, writer=True):
+    """write:certificates on every CA, read:cas on *read_ids* only; write:cas on every CA when *writer*."""
+    role = world.role(permissions=['write:certificates', 'read:certificates'] + (['write:cas'] if writer else []),
                       scoped=['read:cas'], ca_ids=read_ids)
     client, _ = world.login(world.user(custom_role=role))
     return client
@@ -67,24 +68,29 @@ def announced(monkeypatch):
 
 
 class TestInstallRoute:
-    def test_a_parent_outside_the_read_scope_is_not_named(self, world, setting, announced):
-        client = _client(world, [setting['pending_id']])
-
-        r = _install(client, setting['pending_id'], setting['signed']())
+    def test_a_writer_is_told_the_parent_a_limited_reader_is_not(self, world, setting, announced):
+        r = _install(_client(world, [setting['pending_id']]), setting['pending_id'], setting['signed']())
 
         data = get_json(r)['data']
-        assert setting['hidden'].encode() not in r.data
-        assert [w for w in data['warnings'] if w.startswith(UNNAMED)], data['warnings']
-        assert not [w for w in data['warnings'] if 'confirm it' in w], data['warnings']
-        assert data['parent_candidate'] is None
-        # The webhook is not narrowed to the actor's scope
+        assert [w for w in data['warnings'] if f'"{setting["hidden"]}" is not linked' in w], data['warnings']
+        assert data['parent_candidate']['name'] == setting['hidden']
         [ca] = announced
         assert ca['parent_candidate']['name'] == setting['hidden']
 
-        r = client.get(f"/api/v2/cas/{setting['pending_id']}")
+        r = _client(world, [setting['pending_id']], writer=False).get(f"/api/v2/cas/{setting['pending_id']}")
         assert r.status_code == 200, r.data
         assert get_json(r)['data']['parent_candidate'] is None
         assert setting['hidden'].encode() not in r.data
+
+    def test_the_ca_import_names_the_parent_to_a_writer(self, world, setting):
+        client = _client(world, [setting['pending_id']])
+        r = client.post('/api/v2/cas/import', data={'pem_content': setting['signed']()},
+                        content_type='multipart/form-data')
+        assert r.status_code == 200, r.data
+        data = get_json(r)['data']
+        assert data['id'] == setting['pending_id'], data
+        candidate = data['parent_candidate']
+        assert (candidate['id'], candidate['name']) == (setting['root']['id'], setting['hidden']), data
 
     def test_a_parent_within_the_read_scope_is_named(self, world, setting, announced):
         client = _client(world, [setting['pending_id'], setting['root']['id']])
@@ -114,22 +120,9 @@ def _row(pem, descr):
 
 
 class TestImports:
-    def test_opnsense_names_no_parent_outside_the_read_scope(self, app, world, setting, monkeypatch):
-        client = _client(world, [setting['pending_id']])
-        new_cn = f"Gost Scope New {setting['tag']}"
-        rows = [_row(setting['signed'](), f"completed {setting['tag']}"),
-                _row(setting['signed'](new_cn, rsa.generate_private_key(65537, 2048)), f"created {setting['tag']}")]
-
-        r = _opnsense(client, monkeypatch, rows)
-
-        data = get_json(r)['data']
-        assert setting['hidden'].encode() not in r.data
-        assert [e for e in data['errors'] if UNNAMED in e], data['errors']
-        [notice] = data['unverifiable_parents']
-        assert notice['candidate'] is None and notice['ca_name'] == f"created {setting['tag']}"
-
-    def test_opnsense_names_the_parent_within_the_read_scope(self, app, world, setting, monkeypatch):
-        client = _client(world, [setting['pending_id'], setting['root']['id']])
+    @pytest.mark.parametrize('reads_root', [False, True])
+    def test_opnsense_names_the_parent_to_a_writer(self, app, world, setting, monkeypatch, reads_root):
+        client = _client(world, [setting['pending_id']] + ([setting['root']['id']] if reads_root else []))
         new_cn = f"Gost Scope New {setting['tag']}"
         rows = [_row(setting['signed'](), f"completed {setting['tag']}"),
                 _row(setting['signed'](new_cn, rsa.generate_private_key(65537, 2048)), f"created {setting['tag']}")]
@@ -141,7 +134,7 @@ class TestImports:
         [notice] = data['unverifiable_parents']
         assert notice['candidate'] == {'id': setting['root']['id'], 'name': setting['hidden']}
 
-    def test_smart_import_names_no_parent_outside_the_read_scope(self, app, world, setting):
+    def test_smart_import_names_the_parent_to_a_writer(self, app, world, setting):
         client = _client(world, [setting['pending_id']])
         new_cn = f"Gost Scope New {setting['tag']}"
         content = setting['signed']() + setting['signed'](new_cn, rsa.generate_private_key(65537, 2048))
@@ -151,10 +144,10 @@ class TestImports:
         assert r.status_code == 200, r.data
         data = get_json(r)['data']
         assert data['cas_completed'] == 1 and data['cas_imported'] == 1, data
-        assert setting['hidden'].encode() not in r.data
-        assert [w for w in data['warnings'] if UNNAMED in w], data['warnings']
+        assert not [w for w in data['warnings'] if UNNAMED in w], data['warnings']
         [notice] = data['unverifiable_parents']
-        assert notice['candidate'] is None and notice['ca_name'] == new_cn
+        assert notice['candidate'] == {'id': setting['root']['id'], 'name': setting['hidden']}
+        assert notice['ca_name'] == new_cn
 
     def test_outside_a_request_the_parent_is_named(self, app, setting):
         from models import CA, db
@@ -217,54 +210,30 @@ def _last_details(app, action, ca_id):
 
 
 class TestConfirmationRoute:
-    """Refusals and outcomes of the parent confirmation name a parent only within read:cas (#504)."""
+    """write:cas holds read:cas on every CA: a read:cas limited to the child has no effect (#504)."""
 
-    def test_a_parent_outside_the_read_scope_is_not_found(self, app, world, confirmable):
+    def test_a_writer_confirms_a_parent_outside_its_read_limit(self, app, world, confirmable):
         ids, names = confirmable
-        # Whatever the signature or the proposal says, as for an id that does not exist
-        cases = [('bad_child', 'bad'), ('good_child', 'good'), ('child', 'other'), ('child', 'root')]
-        for child, parent in cases:
-            client = _client(world, [ids[child]])
-            absent = _post_confirm(client, ids[child], 10 ** 9)
-            r = _post_confirm(client, ids[child], ids[parent])
-            assert absent.status_code == 404 and get_json(absent)['message'] == 'Parent CA not found', absent.data
-            assert r.status_code == 404 and get_json(r) == get_json(absent), (child, parent, r.data)
-            assert not [n for n in names.values() if n.encode() in r.data], r.data
-        from models import CA, db
-        with app.app_context():
-            assert db.session.get(CA, ids['child']).caref is None
-
-    def test_refusals_name_the_parents_within_the_read_scope(self, world, confirmable):
-        ids, names = confirmable
-        cases = [('bad_child', 'bad'), ('good_child', 'good')]
-        for child, parent in cases:
-            r = _post_confirm(_client(world, [ids[child], ids[parent]]), ids[child], ids[parent])
-            assert r.status_code == 409 and f'"{names[parent]}"' in get_json(r)['message'], r.data
-        # The parent given named, the proposed one outside the scope not
-        r = _post_confirm(_client(world, [ids['child'], ids['other']]), ids['child'], ids['other'])
-        message = get_json(r)['message']
-        assert r.status_code == 409 and f'"{names["other"]}" is not the proposed parent' in message, message
-        assert names['root'] not in message and 'outside your read:cas scope' in message, message
-        r = _post_confirm(_client(world, [ids['child'], ids['other'], ids['root']]), ids['child'], ids['other'])
-        assert f'the proposed parent is "{names["root"]}"' in get_json(r)['message'], r.data
-
-    def test_a_withdrawal_names_no_parent_outside_the_read_scope(self, app, world, confirmable):
-        ids, names = confirmable
-        r = _post_confirm(_client(world, [ids['child'], ids['root']]), ids['child'], ids['root'])
-        assert r.status_code == 200, r.data
-        assert names['root'] in _last_details(app, 'ca_parent_confirmed', ids['child'])
-
-        r = _client(world, [ids['child']]).delete(ROUTE.format(ids['child']), json={'confirm': True})
-        assert r.status_code == 200, r.data
-        assert names['root'].encode() not in r.data
-        assert 'no longer linked under its former parent' in get_json(r)['message']
-        assert names['root'] in _last_details(app, 'ca_parent_unconfirmed', ids['child'])
-
-    def test_confirmation_and_withdrawal_name_the_parent_within_the_read_scope(self, world, confirmable):
-        ids, names = confirmable
-        client = _client(world, [ids['child'], ids['root']])
+        client = _client(world, [ids['child']])
+        absent = _post_confirm(client, ids['child'], 10 ** 9)
+        assert absent.status_code == 404 and get_json(absent)['message'] == 'Parent CA not found', absent.data
 
         r = _post_confirm(client, ids['child'], ids['root'])
         assert r.status_code == 200 and f'linked under "{names["root"]}"' in get_json(r)['message'], r.data
+        from models import CA, db
+        with app.app_context():
+            assert db.session.get(CA, ids['child']).caref == db.session.get(CA, ids['root']).refid
+
         r = client.delete(ROUTE.format(ids['child']), json={'confirm': True})
         assert r.status_code == 200 and f'no longer linked under "{names["root"]}"' in get_json(r)['message'], r.data
+        assert names['root'] in _last_details(app, 'ca_parent_unconfirmed', ids['child'])
+
+    def test_the_refusals_name_the_parents_to_a_writer(self, world, confirmable):
+        ids, names = confirmable
+        for child, parent in [('bad_child', 'bad'), ('good_child', 'good')]:
+            r = _post_confirm(_client(world, [ids[child]]), ids[child], ids[parent])
+            assert r.status_code == 409 and f'"{names[parent]}"' in get_json(r)['message'], r.data
+        r = _post_confirm(_client(world, [ids['child']]), ids['child'], ids['other'])
+        message = get_json(r)['message']
+        assert r.status_code == 409 and f'"{names["other"]}" is not the proposed parent' in message, message
+        assert f'the proposed parent is "{names["root"]}"' in message, message

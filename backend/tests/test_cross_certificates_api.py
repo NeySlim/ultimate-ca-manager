@@ -155,24 +155,20 @@ def test_revoke_needs_the_issuer(app, auth_client, pki):
     assert auth_client.post(_url(b, xid, '/revoke'), json={}).status_code == 400
 
 
-@pytest.mark.parametrize('reads_issuer', [False, True])
-def test_the_revocation_warnings_name_the_issuer_only_within_the_read_scope(app, auth_client, pki, cas, reads_issuer):
-    """write:cas on every CA, read:cas on the certified CA (and the issuer when *reads_issuer*), #504."""
+def test_the_revocation_warnings_name_the_issuer_to_a_writer(app, auth_client, pki, cas):
+    """write:cas holds read:cas on every CA: a read:cas limited to the certified CA has no effect (#504)."""
     from tests.ca_scope_support import World
     a, b = cas
     xid = _attach(auth_client, b, pki.cross_b).get_json()['data']['id']
     world = World(app)
     try:
-        role = world.role(permissions=['write:cas'], scoped=['read:cas'], ca_ids=[b, a] if reads_issuer else [b])
+        role = world.role(permissions=['write:cas'], scoped=['read:cas'], ca_ids=[b])
         client, _ = world.login(world.user(custom_role=role))
         r = client.post(_url(b, xid, '/revoke'), json={'reason': 'superseded'})
         assert r.status_code == 200, r.data
         warnings = r.get_json()['data']['warnings']
-        assert warnings, r.data
         # The row carries the issuer's DN, the certificate's own content; the warnings its record's name
-        assert any(pki.name_a in w for w in warnings) is reads_issuer, warnings
-        if not reads_issuer:
-            assert [w for w in warnings if 'the issuing CA' in w], warnings
+        assert warnings and all(f"the issuing CA '{pki.name_a}'" in w for w in warnings), warnings
     finally:
         world.clean()
 
