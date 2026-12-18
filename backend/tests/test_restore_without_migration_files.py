@@ -3,16 +3,19 @@
 The repairs of the 2.x migrations live in the restore code: with the migration
 directory empty and unimportable, every one of them still runs (SQLite and PostgreSQL).
 """
-import importlib
-import pkgutil
+import os
+import subprocess
 import sys
-from datetime import timedelta
+import types
+from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
 
 from models import db
 from tests.test_backup_acme_orders_and_requests import _orders, _order
+from tests.test_cabf_generated_key_paths import step_192_applied_at  # noqa: F401  (fixture)
 from tests.test_restore_recorded_revocations import (
     TestAnOlderArchiveLeavesItsLiftedHoldsOut as LiftedHolds, _state as _hold_state,
 )
@@ -34,8 +37,41 @@ class _NoMigrations:
         return None
 
 
+BACKEND = Path(__file__).resolve().parent.parent
+PRODUCTION = ('api', 'models', 'services', 'utils', 'security', 'auth', 'config', 'middleware', 'websocket')
+
+
+def _origin(value):
+    """The module *value* is, or the module that defined it ('' when it says none)."""
+    if isinstance(value, types.ModuleType):
+        return value.__name__
+    try:
+        origin = getattr(value, '__module__', None)
+    except Exception:  # noqa: BLE001 - a proxy outside its context
+        return ''
+    return origin if isinstance(origin, str) else ''
+
+
+def _holding_migrations():
+    """Loaded production modules whose globals hold a migrations module, or an object of one."""
+    held = []
+    for name, module in list(sys.modules.items()):
+        if module is None or name.split('.')[0] not in PRODUCTION:
+            continue
+        for attr, value in list(vars(module).items()):
+            origin = _origin(value)
+            if origin == 'migrations' or origin.startswith('migrations.'):
+                held.append(f'{name}.{attr} ({origin})')
+    return held
+
+
 @pytest.fixture
 def no_migration_files(tmp_path, monkeypatch):
+    """Fails when a production module already loaded holds a migration, whatever ran before;
+    then refuses the package to what the test imports."""
+    held = _holding_migrations()
+    if held:
+        pytest.fail('production modules hold a migration: ' + ', '.join(sorted(held)))
     import migration_runner
     empty = tmp_path / 'no-migrations'
     empty.mkdir()
@@ -50,14 +86,53 @@ def no_migration_files(tmp_path, monkeypatch):
         sys.meta_path.remove(finder)
 
 
-def test_the_production_modules_import_without_the_migrations(no_migration_files):
-    import api
-    import models
-    import services
-    import utils
-    for package in (api, models, services, utils):
-        for module in pkgutil.walk_packages(package.__path__, f'{package.__name__}.'):
+_IMPORT_ALL = """
+import importlib, pkgutil, sys
+
+class NoMigrations:
+    def find_spec(self, name, path=None, target=None):
+        if name == 'migrations' or name.startswith('migrations.'):
+            raise ModuleNotFoundError(f"No module named '{name}'", name=name)
+        return None
+
+sys.meta_path.insert(0, NoMigrations())
+failed = []
+for name in sys.argv[1:]:
+    package = importlib.import_module(name)
+    for module in pkgutil.walk_packages(package.__path__, name + '.', onerror=lambda n: failed.append(n)):
+        try:
             importlib.import_module(module.name)
+        except Exception as exc:
+            failed.append(f'{module.name}: {exc!r}')
+failed += [n for n in sys.modules if n == 'migrations' or n.startswith('migrations.')]
+print('\\n'.join(failed))
+sys.exit(1 if failed else 0)
+"""
+
+
+def test_the_production_modules_import_without_the_migrations(tmp_path):
+    """In a process of its own, so a module another test loaded cannot hide its import."""
+    config = tmp_path / 'config'
+    config.mkdir()
+    env = {**os.environ, 'UCM_CONFIG_DIR': str(config)}
+    packages = [name for name in PRODUCTION if (BACKEND / name).is_dir()]
+    done = subprocess.run([sys.executable, '-c', _IMPORT_ALL, *packages], cwd=BACKEND, env=env,
+                          capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stdout + done.stderr[-4000:]
+
+
+def test_the_recording_step_is_the_name_the_migrations_give_it():
+    from migrations._from_2_254 import recorded
+    from models.generated_key import RECORDING_STEP
+    assert RECORDING_STEP == recorded('192_generated_keys')
+
+
+def test_when_the_recording_began_is_read_without_the_migrations(app, step_192_applied_at, no_migration_files):
+    from models.generated_key import recording_began_at
+    when = datetime(2026, 3, 1, 12, 0, 0)
+    step_192_applied_at(when)
+    with app.app_context():
+        assert recording_began_at() == when
 
 
 def test_the_repairs_of_an_older_archive_run_without_the_migrations(target, no_migration_files):
