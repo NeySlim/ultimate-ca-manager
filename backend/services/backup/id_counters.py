@@ -1,51 +1,31 @@
 """Keep each never-reused id counter above every id the restored rows still name (#503)."""
-import importlib
 from typing import List
 
 from sqlalchemy import inspect, text
 
 from models import db
-
-_150 = importlib.import_module('migrations._from_2_254.150_users_id_never_reused')
-_183 = importlib.import_module('migrations._from_2_254.183_ca_template_ids_never_reused')
-_197 = importlib.import_module('migrations._from_2_254.197_certificate_ids_never_reused')
-_199 = importlib.import_module('migrations._from_2_254.199_ssh_ids_never_reused')
+from services.backup.restore import id_floors
 
 LIMIT_WARNING = ("{table}: the restored rows name ids up to {highest}; its id counter stops at "
                  "{limit}, so an id above it could still be handed out here")
 
 
-def _audit_floor(table, types):
-    """A table no step seeds: its highest id, and the ids its audit entries name."""
+def _floor(table):
+    """The floor of *table*, its audit types read from helpers.AUDIT_TYPES when it runs.
+    An SSH table also counts its ids beyond ID_LIMIT, which 199 leaves out: the report warns."""
     def floor(scalar, rows, has_column):
-        highest = scalar(f"SELECT MAX(id) FROM {table}") or 0
-        if types and has_column('audit_logs', 'resource_id') and has_column('audit_logs', 'resource_type'):
-            listed = ', '.join(f"'{t}'" for t in types)
-            highest = max([highest, *_183._ids_in_audit(rows(
-                f"SELECT resource_id FROM audit_logs WHERE resource_type IN ({listed})"))])
-        return int(highest)
+        from services.database_admin.helpers import AUDIT_TYPES
+        types = AUDIT_TYPES.get(table, ())
+        seeded = id_floors.SEEDED.get(table)
+        highest = seeded(scalar, rows, has_column, types) if seeded else 0
+        if seeded is None or table in id_floors.SSH_TABLES:
+            highest = max(highest, id_floors.audit_floor(table, scalar, rows, has_column, types))
+        return highest
     return floor
 
 
 # The floors the upgrade steps seed the counters with, replayed as they are
-FLOORS = {
-    'users': _150._highest_named,
-    'certificates': _197._highest_named,
-    'certificate_authorities': lambda *a: _183._highest_named('certificate_authorities', *a),
-    'certificate_templates': lambda *a: _183._highest_named('certificate_templates', *a),
-}
-
-
-def _ssh_floor(table):
-    """199's floor, which leaves out ids beyond ID_LIMIT, without its log line: the report warns
-    for an id of the table or of its audit entries beyond it, not for one another table names."""
-    def floor(*a):
-        from services.database_admin.helpers import AUDIT_TYPES
-        return max(_199._highest_named(table, *a, warn=False), _audit_floor(table, AUDIT_TYPES[table])(*a))
-    return floor
-
-
-FLOORS.update({table: _ssh_floor(table) for table in ('ssh_cas', 'ssh_certificates', 'ssh_hosts')})
+FLOORS = {table: _floor(table) for table in id_floors.SEEDED}
 
 
 def _raise(conn, table, seed) -> int:
@@ -85,7 +65,7 @@ def raise_past_archived_audit(entries) -> None:
         table = table_of.get(entry.get('resource_type'))
         if table is None:
             continue
-        for value in _183._ids_in_audit([(str(entry.get('resource_id') or ''),)]):
+        for value in id_floors.ids_in_resource_id(entry.get('resource_id')):
             highest[table] = max(highest.get(table, 0), min(value, ID_LIMIT))
     if not highest:
         return
@@ -100,7 +80,7 @@ def advance_counters() -> List[str]:
     """Every table of NEVER_REUSED_IDS past the ids named here, at most ID_LIMIT (an archive
     cannot bring a PostgreSQL sequence to the end of its range); returns the report's warnings."""
     from services.backup.restore.audit_ids import ID_LIMIT
-    from services.database_admin.helpers import AUDIT_TYPES, NEVER_REUSED_IDS
+    from services.database_admin.helpers import NEVER_REUSED_IDS
 
     db.session.flush()
     conn = db.session.connection()
@@ -119,7 +99,7 @@ def advance_counters() -> List[str]:
     for table in NEVER_REUSED_IDS:
         if table not in tables:
             continue
-        floor = FLOORS.get(table) or _audit_floor(table, AUDIT_TYPES.get(table, ()))
+        floor = FLOORS.get(table) or _floor(table)
         highest = floor(lambda q: conn.execute(text(q)).scalar(),
                         lambda q: conn.execute(text(q)).fetchall(), has_column)
         if _raise(conn, table, min(highest, ID_LIMIT)) < highest:
