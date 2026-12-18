@@ -9732,7 +9732,7 @@
       "crl_validity": "nextUpdate est au plus {{limit}} jours après thisUpdate sur une CRL de cette AC : sa validité est de {{days}} jours",
       "cross_revocation_reason_missing": "Certificats croisés révoqués sans motif que le mode publie : {{crosses}}. Révoquez d’abord chacun de nouveau avec son motif, depuis les certificats croisés de l’AC qu’il certifie",
       "cross_subject_not_in_mode": "{{ca}} n’est pas en mode CA/Browser Forum : une AC dans le mode ne certifie croisée qu’une AC dont les certificats sont soumis aux Baseline Requirements",
-      "cross_subject_not_in_mode_unnamed": "The subject CA is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA whose certificates are subject to the Baseline Requirements",
+      "cross_subject_not_in_mode_unnamed": "L’AC sujet n’est pas en mode CA/Browser Forum : une AC dans le mode ne certifie croisée qu’une AC dont les certificats sont soumis aux Baseline Requirements",
       "delta_crl": "Une AC en mode CA/Browser Forum ne publie pas de CRL delta",
       "ecdsa_digest": "Une clé d’AC {{curve}} signe avec {{wanted}}, pas {{digest}}",
       "extension_not_allowed": "L’extension {{oid}} est hors du profil d’abonné du mode",

@@ -56,7 +56,7 @@ def _stored_cert(ca):
 
 
 def _spki_der(cert):
-    """SubjectPublicKeyInfo compared the way the cross-certificate attachment compares it."""
+    """SubjectPublicKeyInfo compared as cross_certs.self_signed_counterpart compares it."""
     return comparable_spki(cert)
 
 

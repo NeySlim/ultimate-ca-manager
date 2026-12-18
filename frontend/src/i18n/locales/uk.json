@@ -10368,7 +10368,7 @@
       "crl_validity": "nextUpdate не пізніше ніж через {{limit}} днів після thisUpdate у CRL цього УЦ: її строк дії {{days}} днів",
       "cross_revocation_reason_missing": "Cross-certificates revoked without a reason the mode publishes: {{crosses}}. Revoke each again with its reason from the cross-certificates of the CA it certifies",
       "cross_subject_not_in_mode": "{{ca}} не в режимі CA/Browser Forum: УЦ у цьому режимі перехресно сертифікує лише УЦ, сертифікати якого підпадають під Baseline Requirements",
-      "cross_subject_not_in_mode_unnamed": "The subject CA is not in CA/Browser Forum mode: a CA in the mode cross-certifies only a CA whose certificates are subject to the Baseline Requirements",
+      "cross_subject_not_in_mode_unnamed": "Сертифікований УЦ не в режимі CA/Browser Forum: УЦ у цьому режимі перехресно сертифікує лише УЦ, сертифікати якого підпадають під Baseline Requirements",
       "delta_crl": "УЦ у режимі CA/Browser Forum не публікує дельта-CRL",
       "ecdsa_digest": "Ключ УЦ {{curve}} підписує з {{wanted}}, а не {{digest}}",
       "extension_not_allowed": "Розширення {{oid}} виходить за межі профілю абонента цього режиму",

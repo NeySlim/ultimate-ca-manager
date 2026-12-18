@@ -951,7 +951,7 @@ record first.
 
 The route needs `write:cas` and `"confirm": true` (the boolean, 400 otherwise), and the parent within
 the caller's `read:cas` scope: a parent outside it answers `404` `Parent CA not found`, as an id that
-does not exist, before anything else is checked. It checks again
+does not exist, before its signature and the proposal are checked. It checks again
 that the CA has no parent, that `parent_id` is the candidate and that the signature still cannot
 be checked, and answers 409 with the reason otherwise: a parent whose key does not verify the
 signature is refused even confirmed, and one whose key verifies needs no confirmation. On success
