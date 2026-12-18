@@ -6078,7 +6078,7 @@
     "crossSkipped_other": "{{count}} certificati incrociati esclusi; le CA autofirmate vengono mantenute",
     "unverifiableParentsTitle": "CA padre da confermare nella pagina della CA",
     "unverifiableParent": "{{ca}} è rimasta senza CA padre: CA padre probabile {{parent}}, firma non verificabile qui ({{algorithm}})",
-    "unverifiableParentUnnamed": "{{ca}} left without a parent: signature not verifiable here ({{algorithm}}), its probable parent is outside your scope",
+    "unverifiableParentUnnamed": "{{ca}} è rimasta senza CA padre: firma non verificabile qui ({{algorithm}}), la CA padre probabile è fuori dal tuo ambito",
     "filePasswordFor": "Password di {{name}}",
     "readFailed": "Impossibile leggere {{name}}",
     "notRecognized": "{{name}} non è né testo PEM né un file DER o PKCS#12: non è stato aggiunto"

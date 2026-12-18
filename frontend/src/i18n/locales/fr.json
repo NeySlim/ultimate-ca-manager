@@ -3541,7 +3541,7 @@
     "crossSkipped_other": "{{count}} certificats croisés écartés ; les AC auto-signées sont conservées",
     "unverifiableParentsTitle": "Parentes à confirmer sur la page de l’AC",
     "unverifiableParent": "{{ca}} reste sans parente : parente probable {{parent}}, signature non vérifiable ici ({{algorithm}})",
-    "unverifiableParentUnnamed": "{{ca}} left without a parent: signature not verifiable here ({{algorithm}}), its probable parent is outside your scope",
+    "unverifiableParentUnnamed": "{{ca}} reste sans parente : signature non vérifiable ici ({{algorithm}}), sa parente probable est hors de votre périmètre",
     "filePasswordFor": "Mot de passe de {{name}}",
     "readFailed": "Impossible de lire {{name}}",
     "notRecognized": "{{name}} n’est ni un texte PEM ni un fichier DER ou PKCS#12 : il n’a pas été ajouté"

@@ -6388,7 +6388,7 @@
     "crossSkipped_other": "{{count}} перехресного сертифіката пропущено; самопідписані ЦС збережено",
     "unverifiableParentsTitle": "Батьківські ЦС для підтвердження на сторінці ЦС",
     "unverifiableParent": "{{ca}} залишився без батьківського ЦС: імовірний батьківський {{parent}}, підпис тут неможливо перевірити ({{algorithm}})",
-    "unverifiableParentUnnamed": "{{ca}} left without a parent: signature not verifiable here ({{algorithm}}), its probable parent is outside your scope",
+    "unverifiableParentUnnamed": "{{ca}} залишився без батьківського ЦС: підпис тут неможливо перевірити ({{algorithm}}), імовірний батьківський ЦС поза межами вашої області доступу",
     "filePasswordFor": "Пароль для {{name}}",
     "readFailed": "Не вдалося прочитати {{name}}",
     "notRecognized": "{{name}} не є ні текстом PEM, ні файлом DER або PKCS#12: його не додано"
