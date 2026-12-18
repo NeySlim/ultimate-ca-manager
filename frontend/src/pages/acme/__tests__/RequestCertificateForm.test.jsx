@@ -162,3 +162,16 @@ describe('RequestCertificateForm double submit', () => {
     expect(onSubmit).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('RequestCertificateForm CA accounts', () => {
+  it('names the Let\'s Encrypt environment of an account and none for another CA', () => {
+    getClientSettings.mockResolvedValue({ data: {} })
+    renderForm({ caAccounts: [
+      { id: 1, label: 'LE', environment: 'production', is_registered: true },
+      { id: 2, label: 'ZeroSSL', environment: 'custom', is_registered: true },
+    ] })
+    const labels = [...screen.getByLabelText('acme.certificateAuthority').options].map((o) => o.textContent)
+    expect(labels).toContain('LE (acme.production)')
+    expect(labels).toContain('ZeroSSL')
+  })
+})

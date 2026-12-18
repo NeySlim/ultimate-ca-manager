@@ -2547,7 +2547,6 @@
     "staging": "Staging",
     "stagingOption": "Staging - Testzertifikate (nicht vertrauenswürdig)",
     "production": "Produktion",
-    "environmentCustom": "Eigene CA",
     "productionOption": "Produktion - Vertrauenswürdige Zertifikate (ratenlimitiert)",
     "environmentStagingOption": "Staging (Test)",
     "environmentProductionOption": "Produktion (Live)",

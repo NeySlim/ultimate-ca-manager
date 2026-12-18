@@ -2,6 +2,6 @@
 // directories; any other CA is 'custom' and must not read as a test run.
 export function environmentLabel(t, environment) {
   if (environment === 'production') return t('acme.production')
-  if (environment === 'custom') return t('acme.environmentCustom')
+  if (environment === 'custom') return t('acme.customCA')
   return t('acme.staging')
 }

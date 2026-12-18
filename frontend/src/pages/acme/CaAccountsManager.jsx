@@ -6,6 +6,7 @@ import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
 import { copyRow, fact } from '../../components/atelier/facts'
 import DnsUpdateKeysPanel from './DnsUpdateKeysPanel'
+import { environmentLabel } from './environmentLabel'
 
 const EMPTY_FORM = {
   label: '',
@@ -164,7 +165,7 @@ export default function CaAccountsManager({
                 fact(t('acme.accountKeyType'), open.account_key_algorithm),
                 [t('common.default'), t(open.is_default ? 'common.yes' : 'common.no')],
                 open.eab_kid ? copyRow('EAB', open.eab_kid, undefined, { long: true }) : { label: 'EAB', absent: t('common.no') },
-                open.environment && open.environment !== 'custom' && [t('acme.environment'), open.environment],
+                open.environment && open.environment !== 'custom' && [t('acme.environment'), environmentLabel(t, open.environment)],
                 open.account_url && copyRow(t('acme.accountUrl'), open.account_url, 'url'),
               ]} />
             </Section>

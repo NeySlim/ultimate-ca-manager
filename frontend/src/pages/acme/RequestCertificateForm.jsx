@@ -9,6 +9,7 @@ import { useKeyPlatform } from '../../lib/policyAlgorithms'
 import { BrainpoolNotice } from '../../components/BrainpoolNotice'
 import { useInFlight } from '../../hooks/useInFlight'
 import { sectionHint } from '../../components/atelier/sectionHint'
+import { environmentLabel } from './environmentLabel'
 
 const KEY_TYPES = ACME_CLIENT_LABELS
 
@@ -184,7 +185,7 @@ export default function RequestCertificateForm({
               ...caAccounts.map(a => ({
                 value: String(a.id),
                 label: a.label
-                  + (a.environment && a.environment !== 'custom' ? ` (${a.environment})` : '')
+                  + (a.environment && a.environment !== 'custom' ? ` (${environmentLabel(t, a.environment)})` : '')
                   + (a.is_default ? `: ${t('common.default')}` : '')
                   + (a.is_registered ? '' : ` · ${t('acme.notRegistered')}`)
               })),

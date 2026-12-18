@@ -76,6 +76,11 @@ describe('an ACME order', () => {
     expect(row('acme.dnsRecordName').querySelector('.code-value')).toHaveTextContent('_acme-challenge.www.example.com')
   })
 
+  it('names the environment of an order of another CA', () => {
+    renderOrder(order({ environment: 'custom' }))
+    expect(row('acme.environment').querySelector('dd.v')).toHaveTextContent(/^acme.customCA$/)
+  })
+
   it('writes a missing method muted and the state as a pill', () => {
     renderOrder(order({ challenge_type: null, challenges: null }))
     expect(row('acme.method').querySelector('dd')).toHaveClass('absent')
@@ -123,6 +128,22 @@ describe('an upstream CA account', () => {
   })
 })
 
+describe('the environment of an upstream CA account', () => {
+  const acct = { id: 2, label: 'LE', directory_url: 'https://acme-v02.api.letsencrypt.org/directory', is_registered: true }
+
+  it('is translated for Let\'s Encrypt and not shown for another CA', async () => {
+    const { unmount } = render(<WithDockSlot><CaAccountsManager accounts={[{ ...acct, environment: 'production' }]} canWrite canDelete onUpdate={vi.fn()} /></WithDockSlot>)
+    fireEvent.click(screen.getByRole('button', { name: 'LE' }))
+    await screen.findByText('acme.caTimingSettings')
+    expect(row('acme.environment').querySelector('dd.v')).toHaveTextContent(/^acme.production$/)
+    unmount()
+    render(<WithDockSlot><CaAccountsManager accounts={[{ ...acct, environment: 'custom' }]} canWrite canDelete onUpdate={vi.fn()} /></WithDockSlot>)
+    fireEvent.click(screen.getByRole('button', { name: 'LE' }))
+    await screen.findByText('acme.caTimingSettings')
+    expect(() => row('acme.environment')).toThrow()
+  })
+})
+
 describe('an ACME domain', () => {
   it('shows the wildcard rule as a pill', async () => {
     const domains = [{ id: 1, domain: 'example.test', dns_provider_name: 'cf', issuing_ca_name: null, is_wildcard_allowed: false, auto_approve: false }]
@@ -166,6 +187,15 @@ describe('a certificate in the ACME history', () => {
     expect(row('acme.orderId').querySelector('.code-value')).toHaveTextContent('ord-42')
     expect(row('acme.account').querySelector('.code-value')).toHaveTextContent('fgeSTw8MQ2MupnH4VlzNNBlJ3hbaEDIbmVjr6xYv')
     expect(row('common.issued').querySelector('dd')).toHaveClass('absent')
+  })
+})
+
+describe('a certificate of another CA in the ACME history', () => {
+  it('names its environment Custom CA', () => {
+    const cert = { id: 4, common_name: 'tp.example.com', issuer: 'ZeroSSL', source: 'acme_client', environment: 'custom', created_at: null }
+    render(<WithDockSlot><HistoryTab history={[cert]} total={1} page={1} perPage={25} onPageChange={noop} onPerPageChange={noop} search="" onSearchChange={noop}
+      caOptions={[]} filterStatus={[]} onFilterStatusChange={noop} onFilterCAChange={noop} onFilterSourceChange={noop} selectedCert={cert} onSelectCert={noop} /></WithDockSlot>)
+    expect(row('acme.environment').querySelector('dd.v')).toHaveTextContent(/^acme.customCA$/)
   })
 })
 

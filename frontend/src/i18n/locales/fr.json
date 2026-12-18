@@ -279,7 +279,6 @@
     "staging": "Test",
     "stagingOption": "Test - Certificats de test (non approuvés)",
     "production": "Production",
-    "environmentCustom": "AC personnalisée",
     "productionOption": "Production - Certificats approuvés (limités)",
     "environmentStagingOption": "Test",
     "environmentProductionOption": "Production",

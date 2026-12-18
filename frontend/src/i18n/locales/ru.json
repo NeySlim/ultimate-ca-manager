@@ -2655,7 +2655,6 @@
     "staging": "Тестовая",
     "stagingOption": "Тестовая - Тестовые сертификаты (без доверия)",
     "production": "Рабочая",
-    "environmentCustom": "Другой центр сертификации",
     "productionOption": "Рабочая - Доверенные сертификаты (с ограничением частоты)",
     "environmentStagingOption": "Тестовая",
     "environmentProductionOption": "Рабочая",

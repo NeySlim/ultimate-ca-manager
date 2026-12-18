@@ -2655,7 +2655,6 @@
     "staging": "Тестове середовище",
     "stagingOption": "Тестове середовище - Тестові сертифікати (недовірені)",
     "production": "Продакшн",
-    "environmentCustom": "Інший центр сертифікації",
     "productionOption": "Продакшн - Довірені сертифікати (з обмеженнями)",
     "environmentStagingOption": "Тестове середовище",
     "environmentProductionOption": "Продакшн",

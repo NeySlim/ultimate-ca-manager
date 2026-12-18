@@ -63,6 +63,17 @@ describe('LetsEncryptOrdersTab', () => {
     }
   })
 
+  // #507: an order of a CA other than Let's Encrypt reads Custom CA, not Staging
+  it('names each environment in its column', () => {
+    renderTab({ clientOrders: [...orders, { id: 3, primary_domain: 'c.example.com', status: 'valid', environment: 'custom' },
+      { id: 4, primary_domain: 'd.example.com', status: 'valid', environment: 'staging' }] })
+    const cell = (name) => screen.getByRole('button', { name }).closest('tr')
+    expect(cell('a.example.com')).toHaveTextContent('acme.production')
+    expect(cell('c.example.com')).toHaveTextContent('acme.customCA')
+    expect(cell('c.example.com')).not.toHaveTextContent('acme.staging')
+    expect(cell('d.example.com')).toHaveTextContent('acme.staging')
+  })
+
   it('closes its toolbar with Refresh on the right', () => {
     renderTab()
     const bar = document.querySelector('.toolbar')
