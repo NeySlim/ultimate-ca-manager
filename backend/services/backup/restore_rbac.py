@@ -54,6 +54,27 @@ def upgrade_archived_permissions(backup_data: Dict[str, Any]) -> int:
     return widened
 
 
+def fold_archived_read_cas(backup_data: Dict[str, Any]) -> int:
+    """Roles and groups of the archive stored as their writes store them (#504): a read:cas limited
+    beside write:cas is held on every CA. Returns the number of rows rewritten; idempotent."""
+    from models.group import permission_list
+    from services.rbac_scope import fold_read_cas
+    folded = 0
+    for section in ('groups', 'custom_roles'):
+        for row in backup_data.get(section) or []:
+            if not isinstance(row, dict):
+                continue
+            moved = fold_read_cas(permission_list(row.get('permissions')),
+                                  permission_list(row.get('scoped_permissions')))
+            if moved is None:
+                continue
+            # Written back in the form read: a list stays a list, JSON text stays text
+            for column, value in zip(('permissions', 'scoped_permissions'), moved):
+                row[column] = json.dumps(value) if isinstance(row.get(column), str) else value
+            folded += 1
+    return folded
+
+
 def _restore_nested_member(group, member: Any, plan) -> None:
     """A membership an older archive nests in its group names its user by number alone: listed, not placed."""
     member = member if isinstance(member, dict) else {}

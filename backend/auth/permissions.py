@@ -381,8 +381,10 @@ def inherited_role_grants(role, ca_ids_by=None):
     """(permissions, {permission: sorted CA ids}) the links above ``role`` give, as get_access reads
     them: a stored built-in row grants its rows. ``ca_ids_by``: {role id: CA ids} a list already read."""
     from models.ca_scope import CustomRoleCAScope
+    from auth.unified import with_implied
     links = custom_role_chain(role)[1:]
-    perms = _links_permissions(links)
+    # write:cas above holds read:cas on every CA, so a read:cas limited up the chain is no limit (#504)
+    perms = with_implied(_links_permissions(links))
     cas = ca_ids_by if ca_ids_by is not None else _scope_rows(CustomRoleCAScope, 'role_id', [link.id for link in links])
     scoped = {}
     for link in links:

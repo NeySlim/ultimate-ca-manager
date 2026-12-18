@@ -36,18 +36,22 @@ def validate_permissions(permissions):
 
 
 def _validated_scope(data, group=None):
-    """(scoped_permissions or None, ca_ids or None) of the request, None where absent; or ScopeError."""
+    """(scoped_permissions or None, ca_ids or None, folded) of the request, None where absent; or
+    ScopeError. ``folded``: (permissions, scoped_permissions) to store instead, rbac_scope.fold_read_cas."""
     scoped = ca_ids = None
     if 'scoped_permissions' in data:
         scoped = rbac_scope.clean_scoped(data.get('scoped_permissions'), GROUP_SCOPABLE_PERMISSIONS)
     if 'ca_ids' in data:
         ca_ids = rbac_scope.clean_ca_ids(data.get('ca_ids'))
     from models.group import permission_list
-    permissions = data.get('permissions') if 'permissions' in data else (
-        permission_list(group.permissions) if group else [])
-    rbac_scope.check_overlap(permissions or [], scoped if scoped is not None else (
-        permission_list(group.scoped_permissions) if group else []))
-    return scoped, ca_ids
+    sent = 'permissions' in data
+    permissions = (data.get('permissions') if sent else (permission_list(group.permissions) if group else [])) or []
+    limited = scoped if scoped is not None else (permission_list(group.scoped_permissions) if group else [])
+    # As a role (api.v2.rbac._overlap_side): stored read:cas beside write:cas is the folded limit (#504)
+    checked = permissions if sent or not rbac_scope.holds_write_cas(permissions) else [
+        p for p in permissions if p != 'read:cas']
+    rbac_scope.check_overlap(checked, limited)
+    return scoped, ca_ids, rbac_scope.fold_read_cas(permissions, limited)
 
 
 def _scope_details(group, before=None) -> str:
@@ -135,9 +139,11 @@ def create_group():
             return error_response(error, 400)
     
     try:
-        scoped, ca_ids = _validated_scope(data)
+        scoped, ca_ids, folded = _validated_scope(data)
     except rbac_scope.ScopeError as e:
         return error_response(str(e), 400)
+    if folded:
+        permissions, scoped = folded
 
     group = Group(
         name=data['name'],
@@ -211,13 +217,15 @@ def update_group(group_id):
         if not valid:
             return error_response(error, 400)
     try:
-        scoped, ca_ids = _validated_scope(data, group)
+        scoped, ca_ids, folded = _validated_scope(data, group)
     except rbac_scope.ScopeError as e:
         db.session.rollback()
         return error_response(str(e), 400)
     scope_before = _scope_details(group)
     if 'permissions' in data:
         group.permissions = data['permissions']
+    if folded:
+        group.permissions, scoped = folded
     if scoped is not None:
         group.scoped_permissions = scoped or None
     if ca_ids is not None:

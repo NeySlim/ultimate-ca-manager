@@ -174,3 +174,25 @@ def test_a_merge_puts_back_the_archived_scope_never_a_union(target):
 
     assert _scope() == (['read:certificates', 'delete:certificates'], {'scope-backup-ca2'},
                         ['read:cas', 'write:approvals'], {'scope-backup-ca2'})
+
+
+def test_a_read_limited_beside_write_cas_comes_back_on_every_ca(target):
+    """An archive of 3.9 (#504): the restored role and group hold read:cas on every CA, CA rows kept."""
+    _user('scope-backup-admin')
+    ca1, _k, _c = _authority_row('scope-backup-ca1')
+    _holders([ca1.id], [ca1.id])
+    blob = _snapshot()
+
+    def as_3_9(data):
+        for name in ('custom_roles', 'groups'):
+            for row in data[name]:
+                if row['name'] in ('scope-backup-role', 'scope-backup-group'):
+                    row['permissions'], row['scoped_permissions'] = ['write:cas'], ['read:cas']
+    blob = _edited(blob, as_3_9)
+    _restore(blob, mode='merge')
+
+    role = CustomRole.query.filter_by(name='scope-backup-role').one()
+    group = Group.query.filter_by(name='scope-backup-group').one()
+    assert (role.permissions, role.scoped_permissions or []) == (['write:cas', 'read:cas'], [])
+    assert (group.permissions, group.scoped_permissions or []) == (['write:cas', 'read:cas'], [])
+    assert _scope()[1] == {'scope-backup-ca1'} and _scope()[3] == {'scope-backup-ca1'}

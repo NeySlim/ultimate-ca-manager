@@ -52,7 +52,9 @@ class CustomRole(db.Model):
             from auth.permissions import builtin_role_shown_permissions
             permissions = all_permissions = builtin_role_shown_permissions(builtin)
         else:
-            permissions, all_permissions = self.permissions or [], self.get_all_permissions()
+            # Counted as the grid shows them: write:cas holds read:cas (#504)
+            from auth.unified import with_implied
+            permissions, all_permissions = self.permissions or [], with_implied(self.get_all_permissions())
         from services.rbac_scope import ca_ids_of
         from models.group import permission_list
         from auth.permissions import inherited_role_grants

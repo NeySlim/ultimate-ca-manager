@@ -75,6 +75,24 @@ def check_overlap(permissions, scoped):
         raise ScopeError(f'Permission both global and limited to CAs: {both[0]}')
 
 
+# Held on every CA, write:cas reads every CA too (#504): a read:cas limited beside it is not a limit
+WRITE_CAS_HOLDERS = frozenset(('write:cas', 'write:*', '*'))
+
+
+def holds_write_cas(permissions) -> bool:
+    return any(p in WRITE_CAS_HOLDERS for p in permissions or ())
+
+
+def fold_read_cas(permissions, scoped):
+    """(permissions, scoped) with a read:cas limited beside write:cas moved to ``permissions``;
+    None when nothing moves. A read:cas the holder does not limit is never added."""
+    permissions, scoped = list(permissions or []), list(scoped or [])
+    if 'read:cas' not in scoped or not holds_write_cas(permissions):
+        return None
+    return (permissions if 'read:cas' in permissions else permissions + ['read:cas'],
+            [p for p in scoped if p != 'read:cas'])
+
+
 def write_ca_ids(resource_type, holder_id, ca_ids):
     """Replace the holder's CA rows with ``ca_ids``, in the caller's transaction."""
     model, column = HOLDERS[resource_type]

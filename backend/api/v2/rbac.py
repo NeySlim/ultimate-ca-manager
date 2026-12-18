@@ -69,10 +69,24 @@ def _validate_scope(data, cleaned, role=None):
             cleaned['ca_ids'] = rbac_scope.clean_ca_ids(data.get('ca_ids'))
         permissions = cleaned.get('permissions', (role.permissions if role else None) or [])
         scoped = cleaned.get('scoped_permissions', (role.scoped_permissions if role else None) or [])
-        rbac_scope.check_overlap([normalize_permission(p) for p in permissions if isinstance(p, str)], scoped)
+        rbac_scope.check_overlap(
+            _overlap_side([normalize_permission(p) for p in permissions if isinstance(p, str)],
+                          'permissions' in cleaned), scoped)
     except rbac_scope.ScopeError as e:
         return error_response(str(e), 400)
+    # After the overlap check: both lists naming read:cas in one request stay a 400 (#504)
+    folded = rbac_scope.fold_read_cas(permissions, scoped)
+    if folded:
+        cleaned['permissions'], cleaned['scoped_permissions'] = folded
     return None
+
+
+def _overlap_side(permissions, sent):
+    """The permissions an overlap is checked against: a stored read:cas beside write:cas is the
+    one the read limit was folded into (#504), so a partial update limiting it again is no clash."""
+    if sent or not rbac_scope.holds_write_cas(permissions):
+        return permissions
+    return [p for p in permissions if p != 'read:cas']
 
 
 def _scope_details(role, before=None) -> str:
