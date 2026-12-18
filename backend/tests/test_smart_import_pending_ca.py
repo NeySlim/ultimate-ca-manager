@@ -435,6 +435,26 @@ class TestCompletedBeforeItsParent:
         [notice] = data['unverifiable_parents']
         assert notice['ca_id'] == pending_id and notice['candidate']['name'] == f'SI Gost Int {tag}', notice
 
+    @pytest.mark.parametrize('homonyms', [True, False])
+    def test_only_the_chained_ca_loses_its_not_found_warning(self, app, auth_client, homonyms):
+        """Two completed CAs, one chained by the batch: the other keeps its warning, same name or not."""
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'SI Twin {tag}')
+        other_root, other_key = _external_root(f'SI Twin Other {tag}')
+        int_key, key_a, key_b = _gen(), _gen(), _gen()
+        inter = _cert(f'SI Twin Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        a_id = _pending(app, f'SI Twin A {tag}', key_a, descr=f'SI Twin {tag}')
+        b_id = _pending(app, f'SI Twin B {tag}', key_b, descr=f'SI Twin {tag}' if homonyms else None)
+        signed_a = _cert(f'SI Twin A {tag}', key_a, issuer_cert=inter, signer=int_key)
+        signed_b = _cert(f'SI Twin B {tag}', key_b, issuer_cert=other_root, signer=other_key)
+
+        data = _execute(auth_client, inter, signed_a, signed_b)
+
+        assert data['cas_imported'] == 1 and data['cas_completed'] == 2, data
+        assert _row(app, a_id)['caref'] is not None and _row(app, b_id)['caref'] is None
+        [kept] = [w for w in data['warnings'] if 'Issuing CA not found' in w]
+        assert kept.startswith(f"CA '{f'SI Twin {tag}' if homonyms else f'SI Twin B {tag}'}': "), kept
+
 
 class TestNotCompleted:
     def test_ca_certificate_without_a_pending_ca_is_a_new_ca(self, app, auth_client):

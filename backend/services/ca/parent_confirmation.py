@@ -132,14 +132,14 @@ def notices(cas):
 
 
 def notes_voided_by_batch(ca, notes, deferred, proposed):
-    """Which of *notes*, the parent warnings of *ca* completed before its parent of the same import
-    existed, the import made false: all once it is chained (its audit then says so, through
-    *deferred*); the "not found" ones once the import brought a proposal, *ca* then joining
-    *proposed* for the one notice; none otherwise. Each import removes them from its own report."""
+    """The positions in *notes*, the parent warnings of *ca* completed before its parent of the same
+    import existed, of those the import made false: all once it is chained (its audit then says so,
+    through *deferred*); the "not found" ones once the import brought a proposal, *ca* then joining
+    *proposed* for the one notice; none otherwise. Each import removes those very entries, not their text."""
     if ca.caref:
         deferred.mark_chained(ca.id)
-        return list(notes)
-    not_found = [note for note in notes if note.endswith(PARENT_NOT_FOUND)]
+        return list(range(len(notes)))
+    not_found = [i for i, note in enumerate(notes) if note.endswith(PARENT_NOT_FOUND)]
     if not_found and proposal(ca) is not None:
         proposed.append(ca)
         return not_found

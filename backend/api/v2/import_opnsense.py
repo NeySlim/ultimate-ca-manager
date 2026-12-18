@@ -876,11 +876,13 @@ def import_items():
                 attached_refids[ca_refid] = pending.refid
                 completed_cas.append((pending, deferred.was_pending, deferred))
                 stats['cas_completed'] += 1
-                parent_notes[pending.id] = [f"CA '{pending.descr}': {w}" for w in warnings
+                notes = [_message('note', 'ca', label, 'completion_warning',
+                                  f"CA '{pending.descr}': {w}", {'target': pending.descr, 'reason': w})
+                         for w in warnings]
+                stats['messages'].extend(notes)
+                # The very entries, not their text: a homonym's warning of the same text is another one
+                parent_notes[pending.id] = [m for m, w in zip(notes, warnings)
                                             if w.startswith(parent_confirmation.PARENT_WARNINGS)]
-                stats['messages'].extend(_message('note', 'ca', label, 'completion_warning',
-                                                  f"CA '{pending.descr}': {w}", {'target': pending.descr, 'reason': w})
-                                         for w in warnings)
                 if key_stored:
                     keys_stored.append(pending)
                 continue
@@ -978,11 +980,13 @@ def import_items():
             ca.caref = _signing_parent(ca)
         # A completed CA reached before its parent's row (set order) is chained once the batch exists too
         relinked = [(ca, was_pending, deferred) for ca, was_pending, deferred in completed_cas if not ca.caref]
-        proposed = []
+        proposed, void = [], set()
         for ca, _, deferred in relinked:
             ca.caref = _signing_parent(ca)
-            void = parent_confirmation.notes_voided_by_batch(ca, parent_notes.get(ca.id, ()), deferred, proposed)
-            stats['messages'][:] = [m for m in stats['messages'] if m['text'] not in void]
+            notes = parent_notes.get(ca.id, [])
+            void.update(id(notes[i]) for i in parent_confirmation.notes_voided_by_batch(
+                ca, [m['text'] for m in notes], deferred, proposed))
+        stats['messages'][:] = [m for m in stats['messages'] if id(m) not in void]
         # Revoked by its issuer before the import (record or served CRL): it arrives revoked (#343, #494)
         for ca in created_cas:
             CAService.apply_persisted_revocation(ca)

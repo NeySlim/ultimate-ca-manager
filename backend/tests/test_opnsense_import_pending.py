@@ -381,6 +381,32 @@ class TestPendingCaCompleted:
         [notice] = data['unverifiable_parents']
         assert notice['ca_id'] == pending_id and notice['candidate']['name'] == f'gost int {tag}', notice
 
+    @pytest.mark.parametrize('homonyms', [True, False])
+    def test_only_the_chained_ca_loses_its_not_found_warning(self, app, auth_client, monkeypatch, homonyms):
+        """Two completed CAs, one chained by the batch: the other keeps its warning, same name or not."""
+        import builtins
+        from api.v2 import import_opnsense
+        tag = uuid.uuid4().hex[:6]
+        root, root_key = _external_root(f'OPN Twin {tag}')
+        other_root, other_key = _external_root(f'OPN Twin Other {tag}')
+        int_key, key_a, key_b = _gen(), _gen(), _gen()
+        inter = _cert(f'OPN Twin Int {tag}', int_key, issuer_cert=root, signer=root_key)
+        a_id = _pending(app, f'OPN Twin A {tag}', key_a, descr=f'OPN Twin {tag}')
+        b_id = _pending(app, f'OPN Twin B {tag}', key_b, descr=f'OPN Twin {tag}' if homonyms else None)
+        a_row = _ca_row(_cert(f'OPN Twin A {tag}', key_a, issuer_cert=inter, signer=int_key), f'a {tag}')
+        b_row = _ca_row(_cert(f'OPN Twin B {tag}', key_b, issuer_cert=other_root, signer=other_key), f'b {tag}')
+        int_row = _ca_row(inter, f'int {tag}')
+        rank = [a_row['uuid'], b_row['uuid'], int_row['uuid']]
+        monkeypatch.setattr(import_opnsense, 'sorted', lambda ids, key: builtins.sorted(
+            builtins.sorted(ids, key=lambda i: rank.index(i) if i in rank else -1), key=key), raising=False)
+
+        data = _import(auth_client, monkeypatch, [int_row, a_row, b_row])
+
+        assert data['imported']['cas'] == 1 and data['cas_completed'] == 2, data
+        assert _row(app, a_id)['caref'] == int_row['refid'] and _row(app, b_id)['caref'] is None
+        [kept] = [m for m in data['messages'] if 'Issuing CA not found' in m['text']]
+        assert kept['name'] == f'b {tag}', kept
+
 class TestScope:
     def test_a_pending_ca_outside_the_write_scope_is_neither_completed_nor_named(
             self, app, auth_client, monkeypatch):

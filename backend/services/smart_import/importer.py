@@ -592,9 +592,11 @@ class SmartImporter:
             ca.caref = relink_parent_caref(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)), None,
                                            exclude_ca_id=ca.id)
         proposed = []
+        void = set()
         for ca, notes, deferred in completed:
-            void = parent_confirmation.notes_voided_by_batch(ca, notes, deferred, proposed)
-            result.warnings[:] = [w for w in result.warnings if w not in void]
+            texts = [text for _, text in notes]
+            void.update(notes[i][0] for i in parent_confirmation.notes_voided_by_batch(ca, texts, deferred, proposed))
+        result.warnings[:] = [w for i, w in enumerate(result.warnings) if i not in void]
         # BR 1.1: once every parent is known, in one pass; only a CA that was pending inherits the mode,
         # as complete_external_ca has it. A refusal (CabfRefused) refuses the whole import
         from services.cabf import activation as cabf_activation
@@ -650,9 +652,11 @@ class SmartImporter:
         result.cas_completed += 1
         result.imported_ids["completed_cas"].append(pending.id)
         result.warnings.append(f"Certificate of CA {cn} installed on '{waiting_name}', which was waiting for it")
-        result.warnings.extend(f"CA '{pending.descr}': {w}" for w in warnings)
         from services.ca.parent_confirmation import PARENT_WARNINGS
-        self._completed.append((pending, [f"CA '{pending.descr}': {w}" for w in warnings
+        # Each parent warning kept with its position: a homonym's warning of the same text is another entry
+        start = len(result.warnings)
+        result.warnings.extend(f"CA '{pending.descr}': {w}" for w in warnings)
+        self._completed.append((pending, [(start + i, result.warnings[start + i]) for i, w in enumerate(warnings)
                                           if w.startswith(PARENT_WARNINGS)], deferred))
         texts, details = keyless_duplicate_warnings(pending, read_scope_of('read:cas') if has_request_context() else ALL)
         result.warnings.extend(texts)
