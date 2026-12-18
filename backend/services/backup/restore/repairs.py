@@ -218,6 +218,31 @@ def _legacy_ldap_settings(backup_data, plan) -> int:
     return _delete_settings(restored_setting_keys(backup_data) & set(legacy.LEGACY_LDAP_KEYS))
 
 
+def archived_proxy_order_environments(backup_data, plan=None) -> int:
+    """202 on the archive: a proxy order takes the environment of its archived CA account.
+
+    Run before identities are read, the environment being one; an order whose account the
+    archive does not carry is left as it is. Returns the rows rewritten; idempotent."""
+    from models.acme_client_account import AcmeClientAccount
+    from ..manifest import SECTIONS
+    identity = SECTIONS['acme_client_accounts'].identity
+    urls = {tuple(row.get(name) for name in identity): row.get('directory_url')
+            for row in _archived_rows(backup_data, 'acme_client_accounts')}
+    rewritten = 0
+    for row in _archived_rows(backup_data, 'acme_client_orders'):
+        link = row.get('acme_client_account_id_ref')
+        if not row.get('is_proxy_order') or not isinstance(link, dict):
+            continue
+        key = tuple(link.get(name) for name in identity)
+        if key not in urls:
+            continue
+        environment = AcmeClientAccount.environment_of(urls[key])
+        if row.get('environment') != environment:
+            row['environment'] = environment
+            rewritten += 1
+    return rewritten
+
+
 def _order_duplicates(backup_data, plan):
     written = plan.written.get('acme_client_orders')
     return replay_order_repairs(written) if written else None
@@ -231,7 +256,12 @@ class Repair:
 
 
 # The other migrations from 100 on add columns or tables, or are applied on the
-# way in: 116 by upgrade_archived_permissions, 122 by the CA restorer.
+# way in: 116 by upgrade_archived_permissions, 122 by the CA restorer, those below.
+ARCHIVE_REPAIRS = (
+    Repair('202_acme_proxy_order_environment', 'the archived ACME proxy orders',
+           archived_proxy_order_environments),
+)
+
 REPAIRS = (
     Repair('101_acme_eab_keys_import', 'the acme_eab_keys setting the restore wrote', _eab_keys_blob),
     Repair('102_dead_settings', 'the settings, policies and pre-102 templates the restore wrote',
@@ -242,6 +272,18 @@ REPAIRS = (
     Repair('105_legacy_ldap_settings', 'the ldap_* settings the restore wrote', _legacy_ldap_settings),
     Repair(_ORDER_DUPLICATES, 'the ACME client orders the restore wrote', _order_duplicates),
 )
+
+
+def repair_archive(backup_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Every repair applied on the way in, before the plan reads identities."""
+    done = {}
+    for repair in ARCHIVE_REPAIRS:
+        outcome = repair.run(backup_data, None)
+        if outcome:
+            done[repair.migration] = outcome
+            logger.info("Restore: migration %s replayed on %s: %s",
+                        repair.migration, repair.scope, outcome)
+    return done
 
 
 def replay_repairs(backup_data: Dict[str, Any], plan) -> Dict[str, Any]:

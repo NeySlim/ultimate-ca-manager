@@ -38,7 +38,7 @@ from .restore.names import rename_clashing_rows
 from .restore.orders import keep_newer_orders
 from .restore.sso_providers import (name_blank_providers, refuse_archived_shared_types,
                                     settle_provider_types)
-from .restore.repairs import replay_repairs
+from .restore.repairs import repair_archive, replay_repairs
 from .restore.conflict import conflict_from_integrity_error, is_value_too_long
 from .restore.replace import plan_replacement, remove_after_writes, remove_before_writes
 from utils import ssh_serials as SSHSerials
@@ -486,6 +486,7 @@ class RestoreCoreMixin:
         self._check_serial_duplicates(backup_data)
         upgrade_archived_permissions(backup_data)
         fold_archived_read_cas(backup_data)
+        repair_archive(backup_data)
         windows_warnings: List[str] = []
         # Before the profiles: their section is what marks a 3.0 archive
         upgrade_archived_tsa_signer(backup_data)

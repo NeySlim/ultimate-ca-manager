@@ -78,13 +78,18 @@ class AcmeClientAccount(db.Model):
     def is_registered(self) -> bool:
         return bool(self.account_url and self.account_key)
 
-    def derived_environment(self) -> str:
-        """Derive 'staging'/'production'/'custom' from directory_url for UI compat."""
-        if self.directory_url == self.LE_STAGING_URL:
+    @classmethod
+    def environment_of(cls, directory_url) -> str:
+        """'staging'/'production' for the exact Let's Encrypt URLs, 'custom' for any other CA."""
+        if directory_url == cls.LE_STAGING_URL:
             return 'staging'
-        if self.directory_url == self.LE_PRODUCTION_URL:
+        if directory_url == cls.LE_PRODUCTION_URL:
             return 'production'
         return 'custom'
+
+    def derived_environment(self) -> str:
+        """Derive 'staging'/'production'/'custom' from directory_url for UI compat."""
+        return self.environment_of(self.directory_url)
 
     def get_order_poll_timeout_sec(self) -> int:
         val = self.order_poll_timeout_sec

@@ -16,7 +16,7 @@ from models.certificate_template import CertificateTemplate
 from models.group import Group
 from models.policy import CertificatePolicy
 from models.sso import SSOProvider
-from services.backup.restore.repairs import REPAIRS
+from services.backup.restore.repairs import ARCHIVE_REPAIRS, REPAIRS
 from tests.test_backup_restore_failfast import _reseal
 from tests.test_restore_replace_dependents import PASSWORD, _only, _service, _target
 
@@ -110,3 +110,5 @@ def test_a_current_archive_is_left_as_it_is(target):
 def test_every_declared_repair_is_characterised():
     # 121 is characterised in test_backup_acme_orders_and_requests (doubled renewals restored)
     assert {repair.migration for repair in REPAIRS} == set(REPAIRED) | {'121_acme_renewal_order_duplicates'}
+    # 202 runs on the archive before identities: characterised in test_backup_acme_proxy_order_environment
+    assert {repair.migration for repair in ARCHIVE_REPAIRS} == {'202_acme_proxy_order_environment'}
