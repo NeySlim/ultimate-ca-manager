@@ -35,6 +35,11 @@ def folded(permissions, scoped):
             [p for p in scoped if p != 'read:cas'])
 
 
+def _name(columns):
+    # A partial schema (an old or a test database) may lack the name: the log line then says NULL
+    return 'name' if 'name' in columns else 'NULL'
+
+
 def _changes(rows, kind, table):
     for row_id, name, permissions, scoped in rows:
         moved = folded(permissions, scoped)
@@ -47,10 +52,10 @@ def _changes(rows, kind, table):
 def _upgrade_sqlite(conn):
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     for table, kind in TABLES:
-        if table not in tables or 'scoped_permissions' not in {
-                r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')}:
+        columns = {r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')} if table in tables else set()
+        if not {'permissions', 'scoped_permissions'} <= columns:
             continue
-        rows = conn.execute(f'SELECT id, name, permissions, scoped_permissions FROM "{table}" '
+        rows = conn.execute(f'SELECT id, {_name(columns)}, permissions, scoped_permissions FROM "{table}" '
                             'WHERE scoped_permissions IS NOT NULL').fetchall()
         conn.executemany(f'UPDATE "{table}" SET permissions = ?, scoped_permissions = ? WHERE id = ?',
                          [(p, s, i) for i, p, s in _changes(rows, kind, table)])
@@ -62,9 +67,10 @@ def _upgrade_pg(conn):
     inspector = inspect(conn)
     tables = set(inspector.get_table_names())
     for table, kind in TABLES:
-        if table not in tables or 'scoped_permissions' not in {c['name'] for c in inspector.get_columns(table)}:
+        columns = {c['name'] for c in inspector.get_columns(table)} if table in tables else set()
+        if not {'permissions', 'scoped_permissions'} <= columns:
             continue
-        rows = conn.execute(text(f'SELECT id, name, permissions, scoped_permissions FROM "{table}" '
+        rows = conn.execute(text(f'SELECT id, {_name(columns)}, permissions, scoped_permissions FROM "{table}" '
                                  'WHERE scoped_permissions IS NOT NULL')).fetchall()
         for row_id, permissions, scoped in _changes(rows, kind, table):
             conn.execute(text(f'UPDATE "{table}" SET permissions = CAST(:p AS JSON), '
