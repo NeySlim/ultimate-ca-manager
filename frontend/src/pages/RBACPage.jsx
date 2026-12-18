@@ -15,7 +15,7 @@ import { useNotification } from '../contexts'
 import { useModals, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { rolesService, casService } from '../services'
-import { scopeState, withScopeState, sameSet, caLabel } from '../lib/caScope'
+import { scopeState, withScopeState, sameSet, caLabel, includedBy, shownScopeState, limitedOf, withIncluded } from '../lib/caScope'
 import {
   groupPermissions, normalizePermissions, ignoredPermissions, appliedPermissions, describePermissions,
 } from '../lib/rbacPermissions'
@@ -116,13 +116,15 @@ export default function RBACPage() {
   const handleUpdate = async () => {
     if (!selectedRole || selectedRole.is_system) return
     try {
-      await rolesService.updateRole(selectedRole.id, {
+      const res = await rolesService.updateRole(selectedRole.id, {
         ...selectedRole,
         permissions: normalizePermissions(selectedRole.permissions),
         scoped_permissions: selectedRole.scoped_permissions || [],
         ca_ids: selectedRole.ca_ids || [],
       })
       showSuccess(t('messages.success.update.role'))
+      // The server may store the draft otherwise (a read:cas limit beside write:cas, #504): read its role
+      if (res?.data?.id === selectedRole.id) setSelectedRole(editable(res.data))
       loadRoles()
     } catch (error) {
       showError(error.message || t('messages.errors.updateFailed.role'))
@@ -156,9 +158,11 @@ export default function RBACPage() {
     if (!selectedRole || selectedRole.is_system) return
     const categoryPerms = categories.find(c => c.key === category)?.permissions || []
     const allSelected = categoryPerms.every(holds)
+    // Granting the resource grants what includes a permission: that one is left as the role has it
+    const including = allSelected ? [] : [...above, ...categoryPerms]
     let next = selectedRole
     for (const p of categoryPerms) {
-      if (above.includes(p)) continue
+      if (above.includes(p) || includedBy(p, including)) continue
       const own = scopeState(p, next)
       next = { ...next, ...withScopeState(next, p, allSelected ? 'none' : (own !== 'none' ? own : 'all')) }
     }
@@ -208,13 +212,14 @@ export default function RBACPage() {
   const saved = role ? roles.find((r) => r.id === role.id) : null
   const changed = !!role && !!saved && (!sameSet(role.permissions, saved.permissions)
     || !sameSet(role.scoped_permissions, saved.scoped_permissions) || !sameSet(role.ca_ids, saved.ca_ids))
-  const limited = role ? (role.scoped_permissions || []) : []
-  const direct = role ? appliedPermissions(role.permissions, grantable) : []
-  const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
   // What the parent chain grants, as the server reads it (a built-in parent by its stored row): on every CA,
   // and {permission: CA ids} on some CAs only
   const above = useMemo(() => saved?.inherited_permissions || [], [saved])
-  const holds = (p) => (role ? scopeState(p, role) !== 'none' : false) || above.includes(p)
+  // Drawn from what the role holds, never from the stored lists alone: a read:cas limit beside write:cas limits nothing (#504)
+  const limited = role ? limitedOf(role, above) : []
+  const direct = role ? appliedPermissions(withIncluded(role.permissions), grantable) : []
+  const granted = role ? new Set([...direct, ...appliedPermissions(limited, grantable)]).size : 0
+  const holds = (p) => (role ? shownScopeState(p, role, above) !== 'none' : false) || above.includes(p)
   const ignored = role ? ignoredPermissions(role.permissions, grantable) : []
   const limitedAbove = useMemo(() => new Map(Object.entries(saved?.inherited_scopes || {})), [saved])
   const caNames = (ids) => [...ids].map((id) => {
@@ -269,18 +274,22 @@ export default function RBACPage() {
               ) }}
               cell={({ perm, actionName, resourceName }) => {
                 const state = scopeState(perm, role)
+                // Held on every CA with another permission (read:cas with write:cas, #504): no own state changes it
+                const including = includedBy(perm, [...(role.permissions || []), ...above])
+                const included = including && t('rbac.scope.includedIn', { permission: describePermissions(t, [including]) })
                 // Granted on every CA up the chain: neither an own limit nor an own grant changes it
-                const isInherited = above.includes(perm)
+                const isInherited = !including && above.includes(perm)
                 // Limited above: the child may still grant it on every CA or on its own CAs, so it stays editable
-                const limitedOn = !isInherited ? limitedAbove.get(perm) : null
+                const limitedOn = !isInherited && !including ? limitedAbove.get(perm) : null
                 const names = { action: actionName, resource: resourceName }
                 // A permission no CA limits applies to all of them, which a role with a scope says
                 const everyCa = limited.length > 0 && state === 'all' && !scopable.includes(perm)
                 return (
                   <>
-                    <ScopeCell state={isInherited ? 'all' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || isInherited}
+                    <ScopeCell state={isInherited || including ? 'all' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || isInherited || !!including}
                       onChange={(next) => setPermissionState(perm, next)} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)}
-                      title={isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined} />
+                      title={included || (isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined)} />
+                    {included && <span className="sr-only">{included}</span>}
                     {isInherited && <span className="sr-only">{t('rbac.inherited', { name: role.parent_name })}</span>}
                     {limitedOn && <span className="small muted rbac-inherited-cas">{t('rbac.inheritedCas', { cas: caNames(limitedOn) })}</span>}
                   </>

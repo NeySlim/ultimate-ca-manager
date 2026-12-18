@@ -19,6 +19,34 @@ export function withScopeState(holder, perm, state) {
   return { permissions, scoped_permissions: scoped }
 }
 
+// A permission held on every CA whenever another one is (#504): write:cas reads every CA.
+// A wildcard a role or group stores is never granted to it, so it includes nothing here.
+const INCLUDED_BY = { 'read:cas': 'write:cas' }
+
+/** The permission that holds `perm` on every CA among `held` (own and inherited), or null. */
+export function includedBy(perm, held) {
+  const by = INCLUDED_BY[perm]
+  return by && (held || []).includes(by) ? by : null
+}
+
+/** The holder's state as drawn: 'all' for a permission another one it holds includes. */
+export function shownScopeState(perm, holder, above = []) {
+  return includedBy(perm, [...(holder?.permissions || []), ...above]) ? 'all' : scopeState(perm, holder)
+}
+
+/** The holder's limited permissions that limit something: one a held permission includes is left out. */
+export function limitedOf(holder, above = []) {
+  const held = [...(holder?.permissions || []), ...above]
+  return (holder?.scoped_permissions || []).filter((p) => !includedBy(p, held))
+}
+
+/** `permissions` with every permission they include added, as the server's with_implied. */
+export const withIncluded = (permissions) => {
+  const list = [...(permissions || [])]
+  for (const perm of Object.keys(INCLUDED_BY)) if (!list.includes(perm) && includedBy(perm, list)) list.push(perm)
+  return list
+}
+
 /** Same members, in any order. */
 export const sameSet = (a, b) => [...new Set((a || []).map(String))].sort().join() === [...new Set((b || []).map(String))].sort().join()
 

@@ -3836,6 +3836,7 @@
       "cell": "AC",
       "limit": "{{action}} : {{resource}} : AC choisies seulement",
       "allCas": "Toutes les AC",
+      "includedIn": "Incluse dans {{permission}}, sur toutes les AC",
       "selectedCas": "AC choisies",
       "intro": "Les permissions marquées AC ne valent que pour les AC cochées ici. Une AC ne couvre pas ses AC filles.",
       "noneLimited": "Aucune permission n’est limitée à des AC choisies : cette liste ne s’applique à aucune. Marquez une permission avec AC pour la limiter.",

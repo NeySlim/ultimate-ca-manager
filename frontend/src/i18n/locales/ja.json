@@ -5379,6 +5379,7 @@
       "cell": "CA",
       "limit": "{{action}}: {{resource}}: 選択した CA のみ",
       "allCas": "すべての CA",
+      "includedIn": "Included in {{permission}}, on all CAs",
       "selectedCas": "選択した CA",
       "intro": "「CA」と表示された権限は、ここでチェックした CA にのみ適用されます。CA はその子 CA を含みません。",
       "noneLimited": "選択した CA に限定された権限はないため、この一覧はどの権限にも適用されません。権限に「CA」を指定して限定してください。",
