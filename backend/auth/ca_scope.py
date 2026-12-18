@@ -13,7 +13,8 @@ Contract for the routes (lots B1, B2) and the interface (lot C)
   are for global holders only).
 * ``ca_filter(perm)`` -> SQL condition on ``CA``.
 * ``read_scope_of(perm)`` -> ``scope_of`` that also counts a limited permission on a route not
-  declared ``ca_scoped``, to narrow what an answer names (never to let an action pass).
+  declared ``ca_scoped``, to narrow what an answer names, or to refuse an action on a CA outside it
+  (the parent of ``/parent-confirmation``); never to let an action pass.
 * ``covers(scope, ca_id)`` -> whether a ``scope_of`` answer covers that CA (None: no CA of UCM).
 * ``readable_certificate(cert_id, perm='read:certificates')`` -> the ``Certificate``; raises
   ``OutOfScope`` 404 ``Certificate not found`` when absent or outside the ``read:certificates``
@@ -87,7 +88,7 @@ def scope_of(perm):
 
 def read_scope_of(perm):
     """``scope_of``, with a permission held on some CAs counted on a route not declared
-    ``ca_scoped`` too: only to narrow what an answer names, never to let an action pass."""
+    ``ca_scoped`` too: to narrow what an answer names or refuse an action, never to let one pass."""
     scope = scope_of(perm)
     if scope is ALL or scope or not has_request_context():
         return scope

@@ -45,7 +45,7 @@ def readable(parent):
     return not has_request_context() or covers(read_scope_of('read:cas'), parent.id)
 
 
-def named(parent, unnamed='the selected parent CA'):
+def named(parent, unnamed):
     """*parent* quoted by name when the caller may read it, else *unnamed*."""
     return f'"{parent.descr}"' if readable(parent) else unnamed
 
@@ -159,11 +159,13 @@ def confirm(ca, parent, username):
     cert = _certificate(ca)
     if cert is None:
         raise ConfirmationRefused('This CA holds no readable certificate', 400)
-    if parent is None or parent.id == ca.id:
+    # A parent outside the caller's read:cas scope is answered as absent, before any check
+    # that would tell how it relates to this CA
+    if parent is None or parent.id == ca.id or not readable(parent):
         raise ConfirmationRefused('Parent CA not found', 404)
     parent_cert = _certificate(parent)
     verdict = signature_verdict(cert, parent_cert)[0] if parent_cert is not None else None
-    given = named(parent)
+    given = f'"{parent.descr}"'
     if verdict == INVALID:
         raise ConfirmationRefused(f'The key of {given} does not verify the signature of this CA: '
                                   'it is not its parent')
@@ -178,7 +180,7 @@ def confirm(ca, parent, username):
             proposed = f'the proposed parent is "{found.parent.descr}"'
         else:
             proposed = 'the proposed parent is outside your read:cas scope'
-        raise ConfirmationRefused(f'{given[0].upper()}{given[1:]} is not the proposed parent of this CA: {proposed}')
+        raise ConfirmationRefused(f'{given} is not the proposed parent of this CA: {proposed}')
     ca.caref = parent.refid
     ca.parent_confirmed_by = username
     ca.parent_confirmed_at = utc_now()

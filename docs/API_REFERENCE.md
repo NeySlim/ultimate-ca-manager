@@ -949,7 +949,9 @@ fill it, the list returns `null`. The candidate is a stored CA whose subject is 
 (RFC 5280 name comparison) and whose SKI is the CA's AKI when both are present, the self-signed
 record first.
 
-The route needs `write:cas` and `"confirm": true` (the boolean, 400 otherwise). It checks again
+The route needs `write:cas` and `"confirm": true` (the boolean, 400 otherwise), and the parent within
+the caller's `read:cas` scope: a parent outside it answers `404` `Parent CA not found`, as an id that
+does not exist, before anything else is checked. It checks again
 that the CA has no parent, that `parent_id` is the candidate and that the signature still cannot
 be checked, and answers 409 with the reason otherwise: a parent whose key does not verify the
 signature is refused even confirmed, and one whose key verifies needs no confirmation. On success
@@ -983,10 +985,9 @@ The proposed parent is named only within the caller's `read:cas` scope: for a pa
 every response gives `parent_candidate: null`, `candidate: null` in `unverifiable_parents`, and
 the completion warning reads `Issuing CA is not linked, <reason>: the proposed parent is outside
 your read:cas scope`. The `ca.created` and `ca.updated` webhooks are not narrowed. The refusals
-and success messages of `/parent-confirmation` name a parent, the given one or the proposed one,
-under the same rule: outside the scope they say `the selected parent CA`, `the proposed parent is
-outside your read:cas scope` or `its former parent`; the status is the same. The audit entries
-always name it.
+of `/parent-confirmation` name the proposed parent under the same rule (`the proposed parent is
+outside your read:cas scope`), and its withdrawal says `its former parent` for one outside the scope.
+The audit entries always name it.
 
 ### Delete CA
 ```http

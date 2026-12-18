@@ -219,17 +219,20 @@ def _last_details(app, action, ca_id):
 class TestConfirmationRoute:
     """Refusals and outcomes of the parent confirmation name a parent only within read:cas (#504)."""
 
-    def test_refusals_name_no_parent_outside_the_read_scope(self, world, confirmable):
+    def test_a_parent_outside_the_read_scope_is_not_found(self, app, world, confirmable):
         ids, names = confirmable
-        cases = [('bad_child', 'bad', 'does not verify'), ('good_child', 'good', 'verifies the signature'),
-                 ('child', 'other', 'outside your read:cas scope')]
-        for child, parent, phrase in cases:
+        # Whatever the signature or the proposal says, as for an id that does not exist
+        cases = [('bad_child', 'bad'), ('good_child', 'good'), ('child', 'other'), ('child', 'root')]
+        for child, parent in cases:
             client = _client(world, [ids[child]])
+            absent = _post_confirm(client, ids[child], 10 ** 9)
             r = _post_confirm(client, ids[child], ids[parent])
-            assert r.status_code == 409, (child, r.data)
-            message = get_json(r)['message']
-            assert phrase in message and 'the selected parent ca' in message.lower(), message
-            assert not [n for n in names.values() if n.encode() in r.data], message
+            assert absent.status_code == 404 and get_json(absent)['message'] == 'Parent CA not found', absent.data
+            assert r.status_code == 404 and get_json(r) == get_json(absent), (child, parent, r.data)
+            assert not [n for n in names.values() if n.encode() in r.data], r.data
+        from models import CA, db
+        with app.app_context():
+            assert db.session.get(CA, ids['child']).caref is None
 
     def test_refusals_name_the_parents_within_the_read_scope(self, world, confirmable):
         ids, names = confirmable
@@ -245,17 +248,13 @@ class TestConfirmationRoute:
         r = _post_confirm(_client(world, [ids['child'], ids['other'], ids['root']]), ids['child'], ids['other'])
         assert f'the proposed parent is "{names["root"]}"' in get_json(r)['message'], r.data
 
-    def test_confirmation_and_withdrawal_name_no_parent_outside_the_read_scope(self, app, world, confirmable):
+    def test_a_withdrawal_names_no_parent_outside_the_read_scope(self, app, world, confirmable):
         ids, names = confirmable
-        client = _client(world, [ids['child']])
-
-        r = _post_confirm(client, ids['child'], ids['root'])
+        r = _post_confirm(_client(world, [ids['child'], ids['root']]), ids['child'], ids['root'])
         assert r.status_code == 200, r.data
-        assert names['root'].encode() not in r.data
-        assert 'linked under the selected parent CA' in get_json(r)['message']
         assert names['root'] in _last_details(app, 'ca_parent_confirmed', ids['child'])
 
-        r = client.delete(ROUTE.format(ids['child']), json={'confirm': True})
+        r = _client(world, [ids['child']]).delete(ROUTE.format(ids['child']), json={'confirm': True})
         assert r.status_code == 200, r.data
         assert names['root'].encode() not in r.data
         assert 'no longer linked under its former parent' in get_json(r)['message']

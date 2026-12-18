@@ -630,7 +630,8 @@ certificate import, the smart import, the OPNsense import). **Link to this paren
 explicit confirmation; UCM checks everything again at that moment and refuses a CA that already has
 a parent, a parent other than the one proposed and a signature that does not verify. The link is
 recorded with who confirmed it and when, and audited (`ca_parent_confirmed`). **Withdraw the link**
-removes it (`ca_parent_unconfirmed`) and the CA is proposed its parent again. Both need `write:cas`.
+removes it (`ca_parent_unconfirmed`) and the CA is proposed its parent again. Both need `write:cas`;
+linking also needs `read:cas` on the parent, which is answered as not found otherwise.
 
 Once linked, the CA follows that parent like any other: it is revoked in chain when the parent is,
 the parent's OCSP responder and revocation records find it, and the chain export, EST `/cacerts`,
