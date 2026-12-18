@@ -51,6 +51,23 @@ def configured_profiles(app):
             db.session.commit()
 
 
+def _drop_profiles_key(app):
+    with app.app_context():
+        db.session.rollback()
+        SystemConfig.query.filter_by(key=acme_profiles.CONFIG_KEY).delete()
+        db.session.commit()
+
+
+@pytest.fixture
+def no_profiles_key(app):
+    """No `acme_profiles` row before the test, whatever ran earlier on this worker, nor after
+    it: the teardown runs even when an assertion fails halfway."""
+    _drop_profiles_key(app)
+    yield
+    _drop_profiles_key(app)
+
+
+@pytest.mark.usefixtures('no_profiles_key')
 class TestProfileConfiguration:
 
     def test_no_config_means_no_profiles(self, app):
