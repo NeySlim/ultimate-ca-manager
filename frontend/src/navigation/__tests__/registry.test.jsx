@@ -14,6 +14,11 @@ vi.mock('../../contexts', () => ({
   MobileProvider: ({ children }) => children,
   InspectorProvider: ({ children }) => children,
 }))
+// usePermission reads the session from AuthContext itself
+vi.mock('../../contexts/AuthContext', async () => ({
+  ...(await vi.importActual('../../contexts/AuthContext')),
+  useAuth: () => auth.value,
+}))
 vi.mock('../../hooks/useWebSocket', () => ({ WebSocketProvider: ({ children }) => children }))
 vi.mock('../../components', async () => {
   const { Outlet } = await vi.importActual('react-router')
@@ -167,6 +172,16 @@ describe('guards are those of the router before the registry', () => {
     cleanup()
     at({ permission: 'read:hsm' }, ['*'])
     expect(screen.getByTestId('page')).toBeTruthy()
+  })
+
+  it('a permission module follows hasPermission: category wildcard and write:cas open read:cas (#504)', () => {
+    for (const perms of [['read:*'], ['write:cas']]) {
+      at({ permission: 'read:cas' }, perms)
+      expect(screen.getByTestId('page')).toBeTruthy()
+      cleanup()
+    }
+    at({ permission: 'read:cas' }, [])
+    expect(screen.getByTestId('where').textContent).toBe('/')
   })
 })
 

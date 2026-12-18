@@ -17,6 +17,11 @@ vi.mock('../../contexts', () => ({
   MobileProvider: ({ children }) => children,
   InspectorProvider: ({ children }) => children,
 }))
+// usePermission reads the session from AuthContext itself
+vi.mock('../../contexts/AuthContext', async () => ({
+  ...(await vi.importActual('../../contexts/AuthContext')),
+  useAuth: () => auth.value,
+}))
 vi.mock('../../hooks/useWebSocket', () => ({ WebSocketProvider: ({ children }) => children }))
 vi.mock('../../components', async () => {
   const { Outlet } = await vi.importActual('react-router')

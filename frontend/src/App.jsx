@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'rea
 import { Suspense } from 'react'
 import { AuthProvider, ThemeProvider, NotificationProvider, MobileProvider, InspectorProvider, useAuth } from './contexts'
 import { WebSocketProvider } from './hooks/useWebSocket'
+import { usePermission } from './hooks/usePermission'
 import { MODULES, REDIRECTS } from './navigation/registry'
 import { loginUrl, safeNext } from './navigation/safeNext'
 import { pages, lazyWithRetry, GuidePage } from './navigation/pages'
@@ -61,14 +62,14 @@ function AdminRoute({ children }) {
 function PermissionRoute({ children, guard }) {
   const { pathname, search, hash } = useLocation()
   const toLogin = loginUrl(pathname, search, hash)
-  const { isAuthenticated, loading, permissions, caScopes } = useAuth()
+  const { isAuthenticated, loading } = useAuth()
+  const { hasPermission, canAny } = usePermission()
 
   if (loading) return <PageLoader />
   if (!isAuthenticated) return <Navigate to={toLogin} replace />
-  if (permissions?.includes('*')) return children
   const { permission, scoped } = guard
-  // A scoped guard also opens on a permission held on some CAs only (#464)
-  const held = permissions?.includes(permission) || (scoped && (caScopes?.[permission] || []).length > 0)
+  // The hook's rule (wildcards, write:cas reading every CA); a scoped guard also opens on some CAs (#464)
+  const held = scoped ? canAny(permission) : hasPermission(permission)
   if (permission && !held) return <Navigate to="/" replace />
 
   return children
