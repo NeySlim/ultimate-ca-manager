@@ -197,7 +197,7 @@ class SmartImporter:
         self._pending_audit = []
         self._attached_cross = []
         self._deferred = []
-        # CAs completed here: (CA, its parent warnings as reported, its Deferred)
+        # CAs completed here: (CA, its parent warnings as (position in result.warnings, text), its Deferred)
         self._completed = []
         self._parsed = None
 
@@ -333,7 +333,7 @@ class SmartImporter:
         self._pending_audit = []
         self._attached_cross = []
         self._deferred = []
-        # CAs completed here: (CA, its parent warnings as reported, its Deferred)
+        # CAs completed here: (CA, its parent warnings as (position in result.warnings, text), its Deferred)
         self._completed = []
         committed, submitted = False, []
 
