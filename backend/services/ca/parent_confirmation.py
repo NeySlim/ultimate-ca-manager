@@ -124,7 +124,7 @@ def notices(cas):
     for ca in cas:
         found = proposal(ca)
         if found is not None:
-            # Outside the caller's read:cas scope the proposed parent is neither named nor counted
+            # Outside the caller's read:cas scope the proposed parent is not named (candidate None)
             named = {'id': found.parent.id, 'name': found.parent.descr} if readable(found.parent) else None
             out.append({'ca_id': ca.id, 'ca_name': ca.descr, 'candidate': named,
                         'algorithm': found.algorithm, 'reason': found.reason})
