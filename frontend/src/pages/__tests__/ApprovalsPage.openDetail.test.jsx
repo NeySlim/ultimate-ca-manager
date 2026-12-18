@@ -39,6 +39,9 @@ vi.mock('../../hooks', () => ({
   usePermission: () => ({
     canWrite: () => true, canDelete: () => true, hasPermission: () => true,
     canRead: (resource) => (resource === 'certificates' || resource === 'cas') ? mockCanRead : true,
+    // Read on every CA or on none: the limited scope (#464) answers as canRead does
+    canAny: (perm) => (['read:certificates', 'read:cas'].includes(perm) ? mockCanRead : true),
+    canOnCa: (perm) => (['read:certificates', 'read:cas'].includes(perm) ? mockCanRead : true),
   }),
 }))
 

@@ -5,7 +5,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon, Pill, RecordList, RecordRow } from '../../components/atelier'
-import { usePermission } from '../../hooks'
+import { useCanOpenEntity } from '../../hooks/useOpenEntity'
 
 const GROUPS = [
   { kind: 'refused', label: 'groupRefused', open: true },
@@ -41,7 +41,7 @@ function ReportGroup({ kind, label, open: initial, step, children }) {
 /** report: { imported, completed, skipped, messages: typed entries, or null with lines: [string] } */
 export function OpnsenseReportDialog({ report, onClose, onOpen }) {
   const { t } = useTranslation()
-  const { canRead } = usePermission()
+  const canOpen = useCanOpenEntity()
   const opened = useRef(false)
   const k = (key, opts) => t(`importExport.opnsense.report.${key}`, opts)
   const typed = report.messages
@@ -57,7 +57,8 @@ export function OpnsenseReportDialog({ report, onClose, onOpen }) {
   const row = (entry, i) => {
     const params = entry.params || {}
     const isCa = entry.type === 'ca'
-    const openable = entry.held && canRead(isCa ? 'cas' : 'certificates')
+    // The server names a held record only within the read scope; a CA is linked when its scope covers it
+    const openable = entry.held && canOpen(isCa ? 'ca' : 'certificate', entry.held.id)
     const sameHeld = entry.held && sameName(entry.held.name, entry.name)
     // The record held is told by its link, or by its name when another; else the motif says it
     let heldLine = null

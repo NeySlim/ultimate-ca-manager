@@ -36,7 +36,7 @@ vi.mock('../../contexts', () => ({
 
 vi.mock('../../hooks', () => ({
   usePermission: () => ({
-    canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true,
+    canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true, canAny: () => true, canOnCa: () => true,
     isAdmin: () => true,
   }),
 }))

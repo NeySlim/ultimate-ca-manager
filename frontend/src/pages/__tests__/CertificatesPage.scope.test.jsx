@@ -5,7 +5,7 @@
  * CA its read:cas scope leaves out is not taken for an orphan.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { apiContract } from '../../test/apiContract'
 
@@ -19,7 +19,7 @@ const stable = vi.hoisted(() => ({
     showConfirm: () => Promise.resolve(false), showPrompt: () => Promise.resolve(null),
   },
 }))
-const m = vi.hoisted(() => ({ auth: {}, certs: [], casGetAll: vi.fn() }))
+const m = vi.hoisted(() => ({ auth: {}, certs: [], casGetAll: vi.fn(), openEntity: vi.fn() }))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => stable.i18n,
@@ -29,7 +29,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../contexts', () => ({
   useNotification: () => stable.notify,
   useMobile: () => ({ isMobile: false, isTablet: false, sidebarOpen: true, setSidebarOpen: vi.fn() }),
-  useInspector: () => ({ openEntity: vi.fn(), closeWindow: vi.fn(), windows: [], opened: [], prefs: { sameWindow: true, closeOnNav: true }, updatePrefs: vi.fn() }),
+  useInspector: () => ({ openEntity: m.openEntity, closeWindow: vi.fn(), windows: [], opened: [], prefs: { sameWindow: true, closeOnNav: true }, updatePrefs: vi.fn() }),
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => m.auth }))
 vi.mock('../../hooks', async () => {
@@ -93,6 +93,14 @@ describe('an account limited to some CAs', () => {
     page()
     expect(await screen.findByRole('button', { name: 'certificates.issue' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'common.import' })).toBeNull()
+  })
+
+  it('a reader of some CAs opens a certificate of the list', async () => {
+    m.auth = { permissions: [], caScopes: { 'read:certificates': [3] } }
+    m.casGetAll.mockResolvedValue({ data: [{ id: 3, refid: 'r3', descr: 'CA 3' }] })
+    page()
+    fireEvent.click(await screen.findByText('c1.example.com'))
+    await waitFor(() => expect(m.openEntity).toHaveBeenCalledWith('certificate', 1))
   })
 
   it('without write:certificates on any CA, neither Issue nor Import', async () => {

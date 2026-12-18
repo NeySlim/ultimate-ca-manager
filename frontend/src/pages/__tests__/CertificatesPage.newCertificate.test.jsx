@@ -41,7 +41,7 @@ vi.mock('../../hooks', async () => {
   return {
     usePersistedState: actual.usePersistedState,
     usePermission: () => ({
-      canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true,
+      canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true, canAny: () => true, canOnCa: () => true,
     }),
     useRecentHistory: () => ({ addToHistory: vi.fn(), history: [] }),
     useFavorites: () => ({ favorites: [], toggleFavorite: vi.fn(), isFavorite: () => false }),

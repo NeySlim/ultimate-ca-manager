@@ -37,7 +37,7 @@ vi.mock('../../../hooks', async () => {
   const actual = await vi.importActual('../../../hooks/usePersistedState')
   return {
     usePersistedState: actual.usePersistedState,
-    usePermission: () => ({ canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true }),
+    usePermission: () => ({ canWrite: () => true, canDelete: () => true, hasPermission: () => true, canRead: () => true, canAny: () => true, canOnCa: () => true }),
     useRecentHistory: () => ({ addToHistory: vi.fn(), history: [] }),
     useFavorites: () => ({ favorites: [], toggleFavorite: vi.fn(), isFavorite: () => false }),
     useWebSocket: () => ({ muteToasts: vi.fn(), subscribe: vi.fn(() => vi.fn()), isConnected: false }),

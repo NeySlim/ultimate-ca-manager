@@ -69,6 +69,7 @@ vi.mock('../../hooks', async () => {
     useModals: common.useModals,
     usePermission: () => ({
       canWrite: (r) => r !== 'csrs' || mockWriteCsrs, canDelete: () => true, hasPermission: () => true, canRead: () => true,
+      canAny: (p) => p !== 'write:csrs' || mockWriteCsrs, canOnCa: (p) => p !== 'write:csrs' || mockWriteCsrs,
     }),
   }
 })

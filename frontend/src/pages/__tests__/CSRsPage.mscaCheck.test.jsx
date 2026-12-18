@@ -72,6 +72,8 @@ vi.mock('../../hooks', async () => {
     useModals: common.useModals,
     usePermission: () => ({
       canWrite: (r) => mockWritable(r), canDelete: () => true, hasPermission: () => true, canRead: () => true,
+      canAny: (p) => !p.startsWith('write:') || mockWritable(p.slice(6)),
+      canOnCa: (p) => !p.startsWith('write:') || mockWritable(p.slice(6)),
     }),
   }
 })

@@ -41,6 +41,8 @@ vi.mock('../../hooks', async () => {
     usePermission: () => ({
       canWrite: () => true, canDelete: () => true, hasPermission: () => true,
       canRead: (resource) => (resource === 'cas' ? mockCanRead : true),
+      canAny: (perm) => (perm === 'read:cas' ? mockCanRead : true),
+      canOnCa: (perm) => (perm === 'read:cas' ? mockCanRead : true),
     }),
   }
 })

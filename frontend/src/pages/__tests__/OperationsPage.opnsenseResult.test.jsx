@@ -12,15 +12,22 @@ import OperationsPage from '../OperationsPage'
 import { opnsenseService } from '../../services/opnsense.service'
 
 const openEntity = vi.hoisted(() => vi.fn())
-vi.mock('../../hooks/useOpenEntity', () => ({ useOpenEntity: () => openEntity }))
-// What the reader may open: the inspector opens only what canRead allows (useOpenEntity)
-const access = vi.hoisted(() => ({ readable: ['cas', 'certificates'] }))
+vi.mock('../../hooks/useOpenEntity', async () => ({
+  ...(await vi.importActual('../../hooks/useOpenEntity')), useOpenEntity: () => openEntity,
+}))
+// What the reader may open: resources read on every CA, and CA ids read through a limited scope (#464)
+const access = vi.hoisted(() => ({ readable: ['cas', 'certificates'], scoped: {} }))
 vi.mock('../../hooks/usePermission', () => ({
-  usePermission: () => ({
-    hasPermission: () => false, canRead: (r) => access.readable.includes(r), canWrite: () => false,
-    canDelete: () => false, isAdmin: () => false, canAny: () => false, canOnCa: () => false, scopeOf: () => [],
-    permissions: [],
-  }),
+  usePermission: () => {
+    const held = (perm) => access.readable.includes(perm.split(':')[1])
+    return {
+      hasPermission: () => false, canRead: (r) => access.readable.includes(r), canWrite: () => false,
+      canDelete: () => false, isAdmin: () => false,
+      canAny: (perm) => held(perm) || (access.scoped[perm] || []).length > 0,
+      canOnCa: (perm, id) => held(perm) || (access.scoped[perm] || []).includes(Number(id)),
+      scopeOf: () => [], permissions: [],
+    }
+  },
 }))
 
 const mount = () => render(<MemoryRouter initialEntries={['/operations']}><OperationsPage /></MemoryRouter>)
@@ -40,6 +47,7 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     vi.clearAllMocks()
     openEntity.mockReturnValue(true)
     access.readable = ['cas', 'certificates']
+    access.scoped = {}
     sessionStorage.clear()
     // The interpolated values are shown, so a test reads what the reader is told
     const { useTranslation } = await import('react-i18next')
@@ -149,6 +157,17 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     fireEvent.click(line)
     expect(openEntity).not.toHaveBeenCalled()
     expect(screen.getByTestId('opnsense-report')).toBeTruthy()
+  })
+
+  it('links the records of its read:cas scope for a reader limited to some CAs', async () => {
+    access.readable = []
+    access.scoped = { 'read:cas': [103] }
+    const dialog = await report({ imported: { cas: 0, certificates: 0 }, skipped: 12, errors: held.map((m) => m.text), messages: held })
+    fireEvent.click(within(dialog).getByRole('button', { expanded: false }))
+    expect(within(dialog).getByText(k('heldAsCa', { name: 'Held 0' })).closest('button')).toBeNull()
+    fireEvent.click(within(dialog).getByText(k('heldAsCa', { name: 'Held 3' })))
+    expect(openEntity).toHaveBeenCalledWith('ca', 103)
+    await waitFor(() => expect(screen.queryByTestId('opnsense-report')).toBeNull())
   })
 
   it('keeps the report open when the record could not be opened', async () => {
