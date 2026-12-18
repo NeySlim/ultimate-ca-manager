@@ -45,6 +45,11 @@ def readable(parent):
     return not has_request_context() or covers(read_scope_of('read:cas'), parent.id)
 
 
+def named(parent, unnamed='the selected parent CA'):
+    """*parent* quoted by name when the caller may read it, else *unnamed*."""
+    return f'"{parent.descr}"' if readable(parent) else unnamed
+
+
 def proposal_warning(found):
     """The completion warning of a proposal, naming the parent only to a caller who may read it."""
     if readable(found.parent):
@@ -158,16 +163,22 @@ def confirm(ca, parent, username):
         raise ConfirmationRefused('Parent CA not found', 404)
     parent_cert = _certificate(parent)
     verdict = signature_verdict(cert, parent_cert)[0] if parent_cert is not None else None
+    given = named(parent)
     if verdict == INVALID:
-        raise ConfirmationRefused(f'The key of "{parent.descr}" does not verify the signature of this CA: '
+        raise ConfirmationRefused(f'The key of {given} does not verify the signature of this CA: '
                                   'it is not its parent')
     if verdict == VERIFIED:
-        raise ConfirmationRefused(f'The key of "{parent.descr}" verifies the signature of this CA: '
+        raise ConfirmationRefused(f'The key of {given} verifies the signature of this CA: '
                                   'chain repair links it without a confirmation')
     found = proposal_for(cert, ca.id)
     if found is None or found.parent.id != parent.id:
-        proposed = f'the proposed parent is "{found.parent.descr}"' if found else 'no parent is proposed'
-        raise ConfirmationRefused(f'"{parent.descr}" is not the proposed parent of this CA: {proposed}')
+        if found is None:
+            proposed = 'no parent is proposed'
+        elif readable(found.parent):
+            proposed = f'the proposed parent is "{found.parent.descr}"'
+        else:
+            proposed = 'the proposed parent is outside your read:cas scope'
+        raise ConfirmationRefused(f'{given[0].upper()}{given[1:]} is not the proposed parent of this CA: {proposed}')
     ca.caref = parent.refid
     ca.parent_confirmed_by = username
     ca.parent_confirmed_at = utc_now()

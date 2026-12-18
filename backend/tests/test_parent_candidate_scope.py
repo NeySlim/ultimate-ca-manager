@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from tests.ca_scope_support import World
 from tests.conftest import get_json
-from tests.test_ca_parent_confirmation import _gost_pem, _import, _serial
+from tests.test_ca_parent_confirmation import ROUTE, _gost_pem, _import, _rsa_pem, _serial
 from tests.test_smart_import_pending_ca import _pending
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
@@ -176,3 +176,96 @@ def test_the_reader_helper_leaves_a_dict_without_candidate_alone(app):
         data = {'id': 1, 'parent_candidate': None}
         assert parent_confirmation.for_reader(data) is data
 
+
+@pytest.fixture
+def confirmable(app, auth_client):
+    """A GOST root and a CA it proposes as parent to, another GOST root, and RSA roots whose key
+    refuses or verifies a CA left unlinked; every parent stored under a name its CN does not carry."""
+    tag = uuid.uuid4().hex[:8]
+    names = {k: f'Hidden {k} {tag}' for k in ('root', 'other', 'bad', 'good')}
+    ski = uuid.uuid4().bytes
+    root = _import(auth_client, _gost_pem(f'Conf Root {tag}', serial=_serial(), ski=ski), name=names['root'])
+    child = _import(auth_client, _gost_pem(f'Conf Child {tag}', f'Conf Root {tag}', serial=_serial(), aki=ski))
+    other = _import(auth_client, _gost_pem(f'Conf Other {tag}', serial=_serial()), name=names['other'])
+    key, wrong = rsa.generate_private_key(65537, 2048), rsa.generate_private_key(65537, 2048)
+    bad = _import(auth_client, _rsa_pem(f'Conf Bad {tag}', key, serial=_serial()), name=names['bad'])
+    bad_child = _import(auth_client, _rsa_pem(f'Conf Bad Child {tag}', wrong, f'Conf Bad {tag}', wrong,
+                                              serial=_serial()))
+    good = _import(auth_client, _rsa_pem(f'Conf Good {tag}', wrong, serial=_serial()), name=names['good'])
+    good_child = _import(auth_client, _rsa_pem(f'Conf Good Child {tag}', key, f'Conf Good {tag}', wrong,
+                                               serial=_serial()))
+    from models import CA, db
+    with app.app_context():
+        # Left unlinked, as a CA imported before its parent and never repaired is
+        db.session.get(CA, good_child['id']).caref = None
+        db.session.commit()
+    ids = {'root': root['id'], 'child': child['id'], 'other': other['id'], 'bad': bad['id'],
+           'bad_child': bad_child['id'], 'good': good['id'], 'good_child': good_child['id']}
+    return ids, names
+
+
+def _post_confirm(client, child_id, parent_id):
+    return client.post(ROUTE.format(child_id), json={'parent_id': parent_id, 'confirm': True})
+
+
+def _last_details(app, action, ca_id):
+    from models.audit_log import AuditLog
+    with app.app_context():
+        row = (AuditLog.query.filter_by(action=action, resource_type='ca', resource_id=str(ca_id))
+               .order_by(AuditLog.id.desc()).first())
+        return row.details if row else None
+
+
+class TestConfirmationRoute:
+    """Refusals and outcomes of the parent confirmation name a parent only within read:cas (#504)."""
+
+    def test_refusals_name_no_parent_outside_the_read_scope(self, world, confirmable):
+        ids, names = confirmable
+        cases = [('bad_child', 'bad', 'does not verify'), ('good_child', 'good', 'verifies the signature'),
+                 ('child', 'other', 'outside your read:cas scope')]
+        for child, parent, phrase in cases:
+            client = _client(world, [ids[child]])
+            r = _post_confirm(client, ids[child], ids[parent])
+            assert r.status_code == 409, (child, r.data)
+            message = get_json(r)['message']
+            assert phrase in message and 'the selected parent ca' in message.lower(), message
+            assert not [n for n in names.values() if n.encode() in r.data], message
+
+    def test_refusals_name_the_parents_within_the_read_scope(self, world, confirmable):
+        ids, names = confirmable
+        cases = [('bad_child', 'bad'), ('good_child', 'good')]
+        for child, parent in cases:
+            r = _post_confirm(_client(world, [ids[child], ids[parent]]), ids[child], ids[parent])
+            assert r.status_code == 409 and f'"{names[parent]}"' in get_json(r)['message'], r.data
+        # The parent given named, the proposed one outside the scope not
+        r = _post_confirm(_client(world, [ids['child'], ids['other']]), ids['child'], ids['other'])
+        message = get_json(r)['message']
+        assert r.status_code == 409 and f'"{names["other"]}" is not the proposed parent' in message, message
+        assert names['root'] not in message and 'outside your read:cas scope' in message, message
+        r = _post_confirm(_client(world, [ids['child'], ids['other'], ids['root']]), ids['child'], ids['other'])
+        assert f'the proposed parent is "{names["root"]}"' in get_json(r)['message'], r.data
+
+    def test_confirmation_and_withdrawal_name_no_parent_outside_the_read_scope(self, app, world, confirmable):
+        ids, names = confirmable
+        client = _client(world, [ids['child']])
+
+        r = _post_confirm(client, ids['child'], ids['root'])
+        assert r.status_code == 200, r.data
+        assert names['root'].encode() not in r.data
+        assert 'linked under the selected parent CA' in get_json(r)['message']
+        assert names['root'] in _last_details(app, 'ca_parent_confirmed', ids['child'])
+
+        r = client.delete(ROUTE.format(ids['child']), json={'confirm': True})
+        assert r.status_code == 200, r.data
+        assert names['root'].encode() not in r.data
+        assert 'no longer linked under its former parent' in get_json(r)['message']
+        assert names['root'] in _last_details(app, 'ca_parent_unconfirmed', ids['child'])
+
+    def test_confirmation_and_withdrawal_name_the_parent_within_the_read_scope(self, world, confirmable):
+        ids, names = confirmable
+        client = _client(world, [ids['child'], ids['root']])
+
+        r = _post_confirm(client, ids['child'], ids['root'])
+        assert r.status_code == 200 and f'linked under "{names["root"]}"' in get_json(r)['message'], r.data
+        r = client.delete(ROUTE.format(ids['child']), json={'confirm': True})
+        assert r.status_code == 200 and f'no longer linked under "{names["root"]}"' in get_json(r)['message'], r.data

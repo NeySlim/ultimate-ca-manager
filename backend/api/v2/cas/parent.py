@@ -48,6 +48,8 @@ def confirm_ca_parent(ca_id):
         db.session.rollback()
         return error_response(e.message, e.status)
     parent_name, ca_name = found.parent.descr, ca.descr
+    # The audit names the parent; the answer only within the caller's read:cas scope
+    shown = parent_confirmation.named(found.parent)
     ok, err = safe_commit(logger, "Failed to confirm the CA parent")
     if not ok:
         return err
@@ -59,7 +61,7 @@ def confirm_ca_parent(ca_id):
     close_if_now_blocked(ca, was_blocked, f'their CA {ca_name} was linked by hand under {parent_name} '
                          'into a revoked or held chain', username=username)
     return success_response(data=db.session.get(CA, ca_id).to_dict(),
-                            message=f'CA "{ca_name}" linked under "{parent_name}"')
+                            message=f'CA "{ca_name}" linked under {shown}')
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/parent-confirmation', methods=['DELETE'])
@@ -79,6 +81,7 @@ def withdraw_ca_parent(ca_id):
         return error_response(e.message, e.status)
     parent = CA.query.filter_by(refid=former).first()
     parent_name = parent.descr if parent else former
+    shown = parent_confirmation.named(parent, 'its former parent') if parent else 'its former parent'
     ca_name = ca.descr
     ok, err = safe_commit(logger, "Failed to withdraw the CA parent")
     if not ok:
@@ -88,4 +91,4 @@ def withdraw_ca_parent(ca_id):
         details=f'Parent "{parent_name}" confirmed by hand withdrawn', success=True)
     clear_request_caches()  # the chain walks cached before the change are stale
     return success_response(data=db.session.get(CA, ca_id).to_dict(),
-                            message=f'CA "{ca_name}" no longer linked under "{parent_name}"')
+                            message=f'CA "{ca_name}" no longer linked under {shown}')
