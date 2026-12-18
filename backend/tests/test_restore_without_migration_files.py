@@ -114,8 +114,7 @@ def test_the_production_modules_import_without_the_migrations(tmp_path):
     """In a process of its own, so a module another test loaded cannot hide its import."""
     config = tmp_path / 'config'
     config.mkdir()
-    env = {**os.environ, 'UCM_CONFIG_DIR': str(config),
-           **{key: os.environ[key] for key in ('DATA_DIR', 'DATABASE_PATH', 'DATABASE_URL')}}
+    env = {**os.environ, 'UCM_CONFIG_DIR': str(config)}
     packages = [name for name in PRODUCTION if (BACKEND / name).is_dir()]
     done = subprocess.run([sys.executable, '-c', _IMPORT_ALL, *packages], cwd=BACKEND, env=env,
                           capture_output=True, text=True, timeout=600)

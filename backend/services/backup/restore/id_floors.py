@@ -2,7 +2,8 @@
 restore replays them (#503): a restore does not read a migration file.
 
 Each floor is `(scalar, rows, has_column, types)` -> the highest id the database still names,
-*types* being the audit resource_types of the table. Nothing here imports the models or the services.
+*types* being the audit resource_types of the table. This module's own imports reach neither the
+models nor the services.
 """
 import json
 import re
@@ -38,17 +39,22 @@ def _ids_in_audit(rows, types, has_column):
             for i in ids_in_resource_id(value)]
 
 
-def _ids_in_json(rows, query, pick):
-    """The ids *pick* finds in each JSON value *query* returns; unreadable values are skipped."""
+def _json_values(rows, query, pick):
+    """What *pick* finds in each JSON value *query* returns; unreadable values are skipped."""
     for (raw,) in rows(query):
         try:
             data = json.loads(raw) if raw else None
         except (TypeError, ValueError):
             continue
-        for value in pick(data):
-            found = as_id(value)
-            if found is not None:
-                yield found
+        yield from pick(data)
+
+
+def _ids_in_json(rows, query, pick):
+    """The ids *pick* finds in each JSON value *query* returns, kept by `as_id`."""
+    for value in _json_values(rows, query, pick):
+        found = as_id(value)
+        if found is not None:
+            yield found
 
 
 def _max_of(scalar, has_column, own, references):
@@ -89,7 +95,7 @@ USER_REFERENCES = (
 
 
 def _approvers(entries):
-    # 150 takes an int only, never a decimal string
+    # 150 takes any int, unbounded, and never a decimal string
     for entry in entries if isinstance(entries, list) else []:
         value = entry.get('user_id') if isinstance(entry, dict) else None
         if isinstance(value, int) and not isinstance(value, bool):
@@ -99,7 +105,7 @@ def _approvers(entries):
 def users_floor(scalar, rows, has_column, types):
     highest = _max_of(scalar, has_column, 'users', USER_REFERENCES)
     if has_column('approval_requests', 'approvals'):
-        highest = max([highest, *_ids_in_json(rows, "SELECT approvals FROM approval_requests", _approvers)])
+        highest = max([highest, *_json_values(rows, "SELECT approvals FROM approval_requests", _approvers)])
     return int(max([highest, *_ids_in_audit(rows, types, has_column)]))
 
 

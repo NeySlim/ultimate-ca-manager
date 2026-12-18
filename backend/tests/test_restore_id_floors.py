@@ -119,6 +119,8 @@ def test_each_column_the_step_reads_raises_the_floor(table, other, column):
 @pytest.mark.parametrize('approvals, expected', [
     (['[{"user_id": 77}, {"user_id": true}, {"user_id": "88"}, "x"]', 'not json', None, '{"user_id": 99}'], 77),
     (['[]', ''], 3),
+    # 150 keeps an approver id above the int4 range: the restore then warns at the counter limit
+    (['[{"user_id": 2147483648}]'], 2147483648),
 ])
 def test_the_user_ids_of_the_approval_lists(approvals, expected):
     assert _both('users', Fake('users', approvals=approvals)) == (expected, expected)
@@ -206,3 +208,10 @@ def test_the_floors_import_neither_the_models_nor_the_services():
                for v in vars(id_floors).values()}
     assert not [o for o in origins if o.split('.')[0] in ('models', 'services', 'migrations')
                 and o != id_floors.__name__]
+
+
+def test_the_limits_are_those_of_the_audit_ids_and_of_step_199():
+    from services.backup.restore import audit_ids
+    _199 = importlib.import_module('migrations._from_2_254.199_ssh_ids_never_reused')
+    assert id_floors.ID_LIMIT == audit_ids.ID_LIMIT == _199.ID_LIMIT
+    assert id_floors.COLUMN_LIMIT == audit_ids.COLUMN_LIMIT
