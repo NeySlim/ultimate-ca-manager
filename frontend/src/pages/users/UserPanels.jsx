@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon, Btn, Pill, Section, Facts, RecordList, RecordRow, PermissionGrid } from '../../components/atelier'
 import { rolesService, groupsService, casService } from '../../services'
 import { describePermissions } from '../../lib/rbacPermissions'
-import { caLabel } from '../../lib/caScope'
+import { caLabel, includedBy, limitedOf } from '../../lib/caScope'
 import { dateOf, dateTimeOf } from '../admin/adminDates'
 import { ROLE_KEYS, ssoRowsOf, sourceText, grants } from './userFacts'
 
@@ -162,16 +162,18 @@ export function GroupPermissions({ group }) {
     return () => { live = false }
   }, [])
   const held = Array.isArray(group.permissions) ? group.permissions : []
-  const limited = Array.isArray(group.scoped_permissions) ? group.scoped_permissions : []
-  if (held.length === 0 && limited.length === 0) return <p className="muted small">{t('groups.noPermissions')}</p>
-  return <PermissionGrid label={t('groups.permissions')} permissions={[...new Set([...catalog, ...held, ...limited])]}
-    granted={(p) => (limited.includes(p) ? 'scoped' : held.includes(p))} />
+  const stored = Array.isArray(group.scoped_permissions) ? group.scoped_permissions : []
+  // read:cas beside write:cas is held on every CA, whatever the stored limit (#504)
+  const limited = limitedOf(group)
+  if (held.length === 0 && stored.length === 0) return <p className="muted small">{t('groups.noPermissions')}</p>
+  return <PermissionGrid label={t('groups.permissions')} permissions={[...new Set([...catalog, ...held, ...stored])]}
+    granted={(p) => (limited.includes(p) ? 'scoped' : held.includes(p) || !!includedBy(p, held))} />
 }
 
 /** The group's CA scope (#464): the permissions it limits and the CAs they apply to. */
 export function GroupScope({ group }) {
   const { t } = useTranslation()
-  const limited = Array.isArray(group.scoped_permissions) ? group.scoped_permissions : []
+  const limited = limitedOf(group)
   const ids = Array.isArray(group.ca_ids) ? group.ca_ids : []
   return (
     <div className="module-detail">

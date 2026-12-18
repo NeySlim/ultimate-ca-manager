@@ -15,7 +15,8 @@ import {
   Zone, Icon, Btn, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody, Section, RecordList, RecordRow,
   Facts, EmptyBlock, NoMatch, AtelierDialog, PermissionGrid, ScopeCell, CaScopePicker, useClientList, useSortParam,
 } from '../components/atelier'
-import { scopeState, withScopeState } from '../lib/caScope'
+import { withScopeState, includedBy, shownScopeState, limitedOf } from '../lib/caScope'
+import { describePermissions } from '../lib/rbacPermissions'
 import { MtlsCertificateDialog } from '../components/mtls/MtlsCertificateDialog'
 import { validityBody } from '../components/mtls/validity'
 import { daysDuration } from '../lib/duration'
@@ -1157,7 +1158,8 @@ function GroupForm({ group, onSubmit, onCancel }) {
     }
   }, [group])
 
-  const limited = formData.scoped_permissions.length > 0
+  // A read:cas limit beside write:cas limits nothing (#504): drawn so, kept in the draft for the server to store
+  const limited = limitedOf(formData).length > 0
   // The CAs are read once a permission is limited, or when the group already names some
   useEffect(() => {
     if (scopeCas || (!limited && !formData.ca_ids.length)) return
@@ -1200,9 +1202,14 @@ function GroupForm({ group, onSubmit, onCancel }) {
             <PermissionGrid labelledBy="group-perms-label" permissions={availablePerms}
               cell={({ perm, actionName, resourceName }) => {
                 const names = { action: actionName, resource: resourceName }
+                const including = includedBy(perm, formData.permissions)
+                const included = including && t('rbac.scope.includedIn', { permission: describePermissions(t, [including]) })
                 return (
-                  <ScopeCell state={scopeState(perm, formData)} scopable={scopable.includes(perm)} reserve={scopable.length > 0} onChange={(next) => setPermissionState(perm, next)}
-                    label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)} />
+                  <>
+                    <ScopeCell state={shownScopeState(perm, formData)} scopable={scopable.includes(perm)} reserve={scopable.length > 0} onChange={(next) => setPermissionState(perm, next)}
+                      disabled={!!including} title={included || undefined} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)} />
+                    {included && <span className="sr-only">{included}</span>}
+                  </>
                 )
               }} />
           )}
