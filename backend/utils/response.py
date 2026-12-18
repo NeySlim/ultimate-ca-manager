@@ -48,6 +48,11 @@ def success_response(data=None, message=None, meta=None, status=200):
     """
     response = {}
     
+    if isinstance(data, dict) and data.get('parent_candidate'):
+        # A CA answered to the caller names its proposed parent only within its read:cas scope;
+        # the dict itself, also given to the webhooks, is left untouched
+        from services.ca.parent_confirmation import for_reader
+        data = for_reader(data)
     if data is not None:
         response['data'] = data
     

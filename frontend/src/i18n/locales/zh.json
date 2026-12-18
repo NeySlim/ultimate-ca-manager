@@ -6078,6 +6078,7 @@
     "crossSkipped_other": "已排除 {{count}} 个交叉证书；自签名 CA 予以保留",
     "unverifiableParentsTitle": "需在 CA 页面确认的父 CA",
     "unverifiableParent": "{{ca}} 未关联父 CA：可能的父 CA 为 {{parent}}，此处无法验证其签名（{{algorithm}}）",
+    "unverifiableParentUnnamed": "{{ca}} left without a parent: signature not verifiable here ({{algorithm}}), its probable parent is outside your scope",
     "filePasswordFor": "{{name}} 的密码",
     "readFailed": "无法读取 {{name}}",
     "notRecognized": "{{name}} 既不是 PEM 文本，也不是 DER 或 PKCS#12 文件：未添加"

@@ -15,7 +15,7 @@ import {
 import { useNotification } from '../contexts'
 import { usePermission } from '../hooks'
 import { formatDate, extractCN, downloadBlob, warnSkippedExport } from '../lib/utils'
-import { soleImported } from '../lib/importResult'
+import { soleImported, unverifiableParentText } from '../lib/importResult'
 import { hiddenFromIssuance, listedForIssuance, signingCas, unlistedSigningCas, withLevels } from '../lib/caSelection'
 import { HiddenCasToggle } from '../components/cas/HiddenCasToggle'
 import { useOpenEntity } from '../hooks/useOpenEntity'
@@ -375,7 +375,7 @@ export default function OperationsPage() {
         showSuccess(t('importExport.opnsense.importSuccess', { count: imported + completed, skipped: result.skipped || 0 }))
       }
       for (const p of result.unverifiable_parents || []) {
-        showWarning(t('import.unverifiableParent', { ca: p.ca_name, parent: p.candidate?.name, algorithm: p.algorithm }))
+        showWarning(unverifiableParentText(p, t))
       }
       setTestResult(null)
       setTestItems([])

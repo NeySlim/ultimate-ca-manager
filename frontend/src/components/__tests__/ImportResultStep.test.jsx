@@ -39,6 +39,13 @@ describe('ImportResultStep parents to confirm', () => {
     show({ cas_imported: 2, warning_details: [], warnings: [], errors: [],
            unverifiable_parents: [{ ca_id: 4, ca_name: 'Child', candidate: { id: 3, name: 'Root' }, algorithm: 'GOST2012-256' }] })
     expect(screen.getByTestId('unverifiable-parents').textContent).toContain('import.unverifiableParent')
+    expect(screen.getByTestId('unverifiable-parents').textContent).not.toContain('Unnamed')
+  })
+
+  it('does not ask to confirm a parent the server did not name (read:cas scope)', () => {
+    show({ cas_imported: 1, warning_details: [], warnings: [], errors: [],
+           unverifiable_parents: [{ ca_id: 4, ca_name: 'Child', candidate: null, algorithm: 'GOST2012-256' }] })
+    expect(screen.getByTestId('unverifiable-parents').textContent).toContain('import.unverifiableParentUnnamed')
   })
 
   it('shows no such block otherwise', () => {

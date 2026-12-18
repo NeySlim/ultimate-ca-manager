@@ -179,6 +179,23 @@ describe('OperationsPage: OPNsense import result and preview', () => {
     expect(screen.queryByTestId('opnsense-report')).toBeNull()
   })
 
+  it('names the proposed parent only when the server does (read:cas scope)', async () => {
+    await connect([{ id: 'a', refid: 'a', type: 'CA', name: 'Sub', selected: true }])
+    opnsenseService.import.mockResolvedValueOnce({
+      imported: { cas: 2, certificates: 0 }, skipped: 0, errors: [],
+      unverifiable_parents: [
+        { ca_id: 4, ca_name: 'Named', candidate: { id: 3, name: 'Root' }, algorithm: 'GOST2012-256' },
+        { ca_id: 5, ca_name: 'Hidden', candidate: null, algorithm: 'GOST2012-256' },
+      ],
+    })
+    fireEvent.click(await screen.findByText(/importExport\.opnsense\.importSelected/))
+    await waitFor(() => expect(notificationSpies.showWarning).toHaveBeenCalledTimes(2))
+    expect(notificationSpies.showWarning.mock.calls.map(([text]) => text)).toEqual([
+      `import.unverifiableParent|${JSON.stringify({ ca: 'Named', parent: 'Root', algorithm: 'GOST2012-256' })}`,
+      `import.unverifiableParentUnnamed|${JSON.stringify({ ca: 'Hidden', algorithm: 'GOST2012-256' })}`,
+    ])
+  })
+
   it('announces a pending CA completed and a CA already held in the preview', async () => {
     await connect([
       { id: 'a', refid: 'a', type: 'CA', name: 'Row A', selected: true, status: 'completes', target: 'Waiting CA' },

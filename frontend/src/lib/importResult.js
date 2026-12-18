@@ -27,3 +27,11 @@ export function translatedWarnings(data, t) {
     return d ? t('cas.keylessDuplicate', { name: d.duplicate_name, id: d.duplicate_id }) : w
   })
 }
+
+// A CA left without a parent whose signature cannot be checked here; the parent is named only
+// when the server does, within the reader's read:cas scope
+export function unverifiableParentText(p, t) {
+  return p?.candidate
+    ? t('import.unverifiableParent', { ca: p.ca_name, parent: p.candidate.name, algorithm: p.algorithm })
+    : t('import.unverifiableParentUnnamed', { ca: p?.ca_name, algorithm: p?.algorithm })
+}

@@ -6388,6 +6388,7 @@
     "crossSkipped_other": "{{count}} перекрёстных сертификата пропущены; самоподписанные ЦС сохранены",
     "unverifiableParentsTitle": "Родители для подтверждения на странице ЦС",
     "unverifiableParent": "{{ca}} остался без родителя: вероятный родитель {{parent}}, подпись здесь проверить нельзя ({{algorithm}})",
+    "unverifiableParentUnnamed": "{{ca}} left without a parent: signature not verifiable here ({{algorithm}}), its probable parent is outside your scope",
     "filePasswordFor": "Пароль файла {{name}}",
     "readFailed": "Не удалось прочитать {{name}}",
     "notRecognized": "{{name}} не является ни текстом PEM, ни файлом DER или PKCS#12: он не добавлен"

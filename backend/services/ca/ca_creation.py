@@ -968,19 +968,11 @@ class CACreationMixin:
         proposed = None if caref or kept_confirmed else parent_confirmation.proposal_for(cert, ca.id)
         if proposed is not None:
             # Unverifiable is not invalid: the operator may confirm this parent by hand
-            warnings.append(
-                f'Issuing CA "{proposed.parent.descr}" is not linked, {proposed.reason}: '
-                'confirm it as the parent to complete the chain'
-            )
+            warnings.append(parent_confirmation.proposal_warning(proposed))
         elif caref is None and not kept_confirmed and any(parent.crt for parent in candidates):
-            warnings.append(
-                "A CA matching the issuer was found but signature verification failed"
-            )
+            warnings.append(parent_confirmation.SIGNATURE_FAILED)
         elif not candidates and not kept_confirmed:
-            warnings.append(
-                "Issuing CA not found in UCM: import the external root "
-                "(certificate only) to complete the chain"
-            )
+            warnings.append(parent_confirmation.PARENT_NOT_FOUND)
 
         # 7. Install — on renewal, remember the certificate being replaced so
         #    the operator can revoke it at the external root

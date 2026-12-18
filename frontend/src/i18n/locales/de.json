@@ -6078,6 +6078,7 @@
     "crossSkipped_other": "{{count}} Cross-Zertifikate wurden ausgelassen; die selbstsignierten CAs bleiben erhalten",
     "unverifiableParentsTitle": "Übergeordnete CAs zur Bestätigung auf der CA-Seite",
     "unverifiableParent": "{{ca}} ohne übergeordnete CA: wahrscheinlich {{parent}}, Signatur hier nicht prüfbar ({{algorithm}})",
+    "unverifiableParentUnnamed": "{{ca}} left without a parent: signature not verifiable here ({{algorithm}}), its probable parent is outside your scope",
     "filePasswordFor": "Passwort von {{name}}",
     "readFailed": "{{name}} konnte nicht gelesen werden",
     "notRecognized": "{{name}} ist weder PEM-Text noch eine DER- oder PKCS#12-Datei: Sie wurde nicht hinzugefügt"

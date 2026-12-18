@@ -16,7 +16,7 @@ import { apiClient as api } from '../services'
 import { useNotification } from '../contexts/NotificationContext'
 import { formatDate } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
-import { crossSummary, translatedWarnings } from '../lib/importResult'
+import { crossSummary, translatedWarnings, unverifiableParentText } from '../lib/importResult'
 import { MAX_IMPORT_PARTS, readImportFile } from '../lib/importFile'
 import { HelpTip } from './atelier/HelpTip'
 import { hintAsTip } from './atelier/hintRule'
@@ -168,7 +168,7 @@ export function ImportResultStep({ importResult, onReset, onDone }) {
         <div data-testid="unverifiable-parents">
           <Section title={t('import.unverifiableParentsTitle')}>
             {unverifiableParents.map((p) => (
-              <Notice key={p.ca_id} tone="warn">{t('import.unverifiableParent', { ca: p.ca_name, parent: p.candidate?.name, algorithm: p.algorithm })}</Notice>
+              <Notice key={p.ca_id} tone="warn">{unverifiableParentText(p, t)}</Notice>
             ))}
           </Section>
         </div>

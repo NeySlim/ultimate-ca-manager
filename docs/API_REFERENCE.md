@@ -979,6 +979,11 @@ list such CAs in `unverifiable_parents`: `ca_id`, `ca_name`, `candidate`
 (`id`, `name`), `algorithm` and `reason`. `POST /api/v2/cas/import` and
 `POST /api/v2/certificates/import` return the CA object with its `parent_candidate`.
 
+The proposed parent is named only within the caller's `read:cas` scope: for a parent outside it,
+every response gives `parent_candidate: null`, `candidate: null` in `unverifiable_parents`, and
+the completion warning reads `Issuing CA is not linked, <reason>: the proposed parent is outside
+your read:cas scope`. The `ca.created` and `ca.updated` webhooks are not narrowed.
+
 ### Delete CA
 ```http
 DELETE /api/v2/cas/{ca_id}
