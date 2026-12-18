@@ -15,7 +15,7 @@ import requests
 
 import services.acme.acme_proxy_service as proxy_mod
 from services.acme import outbound
-from models import db, AcmeClientOrder
+from models import db, AcmeClientAccount, AcmeClientOrder
 from services.acme.acme_proxy_service import AcmeProxyService, ProxyOrderNotReadyError
 
 UPSTREAM = 'https://ca-dns.example'
@@ -100,7 +100,8 @@ def _svc(monkeypatch, answers=None):
     svc = AcmeProxyService('http://localhost/acme/proxy')
     svc.upstream_directory_url = DIRECTORY_URL
     svc.directory = {'newOrder': f'{UPSTREAM}/acme/new-order', 'meta': {}}
-    svc.account = SimpleNamespace(id=None, preferred_chain='')
+    # A complete unsaved account: the stored order reads its environment from it.
+    svc.account = AcmeClientAccount(directory_url=DIRECTORY_URL, preferred_chain='')
     monkeypatch.setattr(svc, '_post_with_account', _post)
     monkeypatch.setattr(svc, '_get_account_thumbprint', lambda: 'up')
     return svc, calls

@@ -131,7 +131,8 @@ def _local_account(account_id, thumbprint):
 def _svc(monkeypatch, upstream=None):
     svc = AcmeProxyService('https://ucm.example/acme/proxy')
     svc.upstream_directory_url = DIRECTORY_URL
-    svc.account = SimpleNamespace(id=None, preferred_chain='')
+    # A complete unsaved account: the stored order reads its environment from it.
+    svc.account = AcmeClientAccount(directory_url=DIRECTORY_URL, preferred_chain='')
     monkeypatch.setattr(svc, '_post_with_account', upstream or _Upstream())
     return svc
 

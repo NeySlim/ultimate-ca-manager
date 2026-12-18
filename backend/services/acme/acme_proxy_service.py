@@ -1145,7 +1145,7 @@ class AcmeProxyService:
         # Store order in database for tracking
         order = AcmeClientOrder(
             domains=json.dumps(domains),
-            environment='staging' if 'staging' in self.upstream_directory_url else 'production',
+            environment=self.account.derived_environment(),
             challenge_type='dns-01',
             status='pending',
             order_url=upstream_location,

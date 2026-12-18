@@ -293,7 +293,7 @@ def request_certificate():
         "domains": ["example.com", "www.example.com", "192.0.2.1"],
         "email": "admin@example.com",  // Optional, uses default if not set
         "challenge_type": "dns-01",    // dns-01, http-01, or tls-alpn-01
-        "environment": "staging",      // staging or production
+        "environment": "staging",      // staging, production or custom
         "dns_provider_id": 1           // Required for dns-01
     }
     """

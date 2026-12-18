@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from api.acme import acme_proxy_api
-from models import db, AcmeAccount, AcmeClientOrder, DnsProvider
+from models import db, AcmeAccount, AcmeClientAccount, AcmeClientOrder, DnsProvider
 from services.acme.acme_proxy_service import AcmeProxyService
 from services.acme.upstream_problem import UpstreamProblem
 
@@ -68,7 +68,8 @@ def _svc(monkeypatch, upstream, **meta):
     svc = AcmeProxyService('http://localhost/acme/proxy')
     svc.upstream_directory_url = DIRECTORY_URL
     svc.directory = _directory(**meta)
-    svc.account = SimpleNamespace(id=None, preferred_chain='')
+    # A complete unsaved account: the stored order reads its environment from it.
+    svc.account = AcmeClientAccount(directory_url=DIRECTORY_URL, preferred_chain='')
     monkeypatch.setattr(svc, '_post_with_account', upstream)
     # A real row: the saved order references it, and PostgreSQL enforces the key.
     monkeypatch.setattr('api.v2.acme_domains.find_provider_for_domain',

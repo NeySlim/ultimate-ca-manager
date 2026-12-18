@@ -10,12 +10,11 @@ import os
 import threading
 import uuid
 from datetime import datetime, timedelta
-from types import SimpleNamespace
 
 import pytest
 
 import services.acme.acme_proxy_service as proxy_mod
-from models import AcmeClientOrder, db
+from models import AcmeClientAccount, AcmeClientOrder, db
 from services.acme.acme_proxy_service import AcmeProxyService
 from tests.test_acme_proxy_resolution import _Resp, _Upstream, _b64, _order
 from utils.datetime_utils import to_naive_utc
@@ -53,7 +52,8 @@ def _worker():
     """A service instance whose upstream answers only this order's two authorizations."""
     svc = AcmeProxyService('https://ucm.example/acme/proxy')
     svc.upstream_directory_url = DIRECTORY_URL
-    svc.account = SimpleNamespace(id=None, preferred_chain='')
+    # A complete unsaved account: the stored order reads its environment from it.
+    svc.account = AcmeClientAccount(directory_url=DIRECTORY_URL, preferred_chain='')
     svc._post_with_account = _Upstream({AUTHZ[n]: (lambda n=n: _authz(n)) for n in AUTHZ})
     svc._get_account_thumbprint = lambda: 'upstream-thumb'
     return svc

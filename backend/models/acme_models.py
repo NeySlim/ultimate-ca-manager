@@ -365,7 +365,7 @@ class AcmeClientOrder(db.Model):
     
     # Challenge configuration
     challenge_type = db.Column(db.String(20), nullable=False, default='dns-01')  # http-01, dns-01, tls-alpn-01
-    environment = db.Column(db.String(20), nullable=False, default='staging')  # staging, production
+    environment = db.Column(db.String(20), nullable=False, default='staging')  # staging, production, custom (derived from the account URL)
     # Set at order creation from the request or acme.client.key_type; NULL when the key is not generated.
     key_type = db.Column(db.String(20))
     key_source = db.Column(db.String(20), default='generate', nullable=False)  # generate, reuse, csr
