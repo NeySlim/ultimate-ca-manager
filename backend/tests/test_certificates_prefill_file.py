@@ -152,14 +152,13 @@ def test_the_issuing_ca_is_named_only_within_the_scope(app, auth_client, chain, 
         == stored['inter']['refid']
 
 
-def test_the_parent_is_named_only_within_the_scope(app, auth_client, chain, stored, world):  # noqa: F811
+def test_a_ca_writer_reads_the_parent_whatever_its_read_limit(app, auth_client, chain, stored, world):  # noqa: F811
+    # write:cas on every CA holds read:cas on every CA: a stored read:cas limit names the parent all the same
     other = world.ca()
-    outside = _limited(world, app, ['write:cas'], ['read:cas'], [other])
-    read = _data(outside.post('/api/v2/cas/prefill', json={'pem': chain['inter']}))
-    assert read['parent_id'] is None and read['caref'] is None
-    inside = _limited(world, app, ['write:cas'], ['read:cas'], [stored['root']['id']])
-    assert _data(inside.post('/api/v2/cas/prefill', json={'pem': chain['inter']}))['parent_id'] \
-        == stored['root']['id']
+    for limit in ([other], [stored['root']['id']]):
+        caller = _limited(world, app, ['write:cas'], ['read:cas'], limit)
+        read = _data(caller.post('/api/v2/cas/prefill', json={'pem': chain['inter']}))
+        assert read['parent_id'] == stored['root']['id'] and read['caref'] == stored['root']['refid'], read
 
 
 def test_the_rights_are_those_of_the_issuance_routes(app, chain, world):  # noqa: F811
