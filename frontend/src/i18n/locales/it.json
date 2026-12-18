@@ -2547,6 +2547,7 @@
     "staging": "Staging",
     "stagingOption": "Staging - Certificati di test (non affidabili)",
     "production": "Produzione",
+    "environmentCustom": "CA personalizzata",
     "productionOption": "Produzione - Certificati affidabili (con limiti)",
     "environmentStagingOption": "Staging (test)",
     "environmentProductionOption": "Produzione (live)",

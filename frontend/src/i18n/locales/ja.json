@@ -2547,6 +2547,7 @@
     "staging": "ステージング",
     "stagingOption": "ステージング - テスト証明書（信頼されない）",
     "production": "本番",
+    "environmentCustom": "カスタムCA",
     "productionOption": "本番 - 信頼された証明書（レート制限あり）",
     "environmentStagingOption": "ステージング（テスト）",
     "environmentProductionOption": "本番",

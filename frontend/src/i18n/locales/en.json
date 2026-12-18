@@ -2547,6 +2547,7 @@
     "staging": "Staging",
     "stagingOption": "Staging - Test certificates (not trusted)",
     "production": "Production",
+    "environmentCustom": "Custom CA",
     "productionOption": "Production - Trusted certificates (rate limited)",
     "environmentStagingOption": "Staging (Test)",
     "environmentProductionOption": "Production (Live)",
