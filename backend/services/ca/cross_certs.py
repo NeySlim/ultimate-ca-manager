@@ -407,10 +407,12 @@ def self_signed_counterpart(cert: x509.Certificate) -> Optional[CA]:
     from utils.cert_issuer import is_self_signed
     if is_self_signed(cert):
         return None
-    wanted = _spki(cert)
+    from utils.foreign_algorithms import spki_der
+    # Raw DER, the key never loaded: a key pyca cannot read is refused by the attachment only
+    wanted = spki_der(cert)
     for ca in CA.query.filter(CA.subject == cert.subject.rfc4514_string()).order_by(CA.id).all():
         stored = _load_record(ca) if ca.crt else None
-        if stored is not None and is_self_signed(stored) and _spki(stored) == wanted:
+        if stored is not None and is_self_signed(stored) and spki_der(stored) == wanted:
             return ca
     return None
 

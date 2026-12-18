@@ -369,9 +369,6 @@ class TestPendingCaCompleted:
         rank = [sub_row['uuid'], int_row['uuid']]
         monkeypatch.setattr(import_opnsense, 'sorted', lambda ids, key: builtins.sorted(
             builtins.sorted(ids, key=lambda i: rank.index(i) if i in rank else -1), key=key), raising=False)
-        # The cross-certificate check reads the key of any row that is not self-signed and refuses a
-        # GOST one; this row cross-certifies nothing
-        monkeypatch.setattr(import_opnsense.cross_certs, 'attach_to_counterpart', lambda crt, username: None)
 
         data = _import(auth_client, monkeypatch, [int_row, sub_row])
 
@@ -623,6 +620,78 @@ class TestPreview:
         assert items[held_row['refid']]['status'] == 'held' and items[held_row['refid']]['target'] is None
         assert f'OPN Preview Hidden {tag}'.encode() not in r.data
         assert f'OPN Preview Held Hidden {tag}'.encode() not in r.data
+
+
+class TestForeignKeyIntermediates:
+    """An intermediate whose key pyca cannot load is refused for it only when it cross-certifies a held root."""
+
+    @staticmethod
+    def _gost(cn, issuer, **kw):
+        from tests.test_ca_parent_confirmation import _gost_pem, _serial
+        return _gost_pem(cn, issuer, serial=_serial(), gost_key=True, **kw)
+
+    @staticmethod
+    def _store_root(client, cn):
+        from tests.test_ca_parent_confirmation import _gost_pem, _serial
+        pem = _gost_pem(cn, serial=_serial())
+        r = client.post('/api/v2/cas/import', data={'pem_content': pem}, content_type='multipart/form-data')
+        assert r.status_code in (200, 201), r.data
+        return pem
+
+    @staticmethod
+    def _subjects(app, cn):
+        with app.app_context():
+            from models import CA
+            return CA.query.filter(CA.subject.contains(cn)).count()
+
+    def test_one_without_a_counterpart_is_imported(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        cn = f'OPN Gost Lone {tag}'
+        inter = x509.load_pem_x509_certificate(self._gost(cn, f'OPN Gost Away {tag}').encode())
+
+        data = _import(auth_client, monkeypatch, [_ca_row(inter, f'gost lone {tag}')])
+
+        assert data['imported']['cas'] == 1, data
+        assert not [e for e in data['errors'] if 'not supported' in e], data
+        assert self._subjects(app, cn) == 1
+
+    def test_a_namesake_root_of_another_key_is_no_counterpart(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        cn = f'OPN Gost Namesake {tag}'
+        self._store_root(auth_client, cn)
+        inter = x509.load_pem_x509_certificate(self._gost(cn, f'OPN Gost Other {tag}').encode())
+
+        data = _import(auth_client, monkeypatch, [_ca_row(inter, f'gost namesake {tag}')])
+
+        assert data['imported']['cas'] == 1, data
+        assert not [e for e in data['errors'] if 'not supported' in e], data
+        assert self._subjects(app, cn) == 2
+
+    def test_a_true_counterpart_keeps_the_attachment_refusal(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        cn = f'OPN Gost Cross {tag}'
+        root = self._store_root(auth_client, cn)
+        cross = x509.load_pem_x509_certificate(self._gost(cn, f'OPN Gost Signer {tag}', spki_from=root).encode())
+
+        data = _import(auth_client, monkeypatch, [_ca_row(cross, f'gost cross {tag}')])
+
+        assert data['imported']['cas'] == 0, data
+        assert _typed(data, 'The key algorithm is not supported') == (
+            'refused', 'ca', 'cross_certificate_refused', None), data
+        assert self._subjects(app, cn) == 1
+
+    def test_the_preview_tells_a_held_one(self, app, auth_client, monkeypatch):
+        tag = uuid.uuid4().hex[:6]
+        cn = f'OPN Gost Held {tag}'
+        pem = self._gost(cn, f'OPN Gost Afar {tag}')
+        r = auth_client.post('/api/v2/cas/import', data={'pem_content': pem, 'name': f'held gost {tag}'},
+                             content_type='multipart/form-data')
+        assert r.status_code in (200, 201), r.data
+        row = _ca_row(x509.load_pem_x509_certificate(pem.encode()), 'again')
+
+        _, items = TestPreview._preview(auth_client, monkeypatch, [row])
+
+        assert items[row['refid']].get('status') == 'held', items
 
 
 class TestRacesUnderTheCaLock:
