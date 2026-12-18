@@ -75,12 +75,10 @@ def check_overlap(permissions, scoped):
         raise ScopeError(f'Permission both global and limited to CAs: {both[0]}')
 
 
-# Held on every CA, write:cas reads every CA too (#504): a read:cas limited beside it is not a limit
-WRITE_CAS_HOLDERS = frozenset(('write:cas', 'write:*', '*'))
-
-
+# Held on every CA, write:cas reads every CA too (#504): a read:cas limited beside it is not a limit.
+# A wildcard a role or group stores grants nothing (never grantable), so it never widens a limit.
 def holds_write_cas(permissions) -> bool:
-    return any(p in WRITE_CAS_HOLDERS for p in permissions or ())
+    return 'write:cas' in (permissions or ())
 
 
 def fold_read_cas(permissions, scoped):

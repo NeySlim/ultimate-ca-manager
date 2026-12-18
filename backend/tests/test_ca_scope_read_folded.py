@@ -17,8 +17,9 @@ from tests.ca_scope_support import world  # noqa: F401 (fixture)
 @pytest.mark.parametrize('permissions, scoped, expected', [
     (['write:cas'], ['read:cas', 'read:certificates'],
      (['write:cas', 'read:cas'], ['read:certificates'])),
-    (['write:*'], ['read:cas'], (['write:*', 'read:cas'], [])),
-    (['*'], ['read:cas'], (['*', 'read:cas'], [])),
+    # A wildcard a role or a group stores is never applied: the limit stays
+    (['write:*'], ['read:cas'], None),
+    (['*'], ['read:cas'], None),
     (['write:cas', 'read:cas'], ['read:cas'], (['write:cas', 'read:cas'], [])),
     (['write:cas'], ['read:certificates'], None),
     (['write:certificates'], ['read:cas'], None),

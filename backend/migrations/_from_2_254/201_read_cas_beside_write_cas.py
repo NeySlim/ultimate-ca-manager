@@ -13,7 +13,6 @@ logger = logging.getLogger(__name__)
 pg_compatible = True
 
 TABLES = (('pro_custom_roles', 'role'), ('groups', 'group'))
-WRITE_CAS_HOLDERS = ('write:cas', 'write:*', '*')
 
 
 def _as_list(value):
@@ -29,7 +28,8 @@ def _as_list(value):
 def folded(permissions, scoped):
     """(permissions, scoped) to store, or None when the row is left as it is."""
     permissions, scoped = _as_list(permissions), _as_list(scoped)
-    if 'read:cas' not in scoped or not any(p in WRITE_CAS_HOLDERS for p in permissions):
+    # A stored wildcard is never granted to a role or a group: it widens nothing
+    if 'read:cas' not in scoped or 'write:cas' not in permissions:
         return None
     return (permissions if 'read:cas' in permissions else permissions + ['read:cas'],
             [p for p in scoped if p != 'read:cas'])

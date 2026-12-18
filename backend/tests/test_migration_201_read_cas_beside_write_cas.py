@@ -51,7 +51,8 @@ def _rows():
     return rows
 
 
-FOLDED = {'writer-1', 'writer-2', 'writer-3', 'wildcard', 'group-writer'}
+# A wildcard a role stores is never granted: its limit stays
+FOLDED = {'writer-1', 'writer-2', 'writer-3', 'group-writer'}
 
 
 def _expected(name, perms, scoped):
