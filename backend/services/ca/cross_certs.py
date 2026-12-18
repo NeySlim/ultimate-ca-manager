@@ -373,17 +373,20 @@ def give_reason(row: CACrossCertificate, reason: str, username: str = 'system') 
 
 
 def _publish_revocation(issuer, row, username):
+    from services.ca.parent_confirmation import readable
     warnings = []
+    # The issuer is named only within the caller's read:cas scope
+    shown = f"the issuing CA '{issuer.descr}'" if readable(issuer) else 'the issuing CA'
     if issuer.cdp_enabled:
         from services.crl_service import CRLService
         try:
             CRLService.generate_crl(issuer.id, username=username)
         except Exception as e:
             logger.warning(f"CRL of CA {issuer.descr} not regenerated after revoking a cross-certificate: {e}")
-            warnings.append(f"The CRL of the issuing CA '{issuer.descr}' could not be regenerated: "
+            warnings.append(f"The CRL of {shown} could not be regenerated: "
                             "the CRL currently served does not list this certificate yet.")
     else:
-        warnings.append(f"CDP is disabled on the issuing CA '{issuer.descr}': "
+        warnings.append(f"CDP is disabled on {shown}: "
                         "relying parties learn the revocation through OCSP only.")
     from services.ocsp_service import OCSPService
     OCSPService.invalidate_cached_responses(row.serial_number, ca_id=issuer.id)
