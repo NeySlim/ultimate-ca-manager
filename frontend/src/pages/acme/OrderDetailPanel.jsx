@@ -12,6 +12,7 @@ import { dateTimeOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { http01Url } from '../protocols/protocolStates'
+import { environmentLabel } from './environmentLabel'
 
 export const MANUAL_DNS = 'manual'
 const ORDER_TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
@@ -52,7 +53,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
           <Section title={t('acme.orderInfo')}>
             <Facts items={[
               { label: t('acme.domains'), value: (order.domains || []).join(', ') || name, long: (order.domains || []).length > 1 },
-              [t('acme.environment'), t(order.environment === 'production' ? 'acme.production' : 'acme.staging')],
+              [t('acme.environment'), environmentLabel(t, order.environment)],
               fact(t('acme.method'), order.challenge_type?.toUpperCase()),
               !canChangeProvider && [t('acme.provider'), order.dns_provider_name || t('acme.manualDns')],
               order.is_proxy_order && (order.account_email || order.account_short_id) && [t('acme.account'), order.account_email || `${order.account_short_id}…`],
