@@ -1967,7 +1967,7 @@ A role inherited from keeps its own CAs: inheriting a role limited to some CAs g
 A CA does not cover its child CAs, and a CA created later enters no scope until it is added. **Add its child CAs** ticks every CA that exists under one when it is pressed.
 
 ### An Account Limited to Some CAs
-Give it the built-in role **No access** and the custom role (or groups): every other built-in role reads the certificates and CAs of every CA. Grant \`read:cas\` on the same CAs as the certificate permissions, since the CA choosers of the console list only the CAs the account reads.
+Give it the built-in role **No access** and the custom role (or groups): every other built-in role reads the certificates and CAs of every CA. Grant \`read:cas\` on the same CAs as the certificate permissions, since the CA choosers of the console list only the CAs the account reads. An account holding \`write:cas\` reads every CA, whatever the CAs of its \`read:cas\`.
 
 The account then sees only its CAs: lists, searches, counts, the overview, reports and exports hold only them, and a certificate, CSR, CA, approval or key recovery request of another CA answers as one that does not exist. An action its permissions do not give on a certificate's CA is refused with *Insufficient permissions for this CA*. Its pending CSRs, which have no CA yet, are those it created. Its API keys hold its scope, read again at each request.
 
