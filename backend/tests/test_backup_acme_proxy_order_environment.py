@@ -57,9 +57,10 @@ EXPECTED = [('["client.example.test"]', 'production'), ('["le.example.test"]', '
 
 def test_a_merge_of_an_older_archive_finds_the_proxy_order_again(target):
     blob = _edited(_scene(), _before_202)
-    _restore(blob, mode='merge')
+    results = _restore(blob, mode='merge')
     # One row each: the archived proxy order matched the one here instead of doubling it
     assert _environments() == EXPECTED
+    assert results['repairs'].get('202_acme_proxy_order_environment') == 1
 
 
 def test_a_replacement_by_an_older_archive_reads_custom(target):
@@ -75,8 +76,9 @@ def test_a_replacement_by_an_older_archive_reads_custom(target):
 def test_a_current_archive_is_restored_as_it_is(target, mode):
     blob = _scene()
     assert sorted((r['domains'], r['environment']) for r in _payload(blob)['acme_client_orders']) == EXPECTED
-    _restore(blob, mode=mode)
+    results = _restore(blob, mode=mode)
     assert _environments() == EXPECTED
+    assert '202_acme_proxy_order_environment' not in results['repairs']
 
 
 def test_a_proxy_order_whose_account_is_not_in_the_archive_is_left_alone():

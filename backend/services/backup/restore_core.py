@@ -486,7 +486,7 @@ class RestoreCoreMixin:
         self._check_serial_duplicates(backup_data)
         upgrade_archived_permissions(backup_data)
         fold_archived_read_cas(backup_data)
-        repair_archive(backup_data)
+        archive_repairs = repair_archive(backup_data)
         windows_warnings: List[str] = []
         # Before the profiles: their section is what marks a 3.0 archive
         upgrade_archived_tsa_signer(backup_data)
@@ -630,7 +630,7 @@ class RestoreCoreMixin:
                 checkpoint('relink')
                 results['relinked'] = relink_references(backup_data, plan)
                 link_restored_connectors(backup_data)
-                results['repairs'] = replay_repairs(backup_data, plan)
+                results['repairs'] = {**archive_repairs, **replay_repairs(backup_data, plan)}
                 db.session.flush()
                 # The rows written take the revocation their CA records, as the hourly pass does
                 aligned = self._align_restored_revocations(plan) + self._align_kept_revocations()
