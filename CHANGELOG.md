@@ -16,7 +16,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
-- RBAC: `write:cas`, which is always held on every CA, now includes `read:cas` on every CA, for roles, groups and API keys; a `read:cas` limited to some CAs beside it no longer narrows what that account reads (#504).
+- RBAC: `write:cas`, which is always held on every CA, now includes `read:cas` on every CA, for roles, groups and API keys; a `read:cas` limited to some CAs beside it is stored as held on every CA (migration 201, saves and restores), and the role and group editors show it included in `write:cas` (#504).
 
 ### Fixed
 
