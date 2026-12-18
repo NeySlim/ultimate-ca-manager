@@ -14,6 +14,7 @@ import { dateOf, dateTimeOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
 import { copyRow, fact } from '../../components/atelier/facts'
 import { SlotDock } from '../protocols/dockSlot'
+import { environmentLabel } from './environmentLabel'
 
 const EXPORT_PAGE_SIZE = 100
 const EXPORT_MAX_ROWS = 10000
@@ -31,7 +32,7 @@ export default function HistoryTab({ history, total, page, perPage, onPageChange
     : r.source === 'acme_client' ? (r.ca_account_label || t('certificates.sourceAcmeClient')) : t('acme.localAcmeLabel'))
   const pill = (r) => <Pill label={t(r.revoked ? 'common.revoked' : 'common.valid')} tone={r.revoked ? 'bad' : 'good'} />
   const environment = (r) => (!r.environment ? '—' : r.environment === 'local' || r.source === 'acme' ? t('acme.localAcmeLabel')
-    : t(r.environment === 'production' ? 'acme.production' : 'acme.staging'))
+    : environmentLabel(t, r.environment))
   const pages = Math.max(1, Math.ceil(total / perPage))
   const start = total ? (page - 1) * perPage + 1 : 0
   const narrowed = Boolean(search || filterSource || filterCA || filterStatus.length)

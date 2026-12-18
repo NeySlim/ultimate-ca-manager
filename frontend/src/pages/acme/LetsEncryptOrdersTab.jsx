@@ -14,6 +14,7 @@ import OrderDetailPanel from './OrderDetailPanel'
 import ChangeDnsProviderDialog from './ChangeDnsProviderDialog'
 import { useBulkAction } from '../../hooks/useBulkAction'
 import { acmeService } from '../../services'
+import { environmentLabel } from './environmentLabel'
 
 const ORDER_STATUSES = ['pending', 'processing', 'validating', 'ready', 'valid', 'issued', 'invalid']
 const TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
@@ -35,7 +36,7 @@ export default function LetsEncryptOrdersTab({
   const present = ORDER_STATUSES.filter((s) => clientOrders.some((o) => statusOf(o) === s))
   const name = (o) => o.primary_domain || o.domains?.[0] || t('common.unknown')
   const pill = (o) => <Pill label={stateLabel(t, o.status)} tone={TONES[statusOf(o)] || 'muted'} />
-  const env = (o) => t(o.environment === 'production' ? 'acme.production' : 'acme.staging')
+  const env = (o) => environmentLabel(t, o.environment)
   const account = (o) => o.acme_client_account_label || o.account_email || (o.account_short_id ? `${o.account_short_id}…` : '—')
   // The page reads every order of the client (up to its cap): sorted and paged here
   const sortParam = useSortParam(NEWEST, SORT_KEYS)
