@@ -81,8 +81,9 @@ def test_copy_outside_the_read_scope_is_not_named(app, auth_client):
 
 
 @pytest.mark.parametrize('path', ['upload', '/api/v2/cas/import', '/api/v2/certificates/import', 'smart'])
-def test_no_copy_named_outside_the_callers_read_scope(app, path):
-    """write:cas is global, read:cas limited to the CA in waiting: the copy beside it is not named."""
+def test_a_ca_writer_sees_the_copy_named_whatever_its_read_limit(app, path):
+    """write:cas on every CA holds read:cas on every CA: a stored read:cas limit to the CA in waiting
+    still names the copy beside it (the narrowing itself: test_copy_outside_the_read_scope_is_not_named)."""
     from tests.ca_scope_support import World
     world = World(app)
     try:
@@ -100,8 +101,8 @@ def test_no_copy_named_outside_the_callers_read_scope(app, path):
         assert r.status_code == 200, r.data
         data = r.get_json()['data']
         assert _row(app, pending_id)['csr'] is None and _row(app, copy_id) is not None
-        assert data.get('id', pending_id) == pending_id
-        assert data['warning_details'] == [] and f'{cn} copy'.encode() not in r.data
+        assert [d['duplicate_id'] for d in data['warning_details']
+                if d['code'] == 'keyless_duplicate_ca'] == [copy_id], data
     finally:
         world.clean()
 
