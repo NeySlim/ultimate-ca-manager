@@ -106,7 +106,7 @@ def test_a_database_without_the_tables_is_left_alone():
     assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
-def test_a_partial_schema_is_read_with_what_it_has():
+def test_a_partial_schema_is_read_with_what_it_has(caplog):
     """An old or minimal database: a table without permissions is skipped, one without name is still folded."""
     conn = sqlite3.connect(':memory:')
     conn.execute(f"CREATE TABLE {ROLES} (id INTEGER PRIMARY KEY, scoped_permissions JSON)")
@@ -114,7 +114,10 @@ def test_a_partial_schema_is_read_with_what_it_has():
     conn.execute(f"CREATE TABLE {GROUPS} (id INTEGER PRIMARY KEY, permissions JSON, scoped_permissions JSON)")
     conn.execute(f"INSERT INTO {GROUPS} VALUES (1, ?, ?)", (json.dumps(['write:cas']), json.dumps(['read:cas'])))
     conn.commit()
-    _step().upgrade(conn)
+    with caplog.at_level(logging.INFO):
+        _step().upgrade(conn)
+    assert [r.getMessage() for r in caplog.records if '[201]' in r.getMessage()] == [
+        f'[201] group None (#1): read:cas limited beside write:cas normalised to every CA ({GROUPS})']
     assert conn.execute(f"SELECT scoped_permissions FROM {ROLES}").fetchone() == (json.dumps(['read:cas']),)
     perms, scoped = conn.execute(f"SELECT permissions, scoped_permissions FROM {GROUPS}").fetchone()
     assert json.loads(perms) == ['write:cas', 'read:cas'] and scoped is None

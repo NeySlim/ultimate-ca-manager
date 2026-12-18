@@ -36,7 +36,7 @@ def folded(permissions, scoped):
 
 
 def _name(columns):
-    # A partial schema (an old or a test database) may lack the name: the log line then says NULL
+    # A partial schema (an old or a test database) may lack the name: the log line then says None
     return 'name' if 'name' in columns else 'NULL'
 
 
