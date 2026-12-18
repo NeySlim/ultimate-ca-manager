@@ -5190,6 +5190,10 @@ Newest first, 100 per page at most (`per_page`, default 100); `meta` gives `tota
 and `total_pages`. Orders left `pending` for more than 7 days, whose order at the CA has expired
 or whose expiry is unknown, are removed by the renewal task.
 
+An order's `environment` is `staging` or `production` when its CA account uses the Let's
+Encrypt staging or production directory URL exactly, and `custom` for any other CA; orders of
+the ACME proxy follow the same rule. The `environment` filter takes these three values.
+
 Each order carries `renewal_failures`, `renewal_retry_daily`, `last_error_at` and
 `error_message`, and `upstream_revocations_owed`: the replaced certificates whose revocation the
 CA has not confirmed yet (with `acme.revoke_on_renewal`). The renewal task sends them again

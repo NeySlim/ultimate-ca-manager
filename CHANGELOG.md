@@ -20,7 +20,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
-- ACME: orders and certificate history on a CA other than Let's Encrypt showed their environment as Staging (Test in French); they now read Custom CA (#507), reported by @gjarassier, by @Hemsby.
+- ACME: orders of the ACME client and of the ACME proxy on a CA other than Let's Encrypt showed their environment as Staging or Production; they now read Custom CA everywhere, existing proxy orders and restored archives included (#507, reported by @gjarassier, thanks @Hemsby).
 - Certificates: the History tab lost a certificate's audit entries once 100 operations on other certificates had followed them, and under SQLite a new certificate could show the history of a deleted one that had the same id; the tab now reads this certificate's own entries from its creation on, and certificate ids are never reused (#503).
 - Activity: **Inspect the certificate** on an entry older than the certificate now holding its id warns that the certificate it names was deleted instead of opening the later one (#503).
 - Database: a switch between SQLite and PostgreSQL no longer hands out again the id of a deleted certificate, CA or template (#503).
