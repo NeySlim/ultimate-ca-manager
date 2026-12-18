@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
+from utils.serial_format import CANONICAL_MIGRATION
 
 logger = logging.getLogger(__name__)
 
@@ -80,15 +81,19 @@ def key_generated_by_ucm(public_key) -> bool:
     return generated_key_origin(public_key) is not None
 
 
+# The _migrations row of step 192, named as migrations._from_2_254.recorded names it, so a
+# restore reading it imports no migration
+RECORDING_STEP = f'{CANONICAL_MIGRATION}/192_generated_keys'
+
+
 def recording_began_at():
     """When step 192 ran on this database (naive UTC), None where it never ran."""
     from datetime import datetime
     from sqlalchemy import text
-    from migrations._from_2_254 import recorded
     try:
         with db.session.begin_nested():
             applied = db.session.execute(text("SELECT applied_at FROM _migrations WHERE name = :n"),
-                                         {'n': recorded('192_generated_keys')}).scalar()
+                                         {'n': RECORDING_STEP}).scalar()
     except Exception:  # noqa: BLE001 - no registry: nothing was held before the recording
         return None
     if applied is None or isinstance(applied, datetime):
