@@ -220,19 +220,19 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
   const savedSpn = parseSpn(settings?.kerberos_spn)
   const spnLocked = Boolean(settings?.kerberos_spn && settings?.keytab_set)
   const spnService = savedSpn?.service || 'HTTP'
-  const wstepBlocked = hasWstep && !settings.wstep_enabled && !canWstep
+  // WSTEP is the operator's to tick: without write:wstep the box is held and the step passes without it
+  const wstepLocked = hasWstep && !settings.wstep_enabled && !canWstep
   const hostProblem = spnLocked ? null : serviceHostProblem(host)
 
   const nextSettings = () => run(async () => {
     const s = await loadSettings()
     if (s.library_available === false) { setError(t(`${P}libraryMissing`)); return }
     const readable = 'wstep_enabled' in s
-    if (readable && !s.wstep_enabled && !canWstep) { setError(t(`${P}wstepPermission`)); return }
     const locked = Boolean(s.kerberos_spn && s.keytab_set)
     const service = parseSpn(s.kerberos_spn)?.service || 'HTTP'
     const patch = {}
     if (!s.xcep_enabled && xcepOn) patch.xcep_enabled = true
-    if (readable && !s.wstep_enabled && wstepOn) patch.wstep_enabled = true
+    if (readable && !s.wstep_enabled && wstepOn && canWstep) patch.wstep_enabled = true
     if (!s.kerberos_enabled && kerberosOn) patch.kerberos_enabled = true
     if (!locked) {
       const problem = serviceHostProblem(host)
@@ -290,7 +290,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
             ? switchRow('forest-wizard-wstep', 'wstep_enabled', 'xcepWstep.wstepTitle', wstepOn, setWstepOn,
               !settings.wstep_enabled && <small>{t(`${P}wstepTls`)}</small>)
             : <p className="small muted" data-testid="forest-wizard-wstep-unreadable">{t(`${P}wstepUnreadable`)}</p>}
-          {wstepBlocked && <Notice tone="warn" role="status">{t(`${P}wstepPermission`)}</Notice>}
+          {wstepLocked && <Notice role="status">{t(`${P}wstepPermission`)}</Notice>}
           {switchRow('forest-wizard-kerberos', 'kerberos_enabled', 'xcepWstep.kerberosTitle', kerberosOn, setKerberosOn)}
         </fieldset>
         <Input id="forest-wizard-host" full label={t(`${P}serviceHost`)} value={spnLocked ? (savedSpn?.host ?? '') : host} readOnly={spnLocked || undefined} disabled={busy}
@@ -757,7 +757,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
   const stepLabels = [t(`${P}stepSettings`), t(`${P}stepConnector`), t(`${P}stepProfile`), t(`${P}stepKeytab`), t(`${P}stepStations`)]
   const bodies = [renderSettings, renderConnector, renderProfile, renderKeytab, renderStations]
   const nexts = [nextSettings, nextConnector, nextProfile, nextKeytab]
-  const nextDisabled = (step === 0 && (!settings || libraryMissing || wstepBlocked))
+  const nextDisabled = (step === 0 && (!settings || libraryMissing))
     || (step === 1 && !choosable)
     || (step === 3 && (!profile || foreign.length > 0))
 

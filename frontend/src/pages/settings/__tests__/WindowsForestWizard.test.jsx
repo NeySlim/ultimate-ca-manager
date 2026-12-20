@@ -208,13 +208,16 @@ describe('step 1: shared settings', () => {
     expect(callsOf('updateSettings')).toEqual([['updateSettings', { kerberos_spn: 'host/pki.example.com' }]])
   })
 
-  it('WSTEP off without write:wstep blocks with the permission named', async () => {
-    server.settings = { ...ON, wstep_enabled: false }
+  it('WSTEP off without write:wstep: the box disabled, the permission named, the step passes without it', async () => {
+    server.settings = { ...ON, wstep_enabled: false, xcep_enabled: false }
     open({ granted: ALL.filter((p) => p !== 'write:wstep') })
     await idle()
     expect(screen.getByText(`${P}wstepPermission`)).toBeInTheDocument()
     expect(document.getElementById('forest-wizard-wstep')).toBeDisabled()
-    expect(nextButton()).toBeDisabled()
+    expect(nextButton()).toBeEnabled()
+    next()
+    await atStep('stepConnector')
+    expect(callsOf('updateSettings')).toEqual([['updateSettings', { xcep_enabled: true }]])
   })
 
   it('passes with WSTEP unreadable, sending nothing for it', async () => {
@@ -677,6 +680,17 @@ describe('step 5: stations', () => {
     const row = within(list).getByText(`${P}ready.realmKey`).closest('li')
     expect(within(row).getByText(`${P}todo`)).toBeInTheDocument()
     expect(within(within(list).getByText(`${P}ready.xcep`).closest('li')).getByText('common.ok')).toBeInTheDocument()
+  })
+
+  it('keeps WSTEP off in À faire', async () => {
+    server.settings = { ...ON, wstep_enabled: false }
+    server.profile = { ...PROFILE }
+    server.connectors = [CORP]
+    open({ granted: ALL.filter((p) => p !== 'write:wstep'), resume: { step: 4, connectorId: 4, profileId: 9 } })
+    await atStep('stepStations')
+    await idle()
+    const row = within(screen.getByTestId('forest-wizard-readiness')).getByText(`${P}ready.wstep`).closest('li')
+    expect(within(row).getByText(`${P}todo`)).toBeInTheDocument()
   })
 
   it('Vérifier à nouveau reads the profile and the settings again', async () => {
