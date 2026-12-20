@@ -8020,6 +8020,7 @@
       "savedTestFailed": "Der Connector ist gespeichert, aber sein Test ist fehlgeschlagen: {{message}}",
       "connectorFixLink": "Im Reiter Active Directory korrigieren",
       "templatesNone": "Keine angehakt: Die Vorlagen der CA werden angeboten.",
+      "templatesUnreadable": "Ihre Berechtigungen erlauben das Lesen der Vorlagen nicht: Sie können hier nicht ausgewählt werden.",
       "autoenroll": "Autoregistrierung",
       "noAutoenroll": "Keine aktive Vorlage hat die Autoregistrierung: Die Autoregistrierung per GPO wird nichts anfragen.",
       "templatesLink": "Vorlagen öffnen",

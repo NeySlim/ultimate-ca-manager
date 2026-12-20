@@ -433,6 +433,15 @@ describe('step 3: profile', () => {
     expect(document.getElementById('forest-wizard-default')).toBeNull()
   })
 
+  it('passes to the profile step when the templates are not readable, and says so', async () => {
+    api.templates.getAll = record('getTemplates', () => { throw refusal(403, 'Permission denied') })
+    await toProfile()
+    expect(screen.getByText(`${P}templatesUnreadable`)).toBeInTheDocument()
+    expect(screen.queryByText('Permission denied')).toBeNull()
+    expect(screen.queryByTestId('forest-wizard-no-autoenroll')).toBeNull()
+    expect(document.getElementById('forest-wizard-profile-name')).toHaveValue('CORP.EXAMPLE')
+  })
+
   it('shows the server refusal in the step', async () => {
     await toProfile()
     api.windows.create = record('createProfile', () => { throw refusal(409, 'realm CORP.EXAMPLE is already served') })

@@ -8020,6 +8020,7 @@
       "savedTestFailed": "Il connettore è salvato, ma il suo test non è riuscito: {{message}}",
       "connectorFixLink": "Correggilo nella scheda Active Directory",
       "templatesNone": "Nessuno spuntato: vengono offerti i modelli della CA.",
+      "templatesUnreadable": "I suoi permessi non consentono di leggere i modelli: non possono essere scelti qui.",
       "autoenroll": "registrazione automatica",
       "noAutoenroll": "Nessun modello attivo ha la registrazione automatica: la registrazione automatica via GPO non chiederà nulla.",
       "templatesLink": "Apri i modelli",

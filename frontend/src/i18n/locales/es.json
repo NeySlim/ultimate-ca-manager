@@ -8021,6 +8021,7 @@
       "savedTestFailed": "El conector está guardado, pero su prueba falló: {{message}}",
       "connectorFixLink": "Corregirlo en la pestaña Active Directory",
       "templatesNone": "Ninguna marcada: se ofrecen las plantillas de la CA.",
+      "templatesUnreadable": "Sus permisos no le permiten leer las plantillas: no se pueden elegir aquí.",
       "autoenroll": "autoinscripción",
       "noAutoenroll": "Ninguna plantilla activa tiene la autoinscripción: la autoinscripción por GPO no pedirá nada.",
       "templatesLink": "Abrir las plantillas",

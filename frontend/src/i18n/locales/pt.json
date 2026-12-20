@@ -8020,6 +8020,7 @@
       "savedTestFailed": "O conector está guardado, mas o seu teste falhou: {{message}}",
       "connectorFixLink": "Corrigi-lo no separador Active Directory",
       "templatesNone": "Nenhum marcado: são propostos os modelos da CA.",
+      "templatesUnreadable": "As suas permissões não permitem ler os modelos: não podem ser escolhidos aqui.",
       "autoenroll": "inscrição automática",
       "noAutoenroll": "Nenhum modelo ativo tem a inscrição automática: a inscrição automática por GPO não pedirá nada.",
       "templatesLink": "Abrir os modelos",

@@ -90,6 +90,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
   const [settings, setSettings] = useState(null)
   const [connectors, setConnectors] = useState([])
   const [templates, setTemplates] = useState([])
+  const [templatesUnreadable, setTemplatesUnreadable] = useState(false)
   const [defaultDetail, setDefaultDetail] = useState(null)
   const [profile, setProfile] = useState(null)
 
@@ -148,9 +149,12 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
     setProfile(p)
     return p
   }
+  // Templates unreadable with the user's rights leave the step open, with none to choose
   const loadTemplates = async () => {
-    const list = dataOf(await templatesService.getAll()) || []
+    let unreadable = false
+    const list = dataOf(await templatesService.getAll().catch(() => { unreadable = true; return { data: [] } })) || []
     setTemplates(list)
+    setTemplatesUnreadable(unreadable)
     return list
   }
 
@@ -531,7 +535,8 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       <fieldset className="field full">
         <legend>{t('xcepWstep.templates')}</legend>
         <small>{t(`${P}templatesNone`)}</small>
-        {activeTemplates.length === 0 ? <p className="muted small">{t('xcepWstep.noTemplates')}</p> : (
+        {templatesUnreadable ? <p className="muted small">{t(`${P}templatesUnreadable`)}</p>
+          : activeTemplates.length === 0 ? <p className="muted small">{t('xcepWstep.noTemplates')}</p> : (
           <div className="columns-list">
             {activeTemplates.map((tpl) => (
               <label key={tpl.id} className="checkbox-line">
@@ -544,7 +549,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           </div>
         )}
       </fieldset>
-      {autoenrollTemplates.length === 0 && (
+      {!templatesUnreadable && autoenrollTemplates.length === 0 && (
         <div className="field full" data-testid="forest-wizard-no-autoenroll">
           <Notice tone="warn" role="status">
             {t(`${P}noAutoenroll`)}{' '}<Link className="text-link" to="/templates">{t(`${P}templatesLink`)}</Link>

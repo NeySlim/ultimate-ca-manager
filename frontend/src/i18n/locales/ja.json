@@ -8020,6 +8020,7 @@
       "savedTestFailed": "コネクタは保存されましたが、テストに失敗しました: {{message}}",
       "connectorFixLink": "Active Directory タブで修正",
       "templatesNone": "チェックなし: CA のテンプレートが提供されます。",
+      "templatesUnreadable": "権限によりテンプレートを読み取れないため、ここでは選択できません。",
       "autoenroll": "自動登録",
       "noAutoenroll": "自動登録が有効な有効テンプレートがありません。GPO による自動登録は何も要求しません。",
       "templatesLink": "テンプレートを開く",

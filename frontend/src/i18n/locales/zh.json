@@ -8020,6 +8020,7 @@
       "savedTestFailed": "连接器已保存，但测试失败：{{message}}",
       "connectorFixLink": "在 Active Directory 选项卡中更正",
       "templatesNone": "未勾选任何项：将提供该 CA 的模板。",
+      "templatesUnreadable": "您的权限无法读取模板：此处无法选择模板。",
       "autoenroll": "自动注册",
       "noAutoenroll": "没有启用自动注册的活动模板：通过 GPO 的自动注册将不会请求任何内容。",
       "templatesLink": "打开模板",

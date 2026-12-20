@@ -8020,6 +8020,7 @@
       "savedTestFailed": "Le connecteur est enregistré, mais son test a échoué : {{message}}",
       "connectorFixLink": "Le corriger dans l’onglet Active Directory",
       "templatesNone": "Aucun coché : les modèles de l’AC sont proposés.",
+      "templatesUnreadable": "Vos droits ne permettent pas de lire les modèles : ils ne peuvent pas être choisis ici.",
       "autoenroll": "autoinscription",
       "noAutoenroll": "Aucun modèle actif n’a l’autoinscription : l’autoinscription par GPO ne demandera rien.",
       "templatesLink": "Ouvrir les modèles",

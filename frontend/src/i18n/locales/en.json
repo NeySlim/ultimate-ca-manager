@@ -8020,6 +8020,7 @@
       "savedTestFailed": "The connector is saved, but its test failed: {{message}}",
       "connectorFixLink": "Correct it in the Active Directory tab",
       "templatesNone": "None ticked: the templates of the CA are offered.",
+      "templatesUnreadable": "Your permissions do not let you read the templates: they cannot be chosen here.",
       "autoenroll": "autoenrollment",
       "noAutoenroll": "No active template has autoenrollment on: GPO autoenrollment will ask for nothing.",
       "templatesLink": "Open the templates",
