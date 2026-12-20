@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WizardDialog, useWizardRun } from '../../components/atelier/WizardDialog'
+import { TestVerdict } from '../../components/atelier/TestVerdict'
 import { Btn, IconBtn } from '../../components/atelier/Btn'
 import { ChoiceField, Input, Notice, Select, Textarea } from '../../components/atelier/Form'
 import { acmeService } from '../../services'
@@ -604,25 +605,15 @@ export default function ProxySetupWizard({
   const verdict = () => (
     <>
       {step === 0 && dnsVerdict && (
-        <>
-          <Notice tone="bad" role="alert">{t(`${P}testFailed`, { message: dnsVerdict.message })}{verdictReason(dnsVerdict)}</Notice>
-          <div className="actions">
-            <Btn icon="left" onClick={() => setDnsVerdict(null)}>{t(`${P}fix`)}</Btn>
-            <Btn icon="right" onClick={() => passDns(dnsVerdict.id)}>{t(`${P}continueAnyway`)}</Btn>
-          </div>
-        </>
+        <TestVerdict message={dnsVerdict.message} busy={busy} onFix={() => setDnsVerdict(null)} onContinue={() => passDns(dnsVerdict.id)}>
+          {verdictReason(dnsVerdict)}
+        </TestVerdict>
       )}
       {step === 1 && zoneVerdict && (
-        <>
-          <Notice tone="bad" role="alert">
-            <span style={{ display: 'block' }}>{t(`${P}testFailedZones`)}</span>
-            {zoneVerdict.failed.map((f) => <span key={f.zone} style={{ display: 'block' }}>{zoneLine(f)}</span>)}
-          </Notice>
-          <div className="actions">
-            <Btn icon="left" onClick={() => setZoneVerdict(null)}>{t(`${P}fix`)}</Btn>
-            <Btn icon="right" onClick={forceZones} disabled={busy}>{t(`${P}continueAnyway`)}</Btn>
-          </div>
-        </>
+        <TestVerdict heading={<span style={{ display: 'block' }}>{t(`${P}testFailedZones`)}</span>} busy={busy}
+          onFix={() => setZoneVerdict(null)} onContinue={forceZones}>
+          {zoneVerdict.failed.map((f) => <span key={f.zone} style={{ display: 'block' }}>{zoneLine(f)}</span>)}
+        </TestVerdict>
       )}
     </>
   )

@@ -3130,9 +3130,6 @@
       "intro1": "Le zone per i cui nomi i tuoi client richiedono certificati.",
       "intro2": "L'account che UCM detiene presso la CA pubblica e usa per gli ordini dei tuoi client.",
       "intro3": "Dai ai tuoi client questa directory e una di queste configurazioni.",
-      "fix": "Correggi",
-      "continueAnyway": "Continua comunque",
-      "testFailed": "Il test non è riuscito: {{message}}",
       "testFailedZones": "Il test non è riuscito:",
       "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "Provider DNS",
@@ -9708,7 +9705,10 @@
       "previous": "Indietro",
       "next": "Avanti",
       "finish": "Fine",
-      "keptNote": "Quanto salvato da ogni passaggio resta salvato se chiudi."
+      "keptNote": "Quanto salvato da ogni passaggio resta salvato se chiudi.",
+      "testFailed": "Il test non è riuscito: {{message}}",
+      "fix": "Correggi",
+      "continueAnyway": "Continua comunque"
     }
   },
   "protocols": {

@@ -3130,9 +3130,6 @@
       "intro1": "客户端为其名称申请证书的区域。",
       "intro2": "UCM 在公共 CA 持有、用于客户端订单的账户。",
       "intro3": "将此目录和以下任一配置交给客户端。",
-      "fix": "修改",
-      "continueAnyway": "仍然继续",
-      "testFailed": "测试失败：{{message}}",
       "testFailedZones": "测试失败：",
       "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "DNS 提供商",
@@ -9708,7 +9705,10 @@
       "previous": "上一步",
       "next": "下一步",
       "finish": "完成",
-      "keptNote": "关闭后，每个步骤已保存的内容仍会保留。"
+      "keptNote": "关闭后，每个步骤已保存的内容仍会保留。",
+      "testFailed": "测试失败：{{message}}",
+      "fix": "修改",
+      "continueAnyway": "仍然继续"
     }
   },
   "protocols": {

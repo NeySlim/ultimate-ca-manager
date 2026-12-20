@@ -3130,9 +3130,6 @@
       "intro1": "クライアントが証明書を要求する名前のゾーンです。",
       "intro2": "UCM が公開 CA に持ち、クライアントの注文に使うアカウントです。",
       "intro3": "このディレクトリと、以下のいずれかの設定をクライアントに渡してください。",
-      "fix": "修正",
-      "continueAnyway": "このまま続行",
-      "testFailed": "テストに失敗しました: {{message}}",
       "testFailedZones": "テストに失敗しました:",
       "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "DNS プロバイダー",
@@ -9708,7 +9705,10 @@
       "previous": "前へ",
       "next": "次へ",
       "finish": "完了",
-      "keptNote": "各手順で保存した内容は、閉じても保存されたままです。"
+      "keptNote": "各手順で保存した内容は、閉じても保存されたままです。",
+      "testFailed": "テストに失敗しました: {{message}}",
+      "fix": "修正",
+      "continueAnyway": "このまま続行"
     }
   },
   "protocols": {

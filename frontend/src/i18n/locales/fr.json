@@ -862,9 +862,6 @@
       "intro1": "Les zones dont vos clients demandent des certificats.",
       "intro2": "Le compte qu’UCM détient auprès de l’AC publique et utilise pour les commandes de vos clients.",
       "intro3": "Donnez à vos clients ce répertoire et l’une de ces configurations.",
-      "fix": "Corriger",
-      "continueAnyway": "Continuer quand même",
-      "testFailed": "Le test a échoué : {{message}}",
       "testFailedZones": "Le test a échoué :",
       "zoneMessage": "{{zone}} : {{message}}",
       "dnsMode": "Fournisseur DNS",
@@ -9708,7 +9705,10 @@
       "previous": "Précédent",
       "next": "Suivant",
       "finish": "Terminer",
-      "keptNote": "Ce que chaque étape a enregistré reste enregistré si vous fermez."
+      "keptNote": "Ce que chaque étape a enregistré reste enregistré si vous fermez.",
+      "testFailed": "Le test a échoué : {{message}}",
+      "fix": "Corriger",
+      "continueAnyway": "Continuer quand même"
     }
   },
   "protocols": {

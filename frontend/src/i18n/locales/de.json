@@ -3130,9 +3130,6 @@
       "intro1": "Die Zonen, für deren Namen Ihre Clients Zertifikate anfordern.",
       "intro2": "Das Konto, das UCM bei der öffentlichen CA hält und für die Aufträge Ihrer Clients nutzt.",
       "intro3": "Geben Sie Ihren Clients dieses Verzeichnis und eine dieser Konfigurationen.",
-      "fix": "Korrigieren",
-      "continueAnyway": "Trotzdem fortfahren",
-      "testFailed": "Der Test ist fehlgeschlagen: {{message}}",
       "testFailedZones": "Der Test ist fehlgeschlagen:",
       "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "DNS-Anbieter",
@@ -9708,7 +9705,10 @@
       "previous": "Zurück",
       "next": "Weiter",
       "finish": "Fertig",
-      "keptNote": "Was jeder Schritt gespeichert hat, bleibt beim Schließen gespeichert."
+      "keptNote": "Was jeder Schritt gespeichert hat, bleibt beim Schließen gespeichert.",
+      "testFailed": "Der Test ist fehlgeschlagen: {{message}}",
+      "fix": "Korrigieren",
+      "continueAnyway": "Trotzdem fortfahren"
     }
   },
   "protocols": {

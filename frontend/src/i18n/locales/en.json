@@ -3130,9 +3130,6 @@
       "intro1": "The zones whose names your clients request certificates for.",
       "intro2": "The account UCM holds at the public CA and uses for your clients' orders.",
       "intro3": "Give your clients this directory and one of these configurations.",
-      "fix": "Fix",
-      "continueAnyway": "Continue anyway",
-      "testFailed": "The test failed: {{message}}",
       "testFailedZones": "The test failed:",
       "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "DNS provider",
@@ -9708,7 +9705,10 @@
       "previous": "Previous",
       "next": "Next",
       "finish": "Finish",
-      "keptNote": "What each step saved stays saved if you close."
+      "keptNote": "What each step saved stays saved if you close.",
+      "testFailed": "The test failed: {{message}}",
+      "fix": "Fix",
+      "continueAnyway": "Continue anyway"
     }
   },
   "protocols": {
