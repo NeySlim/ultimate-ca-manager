@@ -559,6 +559,36 @@ describe('9 first delivery', () => {
     expect(m.deploy.getTarget).toHaveBeenCalledWith(3)
   })
 
+  it('9 first delivery: the same target chosen again after a mode switch has its pinned fingerprint read again', async () => {
+    vi.useRealTimers()
+    m.deploy.testTarget.mockRejectedValue(verdict('unreachable', 'Connection refused'))
+    m.deploy.createBinding.mockImplementation(async (body) => ({ data: { ...BINDING, id: 9 + body.target_id, target_id: body.target_id }, message: 'Deploy binding created: initial deployment queued' }))
+    m.deploy.getDeliveries.mockResolvedValue({ data: [DELIVERED] })
+    m.deploy.getTarget.mockResolvedValue({ data: { ...SSH, host_key_fingerprint: 'SHA256:pinned-1' } })
+    const deliverTo = async () => {
+      next()
+      await waitFor(() => expect(stepTitle()).toBe('deploy.wizard.stepAccess'))
+      next()
+      fireEvent.click(await screen.findByRole('button', { name: 'atelier.wizard.continueAnyway' }))
+      const certPath = await waitFor(() => { const el = document.getElementById('deploy-wizard-cert-path'); expect(el).not.toBeNull(); return el })
+      fireEvent.change(certPath, { target: { value: '/etc/ssl/app.pem' } })
+      next()
+    }
+    open()
+    await screen.findByLabelText('deploy.target')
+    await deliverTo()
+    await screen.findByText('deploy.wizard.pinnedAtDelivery|SHA256:pinned-1')
+    for (const title of ['deploy.wizard.stepFiles', 'deploy.wizard.stepAccess', 'deploy.wizard.stepTarget']) {
+      fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.previous' }))
+      await waitFor(() => expect(stepTitle()).toBe(title))
+    }
+    fireEvent.click(screen.getByRole('radio', { name: 'deploy.wizard.modeNew' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'deploy.wizard.modeExisting' }))
+    await deliverTo()
+    await screen.findByText('deploy.wizard.pinnedAtDelivery|SHA256:pinned-1')
+    expect(m.deploy.getTarget).toHaveBeenCalledTimes(2)
+  })
+
   it('9 first delivery: a deployment with nothing queued says so', async () => {
     vi.useRealTimers()
     m.deploy.createBinding.mockResolvedValue({ data: { ...BINDING, id: 9 }, message: 'Deploy binding created, no deployment queued (binding or target disabled)' })

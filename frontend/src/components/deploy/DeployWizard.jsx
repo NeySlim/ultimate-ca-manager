@@ -151,6 +151,7 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
     setPinnedAtDelivery(null)
     setQueuedNone(false)
     setError('')
+    askedPin.current = null
   }
   const chooseMode = (next) => { setMode(next); forgetTarget() }
   const chooseTarget = (id) => {

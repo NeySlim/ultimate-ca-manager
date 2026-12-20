@@ -197,7 +197,10 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
       const items = within(dialog.querySelector('.columns-list')).getAllByRole('button').map((b) => b.textContent)
       // The assistant is opened as the ACME proxy one is: shown to a writer, never held as a write itself
       const deploy = dialog.querySelector('[data-action="cert-deploy"]')
-      if (deploy) expect(deploy).not.toHaveAttribute('data-write')
+      if (items.some((x) => x.includes('deploy.wizard'))) {
+        expect(deploy).not.toBeNull()
+        expect(deploy).not.toHaveAttribute('data-write')
+      }
       fireEvent.click(within(dialog).getByRole('button', { name: 'common.closeWindow' }))
       await waitFor(() => expect(screen.queryByTestId('inspector-actions-dialog')).toBeNull())
       return items
