@@ -1052,6 +1052,9 @@ Intune doesn't support a static challenge password: it issues its own encrypted,
 3. In Intune, point the device SCEP profile's server URL at this profile's \`/scep/<segment>/pkiclient.exe\` endpoint
 
 Intune-enabled profiles must have **Auto-Approve** on. Intune's enrollment flow is a synchronous validate-then-issue round trip, with no queue on Intune's side for a human to review.
+
+### SCEP setup
+**SCEP setup**, at the head of the profiles, does this in one dialog: the client (Intune for Windows or iOS/iPadOS, another MDM, a network device), the Entra app registration for Intune, created then tested by its id, the profile with its CA, template and challenge, then a sheet of the values to report. Intune gets the SCEP Server URL of each platform (Windows without \`/pkiclient.exe\`, which its client appends), the Root Certificate and its SHA-1 thumbprint, the key usages and validity of the template and the trusted certificates to deploy first, each downloadable as a DER \`.cer\`; an MDM or a device gets the URL, the challenge, the CA's thumbprints and, for a device, the Cisco IOS snippet. The public address of the sheet is not saved. **Values to report**, in a profile's detail, opens the sheet of an existing profile.
 `
   },
 
