@@ -3427,6 +3427,8 @@
       "rootCertLegend": "Certificado declarado como Root Certificate en Intune",
       "rootCertIssuing": "La CA emisora {{name}} (recomendado)",
       "rootCertRoot": "La CA raíz {{name}}: UCM emite un certificado RA para este perfil",
+      "rootCertRootHidden": "La CA raíz, no visible aquí (ver la página de las CA): UCM emite un certificado RA para este perfil",
+      "rootCertRootOutside": "La CA raíz, fuera de UCM: UCM emite un certificado RA para este perfil",
       "raCabf": "No disponible: {{name}} está en modo CA/Browser Forum, que no emite certificado RA.",
       "raRefused": "El perfil no se creó. Puede crearse sin el certificado RA.",
       "raRefusedKept": "El perfil no se modificó. Puede seguir sin el certificado RA.",

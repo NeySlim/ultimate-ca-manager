@@ -511,7 +511,9 @@ export default function ScepSetupWizard({
   }
 
   const renderProfile = () => {
-    const rootName = root ? caLabel(root) : missingCa(chain)
+    // A root this operator cannot name has a sentence of its own, never the hidden-CA words as its name
+    const rootChoice = root ? t(`${P}rootCertRoot`, { name: caLabel(root) })
+      : chain.length && chain[0].parent_id == null ? t(`${P}rootCertRootOutside`) : t(`${P}rootCertRootHidden`)
     return (
       <div className="form-fields">
         <Input id="scep-wizard-name" label={t('common.name')} required value={shownName} maxLength={NAME_MAX} disabled={busy}
@@ -544,7 +546,7 @@ export default function ScepSetupWizard({
             onChange={(v) => { setRaOn(v === 'root'); setRaRefused(false) }}
             options={[
               { value: 'issuing', label: t(`${P}rootCertIssuing`, { name: caLabel(ca) }) },
-              { value: 'root', label: t(`${P}rootCertRoot`, { name: rootName }), disabled: !!ca?.cabf_mode,
+              { value: 'root', label: rootChoice, disabled: !!ca?.cabf_mode,
                 hint: ca?.cabf_mode ? t(`${P}raCabf`, { name: caLabel(ca) }) : undefined },
             ]} />
         )}

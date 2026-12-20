@@ -3427,6 +3427,8 @@
       "rootCertLegend": "Intune で Root Certificate として指定する証明書",
       "rootCertIssuing": "発行 CA {{name}} (推奨)",
       "rootCertRoot": "ルート CA {{name}}: UCM がこのプロファイル用の RA 証明書を発行します",
+      "rootCertRootHidden": "ルート CA（ここでは表示されません。CA のページを参照）: UCM がこのプロファイル用の RA 証明書を発行します",
+      "rootCertRootOutside": "ルート CA（UCM 外）: UCM がこのプロファイル用の RA 証明書を発行します",
       "raCabf": "利用できません: {{name}} は CA/Browser Forum モードで、RA 証明書を発行しません。",
       "raRefused": "プロファイルは作成されませんでした。RA 証明書なしで作成できます。",
       "raRefusedKept": "プロファイルは変更されませんでした。RA 証明書なしのままにできます。",

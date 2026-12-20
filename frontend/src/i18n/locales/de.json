@@ -3427,6 +3427,8 @@
       "rootCertLegend": "In Intune als Root Certificate angegebenes Zertifikat",
       "rootCertIssuing": "Die ausstellende CA {{name}} (empfohlen)",
       "rootCertRoot": "Die Stamm-CA {{name}}: UCM stellt für dieses Profil ein RA-Zertifikat aus",
+      "rootCertRootHidden": "Die Stamm-CA, hier nicht sichtbar (siehe Seite der CAs): UCM stellt für dieses Profil ein RA-Zertifikat aus",
+      "rootCertRootOutside": "Die Stamm-CA, außerhalb von UCM: UCM stellt für dieses Profil ein RA-Zertifikat aus",
       "raCabf": "Nicht verfügbar: {{name}} ist im CA/Browser-Forum-Modus, der kein RA-Zertifikat ausstellt.",
       "raRefused": "Das Profil wurde nicht erstellt. Es kann ohne das RA-Zertifikat erstellt werden.",
       "raRefusedKept": "Das Profil wurde nicht geändert. Es kann ohne das RA-Zertifikat bleiben.",

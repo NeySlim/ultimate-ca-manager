@@ -947,6 +947,27 @@ describe('a CA this operator does not see is not called outside UCM', () => {
   })
 })
 
+describe('the RA choice names a root this operator does not see in a sentence of its own', () => {
+  const rootLabel = () => screen.getByRole('radio', { name: new RegExp(`${P.replace(/\./g, '\\.')}rootCertRoot`) }).closest('label').textContent
+  it('a hidden root: its own text, the hidden-CA words not spliced in as a name', async () => {
+    await open({ cas: [CAS[1]] })
+    await toProfile('intune')
+    expect(rootLabel()).toBe(`${P}rootCertRootHidden`)
+  })
+
+  it('a root outside UCM: its own text', async () => {
+    await open({ cas: [{ ...CAS[1], parent_id: null }] })
+    await toProfile('intune')
+    expect(rootLabel()).toBe(`${P}rootCertRootOutside`)
+  })
+
+  it('a root in the list is named', async () => {
+    await open()
+    await toProfile('intune')
+    expect(rootLabel()).toBe(`${P}rootCertRoot {"name":"Root CA"}`)
+  })
+})
+
 describe('.cer download asks the DER export', () => {
   it('per CA of the chain, saved as <name>.cer', async () => {
     server.profiles = [{ id: 51, name: 'Routers', url_slug: 'routers', ca_refid: 'r3', intune_enabled: false, challenge_set: true }]

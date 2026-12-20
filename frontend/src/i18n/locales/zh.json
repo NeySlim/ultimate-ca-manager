@@ -3427,6 +3427,8 @@
       "rootCertLegend": "在 Intune 中声明为 Root Certificate 的证书",
       "rootCertIssuing": "签发 CA {{name}}（推荐）",
       "rootCertRoot": "根 CA {{name}}：UCM 为此配置文件签发 RA 证书",
+      "rootCertRootHidden": "根 CA（此处不可见，参见 CA 页面）：UCM 为此配置文件签发 RA 证书",
+      "rootCertRootOutside": "UCM 之外的根 CA：UCM 为此配置文件签发 RA 证书",
       "raCabf": "不可用：{{name}} 处于 CA/Browser Forum 模式，该模式不签发 RA 证书。",
       "raRefused": "配置文件未创建。可以在不使用 RA 证书的情况下创建。",
       "raRefusedKept": "配置文件未更改。可以保持不使用 RA 证书。",
