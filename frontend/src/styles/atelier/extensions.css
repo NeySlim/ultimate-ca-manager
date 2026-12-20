@@ -600,7 +600,7 @@
 .atl .opn-report-group .record-list>li .chip{align-self:flex-start}
 /* The step bar (Steps): the mockup's `.steps` as an ordered list; only the number's circle takes the step's
    circle, a step done is a plain button back to it; on a phone the other steps keep their number only. */
-.atl ol.steps{list-style:none;padding:0;flex-wrap:wrap}
+.atl ol.steps{list-style:none;padding:0;margin:0 0 22px;flex-wrap:wrap}
 .atl .steps .step .step-label{width:auto;height:auto;border:0;border-radius:0;background:none;display:inline;font-size:inherit}
 .atl .steps .step .sr-only{width:1px;height:1px;border:0}
 .atl .steps .step-go{display:flex;gap:8px;align-items:center;padding:0;min-height:32px;color:inherit;text-align:start}
