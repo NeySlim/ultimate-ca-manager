@@ -775,6 +775,14 @@ describe('opened from the dock', () => {
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('GEN-SECRET-1')
   })
 
+  it('a regeneration from the dock leaves the challenge the setup keeps for its own profile', async () => {
+    server.profiles = [DEVICE_PROFILE]
+    const { onResume } = await open({ sheetId: 51, resume: { profileId: 40, challenge: { profileId: 40, value: 'X' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'scep.regenerate' }))
+    await screen.findByTestId('scep-wizard-challenge-value')
+    expect(onResume.mock.calls.filter(([patch]) => 'challenge' in patch)).toEqual([])
+  })
+
   it('a device: the Cisco snippet on the HTTP address when SCEP serves over HTTP', async () => {
     server.config.plain_http = true
     server.profiles = [DEVICE_PROFILE]

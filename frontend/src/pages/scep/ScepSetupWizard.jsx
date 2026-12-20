@@ -173,7 +173,8 @@ export default function ScepSetupWizard({
     ? list.map((p) => (sameId(p.id, saved.id) ? { ...p, ...saved } : p)) : [...list, saved]))
   const keepApp = (saved) => setApps((list) => (list.some((a) => sameId(a.id, saved.id))
     ? list.map((a) => (sameId(a.id, saved.id) ? { ...a, ...saved } : a)) : [...list, saved]))
-  const keepChallenge = (value) => { setChallenge(value); tell({ challenge: value }) }
+  // The resume holds the setup's own challenge: one regenerated from a profile's dock stays in this dialog
+  const keepChallenge = (value) => { setChallenge(value); if (!sheet) tell({ challenge: value }) }
 
   // ── Client ──
   const enableScep = () => run(async () => {
