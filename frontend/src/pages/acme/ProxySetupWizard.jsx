@@ -435,8 +435,10 @@ export default function ProxySetupWizard({
   // ── Step 4 ──
   const proxyBase = publicBaseUrl(settings.acme_proxy_public_base_url, '/acme/proxy')
   const proxyUrl = proxyDirectoryUrl(proxyBase, account)
-  const snippets = useMemo(() => buildProxySnippets({ directoryUrl: proxyUrl, domain: firstZone, eab: eabRequired }),
-    [proxyUrl, firstZone, eabRequired])
+  // The contact the account holds (as step 3 set it), else the one typed there
+  const snippetEmail = account?.email || email.trim()
+  const snippets = useMemo(() => buildProxySnippets({ directoryUrl: proxyUrl, domain: firstZone, email: snippetEmail, eab: eabRequired }),
+    [proxyUrl, firstZone, snippetEmail, eabRequired])
   const snippet = snippets.find((s) => s.id === snippetId) || snippets[0]
   const copyText = async (value) => { if (await copy(value)) showSuccess(t('common.copied')) }
 

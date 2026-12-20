@@ -74,7 +74,7 @@ function traefikConfig({ directoryUrl, domain, email, eab }) {
 
 /** The three clients' configuration for one proxy directory and one domain: [{ id, parts: [{ id, path?, code }] }]. */
 export function buildProxySnippets({ directoryUrl, domain = 'app.example.com', email = 'admin@example.com', eab = false }) {
-  const args = { directoryUrl, domain: domain || 'app.example.com', email, eab }
+  const args = { directoryUrl, domain: domain || 'app.example.com', email: String(email || '').trim() || 'admin@example.com', eab }
   return [
     { id: 'certbot', parts: [{ id: 'command', code: certbotCommand(args) }] },
     { id: 'acmesh', parts: [{ id: 'file', path: '~/.acme.sh/dnsapi/dns_ucmproxy.sh', code: ACMESH_DNSAPI }, { id: 'command', code: acmeShCommand(args) }] },

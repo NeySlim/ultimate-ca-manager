@@ -78,6 +78,15 @@ certificatesResolvers:
     }
   })
 
+  it('writes the contact e-mail given, the placeholder when none is', () => {
+    const mine = buildProxySnippets({ directoryUrl: URL, domain: 'app.example.com', email: 'pki@corp.example.org' })
+    expect(byId(mine, 'certbot').parts[0].code).toContain('--agree-tos -m pki@corp.example.org \\')
+    expect(byId(mine, 'traefik').parts[0].code).toContain('      email: pki@corp.example.org\n')
+    for (const email of ['', '  ', null]) {
+      expect(byId(buildProxySnippets({ directoryUrl: URL, email }), 'certbot').parts[0].code).toContain('-m admin@example.com \\')
+    }
+  })
+
   it('puts a placeholder where no domain is known yet', () => {
     expect(byId(buildProxySnippets({ directoryUrl: URL }), 'certbot').parts[0].code).toContain('-d app.example.com')
   })

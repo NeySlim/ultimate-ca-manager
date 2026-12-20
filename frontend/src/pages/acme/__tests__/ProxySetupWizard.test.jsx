@@ -639,6 +639,23 @@ describe('step 4: clients', () => {
     expect(onOpenEab).toHaveBeenCalled()
   })
 
+  it('writes the account\'s contact e-mail in the snippets', () => {
+    at4({ caAccounts: [{ id: 5, label: 'Z', is_registered: true, email: 'pki@corp.example.org' }] })
+    expect(screen.getByTestId('proxy-wizard-snippet-certbot-command')).toHaveTextContent('-m pki@corp.example.org')
+    fireEvent.click(screen.getByRole('button', { name: 'Traefik' }))
+    expect(screen.getByTestId('proxy-wizard-snippet-traefik-config')).toHaveTextContent('email: pki@corp.example.org')
+  })
+
+  it('writes the e-mail typed at step 3 in the snippets', async () => {
+    open({ resume: { step: 2, providerId: 3 }, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }] })
+    type(`${P}email`, 'ops@example.net')
+    await waitFor(() => expect(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/)).not.toBeDisabled())
+    fireEvent.click(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/))
+    next()
+    await atStep('stepClients')
+    expect(screen.getByTestId('proxy-wizard-snippet-certbot-command')).toHaveTextContent('-m ops@example.net')
+  })
+
   it('finishes', () => {
     const { onFinish } = at4()
     fireEvent.click(screen.getByRole('button', { name: `${P}finish` }))
