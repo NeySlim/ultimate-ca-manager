@@ -39,6 +39,7 @@ import { effectiveDnsUpdatePort } from './acme/dnsUpdatePort'
 import DnsProviderForm from './acme/DnsProviderForm'
 import DomainForm from './acme/DomainForm'
 import LocalDomainForm from './acme/LocalDomainForm'
+import ProxySetupWizard from './acme/ProxySetupWizard'
 import { Notice, ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider, SlotDock } from './protocols/dockSlot'
 import { ACCOUNT_TONES, accountLabel, accountContact } from './protocols/protocolStates'
@@ -145,6 +146,9 @@ export default function ACMEPage() {
   const [upstreamCreate, setUpstreamCreate] = useState(0)
   const [testingConnection, setTestingConnection] = useState(false)
   const [connectionResult, setConnectionResult] = useState(null)
+  // The proxy setup: what it created survives its close (a reopening picks it up), not a reload of the page
+  const [proxyWizardOpen, setProxyWizardOpen] = useState(false)
+  const [proxyResume, setProxyResume] = useState({})
 
   // History filters
   const [historyFilterStatus, setHistoryFilterStatus] = useState([])
@@ -429,6 +433,13 @@ export default function ACMEPage() {
     } finally {
       setTestingConnection(false)
     }
+  }
+
+  // Every close reads the page again: the steps saved providers, domains, accounts and settings
+  const closeProxyWizard = (tab) => {
+    setProxyWizardOpen(false)
+    if (tab) setActiveTab(tab)
+    loadData()
   }
 
   // =========================================================================
@@ -1025,7 +1036,7 @@ export default function ACMEPage() {
     ),
     letsencrypt: loading ? <SkeletonPanel label={t('common.loading')} /> : (
       <LetsEncryptTab clientSettings={clientSettings} caAccounts={caAccounts} canWrite={canWrite('acme')} onSaved={(saved = {}) => { setConnectionResult(null); if ('restartRequired' in saved) setDnsRestartRequired(saved.restartRequired); return loadData() }}
-        restartRequired={dnsRestartRequired}
+        restartRequired={dnsRestartRequired} onSetupProxy={() => setProxyWizardOpen(true)}
         onRegisterProxy={handleRegisterProxy} onUnregisterProxy={handleUnregisterProxy}
         onResetProxyAccount={handleResetProxyAccount} onTestConnection={handleTestConnection} testingConnection={testingConnection} connectionResult={connectionResult} />
     ),
@@ -1079,6 +1090,9 @@ export default function ACMEPage() {
     history: t('acme.historyTotal', { count: historyTotal }),
   }
   const w = canWrite('acme')
+  const proxySetup = (id) => w && CLIENT_VIEWS.includes(activeTab) && (
+    <Btn icon="settings" id={id} onClick={() => setProxyWizardOpen(true)}>{t('acme.proxyWizard.open')}</Btn>
+  )
   const create = {
     accounts: w && <Btn tone="primary" icon="plus" id="acme-new-account" onClick={() => setShowCreateModal(true)}>{t('acme.newAccount')}</Btn>,
     localdomains: w && <Btn tone="primary" icon="plus" onClick={() => { setSelectedLocalDomain(null); setShowLocalDomainModal(true) }}>{t('acme.addDomain')}</Btn>,
@@ -1100,6 +1114,7 @@ export default function ACMEPage() {
         <PageHead title="ACME" total={totals[activeTab]} intent={t('shell.moduleDesc.acme')}
           actions={<>
             <Btn icon="copy" id="acme-copy-directory" onClick={async () => { if (await copy(directoryUrl)) showSuccess(t('common.copied')) }}>{t('acme.copyDirectory')}</Btn>
+            {proxySetup('acme-proxy-setup') || null}
             {create || null}
           </>} />
         <ViewSwitch id="acme-view" label={t('protocols.view')} value={activeTab} onChange={setActiveTab}
@@ -1113,8 +1128,16 @@ export default function ACMEPage() {
         {/* The phone hides the head's secondary buttons: the directory URL stays one tap away under the view */}
         <p className="phone-only">
           <Btn icon="copy" id="acme-copy-directory-phone" onClick={async () => { if (await copy(directoryUrl)) showSuccess(t('common.copied')) }}>{t('acme.copyDirectory')}</Btn>
+          {proxySetup('acme-proxy-setup-phone') || null}
         </p>
       </Zone>
+      {proxyWizardOpen && (
+        <ProxySetupWizard dnsProviders={dnsProviders} dnsProviderTypes={dnsProviderTypes} acmeDomains={acmeDomains} caAccounts={caAccounts}
+          clientSettings={clientSettings} eabRequired={eabRequired} canDelete={canDelete('acme')}
+          resume={proxyResume} onResume={(patch) => setProxyResume((r) => ({ ...r, ...patch }))}
+          onClose={() => closeProxyWizard()} onOpenEab={() => closeProxyWizard('eab')}
+          onFinish={() => { setProxyResume((r) => ({ ...r, step: 0 })); closeProxyWizard('letsencrypt') }} />
+      )}
       {/* Create Account Modal */}
       <Modal open={showCreateModal} onClose={() => setShowCreateModal(false)} title={t('acme.createAccountTitle')} size="sm" testId="acme-account-dialog">
         <CreateAccountForm onSubmit={handleCreate} onCancel={() => setShowCreateModal(false)} />

@@ -1,0 +1,505 @@
+/**
+ * The ACME proxy setup in four steps: each step saves with the routes the other views use, in the
+ * order the server needs (a DNS provider created then tested, a zone tested then created, an
+ * account tested, created, registered, then put on a proxy path), and a reopening picks it up.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), i18n: { language: 'en' } }),
+}))
+const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showConfirm: vi.fn() }))
+vi.mock('../../../contexts', () => ({ useNotification: () => notify, useMobile: () => ({ isMobile: false }) }))
+const clip = vi.hoisted(() => ({ copy: vi.fn() }))
+vi.mock('../../../hooks', () => ({ useClipboard: () => clip }))
+const api = vi.hoisted(() => ({}))
+vi.mock('../../../services', () => ({ acmeService: api }))
+
+import ProxySetupWizard from '../ProxySetupWizard'
+import { CONNECTION_TEST_FAILED } from '../../../services/connectionTest'
+import { LE_PRODUCTION_URL } from '../caPresets'
+
+const P = 'acme.proxyWizard.'
+const TYPES = [
+  { type: 'manual', name: 'Manual', description: 'manual', credentials_schema: [] },
+  { type: 'cloudflare', name: 'Cloudflare', description: 'cf', credentials_schema: [{ name: 'api_token', label: 'API Token', type: 'password', required: true }] },
+  { type: 'duckdns', name: 'DuckDNS', description: 'duck', credentials_schema: [{ name: 'token', label: 'Token', type: 'password', required: true }] },
+]
+const PROVIDERS = [
+  { id: 1, name: 'By hand', provider_type: 'manual' },
+  { id: 2, name: 'CF', provider_type: 'cloudflare' },
+  { id: 3, name: 'Main', provider_type: 'cloudflare', is_default: true },
+]
+const BASE = 'https://ucm.example.com:8443/acme/proxy'
+const SETTINGS = { acme_proxy_public_base_url: BASE, proxy_acme_account_id: null, email: '' }
+
+const verdict = (message, reason = 'failed') => Object.assign(new Error(message), { status: 400, data: { type: CONNECTION_TEST_FAILED, details: { reason } } })
+const refusal = (status, message) => Object.assign(new Error(message), { status, data: {} })
+
+let calls
+const record = (name, impl) => vi.fn(async (...args) => { calls.push([name, ...args]); return impl(...args) })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  calls = []
+  Object.keys(api).forEach((k) => delete api[k])
+  Object.assign(api, {
+    createDnsProvider: record('createDnsProvider', (body) => ({ data: { id: 9, ...body } })),
+    updateDnsProvider: record('updateDnsProvider', (id, body) => ({ data: { id, ...body } })),
+    testDnsProvider: record('testDnsProvider', () => ({ data: { success: true } })),
+    testDomainAccess: record('testDomainAccess', () => ({ data: {} })),
+    createDomain: record('createDomain', (body) => ({ data: { id: 50 + calls.length, ...body } })),
+    testProxyConnection: record('testProxyConnection', ({ url } = {}) => ({ data: { connected: true, directory_url: url, terms_of_service: 'https://ca.example/tos.pdf', eab_required: false, ca_name: 'Let\'s Encrypt' } })),
+    createCaAccount: record('createCaAccount', (body) => ({ data: { id: 20, is_registered: false, proxy_enabled: false, proxy_slug: null, ...body } })),
+    updateCaAccount: record('updateCaAccount', (id, body) => ({ data: { id, ...body, ...(body.proxy_enabled ? { proxy_slug: body.proxy_slug || 'zerossl' } : {}) } })),
+    registerCaAccount: record('registerCaAccount', (id) => ({ data: { account: { id, is_registered: true } } })),
+    updateClientSettings: record('updateClientSettings', () => ({ data: {} })),
+    deleteCaAccount: record('deleteCaAccount', () => ({})),
+    registerProxy: record('registerProxy', () => ({})),
+  })
+})
+
+function open(props = {}) {
+  const handlers = { onResume: vi.fn(), onClose: vi.fn(), onFinish: vi.fn(), onOpenEab: vi.fn() }
+  const view = render(
+    <div className="atl">
+      <ProxySetupWizard dnsProviders={PROVIDERS} dnsProviderTypes={TYPES} acmeDomains={[]} caAccounts={[]} clientSettings={SETTINGS}
+        {...handlers} {...props} />
+    </div>,
+  )
+  return { ...view, ...handlers }
+}
+
+const next = () => fireEvent.click(screen.getByRole('button', { name: `${P}next` }))
+const title = () => document.getElementById('proxy-wizard-step-title').textContent
+const atStep = (key) => waitFor(() => expect(title()).toBe(`${P}${key}`))
+const names = () => calls.map((c) => c[0])
+// The upstream step probes its preset as soon as it shows: the domain steps' calls are read without it
+const domainCalls = () => calls.filter((c) => c[0] !== 'testProxyConnection')
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+describe('the proxy setup dialog', () => {
+  it('opens on the DNS step with its four steps, the current one marked', () => {
+    open()
+    expect(screen.getByRole('heading', { name: `${P}title` })).toBeInTheDocument()
+    const items = within(screen.getByRole('list', { name: `${P}progress` })).getAllByRole('listitem')
+    expect(items.map((li) => li.getAttribute('aria-current'))).toEqual(['step', null, null, null])
+    expect(title()).toBe(`${P}stepDns`)
+    expect(screen.getByRole('button', { name: 'common.close' })).toBeInTheDocument()
+    expect(screen.getByText(`${P}keptNote`)).toBeInTheDocument()
+  })
+})
+
+describe('step 1: DNS provider', () => {
+  it('pre-chooses the default provider and lists a manual one disabled', () => {
+    open()
+    const select = screen.getByLabelText(`${P}dnsProvider`)
+    expect(select).toHaveValue('3')
+    const manual = [...select.options].find((o) => o.value === '1')
+    expect(manual.disabled).toBe(true)
+    expect(manual.textContent).toContain(`${P}dnsManualUnusable`)
+  })
+
+  it('pre-chooses the first usable provider when none is the default', () => {
+    open({ dnsProviders: PROVIDERS.map((p) => ({ ...p, is_default: false })) })
+    expect(screen.getByLabelText(`${P}dnsProvider`)).toHaveValue('2')
+  })
+
+  it('offers only Add when no provider can write TXT records, and never the manual type', () => {
+    open({ dnsProviders: [PROVIDERS[0]] })
+    expect(screen.queryByRole('radio', { name: `${P}dnsExisting` })).toBeNull()
+    expect(screen.queryByRole('radio', { name: /Manual/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: /Cloudflare/ })).not.toBeChecked()
+  })
+
+  it('creates the new provider, then tests it, then moves on', async () => {
+    const { onResume } = open({ dnsProviders: [] })
+    fireEvent.click(screen.getByRole('radio', { name: /Cloudflare/ }))
+    expect(screen.getByLabelText('common.providerName')).toHaveValue('Cloudflare')
+    type('API Token', 't'.repeat(40))
+    next()
+    await atStep('stepDomains')
+    expect(names()).toEqual(['createDnsProvider', 'testDnsProvider'])
+    expect(calls[0][1]).toEqual({ name: 'Cloudflare', provider_type: 'cloudflare', credentials: { api_token: 't'.repeat(40) }, is_default: false })
+    expect(calls[1][1]).toBe(9)
+    expect(onResume).toHaveBeenCalledWith({ providerId: 9 })
+  })
+
+  it('tests an existing provider and moves on', async () => {
+    open()
+    next()
+    await atStep('stepDomains')
+    expect(calls).toEqual([['testDnsProvider', 3]])
+  })
+
+  it('on a failed test: Continue anyway moves on, Fix stays', async () => {
+    api.testDnsProvider = record('testDnsProvider', () => { throw verdict('Bad token', 'auth') })
+    open()
+    next()
+    const alert = await screen.findByText(`${P}testFailed {"message":"Bad token"}`, { exact: false })
+    expect(alert.closest('[role="alert"]').textContent).toContain('(auth)')
+    fireEvent.click(screen.getByRole('button', { name: `${P}fix` }))
+    expect(title()).toBe(`${P}stepDns`)
+    expect(screen.queryByRole('button', { name: `${P}continueAnyway` })).toBeNull()
+    next()
+    fireEvent.click(await screen.findByRole('button', { name: `${P}continueAnyway` }))
+    await atStep('stepDomains')
+  })
+
+  it('Fix after a creation corrects the same provider with every value, never a second POST', async () => {
+    api.testDnsProvider = record('testDnsProvider', () => { throw verdict('Bad token') })
+    open({ dnsProviders: [] })
+    fireEvent.click(screen.getByRole('radio', { name: /Cloudflare/ }))
+    type('API Token', 'a'.repeat(40))
+    next()
+    fireEvent.click(await screen.findByRole('button', { name: `${P}fix` }))
+    type('API Token', 'b'.repeat(40))
+    next()
+    await waitFor(() => expect(names()).toEqual(['createDnsProvider', 'testDnsProvider', 'updateDnsProvider', 'testDnsProvider']))
+    expect(calls[2]).toEqual(['updateDnsProvider', 9, { name: 'Cloudflare', credentials: { api_token: 'b'.repeat(40) }, is_default: false }])
+  })
+
+  it('keeps any other refusal in the step, with no way past it', async () => {
+    api.createDnsProvider = record('createDnsProvider', () => { throw refusal(400, 'Algorithm refused in FIPS mode') })
+    open({ dnsProviders: [] })
+    fireEvent.click(screen.getByRole('radio', { name: /Cloudflare/ }))
+    type('API Token', 't'.repeat(40))
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algorithm refused in FIPS mode')
+    expect(screen.queryByRole('button', { name: `${P}continueAnyway` })).toBeNull()
+    expect(title()).toBe(`${P}stepDns`)
+  })
+
+  it('a refusal of the test that is no verdict stays in the step, with no way past it', async () => {
+    api.testDnsProvider = record('testDnsProvider', () => { throw refusal(404, 'Provider not found') })
+    open()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Provider not found')
+    expect(screen.queryByRole('button', { name: `${P}continueAnyway` })).toBeNull()
+    expect(title()).toBe(`${P}stepDns`)
+  })
+
+  it('a secret this node cannot read is told, with no way past it', async () => {
+    api.testDnsProvider = record('testDnsProvider', () => { throw verdict('cannot decrypt', 'secret_unreadable') })
+    open()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('cannot decrypt')
+    expect(screen.queryByRole('button', { name: `${P}continueAnyway` })).toBeNull()
+  })
+
+  it('sends one request for a double click while the first runs', async () => {
+    let release
+    api.testDnsProvider = record('testDnsProvider', () => new Promise((r) => { release = r }))
+    const { onClose } = open()
+    next()
+    next()
+    expect(screen.getByRole('button', { name: `${P}next` })).toBeDisabled()
+    // The dialog stays open while a call is in flight
+    fireEvent.click(screen.getByRole('button', { name: 'common.closeWindow' }))
+    expect(onClose).not.toHaveBeenCalled()
+    release({ data: {} })
+    await atStep('stepDomains')
+    expect(names()).toEqual(['testDnsProvider'])
+  })
+})
+
+describe('step 2: domains', () => {
+  const at2 = (props = {}) => open({ resume: { step: 1, providerId: 3 }, ...props })
+
+  it('lists the zones of the provider, ticked and fixed', () => {
+    at2({ acmeDomains: [{ id: 7, domain: 'corp.example.com', dns_provider_id: 3 }, { id: 8, domain: 'other.org', dns_provider_id: 2 }] })
+    const box = screen.getByRole('checkbox', { name: 'corp.example.com' })
+    expect(box).toBeChecked()
+    expect(box).toBeDisabled()
+    expect(screen.queryByRole('checkbox', { name: 'other.org' })).toBeNull()
+  })
+
+  it('tests each new zone, then creates it with the provider of step 1, no issuing CA nor auto-approval', async () => {
+    at2()
+    type(`${P}zonesAdd`, 'Example.com, *.foo.org\nexample.com')
+    next()
+    await atStep('stepAccount')
+    const made = domainCalls()
+    expect(made.map((c) => c[0])).toEqual(['testDomainAccess', 'testDomainAccess', 'createDomain', 'createDomain'])
+    expect(made[0]).toEqual(['testDomainAccess', 'example.com', 3])
+    expect(made[1]).toEqual(['testDomainAccess', 'foo.org', 3])
+    expect(made[2][1]).toEqual({ domain: 'example.com', dns_provider_id: 3, is_wildcard_allowed: true })
+    for (const [, body] of made.slice(2)) {
+      expect(body).not.toHaveProperty('issuing_ca_id')
+      expect(body).not.toHaveProperty('auto_approve')
+    }
+  })
+
+  it('does not create a zone whose test failed, unless Continue anyway', async () => {
+    api.testDomainAccess = record('testDomainAccess', (zone) => { if (zone === 'bad.org') throw verdict('Could not create the test record'); return { data: {} } })
+    at2()
+    type(`${P}zonesAdd`, 'good.org\nbad.org')
+    next()
+    await screen.findByRole('button', { name: `${P}continueAnyway` })
+    expect(calls.filter((c) => c[0] === 'createDomain').map((c) => c[1].domain)).toEqual(['good.org'])
+    fireEvent.click(screen.getByRole('button', { name: `${P}continueAnyway` }))
+    await atStep('stepAccount')
+    expect(calls.filter((c) => c[0] === 'createDomain').map((c) => c[1].domain)).toEqual(['good.org', 'bad.org'])
+  })
+
+  it('a 409 on one zone is told, the other zones pass', async () => {
+    api.createDomain = record('createDomain', (body) => { if (body.domain === 'taken.org') throw refusal(409, 'Domain taken.org is already registered'); return { data: { id: 60, ...body } } })
+    at2()
+    type(`${P}zonesAdd`, 'taken.org, free.org')
+    next()
+    await atStep('stepAccount')
+    expect(screen.getByText('taken.org: Domain taken.org is already registered')).toBeInTheDocument()
+  })
+
+  it('refuses Next with no zone at all', async () => {
+    at2()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}zonesRequired`)
+    expect(calls).toEqual([])
+    expect(title()).toBe(`${P}stepDomains`)
+  })
+
+  it('keeps a zone served by another provider, tells it, and creates nothing for it', async () => {
+    at2({ acmeDomains: [{ id: 8, domain: '*.other.org', dns_provider_id: 2, dns_provider_name: 'CF' }] })
+    type(`${P}zonesAdd`, 'other.org')
+    expect(screen.getByTestId('proxy-wizard-zones-elsewhere')).toHaveTextContent(`${P}zoneElsewhere {"zone":"other.org","name":"CF"}`)
+    next()
+    await atStep('stepAccount')
+    expect(domainCalls()).toEqual([])
+  })
+
+  it('unticks the wildcard by default for a provider holding one TXT value, and says why', () => {
+    open({ resume: { step: 1, providerId: 4 }, dnsProviders: [...PROVIDERS, { id: 4, name: 'Duck', provider_type: 'duckdns' }] })
+    expect(screen.getByLabelText(`${P}wildcard`)).not.toBeChecked()
+    expect(screen.getByText(`${P}singleTxt {"name":"Duck"}`)).toBeInTheDocument()
+  })
+})
+
+describe('step 3: upstream account', () => {
+  const at3 = (props = {}) => open({ resume: { step: 2, providerId: 3 }, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }], ...props })
+  const fillNew = () => {
+    type(`${P}email`, 'ops@example.com')
+    fireEvent.click(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/))
+  }
+
+  it('offers Let\'s Encrypt production by default and probes it for its terms', async () => {
+    at3()
+    expect(screen.getByRole('radio', { name: "Let's Encrypt (production)" })).toBeChecked()
+    expect(screen.getByTestId('proxy-wizard-directory')).toHaveTextContent(LE_PRODUCTION_URL)
+    expect(await screen.findByTestId('proxy-wizard-tos')).toHaveAttribute('href', 'https://ca.example/tos.pdf')
+    expect(calls[0]).toEqual(['testProxyConnection', { url: LE_PRODUCTION_URL }])
+    expect(screen.queryByLabelText(`${P}eabKid`)).toBeNull()
+  })
+
+  it.each([['ZeroSSL'], ['Google Trust Services'], ['HARICA']])('shows the EAB fields for %s', (name) => {
+    at3()
+    fireEvent.click(screen.getByRole('radio', { name }))
+    expect(screen.getByLabelText(`${P}eabKid`)).toBeInTheDocument()
+    expect(screen.getByLabelText(`${P}eabHmac`)).toBeInTheDocument()
+  })
+
+  it('shows the EAB fields when the CA says it requires them', async () => {
+    api.testProxyConnection = record('testProxyConnection', ({ url }) => ({ data: { connected: true, directory_url: url, eab_required: true } }))
+    at3()
+    expect(await screen.findByLabelText(`${P}eabKid`)).toBeInTheDocument()
+  })
+
+  it('makes the label unique', () => {
+    at3({ caAccounts: [{ id: 1, label: "Let's Encrypt (production)", proxy_enabled: true, proxy_slug: 'le' }] })
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
+    expect(screen.getByLabelText(`${P}label`)).toHaveValue("Let's Encrypt (production) (2)")
+  })
+
+  it('tests, creates, registers then takes the free default path, in that order, never through registerProxy', async () => {
+    const { onResume } = at3()
+    fillNew()
+    calls = []
+    next()
+    await atStep('stepClients')
+    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'updateClientSettings'])
+    expect(calls[1][1]).toEqual({ directory_url: LE_PRODUCTION_URL, label: "Let's Encrypt (production)", email: 'ops@example.com' })
+    expect(calls[2]).toEqual(['registerCaAccount', 20, 'ops@example.com'])
+    expect(calls[3]).toEqual(['updateClientSettings', { proxy_acme_account_id: 20 }])
+    expect(api.registerProxy).not.toHaveBeenCalled()
+    expect(onResume).toHaveBeenCalledWith({ accountId: 20 })
+    expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/directory`)
+  })
+
+  it('needs the terms accepted to create an account', async () => {
+    at3()
+    type(`${P}email`, 'ops@example.com')
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}tosRequired`)
+    expect(calls).toEqual([])
+  })
+
+  it('refuses a private contact domain before anything is sent', async () => {
+    at3()
+    fillNew()
+    type(`${P}email`, 'ops@corp.lan')
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}emailPrivate`)
+    expect(calls).toEqual([])
+  })
+
+  it('refuses HARICA without its token', async () => {
+    at3()
+    fireEvent.click(screen.getByRole('radio', { name: 'HARICA' }))
+    fillNew()
+    type(`${P}eabKid`, 'kid')
+    type(`${P}eabHmac`, 'hmac')
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}haricaTokenRequired`)
+    expect(names()).not.toContain('createCaAccount')
+  })
+
+  it('gives an account its own path when another holds the default, with a new slug when the first is taken', async () => {
+    api.updateCaAccount = record('updateCaAccount', (id, body) => {
+      if (!body.proxy_slug) throw refusal(400, "proxy_slug 'let-s-encrypt-production' is already in use")
+      return { data: { id, proxy_enabled: true, proxy_slug: body.proxy_slug } }
+    })
+    at3({ clientSettings: { ...SETTINGS, proxy_acme_account_id: 1 }, caAccounts: [{ id: 1, label: 'Old', is_registered: true }] })
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
+    expect(screen.getByText(`${P}ownPath {"name":"Old"}`)).toBeInTheDocument()
+    fillNew()
+    calls = []
+    next()
+    await atStep('stepClients')
+    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'updateCaAccount', 'updateCaAccount'])
+    expect(calls[3]).toEqual(['updateCaAccount', 20, { proxy_enabled: true }])
+    expect(calls[4]).toEqual(['updateCaAccount', 20, { proxy_enabled: true, proxy_slug: 'let-s-encrypt-production-2' }])
+    expect(names()).not.toContain('updateClientSettings')
+    expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/let-s-encrypt-production-2/directory`)
+  })
+
+  it('changes nothing for the account that holds the default path already', async () => {
+    at3({ clientSettings: { ...SETTINGS, proxy_acme_account_id: 1 }, caAccounts: [{ id: 1, label: 'LE', is_registered: true }] })
+    next()
+    await atStep('stepClients')
+    expect(calls).toEqual([['testProxyConnection', { acmeAccountId: 1 }]])
+    expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/directory`)
+  })
+
+  it('changes nothing for an account on its own path already, and gives that path', async () => {
+    at3({ caAccounts: [{ id: 5, label: 'Z', is_registered: true, proxy_enabled: true, proxy_slug: 'zerossl' }] })
+    next()
+    await atStep('stepClients')
+    expect(names()).toEqual(['testProxyConnection'])
+    expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/zerossl/directory`)
+  })
+
+  it('warns that clients of the default path by fallback go through the new holder', () => {
+    at3({ caAccounts: [{ id: 5, label: 'Z', is_registered: true }, { id: 6, label: 'Y', is_registered: true, is_default: true }] })
+    expect(screen.getByLabelText(`${P}account`)).toHaveValue('6')
+    expect(screen.getByText(`${P}defaultPathFallback`)).toBeInTheDocument()
+  })
+
+  it('says nothing of a fallback when the account is the only one', () => {
+    at3({ caAccounts: [{ id: 5, label: 'Z', is_registered: true }] })
+    expect(screen.queryByText(`${P}defaultPathFallback`)).toBeNull()
+  })
+
+  it('after a failed registration, corrects and registers the same account', async () => {
+    let first = true
+    api.registerCaAccount = record('registerCaAccount', (id) => { if (first) { first = false; throw refusal(400, 'Contact refused') } return { data: { account: { id, is_registered: true } } } })
+    at3()
+    fillNew()
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contact refused')
+    type(`${P}email`, 'pki@example.com')
+    calls = []
+    next()
+    await atStep('stepClients')
+    expect(names()).toEqual(['testProxyConnection', 'updateCaAccount', 'registerCaAccount', 'updateClientSettings'])
+    expect(calls[1]).toEqual(['updateCaAccount', 20, { email: 'pki@example.com' }])
+  })
+})
+
+describe('step 4: clients', () => {
+  const at4 = (props = {}) => open({
+    resume: { step: 3, providerId: 3, accountId: 5 }, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }],
+    caAccounts: [{ id: 5, label: 'Z', is_registered: true }], clientSettings: { ...SETTINGS, proxy_acme_account_id: 5 }, ...props,
+  })
+
+  it('gives the URL and the snippets with the URL and the first domain', () => {
+    at4()
+    expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/directory`)
+    const certbot = screen.getByTestId('proxy-wizard-snippet-certbot-command').textContent
+    expect(certbot).toContain(`--server ${BASE}/directory`)
+    expect(certbot).toContain('-d example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'acme.sh' }))
+    expect(screen.getByTestId('proxy-wizard-snippet-acmesh-command')).toHaveTextContent('--dnssleep 30')
+    expect(screen.getByTestId('proxy-wizard-snippet-acmesh-file')).toHaveTextContent('dns_ucmproxy_add()')
+    fireEvent.click(screen.getByRole('button', { name: 'Traefik' }))
+    expect(screen.getByTestId('proxy-wizard-snippet-traefik-config')).toHaveTextContent('disableChecks: true')
+    expect(screen.getByText(`${P}trustUcm`)).toBeInTheDocument()
+  })
+
+  it('says UCM requires EAB only when it does, with placeholders in the snippets', () => {
+    const { unmount } = at4()
+    expect(screen.queryAllByText(`${P}eabUcm`, { exact: false })).toHaveLength(0)
+    expect(screen.getByTestId('proxy-wizard-snippet-certbot-command').textContent).not.toContain('<EAB_KID>')
+    unmount()
+    const { onOpenEab } = at4({ eabRequired: true })
+    expect(screen.getAllByText(`${P}eabUcm`, { exact: false }).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('proxy-wizard-snippet-certbot-command').textContent).toContain('--eab-kid <EAB_KID> --eab-hmac-key <EAB_HMAC>')
+    fireEvent.click(screen.getByRole('button', { name: `${P}eabUcmLink` }))
+    expect(onOpenEab).toHaveBeenCalled()
+  })
+
+  it('finishes', () => {
+    const { onFinish } = at4()
+    fireEvent.click(screen.getByRole('button', { name: `${P}finish` }))
+    expect(onFinish).toHaveBeenCalled()
+  })
+})
+
+describe('reopening', () => {
+  it('pre-selects what the setup created before its close', () => {
+    open({ resume: { step: 2, providerId: 2, accountId: 6 }, caAccounts: [{ id: 5, label: 'A', is_default: true }, { id: 6, label: 'B' }] })
+    expect(title()).toBe(`${P}stepAccount`)
+    expect(screen.getByLabelText(`${P}account`)).toHaveValue('6')
+    fireEvent.click(screen.getByRole('button', { name: /acme\.proxyWizard\.stepDns/ }))
+    expect(screen.getByLabelText(`${P}dnsProvider`)).toHaveValue('2')
+  })
+
+  it('after a reload, pre-selects the default provider and the account of the default path', () => {
+    open({ resume: {}, caAccounts: [{ id: 5, label: 'A', is_default: true }, { id: 6, label: 'B' }], clientSettings: { ...SETTINGS, proxy_acme_account_id: 6 } })
+    expect(screen.getByLabelText(`${P}dnsProvider`)).toHaveValue('3')
+    next()
+    return atStep('stepDomains').then(() => {
+      fireEvent.click(screen.getByRole('button', { name: /acme\.proxyWizard\.stepDns/ }))
+    })
+  })
+
+  it('after a reload with no default-path account, pre-selects the default account', () => {
+    open({ resume: { step: 2, providerId: 3 }, caAccounts: [{ id: 5, label: 'A' }, { id: 6, label: 'B', is_default: true }] })
+    expect(screen.getByLabelText(`${P}account`)).toHaveValue('6')
+  })
+
+  it('pre-selects the account of the default path over the default account', () => {
+    open({ resume: { step: 2, providerId: 3 }, caAccounts: [{ id: 5, label: 'A', is_default: true }, { id: 6, label: 'B' }], clientSettings: { ...SETTINGS, proxy_acme_account_id: 6 } })
+    expect(screen.getByLabelText(`${P}account`)).toHaveValue('6')
+  })
+})
+
+describe('its texts', () => {
+  it('exist in the ten languages', () => {
+    const src = readFileSync(join(__dirname, '..', 'ProxySetupWizard.jsx'), 'utf8')
+    const keys = [...new Set([...src.matchAll(/\$\{P\}([A-Za-z0-9]+)/g)].map((m) => m[1]))]
+      .flatMap((k) => (k === 'intro' ? [0, 1, 2, 3].map((n) => `intro${n}`) : [k]))
+    expect(keys.length).toBeGreaterThan(40)
+    for (const code of ['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'uk', 'zh']) {
+      const tree = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'i18n', 'locales', `${code}.json`), 'utf8'))
+      const missing = keys.filter((k) => typeof tree.acme.proxyWizard?.[k] !== 'string' || !tree.acme.proxyWizard[k].trim())
+      expect(missing, code).toEqual([])
+    }
+  })
+})

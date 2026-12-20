@@ -15,6 +15,7 @@ import DnsUpdatePortField from './DnsUpdatePortField'
 import { parseDnsUpdatePort } from './dnsUpdatePort'
 import { Field, Notice, soleLegendsOff } from '../protocols/atelierParts'
 import { copyRow } from '../../components/atelier/facts'
+import { certbotCommand } from './proxySnippets'
 
 // Bounds of the integer settings, as the server checks them
 const BOUNDS = { renewal_days: [1, 60, 30], dns_propagation_timeout: [0, 3600, 120], dns_propagation_delay: [0, 300, 10], tls_alpn_port: [1, 65535, 443] }
@@ -31,7 +32,7 @@ const clientDraft = (s) => ({
 })
 
 export default function LetsEncryptTab({ clientSettings, caAccounts = [], canWrite, onSaved, restartRequired = false, onRegisterProxy, onUnregisterProxy,
-  onResetProxyAccount, onTestConnection, testingConnection, connectionResult }) {
+  onResetProxyAccount, onTestConnection, testingConnection, connectionResult, onSetupProxy }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const platform = useKeyPlatform()
@@ -56,6 +57,8 @@ export default function LetsEncryptTab({ clientSettings, caAccounts = [], canWri
   const proxyBase = selected?.proxy_enabled && selected?.proxy_slug ? `${publicProxyBase}/${selected.proxy_slug}` : publicProxyBase
   const proxyDirectoryUrl = `${proxyBase}/directory`
   const enabledProxyAccounts = caAccounts.filter((a) => a.proxy_enabled && a.proxy_slug)
+  // No account behind the default path nor on a path of its own: the setup is offered first
+  const proxyUnset = proxyAccountId == null && !caAccounts.some((a) => a.proxy_enabled)
 
   const validate = () => {
     const e = {}
@@ -140,6 +143,12 @@ export default function LetsEncryptTab({ clientSettings, caAccounts = [], canWri
       ] }],
       children: (
         <div className="acme-proxy">
+          {canWrite && proxyUnset && onSetupProxy && (
+            <Notice icon="settings">
+              {t('acme.proxyWizard.unsetHint')}{' '}
+              <Btn tone="primary" icon="settings" id="acme-proxy-setup-tab" write={false} onClick={onSetupProxy}>{t('acme.proxyWizard.open')}</Btn>
+            </Notice>
+          )}
           {draft.proxy_verify_ssl === false && <Notice tone="warn">{t('sso.sslWarning')}</Notice>}
           {selected && <p className="muted small">{t('acme.proxyManageCaAccountsHint')}</p>}
           {proxyAccountId && selected?.is_registered ? (
@@ -179,14 +188,7 @@ export default function LetsEncryptTab({ clientSettings, caAccounts = [], canWri
             ...enabledProxyAccounts.map((a) => copyRow(a.label, `${publicProxyBase}/${a.proxy_slug}/directory`, 'url', { key: a.id })),
           ]} />
           <h3 className="section-title acme-usage-title">{t('acme.proxyUsage')}</h3>
-          <pre className="code-preview">{`certbot certonly \\
-  --server ${proxyDirectoryUrl} \\
-  --preferred-challenges dns-01 \\
-  --authenticator manual \\
-  --manual-auth-hook /bin/true \\
-  --manual-cleanup-hook /bin/true \\
-  --non-interactive --agree-tos -m you@example.com \\
-  -d subdomain.example.com`}</pre>
+          <pre className="code-preview">{certbotCommand({ directoryUrl: proxyDirectoryUrl, domain: 'subdomain.example.com', email: 'you@example.com' })}</pre>
           <p className="muted small acme-usage-note">{t('acme.proxyUsageNote')}</p>
         </div>
       ),

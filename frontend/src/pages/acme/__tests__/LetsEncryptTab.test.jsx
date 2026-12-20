@@ -200,3 +200,38 @@ describe('LetsEncryptTab proxy', () => {
     expect(document.getElementById('acme-proxy-test')).toBeDisabled()
   })
 })
+
+describe('LetsEncryptTab proxy setup', () => {
+  const button = () => document.getElementById('acme-proxy-setup-tab')
+
+  it('puts the setup first while no account serves the proxy, on the default path or its own', () => {
+    const onSetupProxy = vi.fn()
+    renderTab({ onSetupProxy, caAccounts: [{ id: 3, label: 'LE', proxy_enabled: false }] })
+    expect(button()).toHaveClass('btn', 'primary')
+    fireEvent.click(button())
+    expect(onSetupProxy).toHaveBeenCalled()
+  })
+
+  it('leaves it out once an account serves the proxy, or without write', () => {
+    const { unmount } = renderTab({ onSetupProxy: vi.fn(), clientSettings: { proxy_acme_account_id: 3 }, caAccounts: [{ id: 3, label: 'LE' }] })
+    expect(button()).toBeNull()
+    unmount()
+    const second = renderTab({ onSetupProxy: vi.fn(), caAccounts: [{ id: 4, label: 'Z', proxy_enabled: true, proxy_slug: 'z' }] })
+    expect(button()).toBeNull()
+    second.unmount()
+    renderTab({ onSetupProxy: vi.fn(), canWrite: false })
+    expect(button()).toBeNull()
+  })
+
+  it('shows the certbot command of the proxy snippets', () => {
+    renderTab({ clientSettings: { acme_proxy_public_base_url: 'https://ucm.example.com/acme/proxy' } })
+    expect(document.querySelector('.acme-proxy pre.code-preview').textContent).toBe(`certbot certonly \\
+  --server https://ucm.example.com/acme/proxy/directory \\
+  --authenticator manual \\
+  --preferred-challenges dns-01 \\
+  --manual-auth-hook /bin/true \\
+  --manual-cleanup-hook /bin/true \\
+  --non-interactive --agree-tos -m you@example.com \\
+  -d subdomain.example.com`)
+  })
+})
