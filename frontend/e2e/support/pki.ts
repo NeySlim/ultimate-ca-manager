@@ -35,12 +35,12 @@ export function csrDer(cn: string): Buffer {
   return Buffer.from(pki('csr', cn).csr_der, 'base64')
 }
 
-/** A SCEP PKCSReq of a new RSA key for `cn`, enveloped for the CA of `caPem`. */
-export function scepRequest(caPem: string, cn: string): { message: Buffer, transactionId: string } {
+/** A SCEP PKCSReq of a new RSA key for `cn`, enveloped for the CA of `caPem`; its CSR carries `challenge` when given. */
+export function scepRequest(caPem: string, cn: string, challenge?: string): { message: Buffer, transactionId: string } {
   const dir = mkdtempSync(join(tmpdir(), 'ucm-e2e-scep-'))
   try {
     writeFileSync(join(dir, 'ca.pem'), caPem)
-    const r = pki('scep', join(dir, 'ca.pem'), cn)
+    const r = pki('scep', join(dir, 'ca.pem'), cn, ...(challenge ? [challenge] : []))
     return { message: Buffer.from(r.message, 'base64'), transactionId: r.transaction_id }
   } finally {
     rmSync(dir, { recursive: true, force: true })

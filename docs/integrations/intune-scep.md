@@ -37,6 +37,15 @@ SCEP endpoint to devices, and the Intune-side profile.
 
 ## Step 1: Start the SCEP profile in UCM
 
+> **SCEP setup does steps 1 and 3 for you.** Under **Protocols → SCEP → Profiles**,
+> **SCEP setup** creates the app registration and tests it, creates the profile
+> (CA, Client Authentication template, auto-approve) and ends with the values of
+> Step 5 for each platform: the SCEP Server URL (without `/pkiclient.exe` for
+> Windows), the Root Certificate with its SHA-1 thumbprint, the key usages and
+> validity of the template, and the trusted certificates to download as DER
+> `.cer`. **Values to report**, in a profile's detail, shows them again. The
+> manual path below stays valid.
+
 **Protocols → SCEP → Profiles → New profile**
 
 ![UCM SCEP profiles](img/intune-scep-profiles-empty.png)

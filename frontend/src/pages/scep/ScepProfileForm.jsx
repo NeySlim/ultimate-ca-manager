@@ -6,6 +6,7 @@ import { scepService } from '../../services'
 import { useNotification } from '../../contexts'
 import { scepPickerCas, unlistedScepPickerCas, withLevels } from '../../lib/caSelection'
 import { extractData } from '../../lib/utils'
+import { scepTemplateOptions } from './scepSetup'
 
 const EMPTY_FORM = {
   name: '', url_slug: '', description: '', ca_id: '',
@@ -110,8 +111,7 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
             options={[
               { value: '', label: t('scep.noTemplate') },
               // A deactivated template is refused on binding: only the one the profile already binds stays listed
-              ...templates.filter(tpl => tpl.is_active !== false || String(tpl.id) === String(editing?.template_id ?? ''))
-                .map(tpl => ({ value: String(tpl.id), label: tpl.name })),
+              ...scepTemplateOptions(templates, editing?.template_id).map(tpl => ({ value: String(tpl.id), label: tpl.name })),
             ]} />
           {!formData.intune_enabled && (
             <SecretInput id="scep-profile-challenge" label={t('scep.challenge')} full value={formData.challenge_password}

@@ -167,20 +167,20 @@ describe('the SCEP profiles', () => {
 })
 
 describe('no SCEP profile yet', () => {
-  it('offers a new profile, or the setup assistant while its steps remain', async () => {
+  it('offers the SCEP setup, or the first-run assistant while its steps remain', async () => {
     scep.getProfiles.mockResolvedValue({ data: [] })
     const { unmount } = at('/scep-config')
     const block = await waitFor(() => { const b = document.getElementById('empty-scep'); expect(b).not.toBeNull(); return b })
     expect(within(block).getByRole('heading', { level: 3 })).toHaveTextContent('scep.noProfiles')
     // Secondary in the block: the head's button above is the primary one
-    expect(within(block).getByRole('button', { name: 'scep.newProfile' })).not.toHaveClass('primary')
+    expect(within(block).getByRole('button', { name: 'scep.wizard.open' })).not.toHaveClass('primary')
     expect(document.getElementById('scep-new')).toHaveClass('primary')
     unmount()
     setup.state = { visible: true, complete: false }
     at('/scep-config')
     const pending = await waitFor(() => { const b = document.getElementById('empty-scep'); expect(b).not.toBeNull(); return b })
     expect(within(pending).getByRole('link', { name: 'shell.setup.open' })).toHaveAttribute('href', '/')
-    expect(within(pending).queryByRole('button', { name: 'scep.newProfile' })).toBeNull()
+    expect(within(pending).queryByRole('button', { name: 'scep.wizard.open' })).toBeNull()
   })
 })
 

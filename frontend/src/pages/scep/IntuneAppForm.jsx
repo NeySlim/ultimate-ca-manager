@@ -8,6 +8,31 @@ import { secretInputProps, secretRequiredForTarget } from '../../lib/secretTarge
 
 const EMPTY_FORM = { name: '', tenant_id: '', client_id: '', client_secret: '' }
 
+/**
+ * The fields of an app registration (name, tenant, client, secret) with their help, shared by this form
+ * and the SCEP setup: `saved` is the registration on file (its secret kept when the field stays blank),
+ * `help` replaces the form's own notice, `idPrefix` names the inputs.
+ */
+export function IntuneAppFields({ formData, update, saved = null, secretTarget, help, idPrefix = 'scep-intune', autoFocus = true, disabled }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {help === undefined
+        ? <div className="notice"><Icon name="help" /><span><strong>{t('scep.intuneHelpTitle')}</strong> {t('scep.intuneHelpDesc')}</span></div>
+        : help}
+      <div className="form-fields">
+        <Input id={`${idPrefix}-name`} label={t('common.name')} full value={formData.name} onChange={(e) => update('name', e.target.value)} required
+          maxLength={100} disabled={disabled} {...(autoFocus ? { 'data-autofocus': '' } : {})} />
+        <Input id={`${idPrefix}-tenant`} label={t('scep.intuneTenantId')} value={formData.tenant_id} onChange={(e) => update('tenant_id', e.target.value)}
+          placeholder="contoso.onmicrosoft.com" required disabled={disabled} />
+        <Input id={`${idPrefix}-client`} label={t('scep.intuneClientId')} value={formData.client_id} onChange={(e) => update('client_id', e.target.value)} required disabled={disabled} />
+        <SecretInput id={`${idPrefix}-secret`} label={t('scep.intuneClientSecret')} full value={formData.client_secret} onChange={(e) => update('client_secret', e.target.value)}
+          placeholder={saved?.client_secret_set ? '••••••••' : ''} required={!saved?.client_secret_set} disabled={disabled} {...secretInputProps(t, secretTarget)} />
+      </div>
+    </>
+  )
+}
+
 // The form of an Intune app registration: one Entra app, shared by the SCEP profiles that
 // validate Intune challenges with it (issue #358). `app` null creates one.
 export default function IntuneAppForm({ app, onClose, onSaved }) {
@@ -76,15 +101,7 @@ export default function IntuneAppForm({ app, onClose, onSaved }) {
     <Modal open={showModal} onClose={() => setShowModal(false)} title={editing ? t('scep.editIntuneApp', { name: editing.name }) : t('scep.newIntuneApp')}
       testId="scep-intune-dialog">
       <form onSubmit={handleSubmit}>
-        <div className="notice"><Icon name="help" /><span><strong>{t('scep.intuneHelpTitle')}</strong> {t('scep.intuneHelpDesc')}</span></div>
-        <div className="form-fields">
-          <Input id="scep-intune-name" label={t('common.name')} full value={formData.name} onChange={(e) => update('name', e.target.value)} required data-autofocus="" />
-          <Input id="scep-intune-tenant" label={t('scep.intuneTenantId')} value={formData.tenant_id} onChange={(e) => update('tenant_id', e.target.value)}
-            placeholder="contoso.onmicrosoft.com" required />
-          <Input id="scep-intune-client" label={t('scep.intuneClientId')} value={formData.client_id} onChange={(e) => update('client_id', e.target.value)} required />
-          <SecretInput id="scep-intune-secret" label={t('scep.intuneClientSecret')} full value={formData.client_secret} onChange={(e) => update('client_secret', e.target.value)}
-            placeholder={editing?.client_secret_set ? '••••••••' : ''} required={!editing?.client_secret_set} {...secretInputProps(t, secretTarget)} />
-        </div>
+        <IntuneAppFields formData={formData} update={update} saved={editing} secretTarget={secretTarget} />
         <div className="modal-actions">
           <button type="button" className="btn" style={{ marginRight: 'auto' }} onClick={handleTest} disabled={!formData.tenant_id || !formData.client_id || testing || undefined}>
             <Icon name="plug" />{testing ? t('common.testing') : t('scep.intuneTestConnection')}
