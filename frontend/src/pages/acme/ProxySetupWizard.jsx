@@ -263,14 +263,19 @@ export default function ProxySetupWizard({
 
   // EAB credentials belong to one CA: typed for one, never sent to another
   const clearEab = () => { setEabKid(''); setEabHmac('') }
-  const chooseMode = (mode) => { setAcctMode(mode); clearEab(); setError('') }
-  const chooseAccount = (id) => { setAccountId(id); clearEab() }
+  // A refusal speaks of one account at one CA: it goes when either changes, and stays on the account it refused
+  const chooseMode = (mode) => {
+    setAcctMode(mode); clearEab()
+    if (!(mode === 'existing' && sameId(accountId, createdAccount?.id))) setError('')
+  }
+  const chooseAccount = (id) => { setAccountId(id); clearEab(); setError('') }
+  const reprobe = (url) => { if (url !== probe?.url) setError(''); probeUrl(url) }
 
   const pickPreset = (id) => {
     const next = caPreset(id)
     setPresetId(id)
     setTosAccepted(false)
-    if (id !== presetId) clearEab()
+    if (id !== presetId) { clearEab(); setError('') }
     if (!labelTouched) {
       const base = next.name || hostOf(customUrl)
       setLabel(base ? uniqueLabel(base, takenLabels(presetDirectoryUrl(next, { token, url: customUrl }))) : '')
@@ -522,13 +527,13 @@ export default function ProxySetupWizard({
               options={ACME_CA_PRESETS.map((p) => ({ value: p.id, label: p.name || t(`${P}presetOther`) }))} />
             {preset.token && (
               <Input id="proxy-wizard-harica-token" label={t(`${P}haricaToken`)} full value={token} hint={t(`${P}haricaHint`)}
-                onChange={(e) => setToken(e.target.value)} onBlur={() => probeUrl(presetDirectoryUrl(preset, { token }))} />
+                onChange={(e) => setToken(e.target.value)} onBlur={() => reprobe(presetDirectoryUrl(preset, { token }))} />
             )}
             {preset.custom && (
               <Input id="proxy-wizard-url" label={t(`${P}directoryUrl`)} full value={customUrl} placeholder="https://acme.example.net/directory"
                 onChange={(e) => setCustomUrl(e.target.value)}
                 onBlur={() => {
-                  probeUrl(presetDirectoryUrl(preset, { url: customUrl }))
+                  reprobe(presetDirectoryUrl(preset, { url: customUrl }))
                   if (!labelTouched && hostOf(customUrl)) setLabel(uniqueLabel(hostOf(customUrl), takenLabels(presetDirectoryUrl(preset, { url: customUrl }))))
                 }} />
             )}

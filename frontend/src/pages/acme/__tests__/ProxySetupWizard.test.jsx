@@ -345,6 +345,8 @@ describe('step 3: upstream account', () => {
     expect(api.registerProxy).not.toHaveBeenCalled()
     expect(onResume).toHaveBeenCalledWith({ accountId: 20 })
     expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/directory`)
+    // A long URL wraps on a phone; a snippet keeps its lines
+    expect(screen.getByTestId('proxy-wizard-url')).toHaveStyle({ whiteSpace: 'pre-wrap' })
   })
 
   it('needs the terms accepted to create an account', async () => {
@@ -398,6 +400,59 @@ describe('step 3: upstream account', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('loopback')
     fireEvent.click(screen.getByRole('radio', { name: `${P}accountExisting` }))
     expect(screen.queryByText(/loopback/)).toBeNull()
+  })
+
+  it('drops the refusal of one existing account when another is chosen', async () => {
+    api.registerCaAccount = record('registerCaAccount', () => { throw refusal(400, 'account A refused') })
+    at3({ caAccounts: [
+      { id: 5, label: 'A', is_registered: false, email: 'ops@example.com', directory_url: LE_PRODUCTION_URL },
+      { id: 6, label: 'B', is_registered: true, email: 'ops@example.com', directory_url: LE_PRODUCTION_URL },
+    ] })
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    fireEvent.click(tosBox())
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('account A refused')
+    fireEvent.change(screen.getByLabelText(`${P}account`), { target: { value: '6' } })
+    expect(screen.queryByText(/account A refused/)).toBeNull()
+  })
+
+  it('drops the refusal of one CA when another CA is picked', async () => {
+    api.createCaAccount = record('createCaAccount', () => { throw refusal(400, 'URL cannot target cloud metadata or loopback') })
+    at3()
+    await fillNew()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('loopback')
+    fireEvent.click(screen.getByRole('radio', { name: 'ZeroSSL' }))
+    expect(screen.queryByText(/loopback/)).toBeNull()
+  })
+
+  it('drops a refusal when the typed directory URL changes, not when it is left as it was', async () => {
+    api.createCaAccount = record('createCaAccount', () => { throw refusal(400, 'URL cannot target cloud metadata or loopback') })
+    at3()
+    fireEvent.click(screen.getByRole('radio', { name: `${P}presetOther` }))
+    const url = screen.getByLabelText(`${P}directoryUrl`)
+    fireEvent.change(url, { target: { value: 'https://acme.one.example/directory' } })
+    fireEvent.blur(url)
+    await fillNew()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('loopback')
+    fireEvent.blur(url)
+    expect(screen.getByRole('alert')).toHaveTextContent('loopback')
+    fireEvent.change(url, { target: { value: 'https://acme.two.example/directory' } })
+    fireEvent.blur(url)
+    expect(screen.queryByText(/loopback/)).toBeNull()
+  })
+
+  it('keeps the refusal of the account it created when that account is then picked among the existing ones', async () => {
+    api.registerCaAccount = record('registerCaAccount', () => { throw refusal(400, 'Contact refused') })
+    at3({ caAccounts: [{ id: 5, label: 'LE', is_registered: true, email: 'ops@example.com', directory_url: LE_PRODUCTION_URL }] })
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
+    await fillNew()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contact refused')
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountExisting` }))
+    expect(screen.getByLabelText(`${P}account`)).toHaveValue('20')
+    expect(screen.getByRole('alert')).toHaveTextContent('Contact refused')
   })
 
   it('clears the agreement when the directory URL changes', async () => {
