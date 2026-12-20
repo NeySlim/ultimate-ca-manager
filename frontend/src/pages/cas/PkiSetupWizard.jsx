@@ -474,7 +474,13 @@ export default function PkiSetupWizard({
               </>
             )}
             {creating && fullForm(`${P}fullFormRoot`, rootPlan.blocked, { type: 'root' })}
-            {!creating && cabf.length > 0 && <div className="field full"><small>{t(`${P}cabfHint`)}</small></div>}
+            {cabf.length > 0 && (
+              <div className="field full" data-testid="pki-wizard-cabf">
+                {/* The existing-root Select lists them disabled; a creation lists them here */}
+                {creating && <ul className="wizard-forms">{cabf.map((c) => <li key={c.id}>{t(`${P}cabfListed`, { name: nameOfCA(c) })}</li>)}</ul>}
+                <small>{t(`${P}cabfHint`)}</small>
+              </div>
+            )}
             {canImport && (
               <div className="field full"><TextLink icon="upload" iconFirst onClick={onOpenImport} data-action="pki-wizard-import">{t(`${P}importCa`)}</TextLink></div>
             )}

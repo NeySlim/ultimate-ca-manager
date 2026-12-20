@@ -183,6 +183,14 @@ describe('step 2: an existing root', () => {
     expect(screen.queryByTestId('pki-wizard-root-elsewhere')).toBeNull()
   })
 
+  it('with only roots in CA/Browser Forum mode, creates a new one and still lists them with the reason', async () => {
+    await toRoot({ cas: [caRecord({ id: 3, name: 'Web Root', cabf_mode: true })] })
+    expect(screen.getByLabelText('common.commonName (CN)')).toBeInTheDocument()
+    const cabf = screen.getByTestId('pki-wizard-cabf')
+    expect(cabf).toHaveTextContent(`${P}cabfListed {"name":"Web Root"}`)
+    expect(cabf).toHaveTextContent(`${P}cabfHint`)
+  })
+
   it('offers the import when the page allows it, and hands it over', async () => {
     const view = await toRoot({}, { canImport: true })
     fireEvent.click(screen.getByRole('button', { name: `${P}importCa` }))
