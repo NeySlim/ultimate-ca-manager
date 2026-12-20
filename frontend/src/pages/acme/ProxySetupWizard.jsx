@@ -250,6 +250,10 @@ export default function ProxySetupWizard({
   const account = accounts.find((a) => sameId(a.id, accountId))
   const directoryUrl = presetDirectoryUrl(preset, { token, url: customUrl })
   const probed = probe && probe.url === directoryUrl ? probe : null
+  // The terms are agreed for the directory whose answer showed them: none to agree before it answered
+  const probeOk = !!probed && !probed.error
+  const tosNeeded = probeOk && !!probed.terms_of_service
+  useEffect(() => { setTosAccepted(false) }, [directoryUrl])
   const eabShown = preset.eab || !!probed?.eab_required
   const holder = accounts.find((a) => sameId(a.id, settings.proxy_acme_account_id))
   const plannedActivation = acctMode === 'existing' && account ? proxyActivation(account, settings)
@@ -324,7 +328,7 @@ export default function ProxySetupWizard({
       if (eabShown && (!eabKid.trim() || !eabHmac.trim()) && !(createdAccount?.directory_url === directoryUrl && createdAccount.eab_hmac_key_set)) {
         setError(t(`${P}eabFieldsRequired`)); return
       }
-      if (!tosAccepted) { setError(t(`${P}tosRequired`)); return }
+      if (tosNeeded && !tosAccepted) { setError(t(`${P}tosRequired`)); return }
     }
     // 1. The CA answers, and says whether it binds accounts to EAB
     const tested = dataOf(await acmeService.testProxyConnection(isNew ? { url: directoryUrl } : { acmeAccountId: acct.id }).catch((e) => {
@@ -332,6 +336,7 @@ export default function ProxySetupWizard({
     }))
     if (isNew) {
       setProbe({ url: directoryUrl, ...tested })
+      if (tested?.terms_of_service && !tosAccepted) { setError(t(`${P}tosRequired`)); return }
       if (tested?.eab_required && (!eabKid.trim() || !eabHmac.trim()) && !(createdAccount?.directory_url === directoryUrl && createdAccount.eab_hmac_key_set)) {
         setError(t(`${P}eabFieldsRequired`)); return
       }
@@ -515,13 +520,16 @@ export default function ProxySetupWizard({
             )}
             {probe?.url === directoryUrl && probe.error && <div className="field full"><Notice tone="warn" role="status">{t(`${P}caUnreachable`, { message: probe.error })}</Notice></div>}
             <div className="field full">
-              {probed?.terms_of_service && (
+              {tosNeeded && (
                 <a className="text-link" href={probed.terms_of_service} target="_blank" rel="noopener noreferrer" data-testid="proxy-wizard-tos">{t(`${P}tosLink`, { ca: caName })}</a>
               )}
-              <label className="checkbox-line">
-                <input type="checkbox" id="proxy-wizard-tos-accept" checked={tosAccepted} onChange={(e) => setTosAccepted(e.target.checked)} />
-                {t(`${P}tosAccept`, { ca: caName })}
-              </label>
+              {probeOk && !tosNeeded ? <small data-testid="proxy-wizard-tos-none">{t(`${P}tosNone`, { ca: caName })}</small> : (
+                <label className="checkbox-line">
+                  <input type="checkbox" id="proxy-wizard-tos-accept" checked={tosAccepted} disabled={!tosNeeded || busy}
+                    onChange={(e) => setTosAccepted(e.target.checked)} />
+                  {t(`${P}tosAccept`, { ca: caName })}
+                </label>
+              )}
             </div>
           </>
         )}

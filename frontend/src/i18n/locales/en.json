@@ -3178,6 +3178,7 @@
       "tosLink": "Terms of service of {{ca}}",
       "tosAccept": "I accept the terms of service of {{ca}}",
       "tosRequired": "Accept the terms of service of the CA.",
+      "tosNone": "{{ca}} publishes no terms of service: there is nothing to accept.",
       "caUnreachable": "The CA did not answer: {{message}}",
       "defaultPathFallback": "This account will serve /acme/proxy/directory: clients that used that URL through another account (the default account, a former setting or staging) will go through this one.",
       "ownPath": "{{name}} already serves /acme/proxy/directory: this account gets its own path, the default path does not change.",

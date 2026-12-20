@@ -3178,6 +3178,7 @@
       "tosLink": "{{ca}} の利用規約",
       "tosAccept": "{{ca}} の利用規約に同意します",
       "tosRequired": "CA の利用規約に同意してください。",
+      "tosNone": "{{ca}} publishes no terms of service: there is nothing to accept.",
       "caUnreachable": "CA が応答しませんでした: {{message}}",
       "defaultPathFallback": "このアカウントが /acme/proxy/directory を提供します。別のアカウント (既定のアカウント、以前の設定、ステージング) 経由でこの URL を使っていたクライアントは、このアカウントを通るようになります。",
       "ownPath": "{{name}} がすでに /acme/proxy/directory を提供しています。このアカウントには専用のパスが割り当てられ、既定のパスは変わりません。",

@@ -285,9 +285,12 @@ describe('step 2: domains', () => {
 
 describe('step 3: upstream account', () => {
   const at3 = (props = {}) => open({ resume: { step: 2, providerId: 3 }, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }], ...props })
-  const fillNew = () => {
+  const tosBox = () => screen.getByLabelText(/acme\.proxyWizard\.tosAccept/)
+  // The terms can be agreed once the CA's answer showed them
+  const fillNew = async () => {
     type(`${P}email`, 'ops@example.com')
-    fireEvent.click(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/))
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    fireEvent.click(tosBox())
   }
 
   it('offers Let\'s Encrypt production by default and probes it for its terms', async () => {
@@ -320,7 +323,7 @@ describe('step 3: upstream account', () => {
 
   it('tests, creates, registers then takes the free default path, in that order, never through registerProxy', async () => {
     const { onResume } = at3()
-    fillNew()
+    await fillNew()
     calls = []
     next()
     await atStep('stepClients')
@@ -336,15 +339,71 @@ describe('step 3: upstream account', () => {
   it('needs the terms accepted to create an account', async () => {
     at3()
     type(`${P}email`, 'ops@example.com')
+    await screen.findByTestId('proxy-wizard-tos')
     calls = []
     next()
     expect(await screen.findByRole('alert')).toHaveTextContent(`${P}tosRequired`)
     expect(calls).toEqual([])
   })
 
+  it('keeps the terms box disabled until the CA has answered with its terms', async () => {
+    let release
+    api.testProxyConnection = record('testProxyConnection', ({ url }) => new Promise((r) => { release = () => r({ data: { connected: true, directory_url: url, terms_of_service: 'https://ca.example/tos.pdf' } }) }))
+    at3()
+    expect(tosBox()).toBeDisabled()
+    release()
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+  })
+
+  it('asks for the terms again when the CA, unreachable at first, shows them at Next', async () => {
+    let first = true
+    api.testProxyConnection = record('testProxyConnection', ({ url }) => {
+      if (first) { first = false; throw verdict('timed out') }
+      return { data: { connected: true, directory_url: url, terms_of_service: 'https://ca.example/tos.pdf' } }
+    })
+    at3()
+    type(`${P}email`, 'ops@example.com')
+    await screen.findByText(/acme\.proxyWizard\.caUnreachable/)
+    expect(tosBox()).toBeDisabled()
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}tosRequired`)
+    expect(names()).toEqual(['testProxyConnection'])
+    fireEvent.click(tosBox())
+    next()
+    await atStep('stepClients')
+    expect(names()).toContain('createCaAccount')
+  })
+
+  it('clears the agreement when the directory URL changes', async () => {
+    at3()
+    fireEvent.click(screen.getByRole('radio', { name: `${P}presetOther` }))
+    const url = screen.getByLabelText(`${P}directoryUrl`)
+    fireEvent.change(url, { target: { value: 'https://acme.one.example/directory' } })
+    fireEvent.blur(url)
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    fireEvent.click(tosBox())
+    expect(tosBox()).toBeChecked()
+    fireEvent.change(url, { target: { value: 'https://acme.two.example/directory' } })
+    fireEvent.blur(url)
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    expect(tosBox()).not.toBeChecked()
+  })
+
+  it('asks for no agreement from a CA that publishes no terms, and says so', async () => {
+    api.testProxyConnection = record('testProxyConnection', ({ url }) => ({ data: { connected: true, directory_url: url, eab_required: false, ca_name: 'Inner CA' } }))
+    at3()
+    expect(await screen.findByTestId('proxy-wizard-tos-none')).toHaveTextContent(`${P}tosNone {"ca":"Inner CA"}`)
+    expect(screen.queryByLabelText(/acme\.proxyWizard\.tosAccept/)).toBeNull()
+    type(`${P}email`, 'ops@example.com')
+    next()
+    await atStep('stepClients')
+    expect(names()).toContain('createCaAccount')
+  })
+
   it('refuses a private contact domain before anything is sent', async () => {
     at3()
-    fillNew()
+    await fillNew()
     type(`${P}email`, 'ops@corp.lan')
     calls = []
     next()
@@ -355,7 +414,9 @@ describe('step 3: upstream account', () => {
   it('refuses HARICA without its token', async () => {
     at3()
     fireEvent.click(screen.getByRole('radio', { name: 'HARICA' }))
-    fillNew()
+    // No directory without the token: nothing probed, no terms to agree yet
+    type(`${P}email`, 'ops@example.com')
+    expect(tosBox()).toBeDisabled()
     type(`${P}eabKid`, 'kid')
     type(`${P}eabHmac`, 'hmac')
     calls = []
@@ -372,7 +433,7 @@ describe('step 3: upstream account', () => {
     at3({ clientSettings: { ...SETTINGS, proxy_acme_account_id: 1 }, caAccounts: [{ id: 1, label: 'Old', is_registered: true }] })
     fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
     expect(screen.getByText(`${P}ownPath {"name":"Old"}`)).toBeInTheDocument()
-    fillNew()
+    await fillNew()
     calls = []
     next()
     await atStep('stepClients')
@@ -388,7 +449,7 @@ describe('step 3: upstream account', () => {
     serverSettings = { ...SETTINGS, proxy_acme_account_id: 1 }
     at3({ clientSettings: {}, caAccounts: [{ id: 1, label: 'Old', is_registered: true }] })
     fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
-    fillNew()
+    await fillNew()
     calls = []
     next()
     await atStep('stepClients')
@@ -400,7 +461,7 @@ describe('step 3: upstream account', () => {
   it('activates nothing when the settings cannot be read again', async () => {
     api.getClientSettings = record('getClientSettings', () => { throw refusal(500, 'Database unavailable') })
     at3()
-    fillNew()
+    await fillNew()
     calls = []
     next()
     expect(await screen.findByRole('alert')).toHaveTextContent(`${P}settingsReadFailed {"message":"Database unavailable"}`)
@@ -439,7 +500,7 @@ describe('step 3: upstream account', () => {
     let first = true
     api.registerCaAccount = record('registerCaAccount', (id) => { if (first) { first = false; throw refusal(400, 'Contact refused') } return { data: { account: { id, is_registered: true } } } })
     at3()
-    fillNew()
+    await fillNew()
     calls = []
     next()
     expect(await screen.findByRole('alert')).toHaveTextContent('Contact refused')

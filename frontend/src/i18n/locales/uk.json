@@ -3318,6 +3318,7 @@
       "tosLink": "Умови використання {{ca}}",
       "tosAccept": "Я приймаю умови використання {{ca}}",
       "tosRequired": "Прийміть умови використання ЦС.",
+      "tosNone": "{{ca}} publishes no terms of service: there is nothing to accept.",
       "caUnreachable": "ЦС не відповів: {{message}}",
       "defaultPathFallback": "Цей обліковий запис обслуговуватиме /acme/proxy/directory: клієнти, які зверталися за цим URL через інший обліковий запис (типовий, попереднє налаштування або staging), працюватимуть через цей.",
       "ownPath": "{{name}} уже обслуговує /acme/proxy/directory: цей обліковий запис отримує власний шлях, типовий шлях не змінюється.",

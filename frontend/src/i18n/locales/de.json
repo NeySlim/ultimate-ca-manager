@@ -3178,6 +3178,7 @@
       "tosLink": "Nutzungsbedingungen von {{ca}}",
       "tosAccept": "Ich akzeptiere die Nutzungsbedingungen von {{ca}}",
       "tosRequired": "Akzeptieren Sie die Nutzungsbedingungen der CA.",
+      "tosNone": "{{ca}} publishes no terms of service: there is nothing to accept.",
       "caUnreachable": "Die CA hat nicht geantwortet: {{message}}",
       "defaultPathFallback": "Dieses Konto bedient /acme/proxy/directory: Clients, die diese URL über ein anderes Konto nutzten (das Standardkonto, eine frühere Einstellung oder Staging), laufen dann über dieses.",
       "ownPath": "{{name}} bedient bereits /acme/proxy/directory: Dieses Konto erhält einen eigenen Pfad, der Standardpfad bleibt unverändert.",

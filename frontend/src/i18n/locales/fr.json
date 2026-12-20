@@ -910,6 +910,7 @@
       "tosLink": "Conditions d’utilisation de {{ca}}",
       "tosAccept": "J’accepte les conditions d’utilisation de {{ca}}",
       "tosRequired": "Acceptez les conditions d’utilisation de l’AC.",
+      "tosNone": "{{ca}} ne publie pas de conditions d’utilisation : il n’y a rien à accepter.",
       "caUnreachable": "L’AC n’a pas répondu : {{message}}",
       "defaultPathFallback": "Ce compte servira /acme/proxy/directory : les clients qui utilisaient cette URL par un autre compte (le compte par défaut, un ancien réglage ou le staging) passeront par celui-ci.",
       "ownPath": "{{name}} sert déjà /acme/proxy/directory : ce compte reçoit son propre chemin, le chemin par défaut ne change pas.",

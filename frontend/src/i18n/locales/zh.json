@@ -3178,6 +3178,7 @@
       "tosLink": "{{ca}} 的服务条款",
       "tosAccept": "我接受 {{ca}} 的服务条款",
       "tosRequired": "请接受该 CA 的服务条款。",
+      "tosNone": "{{ca}} publishes no terms of service: there is nothing to accept.",
       "caUnreachable": "CA 未响应：{{message}}",
       "defaultPathFallback": "此账户将服务 /acme/proxy/directory：此前通过其他账户（默认账户、旧设置或 staging）使用该 URL 的客户端将改经此账户。",
       "ownPath": "{{name}} 已在服务 /acme/proxy/directory：此账户将获得自己的路径，默认路径不变。",
