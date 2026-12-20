@@ -607,15 +607,25 @@ export default function ProxySetupWizard({
             <button key={id} type="button" aria-pressed={snippet.id === id} onClick={() => setSnippetId(id)}>{SNIPPET_LABELS[id]}</button>
           ))}
         </div>
-        {snippet.parts.map((part) => (
-          <div key={part.id} className="field full">
-            {part.path && <small className="mono">{part.path}</small>}
-            <pre className="code-preview" data-testid={`proxy-wizard-snippet-${snippet.id}-${part.id}`} style={{ margin: 0, whiteSpace: 'pre', overflowX: 'auto' }}>{part.code}</pre>
-            <div className="actions">
-              <Btn icon="copy" onClick={() => copyText(part.code)}>{t('common.copy')}</Btn>
-            </div>
-          </div>
-        ))}
+        {/* Every client's panel sits in the same cell: the block keeps the tallest one's height from tab to tab */}
+        <div className="wizard-snippets">
+          {snippets.map((sn) => {
+            const out = sn.id !== snippet.id
+            return (
+              <div key={sn.id} className="wizard-snippet" data-snippet={sn.id} aria-hidden={out || undefined} inert={out || undefined}>
+                {sn.parts.map((part) => (
+                  <div key={part.id} className="field full">
+                    {part.path && <small className="mono">{part.path}</small>}
+                    <pre className="code-preview" data-testid={out ? undefined : `proxy-wizard-snippet-${sn.id}-${part.id}`} style={{ margin: 0, whiteSpace: 'pre', overflowX: 'auto' }}>{part.code}</pre>
+                    <div className="actions">
+                      <Btn icon="copy" onClick={() => copyText(part.code)}>{t('common.copy')}</Btn>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
+        </div>
       </fieldset>
     </div>
   )

@@ -614,3 +614,4 @@
 .atl .wizard-problem{display:grid;gap:10px;margin-bottom:18px}.atl .wizard-problem>.notice{margin:0}.atl .wizard-problem:focus{outline:none}
 /* The proxy URL wraps where it must rather than hide its end; the copy button stays beside it */
 .atl .wizard-url code{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:visible}
+.atl .wizard-snippets{display:grid;min-width:0}.atl .wizard-snippet{grid-area:1/1;display:grid;gap:18px;align-content:start;min-width:0}.atl .wizard-snippet[aria-hidden=true]{visibility:hidden}

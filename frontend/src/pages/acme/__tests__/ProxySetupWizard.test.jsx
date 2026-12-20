@@ -639,6 +639,17 @@ describe('step 4: clients', () => {
     expect(onOpenEab).toHaveBeenCalled()
   })
 
+  it('keeps every client\'s panel in the block, only the chosen one shown, so its height does not change', () => {
+    at4()
+    const panels = () => [...document.querySelectorAll('.wizard-snippets > .wizard-snippet')]
+    const shown = () => panels().filter((p) => !p.hasAttribute('inert') && p.getAttribute('aria-hidden') !== 'true').map((p) => p.dataset.snippet)
+    expect(panels().map((p) => p.dataset.snippet)).toEqual(['certbot', 'acmesh', 'traefik'])
+    expect(shown()).toEqual(['certbot'])
+    fireEvent.click(screen.getByRole('button', { name: 'acme.sh' }))
+    expect(panels()).toHaveLength(3)
+    expect(shown()).toEqual(['acmesh'])
+  })
+
   it('writes the account\'s contact e-mail in the snippets', () => {
     at4({ caAccounts: [{ id: 5, label: 'Z', is_registered: true, email: 'pki@corp.example.org' }] })
     expect(screen.getByTestId('proxy-wizard-snippet-certbot-command')).toHaveTextContent('-m pki@corp.example.org')
