@@ -124,7 +124,7 @@ describe('locale file guards', () => {
   "JKS (Java KeyStore)", "Kerberos", "Kerberos / SPNEGO", "Keytab", "LDAP", "LDAP / Active Directory",
   "LET'S ENCRYPT", "Let's Encrypt", "ML-DSA (FIPS 204)", "Microsoft AD CS", "Microsoft CA",
   "Microsoft Entra ID (Azure AD)", "NIST P-256 (ECDSA)", "NIST P-384 (ECDSA)", "NIST P-521 (ECDSA)",
-  "OAuth2", "OAuth2 (XOAUTH2)", "OAuth2 / OIDC", "OCSP Must-Staple (RFC 6066)", "OID", "OPNsense",
+  "OAuth2", "OAuth2 (XOAUTH2)", "OAuth2 / OIDC", "OpenID Connect", "OCSP Must-Staple (RFC 6066)", "OID", "OPNsense",
   "Okta, ADFS, Keycloak", "OpenLDAP", "PEM", "PKCS#1 v1.5", "PKCS#12 (.p12)", "PKCS12 (.p12/.pfx)",
   "PKCS7 (.p7b)", "PKI", "Posh-ACME", "Python", "QcCClegislation", "QcCompliance", "QcLimitValue", "QcPDS",
   "QcRetentionPeriod", "QcSSCD", "QcType", "RBAC", "RFC 5280", "RSA", "RSA 2048", "RSA 3072", "RSA 4096",

@@ -6091,7 +6091,7 @@
       "nameRequired": "Вкажіть назву постачальника.",
       "tenantId": "ID каталогу (клієнта)",
       "tenantHint": "GUID каталогу Entra. common і organizations налаштовуються в повній формі.",
-      "tenantNotGuid": "ID каталогу — це GUID, а не доменне ім’я.",
+      "tenantNotGuid": "ID каталогу має бути GUID, а не доменним ім’ям.",
       "tenantRequired": "Введіть ID каталогу (клієнта): в URL досі стоїть {tenant}.",
       "declare": "Зареєструвати у постачальника",
       "copy": "Перенести від постачальника",
