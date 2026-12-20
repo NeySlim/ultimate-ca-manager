@@ -1074,7 +1074,7 @@ curl -k -X PATCH -H "Authorization: Bearer $UCM_API_KEY" -H "Content-Type: appli
 
 1. **DNS provider**: an existing provider, or a new one (created, then tested). The manual provider writes no TXT record and is not offered. On a failed test, **Fix** keeps the step and **Continue anyway** moves on.
 2. **Domains**: each new zone is tested with that provider, then added. A zone already served by another provider is kept and the proxy uses that provider for it. DuckDNS, Hurricane Electric and FreeDNS hold one TXT value per name: wildcards are off by default for them.
-3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt production by default, Let's Encrypt staging, ZeroSSL, Google Trust Services, HARICA, another CA). The account is tested, created, registered with the CA (its terms of service must be accepted), then put on the proxy: on `/acme/proxy/directory` when no account holds that path, else on its own path `/acme/proxy/<slug>/directory`.
+3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt production by default, Let's Encrypt staging, ZeroSSL, Google Trust Services, HARICA, another CA). The account is tested, created, registered with the CA (its terms of service, when the CA publishes them, must be accepted), then put on the proxy: on `/acme/proxy/directory` when no account holds that path, else on its own path `/acme/proxy/<slug>/directory`.
 4. **Clients**: the proxy directory URL and ready-to-copy configurations for certbot, acme.sh and Traefik. When the ACME server of UCM requires EAB, they carry `<EAB_KID>` and `<EAB_HMAC>`, to replace with credentials of the **EAB** view.
 
 ### ACME proxy: DNS UPDATE listener (RFC 2136)

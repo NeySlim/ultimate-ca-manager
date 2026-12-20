@@ -148,7 +148,7 @@ export default function ACMEPage() {
   const [connectionResult, setConnectionResult] = useState(null)
   // The proxy setup: what it created survives its close (a reopening picks it up), not a reload of the page
   const [proxyWizardOpen, setProxyWizardOpen] = useState(false)
-  // The setup decides on the page's lists and client settings: closed until a load has read them all
+  // Closed until a load has read the client settings (the step re-reads them before activating)
   const [proxyReady, setProxyReady] = useState(false)
   const [proxyResume, setProxyResume] = useState({})
 
